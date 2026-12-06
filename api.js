@@ -187,6 +187,13 @@ module.exports = function createApi(env) {
     return nk;
   }
 
+  async function renameStock(oldName, newName) {
+    const d = await getDoc("_inventory"), from = key(oldName), to = key(newName);
+    if (!d || !d.items || !d.items[from] || d.items[to] || from === to) return;
+    d.items[to] = d.items[from]; d.stock[to] = d.stock[from] || {}; delete d.items[from]; delete d.stock[from];
+    for (const v of Object.values(d.codes || {})) if (v.item === from) v.item = to;
+    await putDoc("_inventory", d);
+  }
   async function renameRefs(oldName, newName) {
     const ok = key(oldName); let lines = 0, recipes = 0, menus = 0;
     for (const d of await allRecipes()) {
@@ -384,6 +391,7 @@ module.exports = function createApi(env) {
     const k = writeIngredient(P, V, ex, body, partial);
     await savePrices(P); await saveVendors(V);
     let refs = null;
+    if (ex && P.book[k].n !== oldName) await renameStock(oldName, P.book[k].n);
     if (ex && P.book[k].n !== oldName && q.get("updateReferences") !== "false") refs = await renameRefs(oldName, P.book[k].n);
     return { status: ex ? 200 : 201, body: { ...ingOut(P, k, P.book[k], me), ...(refs ? { updatedReferences: refs } : {}) }, headers: ex ? {} : { Location: "/api/v1/ingredients/" + encodeURIComponent(k) } };
   };
@@ -686,6 +694,10 @@ module.exports = function createApi(env) {
     res.end(data);
     return { handled: true };
   });
+
+  /* inventory */
+  require("./inventory")({ route, fail, readJson, need, key, num, r4, str, idParam, has, isNumeric, getDoc, putDoc, loadPrices, loadVendors, fixGroups, eff,
+    allRecipes, page, cmp, U, writeIngredient, savePrices, saveVendors });
 
   /* ---------- entry point ---------- */
   let spec = null;

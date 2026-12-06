@@ -22,6 +22,10 @@ services:
       # Turn sign-in off for everyone (see README), and the role they get:
       DISABLE_LOGIN: ${DISABLE_LOGIN:-false}
       OPEN_ACCESS_ROLE: ${OPEN_ACCESS_ROLE:-manager}
+      # Barcode services (optional, can also be entered in the app by an admin):
+      UPCITEMDB_KEY: ${UPCITEMDB_KEY:-}
+      GOUPC_KEY: ${GOUPC_KEY:-}
+      BARCODELOOKUP_KEY: ${BARCODELOOKUP_KEY:-}
     volumes:
       - data:/data
     restart: unless-stopped

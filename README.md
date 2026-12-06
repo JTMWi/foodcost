@@ -75,6 +75,9 @@ not reachable except through your proxy, because the proxy is then the only prot
 | `SQLITE_PATH` | `/data/app.db` | SQLite file |
 | `DATABASE_URL` | unset | `postgres://...` switches to PostgreSQL |
 | `DATABASE_SSL` | unset | `true` for TLS to PostgreSQL |
+| `UPCITEMDB_KEY`, `GOUPC_KEY`, `BARCODELOOKUP_KEY` | unset | API keys for barcode services (or enter them in the app, see Inventory) |
+| `OFF_BASE`, `UPCITEMDB_BASE`, `GOUPC_BASE`, `BARCODELOOKUP_BASE` | the services' own addresses | Replace a service's base address (a mirror, or a test server) |
+| `BARCODE_ALLOW_PRIVATE` | `false` | `true` lets barcode services and the custom API use addresses on your own network |
 
 ## Import and export
 
@@ -111,9 +114,25 @@ Group the same or similar ingredients (two brands of flour, tinned and fresh tom
 - Cooks never see prices or vendors: they can pick the group by name, and the server prices their lines from the default.
 - A group name can't also be an ingredient name. Deleting a group keeps its ingredients; deleting the default ingredient makes another member the default.
 
+## Inventory
+
+The **Inventory** tab tracks what you have, where, and warns you when it runs low.
+
+- **Stations** are the places where food or drinks are prepared, such as the kitchen and the bar. Each has its own **locations** (a real shelf, fridge or room), its own stock, its own minimum levels and its own shopping list, so stations that don't order together or from the same vendor stay apart. Manage them under **Stations & locations**.
+- **Add ingredients** to a location (they must be in the price list). The same ingredient can be in several locations and stations; the tab shows each location and the total. Stock is counted in the ingredient's own unit (starts as its price unit; change it under **More**).
+- **Filter** by station, location, category, vendor or text (name or barcode), or show only what is low. **Select** rows or **Select all**: a selected row shows **−**, the number and **+** for each location (type a number to set it; the step size is adjustable). With rows selected you can also set a **minimum** for all of them at once or **print barcodes**.
+- **Minimums** are per ingredient and per station. When the stock in a station drops below its minimum the row turns red, the Inventory tab shows a badge, and a banner lists what is low. **Shopping list** shows what to order to get back to the minimum, grouped by station and then vendor; copy or print it.
+- **Scan**: choose where the stock goes and whether a scan adds, removes or sets the count. Use a USB or Bluetooth scanner (it types the number and Enter), the phone's camera (needs https or localhost), a photo of the barcode, or type the number. A known barcode changes the stock. An unknown one is looked up in your **barcode services**; you can link it to an existing ingredient or create the ingredient (name, price, pack size filled in from the lookup when it was found).
+- **Your own barcodes**: **More → Create my own barcode** makes an in-store EAN-13 (starting with 2, so it never clashes with a product code) for things that have none or aren't found anywhere. **Print barcodes** (selected rows, or **Print label** on one ingredient) draws labels with the name, in as many copies as you like.
+- **Barcode services** (admins): Open Food Facts (free, no key, on by default), UPCitemdb (works without a key with a small daily limit), Go-UPC and Barcode Lookup (need a key), and a **custom** API: any JSON service, given as an address with `{code}`, an optional header, and the paths of the name, brand, size and category in its answer. They are asked in the order listed until one knows the code. Keys are stored on the server and shown masked. Lookups go out from the server, never from the browser, and addresses on private networks are refused unless `BARCODE_ALLOW_PRIVATE=true`.
+- **Made a recipe?** At the bottom of a recipe, choose the station and how many servings you made, **Preview**, then **Make and update inventory**. The amounts are scaled, converted to each ingredient's stock unit (a group line uses the group's default ingredient) and taken from that station's locations. Shortages are shown first and stock never goes below zero. **Undo** puts it back. Ingredients that aren't tracked are skipped.
+- Roles: cooks can count stock, scan and make recipes (without seeing vendors); managers also manage stations, locations, minimums and units; admins also set up barcode services; viewers can look.
+- Everything is also in the REST API under `/api/v1/inventory` (see `/api-docs`).
+- Lookups can't be tested against the real services from this project's CI; `node ci/barcode_test.js` checks each service's parsing against stand-in servers, and `python3 ci/inventory.py <url> <admin> <password>` runs the inventory tests on a fresh instance.
+
 ## REST API
 
-Everything the app does with ingredients, groups, vendors, recipes, menu items and costs is available as a JSON API at `/api/v1`, for scripts, spreadsheets and other apps. Open `/api-docs` in the app for the interactive documentation (with "Try it" buttons) or fetch `/api/v1/openapi.json` for the OpenAPI 3 description, for example to generate a client.
+Everything the app does with ingredients, groups, vendors, recipes, menu items, costs and the inventory is available as a JSON API at `/api/v1`, for scripts, spreadsheets and other apps. Open `/api-docs` in the app for the interactive documentation (with "Try it" buttons) or fetch `/api/v1/openapi.json` for the OpenAPI 3 description, for example to generate a client.
 
 1. Sign in, open the **Account** tab and create a token under **API access**. Choose *Read only* or *Read and write* and an expiry. The token is shown once; revoke it there at any time.
 2. Send it as `Authorization: Bearer fc_...`.

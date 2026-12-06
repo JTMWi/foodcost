@@ -62,6 +62,27 @@ td.out{font:14px system-ui,sans-serif;white-space:nowrap;padding:3px 8px}
 .ddt{font:600 11px system-ui,sans-serif;color:var(--mute);margin-left:6px;text-transform:uppercase;letter-spacing:.03em}
 .ddp{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.ddp small{display:block;font-size:12px;font-weight:600}
 .ddp.cheap{color:var(--ok)}.ddp.dear{color:var(--bad)}
+.nbadge{background:var(--bad);color:#fff;border-radius:999px;font:600 11px system-ui,sans-serif;padding:1px 6px;min-width:18px;text-align:center}
+@media(max-width:640px){.nbadge{position:absolute;top:2px;right:calc(50% - 22px)}nav button{position:relative}}
+/* ---- inventory ---- */
+.ibar{margin:6px 0}.ipan{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--bg)}
+.ipan h3{font-size:15px;margin:0 0 6px}.ipan h4.sh{margin:10px 0 2px;font-size:14px}.shv ul{margin:2px 0 6px;padding-left:18px;font:14px system-ui,sans-serif}
+.lowban{border:1px solid var(--bad);border-radius:10px;padding:8px 12px;margin:0 0 10px;font:14px system-ui,sans-serif}.lowban b{color:var(--bad)}
+.selbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.qstp{display:inline-flex;gap:4px;align-items:center;flex-direction:row}.qstp input{width:84px;text-align:center}.qstp button{min-width:40px;font-size:18px;line-height:1;padding:4px 10px}
+.ln{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:2px 0;font:14px system-ui,sans-serif}.lnn{flex:1 1 130px;min-width:0}
+.lowb{color:var(--bad);font:600 13px system-ui,sans-serif}.okb{color:var(--ok);font:13px system-ui,sans-serif}
+tr.islow{background:color-mix(in srgb,var(--bad) 8%,transparent)}tr.issel{outline:2px solid var(--acc);outline-offset:-2px}
+.chip{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:2px 8px;font:12px system-ui,sans-serif}.chip button{min-height:0;padding:0 4px;border:0;background:none}
+.unk{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+#ivid{width:100%;max-width:420px;border-radius:10px;background:#000;margin:6px 0}
+.prov{border-top:1px solid var(--line);padding:8px 0;display:flex;flex-direction:column;gap:6px}
+.labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:8px 0}
+.lab{background:#fff;color:#000;border:1px dashed #999;border-radius:6px;padding:6px;text-align:center;break-inside:avoid}.lab svg{max-width:100%;height:auto}.labn{font:600 13px system-ui,sans-serif;margin-bottom:2px;overflow-wrap:anywhere}
+.shtxt{font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap}
+#iprint{display:none}
+@media print{body.pr-on .wrap{display:none!important}body.pr-on #iprint{display:block;color:#000;background:#fff}body.pr-on{background:#fff}}
+@media(max-width:640px){.itab td.wide{grid-column:1/-1}.qstp input{width:96px}}
 .gc{display:flex;gap:4px;align-items:center}.gc input{min-width:0}
 .star{min-width:36px;padding:4px 6px;font-size:16px;line-height:1;color:var(--mute);background:transparent}.star.on{color:#d49a00}
 .gm{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:8px 0;border-top:1px solid var(--line)}.gm>input{flex:1 1 160px;min-width:0}
@@ -203,6 +224,7 @@ td.lbl{display:none}
     <button id="pl"><i>🏷️</i><span>Price list</span></button>
     <button id="vl"><i>🚚</i><span>Vendors</span></button>
     <button id="ml"><i>📋</i><span>Menu</span></button>
+    <button id="il"><i>📦</i><span>Inventory</span><b id="ilb" class="nbadge" hidden></b></button>
     <button id="dl"><i>💾</i><span>Data</span></button>
     <button id="ul"><i>👤</i><span>Account</span></button>
   </nav>
@@ -219,6 +241,7 @@ td.lbl{display:none}
     <div class="card" id="mn" hidden></div>
     <div class="card" id="dt" hidden></div>
     <div class="card" id="us" hidden></div>
+    <div class="card" id="iv" hidden></div>
     <div class="card" id="ed"></div>
     <div class="card conv">
       <h2 style="font-size:16px;margin-bottom:8px">Quick converter</h2>
@@ -386,6 +409,7 @@ function renderEd(){
 <div class="tot cost"><div><b id="t1">–</b><span>Total cost (scaled)</span></div><div><b id="t2">–</b><span>Cost per serving</span></div></div>
 <div class="warn cost" id="wn"></div>
 <div class="note cost">Enter what you paid for a pack, such as 2.40 per 500 g. Costs are worked out from the amount you use. Prices are remembered by ingredient name and filled in automatically in every recipe; change one and it updates everywhere.</div>
+<div id="mk"></div>
 <h3 class="sec">Photos</h3>
 <div class="photos" id="ph"></div>
 <div class="row"><button id="phadd">+ Add photos</button><input type="file" id="phf" accept="image/*" multiple hidden></div>
@@ -397,6 +421,7 @@ function renderEd(){
   r.photos=r.photos||[];r.steps=r.steps||[];
   renderPh();renderSp();
   calc();
+  if(window.renderMK)renderMK();
 }
 function calc(){
   const r=cur,f=factor();let tot=0,bad=0;
@@ -880,12 +905,12 @@ document.addEventListener("change",async e=>{
 function applyBook(r){r.items.forEach(it=>{const b=eff(it.n);if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}})}
 function showView(v){ddClose();
   if(v===true)v="pb";pv=v||false;
-  $("#pb").hidden=v!=="pb";$("#vd").hidden=v!=="vd";$("#mn").hidden=v!=="mn";$("#us").hidden=v!=="us";$("#dt").hidden=v!=="dt";$("#ed").hidden=!!v;
-  const on={pb:"pl",vd:"vl",mn:"ml",dt:"dl",us:"ul"}[v]||"rl";
-  ["rl","pl","vl","ml","dl","ul"].forEach(i=>$("#"+i).classList.toggle("on",i===on));
+  $("#pb").hidden=v!=="pb";$("#vd").hidden=v!=="vd";$("#mn").hidden=v!=="mn";$("#us").hidden=v!=="us";$("#iv").hidden=v!=="iv";$("#dt").hidden=v!=="dt";$("#ed").hidden=!!v;
+  const on={pb:"pl",vd:"vl",mn:"ml",dt:"dl",us:"ul",iv:"il"}[v]||"rl";
+  ["rl","pl","vl","ml","il","dl","ul"].forEach(i=>$("#"+i).classList.toggle("on",i===on));
   document.body.classList.toggle("alt",!!v);
   if(v)window.scrollTo({top:0});
-  if(v==="pb")renderPB();if(v==="vd")renderVD();if(v==="mn")renderMN();if(v==="us")renderUS();if(v==="dt")renderDT();
+  if(v==="pb")renderPB();if(v==="vd")renderVD();if(v==="mn")renderMN();if(v==="us")renderUS();if(v==="dt")renderDT();if(v==="iv"&&window.renderIV)renderIV();
 }
 function gmHtml(){
   const ids=Object.keys(groups).sort((a,b)=>groups[a].n.localeCompare(groups[b].n));
@@ -925,6 +950,7 @@ document.addEventListener("change",e=>{
   const nk=key(t.value),n=t.value.trim();
   if(!nk||(nk!==k&&(book[nk]||gidx[nk]))){t.value=book[k].n;return}
   const b=book[k];b.n=n;
+  if(nk!==k&&window.invRename)invRename(k,nk);
   if(nk!==k){if(b.gp&&groups[b.gp]&&groups[b.gp].def===k)groups[b.gp].def=nk;delete book[k];book[nk]=b;t.closest("tr").querySelectorAll("[data-pk]").forEach(el=>{el.dataset.pk=nk});t.closest("tr").querySelector("[data-pdel]").dataset.pdel=nk}
   saveBook();
 });
@@ -1423,5 +1449,6 @@ recipes=[blank()];setCur(recipes[0]);
   else if(saved.length){recipes=[...recipes,...saved];renderList()}
 })();
 </script>
+<script src="/inventory-ui.js"></script>
 </body>
 </html>

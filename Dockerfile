@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
 
-COPY server.js api.js openapi.js ./
+COPY server.js api.js openapi.js inventory.js barcode.js ./
 COPY public ./public
 
 # SQLite database lives here; mount a volume to keep it.

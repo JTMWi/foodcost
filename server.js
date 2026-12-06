@@ -115,9 +115,9 @@ const ALL = ["admin", "manager", "cook", "viewer"];
 const MGR = ["admin", "manager"];
 const kindOf = (id) => id === "_prices" ? "prices" : id === "_vendors" ? "vendors" : id === "_menu" ? "menu" : id.startsWith("_") ? null : "recipe";
 const CAN = {
-  read:   { recipe: ALL, prices: ALL, vendors: ["admin", "manager", "viewer"], menu: ["admin", "manager", "viewer"] },
-  write:  { recipe: ["admin", "manager", "cook"], prices: MGR, vendors: MGR, menu: MGR },
-  remove: { recipe: MGR, prices: MGR, vendors: MGR, menu: MGR },
+  read:   { recipe: ALL, prices: ALL, vendors: ["admin", "manager", "viewer"], menu: ["admin", "manager", "viewer"], inventory: ALL },
+  write:  { recipe: ["admin", "manager", "cook"], prices: MGR, vendors: MGR, menu: MGR, inventory: ["admin", "manager", "cook"] },
+  remove: { recipe: MGR, prices: MGR, vendors: MGR, menu: MGR, inventory: MGR },
 };
 // Cooks never receive prices: the price list is reduced to ingredient names, recipe lines lose their prices.
 function forCook(kind, data) {
@@ -208,7 +208,7 @@ function serveFile(res, rel) {
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, "Not found");
     const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" }[path.extname(file)] || "application/octet-stream";
-    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") ? "no-cache" : "public, max-age=86400", ...SEC });
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") || file.endsWith("inventory-ui.js") ? "no-cache" : "public, max-age=86400", ...SEC });
     res.end(buf);
   });
 }
@@ -541,7 +541,7 @@ async function main() {
 
       if (M !== "GET" && M !== "HEAD") return send(res, 405, "Method not allowed");
       if (p === "/" || p === "/index.html") return serveFile(res, "index.html");
-      if (p.startsWith("/vendor/")) return serveFile(res, p.slice(1));
+      if (p.startsWith("/vendor/") || p === "/inventory-ui.js") return serveFile(res, p.slice(1));
       return send(res, 404, "Not found");
     } catch (e) {
       const status = e.status || 500;

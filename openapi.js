@@ -171,6 +171,94 @@ module.exports.buildSpec = function buildSpec({ U }) {
   S.Picture = obj({ id: str(), mime: str(), size: { type: "integer" }, url: str() });
   S.Export = obj({ format: str(), version: { type: "integer" }, exportedAt: str(), ingredients: list(ref("Ingredient")), groups: list(ref("Group")), vendors: list(ref("Vendor")), recipes: list(ref("Recipe")), menuItems: list(ref("MenuItem")), menuSettings: ref("MenuSettings") });
 
+  /* inventory */
+  const INV = "Inventory", INVR = "admin, manager, cook, viewer (cooks don't see vendors)", INVW = "admin, manager, cook", INVM = "admin, manager";
+  S.Station = obj({ id: str(), name: str(), locations: { type: "integer" }, items: { type: "integer", description: "Ingredients stored or with a minimum here" } }, null, { id: "s_kitchen", name: "Kitchen", locations: 3, items: 41 },
+    "A station is a place where food or drinks are prepared, such as the kitchen or the bar. Stock, minimum levels and shopping lists are kept per station, so each can order from different vendors.");
+  S.Location = obj({ id: str(), name: str("A real shelf, fridge or room"), station: str("Station id"), stationName: str(), note: str(), items: { type: "integer" } }, null, { id: "l_3f4677", name: "Walk-in fridge", station: "s_kitchen", stationName: "Kitchen", note: "", items: 12 });
+  S.StockLine = obj({ location: str(), locationName: str(), station: str(), stationName: str(), quantity: nm("In the ingredient's inventory unit") });
+  S.Barcode = obj({ code: str(), item: str("Ingredient id"), name: str(), label: str(), internal: { type: "boolean", description: "True for a code made by this app" } }, null, { code: "5000112637922", item: "tonic", name: "Tonic", label: "", internal: false });
+  S.InventoryItem = obj({
+    id: str("Ingredient id"), name: str(), inPriceList: { type: "boolean" }, category: str(), vendor: str("Not shown to cooks"), unit: str("Unit the stock is counted in", { enum: U }),
+    quantity: nm("Total over the stock lines (restricted by the station filter when one is given)"), minimum: nul(nm("Minimum in the filtered station, when a station filter is given")),
+    minimums: { type: "object", additionalProperties: { type: "number" }, description: "Minimum per station id" }, low: { type: "boolean" }, lowStations: list(str("Station id")),
+    stock: list(ref("StockLine")), barcodes: list(obj({ code: str(), label: str(), internal: { type: "boolean" } })),
+  }, null, { id: "tonic", name: "Tonic", inPriceList: true, category: "Mixers", vendor: "Bar Supply", unit: "each", quantity: 5, minimum: 12, minimums: { s_bar: 12 }, low: true, lowStations: ["s_bar"], stock: [{ location: "l_3f4677", locationName: "Bar fridge", station: "s_bar", stationName: "Bar", quantity: 5 }], barcodes: [] });
+  S.InventoryChange = obj({ item: str("Ingredient id (it must be in the price list)"), location: str("Location id"), delta: nm("Add (positive) or remove (negative). Give delta or set."), set: nm("Set the count. Give delta or set.") }, ["item", "location"], { item: "tonic", location: "l_3f4677", delta: 6 });
+  S.ScanResult = obj({
+    code: str(), known: { type: "boolean", description: "True when the code is linked to an ingredient; stock was then changed" }, change: obj({ item: str(), location: str(), delta: nm(), before: nm(), after: nm() }),
+    item: ref("InventoryItem"), found: { type: "boolean", description: "Unknown codes only: a barcode service knew the product" }, source: nul(str("Service that answered")), product: nul(obj({ name: str(), brand: str(), category: str(), packSize: nul(nm()), unit: nul(str()), sizeText: str(), imageUrl: str() })),
+    tried: list(obj({ provider: str(), result: str(), error: str() })),
+  });
+  S.MakeResult = obj({
+    recipe: str(), recipeName: str(), station: str(), stationName: str(), servings: nm(), factor: nm(), dryRun: { type: "boolean" }, logId: str("Use it to undo"),
+    lines: list(obj({ item: str(), name: str(), status: str("ok, short, untracked or unit", { enum: ["ok", "short", "untracked", "unit"] }), unit: str(), need: nm(), available: nm(), after: nm(), short: nm(), note: str() })),
+    nowLow: list(obj({ item: str(), name: str(), quantity: nm(), minimum: nm(), unit: str() })),
+  });
+  S.LowStock = obj({
+    count: { type: "integer" }, data: list(obj({ item: str(), name: str(), station: str(), stationName: str(), vendor: str(), unit: str(), quantity: nm(), minimum: nm(), toOrder: nm("minimum - quantity"), category: str() })),
+    groups: list(obj({ station: str(), stationName: str(), vendor: str(), items: list(obj({ item: str(), name: str(), toOrder: nm(), unit: str(), quantity: nm(), minimum: nm() })) })),
+  }, null, null, "Grouped by station, then vendor, so each station can place its own orders.");
+  S.InventorySummary = obj({ lowCount: { type: "integer", description: "Ingredients below the minimum in at least one station" }, tracked: { type: "integer" } });
+  S.BarcodeService = obj({ id: str("off, upcitemdb, goupc, barcodelookup or custom", { enum: ["off", "upcitemdb", "goupc", "barcodelookup", "custom"] }), enabled: { type: "boolean" }, key: str("Shown masked; send the masked value back to keep it"), url: str("custom only: address with {code}"), headerName: str("custom only"), headerValue: str("custom only"), map: { type: "object", description: "custom only: JSON paths of name, brand, size, category, image", additionalProperties: { type: "string" } } }, ["id", "enabled"]);
+  S.InventoryItemPage = obj({ data: list(ref("InventoryItem")), total: { type: "integer" }, limit: { type: "integer" }, offset: { type: "integer" }, summary: ref("InventorySummary") });
+  S.InventoryItemList = obj({ data: list(ref("InventoryItem")), summary: ref("InventorySummary") });
+  S.StationList = obj({ data: list(ref("Station")) });
+  S.LocationList = obj({ data: list(ref("Location")) });
+  S.BarcodePage = page("Barcode");
+  S.BarcodeServiceList = obj({ data: list(ref("BarcodeService")), editable: { type: "boolean", description: "True for admins" } });
+  S.InventoryLogPage = page("InventoryLogEntry");
+  S.InventoryLogEntry = obj({ id: str(), time: { type: "integer" }, user: str(), type: str("make or adjust or scan"), recipe: nul(str()), servings: nul(nm()), station: nul(str()), note: str(), undone: { type: "boolean" }, changes: { type: "integer" } });
+  const stationQ = qp("station", "Station id");
+  op("get", "/inventory", INV, "List tracked ingredients with their stock", {
+    description: "Filter by station, location, category, vendor (or - for none), search text (name or barcode) and low=true.",
+    params: [stationQ, qp("location", "Location id"), qp("category", "Category"), qp("vendor", "Vendor name, or - for none"), qp("q", "Search in name and barcodes"), qp("low", "true: only ingredients below their minimum", { type: "boolean" }), ...paging],
+    responses: R(200, "A page of ingredients, with a summary", "InventoryItemPage"), notFound: true, roles: INVR });
+  op("get", "/inventory/summary", INV, "Count of low ingredients", { responses: R(200, "Summary", "InventorySummary"), roles: INVR });
+  op("get", "/inventory/items/{id}", INV, "Get one tracked ingredient", { params: [pathParam("id", "Ingredient id")], responses: R(200, "The ingredient", "InventoryItem"), notFound: true, roles: INVR });
+  op("patch", "/inventory/items/{id}", INV, "Set the unit or the minimum of an ingredient", {
+    description: "unit: the unit the stock is counted in. Changing it to another unit of the same kind converts the stock and minimums. minimum + station: the minimum for that station (0 clears it).",
+    params: [pathParam("id", "Ingredient id")], body: { required: true, content: { "application/json": { schema: obj({ unit: str("", { enum: U }), station: str("With minimum"), minimum: nm("0 or more") }, null, { station: "s_kitchen", minimum: 6 }) } } },
+    responses: R(200, "Updated", "InventoryItem"), notFound: true, conflict: "The unit is a different kind while stock exists", roles: INVM });
+  op("post", "/inventory/items/bulk", INV, "Set the unit or a minimum for many ingredients", {
+    body: { required: true, content: { "application/json": { schema: obj({ items: list(str("Ingredient id")), unit: str("", { enum: U }), station: str(), minimum: nm() }, ["items"], { items: ["flour", "sugar"], station: "s_kitchen", minimum: 10 }) } } },
+    responses: R(200, "The ingredients", "InventoryItemList"), notFound: true, roles: INVM });
+  op("delete", "/inventory/items/{id}", INV, "Stop tracking an ingredient", { description: "Removes its stock and barcodes from the inventory. The ingredient stays in the price list.", params: [pathParam("id", "Ingredient id")], responses: R(204, "Removed"), notFound: true, roles: INVM });
+  op("post", "/inventory/adjust", INV, "Add, remove or set stock", {
+    description: "A list of changes applied together (up to 500): plus and minus buttons, a count, or a move (one negative and one positive change). Stock never goes below 0. A change creates the ingredient's inventory entry when needed.",
+    body: { required: true, content: { "application/json": { schema: obj({ changes: list(ref("InventoryChange")), note: str() }, ["changes"]) } } },
+    responses: R(200, "The changed ingredients, with a summary", "InventoryItemList"), notFound: true, roles: INVW });
+  op("get", "/inventory/stations", INV, "List stations", { responses: R(200, "Stations", "StationList"), roles: INVR });
+  op("post", "/inventory/stations", INV, "Add a station", { body: { required: true, content: { "application/json": { schema: obj({ name: str("Required, unique") }, ["name"], { name: "Bar" }) } } }, responses: R(201, "Created", "Station"), conflict: "The name is taken", roles: INVM });
+  op("patch", "/inventory/stations/{id}", INV, "Rename a station", { params: [pathParam("id", "Station id")], body: { required: true, content: { "application/json": { schema: obj({ name: str() }, ["name"]) } } }, responses: R(200, "Updated", "Station"), notFound: true, conflict: "The name is taken", roles: INVM });
+  op("delete", "/inventory/stations/{id}", INV, "Delete a station", { description: "Only when it has no locations, and not the last station.", params: [pathParam("id", "Station id")], responses: R(204, "Deleted"), notFound: true, conflict: "Locations remain, or it is the last station", roles: INVM });
+  op("get", "/inventory/locations", INV, "List locations", { params: [stationQ], responses: R(200, "Locations", "LocationList"), roles: INVR });
+  op("post", "/inventory/locations", INV, "Add a location to a station", { body: { required: true, content: { "application/json": { schema: obj({ name: str(), station: str("Station id"), note: str() }, ["name", "station"], { name: "Walk-in fridge", station: "s_kitchen" }) } } }, responses: R(201, "Created", "Location"), notFound: true, conflict: "The station already has that name", roles: INVM });
+  op("patch", "/inventory/locations/{id}", INV, "Rename or move a location", { params: [pathParam("id", "Location id")], body: { required: true, content: { "application/json": { schema: obj({ name: str(), station: str(), note: str() }) } } }, responses: R(200, "Updated", "Location"), notFound: true, conflict: "Name taken in that station", roles: INVM });
+  op("delete", "/inventory/locations/{id}", INV, "Delete a location", { params: [pathParam("id", "Location id"), qp("force", "true: delete although it still holds stock", { type: "boolean" })], responses: R(204, "Deleted"), notFound: true, conflict: "It still holds stock", roles: INVM });
+  op("get", "/inventory/barcodes", INV, "List barcodes", { params: [qp("item", "Ingredient id"), ...paging], responses: R(200, "A page of barcodes", "BarcodePage"), roles: INVR });
+  op("post", "/inventory/barcodes", INV, "Link a barcode to an ingredient, or make a new one", {
+    description: "item + code links a scanned code. Leave out code (or give generate: true) to make an in-store EAN-13 starting with 2, which you can print. create: an ingredient object (as in POST /ingredients) creates the ingredient first; it needs prices access.",
+    body: { required: true, content: { "application/json": { schema: obj({ item: str("Ingredient id"), code: str("3 to 40 letters, digits, dots, dashes"), generate: { type: "boolean" }, label: str(), unit: str("Counting unit for a new inventory entry", { enum: U }), create: ref("IngredientInput") }, null, { item: "gin" }) } } },
+    responses: { ...R(201, "Linked", "Barcode"), ...R(200, "Already linked", "Barcode") }, notFound: true, conflict: "The code belongs to another ingredient", roles: INVW });
+  op("delete", "/inventory/barcodes/{code}", INV, "Remove a barcode", { params: [pathParam("code", "Barcode")], responses: R(204, "Removed"), notFound: true, roles: INVM });
+  op("post", "/inventory/scan", INV, "Scan a barcode", {
+    description: "A known code changes stock at the location: mode add (default), remove or set, with quantity (default 1). An unknown code changes nothing and is looked up in the enabled barcode services, so the caller can link it or create the ingredient.",
+    body: { required: true, content: { "application/json": { schema: obj({ code: str(), location: str("Location id; needed for known codes"), mode: str("add, remove or set", { enum: ["add", "remove", "set"] }), quantity: nm("0 or more") }, ["code"], { code: "5000112637922", location: "l_3f4677" }) } } },
+    responses: R(200, "Result", "ScanResult"), notFound: true, roles: INVW });
+  op("get", "/inventory/lookup/{code}", INV, "Look a barcode up in the barcode services", { params: [pathParam("code", "Barcode")], responses: R(200, "Result", "ScanResult"), roles: INVW });
+  op("get", "/inventory/providers", INV, "Barcode services and their settings", { description: "Admins see all settings (keys masked). Others only see which services are on.", responses: R(200, "Services", "BarcodeServiceList"), roles: INVR });
+  op("put", "/inventory/providers", INV, "Change barcode services", {
+    description: "The order is the lookup order. Services you leave out keep their settings. Open Food Facts needs no key; UPCitemdb works without one with a small daily limit; Go-UPC and Barcode Lookup need keys; custom reads any JSON API. Keys can also come from the environment (UPCITEMDB_KEY, GOUPC_KEY, BARCODELOOKUP_KEY). Addresses on private networks are refused unless the server sets BARCODE_ALLOW_PRIVATE=true.",
+    body: { required: true, content: { "application/json": { schema: obj({ providers: list(ref("BarcodeService")) }, ["providers"]) } } }, responses: R(200, "Saved", "BarcodeServiceList"), roles: "admin" });
+  op("post", "/inventory/make", INV, "Make a recipe and update the stock", {
+    description: "Subtract what a batch uses from the stock of one station: servings (how many you make) or factor, scaled against the recipe's servings. Group lines use the group's default ingredient; amounts are converted to the stock unit. Stock is taken from the station's locations in name order and never goes below 0; shortages are reported per line. dryRun: true only previews. The response has a logId for undo.",
+    body: { required: true, content: { "application/json": { schema: obj({ recipe: str("Recipe id"), station: str("Station id"), servings: nm(), factor: nm(), dryRun: { type: "boolean" } }, ["recipe", "station"], { recipe: "r1a2b3c4d5e6", station: "s_kitchen", servings: 8 }) } } },
+    responses: R(200, "What was (or would be) used", "MakeResult"), notFound: true, roles: INVW });
+  op("post", "/inventory/log/{id}/undo", INV, "Undo a made recipe", { params: [pathParam("id", "logId from /inventory/make")], responses: R(200, "Undone", "InventorySummary"), notFound: true, conflict: "Already undone", roles: INVW });
+  op("get", "/inventory/log", INV, "Recent stock changes", { params: paging, responses: R(200, "A page of log entries", "InventoryLogPage"), roles: INVR });
+  op("get", "/inventory/low", INV, "Shopping list: what is below its minimum", { params: [stationQ], responses: R(200, "Low ingredients, grouped by station and vendor", "LowStock"), roles: INVR });
+
   return {
     openapi: "3.0.3",
     info: {
@@ -189,7 +277,7 @@ module.exports.buildSpec = function buildSpec({ U }) {
     },
     servers: [{ url: "/api/v1" }],
     security: [{ bearer: [] }],
-    tags: ["Account", "Ingredients", "Groups", "Vendors", "Recipes", "Menu items", "Costing", "Data", "Pictures"].map((name) => ({ name })),
+    tags: ["Account", "Ingredients", "Groups", "Vendors", "Recipes", "Menu items", "Costing", "Inventory", "Data", "Pictures"].map((name) => ({ name })),
     paths: P,
     components: { securitySchemes: { bearer: { type: "http", scheme: "bearer", description: "Personal API token created on the Account tab" } }, schemas: S },
   };
