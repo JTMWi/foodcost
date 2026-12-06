@@ -111,6 +111,24 @@ Group the same or similar ingredients (two brands of flour, tinned and fresh tom
 - Cooks never see prices or vendors: they can pick the group by name, and the server prices their lines from the default.
 - A group name can't also be an ingredient name. Deleting a group keeps its ingredients; deleting the default ingredient makes another member the default.
 
+## REST API
+
+Everything the app does with ingredients, groups, vendors, recipes, menu items and costs is available as a JSON API at `/api/v1`, for scripts, spreadsheets and other apps. Open `/api-docs` in the app for the interactive documentation (with "Try it" buttons) or fetch `/api/v1/openapi.json` for the OpenAPI 3 description, for example to generate a client.
+
+1. Sign in, open the **Account** tab and create a token under **API access**. Choose *Read only* or *Read and write* and an expiry. The token is shown once; revoke it there at any time.
+2. Send it as `Authorization: Bearer fc_...`.
+
+```
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/ingredients?q=tomato
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"items":[{"ingredient":"Tomato","quantity":800,"unit":"g"}],"servings":4}' http://localhost:8080/api/v1/cost
+```
+
+- A token acts as the user who made it, with that user's role (a cook never sees prices, costs or vendors) and never more than its own scope. It stops working when it is revoked or expires, or when the user is deactivated or deleted. Tokens are stored hashed. Only `/api/v1` accepts tokens; user management and settings stay in the app.
+- Resources: ingredients (with bulk upsert), groups (default ingredient, "use in recipes and menus"), vendors, recipes (steps, photos, `/cost` with scaling), menu items (`/cost` with food cost %, margin and suggested price, plus default VAT and target), a stateless `/cost` calculator, `/export` of everything, and picture upload and download.
+- Lists are paged (`limit` up to 200, `offset`) and filterable. Errors are `{"error": "..."}` with a fitting HTTP status. Renaming an ingredient or group also renames it in recipes and menu items unless you pass `updateReferences=false`.
+- `python3 ci/api.py <url> <admin> <password>` runs the API test suite against a fresh instance.
+
 ## Notes
 
 - There is one shared data set, and each save replaces a whole item (a recipe, the price list, the

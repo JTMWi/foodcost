@@ -13,6 +13,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const createApi = require("./api");
 const { promisify } = require("util");
 const scrypt = promisify(crypto.scrypt);
 
@@ -78,7 +79,8 @@ async function openDb() {
     "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL, pass TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL, last_login BIGINT, email TEXT);" +
     "CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at BIGINT NOT NULL);" +
     "CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);" +
-    `CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL, data ${kind === "postgres" ? "BYTEA" : "BLOB"} NOT NULL, user_id TEXT, created_at BIGINT NOT NULL);`
+    `CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL, data ${kind === "postgres" ? "BYTEA" : "BLOB"} NOT NULL, user_id TEXT, created_at BIGINT NOT NULL);` +
+    "CREATE TABLE IF NOT EXISTS api_tokens (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, prefix TEXT NOT NULL, scope TEXT NOT NULL, created_at BIGINT NOT NULL, last_used BIGINT, expires_at BIGINT);"
   );
   try { await a.exec("ALTER TABLE users ADD COLUMN email TEXT"); } catch { /* column already exists */ }
   await a.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email)");
@@ -221,6 +223,7 @@ const miss = (k) => { const now = Date.now(); let e = attempts.get(k); if (!e ||
 async function main() {
   const { a, close, kind } = await openDb();
   const DUMMY = await hashPw("not-a-real-password");
+  const api = createApi({ a, fail, send, readJson, readRaw, CAN, sniffImage, IMAGE_MAX, IMG_ID_RE, ID_RE, SEC });
   if (ENV_ROLE_RAW && !ROLES.includes(ENV_ROLE_RAW)) throw new Error("OPEN_ACCESS_ROLE must be one of: " + ROLES.join(", "));
   const ENV_ROLE = ENV_ROLE_RAW || "manager";
 
@@ -281,6 +284,17 @@ async function main() {
     if (Number(row.expires_at) - now < SESSION_MS - 300000) await a.run("UPDATE sessions SET expires_at = ? WHERE token = ?", [now + SESSION_MS, row.token]);
     return { user: pubUser(row), token: row.token };
   }
+  /* personal API tokens: "Authorization: Bearer fc_...", only for /api/v1 */
+  async function tokenAuth(req) {
+    const m = /^Bearer\s+(fc_[A-Za-z0-9_-]{20,100})$/.exec(String(req.headers.authorization || "").trim());
+    if (!m) return null;
+    const row = await a.get("SELECT t.id AS tid, t.name AS tname, t.scope AS tscope, t.expires_at AS texp, t.last_used AS tlast, u.* FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.hash = ?", [sha(m[1])]);
+    const now = Date.now();
+    if (!row || !Number(row.active) || (row.texp != null && Number(row.texp) < now)) return null;
+    if (row.tlast == null || now - Number(row.tlast) > 60000) await a.run("UPDATE api_tokens SET last_used = ? WHERE id = ?", [now, row.tid]);
+    return { user: pubUser(row), token: null, api: { scope: row.tscope, name: row.tname } };
+  }
+  const tokenOut = (t) => ({ id: t.id, name: t.name, scope: t.scope, prefix: t.prefix, created_at: Number(t.created_at), last_used: t.last_used == null ? null : Number(t.last_used), expires_at: t.expires_at == null ? null : Number(t.expires_at), ...(t.username ? { owner: t.username } : {}) });
   const cookie = (token, maxAge) => `sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${COOKIE_SECURE ? "; Secure" : ""}`;
 
   async function handleApi(req, res, p, s, cfg) {
@@ -300,6 +314,41 @@ async function main() {
       await a.run("UPDATE users SET pass = ? WHERE id = ?", [await hashPw(b.next), me.id]);
       await dropSessions(me.id, s.token);
       return send(res, 204, null);
+    }
+
+    if (p === "/api/tokens" || p.startsWith("/api/tokens/")) {
+      if (me.open) throw fail(400, "Sign in with your own account to manage API tokens.");
+      if (p === "/api/tokens" && M === "GET") {
+        const all = me.role === "admin" && new URL(req.url, "http://localhost").searchParams.get("all") === "1";
+        const rows = all
+          ? await a.all("SELECT t.*, u.username AS username FROM api_tokens t JOIN users u ON u.id = t.user_id ORDER BY t.created_at DESC")
+          : await a.all("SELECT * FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC", [me.id]);
+        return send(res, 200, rows.map(tokenOut));
+      }
+      if (p === "/api/tokens" && M === "POST") {
+        const b = await readJson(req);
+        const name = String(b.name == null ? "" : b.name).trim();
+        if (!name || name.length > 60) throw fail(400, "Give the token a name of 1 to 60 characters.");
+        if (b.scope !== "read" && b.scope !== "write") throw fail(400, "scope must be read or write.");
+        let exp = null;
+        if (b.expiresInDays != null && b.expiresInDays !== "") {
+          const d = Number(b.expiresInDays);
+          if (!Number.isInteger(d) || d < 1 || d > 3650) throw fail(400, "expiresInDays must be a whole number from 1 to 3650, or empty for no expiry.");
+          exp = Date.now() + d * 86400000;
+        }
+        if (Number((await a.get("SELECT COUNT(*) AS n FROM api_tokens WHERE user_id = ?", [me.id])).n) >= 25) throw fail(400, "You already have 25 tokens. Revoke one you no longer use.");
+        const token = "fc_" + crypto.randomBytes(24).toString("base64url"), id = "t" + crypto.randomBytes(8).toString("hex");
+        await a.run("INSERT INTO api_tokens (id, user_id, name, hash, prefix, scope, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [id, me.id, name, sha(token), token.slice(0, 8), b.scope, Date.now(), exp]);
+        return send(res, 201, { ...tokenOut({ id, name, scope: b.scope, prefix: token.slice(0, 8), created_at: Date.now(), last_used: null, expires_at: exp }), token });
+      }
+      const tm = /^\/api\/tokens\/(t[a-f0-9]{16})$/.exec(p);
+      if (tm && M === "DELETE") {
+        const row = await a.get("SELECT * FROM api_tokens WHERE id = ?", [tm[1]]);
+        if (!row || (row.user_id !== me.id && me.role !== "admin")) throw fail(404, "Token not found.");
+        await a.run("DELETE FROM api_tokens WHERE id = ?", [tm[1]]);
+        return send(res, 204, null);
+      }
+      throw fail(404, "not found");
     }
 
     if (p === "/api/images" && M === "POST") {
@@ -433,6 +482,7 @@ async function main() {
         if (self) throw fail(400, "You can't delete yourself.");
         if (t.role === "admin" && (await activeAdmins(t.id)) < 1) throw fail(400, "There must be at least one active admin.");
         await dropSessions(t.id);
+        await a.run("DELETE FROM api_tokens WHERE user_id = ?", [t.id]);
         await a.run("DELETE FROM users WHERE id = ?", [t.id]);
         return send(res, 204, null);
       }
@@ -447,7 +497,13 @@ async function main() {
       if (p === "/healthz") { await a.get("SELECT 1 AS ok"); return send(res, 200, { ok: true, db: kind }); }
 
       // Browsers send this header only from our own pages; with SameSite=Strict cookies it blocks cross-site requests.
-      if (M !== "GET" && M !== "HEAD" && req.headers["x-requested-with"] !== "recipe-app") throw fail(403, "forbidden");
+      // Requests with an API token carry no cookie, so there is nothing for another site to ride on.
+      const bearer = /^Bearer\s/i.test(String(req.headers.authorization || "")) && p.startsWith("/api/v1/");
+      if (M !== "GET" && M !== "HEAD" && !bearer && req.headers["x-requested-with"] !== "recipe-app") throw fail(403, "forbidden");
+
+      // The API description and its documentation page are public (they contain no data).
+      if (M === "GET" && p === "/api/v1/openapi.json") return await api.handle(req, res, p, {});
+      if (M === "GET" && (p === "/api-docs" || p === "/api-docs/")) return serveFile(res, "api-docs.html");
 
       if ((M === "GET" || M === "HEAD") && PUBLIC_FILES.has(p)) return serveFile(res, p.slice(1));
 
@@ -466,12 +522,21 @@ async function main() {
         return send(res, 200, pubUser(u), { "Set-Cookie": cookie(token, Math.floor(SESSION_MS / 1000)) });
       }
 
+      if (bearer) {
+        const ip = clientIp(req);
+        if (blocked("tok|" + ip, 30)) throw fail(429, "Too many invalid tokens. Try again in a few minutes.");
+        const t = await tokenAuth(req);
+        if (!t) { miss("tok|" + ip); return send(res, 401, { error: "Invalid, expired or revoked API token." }, { "WWW-Authenticate": 'Bearer realm="foodcost"' }); }
+        if (t.api.scope === "read" && M !== "GET" && M !== "HEAD") throw fail(403, "This token is read-only.");
+        return await api.handle(req, res, p, { me: t.user, scope: t.api.scope, tokenName: t.api.name });
+      }
       const real = await sessionOf(req);
       if (p === "/login" || p === "/login.html") return real ? redirect(res, "/") : serveFile(res, "login.html");
       const cfg = await authCfg();
       // With sign-in off, visitors without a session act as a built-in "open access" user with the configured role.
       const s = real || (cfg.loginRequired ? null : { user: { id: "open", username: "", name: "Open access", email: "", role: cfg.openRole, active: true, open: true }, token: null });
       if (!s) return p.startsWith("/api/") ? send(res, 401, { error: "Not signed in." }) : redirect(res, "/login");
+      if (p.startsWith("/api/v1/")) return await api.handle(req, res, p, { me: s.user, scope: "write", tokenName: null });
       if (p.startsWith("/api/")) return await handleApi(req, res, p, s, cfg);
 
       if (M !== "GET" && M !== "HEAD") return send(res, 405, "Method not allowed");

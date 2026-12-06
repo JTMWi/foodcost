@@ -503,9 +503,41 @@ async function renderUS(){
   $("#us").innerHTML=`<h2 style="font-size:16px;margin-bottom:4px">${adm?"Users":"Account"}</h2>
 ${top}
 ${admin}
+${me.open?"":'<div id="tk"></div>'}
 <h2 style="font-size:16px;margin:18px 0 6px">Roles</h2>
 ${Object.keys(RLABEL).map(r=>`<div class="note" style="margin:2px 0"><b>${RLABEL[r]}</b>: ${esc(RDESC[r])}</div>`).join("")}`;
+  if(!me.open)renderTk();
 }
+/* ---------- API tokens (Account tab) ---------- */
+let tkNew=null;
+async function renderTk(){
+  const el=$("#tk");if(!el)return;
+  let ts=[];try{ts=await api("GET","/api/tokens")}catch(e){}
+  const dt=x=>x?esc(new Date(x).toLocaleDateString()):"never";
+  el.innerHTML=`<h2 style="font-size:16px;margin:18px 0 6px">API access</h2>
+<div class="note" style="margin:0 0 8px">Personal API tokens let scripts and other apps use foodcost with your role (${esc(RLABEL[me.role])}). Read the <a href="/api-docs" target="_blank" rel="noopener">API documentation</a>. Treat a token like a password: it is shown once, and you can revoke it here at any time.</div>
+${tkNew?`<div class="note" style="border:1px solid var(--ok);border-radius:10px;padding:10px;margin:0 0 10px"><b>New token “${esc(tkNew.name)}”</b>. Copy it now, it can’t be shown again.<div class="row" style="margin-top:6px"><input id="tkv" readonly value="${esc(tkNew.token)}" style="min-width:260px;flex:1" aria-label="New API token"><button id="tkcp">Copy</button><button id="tkok">Done</button></div></div>`:""}
+<div class="row" style="margin-top:0"><label>Name<input id="tkn" placeholder="For example: spreadsheet sync" maxlength="60"></label><label>Access<select id="tks"><option value="read">Read only</option><option value="write">Read and write</option></select></label><label>Expires<select id="tke"><option value="30">in 30 days</option><option value="90">in 90 days</option><option value="365" selected>in 1 year</option><option value="">never</option></select></label><button id="tka" class="pri">Create token</button></div>
+<div class="note" id="tkm"></div>
+${ts.length?`<div class="scroll"><table style="min-width:620px"><thead><tr><th>Name</th><th>Access</th><th>Token</th><th>Created</th><th>Last used</th><th>Expires</th><th></th></tr></thead><tbody>${ts.map(t=>`<tr><td>${esc(t.name)}</td><td>${t.scope==="write"?"Read and write":"Read only"}</td><td class="out"><code>${esc(t.prefix)}…</code></td><td>${dt(t.created_at)}</td><td>${dt(t.last_used)}</td><td>${t.expires_at&&t.expires_at<Date.now()?"expired":dt(t.expires_at)}</td><td><button class="del" data-tkdel="${esc(t.id)}" title="Revoke this token">×</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="note">No tokens yet.</div>`}`;
+}
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b||!b.closest("#tk"))return;
+  const msg=t=>{const m=$("#tkm");if(m){m.textContent=t;m.className="warn"}};
+  try{
+    if(b.id==="tka"){
+      const name=$("#tkn").value.trim();if(!name){msg("Give the token a name.");return}
+      tkNew=await api("POST","/api/tokens",{name,scope:$("#tks").value,expiresInDays:$("#tke").value||null});renderTk();
+    }else if(b.id==="tkok"){tkNew=null;renderTk()}
+    else if(b.id==="tkcp"){
+      const i=$("#tkv");i.select();
+      try{await navigator.clipboard.writeText(i.value);b.textContent="Copied"}catch(x){document.execCommand&&document.execCommand("copy");b.textContent="Copied"}
+    }else if(b.dataset.tkdel){
+      if(pArm!=="t"+b.dataset.tkdel){pArm="t"+b.dataset.tkdel;b.textContent="Sure?";return}
+      pArm=null;await api("DELETE","/api/tokens/"+b.dataset.tkdel);renderTk();
+    }
+  }catch(x){msg(x.message||"Something went wrong.")}
+});
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");
   if(b&&b.id==="rl"){if(pv)backToRecipe();else window.scrollTo({top:0,behavior:"smooth"})}
