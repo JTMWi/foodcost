@@ -77,6 +77,8 @@ not reachable except through your proxy, because the proxy is then the only prot
 | `DATABASE_SSL` | unset | `true` for TLS to PostgreSQL |
 | `UPCITEMDB_KEY`, `GOUPC_KEY`, `BARCODELOOKUP_KEY` | unset | API keys for barcode services (or enter them in the app, see Inventory) |
 | `OFF_BASE`, `UPCITEMDB_BASE`, `GOUPC_BASE`, `BARCODELOOKUP_BASE` | the services' own addresses | Replace a service's base address (a mirror, or a test server) |
+| `USDA_API_KEY` | `DEMO_KEY` | Key for USDA FoodData Central nutrition lookups (free, https://fdc.nal.usda.gov/api-key-signup). The shared DEMO_KEY allows about 30 searches an hour. An admin can also enter it in the app. |
+| `USDA_BASE` | USDA's address | Replace the USDA address (a mirror, or a test server) |
 | `BARCODE_ALLOW_PRIVATE` | `false` | `true` lets barcode services and the custom API use addresses on your own network |
 
 ## Import and export
@@ -114,6 +116,18 @@ Group the same or similar ingredients (two brands of flour, tinned and fresh tom
 - Cooks never see prices or vendors: they can pick the group by name, and the server prices their lines from the default.
 - A group name can't also be an ingredient name. Deleting a group keeps its ingredients; deleting the default ingredient makes another member the default.
 
+## Nutrition
+
+Every ingredient can carry nutrition values per 100 g: energy, fat (of which saturates), carbohydrate (of which sugars), fibre, protein and salt. Recipes and menu items add them up.
+
+- **Price list → 🥗** on an ingredient opens the editor. **Look it up** searches **USDA FoodData Central** and **Open Food Facts** (a European, open, collaborative database; mostly packaged products) and shows the values per 100 g; **Use** fills the form, you check the numbers and **Save**. You can also type them in from a package. The source is remembered with the values.
+- **Grams per ml** and **grams per piece** let recipe lines in cups, spoons, litres or "each" count (an egg is 50 g, a cup of flour is about 125 g). USDA's household portions fill them in when it lists them. Without them those lines are left out and listed.
+- A **recipe** shows nutrition per serving and for the whole recipe, scaled with "Scale to (servings)". A **menu item** shows nutrition per portion, including recipes used in it (per serving, times the servings used). Group lines use the group's default ingredient. Lines that can't be counted (no values, no density, no piece weight) are listed under the table, and a `*` marks a value that is too low because some counted ingredient lacks it.
+- Cooks and viewers see nutrition (no prices); only managers and admins edit it and search. Admins set a personal USDA key under **Database settings** in the editor (or `USDA_API_KEY`). Searches run from the server, never the browser.
+- REST API: `nutrition` on ingredients, `GET /recipes/{id}/nutrition`, `GET /menu-items/{id}/nutrition`, `GET /nutrition/search`. The values are estimates from database averages. They are not a legal nutrition label.
+- Nutrition isn't part of the Excel price import or export yet.
+- The databases can't be reached from this project's CI; `node ci/nutrition_test.js` checks the parsing and the maths against stand-in servers, and `python3 ci/nutrition.py <url> <admin> <password>` runs the API and browser tests on a fresh instance.
+
 ## Inventory
 
 The **Inventory** tab tracks what you have, where, and warns you when it runs low.
@@ -132,7 +146,7 @@ The **Inventory** tab tracks what you have, where, and warns you when it runs lo
 
 ## REST API
 
-Everything the app does with ingredients, groups, vendors, recipes, menu items, costs and the inventory is available as a JSON API at `/api/v1`, for scripts, spreadsheets and other apps. Open `/api-docs` in the app for the interactive documentation (with "Try it" buttons) or fetch `/api/v1/openapi.json` for the OpenAPI 3 description, for example to generate a client.
+Everything the app does with ingredients, groups, vendors, recipes, menu items, costs, nutrition and the inventory is available as a JSON API at `/api/v1`, for scripts, spreadsheets and other apps. Open `/api-docs` in the app for the interactive documentation (with "Try it" buttons) or fetch `/api/v1/openapi.json` for the OpenAPI 3 description, for example to generate a client.
 
 1. Sign in, open the **Account** tab and create a token under **API access**. Choose *Read only* or *Read and write* and an expiry. The token is shown once; revoke it there at any time.
 2. Send it as `Authorization: Bearer fc_...`.

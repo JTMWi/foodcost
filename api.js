@@ -7,6 +7,7 @@
  */
 const crypto = require("crypto");
 const { buildSpec } = require("./openapi");
+const NUT = require("./public/nutrition-calc.js");
 
 /* ---------- units and numbers (kept identical to public/index.html) ---------- */
 const U = {
@@ -107,7 +108,7 @@ module.exports = function createApi(env) {
 
   function ingOut(P, k, b, me) {
     const g = b.gp && P.groups[b.gp];
-    const o = { id: k, name: b.n, category: b.cat || "", group: g ? g.n : null, groupId: g ? b.gp : null, isDefault: !!g && g.def === k };
+    const o = { id: k, name: b.n, category: b.cat || "", group: g ? g.n : null, groupId: g ? b.gp : null, isDefault: !!g && g.def === k, nutrition: NUT.toApi(b.nu) };
     if (me.role === "cook") return o;
     const pp = ppu(b);
     return { ...o, price: num(b.price), packSize: num(b.pq), unit: b.pu, vendor: b.vendor || "", sku: b.sku || "", unitPrice: pp ? { value: r4(pp.v), per: pp.per } : null };
@@ -167,6 +168,11 @@ module.exports = function createApi(env) {
     if (g("vendor") || !partial) out.vendor = str(body.vendor, "vendor", LIM.text);
     if (g("sku") || !partial) out.sku = str(body.sku, "sku", LIM.sku);
     if (!partial) delete out.gp;
+    if (has(body, "nutrition")) {
+      const r = NUT.fromApi(body.nutrition);
+      if (r.error) throw fail(400, r.error);
+      if (r.nu) out.nu = r.nu; else delete out.nu;
+    }
     const nk = key(out.n);
     if (!nk) throw fail(400, "name is required.");
     if (nk !== existingKey && (P.book[nk] || P.gidx[nk])) throw fail(409, P.book[nk] ? `An ingredient named "${out.n}" already exists.` : `"${out.n}" is already a group name.`);
@@ -694,6 +700,9 @@ module.exports = function createApi(env) {
     res.end(data);
     return { handled: true };
   });
+
+  /* nutrition */
+  require("./nutrition")({ route, fail, readJson, need, key, num, getDoc, putDoc, loadPrices, loadMenu, fixGroups, eff, U, idParam });
 
   /* inventory */
   require("./inventory")({ route, fail, readJson, need, key, num, r4, str, idParam, has, isNumeric, getDoc, putDoc, loadPrices, loadVendors, fixGroups, eff,

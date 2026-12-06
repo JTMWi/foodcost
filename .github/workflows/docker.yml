@@ -52,6 +52,9 @@ jobs:
       - name: Barcode services (stand-in servers, address guard)
         run: node ci/barcode_test.js
 
+      - name: Nutrition lookups and maths (stand-in servers)
+        run: node ci/nutrition_test.js
+
       - name: Restart container, check data persisted
         run: |
           docker compose restart app
@@ -229,6 +232,20 @@ jobs:
 
       - name: Inventory, stations, barcodes, scanning, labels and making recipes
         run: python3 ci/inventory.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
+      - name: Start again with an empty database (nutrition test)
+        run: |
+          docker compose down -v
+          docker compose up -d
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:8080/healthz; then echo; exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Nutrition values, recipe and menu totals
+        run: python3 ci/nutrition.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
 
       - name: Logs
         if: always()

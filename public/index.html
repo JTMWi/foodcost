@@ -83,6 +83,11 @@ tr.islow{background:color-mix(in srgb,var(--bad) 8%,transparent)}tr.issel{outlin
 #iprint{display:none}
 @media print{body.pr-on .wrap{display:none!important}body.pr-on #iprint{display:block;color:#000;background:#fff}body.pr-on{background:#fff}}
 @media(max-width:640px){.itab td.wide{grid-column:1/-1}.qstp input{width:96px}}
+.nbtn{min-width:40px}.nbtn.has{border-color:var(--ok)}
+.nup{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--bg)}.nup h3{font-size:15px;margin:0 0 6px}
+.nugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.nres{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font:14px system-ui,sans-serif}.nres .m{flex:1 1 220px;min-width:0}.nres small{display:block;color:var(--mute);font-size:12px}
+.ntab{width:auto;min-width:0;font:14px system-ui,sans-serif;margin-top:6px}.ntab th,.ntab td{padding:3px 14px 3px 0;text-align:left}.ntab td.n{text-align:right;font-variant-numeric:tabular-nums}.ntab tr.sub td:first-child{padding-left:14px;color:var(--mute)}
 .gc{display:flex;gap:4px;align-items:center}.gc input{min-width:0}
 .star{min-width:36px;padding:4px 6px;font-size:16px;line-height:1;color:var(--mute);background:transparent}.star.on{color:#d49a00}
 .gm{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:8px 0;border-top:1px solid var(--line)}.gm>input{flex:1 1 160px;min-width:0}
@@ -409,6 +414,7 @@ function renderEd(){
 <div class="tot cost"><div><b id="t1">–</b><span>Total cost (scaled)</span></div><div><b id="t2">–</b><span>Cost per serving</span></div></div>
 <div class="warn cost" id="wn"></div>
 <div class="note cost">Enter what you paid for a pack, such as 2.40 per 500 g. Costs are worked out from the amount you use. Prices are remembered by ingredient name and filled in automatically in every recipe; change one and it updates everywhere.</div>
+<div id="nu"></div>
 <div id="mk"></div>
 <h3 class="sec">Photos</h3>
 <div class="photos" id="ph"></div>
@@ -436,6 +442,7 @@ function calc(){
   $("#t2").textContent=tot&&t?money(tot/t):"–";
   $("#fx").textContent=f!==1?"× "+fmt(f):"";
   $("#wn").textContent=bad?bad+" ingredient"+(bad>1?"s use":" uses")+" a unit type (weight, volume or count) that differs from its purchase unit, so it’s left out of the total.":"";
+  if(window.renderNU)renderNU();
 }
 function setCur(r){showView(false);cur=r;target="";delArm=null;r.items.forEach(it=>{const b=eff(it.n);if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}});renderList();renderEd()}
 
@@ -681,6 +688,7 @@ function renderMB(){
 <div class="row"><button id="madd">+ Add component</button><button id="mdr" class="del">Delete menu item</button></div>
 <div class="tot"><div><b id="mt1">–</b><span>Cost per portion</span></div><div><b id="mt2">–</b><span>Food cost %</span></div><div><b id="mt3">–</b><span>Margin per portion</span></div><div><b id="mt4">–</b><span id="mt4l">Suggested price</span></div><div><b id="mt5">–</b><span>Suggested price incl. VAT</span></div></div>
 <div class="warn" id="mwn"></div>
+<div id="mnu"></div>
 <div class="note" id="msg"></div>
 <div class="note">For a recipe, the amount is the number of servings used. Recipe costs use current prices from the price list.</div>`;
   mcalc();
@@ -703,6 +711,7 @@ function mcalc(){
   $("#mt4l").textContent="Suggested price at "+(ok?fmt(te):"?")+"% food cost (excl. VAT)";
   $("#msg").textContent=!tp||!p?"":p<tp-0.005?"Your net price is "+money(tp-p)+" below the suggestion (food cost "+fmt(tot/p*100)+"% against a target of "+fmt(te)+"%).":"Your net price meets the target food cost.";
   $("#mwn").textContent=issues?"Some components have no usable price, so this cost may be incomplete.":"";
+  if(window.renderMNU)renderMNU();
 }
 document.addEventListener("input",e=>{
   const t=e.target,m=menu[mcur];if(!m||!t.closest("#mn"))return;
@@ -881,7 +890,7 @@ function doImport(){
     if(!(p>0)||!(q>0)||!u){skip.push(n+(!(p>0)?" (no price)":!(q>0)?" (no pack size)":" (unit skipped)"));return}
     const k=key(n);book[k]?upd++:add++;
     const o={n,price:String(p),pq:String(q),pu:u},g=x=>x===undefined?"":String(r[x]).trim(),ex=book[k]||{};
-    if(ex.gp)o.gp=ex.gp;
+    if(ex.gp)o.gp=ex.gp;if(ex.nu)o.nu=ex.nu;
     o.cat=g(c.g)||ex.cat||"";o.vendor=g(c.v)||ex.vendor||"";o.sku=g(c.s)||ex.sku||"";
     if(o.vendor)addVendor(o.vendor);book[k]=o;gl.push([k,g(c.gp),g(c.df)]);
   });
@@ -923,16 +932,18 @@ function gmHtml(){
 }
 function renderPB(){
   const es=pbList();
-  const rows=es.map(([k,b],i)=>grp(es,i)+`<tr><td><input data-pk="${esc(k)}" data-pf="n" value="${esc(b.n)}"></td><td><div class="pr"><input data-pk="${esc(k)}" data-pf="price" inputmode="decimal" value="${esc(b.price)}"> per <input data-pk="${esc(k)}" data-pf="pq" inputmode="decimal" value="${esc(b.pq)}" style="width:58px"><select data-pk="${esc(k)}" data-pf="pu">${opts(b.pu||"kg")}</select></div></td><td><input data-pk="${esc(k)}" data-pf="cat" value="${esc(b.cat)}"></td><td><input data-pk="${esc(k)}" data-pf="vendor" list="vk" value="${esc(b.vendor)}"></td><td><input data-pk="${esc(k)}" data-pf="sku" value="${esc(b.sku)}"></td><td><div class="gc"><input data-pk="${esc(k)}" data-pf="gp" list="gk" placeholder="No group" value="${esc(b.gp&&groups[b.gp]?groups[b.gp].n:"")}">${b.gp&&groups[b.gp]?`<button class="star${groups[b.gp].def===k?" on":""}" data-pdef="${esc(k)}" title="${groups[b.gp].def===k?"This item is used to cost the group":"Use this item to cost the group"}" aria-pressed="${groups[b.gp].def===k}">★</button>`:""}</div></td><td><button class="del" data-pdel="${esc(k)}" title="Delete">×</button></td></tr>`).join("");
+  const rows=es.map(([k,b],i)=>grp(es,i)+`<tr><td><input data-pk="${esc(k)}" data-pf="n" value="${esc(b.n)}"></td><td><div class="pr"><input data-pk="${esc(k)}" data-pf="price" inputmode="decimal" value="${esc(b.price)}"> per <input data-pk="${esc(k)}" data-pf="pq" inputmode="decimal" value="${esc(b.pq)}" style="width:58px"><select data-pk="${esc(k)}" data-pf="pu">${opts(b.pu||"kg")}</select></div></td><td><input data-pk="${esc(k)}" data-pf="cat" value="${esc(b.cat)}"></td><td><input data-pk="${esc(k)}" data-pf="vendor" list="vk" value="${esc(b.vendor)}"></td><td><input data-pk="${esc(k)}" data-pf="sku" value="${esc(b.sku)}"></td><td><div class="gc"><input data-pk="${esc(k)}" data-pf="gp" list="gk" placeholder="No group" value="${esc(b.gp&&groups[b.gp]?groups[b.gp].n:"")}">${b.gp&&groups[b.gp]?`<button class="star${groups[b.gp].def===k?" on":""}" data-pdef="${esc(k)}" title="${groups[b.gp].def===k?"This item is used to cost the group":"Use this item to cost the group"}" aria-pressed="${groups[b.gp].def===k}">★</button>`:""}</div></td><td><button data-nk="${esc(k)}" class="nbtn${b.nu?" has":""}" title="${b.nu?"Nutrition values are set. Edit them":"Add nutrition values"}" aria-label="Nutrition of ${esc(b.n)}">${b.nu?"✓ ":""}🥗</button></td><td><button class="del" data-pdel="${esc(k)}" title="Delete">×</button></td></tr>`).join("");
   $("#pb").innerHTML=`<h2 style="font-size:16px;margin-bottom:4px">Price list</h2>
 <div class="note" style="margin:0 0 10px">Prices are shared by every recipe. Changes show up when you open a recipe.</div>
 <div class="row"><label>Ingredient<input id="pn"></label><label>Price<input id="pp" class="sm" inputmode="decimal"></label><label>Pack size<input id="pq2" class="sm" inputmode="decimal"></label><label>Unit<select id="pu2">${opts("kg")}</select></label><label>Category<input id="pc2"></label><label>Vendor<input id="pv2" list="vk"></label><label>SKU<input id="ps2" class="sm"></label><label>Group<input id="pg2" list="gk" placeholder="Optional"></label><button id="pa" class="pri">Add</button></div>
 <div class="row" style="margin-top:0"><button id="pi">Import from Excel or CSV…</button><input type="file" id="pf" accept=".xlsx,.xls,.csv" hidden></div>
 <div id="im"></div>
+<div id="np"></div>
 ${filterBar()}
 ${gmHtml()}
 <div class="warn" id="pe"></div>
-${es.length?`<div class="scroll"><table style="min-width:1040px"><thead><tr><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th>Group</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}`;
+${es.length?`<div class="scroll"><table style="min-width:1040px"><thead><tr><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th>Group</th><th>Nutrition</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}`;
+  if(window.renderNP)renderNP();
 }
 document.addEventListener("input",e=>{
   const t=e.target,k=t.dataset.pk,f=t.dataset.pf;
@@ -986,7 +997,7 @@ document.addEventListener("click",e=>{
     const n=$("#pn").value.trim(),k=key(n),p=$("#pp").value,q=$("#pq2").value;
     if(!k||!num(p)||!num(q)){$("#pe").textContent="Enter a name, a price and a pack size.";return}
     if(gidx[k]){$("#pe").textContent="“"+n+"” is already a group name.";return}
-    const v=$("#pv2").value.trim();if(v&&addVendor(v))saveVendors();book[k]={n,price:p,pq:q,pu:$("#pu2").value,cat:$("#pc2").value.trim(),vendor:v,sku:$("#ps2").value.trim()};if(!setGroup(k,$("#pg2").value)){delete book[k];$("#pe").textContent="That group name is also an ingredient name.";return}saveBook();renderPB();
+    const v=$("#pv2").value.trim();if(v&&addVendor(v))saveVendors();book[k]={n,price:p,pq:q,pu:$("#pu2").value,cat:$("#pc2").value.trim(),vendor:v,sku:$("#ps2").value.trim(),...(book[k]&&book[k].nu?{nu:book[k].nu}:{})};if(!setGroup(k,$("#pg2").value)){delete book[k];$("#pe").textContent="That group name is also an ingredient name.";return}saveBook();renderPB();
     return;
   }
   if(b.dataset.pdef){
@@ -1450,5 +1461,7 @@ recipes=[blank()];setCur(recipes[0]);
 })();
 </script>
 <script src="/inventory-ui.js"></script>
+<script src="/nutrition-calc.js"></script>
+<script src="/nutrition-ui.js"></script>
 </body>
 </html>

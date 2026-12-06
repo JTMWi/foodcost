@@ -16,13 +16,31 @@ module.exports.buildSpec = function buildSpec({ U }) {
     unit: str("Unit of the pack size", { enum: U }), category: str("Category"), vendor: str("Vendor name"), sku: str("Vendor's article number"),
     group: nul(str("Name of the group it belongs to")), groupId: nul(str("Id of that group")), isDefault: { type: "boolean", description: "True when it is the item its group is costed with" },
     unitPrice: nul(obj({ value: nm("Price per kg, l or each"), per: str("kg, l or each") })),
+    nutrition: nul(ref("Nutrition")),
   }, null, { id: "tomato roma", name: "Tomato Roma", price: 2, packSize: 1, unit: "kg", category: "Vegetables", vendor: "Metro", sku: "TR-1", group: "Tomato", groupId: "g1a2b3c4d5e6", isDefault: true, unitPrice: { value: 2, per: "kg" } },
   "Cooks only receive id, name, category, group, groupId and isDefault. Prices, vendors and SKUs are hidden from them.");
   S.IngredientInput = obj({
     name: str("Required"), price: nm("Price of one pack, above 0"), packSize: nm("Above 0"), unit: str("One of the supported units", { enum: U }),
     category: str("Optional"), vendor: str("Optional. A new vendor is added to the vendor list."), sku: str("Optional"),
     group: nul(str("Group name. Created when new. null or \"\" removes the ingredient from its group.")), isDefault: { type: "boolean", description: "Make this the item its group is costed with" },
+    nutrition: nul(ref("Nutrition")),
   }, ["name", "price", "packSize", "unit"], { name: "Tomato Roma", price: 2, packSize: 1, unit: "kg", category: "Vegetables", vendor: "Metro", sku: "TR-1", group: "Tomato", isDefault: true });
+  S.Nutrition = obj({
+    per: str("Always 100 g"), energyKcal: nul(nm("kcal, 0 to 1000")), fat: nul(nm("g, 0 to 100")), saturates: nul(nm("g, not more than fat")), carbohydrate: nul(nm("g")), sugars: nul(nm("g, not more than carbohydrate")),
+    fibre: nul(nm("g")), protein: nul(nm("g")), salt: nul(nm("g")), gramsPerMl: nul(nm("Grams in 1 ml, above 0 and at most 25. Lets recipe lines in cups, spoons or litres count.")),
+    gramsPerPiece: nul(nm("Grams in one piece. Lets \"each\" lines count.")), source: nul(obj({ name: str(), database: str("usda, off or empty"), id: str() })),
+  }, null, { per: "100 g", energyKcal: 364, fat: 1, saturates: 0.2, carbohydrate: 76, sugars: 0.3, fibre: 2.7, protein: 10, salt: 0.01, gramsPerMl: 0.53, gramsPerPiece: null, source: { name: "Wheat flour", database: "usda", id: "790018" } },
+    "Values per 100 g of the ingredient. Send null (or leave nutrition out of a PUT/PATCH) to keep or clear it: null clears, omitting keeps.");
+  S.NutritionTotals = obj({
+    total: nul(obj({ energyKcal: nul(nm()), fat: nul(nm()), saturates: nul(nm()), carbohydrate: nul(nm()), sugars: nul(nm()), fibre: nul(nm()), protein: nul(nm()), salt: nul(nm()) })), perServing: nul(obj({ energyKcal: nul(nm()), fat: nul(nm()), saturates: nul(nm()), carbohydrate: nul(nm()), sugars: nul(nm()), fibre: nul(nm()), protein: nul(nm()), salt: nul(nm()) }), ),
+    complete: { type: "boolean", description: "True when every line had nutrition data" }, partial: list(str("Fields where some counted ingredient has no value, so the total is too low")),
+    lines: { type: "integer" }, linesWithData: { type: "integer" }, missing: list(obj({ ingredient: str(), reason: str("no nutrition data, needs grams per ml, needs grams per piece or unknown unit") })),
+    recipeId: str(), menuItemId: str(), name: str(), servings: nm(), targetServings: nm(), per: str("serving or portion"),
+  }, null, null, "Energy in kcal, everything else in grams. perServing is for one serving of a recipe, or one portion of a menu item.");
+  S.NutritionResult = obj({ source: str("usda or off", { enum: ["usda", "off"] }), id: str(), name: str(), brand: str(), type: str(), nutrition: obj({ kcal: nul(nm()), fat: nul(nm()), sat: nul(nm()), carb: nul(nm()), sugar: nul(nm()), fiber: nul(nm()), protein: nul(nm()), salt: nul(nm()) }), gml: nm(), note: str() });
+  S.NutritionSearch = obj({ data: list(ref("NutritionResult")), errors: list(obj({ source: str(), error: str() })) });
+  S.NutritionDetail = obj({ gml: nul(nm()), ge: nul(nm()), note: str() });
+  S.NutritionSettings = obj({ usda: obj({ enabled: { type: "boolean" }, key: str("Masked"), keySet: { type: "boolean" }, usingDemoKey: { type: "boolean" } }), off: obj({ enabled: { type: "boolean" } }), editable: { type: "boolean" } });
   S.Group = obj({ id: str("Group id"), name: str("Group name"), defaultIngredient: str("Ingredient id that group lines are costed with"), members: list(str("Ingredient id")) }, null,
     { id: "g1a2b3c4d5e6", name: "Tomato", defaultIngredient: "tomato roma", members: ["tomato cherry", "tomato roma"] },
     "A line that names the group (for example \"Tomato\") is costed with the default ingredient.");
@@ -259,6 +277,18 @@ module.exports.buildSpec = function buildSpec({ U }) {
   op("get", "/inventory/log", INV, "Recent stock changes", { params: paging, responses: R(200, "A page of log entries", "InventoryLogPage"), roles: INVR });
   op("get", "/inventory/low", INV, "Shopping list: what is below its minimum", { params: [stationQ], responses: R(200, "Low ingredients, grouped by station and vendor", "LowStock"), roles: INVR });
 
+  /* nutrition */
+  const NUTR = "Nutrition";
+  op("get", "/recipes/{id}/nutrition", NUTR, "Nutrition of a recipe", { description: "Worked out from the nutrition values of the ingredients (groups use their default ingredient). Lines in cups, spoons or litres need the ingredient's gramsPerMl, lines in \"each\" need gramsPerPiece; lines that can't be counted are listed under missing.",
+    params: [pathParam("id", "Recipe id"), qp("servings", "Scale to this many servings (default: the recipe's own)", { type: "number" })], responses: R(200, "Totals and per serving", "NutritionTotals"), notFound: true, roles: ALLR });
+  op("get", "/menu-items/{id}/nutrition", NUTR, "Nutrition of a menu item (one portion)", { params: [pathParam("id", "Menu item id")], responses: R(200, "Per portion", "NutritionTotals"), notFound: true, roles: NC });
+  op("get", "/nutrition/search", NUTR, "Search nutrition databases", {
+    description: "Searches USDA FoodData Central (generic foods; add branded=true for branded ones) and Open Food Facts, a European open database, and returns values per 100 g. A database that fails is listed under errors while the other's results still come back. USDA's shared DEMO_KEY allows about 30 searches an hour; an admin can set a personal key (or USDA_API_KEY on the server).",
+    params: [qp("q", "What to look for, 2 to 100 characters"), qp("source", "all (default), usda or off", { type: "string", enum: ["all", "usda", "off"] }), qp("branded", "true: include USDA branded foods", { type: "boolean" })], responses: R(200, "Matches", "NutritionSearch"), roles: MG });
+  op("get", "/nutrition/detail", NUTR, "Grams per ml and per piece of a USDA food", { description: "From the household portions USDA lists (a cup, a tablespoon, a medium one...).", params: [qp("source", "usda"), qp("id", "USDA food number (fdcId)")], responses: R(200, "Density and piece weight when known", "NutritionDetail"), roles: MG });
+  op("get", "/nutrition/settings", NUTR, "Nutrition lookup settings", { responses: R(200, "Settings (the key is masked)", "NutritionSettings"), roles: MG });
+  op("put", "/nutrition/settings", NUTR, "Change nutrition lookup settings", { body: { required: true, content: { "application/json": { schema: obj({ usda: obj({ enabled: { type: "boolean" }, key: str("Personal USDA key; send the masked value to keep the old one") }), off: obj({ enabled: { type: "boolean" } }) }) } } }, responses: R(200, "Saved", "NutritionSettings"), roles: "admin" });
+
   return {
     openapi: "3.0.3",
     info: {
@@ -277,7 +307,7 @@ module.exports.buildSpec = function buildSpec({ U }) {
     },
     servers: [{ url: "/api/v1" }],
     security: [{ bearer: [] }],
-    tags: ["Account", "Ingredients", "Groups", "Vendors", "Recipes", "Menu items", "Costing", "Inventory", "Data", "Pictures"].map((name) => ({ name })),
+    tags: ["Account", "Ingredients", "Groups", "Vendors", "Recipes", "Menu items", "Costing", "Nutrition", "Inventory", "Data", "Pictures"].map((name) => ({ name })),
     paths: P,
     components: { securitySchemes: { bearer: { type: "http", scheme: "bearer", description: "Personal API token created on the Account tab" } }, schemas: S },
   };
