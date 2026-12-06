@@ -65,3 +65,65 @@ jobs:
       - name: Logs
         if: always()
         run: docker compose logs app
+
+  build-and-test-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ADMIN_USER: john
+      ADMIN_PASSWORD: ci-test-password-1
+      # Same compose commands as the SQLite job, with the PostgreSQL add-on layered on top.
+      COMPOSE_FILE: docker-compose.yml:docker-compose.postgres.yml
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write a throwaway .env for compose
+        run: |
+          {
+            echo "ADMIN_USER=$ADMIN_USER"
+            echo "ADMIN_PASSWORD=$ADMIN_PASSWORD"
+            echo "ADMIN_NAME=John"
+            echo "ADMIN_EMAIL=ci@example.com"
+            echo "COOKIE_SECURE=false"
+            echo "TRUST_PROXY=false"
+          } > .env
+
+      - name: Build and start the app with PostgreSQL
+        run: docker compose up -d --build
+
+      - name: Wait for healthy
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:8080/healthz; then echo; exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Smoke tests (accounts, roles, CSRF, static files)
+        run: python3 ci/smoke.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
+      - name: Data is really in PostgreSQL
+        run: |
+          docker compose exec -T db psql -U foodcost -d foodcost -tAc "select id from docs order by id"
+          test "$(docker compose exec -T db psql -U foodcost -d foodcost -tAc "select count(*) from docs where id in ('r1','_prices')" | tr -d '[:space:]')" = "2"
+          test "$(docker compose exec -T db psql -U foodcost -d foodcost -tAc "select count(*) from users" | tr -d '[:space:]')" = "4"
+          # The SQLite file must not have been used.
+          ! docker compose exec -T app test -e /data/app.db
+
+      - name: Restart app, check data persisted
+        run: |
+          docker compose restart app
+          for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz >/dev/null && break; sleep 2; done
+          python3 ci/smoke.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD" persist
+
+      - name: Recreate both containers (same volumes), check data persisted
+        run: |
+          docker compose down
+          docker compose up -d
+          for i in $(seq 1 40); do curl -fsS http://localhost:8080/healthz >/dev/null && break; sleep 2; done
+          python3 ci/smoke.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD" persist
+
+      - name: Logs
+        if: always()
+        run: docker compose logs
