@@ -1,0 +1,449 @@
+"use strict";
+/*
+ * foodcost server: serves the app, user accounts and a small key/value API.
+ * Storage: SQLite file by default; PostgreSQL when DATABASE_URL=postgres://...
+ *
+ * Roles (enforced here, not just in the browser):
+ *   admin    everything, plus user management
+ *   manager  view/edit recipes, prices, vendors, menu items
+ *   cook     view/edit recipes (no delete); prices, costs, vendors and menu are hidden
+ *   viewer   read-only access to everything, including costs
+ */
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { promisify } = require("util");
+const scrypt = promisify(crypto.scrypt);
+
+const PORT = Number(process.env.PORT) || 3000;
+const DATABASE_URL = process.env.DATABASE_URL || "";
+const SQLITE_PATH = process.env.SQLITE_PATH || "/data/app.db";
+const COOKIE_SECURE = process.env.COOKIE_SECURE === "true";
+const TRUST_PROXY = process.env.TRUST_PROXY === "true";
+const SESSION_MS = (Number(process.env.SESSION_HOURS) || 12) * 3600 * 1000;
+const MAX_BODY = 5 * 1024 * 1024;
+// Files the browser must be able to fetch without a session (web app manifest and icons, no data).
+const PUBLIC_FILES = new Set(["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"]);
+const PUBLIC = path.join(__dirname, "public");
+const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
+const USER_RE = /^[a-z0-9._-]{3,40}$/;
+const ROLES = ["admin", "manager", "cook", "viewer"];
+const MIN_PW = 8, MAX_PW = 200;
+// DISABLE_LOGIN=true turns sign-in off for everyone (and locks the setting in the web UI).
+// OPEN_ACCESS_ROLE is the role everyone who opens the app then gets.
+const ENV_OPEN = process.env.DISABLE_LOGIN === "true";
+const ENV_ROLE_RAW = (process.env.OPEN_ACCESS_ROLE || "").trim().toLowerCase();
+
+/* ---------- database (one small SQL layer shared by SQLite and PostgreSQL) ---------- */
+async function openDb() {
+  let a, close, kind;
+  if (DATABASE_URL) {
+    if (!/^postgres(ql)?:\/\//i.test(DATABASE_URL)) throw new Error("DATABASE_URL must start with postgres:// (leave it unset to use SQLite)");
+    const { Pool } = require("pg");
+    const pool = new Pool({
+      connectionString: DATABASE_URL,
+      ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: false } : undefined,
+    });
+    const conv = (s) => { let i = 0; return s.replace(/\?/g, () => "$" + ++i); };
+    a = {
+      all: async (s, p = []) => (await pool.query(conv(s), p)).rows,
+      get: async (s, p = []) => (await pool.query(conv(s), p)).rows[0] || null,
+      run: async (s, p = []) => { await pool.query(conv(s), p); },
+      exec: async (s) => { await pool.query(s); },
+    };
+    close = () => pool.end();
+    kind = "postgres";
+  } else {
+    const { DatabaseSync } = require("node:sqlite");
+    fs.mkdirSync(path.dirname(SQLITE_PATH), { recursive: true });
+    const db = new DatabaseSync(SQLITE_PATH);
+    db.exec("PRAGMA journal_mode = WAL;");
+    a = {
+      all: async (s, p = []) => db.prepare(s).all(...p),
+      get: async (s, p = []) => db.prepare(s).get(...p) || null,
+      run: async (s, p = []) => { db.prepare(s).run(...p); },
+      exec: async (s) => { db.exec(s); },
+    };
+    close = () => db.close();
+    kind = "sqlite";
+  }
+  await a.exec(
+    "CREATE TABLE IF NOT EXISTS docs (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at BIGINT NOT NULL);" +
+    "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL, pass TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL, last_login BIGINT, email TEXT);" +
+    "CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at BIGINT NOT NULL);" +
+    "CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);"
+  );
+  try { await a.exec("ALTER TABLE users ADD COLUMN email TEXT"); } catch { /* column already exists */ }
+  await a.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email)");
+  return { a, close, kind };
+}
+
+/* ---------- passwords and sessions ---------- */
+async function hashPw(pw) {
+  const salt = crypto.randomBytes(16);
+  const h = await scrypt(pw, salt, 64);
+  return "s1$" + salt.toString("base64") + "$" + h.toString("base64");
+}
+async function checkPw(pw, stored) {
+  const [v, s, h] = String(stored).split("$");
+  if (v !== "s1" || !s || !h) return false;
+  const want = Buffer.from(h, "base64");
+  const got = await scrypt(pw, Buffer.from(s, "base64"), want.length);
+  return crypto.timingSafeEqual(got, want);
+}
+const sha = (t) => crypto.createHash("sha256").update(t).digest("hex");
+const pubUser = (u) => ({
+  id: u.id, username: u.username, name: u.name, email: u.email || "", role: u.role,
+  active: !!Number(u.active), created_at: Number(u.created_at),
+  last_login: u.last_login == null ? null : Number(u.last_login),
+});
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const cleanEmail = (e) => String(e == null ? "" : e).trim().toLowerCase();
+const validPw = (p) => typeof p === "string" && p.length >= MIN_PW && p.length <= MAX_PW;
+
+/* ---------- who may touch which document ---------- */
+const ALL = ["admin", "manager", "cook", "viewer"];
+const MGR = ["admin", "manager"];
+const kindOf = (id) => id === "_prices" ? "prices" : id === "_vendors" ? "vendors" : id === "_menu" ? "menu" : id.startsWith("_") ? null : "recipe";
+const CAN = {
+  read:   { recipe: ALL, prices: ALL, vendors: ["admin", "manager", "viewer"], menu: ["admin", "manager", "viewer"] },
+  write:  { recipe: ["admin", "manager", "cook"], prices: MGR, vendors: MGR, menu: MGR },
+  remove: { recipe: MGR, prices: MGR, vendors: MGR, menu: MGR },
+};
+// Cooks never receive prices: the price list is reduced to ingredient names, recipe lines lose their prices.
+function forCook(kind, data) {
+  if (kind === "prices") {
+    const book = {};
+    for (const [k, b] of Object.entries((data && data.book) || {})) book[k] = { n: b.n, price: "", pq: "", pu: "kg" };
+    return { book, updated: data.updated };
+  }
+  if (kind === "recipe") {
+    return { ...data, items: (Array.isArray(data.items) ? data.items : []).map((it) => ({ ...it, price: "", pq: "", pu: "kg" })) };
+  }
+  return data;
+}
+// A cook's saved recipe gets its prices from the server's price list, never from the browser.
+async function cookRecipe(a, data) {
+  if (!Array.isArray(data.items)) throw Object.assign(new Error("recipe needs an items list"), { status: 400 });
+  const row = await a.get("SELECT data FROM docs WHERE id = ?", ["_prices"]);
+  const book = row ? (JSON.parse(row.data).book || {}) : {};
+  data.items = data.items.map((it) => {
+    const o = it && typeof it === "object" ? it : {};
+    const b = book[String(o.n || "").trim().toLowerCase()];
+    return { ...o, price: b ? b.price : "", pq: b ? b.pq : "", pu: b ? b.pu : "kg" };
+  });
+  return data;
+}
+
+/* ---------- http helpers ---------- */
+const SEC = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy":
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+};
+function send(res, status, body, headers = {}) {
+  const isJson = body !== null && typeof body === "object";
+  res.writeHead(status, { "Content-Type": isJson ? "application/json" : "text/plain; charset=utf-8", "Cache-Control": "no-store", ...SEC, ...headers });
+  res.end(body == null ? "" : isJson ? JSON.stringify(body) : body);
+}
+const redirect = (res, to) => { res.writeHead(302, { Location: to, ...SEC }); res.end(); };
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0;
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > MAX_BODY) { reject(Object.assign(new Error("too large"), { status: 413 })); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on("end", () => {
+      try {
+        const v = JSON.parse(Buffer.concat(chunks).toString("utf8") || "null");
+        if (v === null || typeof v !== "object" || Array.isArray(v)) throw new Error("not an object");
+        resolve(v);
+      } catch { reject(Object.assign(new Error("invalid JSON object"), { status: 400 })); }
+    });
+    req.on("error", reject);
+  });
+}
+function serveFile(res, rel) {
+  const file = path.normalize(path.join(PUBLIC, rel));
+  if (!file.startsWith(PUBLIC + path.sep)) return send(res, 404, "Not found");
+  fs.readFile(file, (err, buf) => {
+    if (err) return send(res, 404, "Not found");
+    const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" }[path.extname(file)] || "application/octet-stream";
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") ? "no-cache" : "public, max-age=86400", ...SEC });
+    res.end(buf);
+  });
+}
+const fail = (status, msg) => Object.assign(new Error(msg), { status });
+const clientIp = (req) => (TRUST_PROXY && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()) || req.socket.remoteAddress || "?";
+
+/* login throttling (in memory): per IP+username and per IP, 10-minute window */
+const attempts = new Map();
+const blocked = (k, limit) => { const e = attempts.get(k); return !!e && e.reset > Date.now() && e.n >= limit; };
+const miss = (k) => { const now = Date.now(); let e = attempts.get(k); if (!e || e.reset < now) e = { n: 0, reset: now + 600000 }; e.n++; attempts.set(k, e); };
+
+async function main() {
+  const { a, close, kind } = await openDb();
+  const DUMMY = await hashPw("not-a-real-password");
+  if (ENV_ROLE_RAW && !ROLES.includes(ENV_ROLE_RAW)) throw new Error("OPEN_ACCESS_ROLE must be one of: " + ROLES.join(", "));
+  const ENV_ROLE = ENV_ROLE_RAW || "manager";
+
+  /* sign-in setting: forced by the environment, otherwise stored in the database (default: sign-in required) */
+  async function authCfg() {
+    if (ENV_OPEN) return { loginRequired: false, openRole: ENV_ROLE, locked: true };
+    const s = Object.fromEntries((await a.all("SELECT k, v FROM settings")).map((r) => [r.k, r.v]));
+    return { loginRequired: s.login_required !== "false", openRole: ROLES.includes(s.open_role) ? s.open_role : "manager", locked: false };
+  }
+  const putSetting = (k, v) => a.run("INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", [k, v]);
+
+  const getUser = (id) => a.get("SELECT * FROM users WHERE id = ?", [id]);
+  const activeAdmins = async (exceptId) =>
+    Number((await a.get("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1" + (exceptId ? " AND id <> ?" : ""), exceptId ? [exceptId] : [])).n);
+  const dropSessions = (userId, exceptToken) =>
+    exceptToken ? a.run("DELETE FROM sessions WHERE user_id = ? AND token <> ?", [userId, exceptToken]) : a.run("DELETE FROM sessions WHERE user_id = ?", [userId]);
+  const newUser = async ({ username, name, email, role, password }) => {
+    const id = "u" + crypto.randomBytes(8).toString("hex");
+    await a.run("INSERT INTO users (id, username, name, email, role, pass, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+      [id, username, name, email || null, role, await hashPw(password), Date.now()]);
+    return id;
+  };
+
+  /* command line: docker compose exec app node server.js reset-password <username> */
+  if (process.argv[2] === "reset-password") {
+    const un = String(process.argv[3] || "").toLowerCase();
+    const u = await a.get("SELECT * FROM users WHERE username = ?", [un]);
+    if (!u) { console.error("No such user: " + un); await close(); process.exit(1); }
+    const pw = crypto.randomBytes(9).toString("base64url");
+    await a.run("UPDATE users SET pass = ?, active = 1 WHERE id = ?", [await hashPw(pw), u.id]);
+    await dropSessions(u.id);
+    console.log(`New password for ${un}: ${pw}`);
+    await close(); process.exit(0);
+  }
+
+  /* first start: create an admin */
+  if (Number((await a.get("SELECT COUNT(*) AS n FROM users")).n) === 0) {
+    const username = (process.env.ADMIN_USER || "admin").trim().toLowerCase();
+    let pw = process.env.ADMIN_PASSWORD || "";
+    const generated = !pw;
+    if (generated) pw = crypto.randomBytes(9).toString("base64url");
+    if (!USER_RE.test(username)) throw new Error("ADMIN_USER must be 3-40 characters: a-z, 0-9, . _ -");
+    if (!validPw(pw)) throw new Error(`ADMIN_PASSWORD must be ${MIN_PW}-${MAX_PW} characters`);
+    const email = cleanEmail(process.env.ADMIN_EMAIL);
+    if (email && !EMAIL_RE.test(email)) throw new Error("ADMIN_EMAIL is not a valid email address");
+    await newUser({ username, name: (process.env.ADMIN_NAME || "").trim() || "Administrator", email, role: "admin", password: pw });
+    console.log(`Created first admin "${username}"` + (generated ? ` with password: ${pw}  (change it on the Account tab)` : " with the password from ADMIN_PASSWORD"));
+  }
+
+  if (ENV_OPEN) console.log(`WARNING: sign-in is turned off (DISABLE_LOGIN=true). Everyone who can reach this app is treated as "${ENV_ROLE}". Make sure access is controlled elsewhere.`);
+
+  async function sessionOf(req) {
+    const m = /(?:^|;\s*)sid=([A-Za-z0-9_-]{20,100})/.exec(req.headers.cookie || "");
+    if (!m) return null;
+    const row = await a.get("SELECT s.token AS token, s.expires_at AS expires_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?", [sha(m[1])]);
+    const now = Date.now();
+    if (!row || Number(row.expires_at) < now || !Number(row.active)) return null;
+    if (Number(row.expires_at) - now < SESSION_MS - 300000) await a.run("UPDATE sessions SET expires_at = ? WHERE token = ?", [now + SESSION_MS, row.token]);
+    return { user: pubUser(row), token: row.token };
+  }
+  const cookie = (token, maxAge) => `sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${COOKIE_SECURE ? "; Secure" : ""}`;
+
+  async function handleApi(req, res, p, s, cfg) {
+    const me = s.user, M = req.method;
+    if (p === "/api/me" && M === "GET") return send(res, 200, { ...me, open: !!me.open, openAccess: !cfg.loginRequired });
+    if (p === "/api/logout" && M === "POST") {
+      if (!s.token) return send(res, 204, null);
+      await a.run("DELETE FROM sessions WHERE token = ?", [s.token]);
+      return send(res, 204, null, { "Set-Cookie": cookie("", 0) });
+    }
+    if (p === "/api/me/password" && M === "POST") {
+      if (me.open) throw fail(400, "Sign in with your own account to change a password.");
+      const b = await readJson(req);
+      const row = await getUser(me.id);
+      if (!(await checkPw(String(b.current || "").slice(0, MAX_PW), row.pass))) throw fail(400, "Your current password is wrong.");
+      if (!validPw(b.next)) throw fail(400, `The new password must be ${MIN_PW}-${MAX_PW} characters.`);
+      await a.run("UPDATE users SET pass = ? WHERE id = ?", [await hashPw(b.next), me.id]);
+      await dropSessions(me.id, s.token);
+      return send(res, 204, null);
+    }
+
+    if (p === "/api/docs" && M === "GET") {
+      const out = [];
+      for (const r of await a.all("SELECT id, data FROM docs ORDER BY id")) {
+        const k = kindOf(r.id);
+        if (!k || !CAN.read[k].includes(me.role)) continue;
+        let data = JSON.parse(r.data);
+        if (me.role === "cook") data = forCook(k, data);
+        out.push({ id: r.id, data });
+      }
+      return send(res, 200, out);
+    }
+    let m = /^\/api\/docs\/([^/]+)$/.exec(p);
+    if (m) {
+      const id = decodeURIComponent(m[1]);
+      if (!ID_RE.test(id)) throw fail(400, "invalid id");
+      const k = kindOf(id);
+      if (!k) throw fail(403, "reserved id");
+      if (M === "PUT") {
+        if (!CAN.write[k].includes(me.role)) throw fail(403, "Your role can't change this.");
+        let data = await readJson(req);
+        if (me.role === "cook" && k === "recipe") data = await cookRecipe(a, data);
+        await a.run(
+          "INSERT INTO docs (id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+          [id, JSON.stringify(data), Date.now()]);
+        return send(res, 204, null);
+      }
+      if (M === "DELETE") {
+        if (!CAN.remove[k].includes(me.role)) throw fail(403, "Your role can't delete this.");
+        await a.run("DELETE FROM docs WHERE id = ?", [id]);
+        return send(res, 204, null);
+      }
+      throw fail(405, "method not allowed");
+    }
+
+    if (p === "/api/settings") {
+      if (me.role !== "admin") throw fail(403, "Only admins can change settings.");
+      if (M === "GET") return send(res, 200, { loginRequired: cfg.loginRequired, openRole: cfg.openRole, locked: cfg.locked });
+      if (M === "PUT") {
+        if (cfg.locked) throw fail(409, "Sign-in is turned off by the DISABLE_LOGIN environment variable, so it can't be changed here.");
+        const b = await readJson(req);
+        if (typeof b.loginRequired !== "boolean" || !ROLES.includes(b.openRole)) throw fail(400, "Invalid settings.");
+        await putSetting("login_required", b.loginRequired ? "true" : "false");
+        await putSetting("open_role", b.openRole);
+        return send(res, 204, null);
+      }
+      throw fail(405, "method not allowed");
+    }
+
+    /* ----- user management (admin only) ----- */
+    if (p === "/api/users" || p.startsWith("/api/users/")) {
+      if (me.role !== "admin") throw fail(403, "Only admins can manage users.");
+      if (p === "/api/users" && M === "GET")
+        return send(res, 200, (await a.all("SELECT * FROM users ORDER BY username")).map(pubUser));
+      if (p === "/api/users" && M === "POST") {
+        const b = await readJson(req);
+        const username = String(b.username || "").trim().toLowerCase();
+        const name = String(b.name || "").trim().slice(0, 80) || username;
+        if (!USER_RE.test(username)) throw fail(400, "Username: 3-40 characters, a-z, 0-9, . _ -");
+        if (!ROLES.includes(b.role)) throw fail(400, "Choose a role.");
+        const email = cleanEmail(b.email);
+        if (email && (!EMAIL_RE.test(email) || email.length > 120)) throw fail(400, "That email address isn't valid.");
+        if (email && (await a.get("SELECT id FROM users WHERE email = ?", [email]))) throw fail(409, "That email address is already used.");
+        if (!validPw(b.password)) throw fail(400, `The password must be ${MIN_PW}-${MAX_PW} characters.`);
+        if (await a.get("SELECT id FROM users WHERE username = ?", [username])) throw fail(409, "That username is taken.");
+        await newUser({ username, name, email, role: b.role, password: b.password });
+        return send(res, 204, null);
+      }
+      m = /^\/api\/users\/([A-Za-z0-9]+)$/.exec(p);
+      if (!m) throw fail(404, "not found");
+      const t = await getUser(m[1]);
+      if (!t) throw fail(404, "No such user.");
+      const self = t.id === me.id;
+      if (M === "PATCH") {
+        const b = await readJson(req);
+        const sets = [], vals = []; let drop = false;
+        if (b.name !== undefined) {
+          const n = String(b.name).trim().slice(0, 80);
+          if (!n) throw fail(400, "Name can't be empty.");
+          sets.push("name = ?"); vals.push(n);
+        }
+        if (b.email !== undefined) {
+          const e = cleanEmail(b.email);
+          if (e && (!EMAIL_RE.test(e) || e.length > 120)) throw fail(400, "That email address isn't valid.");
+          if (e && (await a.get("SELECT id FROM users WHERE email = ? AND id <> ?", [e, t.id]))) throw fail(409, "That email address is already used.");
+          sets.push("email = ?"); vals.push(e || null);
+        }
+        if (b.role !== undefined && b.role !== t.role) {
+          if (!ROLES.includes(b.role)) throw fail(400, "Unknown role.");
+          if (self) throw fail(400, "You can't change your own role.");
+          if (t.role === "admin" && (await activeAdmins(t.id)) < 1) throw fail(400, "There must be at least one active admin.");
+          sets.push("role = ?"); vals.push(b.role);
+        }
+        if (b.active !== undefined && !!b.active !== !!Number(t.active)) {
+          if (!b.active) {
+            if (self) throw fail(400, "You can't deactivate yourself.");
+            if (t.role === "admin" && (await activeAdmins(t.id)) < 1) throw fail(400, "There must be at least one active admin.");
+            drop = true;
+          }
+          sets.push("active = ?"); vals.push(b.active ? 1 : 0);
+        }
+        if (b.password !== undefined) {
+          if (!validPw(b.password)) throw fail(400, `The password must be ${MIN_PW}-${MAX_PW} characters.`);
+          sets.push("pass = ?"); vals.push(await hashPw(b.password));
+          drop = !self || drop;
+        }
+        if (sets.length) await a.run(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`, [...vals, t.id]);
+        if (drop) await dropSessions(t.id);
+        return send(res, 204, null);
+      }
+      if (M === "DELETE") {
+        if (self) throw fail(400, "You can't delete yourself.");
+        if (t.role === "admin" && (await activeAdmins(t.id)) < 1) throw fail(400, "There must be at least one active admin.");
+        await dropSessions(t.id);
+        await a.run("DELETE FROM users WHERE id = ?", [t.id]);
+        return send(res, 204, null);
+      }
+    }
+    throw fail(404, "not found");
+  }
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const p = new URL(req.url, "http://localhost").pathname;
+      const M = req.method;
+      if (p === "/healthz") { await a.get("SELECT 1 AS ok"); return send(res, 200, { ok: true, db: kind }); }
+
+      // Browsers send this header only from our own pages; with SameSite=Strict cookies it blocks cross-site requests.
+      if (M !== "GET" && M !== "HEAD" && req.headers["x-requested-with"] !== "recipe-app") throw fail(403, "forbidden");
+
+      if ((M === "GET" || M === "HEAD") && PUBLIC_FILES.has(p)) return serveFile(res, p.slice(1));
+
+      if (p === "/api/login" && M === "POST") {
+        const b = await readJson(req);
+        const un = String(b.username || "").trim().toLowerCase().slice(0, 120);
+        const ip = clientIp(req), k1 = ip + "|" + un, k2 = ip;
+        if (blocked(k1, 5) || blocked(k2, 30)) throw fail(429, "Too many attempts. Try again in a few minutes.");
+        const u = await a.get("SELECT * FROM users WHERE username = ? OR email = ?", [un, un]);
+        const ok = await checkPw(String(b.password || "").slice(0, MAX_PW), u ? u.pass : DUMMY);
+        if (!u || !ok || !Number(u.active)) { miss(k1); miss(k2); throw fail(401, "Wrong username or password."); }
+        attempts.delete(k1);
+        await a.run("UPDATE users SET last_login = ? WHERE id = ?", [Date.now(), u.id]);
+        const token = crypto.randomBytes(32).toString("base64url");
+        await a.run("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)", [sha(token), u.id, Date.now() + SESSION_MS]);
+        return send(res, 200, pubUser(u), { "Set-Cookie": cookie(token, Math.floor(SESSION_MS / 1000)) });
+      }
+
+      const real = await sessionOf(req);
+      if (p === "/login" || p === "/login.html") return real ? redirect(res, "/") : serveFile(res, "login.html");
+      const cfg = await authCfg();
+      // With sign-in off, visitors without a session act as a built-in "open access" user with the configured role.
+      const s = real || (cfg.loginRequired ? null : { user: { id: "open", username: "", name: "Open access", email: "", role: cfg.openRole, active: true, open: true }, token: null });
+      if (!s) return p.startsWith("/api/") ? send(res, 401, { error: "Not signed in." }) : redirect(res, "/login");
+      if (p.startsWith("/api/")) return await handleApi(req, res, p, s, cfg);
+
+      if (M !== "GET" && M !== "HEAD") return send(res, 405, "Method not allowed");
+      if (p === "/" || p === "/index.html") return serveFile(res, "index.html");
+      if (p.startsWith("/vendor/")) return serveFile(res, p.slice(1));
+      return send(res, 404, "Not found");
+    } catch (e) {
+      const status = e.status || 500;
+      if (status === 500) console.error(e);
+      send(res, status, { error: status === 500 ? "Server error." : e.message });
+    }
+  });
+  const sweep = setInterval(() => {
+    const now = Date.now();
+    for (const [k, e] of attempts) if (e.reset < now) attempts.delete(k);
+    a.run("DELETE FROM sessions WHERE expires_at < ?", [now]).catch(() => {});
+  }, 3600000);
+  sweep.unref();
+  server.listen(PORT, () => console.log(`foodcost on :${PORT} (${kind}${kind === "sqlite" ? ", " + SQLITE_PATH : ""})`));
+  const stop = () => server.close(async () => { try { await close(); } finally { process.exit(0); } });
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+}
+
+main().catch((e) => { console.error("Startup failed:", e.message); process.exit(1); });

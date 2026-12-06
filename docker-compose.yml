@@ -1,0 +1,30 @@
+# foodcost: one container, SQLite file stored in the "data" volume.
+#   docker compose up -d --build        then open http://localhost:8080
+name: foodcost
+services:
+  app:
+    build: .
+    image: foodcost
+    ports:
+      - "8080:3000"
+    environment:
+      SQLITE_PATH: /data/app.db
+      # First start only: the admin account that gets created (values come from the .env file).
+      # Leave ADMIN_PASSWORD empty to get a random one printed in `docker compose logs app`.
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      # Set to "true" when the app is served over HTTPS (recommended outside your own network):
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Set to "true" if a reverse proxy sits in front (so login throttling sees real client IPs):
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      # Turn sign-in off for everyone (see README), and the role they get:
+      DISABLE_LOGIN: ${DISABLE_LOGIN:-false}
+      OPEN_ACCESS_ROLE: ${OPEN_ACCESS_ROLE:-manager}
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+volumes:
+  data:

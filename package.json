@@ -1,0 +1,10 @@
+{
+  "name": "foodcost",
+  "version": "1.0.0",
+  "private": true,
+  "description": "foodcost: recipe and menu costing app with a SQLite (default) or PostgreSQL backend",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "pg": "8.13.1" }
+}

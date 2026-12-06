@@ -1,0 +1,67 @@
+name: docker build and test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ADMIN_USER: john
+      ADMIN_PASSWORD: ci-test-password-1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write a throwaway .env for compose
+        run: |
+          {
+            echo "ADMIN_USER=$ADMIN_USER"
+            echo "ADMIN_PASSWORD=$ADMIN_PASSWORD"
+            echo "ADMIN_NAME=John"
+            echo "ADMIN_EMAIL=ci@example.com"
+            echo "COOKIE_SECURE=false"
+            echo "TRUST_PROXY=false"
+          } > .env
+
+      - name: Build and start (docker compose)
+        run: docker compose up -d --build
+
+      - name: Wait for healthy
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:8080/healthz; then echo; exit 0; fi
+            sleep 2
+          done
+          docker compose logs app
+          exit 1
+
+      - name: Container runs as non-root and reports healthy
+        run: |
+          test "$(docker compose exec -T app id -u)" != "0"
+          for i in $(seq 1 20); do
+            s=$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q app)")
+            echo "health: $s"; [ "$s" = healthy ] && exit 0; sleep 3
+          done
+          exit 1
+
+      - name: Smoke tests (accounts, roles, CSRF, static files)
+        run: python3 ci/smoke.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
+      - name: Restart container, check data persisted
+        run: |
+          docker compose restart app
+          for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz >/dev/null && break; sleep 2; done
+          python3 ci/smoke.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD" persist
+
+      - name: Recreate container (new container, same volume), check data persisted
+        run: |
+          docker compose down
+          docker compose up -d
+          for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz >/dev/null && break; sleep 2; done
+          python3 ci/smoke.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD" persist
+
+      - name: Logs
+        if: always()
+        run: docker compose logs app

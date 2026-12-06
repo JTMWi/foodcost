@@ -1,1 +1,88 @@
-# foodcost
+# foodcost (Docker)
+
+Recipes, price list, vendors and menu items with costing, scaling, unit conversion,
+VAT and target food cost. One container serves the app and stores data in SQLite.
+
+## Run
+
+    docker compose up -d --build
+    # open http://localhost:8080
+
+Data is kept in the `foodcost_data` Docker volume (`/data/app.db`). Back it up while the app is stopped
+(`docker compose stop`, copy the file, `docker compose start`); copying a running SQLite database can miss recent changes.
+
+## External database (PostgreSQL)
+
+Set `DATABASE_URL` and the app uses it instead of SQLite. It creates one table (`docs`)
+on first start.
+
+    docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
+
+Or point at an existing server: `DATABASE_URL=postgres://user:pass@host:5432/dbname`
+(add `DATABASE_SSL=true` if the server requires TLS). Change the passwords in
+`docker-compose.postgres.yml` before real use.
+
+## Accounts and roles
+
+Everyone signs in with a username and password. On the first start an admin account is
+created from the `.env` file (`ADMIN_USER`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `ADMIN_EMAIL`). If the
+password is empty a random one is printed once in the logs (`docker compose logs app`). The `.env` file is only
+read while there are no users; keep it private, and don't commit it. You can sign in with the username or the email. Sign in, then add people on
+the **Users** tab (admins) and change your own password on the same tab.
+
+| Role | Can do |
+|---|---|
+| Admin | Everything, plus add, edit, deactivate and delete users and reset their passwords |
+| Manager | View and edit recipes, price list, vendors and menu items, including costs |
+| Cook | View, create and edit recipes. Cannot delete recipes. Never receives prices, costs, vendors or menu items |
+| Viewer | Read-only access to everything, including costs |
+
+Roles are enforced by the server, not just hidden in the page: a cook's browser is never sent
+prices, and a cook's saved recipes get their prices from the server's price list.
+
+Safety rules: you can't change your own role, deactivate or delete yourself, or remove the last
+active admin. Deactivating a user, deleting one or setting a new password signs them out
+everywhere. Passwords are stored as scrypt hashes, sessions expire after 12 hours of inactivity,
+and repeated failed sign-ins are slowed down.
+
+Locked out? Reset any account from the command line:
+
+    docker compose exec app node server.js reset-password <username>
+
+## Turning sign-in off (for example behind Pangolin)
+
+If access is controlled elsewhere, sign-in can be switched off in two ways:
+
+- **Web UI:** Users tab → Settings → untick *Require sign-in*, pick the role everyone gets, save (admins only).
+- **Environment:** `DISABLE_LOGIN=true` in `.env` (and `OPEN_ACCESS_ROLE=`). This overrides the web setting and locks it.
+
+While sign-in is off, anyone who can reach the app is treated as the chosen role (default Manager:
+edit everything, no user management). Accounts still exist: open `/login` (or press **Sign in**) to
+use your own account, for example as admin to manage users and settings. Make sure the app's port is
+not reachable except through your proxy, because the proxy is then the only protection.
+
+## Settings (environment variables)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ADMIN_USER`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `ADMIN_EMAIL` | `admin`, random | First admin account (only used while there are no users) |
+| `COOKIE_SECURE` | `false` (`true` in `.env`) | `true` when served over HTTPS |
+| `DISABLE_LOGIN` | `false` | `true` turns sign-in off for everyone (see above) |
+| `OPEN_ACCESS_ROLE` | `manager` | Role everyone gets while sign-in is off |
+| `TRUST_PROXY` | `false` | `true` behind a reverse proxy |
+| `SESSION_HOURS` | `12` | Session length |
+| `PORT` | `3000` | Port inside the container |
+| `SQLITE_PATH` | `/data/app.db` | SQLite file |
+| `DATABASE_URL` | unset | `postgres://...` switches to PostgreSQL |
+| `DATABASE_SSL` | unset | `true` for TLS to PostgreSQL |
+
+## Notes
+
+- There is one shared data set, and each save replaces a whole item (a recipe, the price list, the
+  vendor list or the menu). If two people edit the same thing at the same time, the later save wins,
+  and changes made by others appear after a page reload.
+- Use HTTPS (for example a reverse proxy) if the app is reachable beyond your own network, and set `COOKIE_SECURE=true`.
+- Excel/CSV import loads its library from cdnjs. To bundle it for offline use:
+  `docker build --build-arg VENDOR_XLSX=true -t foodcost .`
+- Other databases: `server.js` talks to storage through four functions (`list`, `put`, `del`, `ping`),
+  so adding MySQL or similar is a small change in `openStore()`.
