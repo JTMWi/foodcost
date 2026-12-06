@@ -121,8 +121,10 @@ const CAN = {
 function forCook(kind, data) {
   if (kind === "prices") {
     const book = {};
-    for (const [k, b] of Object.entries((data && data.book) || {})) book[k] = { n: b.n, price: "", pq: "", pu: "kg" };
-    return { book, updated: data.updated };
+    for (const [k, b] of Object.entries((data && data.book) || {})) book[k] = { n: b.n, price: "", pq: "", pu: "kg", gp: b.gp };
+    const groups = {};
+    for (const [id, g] of Object.entries((data && data.groups) || {})) groups[id] = { n: g.n, def: g.def };
+    return { book, groups, updated: data.updated };
   }
   if (kind === "recipe") {
     return { ...data, items: (Array.isArray(data.items) ? data.items : []).map((it) => ({ ...it, price: "", pq: "", pu: "kg" })) };
@@ -133,10 +135,15 @@ function forCook(kind, data) {
 async function cookRecipe(a, data) {
   if (!Array.isArray(data.items)) throw Object.assign(new Error("recipe needs an items list"), { status: 400 });
   const row = await a.get("SELECT data FROM docs WHERE id = ?", ["_prices"]);
-  const book = row ? (JSON.parse(row.data).book || {}) : {};
+  const doc = row ? JSON.parse(row.data) : {};
+  const book = doc.book || {};
+  // A line that names a group is priced from the group's default ingredient.
+  const byGroup = {};
+  for (const g of Object.values(doc.groups || {})) if (g && g.n) byGroup[String(g.n).trim().toLowerCase()] = g.def;
   data.items = data.items.map((it) => {
     const o = it && typeof it === "object" ? it : {};
-    const b = book[String(o.n || "").trim().toLowerCase()];
+    const nk = String(o.n || "").trim().toLowerCase();
+    const b = book[nk] || (byGroup[nk] ? book[byGroup[nk]] : undefined);
     return { ...o, price: b ? b.price : "", pq: b ? b.pq : "", pu: b ? b.pu : "kg" };
   });
   return data;

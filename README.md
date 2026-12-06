@@ -102,6 +102,15 @@ Each recipe has a **Photos** gallery (up to 12; the first is the main photo, the
 - Optional environment variables: `IMAGE_MAX_MB` (largest accepted upload, default 6), `IMAGE_GRACE_MS` (how long unused pictures are kept, default 86400000).
 - Printing a recipe page (Ctrl/Cmd+P) leaves out the buttons and menus, so it works as a printable recipe card.
 
+## Ingredient groups
+
+Group the same or similar ingredients (two brands of flour, tinned and fresh tomatoes) by typing the same **Group** name on them in the Price list, or in the Group and Default columns of the ingredients file. The ★ on a row (or **Costed with** under Groups) chooses the default: the item recipes are costed with.
+
+- A recipe or menu line that names the group (for example "Tomato") is costed with the default, so changing the default re-prices every such line. A line that names one specific ingredient keeps that ingredient. **Use in recipes and menus** switches the lines that name a member over to the group.
+- Tap or click the ingredient field of a recipe or menu line and a list shows every ingredient in its group with vendor and price per kg, l or each. Green (and "cheaper x%") is cheaper than what the line is costed with now, red (and "dearer x%") is dearer. Choosing one fills the line; choosing the group row makes it follow the default again. Start typing and the normal suggestions take over.
+- Cooks never see prices or vendors: they can pick the group by name, and the server prices their lines from the default.
+- A group name can't also be an ingredient name. Deleting a group keeps its ingredients; deleting the default ingredient makes another member the default.
+
 ## Notes
 
 - There is one shared data set, and each save replaces a whole item (a recipe, the price list, the

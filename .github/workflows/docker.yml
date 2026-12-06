@@ -185,6 +185,20 @@ jobs:
       - name: Click through every field, button and setting
         run: python3 ci/ui_full.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD" prices.xlsx
 
+      - name: Start again with an empty database
+        run: |
+          docker compose down -v
+          docker compose up -d
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:8080/healthz; then echo; exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Ingredient groups, default costing and the price dropdown
+        run: python3 ci/groups.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
       - name: Logs
         if: always()
         run: docker compose logs

@@ -53,6 +53,19 @@ td.out{font:14px system-ui,sans-serif;white-space:nowrap;padding:3px 8px}
 .conv{margin-top:14px}
 .del{color:var(--bad)}
 .badge{font:12px system-ui,sans-serif;color:var(--mute)}
+#dd{position:fixed;z-index:60;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:auto;overscroll-behavior:contain;padding:4px;-webkit-overflow-scrolling:touch}
+.ddh{font:12px system-ui,sans-serif;color:var(--mute);padding:6px 10px 4px}
+.ddi{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px;border-radius:8px;cursor:pointer;min-height:46px;border-left:3px solid transparent}
+.ddi:hover{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.ddi.on{border-left-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.ddm{display:flex;flex-direction:column;min-width:0}.ddm b{font-weight:600;overflow-wrap:anywhere}.ddm small{color:var(--mute);font-size:12px}
+.ddt{font:600 11px system-ui,sans-serif;color:var(--mute);margin-left:6px;text-transform:uppercase;letter-spacing:.03em}
+.ddp{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.ddp small{display:block;font-size:12px;font-weight:600}
+.ddp.cheap{color:var(--ok)}.ddp.dear{color:var(--bad)}
+.gc{display:flex;gap:4px;align-items:center}.gc input{min-width:0}
+.star{min-width:36px;padding:4px 6px;font-size:16px;line-height:1;color:var(--mute);background:transparent}.star.on{color:#d49a00}
+.gm{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:8px 0;border-top:1px solid var(--line)}.gm>input{flex:1 1 160px;min-width:0}
+details#gm{margin:0 0 10px}details#gm summary{cursor:pointer;font:600 14px system-ui,sans-serif;padding:6px 0}
 [hidden]{display:none!important}
 body.r-cook .cost,body.r-cook #dr{display:none!important}
 body.r-viewer .imp{display:none!important}
@@ -220,7 +233,7 @@ td.lbl{display:none}
   </main>
 </div>
 </div>
-<datalist id="ik"></datalist><datalist id="vk"></datalist>
+<datalist id="ik"></datalist><datalist id="gk"></datalist><datalist id="vk"></datalist>
 <script>
 /* Standalone build: replaces the Claude runtime's `user` and `db` capabilities with the
    REST API served by server.js (SQLite by default, PostgreSQL optional). */
@@ -260,9 +273,9 @@ const money=n=>($("#cur").value||"")+n.toFixed(2);
 const uid=()=>"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const blank=()=>({id:uid(),name:"",servings:"4",items:[{n:"",q:"",u:"g",price:"",pq:"",pu:"kg"}],photos:[],steps:[],updated:0});
 
-let recipes=[],cur=null,target="",coll=null,timer=null,delArm=null,fresh=true,book={},bt=null;
+let recipes=[],cur=null,target="",coll=null,timer=null,delArm=null,fresh=true,book={},groups={},gidx={},bt=null;
 const key=s=>String(s||"").trim().toLowerCase();
-function renderDl(){$("#ik").innerHTML=Object.values(book).map(b=>`<option value="${esc(b.n)}">`).join("");$("#vk").innerHTML=Object.values(vendors).map(v=>`<option value="${esc(v.n)}">`).join("")}
+function renderDl(){$("#ik").innerHTML=Object.values(book).map(b=>`<option value="${esc(b.n)}">`).join("")+Object.values(groups).map(g=>`<option value="${esc(g.n)}">`).join("");$("#gk").innerHTML=Object.values(groups).map(g=>`<option value="${esc(g.n)}">`).join("");$("#vk").innerHTML=Object.values(vendors).map(v=>`<option value="${esc(v.n)}">`).join("")}
 
 /* settings: per-viewer convenience */
 try{const s=JSON.parse(localStorage.getItem("rc:set")||"{}");if(s.sys)$("#sys").value=s.sys;if(s.cur!=null)$("#cur").value=s.cur}catch(e){}
@@ -291,6 +304,31 @@ function cost(it,f){
   if(U[it.u][0]!==U[it.pu][0])return "x";
   return (q*U[it.u][1])/(pq*U[it.pu][1])*p;
 }
+/* ---------- ingredient groups ---------- */
+function fixGroups(){
+  Object.values(book).forEach(b=>{if(b.gp&&!groups[b.gp])delete b.gp});
+  for(const id of Object.keys(groups)){
+    const g=groups[id],mem=Object.entries(book).filter(([k,b])=>b.gp===id);
+    if(!g||!String(g.n||"").trim()||!mem.length){mem.forEach(([k,b])=>{delete b.gp});delete groups[id];continue}
+    if(!g.def||!book[g.def]||book[g.def].gp!==id)g.def=mem.sort((a,b)=>String(a[1].n).localeCompare(String(b[1].n)))[0][0];
+  }
+  gidx={};for(const [id,g] of Object.entries(groups))gidx[key(g.n)]=id;
+}
+const defOf=id=>{const g=groups[id];return g&&book[g.def]?book[g.def]:null};
+function eff(name){const k=key(name);if(book[k])return book[k];const id=gidx[k];return id?defOf(id):null}
+function effK(name){const k=key(name);if(book[k])return k;const id=gidx[k];return id&&groups[id]&&book[groups[id].def]?groups[id].def:k}
+const isGrp=name=>{const k=key(name);return !!k&&!book[k]&&!!gidx[k]};
+function grpOf(name){const k=key(name),b=book[k];if(b&&b.gp&&groups[b.gp])return b.gp;return !b&&gidx[k]?gidx[k]:null}
+function setGroup(k,name){
+  const b=book[k];if(!b)return true;
+  const n=String(name||"").trim(),nk=key(n);
+  if(!nk){delete b.gp;return true}
+  if(book[nk])return false;
+  let id=gidx[nk];
+  if(!id){id=uid();groups[id]={n,def:k};gidx[nk]=id}
+  b.gp=id;return true;
+}
+function ppu(b){const p=num(b.price),q=num(b.pq),u=U[b.pu];if(!p||!q||!u)return null;const t=u[0];return{v:p/(q*u[1])*(t==="c"?1:1000),t,l:t==="w"?"kg":t==="v"?"l":"each"}}
 const factor=()=>{const b=num(cur.servings),t=num(target);return b>0&&t>0?t/b:1};
 
 /* storage */
@@ -306,11 +344,11 @@ function queueSave(){
   },500);
 }
 function saveBook(){
-  renderDl();clearTimeout(bt);status("Saving…");
+  fixGroups();renderDl();clearTimeout(bt);status("Saving…");
   bt=setTimeout(async()=>{
     try{
-      if(coll)await coll.doc("_prices").set({book:JSON.parse(JSON.stringify(book)),updated:Date.now()});
-      else localStorage.setItem("rc:prices",JSON.stringify(book));
+      if(coll)await coll.doc("_prices").set({book:JSON.parse(JSON.stringify(book)),groups:JSON.parse(JSON.stringify(groups)),updated:Date.now()});
+      else{localStorage.setItem("rc:prices",JSON.stringify(book));localStorage.setItem("rc:groups",JSON.stringify(groups))}
       status(coll?"Saved to the server":"Saved on this device");
     }catch(e){status("Couldn’t save prices")}
   },500);
@@ -374,7 +412,7 @@ function calc(){
   $("#fx").textContent=f!==1?"× "+fmt(f):"";
   $("#wn").textContent=bad?bad+" ingredient"+(bad>1?"s use":" uses")+" a unit type (weight, volume or count) that differs from its purchase unit, so it’s left out of the total.":"";
 }
-function setCur(r){showView(false);cur=r;target="";delArm=null;r.items.forEach(it=>{const b=book[key(it.n)];if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}});renderList();renderEd()}
+function setCur(r){showView(false);cur=r;target="";delArm=null;r.items.forEach(it=>{const b=eff(it.n);if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}});renderList();renderEd()}
 
 document.addEventListener("input",e=>{
   const t=e.target;
@@ -387,8 +425,9 @@ document.addEventListener("input",e=>{
   else if(t.dataset.k){
     const it=cur.items[+t.dataset.i];it[t.dataset.k]=t.value;
     if(["price","pq","pu"].includes(t.dataset.k)){
-      const k=key(it.n);
-      if(k){if(!num(it.price)&&!num(it.pq))delete book[k];else book[k]={...book[k],n:it.n.trim(),price:it.price,pq:it.pq,pu:it.pu};saveBook()}
+      const k=effK(it.n),g=isGrp(it.n);
+      if(k&&g){if(book[k]&&(num(it.price)||num(it.pq))){Object.assign(book[k],{price:it.price,pq:it.pq,pu:it.pu});saveBook()}}
+      else if(k){if(!num(it.price)&&!num(it.pq))delete book[k];else book[k]={...book[k],n:it.n.trim(),price:it.price,pq:it.pq,pu:it.pu};saveBook()}
     }
   }
   else return;
@@ -398,8 +437,8 @@ function renderListKeep(){renderList()}
 let me=null,usr=[];
 const RLABEL={admin:"Admin",manager:"Manager",cook:"Cook",viewer:"Viewer"};
 const RDESC={admin:"Everything, plus managing users.",manager:"View and edit recipes, prices, vendors and menu items.",cook:"View and edit recipes, but not delete them. Prices, costs, vendors and the menu are hidden.",viewer:"Read-only access to everything, including costs."};
-const VIEW_KEEP=new Set(["tg","fq","fv","fc","fs","fg"]);
-const VIEW_HIDE=["#pn","#pp","#pq2","#pu2","#pc2","#pv2","#ps2","#vn","#vc","#vb"];
+const VIEW_KEEP=new Set(["tg","fq","fv","fc","fs","fg","fgp"]);
+const VIEW_HIDE=["#pn","#pp","#pq2","#pu2","#pc2","#pv2","#ps2","#pg2","#vn","#vc","#vb"];
 function sweepRO(){
   document.querySelectorAll("#ed input,#ed select,#ed textarea,#pb input,#pb select,#vd input,#vd textarea,#mn input,#mn select").forEach(el=>{if(!VIEW_KEEP.has(el.id)&&!el.disabled)el.disabled=true});
   document.querySelectorAll("#ed button,#pb button,#vd button,#mn button").forEach(b=>{if(!b.dataset.mid)b.hidden=true});
@@ -519,7 +558,7 @@ function recPer(r){
   let tot=0,bad=0;
   r.items.forEach(it=>{
     if(!num(it.q))return;
-    const b=book[key(it.n)],c=cost(b?{...it,price:b.price,pq:b.pq,pu:b.pu}:it,1);
+    const b=eff(it.n),c=cost(b?{...it,price:b.price,pq:b.pq,pu:b.pu}:it,1);
     if(typeof c==="number")tot+=c;else bad++;
   });
   const s=num(r.servings);return{per:s>0?tot/s:null,bad};
@@ -533,7 +572,7 @@ function ccost(c){
     return q?{v:p.per*q,w:p.bad}:{v:null};
   }
   if(!String(c.n).trim()||!q)return{v:null};
-  const b=book[key(c.n)];if(!b)return{v:null,note:"no price"};
+  const b=eff(c.n);if(!b)return{v:null,note:"no price"};
   const x=cost({q:c.q,u:c.u,price:b.price,pq:b.pq,pu:b.pu},1);
   if(x==="x")return{v:null,note:"units differ"};
   return typeof x==="number"?{v:x}:{v:null,note:"no price"};
@@ -636,7 +675,8 @@ document.addEventListener("click",e=>{
     delete menu[mcur];pArm=null;mcur=null;saveMenu();renderMN();
   }
 });
-const flt={q:"",v:"",c:"",s:"n",g:false};
+const flt={q:"",v:"",c:"",s:"n",g:false,gp:""};
+let gmOpen=false;
 function pbList(){
   const q=flt.q.trim().toLowerCase(),c=flt.c.toLowerCase();
   const es=Object.entries(book).filter(([k,b])=>{
@@ -644,6 +684,7 @@ function pbList(){
     const hv=key(b.vendor);
     if(flt.v==="-"){if(hv)return false}else if(flt.v&&hv!==flt.v)return false;
     if(c&&String(b.cat||"").trim().toLowerCase()!==c)return false;
+    if(flt.gp==="-"){if(b.gp&&groups[b.gp])return false}else if(flt.gp&&b.gp!==flt.gp)return false;
     return true;
   });
   const s=flt.g?"v":flt.s,val=b=>String(s==="v"?(b.vendor||""):s==="c"?(b.cat||""):b.n).trim().toLowerCase();
@@ -653,14 +694,14 @@ function pbList(){
 function grp(es,i){
   if(!flt.g)return"";const b=es[i][1];
   if(i&&key(es[i-1][1].vendor)===key(b.vendor))return"";
-  return `<tr><td colspan="6" class="badge gr" style="padding-top:12px"><b>${esc(b.vendor||"No vendor")}</b></td></tr>`;
+  return `<tr><td colspan="7" class="badge gr" style="padding-top:12px"><b>${esc(b.vendor||"No vendor")}</b></td></tr>`;
 }
 function filterBar(){
   const vo=Object.entries(vendors).sort((a,b)=>a[1].n.localeCompare(b[1].n)).map(([k,v])=>`<option value="${esc(k)}"${flt.v===k?" selected":""}>${esc(v.n)}</option>`).join("");
   const m=new Map();Object.values(book).forEach(b=>{const t=String(b.cat||"").trim();if(t&&!m.has(t.toLowerCase()))m.set(t.toLowerCase(),t)});
   const co=[...m.values()].sort((a,b)=>a.localeCompare(b)).map(c=>`<option${flt.c===c?" selected":""}>${esc(c)}</option>`).join("");
   const so=[["n","Name"],["v","Vendor"],["c","Category"]].map(([v,t])=>`<option value="${v}"${flt.s===v?" selected":""}>${t}</option>`).join("");
-  return `<div class="row"><label>Search<input id="fq" value="${esc(flt.q)}" placeholder="Name or SKU"></label><label>Vendor<select id="fv"><option value="">All</option><option value="-"${flt.v==="-"?" selected":""}>No vendor</option>${vo}</select></label><label>Category<select id="fc"><option value="">All</option>${co}</select></label><label>Sort by<select id="fs"${flt.g?" disabled":""}>${so}</select></label><label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px"><input type="checkbox" id="fg"${flt.g?" checked":""}> Group by vendor</label><div class="badge" style="padding-bottom:8px">${pbList().length} of ${Object.keys(book).length}</div></div>`;
+  return `<div class="row"><label>Search<input id="fq" value="${esc(flt.q)}" placeholder="Name or SKU"></label><label>Vendor<select id="fv"><option value="">All</option><option value="-"${flt.v==="-"?" selected":""}>No vendor</option>${vo}</select></label><label>Category<select id="fc"><option value="">All</option>${co}</select></label>${Object.keys(groups).length?`<label>Group<select id="fgp"><option value="">All</option><option value="-"${flt.gp==="-"?" selected":""}>No group</option>${Object.entries(groups).sort((a,b)=>a[1].n.localeCompare(b[1].n)).map(([id,g])=>`<option value="${esc(id)}"${flt.gp===id?" selected":""}>${esc(g.n)}</option>`).join("")}</select></label>`:""}<label>Sort by<select id="fs"${flt.g?" disabled":""}>${so}</select></label><label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px"><input type="checkbox" id="fg"${flt.g?" checked":""}> Group by vendor</label><div class="badge" style="padding-bottom:8px">${pbList().length} of ${Object.keys(book).length}</div></div>`;
 }
 document.addEventListener("input",e=>{
   const t=e.target;if(t.id!=="fq")return;
@@ -669,7 +710,7 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
   const t=e.target;
-  if(t.id==="fv")flt.v=t.value;else if(t.id==="fc")flt.c=t.value;else if(t.id==="fs")flt.s=t.value;else if(t.id==="fg")flt.g=t.checked;else return;
+  if(t.id==="fv")flt.v=t.value;else if(t.id==="fc")flt.c=t.value;else if(t.id==="fs")flt.s=t.value;else if(t.id==="fgp")flt.gp=t.value;else if(t.id==="fg")flt.g=t.checked;else return;
   renderPB();
 });
 function addVendor(n){n=String(n||"").trim();const k=key(n);if(!k||vendors[k])return false;vendors[k]={n};return true}
@@ -759,7 +800,7 @@ function findCol(k,names){return k.find(h=>names.includes(String(h).trim().toLow
 function analyze(rows){
   if(!rows.length)return{err:"No rows found in the first sheet."};
   const k=Object.keys(rows[0]);
-  const c={n:findCol(k,["name","ingredient","item","product"]),p:findCol(k,["price","cost","case price","pack price"]),u:findCol(k,["unit","uom","unit of measure"]),q:findCol(k,["case qty","qty","quantity","pack size","size","case quantity"]),v:findCol(k,["vendor","supplier"]),g:findCol(k,["category","group"]),s:findCol(k,["sku","item code","article number","code"])};
+  const c={n:findCol(k,["name","ingredient","item","product"]),p:findCol(k,["price","cost","case price","pack price"]),u:findCol(k,["unit","uom","unit of measure"]),q:findCol(k,["case qty","qty","quantity","pack size","size","case quantity"]),v:findCol(k,["vendor","supplier"]),g:findCol(k,["category"]),gp:findCol(k,["group","ingredient group"]),df:findCol(k,["default","default for group"]),s:findCol(k,["sku","item code","article number","code"])};
   const miss=Object.entries({Name:c.n,Price:c.p,Unit:c.u,"Case Qty":c.q}).filter(([,v])=>v===undefined).map(([a])=>a);
   if(miss.length)return{err:"Couldn’t find column(s): "+miss.join(", ")+". Columns in the file: "+k.join(", ")+"."};
   const units=[...new Set(rows.map(r=>String(r[c.u]).trim().toLowerCase()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
@@ -776,16 +817,18 @@ function doImport(){
   const {rows,c}=imp,map={};
   document.querySelectorAll("[data-um]").forEach(s=>{map[s.dataset.um]=s.value});
   umap={...umap,...map};try{localStorage.setItem("rc:umap",JSON.stringify(umap))}catch(e){}
-  let add=0,upd=0;const skip=[];
+  let add=0,upd=0;const skip=[],gl=[];
   rows.forEach(r=>{
     const n=String(r[c.n]).trim(),p=pn(r[c.p]),q=pn(r[c.q]),u=map[String(r[c.u]).trim().toLowerCase()];
     if(!n)return;
     if(!(p>0)||!(q>0)||!u){skip.push(n+(!(p>0)?" (no price)":!(q>0)?" (no pack size)":" (unit skipped)"));return}
     const k=key(n);book[k]?upd++:add++;
     const o={n,price:String(p),pq:String(q),pu:u},g=x=>x===undefined?"":String(r[x]).trim(),ex=book[k]||{};
+    if(ex.gp)o.gp=ex.gp;
     o.cat=g(c.g)||ex.cat||"";o.vendor=g(c.v)||ex.vendor||"";o.sku=g(c.s)||ex.sku||"";
-    if(o.vendor)addVendor(o.vendor);book[k]=o;
+    if(o.vendor)addVendor(o.vendor);book[k]=o;gl.push([k,g(c.gp),g(c.df)]);
   });
+  gl.forEach(([k,gn,d])=>{if(!gn)return;if(!setGroup(k,gn)){skip.push(book[k].n+" (group name is also an ingredient)");return}if(/^(y|yes|1|true|x|default|★)$/i.test(d)&&book[k].gp)groups[book[k].gp].def=k});
   saveBook();saveVendors();renderPB();
   $("#im").innerHTML=`<div class="note">Imported ${add} new and updated ${upd}.${skip.length?` Skipped ${skip.length}: ${esc(skip.join(", "))}.`:""}</div>`;
 }
@@ -802,8 +845,8 @@ document.addEventListener("change",async e=>{
   catch(x){$("#im").innerHTML=`<div class="warn">Couldn’t read that file.</div>`}
   t.value="";
 });
-function applyBook(r){r.items.forEach(it=>{const b=book[key(it.n)];if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}})}
-function showView(v){
+function applyBook(r){r.items.forEach(it=>{const b=eff(it.n);if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}})}
+function showView(v){ddClose();
   if(v===true)v="pb";pv=v||false;
   $("#pb").hidden=v!=="pb";$("#vd").hidden=v!=="vd";$("#mn").hidden=v!=="mn";$("#us").hidden=v!=="us";$("#dt").hidden=v!=="dt";$("#ed").hidden=!!v;
   const on={pb:"pl",vd:"vl",mn:"ml",dt:"dl",us:"ul"}[v]||"rl";
@@ -812,31 +855,67 @@ function showView(v){
   if(v)window.scrollTo({top:0});
   if(v==="pb")renderPB();if(v==="vd")renderVD();if(v==="mn")renderMN();if(v==="us")renderUS();if(v==="dt")renderDT();
 }
+function gmHtml(){
+  const ids=Object.keys(groups).sort((a,b)=>groups[a].n.localeCompare(groups[b].n));
+  if(!ids.length)return`<div class="note" style="margin:0 0 8px">Type the same Group name on similar ingredients to group them. The ★ marks the one used for costing.</div>`;
+  const rows=ids.map(id=>{
+    const g=groups[id],mem=Object.entries(book).filter(([k,b])=>b.gp===id).sort((a,b)=>String(a[1].n).localeCompare(b[1].n));
+    return `<div class="gm"><input data-gn="${esc(id)}" value="${esc(g.n)}" aria-label="Group name"><label>Costed with<select data-gd="${esc(id)}">${mem.map(([k,b])=>`<option value="${esc(k)}"${g.def===k?" selected":""}>${esc(b.n)}${b.vendor?" · "+esc(b.vendor):""}</option>`).join("")}</select></label><span class="badge">${mem.length} item${mem.length===1?"":"s"}</span><button data-guse="${esc(id)}" title="Replace the member names in recipes and menu items by the group name, so they follow the default">Use in recipes and menus</button><button class="del" data-gdel="${esc(id)}" title="Remove the group (the ingredients stay)">×</button></div>`;
+  }).join("");
+  return `<details id="gm"${gmOpen?" open":""}><summary>Groups (${ids.length})</summary>${rows}<div class="note" style="margin:6px 0 0">A recipe line that names the group is costed with the “Costed with” ingredient. A line that names a single ingredient keeps that ingredient.</div></details>`;
+}
 function renderPB(){
   const es=pbList();
-  const rows=es.map(([k,b],i)=>grp(es,i)+`<tr><td><input data-pk="${esc(k)}" data-pf="n" value="${esc(b.n)}"></td><td><div class="pr"><input data-pk="${esc(k)}" data-pf="price" inputmode="decimal" value="${esc(b.price)}"> per <input data-pk="${esc(k)}" data-pf="pq" inputmode="decimal" value="${esc(b.pq)}" style="width:58px"><select data-pk="${esc(k)}" data-pf="pu">${opts(b.pu||"kg")}</select></div></td><td><input data-pk="${esc(k)}" data-pf="cat" value="${esc(b.cat)}"></td><td><input data-pk="${esc(k)}" data-pf="vendor" list="vk" value="${esc(b.vendor)}"></td><td><input data-pk="${esc(k)}" data-pf="sku" value="${esc(b.sku)}"></td><td><button class="del" data-pdel="${esc(k)}" title="Delete">×</button></td></tr>`).join("");
+  const rows=es.map(([k,b],i)=>grp(es,i)+`<tr><td><input data-pk="${esc(k)}" data-pf="n" value="${esc(b.n)}"></td><td><div class="pr"><input data-pk="${esc(k)}" data-pf="price" inputmode="decimal" value="${esc(b.price)}"> per <input data-pk="${esc(k)}" data-pf="pq" inputmode="decimal" value="${esc(b.pq)}" style="width:58px"><select data-pk="${esc(k)}" data-pf="pu">${opts(b.pu||"kg")}</select></div></td><td><input data-pk="${esc(k)}" data-pf="cat" value="${esc(b.cat)}"></td><td><input data-pk="${esc(k)}" data-pf="vendor" list="vk" value="${esc(b.vendor)}"></td><td><input data-pk="${esc(k)}" data-pf="sku" value="${esc(b.sku)}"></td><td><div class="gc"><input data-pk="${esc(k)}" data-pf="gp" list="gk" placeholder="No group" value="${esc(b.gp&&groups[b.gp]?groups[b.gp].n:"")}">${b.gp&&groups[b.gp]?`<button class="star${groups[b.gp].def===k?" on":""}" data-pdef="${esc(k)}" title="${groups[b.gp].def===k?"This item is used to cost the group":"Use this item to cost the group"}" aria-pressed="${groups[b.gp].def===k}">★</button>`:""}</div></td><td><button class="del" data-pdel="${esc(k)}" title="Delete">×</button></td></tr>`).join("");
   $("#pb").innerHTML=`<h2 style="font-size:16px;margin-bottom:4px">Price list</h2>
 <div class="note" style="margin:0 0 10px">Prices are shared by every recipe. Changes show up when you open a recipe.</div>
-<div class="row"><label>Ingredient<input id="pn"></label><label>Price<input id="pp" class="sm" inputmode="decimal"></label><label>Pack size<input id="pq2" class="sm" inputmode="decimal"></label><label>Unit<select id="pu2">${opts("kg")}</select></label><label>Category<input id="pc2"></label><label>Vendor<input id="pv2" list="vk"></label><label>SKU<input id="ps2" class="sm"></label><button id="pa" class="pri">Add</button></div>
+<div class="row"><label>Ingredient<input id="pn"></label><label>Price<input id="pp" class="sm" inputmode="decimal"></label><label>Pack size<input id="pq2" class="sm" inputmode="decimal"></label><label>Unit<select id="pu2">${opts("kg")}</select></label><label>Category<input id="pc2"></label><label>Vendor<input id="pv2" list="vk"></label><label>SKU<input id="ps2" class="sm"></label><label>Group<input id="pg2" list="gk" placeholder="Optional"></label><button id="pa" class="pri">Add</button></div>
 <div class="row" style="margin-top:0"><button id="pi">Import from Excel or CSV…</button><input type="file" id="pf" accept=".xlsx,.xls,.csv" hidden></div>
 <div id="im"></div>
 ${filterBar()}
+${gmHtml()}
 <div class="warn" id="pe"></div>
-${es.length?`<div class="scroll"><table style="min-width:900px"><thead><tr><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}`;
+${es.length?`<div class="scroll"><table style="min-width:1040px"><thead><tr><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th>Group</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}`;
 }
 document.addEventListener("input",e=>{
   const t=e.target,k=t.dataset.pk,f=t.dataset.pf;
-  if(!k||!book[k]||f==="n")return;
+  if(!k||!book[k]||f==="n"||f==="gp")return;
   book[k][f]=t.value;saveBook();
 });
 document.addEventListener("change",e=>{
   const t=e.target,k=t.dataset.pk;
-  if(!k||t.dataset.pf!=="n"||!book[k])return;
+  if(!k||!book[k])return;
+  if(t.dataset.pf==="gp"){
+    if(!setGroup(k,t.value)){$("#pe").textContent="“"+t.value.trim()+"” is already an ingredient name, so it can’t be a group name.";t.value=book[k].gp&&groups[book[k].gp]?groups[book[k].gp].n:"";return}
+    saveBook();renderPB();return;
+  }
+  if(t.dataset.pf!=="n")return;
   const nk=key(t.value),n=t.value.trim();
-  if(!nk||(nk!==k&&book[nk])){t.value=book[k].n;return}
+  if(!nk||(nk!==k&&(book[nk]||gidx[nk]))){t.value=book[k].n;return}
   const b=book[k];b.n=n;
-  if(nk!==k){delete book[k];book[nk]=b;t.closest("tr").querySelectorAll("[data-pk]").forEach(el=>{el.dataset.pk=nk});t.closest("tr").querySelector("[data-pdel]").dataset.pdel=nk}
+  if(nk!==k){if(b.gp&&groups[b.gp]&&groups[b.gp].def===k)groups[b.gp].def=nk;delete book[k];book[nk]=b;t.closest("tr").querySelectorAll("[data-pk]").forEach(el=>{el.dataset.pk=nk});t.closest("tr").querySelector("[data-pdel]").dataset.pdel=nk}
   saveBook();
+});
+async function useGroup(id,btn){
+  const g=groups[id];if(!g)return;let n=0;
+  const mine=name=>{const k=key(name);return book[k]&&book[k].gp===id};
+  const touched=[];
+  recipes.forEach(r=>{let ch=false;r.items.forEach(it=>{if(it.n&&mine(it.n)){it.n=g.n;ch=true;n++}});if(ch)touched.push(r)});
+  let mch=false;Object.values(menu).forEach(m=>m.items.forEach(c=>{if(c.t!=="r"&&c.n&&mine(c.n)){c.n=g.n;mch=true;n++}}));
+  try{for(const r of touched){applyBook(r);await dSaveRec(r)}if(mch)saveMenu()}catch(e){$("#pe").textContent="Couldn’t save the changes.";return}
+  if(cur&&touched.includes(cur)){renderEd()}
+  $("#pe").textContent=n?`${n} line${n===1?"":"s"} now follow the group “${g.n}”.`:"No recipe or menu lines use these ingredients yet.";
+  $("#pe").className=n?"note":"warn";
+}
+document.addEventListener("toggle",e=>{if(e.target.id==="gm")gmOpen=e.target.open},true);
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.gn){
+    const id=t.dataset.gn,g=groups[id],n=t.value.trim(),nk=key(n);
+    if(!g)return;
+    if(!nk||book[nk]||(gidx[nk]&&gidx[nk]!==id)){t.value=g.n;return}
+    g.n=n;saveBook();renderPB();
+  }else if(t.dataset.gd){const g=groups[t.dataset.gd];if(g&&book[t.value]){g.def=t.value;saveBook();renderPB()}}
 });
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
@@ -848,9 +927,20 @@ document.addEventListener("click",e=>{
   if(b.id==="pa"){
     const n=$("#pn").value.trim(),k=key(n),p=$("#pp").value,q=$("#pq2").value;
     if(!k||!num(p)||!num(q)){$("#pe").textContent="Enter a name, a price and a pack size.";return}
-    const v=$("#pv2").value.trim();if(v&&addVendor(v))saveVendors();book[k]={n,price:p,pq:q,pu:$("#pu2").value,cat:$("#pc2").value.trim(),vendor:v,sku:$("#ps2").value.trim()};saveBook();renderPB();
+    if(gidx[k]){$("#pe").textContent="“"+n+"” is already a group name.";return}
+    const v=$("#pv2").value.trim();if(v&&addVendor(v))saveVendors();book[k]={n,price:p,pq:q,pu:$("#pu2").value,cat:$("#pc2").value.trim(),vendor:v,sku:$("#ps2").value.trim()};if(!setGroup(k,$("#pg2").value)){delete book[k];$("#pe").textContent="That group name is also an ingredient name.";return}saveBook();renderPB();
     return;
   }
+  if(b.dataset.pdef){
+    const x=book[b.dataset.pdef];if(x&&x.gp&&groups[x.gp]){groups[x.gp].def=b.dataset.pdef;saveBook();renderPB()}
+    return;
+  }
+  if(b.dataset.gdel){
+    const id=b.dataset.gdel;
+    if(pArm!=="g"+id){pArm="g"+id;b.textContent="Sure?";return}
+    Object.values(book).forEach(x=>{if(x.gp===id)delete x.gp});delete groups[id];pArm=null;saveBook();renderPB();return;
+  }
+  if(b.dataset.guse){useGroup(b.dataset.guse,b);return}
   if(b.dataset.pdel!=null){
     const k=b.dataset.pdel;
     if(pArm!==k){pArm=k;b.textContent="Sure?";return}
@@ -860,12 +950,12 @@ document.addEventListener("click",e=>{
 document.addEventListener("change",e=>{
   const t=e.target;if(!cur||t.dataset.k!=="n")return;
   const it=cur.items[+t.dataset.i],k=key(it.n);if(!k)return;
-  const b=book[k],tr=t.closest("tr");
-  if(b&&!num(it.price)){
+  const b=eff(it.n),tr=t.closest("tr");
+  if(b&&(!num(it.price)||isGrp(it.n))){
     it.price=b.price;it.pq=b.pq;it.pu=b.pu;
     ["price","pq","pu"].forEach(f=>{tr.querySelector(`[data-k="${f}"]`).value=it[f]});
     calc();queueSave();
-  }else if(!b&&(num(it.price)||num(it.pq))){
+  }else if(!b&&!isGrp(it.n)&&(num(it.price)||num(it.pq))){
     book[k]={n:it.n.trim(),price:it.price,pq:it.pq,pu:it.pu};saveBook();
   }
 });
@@ -888,9 +978,9 @@ document.addEventListener("click",e=>{
 /* ---------- import / export of ingredients, recipes and menu items ---------- */
 const DSET={
   ing:{t:"Ingredients and prices",f:"foodcost-ingredients",num:[1,2],
-    h:["Name","Price","Pack size","Unit","Category","Vendor","SKU"],
-    ex:[["Flour",2.4,1,"kg","Dry goods","Metro","FL100"],["Milk",1.1,1,"l","Dairy","Aldi",""],["Eggs",3,12,"each","Dairy","Aldi",""]],
-    info:["One row per ingredient. An ingredient that already exists (same name) is updated.","Name, Price, Pack size and Unit are required. Price is what you pay for one pack.","Unit is one of: g, kg, oz, lb, ml, l, tsp, tbsp, fl oz, cup, pt, qt, gal, each.","Category, Vendor and SKU are optional. New vendors are added to the Vendors tab.","Delete the example rows before you import."],
+    h:["Name","Price","Pack size","Unit","Category","Vendor","SKU","Group","Default"],
+    ex:[["Flour",2.4,1,"kg","Dry goods","Metro","FL100","Plain flour","yes"],["Flour (bulk)",18,10,"kg","Dry goods","Aldi","","Plain flour",""],["Milk",1.1,1,"l","Dairy","Aldi","","",""],["Eggs",3,12,"each","Dairy","Aldi","","",""]],
+    info:["One row per ingredient. An ingredient that already exists (same name) is updated.","Name, Price, Pack size and Unit are required. Price is what you pay for one pack.","Unit is one of: g, kg, oz, lb, ml, l, tsp, tbsp, fl oz, cup, pt, qt, gal, each.","Category, Vendor and SKU are optional. New vendors are added to the Vendors tab.","Group is optional. Ingredients with the same Group name belong together (for example two brands of flour). Put yes in Default on the one that recipes should be costed with.","Delete the example rows before you import."],
     d:"Name, price per pack, pack size, unit, category, vendor and SKU. This is the price list every recipe uses."},
   rec:{t:"Recipes",f:"foodcost-recipes",num:[1,3],
     h:["Recipe","Servings","Ingredient","Amount","Unit"],
@@ -911,7 +1001,7 @@ function cols(rows,spec){
 }
 const sepNow=()=>{try{return localStorage.getItem("fc:sep")==="semi"?"semi":"comma"}catch(e){return"comma"}};
 function dRows(k){
-  if(k==="ing")return Object.values(book).sort((a,b)=>String(a.n).localeCompare(String(b.n))).map(b=>[b.n,b.price,b.pq,b.pu,b.cat||"",b.vendor||"",b.sku||""]);
+  if(k==="ing")return Object.values(book).sort((a,b)=>String(a.n).localeCompare(String(b.n))).map(b=>[b.n,b.price,b.pq,b.pu,b.cat||"",b.vendor||"",b.sku||"",b.gp&&groups[b.gp]?groups[b.gp].n:"",b.gp&&groups[b.gp]&&groups[b.gp].def===key(b.n)?"yes":""]);
   if(k==="rec"){
     const out=[];
     recipes.filter(r=>String(r.name||"").trim()).sort((a,b)=>a.name.localeCompare(b.name)).forEach(r=>{
@@ -1000,7 +1090,7 @@ function parseRec(rows){
     if(!(q>0)){warn.push(n+" · "+ing+": amount is missing");return}
     if(!u){warn.push(n+" · "+ing+": unit “"+r[c.u]+"” isn’t recognised");return}
     o.items.push({n:ing,q:String(q),u});lines++;
-    if(!book[key(ing)])miss.add(ing);
+    if(!eff(ing))miss.add(ing);
   });
   const list=[...map.values()];list.forEach(o=>{if(!o.servings)o.servings="4"});
   return{list,warn,lines,miss:[...miss]};
@@ -1027,7 +1117,7 @@ function parseMen(rows){
     const q=num(r[c.q]);if(!(q>0)){warn.push(n+" · "+comp+": amount is missing");return}
     let ty=c.y?String(r[c.y]).trim().toLowerCase():"";
     const rec=recipes.find(x=>key(x.name)===key(comp));
-    if(!ty)ty=rec&&!book[key(comp)]?"recipe":"ingredient";
+    if(!ty)ty=rec&&!eff(comp)?"recipe":"ingredient";
     if(/^r/.test(ty)){
       if(!rec){miss.add(comp);warn.push(n+" · "+comp+": no recipe with that name (import recipes first)");return}
       o.items.push({t:"r",n:"",rid:rec.id,q:String(q),u:"g"});lines++;
@@ -1035,7 +1125,7 @@ function parseMen(rows){
       const u=nUnit(c.u?r[c.u]:"");
       if(!u){warn.push(n+" · "+comp+": unit “"+(c.u?r[c.u]:"")+"” isn’t recognised");return}
       o.items.push({t:"i",n:comp,rid:"",q:String(q),u});lines++;
-      if(!book[key(comp)])miss.add(comp);
+      if(!eff(comp))miss.add(comp);
     }
   });
   return{list:[...map.values()],warn,lines,miss:[...miss]};
@@ -1107,6 +1197,64 @@ document.addEventListener("change",async e=>{
   catch(x){dmsg(k,"Couldn’t read that file.",1)}
   t.value="";
 });
+
+/* ---------- group dropdown on recipe and menu ingredient fields ---------- */
+let ddT=null;
+function ddClose(){const d=$("#dd");if(d)d.remove();ddT=null}
+function ddPlace(){
+  const d=$("#dd");if(!d||!ddT)return;
+  if(!document.contains(ddT)){ddClose();return}
+  const r=ddT.getBoundingClientRect(),w=Math.min(Math.max(r.width,310),innerWidth-16),x=Math.min(Math.max(8,r.left),innerWidth-w-8);
+  const below=innerHeight-r.bottom-10,above=r.top-10,up=below<220&&above>below;
+  d.style.left=x+"px";d.style.width=w+"px";
+  d.style.maxHeight=Math.max(140,Math.min(360,up?above:below))+"px";
+  if(up){d.style.top="auto";d.style.bottom=(innerHeight-r.top+4)+"px"}else{d.style.bottom="auto";d.style.top=(r.bottom+4)+"px"}
+}
+function ddOpen(inp){
+  if(!me||me.role==="cook"||me.role==="viewer"||inp.disabled||inp.readOnly)return;
+  const id=grpOf(inp.value);
+  if(!id){ddClose();return}
+  const g=groups[id],ref=eff(inp.value),rp=ref?ppu(ref):null,sk=key(inp.value),dk=g.def;
+  const mem=Object.entries(book).filter(([k,b])=>b.gp===id).map(([k,b])=>({k,b,p:ppu(b)}));
+  mem.sort((a,b)=>(a.p?a.p.v:1e18)-(b.p?b.p.v:1e18)||String(a.b.n).localeCompare(String(b.b.n)));
+  const cmp=p=>{
+    if(!rp||!p||p.t!==rp.t)return{c:"",t:""};
+    const d=(p.v-rp.v)/rp.v,a=Math.abs(d*100);
+    if(a<0.05)return{c:"",t:""};
+    return{c:d<0?"cheap":"dear",t:a.toFixed(a>=10?0:1)+"%"};
+  };
+  const price=p=>p?money(p.v)+" / "+p.l:"no price";
+  const row=(val,main,tag,sub,p,on,withCmp)=>{const c=withCmp?cmp(p):{c:"",t:""};return `<div class="ddi${on?" on":""}" role="option" aria-selected="${!!on}" data-pick="${esc(val)}"><span class="ddm"><b>${esc(main)}</b>${tag}<small>${esc(sub)}</small></span><span class="ddp ${c.c}">${price(p)}${c.t?`<small>${(c.c==="cheap"?"cheaper ":"dearer ")+c.t}</small>`:""}</span></div>`};
+  const dB=book[dk],dP=dB?ppu(dB):null;
+  let h=`<div class="ddh">Group · ${esc(g.n)}</div>`
+    +row(g.n,g.n,`<span class="ddt">Group</span>`,"Follows the default: "+(dB?dB.n+(dB.vendor?" · "+dB.vendor:""):"none"),dP,isGrp(inp.value),false);
+  h+=mem.map(m=>row(m.b.n,m.b.n,m.k===dk?`<span class="ddt">★ default</span>`:"",(m.b.vendor||"No vendor")+(m.b.sku?" · "+m.b.sku:""),m.p,m.k===sk&&!!book[sk],true)).join("");
+  h+=`<div class="ddh">Green is cheaper and red is dearer than ${ref?esc(ref.n):"the current choice"}.</div>`;
+  let d=$("#dd");if(!d){d=document.createElement("div");d.id="dd";d.setAttribute("role","listbox");document.body.appendChild(d)}
+  d.innerHTML=h;ddT=inp;ddPlace();
+}
+function ddPick(name){
+  const inp=ddT;if(!inp)return;
+  inp.value=name;
+  inp.dispatchEvent(new Event("input",{bubbles:true}));
+  if(inp.dataset.k==="n"&&cur){
+    const it=cur.items[+inp.dataset.i],b=eff(name),tr=inp.closest("tr");
+    if(it&&b&&tr){it.price=b.price;it.pq=b.pq;it.pu=b.pu;["price","pq","pu"].forEach(f=>{const el=tr.querySelector(`[data-k="${f}"]`);if(el)el.value=it[f]});calc();queueSave()}
+  }
+  ddClose();
+}
+const ddIs=t=>t&&t.matches&&(t.matches('#ed [data-k="n"]')||t.matches('#mn [data-mf="n"]'));
+document.addEventListener("focusin",e=>{if(ddIs(e.target))ddOpen(e.target);else if(!e.target.closest||!e.target.closest("#dd"))ddClose()});
+document.addEventListener("click",e=>{
+  const t=e.target;
+  if(ddIs(t)){if(!$("#dd"))ddOpen(t);return}
+  const i=t.closest&&t.closest(".ddi");if(i){ddPick(i.dataset.pick);return}
+});
+document.addEventListener("pointerdown",e=>{const t=e.target;if(t.closest&&t.closest("#dd")){e.preventDefault();return}if(t!==ddT)ddClose()});
+document.addEventListener("input",e=>{if(ddIs(e.target))ddClose()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Tab")ddClose()});
+window.addEventListener("scroll",e=>{const t=e.target;if(t&&t.closest&&t.closest("#dd"))return;ddPlace()},true);
+window.addEventListener("resize",ddPlace);
 
 /* ---------- recipe photos and method steps ---------- */
 const IMGID=/^[a-f0-9]{24}$/;
@@ -1231,12 +1379,12 @@ recipes=[blank()];setCur(recipes[0]);
     if(db&&id){
       coll=db.collection("data/users/"+id);
       const snap=await Promise.race([coll.get(),new Promise((_,rej)=>setTimeout(()=>rej(new Error("t")),10000))]);
-      snap.docs.forEach(d=>{if(d.id==="_prices")book=(d.data()||{}).book||{};else if(d.id==="_vendors")vendors=(d.data()||{}).list||{};else if(d.id==="_menu"){const x=d.data()||{};menu=x.list||{};if(x.target)tgt=String(x.target);if(x.vat!=null)vatDef=String(x.vat)}else saved.push(d.data())});
+      snap.docs.forEach(d=>{if(d.id==="_prices"){const x=d.data()||{};book=x.book||{};groups=x.groups||{}}else if(d.id==="_vendors")vendors=(d.data()||{}).list||{};else if(d.id==="_menu"){const x=d.data()||{};menu=x.list||{};if(x.target)tgt=String(x.target);if(x.vat!=null)vatDef=String(x.vat)}else saved.push(d.data())});
     }
   }catch(e){coll=null}
   if(!coll){try{saved=JSON.parse(localStorage.getItem("rc:recipes")||"[]")}catch(e){saved=[]}}
-  if(!coll){try{book=JSON.parse(localStorage.getItem("rc:prices")||"{}")}catch(e){book={}}try{vendors=JSON.parse(localStorage.getItem("rc:vendors")||"{}")}catch(e){vendors={}}try{menu=JSON.parse(localStorage.getItem("rc:menu")||"{}")}catch(e){menu={}}try{tgt=localStorage.getItem("rc:mtgt")||tgt;vatDef=localStorage.getItem("rc:mvat")||vatDef}catch(e){}}
-  renderDl();
+  if(!coll){try{book=JSON.parse(localStorage.getItem("rc:prices")||"{}")}catch(e){book={}}try{groups=JSON.parse(localStorage.getItem("rc:groups")||"{}")}catch(e){groups={}}try{vendors=JSON.parse(localStorage.getItem("rc:vendors")||"{}")}catch(e){vendors={}}try{menu=JSON.parse(localStorage.getItem("rc:menu")||"{}")}catch(e){menu={}}try{tgt=localStorage.getItem("rc:mtgt")||tgt;vatDef=localStorage.getItem("rc:mvat")||vatDef}catch(e){}}
+  fixGroups();renderDl();
   saved=saved.filter(r=>r&&r.id&&Array.isArray(r.items)).sort((a,b)=>(b.updated||0)-(a.updated||0));
   status(coll?"Saved to the server":"Saved on this device");
   if(saved.length&&!cur.updated){recipes=saved;setCur(saved[0])}

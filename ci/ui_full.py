@@ -258,7 +258,7 @@ with sync_playwright() as p:
     def _():
         import csv, io
         from openpyxl import load_workbook
-        HEAD = {"ing": ["Name", "Price", "Pack size", "Unit", "Category", "Vendor", "SKU"],
+        HEAD = {"ing": ["Name", "Price", "Pack size", "Unit", "Category", "Vendor", "SKU", "Group", "Default"],
                 "rec": ["Recipe", "Servings", "Ingredient", "Amount", "Unit"],
                 "men": ["Menu item", "Category", "Net price", "Gross price", "VAT %", "Target food cost %", "Type", "Component", "Amount", "Unit"]}
         tmp = tempfile.mkdtemp()

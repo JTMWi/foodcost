@@ -131,5 +131,22 @@ _, d = docs(cook)
 chk("cook's step and the photos are kept", (len(d["r1"]["steps"]), d["r1"]["photos"]), (3, [{"id": pic}]))
 chk("cook still gets no prices", all(not i.get("price") for i in d["r1"]["items"]), True)
 
+# ingredient groups: a cook's line that names a group is priced from the group's default, server side
+gbook = {"flour": {"n": "Flour", "price": "7.78", "pq": "5", "pu": "kg", "gp": "g1", "vendor": "Metro"},
+         "flour2": {"n": "Flour bulk", "price": "3", "pq": "5", "pu": "kg", "gp": "g1", "vendor": "Aldi"}}
+ggroups = {"g1": {"n": "All flour", "def": "flour2"}}
+chk("manager writes groups", mgr.call("PUT", "/api/docs/_prices", {"book": gbook, "groups": ggroups})[0] in (200, 204), True)
+_, d = docs(mgr)
+chk("groups are stored with the price list", d["_prices"].get("groups", {}).get("g1", {}).get("def"), "flour2")
+_, d = docs(cook)
+cp = d["_prices"]
+chk("cook gets group names but no prices or vendors", (cp["groups"]["g1"]["n"], [v.get("price") for v in cp["book"].values()], [v.get("vendor") for v in cp["book"].values()]), ("All flour", ["", ""], [None, None]))
+grec = {"id": "r1", "name": "Bread", "servings": "4", "items": [{"n": "All flour", "q": "1", "u": "kg", "price": "999", "pq": "1", "pu": "kg"}, {"n": "Flour", "q": "1", "u": "kg", "price": "999", "pq": "1", "pu": "kg"}]}
+chk("cook saves a line naming the group", cook.call("PUT", "/api/docs/r1", grec)[0] in (200, 204), True)
+_, d = docs(mgr)
+chk("group line priced from the default, not from the browser", [(i["price"], i["pq"]) for i in d["r1"]["items"]], [("3", "5"), ("7.78", "5")])
+mgr.call("PUT", "/api/docs/_prices", {"book": book, "groups": {}})
+mgr.call("PUT", "/api/docs/r1", rec)
+
 print("FAILURES:", bad)
 sys.exit(1 if bad else 0)
