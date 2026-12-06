@@ -303,10 +303,13 @@ with sync_playwright() as p:
         pg.select_option(f'[data-uid="{uid}"][data-uf=role]', "viewer"); settle()
         pg.uncheck(f'[data-uid="{uid}"][data-uf=active]'); settle(); pg.check(f'[data-uid="{uid}"][data-uf=active]'); settle()
         pg.click("#ul"); pg.click("#ul"); pg.wait_for_selector("#uadd")
+        pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(1500)   # let the table finish redrawing before typing into it
         chk("role edit persisted", pg.input_value(f'[data-uid="{uid}"][data-uf=role]'), "viewer")
         chk("email edit persisted", pg.input_value(f'[data-uid="{uid}"][data-uf=email]'), "kim2@x.test")
         chk("active stays on", pg.is_checked(f'[data-uid="{uid}"][data-uf=active]'), True)
-        fill(f'[data-upw="{uid}"]', "newpass-9999", blur=False); pg.click(f'[data-uset="{uid}"]')
+        fill(f'[data-upw="{uid}"]', "newpass-9999", blur=False)
+        assert pg.input_value(f'[data-upw="{uid}"]') == "newpass-9999", "password box was redrawn while typing"
+        pg.click(f'[data-uset="{uid}"]')
         chk("set user password", um("Password set"), True)
         c2 = br.new_context(); p2 = c2.new_page(); p2.goto(B + "/login"); p2.fill("#u", "kim2@x.test"); p2.fill("#p", "newpass-9999"); p2.click("#b")
         p2.wait_for_url(B + "/"); chk("user signs in by email with the new password", True, True); c2.close()
@@ -320,6 +323,7 @@ with sync_playwright() as p:
         me = json.loads(p3.evaluate("fetch('/api/me').then(r=>r.text())"))
         chk("open access applies to anonymous visitors", (me.get("open"), me.get("role")), (True, "viewer")); c3.close()
         pg.click("#ul"); pg.click("#ul"); pg.wait_for_selector("#sreq")
+        pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(1000)
         pg.check("#sreq"); pg.click("#sset"); chk("sign-in turned back on", um("Settings saved"), True)
         c4 = br.new_context(); p4 = c4.new_page(); r = p4.goto(B + "/"); chk("anonymous is sent to sign in again", p4.url.endswith("/login"), True); c4.close()
         pg.click(f'[data-udel="{uid}"]'); chk("delete asks to confirm", pg.locator(f'[data-udel="{uid}"]').inner_text(), "Sure?")
