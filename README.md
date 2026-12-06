@@ -76,6 +76,21 @@ not reachable except through your proxy, because the proxy is then the only prot
 | `DATABASE_URL` | unset | `postgres://...` switches to PostgreSQL |
 | `DATABASE_SSL` | unset | `true` for TLS to PostgreSQL |
 
+## Import and export
+
+The **Data** tab (managers, admins and viewers; viewers can export only) imports and exports ingredients, recipes and menu items as `.xlsx` or `.csv`.
+
+- Every section has a **template** to download (with example rows and an Instructions sheet), an **export** and an **import**. Exports use the same layout as the templates, so an exported file can be edited in Excel and imported again.
+- Imports show a preview first (new items, items that will be replaced, lines that will be skipped and why) and change nothing until you press Import. An item with the same name is replaced.
+- Import in this order: ingredients, then recipes (prices come from the price list by ingredient name), then menu items (which can use recipes).
+- **CSV format**: choose comma or semicolon. Excel in many European regions opens and saves CSV with semicolons and decimal commas; both are read correctly.
+
+| Data | Columns |
+|---|---|
+| Ingredients | Name, Price, Pack size, Unit, Category, Vendor, SKU |
+| Recipes | Recipe, Servings, Ingredient, Amount, Unit (one row per ingredient line) |
+| Menu items | Menu item, Category, Net price, Gross price, VAT %, Target food cost %, Type, Component, Amount, Unit (one row per component; Type is Ingredient or Recipe) |
+
 ## Notes
 
 - There is one shared data set, and each save replaces a whole item (a recipe, the price list, the

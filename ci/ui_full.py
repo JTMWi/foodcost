@@ -188,6 +188,111 @@ with sync_playwright() as p:
         pg.click("#mdr"); chk("delete asks to confirm", T("#mdr"), "Tap again to confirm"); pg.click("#mdr")
         chk("delete removes menu item", pg.locator('[data-mid]:has-text("Zucchini")').count(), 0)
 
+    @section("data tab: templates, export, import (ingredients, recipes, menu items)")
+    def _():
+        import csv, io
+        from openpyxl import load_workbook
+        HEAD = {"ing": ["Name", "Price", "Pack size", "Unit", "Category", "Vendor", "SKU"],
+                "rec": ["Recipe", "Servings", "Ingredient", "Amount", "Unit"],
+                "men": ["Menu item", "Category", "Net price", "Gross price", "VAT %", "Target food cost %", "Type", "Component", "Amount", "Unit"]}
+        tmp = tempfile.mkdtemp()
+        def grab(sel):
+            with pg.expect_download() as d: pg.click(sel)
+            path = os.path.join(tmp, d.value.suggested_filename); d.value.save_as(path); return path
+        def put(name, text):
+            path = os.path.join(tmp, name); open(path, "w", encoding="utf-8").write(text); return path
+        def pick(kind, path):
+            with pg.expect_file_chooser() as fc: pg.click(f'[data-dimp="{kind}"]')
+            fc.value.set_files(path)
+        pg.click("#dl"); pg.wait_for_selector("#dsep"); chk("Data tab opens", pg.is_visible("#dt") and not pg.is_visible("#ed"), True)
+        for k in HEAD:
+            x = grab(f'[data-dx=tpl][data-ds={k}][data-fmt=xlsx]'); wb = load_workbook(x)
+            chk(f"{k}: xlsx template has Data + Instructions sheets", wb.sheetnames, ["Data", "Instructions"])
+            chk(f"{k}: xlsx template header", [c.value for c in wb["Data"][1]], HEAD[k])
+            chk(f"{k}: xlsx template has example rows", wb["Data"].max_row >= 3 or k == "men", True)
+            c = grab(f'[data-dx=tpl][data-ds={k}][data-fmt=csv]'); first = open(c, encoding="utf-8-sig").readline().strip()
+            chk(f"{k}: csv template header", first, ",".join(HEAD[k]))
+        pg.select_option("#dsep", "semi"); first = open(grab('[data-dx=tpl][data-ds=rec][data-fmt=csv]'), encoding="utf-8-sig").read().splitlines()
+        chk("semicolon csv uses ; and decimal commas", (first[0], first[1]), ("Recipe;Servings;Ingredient;Amount;Unit", "Pancakes;4;Flour;200;g"))
+        pg.select_option("#dsep", "comma")
+        exp = open(grab('[data-dx=exp][data-ds=ing][data-fmt=csv]'), encoding="utf-8-sig").read()
+        chk("ingredient export header", exp.splitlines()[0], ",".join(HEAD["ing"]))
+        chk("ingredient export has the price list", "Flour,2,1,kg" in exp, True)
+
+        # ---- recipes (semicolon file with decimal commas, skipped lines, unknown ingredient)
+        pg.select_option("#dsep", "semi")
+        f = put("rec.csv", "Recipe;Servings;Ingredient;Amount;Unit\nCrepes;6;Flour;250,5;g\n;;Milk;0,5;l\n;;Mystery spice;1;tsp\n;;Eggs;3;each\nWaffles;;Flour;1;kg\nBad one;2;Flour;1;bogus\n")
+        pick("rec", f); chk("recipe preview appears", until("#dm-rec", "Import", 10), True)
+        t = T("#dm-rec"); print("   ", t.replace("\n", " | ")[:260])
+        chk("preview counts recipes and lines", "3 recipes, 5 lines" in t, True)
+        chk("preview lists unknown ingredient", "Mystery spice" in t, True)
+        chk("preview lists the skipped line and why", "bogus" in t and "will be skipped" in t, True)
+        chk("nothing imported before confirming", pg.locator('#list button:has-text("Crepes")').count(), 0)
+        pg.click("[data-dno=rec]"); chk("cancel clears the preview", T("#dm-rec"), "")
+        pick("rec", f); until("#dm-rec", "Import"); pg.click("[data-dok=rec]"); chk("recipes imported", until("#dm-rec", "Imported 3 new and replaced 0."), True)
+        pg.click("#dl"); pg.wait_for_selector("#ed", state="visible")
+        pg.click('#list button:has-text("Crepes")')
+        chk("servings imported", pg.input_value("#bs"), "6")
+        chk("four ingredient lines", pg.locator("#tb tr").count(), 4)
+        chk("decimal comma amount read as 250.5", pg.input_value("#tb tr:nth-child(1) [data-k=q]"), "250.5")
+        chk("unit imported", pg.input_value("#tb tr:nth-child(1) [data-k=u]"), "g")
+        chk("price filled from the price list", pg.input_value("#tb tr:nth-child(1) [data-k=price]"), "2")
+        chk("recipe has a cost", T("#t1") not in ("–", ""), True)
+        chk("recipe default servings is 4", (pg.click('#list button:has-text("Waffles")') or pg.input_value("#bs")), "4")
+        chk("recipe whose lines were all skipped is still created", pg.locator('#list button:has-text("Bad one")').count(), 1)
+        pg.click("#dl"); pg.wait_for_selector("#dsep")
+        pick("rec", f); until("#dm-rec", "Import"); t = T("#dm-rec")
+        chk("re-import replaces by name", "New: 0." in t and "will be replaced: 3" in t, True)
+        pg.click("[data-dok=rec]"); until("#dm-rec", "Imported 0 new and replaced 3.")
+        pg.click("#dl"); pg.click('#list button:has-text("Crepes")'); chk("still four lines after replacing", pg.locator("#tb tr").count(), 4)
+        pg.click("#dl"); pg.wait_for_selector("#dsep")
+        out = grab('[data-dx=exp][data-ds=rec][data-fmt=csv]'); txt = open(out, encoding="utf-8-sig").read()
+        chk("export uses semicolons and decimal commas", "Crepes;6;Flour;250,5;g" in txt, True)
+        pick("rec", out); until("#dm-rec", "Import"); t = T("#dm-rec")
+        chk("exported recipes import back unchanged (all replaced, none new)", "New: 0." in t and "skipped" not in t, True)
+        pg.click("[data-dok=rec]"); until("#dm-rec", "Imported 0 new")
+        pg.select_option("#dsep", "comma")
+        xl = grab('[data-dx=exp][data-ds=rec][data-fmt=xlsx]'); ws = load_workbook(xl)["Data"]; rows = [[c.value for c in r] for r in ws.iter_rows()]
+        chk("xlsx export header", rows[0], HEAD["rec"])
+        cr = [r for r in rows if r[0] == "Crepes"]
+        chk("xlsx export has the recipe lines with numeric amounts", (len(cr), cr[0][3]), (4, 250.5))
+        bad = put("nocols.csv", "Foo,Bar\n1,2\n"); pick("rec", bad)
+        chk("file with the wrong columns is explained", until("#dm-rec", "Couldn’t find column(s)"), True)
+
+        # ---- menu items
+        m = put("men.csv", "Menu item,Category,Net price,Gross price,VAT %,Target food cost %,Type,Component,Amount,Unit\nCrepe plate,Desserts,10,,6,25,Recipe,Crepes,1,\n,,,,,,Ingredient,Eggs,2,each\n,,,,,,Recipe,Ghost recipe,1,\nGross only,Mains,,121,21,,Ingredient,Flour,100,g\n")
+        pick("men", m); chk("menu preview appears", until("#dm-men", "Import", 10), True); t = T("#dm-men")
+        chk("menu preview counts", "2 menu items, 3 lines" in t, True)
+        chk("missing recipe is reported", "Ghost recipe" in t, True)
+        pg.click("[data-dok=men]"); chk("menu imported", until("#dm-men", "Imported 2 new and replaced 0."), True)
+        pg.click("#ml"); pg.wait_for_selector("#mnew"); pg.click('[data-mid]:has-text("Crepe plate")')
+        chk("net price", pg.input_value("#mprice"), "10"); chk("gross price from net and VAT", pg.input_value("#mgross"), "10.6")
+        chk("VAT", pg.input_value("#mvat"), "6"); chk("target", pg.input_value("#mtg"), "25"); chk("category", pg.input_value("#mcat"), "Desserts")
+        chk("recipe component linked", (pg.input_value("#mnb tbody tr:nth-child(1) [data-mf=t]"), pg.locator("#mnb tbody tr:nth-child(1) [data-mf=rid] option:checked").inner_text()), ("r", "Crepes"))
+        chk("ingredient component", (pg.input_value("#mnb tbody tr:nth-child(2) [data-mf=n]"), pg.input_value("#mnb tbody tr:nth-child(2) [data-mf=q]")), ("Eggs", "2"))
+        chk("two components (unknown recipe skipped)", pg.locator("#mnb tbody tr").count(), 2)
+        chk("menu item has a cost", T("#mt1") not in ("–", ""), True)
+        pg.click('[data-mid]:has-text("Gross only")')
+        chk("gross-only item: net derived", (pg.input_value("#mprice"), pg.input_value("#mgross")), ("100", "121"))
+        pg.click("#dl"); pg.wait_for_selector("#dsep")
+        mo = grab('[data-dx=exp][data-ds=men][data-fmt=csv]'); rows = list(csv.reader(open(mo, encoding="utf-8-sig")))
+        chk("menu export header", rows[0], HEAD["men"])
+        chk("menu export has recipe component by name", any(r[0] == "Crepe plate" and r[6] == "Recipe" and r[7] == "Crepes" for r in rows), True)
+        pick("men", mo); until("#dm-men", "Import"); t = T("#dm-men")
+        chk("exported menu imports back unchanged", "New: 0." in t and "skipped" not in t, True)
+        pg.click("[data-dok=men]"); until("#dm-men", "Imported 0 new")
+        mx = grab('[data-dx=exp][data-ds=men][data-fmt=xlsx]'); ws = load_workbook(mx)["Data"]
+        chk("menu xlsx export", [c.value for c in ws[1]], HEAD["men"])
+
+        # ---- ingredients: exported file imports back through the price list importer
+        ing = grab('[data-dx=exp][data-ds=ing][data-fmt=csv]')
+        pick("ing", ing); pg.wait_for_selector("#pb [data-um]", timeout=10000)
+        chk("ingredient import opens the price list preview", pg.is_visible("#pb"), True)
+        pg.click("#ia"); chk("exported prices import back (all updated)", until("#im", "Imported 0 new and updated"), True)
+        pg.click("#dl"); pg.wait_for_selector("#dsep")
+        bk = grab('[data-dx=exp][data-ds=ing][data-fmt=xlsx]'); ws = load_workbook(bk)["Data"]
+        chk("ingredient xlsx export", [c.value for c in ws[1]], HEAD["ing"])
+
     @section("users: add, edit, password, delete, own password, settings")
     def _():
         pg.click("#ul"); pg.wait_for_selector("#uadd")
