@@ -82,7 +82,6 @@ not reachable except through your proxy, because the proxy is then the only prot
   vendor list or the menu). If two people edit the same thing at the same time, the later save wins,
   and changes made by others appear after a page reload.
 - Use HTTPS (for example a reverse proxy) if the app is reachable beyond your own network, and set `COOKIE_SECURE=true`.
-- Excel/CSV import loads its library from cdnjs. To bundle it for offline use:
-  `docker build --build-arg VENDOR_XLSX=true -t foodcost .`
+- Excel/CSV import uses SheetJS 0.18.5 (Apache-2.0), which is bundled in the image under `public/vendor/`, so imports work offline and nothing is loaded from the internet.
 - Other databases: `server.js` talks to storage through four functions (`list`, `put`, `del`, `ping`),
   so adding MySQL or similar is a small change in `openStore()`.

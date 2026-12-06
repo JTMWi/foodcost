@@ -696,7 +696,7 @@ let imp=null,umap={};
 try{umap=JSON.parse(localStorage.getItem("rc:umap")||"{}")}catch(e){}
 function guessUnit(v){const s=String(v).trim().toLowerCase();return umap[s]||(U[s]?s:ALIAS[s]||CODES[s]||"")}
 const pn=x=>num(String(x).replace(/[^\d.,-]/g,""));
-function loadLib(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";s.onload=ok;s.onerror=()=>no(new Error("lib"));document.head.appendChild(s)})}
+function loadLib(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement("script");s.src="/vendor/xlsx.full.min.js";s.onload=ok;s.onerror=()=>no(new Error("lib"));document.head.appendChild(s)})}
 async function readFile(f){
   await loadLib();
   const wb=/\.csv$/i.test(f.name)?XLSX.read(await f.text(),{type:"string"}):XLSX.read(await f.arrayBuffer(),{type:"array"});
