@@ -23,6 +23,11 @@ const COOKIE_SECURE = process.env.COOKIE_SECURE === "true";
 const TRUST_PROXY = process.env.TRUST_PROXY === "true";
 const SESSION_MS = (Number(process.env.SESSION_HOURS) || 12) * 3600 * 1000;
 const MAX_BODY = 5 * 1024 * 1024;
+// Recipe pictures: the browser shrinks photos before uploading (about 200-500 KB each); this is the hard limit per file.
+const IMAGE_MAX = Math.max(1, Number(process.env.IMAGE_MAX_MB) || 6) * 1024 * 1024;
+const IMAGE_GRACE_MS = Number(process.env.IMAGE_GRACE_MS) || 24 * 3600 * 1000;   // unused pictures are removed after this long
+const IMAGE_SWEEP_MS = Number(process.env.IMAGE_SWEEP_MS) || 3600 * 1000;
+const IMG_ID_RE = /^[a-f0-9]{24}$/;
 // Files the browser must be able to fetch without a session (web app manifest and icons, no data).
 const PUBLIC_FILES = new Set(["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"]);
 const PUBLIC = path.join(__dirname, "public");
@@ -72,7 +77,8 @@ async function openDb() {
     "CREATE TABLE IF NOT EXISTS docs (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at BIGINT NOT NULL);" +
     "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL, pass TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL, last_login BIGINT, email TEXT);" +
     "CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at BIGINT NOT NULL);" +
-    "CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);"
+    "CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);" +
+    `CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL, data ${kind === "postgres" ? "BYTEA" : "BLOB"} NOT NULL, user_id TEXT, created_at BIGINT NOT NULL);`
   );
   try { await a.exec("ALTER TABLE users ADD COLUMN email TEXT"); } catch { /* column already exists */ }
   await a.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email)");
@@ -167,6 +173,25 @@ function readJson(req) {
     });
     req.on("error", reject);
   });
+}
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0;
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > limit) { reject(Object.assign(new Error("That picture is too large."), { status: 413 })); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+// Only real JPEG, PNG and WebP files are accepted (decided by the file's own bytes, never by what the client claims). SVG is refused on purpose.
+function sniffImage(b) {
+  if (b.length > 12 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length > 12 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (b.length > 12 && b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  return null;
 }
 function serveFile(res, rel) {
   const file = path.normalize(path.join(PUBLIC, rel));
@@ -270,6 +295,24 @@ async function main() {
       return send(res, 204, null);
     }
 
+    if (p === "/api/images" && M === "POST") {
+      if (!CAN.write.recipe.includes(me.role)) throw fail(403, "Your role can't add pictures.");
+      const buf = await readRaw(req, IMAGE_MAX);
+      const mime = sniffImage(buf);
+      if (!mime) throw fail(400, "That file isn't a JPEG, PNG or WebP picture.");
+      const id = crypto.randomBytes(12).toString("hex");
+      await a.run("INSERT INTO images (id, mime, size, data, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)", [id, mime, buf.length, buf, me.id === "open" ? null : me.id, Date.now()]);
+      return send(res, 201, { id });
+    }
+    let im = /^\/api\/images\/([a-f0-9]{24})$/.exec(p);
+    if (im && M === "GET") {
+      if (!CAN.read.recipe.includes(me.role)) throw fail(403, "Your role can't view pictures.");
+      const row = await a.get("SELECT mime, data FROM images WHERE id = ?", [im[1]]);
+      if (!row) throw fail(404, "Picture not found.");
+      const data = Buffer.from(row.data);
+      res.writeHead(200, { "Content-Type": row.mime, "Content-Length": data.length, "Cache-Control": "private, max-age=31536000, immutable", ...SEC });
+      return res.end(data);
+    }
     if (p === "/api/docs" && M === "GET") {
       const out = [];
       for (const r of await a.all("SELECT id, data FROM docs ORDER BY id")) {
@@ -434,6 +477,23 @@ async function main() {
       send(res, status, { error: status === 500 ? "Server error." : e.message });
     }
   });
+  /* Pictures that no recipe uses any more (a removed photo, a deleted recipe, an abandoned upload) are deleted after a grace period. */
+  async function sweepImages() {
+    const old = await a.all("SELECT id FROM images WHERE created_at < ?", [Date.now() - IMAGE_GRACE_MS]);
+    if (!old.length) return 0;
+    const used = new Set();
+    for (const r of await a.all("SELECT id, data FROM docs")) {
+      if (kindOf(r.id) !== "recipe") continue;
+      let d; try { d = JSON.parse(r.data); } catch { continue; }
+      for (const ph of Array.isArray(d.photos) ? d.photos : []) if (ph && ph.id) used.add(String(ph.id));
+      for (const st of Array.isArray(d.steps) ? d.steps : []) if (st && st.img) used.add(String(st.img));
+    }
+    let n = 0;
+    for (const { id } of old) if (!used.has(id)) { await a.run("DELETE FROM images WHERE id = ?", [id]); n++; }
+    return n;
+  }
+  const imgSweep = setInterval(() => { sweepImages().then((n) => { if (n) console.log(`Removed ${n} unused picture(s)`); }).catch((e) => console.error("picture cleanup failed:", e.message)); }, IMAGE_SWEEP_MS);
+  imgSweep.unref();
   const sweep = setInterval(() => {
     const now = Date.now();
     for (const [k, e] of attempts) if (e.reset < now) attempts.delete(k);

@@ -91,6 +91,17 @@ The **Data** tab (managers, admins and viewers; viewers can export only) imports
 | Recipes | Recipe, Servings, Ingredient, Amount, Unit (one row per ingredient line) |
 | Menu items | Menu item, Category, Net price, Gross price, VAT %, Target food cost %, Type, Component, Amount, Unit (one row per component; Type is Ingredient or Recipe) |
 
+## Photos and method
+
+Each recipe has a **Photos** gallery (up to 12; the first is the main photo, the star makes another one the main photo) and a numbered **Method** with optional photo per step. Tap a picture to see it full screen. On a phone, "Add photos" offers the camera or the photo library.
+
+- Photos are shrunk in the browser (at most 1600 px on the long side, JPEG) before they are uploaded, so phone photos of several MB become a few hundred KB.
+- Pictures are stored in the database (the same SQLite file or PostgreSQL database as everything else), so backups include them. Only real JPEG, PNG and WebP files are accepted.
+- Cooks, managers and admins can add and change photos and steps; viewers can look at them. Photos and steps are not part of the CSV/Excel recipe files, but importing a recipe with the same name keeps its photos and steps.
+- A picture that no recipe uses any more (removed photo, deleted recipe, abandoned upload) is deleted automatically after 24 hours.
+- Optional environment variables: `IMAGE_MAX_MB` (largest accepted upload, default 6), `IMAGE_GRACE_MS` (how long unused pictures are kept, default 86400000).
+- Printing a recipe page (Ctrl/Cmd+P) leaves out the buttons and menus, so it works as a printable recipe card.
+
 ## Notes
 
 - There is one shared data set, and each save replaces a whole item (a recipe, the price list, the

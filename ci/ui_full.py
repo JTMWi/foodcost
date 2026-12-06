@@ -188,6 +188,72 @@ with sync_playwright() as p:
         pg.click("#mdr"); chk("delete asks to confirm", T("#mdr"), "Tap again to confirm"); pg.click("#mdr")
         chk("delete removes menu item", pg.locator('[data-mid]:has-text("Zucchini")').count(), 0)
 
+    @section("recipe photos and steps")
+    def _():
+        import base64, struct, zlib
+        tiny = os.path.join(tempfile.mkdtemp(), "tiny.jpg")
+        open(tiny, "wb").write(base64.b64decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAMABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCtRRRXzh9ef//Z"))
+        d = tempfile.mkdtemp(); big = os.path.join(d, "big.png"); W, H = 2000, 1500
+        rows = bytearray()
+        for y in range(H):
+            rows += b"\x00" + bytes(v for x in range(W) for v in ((x * 255) // W, (y * 255) // H, (x + y) & 255))
+        def chunk(t, b): c = struct.pack(">I", len(b)) + t + b; return c + struct.pack(">I", zlib.crc32(t + b) & 0xffffffff)
+        open(big, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(bytes(rows), 3)) + chunk(b"IEND", b""))
+        fake = os.path.join(d, "notes.jpg"); open(fake, "w").write("this is not a picture at all")
+        def count(sel, n, secs=15):
+            for _ in range(secs * 10):
+                if pg.locator(sel).count() == n: return True
+                pg.wait_for_timeout(100)
+            return False
+        pg.click("#rl"); pg.wait_for_selector("#ed", state="visible"); pg.click('#list button:has-text("Bread")')
+        chk("photos and method sections are there", (pg.locator("#ph").count(), pg.locator("#sp").count()), (1, 1))
+        chk("empty states", ("No photos yet" in T("#ph"), "No steps yet" in T("#sp")), (True, True))
+        pg.set_input_files("#phf", [tiny, big]); chk("two photos uploaded", count("#ph img", 2), True)
+        chk("upload message", until("#phm", "Added 2 photos."), True)
+        w = pg.evaluate("[...document.querySelectorAll('#ph img')].map(i=>i.naturalWidth)")
+        chk("big photo was shrunk to at most 1600 px wide", 0 < w[1] <= 1600, True)
+        srcs = [pg.get_attribute(f"#ph figure:nth-child({i}) img", "src") for i in (1, 2)]
+        chk("photos are served from the app", all(x.startswith("/api/images/") for x in srcs), True)
+        chk("first photo is the main one", "Main" in T("#ph figure:nth-child(1)"), True)
+        pg.click('[data-phcov="1"]')
+        chk("star makes a photo the main one", pg.get_attribute("#ph figure:nth-child(1) img", "src"), srcs[1])
+        pg.click('[data-phrm="1"]'); chk("remove photo", count("#ph img", 1), True)
+        pg.set_input_files("#phf", fake); chk("a non-picture is refused with a message", until("#phm", "isn't a JPEG"), True)
+        chk("refusal does not add a photo", pg.locator("#ph img").count(), 1)
+        # steps
+        for i, t in enumerate(["Mix flour and water.", "Knead for ten minutes.", "Bake at 220 degrees until golden."]):
+            pg.click("#spadd"); pg.fill(f'[data-st="{i}"]', t)
+        chk("three steps", pg.locator("#sp > li").count(), 3)
+        pg.fill('[data-st="1"]', "Knead for ten minutes. " * 12)
+        chk("step box grows with its text", pg.evaluate("document.querySelector('[data-st=\"1\"]').offsetHeight") > 70, True)
+        pg.fill('[data-st="1"]', "Knead for ten minutes.")
+        pg.click('[data-sup="2"]'); chk("move step up", [pg.input_value(f'[data-st="{i}"]') for i in range(3)], ["Mix flour and water.", "Bake at 220 degrees until golden.", "Knead for ten minutes."])
+        pg.click('[data-sdn="1"]'); chk("move step down", pg.input_value('[data-st="1"]'), "Knead for ten minutes.")
+        chk("first step cannot move up, last cannot move down", (pg.is_disabled('[data-sup="0"]'), pg.is_disabled('[data-sdn="2"]')), (True, True))
+        with pg.expect_file_chooser() as fc: pg.click('[data-siadd="0"]')
+        fc.value.set_files(tiny); chk("step photo attached", count("#sp .sim img", 1), True)
+        pg.click('[data-sirm="0"]'); chk("step photo removed", (pg.locator("#sp .sim img").count(), pg.locator('[data-siadd="0"]').count()), (0, 1))
+        with pg.expect_file_chooser() as fc: pg.click('[data-siadd="2"]')
+        fc.value.set_files(big); chk("step photo (large) attached", count("#sp .sim img", 1), True)
+        pg.click('[data-sdel="1"]'); chk("delete a step", (pg.locator("#sp > li").count(), pg.locator("#sp .sim img").count()), (2, 1))
+        settle(); settle()
+        pg.reload(); pg.wait_for_selector("#ed"); pg.wait_for_timeout(600); pg.click('#list button:has-text("Bread")')
+        chk("photos survive reload", pg.locator("#ph img").count(), 1)
+        chk("steps survive reload in order", [pg.input_value(f'[data-st="{i}"]') for i in range(2)], ["Mix flour and water.", "Bake at 220 degrees until golden."])
+        chk("step photo survives reload", pg.locator("#sp .sim img").count(), 1)
+        chk("pictures actually load after reload", pg.evaluate("[...document.querySelectorAll('#ph img,#sp img')].every(i=>i.complete&&i.naturalWidth>0)"), True)
+        # viewer: lightbox with two photos
+        pg.set_input_files("#phf", tiny); count("#ph img", 2)
+        pg.click("#ph figure:nth-child(1) img"); chk("lightbox opens", pg.is_visible("#lb"), True)
+        a1 = pg.get_attribute("#lbi", "src"); pg.click("#lbn"); chk("lightbox next shows the other photo", pg.get_attribute("#lbi", "src") != a1, True)
+        pg.keyboard.press("ArrowLeft"); chk("arrow keys move through photos", pg.get_attribute("#lbi", "src"), a1)
+        pg.keyboard.press("Escape"); chk("Escape closes the lightbox", pg.is_visible("#lb"), False)
+        pg.click("#ph figure:nth-child(1) img"); pg.click("#lbx"); chk("close button closes the lightbox", pg.is_visible("#lb"), False)
+        pg.click("#ph figure:nth-child(1) img"); pg.mouse.click(5, 5); chk("clicking the backdrop closes it", pg.is_visible("#lb"), False)
+        pg.click("#new"); chk("a new recipe has no photos or steps", (pg.locator("#ph img").count(), "No steps yet" in T("#sp")), (0, True))
+        pg.click('#list button:has-text("Bread")'); chk("switching back keeps them", (pg.locator("#ph img").count(), pg.locator("#sp > li").count()), (2, 2))
+        settle()
+
     @section("data tab: templates, export, import (ingredients, recipes, menu items)")
     def _():
         import csv, io
@@ -251,6 +317,9 @@ with sync_playwright() as p:
         pick("rec", out); until("#dm-rec", "Import"); t = T("#dm-rec")
         chk("exported recipes import back unchanged (all replaced, none new)", "New: 0." in t and "skipped" not in t, True)
         pg.click("[data-dok=rec]"); until("#dm-rec", "Imported 0 new")
+        pg.click("#dl"); pg.click('#list button:has-text("Bread")')
+        chk("re-importing a recipe keeps its photos and steps", (pg.locator("#ph img").count(), pg.locator("#sp > li").count()), (2, 2))
+        pg.click("#dl"); pg.wait_for_selector("#dsep")
         pg.select_option("#dsep", "comma")
         xl = grab('[data-dx=exp][data-ds=rec][data-fmt=xlsx]'); ws = load_workbook(xl)["Data"]; rows = [[c.value for c in r] for r in ws.iter_rows()]
         chk("xlsx export header", rows[0], HEAD["rec"])
