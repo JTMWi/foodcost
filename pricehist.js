@@ -6,6 +6,7 @@
      GET /recipes/{id}/cost-trend?days=180      GET /menu-items/{id}/cost-trend?days=180 */
 const DAY = 86400000;
 module.exports = function (c) {
+  const COST = require("./public/cost-calc.js");
   const { route, fail, a, need, needCosts, readJson, key, num, r4, idParam, ingKey, recId, menuId, getDoc, loadPrices, loadMenu, allRecipes, fixGroups, recipeTotals, menuCost, ppu, eff } = c;
   const same = (x, y) => num(x.price) === num(y.price) && num(x.pq) === num(y.pq) && String(x.pu || "") === String(y.pu || "") && String(x.vendor || "") === String(y.vendor || "");
   const snap = (b) => ({ price: num(b.price), pq: num(b.pq), pu: b.pu || "", vendor: b.vendor || "" });
@@ -93,7 +94,7 @@ module.exports = function (c) {
     const hit = new Map(rises.map((x) => [x.id, x]));
     const resolve = (name) => { const b = eff(P, name); return b ? key(b.n) : null; };
     const recipes = await allRecipes(), M = await loadMenu(), affR = [];
-    for (const r of recipes) { const used = [...new Set((r.items || []).map((i) => resolve(i.n)).filter((k) => k && hit.has(k)))]; if (used.length) affR.push({ id: r.id, name: r.name, ingredients: used.map((k) => hit.get(k).ingredient) }); }
+    for (const r of recipes) { const used = [...new Set(COST.ingredientNames(P, r).map((n) => resolve(n)).filter((k) => k && hit.has(k)))]; if (used.length) affR.push({ id: r.id, name: r.name, ingredients: used.map((k) => hit.get(k).ingredient) }); }
     const rset = new Set(affR.map((r) => r.id)), affM = [];
     for (const m of Object.values(M.list)) {
       const used = new Set();
@@ -121,7 +122,7 @@ module.exports = function (c) {
     needCosts(me); need("read", "recipe", me, "read recipes"); need("read", "prices", me, "read prices");
     const d = await getDoc(recId(params[0])); if (!d) throw fail(404, "Recipe not found.");
     const days = dayParam(q, 180), P = await loadPrices(); fixGroups(P); const S = await loadSeries();
-    const names = (d.items || []).map((i) => i.n), keys = usedKeys(P, names);
+    const names = COST.ingredientNames(P, d), keys = usedKeys(P, names);
     const costAt = (PP) => { const t = recipeTotals(PP, d); return { cost: t.per == null ? null : r4(t.per), incomplete: t.bad > 0 }; };
     const points = await trend(S, P, keys, days, costAt);
     // which ingredient moved the cost most: compare line costs at the start and now

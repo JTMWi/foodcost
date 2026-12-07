@@ -23,7 +23,7 @@ module.exports = function createApi(env) {
   /* ---------- storage ---------- */
   const getDoc = async (id) => { const r = await a.get("SELECT data FROM docs WHERE id = ?", [id]); return r ? JSON.parse(r.data) : null; };
   const putDoc = (id, d) => hist.saveDoc(id, d);
-  const loadPrices = async () => { const d = (await getDoc("_prices")) || {}; return { book: d.book || {}, groups: d.groups || {}, gidx: {} }; };
+  const loadPrices = async () => { const d = (await getDoc("_prices")) || {}; return { book: d.book || {}, groups: d.groups || {}, gidx: {}, recs: Object.fromEntries((await allRecipes()).map((r) => [r.id, r])) }; }; // recs: recipes that other recipes can contain
   const loadVendors = async () => ({ list: ((await getDoc("_vendors")) || {}).list || {} });
   const loadMenu = async () => { const d = (await getDoc("_menu")) || {}; return { list: Array.isArray(d.list) ? Object.fromEntries(d.list.filter((m) => m && m.id).map((m) => [m.id, m])) : d.list || {}, target: d.target == null ? "30" : String(d.target), vat: d.vat == null ? "0" : String(d.vat) }; };
   const savePrices = async (P) => { fixGroups(P); await putDoc("_prices", { book: P.book, groups: P.groups, updated: Date.now() }); };
@@ -57,10 +57,10 @@ module.exports = function createApi(env) {
 
   /* ---------- costing (public/cost-calc.js, shared with the web app) ---------- */
   const ppu = COST.ppu;
-  const lineCost = (P, name, q, u) => COST.lineCost(P, name, q, u, null, null);
+  const lineCost = (P, name, q, u, line) => COST.lineCost(P, name, q, u, line, null);
   const recipeTotals = (P, d) => COST.recipeTotals(P, d, null);
-  const lineOut = (P, name, q, u, f) => {
-    const r = lineCost(P, name, q, u), b = r.item, g = P.gidx[key(name)] && !P.book[key(name)] ? P.groups[P.gidx[key(name)]] : null;
+  const lineOut = (P, name, q, u, f, line) => {
+    const r = lineCost(P, name, q, u, line), b = r.item, g = P.gidx[key(name)] && !P.book[key(name)] ? P.groups[P.gidx[key(name)]] : null;
     return {
       ingredient: String(name), group: g ? g.n : null, costedWith: b ? b.n : null, vendor: b ? b.vendor || "" : null,
       quantity: r4(q * f), unit: u, cost: r.cost == null ? null : r4(r.cost * f), note: r.note || null,
@@ -87,7 +87,9 @@ module.exports = function createApi(env) {
   function recipeOut(d, me) {
     return {
       id: d.id, name: d.name || "", servings: num(d.servings) || null,
-      items: (d.items || []).filter((i) => String(i.n || "").trim()).map((i) => ({ ingredient: i.n, quantity: num(i.q), unit: i.u })),
+      items: (d.items || []).filter((i) => (i.t === "r" ? i.rid : String(i.n || "").trim())).map((i) => i.t === "r"
+        ? { recipeId: i.rid, recipe: i.n || "", quantity: num(i.q) }
+        : { ingredient: i.n, quantity: num(i.q), unit: i.u, ...(COST.yieldOf(i) < 1 ? { yieldPercent: num(i.y) } : {}) }),
       steps: (d.steps || []).map((s) => ({ text: s.t || "", imageId: s.img || null })),
       photos: (d.photos || []).map((p) => p.id), updatedAt: d.updated || null,
     };
@@ -170,7 +172,7 @@ module.exports = function createApi(env) {
     const ok = key(oldName); let lines = 0, recipes = 0, menus = 0;
     for (const d of await allRecipes()) {
       let ch = false;
-      for (const it of d.items || []) if (key(it.n) === ok) { it.n = newName; ch = true; lines++; }
+      for (const it of d.items || []) if (it.t !== "r" && key(it.n) === ok) { it.n = newName; ch = true; lines++; }
       if (ch) { recipes++; d.updated = Date.now(); await putDoc(d.id, d); }
     }
     const M = await loadMenu(); let mch = false;
@@ -180,7 +182,7 @@ module.exports = function createApi(env) {
   }
 
   /* ---------- recipes ---------- */
-  async function recipeFrom(body, existing, P) {
+  async function recipeFrom(body, existing, P, selfId) {
     const o = existing ? { ...existing } : {};
     const partial = !!existing && body.__partial;
     const g = (f) => has(body, f);
@@ -191,8 +193,20 @@ module.exports = function createApi(env) {
       if (body.items.length > LIM.lines) throw fail(400, `A recipe can have at most ${LIM.lines} lines.`);
       o.items = body.items.map((it, i) => {
         if (!it || typeof it !== "object") throw fail(400, `items[${i}] must be an object.`);
+        if (it.recipeId != null && it.recipeId !== "") {
+          const rid = String(it.recipeId), sub = P.recs && P.recs[rid];
+          if (!sub) throw fail(400, `items[${i}].recipeId: that recipe doesn't exist.`);
+          if (selfId && COST.wouldLoop(P, selfId, rid)) throw fail(400, `items[${i}]: "${sub.name}" contains this recipe, so it can't be used in it (that would be a loop).`);
+          return { t: "r", rid, n: sub.name || "", q: String(posNum(it.quantity, `items[${i}].quantity`)), u: "each" };
+        }
         const n = str(it.ingredient, `items[${i}].ingredient`, LIM.name, true), b = eff(P, n);
-        return { n, q: String(posNum(it.quantity, `items[${i}].quantity`)), u: unitOf(it.unit, `items[${i}].unit`), price: b ? b.price : "", pq: b ? b.pq : "", pu: b ? b.pu : "kg" };
+        const line = { n, q: String(posNum(it.quantity, `items[${i}].quantity`)), u: unitOf(it.unit, `items[${i}].unit`), price: b ? b.price : "", pq: b ? b.pq : "", pu: b ? b.pu : "kg" };
+        if (it.yieldPercent != null && it.yieldPercent !== "") {
+          const y = Number(it.yieldPercent);
+          if (!(y > 0 && y <= 100)) throw fail(400, `items[${i}].yieldPercent must be above 0 and at most 100.`);
+          if (y < 100) line.y = String(y);
+        }
+        return line;
       });
       if (!o.items.length) o.items.push({ n: "", q: "", u: "g", price: "", pq: "", pu: "kg" });
     }
@@ -448,7 +462,7 @@ module.exports = function createApi(env) {
     let lines = 0, recipes = 0, menus = 0;
     for (const d of await allRecipes()) {
       let ch = false;
-      for (const it of d.items || []) if (it.n && mine(it.n)) { it.n = g.n; const b = eff(P, g.n); if (b) { it.price = b.price; it.pq = b.pq; it.pu = b.pu; } ch = true; lines++; }
+      for (const it of d.items || []) if (it.t !== "r" && it.n && mine(it.n)) { it.n = g.n; const b = eff(P, g.n); if (b) { it.price = b.price; it.pq = b.pq; it.pu = b.pu; } ch = true; lines++; }
       if (ch) { recipes++; d.updated = Date.now(); await putDoc(d.id, d); }
     }
     const M = await loadMenu(); let mch = false;
@@ -509,7 +523,7 @@ module.exports = function createApi(env) {
   route("GET", "/recipes", async ({ me, q }) => {
     need("read", "recipe", me, "read recipes");
     const s = key(q.get("q")), ing = key(q.get("ingredient"));
-    const rs = (await allRecipes()).filter((r) => (!s || key(r.name).includes(s)) && (!ing || (r.items || []).some((i) => key(i.n) === ing))).sort((x, y) => cmp(x.name || "", y.name || ""));
+    const rs = (await allRecipes()).filter((r) => (!s || key(r.name).includes(s)) && (!ing || (r.items || []).some((i) => i.t !== "r" && key(i.n) === ing))).sort((x, y) => cmp(x.name || "", y.name || ""));
     const pg = page(q, rs);
     return { status: 200, body: { ...pg, data: pg.data.map((r) => recipeOut(r, me)) } };
   });
@@ -517,7 +531,7 @@ module.exports = function createApi(env) {
   route("POST", "/recipes", async ({ me, req }) => {
     need("write", "recipe", me, "add recipes");
     const body = await readJson(req), P = await loadPrices(); fixGroups(P);
-    const d = await recipeFrom(body, null, P);
+    const d = await recipeFrom(body, null, P, null);
     d.id = "r" + hex(6); await putDoc(d.id, d);
     return { status: 201, body: recipeOut(d, me), headers: { Location: "/api/v1/recipes/" + d.id } };
   });
@@ -532,7 +546,7 @@ module.exports = function createApi(env) {
     const ex = await getDoc(id);
     if (!ex && partial) throw fail(404, "Recipe not found.");
     if (partial) body.__partial = true;
-    const d = await recipeFrom(body, ex, P); d.id = id; await putDoc(id, d);
+    const d = await recipeFrom(body, ex, P, id); d.id = id; await putDoc(id, d);
     return { status: ex ? 200 : 201, body: recipeOut(d, me), headers: ex ? {} : { Location: "/api/v1/recipes/" + id } };
   };
   route("PUT", "/recipes/{id}", updRecipe(false));
@@ -551,8 +565,14 @@ module.exports = function createApi(env) {
     if (!(want > 0)) throw fail(400, "servings must be a number greater than 0.");
     const f = base > 0 ? want / base : 1;
     let total = 0, issues = 0;
-    const lines = (d.items || []).filter((i) => String(i.n || "").trim()).map((i) => {
-      const l = lineOut(P, i.n, num(i.q), i.u, f);
+    const lines = (d.items || []).filter((i) => (i.t === "r" ? i.rid : String(i.n || "").trim())).map((i) => {
+      if (i.t === "r") {
+        const s = COST.subCost(P, i, null, [d.id]), cost = s.cost == null ? null : s.cost * f;
+        if (cost == null || s.bad) issues++; if (cost != null) total += cost;
+        return { recipeId: i.rid, recipe: (P.recs[i.rid] || {}).name || i.n || null, quantity: r4(num(i.q) * f), cost: r4(cost), note: s.note || null };
+      }
+      const l = lineOut(P, i.n, num(i.q), i.u, f, i);
+      if (COST.yieldOf(i) < 1) l.yieldPercent = num(i.y);
       if (l.cost == null) issues++; else total += l.cost;
       return l;
     });

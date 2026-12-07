@@ -19,6 +19,7 @@ const MAX_FILE = 12 * 1024 * 1024, STAGE_MS = 24 * 3600 * 1000;
 const clean = (s, max = 200) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, max);
 
 module.exports = function (c) {
+  const COST = require("./public/cost-calc.js");
   const { route, fail, a, need, readJson, readRaw, key, num, r4, getDoc, loadPrices, loadMenu, allRecipes, fixGroups, recipeTotals, menuCost, ppu, eff, hist, U, SEC, dataDir } = c;
   const mgr = (me, what) => { if (!["admin", "manager"].includes(me.role)) throw fail(403, `Your role (${me.role}) can't ${what}.`); need("write", "prices", me, what); };
   const hex = (n) => crypto.randomBytes(n).toString("hex");
@@ -146,7 +147,7 @@ module.exports = function (c) {
     const rOut = [], rById = new Map();
     for (const r of recipes) {
       const x = recipeTotals(P0, r), y = recipeTotals(P1, r);
-      const names = used((r.items || []).map((i) => i.n), P1);
+      const names = used(COST.ingredientNames(P1, r), P1);
       if (!names.length) continue;
       const o = {
         id: r.id, name: r.name || "", servings: num(r.servings) || null, ingredients: names, costPerServing: delta(x.per, y.per),
