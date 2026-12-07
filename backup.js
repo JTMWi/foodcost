@@ -45,7 +45,7 @@ function createBackup({ hist, a, kind, fail, send, readJson, readRaw, SEC, dataD
     return data;
   }
   const LOCS = "backup_locations", CRYPT = "backup_crypt";   // keys, passwords and the passphrase: never part of a backup, never replaced by a restore
-  const SERVER_ONLY = new Set([LOCS, CRYPT]);
+  const SERVER_ONLY = new Set([LOCS, CRYPT, "invoice_ai", "invoice_ocr"]);   // the AI reader key and the OCR switch belong to this server too
   // the menu list is an object keyed by menu item id; an earlier version of the restore wrote an array, so accept both
   const menuList = (l) => (Array.isArray(l) ? Object.fromEntries(l.filter((m) => m && m.id).map((m) => [m.id, m])) : l && typeof l === "object" ? l : {});
   const settingsRows = async () => (await a.all("SELECT k, v FROM settings")).filter((r) => !SERVER_ONLY.has(r.k));
@@ -116,14 +116,7 @@ function createBackup({ hist, a, kind, fail, send, readJson, readRaw, SEC, dataD
 
 
   /* ---------- external locations ---------- */
-  const secretKey = () => {
-    if (process.env.SECRET_KEY) return crypto.createHash("sha256").update(process.env.SECRET_KEY).digest();
-    const f = path.join(dataDir, ".secret");
-    try { const k = Buffer.from(fs.readFileSync(f, "utf8").trim(), "hex"); if (k.length === 32) return k; } catch { /* make one */ }
-    const k = crypto.randomBytes(32); fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(f, k.toString("hex"), { mode: 0o600 }); return k;
-  };
-  const seal = (txt) => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", secretKey(), iv), ct = Buffer.concat([c.update(txt, "utf8"), c.final()]); return "v1:" + Buffer.concat([iv, c.getAuthTag(), ct]).toString("base64"); };
-  const unseal = (v) => { if (!v) return ""; try { const b = Buffer.from(String(v).slice(3), "base64"), d = crypto.createDecipheriv("aes-256-gcm", secretKey(), b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8"); } catch { throw fail(500, "The stored keys can't be read (SECRET_KEY changed?). Enter the key again and save."); } };
+  const { seal, unseal } = require("./secret")(dataDir, fail);
   async function readLocs() { const r = (await a.all("SELECT v FROM settings WHERE k = ?", [LOCS]))[0]; try { return r ? JSON.parse(r.v) : []; } catch { return []; } }
   const saveLocs = (l) => a.run("INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", [LOCS, JSON.stringify(l)]);
   const pubLoc = (l) => ({ id: l.id, name: l.name, type: l.type, cfg: l.cfg, auto: !!l.auto, keep: l.keep, allowPrivate: !!l.allowPrivate, hasSecret: !!l.secret, last: l.last || null });
