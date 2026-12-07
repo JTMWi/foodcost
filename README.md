@@ -263,3 +263,6 @@ Pages and scripts are sent gzip-compressed when the browser accepts it. With `CO
 
 ## Developer commands
 `npm run check` syntax-checks every script. `npm test` runs all Node suites (each starts its own server; `SKIP_OCR=1` is the default there so Tesseract is not downloaded).
+
+## Edit conflicts
+Every document has a version (its last-saved time). The page sends the version it loaded with each save, and the server refuses the save (409) when someone else, or the REST API, an import, an invoice or an undo, saved the document since. The person sees a banner naming who saved last, with *Reload the latest version* or *Keep my version and replace theirs*. Scripts that save without a version header behave as before. Saves of one document are applied one at a time. This protects whole documents; saving per ingredient (so two people editing different ingredients never clash) is the next step in the plan.

@@ -95,8 +95,12 @@ function createHistory({ a, fail, send, readJson, canWrite, SEC }) {
   async function saveDoc(id, data, extra) {
     let old = null;
     if (loggable(id)) { try { old = await getRaw(id); } catch { old = null; } }
-    await a.run("INSERT INTO docs (id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at", [id, JSON.stringify(data), Date.now()]);
+    // strictly increasing, so two saves in the same millisecond still get different versions
+    let now = Date.now();
+    if (old !== null || !loggable(id)) { const cur = await a.get("SELECT updated_at FROM docs WHERE id = ?", [id]); if (cur && Number(cur.updated_at) >= now) now = Number(cur.updated_at) + 1; }
+    await a.run("INSERT INTO docs (id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at", [id, JSON.stringify(data), now]);
     if (loggable(id)) await record(id, diffDoc(id, old, data), extra);
+    return now;
   }
   async function removeDoc(id, extra) {
     const old = loggable(id) ? await getRaw(id).catch(() => null) : null;

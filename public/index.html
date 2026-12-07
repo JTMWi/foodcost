@@ -307,11 +307,24 @@ td.lbl{display:none}
    REST API served by server.js (SQLite by default, PostgreSQL optional). */
 (function(){
   const H={"Content-Type":"application/json","X-Requested-With":"recipe-app"};
-  window.api=async(method,url,body)=>{
-    const r=await fetch(url,{method,headers:H,credentials:"same-origin",body:body===undefined?undefined:JSON.stringify(body)});
+  /* Document versions: what the server had when this page loaded each document. A save sends it back, and the server
+     refuses (409) when someone else saved the document in the meantime, so nobody silently overwrites a colleague. */
+  window.DV={};
+  const docId=u=>{const m=/^\/api\/docs\/([^/?]+)$/.exec(u);return m?decodeURIComponent(m[1]):null};
+  const PQ={};/* saves of one document go out one at a time, so a quick second save never carries a stale version */
+  window.api=(method,url,body)=>{
+    const id=method==="PUT"?docId(url):null;
+    if(!id)return rawApi(method,url,body);
+    const p=(PQ[id]||Promise.resolve()).catch(()=>{}).then(()=>rawApi(method,url,body));PQ[id]=p;return p;
+  };
+  const rawApi=async(method,url,body)=>{
+    const id=method==="PUT"?docId(url):null,hd=id&&DV[id]!==undefined?{...H,"X-Doc-Version":String(DV[id])}:H;
+    const r=await fetch(url,{method,headers:hd,credentials:"same-origin",body:body===undefined?undefined:JSON.stringify(body)});
     if(r.status===401){location.href="/login";throw new Error("Signed out")}
     let d=null;try{d=r.status===204?null:await r.json()}catch(e){}
-    if(!r.ok){const e=new Error((d&&d.error)||"HTTP "+r.status);e.status=r.status;throw e}
+    if(!r.ok){const e=new Error((d&&d.error)||"HTTP "+r.status);e.status=r.status;if(d&&d.conflict){e.conflict={id,version:d.version,by:d.by,at:d.at};if(window.onDocConflict)window.onDocConflict(e.conflict)}throw e}
+    if(id){const v=r.headers.get("X-Doc-Version");if(v)DV[id]=Number(v)}
+    if(method==="GET"&&url==="/api/docs"&&Array.isArray(d))d.forEach(x=>{if(x.v!==undefined)DV[x.id]=x.v});
     return d;
   };
   document.documentElement.style.visibility="hidden";
@@ -1554,6 +1567,7 @@ recipes=[];renderList();renderEd();
 <script src="/history-ui.js"></script>
 <script src="/pricehist-ui.js"></script>
 <script src="/invoice-ui.js"></script>
+<script src="/conflict-ui.js"></script>
 <script src="/appearance-ui.js"></script>
 <script src="/nutrition-calc.js"></script>
 <script src="/nutrition-ui.js"></script>

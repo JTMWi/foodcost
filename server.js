@@ -237,6 +237,14 @@ function serveFile(res, rel, req) {
     res.end(out);
   });
 }
+const docLocks = new Map(); // one save at a time per document, so the version check and the write can't interleave
+async function withDocLock(id, fn) {
+  const prev = docLocks.get(id) || Promise.resolve();
+  let done; const mine = new Promise((r) => (done = r));
+  const tail = prev.then(() => mine); docLocks.set(id, tail);
+  await prev;
+  try { return await fn(); } finally { done(); if (docLocks.get(id) === tail) docLocks.delete(id); }
+}
 const fail = (status, msg, extra) => Object.assign(new Error(msg), { status, extra });
 const clientIp = (req) => (TRUST_PROXY && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()) || req.socket.remoteAddress || "?";
 
@@ -402,12 +410,12 @@ async function main() {
     }
     if (p === "/api/docs" && M === "GET") {
       const out = [];
-      for (const r of await a.all("SELECT id, data FROM docs ORDER BY id")) {
+      for (const r of await a.all("SELECT id, data, updated_at FROM docs ORDER BY id")) {
         const k = kindOf(r.id);
         if (!k || !CAN.read[k].includes(me.role)) continue;
         let data = JSON.parse(r.data);
         if (me.role === "cook") data = forCook(k, data);
-        out.push({ id: r.id, data });
+        out.push({ id: r.id, data, v: Number(r.updated_at) });
       }
       return send(res, 200, out);
     }
@@ -421,8 +429,19 @@ async function main() {
         if (!CAN.write[k].includes(me.role)) throw fail(403, "Your role can't change this.");
         let data = await readJson(req);
         if (me.role === "cook" && k === "recipe") data = await cookRecipe(a, data);
-        await hist.saveDoc(id, data);
-        return send(res, 204, null);
+        // Optimistic concurrency: a browser that sends the version it loaded is refused when someone saved the document since.
+        const want = req.headers["x-doc-version"] === undefined ? null : Number(req.headers["x-doc-version"]);
+        const v = await withDocLock(id, async () => {
+          if (want !== null) {
+            const cur = await a.get("SELECT updated_at FROM docs WHERE id = ?", [id]);
+            if (cur && Number(cur.updated_at) !== want) {
+              const last = await a.get("SELECT usr, at FROM changes WHERE doc = ? ORDER BY ord DESC LIMIT 1", [id]).catch(() => null);
+              throw fail(409, "Someone else saved this since you opened it.", { conflict: true, version: Number(cur.updated_at), by: last ? last.usr : null, at: last ? Number(last.at) : Number(cur.updated_at) });
+            }
+          }
+          return hist.saveDoc(id, data);
+        });
+        return send(res, 204, null, { "X-Doc-Version": String(v) });
       }
       if (M === "DELETE") {
         if (!CAN.remove[k].includes(me.role)) throw fail(403, "Your role can't delete this.");
