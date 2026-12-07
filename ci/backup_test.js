@@ -2,6 +2,7 @@
 /* Backup and restore, end to end against a real app server (SQLite). Needs Node 24 only:  node ci/backup_test.js */
 const path = require("path"), os = require("os"), fs = require("fs"), zlib = require("zlib");
 const { spawn } = require("child_process");
+const zip = require("../zipfile");
 let fails = 0;
 const ok = (n, c, x) => { if (c) console.log("PASS " + n); else { fails++; console.log("FAIL " + n + (x !== undefined ? "  -> " + JSON.stringify(x) : "")); } };
 const sortK = (v) => Array.isArray(v) ? v.map(sortK) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortK(v[k])])) : v;
@@ -52,15 +53,15 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     let r = await c.call("POST", "/api/backup/create", { logins: false });
     ok("manual backup created", r.status === 200 && /^foodcost-manual-/.test(r.json.name) && r.json.counts.recipes === 1 && r.json.counts.images === 1, r.json);
     const name = r.json.name;
-    r = await c.call("GET", "/api/backup/download/" + name); ok("downloads as a gzip file", r.status === 200 && r.buf[0] === 0x1f && r.buf[1] === 0x8b);
-    const raw = JSON.parse(zlib.gunzipSync(r.buf).toString());
+    r = await c.call("GET", "/api/backup/download/" + name); ok("downloads as a zip file", r.status === 200 && r.buf[0] === 0x50 && r.buf[1] === 0x4b && /\.zip$/.test(name));
+    const raw = JSON.parse(zip.read(r.buf)[0].data.toString());
     ok("file holds docs, picture and settings", raw.format === "foodcost-backup" && raw.docs.some((d) => d.id === "_prices") && raw.images.length === 1);
     ok("logins are left out unless asked", raw.users.every((u) => u.pass === "") && raw.secrets === false);
     r = await c.call("POST", "/api/backup/create", { logins: true });
-    const withLogins = JSON.parse(zlib.gunzipSync((await c.call("GET", "/api/backup/download/" + r.json.name)).buf).toString());
+    const withLogins = JSON.parse(zip.read((await c.call("GET", "/api/backup/download/" + r.json.name)).buf)[0].data.toString());
     ok("logins included on request", withLogins.users.some((u) => u.username === "mia" && u.pass.length > 20));
     ok("path tricks are refused", (await c.call("GET", "/api/backup/download/..%2Fapp.db")).status === 400);
-    ok("unknown file is a 404", (await c.call("GET", "/api/backup/download/foodcost-manual-20200101-000000.json.gz")).status === 404);
+    ok("unknown file is a 404", (await c.call("GET", "/api/backup/download/foodcost-manual-20200101-000000.zip")).status === 404);
 
     // change things after the backup
     await c.v1("PATCH", "/ingredients/flour", { price: 2.5 });
@@ -103,6 +104,8 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     ok("an uploaded backup is analysed", r.status === 200 && r.json.id && r.json.info.counts.recipes === 1, r);
     r = await c.call("PUT", "/api/backup/upload", undefined, Buffer.from("not a backup"));
     ok("garbage is refused with a reason", r.status === 422 && /can't be unpacked/.test(r.json.error), r);
+    r = await c.call("PUT", "/api/backup/upload", undefined, zlib.gzipSync(Buffer.from(JSON.stringify(raw))));
+    ok("an older .json.gz backup is still readable", r.status === 200 && !!r.json.id, r.json);
     r = await c.call("PUT", "/api/backup/upload", undefined, zlib.gzipSync(Buffer.from('{"format":"other"}')));
     ok("another JSON file is refused", r.status === 422 && /isn't a foodcost backup/.test(r.json.error), r);
     r = await c.call("PUT", "/api/backup/upload", undefined, zlib.gzipSync(Buffer.from(JSON.stringify({ ...raw, version: 9 }))));

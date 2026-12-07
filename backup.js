@@ -1,6 +1,6 @@
 "use strict";
 /* Backup and restore (admin only).
-   A backup is one gzip-compressed JSON file: every document, the pictures, the app settings and (optionally) the sign-in accounts.
+   A backup is one zip file (a single entry, backup.json; older .json.gz files are still read): every document, the pictures, the app settings and (optionally) the sign-in accounts.
    Files are kept on the server in BACKUP_DIR (default: "backups" next to the SQLite file, /data/backups in the image), a nightly
    job writes one (BACKUP_TIME, default 02:30 server time; BACKUP_KEEP, default 14; BACKUP_TIME=off turns it off), and a backup can be
    restored whole or item by item: the restore screen lists everything that already exists and lets the admin pick which version to keep.
@@ -10,9 +10,11 @@ const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
 const crypto = require("crypto");
+const zip = require("./zipfile");
+const remote = require("./backup-remote");
 
 const FORMAT = "foodcost-backup";
-const NAME_RE = /^foodcost-(auto|manual|pre-restore)-\d{8}-\d{6}\.json\.gz$/;
+const NAME_RE = /^foodcost-(auto|manual|pre-restore)-\d{8}-\d{6}\.(zip|json\.gz)$/;
 const UPLOAD_MAX = 512 * 1024 * 1024;
 const pad = (n) => String(n).padStart(2, "0");
 const stamp = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
@@ -42,21 +44,23 @@ function createBackup({ a, kind, fail, send, readJson, readRaw, SEC, dataDir, ve
     if (id === "_barcode" && data.providers) return { ...data, providers: JSON.parse(JSON.stringify(data.providers), (k, v) => (k === "key" ? "" : v)) };
     return data;
   }
+  const LOCS = "backup_locations";   // external locations hold keys and passwords: never part of a backup, never replaced by a restore
+  const settingsRows = async () => (await a.all("SELECT k, v FROM settings")).filter((r) => r.k !== LOCS);
   async function gather(secrets, light) {
     const docs = (await a.all("SELECT id, data, updated_at FROM docs")).map((r) => {
       let d; try { d = JSON.parse(r.data); } catch { d = null; }
       return { id: r.id, data: secrets || d === null ? d : stripSecrets(r.id, d), updated_at: Number(r.updated_at) };
     }).filter((r) => r.data !== null);
-    if (light) return { docs, images: (await a.all("SELECT id FROM images")), settings: await a.all("SELECT k, v FROM settings"), users: await a.all("SELECT username FROM users"), secrets: true };
+    if (light) return { docs, images: (await a.all("SELECT id FROM images")), settings: await settingsRows(), users: await a.all("SELECT username FROM users"), secrets: true };
     const images = (await a.all("SELECT id, mime, size, data, user_id, created_at FROM images")).map((r) => ({ id: r.id, mime: r.mime, size: r.size, data: Buffer.from(r.data).toString("base64"), user_id: r.user_id, created_at: Number(r.created_at) }));
-    const settings = await a.all("SELECT k, v FROM settings");
+    const settings = await settingsRows();
     const users = (await a.all("SELECT id, username, name, role, pass, active, created_at, email FROM users")).map((u) => ({ ...u, pass: secrets ? u.pass : "", created_at: Number(u.created_at) }));
     return { format: FORMAT, version: 1, app: version || "", createdAt: Date.now(), secrets: !!secrets, docs, images, settings, users };
   }
   const counts = (b) => ({ docs: b.docs.length, recipes: b.docs.filter((d) => !d.id.startsWith("_")).length, images: b.images.length, users: b.users.length });
-  const encode = (b) => zlib.gzipSync(Buffer.from(JSON.stringify(b)), { level: 6 });
+  const encode = (b) => zip.write([{ name: "backup.json", data: Buffer.from(JSON.stringify(b)) }]);
   function decode(buf) {
-    let b; try { b = JSON.parse(zlib.gunzipSync(buf).toString("utf8")); } catch { throw fail(422, "That isn't a foodcost backup file (it can't be unpacked)."); }
+    let b; try { const j = buf[0] === 0x1f && buf[1] === 0x8b ? zlib.gunzipSync(buf) : (zip.read(buf).find((e) => e.name === "backup.json") || {}).data; b = JSON.parse(j.toString("utf8")); } catch { throw fail(422, "That isn't a foodcost backup file (it can't be unpacked)."); }
     if (!b || b.format !== FORMAT || !Array.isArray(b.docs) || !Array.isArray(b.images) || !Array.isArray(b.settings) || !Array.isArray(b.users)) throw fail(422, "That file isn't a foodcost backup.");
     if (b.version !== 1) throw fail(422, "That backup comes from a newer version of foodcost and can't be read here.");
     return b;
@@ -73,7 +77,7 @@ function createBackup({ a, kind, fail, send, readJson, readRaw, SEC, dataDir, ve
     ensureDir();
     const b = await gather(secrets), buf = encode(b);
     let name = "", n = 0;
-    do { name = `foodcost-${kindName}-${stamp(new Date(Date.now() + 1000 * n++))}.json.gz`; } while (fs.existsSync(path.join(DIR, name)));   // two in one second: use the next second's name
+    do { name = `foodcost-${kindName}-${stamp(new Date(Date.now() + 1000 * n++))}.zip`; } while (fs.existsSync(path.join(DIR, name)));   // two in one second: use the next second's name
     const p = path.join(DIR, name);
     fs.writeFileSync(p + ".tmp", buf, { mode: 0o600 }); fs.renameSync(p + ".tmp", p);
     prune();
@@ -86,6 +90,54 @@ function createBackup({ a, kind, fail, send, readJson, readRaw, SEC, dataDir, ve
   }
   const fileOf = (name) => { if (!NAME_RE.test(String(name || ""))) throw fail(400, "Not a backup file name."); const p = path.join(DIR, name); if (!fs.existsSync(p)) throw fail(404, "That backup doesn't exist (any more)."); return p; };
 
+
+  /* ---------- external locations ---------- */
+  const secretKey = () => {
+    if (process.env.SECRET_KEY) return crypto.createHash("sha256").update(process.env.SECRET_KEY).digest();
+    const f = path.join(dataDir, ".secret");
+    try { const k = Buffer.from(fs.readFileSync(f, "utf8").trim(), "hex"); if (k.length === 32) return k; } catch { /* make one */ }
+    const k = crypto.randomBytes(32); fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(f, k.toString("hex"), { mode: 0o600 }); return k;
+  };
+  const seal = (txt) => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", secretKey(), iv), ct = Buffer.concat([c.update(txt, "utf8"), c.final()]); return "v1:" + Buffer.concat([iv, c.getAuthTag(), ct]).toString("base64"); };
+  const unseal = (v) => { if (!v) return ""; try { const b = Buffer.from(String(v).slice(3), "base64"), d = crypto.createDecipheriv("aes-256-gcm", secretKey(), b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8"); } catch { throw fail(500, "The stored keys can't be read (SECRET_KEY changed?). Enter the key again and save."); } };
+  async function readLocs() { const r = (await a.all("SELECT v FROM settings WHERE k = ?", [LOCS]))[0]; try { return r ? JSON.parse(r.v) : []; } catch { return []; } }
+  const saveLocs = (l) => a.run("INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", [LOCS, JSON.stringify(l)]);
+  const pubLoc = (l) => ({ id: l.id, name: l.name, type: l.type, cfg: l.cfg, auto: !!l.auto, keep: l.keep, allowPrivate: !!l.allowPrivate, hasSecret: !!l.secret, last: l.last || null });
+  const locOf = async (id) => { const l = (await readLocs()).find((x) => x.id === id); if (!l) throw fail(404, "That location doesn't exist (any more)."); return l; };
+  const providerOf = (l) => { try { return remote.open(l, unseal(l.secret)); } catch (e) { if (e.status) throw e; throw fail(400, e.message); } };
+  const rname = (n) => { if (!NAME_RE.test(String(n || ""))) throw fail(400, "Not a backup file name."); return n; };
+  const wrap = async (fn) => { try { return await fn(); } catch (e) { if (e.status) throw e; throw fail(502, e.message || "The location didn't answer."); } };
+  // Turn the form the page sends into a location (secret kept when left blank; an Azure address may carry the token after "?").
+  async function locFromBody(b, old) {
+    const type = String(b.type || (old && old.type) || ""); if (!remote.TYPES[type]) throw fail(400, "Choose the kind of location.");
+    const cfg = {}; const inCfg = b.cfg && typeof b.cfg === "object" ? b.cfg : (old ? old.cfg : {});
+    for (const k of ["endpoint", "region", "bucket", "prefix", "accessKey", "url", "username"]) if (inCfg[k] !== undefined) cfg[k] = String(inCfg[k]).trim().slice(0, 500);
+    if (type === "s3" && inCfg.pathStyle !== undefined) cfg.pathStyle = !!inCfg.pathStyle;
+    let secret = typeof b.secret === "string" && b.secret.trim() ? b.secret.trim() : null;
+    if (type === "azure" && cfg.url && cfg.url.includes("?")) { const [u, q] = [cfg.url.split("?")[0], cfg.url.slice(cfg.url.indexOf("?") + 1)]; cfg.url = u; if (q) secret = q; }
+    const keep = Math.max(0, Math.min(3650, b.keep === undefined && old ? old.keep : parseInt(b.keep, 10) || 0));
+    const l = { id: old ? old.id : crypto.randomBytes(5).toString("hex"), name: String(b.name !== undefined ? b.name : (old ? old.name : "")).trim().slice(0, 60) || remote.LABEL[type], type, cfg, secret: secret ? seal(secret) : (old ? old.secret : ""), auto: b.auto !== undefined ? !!b.auto : !!(old && old.auto), keep, allowPrivate: b.allowPrivate !== undefined ? !!b.allowPrivate : !!(old && old.allowPrivate), last: old ? old.last : null };
+    providerOf(l);   // validates the settings
+    return l;
+  }
+  // Copy a finished backup to every location that wants automatic copies, and thin out old nightly files there.
+  async function pushAll(file, kindName) {
+    const out = [];
+    if (kindName === "pre-restore") return out;
+    const locs = await readLocs(); let changed = false;
+    for (const l of locs.filter((x) => x.auto)) {
+      const res = { id: l.id, name: l.name, ok: true, error: "" };
+      try {
+        const pr = providerOf(l); await pr.put(file, fs.readFileSync(path.join(DIR, file)));
+        if (kindName === "auto" && l.keep > 0) { const old = (await pr.list()).filter((f) => /^foodcost-auto-/.test(f.name) && NAME_RE.test(f.name)).sort((x, y) => y.name.localeCompare(x.name)).slice(l.keep); for (const f of old) await pr.del(f.name); }
+      } catch (e) { res.ok = false; res.error = e.message; }
+      l.last = { at: Date.now(), ok: res.ok, error: res.error, file }; changed = true; out.push(res);
+      if (!res.ok) console.error("backup copy to", l.name, "failed:", res.error);
+    }
+    if (changed) { const cur = await readLocs(); for (const l of locs) { const c = cur.find((x) => x.id === l.id); if (c) c.last = l.last; } await saveLocs(cur); }
+    return out;
+  }
+
   /* ---------- nightly job ---------- */
   let timer = null, lastDay = "";
   function start() {
@@ -96,7 +148,7 @@ function createBackup({ a, kind, fail, send, readJson, readRaw, SEC, dataDir, ve
       if (day === lastDay || now.getHours() * 60 + now.getMinutes() < h * 60 + m) return;
       lastDay = day;
       if (listFiles().some((f) => f.kind === "auto" && new Date(f.at).toDateString() === now.toDateString())) return;   // already done today (e.g. before a restart)
-      try { const r = await write("auto", true); console.log("backup written:", r.name); } catch (e) { console.error("backup failed:", e.message); }
+      try { const r = await write("auto", true); console.log("backup written:", r.name); await pushAll(r.name, "auto"); } catch (e) { console.error("backup failed:", e.message); }
     };
     timer = setInterval(tick, Number(process.env.BACKUP_TICK_MS) || 60000); timer.unref();
     setTimeout(tick, 5000).unref();
@@ -193,14 +245,14 @@ function createBackup({ a, kind, fail, send, readJson, readRaw, SEC, dataDir, ve
       if (mode === "replace") {
         for (const d of cur.docs) if (!["_import"].includes(d.id)) await t.run("DELETE FROM docs WHERE id = ?", [d.id]);
         await t.run("DELETE FROM images");
-        await t.run("DELETE FROM settings");
+        await t.run("DELETE FROM settings WHERE k <> ?", [LOCS]);
         // sign-in, sessions and tokens are never replaced: an old backup must not lock the admin out
         for (const r of cur.settings.filter((s) => s.k === "login_required" || s.k === "open_role")) await t.run("INSERT INTO settings (k, v) VALUES (?, ?)", [r.k, r.v]);
       }
       for (const [id, data] of newDocs) await upsertDoc(t, id, data, now);
       for (const [id, data] of docWrites) await upsertDoc(t, id, data, now);
       for (const [k, v] of settingWrites) {
-        if (k === "login_required" || k === "open_role") continue;           // access settings stay as they are
+        if (k === "login_required" || k === "open_role" || k === LOCS) continue;           // access settings stay as they are
         await t.run("INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", [k, v]);
       }
       const haveImg = new Set((await t.all("SELECT id FROM images")).map((r) => r.id));
@@ -234,12 +286,48 @@ function createBackup({ a, kind, fail, send, readJson, readRaw, SEC, dataDir, ve
     }
     if (p === "/api/backup/create" && M === "POST") {
       const b = await readJson(req);
-      send(res, 200, await write("manual", !!b.logins)); return true;
+      const w = await write("manual", !!b.logins); w.remote = await pushAll(w.name, "manual"); send(res, 200, w); return true;
     }
-    let m = p.match(/^\/api\/backup\/download\/([^/]+)$/);
+    if (p === "/api/backup/locations" && M === "GET") { send(res, 200, { locations: (await readLocs()).map(pubLoc), types: remote.LABEL }); return true; }
+    if (p === "/api/backup/locations" && M === "POST") {
+      const b = await readJson(req), locs = await readLocs(), old = b.id ? locs.find((x) => x.id === b.id) : null;
+      if (b.id && !old) throw fail(404, "That location doesn't exist (any more).");
+      const l = await locFromBody(b, old); const i = locs.findIndex((x) => x.id === l.id);
+      if (i >= 0) locs[i] = l; else locs.push(l);
+      await saveLocs(locs); send(res, 200, pubLoc(l)); return true;
+    }
+    if (p === "/api/backup/locations/test" && M === "POST") {
+      const b = await readJson(req), old = b.id ? await locOf(b.id) : null, l = await locFromBody(b, old);
+      send(res, 200, await wrap(() => remote.test(l, unseal(l.secret)))); return true;
+    }
+    let m = p.match(/^\/api\/backup\/locations\/([0-9a-f]+)$/);
+    if (m && M === "DELETE") { const locs = await readLocs(); if (!locs.some((x) => x.id === m[1])) throw fail(404, "That location doesn't exist (any more)."); await saveLocs(locs.filter((x) => x.id !== m[1])); send(res, 200, { ok: true }); return true; }
+    m = p.match(/^\/api\/backup\/remote\/([0-9a-f]+)\/(list|push|analyse|fetch|download|delete)(?:\/([^/]+))?$/);
+    if (m) {
+      const l = await locOf(m[1]), pr = providerOf(l), act = m[2];
+      if (act === "list" && M === "GET") {
+        const files = (await wrap(() => pr.list())).filter((f) => NAME_RE.test(f.name)).map((f) => ({ ...f, kind: f.name.match(NAME_RE)[1] })).sort((x, y) => y.name.localeCompare(x.name));
+        send(res, 200, { files }); return true;
+      }
+      if (act === "push" && M === "POST") { const b = await readJson(req), f = path.basename(fileOf(b.file)); await wrap(() => pr.put(f, fs.readFileSync(path.join(DIR, f)))); send(res, 200, { ok: true }); return true; }
+      if (act === "analyse" && M === "POST") {
+        const b = await readJson(req), bak = decode(await wrap(() => pr.get(rname(b.file))));
+        send(res, 200, { id: stage(bak, b.file + " (" + l.name + ")"), name: b.file, ...analyse(await current(), bak) }); return true;
+      }
+      if (act === "fetch" && M === "POST") {
+        const b = await readJson(req), f = rname(b.file), buf = await wrap(() => pr.get(f)); decode(buf);
+        ensureDir(); const dest = path.join(DIR, f); if (fs.existsSync(dest)) throw fail(409, "That file is already on this server."); fs.writeFileSync(dest, buf, { mode: 0o600 }); send(res, 200, { ok: true, name: f }); return true;
+      }
+      if (act === "download" && M === "GET") {
+        const f = rname(decodeURIComponent(m[3] || "")), buf = await wrap(() => pr.get(f));
+        res.writeHead(200, { "Content-Type": /\.zip$/.test(f) ? "application/zip" : "application/gzip", "Content-Disposition": `attachment; filename="${f}"`, "Cache-Control": "no-store", ...SEC }); res.end(buf); return true;
+      }
+      if (act === "delete" && M === "DELETE") { await wrap(() => pr.del(rname(decodeURIComponent(m[3] || "")))); send(res, 200, { ok: true }); return true; }
+    }
+    m = p.match(/^\/api\/backup\/download\/([^/]+)$/);
     if (m && M === "GET") {
       const fp = fileOf(decodeURIComponent(m[1])), buf = fs.readFileSync(fp);
-      res.writeHead(200, { "Content-Type": "application/gzip", "Content-Disposition": `attachment; filename="${path.basename(fp)}"`, "Cache-Control": "no-store", ...SEC }); res.end(buf); return true;
+      res.writeHead(200, { "Content-Type": /\.zip$/.test(fp) ? "application/zip" : "application/gzip", "Content-Disposition": `attachment; filename="${path.basename(fp)}"`, "Cache-Control": "no-store", ...SEC }); res.end(buf); return true;
     }
     m = p.match(/^\/api\/backup\/file\/([^/]+)$/);
     if (m && M === "DELETE") { fs.unlinkSync(fileOf(decodeURIComponent(m[1]))); send(res, 200, { ok: true }); return true; }

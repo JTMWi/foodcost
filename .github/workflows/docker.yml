@@ -71,6 +71,9 @@ jobs:
       - name: Backup and restore (file format, comparison, restore, safety copy; starts its own app servers)
         run: node ci/backup_test.js
 
+      - name: External backup locations (stand-in S3, WebDAV and Azure; starts its own app server)
+        run: node ci/backup_remote_test.js
+
       - name: Restart container, check data persisted
         run: |
           docker compose restart app

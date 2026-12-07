@@ -97,6 +97,7 @@ not reachable except through your proxy, because the proxy is then the only prot
 | `BACKUP_DIR` | next to the database, `backups/` | Where backup files are kept on the server (keep it on the `data` volume) |
 | `BACKUP_TIME` | `02:30` | Time of the nightly backup (server time), or `off` |
 | `BACKUP_KEEP` | `14` | Number of nightly backups kept |
+| `SECRET_KEY` | generated file `.secret` next to the database | Key used to encrypt the keys and passwords of external backup locations. Set it in `.env` to keep it off the data volume. |
 | `BARCODE_ALLOW_PRIVATE` | `false` | `true` lets barcode services and the custom API use addresses on your own network |
 
 ## Import and export
@@ -212,6 +213,15 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 
 ## Backup and restore
 Admins only: **Account → Backup**.
-- A **nightly backup** runs at `BACKUP_TIME` (and at start-up if today's is missing); **Back up now** makes one by hand. Each backup is one compressed file (`.json.gz`) with all recipes, prices, vendors, menu, inventory, settings and pictures. Files stay on the server (in `BACKUP_DIR`, mode 0600) and can be **downloaded** at once. Tick *include logins* to also save password hashes; sessions and API tokens are never saved.
+- A **nightly backup** runs at `BACKUP_TIME` (and at start-up if today's is missing); **Back up now** makes one by hand. Each backup is one zip file (`.zip`, older `.json.gz` files can still be restored) with all recipes, prices, vendors, menu, inventory, settings and pictures. Files stay on the server (in `BACKUP_DIR`, mode 0600) and can be **downloaded** at once. Tick *include logins* to also save password hashes; sessions and API tokens are never saved.
 - **Restore** (from a server file or an uploaded one) first compares the backup with what you have now and lists every ingredient, group, vendor, menu item, recipe and setting that differs. Choose *merge* (keep what is not in the backup) or *replace*, set a default (current or backup) and pick a version per item. A **safety copy** is made before anything is changed, and the restore runs as one transaction.
 - Sign-in settings, sessions and tokens are never replaced; users are only added when missing.
+
+### External locations
+Under **Other places to keep backups** an admin can add:
+- **S3-compatible storage**: Amazon S3, MinIO, Backblaze B2, Wasabi, Cloudflare R2, Oracle's S3 API… Needs the address (empty for Amazon), region, bucket, an access key and a secret key. Use a key that can only reach that bucket.
+- **WebDAV**: Nextcloud, ownCloud, a NAS… Folder address, user name and password (an app password is best). The folder is created when missing.
+- **Azure Blob Storage**: the container address with a SAS token (create it in the portal with read, write, list and delete rights). Paste the whole address; the token is split off and stored encrypted.
+
+**Test connection** lists the place, writes a small file, reads it back and deletes it. With *Copy every new backup here automatically* each nightly and manual backup is copied after it is made (a failing place never stops the backup; the result is shown per location), and *Nightly copies to keep* thins out old nightly files there (other files are never touched). **Browse** lists the backups stored there; you can restore from one (with the same comparison as above), download it, copy it to this server, delete it, or copy a server backup there.
+Keys and passwords are encrypted on the server and are never part of a backup or shown again. Addresses on private networks (a MinIO or NAS on your own network) are refused unless you tick *This server is on my own network* for that location. Backups are not encrypted at the remote place: use the storage service's own encryption, and keep the bucket private.

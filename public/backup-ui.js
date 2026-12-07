@@ -1,6 +1,6 @@
 /* Account → Backup (admins): backups kept on the server, download, restore with a per-item comparison. Server side: backup.js. */
 "use strict";
-const BK = { files: null, info: null, an: null, msg: "", bad: false, busy: false, arm: false, mode: "merge", def: "current", choices: {}, done: null };
+const BK = { locs: null, types: {}, form: null, rem: null, files: null, info: null, an: null, msg: "", bad: false, busy: false, arm: false, mode: "merge", def: "current", choices: {}, done: null };
 const bkBox = () => document.getElementById("usbk");
 const bkSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 const bkDate = t => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -15,8 +15,8 @@ async function bkCall(method, url, body, raw) {
   if (!r.ok) throw new Error((d && d.error) || "HTTP " + r.status);
   return d;
 }
-async function bkLoad() { try { const d = await bkCall("GET", "/api/backup/list"); BK.files = d.files; BK.info = d; } catch (e) { bkMsg(e.message, true) } bkDraw() }
-function renderBackup() { BK.an = null; BK.done = null; BK.arm = false; bkDraw(); bkLoad() }
+async function bkLoad() { try { const d = await bkCall("GET", "/api/backup/list"); BK.files = d.files; BK.info = d; const l = await bkCall("GET", "/api/backup/locations"); BK.locs = l.locations; BK.types = l.types } catch (e) { bkMsg(e.message, true) } bkDraw() }
+function renderBackup() { BK.form = null; BK.rem = null; BK.an = null; BK.done = null; BK.arm = false; bkDraw(); bkLoad() }
 
 function bkList() {
   if (!BK.files) return `<div class="note">Loading…</div>`;
@@ -25,7 +25,39 @@ function bkList() {
 <div class="row" style="margin-top:0"><button id="bknow" class="pri">Back up now</button>
 <label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px"><input type="checkbox" id="bklog"> Include sign-in accounts and passwords (keep such a file private)</label></div>`;
   h += BK.files.length ? `<div class="scroll"><table style="min-width:560px"><thead><tr><th>Made</th><th>Kind</th><th>Size</th><th></th></tr></thead><tbody>${BK.files.map(f => `<tr><td data-l="Made">${esc(bkDate(f.at))}</td><td data-l="Kind">${esc(bkKind(f.kind))}</td><td data-l="Size">${bkSize(f.size)}</td><td style="white-space:nowrap"><a class="btn" href="/api/backup/download/${encodeURIComponent(f.name)}" download>Download</a> <button data-bkopen="${esc(f.name)}">Restore…</button> <button class="del" data-bkdel="${esc(f.name)}">Delete</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="note">No backups yet.</div>`;
-  h += `<h3 style="margin:18px 0 4px;font-size:14px">Restore from a file on this computer</h3><div class="row" style="margin-top:0"><button id="bkup">Choose a backup file…</button><input type="file" id="bkfile" accept=".gz,application/gzip" hidden></div>`;
+  h += `<h3 style="margin:18px 0 4px;font-size:14px">Restore from a file on this computer</h3><div class="row" style="margin-top:0"><button id="bkup">Choose a backup file…</button><input type="file" id="bkfile" accept=".zip,.gz,application/zip,application/gzip" hidden></div>`;
+  h += bkLocs();
+  return h;
+}
+function bkLocs() {
+  let h = `<h3 style="margin:22px 0 4px;font-size:14px">Other places to keep backups</h3><div class="note" style="margin:0 0 8px">A copy on the same server is lost with the server. Add S3-compatible storage (AWS, MinIO, Backblaze, Wasabi, Cloudflare R2…), WebDAV (Nextcloud, a NAS…) or Azure Blob Storage, and new backups are copied there automatically. You can browse what is stored there and restore from it.</div>`;
+  if (BK.locs && BK.locs.length) h += `<div class="scroll"><table style="min-width:560px"><thead><tr><th>Name</th><th>Kind</th><th>Automatic copies</th><th>Last copy</th><th></th></tr></thead><tbody>${BK.locs.map(l => `<tr><td data-l="Name">${esc(l.name)}</td><td data-l="Kind">${esc(BK.types[l.type] || l.type)}</td><td data-l="Automatic">${l.auto ? "Yes" + (l.keep ? ", newest " + l.keep + " nightly kept" : "") : "No"}</td><td data-l="Last copy">${l.last ? (l.last.ok ? `<span style="color:var(--ok)">✓ ${esc(bkDate(l.last.at))}</span>` : `<span style="color:var(--bad)">✗ ${esc(l.last.error)}</span>`) : "–"}</td><td style="white-space:nowrap"><button data-bkbrowse="${esc(l.id)}">Browse</button> <button data-bkedit="${esc(l.id)}">Edit</button></td></tr>`).join("")}</tbody></table></div>`;
+  h += `<div class="row"><button id="bkaddloc">+ Add a location</button></div>`;
+  return h;
+}
+function bkFormView() {
+  const f = BK.form, c = f.cfg, T = f.type;
+  const inp = (k, lab, ph, cfg = true, type = "text") => `<label>${lab}<input type="${type}" data-bkf="${k}" data-bkcfg="${cfg ? 1 : 0}" value="${esc(cfg ? (c[k] || "") : (f[k] || ""))}" placeholder="${esc(ph || "")}" autocomplete="off"></label>`;
+  const sec = (lab, ph) => `<label>${lab}<input type="password" data-bkf="secret" data-bkcfg="0" value="" placeholder="${esc(f.hasSecret ? "(saved: leave empty to keep)" : ph || "")}" autocomplete="new-password"></label>`;
+  let h = `<button id="bkformback">← Back</button><h3 style="margin:12px 0 6px;font-size:15px">${f.id ? "Edit" : "Add"} a location</h3>`;
+  h += `<div class="row">${f.id ? `<div class="note" style="margin:0">${esc(BK.types[T] || T)}</div>` : `<label>Kind<select id="bkftype">${Object.entries(BK.types).map(([k, v]) => `<option value="${k}"${k === T ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`}${inp("name", "Name", "For example: Nextcloud", false)}</div><div class="row">`;
+  if (T === "s3") h += inp("endpoint", "Address (leave empty for Amazon S3)", "https://minio.example.com") + inp("region", "Region", "eu-west-1") + inp("bucket", "Bucket", "my-backups") + inp("prefix", "Folder in the bucket (optional)", "foodcost") + inp("accessKey", "Access key", "") + sec("Secret key", "") + `<label class="aprad"><input type="checkbox" data-bkf="pathStyle" data-bkcfg="1"${c.pathStyle === false ? "" : " checked"}> Path-style addresses (needed by MinIO and most others)</label>`;
+  if (T === "webdav") h += inp("url", "Folder address", "https://cloud.example.com/remote.php/dav/files/me/foodcost") + inp("username", "User name", "") + sec("Password (an app password is best)", "");
+  if (T === "azure") h += inp("url", "Container address (you may paste the full address with the SAS token)", "https://account.blob.core.windows.net/container") + sec("SAS token (only if not in the address)", "sv=…&sig=…") + inp("prefix", "Folder in the container (optional)", "foodcost");
+  h += `</div><div class="row"><label class="aprad"><input type="checkbox" data-bkf="auto" data-bkcfg="0"${f.auto ? " checked" : ""}> Copy every new backup here automatically</label>
+<label>Nightly copies to keep here (0 = all)<input type="number" min="0" data-bkf="keep" data-bkcfg="0" value="${esc(f.keep || 0)}" style="width:90px"></label></div>
+<div class="row"><label class="aprad"><input type="checkbox" data-bkf="allowPrivate" data-bkcfg="0"${f.allowPrivate ? " checked" : ""}> This server is on my own network (allow private addresses)</label></div>
+<div class="note">Keys and passwords are stored encrypted on this server and are never included in a backup. Use a key that may only write to this one place if the service allows it.</div>
+<div class="row"><button id="bkftest">Test connection</button><button id="bkfsave" class="pri">Save</button>${f.id ? `<button id="bkfdel" class="del">Remove this location</button>` : ""}</div>`;
+  return h;
+}
+function bkRemView() {
+  const r = BK.rem;
+  let h = `<button id="bkremback">← Back to the list</button><h3 style="margin:12px 0 4px;font-size:15px">Backups in ${esc(r.loc.name)}</h3>`;
+  if (!r.files) return h + `<div class="note">Loading…</div>`;
+  h += r.files.length ? `<div class="scroll"><table style="min-width:560px"><thead><tr><th>Made</th><th>Kind</th><th>Size</th><th></th></tr></thead><tbody>${r.files.map(f => `<tr><td data-l="Made">${esc(f.at ? bkDate(f.at) : f.name)}</td><td data-l="Kind">${esc(bkKind(f.kind))}</td><td data-l="Size">${bkSize(f.size)}</td><td style="white-space:nowrap"><button data-rmopen="${esc(f.name)}">Restore…</button> <a class="btn" href="/api/backup/remote/${esc(r.loc.id)}/download/${encodeURIComponent(f.name)}" download>Download</a> <button data-rmfetch="${esc(f.name)}">Copy to this server</button> <button class="del" data-rmdel="${esc(f.name)}">Delete</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="note">No backups found here.</div>`;
+  const loc = (BK.files || []);
+  if (loc.length) h += `<div class="row"><label>Copy a backup from this server to here<select id="bkpushsel">${loc.map(f => `<option value="${esc(f.name)}">${esc(bkDate(f.at))} · ${esc(bkKind(f.kind))}</option>`).join("")}</select></label><button id="bkpush">Copy here</button></div>`;
   return h;
 }
 function bkCompare() {
@@ -53,7 +85,18 @@ function bkDone() {
 }
 function bkDraw() {
   const box = bkBox(); if (!box) return;
-  box.innerHTML = `<h2 style="font-size:16px;margin:0 0 6px">Backup and restore</h2>` + (BK.done ? bkDone() : BK.an ? bkCompare() : bkList()) + `<div id="bkmsg" class="${BK.bad ? "warn" : "note"}">${esc(BK.msg)}</div>`;
+  box.innerHTML = `<h2 style="font-size:16px;margin:0 0 6px">Backup and restore</h2>` + (BK.done ? bkDone() : BK.an ? bkCompare() : BK.form ? bkFormView() : BK.rem ? bkRemView() : bkList()) + `<div id="bkmsg" class="${BK.bad ? "warn" : "note"}">${esc(BK.msg)}</div>`;
+}
+function bkRead() {
+  const f = BK.form;
+  document.querySelectorAll("#usbk [data-bkf]").forEach(el => { const k = el.dataset.bkf, v = el.type === "checkbox" ? el.checked : el.value; if (el.dataset.bkcfg === "1") f.cfg[k] = v; else f[k] = v });
+  const t = document.getElementById("bkftype"); if (t) f.type = t.value;
+  return { id: f.id || undefined, type: f.type, name: f.name, cfg: f.cfg, secret: f.secret || "", auto: !!f.auto, keep: f.keep, allowPrivate: !!f.allowPrivate };
+}
+async function bkBrowse(id) {
+  const loc = BK.locs.find(l => l.id === id); BK.rem = { loc, files: null }; bkDraw(); bkMsg("");
+  try { BK.rem.files = (await bkCall("GET", `/api/backup/remote/${id}/list`)).files } catch (e) { BK.rem.files = []; bkMsg(e.message, true) }
+  bkDraw();
 }
 async function bkAnalyse(p) {
   bkMsg("Reading the backup…");
@@ -61,13 +104,26 @@ async function bkAnalyse(p) {
 }
 document.addEventListener("change", async e => {
   const t = e.target;
+  if (t.id === "bkftype") { const d = bkRead(); BK.form = { type: d.type, name: d.name, cfg: {}, auto: d.auto, keep: d.keep, allowPrivate: d.allowPrivate }; bkDraw(); return }
   if (t.name === "bkmode") { BK.mode = t.value; BK.arm = false; bkDraw(); return }
   if (t.dataset && t.dataset.bkc) { BK.choices[t.dataset.bkc] = t.value; return }
   if (t.id === "bkfile") { const f = t.files && t.files[0]; t.value = ""; if (f) bkAnalyse(bkCall("PUT", "/api/backup/upload", undefined, f)) }
 });
 document.addEventListener("click", async e => {
   const b = e.target.closest("#usbk button"); if (!b) return;
-  if (b.id === "bknow") { b.disabled = true; bkMsg("Backing up…"); try { const r = await bkCall("POST", "/api/backup/create", { logins: document.getElementById("bklog").checked }); await bkLoad(); bkMsg("Backup saved: " + r.name) } catch (x) { bkMsg(x.message, true); b.disabled = false } return }
+  if (b.id === "bknow") { b.disabled = true; bkMsg("Backing up…"); try { const r = await bkCall("POST", "/api/backup/create", { logins: document.getElementById("bklog").checked }); await bkLoad(); bkMsg("Backup saved: " + r.name + (r.remote && r.remote.length ? ". Copies: " + r.remote.map(x => x.name + (x.ok ? " ✓" : " ✗ " + x.error)).join("; ") : "")) } catch (x) { bkMsg(x.message, true); b.disabled = false } return }
+  if (b.id === "bkaddloc") { BK.form = { type: "s3", name: "", cfg: {}, auto: true, keep: 14, allowPrivate: false }; bkMsg(""); bkDraw(); return }
+  if (b.dataset.bkedit) { const l = BK.locs.find(x => x.id === b.dataset.bkedit); BK.form = { id: l.id, type: l.type, name: l.name, cfg: { ...l.cfg }, auto: l.auto, keep: l.keep, allowPrivate: l.allowPrivate, hasSecret: l.hasSecret }; bkMsg(""); bkDraw(); return }
+  if (b.id === "bkformback") { BK.form = null; bkMsg(""); bkDraw(); return }
+  if (b.id === "bkftest") { const d = bkRead(); b.disabled = true; bkMsg("Testing…"); try { const r = await bkCall("POST", "/api/backup/locations/test", d); bkMsg("Connection works (" + r.files + " items found).") } catch (x) { bkMsg(x.message, true) } b.disabled = false; return }
+  if (b.id === "bkfsave") { const d = bkRead(); b.disabled = true; try { await bkCall("POST", "/api/backup/locations", d); BK.form = null; await bkLoad(); bkMsg("Saved.") } catch (x) { bkMsg(x.message, true); b.disabled = false } return }
+  if (b.id === "bkfdel") { if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Sure? (the files there stay)"; return } try { await bkCall("DELETE", "/api/backup/locations/" + BK.form.id); BK.form = null; await bkLoad(); bkMsg("Removed.") } catch (x) { bkMsg(x.message, true) } return }
+  if (b.dataset.bkbrowse) { bkBrowse(b.dataset.bkbrowse); return }
+  if (b.id === "bkremback") { BK.rem = null; bkMsg(""); bkDraw(); return }
+  if (b.dataset.rmopen) { bkAnalyse(bkCall("POST", `/api/backup/remote/${BK.rem.loc.id}/analyse`, { file: b.dataset.rmopen })); return }
+  if (b.dataset.rmfetch) { b.disabled = true; try { await bkCall("POST", `/api/backup/remote/${BK.rem.loc.id}/fetch`, { file: b.dataset.rmfetch }); const l = await bkCall("GET", "/api/backup/list"); BK.files = l.files; bkDraw(); bkMsg("Copied to this server.") } catch (x) { bkMsg(x.message, true); b.disabled = false } return }
+  if (b.dataset.rmdel) { if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Sure?"; return } try { await bkCall("DELETE", `/api/backup/remote/${BK.rem.loc.id}/delete/${encodeURIComponent(b.dataset.rmdel)}`); await bkBrowse(BK.rem.loc.id); bkMsg("Deleted.") } catch (x) { bkMsg(x.message, true) } return }
+  if (b.id === "bkpush") { b.disabled = true; bkMsg("Copying…"); try { await bkCall("POST", `/api/backup/remote/${BK.rem.loc.id}/push`, { file: document.getElementById("bkpushsel").value }); await bkBrowse(BK.rem.loc.id); bkMsg("Copied.") } catch (x) { bkMsg(x.message, true); b.disabled = false } return }
   if (b.id === "bkup") { document.getElementById("bkfile").click(); return }
   if (b.dataset.bkopen) { bkAnalyse(bkCall("POST", "/api/backup/analyse", { file: b.dataset.bkopen })); return }
   if (b.dataset.bkdel) { if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Sure?"; return } try { await bkCall("DELETE", "/api/backup/file/" + encodeURIComponent(b.dataset.bkdel)); await bkLoad(); bkMsg("Deleted.") } catch (x) { bkMsg(x.message, true) } return }
