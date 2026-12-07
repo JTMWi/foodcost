@@ -40,6 +40,9 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     const rc = await c.v1("POST", "/recipes", { name: "Bread", servings: 4, items: [{ ingredient: "Flour", quantity: 500, unit: "g" }], steps: [{ text: "Bake." }] });
     const rid = rc.json.id || (rc.json.data && rc.json.data.id);
     ok("recipe created", !!rid, rc);
+    const mi = await c.v1("POST", "/menu-items", { name: "Toast", components: [{ type: "recipe", recipeId: rid, quantity: 1 }], netPrice: 5 });
+    const mid = mi.json.id; ok("menu item created", !!mid, mi);
+    const menus = async () => ((await c.v1("GET", "/menu-items?limit=100")).json.data || []).map((x) => x.name);
     const img = await fetch("http://127.0.0.1:3251/api/images", { method: "POST", headers: { ...H, "Content-Type": "image/png", Cookie: (await (await fetch("http://127.0.0.1:3251/api/login", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ username: "admin", password: "adminpass1" }) })).headers.get("set-cookie") || "").split(";")[0] }, body: png });
     const imgId = (await img.json()).id; ok("picture uploaded", !!imgId);
     await c.call("POST", "/api/users", { username: "mia", name: "Mia", role: "manager", password: "managerpass1" });
@@ -68,6 +71,8 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await c.v1("DELETE", "/ingredients/salt");
     await c.v1("POST", "/ingredients", { name: "Yeast", price: 9, packSize: 1, unit: "kg" });
     await c.v1("PATCH", "/recipes/" + rid, { name: "Bread (edited)" });
+    await c.v1("DELETE", "/menu-items/" + mid);
+    eq("menu item is gone before the restore", await menus(), []);
     const cur = async () => ({ ing: Object.fromEntries(((await c.v1("GET", "/ingredients?limit=100")).json.data || []).map((i) => [i.name, i.price])), rec: ((await c.v1("GET", "/recipes?limit=100")).json.data || []).map((x) => x.name) });
     eq("state before restore", await cur(), { ing: { Flour: 2.5, Butter: 4.2, Yeast: 9 }, rec: ["Bread (edited)"] });
 
@@ -82,6 +87,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     r = await c.call("POST", "/api/backup/restore", { id: a1.id, mode: "merge", defaultChoice: "current", choices: { ["recipe:" + rid]: "backup" } });
     ok("merge restore succeeds with a safety copy", r.status === 200 && /^foodcost-pre-restore-/.test(r.json.safetyCopy), r);
     eq("per-item choices were applied", await cur(), { ing: { Flour: 2.5, Butter: 4.2, Salt: 1, Yeast: 9 }, rec: ["Bread"] });
+    eq("merge restore brings the menu item back (and keeps the list an object)", await menus(), ["Toast"]);
     ok("the analysis can't be used twice", (await c.call("POST", "/api/backup/restore", { id: a1.id })).status === 410);
 
     // merge with "use all from backup"
@@ -93,6 +99,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     r = await c.call("POST", "/api/backup/analyse", { file: name });
     r = await c.call("POST", "/api/backup/restore", { id: r.json.id, mode: "replace" });
     eq("replace gives an exact copy (Yeast is gone)", (await cur()).ing, { Flour: 2, Butter: 4.2, Salt: 1 });
+    eq("replace restore keeps the menu item", await menus(), ["Toast"]);
     ok("the picture is still there", (await fetch("http://127.0.0.1:3251/api/images/" + imgId, { headers: { Cookie: "" } })).status !== 500);
     const login = await fetch("http://127.0.0.1:3251/api/login", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ username: "mia", password: "managerpass1" }) });
     ok("accounts survive a replace", login.status === 200);

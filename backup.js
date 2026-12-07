@@ -46,6 +46,8 @@ function createBackup({ hist, a, kind, fail, send, readJson, readRaw, SEC, dataD
   }
   const LOCS = "backup_locations", CRYPT = "backup_crypt";   // keys, passwords and the passphrase: never part of a backup, never replaced by a restore
   const SERVER_ONLY = new Set([LOCS, CRYPT]);
+  // the menu list is an object keyed by menu item id; an earlier version of the restore wrote an array, so accept both
+  const menuList = (l) => (Array.isArray(l) ? Object.fromEntries(l.filter((m) => m && m.id).map((m) => [m.id, m])) : l && typeof l === "object" ? l : {});
   const settingsRows = async () => (await a.all("SELECT k, v FROM settings")).filter((r) => !SERVER_ONLY.has(r.k));
   async function gather(secrets, light) {
     const docs = (await a.all("SELECT id, data, updated_at FROM docs")).map((r) => {
@@ -192,7 +194,7 @@ function createBackup({ hist, a, kind, fail, send, readJson, readRaw, SEC, dataD
     Object.entries(P.book || {}).forEach(([k, v]) => add("ingredient", k, (v && v.n) || k, v));
     Object.entries(P.groups || {}).forEach(([k, v]) => add("group", k, (v && v.n) || k, v));
     Object.entries((byId._vendors || {}).list || {}).forEach(([k, v]) => add("vendor", k, (v && v.n) || (v && v.name) || k, v));
-    ((byId._menu || {}).list || []).forEach((m) => m && m.id && add("menu", m.id, m.name || m.id, m));
+    Object.values(menuList((byId._menu || {}).list)).forEach((m) => m && m.id && add("menu", m.id, m.name || m.id, m));
     bundle.docs.forEach((d) => {
       if (!d.id.startsWith("_")) add("recipe", d.id, (d.data && d.data.name) || d.id, d.data);
       else if (!["_prices", "_vendors", "_menu", "_import"].includes(d.id) && !(noSecretDocs && d.id === "_barcode")) add("doc", d.id, d.id === "_inventory" ? "Inventory (stations, locations, stock, barcodes)" : d.id === "_nutrition" ? "Nutrition settings" : d.id === "_barcode" ? "Barcode services" : d.id, d.data);
@@ -238,9 +240,9 @@ function createBackup({ hist, a, kind, fail, send, readJson, readRaw, SEC, dataD
     const bump = (m, t) => { m[t] = (m[t] || 0) + 1; };
 
     // 1. work out the new content of the three shared documents and the others
-    const Pc = cur.byId._prices || { book: {}, groups: {} }, Vc = cur.byId._vendors || { list: {} }, Mc = cur.byId._menu || { list: [] };
-    let book = { ...(Pc.book || {}) }, groups = { ...(Pc.groups || {}) }, vlist = { ...(Vc.list || {}) }, mlist = [...(Mc.list || [])];
-    if (mode === "replace") { book = {}; groups = {}; vlist = {}; mlist = []; }
+    const Pc = cur.byId._prices || { book: {}, groups: {} }, Vc = cur.byId._vendors || { list: {} }, Mc = cur.byId._menu || { list: {} };
+    let book = { ...(Pc.book || {}) }, groups = { ...(Pc.groups || {}) }, vlist = { ...(Vc.list || {}) }, mlist = { ...menuList(Mc.list) };
+    if (mode === "replace") { book = {}; groups = {}; vlist = {}; mlist = {}; }
     const docWrites = [], settingWrites = [];
     for (const [id, b] of bu) {
       const c = cu.get(id), exists = !!c && mode !== "replace";
@@ -250,7 +252,7 @@ function createBackup({ hist, a, kind, fail, send, readJson, readRaw, SEC, dataD
       if (b.type === "ingredient") book[b.key] = b.value;
       else if (b.type === "group") groups[b.key] = b.value;
       else if (b.type === "vendor") vlist[b.key] = b.value;
-      else if (b.type === "menu") { const i = mlist.findIndex((m) => m && m.id === b.key); if (i >= 0) mlist[i] = b.value; else mlist.push(b.value); }
+      else if (b.type === "menu") mlist[b.key] = b.value;
       else if (b.type === "recipe" || b.type === "doc") docWrites.push([b.key, b.value]);
       else if (b.type === "setting") settingWrites.push([b.key, b.value]);
     }

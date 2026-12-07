@@ -30,7 +30,7 @@ module.exports = function createApi(env) {
   const putDoc = (id, d) => hist.saveDoc(id, d);
   const loadPrices = async () => { const d = (await getDoc("_prices")) || {}; return { book: d.book || {}, groups: d.groups || {}, gidx: {} }; };
   const loadVendors = async () => ({ list: ((await getDoc("_vendors")) || {}).list || {} });
-  const loadMenu = async () => { const d = (await getDoc("_menu")) || {}; return { list: d.list || {}, target: d.target == null ? "30" : String(d.target), vat: d.vat == null ? "0" : String(d.vat) }; };
+  const loadMenu = async () => { const d = (await getDoc("_menu")) || {}; return { list: Array.isArray(d.list) ? Object.fromEntries(d.list.filter((m) => m && m.id).map((m) => [m.id, m])) : d.list || {}, target: d.target == null ? "30" : String(d.target), vat: d.vat == null ? "0" : String(d.vat) }; };
   const savePrices = async (P) => { fixGroups(P); await putDoc("_prices", { book: P.book, groups: P.groups, updated: Date.now() }); };
   hist.setNormalizer("_prices", (d) => { const P = { book: d.book || {}, groups: d.groups || {}, gidx: {} }; fixGroups(P); return { book: P.book, groups: P.groups }; });
   const saveVendors = (V) => putDoc("_vendors", { list: V.list, updated: Date.now() });
