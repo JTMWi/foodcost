@@ -76,7 +76,7 @@ not reachable except through your proxy, because the proxy is then the only prot
 | `DATABASE_URL` | unset | `postgres://...` switches to PostgreSQL |
 | `DATABASE_SSL` | unset | `true` for TLS to PostgreSQL |
 | `UPCITEMDB_KEY`, `GOUPC_KEY`, `BARCODELOOKUP_KEY` | unset | API keys for barcode services (or enter them in the app, see Inventory) |
-| `OFF_BASE`, `UPCITEMDB_BASE`, `GOUPC_BASE`, `BARCODELOOKUP_BASE` | the services' own addresses | Replace a service's base address (a mirror, or a test server) |
+| `OFF_BASE`, `OFF_SEARCH_BASE` (nutrition search), `UPCITEMDB_BASE`, `GOUPC_BASE`, `BARCODELOOKUP_BASE` | the services' own addresses | Replace a service's base address (a mirror, or a test server) |
 | `USDA_API_KEY` | `DEMO_KEY` | Key for USDA FoodData Central nutrition lookups (free, https://fdc.nal.usda.gov/api-key-signup). The shared DEMO_KEY allows about 30 searches an hour. An admin can also enter it in the app. |
 | `USDA_BASE` | USDA's address | Replace the USDA address (a mirror, or a test server) |
 | `BARCODE_ALLOW_PRIVATE` | `false` | `true` lets barcode services and the custom API use addresses on your own network |

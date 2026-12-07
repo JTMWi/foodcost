@@ -10,7 +10,7 @@ const NU = require("./public/nutrition-calc.js");
 
 const BASE = () => ({
   usda: (process.env.USDA_BASE || "https://api.nal.usda.gov").replace(/\/+$/, ""),
-  off: (process.env.OFF_BASE || "https://world.openfoodfacts.org").replace(/\/+$/, ""),
+  off: (process.env.OFF_SEARCH_BASE || "https://search.openfoodfacts.org").replace(/\/+$/, ""),
 });
 const MASK = "••••";
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
@@ -71,12 +71,15 @@ function offValues(n) {
   for (const k of Object.keys(nu)) nu[k] = r2(nu[k]);
   return nu;
 }
+/* Open Food Facts' own text search ("search-a-licious"). The older cgi/search.pl is closed to anonymous callers. */
 async function offSearch(q, o) {
-  const r = await getJson(`${BASE().off}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=${o.limit}&fields=code,product_name,generic_name,brands,nutriments,quantity,product_quantity_unit`, { timeoutMs: 12000 });
+  const r = await getJson(`${BASE().off}/search?q=${encodeURIComponent(q)}&page_size=${o.limit}&fields=code,product_name,generic_name,brands,nutriments,quantity`, { timeoutMs: 12000 });
+  if (r.status === 429) throw new Error("Open Food Facts is busy. Try again in a moment.");
   if (r.status !== 200 || !r.json) throw new Error("Unexpected answer from Open Food Facts (HTTP " + r.status + ")");
-  return (r.json.products || []).map((p) => {
-    const liquid = /^(ml|l)$/i.test(String(p.product_quantity_unit || "")) || /\b\d+([.,]\d+)?\s*(ml|cl|l)\b/i.test(String(p.quantity || ""));
-    return { source: "off", id: String(p.code || ""), name: clean(p.product_name || p.generic_name), brand: clean(String(p.brands || "").split(",")[0], 80), type: "Packaged product", nutrition: offValues(p.nutriments), ...(liquid ? { gml: 1, note: "A liquid: per 100 ml, taken as 100 g (1 g per ml)." } : {}) };
+  return (r.json.hits || []).map((p) => {
+    const liquid = /\b\d+([.,]\d+)?\s*(ml|cl|l)\b/i.test(String(p.quantity || ""));
+    const brand = (Array.isArray(p.brands) ? p.brands[0] : String(p.brands || "").split(",")[0]) || "";
+    return { source: "off", id: String(p.code || ""), name: clean(p.product_name || p.generic_name), brand: clean(String(brand).replace(/^[a-z]{2}:/, ""), 80), type: "Packaged product", nutrition: offValues(p.nutriments), ...(liquid ? { gml: 1, note: "A liquid: per 100 ml, taken as 100 g (1 g per ml)." } : {}) };
   }).filter((x) => x.name && NU.has(x.nutrition));
 }
 

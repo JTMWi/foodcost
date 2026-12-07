@@ -23,8 +23,8 @@ const srv = http.createServer((req, res) => {
   }
   if (u.pathname === "/fdc/v1/food/790018") return j(200, { foodPortions: [{ amount: 1, gramWeight: 125, measureUnit: { name: "cup" }, modifier: "" }, { amount: 1, gramWeight: 7.8, measureUnit: { name: "tbsp" } }, { amount: 1, gramWeight: 30, measureUnit: { name: "undetermined" }, modifier: "slice" }] });
   if (u.pathname === "/fdc/v1/food/5") return j(200, { foodPortions: [{ amount: 1, gramWeight: 50, measureUnit: { name: "undetermined" }, modifier: "large" }] });
-  if (u.pathname === "/cgi/search.pl") return j(200, { products: [
-    { code: "3017620422003", product_name: "Hazelnut spread", brands: "Ferrero,Other", nutriments: { "energy-kcal_100g": 539, fat_100g: 30.9, "saturated-fat_100g": 10.6, carbohydrates_100g: 57.5, sugars_100g: 56.3, fiber_100g: 0, proteins_100g: 6.3, salt_100g: 0.107 } },
+  if (u.pathname === "/search") return j(200, { hits: [
+    { code: "3017620422003", product_name: "Hazelnut spread", brands: ["xx:Ferrero", "Other"], nutriments: { "energy-kcal_100g": 539, fat_100g: 30.9, "saturated-fat_100g": 10.6, carbohydrates_100g: 57.5, sugars_100g: 56.3, fiber_100g: 0, proteins_100g: 6.3, salt_100g: 0.107 } },
     { code: "2", product_name: "Cola", brands: "Fizz", quantity: "330 ml", nutriments: { energy_100g: 180, sugars_100g: 10.6, carbohydrates_100g: 10.6, sodium_100g: 0.004 } },
     { code: "3", product_name: "No data", nutriments: {} },
   ] });
@@ -32,7 +32,7 @@ const srv = http.createServer((req, res) => {
 });
 srv.listen(0, "127.0.0.1", async () => {
   const base = "http://127.0.0.1:" + srv.address().port;
-  process.env.BARCODE_ALLOW_PRIVATE = "true"; process.env.USDA_BASE = base; process.env.OFF_BASE = base;
+  process.env.BARCODE_ALLOW_PRIVATE = "true"; process.env.USDA_BASE = base; process.env.OFF_SEARCH_BASE = base;
   const NU = require("../public/nutrition-calc.js");
   const nut = require("../nutrition.js");
   // USDA
