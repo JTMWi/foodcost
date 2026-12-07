@@ -19,6 +19,7 @@ with sync_playwright() as p:
     def settle(): pg.wait_for_timeout(700)
     pg.goto(B + "/login"); pg.fill("#u", AU); pg.fill("#p", AP); pg.click("#b")
     pg.wait_for_url(B + "/"); pg.wait_for_selector("#ed"); pg.wait_for_timeout(400)
+    pg.click("#new"); pg.wait_for_selector("#rn")
     pg.select_option("#cur", index=0) if False else None
 
     # ---- price list: build a group

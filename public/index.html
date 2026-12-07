@@ -20,14 +20,25 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Georgia,"Times New Roman",serif}
 h1,h2{margin:0;font-weight:600}
 h1{font-size:22px}
-.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.wrap{max-width:1400px;margin:0 auto;padding:16px}
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:13px system-ui,sans-serif;color:var(--mute)}
 input,select,button,textarea{font:14px system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 button{cursor:pointer}
 button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
-.grid{display:grid;grid-template-columns:210px 1fr;gap:14px}
+.grid{display:grid;grid-template-columns:210px minmax(230px,290px) 1fr;gap:14px}
+body.alt .grid{grid-template-columns:210px 1fr}
+body.alt #mid{display:none}
+#mid{padding:8px;align-self:start;position:sticky;top:8px;max-height:calc(100vh - 16px);display:flex;flex-direction:column;gap:8px;overflow:hidden}
+#mid #rq{width:100%}
+#mid #list{overflow-y:auto;gap:4px;min-height:0}
+#list .rr{display:block;white-space:normal}
+#list .rr b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .rr span{display:block;font:12px system-ui,sans-serif;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list button.on span{color:var(--ink)}
+#ed .pick{color:var(--mute);font:14px system-ui,sans-serif;text-align:center;padding:60px 10px}
+#ed .pick i{display:block;font-style:normal;font-size:34px;margin-bottom:8px}
 .grid>*{min-width:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
 #list{display:flex;flex-direction:column;gap:6px}
@@ -50,6 +61,7 @@ td.out{font:14px system-ui,sans-serif;white-space:nowrap;padding:3px 8px}
 .tot{display:flex;flex-wrap:wrap;gap:24px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .tot b{display:block;font-size:24px;color:var(--acc)}
 .tot span{font:12px system-ui,sans-serif;color:var(--mute)}
+#ed>.tot{margin:8px 0 4px;padding:0 0 10px;border-top:0;border-bottom:1px solid var(--line)}
 .warn{color:var(--bad);font:13px system-ui,sans-serif;margin-top:8px}
 .note{font:12px system-ui,sans-serif;color:var(--mute);margin-top:10px}
 .conv{margin-top:14px}
@@ -123,7 +135,7 @@ ol.steps>li.none::before{display:none}
 #lb img{max-width:100%;max-height:100%;object-fit:contain}
 #lb button{position:absolute;background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:999px;min-width:44px;min-height:44px;font-size:26px;padding:0;line-height:1}
 #lbx{top:12px;right:12px}#lbp{left:10px;top:50%;transform:translateY(-50%)}#lbn{right:10px;top:50%;transform:translateY(-50%)}
-@media print{header,nav,aside,.conv,#lb,.photos button,.sbt,#phadd,#spadd,.ph figcaption,.sim button,button.del,#ai,#dr{display:none!important}.card{border:0;box-shadow:none}ol.steps textarea{border:0;padding:0}}
+@media print{.grid{display:block}header,nav,aside,#mid,.conv,#lb,.photos button,.sbt,#phadd,#spadd,.ph figcaption,.sim button,button.del,#ai,#dr{display:none!important}.card{border:0;box-shadow:none}ol.steps textarea{border:0;padding:0}}
 
 .dset{margin:0 0 20px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .dset:last-of-type{border-bottom:0}
@@ -146,7 +158,8 @@ td.lbl{display:none}
 /* ---- tablets ---- */
 @media(max-width:900px){
   .wrap{padding:12px}
-  .grid{grid-template-columns:170px 1fr}
+  .grid{grid-template-columns:150px minmax(200px,250px) 1fr}
+  body.alt .grid{grid-template-columns:150px 1fr}
   .tot{gap:16px 22px}
 }
 /* ---- large phones / small tablets: recipe list becomes a chip strip ---- */
@@ -155,10 +168,12 @@ td.lbl{display:none}
   aside.card{padding:10px;display:flex;gap:8px;align-items:center}
   aside.card #new,aside.card #imp{width:auto!important;margin:0!important;flex:none}
   aside.card #st{display:none}
-  #list{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:2px;scrollbar-width:none;flex:1;min-width:0}
-  #list::-webkit-scrollbar{display:none}
-  #list button{flex:none;max-width:200px}
   body.alt aside.card{display:none}
+  #mid{position:static;max-height:none;padding:10px;flex-direction:column}
+  #list{flex-direction:row;overflow-x:auto;overflow-y:hidden;gap:6px;padding-bottom:2px;scrollbar-width:none}
+  #list::-webkit-scrollbar{display:none}
+  #list button{flex:none;max-width:200px;min-width:120px}
+  #ed .pick{padding:24px 10px}
 }
 /* ---- phones ---- */
 @media(max-width:640px){
@@ -240,9 +255,12 @@ td.lbl{display:none}
   <aside class="card">
     <button class="pri" id="new" style="width:100%;margin-bottom:6px">+ New recipe</button>
     <button id="imp" style="width:100%;margin-bottom:10px" hidden>⬇ Import recipes</button>
-    <div id="list"></div>
     <div class="badge" id="st" style="margin-top:10px"></div>
   </aside>
+  <section class="card" id="mid" aria-label="Recipes">
+    <input id="rq" type="search" placeholder="Search recipes" aria-label="Search recipes">
+    <div id="list"></div>
+  </section>
   <main>
     <div class="card" id="pb" hidden></div>
     <div class="card" id="vd" hidden></div>
@@ -390,9 +408,19 @@ async function remove(r){
 }
 
 /* ui */
-function renderList(){
-  $("#list").innerHTML=recipes.map(r=>`<button data-id="${esc(r.id)}" class="${r===cur?"on":""}">${esc(r.name||"Untitled recipe")}</button>`).join("");
+function recInfo(r){
+  const n=(r.items||[]).filter(i=>String(i.n||"").trim()).length,sv=num(r.servings);
+  let t=(sv?fmt(sv)+" serving"+(sv===1?"":"s")+" · ":"")+n+" ingredient"+(n===1?"":"s");
+  let tot=0;(r.items||[]).forEach(it=>{const b=eff(it.n)||it,c=cost({...it,price:b.price,pq:b.pq,pu:b.pu||"kg"},1);if(c&&c!=="x")tot+=c});
+  const cs=tot&&sv?`<span class="cost">${money(tot/sv)} per serving</span>`:"";
+  return `<span>${t}</span>${cs}`;
 }
+function renderList(){
+  const q=key($("#rq")?$("#rq").value:"");
+  const rs=recipes.filter(r=>!q||key(r.name||"Untitled recipe").includes(q));
+  $("#list").innerHTML=rs.map(r=>`<button class="rr ${r===cur?"on":""}" data-id="${esc(r.id)}"><b>${esc(r.name||"Untitled recipe")}</b>${recInfo(r)}</button>`).join("")||`<div class="note" style="margin:4px">${recipes.length?"No recipe matches.":"No recipes yet."}</div>`;
+}
+function pickMsg(){$("#ed").innerHTML=`<div class="pick"><i>🍽</i>Select a recipe to see its ingredients.</div>`}
 function row(it,i){
   return `<tr>
 <td><input data-i="${i}" data-k="n" list="ik" value="${esc(it.n)}" placeholder="Ingredient"></td>
@@ -403,9 +431,11 @@ function row(it,i){
 <td><button class="del" data-del="${i}" title="Remove">×</button></td></tr>`;
 }
 function renderEd(){
-  const r=cur;
+  const r=cur;if(!r){pickMsg();return}
   $("#ed").innerHTML=`
 <input class="big" id="rn" value="${esc(r.name)}" placeholder="Recipe name">
+<div class="tot cost"><div><b id="t1">–</b><span>Total cost (scaled)</span></div><div><b id="t2">–</b><span>Cost per serving</span></div></div>
+<div class="warn cost" id="wn"></div>
 <div class="row">
   <label>Makes (servings) <input id="bs" class="sm" inputmode="decimal" value="${esc(r.servings)}"></label>
   <label>Scale to (servings) <input id="tg" class="sm" inputmode="decimal" value="${esc(target)}" placeholder="${esc(r.servings)}"></label>
@@ -415,8 +445,6 @@ function renderEd(){
 <thead><tr><th>Ingredient</th><th>Amount</th><th>Unit</th><th class="cost">Purchase price</th><th>Scaled amount</th><th class="cost">Cost</th><th></th></tr></thead>
 <tbody id="tb">${r.items.map(row).join("")}</tbody></table></div>
 <div class="row"><button id="ai">+ Add ingredient</button><button id="dr" class="del">Delete recipe</button></div>
-<div class="tot cost"><div><b id="t1">–</b><span>Total cost (scaled)</span></div><div><b id="t2">–</b><span>Cost per serving</span></div></div>
-<div class="warn cost" id="wn"></div>
 <div class="note cost">Enter what you paid for a pack, such as 2.40 per 500 g. Costs are worked out from the amount you use. Prices are remembered by ingredient name and filled in automatically in every recipe; change one and it updates everywhere.</div>
 <div id="nu"></div>
 <div id="mk"></div>
@@ -776,6 +804,7 @@ function filterBar(){
   return `<div class="row"><label>Search<input id="fq" value="${esc(flt.q)}" placeholder="Name or SKU"></label><label>Vendor<select id="fv"><option value="">All</option><option value="-"${flt.v==="-"?" selected":""}>No vendor</option>${vo}</select></label><label>Category<select id="fc"><option value="">All</option>${co}</select></label>${Object.keys(groups).length?`<label>Group<select id="fgp"><option value="">All</option><option value="-"${flt.gp==="-"?" selected":""}>No group</option>${Object.entries(groups).sort((a,b)=>a[1].n.localeCompare(b[1].n)).map(([id,g])=>`<option value="${esc(id)}"${flt.gp===id?" selected":""}>${esc(g.n)}</option>`).join("")}</select></label>`:""}<label>Sort by<select id="fs"${flt.g?" disabled":""}>${so}</select></label><label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px"><input type="checkbox" id="fnp"${flt.np?" checked":""}> No price</label><label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px"><input type="checkbox" id="fg"${flt.g?" checked":""}> Group by vendor</label><div class="badge" style="padding-bottom:8px">${pbList().length} of ${Object.keys(book).length}</div></div>`;
 }
 document.addEventListener("input",e=>{
+  if(e.target.id==="rq"){renderList();return}
   const t=e.target;if(t.id!=="fq")return;
   flt.q=t.value;const p=t.selectionStart;renderPB();
   const el=$("#fq");el.focus();el.setSelectionRange(p,p);
@@ -1045,8 +1074,7 @@ document.addEventListener("click",e=>{
   else if(b.id==="dr"){
     if(delArm!==cur.id){delArm=cur.id;b.textContent="Tap again to confirm";return}
     const r=cur;recipes=recipes.filter(x=>x!==r);remove(r);
-    if(!recipes.length)recipes.push(blank());
-    setCur(recipes[0]);
+    cur=null;target="";delArm=null;renderList();renderEd();
   }
 });
 
@@ -1234,8 +1262,7 @@ async function dApply(k){
       if(!r.items.length)r.items.push({n:"",q:"",u:"g",price:"",pq:"",pu:"kg"});
       applyBook(r);touched.push(r);
     });
-    if(!recipes.length)recipes.push(blank());
-    if(!recipes.includes(cur))cur=recipes[0];
+    if(cur&&!recipes.includes(cur)){cur=null;renderEd()}
     for(const r of touched)await dSaveRec(r);
     renderList();status(coll?"Saved to the server":"Saved on this device");
   }else{
@@ -1444,7 +1471,7 @@ function conv(){
 $("#cf").innerHTML=opts("cup");$("#ct").innerHTML=opts("ml");conv();
 
 /* init: render now, then load saved recipes */
-recipes=[blank()];setCur(recipes[0]);
+recipes=[];renderList();renderEd();
 (async()=>{
   try{me=await window.ME;applyRole()}catch(e){}
   let saved=[];
@@ -1463,8 +1490,7 @@ recipes=[blank()];setCur(recipes[0]);
   fixGroups();renderDl();
   saved=saved.filter(r=>r&&r.id&&Array.isArray(r.items)).sort((a,b)=>(b.updated||0)-(a.updated||0));
   status(coll?"Saved to the server":"Saved on this device");
-  if(saved.length&&!cur.updated){recipes=saved;setCur(saved[0])}
-  else if(saved.length){recipes=[...recipes,...saved];renderList()}
+  recipes=cur&&!cur.updated?[cur,...saved]:[...recipes,...saved];renderList();
 })();
 </script>
 <script src="/inventory-ui.js"></script>

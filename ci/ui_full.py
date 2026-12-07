@@ -45,6 +45,16 @@ with sync_playwright() as p:
     pg.goto(B + "/login"); pg.fill("#u", AU); pg.fill("#p", AP); pg.click("#b")
     pg.wait_for_url(B + "/"); pg.wait_for_selector("#ed"); pg.wait_for_timeout(400)
 
+    chk("no recipe is open by default", (pg.locator("#rn").count(), "Select a recipe" in T("#ed")), (0, True))
+    chk("three panes: buttons, recipe list, recipe", pg.evaluate("(()=>{const a=document.querySelector('aside').getBoundingClientRect(),m=document.querySelector('#mid').getBoundingClientRect(),e=document.querySelector('#ed').getBoundingClientRect();return a.right<=m.left+1&&m.right<=e.left+1})()"), True)
+    pg.click("#new"); pg.wait_for_selector("#rn")
+    chk("cost summary sits above the ingredients", pg.evaluate("(()=>document.querySelector('#t2').getBoundingClientRect().bottom<=document.querySelector('#tb').getBoundingClientRect().top)()"), True)
+    fill("#rq", "zzzz", blur=False); chk("recipe search filters the middle list", pg.locator("#list button").count(), 0)
+    fill("#rq", "", blur=False)
+    pg.set_viewport_size({"width": 390, "height": 800}); pg.wait_for_timeout(300)
+    chk("three panes fit a phone", pg.evaluate("(()=>document.documentElement.scrollWidth<=window.innerWidth+1)()"), True)
+    pg.set_viewport_size({"width": 1280, "height": 900}); pg.wait_for_timeout(300)
+
     @section("header: units, currency, converter")
     def _():
         fill("#rn", "Bread"); fill("#bs", "4"); fill("#tg", "8")

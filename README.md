@@ -145,6 +145,8 @@ Every ingredient can carry nutrition values per 100 g: energy, fat (of which sat
 
 ## Importing recipes (Mealie and web pages)
 
+The **Recipes** tab has three panes like a mail client: buttons on the left, the recipe list (with search, servings and cost per serving) in the middle, and the selected recipe on the right with its cost on top. Nothing is open until you select a recipe.
+
 The **⬇ Import recipes** button above the recipe list (admins and managers) reads recipes from a Mealie server or from web pages, shows how every ingredient line was understood, and only saves once you press **Import**.
 
 - **Mealie**: an admin enters the address and an API token under *Connection to Mealie* (token: in Mealie, your profile → API Tokens). Use the address foodcost can reach directly, for example `http://192.168.1.9:9925`. That one configured host may be on a private network; an address behind a login portal such as Pangolin would ask for a sign-in before the token is looked at. The token is stored on the server and is never shown again. Pick recipes from the list (recipes imported before are tagged); servings, steps, ingredients (Mealie's own quantity, unit and food, or its text when a line wasn't parsed), the picture and the nutrition Mealie holds are brought over.
