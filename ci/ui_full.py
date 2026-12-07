@@ -264,7 +264,10 @@ with sync_playwright() as p:
         chk("empty states", ("No photos yet" in T("#ph"), "No steps yet" in T("#sp")), (True, True))
         pg.set_input_files("#phf", [tiny, big]); chk("two photos uploaded", count("#ph img", 2), True)
         chk("upload message", until("#phm", "Added 2 photos."), True)
-        w = pg.evaluate("[...document.querySelectorAll('#ph img')].map(i=>i.naturalWidth)")
+        for _ in range(100):  # the pictures decode one after the other: wait until both have a width
+            w = pg.evaluate("[...document.querySelectorAll('#ph img')].map(i=>i.naturalWidth)")
+            if len(w) == 2 and all(w): break
+            pg.wait_for_timeout(100)
         chk("big photo was shrunk to at most 1600 px wide", 0 < w[1] <= 1600, True)
         srcs = [pg.get_attribute(f"#ph figure:nth-child({i}) img", "src") for i in (1, 2)]
         chk("photos are served from the app", all(x.startswith("/api/images/") for x in srcs), True)

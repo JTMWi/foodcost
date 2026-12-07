@@ -105,14 +105,6 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz >/dev/null && break; sleep 2; done
           python3 ci/smoke.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD" persist
 
-      - name: Edit-conflict banner (two sessions)
-        run: python3 ci/conflict.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Accessibility scan (axe-core, light and dark)
-        run: |
-          npm install --no-save --prefix /tmp/axe axe-core
-          python3 ci/a11y.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
       - name: Logs
         if: always()
         run: docker compose logs app
@@ -325,6 +317,14 @@ jobs:
 
       - name: Invoice import screen (review, green and red effect, phone, dark)
         run: python3 ci/invoice.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
+      - name: Edit-conflict banner (two sessions)
+        run: python3 ci/conflict.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
+      - name: Accessibility scan (axe-core, light and dark)
+        run: |
+          npm install --no-save --prefix /tmp/axe axe-core
+          python3 ci/a11y.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
 
       - name: Logs
         if: always()
