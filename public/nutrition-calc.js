@@ -33,11 +33,22 @@
     KEYS.forEach(k => { if (r.v[k] == null) acc.partial[k] = true; else acc.total[k] = (acc.total[k] || 0) + r.v[k]; });
   }
   /* items [{n,q,u}] -> totals for the whole recipe times factor. resolve(name) -> nutrition object or null */
-  function recipe(items, resolve, U, factor) {
-    const acc = blank(), f = factor > 0 ? factor : 1;
+  function recipe(items, resolve, U, factor, recipeOf, stack) {
+    const acc = blank(), f = factor > 0 ? factor : 1, st = stack || [];
     (items || []).forEach(it => {
-      const name = String(it.n || "").trim(); if (!name) return;
       const q = parseFloat(String(it.q == null ? "" : it.q).replace(",", ".")); if (!(q > 0)) return;
+      if (it.t === "r") {   /* another recipe: q servings of it */
+        const r = recipeOf && !st.includes(it.rid) ? recipeOf(it.rid) : null, nm = (r && r.name) || it.n || "recipe";
+        acc.lines++;
+        if (!r) { acc.missing.push({ name: nm, why: "data", text: "recipe not found" }); return; }
+        const sv = parseFloat(String(r.servings).replace(",", ".")) || 1, sub = recipe(r.items, resolve, U, q * f / sv, recipeOf, [...st, it.rid]);
+        if (sub.missing.length && !sub.used) { acc.missing.push({ name: nm, why: "data", text: "no nutrition data" }); return; }
+        sub.missing.forEach(m => acc.missing.push({ name: nm + ": " + m.name, why: m.why, text: m.text }));
+        acc.used++; acc.grams += sub.grams;
+        KEYS.forEach(k => { if (sub.partial[k]) acc.partial[k] = true; if (sub.total[k] != null) acc.total[k] = (acc.total[k] || 0) + sub.total[k]; });
+        return;
+      }
+      const name = String(it.n || "").trim(); if (!name) return;
       addTo(acc, name, line(q * f, String(it.u || "").toLowerCase(), resolve(name), U));
     });
     return acc;
@@ -50,7 +61,7 @@
       const q = parseFloat(String(c.q == null ? "" : c.q).replace(",", ".")); if (!(q > 0)) return;
       if (c.t === "r") {
         const r = recipeOf(c.rid); if (!r) return;
-        const sv = parseFloat(String(r.servings).replace(",", ".")) || 1, sub = recipe(r.items, resolve, U, 1);
+        const sv = parseFloat(String(r.servings).replace(",", ".")) || 1, sub = recipe(r.items, resolve, U, 1, recipeOf, [c.rid]);
         acc.lines++;
         if (sub.missing.length && !sub.used) { acc.missing.push({ name: r.name || "recipe", why: "data", text: "no nutrition data" }); return; }
         sub.missing.forEach(m => acc.missing.push({ name: (r.name || "recipe") + ": " + m.name, why: m.why, text: m.text }));

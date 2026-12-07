@@ -175,6 +175,16 @@ module.exports = function registerNutrition(c) {
       lines: acc.lines, linesWithData: acc.used, missing: acc.missing.map((m) => ({ ingredient: m.name, reason: m.text })),
     };
   };
+  /* every recipe reachable through sub-recipe lines, by id */
+  const recipeCache = async (items) => {
+    const out = {}, todo = (items || []).filter((i) => i && i.t === "r").map((i) => i.rid);
+    while (todo.length && Object.keys(out).length < 200) {
+      const rid = todo.pop(); if (rid in out || !/^[A-Za-z0-9_-]{1,100}$/.test(String(rid)) || String(rid).startsWith("_")) continue;
+      const r = await getDoc(rid); out[rid] = r && Array.isArray(r.items) ? r : null;
+      if (out[rid]) for (const i of out[rid].items) if (i && i.t === "r") todo.push(i.rid);
+    }
+    return out;
+  };
   route("GET", "/recipes/{id}/nutrition", async ({ me, params, q }) => {
     need("read", "recipe", me, "read recipes");
     const id = idParam(params[0]); if (!/^[A-Za-z0-9_-]{1,100}$/.test(id) || id.startsWith("_")) throw fail(404, "Recipe not found.");
@@ -182,7 +192,8 @@ module.exports = function registerNutrition(c) {
     const P = await loadPrices(); fixGroups(P);
     const sv = cnum(d.servings) || 1;
     let target = sv; if (q.has("servings")) { target = Number(q.get("servings")); if (!(target > 0) || target > 1e6) throw fail(400, "servings must be a number above 0."); }
-    const acc = NU.recipe(d.items, resolver(P), U, target / sv);
+    const rc = await recipeCache(d.items);
+    const acc = NU.recipe(d.items, resolver(P), U, target / sv, (rid) => rc[rid] || null, [id]);
     return { status: 200, body: out(acc, target, { recipeId: id, name: d.name || "", servings: sv, targetServings: target, per: "serving", ...(d.ref && d.ref.perServing ? { reference: { from: d.ref.from || "", perServing: Object.fromEntries(Object.entries(d.ref.perServing).map(([k, v]) => [NU.API[k] || k, v])) } } : {}) }) };
   });
   route("GET", "/menu-items/{id}/nutrition", async ({ me, params }) => {
@@ -192,7 +203,8 @@ module.exports = function registerNutrition(c) {
     const rcache = {};
     const recipeOf = async (rid) => rid in rcache ? rcache[rid] : (rcache[rid] = (/^[A-Za-z0-9_-]{1,100}$/.test(String(rid)) && !String(rid).startsWith("_")) ? await getDoc(rid) : null);
     for (const comp of m.items || []) if (comp.t === "r") await recipeOf(comp.rid);
-    const acc = NU.menu(m.items, resolver(P), (rid) => rcache[rid] ? { items: rcache[rid].items, servings: rcache[rid].servings, name: rcache[rid].name } : null, U);
+    const rc = await recipeCache((m.items || []).filter((c) => c.t === "r" && rcache[c.rid]).flatMap((c) => rcache[c.rid].items || []));
+    const acc = NU.menu(m.items, resolver(P), (rid) => rcache[rid] ? { items: rcache[rid].items, servings: rcache[rid].servings, name: rcache[rid].name } : rc[rid] || null, U);
     return { status: 200, body: out(acc, 1, { menuItemId: id, name: m.name || "", per: "portion" }) };
   });
   return { lookup };

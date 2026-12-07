@@ -154,6 +154,7 @@ async function cookRecipe(a, data) {
   for (const g of Object.values(doc.groups || {})) if (g && g.n) byGroup[String(g.n).trim().toLowerCase()] = g.def;
   data.items = data.items.map((it) => {
     const o = it && typeof it === "object" ? it : {};
+    if (o.t === "r") return o;   // a sub-recipe line carries no price of its own
     const nk = String(o.n || "").trim().toLowerCase();
     const b = book[nk] || (byGroup[nk] ? book[byGroup[nk]] : undefined);
     return { ...o, price: b ? b.price : "", pq: b ? b.pq : "", pu: b ? b.pu : "kg" };

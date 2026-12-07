@@ -55,7 +55,7 @@ module.exports.buildSpec = function buildSpec({ U }) {
     { name: "Tomato", members: ["tomato roma", "tomato cherry"], defaultIngredient: "tomato roma" });
   S.Vendor = obj({ id: str("Lower-case name"), name: str("Name"), contact: str("Contact details"), ingredientCount: { type: "integer" } }, null, { id: "metro", name: "Metro", contact: "orders@metro.example", ingredientCount: 12 });
   S.VendorInput = obj({ name: str("Required"), contact: str("Optional") }, ["name"], { name: "Metro", contact: "orders@metro.example" });
-  S.RecipeLine = obj({ ingredient: str("Ingredient or group name"), quantity: nm("Above 0"), unit: str("Unit", { enum: U }) }, ["ingredient", "quantity", "unit"], { ingredient: "Tomato", quantity: 800, unit: "g" });
+  S.RecipeLine = obj({ ingredient: str("Ingredient or group name. Not used on a sub-recipe line"), quantity: nm("Above 0. On a sub-recipe line: servings of that recipe"), unit: str("Unit. Not used on a sub-recipe line", { enum: U }), yieldPercent: nm("Optional, above 0 and at most 100: the usable share of the purchased amount (80 = 20% lost in trimming or cooking). The cost is the used amount divided by this."), recipeId: str("Makes this line a sub-recipe: the id of another recipe (never itself or one that uses it). Give recipeId and quantity only") }, ["quantity"], { ingredient: "Tomato", quantity: 800, unit: "g", yieldPercent: 85 });
   S.Step = obj({ text: str("What to do"), imageId: nul(str("Picture id from POST /images")) }, ["text"], { text: "Simmer for 20 minutes.", imageId: null });
   S.Recipe = obj({
     id: str("Recipe id"), name: str("Name"), servings: nm("How many servings the quantities make"), items: list(ref("RecipeLine")), steps: list(ref("Step")),

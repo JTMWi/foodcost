@@ -396,7 +396,7 @@ function fixGroups(){
   gidx={};for(const [id,g] of Object.entries(groups))gidx[key(g.n)]=id;
 }
 const defOf=id=>{const g=groups[id];return g&&book[g.def]?book[g.def]:null};
-const PB=()=>({book,groups,gidx});/* the price book as the shared costing code wants it */
+const PB=()=>{const recs={};recipes.forEach(r=>{if(r.id)recs[r.id]=r});return{book,groups,gidx,recs}};/* the price book as the shared costing code wants it */
 function eff(name){return COST.eff(PB(),name)}
 function effK(name){const k=key(name);if(book[k])return k;const id=gidx[k];return id&&groups[id]&&book[groups[id].def]?groups[id].def:k}
 const isGrp=name=>{const k=key(name);return !!k&&!book[k]&&!!gidx[k]};
@@ -481,11 +481,19 @@ function renderList(){
   $("#list").innerHTML=rs.map(r=>`<button class="rr ${r===cur?"on":""}" data-id="${esc(r.id)}"><b>${esc(r.name||"Untitled recipe")}</b>${recInfo(r)}</button>`).join("")||`<div class="note" style="margin:4px">${recipes.length?"No recipe matches.":"No recipes yet."}</div>`;
 }
 function pickMsg(){$("#ed").innerHTML=`<div class="pick"><i>🍽</i>Select a recipe to see its ingredients.</div>`}
+function subOpts(sel){const me=cur&&cur.id;return `<option value="">Choose a recipe…</option>`+recipes.filter(x=>x.id&&x.id!==me&&String(x.name||"").trim()&&!COST.wouldLoop(PB(),cur,x.id)).sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(x=>`<option value="${esc(x.id)}"${x.id===sel?" selected":""}>${esc(x.name)}</option>`).join("")}
 function row(it,i){
+  if(it.t==="r")return `<tr class="subr">
+<td><select aria-label="Sub-recipe" data-i="${i}" data-k="rid">${subOpts(it.rid)}</select></td>
+<td><input aria-label="Servings used" class="q" data-i="${i}" data-k="q" inputmode="decimal" value="${esc(it.q)}"></td>
+<td>servings</td><td class="cost"></td><td class="cost"></td>
+<td class="out" id="sc${i}"></td><td class="out cost" id="co${i}"></td>
+<td><button class="del" data-del="${i}" title="Remove" aria-label="Remove line">×</button></td></tr>`;
   return `<tr>
 <td><input aria-label="Ingredient" data-i="${i}" data-k="n" list="ik" value="${esc(it.n)}" placeholder="Ingredient"></td>
 <td><input aria-label="Amount" class="q" data-i="${i}" data-k="q" inputmode="decimal" value="${esc(it.q)}"></td>
 <td><select aria-label="Unit" data-i="${i}" data-k="u">${opts(it.u)}</select></td>
+<td class="cost"><input aria-label="Yield percent" class="q" data-i="${i}" data-k="y" inputmode="decimal" value="${esc(it.y||"")}" placeholder="100"></td>
 <td class="cost"><div class="pr"><input aria-label="Purchase price" data-i="${i}" data-k="price" inputmode="decimal" value="${esc(it.price)}" placeholder="Price"> per <input aria-label="Purchase quantity" data-i="${i}" data-k="pq" inputmode="decimal" value="${esc(it.pq)}" placeholder="Qty" style="width:58px"><select aria-label="Purchase unit" data-i="${i}" data-k="pu">${opts(it.pu)}</select></div></td>
 <td class="out" id="sc${i}"></td><td class="out cost" id="co${i}"></td>
 <td><button class="del" data-del="${i}" title="Remove" aria-label="Remove line">×</button></td></tr>`;
@@ -502,9 +510,9 @@ function renderEd(){
   <div class="badge" id="fx" style="padding-bottom:8px"></div>
 </div>
 <div class="scroll"><table>
-<thead><tr><th>Ingredient</th><th>Amount</th><th>Unit</th><th class="cost">Purchase price</th><th>Scaled amount</th><th class="cost">Cost</th><th><span class="sr">Actions</span></th></tr></thead>
+<thead><tr><th>Ingredient</th><th>Amount</th><th>Unit</th><th class="cost" title="Share of the purchased amount that is usable; 80 means 20% is lost in trimming or cooking">Yield %</th><th class="cost">Purchase price</th><th>Scaled amount</th><th class="cost">Cost</th><th><span class="sr">Actions</span></th></tr></thead>
 <tbody id="tb">${r.items.map(row).join("")}</tbody></table></div>
-<div class="row"><button id="ai">+ Add ingredient</button><button id="dr" class="del">Delete recipe</button></div>
+<div class="row"><button id="ai">+ Add ingredient</button><button id="as">+ Add sub-recipe</button><button id="dr" class="del">Delete recipe</button></div>
 <div class="note cost">Enter what you paid for a pack, such as 2.40 per 500 g. Costs are worked out from the amount you use. Prices are remembered by ingredient name and filled in automatically in every recipe; change one and it updates everywhere.</div>
 <div id="nu"></div>
 <div id="mk"></div>
@@ -522,10 +530,17 @@ function renderEd(){
   if(window.renderMK)renderMK();
 }
 function calc(){
-  const r=cur,f=factor();let tot=0,bad=0;
+  const r=cur,r0=cur,f=factor();let tot=0,bad=0;
   r.items.forEach((it,i)=>{
+    if(it.t==="r"){
+      const r=COST.subCost(PB(),it,FB,[r0.id]);
+      $("#sc"+i).textContent=num(it.q)?fmt(num(it.q)*f)+" servings":"";
+      $("#co"+i).textContent=r.cost==null?(num(it.q)?(r.note||"–"):"–"):money(r.cost*f);
+      if(r.cost!=null)tot+=r.cost*f;else if(num(it.q))bad++;
+      return;
+    }
     $("#sc"+i).textContent=disp(it,f);
-    const c=cost(it,f);
+    let c=cost(it,f);if(typeof c==="number")c=c/COST.yieldOf(it);
     $("#co"+i).textContent=c==null?"–":c==="x"?"units differ":money(c);
     if(c==="x")bad++;else if(c)tot+=c;
   });
@@ -536,7 +551,7 @@ function calc(){
   $("#wn").textContent=bad?bad+" ingredient"+(bad>1?"s use":" uses")+" a unit type (weight, volume or count) that differs from its purchase unit, so it’s left out of the total.":"";
   if(window.renderNU)renderNU();
 }
-function setCur(r){showView(false);cur=r;target="";delArm=null;r.items.forEach(it=>{const b=eff(it.n);if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}});renderList();renderEd()}
+function setCur(r){showView(false);cur=r;target="";delArm=null;r.items.forEach(it=>{if(it.t==="r")return;const b=eff(it.n);if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}});renderList();renderEd()}
 
 document.addEventListener("input",e=>{
   const t=e.target;
@@ -548,6 +563,7 @@ document.addEventListener("input",e=>{
   else if(t.id==="tg"){target=t.value;calc();return}
   else if(t.dataset.k){
     const it=cur.items[+t.dataset.i];it[t.dataset.k]=t.value;
+    if(t.dataset.k==="rid"){const x=recipes.find(z=>z.id===t.value);it.n=x?x.name:""}
     if(["price","pq","pu"].includes(t.dataset.k)){
       const k=effK(it.n),g=isGrp(it.n);
       if(k&&g){if(book[k]&&(num(it.price)||num(it.pq))){Object.assign(book[k],{price:it.price,pq:it.pq,pu:it.pu});saveBook()}}
@@ -991,7 +1007,7 @@ document.addEventListener("change",async e=>{
   catch(x){$("#im").innerHTML=`<div class="warn">Couldn’t read that file.</div>`}
   t.value="";
 });
-function applyBook(r){r.items.forEach(it=>{const b=eff(it.n);if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}})}
+function applyBook(r){r.items.forEach(it=>{if(it.t==="r")return;const b=eff(it.n);if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}})}
 function showView(v){ddClose();
   if(v===true)v="pb";pv=v||false;
   $("#pb").hidden=v!=="pb";$("#vd").hidden=v!=="vd";$("#mn").hidden=v!=="mn";$("#us").hidden=v!=="us";$("#iv").hidden=v!=="iv";$("#im").hidden=v!=="im";$("#dt").hidden=v!=="dt";$("#hs").hidden=v!=="hs";$("#ed").hidden=!!v;
@@ -1112,7 +1128,7 @@ async function useGroup(id,btn){
   const g=groups[id];if(!g)return;let n=0;
   const mine=name=>{const k=key(name);return book[k]&&book[k].gp===id};
   const touched=[];
-  recipes.forEach(r=>{let ch=false;r.items.forEach(it=>{if(it.n&&mine(it.n)){it.n=g.n;ch=true;n++}});if(ch)touched.push(r)});
+  recipes.forEach(r=>{let ch=false;r.items.forEach(it=>{if(it.t!=="r"&&it.n&&mine(it.n)){it.n=g.n;ch=true;n++}});if(ch)touched.push(r)});
   let mch=false;Object.values(menu).forEach(m=>m.items.forEach(c=>{if(c.t!=="r"&&c.n&&mine(c.n)){c.n=g.n;mch=true;n++}}));
   try{for(const r of touched){applyBook(r);await dSaveRec(r)}if(mch)saveMenu()}catch(e){$("#pe").textContent="Couldn’t save the changes.";return}
   if(cur&&touched.includes(cur)){renderEd()}
@@ -1160,7 +1176,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",e=>{
   const t=e.target;if(!cur||t.dataset.k!=="n")return;
-  const it=cur.items[+t.dataset.i],k=key(it.n);if(!k)return;
+  const it=cur.items[+t.dataset.i];if(it.t==="r")return;const k=key(it.n);if(!k)return;
   const b=eff(it.n),tr=t.closest("tr");
   if(b&&(!num(it.price)||isGrp(it.n))){
     it.price=b.price;it.pq=b.pq;it.pu=b.pu;
@@ -1176,6 +1192,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.id){setCur(recipes.find(r=>r.id===b.dataset.id));return}
   if(!cur)return;
   if(b.id==="ai"){cur.items.push({n:"",q:"",u:"g",price:"",pq:"",pu:"kg"});renderEd();queueSave()}
+  else if(b.id==="as"){cur.items.push({t:"r",rid:"",n:"",q:"1",u:"each"});renderEd();queueSave()}
   else if(b.dataset.del!=null){cur.items.splice(+b.dataset.del,1);if(!cur.items.length)cur.items.push({n:"",q:"",u:"g",price:"",pq:"",pu:"kg"});renderEd();queueSave()}
   else if(b.id==="dr"){
     if(delArm!==cur.id){delArm=cur.id;b.textContent="Tap again to confirm";return}

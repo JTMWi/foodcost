@@ -88,6 +88,8 @@ jobs:
 
       - name: Edit conflicts (document versions, stale saves refused; starts its own app server)
         run: node ci/conflict_test.js
+      - name: Yield and sub-recipes
+        run: node ci/subrecipe_test.js
 
       - name: Invoice import (readers, matching, impact with hand-computed values, Tesseract on demand; starts its own app servers)
         run: node ci/invoice_test.js
@@ -320,6 +322,9 @@ jobs:
 
       - name: Bulk edit in the price list (vendor, category, group, pack unit, no price, undo)
         run: python3 ci/bulk.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
+      - name: Yield and sub-recipes in the recipe editor
+        run: python3 ci/subrecipe.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
 
       - name: Edit-conflict banner (two sessions)
         run: python3 ci/conflict.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"

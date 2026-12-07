@@ -126,7 +126,7 @@ function renderNU() {
   const el = document.getElementById("nu"); if (!el || !cur) return;
   const items = (cur.items || []).filter(i => String(i.n || "").trim() && num(i.q) > 0);
   if (!items.length) { el.innerHTML = ""; return }
-  const acc = NU.recipe(items, nuResolve, U, factor());
+  const acc = NU.recipe(items, nuResolve, U, factor(), rid => { const r = recipes.find(x => x.id === rid); return r ? { items: r.items, servings: r.servings, name: r.name } : null }, [cur.id]);
   const sv = num(target) > 0 ? num(target) : num(cur.servings) > 0 ? num(cur.servings) : 1;
   if (!acc.used) { el.innerHTML = `<h3 class="sec">Nutrition</h3><div class="note" style="margin-top:0">No ingredient here has nutrition values yet.${nuCanEdit() ? " Add them under Price list → 🥗, searching USDA FoodData Central or Open Food Facts." : ""}</div>${nuRef()}`; return }
   el.innerHTML = `<h3 class="sec">Nutrition</h3>${nuTable(acc, [{ label: "Per serving", mul: 1 / sv }, { label: "Whole recipe (" + fmt(sv) + " servings)", mul: 1 }])}${nuNotes(acc)}${nuRef()}`;

@@ -19,6 +19,7 @@ const LOG_MAX = 300;
 const hex = (n) => crypto.randomBytes(n).toString("hex");
 const SEED_STATION = "s_kitchen";
 
+const COST = require("./public/cost-calc.js");
 module.exports = function registerInventory(c) {
   const { route, fail, readJson, need, key, num, r4, str, idParam, has, isNumeric, getDoc, putDoc, loadPrices, loadVendors, fixGroups, eff,
     allRecipes, page, cmp, U, writeIngredient, savePrices, saveVendors } = c;
@@ -471,6 +472,19 @@ module.exports = function registerInventory(c) {
   });
 
   /* ---------- making a recipe ---------- */
+  /* a recipe's ingredient lines with sub-recipes expanded (q servings of a sub-recipe = q/servings of its lines) and yield applied */
+  async function flatLines(rec, mult, stack) {
+    const out = [];
+    for (const it of rec.items || []) {
+      const q = num(it.q) * mult; if (!(q > 0)) continue;
+      if (it.t === "r") {
+        const rid = String(it.rid || ""), sub = rid && !rid.startsWith("_") && !stack.includes(rid) ? await getDoc(rid) : null;
+        if (!sub || !Array.isArray(sub.items)) continue;
+        out.push(...await flatLines(sub, q / (num(sub.servings) || 1), [...stack, rid]));
+      } else out.push({ n: it.n, u: it.u, q: q / COST.yieldOf(it) });
+    }
+    return out;
+  }
   function planMake(d, P, rec, factor, sid) {
     const locs = Object.keys(d.locations).filter((l) => d.locations[l].sid === sid).sort((x, y) => cmp(d.locations[x].n, d.locations[y].n));
     const lines = new Map();
@@ -513,7 +527,7 @@ module.exports = function registerInventory(c) {
       if (has(body, "servings")) { servings = num(body.servings); if (!(servings > 0) || servings > 1e6) throw fail(400, "servings must be a number greater than 0."); factor = servings / (num(rec.servings) || 1); }
       else if (has(body, "factor")) { factor = num(body.factor); if (!(factor > 0) || factor > 1e6) throw fail(400, "factor must be a number greater than 0."); servings = r4(factor * (num(rec.servings) || 1)); }
       else throw fail(400, "Give servings (how many you are making) or factor.");
-      const plan = planMake(d, P, rec, factor, sid);
+      const plan = planMake(d, P, { items: await flatLines(rec, 1, [rid]) }, factor, sid);
       const res = { recipe: rid, recipeName: rec.name, station: sid, stationName: d.stations[sid].n, servings, factor: r4(factor), lines: plan.lines };
       if (body.dryRun === true) return { status: 200, body: { ...res, dryRun: true } };
       for (const ch of plan.changes) d.stock[ch.item][ch.location] = ch.after;

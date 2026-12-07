@@ -25,6 +25,22 @@ const rs = [{ id: "r1", name: "Bread", servings: "4", items: rec.items.slice(0, 
 ok("menu component: 2 portions of a recipe at 0.255 = 0.51", near(C.compCost(P, { t: "r", rid: "r1", q: "2" }, rs, null).v, 0.51));
 ok("menu component: an ingredient line", near(C.compCost(P, { t: "i", n: "Butter", q: "50", u: "g" }, rs, null).v, 0.21));
 ok("menu component: missing recipe", C.compCost(P, { t: "r", rid: "zz", q: 1 }, rs, null).note === "recipe missing");
+// yield and sub-recipes (hand-computed)
+ok("yield 80%: 100 g butter at 4.20/kg = 0.42 / 0.8 = 0.525", near(C.lineCost(P, "Butter", 100, "g", { y: "80" }).cost, 0.525));
+ok("yield above 100 or empty is ignored", near(C.lineCost(P, "Butter", 100, "g", { y: "120" }).cost, 0.42) && near(C.lineCost(P, "Butter", 100, "g", { y: "" }).cost, 0.42));
+const dough = { id: "d1", name: "Dough", servings: "4", items: [{ n: "Flour", q: "500", u: "g" }, { n: "Butter", q: "100", u: "g" }] };
+const pie = { id: "p1", name: "Pie", servings: "2", items: [{ t: "r", rid: "d1", q: "2" }, { n: "Tomato", q: "500", u: "g" }] };
+const PR = { ...P, recs: { d1: dough, p1: pie } };
+ok("2 servings of dough (1.02 / 4 each) = 0.51", near(C.subCost(PR, pie.items[0], null, ["p1"]).cost, 0.51));
+const tp = C.recipeTotals(PR, pie, null);
+ok("pie = 0.51 + 1.00 (500 g tomato at 2/kg) = 1.51, 0.755 per serving", near(tp.total, 1.51) && near(tp.per, 0.755) && tp.bad === 0, tp);
+ok("a sub-recipe's own yield lines count (dough with 80% butter: 1.125 / 4)", near(C.recipeTotals({ ...P, recs: { d2: { id: "d2", servings: "4", items: [{ n: "Flour", q: "500", u: "g" }, { n: "Butter", q: "100", u: "g", y: "80" }] } } }, { id: "x", servings: "1", items: [{ t: "r", rid: "d2", q: "1" }] }, null).total, (0.6 + 0.525) / 4));
+ok("missing sub-recipe is a bad line", C.recipeTotals(PR, { id: "x", servings: "1", items: [{ t: "r", rid: "nope", q: "1" }] }, null).bad === 1);
+const A = { id: "A", servings: "1", items: [{ t: "r", rid: "B", q: "1" }] }, B = { id: "B", servings: "1", items: [{ t: "r", rid: "A", q: "1" }, { n: "Flour", q: "100", u: "g" }] };
+const PL = { ...P, recs: { A, B } };
+ok("wouldLoop: B into A is a loop, dough into pie is not", C.wouldLoop(PL, "A", "B") && !C.wouldLoop(PR, "p1", "d1"));
+ok("a loop does not hang and is counted as a bad line", C.recipeTotals(PL, A, null).bad >= 1);
+ok("ingredientNames follows sub-recipes", JSON.stringify(C.ingredientNames(PR, pie).sort()) === JSON.stringify(["Butter", "Flour", "Tomato"]), C.ingredientNames(PR, pie));
 // guard: no second copy of the units table or the cost formulas
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "public/index.html"), "utf8"), api = fs.readFileSync(path.join(root, "api.js"), "utf8");

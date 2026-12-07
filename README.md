@@ -191,6 +191,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 ```
 
 - A token acts as the user who made it, with that user's role (a cook never sees prices, costs or vendors) and never more than its own scope. It stops working when it is revoked or expires, or when the user is deactivated or deleted. Tokens are stored hashed. Only `/api/v1` accepts tokens; user management and settings stay in the app.
+- Recipe lines: `yieldPercent` (1-100, the usable share of what you buy; 80 means a fifth is lost in trimming or cooking, so the cost and the stock used are 25% higher) and `recipeId` (a sub-recipe line: `quantity` servings of another recipe). A recipe can't use itself or a recipe that uses it. Costs, nutrition, price-change impact and "I made this" stock deductions all follow sub-recipes.
 - Resources: ingredients (with bulk upsert), groups (default ingredient, "use in recipes and menus"), vendors, recipes (steps, photos, `/cost` with scaling), menu items (`/cost` with food cost %, margin and suggested price, plus default VAT and target), a stateless `/cost` calculator, `/export` of everything, and picture upload and download.
 - Lists are paged (`limit` up to 200, `offset`) and filterable. Errors are `{"error": "..."}` with a fitting HTTP status. Renaming an ingredient or group also renames it in recipes and menu items unless you pass `updateReferences=false`.
 - `python3 ci/api.py <url> <admin> <password>` runs the API test suite against a fresh instance.
