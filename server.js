@@ -14,6 +14,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const createApi = require("./api");
+const { createBrand } = require("./brand");
 const { promisify } = require("util");
 const scrypt = promisify(crypto.scrypt);
 
@@ -208,7 +209,7 @@ function serveFile(res, rel) {
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, "Not found");
     const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" }[path.extname(file)] || "application/octet-stream";
-    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") || file.endsWith("inventory-ui.js") || file.endsWith("nutrition-ui.js") || file.endsWith("nutrition-calc.js") || file.endsWith("import-ui.js") ? "no-cache" : "public, max-age=86400", ...SEC });
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") || file.endsWith("inventory-ui.js") || file.endsWith("nutrition-ui.js") || file.endsWith("nutrition-calc.js") || file.endsWith("import-ui.js") || file.endsWith("appearance-ui.js") ? "no-cache" : "public, max-age=86400", ...SEC });
     res.end(buf);
   });
 }
@@ -224,6 +225,7 @@ async function main() {
   const { a, close, kind } = await openDb();
   const DUMMY = await hashPw("not-a-real-password");
   const api = createApi({ a, fail, send, readJson, readRaw, CAN, sniffImage, IMAGE_MAX, IMG_ID_RE, ID_RE, SEC });
+  const brand = createBrand({ a, fail, send, readJson, readRaw, sniffImage, SEC });
   if (ENV_ROLE_RAW && !ROLES.includes(ENV_ROLE_RAW)) throw new Error("OPEN_ACCESS_ROLE must be one of: " + ROLES.join(", "));
   const ENV_ROLE = ENV_ROLE_RAW || "manager";
 
@@ -403,6 +405,8 @@ async function main() {
       throw fail(405, "method not allowed");
     }
 
+    if (await brand.adminRoute(req, res, p, M, me)) return;
+
     if (p === "/api/settings") {
       if (me.role !== "admin") throw fail(403, "Only admins can change settings.");
       if (M === "GET") return send(res, 200, { loginRequired: cfg.loginRequired, openRole: cfg.openRole, locked: cfg.locked });
@@ -505,6 +509,7 @@ async function main() {
       if (M === "GET" && p === "/api/v1/openapi.json") return await api.handle(req, res, p, {});
       if (M === "GET" && (p === "/api-docs" || p === "/api-docs/")) return serveFile(res, "api-docs.html");
 
+      if (await brand.publicRoute(req, res, p, M)) return;
       if ((M === "GET" || M === "HEAD") && PUBLIC_FILES.has(p)) return serveFile(res, p.slice(1));
 
       if (p === "/api/login" && M === "POST") {
@@ -541,7 +546,7 @@ async function main() {
 
       if (M !== "GET" && M !== "HEAD") return send(res, 405, "Method not allowed");
       if (p === "/" || p === "/index.html") return serveFile(res, "index.html");
-      if (p.startsWith("/vendor/") || p === "/inventory-ui.js" || p === "/nutrition-ui.js" || p === "/nutrition-calc.js" || p === "/import-ui.js") return serveFile(res, p.slice(1));
+      if (p.startsWith("/vendor/") || p === "/inventory-ui.js" || p === "/nutrition-ui.js" || p === "/nutrition-calc.js" || p === "/import-ui.js" || p === "/appearance-ui.js") return serveFile(res, p.slice(1));
       return send(res, 404, "Not found");
     } catch (e) {
       const status = e.status || 500;

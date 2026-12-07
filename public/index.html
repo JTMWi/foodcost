@@ -11,6 +11,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>foodcost</title>
+<script>try{var m=localStorage.getItem("rc:theme");if(m==="light"||m==="dark")document.documentElement.dataset.theme=m}catch(e){}</script>
+<link rel="icon" href="/icon-192.png">
 <style>
 :root{--bg:#faf7f2;--card:#fff;--ink:#2a2420;--mute:#7a6f66;--line:#e6ded3;--acc:#b4481f;--acc2:#f6e3d8;--ok:#2f7d4f;--bad:#b3261e;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -26,7 +28,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 input,select,button,textarea{font:14px system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 button{cursor:pointer}
-button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.pri{background:var(--acc);color:var(--onacc,#fff);border-color:var(--acc)}
 .grid{display:grid;grid-template-columns:210px minmax(230px,290px) 1fr;gap:14px}
 body.alt .grid{grid-template-columns:210px 1fr}
 body.alt #mid{display:none}
@@ -126,7 +128,7 @@ body.r-viewer .imp{display:none!important}
 .ph .badge{background:rgba(255,255,255,.92);color:#222;border-radius:999px;padding:3px 8px}
 ol.steps{list-style:none;counter-reset:st;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 ol.steps>li{counter-increment:st;display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start}
-ol.steps>li::before{content:counter(st);width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font:600 14px system-ui,sans-serif;margin-top:5px}
+ol.steps>li::before{content:counter(st);width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--onacc,#fff);display:flex;align-items:center;justify-content:center;font:600 14px system-ui,sans-serif;margin-top:5px}
 ol.steps>li.none{display:block}
 ol.steps>li.none::before{display:none}
 .stp{display:flex;flex-direction:column;gap:6px;min-width:0;align-items:flex-start}
@@ -236,11 +238,12 @@ td.lbl{display:none}
 @media(max-width:380px){nav button{font-size:10px}nav button i{font-size:18px}}
 @media(hover:none){button:active{filter:brightness(.95)}}
 </style>
+<link rel="stylesheet" href="/theme.css" id="thcss">
 </head>
 <body>
 <div class="wrap">
 <header>
-  <h1>🍲 foodcost</h1>
+  <h1 id="brand"><span id="bl">🍲</span> <span id="bn">foodcost</span></h1>
   <div class="ctl">
     <label>Show quantities in
       <select id="sys"><option value="orig">As entered</option><option value="metric">Metric</option><option value="imp">Imperial (US)</option></select></label>
@@ -577,6 +580,7 @@ ${me.open?"":'<div id="tk"></div>'}
 <h2 style="font-size:16px;margin:18px 0 6px">Roles</h2>
 ${Object.keys(RLABEL).map(r=>`<div class="note" style="margin:2px 0"><b>${RLABEL[r]}</b>: ${esc(RDESC[r])}</div>`).join("")}`;
   if(!me.open)renderTk();
+  if(window.usTabs)usTabs();
 }
 /* ---------- API tokens (Account tab) ---------- */
 let tkNew=null;
@@ -1536,6 +1540,7 @@ recipes=[];renderList();renderEd();
 })();
 </script>
 <script src="/inventory-ui.js"></script>
+<script src="/appearance-ui.js"></script>
 <script src="/nutrition-calc.js"></script>
 <script src="/nutrition-ui.js"></script>
 <script src="/import-ui.js"></script>

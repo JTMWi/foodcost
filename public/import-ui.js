@@ -8,7 +8,7 @@ const imMsg = (t, bad) => { IM.msg = t; IM.bad = !!bad; const m = $("#immsg"); i
 (function () {
   const st = document.createElement("style");
   st.textContent = `
-#im .imtabs{display:flex;gap:6px;margin:8px 0}#im .imtabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#im .imtabs{display:flex;gap:6px;margin:8px 0}#im .imtabs button.on{background:var(--acc);color:var(--onacc,#fff);border-color:var(--acc)}
 #im .imlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:6px 0}
 #im .imrow{display:flex;gap:10px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line)}#im .imrow:last-child{border-bottom:0}
 #im .imrow label{display:flex;gap:10px;align-items:center;flex:1;margin:0;cursor:pointer}

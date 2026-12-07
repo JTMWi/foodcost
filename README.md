@@ -200,3 +200,9 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 - Excel/CSV import uses SheetJS 0.18.5 (Apache-2.0), which is bundled in the image under `public/vendor/`, so imports work offline and nothing is loaded from the internet.
 - Other databases: `server.js` talks to storage through four functions (`list`, `put`, `del`, `ping`),
   so adding MySQL or similar is a small change in `openStore()`.
+
+
+## Appearance (light and dark, colours, logo, icon)
+- **Theme button** (🌓 in the header) cycles Automatic, Light and Dark for the whole app. The choice is remembered per browser. **Account → Appearance** has the same choice as radio buttons.
+- **Admins** can also set, for everyone: the app name, a logo (header and sign-in page), an icon (browser tab and home screen, square PNG of at least 192 px) and the colours for light and dark separately. Colour changes preview live on the page and are only kept when you press **Save**. You get a warning when text would be hard to read. A logo or icon can be uploaded or fetched from a web address (a picture, or a page that names one through `apple-touch-icon` or `og:image`). SVG and .ico files are not accepted. Fetching refuses private addresses unless `BARCODE_ALLOW_PRIVATE=true`.
+- The look is stored in the database (`settings` table) and served from `/theme.css`, `/brand/logo`, `/brand/icon` and a generated web manifest; none of these contain private data, so the sign-in page can use them.

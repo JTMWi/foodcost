@@ -8,9 +8,12 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Sign in · foodcost</title>
+<script>try{var m=localStorage.getItem("rc:theme");if(m==="light"||m==="dark")document.documentElement.dataset.theme=m}catch(e){}</script>
+<link rel="icon" href="/icon-192.png">
 <style>
 :root{--bg:#faf7f2;--card:#fff;--ink:#2a2420;--mute:#7a6f66;--line:#e6ded3;--acc:#b4481f;--bad:#b3261e}
-@media (prefers-color-scheme:dark){:root{--bg:#1c1917;--card:#26211e;--ink:#f1ebe4;--mute:#a1958a;--line:#3a332e;--acc:#f08a5d;--bad:#ff8a80;color-scheme:dark}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1917;--card:#26211e;--ink:#f1ebe4;--mute:#a1958a;--line:#3a332e;--acc:#f08a5d;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c1917;--card:#26211e;--ink:#f1ebe4;--mute:#a1958a;--line:#3a332e;--acc:#f08a5d;--bad:#ff8a80;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:15px/1.45 Georgia,serif;padding:16px;-webkit-text-size-adjust:100%}
 form{width:100%;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px;display:flex;flex-direction:column;gap:12px}
@@ -18,20 +21,28 @@ h1{margin:0 0 4px;font-size:22px;font-weight:600}
 label{display:flex;flex-direction:column;gap:3px;font:12px system-ui,sans-serif;color:var(--mute)}
 input,button{font:16px system-ui,sans-serif;min-height:44px;touch-action:manipulation;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px}
 input:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-button{background:var(--acc);color:#fff;border-color:var(--acc);cursor:pointer}
+button{background:var(--acc);color:var(--onacc,#fff);border-color:var(--acc);cursor:pointer}
 button:disabled{opacity:.6;cursor:default}
 #e{color:var(--bad);font:13px system-ui,sans-serif;min-height:18px}
 </style>
+<link rel="stylesheet" href="/theme.css">
 </head>
 <body>
 <form id="f">
-  <h1>🍲 foodcost</h1>
+  <h1 id="brand"><span id="bl">🍲</span> <span id="bn">foodcost</span></h1>
   <label>Username or email<input id="u" autocomplete="username" autocapitalize="none" required autofocus></label>
   <label>Password<input id="p" type="password" autocomplete="current-password" required></label>
   <div id="e" role="alert"></div>
   <button id="b">Sign in</button>
 </form>
 <script>
+fetch("/api/brand").then(r=>r.ok?r.json():null).then(b=>{
+  if(!b)return;
+  document.getElementById("bn").textContent=b.name;document.title="Sign in · "+b.name;
+  document.getElementById("bn").hidden=!!b.logo&&!b.showName;
+  if(b.logo){const i=document.createElement("img");i.src=b.logo.url;i.alt=b.name;i.style.cssText="height:40px;max-width:100%;object-fit:contain;vertical-align:middle";const l=document.getElementById("bl");l.textContent="";l.appendChild(i)}
+  if(b.icon){const l=document.querySelector('link[rel="icon"]');if(l)l.href=b.icon.url}
+}).catch(()=>{});
 document.getElementById("f").addEventListener("submit",async e=>{
   e.preventDefault();
   const b=document.getElementById("b"),err=document.getElementById("e");
