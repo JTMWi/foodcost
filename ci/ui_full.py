@@ -124,6 +124,8 @@ with sync_playwright() as p:
         pg.click("#vl"); pg.wait_for_selector("#vn"); pg.click("#vl"); settle()
         chk("same for Vendors", (pg.is_visible("#vd"), pg.is_visible("#ed")), (True, False))
         pg.click("#pl"); pg.wait_for_selector("#pn")
+        chk("price list fits a desktop window without sideways scrolling", pg.evaluate("(()=>{const s=document.querySelector('#pb .scroll');return s.scrollWidth<=s.clientWidth+1})()"), True)
+        chk("Group and Nutrition columns are on screen", pg.evaluate("(()=>{const r=[...document.querySelectorAll('#pb th')].filter(h=>/Group|Nutrition/.test(h.textContent)).map(h=>h.getBoundingClientRect().right);return r.length===2&&r.every(x=>x<=window.innerWidth)})()"), True)
         # selection, bulk delete, nutrition status, layout
         pg.evaluate("(()=>{['zzz one','zzz two','zzz three'].forEach(n=>{book[n]={n:n,price:'1',pq:'1',pu:'kg',cat:'',vendor:'',sku:'',nu:n==='zzz one'?{kcal:100}:undefined};});book['zzz one'].nu={kcal:100};renderPB()})()")
         chk("sections are visually separated", pg.evaluate("(()=>{const a=document.querySelector('.pbadd').getBoundingClientRect(),l=document.querySelector('.pblist').getBoundingClientRect();return l.top>a.bottom+8})()"), True)

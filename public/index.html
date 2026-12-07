@@ -31,6 +31,8 @@ button{cursor:pointer}
 button.pri{background:var(--acc);color:var(--onacc,#fff);border-color:var(--acc)}
 .grid{display:grid;grid-template-columns:210px minmax(230px,290px) 1fr;gap:14px}
 body.alt .grid{grid-template-columns:210px 1fr}
+body.wide .grid{grid-template-columns:1fr}
+body.wide aside.card{display:none}
 body.alt #mid{display:none}
 #mid{padding:8px;align-self:start;position:sticky;top:8px;max-height:calc(100vh - 16px);display:flex;flex-direction:column;gap:8px;overflow:hidden}
 #mid #rq{width:100%}
@@ -169,6 +171,7 @@ td.lbl{display:none}
   .wrap{padding:12px}
   .grid{grid-template-columns:150px minmax(200px,250px) 1fr}
   body.alt .grid{grid-template-columns:150px 1fr}
+  body.wide .grid{grid-template-columns:1fr}
   .tot{gap:16px 22px}
 }
 /* ---- large phones / small tablets: recipe list becomes a chip strip ---- */
@@ -966,7 +969,7 @@ function showView(v){ddClose();
   $("#pb").hidden=v!=="pb";$("#vd").hidden=v!=="vd";$("#mn").hidden=v!=="mn";$("#us").hidden=v!=="us";$("#iv").hidden=v!=="iv";$("#im").hidden=v!=="im";$("#dt").hidden=v!=="dt";$("#ed").hidden=!!v;
   const on={pb:"pl",vd:"vl",mn:"ml",dt:"dl",us:"ul",iv:"il"}[v]||"rl";
   ["rl","pl","vl","ml","il","dl","ul"].forEach(i=>$("#"+i).classList.toggle("on",i===on));
-  document.body.classList.toggle("alt",!!v);
+  document.body.classList.toggle("alt",!!v);document.body.classList.toggle("wide",v==="pb");
   if(v)window.scrollTo({top:0});
   if(v==="pb")renderPB();if(v==="vd")renderVD();if(v==="mn")renderMN();if(v==="us")renderUS();if(v==="dt")renderDT();if(v==="iv"&&window.renderIV)renderIV();if(v==="im"&&window.renderIM)renderIM();
 }
@@ -1024,7 +1027,7 @@ ${filterBar()}
 ${gmHtml()}
 <div class="warn" id="pe"></div>
 <div class="selbar" id="selbar"${nsel?"":" hidden"}>${selBar()}</div>
-${es.length?`<div class="scroll"><table style="min-width:1100px"><thead><tr><th class="sel"><input type="checkbox" id="psall" aria-label="Select all shown"${allOn?" checked":""}></th><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th>Group</th><th>Nutrition</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}</section>`;
+${es.length?`<div class="scroll"><table style="min-width:980px"><thead><tr><th class="sel"><input type="checkbox" id="psall" aria-label="Select all shown"${allOn?" checked":""}></th><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th>Group</th><th>Nutrition</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}</section>`;
   const sa=$("#psall");if(sa)sa.indeterminate=!!nsel&&!allOn;
   if(window.renderNP)renderNP();
 }
