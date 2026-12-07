@@ -71,6 +71,11 @@ module.exports = function (c) {
         await setSet("invoice_ai", JSON.stringify({ provider, model, key: k ? seal(k) : "", hint }));
       }
     }
+    const said = [];
+    if (b.ocr !== undefined) said.push(`Tesseract ${b.ocr ? "switched on" : "switched off"}`);
+    if (b.ai && b.ai.clear === true) said.push("AI reader key removed");
+    else if (b.ai && typeof b.ai === "object") { const k = b.ai.key !== undefined && !String(b.ai.key).startsWith("\u2022\u2022\u2022\u2022"); said.push(`AI reader ${k ? "key saved" : "settings changed"}${b.ai.provider ? " (" + b.ai.provider + ")" : ""}`); }
+    if (said.length) await hist.note("settings", "Invoice readers: " + said.join(", "));
     return { status: 200, body: { ok: true } };
   });
   route("POST", "/invoices/ocr/install", async ({ me }) => { if (me.role !== "admin") throw fail(403, `Your role (${me.role}) can't install Tesseract.`); await setSet("invoice_ocr", "on"); ocr.install(); return { status: 202, body: ocr.status() }; });

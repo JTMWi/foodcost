@@ -310,23 +310,23 @@ function createBackup({ hist, a, kind, fail, send, readJson, readRaw, SEC, dataD
       const b = await readJson(req), pw = String(b.passphrase || "");
       if (pw.length < 8) throw fail(400, "Use a passphrase of at least 8 characters.");
       if (pw !== String(b.again || "")) throw fail(400, "The two passphrases are not the same.");
-      await a.run("INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", [CRYPT, seal(pw)]); send(res, 200, { ok: true }); return true;
+      await a.run("INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", [CRYPT, seal(pw)]); await hist.note("settings", "Backup encryption passphrase set"); send(res, 200, { ok: true }); return true;
     }
-    if (p === "/api/backup/encryption" && M === "DELETE") { await a.run("DELETE FROM settings WHERE k = ?", [CRYPT]); send(res, 200, { ok: true }); return true; }
+    if (p === "/api/backup/encryption" && M === "DELETE") { await a.run("DELETE FROM settings WHERE k = ?", [CRYPT]); await hist.note("settings", "Backup encryption passphrase removed"); send(res, 200, { ok: true }); return true; }
     if (p === "/api/backup/locations" && M === "GET") { send(res, 200, { locations: (await readLocs()).map(pubLoc), types: remote.LABEL }); return true; }
     if (p === "/api/backup/locations" && M === "POST") {
       const b = await readJson(req), locs = await readLocs(), old = b.id ? locs.find((x) => x.id === b.id) : null;
       if (b.id && !old) throw fail(404, "That location doesn't exist (any more).");
       const l = await locFromBody(b, old); const i = locs.findIndex((x) => x.id === l.id);
       if (i >= 0) locs[i] = l; else locs.push(l);
-      await saveLocs(locs); send(res, 200, pubLoc(l)); return true;
+      await saveLocs(locs); await hist.note("settings", `Backup location ${old ? "changed" : "added"}: ${l.name || l.id}`); send(res, 200, pubLoc(l)); return true;
     }
     if (p === "/api/backup/locations/test" && M === "POST") {
       const b = await readJson(req), old = b.id ? await locOf(b.id) : null, l = await locFromBody(b, old);
       send(res, 200, await wrap(() => remote.test(l, unseal(l.secret)))); return true;
     }
     let m = p.match(/^\/api\/backup\/locations\/([0-9a-f]+)$/);
-    if (m && M === "DELETE") { const locs = await readLocs(); if (!locs.some((x) => x.id === m[1])) throw fail(404, "That location doesn't exist (any more)."); await saveLocs(locs.filter((x) => x.id !== m[1])); send(res, 200, { ok: true }); return true; }
+    if (m && M === "DELETE") { const locs = await readLocs(); if (!locs.some((x) => x.id === m[1])) throw fail(404, "That location doesn't exist (any more)."); await saveLocs(locs.filter((x) => x.id !== m[1])); await hist.note("settings", `Backup location removed: ${(locs.find((x) => x.id === m[1]) || {}).name || m[1]}`); send(res, 200, { ok: true }); return true; }
     m = p.match(/^\/api\/backup\/remote\/([0-9a-f]+)\/(list|push|analyse|fetch|download|delete)(?:\/([^/]+))?$/);
     if (m) {
       const l = await locOf(m[1]), pr = providerOf(l), act = m[2];

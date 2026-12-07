@@ -266,3 +266,6 @@ Pages and scripts are sent gzip-compressed when the browser accepts it. With `CO
 
 ## Edit conflicts
 Every document has a version (its last-saved time). The page sends the version it loaded with each save, and the server refuses the save (409) when someone else, or the REST API, an import, an invoice or an undo, saved the document since. The person sees a banner naming who saved last, with *Reload the latest version* or *Keep my version and replace theirs*. Scripts that save without a version header behave as before. Saves of one document are applied one at a time. This protects whole documents; saving per ingredient (so two people editing different ingredients never clash) is the next step in the plan.
+
+## Audit trail for settings
+History also records, by who and when, changes to users (added, role, activated or deactivated, password reset, deleted), the sign-in setting, backup locations and the backup passphrase, and the invoice readers (Tesseract on or off, AI key saved or removed). Keys and passwords are never written to it.

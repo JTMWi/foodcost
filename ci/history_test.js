@@ -157,6 +157,25 @@ const flat = (h) => h.batches.flatMap((b) => b.entries.map((e) => ({ ...e, batch
     r = await c2.call("PUT", "/api/history/settings", { days: 0, cooks: true }); ok("retention can be set to forever", r.status === 200 && r.json.days === 0);
     app2.kill();
   } catch (e) { fails++; console.log("FAIL exception", e); }
+  // settings and user changes leave a trail
+  let app3 = null;
+  try {
+    app3 = await start();
+    const c3 = await client();
+    await c3.call("POST", "/api/users", { username: "auditee", name: "Au", role: "cook", password: "audit-pass-1" });
+    const us = (await c3.call("GET", "/api/users")).json, au = us.find((u) => u.username === "auditee");
+    await c3.call("PATCH", "/api/users/" + au.id, { role: "viewer" });
+    await c3.call("PATCH", "/api/users/" + au.id, { password: "audit-pass-2" });
+    await c3.call("PUT", "/api/v1/invoices/settings", { ocr: false, ai: { provider: "anthropic", key: "sk-test-secret-123" } });
+    await c3.call("DELETE", "/api/users/" + au.id);
+    const all = flat(await hist(c3, "?type=all")).map((e) => e.summary || e.label);
+    ok("adding a user is logged", all.some((t) => /User auditee added as cook/.test(t)), all.slice(0, 8));
+    ok("a role change is logged", all.some((t) => /User auditee: role cook .* viewer/.test(t)));
+    ok("a password reset is logged without the password", all.some((t) => /User auditee: password reset/.test(t)) && !all.some((t) => /audit-pass/.test(t)));
+    ok("changing the invoice AI key is logged without the key", all.some((t) => /Invoice readers: .*AI reader key saved \(anthropic\)/.test(t)) && !all.some((t) => /sk-test-secret/.test(t)));
+    ok("deleting a user is logged", all.some((t) => /User auditee deleted/.test(t)));
+  } catch (e) { fails++; console.log("FAIL audit exception", e); }
+  try { app3 && app3.kill(); } catch { }
   try { app.kill(); } catch { }
   console.log(fails ? "FAILURES: " + fails : "ALL PASSED"); process.exit(fails ? 1 : 0);
 })();

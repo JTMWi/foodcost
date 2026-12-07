@@ -464,6 +464,7 @@ async function main() {
         if (typeof b.loginRequired !== "boolean" || !ROLES.includes(b.openRole)) throw fail(400, "Invalid settings.");
         await putSetting("login_required", b.loginRequired ? "true" : "false");
         await putSetting("open_role", b.openRole);
+        await hist.note("settings", b.loginRequired ? "Sign-in is required" : `Sign-in turned off: visitors get the ${b.openRole} role`);
         return send(res, 204, null);
       }
       throw fail(405, "method not allowed");
@@ -486,6 +487,7 @@ async function main() {
         if (!validPw(b.password)) throw fail(400, `The password must be ${MIN_PW}-${MAX_PW} characters.`);
         if (await a.get("SELECT id FROM users WHERE username = ?", [username])) throw fail(409, "That username is taken.");
         await newUser({ username, name, email, role: b.role, password: b.password });
+        await hist.note("users", `User ${username} added as ${b.role}`);
         return send(res, 204, null);
       }
       m = /^\/api\/users\/([A-Za-z0-9]+)$/.exec(p);
@@ -528,6 +530,8 @@ async function main() {
         }
         if (sets.length) await a.run(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`, [...vals, t.id]);
         if (drop) await dropSessions(t.id);
+        const what = [b.role !== undefined && b.role !== t.role ? `role ${t.role} \u2192 ${b.role}` : "", b.active !== undefined && !!b.active !== !!Number(t.active) ? (b.active ? "activated" : "deactivated") : "", b.password !== undefined ? "password reset" : ""].filter(Boolean);
+        if (what.length) await hist.note("users", `User ${t.username}: ${what.join(", ")}`);
         return send(res, 204, null);
       }
       if (M === "DELETE") {
@@ -536,6 +540,7 @@ async function main() {
         await dropSessions(t.id);
         await a.run("DELETE FROM api_tokens WHERE user_id = ?", [t.id]);
         await a.run("DELETE FROM users WHERE id = ?", [t.id]);
+        await hist.note("users", `User ${t.username} deleted`);
         return send(res, 204, null);
       }
     }
