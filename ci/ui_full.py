@@ -128,6 +128,8 @@ with sync_playwright() as p:
         pg.evaluate("(()=>{['zzz one','zzz two','zzz three'].forEach(n=>{book[n]={n:n,price:'1',pq:'1',pu:'kg',cat:'',vendor:'',sku:'',nu:n==='zzz one'?{kcal:100}:undefined};});book['zzz one'].nu={kcal:100};renderPB()})()")
         chk("sections are visually separated", pg.evaluate("(()=>{const a=document.querySelector('.pbadd').getBoundingClientRect(),l=document.querySelector('.pblist').getBoundingClientRect();return l.top>a.bottom+8})()"), True)
         chk("green tick where nutrition exists, link where missing", (pg.locator('[data-nk="zzz one"].has').inner_text().strip(), pg.locator('[data-nk="zzz two"]').inner_text().strip()), ("✓", "Add nutrition"))
+        chk("missing nutrition is highlighted red, present is not", (pg.locator('td.non:has([data-nk="zzz two"])').count(), pg.locator('td.non:has([data-nk="zzz one"])').count()), (1, 0))
+        chk("the highlight is tinted", pg.evaluate("(()=>getComputedStyle(document.querySelector('#pb td.non')).backgroundColor!=='rgba(0, 0, 0, 0)')()"), True)
         pg.check("#fnn"); chk("No nutrition filter hides ingredients that have it", (pg.locator('[data-pk="zzz one"]').count(), pg.locator('[data-pk="zzz two"]').count() > 0), (0, True)); pg.uncheck("#fnn")
         pg.click('[data-nk="zzz two"]'); pg.wait_for_selector(".nup")
         chk("the link opens that ingredient's nutrition editor", "zzz two" in T(".nup h3"), True)
