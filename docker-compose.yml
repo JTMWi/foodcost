@@ -13,6 +13,7 @@ services:
       # Leave ADMIN_PASSWORD empty to get a random one printed in `docker compose logs app`.
       ADMIN_USER: ${ADMIN_USER:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      USDA_API_KEY: ${USDA_API_KEY:-}
       ADMIN_NAME: ${ADMIN_NAME:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       # Set to "true" when the app is served over HTTPS (recommended outside your own network):
