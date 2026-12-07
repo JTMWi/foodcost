@@ -23,7 +23,7 @@ const hex = (n) => crypto.randomBytes(n).toString("hex");
 const LIM = { name: 120, text: 80, sku: 60, step: 4000, lines: 300, steps: 100, photos: 12, bulk: 1000 };
 
 module.exports = function createApi(env) {
-  const { a, fail, send, readJson, readRaw, CAN, sniffImage, IMAGE_MAX, IMG_ID_RE, ID_RE, SEC, hist } = env;
+  const { a, fail, send, readJson, readRaw, CAN, sniffImage, IMAGE_MAX, IMG_ID_RE, ID_RE, SEC, hist, dataDir } = env;
 
   /* ---------- storage ---------- */
   const getDoc = async (id) => { const r = await a.get("SELECT data FROM docs WHERE id = ?", [id]); return r ? JSON.parse(r.data) : null; };
@@ -705,6 +705,7 @@ module.exports = function createApi(env) {
 
   /* recipe import (Mealie and web pages) */
   require("./pricehist")({ route, fail, a, need, needCosts, readJson, key, num, r4, idParam, ingKey, recId, menuId, getDoc, loadPrices, loadMenu, allRecipes, fixGroups, recipeTotals, menuCost, ppu, eff });
+  require("./invoice")({ route, fail, a, need, readJson, readRaw, key, num, r4, getDoc, putDoc, loadPrices, loadMenu, allRecipes, fixGroups, recipeTotals, menuCost, ppu, eff, hist, U, SEC, dataDir });
   require("./importer")({ hist, route, fail, readJson, need, key, getDoc, putDoc, loadPrices, fixGroups, eff, U, allRecipes, a, sniffImage, IMAGE_MAX, nutrition });
 
   /* inventory */

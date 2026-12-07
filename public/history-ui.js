@@ -3,7 +3,7 @@
 const HS = { data: null, f: { user: "", type: "", q: "" }, open: new Set(), arm: "", msg: "", bad: false, days: 180, cooks: false, more: [] };
 const hsBox = () => document.getElementById("hs");
 const hsDate = t => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-const hsSrc = s => ({ ui: "", api: "API", import: "Import", undo: "Undo", system: "System" }[s] ?? s);
+const hsSrc = s => ({ ui: "", api: "API", import: "Import", invoice: "Invoice", undo: "Undo", system: "System" }[s] ?? s);
 async function hsCall(method, url, body) {
   const r = await fetch(url, { method, headers: { "X-Requested-With": "recipe-app", ...(body !== undefined ? { "Content-Type": "application/json" } : {}) }, credentials: "same-origin", body: body === undefined ? undefined : JSON.stringify(body) });
   let d = null; try { d = await r.json() } catch (e) { }
@@ -31,7 +31,7 @@ function hsRow(b) {
 }
 function hsDraw() {
   const d = HS.data, f = HS.f; if (!d || !hsBox()) return;
-  const types = [["", "All changes"], ["price", "Ingredients and prices"], ["recipe", "Recipes"], ["menu", "Menu"], ["vendor", "Vendors"], ["group", "Groups"], ["inventory", "Inventory setup"], ["delete", "Deletions"], ["import", "Imports"]];
+  const types = [["", "All changes"], ["price", "Ingredients and prices"], ["recipe", "Recipes"], ["menu", "Menu"], ["vendor", "Vendors"], ["group", "Groups"], ["inventory", "Inventory setup"], ["delete", "Deletions"], ["import", "Imports"], ["invoice", "Invoices"]];
   let h = `<h2 style="font-size:16px;margin:0 0 6px">History</h2><div class="note" style="margin:0 0 8px">Every change to ingredients, prices, vendors, the menu, recipes and inventory setup is kept for ${d.days ? d.days + " days" : "ever"}. Undo puts the old value back; it is refused when the same item was changed again later (undo that one first). Stock counts are not listed here.</div>
 <div class="row" style="margin-top:0"><label>Person<select id="hsuser"><option value="">Everyone</option>${d.users.map(u => `<option value="${esc(u)}"${f.user === u ? " selected" : ""}>${esc(u)}</option>`).join("")}</select></label>
 <label>Type<select id="hstype">${types.map(([v, l]) => `<option value="${v}"${f.type === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>

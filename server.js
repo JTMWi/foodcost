@@ -89,7 +89,8 @@ async function openDb() {
     "CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at BIGINT NOT NULL);" +
     "CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);" +
     `CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL, data ${kind === "postgres" ? "BYTEA" : "BLOB"} NOT NULL, user_id TEXT, created_at BIGINT NOT NULL);` +
-    "CREATE TABLE IF NOT EXISTS api_tokens (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, prefix TEXT NOT NULL, scope TEXT NOT NULL, created_at BIGINT NOT NULL, last_used BIGINT, expires_at BIGINT);"
+    "CREATE TABLE IF NOT EXISTS api_tokens (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, prefix TEXT NOT NULL, scope TEXT NOT NULL, created_at BIGINT NOT NULL, last_used BIGINT, expires_at BIGINT);" +
+    `CREATE TABLE IF NOT EXISTS invoices (id TEXT PRIMARY KEY, at BIGINT NOT NULL, usr TEXT NOT NULL, vendor TEXT NOT NULL, filename TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, reader TEXT NOT NULL, data ${kind === "postgres" ? "BYTEA" : "BLOB"} NOT NULL, parsed TEXT, result TEXT);`
   );
   try { await a.exec("ALTER TABLE users ADD COLUMN email TEXT"); } catch { /* column already exists */ }
   await a.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email)");
@@ -217,7 +218,7 @@ function serveFile(res, rel) {
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, "Not found");
     const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" }[path.extname(file)] || "application/octet-stream";
-    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") || file.endsWith("inventory-ui.js") || file.endsWith("nutrition-ui.js") || file.endsWith("nutrition-calc.js") || file.endsWith("import-ui.js") || file.endsWith("appearance-ui.js") || file.endsWith("backup-ui.js") || file.endsWith("history-ui.js") || file.endsWith("pricehist-ui.js") ? "no-cache" : "public, max-age=86400", ...SEC });
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") || file.endsWith("inventory-ui.js") || file.endsWith("nutrition-ui.js") || file.endsWith("nutrition-calc.js") || file.endsWith("import-ui.js") || file.endsWith("appearance-ui.js") || file.endsWith("backup-ui.js") || file.endsWith("history-ui.js") || file.endsWith("pricehist-ui.js") || file.endsWith("invoice-ui.js") ? "no-cache" : "public, max-age=86400", ...SEC });
     res.end(buf);
   });
 }
@@ -235,7 +236,7 @@ async function main() {
   const canWrite = (id, role) => { const k = kindOf(id); return k ? CAN.write[k].includes(role) : id === "_inventory" ? ["admin", "manager"].includes(role) : false; };
   const hist = createHistory({ a, fail, send, readJson, canWrite, SEC });
   await hist.init(); hist.start();
-  const api = createApi({ a, fail, send, readJson, readRaw, CAN, sniffImage, IMAGE_MAX, IMG_ID_RE, ID_RE, SEC, hist });
+  const api = createApi({ a, fail, send, readJson, readRaw, CAN, sniffImage, IMAGE_MAX, IMG_ID_RE, ID_RE, SEC, hist, dataDir: path.dirname(SQLITE_PATH) });
   const brand = createBrand({ a, fail, send, readJson, readRaw, sniffImage, SEC });
   const backup = createBackup({ hist, a, kind, fail, send, readJson, readRaw, SEC, dataDir: path.dirname(SQLITE_PATH), version: require("./package.json").version });
   backup.start();
@@ -561,7 +562,7 @@ async function main() {
 
       if (M !== "GET" && M !== "HEAD") return send(res, 405, "Method not allowed");
       if (p === "/" || p === "/index.html") return serveFile(res, "index.html");
-      if (p.startsWith("/vendor/") || p === "/inventory-ui.js" || p === "/nutrition-ui.js" || p === "/nutrition-calc.js" || p === "/import-ui.js" || p === "/appearance-ui.js" || p === "/backup-ui.js" || p === "/history-ui.js" || p === "/pricehist-ui.js") return serveFile(res, p.slice(1));
+      if (p.startsWith("/vendor/") || p === "/inventory-ui.js" || p === "/nutrition-ui.js" || p === "/nutrition-calc.js" || p === "/import-ui.js" || p === "/appearance-ui.js" || p === "/backup-ui.js" || p === "/history-ui.js" || p === "/pricehist-ui.js" || p === "/invoice-ui.js") return serveFile(res, p.slice(1));
       return send(res, 404, "Not found");
     } catch (e) {
       const status = e.status || 500;

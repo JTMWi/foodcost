@@ -110,7 +110,7 @@ function createHistory({ a, fail, send, readJson, canWrite, SEC }) {
     const w = [];
     if (f.user) { w.push("usr = ?"); params.push(f.user); }
     if (f.type === "delete") w.push("op = 'delete'");
-    else if (f.type === "import") { w.push("src = ?"); params.push("import"); }
+    else if (f.type === "import" || f.type === "invoice") { w.push("src = ?"); params.push(f.type); }
     else if (f.type === "price") w.push("kind = 'ingredient'");
     else if (f.type && f.type !== "all") { w.push("kind = ?"); params.push(f.type); }
     if (f.q) { w.push("LOWER(label) LIKE ?"); params.push("%" + String(f.q).toLowerCase().replace(/[%_]/g, "") + "%"); }
