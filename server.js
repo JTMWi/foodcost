@@ -166,6 +166,7 @@ const SEC = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
+  ...(process.env.COOKIE_SECURE === "true" ? { "Strict-Transport-Security": "max-age=31536000" } : {}),
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
@@ -212,14 +213,28 @@ function sniffImage(b) {
   if (b.length > 12 && b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
   return null;
 }
-function serveFile(res, rel) {
+const zlib = require("zlib");
+const gzCache = new Map(); // path -> { buf, gz }: text files are compressed once, not per request
+const wantsGzip = (req) => !!req && /\bgzip\b/.test(String(req.headers["accept-encoding"] || ""));
+function serveFile(res, rel, req) {
   const file = path.normalize(path.join(PUBLIC, rel));
   if (!file.startsWith(PUBLIC + path.sep)) return send(res, 404, "Not found");
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, "Not found");
-    const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" }[path.extname(file)] || "application/octet-stream";
-    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") || file.endsWith("inventory-ui.js") || file.endsWith("nutrition-ui.js") || file.endsWith("nutrition-calc.js") || file.endsWith("import-ui.js") || file.endsWith("appearance-ui.js") || file.endsWith("backup-ui.js") || file.endsWith("history-ui.js") || file.endsWith("pricehist-ui.js") || file.endsWith("invoice-ui.js") ? "no-cache" : "public, max-age=86400", ...SEC });
-    res.end(buf);
+    const ext = path.extname(file);
+    const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" }[ext] || "application/octet-stream";
+    // Our own pages and scripts are revalidated every time; vendor libraries and icons may be cached for a day.
+    const own = ext === ".html" || (ext === ".js" && !file.includes(path.sep + "vendor" + path.sep));
+    const headers = { "Content-Type": type, "Cache-Control": own ? "no-cache" : "public, max-age=86400", Vary: "Accept-Encoding", ...SEC };
+    let out = buf;
+    if ((ext === ".html" || ext === ".js") && buf.length > 1024 && wantsGzip(req)) {
+      let c = gzCache.get(file);
+      if (!c || !c.buf.equals(buf)) { c = { buf, gz: zlib.gzipSync(buf, { level: 9 }) }; gzCache.set(file, c); }
+      out = c.gz; headers["Content-Encoding"] = "gzip";
+    }
+    headers["Content-Length"] = out.length;
+    res.writeHead(200, headers);
+    res.end(out);
   });
 }
 const fail = (status, msg, extra) => Object.assign(new Error(msg), { status, extra });
@@ -521,10 +536,10 @@ async function main() {
 
       // The API description and its documentation page are public (they contain no data).
       if (M === "GET" && p === "/api/v1/openapi.json") return await api.handle(req, res, p, {});
-      if (M === "GET" && (p === "/api-docs" || p === "/api-docs/")) return serveFile(res, "api-docs.html");
+      if (M === "GET" && (p === "/api-docs" || p === "/api-docs/")) return serveFile(res, "api-docs.html", req);
 
       if (await brand.publicRoute(req, res, p, M)) return;
-      if ((M === "GET" || M === "HEAD") && PUBLIC_FILES.has(p)) return serveFile(res, p.slice(1));
+      if ((M === "GET" || M === "HEAD") && PUBLIC_FILES.has(p)) return serveFile(res, p.slice(1), req);
 
       if (p === "/api/login" && M === "POST") {
         const b = await readJson(req);
@@ -551,7 +566,7 @@ async function main() {
         return await api.handle(req, res, p, { me: t.user, scope: t.api.scope, tokenName: t.api.name });
       }
       const real = await sessionOf(req);
-      if (p === "/login" || p === "/login.html") return real ? redirect(res, "/") : serveFile(res, "login.html");
+      if (p === "/login" || p === "/login.html") return real ? redirect(res, "/") : serveFile(res, "login.html", req);
       const cfg = await authCfg();
       // With sign-in off, visitors without a session act as a built-in "open access" user with the configured role.
       const s = real || (cfg.loginRequired ? null : { user: { id: "open", username: "", name: "Open access", email: "", role: cfg.openRole, active: true, open: true }, token: null });
@@ -561,8 +576,8 @@ async function main() {
       if (p.startsWith("/api/")) return await handleApi(req, res, p, s, cfg);
 
       if (M !== "GET" && M !== "HEAD") return send(res, 405, "Method not allowed");
-      if (p === "/" || p === "/index.html") return serveFile(res, "index.html");
-      if (p.startsWith("/vendor/") || p === "/inventory-ui.js" || p === "/nutrition-ui.js" || p === "/nutrition-calc.js" || p === "/import-ui.js" || p === "/appearance-ui.js" || p === "/backup-ui.js" || p === "/history-ui.js" || p === "/pricehist-ui.js" || p === "/invoice-ui.js") return serveFile(res, p.slice(1));
+      if (p === "/" || p === "/index.html") return serveFile(res, "index.html", req);
+      if (p.startsWith("/vendor/") || p === "/nutrition-calc.js" || /^\/[a-z]+-ui\.js$/.test(p)) return serveFile(res, p.slice(1), req);
       return send(res, 404, "Not found");
     } catch (e) {
       const status = e.status || 500;

@@ -62,6 +62,9 @@ jobs:
         with:
           node-version: 24
 
+      - name: Syntax check of every script (npm run check)
+        run: npm run check
+
       - name: Recipe import, end to end (stand-in Mealie, recipe site and USDA; starts its own app servers)
         run: node ci/import_test.js
 
@@ -198,6 +201,11 @@ jobs:
           done
           docker compose logs
           exit 1
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-v1
 
       - name: Install browser test tools
         run: |

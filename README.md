@@ -254,3 +254,12 @@ Managers and admins: **Prices → Import invoice**. Pick a PDF, photo, scan, CSV
 - **AI reader**: best for photos. An admin saves an Anthropic or OpenAI key in *Reader settings* (stored encrypted); the invoice is then sent to that provider. It only appears once a key is saved.
 
 Lines are matched to the price list by article number, by an earlier import from the same supplier, or by name; check and edit them, optionally VAT-free, and use *Preview the effect first* for a dry run. Applying writes one change-log batch (source "Invoice", one undo) and shows the ingredients with new prices, the recipes (cost per serving) and menu items (cost, margin as amount and percent) affected. Lower cost and higher margin show green, higher cost and lower margin red. Original files and results are kept in the `invoices` table (not part of backups). API: `/api/v1/invoices`. `INVOICE_AI_BASE` redirects AI calls (tests only). Readers were tested against stand-in services, so try your own invoices.
+
+## Keys and secrets: what to back up separately
+Stored secrets (backup-location keys, the invoice AI key, the backup passphrase) are encrypted with `SECRET_KEY`, or with the file `.secret` in the data folder when `SECRET_KEY` is not set. Backups leave these settings out on purpose. Keep `SECRET_KEY` (or `.secret`) somewhere safe outside the server: if it is lost, those secrets cannot be read and must be entered again. A lost backup passphrase means that encrypted backup cannot be restored.
+
+## Security headers and compression
+Pages and scripts are sent gzip-compressed when the browser accepts it. With `COOKIE_SECURE=true` (HTTPS) the app also sends `Strict-Transport-Security`.
+
+## Developer commands
+`npm run check` syntax-checks every script. `npm test` runs all Node suites (each starts its own server; `SKIP_OCR=1` is the default there so Tesseract is not downloaded).
