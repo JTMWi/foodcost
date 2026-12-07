@@ -1,7 +1,7 @@
 /* Inventory tab: stations, locations, stock, minimums, barcodes, printing, shopping list, and the "Make" panel in recipes.
    Loaded after the main script; uses its helpers ($, esc, key, num, api, showView, me, book, cur, target). */
 "use strict";
-const IV = { st: [], lo: [], items: [], loaded: false, sel: new Set(), open: new Set(), f: { q: "", st: "", lo: "", ca: "", ve: "", low: false }, step: "", panel: "", msg: "", bad: false, scan: { loc: "", mode: "add", qty: "1" }, unk: null, labels: null, provs: null, low: null, cam: false };
+const IV = { st: [], lo: [], items: [], loaded: false, sel: new Set(), open: new Set(), f: { q: "", st: "", lo: "", ca: "", ve: "", low: false }, step: "", panel: "", msg: "", bad: false, scan: { loc: "", mode: "add", qty: "1" }, unk: null, labels: null, provs: null, low: null, cam: false, sf: { st: "", ve: "", ca: "", q: "" } };
 const ivNum = n => String(Math.round(num(n) * 10000) / 10000);
 const ivCan = { w: () => me && ["admin", "manager", "cook"].includes(me.role), m: () => me && ["admin", "manager"].includes(me.role), a: () => me && me.role === "admin" };
 const ivAutoStep = u => ({ g: 100, ml: 100, each: 1 }[u] || 1);
@@ -206,20 +206,43 @@ function ivMinPanel() {
 <div class="row"><label>Station<select id="bmst">${ivOpts(IV.st.map(s => [s.id, s.name]), IV.f.st || (IV.st[0] || {}).id)}</select></label><label>Minimum (in each item’s own unit)<input id="bmv" class="sm" inputmode="decimal" placeholder="0 clears"></label><button id="bmok" class="pri">Apply</button></div></div>`;
 }
 async function ivShopLoad() { IV.low = await api("GET", "/api/v1/inventory/low") }
+function ivShopRows() {
+  const L = IV.low, f = IV.sf, q = key(f.q); if (!L) return [];
+  return L.data.filter(r => (!f.st || r.station === f.st) && (!f.ve || (f.ve === "-" ? !r.vendor : r.vendor === f.ve)) && (!f.ca || (f.ca === "-" ? !r.category : r.category === f.ca)) && (!q || key(r.name).includes(q)));
+}
+function ivShopGroups(rows) {
+  const gs = [];
+  rows.forEach(r => { let g = gs.find(x => x.station === r.station && x.vendor === (r.vendor || "")); if (!g) gs.push(g = { station: r.station, stationName: r.stationName, vendor: r.vendor || "", items: [] }); g.items.push(r) });
+  return gs;
+}
+function ivShopResults() {
+  const rows = ivShopRows(), L = IV.low;
+  if (!rows.length) return `<div class="note">No ingredient on the list matches these filters.</div>`;
+  const byStation = {};
+  ivShopGroups(rows).forEach(g => { (byStation[g.stationName] = byStation[g.stationName] || []).push(g) });
+  return `<div class="note" style="margin-top:0">${rows.length === L.count ? `${rows.length} item${rows.length === 1 ? "" : "s"}` : `${rows.length} of ${L.count} items`}</div>` + Object.entries(byStation).map(([sn, gs]) =>
+    `<h4 class="sh">${esc(sn)}</h4>` + gs.map(g => `<div class="shv"><b>${esc(g.vendor || "No vendor")}</b><ul>${g.items.map(i => `<li>${esc(i.name)}: <b>${ivNum(i.toOrder)} ${esc(i.unit)}</b> <span class="badge">(have ${ivNum(i.quantity)}, minimum ${ivNum(i.minimum)})</span></li>`).join("")}</ul></div>`).join("")).join("");
+}
 function ivShopPanel() {
   const L = IV.low;
   if (!L) return `<div class="ipan"><h3>Shopping list</h3><div class="note">Loading…</div></div>`;
   if (!L.count) return `<div class="ipan"><h3>Shopping list</h3><div class="note" style="color:var(--ok)">Nothing is below its minimum.</div></div>`;
-  const byStation = {};
-  L.groups.forEach(g => { (byStation[g.stationName] = byStation[g.stationName] || []).push(g) });
-  return `<div class="ipan"><h3>Shopping list</h3><div class="note" style="margin-top:0">Quantities needed to get back to each station’s minimum, grouped by station and vendor.</div>` + Object.entries(byStation).map(([sn, gs]) =>
-    `<h4 class="sh">${esc(sn)}</h4>` + gs.map(g => `<div class="shv"><b>${esc(g.vendor || "No vendor")}</b><ul>${g.items.map(i => `<li>${esc(i.name)}: <b>${ivNum(i.toOrder)} ${esc(i.unit)}</b> <span class="badge">(have ${ivNum(i.quantity)}, minimum ${ivNum(i.minimum)})</span></li>`).join("")}</ul></div>`).join("")).join("") +
-    `<div class="row"><button id="shcopy">Copy as text</button><button id="shprint">🖨 Print</button></div></div>`;
+  const f = IV.sf, uniq = a => [...new Set(a)].sort((x, y) => x.localeCompare(y));
+  const sts = [], seen = new Set(); L.data.forEach(r => { if (!seen.has(r.station)) { seen.add(r.station); sts.push([r.station, r.stationName]) } });
+  const vens = uniq(L.data.map(r => r.vendor).filter(Boolean)), cats = uniq(L.data.map(r => r.category).filter(Boolean));
+  const hasV = L.data.some(r => "vendor" in r);
+  return `<div class="ipan"><h3>Shopping list</h3><div class="note" style="margin-top:0">Quantities needed to get back to each station’s minimum, grouped by station and vendor. Copy and Print use the filters below.</div>
+<div class="row" id="shf"><label>Station<select id="shst">${ivOpts(sts, f.st, "All stations")}</select></label>
+${hasV ? `<label>Vendor<select id="shve">${ivOpts([["-", "(no vendor)"], ...vens.map(v => [v, v])], f.ve, "All vendors")}</select></label>` : ""}
+<label>Category<select id="shca">${ivOpts([["-", "(no category)"], ...cats.map(c => [c, c])], f.ca, "All categories")}</select></label>
+<label style="flex:1 1 140px">Search<input id="shq" value="${esc(f.q)}" placeholder="Name"></label><button id="shclr">Clear filters</button></div>
+<div id="shres">${ivShopResults()}</div>
+<div class="row"><button id="shcopy">Copy as text</button><button id="shprint">🖨 Print</button></div></div>`;
 }
 function ivShopText() {
   const L = IV.low; if (!L) return "";
-  const out = []; let last = "", lastv = null;
-  L.groups.forEach(g => { if (g.stationName !== last) { out.push((out.length ? "\n" : "") + g.stationName.toUpperCase()); last = g.stationName } out.push((g.vendor || "No vendor") + ":"); g.items.forEach(i => out.push(`  - ${i.name}: ${ivNum(i.toOrder)} ${i.unit}`)) });
+  const out = []; let last = "";
+  ivShopGroups(ivShopRows()).forEach(g => { if (g.stationName !== last) { out.push((out.length ? "\n" : "") + g.stationName.toUpperCase()); last = g.stationName } out.push((g.vendor || "No vendor") + ":"); g.items.forEach(i => out.push(`  - ${i.name}: ${ivNum(i.toOrder)} ${i.unit}`)) });
   return out.join("\n");
 }
 async function ivProvLoad() { IV.provs = (await api("GET", "/api/v1/inventory/providers")).data }
@@ -329,11 +352,13 @@ window.invRename = (from, to) => { if (me && ["admin", "manager"].includes(me.ro
 /* ---------- events ---------- */
 document.addEventListener("input", e => {
   const t = e.target;
+  if (t.id === "shq") { IV.sf.q = t.value; const r = $("#shres"); if (r) r.innerHTML = ivShopResults(); return }
   if (t.id === "iqs") { IV.f.q = t.value; const l = $("#ilist"); if (l) l.innerHTML = ivList(); ivRole() }
 });
 document.addEventListener("change", async e => {
   const t = e.target, d = t.dataset;
   if (!t.closest("#iv")) return;
+  if (t.id === "shst" || t.id === "shve" || t.id === "shca") { IV.sf[{ shst: "st", shve: "ve", shca: "ca" }[t.id]] = t.value; const r = $("#shres"); if (r) r.innerHTML = ivShopResults(); return }
   if (t.id === "ist") { IV.f.st = t.value; if (IV.f.lo && t.value && ivLocStation(IV.f.lo) !== t.value) IV.f.lo = ""; ivDraw(); return }
   if (t.id === "ilo") { IV.f.lo = t.value; if (t.value) IV.f.st = ""; ivDraw(); return }
   if (t.id === "ica") { IV.f.ca = t.value; ivDraw(); return }
@@ -401,6 +426,7 @@ document.addEventListener("click", async e => {
     pr.innerHTML = `<div class="labels">${IV.labels.html}</div>`; document.body.classList.add("pr-on");
     setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove("pr-on"), 500) }, 50); return;
   }
+  if (id === "shclr") { IV.sf = { st: "", ve: "", ca: "", q: "" }; ivDraw(); return }
   if (id === "shcopy") { try { await navigator.clipboard.writeText(ivShopText()); ivMsg("Copied.") } catch (x) { ivMsg("Couldn’t copy. Use Print instead.", true) } return }
   if (id === "shprint") {
     let pr = $("#iprint"); if (!pr) { pr = document.createElement("div"); pr.id = "iprint"; document.body.appendChild(pr) }
