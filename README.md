@@ -245,3 +245,12 @@ Built from the change log (see History), so nothing is stored twice; managers, a
 - **Cost trend**: open *Cost trend* under the cost of a saved recipe or menu item to see the cost per serving or portion over the last 180 days, re-costed with the prices that were valid then, and which ingredient moved it most. A line that names a group uses today's default ingredient of that group at every date.
 - REST API: `GET /ingredients/{id}/price-history`, `GET /price-changes?days=&minPercent=`, `GET /price-alerts`, `PUT /price-alerts/threshold` (admin), `GET /recipes/{id}/cost-trend`, `GET /menu-items/{id}/cost-trend`.
 - History only goes back as far as the change log (180 days by default): before the feature there is no history, and the first point of an older ingredient is the price it had before its first logged change.
+
+## Invoices and delivery notes (price updates)
+Managers and admins: **Prices → Import invoice**. Pick a PDF, photo, scan, CSV or Excel file, the supplier, and a reader:
+
+- **Built-in** (default): CSV, Excel and PDFs that contain text. Nothing leaves the server.
+- **Tesseract OCR**: photos and scanned PDFs, read on the server. It is not installed by default. An admin switches it on in the import screen's *Reader settings*, or you set `FOODCOST_OCR=tesseract`. It is then installed into the data folder (`<data>/ocr`, needs the npm registry once).
+- **AI reader**: best for photos. An admin saves an Anthropic or OpenAI key in *Reader settings* (stored encrypted); the invoice is then sent to that provider. It only appears once a key is saved.
+
+Lines are matched to the price list by article number, by an earlier import from the same supplier, or by name; check and edit them, optionally VAT-free, and use *Preview the effect first* for a dry run. Applying writes one change-log batch (source "Invoice", one undo) and shows the ingredients with new prices, the recipes (cost per serving) and menu items (cost, margin as amount and percent) affected. Lower cost and higher margin show green, higher cost and lower margin red. Original files and results are kept in the `invoices` table (not part of backups). API: `/api/v1/invoices`. `INVOICE_AI_BASE` redirects AI calls (tests only). Readers were tested against stand-in services, so try your own invoices.

@@ -80,6 +80,9 @@ jobs:
       - name: Price history, changes, alerts and cost trends (hand-computed values; starts its own app server)
         run: node ci/pricehist_test.js
 
+      - name: Invoice import (readers, matching, impact with hand-computed values, Tesseract on demand; starts its own app servers)
+        run: node ci/invoice_test.js
+
       - name: Restart container, check data persisted
         run: |
           docker compose restart app
@@ -297,6 +300,9 @@ jobs:
 
       - name: Price history screen (popup, price changes, badge, trend)
         run: python3 ci/pricehist.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
+      - name: Invoice import screen (review, green and red effect, phone, dark)
+        run: python3 ci/invoice.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
 
       - name: Logs
         if: always()
