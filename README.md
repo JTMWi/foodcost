@@ -5,8 +5,23 @@ VAT and target food cost. One container serves the app and stores data in SQLite
 
 ## Run
 
-    docker compose up -d --build
+    docker compose up -d
     # open http://localhost:8080
+
+This pulls the ready-made image `ghcr.io/jtmwi/foodcost:latest` (set `FOODCOST_IMAGE` in `.env` to pin a tag,
+for example `ghcr.io/jtmwi/foodcost:1.0.0`, or another registry). To build it from this folder instead:
+
+    docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+
+Or without compose: `docker run -d -p 8080:3000 -v foodcost_data:/data -e SQLITE_PATH=/data/app.db ghcr.io/jtmwi/foodcost:latest`.
+
+### Publishing the image (maintainers)
+
+CI pushes the image to `ghcr.io/<owner>/foodcost` after all tests pass, for linux/amd64 and linux/arm64, on pushes to
+a branch (tag = branch name, `latest` for `main` and `foodcost-app`, and a `sha-…` tag) and on version tags
+(`git tag v1.0.0 && git push --tags` gives `1.0.0` and `1.0`). The first publish makes the package private:
+on GitHub open the repository's **Packages → foodcost → Package settings → Change visibility → Public**,
+otherwise `docker pull` needs `docker login ghcr.io` with a token that has `read:packages`.
 
 Data is kept in the `foodcost_data` Docker volume (`/data/app.db`). Back it up while the app is stopped
 (`docker compose stop`, copy the file, `docker compose start`); copying a running SQLite database can miss recent changes.
@@ -16,7 +31,7 @@ Data is kept in the `foodcost_data` Docker volume (`/data/app.db`). Back it up w
 Set `DATABASE_URL` and the app uses it instead of SQLite. It creates one table (`docs`)
 on first start.
 
-    docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
+    docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
 
 Or point at an existing server: `DATABASE_URL=postgres://user:pass@host:5432/dbname`
 (add `DATABASE_SSL=true` if the server requires TLS). Change the passwords in

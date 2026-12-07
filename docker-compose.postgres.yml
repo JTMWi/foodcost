@@ -1,5 +1,6 @@
 # Add-on: use PostgreSQL instead of SQLite (SQLite file is then ignored).
-#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+# (add  -f docker-compose.build.yml --build  to build from source instead of pulling the image)
 services:
   app:
     environment:

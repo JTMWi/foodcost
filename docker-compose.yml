@@ -3,8 +3,8 @@
 name: foodcost
 services:
   app:
-    build: .
-    image: foodcost
+    # Pulled from GitHub's registry. To build it yourself instead, see docker-compose.build.yml.
+    image: ${FOODCOST_IMAGE:-ghcr.io/jtmwi/foodcost:latest}
     ports:
       - "8080:3000"
     environment:
