@@ -60,6 +60,7 @@ td input{width:100%}td input.q{width:72px}
 td.out{font:14px system-ui,sans-serif;white-space:nowrap;padding:3px 8px}
 .pr{display:flex;gap:4px;align-items:center;font:13px system-ui,sans-serif;color:var(--mute)}
 .pr input{width:68px}
+#selbar .pbk{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:6px}
 #pb tr.nop,#pb tr.nop>td{background:color-mix(in srgb,var(--bad) 4%,transparent)}
 #pb td.non{background:color-mix(in srgb,var(--bad) 4%,transparent)}
 #pb tr.nop .pr input[data-pf="price"],#pb tr.nop .pr input[data-pf="pq"]{border-color:var(--bad)}
@@ -1015,17 +1016,44 @@ const PACTIONS=[
   {id:"del",label:"Delete",danger:true,confirm:n=>"Sure? Delete "+n,run(keys){keys.forEach(k=>{delete book[k]});saveBook()}}
 ];
 let pbArm=null;
+/* Bulk edit of the selected ingredients: one action = one save = one History entry */
+const PBF={f:"vendor",v:""};
+const BULK=[["vendor","Set vendor"],["cat","Set category"],["gp","Set group"],["pu","Set pack unit (price stays the same)"],["noprice","Mark as having no price"]];
+function bulkInput(){
+  if(PBF.f==="noprice")return"";
+  if(PBF.f==="pu")return`<select id="pbv" aria-label="New pack unit">${opts(PBF.v||"kg")}</select>`;
+  const list=PBF.f==="vendor"?"vk":PBF.f==="gp"?"gk":"pbcl",cats=[...new Set(Object.values(book).map(b=>String(b.cat||"").trim()).filter(Boolean))].sort();
+  return`<input id="pbv" aria-label="New value" list="${list}" value="${esc(PBF.v)}" placeholder="${PBF.f==="gp"?"Group name (empty removes the group)":"Value (empty clears it)"}" style="min-width:170px">`+(PBF.f==="cat"?`<datalist id="pbcl">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>`:"");
+}
+function bulkApply(){
+  const keys=[...PSEL].filter(k=>book[k]),n=keys.length,v=String(PBF.v||"").trim(),pe=$("#pe");
+  if(!n)return;
+  let msg="";
+  if(PBF.f==="vendor"){keys.forEach(k=>{book[k].vendor=v});if(v&&addVendor(v))saveVendors();msg=v?`Vendor “${v}” set on ${n} ingredient${n===1?"":"s"}.`:`Vendor cleared on ${n} ingredient${n===1?"":"s"}.`}
+  else if(PBF.f==="cat"){keys.forEach(k=>{book[k].cat=v});msg=v?`Category “${v}” set on ${n} ingredient${n===1?"":"s"}.`:`Category cleared on ${n} ingredient${n===1?"":"s"}.`}
+  else if(PBF.f==="gp"){
+    if(v&&book[key(v)]){pe.textContent="“"+v+"” is already an ingredient name, so it can’t be a group name.";pe.className="warn";return}
+    keys.forEach(k=>{setGroup(k,v)});msg=v?`${n} ingredient${n===1?"":"s"} put in the group “${v}”.`:`${n} ingredient${n===1?"":"s"} taken out of their groups.`;
+  }
+  else if(PBF.f==="pu"){const u=PBF.v||"kg";keys.forEach(k=>{book[k].pu=u});msg=`Pack unit set to ${u} on ${n} ingredient${n===1?"":"s"}. Check the prices.`}
+  else if(PBF.f==="noprice"){keys.forEach(k=>{book[k].price="";book[k].pq=""});msg=`${n} ingredient${n===1?"":"s"} marked as having no price.`}
+  saveBook();renderPB();
+  const e=$("#pe");if(e){e.textContent=msg;e.className="note"}
+}
 function selBar(){
   const n=PSEL.size;
-  return `<b>${n} selected</b>`+PACTIONS.map(a=>`<button data-pact="${a.id}"${a.danger?' class="del"':""}>${pbArm===a.id?esc(a.confirm(n)):esc(a.label)}</button>`).join("")+`<button data-pact="_clear">Clear selection</button>`;
+  return `<b>${n} selected</b>`+PACTIONS.map(a=>`<button data-pact="${a.id}"${a.danger?' class="del"':""}>${pbArm===a.id?esc(a.confirm(n)):esc(a.label)}</button>`).join("")+`<span class="pbk"><select id="pbf" aria-label="What to change on the selected ingredients">${BULK.map(([id,l])=>`<option value="${id}"${PBF.f===id?" selected":""}>${esc(l)}</option>`).join("")}</select>${bulkInput()}<button data-pact="_apply" class="pri">Apply to ${n}</button></span><button data-pact="_clear">Clear selection</button>`;
 }
 function pbSelUpdate(){
   pbArm=null;
   const bar=$("#selbar");if(bar){bar.hidden=!PSEL.size;bar.innerHTML=selBar()}
   const es=pbList(),sa=$("#psall");if(sa){sa.checked=!!es.length&&PSEL.size===es.length;sa.indeterminate=!!PSEL.size&&!sa.checked}
 }
+document.addEventListener("input",e=>{if(e.target.id==="pbv")PBF.v=e.target.value});
 document.addEventListener("change",e=>{
   const t=e.target;
+  if(t.id==="pbf"){PBF.f=t.value;PBF.v="";const bar=$("#selbar");if(bar){bar.innerHTML=selBar();const f=$("#pbf");if(f)f.focus()}return}
+  if(t.id==="pbv"){PBF.v=t.value;return}
   if(t.id==="psall"){const es=pbList();PSEL.clear();if(t.checked)es.forEach(x=>PSEL.add(x[0]));document.querySelectorAll("#pb [data-psel]").forEach(c=>{c.checked=PSEL.has(c.dataset.psel)});pbSelUpdate();return}
   if(t.dataset&&t.dataset.psel!=null){t.checked?PSEL.add(t.dataset.psel):PSEL.delete(t.dataset.psel);pbSelUpdate()}
 });
@@ -1033,6 +1061,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button[data-pact]");if(!b)return;
   const id=b.dataset.pact;
   if(id==="_clear"){PSEL.clear();renderPB();return}
+  if(id==="_apply"){bulkApply();return}
   const a=PACTIONS.find(x=>x.id===id);if(!a||!PSEL.size)return;
   if(a.confirm&&pbArm!==id){pbArm=id;$("#selbar").innerHTML=selBar();return}
   const keys=[...PSEL];PSEL.clear();pbArm=null;a.run(keys);renderPB();

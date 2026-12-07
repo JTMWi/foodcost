@@ -269,3 +269,6 @@ Every document has a version (its last-saved time). The page sends the version i
 
 ## Audit trail for settings
 History also records, by who and when, changes to users (added, role, activated or deactivated, password reset, deleted), the sign-in setting, backup locations and the backup passphrase, and the invoice readers (Tesseract on or off, AI key saved or removed). Keys and passwords are never written to it.
+
+## Bulk edit in the price list
+Tick ingredients in the Price list; the bar above the list offers *Delete* and, next to it, **Set vendor**, **Set category**, **Set group**, **Set pack unit** (the price stays as it is, so check it) and **Mark as having no price**, applied to every ticked ingredient at once. One action is one save and one History entry, so one undo reverts it.

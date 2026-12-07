@@ -318,6 +318,9 @@ jobs:
       - name: Invoice import screen (review, green and red effect, phone, dark)
         run: python3 ci/invoice.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
 
+      - name: Bulk edit in the price list (vendor, category, group, pack unit, no price, undo)
+        run: python3 ci/bulk.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
       - name: Edit-conflict banner (two sessions)
         run: python3 ci/conflict.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
 
