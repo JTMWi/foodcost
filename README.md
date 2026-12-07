@@ -94,6 +94,9 @@ not reachable except through your proxy, because the proxy is then the only prot
 | `OFF_BASE`, `OFF_SEARCH_BASE` (nutrition search), `UPCITEMDB_BASE`, `GOUPC_BASE`, `BARCODELOOKUP_BASE` | the services' own addresses | Replace a service's base address (a mirror, or a test server) |
 | `USDA_API_KEY` | `DEMO_KEY` | Key for USDA FoodData Central nutrition lookups (free, https://fdc.nal.usda.gov/api-key-signup). The shared DEMO_KEY allows about 30 searches an hour. An admin can also enter it in the app. |
 | `USDA_BASE` | USDA's address | Replace the USDA address (a mirror, or a test server) |
+| `BACKUP_DIR` | next to the database, `backups/` | Where backup files are kept on the server (keep it on the `data` volume) |
+| `BACKUP_TIME` | `02:30` | Time of the nightly backup (server time), or `off` |
+| `BACKUP_KEEP` | `14` | Number of nightly backups kept |
 | `BARCODE_ALLOW_PRIVATE` | `false` | `true` lets barcode services and the custom API use addresses on your own network |
 
 ## Import and export
@@ -206,3 +209,9 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 - **Theme button** (🌓 in the header) cycles Automatic, Light and Dark for the whole app. The choice is remembered per browser. **Account → Appearance** has the same choice as radio buttons.
 - **Admins** can also set, for everyone: the app name, a logo (header and sign-in page), an icon (browser tab and home screen, square PNG of at least 192 px) and the colours for light and dark separately. Colour changes preview live on the page and are only kept when you press **Save**. You get a warning when text would be hard to read. A logo or icon can be uploaded or fetched from a web address (a picture, or a page that names one through `apple-touch-icon` or `og:image`). SVG and .ico files are not accepted. Fetching refuses private addresses unless `BARCODE_ALLOW_PRIVATE=true`.
 - The look is stored in the database (`settings` table) and served from `/theme.css`, `/brand/logo`, `/brand/icon` and a generated web manifest; none of these contain private data, so the sign-in page can use them.
+
+## Backup and restore
+Admins only: **Account → Backup**.
+- A **nightly backup** runs at `BACKUP_TIME` (and at start-up if today's is missing); **Back up now** makes one by hand. Each backup is one compressed file (`.json.gz`) with all recipes, prices, vendors, menu, inventory, settings and pictures. Files stay on the server (in `BACKUP_DIR`, mode 0600) and can be **downloaded** at once. Tick *include logins* to also save password hashes; sessions and API tokens are never saved.
+- **Restore** (from a server file or an uploaded one) first compares the backup with what you have now and lists every ingredient, group, vendor, menu item, recipe and setting that differs. Choose *merge* (keep what is not in the backup) or *replace*, set a default (current or backup) and pick a version per item. A **safety copy** is made before anything is changed, and the restore runs as one transaction.
+- Sign-in settings, sessions and tokens are never replaced; users are only added when missing.

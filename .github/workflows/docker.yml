@@ -68,6 +68,9 @@ jobs:
       - name: Appearance, end to end (colours, logo, icon, fetch from a web address; starts its own app servers)
         run: node ci/brand_test.js
 
+      - name: Backup and restore (file format, comparison, restore, safety copy; starts its own app servers)
+        run: node ci/backup_test.js
+
       - name: Restart container, check data persisted
         run: |
           docker compose restart app
@@ -276,6 +279,9 @@ jobs:
 
       - name: Appearance screen (theme button, colours, logo, icon, sign-in page)
         run: python3 ci/appearance.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
+      - name: Backup screen (back up now, download, upload, compare, restore)
+        run: python3 ci/backup.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
 
       - name: Logs
         if: always()

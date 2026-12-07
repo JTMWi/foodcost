@@ -100,18 +100,20 @@ function apDraw() {
   box.innerHTML = apPanel();
 }
 function apShowTab() {
-  const acc = document.getElementById("usacc"), app = document.getElementById("usapp"); if (!acc || !app) return;
-  acc.hidden = AP.tab !== "acc"; app.hidden = AP.tab !== "app";
+  const acc = document.getElementById("usacc"), app = document.getElementById("usapp"), bk = document.getElementById("usbk"); if (!acc || !app) return;
+  acc.hidden = AP.tab !== "acc"; app.hidden = AP.tab !== "app"; if (bk) bk.hidden = AP.tab !== "bk";
   document.querySelectorAll("#us [data-ustab]").forEach(b => { b.classList.toggle("on", b.dataset.ustab === AP.tab); b.setAttribute("aria-pressed", b.dataset.ustab === AP.tab) });
   if (AP.tab === "app") apDraw(); else apPreview(null);
+  if (AP.tab === "bk" && window.renderBackup) renderBackup();
 }
 function usTabs() {
   const us = document.getElementById("us"); if (!us || !me) return;
   const acc = document.createElement("div"); acc.id = "usacc"; while (us.firstChild) acc.appendChild(us.firstChild);
   const strip = document.createElement("div"); strip.className = "subtabs";
-  strip.innerHTML = `<button data-ustab="acc">${apAdmin() ? "Users &amp; settings" : "Account"}</button><button data-ustab="app">🎨 Appearance</button>`;
+  strip.innerHTML = `<button data-ustab="acc">${apAdmin() ? "Users &amp; settings" : "Account"}</button><button data-ustab="app">🎨 Appearance</button>${apAdmin() ? `<button data-ustab="bk">💾 Backup</button>` : ""}`;
   const app = document.createElement("div"); app.id = "usapp";
-  us.append(strip, acc, app); apShowTab();
+  const bkp = document.createElement("div"); bkp.id = "usbk"; bkp.hidden = true;
+  us.append(strip, acc, app, bkp); if (AP.tab === "bk" && !apAdmin()) AP.tab = "acc"; apShowTab();
 }
 
 /* ---------- talking to the server ---------- */
