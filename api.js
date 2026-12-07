@@ -704,6 +704,7 @@ module.exports = function createApi(env) {
   const nutrition = require("./nutrition")({ route, fail, readJson, need, key, num, getDoc, putDoc, loadPrices, loadMenu, fixGroups, eff, U, idParam });
 
   /* recipe import (Mealie and web pages) */
+  require("./pricehist")({ route, fail, a, need, needCosts, readJson, key, num, r4, idParam, ingKey, recId, menuId, getDoc, loadPrices, loadMenu, allRecipes, fixGroups, recipeTotals, menuCost, ppu, eff });
   require("./importer")({ hist, route, fail, readJson, need, key, getDoc, putDoc, loadPrices, fixGroups, eff, U, allRecipes, a, sniffImage, IMAGE_MAX, nutrition });
 
   /* inventory */

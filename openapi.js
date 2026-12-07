@@ -92,6 +92,13 @@ module.exports.buildSpec = function buildSpec({ U }) {
   S.MenuSettings = obj({ defaultVatPercent: nm("0 to 1000"), defaultTargetFoodCostPercent: nm("Above 0 and below 100") }, null, { defaultVatPercent: 6, defaultTargetFoodCostPercent: 30 });
   S.CostRequest = obj({ items: list(obj({ ingredient: str(), quantity: nm(), unit: str("", { enum: U }) }, ["ingredient", "quantity", "unit"])), servings: nm("Optional: also returns costPerServing") }, ["items"],
     { items: [{ ingredient: "Tomato", quantity: 800, unit: "g" }, { ingredient: "Olive oil", quantity: 2, unit: "tbsp" }], servings: 4 });
+  S.PricePoint = obj({ at: nul({ type: "integer", description: "Time in ms since 1970; null = before the change log started" }), price: nm("Price of one pack"), packSize: nm("Pack size"), unit: str(), vendor: str(), unitPrice: nul(obj({ value: nm(), per: str("kg, l or each") })), changedBy: nul(str()), source: nul(str("ui, api, import, undo")) });
+  S.PriceHistory = obj({ ingredient: str(), id: str(), points: list(ref("PricePoint")) });
+  S.PriceChange = obj({ ingredient: str(), id: str(), from: nul(ref("PricePoint")), to: ref("PricePoint"), percent: nul(nm("Change of the price per kg, l or each, in percent")), firstChange: { type: "integer" }, lastChange: { type: "integer" }, isNew: { type: "boolean" } });
+  S.PriceChanges = obj({ days: { type: "integer" }, data: list(ref("PriceChange")) });
+  S.PriceAlerts = obj({ thresholdPercent: nm(), windowDays: { type: "integer" }, ingredients: list(ref("PriceChange")), recipes: list(obj({ id: str(), name: str(), ingredients: list(str()) })), menuItems: list(obj({ id: str(), name: str(), ingredients: list(str()) })) });
+  S.CostTrend = obj({ name: str(), days: { type: "integer" }, points: list(obj({ at: { type: "integer" }, cost: nul(nm("Cost per serving (recipes) or per portion (menu items)")), foodCostPercent: nul(nm("Menu items only")), incomplete: { type: "boolean" } })), movedMost: nul(obj({ ingredient: str(), change: nm("Change in cost per serving") })), movers: list(obj({ ingredient: str(), change: nm() })) });
+  S.PriceThreshold = obj({ percent: nm("Alert when a price rose by this many percent or more"), thresholdPercent: nm("(answer)") });
   S.Me = obj({ id: str(), username: str(), name: str(), role: str("admin, manager, cook or viewer"), scope: str("read or write: what the token may do"), token: nul(str("Name of the token used")) });
 
   const P = {};
@@ -165,6 +172,13 @@ module.exports.buildSpec = function buildSpec({ U }) {
     description: "Costs every line with the current prices. A line that names a group uses the group's default. Not available to cooks.",
     params: [pathParam("id", "Recipe id"), qp("servings", "Scale the cost to this many servings (default: the recipe's own)", { type: "number" })], responses: R(200, "The cost", "RecipeCost"), notFound: true, roles: NC,
   });
+
+  op("get", "/ingredients/{id}/price-history", "Prices", "Price history of an ingredient", { description: "Every price the ingredient has had, oldest first, from the change log. unitPrice is per kg, l or each so a change of pack size compares fairly. Not available to cooks.", params: [pathParam("id", "Ingredient id")], responses: R(200, "The series", "PriceHistory"), notFound: true, roles: NC });
+  op("get", "/price-changes", "Prices", "Ingredients whose price changed", { description: "Ingredients whose price changed in the last N days, biggest change first. Not available to cooks.", params: [qp("days", "Period in days (default 30)", { type: "integer" }), qp("minPercent", "Only ingredients that rose by at least this many percent", { type: "number" })], responses: R(200, "The changes", "PriceChanges"), roles: NC });
+  op("get", "/price-alerts", "Prices", "Price-rise alerts", { description: "Ingredients that rose by the alert threshold (default 10%) or more in the last 30 days, and the recipes and menu items that use them. Not available to cooks.", responses: R(200, "The alerts", "PriceAlerts"), roles: NC });
+  op("put", "/price-alerts/threshold", "Prices", "Set the alert threshold", { body: body("PriceThreshold"), responses: R(200, "Saved", "PriceThreshold"), roles: "admin" });
+  op("get", "/recipes/{id}/cost-trend", "Recipes", "Cost per serving over time", { description: "Re-costs the recipe with the prices that were valid at each date (a group line uses today's default ingredient) and names the ingredient that moved the cost most. Not available to cooks.", params: [pathParam("id", "Recipe id"), qp("days", "Period in days (default 180)", { type: "integer" })], responses: R(200, "The trend", "CostTrend"), notFound: true, roles: NC });
+  op("get", "/menu-items/{id}/cost-trend", "Menu items", "Cost per portion over time", { description: "Same as for recipes, for a menu item.", params: [pathParam("id", "Menu item id"), qp("days", "Period in days (default 180)", { type: "integer" })], responses: R(200, "The trend", "CostTrend"), notFound: true, roles: NC });
 
   op("get", "/menu-items", "Menu items", "List menu items", { params: [qp("q", "Search in the name"), qp("category", "Category"), ...paging], responses: R(200, "A page of menu items", "MenuItemPage"), roles: NC });
   op("post", "/menu-items", "Menu items", "Add a menu item", { body: body("MenuItemInput"), responses: R(201, "Created", "MenuItem"), roles: MG });
@@ -323,7 +337,7 @@ module.exports.buildSpec = function buildSpec({ U }) {
     },
     servers: [{ url: "/api/v1" }],
     security: [{ bearer: [] }],
-    tags: ["Account", "Ingredients", "Groups", "Vendors", "Recipes", "Menu items", "Costing", "Nutrition", "Import", "Inventory", "Data", "Pictures"].map((name) => ({ name })),
+    tags: ["Account", "Ingredients", "Groups", "Vendors", "Recipes", "Menu items", "Costing", "Prices", "Nutrition", "Import", "Inventory", "Data", "Pictures"].map((name) => ({ name })),
     paths: P,
     components: { securitySchemes: { bearer: { type: "http", scheme: "bearer", description: "Personal API token created on the Account tab" } }, schemas: S },
   };

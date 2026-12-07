@@ -217,7 +217,7 @@ function serveFile(res, rel) {
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, "Not found");
     const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" }[path.extname(file)] || "application/octet-stream";
-    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") || file.endsWith("inventory-ui.js") || file.endsWith("nutrition-ui.js") || file.endsWith("nutrition-calc.js") || file.endsWith("import-ui.js") || file.endsWith("appearance-ui.js") || file.endsWith("backup-ui.js") || file.endsWith("history-ui.js") ? "no-cache" : "public, max-age=86400", ...SEC });
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") || file.endsWith("inventory-ui.js") || file.endsWith("nutrition-ui.js") || file.endsWith("nutrition-calc.js") || file.endsWith("import-ui.js") || file.endsWith("appearance-ui.js") || file.endsWith("backup-ui.js") || file.endsWith("history-ui.js") || file.endsWith("pricehist-ui.js") ? "no-cache" : "public, max-age=86400", ...SEC });
     res.end(buf);
   });
 }
@@ -561,7 +561,7 @@ async function main() {
 
       if (M !== "GET" && M !== "HEAD") return send(res, 405, "Method not allowed");
       if (p === "/" || p === "/index.html") return serveFile(res, "index.html");
-      if (p.startsWith("/vendor/") || p === "/inventory-ui.js" || p === "/nutrition-ui.js" || p === "/nutrition-calc.js" || p === "/import-ui.js" || p === "/appearance-ui.js" || p === "/backup-ui.js" || p === "/history-ui.js") return serveFile(res, p.slice(1));
+      if (p.startsWith("/vendor/") || p === "/inventory-ui.js" || p === "/nutrition-ui.js" || p === "/nutrition-calc.js" || p === "/import-ui.js" || p === "/appearance-ui.js" || p === "/backup-ui.js" || p === "/history-ui.js" || p === "/pricehist-ui.js") return serveFile(res, p.slice(1));
       return send(res, 404, "Not found");
     } catch (e) {
       const status = e.status || 500;
