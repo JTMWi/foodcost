@@ -60,8 +60,8 @@ td input{width:100%}td input.q{width:72px}
 td.out{font:14px system-ui,sans-serif;white-space:nowrap;padding:3px 8px}
 .pr{display:flex;gap:4px;align-items:center;font:13px system-ui,sans-serif;color:var(--mute)}
 .pr input{width:68px}
-#pb tr.nop,#pb tr.nop>td{background:color-mix(in srgb,var(--bad) 11%,transparent)}
-#pb td.non{background:color-mix(in srgb,var(--bad) 11%,transparent)}
+#pb tr.nop,#pb tr.nop>td{background:color-mix(in srgb,var(--bad) 4%,transparent)}
+#pb td.non{background:color-mix(in srgb,var(--bad) 4%,transparent)}
 #pb tr.nop .pr input[data-pf="price"],#pb tr.nop .pr input[data-pf="pq"]{border-color:var(--bad)}
 .tot{display:flex;flex-wrap:wrap;gap:24px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .tot b{display:block;font-size:24px;color:var(--acc)}
@@ -103,7 +103,7 @@ tr.islow{background:color-mix(in srgb,var(--bad) 8%,transparent)}tr.issel{outlin
 @media print{body.pr-on .wrap{display:none!important}body.pr-on #iprint{display:block;color:#000;background:#fff}body.pr-on{background:#fff}}
 @media(max-width:640px){.itab td.wide{grid-column:1/-1}.qstp input{width:96px}}
 .nbtn{min-width:40px}.nbtn.has{border-color:var(--ok);color:var(--ok);font-weight:700}
-.nbtn.lnk{border:0;background:none;color:var(--acc);text-decoration:underline;padding:4px 2px;white-space:nowrap}
+.nbtn.lnk{border:0;background:none;color:var(--ink);font-weight:600;text-decoration:underline;padding:4px 2px;white-space:nowrap}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
@@ -454,12 +454,12 @@ function renderList(){
 function pickMsg(){$("#ed").innerHTML=`<div class="pick"><i>🍽</i>Select a recipe to see its ingredients.</div>`}
 function row(it,i){
   return `<tr>
-<td><input data-i="${i}" data-k="n" list="ik" value="${esc(it.n)}" placeholder="Ingredient"></td>
-<td><input class="q" data-i="${i}" data-k="q" inputmode="decimal" value="${esc(it.q)}"></td>
-<td><select data-i="${i}" data-k="u">${opts(it.u)}</select></td>
-<td class="cost"><div class="pr"><input data-i="${i}" data-k="price" inputmode="decimal" value="${esc(it.price)}" placeholder="Price"> per <input data-i="${i}" data-k="pq" inputmode="decimal" value="${esc(it.pq)}" placeholder="Qty" style="width:58px"><select data-i="${i}" data-k="pu">${opts(it.pu)}</select></div></td>
+<td><input aria-label="Ingredient" data-i="${i}" data-k="n" list="ik" value="${esc(it.n)}" placeholder="Ingredient"></td>
+<td><input aria-label="Amount" class="q" data-i="${i}" data-k="q" inputmode="decimal" value="${esc(it.q)}"></td>
+<td><select aria-label="Unit" data-i="${i}" data-k="u">${opts(it.u)}</select></td>
+<td class="cost"><div class="pr"><input aria-label="Purchase price" data-i="${i}" data-k="price" inputmode="decimal" value="${esc(it.price)}" placeholder="Price"> per <input aria-label="Purchase quantity" data-i="${i}" data-k="pq" inputmode="decimal" value="${esc(it.pq)}" placeholder="Qty" style="width:58px"><select aria-label="Purchase unit" data-i="${i}" data-k="pu">${opts(it.pu)}</select></div></td>
 <td class="out" id="sc${i}"></td><td class="out cost" id="co${i}"></td>
-<td><button class="del" data-del="${i}" title="Remove">×</button></td></tr>`;
+<td><button class="del" data-del="${i}" title="Remove" aria-label="Remove line">×</button></td></tr>`;
 }
 function renderEd(){
   const r=cur;if(!r){pickMsg();return}
@@ -717,9 +717,9 @@ ${mlist(ms)}
 }
 function mrow(c,i,rs){
   const d=`data-mi="${i}"`;
-  const pick=c.t==="r"?`<select ${d} data-mf="rid"><option value="">Choose recipe…</option>${rs.map(r=>`<option value="${esc(r.id)}"${r.id===c.rid?" selected":""}>${esc(r.name)}</option>`).join("")}</select>`:`<input ${d} data-mf="n" list="ik" value="${esc(c.n)}" placeholder="Ingredient">`;
-  const unit=c.t==="r"?`<span class="badge">portion(s)</span>`:`<select ${d} data-mf="u">${opts(c.u)}</select>`;
-  return `<tr><td><select ${d} data-mf="t"><option value="i"${c.t!=="r"?" selected":""}>Ingredient</option><option value="r"${c.t==="r"?" selected":""}>Recipe</option></select></td><td>${pick}</td><td><input class="q" ${d} data-mf="q" inputmode="decimal" value="${esc(c.q)}"></td><td>${unit}</td><td class="out" id="mc${i}"></td><td><button class="del" data-mdel="${i}" title="Remove">×</button></td></tr>`;
+  const pick=c.t==="r"?`<select aria-label="Recipe" ${d} data-mf="rid"><option value="">Choose recipe…</option>${rs.map(r=>`<option value="${esc(r.id)}"${r.id===c.rid?" selected":""}>${esc(r.name)}</option>`).join("")}</select>`:`<input aria-label="Ingredient" ${d} data-mf="n" list="ik" value="${esc(c.n)}" placeholder="Ingredient">`;
+  const unit=c.t==="r"?`<span class="badge">portion(s)</span>`:`<select aria-label="Unit" ${d} data-mf="u">${opts(c.u)}</select>`;
+  return `<tr><td><select aria-label="Type" ${d} data-mf="t"><option value="i"${c.t!=="r"?" selected":""}>Ingredient</option><option value="r"${c.t==="r"?" selected":""}>Recipe</option></select></td><td>${pick}</td><td><input aria-label="Amount" class="q" ${d} data-mf="q" inputmode="decimal" value="${esc(c.q)}"></td><td>${unit}</td><td class="out" id="mc${i}"></td><td><button class="del" data-mdel="${i}" title="Remove" aria-label="Remove line">×</button></td></tr>`;
 }
 function renderMB(){
   const m=menu[mcur],el=$("#mnb");if(m)syncPx(m,"v");
@@ -852,7 +852,7 @@ function renderVD(){
 <div class="row"><label style="flex:1;min-width:240px">Add several, one per line<textarea id="vb" rows="3"></textarea></label><button id="vba">Add all</button></div>
 <div class="row"><button id="vi">Import from Excel or CSV…</button><input type="file" id="vf" accept=".xlsx,.xls,.csv" hidden></div>
 <div class="note" id="vm"></div>
-${vs.length?`<div class="scroll"><table style="min-width:480px"><thead><tr><th>Vendor</th><th>Contact</th><th>Items</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${vs.map(([k,v])=>`<tr><td><input data-vk="${esc(k)}" data-vf="n" value="${esc(v.n)}"></td><td><input data-vk="${esc(k)}" data-vf="contact" value="${esc(v.contact)}"></td><td class="out">${cnt[k]||0}</td><td><button class="del" data-vdel="${esc(k)}">×</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="note">No vendors yet.</div>`}`;
+${vs.length?`<div class="scroll"><table style="min-width:480px"><thead><tr><th>Vendor</th><th>Contact</th><th>Items</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${vs.map(([k,v])=>`<tr><td><input aria-label="Vendor name" data-vk="${esc(k)}" data-vf="n" value="${esc(v.n)}"></td><td><input aria-label="Contact" data-vk="${esc(k)}" data-vf="contact" value="${esc(v.contact)}"></td><td class="out">${cnt[k]||0}</td><td><button class="del" data-vdel="${esc(k)}" aria-label="Delete vendor ${esc(v.n)}">×</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="note">No vendors yet.</div>`}`;
 }
 document.addEventListener("input",e=>{
   const t=e.target,k=t.dataset.vk;
@@ -1012,7 +1012,7 @@ document.addEventListener("click",e=>{
 function renderPB(){
   const es=pbList();
   for(const k of [...PSEL])if(!es.some(e=>e[0]===k))PSEL.delete(k);
-  const rows=es.map(([k,b],i)=>grp(es,i)+`<tr${noPrice(b)?` class="nop"`:""}><td class="sel"><input type="checkbox" data-psel="${esc(k)}" aria-label="Select ${esc(b.n)}"${PSEL.has(k)?" checked":""}></td><td><input data-pk="${esc(k)}" data-pf="n" value="${esc(b.n)}"></td><td><div class="pr"><input data-pk="${esc(k)}" data-pf="price" inputmode="decimal" value="${esc(b.price)}"> per <input data-pk="${esc(k)}" data-pf="pq" inputmode="decimal" value="${esc(b.pq)}" style="width:58px"><select data-pk="${esc(k)}" data-pf="pu">${opts(b.pu||"kg")}</select></div></td><td><input data-pk="${esc(k)}" data-pf="cat" value="${esc(b.cat)}"></td><td><input data-pk="${esc(k)}" data-pf="vendor" list="vk" value="${esc(b.vendor)}"></td><td><input data-pk="${esc(k)}" data-pf="sku" value="${esc(b.sku)}"></td><td><div class="gc"><input data-pk="${esc(k)}" data-pf="gp" list="gk" placeholder="No group" value="${esc(b.gp&&groups[b.gp]?groups[b.gp].n:"")}">${b.gp&&groups[b.gp]?`<button class="star${groups[b.gp].def===k?" on":""}" data-pdef="${esc(k)}" title="${groups[b.gp].def===k?"This item is used to cost the group":"Use this item to cost the group"}" aria-pressed="${groups[b.gp].def===k}">★</button>`:""}</div></td><td${nuHas(b)?"":` class="non"`}>${nuHas(b)?`<button data-nk="${esc(k)}" class="nbtn has" title="Nutrition values are set. Edit them" aria-label="Nutrition of ${esc(b.n)}: set, edit">✓</button>`:`<button data-nk="${esc(k)}" class="nbtn lnk" title="Add nutrition values for ${esc(b.n)}">Add nutrition</button>`}</td><td><button class="del" data-pdel="${esc(k)}" title="Delete">×</button></td></tr>`).join("");
+  const rows=es.map(([k,b],i)=>grp(es,i)+`<tr${noPrice(b)?` class="nop"`:""}><td class="sel"><input type="checkbox" data-psel="${esc(k)}" aria-label="Select ${esc(b.n)}"${PSEL.has(k)?" checked":""}></td><td><input aria-label="Ingredient name: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="n" value="${esc(b.n)}"></td><td><div class="pr"><input aria-label="Price: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="price" inputmode="decimal" value="${esc(b.price)}"> per <input aria-label="Pack size: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="pq" inputmode="decimal" value="${esc(b.pq)}" style="width:58px"><select aria-label="Pack unit: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="pu">${opts(b.pu||"kg")}</select></div></td><td><input aria-label="Category: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="cat" value="${esc(b.cat)}"></td><td><input aria-label="Vendor: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="vendor" list="vk" value="${esc(b.vendor)}"></td><td><input aria-label="SKU: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="sku" value="${esc(b.sku)}"></td><td><div class="gc"><input aria-label="Group: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="gp" list="gk" placeholder="No group" value="${esc(b.gp&&groups[b.gp]?groups[b.gp].n:"")}">${b.gp&&groups[b.gp]?`<button class="star${groups[b.gp].def===k?" on":""}" data-pdef="${esc(k)}" title="${groups[b.gp].def===k?"This item is used to cost the group":"Use this item to cost the group"}" aria-pressed="${groups[b.gp].def===k}">★</button>`:""}</div></td><td${nuHas(b)?"":` class="non"`}>${nuHas(b)?`<button data-nk="${esc(k)}" class="nbtn has" title="Nutrition values are set. Edit them" aria-label="Nutrition of ${esc(b.n)}: set, edit">✓</button>`:`<button data-nk="${esc(k)}" class="nbtn lnk" title="Add nutrition values for ${esc(b.n)}">Add nutrition</button>`}</td><td><button class="del" data-pdel="${esc(k)}" title="Delete" aria-label="Delete ${esc(b.n)}">×</button></td></tr>`).join("");
   const nsel=PSEL.size,allOn=es.length&&nsel===es.length;
   $("#pb").innerHTML=`<h2 style="font-size:16px;margin-bottom:4px">Price list</h2>
 <div class="note" style="margin:0 0 10px">Prices are shared by every recipe. Changes show up when you open a recipe.</div>

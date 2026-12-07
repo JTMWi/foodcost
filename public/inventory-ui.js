@@ -140,7 +140,7 @@ ${selN ? `<span class="badge" id="isn">${selN} selected</span>
 <td class="out">${flag}</td>
 <td><button data-iex="${esc(it.id)}" aria-expanded="${open}">${open ? "Less" : "More"}</button></td></tr>${open ? `<tr class="iex"><td class="wide" colspan="7">${ivDetail(it)}</td></tr>` : ""}`;
   }).join("");
-  return bar + (rows.length ? `<div class="scroll"><table class="itab" style="min-width:760px"><thead><tr><th></th><th>Ingredient</th><th>Stock</th><th>Total</th><th>Minimum</th><th>Status</th><th></th></tr></thead><tbody>${body}</tbody></table></div>` : `<div class="note">No ingredient matches these filters.</div>`);
+  return bar + (rows.length ? `<div class="scroll"><table class="itab" style="min-width:760px"><thead><tr><th><span class="sr">Actions</span></th><th>Ingredient</th><th>Stock</th><th>Total</th><th>Minimum</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${body}</tbody></table></div>` : `<div class="note">No ingredient matches these filters.</div>`);
 }
 function ivDetail(it) {
   const m = ivCan.m();

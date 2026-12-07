@@ -109,7 +109,7 @@ function nuTable(acc, cols) {
     const k = f[0], star = acc.partial[k] ? "*" : "";
     return `<tr class="${f[3] === 1 && (k === "sat" || k === "sugar") ? "sub" : ""}"><td>${esc(f[1])}</td>${cols.map(c => `<td class="n">${acc.total[k] == null ? "–" : nuFmt(k, c.mul * acc.total[k]) + star} ${acc.total[k] == null ? "" : nuUnit(f)}</td>`).join("")}</tr>`;
   }).join("");
-  return `<table class="ntab"><thead><tr><th></th>${cols.map(c => `<th class="n" style="text-align:right">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table class="ntab"><thead><tr><th><span class="sr">Actions</span></th>${cols.map(c => `<th class="n" style="text-align:right">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 function nuNotes(acc) {
   const parts = [];
