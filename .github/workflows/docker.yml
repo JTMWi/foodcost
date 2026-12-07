@@ -284,7 +284,7 @@ jobs:
         run: python3 ci/appearance.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
 
       - name: Backup screen (back up now, download, upload, compare, restore)
-        run: python3 ci/backup.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+        run: python3 ci/backup.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD" docker
 
       - name: Logs
         if: always()
