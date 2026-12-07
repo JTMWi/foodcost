@@ -31,7 +31,7 @@ const diffText = (cur, bak) => {
   return ks.slice(0, 4).map((k) => `${k}: ${short(cur && cur[k])} → ${short(bak && bak[k])}`).join("; ") + (ks.length > 4 ? `; +${ks.length - 4} more` : "");
 };
 
-function createBackup({ a, kind, fail, send, readJson, readRaw, SEC, dataDir, version }) {
+function createBackup({ hist, a, kind, fail, send, readJson, readRaw, SEC, dataDir, version }) {
   const DIR = process.env.BACKUP_DIR || path.join(dataDir, "backups");
   const KEEP = Math.max(1, parseInt(process.env.BACKUP_KEEP, 10) || 14);
   const TIME_RAW = (process.env.BACKUP_TIME || "02:30").trim().toLowerCase();
@@ -291,6 +291,7 @@ function createBackup({ a, kind, fail, send, readJson, readRaw, SEC, dataDir, ve
         result.users++;
       }
     });
+    if (hist) await hist.note("restore", `Restored from a backup (${mode === "replace" ? "replace" : "merge"} mode); safety copy ${safety.name}`);
     return { ...result, safetyCopy: safety.name, mode };
   }
 

@@ -74,6 +74,9 @@ jobs:
       - name: External backup locations (stand-in S3, WebDAV and Azure; starts its own app server)
         run: node ci/backup_remote_test.js
 
+      - name: History and undo (change log, batches, conflicts, roles, retention; starts its own app server)
+        run: node ci/history_test.js
+
       - name: Restart container, check data persisted
         run: |
           docker compose restart app
@@ -285,6 +288,9 @@ jobs:
 
       - name: Backup screen (back up now, download, upload, compare, restore)
         run: python3 ci/backup.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD" docker
+
+      - name: History screen (list, filters, undo, roles, phone)
+        run: python3 ci/history.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
 
       - name: Logs
         if: always()

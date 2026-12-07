@@ -14,6 +14,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const createApi = require("./api");
+const { createHistory } = require("./history");
 const { createBrand } = require("./brand");
 const { createBackup } = require("./backup");
 const { promisify } = require("util");
@@ -216,7 +217,7 @@ function serveFile(res, rel) {
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, "Not found");
     const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" }[path.extname(file)] || "application/octet-stream";
-    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") || file.endsWith("inventory-ui.js") || file.endsWith("nutrition-ui.js") || file.endsWith("nutrition-calc.js") || file.endsWith("import-ui.js") || file.endsWith("appearance-ui.js") || file.endsWith("backup-ui.js") ? "no-cache" : "public, max-age=86400", ...SEC });
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": file.endsWith(".html") || file.endsWith("inventory-ui.js") || file.endsWith("nutrition-ui.js") || file.endsWith("nutrition-calc.js") || file.endsWith("import-ui.js") || file.endsWith("appearance-ui.js") || file.endsWith("backup-ui.js") || file.endsWith("history-ui.js") ? "no-cache" : "public, max-age=86400", ...SEC });
     res.end(buf);
   });
 }
@@ -231,9 +232,12 @@ const miss = (k) => { const now = Date.now(); let e = attempts.get(k); if (!e ||
 async function main() {
   const { a, close, kind } = await openDb();
   const DUMMY = await hashPw("not-a-real-password");
-  const api = createApi({ a, fail, send, readJson, readRaw, CAN, sniffImage, IMAGE_MAX, IMG_ID_RE, ID_RE, SEC });
+  const canWrite = (id, role) => { const k = kindOf(id); return k ? CAN.write[k].includes(role) : id === "_inventory" ? ["admin", "manager"].includes(role) : false; };
+  const hist = createHistory({ a, fail, send, readJson, canWrite, SEC });
+  await hist.init(); hist.start();
+  const api = createApi({ a, fail, send, readJson, readRaw, CAN, sniffImage, IMAGE_MAX, IMG_ID_RE, ID_RE, SEC, hist });
   const brand = createBrand({ a, fail, send, readJson, readRaw, sniffImage, SEC });
-  const backup = createBackup({ a, kind, fail, send, readJson, readRaw, SEC, dataDir: path.dirname(SQLITE_PATH), version: require("./package.json").version });
+  const backup = createBackup({ hist, a, kind, fail, send, readJson, readRaw, SEC, dataDir: path.dirname(SQLITE_PATH), version: require("./package.json").version });
   backup.start();
   if (ENV_ROLE_RAW && !ROLES.includes(ENV_ROLE_RAW)) throw new Error("OPEN_ACCESS_ROLE must be one of: " + ROLES.join(", "));
   const ENV_ROLE = ENV_ROLE_RAW || "manager";
@@ -401,14 +405,12 @@ async function main() {
         if (!CAN.write[k].includes(me.role)) throw fail(403, "Your role can't change this.");
         let data = await readJson(req);
         if (me.role === "cook" && k === "recipe") data = await cookRecipe(a, data);
-        await a.run(
-          "INSERT INTO docs (id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
-          [id, JSON.stringify(data), Date.now()]);
+        await hist.saveDoc(id, data);
         return send(res, 204, null);
       }
       if (M === "DELETE") {
         if (!CAN.remove[k].includes(me.role)) throw fail(403, "Your role can't delete this.");
-        await a.run("DELETE FROM docs WHERE id = ?", [id]);
+        await hist.removeDoc(id);
         return send(res, 204, null);
       }
       throw fail(405, "method not allowed");
@@ -416,6 +418,7 @@ async function main() {
 
     if (await brand.adminRoute(req, res, p, M, me)) return;
     if (await backup.route(req, res, p, M, me)) return;
+    if (await hist.route(req, res, p, M, me)) return;
 
     if (p === "/api/settings") {
       if (me.role !== "admin") throw fail(403, "Only admins can change settings.");
@@ -543,6 +546,7 @@ async function main() {
         const t = await tokenAuth(req);
         if (!t) { miss("tok|" + ip); return send(res, 401, { error: "Invalid, expired or revoked API token." }, { "WWW-Authenticate": 'Bearer realm="foodcost"' }); }
         if (t.api.scope === "read" && M !== "GET" && M !== "HEAD") throw fail(403, "This token is read-only.");
+        hist.enter(t.user.username, "api");
         return await api.handle(req, res, p, { me: t.user, scope: t.api.scope, tokenName: t.api.name });
       }
       const real = await sessionOf(req);
@@ -551,12 +555,13 @@ async function main() {
       // With sign-in off, visitors without a session act as a built-in "open access" user with the configured role.
       const s = real || (cfg.loginRequired ? null : { user: { id: "open", username: "", name: "Open access", email: "", role: cfg.openRole, active: true, open: true }, token: null });
       if (!s) return p.startsWith("/api/") ? send(res, 401, { error: "Not signed in." }) : redirect(res, "/login");
+      hist.enter(s.user.username || "", "ui");
       if (p.startsWith("/api/v1/")) return await api.handle(req, res, p, { me: s.user, scope: "write", tokenName: null });
       if (p.startsWith("/api/")) return await handleApi(req, res, p, s, cfg);
 
       if (M !== "GET" && M !== "HEAD") return send(res, 405, "Method not allowed");
       if (p === "/" || p === "/index.html") return serveFile(res, "index.html");
-      if (p.startsWith("/vendor/") || p === "/inventory-ui.js" || p === "/nutrition-ui.js" || p === "/nutrition-calc.js" || p === "/import-ui.js" || p === "/appearance-ui.js" || p === "/backup-ui.js") return serveFile(res, p.slice(1));
+      if (p.startsWith("/vendor/") || p === "/inventory-ui.js" || p === "/nutrition-ui.js" || p === "/nutrition-calc.js" || p === "/import-ui.js" || p === "/appearance-ui.js" || p === "/backup-ui.js" || p === "/history-ui.js") return serveFile(res, p.slice(1));
       return send(res, 404, "Not found");
     } catch (e) {
       const status = e.status || 500;

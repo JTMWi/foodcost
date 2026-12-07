@@ -309,7 +309,7 @@ async function fetchPicture(url, { headers = {}, allowHost = "", maxBytes, sniff
 }
 
 module.exports = function registerImport(c) {
-  const { route, fail, readJson, need, key, getDoc, putDoc, loadPrices, fixGroups, eff, U, allRecipes, a, sniffImage, IMAGE_MAX, nutrition } = c;
+  const { hist, route, fail, readJson, need, key, getDoc, putDoc, loadPrices, fixGroups, eff, U, allRecipes, a, sniffImage, IMAGE_MAX, nutrition } = c;
   const mgr = (me, what) => { if (!["admin", "manager"].includes(me.role)) throw fail(403, `Your role (${me.role}) can't ${what}.`); };
   const hex = (n) => crypto.randomBytes(n).toString("hex");
 
@@ -444,6 +444,7 @@ module.exports = function registerImport(c) {
   /* ---- commit ---- */
   route("POST", "/import/commit", async ({ me, req }) => {
     mgr(me, "import recipes"); need("write", "recipe", me, "import recipes"); need("write", "prices", me, "import recipes");
+    hist.setSrc("import");
     const body = await readJson(req);
     if (!Array.isArray(body.drafts) || !body.drafts.length || body.drafts.length > 25) throw fail(400, "drafts must be a list of 1 to 25 recipes.");
     const out = await locked(async () => {

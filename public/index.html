@@ -260,6 +260,7 @@ td.lbl{display:none}
     <button id="vl"><i>🚚</i><span>Vendors</span></button>
     <button id="ml"><i>📋</i><span>Menu</span></button>
     <button id="il"><i>📦</i><span>Inventory</span><b id="ilb" class="nbadge" hidden></b></button>
+    <button id="hl" hidden><i>🕘</i><span>History</span></button>
     <button id="dl"><i>💾</i><span>Data</span></button>
     <button id="ul"><i>👤</i><span>Account</span></button>
   </nav>
@@ -282,6 +283,7 @@ td.lbl{display:none}
     <div class="card" id="us" hidden></div>
     <div class="card" id="iv" hidden></div>
     <div class="card" id="im" hidden></div>
+    <div class="card" id="hs" hidden></div>
     <div class="card" id="ed"></div>
     <div class="card conv">
       <h2 style="font-size:16px;margin-bottom:8px">Quick converter</h2>
@@ -543,6 +545,7 @@ function applyRole(){
   if(me.open)$("#sin").hidden=false;
   $("#ul span").textContent=me.role==="admin"?"Users":"Account";
   if(me.role==="cook")["pl","vl","ml","dl"].forEach(i=>{$("#"+i).hidden=true});
+  if(me.role==="admin"||me.role==="manager")$("#hl").hidden=false;
   if(me.role==="viewer"){
     $("#new").hidden=true;
     new MutationObserver(sweepRO).observe(document.querySelector(".wrap"),{childList:true,subtree:true});
@@ -584,7 +587,7 @@ ${me.open?"":'<div id="tk"></div>'}
 <h2 style="font-size:16px;margin:18px 0 6px">Roles</h2>
 ${Object.keys(RLABEL).map(r=>`<div class="note" style="margin:2px 0"><b>${RLABEL[r]}</b>: ${esc(RDESC[r])}</div>`).join("")}`;
   if(!me.open)renderTk();
-  if(window.usTabs)usTabs();
+  if(window.usTabs)usTabs();if(window.hsMine)hsMine();
 }
 /* ---------- API tokens (Account tab) ---------- */
 let tkNew=null;
@@ -966,12 +969,12 @@ document.addEventListener("change",async e=>{
 function applyBook(r){r.items.forEach(it=>{const b=eff(it.n);if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}})}
 function showView(v){ddClose();
   if(v===true)v="pb";pv=v||false;
-  $("#pb").hidden=v!=="pb";$("#vd").hidden=v!=="vd";$("#mn").hidden=v!=="mn";$("#us").hidden=v!=="us";$("#iv").hidden=v!=="iv";$("#im").hidden=v!=="im";$("#dt").hidden=v!=="dt";$("#ed").hidden=!!v;
-  const on={pb:"pl",vd:"vl",mn:"ml",dt:"dl",us:"ul",iv:"il"}[v]||"rl";
-  ["rl","pl","vl","ml","il","dl","ul"].forEach(i=>$("#"+i).classList.toggle("on",i===on));
+  $("#pb").hidden=v!=="pb";$("#vd").hidden=v!=="vd";$("#mn").hidden=v!=="mn";$("#us").hidden=v!=="us";$("#iv").hidden=v!=="iv";$("#im").hidden=v!=="im";$("#dt").hidden=v!=="dt";$("#hs").hidden=v!=="hs";$("#ed").hidden=!!v;
+  const on={pb:"pl",vd:"vl",mn:"ml",dt:"dl",us:"ul",iv:"il",hs:"hl"}[v]||"rl";
+  ["rl","pl","vl","ml","il","hl","dl","ul"].forEach(i=>$("#"+i).classList.toggle("on",i===on));
   document.body.classList.toggle("alt",!!v);document.body.classList.toggle("wide",v==="pb");
   if(v)window.scrollTo({top:0});
-  if(v==="pb")renderPB();if(v==="vd")renderVD();if(v==="mn")renderMN();if(v==="us")renderUS();if(v==="dt")renderDT();if(v==="iv"&&window.renderIV)renderIV();if(v==="im"&&window.renderIM)renderIM();
+  if(v==="pb")renderPB();if(v==="vd")renderVD();if(v==="mn")renderMN();if(v==="us")renderUS();if(v==="dt")renderDT();if(v==="iv"&&window.renderIV)renderIV();if(v==="im"&&window.renderIM)renderIM();if(v==="hs"&&window.renderHS)renderHS();
 }
 function gmHtml(){
   const ids=Object.keys(groups).sort((a,b)=>groups[a].n.localeCompare(groups[b].n));
@@ -1545,6 +1548,7 @@ recipes=[];renderList();renderEd();
 </script>
 <script src="/inventory-ui.js"></script>
 <script src="/backup-ui.js"></script>
+<script src="/history-ui.js"></script>
 <script src="/appearance-ui.js"></script>
 <script src="/nutrition-calc.js"></script>
 <script src="/nutrition-ui.js"></script>

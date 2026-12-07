@@ -23,17 +23,16 @@ const hex = (n) => crypto.randomBytes(n).toString("hex");
 const LIM = { name: 120, text: 80, sku: 60, step: 4000, lines: 300, steps: 100, photos: 12, bulk: 1000 };
 
 module.exports = function createApi(env) {
-  const { a, fail, send, readJson, readRaw, CAN, sniffImage, IMAGE_MAX, IMG_ID_RE, ID_RE, SEC } = env;
+  const { a, fail, send, readJson, readRaw, CAN, sniffImage, IMAGE_MAX, IMG_ID_RE, ID_RE, SEC, hist } = env;
 
   /* ---------- storage ---------- */
   const getDoc = async (id) => { const r = await a.get("SELECT data FROM docs WHERE id = ?", [id]); return r ? JSON.parse(r.data) : null; };
-  const putDoc = (id, d) => a.run(
-    "INSERT INTO docs (id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
-    [id, JSON.stringify(d), Date.now()]);
+  const putDoc = (id, d) => hist.saveDoc(id, d);
   const loadPrices = async () => { const d = (await getDoc("_prices")) || {}; return { book: d.book || {}, groups: d.groups || {}, gidx: {} }; };
   const loadVendors = async () => ({ list: ((await getDoc("_vendors")) || {}).list || {} });
   const loadMenu = async () => { const d = (await getDoc("_menu")) || {}; return { list: d.list || {}, target: d.target == null ? "30" : String(d.target), vat: d.vat == null ? "0" : String(d.vat) }; };
   const savePrices = async (P) => { fixGroups(P); await putDoc("_prices", { book: P.book, groups: P.groups, updated: Date.now() }); };
+  hist.setNormalizer("_prices", (d) => { const P = { book: d.book || {}, groups: d.groups || {}, gidx: {} }; fixGroups(P); return { book: P.book, groups: P.groups }; });
   const saveVendors = (V) => putDoc("_vendors", { list: V.list, updated: Date.now() });
   const saveMenu = (M) => putDoc("_menu", { list: M.list, target: M.target, vat: M.vat, updated: Date.now() });
   const allRecipes = async () => (await a.all("SELECT id, data FROM docs ORDER BY id")).filter((r) => !r.id.startsWith("_")).map((r) => JSON.parse(r.data));
@@ -574,7 +573,7 @@ module.exports = function createApi(env) {
   route("DELETE", "/recipes/{id}", async ({ me, params }) => {
     need("remove", "recipe", me, "delete recipes");
     const id = recId(params[0]); if (!(await getDoc(id))) throw fail(404, "Recipe not found.");
-    await a.run("DELETE FROM docs WHERE id = ?", [id]);
+    await hist.removeDoc(id);
     return { status: 204 };
   });
   route("GET", "/recipes/{id}/cost", async ({ me, params, q }) => {
@@ -705,7 +704,7 @@ module.exports = function createApi(env) {
   const nutrition = require("./nutrition")({ route, fail, readJson, need, key, num, getDoc, putDoc, loadPrices, loadMenu, fixGroups, eff, U, idParam });
 
   /* recipe import (Mealie and web pages) */
-  require("./importer")({ route, fail, readJson, need, key, getDoc, putDoc, loadPrices, fixGroups, eff, U, allRecipes, a, sniffImage, IMAGE_MAX, nutrition });
+  require("./importer")({ hist, route, fail, readJson, need, key, getDoc, putDoc, loadPrices, fixGroups, eff, U, allRecipes, a, sniffImage, IMAGE_MAX, nutrition });
 
   /* inventory */
   require("./inventory")({ route, fail, readJson, need, key, num, r4, str, idParam, has, isNumeric, getDoc, putDoc, loadPrices, loadVendors, fixGroups, eff,
