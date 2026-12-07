@@ -596,7 +596,7 @@ async function main() {
 
       if (M !== "GET" && M !== "HEAD") return send(res, 405, "Method not allowed");
       if (p === "/" || p === "/index.html") return serveFile(res, "index.html", req);
-      if (p.startsWith("/vendor/") || p === "/nutrition-calc.js" || /^\/[a-z]+-ui\.js$/.test(p)) return serveFile(res, p.slice(1), req);
+      if (p.startsWith("/vendor/") || p === "/nutrition-calc.js" || p === "/cost-calc.js" || /^\/[a-z]+-ui\.js$/.test(p)) return serveFile(res, p.slice(1), req);
       return send(res, 404, "Not found");
     } catch (e) {
       const status = e.status || 500;

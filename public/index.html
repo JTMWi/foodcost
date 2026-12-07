@@ -302,6 +302,7 @@ td.lbl{display:none}
 </div>
 </div>
 <datalist id="ik"></datalist><datalist id="gk"></datalist><datalist id="vk"></datalist>
+<script src="/cost-calc.js"></script>
 <script>
 /* Standalone build: replaces the Claude runtime's `user` and `db` capabilities with the
    REST API served by server.js (SQLite by default, PostgreSQL optional). */
@@ -344,10 +345,10 @@ td.lbl{display:none}
 </script>
 <div id="lb" hidden role="dialog" aria-label="Photo"><button id="lbx" aria-label="Close">×</button><button id="lbp" aria-label="Previous photo">‹</button><img id="lbi" alt=""><button id="lbn" aria-label="Next photo">›</button></div>
 <script>
-const U={g:["w",1],kg:["w",1000],oz:["w",28.3495],lb:["w",453.592],ml:["v",1],l:["v",1000],tsp:["v",4.92892],tbsp:["v",14.7868],"fl oz":["v",29.5735],cup:["v",236.588],pt:["v",473.176],qt:["v",946.353],gal:["v",3785.41],each:["c",1]};
+const U=COST.U;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const num=s=>{const n=parseFloat(String(s).replace(",","."));return isFinite(n)?n:0};
+const num=COST.num;
 const opts=sel=>Object.keys(U).map(k=>`<option${k===sel?" selected":""}>${k}</option>`).join("");
 const fmt=n=>{const d=n>=100?0:n>=10?1:2;return String(+n.toFixed(d))};
 const money=n=>($("#cur").value||"")+n.toFixed(2);
@@ -355,7 +356,7 @@ const uid=()=>"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const blank=()=>({id:uid(),name:"",servings:"4",items:[{n:"",q:"",u:"g",price:"",pq:"",pu:"kg"}],photos:[],steps:[],updated:0});
 
 let recipes=[],cur=null,target="",coll=null,timer=null,delArm=null,fresh=true,book={},groups={},gidx={},bt=null;
-const key=s=>String(s||"").trim().toLowerCase();
+const key=COST.key;
 function renderDl(){$("#ik").innerHTML=Object.values(book).map(b=>`<option value="${esc(b.n)}">`).join("")+Object.values(groups).map(g=>`<option value="${esc(g.n)}">`).join("");$("#gk").innerHTML=Object.values(groups).map(g=>`<option value="${esc(g.n)}">`).join("");$("#vk").innerHTML=Object.values(vendors).map(v=>`<option value="${esc(v.n)}">`).join("")}
 
 /* settings: per-viewer convenience */
@@ -379,11 +380,9 @@ function disp(it,f){
   if(b<16*U.cup[1])return fmt(b/U.cup[1])+" cup";
   return fmt(b/U.gal[1])+" gal";
 }
-function cost(it,f){
-  const q=num(it.q)*f,p=num(it.price),pq=num(it.pq);
-  if(!q||!p||!pq)return null;
-  if(U[it.u][0]!==U[it.pu][0])return "x";
-  return (q*U[it.u][1])/(pq*U[it.pu][1])*p;
+function cost(it,f){/* a line that carries its own price: number, "x" when the units differ, or null */
+  const r=COST.packCost(num(it.q)*f,it.u,it.price,it.pq,it.pu);
+  return r.cost!=null?r.cost:r.note==="units differ"?"x":null;
 }
 /* ---------- ingredient groups ---------- */
 function fixGroups(){
@@ -396,7 +395,8 @@ function fixGroups(){
   gidx={};for(const [id,g] of Object.entries(groups))gidx[key(g.n)]=id;
 }
 const defOf=id=>{const g=groups[id];return g&&book[g.def]?book[g.def]:null};
-function eff(name){const k=key(name);if(book[k])return book[k];const id=gidx[k];return id?defOf(id):null}
+const PB=()=>({book,groups,gidx});/* the price book as the shared costing code wants it */
+function eff(name){return COST.eff(PB(),name)}
 function effK(name){const k=key(name);if(book[k])return k;const id=gidx[k];return id&&groups[id]&&book[groups[id].def]?groups[id].def:k}
 const isGrp=name=>{const k=key(name);return !!k&&!book[k]&&!!gidx[k]};
 function grpOf(name){const k=key(name),b=book[k];if(b&&b.gp&&groups[b.gp])return b.gp;return !b&&gidx[k]?gidx[k]:null}
@@ -409,7 +409,7 @@ function setGroup(k,name){
   if(!id){id=uid();groups[id]={n,def:k};gidx[nk]=id}
   b.gp=id;return true;
 }
-function ppu(b){const p=num(b.price),q=num(b.pq),u=U[b.pu];if(!p||!q||!u)return null;const t=u[0];return{v:p/(q*u[1])*(t==="c"?1:1000),t,l:t==="w"?"kg":t==="v"?"l":"each"}}
+const ppu=COST.ppu;
 const factor=()=>{const b=num(cur.servings),t=num(target);return b>0&&t>0?t/b:1};
 
 /* storage */
@@ -442,7 +442,7 @@ async function remove(r){
 function recInfo(r){
   const n=(r.items||[]).filter(i=>String(i.n||"").trim()).length,sv=num(r.servings);
   let t=(sv?fmt(sv)+" serving"+(sv===1?"":"s")+" · ":"")+n+" ingredient"+(n===1?"":"s");
-  let tot=0;(r.items||[]).forEach(it=>{const b=eff(it.n)||it,c=cost({...it,price:b.price,pq:b.pq,pu:b.pu||"kg"},1);if(c&&c!=="x")tot+=c});
+  const tot=COST.recipeTotals(PB(),r,FB).total;
   const cs=tot&&sv?`<span class="cost">${money(tot/sv)} per serving</span>`:"";
   return `<span>${t}</span>${cs}`;
 }
@@ -683,29 +683,9 @@ function saveMenu(){
     }catch(e){status("Couldn’t save menu")}
   },500);
 }
-function recPer(r){
-  let tot=0,bad=0;
-  r.items.forEach(it=>{
-    if(!num(it.q))return;
-    const b=eff(it.n),c=cost(b?{...it,price:b.price,pq:b.pq,pu:b.pu}:it,1);
-    if(typeof c==="number")tot+=c;else bad++;
-  });
-  const s=num(r.servings);return{per:s>0?tot/s:null,bad};
-}
-function ccost(c){
-  const q=num(c.q);
-  if(c.t==="r"){
-    if(!c.rid)return{v:null};
-    const r=recipes.find(x=>x.id===c.rid);if(!r)return{v:null,note:"recipe missing"};
-    const p=recPer(r);if(p.per==null)return{v:null,note:"recipe has no servings"};
-    return q?{v:p.per*q,w:p.bad}:{v:null};
-  }
-  if(!String(c.n).trim()||!q)return{v:null};
-  const b=eff(c.n);if(!b)return{v:null,note:"no price"};
-  const x=cost({q:c.q,u:c.u,price:b.price,pq:b.pq,pu:b.pu},1);
-  if(x==="x")return{v:null,note:"units differ"};
-  return typeof x==="number"?{v:x}:{v:null,note:"no price"};
-}
+const FB={fallback:true};/* the page also costs a line from the price saved on it when the ingredient is not in the price list (the REST API does not) */
+function recPer(r){const t=COST.recipeTotals(PB(),r,FB);return{per:t.per,bad:t.bad}}
+function ccost(c){return COST.compCost(PB(),c,recipes,FB)}
 const vr=m=>{const s=m.vat!=null&&String(m.vat).trim()!==""?num(m.vat):num(vatDef);return s>0?s:0};
 function syncPx(m,f){
   if(f==="n"||f==="g")m.basis=f;else if(!m.basis)m.basis=num(m.price)?"n":"g";

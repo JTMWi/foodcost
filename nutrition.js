@@ -43,7 +43,8 @@ async function usdaSearch(q, o) {
     source: "usda", id: String(f.fdcId), name: clean(f.description), brand: clean(f.brandOwner || f.brandName, 80), type: clean(f.dataType, 40), nutrition: usdaValues(f.foodNutrients),
   })).filter((x) => x.name && NU.has(x.nutrition));
 }
-const VOL_ML = { cup: 236.588, tbsp: 14.7868, tablespoon: 14.7868, tsp: 4.92892, teaspoon: 4.92892, "fl oz": 29.5735, ml: 1, milliliter: 1, l: 1000, liter: 1000, pint: 473.176, quart: 946.353 };
+const CU = require("./public/cost-calc.js").U; // unit factors come from the shared costing file
+const VOL_ML = { cup: CU.cup[1], tbsp: CU.tbsp[1], tablespoon: CU.tbsp[1], tsp: CU.tsp[1], teaspoon: CU.tsp[1], "fl oz": CU["fl oz"][1], ml: 1, milliliter: 1, l: CU.l[1], liter: CU.l[1], pint: CU.pt[1], quart: CU.qt[1] };
 /* grams per ml and per piece, from the portions USDA lists for a food */
 async function usdaDetail(id, o) {
   const r = await getJson(`${BASE().usda}/fdc/v1/food/${encodeURIComponent(id)}?api_key=${encodeURIComponent(o.key)}`, { timeoutMs: 10000 });

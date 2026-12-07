@@ -9,14 +9,9 @@ const crypto = require("crypto");
 const { buildSpec } = require("./openapi");
 const NUT = require("./public/nutrition-calc.js");
 
-/* ---------- units and numbers (kept identical to public/index.html) ---------- */
-const U = {
-  g: ["w", 1], kg: ["w", 1000], oz: ["w", 28.3495], lb: ["w", 453.592],
-  ml: ["v", 1], l: ["v", 1000], tsp: ["v", 4.92892], tbsp: ["v", 14.7868], "fl oz": ["v", 29.5735], cup: ["v", 236.588], pt: ["v", 473.176], qt: ["v", 946.353], gal: ["v", 3785.41],
-  each: ["c", 1],
-};
-const key = (s) => String(s == null ? "" : s).trim().toLowerCase();
-const num = (s) => { const n = parseFloat(String(s == null ? "" : s).replace(",", ".")); return Number.isFinite(n) ? n : 0; };
+/* ---------- units and numbers (public/cost-calc.js is the one copy, shared with the browser) ---------- */
+const COST = require("./public/cost-calc.js");
+const { U, key, num } = COST;
 const r4 = (n) => (n == null ? null : Math.round(n * 10000) / 10000);
 const isNumeric = (x) => (typeof x === "number" && Number.isFinite(x)) || (typeof x === "string" && /^\s*-?\d*[.,]?\d+\s*$/.test(x));
 const hex = (n) => crypto.randomBytes(n).toString("hex");
@@ -48,12 +43,7 @@ module.exports = function createApi(env) {
     P.gidx = {};
     for (const [id, g] of Object.entries(P.groups)) P.gidx[key(g.n)] = id;
   }
-  const eff = (P, name) => {
-    const k = key(name);
-    if (P.book[k]) return P.book[k];
-    const id = P.gidx[k], g = id && P.groups[id];
-    return g && P.book[g.def] ? P.book[g.def] : null;
-  };
+  const eff = COST.eff;
   function setGroup(P, k, name, makeDefault) {
     const b = P.book[k], n = String(name == null ? "" : name).trim(), nk = key(n);
     if (!nk) { delete b.gp; return; }
@@ -65,33 +55,10 @@ module.exports = function createApi(env) {
     if (makeDefault) P.groups[id].def = k;
   }
 
-  /* ---------- costing (same formulas as the web app) ---------- */
-  function ppu(b) {
-    const p = num(b.price), q = num(b.pq), u = U[b.pu];
-    if (!p || !q || !u) return null;
-    const t = u[0];
-    return { v: (p / (q * u[1])) * (t === "c" ? 1 : 1000), per: t === "w" ? "kg" : t === "v" ? "l" : "each" };
-  }
-  function lineCost(P, name, q, u) {
-    const b = eff(P, name);
-    if (!String(name).trim() || !q) return { cost: null, note: "no quantity", item: b };
-    if (!b) return { cost: null, note: "no price", item: null };
-    const p = num(b.price), pq = num(b.pq);
-    if (!p || !pq || !U[b.pu]) return { cost: null, note: "no price", item: b };
-    if (!U[u]) return { cost: null, note: "unknown unit", item: b };
-    if (U[u][0] !== U[b.pu][0]) return { cost: null, note: "units differ", item: b };
-    return { cost: (q * U[u][1]) / (pq * U[b.pu][1]) * p, item: b };
-  }
-  function recipeTotals(P, d) {
-    let total = 0, bad = 0;
-    for (const it of d.items || []) {
-      if (!num(it.q)) continue;
-      const r = lineCost(P, it.n, num(it.q), it.u);
-      if (r.cost == null) bad++; else total += r.cost;
-    }
-    const s = num(d.servings);
-    return { total, bad, per: s > 0 ? total / s : null };
-  }
+  /* ---------- costing (public/cost-calc.js, shared with the web app) ---------- */
+  const ppu = COST.ppu;
+  const lineCost = (P, name, q, u) => COST.lineCost(P, name, q, u, null, null);
+  const recipeTotals = (P, d) => COST.recipeTotals(P, d, null);
   const lineOut = (P, name, q, u, f) => {
     const r = lineCost(P, name, q, u), b = r.item, g = P.gidx[key(name)] && !P.book[key(name)] ? P.groups[P.gidx[key(name)]] : null;
     return {

@@ -83,6 +83,9 @@ jobs:
       - name: Price history, changes, alerts and cost trends (hand-computed values; starts its own app server)
         run: node ci/pricehist_test.js
 
+      - name: Shared costing maths (hand-computed values, no second copy)
+        run: node ci/cost_test.js
+
       - name: Edit conflicts (document versions, stale saves refused; starts its own app server)
         run: node ci/conflict_test.js
 
