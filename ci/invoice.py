@@ -84,6 +84,13 @@ with sync_playwright() as p:
     chk("green and red are different colours", g != red, True)
     chk("arrows and signs are there too (not colour alone)", "▼" in T("#nvp") and "−" in T("#nvp"), True)
 
+    # sort control: by name the lists are alphabetical, by change the biggest comes first
+    pg.select_option("#nvp [data-nvsort]", "name")
+    names = pg.evaluate("[...document.querySelector(\"#nvp table.nvlist\").querySelectorAll(\"tbody tr td:first-child b\")].map(e=>e.textContent)")
+    chk("sorted by name the list is alphabetical", names == sorted(names, key=str.lower), True)
+    pg.select_option("#nvp [data-nvsort]", "impact")
+    chk("the sort control can go back to biggest change first", pg.locator("#nvp [data-nvsort]").input_value(), "impact")
+
     # earlier imports and the History tab
     pg.click('[data-nvx="close"]'); pg.click("#nvopen"); pg.wait_for_selector("#nvfile")
     chk("earlier imports are listed", pg.locator('#nvp [data-nvx="past"]').count() >= 2, True)
