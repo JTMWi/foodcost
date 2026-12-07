@@ -117,14 +117,19 @@ function nuNotes(acc) {
   if (Object.keys(acc.partial).length) parts.push("* Some ingredients have no value for this, so it is too low.");
   return parts.length ? `<div class="note">${parts.join("<br>")}</div>` : "";
 }
+const nuRef = () => {
+  const r = cur && cur.ref && cur.ref.perServing; if (!r) return "";
+  const parts = NU.FIELDS.filter(f => r[f[0]] != null).map(f => `${esc(f[1])} ${nuFmt(f[0], r[f[0]])} ${nuUnit(f)}`);
+  return parts.length ? `<div class="note">Per serving according to ${esc(cur.ref.from || "the source")}: ${parts.join(", ")}. Kept for comparison; the table above is worked out from your ingredients.</div>` : "";
+};
 function renderNU() {
   const el = document.getElementById("nu"); if (!el || !cur) return;
   const items = (cur.items || []).filter(i => String(i.n || "").trim() && num(i.q) > 0);
   if (!items.length) { el.innerHTML = ""; return }
   const acc = NU.recipe(items, nuResolve, U, factor());
   const sv = num(target) > 0 ? num(target) : num(cur.servings) > 0 ? num(cur.servings) : 1;
-  if (!acc.used) { el.innerHTML = `<h3 class="sec">Nutrition</h3><div class="note" style="margin-top:0">No ingredient here has nutrition values yet.${nuCanEdit() ? " Add them under Price list → 🥗, searching USDA FoodData Central or Open Food Facts." : ""}</div>`; return }
-  el.innerHTML = `<h3 class="sec">Nutrition</h3>${nuTable(acc, [{ label: "Per serving", mul: 1 / sv }, { label: "Whole recipe (" + fmt(sv) + " servings)", mul: 1 }])}${nuNotes(acc)}`;
+  if (!acc.used) { el.innerHTML = `<h3 class="sec">Nutrition</h3><div class="note" style="margin-top:0">No ingredient here has nutrition values yet.${nuCanEdit() ? " Add them under Price list → 🥗, searching USDA FoodData Central or Open Food Facts." : ""}</div>${nuRef()}`; return }
+  el.innerHTML = `<h3 class="sec">Nutrition</h3>${nuTable(acc, [{ label: "Per serving", mul: 1 / sv }, { label: "Whole recipe (" + fmt(sv) + " servings)", mul: 1 }])}${nuNotes(acc)}${nuRef()}`;
 }
 
 /* ---------- totals in a menu item ---------- */

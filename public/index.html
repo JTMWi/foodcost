@@ -151,7 +151,7 @@ td.lbl{display:none}
 @media(max-width:820px){
   .grid{grid-template-columns:1fr}
   aside.card{padding:10px;display:flex;gap:8px;align-items:center}
-  aside.card #new{width:auto!important;margin:0!important;flex:none}
+  aside.card #new,aside.card #imp{width:auto!important;margin:0!important;flex:none}
   aside.card #st{display:none}
   #list{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:2px;scrollbar-width:none;flex:1;min-width:0}
   #list::-webkit-scrollbar{display:none}
@@ -236,7 +236,8 @@ td.lbl{display:none}
 </header>
 <div class="grid">
   <aside class="card">
-    <button class="pri" id="new" style="width:100%;margin-bottom:10px">+ New recipe</button>
+    <button class="pri" id="new" style="width:100%;margin-bottom:6px">+ New recipe</button>
+    <button id="imp" style="width:100%;margin-bottom:10px" hidden>⬇ Import recipes</button>
     <div id="list"></div>
     <div class="badge" id="st" style="margin-top:10px"></div>
   </aside>
@@ -247,6 +248,7 @@ td.lbl{display:none}
     <div class="card" id="dt" hidden></div>
     <div class="card" id="us" hidden></div>
     <div class="card" id="iv" hidden></div>
+    <div class="card" id="im" hidden></div>
     <div class="card" id="ed"></div>
     <div class="card conv">
       <h2 style="font-size:16px;margin-bottom:8px">Quick converter</h2>
@@ -914,12 +916,12 @@ document.addEventListener("change",async e=>{
 function applyBook(r){r.items.forEach(it=>{const b=eff(it.n);if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}})}
 function showView(v){ddClose();
   if(v===true)v="pb";pv=v||false;
-  $("#pb").hidden=v!=="pb";$("#vd").hidden=v!=="vd";$("#mn").hidden=v!=="mn";$("#us").hidden=v!=="us";$("#iv").hidden=v!=="iv";$("#dt").hidden=v!=="dt";$("#ed").hidden=!!v;
+  $("#pb").hidden=v!=="pb";$("#vd").hidden=v!=="vd";$("#mn").hidden=v!=="mn";$("#us").hidden=v!=="us";$("#iv").hidden=v!=="iv";$("#im").hidden=v!=="im";$("#dt").hidden=v!=="dt";$("#ed").hidden=!!v;
   const on={pb:"pl",vd:"vl",mn:"ml",dt:"dl",us:"ul",iv:"il"}[v]||"rl";
   ["rl","pl","vl","ml","il","dl","ul"].forEach(i=>$("#"+i).classList.toggle("on",i===on));
   document.body.classList.toggle("alt",!!v);
   if(v)window.scrollTo({top:0});
-  if(v==="pb")renderPB();if(v==="vd")renderVD();if(v==="mn")renderMN();if(v==="us")renderUS();if(v==="dt")renderDT();if(v==="iv"&&window.renderIV)renderIV();
+  if(v==="pb")renderPB();if(v==="vd")renderVD();if(v==="mn")renderMN();if(v==="us")renderUS();if(v==="dt")renderDT();if(v==="iv"&&window.renderIV)renderIV();if(v==="im"&&window.renderIM)renderIM();
 }
 function gmHtml(){
   const ids=Object.keys(groups).sort((a,b)=>groups[a].n.localeCompare(groups[b].n));
@@ -1463,5 +1465,6 @@ recipes=[blank()];setCur(recipes[0]);
 <script src="/inventory-ui.js"></script>
 <script src="/nutrition-calc.js"></script>
 <script src="/nutrition-ui.js"></script>
+<script src="/import-ui.js"></script>
 </body>
 </html>

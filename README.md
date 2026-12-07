@@ -143,6 +143,18 @@ Every ingredient can carry nutrition values per 100 g: energy, fat (of which sat
 - Nutrition isn't part of the Excel price import or export yet.
 - The databases can't be reached from this project's CI; `node ci/nutrition_test.js` checks the parsing and the maths against stand-in servers, and `python3 ci/nutrition.py <url> <admin> <password>` runs the API and browser tests on a fresh instance.
 
+## Importing recipes (Mealie and web pages)
+
+The **⬇ Import recipes** button above the recipe list (admins and managers) reads recipes from a Mealie server or from web pages, shows how every ingredient line was understood, and only saves once you press **Import**.
+
+- **Mealie**: an admin enters the address and an API token under *Connection to Mealie* (token: in Mealie, your profile → API Tokens). Use the address foodcost can reach directly, for example `http://192.168.1.9:9925`. That one configured host may be on a private network; an address behind a login portal such as Pangolin would ask for a sign-in before the token is looked at. The token is stored on the server and is never shown again. Pick recipes from the list (recipes imported before are tagged); servings, steps, ingredients (Mealie's own quantity, unit and food, or its text when a line wasn't parsed), the picture and the nutrition Mealie holds are brought over.
+- **Web pages**: paste recipe page addresses (one per line, up to 25). Pages must contain schema.org `Recipe` data (JSON-LD), which almost every recipe site does; pages that build the recipe in the browser or block automatic readers can't be read. Web addresses on private networks are refused unless `BARCODE_ALLOW_PRIVATE=true`.
+- **Ingredient lines** are split into quantity, unit and name: fractions (`1½`, `1 1/2`), ranges (averaged), `2 x 400 g`, `1 (14 oz) can`, English and Dutch units (`el`, `tl`, `dl`, `gram`, `eetlepel` …); a pinch is about 1/16 tsp and is marked approximate. Names are matched to your price list (exact, then close: plurals and words like *fresh* or *large* are ignored). In the review you can change the quantity, unit and ingredient of every line, accept one of the close matches shown, or leave a name as it is: **new** names are added to the price list **without a price**, so give them one to get costs.
+- **Pictures**: one picture is attached automatically. When a page offers several, thumbnails are shown and you choose one (or *No picture*) before importing; the others are deleted.
+- **Cost and nutrition**: recipes are costed from the price list as usual. The nutrition a source states per serving is kept as a reference next to the figures worked out from your ingredients. Tick *Look up nutrition for the new ingredients* to fill them from USDA (then Open Food Facts) with the first good match; these are shown afterwards to check. Dutch names are often not found in USDA.
+- Roles: admins and managers import; admins set the Mealie connection. REST: `/api/v1/import/*` (see `/api-docs`). `node ci/import_test.js` tests it against stand-in Mealie, recipe-site and USDA servers.
+- Checked against Mealie's published OpenAPI description (recipe, ingredient, unit, food, nutrition and paging fields). Not tested against a live Mealie server or live recipe sites from this project's CI.
+
 ## Inventory
 
 The **Inventory** tab tracks what you have, where, and warns you when it runs low.

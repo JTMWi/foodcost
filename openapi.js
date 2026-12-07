@@ -41,6 +41,13 @@ module.exports.buildSpec = function buildSpec({ U }) {
   S.NutritionSearch = obj({ data: list(ref("NutritionResult")), errors: list(obj({ source: str(), error: str() })) });
   S.NutritionDetail = obj({ gml: nul(nm()), ge: nul(nm()), note: str() });
   S.NutritionSettings = obj({ usda: obj({ enabled: { type: "boolean" }, key: str("Masked"), keySet: { type: "boolean" }, usingDemoKey: { type: "boolean" } }), off: obj({ enabled: { type: "boolean" } }), editable: { type: "boolean" } });
+  const ILine = obj({ text: str("The line as written in the source"), q: { description: "Quantity, or empty when the source gave none" }, u: str("Unit (one of the app's units)"), n: str("Ingredient name: an existing price-list entry when matched, otherwise the name a new entry would get"), create: { type: "boolean", description: "True when n isn't in the price list yet" }, match: str("exact, close or none", { enum: ["exact", "close", "none"] }), candidates: list(obj({ name: str(), kind: str("ingredient or group"), score: nm() })), note: str(), approx: { type: "boolean" }, noQty: { type: "boolean" } });
+  S.ImportDraft = obj({ ref: str("Mealie recipe id, or the page address"), type: str("mealie or url", { enum: ["mealie", "url"] }), url: str(), name: str(), servings: nul(nm()), servingsGuessed: { type: "boolean" }, lines: list(ILine), steps: list(str()), nutrition: nul(obj({ kcal: nul(nm()), fat: nul(nm()), sat: nul(nm()), carb: nul(nm()), sugar: nul(nm()), fiber: nul(nm()), protein: nul(nm()), salt: nul(nm()) }, null, null, "What the source states per serving")), images: list(obj({ id: str("Picture id, shown with GET /images/{id}"), from: str() })), image: nul(str("The chosen picture, when there was only one")), needsImage: { type: "boolean", description: "True when there are several pictures and none is chosen" }, alreadyImported: str("Name of an earlier recipe imported from the same source") });
+  S.ImportSettings = obj({ mealie: obj({ url: str(), token: str("Masked"), tokenSet: { type: "boolean" }, configured: { type: "boolean" } }), editable: { type: "boolean" } });
+  S.ImportTest = obj({ ok: { type: "boolean" }, version: str(), user: str(), error: str() });
+  S.ImportList = obj({ total: { type: "integer" }, data: list(obj({ id: str(), slug: str(), name: str(), tags: list(str()), categories: list(str()), imported: { type: "boolean" } })) });
+  S.ImportPreview = obj({ drafts: list(ref("ImportDraft")), errors: list(obj({ ref: str(), error: str() })) });
+  S.ImportResult = obj({ recipes: list(obj({ id: str(), name: str(), lines: { type: "integer" } })), newIngredients: list(str()), nutritionFilled: list(obj({ ingredient: str(), from: str(), database: str() })), nutritionMissing: list(str()) });
   S.Group = obj({ id: str("Group id"), name: str("Group name"), defaultIngredient: str("Ingredient id that group lines are costed with"), members: list(str("Ingredient id")) }, null,
     { id: "g1a2b3c4d5e6", name: "Tomato", defaultIngredient: "tomato roma", members: ["tomato cherry", "tomato roma"] },
     "A line that names the group (for example \"Tomato\") is costed with the default ingredient.");
@@ -289,6 +296,15 @@ module.exports.buildSpec = function buildSpec({ U }) {
   op("get", "/nutrition/settings", NUTR, "Nutrition lookup settings", { responses: R(200, "Settings (the key is masked)", "NutritionSettings"), roles: MG });
   op("put", "/nutrition/settings", NUTR, "Change nutrition lookup settings", { body: { required: true, content: { "application/json": { schema: obj({ usda: obj({ enabled: { type: "boolean" }, key: str("Personal USDA key; send the masked value to keep the old one") }), off: obj({ enabled: { type: "boolean" } }) }) } } }, responses: R(200, "Saved", "NutritionSettings"), roles: "admin" });
 
+  /* recipe import */
+  const IMP = "Import";
+  op("get", "/import/settings", IMP, "Mealie connection settings", { responses: R(200, "Address and masked token", "ImportSettings"), roles: MG });
+  op("put", "/import/settings", IMP, "Set the Mealie address and API token", { description: "Admin only. Use the address this server can reach directly, such as http://192.168.1.9:9925; that one host may be on a private network even though web-page imports refuse private addresses. Send the masked token back to keep the stored one.", body: { required: true, content: { "application/json": { schema: obj({ mealie: obj({ url: str(), token: str() }) }) } } }, responses: R(200, "Saved", "ImportSettings"), roles: ["admin"] });
+  op("post", "/import/mealie/test", IMP, "Test the Mealie connection", { body: { required: false, content: { "application/json": { schema: obj({ url: str(), token: str() }) } } }, responses: R(200, "ok true with Mealie's version and the signed-in Mealie user, or ok false with the reason", "ImportTest"), roles: MG });
+  op("get", "/import/mealie/recipes", IMP, "Recipes in Mealie", { description: "Name, slug, tags and categories, and whether a recipe from this Mealie was imported before.", responses: R(200, "All recipes", "ImportList"), roles: MG });
+  op("post", "/import/preview", IMP, "Read recipes from Mealie or web pages (nothing is saved)", { description: "Give mealie (slugs from the list) and/or urls (up to 25 in all). Returns drafts: ingredient lines split into quantity, unit and name and matched to the price list, steps, the nutrition the source states, and candidate pictures stored temporarily (view them with GET /images/{id}). Pages must carry schema.org Recipe data. Web addresses on private networks are refused unless the server sets BARCODE_ALLOW_PRIVATE=true.", body: { required: true, content: { "application/json": { schema: obj({ mealie: list(str("Recipe slug")), urls: list(str("Page address")) }) } } }, responses: R(200, "Drafts, and an error for each recipe that couldn't be read", "ImportPreview"), roles: MG });
+  op("post", "/import/commit", IMP, "Create the recipes from reviewed drafts", { description: "Send the drafts (edited as you like): name, servings, lines [{n, q, u}], steps, image (the chosen picture id or null), images (every candidate id: those not chosen are deleted), type, ref, url and nutrition. Ingredients not in the price list are added with no price. autoNutrition: true looks up USDA, then Open Food Facts, for the new ingredients.", body: { required: true, content: { "application/json": { schema: obj({ drafts: list(ref("ImportDraft")), autoNutrition: { type: "boolean" }, discard: list(str("Picture id to delete")) }) } } }, responses: R(201, "Recipes created", "ImportResult"), roles: MG });
+
   return {
     openapi: "3.0.3",
     info: {
@@ -307,7 +323,7 @@ module.exports.buildSpec = function buildSpec({ U }) {
     },
     servers: [{ url: "/api/v1" }],
     security: [{ bearer: [] }],
-    tags: ["Account", "Ingredients", "Groups", "Vendors", "Recipes", "Menu items", "Costing", "Nutrition", "Inventory", "Data", "Pictures"].map((name) => ({ name })),
+    tags: ["Account", "Ingredients", "Groups", "Vendors", "Recipes", "Menu items", "Costing", "Nutrition", "Import", "Inventory", "Data", "Pictures"].map((name) => ({ name })),
     paths: P,
     components: { securitySchemes: { bearer: { type: "http", scheme: "bearer", description: "Personal API token created on the Account tab" } }, schemas: S },
   };

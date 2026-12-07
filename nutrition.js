@@ -141,6 +141,31 @@ module.exports = function registerNutrition(c) {
     try { return { status: 200, body: await usdaDetail(id, { key: usdaKey(s) }) }; } catch (e) { throw fail(502, e.message); }
   });
 
+  /* best guess of per-100 g values for an ingredient name: USDA first (generic foods), then Open Food Facts.
+     Used by the recipe importer for ingredients it had to create; the match is shown to the person to check. */
+  const words = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter(Boolean).map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
+  async function lookup(name) {
+    const s = await loadSettings(), want = words(name).filter((w) => w.length > 1);
+    if (!want.length) return null;
+    const pick = (list) => list.filter((f) => { const d = words(f.name + " " + (f.brand || "")); return want.every((t) => d.includes(t)); }).slice(0, 5).sort((x, y) => x.name.length - y.name.length)[0];
+    if (s.usda.enabled) {
+      try {
+        const f = pick(await usdaSearch(name, { key: usdaKey(s), limit: 15, branded: false }));
+        if (f) {
+          const det = await usdaDetail(f.id, { key: usdaKey(s) }).catch(() => ({}));
+          return { name: f.name, db: "USDA", nu: { ...f.nutrition, ...(det.gml ? { gml: det.gml } : {}), ...(det.ge ? { ge: det.ge } : {}), src: { n: f.name.slice(0, 200), db: "usda", id: f.id } } };
+        }
+      } catch { /* fall through to Open Food Facts */ }
+    }
+    if (s.off.enabled) {
+      try {
+        const f = pick(await offSearch(name, { limit: 15 }));
+        if (f) return { name: f.name, db: "Open Food Facts", nu: { ...f.nutrition, ...(f.gml ? { gml: f.gml } : {}), src: { n: f.name.slice(0, 200), db: "off", id: f.id } } };
+      } catch { /* none */ }
+    }
+    return null;
+  }
+
   const out = (acc, servings, label) => {
     const per = servings > 0 ? NU.scale(acc, 1 / servings) : null;
     const fmt = (o) => { if (!o) return null; const r = {}; NU.KEYS.forEach((k) => { r[NU.API[k]] = NU.round(k, o[k]); }); return r; };
@@ -157,7 +182,7 @@ module.exports = function registerNutrition(c) {
     const sv = cnum(d.servings) || 1;
     let target = sv; if (q.has("servings")) { target = Number(q.get("servings")); if (!(target > 0) || target > 1e6) throw fail(400, "servings must be a number above 0."); }
     const acc = NU.recipe(d.items, resolver(P), U, target / sv);
-    return { status: 200, body: out(acc, target, { recipeId: id, name: d.name || "", servings: sv, targetServings: target, per: "serving" }) };
+    return { status: 200, body: out(acc, target, { recipeId: id, name: d.name || "", servings: sv, targetServings: target, per: "serving", ...(d.ref && d.ref.perServing ? { reference: { from: d.ref.from || "", perServing: Object.fromEntries(Object.entries(d.ref.perServing).map(([k, v]) => [NU.API[k] || k, v])) } } : {}) }) };
   });
   route("GET", "/menu-items/{id}/nutrition", async ({ me, params }) => {
     need("read", "menu", me, "read menu items");
@@ -169,5 +194,6 @@ module.exports = function registerNutrition(c) {
     const acc = NU.menu(m.items, resolver(P), (rid) => rcache[rid] ? { items: rcache[rid].items, servings: rcache[rid].servings, name: rcache[rid].name } : null, U);
     return { status: 200, body: out(acc, 1, { menuItemId: id, name: m.name || "", per: "portion" }) };
   });
+  return { lookup };
 };
 module.exports.usdaValues = usdaValues; module.exports.offValues = offValues; module.exports.usdaSearch = usdaSearch; module.exports.offSearch = offSearch; module.exports.usdaDetail = usdaDetail;

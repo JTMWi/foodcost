@@ -702,7 +702,10 @@ module.exports = function createApi(env) {
   });
 
   /* nutrition */
-  require("./nutrition")({ route, fail, readJson, need, key, num, getDoc, putDoc, loadPrices, loadMenu, fixGroups, eff, U, idParam });
+  const nutrition = require("./nutrition")({ route, fail, readJson, need, key, num, getDoc, putDoc, loadPrices, loadMenu, fixGroups, eff, U, idParam });
+
+  /* recipe import (Mealie and web pages) */
+  require("./importer")({ route, fail, readJson, need, key, getDoc, putDoc, loadPrices, fixGroups, eff, U, allRecipes, a, sniffImage, IMAGE_MAX, nutrition });
 
   /* inventory */
   require("./inventory")({ route, fail, readJson, need, key, num, r4, str, idParam, has, isNumeric, getDoc, putDoc, loadPrices, loadVendors, fixGroups, eff,

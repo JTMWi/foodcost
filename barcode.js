@@ -35,37 +35,40 @@ function isPrivateIp(ip) {
   if (m) return isPrivateIp(m[1]);
   return /^(fc|fd|fe[89ab])/.test(s);
 }
-function safeLookup(hostname, options, cb) {
+/* `allowHost` (a lower-case hostname) is let through even when it is on a private network: used for the one server
+   an admin configured on purpose, such as a self-hosted Mealie, without opening the whole network to every lookup. */
+const lookupFor = (allowHost) => function safeLookup(hostname, options, cb) {
   dns.lookup(hostname, options, (err, address, family) => {
     if (err) return cb(err);
     const list = Array.isArray(address) ? address : [{ address, family }];
-    if (!allowPrivate() && list.some((x) => isPrivateIp(x.address))) return cb(Object.assign(new Error("That address is not allowed."), { code: "EBLOCKED" }));
+    if (!allowPrivate() && !(allowHost && String(hostname).toLowerCase() === allowHost) && list.some((x) => isPrivateIp(x.address))) return cb(Object.assign(new Error("That address is not allowed."), { code: "EBLOCKED" }));
     cb(null, address, family);
   });
-}
+};
 
 /* GET a URL and parse the JSON answer. Follows up to 3 redirects, re-checking each address. */
-function getJson(urlStr, { headers = {}, timeoutMs = 6000, maxBytes = 1024 * 1024 } = {}, depth = 0) {
+function getJson(urlStr, { headers = {}, timeoutMs = 6000, maxBytes = 1024 * 1024, allowHost = "" } = {}, depth = 0) {
   return new Promise((resolve, reject) => {
     let u;
     try { u = new URL(urlStr); } catch { return reject(new Error("The address is not a valid URL.")); }
     if (u.protocol !== "http:" && u.protocol !== "https:") return reject(new Error("Only http and https addresses are allowed."));
     const host = u.hostname.replace(/^\[|\]$/g, "");
-    if (net.isIP(host) && !allowPrivate() && isPrivateIp(host)) return reject(new Error("That address is not allowed."));
+    if (net.isIP(host) && !allowPrivate() && host.toLowerCase() !== allowHost && isPrivateIp(host)) return reject(new Error("That address is not allowed."));
     const lib = u.protocol === "https:" ? https : http;
-    const req = lib.request(u, { method: "GET", headers: { "User-Agent": UA, Accept: "application/json", ...headers }, lookup: safeLookup, timeout: timeoutMs }, (res) => {
+    const req = lib.request(u, { method: "GET", headers: { "User-Agent": UA, Accept: "application/json", ...headers }, lookup: lookupFor(allowHost), timeout: timeoutMs }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
         if (depth >= 3) return reject(new Error("Too many redirects."));
         let next; try { next = new URL(res.headers.location, u).toString(); } catch { return reject(new Error("Bad redirect.")); }
-        return getJson(next, { headers, timeoutMs, maxBytes }, depth + 1).then(resolve, reject);
+        return getJson(next, { headers, timeoutMs, maxBytes, allowHost }, depth + 1).then(resolve, reject);
       }
       const chunks = []; let size = 0;
       res.on("data", (c) => { size += c.length; if (size > maxBytes) { req.destroy(new Error("The answer was too large.")); return; } chunks.push(c); });
       res.on("end", () => {
-        const text = Buffer.concat(chunks).toString("utf8");
+        const raw = Buffer.concat(chunks);
+        const text = raw.toString("utf8");
         let json = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
-        resolve({ status: res.statusCode, json, text });
+        resolve({ status: res.statusCode, json, text, raw, headers: res.headers });
       });
       res.on("error", reject);
     });
