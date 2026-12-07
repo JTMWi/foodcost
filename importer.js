@@ -85,6 +85,8 @@ function parseLine(raw) {
     if (!unit && word && UNITS[word]) { [unit, factor] = UNITS[word]; if (/^(pinch|pinches|snuf|snufje|mespunt|mespuntje|dash|dashes|kop|kopje|kopjes)$/.test(word)) out.approx = true; rest = rest.slice(w[0].length).trim(); }
     else if (!unit && word && COUNT_WORDS.has(word)) { unit = "each"; if (!PLAIN_COUNT.has(word)) out.note = clean((out.note ? out.note + ", " : "") + word, 120); rest = rest.slice(w[0].length).trim(); }
     else if (!unit) { const glued = /^([a-zA-Z]+)(?=\s|$|[,;(])/.exec(rest); if (glued && UNITS[glued[1].toLowerCase()]) { [unit, factor] = UNITS[glued[1].toLowerCase()]; rest = rest.slice(glued[0].length).trim(); } }
+    /* a repeated unit word, as in "1 3/4 cups cups milk" */
+    if (unit && w && w[1] && new RegExp("^" + w[1].replace(/[^\w]/g, "") + "\\b\\.?\\s+", "i").test(rest)) rest = rest.replace(new RegExp("^" + w[1].replace(/[^\w]/g, "") + "\\b\\.?\\s+", "i"), "");
     /* "can of tomatoes" after a bracket size */
     if (inner && !unit) { const w3 = /^([A-Za-zÀ-ÿ]+)\.?\s*/.exec(rest); if (w3 && COUNT_WORDS.has(w3[1].toLowerCase())) rest = rest.slice(w3[0].length).trim(); }
     const pr = /^\(([^)]*)\)\s*/.exec(rest); if (pr) { out.note = clean([out.note, pr[1]].filter(Boolean).join(", "), 120); rest = rest.slice(pr[0].length).trim(); }
@@ -223,7 +225,10 @@ function extractRecipe(html, pageUrl) {
   const r = found.find((x) => asList(x.recipeIngredient || x.ingredients).length) || found[0];
   if (!r) return null;
   const abs = (u) => { try { return new URL(decode(u), pageUrl).toString(); } catch { return null; } };
-  const images = [...new Set([...imageUrls(r.image), ...metaContent(html, ["og:image", "og:image:url", "twitter:image"])].map(abs).filter((u) => u && /^https?:/i.test(u)))].slice(0, 6);
+  /* the same picture is often listed several times at different sizes (?resize=...): one candidate per address without the query */
+  const seenPic = new Set();
+  const images = [...imageUrls(r.image), ...metaContent(html, ["og:image", "og:image:url", "twitter:image"])].map(abs).filter((u) => u && /^https?:/i.test(u))
+    .filter((u) => { const k = u.split(/[?#]/)[0]; if (seenPic.has(k)) return false; seenPic.add(k); return true; }).slice(0, 6);
   return {
     name: clean(stripTags(r.name), 120) || clean(stripTags((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [])[1]), 120),
     servings: servingsFrom(r.recipeYield),

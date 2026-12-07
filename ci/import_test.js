@@ -49,6 +49,18 @@ eq("page: picture candidates, absolute and de-duplicated", ex && ex.images, ["ht
 ok("page: nutrition per serving", ex && ex.nutrition && ex.nutrition.kcal === 310 && ex.nutrition.salt === 0.5, ex && ex.nutrition);
 ok("page: no recipe data gives null", I.extractRecipe("<html><body>hello</body></html>", "http://x.test/") === null);
 
+/* a real page (RecipeTin Eats, captured from the live site with the reviews removed) */
+const RT = I.extractRecipe(fs.readFileSync(path.join(__dirname, "fixtures", "recipetineats-pancakes.html"), "utf8"), "https://www.recipetineats.com/pancake-recipe/");
+ok("real page: name, servings from a list, 8 ingredients", RT.name === "Simple, Fluffy Pancakes" && RT.servings === 13 && RT.ingredients.length === 8, [RT.name, RT.servings, RT.ingredients.length]);
+eq("real page: the same picture at four sizes is one candidate, plus the og:image", RT.images, ["https://www.recipetineats.com/tachyon/2017/06/Pancakes-SQ.jpg", "https://www.recipetineats.com/tachyon/2017/06/Pancakes-featured.jpg"]);
+const RTP = RT.ingredients.map((t) => I.parseLine(t));
+eq("real page: flour with a bracketed note", [RTP[0].q, RTP[0].u, RTP[0].name], [2, "cup", "plain / all purpose flour"]);
+eq("real page: 'Pinch of salt'", [RTP[3].q, RTP[3].u, RTP[3].name, RTP[3].approx], [0.0625, "tsp", "salt", true]);
+eq("real page: a doubled unit word ('cups cups milk')", [RTP[5].q, RTP[5].u, RTP[5].name], [1.75, "cup", "milk"]);
+eq("real page: note after a bracket that starts with a comma", [RTP[7].q, RTP[7].u, RTP[7].name], [4, "tsp", "butter"]);
+eq("real page: only calories given", RT.nutrition && RT.nutrition.kcal, 108);
+eq("real page: HTML entities decoded in steps", RT.steps[2].includes("4.5\" circle"), true);
+
 /* ---------- stand-in servers ---------- */
 const PNG = (n) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, n)]);
 const WEBP = Buffer.concat([Buffer.from("RIFF"), Buffer.from([40, 0, 0, 0]), Buffer.from("WEBP"), Buffer.alloc(40, 7)]);
