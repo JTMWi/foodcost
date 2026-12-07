@@ -6,7 +6,7 @@ const { getJson } = require("./barcode");
 
 const DEF = {
   name: "foodcost",
-  light: { bg: "#faf7f2", card: "#ffffff", ink: "#2a2420", mute: "#7a6f66", line: "#e6ded3", acc: "#b4481f", acc2: "#f6e3d8", ok: "#2f7d4f", bad: "#b3261e" },
+  light: { bg: "#faf7f2", card: "#ffffff", ink: "#2a2420", mute: "#6b6058", line: "#e6ded3", acc: "#b4481f", acc2: "#f6e3d8", ok: "#2f7d4f", bad: "#b3261e" },
   dark: { bg: "#1c1917", card: "#26211e", ink: "#f1ebe4", mute: "#a1958a", line: "#3a332e", acc: "#f08a5d", acc2: "#3a2a22", ok: "#6fcf97", bad: "#ff8a80" },
 };
 const KEYS = Object.keys(DEF.light);

@@ -11,11 +11,12 @@
 <script>try{var m=localStorage.getItem("rc:theme");if(m==="light"||m==="dark")document.documentElement.dataset.theme=m}catch(e){}</script>
 <link rel="icon" href="/icon-192.png">
 <style>
-:root{--bg:#faf7f2;--card:#fff;--ink:#2a2420;--mute:#7a6f66;--line:#e6ded3;--acc:#b4481f;--bad:#b3261e}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1917;--card:#26211e;--ink:#f1ebe4;--mute:#a1958a;--line:#3a332e;--acc:#f08a5d;--bad:#ff8a80;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#1c1917;--card:#26211e;--ink:#f1ebe4;--mute:#a1958a;--line:#3a332e;--acc:#f08a5d;--bad:#ff8a80;color-scheme:dark}
+:root{--bg:#faf7f2;--card:#fff;--ink:#2a2420;--mute:#6b6058;--line:#e6ded3;--acc:#b4481f;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1917;--card:#26211e;--ink:#f1ebe4;--mute:#a1958a;--line:#3a332e;--acc:#f08a5d;--onacc:#1c1917;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c1917;--card:#26211e;--ink:#f1ebe4;--mute:#a1958a;--line:#3a332e;--acc:#f08a5d;--onacc:#1c1917;--bad:#ff8a80;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:15px/1.45 Georgia,serif;padding:16px;-webkit-text-size-adjust:100%}
+main{width:100%;display:flex;justify-content:center}
 form{width:100%;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px;display:flex;flex-direction:column;gap:12px}
 h1{margin:0 0 4px;font-size:22px;font-weight:600}
 label{display:flex;flex-direction:column;gap:3px;font:12px system-ui,sans-serif;color:var(--mute)}
@@ -28,6 +29,7 @@ button:disabled{opacity:.6;cursor:default}
 <link rel="stylesheet" href="/theme.css">
 </head>
 <body>
+<main>
 <form id="f">
   <h1 id="brand"><span id="bl">🍲</span> <span id="bn">foodcost</span></h1>
   <label>Username or email<input id="u" autocomplete="username" autocapitalize="none" required autofocus></label>
@@ -35,6 +37,7 @@ button:disabled{opacity:.6;cursor:default}
   <div id="e" role="alert"></div>
   <button id="b">Sign in</button>
 </form>
+</main>
 <script>
 fetch("/api/brand").then(r=>r.ok?r.json():null).then(b=>{
   if(!b)return;

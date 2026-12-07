@@ -99,6 +99,11 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz >/dev/null && break; sleep 2; done
           python3 ci/smoke.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD" persist
 
+      - name: Accessibility scan (axe-core, light and dark)
+        run: |
+          npm install --no-save --prefix /tmp/axe axe-core
+          python3 ci/a11y.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
       - name: Logs
         if: always()
         run: docker compose logs app

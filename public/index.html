@@ -14,10 +14,10 @@
 <script>try{var m=localStorage.getItem("rc:theme");if(m==="light"||m==="dark")document.documentElement.dataset.theme=m}catch(e){}</script>
 <link rel="icon" href="/icon-192.png">
 <style>
-:root{--bg:#faf7f2;--card:#fff;--ink:#2a2420;--mute:#7a6f66;--line:#e6ded3;--acc:#b4481f;--acc2:#f6e3d8;--ok:#2f7d4f;--bad:#b3261e;
+:root{--bg:#faf7f2;--card:#fff;--ink:#2a2420;--mute:#6b6058;--line:#e6ded3;--acc:#b4481f;--acc2:#f6e3d8;--ok:#2f7d4f;--bad:#b3261e;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1917;--card:#26211e;--ink:#f1ebe4;--mute:#a1958a;--line:#3a332e;--acc:#f08a5d;--acc2:#3a2a22;--ok:#6fcf97;--bad:#ff8a80;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#1c1917;--card:#26211e;--ink:#f1ebe4;--mute:#a1958a;--line:#3a332e;--acc:#f08a5d;--acc2:#3a2a22;--ok:#6fcf97;--bad:#ff8a80;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1917;--card:#26211e;--ink:#f1ebe4;--mute:#a1958a;--line:#3a332e;--acc:#f08a5d;--acc2:#3a2a22;--ok:#6fcf97;--bad:#ff8a80;--onacc:#1c1917;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c1917;--card:#26211e;--ink:#f1ebe4;--mute:#a1958a;--line:#3a332e;--acc:#f08a5d;--acc2:#3a2a22;--ok:#6fcf97;--bad:#ff8a80;--onacc:#1c1917;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Georgia,"Times New Roman",serif}
 h1,h2{margin:0;font-weight:600}
@@ -104,6 +104,9 @@ tr.islow{background:color-mix(in srgb,var(--bad) 8%,transparent)}tr.issel{outlin
 @media(max-width:640px){.itab td.wide{grid-column:1/-1}.qstp input{width:96px}}
 .nbtn{min-width:40px}.nbtn.has{border-color:var(--ok);color:var(--ok);font-weight:700}
 .nbtn.lnk{border:0;background:none;color:var(--acc);text-decoration:underline;padding:4px 2px;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .pbadd{background:var(--acc2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 18px}
 .pbadd h3,.pblist h3{margin:0 0 4px;font-size:14px}
 .pblist{border-top:2px solid var(--line);padding-top:14px}
@@ -457,7 +460,7 @@ function renderEd(){
   <div class="badge" id="fx" style="padding-bottom:8px"></div>
 </div>
 <div class="scroll"><table>
-<thead><tr><th>Ingredient</th><th>Amount</th><th>Unit</th><th class="cost">Purchase price</th><th>Scaled amount</th><th class="cost">Cost</th><th></th></tr></thead>
+<thead><tr><th>Ingredient</th><th>Amount</th><th>Unit</th><th class="cost">Purchase price</th><th>Scaled amount</th><th class="cost">Cost</th><th><span class="sr">Actions</span></th></tr></thead>
 <tbody id="tb">${r.items.map(row).join("")}</tbody></table></div>
 <div class="row"><button id="ai">+ Add ingredient</button><button id="dr" class="del">Delete recipe</button></div>
 <div class="note cost">Enter what you paid for a pack, such as 2.40 per 500 g. Costs are worked out from the amount you use. Prices are remembered by ingredient name and filled in automatically in every recipe; change one and it updates everywhere.</div>
@@ -560,12 +563,12 @@ async function renderUS(){
   if(adm){try{usr=await api("GET","/api/users")}catch(e){usr=[]}}
   let st=null;if(adm){try{st=await api("GET","/api/settings")}catch(e){}}
   const rows=usr.map(u=>{const self=u.id===me.id,id=esc(u.id);return `<tr>
-<td><input data-uid="${id}" data-uf="name" value="${esc(u.name)}"></td>
+<td><input aria-label="Name" data-uid="${id}" data-uf="name" value="${esc(u.name)}"></td>
 <td class="out">${esc(u.username)}</td>
-<td><input type="email" data-uid="${id}" data-uf="email" value="${esc(u.email||"")}" style="min-width:170px"></td>
-<td><select data-uid="${id}" data-uf="role"${self?" disabled":""}>${roleOpts(u.role)}</select></td>
-<td><input type="checkbox" data-uid="${id}" data-uf="active"${u.active?" checked":""}${self?" disabled":""}></td>
-<td><div class="pr"><input type="text" autocomplete="off" data-upw="${id}" style="width:130px"><button data-uset="${id}">Set</button></div></td>
+<td><input type="email" aria-label="Email" data-uid="${id}" data-uf="email" value="${esc(u.email||"")}" style="min-width:170px"></td>
+<td><select aria-label="Role" data-uid="${id}" data-uf="role"${self?" disabled":""}>${roleOpts(u.role)}</select></td>
+<td><input type="checkbox" aria-label="Active" data-uid="${id}" data-uf="active"${u.active?" checked":""}${self?" disabled":""}></td>
+<td><div class="pr"><input type="text" aria-label="New password" autocomplete="off" data-upw="${id}" style="width:130px"><button data-uset="${id}">Set</button></div></td>
 <td class="out">${u.last_login?esc(new Date(u.last_login).toLocaleString()):"never"}</td>
 <td>${self?"":`<button class="del" data-udel="${id}" title="Delete user">×</button>`}</td></tr>`}).join("");
   const admin=adm?`${st?`<h2 style="font-size:16px;margin:18px 0 6px">Settings</h2>
@@ -573,7 +576,7 @@ async function renderUS(){
 <div class="note">${st.locked?"Sign-in is turned off by the DISABLE_LOGIN environment variable, so this can’t be changed here (the role comes from OPEN_ACCESS_ROLE). ":""}Turn sign-in off only when access is controlled elsewhere, for example by Pangolin: anyone who can reach the app gets that role. Admins can still sign in at /login to manage users and settings.</div>`:""}
 <h2 style="font-size:16px;margin:18px 0 6px">Add user</h2>
 <div class="row" style="margin-top:0"><label>Name<input id="unm"></label><label>Username<input id="uun" autocapitalize="none"></label><label>Email (optional)<input id="uem" type="email" autocomplete="off"></label><label>Role<select id="urs">${roleOpts("cook")}</select></label><label>Initial password (min. 8)<input id="upw" type="text" autocomplete="off"></label><button class="pri" id="uadd">Add user</button></div>
-<div class="scroll"><table style="min-width:980px"><thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Active</th><th>New password</th><th>Last sign-in</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+<div class="scroll"><table style="min-width:980px"><thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Active</th><th>New password</th><th>Last sign-in</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>
 <div class="note">Deactivating a user, deleting one or setting a new password signs them out everywhere. You can’t change your own role or remove the last active admin.</div>`:"";
   const top=me.open?`<div class="note" style="margin:0 0 10px">Sign-in is turned off. Everyone who opens this app is treated as <b>${esc(RLABEL[me.role])}</b>. ${esc(RDESC[me.role])}</div>
 <div class="row"><button id="usin">Sign in with an account</button></div>
@@ -600,7 +603,7 @@ async function renderTk(){
 ${tkNew?`<div class="note" style="border:1px solid var(--ok);border-radius:10px;padding:10px;margin:0 0 10px"><b>New token “${esc(tkNew.name)}”</b>. Copy it now, it can’t be shown again.<div class="row" style="margin-top:6px"><input id="tkv" readonly value="${esc(tkNew.token)}" style="min-width:260px;flex:1" aria-label="New API token"><button id="tkcp">Copy</button><button id="tkok">Done</button></div></div>`:""}
 <div class="row" style="margin-top:0"><label>Name<input id="tkn" placeholder="For example: spreadsheet sync" maxlength="60"></label><label>Access<select id="tks"><option value="read">Read only</option><option value="write">Read and write</option></select></label><label>Expires<select id="tke"><option value="30">in 30 days</option><option value="90">in 90 days</option><option value="365" selected>in 1 year</option><option value="">never</option></select></label><button id="tka" class="pri">Create token</button></div>
 <div class="note" id="tkm"></div>
-${ts.length?`<div class="scroll"><table style="min-width:620px"><thead><tr><th>Name</th><th>Access</th><th>Token</th><th>Created</th><th>Last used</th><th>Expires</th><th></th></tr></thead><tbody>${ts.map(t=>`<tr><td>${esc(t.name)}</td><td>${t.scope==="write"?"Read and write":"Read only"}</td><td class="out"><code>${esc(t.prefix)}…</code></td><td>${dt(t.created_at)}</td><td>${dt(t.last_used)}</td><td>${t.expires_at&&t.expires_at<Date.now()?"expired":dt(t.expires_at)}</td><td><button class="del" data-tkdel="${esc(t.id)}" title="Revoke this token">×</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="note">No tokens yet.</div>`}`;
+${ts.length?`<div class="scroll"><table style="min-width:620px"><thead><tr><th>Name</th><th>Access</th><th>Token</th><th>Created</th><th>Last used</th><th>Expires</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${ts.map(t=>`<tr><td>${esc(t.name)}</td><td>${t.scope==="write"?"Read and write":"Read only"}</td><td class="out"><code>${esc(t.prefix)}…</code></td><td>${dt(t.created_at)}</td><td>${dt(t.last_used)}</td><td>${t.expires_at&&t.expires_at<Date.now()?"expired":dt(t.expires_at)}</td><td><button class="del" data-tkdel="${esc(t.id)}" title="Revoke this token">×</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="note">No tokens yet.</div>`}`;
 }
 document.addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b||!b.closest("#tk"))return;
@@ -733,7 +736,7 @@ function renderMB(){
   el.innerHTML=`<input class="big" id="mname" value="${esc(m.name)}" placeholder="Menu item name">
 <datalist id="mck">${cs.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
 <div class="row"><label>Category<input id="mcat" list="mck" value="${esc(m.cat)}" placeholder="e.g. Starters"></label><label>Gross price (incl. VAT)<input id="mgross" class="sm" inputmode="decimal" value="${esc(m.gross)}"></label><label>VAT %<input id="mvat" class="sm" inputmode="decimal" value="${esc(m.vat)}" placeholder="${esc(vatDef)}"></label><label>Net price (excl. VAT)<input id="mprice" class="sm" inputmode="decimal" value="${esc(m.price)}"></label><label>Target food cost % (optional)<input id="mtg" class="sm" inputmode="decimal" value="${esc(m.tg)}" placeholder="${esc(tgt)}"></label></div>
-<div class="scroll"><table style="min-width:680px"><thead><tr><th>Type</th><th>Ingredient or recipe</th><th>Amount</th><th>Unit</th><th>Cost</th><th></th></tr></thead><tbody>${m.items.map((c,i)=>mrow(c,i,rs)).join("")}</tbody></table></div>
+<div class="scroll"><table style="min-width:680px"><thead><tr><th>Type</th><th>Ingredient or recipe</th><th>Amount</th><th>Unit</th><th>Cost</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${m.items.map((c,i)=>mrow(c,i,rs)).join("")}</tbody></table></div>
 <div class="row"><button id="madd">+ Add component</button><button id="mdr" class="del">Delete menu item</button></div>
 <div class="tot"><div><b id="mt1">–</b><span>Cost per portion</span></div><div><b id="mt2">–</b><span>Food cost %</span></div><div><b id="mt3">–</b><span>Margin per portion</span></div><div><b id="mt4">–</b><span id="mt4l">Suggested price</span></div><div><b id="mt5">–</b><span>Suggested price incl. VAT</span></div></div>
 <div class="warn" id="mwn"></div>
@@ -856,7 +859,7 @@ function renderVD(){
 <div class="row"><label style="flex:1;min-width:240px">Add several, one per line<textarea id="vb" rows="3"></textarea></label><button id="vba">Add all</button></div>
 <div class="row"><button id="vi">Import from Excel or CSV…</button><input type="file" id="vf" accept=".xlsx,.xls,.csv" hidden></div>
 <div class="note" id="vm"></div>
-${vs.length?`<div class="scroll"><table style="min-width:480px"><thead><tr><th>Vendor</th><th>Contact</th><th>Items</th><th></th></tr></thead><tbody>${vs.map(([k,v])=>`<tr><td><input data-vk="${esc(k)}" data-vf="n" value="${esc(v.n)}"></td><td><input data-vk="${esc(k)}" data-vf="contact" value="${esc(v.contact)}"></td><td class="out">${cnt[k]||0}</td><td><button class="del" data-vdel="${esc(k)}">×</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="note">No vendors yet.</div>`}`;
+${vs.length?`<div class="scroll"><table style="min-width:480px"><thead><tr><th>Vendor</th><th>Contact</th><th>Items</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${vs.map(([k,v])=>`<tr><td><input data-vk="${esc(k)}" data-vf="n" value="${esc(v.n)}"></td><td><input data-vk="${esc(k)}" data-vf="contact" value="${esc(v.contact)}"></td><td class="out">${cnt[k]||0}</td><td><button class="del" data-vdel="${esc(k)}">×</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="note">No vendors yet.</div>`}`;
 }
 document.addEventListener("input",e=>{
   const t=e.target,k=t.dataset.vk;
@@ -1030,7 +1033,7 @@ ${filterBar()}
 ${gmHtml()}
 <div class="warn" id="pe"></div>
 <div class="selbar" id="selbar"${nsel?"":" hidden"}>${selBar()}</div>
-${es.length?`<div class="scroll"><table style="min-width:980px"><thead><tr><th class="sel"><input type="checkbox" id="psall" aria-label="Select all shown"${allOn?" checked":""}></th><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th>Group</th><th>Nutrition</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}</section>`;
+${es.length?`<div class="scroll"><table style="min-width:980px"><thead><tr><th class="sel"><input type="checkbox" id="psall" aria-label="Select all shown"${allOn?" checked":""}></th><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th>Group</th><th>Nutrition</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}</section>`;
   const sa=$("#psall");if(sa)sa.indeterminate=!!nsel&&!allOn;
   if(window.renderNP)renderNP();
 }
