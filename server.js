@@ -220,7 +220,7 @@ function serveFile(res, rel) {
     res.end(buf);
   });
 }
-const fail = (status, msg) => Object.assign(new Error(msg), { status });
+const fail = (status, msg, extra) => Object.assign(new Error(msg), { status, extra });
 const clientIp = (req) => (TRUST_PROXY && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()) || req.socket.remoteAddress || "?";
 
 /* login throttling (in memory): per IP+username and per IP, 10-minute window */
@@ -561,7 +561,7 @@ async function main() {
     } catch (e) {
       const status = e.status || 500;
       if (status === 500) console.error(e);
-      send(res, status, { error: status === 500 ? "Server error." : e.message });
+      send(res, status, { error: status === 500 ? "Server error." : e.message, ...(status !== 500 && e.extra ? e.extra : {}) });
     }
   });
   /* Pictures that no recipe uses any more (a removed photo, a deleted recipe, an abandoned upload) are deleted after a grace period. */

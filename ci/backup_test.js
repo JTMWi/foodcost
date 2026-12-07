@@ -111,6 +111,33 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     r = await c.call("PUT", "/api/backup/upload", undefined, zlib.gzipSync(Buffer.from(JSON.stringify({ ...raw, version: 9 }))));
     ok("a newer backup format is refused", r.status === 422 && /newer version/.test(r.json.error), r);
 
+
+    // passphrase encryption
+    r = await c.call("POST", "/api/backup/encryption", { passphrase: "short", again: "short" }); ok("a short passphrase is refused", r.status === 400);
+    r = await c.call("POST", "/api/backup/encryption", { passphrase: "correct horse", again: "different one" }); ok("mismatching passphrases are refused", r.status === 400);
+    r = await c.call("POST", "/api/backup/encryption", { passphrase: "correct horse", again: "correct horse" }); ok("passphrase set", r.status === 200);
+    ok("list reports encryption", (await c.call("GET", "/api/backup/list")).json.encryption === true);
+    r = await c.call("POST", "/api/backup/create", { logins: false });
+    const en = r.json.name; ok("new backup is encrypted", r.status === 200 && /\.zip\.enc$/.test(en) && r.json.encrypted === true, r.json);
+    const encBuf = (await c.call("GET", "/api/backup/download/" + en)).buf;
+    ok("file starts with the marker and holds no readable data", encBuf.subarray(0, 7).toString() === "FCBENC1" && !encBuf.toString("latin1").includes("Flour") && !encBuf.toString("latin1").includes("foodcost-backup"));
+    r = await c.call("POST", "/api/backup/analyse", { file: en }); ok("the server opens it with the stored passphrase", r.status === 200 && r.json.info.counts.recipes === 1, r.json);
+    r = await c.call("PUT", "/api/backup/upload", undefined, encBuf); ok("an uploaded encrypted file opens with the stored passphrase", r.status === 200 && !!r.json.id, r.json);
+    const up = async (pw, buf) => { const h = { ...H, "Content-Type": "application/octet-stream", "X-Passphrase": encodeURIComponent(pw) }; const ck = (await (await fetch("http://127.0.0.1:3251/api/login", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ username: "admin", password: "adminpass1" }) })).headers.get("set-cookie") || "").split(";")[0]; const x = await fetch("http://127.0.0.1:3251/api/backup/upload", { method: "PUT", headers: { ...h, Cookie: ck }, body: buf }); return { status: x.status, json: await x.json() }; };
+    r = await up("wrong passphrase", encBuf); ok("a wrong passphrase is refused", r.status === 422 && r.json.needsPassphrase === true, r.json);
+    r = await up("correct horse", encBuf); ok("the right passphrase opens it", r.status === 200 && !!r.json.id, r.json);
+    const tampered = Buffer.from(encBuf); tampered[tampered.length - 5] ^= 1; r = await up("correct horse", tampered); ok("a damaged file is refused", r.status === 422, r.json);
+    r = await c.call("POST", "/api/backup/analyse", { file: en }); r = await c.call("POST", "/api/backup/restore", { id: r.json.id, mode: "replace", defaultChoice: "backup", choices: {} });
+    ok("replace restore works with an encrypted backup", r.status === 200, r.json);
+    ok("the passphrase survives a replace restore", (await c.call("GET", "/api/backup/list")).json.encryption === true);
+    const clear = await c.call("POST", "/api/backup/create", { logins: false }); const cb = (await c.call("GET", "/api/backup/download/" + clear.json.name)).buf;
+    ok("the passphrase is never part of a backup", !cb.toString("latin1").includes("backup_crypt"));
+    r = await c.call("DELETE", "/api/backup/encryption"); ok("encryption can be turned off", r.status === 200 && (await c.call("GET", "/api/backup/list")).json.encryption === false);
+    r = await c.call("POST", "/api/backup/create", {}); ok("later backups are plain zips again", /\.zip$/.test(r.json.name));
+    r = await c.call("PUT", "/api/backup/upload", undefined, encBuf); ok("an uploaded encrypted file asks for the passphrase", r.status === 422 && r.json.needsPassphrase === true, r.json);
+    r = await c.call("POST", "/api/backup/analyse", { file: en }); ok("an old encrypted file now needs the passphrase typed", r.status === 422 && r.json.needsPassphrase === true);
+    r = await c.call("POST", "/api/backup/analyse", { file: en, passphrase: "correct horse" }); ok("and opens when typed", r.status === 200);
+
     // retention keeps the newest two nightly files; delete works
     r = await c.call("DELETE", "/api/backup/file/" + name); ok("a backup can be deleted", r.status === 200);
     ok("it is gone from the list", !(await c.call("GET", "/api/backup/list")).json.files.some((f) => f.name === name));
