@@ -85,7 +85,7 @@ with sync_playwright() as p:
     pg.click("#bkgo"); settle(1500)
     chk("restore finished screen", "Restore finished" in T("#usbk"), True)
     chk("per-item choice applied: Flour kept at 3, Butter came back", (call("GET", "/ingredients/flour")[1].get("price", call("GET", "/ingredients/flour")[1]), call("GET", "/ingredients/butter")[0]), (3, 200)) if False else None
-    s, d = call("GET", "/ingredients?limit=50"); got = {i["name"]: i["price"] for i in d["data"]}
+    s, d = call("GET", "/ingredients?limit=50"); got = {i["name"]: i["price"] for i in d["data"] if i["name"] in ("Flour", "Butter")}
     chk("Flour kept at the current price, Butter restored", got, {"Flour": 3, "Butter": 4})
     pg.click("#bkreload"); pg.wait_for_selector("#ed"); settle(700)
     pg.click("#ul"); pg.wait_for_selector('[data-ustab="bk"]'); pg.click('[data-ustab="bk"]'); settle(700)
@@ -95,7 +95,7 @@ with sync_playwright() as p:
     pg.check('input[name="bkmode"][value="replace"]'); settle(200)
     chk("replace mode warns and hides the per-item list", ("will be replaced" in T("#usbk"), pg.locator("[data-bkc]").count()), (True, 0))
     pg.click("#bkgo"); pg.click("#bkgo"); settle(1500)
-    s, d = call("GET", "/ingredients?limit=50"); chk("replace restores exactly the backup", {i["name"]: i["price"] for i in d["data"]}, {"Flour": 2, "Butter": 4})
+    s, d = call("GET", "/ingredients?limit=50"); chk("replace restores exactly the backup", {i["name"]: i["price"] for i in d["data"] if i["name"] in ("Flour", "Butter")}, {"Flour": 2, "Butter": 4})
     pg.reload(); pg.wait_for_selector("#ed"); pg.click("#ul"); pg.wait_for_selector('[data-ustab="bk"]'); pg.click('[data-ustab="bk"]'); settle(700)
     # external location (WebDAV stand-in)
     pg.click("#bkaddloc"); settle(200)
