@@ -51,6 +51,28 @@ async function client() {
     const cur = (await A("GET", "/api/docs")).json.find((x) => x.id === "rc1");
     const both = await Promise.all([A("PUT", "/api/docs/rc1", rec("race A"), { "X-Doc-Version": String(cur.v) }), B("PUT", "/api/docs/rc1", rec("race B"), { "X-Doc-Version": String(cur.v) })]);
     ok("two simultaneous saves of the same version: one wins, one gets 409", both.map((x) => x.status).sort().join() === "204,409", both.map((x) => x.status));
+    // --- the price list saves only what changed
+    const pg0 = (await A("GET", "/api/docs")).json.find((x) => x.id === "_prices");
+    const item = (n, price) => ({ n, price: String(price), pq: "1", pu: "kg", cat: "", vendor: "", sku: "" });
+    r = await A("PATCH", "/api/docs/_prices", { set: { pepper: { was: null, now: item("Pepper", 9) }, oil: { was: null, now: item("Oil", 4) } } });
+    ok("a patch adds two ingredients and returns the whole list with a version", r.status === 200 && r.json.book.pepper && r.json.book.oil && r.json.v > 0 && r.v, r);
+    r = await A("PATCH", "/api/docs/_prices", { set: { pepper: { was: item("Pepper", 9), now: item("Pepper", 10) } } });
+    ok("changing one ingredient with the value it had is accepted", r.status === 200 && r.json.book.pepper.price === "10" && r.json.book.oil.price === "4", r);
+    r = await B("PATCH", "/api/docs/_prices", { set: { oil: { was: item("Oil", 4), now: item("Oil", 5) } } });
+    ok("a different ingredient is not affected by A's change (B saves with an older list)", r.status === 200 && r.json.book.oil.price === "5" && r.json.book.pepper.price === "10", r);
+    r = await B("PATCH", "/api/docs/_prices", { set: { pepper: { was: item("Pepper", 9), now: item("Pepper", 11) } } });
+    ok("the same ingredient with an old value is refused and named", r.status === 409 && r.json.conflict && r.json.keys.join() === "pepper" && r.json.current.book.pepper.price === "10", r);
+    ok("nothing was applied by the refused patch", (await A("GET", "/api/docs")).json.find((x) => x.id === "_prices").data.book.pepper.price === "10");
+    r = await B("PATCH", "/api/docs/_prices", { set: { pepper: { was: item("Pepper", 10), now: item("Pepper", 12) }, oil: { was: item("Oil", 99), now: item("Oil", 6) } } });
+    ok("one stale entry refuses the whole patch (all or nothing)", r.status === 409 && r.json.keys.join() === "oil" && (await A("GET", "/api/docs")).json.find((x) => x.id === "_prices").data.book.pepper.price === "10");
+    r = await A("PATCH", "/api/docs/_prices", { del: { oil: item("Oil", 5) } });
+    ok("a delete with the right value works", r.status === 200 && !r.json.book.oil, r);
+    r = await A("PATCH", "/api/docs/_prices", { set: { pepper: { was: item("Pepper", 10) } } });
+    ok("a patch without a new value is a 400", r.status === 400, r);
+    r = await A("PATCH", "/api/docs/_prices", { gset: { g9: { was: null, now: { n: "Spice", def: "pepper" } } }, set: { pepper: { was: item("Pepper", 10), now: { ...item("Pepper", 10), gp: "g9" } } } });
+    ok("a group and its member are saved together", r.status === 200 && r.json.groups.g9 && r.json.book.pepper.gp === "g9", r);
+    r = await A("PATCH", "/api/docs/_prices", { del: { pepper: { ...item("Pepper", 10), gp: "g9" } } });
+    ok("deleting the last member removes the empty group (same rule as everywhere)", r.status === 200 && !r.json.groups.g9, r);
     ok("versions go up even for saves in the same millisecond", v3 > v2);
   } finally { app.kill(); }
   console.log(fails ? `${fails} FAILED` : "ALL PASSED"); process.exit(fails ? 1 : 0);

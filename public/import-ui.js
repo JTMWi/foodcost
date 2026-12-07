@@ -44,7 +44,7 @@ async function imReload() {
   /* the server created recipes and ingredients: bring the page's copies up to date (the page writes the whole price list back on save) */
   const rows = await api("GET", "/api/docs"), saved = [];
   rows.forEach(r => {
-    if (r.id === "_prices") { const x = r.data || {}; book = x.book || {}; groups = x.groups || {} }
+    if (r.id === "_prices") { const x = r.data || {}; book = x.book || {}; groups = x.groups || {}; snapPrices() }
     else if (r.id === "_vendors") vendors = (r.data || {}).list || {};
     else if (!String(r.id).startsWith("_") && r.data && Array.isArray(r.data.items)) saved.push(r.data);
   });

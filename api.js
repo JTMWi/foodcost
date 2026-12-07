@@ -703,5 +703,28 @@ module.exports = function createApi(env) {
     if (pathMatched) throw fail(405, "That method isn't supported on this path.");
     throw fail(404, "No such endpoint. See /api-docs.");
   }
-  return { handle };
+  /* Saving only what changed in the price list (the page's own save). patch = { set:{key:{was,now}}, del:{key:was}, gset:{id:{was,now}}, gdel:{id:was} }.
+     Each entry carries the value the page loaded; when the stored value is different, someone else changed that ingredient or group
+     and nothing is applied. Two people changing different ingredients therefore never clash. */
+  const stable = (v) => JSON.stringify(v, (k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((q) => [q, x[q]])) : x));
+  function applyPricePatch(d, patch) {
+    const book = { ...(d.book || {}) }, groups = { ...(d.groups || {}) }, bad = [], cur = { book: {}, groups: {} };
+    const sets = (patch.set && typeof patch.set === "object") ? patch.set : {}, dels = (patch.del && typeof patch.del === "object") ? patch.del : {};
+    const gsets = (patch.gset && typeof patch.gset === "object") ? patch.gset : {}, gdels = (patch.gdel && typeof patch.gdel === "object") ? patch.gdel : {};
+    const same = (stored, was) => stable(stored === undefined ? null : stored) === stable(was === undefined ? null : was);
+    for (const [k, e] of Object.entries(sets)) if (!e || typeof e !== "object" || !e.now || typeof e.now !== "object") throw fail(400, "Each change needs the new value.");
+    for (const [k, e] of Object.entries(sets)) if (!same(book[k], e.was)) { bad.push(k); cur.book[k] = book[k] || null; }
+    for (const [k, w] of Object.entries(dels)) if (!same(book[k], w)) { bad.push(k); cur.book[k] = book[k] || null; }
+    for (const [id, e] of Object.entries(gsets)) if (!e || typeof e !== "object" || !e.now || !same(groups[id], e.was)) { bad.push("group " + (((groups[id] || (e && e.was) || (e && e.now)) || {}).n || id)); cur.groups[id] = groups[id] || null; }
+    for (const [id, w] of Object.entries(gdels)) if (!same(groups[id], w)) { bad.push("group " + ((groups[id] || w || {}).n || id)); cur.groups[id] = groups[id] || null; }
+    if (bad.length) return { conflicts: [...new Set(bad)], current: cur };
+    for (const [k, e] of Object.entries(sets)) book[k] = e.now;
+    for (const k of Object.keys(dels)) delete book[k];
+    for (const [id, e] of Object.entries(gsets)) groups[id] = e.now;
+    for (const id of Object.keys(gdels)) delete groups[id];
+    const P = { book, groups, gidx: {} };
+    fixGroups(P);
+    return { doc: { book: P.book, groups: P.groups, updated: Date.now() } };
+  }
+  return { handle, applyPricePatch };
 };

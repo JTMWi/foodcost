@@ -323,7 +323,7 @@ td.lbl{display:none}
     const r=await fetch(url,{method,headers:hd,credentials:"same-origin",body:body===undefined?undefined:JSON.stringify(body)});
     if(r.status===401){location.href="/login";throw new Error("Signed out")}
     let d=null;try{d=r.status===204?null:await r.json()}catch(e){}
-    if(!r.ok){const e=new Error((d&&d.error)||"HTTP "+r.status);e.status=r.status;if(d&&d.conflict){e.conflict={id,version:d.version,by:d.by,at:d.at};if(window.onDocConflict)window.onDocConflict(e.conflict)}throw e}
+    if(!r.ok){const e=new Error((d&&d.error)||"HTTP "+r.status);e.status=r.status;e.data=d;if(d&&d.conflict){e.conflict={id,version:d.version,by:d.by,at:d.at};if(window.onDocConflict)window.onDocConflict(e.conflict)}throw e}
     if(id){const v=r.headers.get("X-Doc-Version");if(v)DV[id]=Number(v)}
     if(method==="GET"&&url==="/api/docs"&&Array.isArray(d))d.forEach(x=>{if(x.v!==undefined)DV[x.id]=x.v});
     return d;
@@ -424,14 +424,42 @@ function queueSave(){
     }catch(e){status("Couldn’t save")}
   },500);
 }
+/* The price list is saved as a patch of what changed since the server last had it (PB0), so two people editing different
+   ingredients never clash; the server refuses only the entries someone else changed in the meantime. */
+let PB0={book:{},groups:{}};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const same=(x,y)=>JSON.stringify(canon(x===undefined?null:x))===JSON.stringify(canon(y===undefined?null:y));
+function canon(v){if(Array.isArray(v))return v.map(canon);if(v&&typeof v==="object")return Object.fromEntries(Object.keys(v).sort().map(k=>[k,canon(v[k])]));return v}
+function snapPrices(){PB0={book:clone(book),groups:clone(groups)}}
+function priceDiff(){
+  const p={set:{},del:{},gset:{},gdel:{}};let n=0;
+  for(const k of Object.keys(book)){if(!same(book[k],PB0.book[k])){p.set[k]={was:PB0.book[k]||null,now:clone(book[k])};n++}}
+  for(const k of Object.keys(PB0.book)){if(!(k in book)){p.del[k]=PB0.book[k];n++}}
+  for(const id of Object.keys(groups)){if(!same(groups[id],PB0.groups[id])){p.gset[id]={was:PB0.groups[id]||null,now:clone(groups[id])};n++}}
+  for(const id of Object.keys(PB0.groups)){if(!(id in groups)){p.gdel[id]=PB0.groups[id];n++}}
+  return n?p:null;
+}
 function saveBook(){
   fixGroups();renderDl();clearTimeout(bt);status("Saving…");
   bt=setTimeout(async()=>{
     try{
-      if(coll)await coll.doc("_prices").set({book:JSON.parse(JSON.stringify(book)),groups:JSON.parse(JSON.stringify(groups)),updated:Date.now()});
-      else{localStorage.setItem("rc:prices",JSON.stringify(book));localStorage.setItem("rc:groups",JSON.stringify(groups))}
+      if(coll){
+        const p=priceDiff();
+        if(p){
+          const sent=clone({book,groups}),r=await api("PATCH","/api/docs/_prices",p);
+          /* adopt what the server has: other people's changes to ingredients we did not touch since sending */
+          const keep=(local,server,sentv)=>{for(const k of new Set([...Object.keys(local),...Object.keys(server)])){if(same(local[k],sentv[k])){if(server[k]===undefined)delete local[k];else local[k]=server[k]}}};
+          keep(book,r.book,sent.book);keep(groups,r.groups,sent.groups);
+          PB0={book:clone(r.book),groups:clone(r.groups)};
+          if(r.v!==undefined)DV._prices=r.v;
+          renderDl();
+        }
+      }else{localStorage.setItem("rc:prices",JSON.stringify(book));localStorage.setItem("rc:groups",JSON.stringify(groups))}
       status(coll?"Saved to the server":"Saved on this device");
-    }catch(e){status("Couldn’t save prices")}
+    }catch(e){
+      if(e.status===409&&e.data&&e.data.conflict&&window.onPriceConflict){window.onPriceConflict(e.data);status("Conflict: not saved")}
+      else status("Couldn’t save prices");
+    }
   },500);
 }
 async function remove(r){
@@ -1536,7 +1564,7 @@ recipes=[];renderList();renderEd();
   }catch(e){coll=null}
   if(!coll){try{saved=JSON.parse(localStorage.getItem("rc:recipes")||"[]")}catch(e){saved=[]}}
   if(!coll){try{book=JSON.parse(localStorage.getItem("rc:prices")||"{}")}catch(e){book={}}try{groups=JSON.parse(localStorage.getItem("rc:groups")||"{}")}catch(e){groups={}}try{vendors=JSON.parse(localStorage.getItem("rc:vendors")||"{}")}catch(e){vendors={}}try{menu=JSON.parse(localStorage.getItem("rc:menu")||"{}")}catch(e){menu={}}try{tgt=localStorage.getItem("rc:mtgt")||tgt;vatDef=localStorage.getItem("rc:mvat")||vatDef}catch(e){}}
-  fixGroups();renderDl();
+  snapPrices();fixGroups();renderDl();
   saved=saved.filter(r=>r&&r.id&&Array.isArray(r.items)).sort((a,b)=>(b.updated||0)-(a.updated||0));
   status(coll?"Saved to the server":"Saved on this device");
   recipes=cur&&!cur.updated?[cur,...saved]:[...recipes,...saved];renderList();

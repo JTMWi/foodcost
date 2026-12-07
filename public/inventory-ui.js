@@ -490,7 +490,7 @@ document.addEventListener("click", async e => {
       if (r.createdIngredient) {
         /* keep the page's own copy of the price list in step, or its next save would drop the new ingredient */
         const g = await api("GET", "/api/v1/ingredients/" + encodeURIComponent(key(r.createdIngredient)));
-        book[g.id] = { n: g.name, price: String(g.price), pq: String(g.packSize), pu: g.unit, cat: g.category || "", vendor: g.vendor || "", sku: g.sku || "" };
+        book[g.id] = { n: g.name, price: String(g.price), pq: String(g.packSize), pu: g.unit, cat: g.category || "", vendor: g.vendor || "", sku: g.sku || "" }; PB0.book[g.id] = clone(book[g.id]); /* the server created it: not a change of ours */
         if (g.vendor && !vendors[key(g.vendor)]) vendors[key(g.vendor)] = { n: g.vendor };
         if (typeof renderDl === "function") renderDl();
       }

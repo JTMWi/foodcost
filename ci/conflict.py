@@ -43,4 +43,18 @@ with sync_playwright() as p:
     chk("A is refused in turn", a.locator("#cfb").count(), 1)
     a.click("#cfr"); a.wait_for_selector("#ed"); a.wait_for_timeout(900); a.click("#pl"); a.wait_for_timeout(500)
     chk("reloading shows the stored price", c1.request.fetch(B + "/api/v1/ingredients/cf%20salt", headers=H).json()["price"], 3)
+    # different ingredients: both sessions save, nobody is refused
+    for n in ("Cf pepper", "Cf oil"):
+        c1.request.fetch(B + "/api/v1/ingredients", method="POST", headers=H, data=json.dumps({"name": n, "price": 1, "packSize": 1, "unit": "kg"}))
+    for pg in (a, b): pg.reload(); pg.wait_for_selector("#ed"); pg.wait_for_timeout(900); pg.click("#pl"); pg.wait_for_timeout(500)
+    rw = lambda pg, n: pg.locator('tr:has(input[value="%s"]) input[data-pf="price"]' % n)
+    rw(a, "Cf pepper").fill("7"); rw(a, "Cf pepper").press("Tab"); a.wait_for_timeout(1500)
+    rw(b, "Cf oil").fill("8"); rw(b, "Cf oil").press("Tab"); b.wait_for_timeout(1500)
+    chk("two people saving different ingredients: no banner for either", [a.locator("#cfb").count(), b.locator("#cfb").count()], [0, 0])
+    chk("both prices are stored", [c1.request.fetch(B + "/api/v1/ingredients/cf%20pepper", headers=H).json()["price"], c1.request.fetch(B + "/api/v1/ingredients/cf%20oil", headers=H).json()["price"]], [7, 8])
+    chk("session B said Saved", b.inner_text("#st").strip().startswith("Saved"), True)
+    # A's next save brings B's price into A's page
+    rw(a, "Cf pepper").fill("7.5"); rw(a, "Cf pepper").press("Tab"); a.wait_for_timeout(1500)
+    chk("after A's next save A's data holds B's oil price", a.evaluate("book['cf oil'].price"), "8")
+    chk("and nothing was lost", [c1.request.fetch(B + "/api/v1/ingredients/cf%20oil", headers=H).json()["price"], c1.request.fetch(B + "/api/v1/ingredients/cf%20pepper", headers=H).json()["price"]], [8, 7.5])
 print("FAILURES:", bad); sys.exit(1 if bad else 0)

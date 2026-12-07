@@ -419,6 +419,21 @@ async function main() {
       }
       return send(res, 200, out);
     }
+    if (p === "/api/docs/_prices" && M === "PATCH") {
+      if (!CAN.write.prices.includes(me.role)) throw fail(403, "Your role can't change this.");
+      const patch = await readJson(req);
+      const out = await withDocLock("_prices", async () => {
+        const row = await a.get("SELECT data FROM docs WHERE id = ?", ["_prices"]);
+        const r = api.applyPricePatch(row ? JSON.parse(row.data) : { book: {}, groups: {} }, patch);
+        if (r.conflicts) {
+          const last = await a.get("SELECT usr, at FROM changes WHERE doc = ? ORDER BY ord DESC LIMIT 1", ["_prices"]).catch(() => null);
+          throw fail(409, "Someone else changed " + r.conflicts.slice(0, 3).join(", ") + (r.conflicts.length > 3 ? " and more" : "") + " since you opened the price list.", { conflict: true, keys: r.conflicts, current: r.current, by: last ? last.usr : null, at: last ? Number(last.at) : null });
+        }
+        const v = await hist.saveDoc("_prices", r.doc);
+        return { v, doc: r.doc };
+      });
+      return send(res, 200, { v: out.v, book: out.doc.book, groups: out.doc.groups }, { "X-Doc-Version": String(out.v) });
+    }
     let m = /^\/api\/docs\/([^/]+)$/.exec(p);
     if (m) {
       const id = decodeURIComponent(m[1]);
