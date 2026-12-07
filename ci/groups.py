@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.select_option("#fgp", value="")
 
     # ---- recipe: a line naming the group uses the default
-    pg.click("#pl"); pg.wait_for_selector("#rn")
+    pg.click("#rl"); pg.wait_for_selector("#rn")
     fill("#rn", "Sauce"); fill("#bs", "4")
     r = '#tb tr:nth-child(1) '
     fill(r + "[data-k=n]", "Tomato"); fill(r + "[data-k=q]", "1"); pg.select_option(r + "[data-k=u]", "kg")
@@ -95,7 +95,7 @@ with sync_playwright() as p:
     pg.click("#pl"); pg.wait_for_selector("[data-gd]")
     pg.click("#gm summary") if not pg.evaluate("document.querySelector('#gm').open") else None
     pg.select_option("[data-gd]", "tomato roma"); pg.wait_for_timeout(200)
-    pg.click("#pl"); pg.wait_for_selector("#rn")
+    pg.click("#rl"); pg.wait_for_selector("#rn")
     chk("recipe re-prices with the new default", T("#co0"), "€2.00")
 
     # ---- menu tab

@@ -34,7 +34,7 @@ async function ivInit() {
   try { const s = await api("GET", "/api/v1/inventory/summary"); ivBadge(s) } catch (e) { }
 }
 if (window.ME) window.ME.then(() => ivInit()); else ivInit();
-document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.id === "il") { if (pv === "iv") backToRecipe(); else showView("iv") } });
+document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.id === "il") { if (pv !== "iv") showView("iv") } });
 
 /* ---------- filtering ---------- */
 function ivView(it) {

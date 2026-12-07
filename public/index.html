@@ -97,7 +97,13 @@ tr.islow{background:color-mix(in srgb,var(--bad) 8%,transparent)}tr.issel{outlin
 #iprint{display:none}
 @media print{body.pr-on .wrap{display:none!important}body.pr-on #iprint{display:block;color:#000;background:#fff}body.pr-on{background:#fff}}
 @media(max-width:640px){.itab td.wide{grid-column:1/-1}.qstp input{width:96px}}
-.nbtn{min-width:40px}.nbtn.has{border-color:var(--ok)}
+.nbtn{min-width:40px}.nbtn.has{border-color:var(--ok);color:var(--ok);font-weight:700}
+.nbtn.lnk{border:0;background:none;color:var(--acc);text-decoration:underline;padding:4px 2px;white-space:nowrap}
+.pbadd{background:var(--acc2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 18px}
+.pbadd h3,.pblist h3{margin:0 0 4px;font-size:14px}
+.pblist{border-top:2px solid var(--line);padding-top:14px}
+.selbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--acc2);border:1px solid var(--acc);border-radius:8px;padding:6px 10px;margin:6px 0;font:13px system-ui,sans-serif}
+th.sel,td.sel{width:34px;text-align:center}td.sel input,th.sel input{width:auto}
 .nup{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--bg)}.nup h3{font-size:15px;margin:0 0 6px}
 .nugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .nres{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font:14px system-ui,sans-serif}.nres .m{flex:1 1 220px;min-width:0}.nres small{display:block;color:var(--mute);font-size:12px}
@@ -501,7 +507,7 @@ function renderListKeep(){renderList()}
 let me=null,usr=[];
 const RLABEL={admin:"Admin",manager:"Manager",cook:"Cook",viewer:"Viewer"};
 const RDESC={admin:"Everything, plus managing users.",manager:"View and edit recipes, prices, vendors and menu items.",cook:"View and edit recipes, but not delete them. Prices, costs, vendors and the menu are hidden.",viewer:"Read-only access to everything, including costs."};
-const VIEW_KEEP=new Set(["tg","fq","fv","fc","fs","fg","fgp","fnp"]);
+const VIEW_KEEP=new Set(["tg","fq","fv","fc","fs","fg","fgp","fnp","fnn"]);
 const VIEW_HIDE=["#pn","#pp","#pq2","#pu2","#pc2","#pv2","#ps2","#pg2","#vn","#vc","#vb"];
 function sweepRO(){
   document.querySelectorAll("#ed input,#ed select,#ed textarea,#pb input,#pb select,#vd input,#vd textarea,#mn input,#mn select").forEach(el=>{if(!VIEW_KEEP.has(el.id)&&!el.disabled)el.disabled=true});
@@ -604,8 +610,8 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");
-  if(b&&b.id==="rl"){if(pv)backToRecipe();else window.scrollTo({top:0,behavior:"smooth"})}
-  if(b&&b.id==="ul"){if(pv==="us")backToRecipe();else showView("us")}
+  if(b&&b.id==="rl"){if(pv)backToRecipe()}
+  if(b&&b.id==="ul"){if(pv!=="us")showView("us")}
   if(b&&b.id==="sin")location.href="/login";
 });
 document.addEventListener("click",async e=>{
@@ -762,7 +768,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const m=menu[mcur],blank=()=>({t:"i",n:"",rid:"",q:"",u:"g"});
-  if(b.id==="ml"){if(pv==="mn")backToRecipe();else showView("mn")}
+  if(b.id==="ml"){if(pv!=="mn")showView("mn")}
   else if(b.id==="mnew"){const x={id:uid(),name:"",price:"",items:[blank()],updated:Date.now()};menu[x.id]=x;mcur=x.id;saveMenu();renderMN()}
   else if(b.dataset.mid){mcur=b.dataset.mid;renderMN()}
   else if(!m)return;
@@ -773,7 +779,9 @@ document.addEventListener("click",e=>{
     delete menu[mcur];pArm=null;mcur=null;saveMenu();renderMN();
   }
 });
-const flt={q:"",v:"",c:"",s:"n",g:false,gp:"",np:false};
+const flt={q:"",v:"",c:"",s:"n",g:false,gp:"",np:false,nn:false};
+const PSEL=new Set();
+const nuHas=b=>!!(window.NU&&NU.has(b.nu));
 const noPrice=b=>!(num(b.price)>0&&num(b.pq)>0);
 let gmOpen=false;
 function pbList(){
@@ -784,6 +792,7 @@ function pbList(){
     if(flt.v==="-"){if(hv)return false}else if(flt.v&&hv!==flt.v)return false;
     if(c&&String(b.cat||"").trim().toLowerCase()!==c)return false;
     if(flt.np&&!noPrice(b))return false;
+    if(flt.nn&&nuHas(b))return false;
     if(flt.gp==="-"){if(b.gp&&groups[b.gp])return false}else if(flt.gp&&b.gp!==flt.gp)return false;
     return true;
   });
@@ -794,14 +803,14 @@ function pbList(){
 function grp(es,i){
   if(!flt.g)return"";const b=es[i][1];
   if(i&&key(es[i-1][1].vendor)===key(b.vendor))return"";
-  return `<tr><td colspan="7" class="badge gr" style="padding-top:12px"><b>${esc(b.vendor||"No vendor")}</b></td></tr>`;
+  return `<tr><td colspan="9" class="badge gr" style="padding-top:12px"><b>${esc(b.vendor||"No vendor")}</b></td></tr>`;
 }
 function filterBar(){
   const vo=Object.entries(vendors).sort((a,b)=>a[1].n.localeCompare(b[1].n)).map(([k,v])=>`<option value="${esc(k)}"${flt.v===k?" selected":""}>${esc(v.n)}</option>`).join("");
   const m=new Map();Object.values(book).forEach(b=>{const t=String(b.cat||"").trim();if(t&&!m.has(t.toLowerCase()))m.set(t.toLowerCase(),t)});
   const co=[...m.values()].sort((a,b)=>a.localeCompare(b)).map(c=>`<option${flt.c===c?" selected":""}>${esc(c)}</option>`).join("");
   const so=[["n","Name"],["v","Vendor"],["c","Category"]].map(([v,t])=>`<option value="${v}"${flt.s===v?" selected":""}>${t}</option>`).join("");
-  return `<div class="row"><label>Search<input id="fq" value="${esc(flt.q)}" placeholder="Name or SKU"></label><label>Vendor<select id="fv"><option value="">All</option><option value="-"${flt.v==="-"?" selected":""}>No vendor</option>${vo}</select></label><label>Category<select id="fc"><option value="">All</option>${co}</select></label>${Object.keys(groups).length?`<label>Group<select id="fgp"><option value="">All</option><option value="-"${flt.gp==="-"?" selected":""}>No group</option>${Object.entries(groups).sort((a,b)=>a[1].n.localeCompare(b[1].n)).map(([id,g])=>`<option value="${esc(id)}"${flt.gp===id?" selected":""}>${esc(g.n)}</option>`).join("")}</select></label>`:""}<label>Sort by<select id="fs"${flt.g?" disabled":""}>${so}</select></label><label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px"><input type="checkbox" id="fnp"${flt.np?" checked":""}> No price</label><label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px"><input type="checkbox" id="fg"${flt.g?" checked":""}> Group by vendor</label><div class="badge" style="padding-bottom:8px">${pbList().length} of ${Object.keys(book).length}</div></div>`;
+  return `<div class="row"><label>Search<input id="fq" value="${esc(flt.q)}" placeholder="Name or SKU"></label><label>Vendor<select id="fv"><option value="">All</option><option value="-"${flt.v==="-"?" selected":""}>No vendor</option>${vo}</select></label><label>Category<select id="fc"><option value="">All</option>${co}</select></label>${Object.keys(groups).length?`<label>Group<select id="fgp"><option value="">All</option><option value="-"${flt.gp==="-"?" selected":""}>No group</option>${Object.entries(groups).sort((a,b)=>a[1].n.localeCompare(b[1].n)).map(([id,g])=>`<option value="${esc(id)}"${flt.gp===id?" selected":""}>${esc(g.n)}</option>`).join("")}</select></label>`:""}<label>Sort by<select id="fs"${flt.g?" disabled":""}>${so}</select></label><label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px"><input type="checkbox" id="fnp"${flt.np?" checked":""}> No price</label><label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px"><input type="checkbox" id="fnn"${flt.nn?" checked":""}> No nutrition</label><label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px"><input type="checkbox" id="fg"${flt.g?" checked":""}> Group by vendor</label><div class="badge" style="padding-bottom:8px">${pbList().length} of ${Object.keys(book).length}</div></div>`;
 }
 document.addEventListener("input",e=>{
   if(e.target.id==="rq"){renderList();return}
@@ -811,7 +820,7 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
   const t=e.target;
-  if(t.id==="fv")flt.v=t.value;else if(t.id==="fc")flt.c=t.value;else if(t.id==="fs")flt.s=t.value;else if(t.id==="fgp")flt.gp=t.value;else if(t.id==="fg")flt.g=t.checked;else if(t.id==="fnp")flt.np=t.checked;else return;
+  if(t.id==="fv")flt.v=t.value;else if(t.id==="fc")flt.c=t.value;else if(t.id==="fs")flt.s=t.value;else if(t.id==="fgp")flt.gp=t.value;else if(t.id==="fg")flt.g=t.checked;else if(t.id==="fnp")flt.np=t.checked;else if(t.id==="fnn")flt.nn=t.checked;else return;
   renderPB();
 });
 function addVendor(n){n=String(n||"").trim();const k=key(n);if(!k||vendors[k])return false;vendors[k]={n};return true}
@@ -845,7 +854,7 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
-  if(b.id==="vl"){if(pv==="vd")backToRecipe();else showView("vd")}
+  if(b.id==="vl"){if(pv!=="vd")showView("vd")}
   else if(b.id==="va"){
     const n=$("#vn").value.trim();if(!n)return;
     if(!addVendor(n)){vmsg("That vendor already exists.");return}
@@ -965,19 +974,53 @@ function gmHtml(){
   }).join("");
   return `<details id="gm"${gmOpen?" open":""}><summary>Groups (${ids.length})</summary>${rows}<div class="note" style="margin:6px 0 0">A recipe line that names the group is costed with the “Costed with” ingredient. A line that names a single ingredient keeps that ingredient.</div></details>`;
 }
+/* Actions on the selected ingredients. Add an entry here to add an action to the bar:
+   {id, label, danger?, confirm?(n) -> text for a second click, run(keys) -> void} */
+const PACTIONS=[
+  {id:"del",label:"Delete",danger:true,confirm:n=>"Sure? Delete "+n,run(keys){keys.forEach(k=>{delete book[k]});saveBook()}}
+];
+let pbArm=null;
+function selBar(){
+  const n=PSEL.size;
+  return `<b>${n} selected</b>`+PACTIONS.map(a=>`<button data-pact="${a.id}"${a.danger?' class="del"':""}>${pbArm===a.id?esc(a.confirm(n)):esc(a.label)}</button>`).join("")+`<button data-pact="_clear">Clear selection</button>`;
+}
+function pbSelUpdate(){
+  pbArm=null;
+  const bar=$("#selbar");if(bar){bar.hidden=!PSEL.size;bar.innerHTML=selBar()}
+  const es=pbList(),sa=$("#psall");if(sa){sa.checked=!!es.length&&PSEL.size===es.length;sa.indeterminate=!!PSEL.size&&!sa.checked}
+}
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.id==="psall"){const es=pbList();PSEL.clear();if(t.checked)es.forEach(x=>PSEL.add(x[0]));document.querySelectorAll("#pb [data-psel]").forEach(c=>{c.checked=PSEL.has(c.dataset.psel)});pbSelUpdate();return}
+  if(t.dataset&&t.dataset.psel!=null){t.checked?PSEL.add(t.dataset.psel):PSEL.delete(t.dataset.psel);pbSelUpdate()}
+});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button[data-pact]");if(!b)return;
+  const id=b.dataset.pact;
+  if(id==="_clear"){PSEL.clear();renderPB();return}
+  const a=PACTIONS.find(x=>x.id===id);if(!a||!PSEL.size)return;
+  if(a.confirm&&pbArm!==id){pbArm=id;$("#selbar").innerHTML=selBar();return}
+  const keys=[...PSEL];PSEL.clear();pbArm=null;a.run(keys);renderPB();
+});
 function renderPB(){
   const es=pbList();
-  const rows=es.map(([k,b],i)=>grp(es,i)+`<tr${noPrice(b)?` class="nop"`:""}><td><input data-pk="${esc(k)}" data-pf="n" value="${esc(b.n)}"></td><td><div class="pr"><input data-pk="${esc(k)}" data-pf="price" inputmode="decimal" value="${esc(b.price)}"> per <input data-pk="${esc(k)}" data-pf="pq" inputmode="decimal" value="${esc(b.pq)}" style="width:58px"><select data-pk="${esc(k)}" data-pf="pu">${opts(b.pu||"kg")}</select></div></td><td><input data-pk="${esc(k)}" data-pf="cat" value="${esc(b.cat)}"></td><td><input data-pk="${esc(k)}" data-pf="vendor" list="vk" value="${esc(b.vendor)}"></td><td><input data-pk="${esc(k)}" data-pf="sku" value="${esc(b.sku)}"></td><td><div class="gc"><input data-pk="${esc(k)}" data-pf="gp" list="gk" placeholder="No group" value="${esc(b.gp&&groups[b.gp]?groups[b.gp].n:"")}">${b.gp&&groups[b.gp]?`<button class="star${groups[b.gp].def===k?" on":""}" data-pdef="${esc(k)}" title="${groups[b.gp].def===k?"This item is used to cost the group":"Use this item to cost the group"}" aria-pressed="${groups[b.gp].def===k}">★</button>`:""}</div></td><td><button data-nk="${esc(k)}" class="nbtn${b.nu?" has":""}" title="${b.nu?"Nutrition values are set. Edit them":"Add nutrition values"}" aria-label="Nutrition of ${esc(b.n)}">${b.nu?"✓ ":""}🥗</button></td><td><button class="del" data-pdel="${esc(k)}" title="Delete">×</button></td></tr>`).join("");
+  for(const k of [...PSEL])if(!es.some(e=>e[0]===k))PSEL.delete(k);
+  const rows=es.map(([k,b],i)=>grp(es,i)+`<tr${noPrice(b)?` class="nop"`:""}><td class="sel"><input type="checkbox" data-psel="${esc(k)}" aria-label="Select ${esc(b.n)}"${PSEL.has(k)?" checked":""}></td><td><input data-pk="${esc(k)}" data-pf="n" value="${esc(b.n)}"></td><td><div class="pr"><input data-pk="${esc(k)}" data-pf="price" inputmode="decimal" value="${esc(b.price)}"> per <input data-pk="${esc(k)}" data-pf="pq" inputmode="decimal" value="${esc(b.pq)}" style="width:58px"><select data-pk="${esc(k)}" data-pf="pu">${opts(b.pu||"kg")}</select></div></td><td><input data-pk="${esc(k)}" data-pf="cat" value="${esc(b.cat)}"></td><td><input data-pk="${esc(k)}" data-pf="vendor" list="vk" value="${esc(b.vendor)}"></td><td><input data-pk="${esc(k)}" data-pf="sku" value="${esc(b.sku)}"></td><td><div class="gc"><input data-pk="${esc(k)}" data-pf="gp" list="gk" placeholder="No group" value="${esc(b.gp&&groups[b.gp]?groups[b.gp].n:"")}">${b.gp&&groups[b.gp]?`<button class="star${groups[b.gp].def===k?" on":""}" data-pdef="${esc(k)}" title="${groups[b.gp].def===k?"This item is used to cost the group":"Use this item to cost the group"}" aria-pressed="${groups[b.gp].def===k}">★</button>`:""}</div></td><td>${nuHas(b)?`<button data-nk="${esc(k)}" class="nbtn has" title="Nutrition values are set. Edit them" aria-label="Nutrition of ${esc(b.n)}: set, edit">✓</button>`:`<button data-nk="${esc(k)}" class="nbtn lnk" title="Add nutrition values for ${esc(b.n)}">Add nutrition</button>`}</td><td><button class="del" data-pdel="${esc(k)}" title="Delete">×</button></td></tr>`).join("");
+  const nsel=PSEL.size,allOn=es.length&&nsel===es.length;
   $("#pb").innerHTML=`<h2 style="font-size:16px;margin-bottom:4px">Price list</h2>
 <div class="note" style="margin:0 0 10px">Prices are shared by every recipe. Changes show up when you open a recipe.</div>
+<section class="pbadd"><h3>Add or import ingredients</h3>
 <div class="row"><label>Ingredient<input id="pn"></label><label>Price<input id="pp" class="sm" inputmode="decimal"></label><label>Pack size<input id="pq2" class="sm" inputmode="decimal"></label><label>Unit<select id="pu2">${opts("kg")}</select></label><label>Category<input id="pc2"></label><label>Vendor<input id="pv2" list="vk"></label><label>SKU<input id="ps2" class="sm"></label><label>Group<input id="pg2" list="gk" placeholder="Optional"></label><button id="pa" class="pri">Add</button></div>
 <div class="row" style="margin-top:0"><button id="pi">Import from Excel or CSV…</button><input type="file" id="pf" accept=".xlsx,.xls,.csv" hidden></div>
-<div id="im"></div>
+<div id="im"></div></section>
 <div id="np"></div>
+<section class="pblist"><h3>Your ingredients</h3>
 ${filterBar()}
 ${gmHtml()}
 <div class="warn" id="pe"></div>
-${es.length?`<div class="scroll"><table style="min-width:1040px"><thead><tr><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th>Group</th><th>Nutrition</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}`;
+<div class="selbar" id="selbar"${nsel?"":" hidden"}>${selBar()}</div>
+${es.length?`<div class="scroll"><table style="min-width:1100px"><thead><tr><th class="sel"><input type="checkbox" id="psall" aria-label="Select all shown"${allOn?" checked":""}></th><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th>Group</th><th>Nutrition</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}</section>`;
+  const sa=$("#psall");if(sa)sa.indeterminate=!!nsel&&!allOn;
   if(window.renderNP)renderNP();
 }
 document.addEventListener("input",e=>{
@@ -998,7 +1041,7 @@ document.addEventListener("change",e=>{
   if(!nk||(nk!==k&&(book[nk]||gidx[nk]))){t.value=book[k].n;return}
   const b=book[k];b.n=n;
   if(nk!==k&&window.invRename)invRename(k,nk);
-  if(nk!==k){if(b.gp&&groups[b.gp]&&groups[b.gp].def===k)groups[b.gp].def=nk;delete book[k];book[nk]=b;t.closest("tr").querySelectorAll("[data-pk]").forEach(el=>{el.dataset.pk=nk});t.closest("tr").querySelector("[data-pdel]").dataset.pdel=nk}
+  if(nk!==k){if(b.gp&&groups[b.gp]&&groups[b.gp].def===k)groups[b.gp].def=nk;delete book[k];book[nk]=b;if(PSEL.delete(k))PSEL.add(nk);t.closest("tr").querySelectorAll("[data-pk]").forEach(el=>{el.dataset.pk=nk});t.closest("tr").querySelector("[data-pdel]").dataset.pdel=nk}
   saveBook();
 });
 async function useGroup(id,btn){
@@ -1026,7 +1069,6 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.id==="pl"){
     if(pv!=="pb")showView("pb");
-    else{if(cur){applyBook(cur);renderEd()}showView(false)}
     return;
   }
   if(b.id==="pa"){
@@ -1049,7 +1091,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.pdel!=null){
     const k=b.dataset.pdel;
     if(pArm!==k){pArm=k;b.textContent="Sure?";return}
-    delete book[k];pArm=null;saveBook();renderPB();
+    delete book[k];PSEL.delete(k);pArm=null;saveBook();renderPB();
   }
 });
 document.addEventListener("change",e=>{
@@ -1279,7 +1321,7 @@ async function dApply(k){
 }
 document.addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;
-  if(b.id==="dl"){if(pv==="dt")backToRecipe();else showView("dt");return}
+  if(b.id==="dl"){if(pv!=="dt")showView("dt");return}
   if(b.dataset.dx){
     const k=b.dataset.ds;
     try{const r=await dFile(k,b.dataset.dx,b.dataset.fmt);dmsg(k,b.dataset.dx==="tpl"?`Downloaded ${esc(r.name)}.`:`Exported ${r.count} row${r.count===1?"":"s"} to ${esc(r.name)}.`)}
