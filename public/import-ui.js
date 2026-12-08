@@ -111,6 +111,7 @@ function imLineHtml(d, i, l, j) {
   const [cls, txt] = imStatus(l.n), flags = [];
   if (l.noQty || !num(l.q)) flags.push("no quantity: counted without cost");
   if (l.approx) flags.push("quantity is approximate");
+  if (l.match === "learned" && l.n === l.n0) flags.push("matched from an earlier import");
   const cands = l.match !== "exact" && l.candidates && l.candidates.length ? `<div class="imc">Close matches: ${l.candidates.map(c => `<button data-imx="cand" data-i="${i}" data-j="${j}" data-v="${esc(c.name)}">${esc(c.name)}</button>`).join("")}</div>` : "";
   return `<div class="imln" data-i="${i}" data-j="${j}"><div class="src" title="${esc(l.text)}">${esc(l.text)}</div>
 <input data-imd="q" data-i="${i}" data-j="${j}" inputmode="decimal" value="${esc(l.q)}" aria-label="Quantity" placeholder="qty">
@@ -139,7 +140,7 @@ function imReviewHtml() {
 ${IM.errors.length ? `<div class="warn">${IM.errors.map(e => `${esc(e.ref)}: ${esc(e.error)}`).join("<br>")}</div>` : ""}
 ${IM.drafts.map(imDraftHtml).join("")}
 <div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="imauto" ${IM.auto ? "checked" : ""}> Look up nutrition for the new ingredients (USDA, then Open Food Facts)</label></div>
-<div class="note" style="margin:0">${newN.size} new ingredient${newN.size === 1 ? "" : "s"} will be added. Looked-up nutrition is a best guess from the database’s first good match, shown afterwards for you to check. Dutch names often aren’t found in USDA.</div>
+${IM.cfg && IM.cfg.learned ? `<div class="note" style="margin:0 0 6px">Matches you confirm or correct here are remembered for later imports (${IM.cfg.learned} so far). <button data-imx="forget">Forget them all</button></div>` : ""}<div class="note" style="margin:0">${newN.size} new ingredient${newN.size === 1 ? "" : "s"} will be added. Looked-up nutrition is a best guess from the database’s first good match, shown afterwards for you to check. Dutch names often aren’t found in USDA.</div>
 <div class="row"><button class="pri" data-imx="commit" ${IM.busy || !inc.length ? "disabled" : ""}>${IM.busy ? "Importing…" : `Import ${inc.length} recipe${inc.length === 1 ? "" : "s"}`}</button><button data-imx="back">Back</button></div>
 <div id="immsg" class="${IM.bad ? "warn" : "note"}">${esc(IM.msg)}</div>`;
 }
@@ -158,7 +159,7 @@ ${r.nutritionMissing.length ? `<h3 class="sec">No nutrition found (${r.nutrition
 /* ---------- actions ---------- */
 function imPrepare(d) {
   d.inc = true; d.stepsText = (d.steps || []).join("\n"); d.servings = d.servings == null ? "4" : String(d.servings); d.pick = d.needsImage ? undefined : (d.image ? d.image : undefined);
-  d.lines.forEach(l => { l.q = l.q === "" ? "" : String(l.q) });
+  d.lines.forEach(l => { l.q = l.q === "" ? "" : String(l.q); l.n0 = l.n });
   return d;
 }
 async function imRead() {
@@ -185,7 +186,7 @@ async function imCommit() {
   }
   const drafts = inc.map(d => ({
     name: d.name.trim(), servings: num(d.servings), type: d.type, ref: d.ref, url: d.url, nutrition: d.nutrition, image: d.pick || null, images: d.images,
-    lines: d.lines.filter(l => l.n.trim()).map(l => ({ n: l.n.trim(), q: l.q === "" ? "" : num(l.q), u: l.u })), steps: d.stepsText.split(/\n+/).map(s => s.trim()).filter(Boolean),
+    lines: d.lines.filter(l => l.n.trim()).map(l => ({ n: l.n.trim(), q: l.q === "" ? "" : num(l.q), u: l.u, from: l.from || "" })), steps: d.stepsText.split(/\n+/).map(s => s.trim()).filter(Boolean),
   }));
   /* pictures of recipes that were left out are removed as well */
   IM.drafts.filter(d => !d.inc).forEach(d => drafts.push({ name: "-", servings: 1, lines: [], images: d.images, skip: true }));
@@ -193,7 +194,7 @@ async function imCommit() {
   try {
     const payload = drafts.filter(d => !d.skip), skipped = drafts.filter(d => d.skip);
     const r = await api("POST", "/api/v1/import/commit", { drafts: payload, autoNutrition: !!IM.auto, discard: skipped.flatMap(s => s.images.map(i => i.id)) });
-    IM.res = r; IM.step = "done"; await imReload();
+    IM.res = r; IM.step = "done"; await imReload(); await imLoadCfg();
   } catch (e) { imMsg(e.message, true) }
   IM.busy = false; renderIM(); window.scrollTo({ top: 0 });
 }
@@ -205,6 +206,7 @@ document.addEventListener("click", async e => {
   else if (x === "pick") { if (t.checked) IM.sel.add(v); else IM.sel.delete(v); const b = document.querySelector('[data-imx="read"]'); if (b) { b.disabled = !IM.sel.size; b.textContent = `Review ${IM.sel.size || ""} recipe${IM.sel.size === 1 ? "" : "s"}` } return }
   else if (x === "all") { (IM.list || []).filter(r => !IM.q || key(r.name).includes(key(IM.q)) || r.tags.some(t2 => key(t2).includes(key(IM.q)))).forEach(r => IM.sel.add(r.slug)); renderIM() }
   else if (x === "none") { IM.sel.clear(); renderIM() }
+  else if (x === "forget") { try { const r = await api("DELETE", "/api/v1/import/learned"); if (IM.cfg) IM.cfg.learned = 0; imMsg(`Forgot ${r.forgotten} remembered match${r.forgotten === 1 ? "" : "es"}. Lines already read keep their current match.`); renderIM() } catch (err) { imMsg(err.message, true) } }
   else if (x === "reload") imLoadList();
   else if (x === "read") imRead();
   else if (x === "save" || x === "test") {
@@ -215,7 +217,7 @@ document.addEventListener("click", async e => {
       } else {
         $("#imtest").textContent = "Testing…";
         const r = await api("POST", "/api/v1/import/mealie/test", { url, token: tok });
-        IM.test = r.ok ? `Connected to Mealie ${r.version}${r.user ? " as " + r.user : ""}.` : r.error; $("#imtest").textContent = IM.test; $("#imtest").className = r.ok ? "note" : "warn";
+        IM.test = r.ok ? `Connected to Mealie ${r.version}${r.user ? " as " + r.user : ""} (${r.ms} ms).` : r.error; $("#imtest").textContent = IM.test; $("#imtest").className = r.ok ? "note" : "warn";
       }
     } catch (err) { IM.test = err.message; const el = $("#imtest"); if (el) { el.textContent = err.message; el.className = "warn" } }
   }

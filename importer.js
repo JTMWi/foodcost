@@ -314,11 +314,11 @@ module.exports = function registerImport(c) {
   const hex = (n) => crypto.randomBytes(n).toString("hex");
 
   /* ---- settings ---- */
-  const loadSettings = async () => { const d = (await getDoc("_import")) || {}; return { mealie: { url: "", token: "", ...(d.mealie || {}) }, staged: d.staged || {} }; };
+  const loadSettings = async () => { const d = (await getDoc("_import")) || {}; return { mealie: { url: "", token: "", ...(d.mealie || {}) }, staged: d.staged || {}, learned: d.learned && typeof d.learned === "object" ? d.learned : {} }; };
   let chain = Promise.resolve();
   const locked = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };
-  const saveSettings = (s) => putDoc("_import", { mealie: s.mealie, staged: s.staged, updated: Date.now() });
-  const settingsOut = (s, me) => ({ mealie: { url: s.mealie.url, token: maskTok(s.mealie.token), tokenSet: !!s.mealie.token, configured: !!(s.mealie.url && s.mealie.token) }, editable: me.role === "admin" });
+  const saveSettings = (s) => putDoc("_import", { mealie: s.mealie, staged: s.staged, learned: s.learned || {}, updated: Date.now() });
+  const settingsOut = (s, me) => ({ mealie: { url: s.mealie.url, token: maskTok(s.mealie.token), tokenSet: !!s.mealie.token, configured: !!(s.mealie.url && s.mealie.token) }, learned: Object.keys(s.learned || {}).length, editable: me.role === "admin" });
 
   route("GET", "/import/settings", async ({ me }) => {
     mgr(me, "see import settings"); need("read", "prices", me, "see import settings");
@@ -340,6 +340,10 @@ module.exports = function registerImport(c) {
       }
       await saveSettings(s); return settingsOut(s, me);
     }) };
+  });
+  route("DELETE", "/import/learned", async ({ me }) => {
+    mgr(me, "forget learned matches");
+    return locked(async () => { const s = await loadSettings(), n = Object.keys(s.learned).length; s.learned = {}; await saveSettings(s); return { status: 200, body: { forgotten: n } }; });
   });
   route("POST", "/import/mealie/test", async ({ me, req }) => {
     mgr(me, "test the Mealie connection");
@@ -369,9 +373,11 @@ module.exports = function registerImport(c) {
         else p = parseLine(raw.text);
         if (raw.parsed.name && (!p.name || un === null)) p = { ...p, name: raw.parsed.name || p.name };
       } else p = parseLine(raw);
-      const m = p.name ? match(p.name, names) : { type: "none", candidates: [] };
+      let m = p.name ? match(p.name, names) : { type: "none", candidates: [] };
+      const lt = p.name && ctx.learned ? ctx.learned[key(p.name)] : "", lm = lt ? names.find((x) => x.name.toLowerCase() === String(lt).toLowerCase()) : null;
+      if (lm) m = { type: "learned", name: lm.name, score: 1, candidates: m.candidates };   // an earlier import taught this match
       const mapped = m.type === "none" ? "" : m.name;
-      return { text: p.text, q: p.q || "", u: p.u, n: mapped || newName(p.name), create: !mapped && !!p.name, match: m.type, score: m.score || 0, candidates: m.candidates, note: p.note || "", approx: !!p.approx || !!p.range, noQty: !p.q };
+      return { text: p.text, q: p.q || "", u: p.u, n: mapped || newName(p.name), create: !mapped && !!p.name, from: clean(p.name, 120), match: m.type, score: m.score || 0, candidates: m.candidates, note: p.note || "", approx: !!p.approx || !!p.range, noQty: !p.q };
     }).filter((l) => l.text);
     return { ref: src.ref, type: src.type, url: src.url || "", name: src.name, servings: src.servings, servingsGuessed: !src.servings, lines, steps: src.steps, nutrition: src.nutrition, description: src.description, images: ctx.images, image: ctx.image, needsImage: ctx.images.length > 1 && !ctx.image, alreadyImported: ctx.dup || "" };
   }
@@ -406,7 +412,7 @@ module.exports = function registerImport(c) {
             let pic = null; try { pic = await fetchPicture(`${mc.base}/api/media/recipes/${encodeURIComponent(d.ref)}/images/${f}.webp`, { headers: { Authorization: "Bearer " + s.mealie.token }, allowHost: hostOf(mc.base), maxBytes: IMAGE_MAX, sniff: sniffImage }); } catch { /* none */ }
             if (pic) { const st = await stagePicture(me, pic, "Mealie"); staged.push(st); pics.push({ id: st.id, from: "Mealie" }); break; }
           }
-          return await toDraft(d, P, names, { images: pics, image: pics[0] ? pics[0].id : null, dup: have.get(d.ref) || "" });
+          return await toDraft(d, P, names, { images: pics, image: pics[0] ? pics[0].id : null, dup: have.get(d.ref) || "", learned: s.learned });
         }
         let u; try { u = new URL(j.x); } catch { throw new Error("That isn't a valid web address."); }
         if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error("Only http and https addresses work.");
@@ -429,7 +435,7 @@ module.exports = function registerImport(c) {
             const st = await stagePicture(me, pic, new URL(iu).hostname); staged.push(st); pics.push({ id: st.id, from: st.from });
           } catch { /* skip this picture */ }
         }
-        return await toDraft(d, P, names, { images: pics, image: pics.length === 1 ? pics[0].id : null, dup: have.get(d.ref) || "" });
+        return await toDraft(d, P, names, { images: pics, image: pics.length === 1 ? pics[0].id : null, dup: have.get(d.ref) || "", learned: s.learned });
       } catch (e) { errors.push({ ref: j.x, error: String(e.message || e).slice(0, 300) }); return null; }
     });
     res.forEach((d) => d && drafts.push(d));
@@ -466,6 +472,11 @@ module.exports = function registerImport(c) {
             const k = key(n);
             if (P.book[k]) b = P.book[k];
             else { P.book[k] = { n, price: "", pq: "", pu: "kg", cat: "", vendor: "", sku: "" }; fixGroups(P); b = P.book[k]; newIng.push(k); }
+          }
+          const from = clean(l.from, 120);
+          if (from && key(from) !== key(n)) {   // learn: this wording means that ingredient or group; a line left as a new ingredient forgets it
+            if (newIng.includes(key(n))) delete st.learned[key(from)]; else st.learned[key(from)] = n;
+            const ks = Object.keys(st.learned); if (ks.length > 3000) delete st.learned[ks[0]];
           }
           items.push({ n, q: qn ? String(r4(qn)) : "", u: uq, price: b.price || "", pq: b.pq || "", pu: b.pu || "kg" });
         }

@@ -163,6 +163,8 @@ The **⬇ Import recipes** button above the recipe list (admins and managers) re
 - Roles: admins and managers import; admins set the Mealie connection. REST: `/api/v1/import/*` (see `/api-docs`). `node ci/import_test.js` tests it against stand-in Mealie, recipe-site and USDA servers.
 - Checked against Mealie's published OpenAPI description (recipe, ingredient, unit, food, nutrition and paging fields). Not tested against a live Mealie server or live recipe sites from this project's CI.
 
+**Remembered matches.** When you confirm or correct which price-list ingredient an imported line means (for example "chopped tomatoes" → "Tomatoes"), foodcost remembers it and applies it first on later imports ("matched from an earlier import" under the line). Choosing a new ingredient for the line forgets the old match. "Forget them all" on the review screen (or `DELETE /api/v1/import/learned`) clears the memory.
+
 ## Inventory
 
 The **Inventory** tab tracks what you have, where, and warns you when it runs low.

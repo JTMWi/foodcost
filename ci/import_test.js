@@ -208,6 +208,23 @@ async function client(port) {
     ok("mealie list marks recipes already imported", r.json.data.every((x) => x.imported === true), r.json.data.map((x) => x.imported));
     r = await c.call("POST", "/import/preview", { mealie: ["tomato-soup"] });
     ok("preview warns when a recipe was imported before", r.json.drafts[0].alreadyImported === "Tomato soup", r.json.drafts[0].alreadyImported);
+    {
+      const s2 = r.json.drafts[0], tl = L(s2, "Tomatoes");
+      ok("learning: the match accepted in the first import is applied first now", tl.match === "learned" && tl.n === "Tomatoes (canned)" && tl.score === 1, tl);
+      ok("learning: a line that already matched by name is not learned", (await c.call("GET", "/import/settings")).json.learned === 1);
+      // the person corrects it to another ingredient: the new choice replaces the old one
+      const ed = JSON.parse(JSON.stringify(s2)); L(ed, "Tomatoes").n = "Eggs";
+      const cr = await c.call("POST", "/import/commit", { drafts: [ed], autoNutrition: false });
+      r = await c.call("POST", "/import/preview", { mealie: ["tomato-soup"] });
+      ok("learning: a correction replaces the remembered match", cr.status === 201 && L(r.json.drafts[0], "Tomatoes").n === "Eggs" && L(r.json.drafts[0], "Tomatoes").match === "learned", L(r.json.drafts[0], "Tomatoes"));
+      // turning it into a new ingredient forgets it
+      const ed2 = JSON.parse(JSON.stringify(r.json.drafts[0])); L(ed2, "Tomatoes").n = "Brand new tomato thing";
+      await c.call("POST", "/import/commit", { drafts: [ed2], autoNutrition: false });
+      r = await c.call("POST", "/import/preview", { mealie: ["tomato-soup"] });
+      ok("learning: choosing a new ingredient forgets the match", L(r.json.drafts[0], "Tomatoes").match !== "learned", L(r.json.drafts[0], "Tomatoes"));
+      r = await c.call("DELETE", "/import/learned");
+      ok("learning: forget all", r.status === 200 && (await c.call("GET", "/import/settings")).json.learned === 0, r.json);
+    }
 
     /* web pages */
     r = await c.call("POST", "/import/preview", { urls: [SITE + "/site/pancakes", SITE + "/site/empty", SITE + "/site/blocked", "not a url"] });
