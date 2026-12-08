@@ -336,6 +336,43 @@ export interface MenuItemComponentsTable {
   unit: string;
 }
 
+/** A place where stock is kept at a site: walk-in cooler, freezer, dry store, bar. */
+export interface StockLocationsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  name: string;
+  name_key: string;
+  position: number;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** An ingredient a site keeps track of, counted in `unit`, with an optional minimum for the whole site. */
+export interface StockItemsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  ingredient_id: string;
+  unit: string;
+  min_qty: number | null;
+  /** How much the − and + buttons change the count. */
+  step: number;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** The current quantity of an item in one location. Each count is also an event (stock.counted). */
+export interface StockLevelsTable {
+  id: string;
+  company_id: string;
+  stock_item_id: string;
+  location_id: string;
+  qty: number;
+  counted_at: number | null;
+  counted_by: string | null;
+}
+
 export interface Database {
   companies: CompaniesTable;
   company_settings: CompanySettingsTable;
@@ -356,6 +393,9 @@ export interface Database {
   menu_items: MenuItemsTable;
   menu_item_prices: MenuItemPricesTable;
   menu_item_components: MenuItemComponentsTable;
+  stock_locations: StockLocationsTable;
+  stock_items: StockItemsTable;
+  stock_levels: StockLevelsTable;
 }
 
 /**

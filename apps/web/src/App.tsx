@@ -7,6 +7,7 @@ import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
+import { LocationForm, StockCount, TrackForm } from "./screens/Stock.tsx";
 
 type State =
   | { kind: "loading" }
@@ -19,6 +20,7 @@ const NAV = [
   { id: "recipes", label: "Recipes", href: "#recipes" },
   { id: "prices", label: "Prices", href: "#prices" },
   { id: "menu", label: "Menu", href: "#menu" },
+  { id: "stock", label: "Stock", href: "#stock" },
   { id: "account", label: "You", href: "#account" },
 ];
 
@@ -70,6 +72,8 @@ export function App() {
         : id && (isNew || action === "edit") ? <MenuEditor key={id} id={isNew ? null : id} go={go} />
         : id ? <MenuDetail key={id} id={id} currency={currency} role={role} go={go} />
         : <MenuList currency={currency} role={role} go={go} />;
+    } else if (section === "stock") {
+      screen = id === "locations" ? <LocationForm go={go} /> : id === "items" ? <TrackForm go={go} /> : <StockCount role={role} go={go} />;
     } else if (section === "account") {
       screen = <Account me={me} onSignedOut={() => { go("recipes"); void load(); }} onSwitched={() => { go("recipes"); void load(); }} />;
     } else if (id && (isNew || action === "edit")) {

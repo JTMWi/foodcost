@@ -6,6 +6,7 @@ import {
   listRecipes, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient,
   type IngredientInput, type MenuItemInput, type MenuSettings, type RecipeInput,
 } from "@foodcost/kitchen";
+import { createLocation, getStock, recordCount, renameLocation, trackItem, updateItem, type TrackInput } from "@foodcost/stock";
 
 type Member = { userId: string; companyId: string; role: string };
 type Env = { Variables: { member: Member } };
@@ -140,6 +141,45 @@ export function kitchenRoutes(db: Db, auth: Auth) {
     if (!allowed(c, "menu", "write")) return refuse(c);
     const input = await body<MenuSettings>(c);
     return c.json(await run(c, (s) => setMenuSettings(s, input)));
+  });
+
+  // Stock: counting is for cooks too (stock count); setting up locations and items needs stock setup.
+  app.get("/stock", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    return c.json(await run(c, (s) => getStock(s, { siteId: c.req.query("site") ?? null })));
+  });
+  app.post("/stock/locations", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const input = await body<{ name: string; siteId?: string }>(c);
+    const ctx = changeContext(c);
+    const id = await run(c, (s) => createLocation(s, ctx, input));
+    return c.json({ id, batchId: ctx.batchId }, 201);
+  });
+  app.patch("/stock/locations/:id", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const input = await body<{ name: string }>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => renameLocation(s, ctx, c.req.param("id"), input));
+    return c.json({ batchId: ctx.batchId });
+  });
+  app.post("/stock/items", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const input = await body<TrackInput>(c);
+    const ctx = changeContext(c);
+    const id = await run(c, (s) => trackItem(s, ctx, input));
+    return c.json({ id, batchId: ctx.batchId }, 201);
+  });
+  app.patch("/stock/items/:id", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const input = await body<{ minQty?: number | null; step?: number }>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => updateItem(s, ctx, c.req.param("id"), input));
+    return c.json({ batchId: ctx.batchId });
+  });
+  app.put("/stock/count", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const input = await body<{ itemId: string; locationId: string; qty: number }>(c);
+    return c.json(await run(c, (s) => recordCount(s, { ...input, userId: c.get("member").userId })));
   });
 
   app.get("/history", async (c) => {

@@ -11,10 +11,11 @@ and for the characterisation tests that guard the port.
 | `packages/auth` | Sign-in: Better Auth with companies, roles, invitations, two-factor; device tokens |
 | `packages/costing` | Costing rules (units, yield, recipes within recipes, menu food cost), no framework, checked against the current app |
 | `packages/kitchen` | Price list (ingredients, groups, vendors), recipes and menu items: validation, history, costs per role |
+| `packages/stock` | Stock locations, tracked ingredients with minimums, counts (kept as events) |
 | `packages/staff` | Staff and Dimona rules; so far the per-quarter choice of who files Dimona |
 | `packages/till` | The contract every till connection implements (Lightspeed, Odoo, SumUp, Unipage, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
-| `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, appearance |
+| `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `legacy/` | The current app, unchanged |
 | `docs/adr` | Architecture decision records |

@@ -54,6 +54,9 @@ importers:
       '@foodcost/kitchen':
         specifier: workspace:*
         version: link:../../packages/kitchen
+      '@foodcost/stock':
+        specifier: workspace:*
+        version: link:../../packages/stock
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@5.0.0)
@@ -149,6 +152,22 @@ importers:
       '@foodcost/db':
         specifier: workspace:*
         version: link:../db
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
+
+  packages/stock:
+    dependencies:
+      '@foodcost/costing':
+        specifier: workspace:*
+        version: link:../costing
+      '@foodcost/db':
+        specifier: workspace:*
+        version: link:../db
+      '@foodcost/kitchen':
+        specifier: workspace:*
+        version: link:../kitchen
     devDependencies:
       vitest:
         specifier: 5.1.2

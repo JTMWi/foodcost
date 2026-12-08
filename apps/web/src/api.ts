@@ -41,3 +41,4 @@ export const seesCosts = (role: string) => role !== "cook";
 export const editsPrices = (role: string) => role === "owner" || role === "admin" || role === "manager";
 export const editsRecipes = (role: string) => role !== "viewer";
 export const editsMenu = editsPrices;
+export const setsUpStock = editsPrices;

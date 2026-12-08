@@ -110,4 +110,19 @@ describe("kitchen API", () => {
     expect(bad.status).toBe(400);
     expect((await bad.json()).field).toBe("name");
   });
+
+  it("lets a cook count stock but not set it up", async () => {
+    const loc = await call("/stock/locations", owner, "POST", { name: "Walk-in cooler" });
+    expect(loc.status).toBe(201);
+    const locationId = (await loc.json()).id;
+    const item = await call("/stock/items", owner, "POST", { ingredientId: flour, unit: "kg", minQty: 10, locationIds: [locationId] });
+    expect(item.status).toBe(201);
+    const itemId = (await item.json()).id;
+    expect((await call("/stock/locations", cook, "POST", { name: "Bar" })).status).toBe(403);
+    const count = await call("/stock/count", cook, "PUT", { itemId, locationId, qty: 12.5 });
+    expect(count.status).toBe(200);
+    const view = await (await call("/stock", cook)).json();
+    expect(view.items[0]).toMatchObject({ name: "Flour", total: 12.5, low: false });
+    expect(JSON.stringify(view)).not.toMatch(/price|cents/i);
+  });
 });
