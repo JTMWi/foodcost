@@ -1,0 +1,109 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addDevice, createAuth, migrateAuth, type AuthConfig } from "@foodcost/auth";
+import { connect, migrateToLatest, withCompany, type Db } from "@foodcost/db";
+import { createApp } from "../src/app.ts";
+
+const BASE = "http://localhost:3000";
+let db: Db;
+let app: ReturnType<typeof createApp>;
+const logged: unknown[] = [];
+
+beforeAll(async () => {
+  db = connect({ kind: "sqlite", path: ":memory:" });
+  await migrateToLatest(db);
+  const cfg: AuthConfig = { db, secret: "x".repeat(40), baseURL: BASE };
+  await migrateAuth(cfg);
+  app = createApp({ db, auth: createAuth(cfg), baseURL: BASE, log: (m, d) => logged.push([m, d]) });
+  app.get("/api/boom", () => { throw new Error("secret detail"); });
+});
+afterAll(async () => db.close());
+
+const req = (path: string, init: RequestInit = {}) => app.request(`${BASE}${path}`, init);
+const json = (body: unknown, extra: Record<string, string> = {}) => ({
+  method: "POST",
+  headers: { "content-type": "application/json", origin: BASE, ...extra },
+  body: JSON.stringify(body),
+});
+
+describe("security headers", () => {
+  it("allows only the app's own code and refuses framing", async () => {
+    const res = await req("/api/health");
+    expect(res.status).toBe(200);
+    const csp = res.headers.get("content-security-policy")!;
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toContain("unsafe-inline");
+    expect(csp).not.toContain("unsafe-eval");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("sends HSTS only over https", async () => {
+    expect((await req("/api/health")).headers.get("strict-transport-security")).toBeNull();
+  });
+});
+
+describe("requests", () => {
+  it("refuses writes from another site", async () => {
+    const res = await req("/api/auth/sign-in/email", json({ email: "a@b.c", password: "x".repeat(12) }, { origin: "https://evil.example" }));
+    expect(res.status).toBe(403);
+    const form = await req("/api/auth/sign-in/email", {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "cross-site" }, body: "email=a",
+    });
+    expect(form.status).toBe(403);
+  });
+
+  it("refuses bodies over 1 MB", async () => {
+    const res = await req("/api/auth/sign-in/email", json({ pad: "x".repeat(1_100_000) }));
+    expect(res.status).toBe(413);
+  });
+
+  it("hides error details from the browser", async () => {
+    const res = await req("/api/boom");
+    expect(res.status).toBe(500);
+    const text = await res.text();
+    expect(text).not.toContain("secret detail");
+    expect(JSON.stringify(logged)).toContain("secret detail");
+  });
+
+  it("answers unknown paths with a plain 404", async () => {
+    expect((await req("/api/nope")).status).toBe(404);
+  });
+});
+
+describe("sign-in over HTTP", () => {
+  it("asks for sign-in, then knows who you are", async () => {
+    expect((await req("/api/me")).status).toBe(401);
+    const signUp = await req("/api/auth/sign-up/email", json({ email: "john@example.com", password: "correct horse battery staple", name: "John" }));
+    expect(signUp.status).toBe(200);
+    const setCookie = signUp.headers.getSetCookie();
+    const session = setCookie.find((c) => c.startsWith("foodcost.session_token"))!;
+    expect(session).toMatch(/HttpOnly/i);
+    expect(session).toMatch(/SameSite=Lax/i);
+    const me = await req("/api/me", { headers: { cookie: setCookie.map((c) => c.split(";")[0]).join("; ") } });
+    expect(me.status).toBe(200);
+    expect(await me.json()).toMatchObject({ user: { email: "john@example.com", twoFactorEnabled: false } });
+  });
+});
+
+describe("devices", () => {
+  it("lets a paired device in and keeps everyone else out", async () => {
+    await db.kysely.insertInto("companies").values({
+      id: "c1", name: "C1", slug: "c1", country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null,
+      createdAt: new Date().toISOString(),
+    } as never).execute();
+    await withCompany(db, "c1", (s) => s.insertInto("sites", {
+      id: "s1", name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0, business_day_starts_minute: 300, archived_at: null, created_at: 0,
+    }).execute());
+    const { token } = await addDevice(db, "c1", { siteId: "s1", kind: "kds", name: "Pass" });
+
+    expect((await req("/api/device/whoami")).status).toBe(401);
+    expect((await req("/api/device/whoami", { headers: { authorization: "Bearer fcd_wrong" } })).status).toBe(401);
+    const ok = await req("/api/device/whoami", { headers: { authorization: `Bearer ${token}` } });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ siteId: "s1", kind: "kds", name: "Pass" });
+  });
+});

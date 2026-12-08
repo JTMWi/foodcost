@@ -1,0 +1,169 @@
+import { createHmac } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SHARED_TABLES, withCompany, type Db } from "@foodcost/db";
+import { TARGETS } from "@foodcost/db/testing";
+import { addDevice, can, createAuth, migrateAuth, revokeDevice, verifyDeviceToken, type Auth, type AuthConfig, type Invitation } from "../src/index.ts";
+
+const SECRET = "test-secret-that-is-at-least-32-characters-long";
+const PASSWORD = "correct horse battery staple";
+
+/** RFC 6238 TOTP, enough to finish the two-factor set-up in a test. */
+function totp(uri: string, now = Date.now()): string {
+  const secret = new URL(uri).searchParams.get("secret")!;
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(now / 1000 / 30)));
+  const h = createHmac("sha1", key).update(counter).digest();
+  const o = h[h.length - 1]! & 0xf;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+function cookieFrom(headers: Headers): Headers {
+  const cookie = headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  return new Headers({ cookie });
+}
+
+describe("roles", () => {
+  it("never lets a cook see prices or costs", () => {
+    expect(can("cook", "recipe", "write")).toBe(true);
+    expect(can("cook", "stock", "count")).toBe(true);
+    expect(can("cook", "price", "read")).toBe(false);
+    expect(can("cook", "cost", "read")).toBe(false);
+    expect(can("cook", "recipe", "delete")).toBe(false);
+  });
+  it("lets a viewer read but not change", () => {
+    expect(can("viewer", "cost", "read")).toBe(true);
+    expect(can("viewer", "recipe", "write")).toBe(false);
+  });
+  it("keeps people, devices and settings with admins and owners", () => {
+    for (const r of ["owner", "admin"]) expect(can(r, "device", "write")).toBe(true);
+    for (const r of ["manager", "cook", "viewer"]) expect(can(r, "settings", "write")).toBe(false);
+  });
+  it("keeps HR data with owners and admins", () => {
+    for (const r of ["owner", "admin"]) expect(can(r, "hr", "read")).toBe(true);
+    for (const r of ["manager", "cook", "viewer"]) expect(can(r, "hr", "read")).toBe(false);
+  });
+  it("gives an unknown role nothing", () => {
+    expect(can("superchef", "recipe", "read")).toBe(false);
+    expect(can("__proto__", "recipe", "read")).toBe(false);
+  });
+});
+
+for (const target of TARGETS) {
+  describe(`sign-in on ${target.name}`, () => {
+    let db: Db;
+    let admin: Db;
+    let close: () => Promise<void>;
+    let auth: Auth;
+    let ownerHeaders: Headers;
+    let companyId: string;
+    const sent: Invitation[] = [];
+    const config = (d: Db): AuthConfig => ({
+      db: d, secret: SECRET, baseURL: "http://localhost:3000", sendInvitation: async (i) => { sent.push(i); },
+    });
+
+    beforeAll(async () => {
+      ({ db, admin, close } = await target.open((a) => migrateAuth(config(a))));
+      auth = createAuth(config(db));
+    }, 30_000);
+    afterAll(async () => close?.());
+
+    it("lets the first person sign up and refuses strangers after that", async () => {
+      const first = await auth.api.signUpEmail({ body: { email: "john@example.com", password: PASSWORD, name: "John" }, returnHeaders: true });
+      ownerHeaders = cookieFrom(first.headers);
+      await expect(
+        auth.api.signUpEmail({ body: { email: "stranger@example.com", password: PASSWORD, name: "Stranger" } }),
+      ).rejects.toThrow(/invite/i);
+    });
+
+    it("creates a company with its first site, owned by its creator", async () => {
+      const company = await auth.api.createOrganization({
+        headers: ownerHeaders,
+        body: { name: "Brasserie", slug: "brasserie", country: "BE", currency: "EUR" },
+      });
+      companyId = company!.id;
+      const row = await admin.kysely.selectFrom("companies").selectAll().where("id", "=", companyId).executeTakeFirstOrThrow();
+      expect(row).toMatchObject({ country: "BE", currency: "EUR", prices_include_tax: 1 });
+      const sites = await withCompany(db, companyId, (s) => s.selectFrom("sites").select("name").execute());
+      expect(sites).toEqual([{ name: "Main" }]);
+      const members = await auth.api.listMembers({ headers: ownerHeaders, query: { organizationId: companyId } });
+      expect(members.members.map((m) => m.role)).toEqual(["owner"]);
+    });
+
+    it("refuses short passwords", async () => {
+      await auth.api.createInvitation({ headers: ownerHeaders, body: { email: "short@example.com", role: "viewer", organizationId: companyId } });
+      await expect(auth.api.signUpEmail({ body: { email: "short@example.com", password: "short", name: "X" } })).rejects.toThrow(/password/i);
+    });
+
+    it("lets an invited person sign up and join with the invited role", async () => {
+      await auth.api.createInvitation({ headers: ownerHeaders, body: { email: "chef@example.com", role: "cook", organizationId: companyId } });
+      expect(sent.at(-1)).toMatchObject({ email: "chef@example.com", companyName: "Brasserie", role: "cook" });
+      const invitationId = sent.at(-1)!.url.split("/").at(-1)!;
+
+      const chef = await auth.api.signUpEmail({ body: { email: "chef@example.com", password: PASSWORD, name: "Chef" }, returnHeaders: true });
+      await auth.api.acceptInvitation({ headers: cookieFrom(chef.headers), body: { invitationId } });
+      const members = await auth.api.listMembers({ headers: ownerHeaders, query: { organizationId: companyId } });
+      expect(members.members.map((m) => m.role).sort()).toEqual(["cook", "owner"]);
+    });
+
+    it("asks for a code at sign-in once two-factor is on", async () => {
+      const enabled = await auth.api.enableTwoFactor({ headers: ownerHeaders, body: { password: PASSWORD } });
+      if (enabled.method !== "totp") throw new Error("expected an authenticator-app set-up");
+      expect(enabled.backupCodes.length).toBeGreaterThanOrEqual(8);
+      await auth.api.verifyTOTP({ headers: ownerHeaders, body: { code: totp(enabled.totpURI) } });
+      const signIn = await auth.api.signInEmail({ body: { email: "john@example.com", password: PASSWORD } });
+      expect(signIn).toMatchObject({ twoFactorRedirect: true });
+    });
+
+    it("slows down repeated wrong passwords", async () => {
+      const attempt = () =>
+        auth.handler(new Request("http://localhost:3000/api/auth/sign-in/email", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9", origin: "http://localhost:3000" },
+          body: JSON.stringify({ email: "john@example.com", password: "wrong password here" }),
+        }));
+      const statuses: number[] = [];
+      for (let i = 0; i < 7; i++) statuses.push((await attempt()).status);
+      expect(statuses.slice(0, 5).every((s) => s === 401)).toBe(true);
+      expect(statuses.at(-1)).toBe(429);
+    });
+
+    it("signs devices in with a token that can be revoked", async () => {
+      const site = await withCompany(db, companyId, (s) => s.selectFrom("sites").select("id").executeTakeFirstOrThrow());
+      const { deviceId, token } = await addDevice(db, companyId, { siteId: site.id, kind: "kds", name: "Pass screen" });
+      expect(token).toMatch(/^fcd_/);
+      expect(await verifyDeviceToken(db, token)).toMatchObject({ companyId, deviceId, siteId: site.id, kind: "kds" });
+      expect(await verifyDeviceToken(db, token + "x")).toBeNull();
+      expect(await verifyDeviceToken(db, "not-a-token")).toBeNull();
+
+      const stored = await admin.kysely.selectFrom("device_tokens").select("token_hash").execute();
+      expect(stored.some((r) => r.token_hash.includes(token))).toBe(false);
+
+      expect(await revokeDevice(db, companyId, deviceId)).toBe(true);
+      expect(await verifyDeviceToken(db, token)).toBeNull();
+    });
+
+    it("refuses to put a device on another company's site", async () => {
+      const other = { id: "other-company" };
+      await admin.kysely
+        .insertInto("companies")
+        .values({ id: other.id, name: "Other", slug: "other", country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null, createdAt: new Date().toISOString() } as never)
+        .execute();
+      const otherSite = "site-other";
+      await withCompany(db, other.id, (s) => s.insertInto("sites", { id: otherSite, name: "X", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0, business_day_starts_minute: 300, archived_at: null, created_at: 0 }).execute());
+      await expect(addDevice(db, companyId, { siteId: otherSite, kind: "pos", name: "Till" })).rejects.toThrow(/site/);
+    });
+
+    it("lists every Better Auth table as shared (fitness function)", async () => {
+      const tables = await admin.kysely.introspection.getTables();
+      for (const t of tables) {
+        if (t.name.startsWith("kysely_")) continue;
+        const shared = (SHARED_TABLES as readonly string[]).includes(t.name);
+        if (!shared) expect(t.columns.map((c) => c.name), t.name).toContain("company_id");
+      }
+    });
+  });
+}

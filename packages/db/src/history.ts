@@ -1,0 +1,156 @@
+import type { Selectable } from "kysely";
+import type { CompanyScope } from "./scope.ts";
+import type { CompanyTable, Database } from "./schema.ts";
+
+/**
+ * Writes that are recorded in the change history and can be undone.
+ * Feature code that edits company data should use these instead of the
+ * raw scope helpers, so every edit shows up on the History screen.
+ */
+export type HistoryTable = Exclude<
+  { [K in CompanyTable]: Database[K] extends { id: string } ? K : never }[CompanyTable],
+  "events" | "changes" | "dimona_declarations"
+>;
+
+export interface ChangeContext {
+  userId: string | null;
+  source: "app" | "import" | "device" | "system";
+  /** One id per request; changes in a batch are shown together. */
+  batchId: string;
+  now?: number;
+}
+
+export class HistoryConflictError extends Error {
+  constructor(label: string) {
+    super(`"${label}" was changed again after this edit, so undoing it would overwrite newer work. Undo the newer change first.`);
+  }
+}
+
+type Row = Record<string, unknown>;
+// The scope's helpers are typed per table; history works on any history
+// table, so it goes through this one untyped view of them.
+type Loose = {
+  selectFrom(t: string): any;
+  insertInto(t: string, v: Row): any;
+  updateTable(t: string): any;
+  deleteFrom(t: string): any;
+};
+const loose = (s: CompanyScope) => s as unknown as Loose;
+
+async function currentRow(scope: CompanyScope, table: string, id: string): Promise<Row | undefined> {
+  return loose(scope).selectFrom(table).selectAll().where("id", "=", id).executeTakeFirst();
+}
+
+async function record(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  change: { entity: string; entityId: string; op: "create" | "update" | "delete"; label: string; before?: Row; after?: Row; reverts?: string; source?: "undo" },
+): Promise<string> {
+  const id = crypto.randomUUID();
+  await scope.insertInto("changes", {
+    id,
+    batch_id: ctx.batchId,
+    user_id: ctx.userId,
+    source: change.source ?? ctx.source,
+    entity: change.entity,
+    entity_id: change.entityId,
+    op: change.op,
+    label: change.label,
+    before: change.before ? JSON.stringify(change.before) : null,
+    after: change.after ? JSON.stringify(change.after) : null,
+    reverts: change.reverts ?? null,
+    at: ctx.now ?? Date.now(),
+  }).execute();
+  return id;
+}
+
+export async function createRow<T extends HistoryTable>(
+  scope: CompanyScope, ctx: ChangeContext, table: T, row: Omit<Selectable<Database[T]>, "company_id">, label: string,
+): Promise<string> {
+  await loose(scope).insertInto(table, row as Row).execute();
+  const after = await currentRow(scope, table, (row as Row).id as string);
+  return record(scope, ctx, { entity: table, entityId: (row as Row).id as string, op: "create", label, after: after! });
+}
+
+export async function updateRow<T extends HistoryTable>(
+  scope: CompanyScope, ctx: ChangeContext, table: T, id: string, patch: Partial<Omit<Selectable<Database[T]>, "id" | "company_id">>, label: string,
+): Promise<string | null> {
+  const before = await currentRow(scope, table, id);
+  if (!before) return null;
+  await loose(scope).updateTable(table).set(patch).where("id", "=", id).execute();
+  const after = await currentRow(scope, table, id);
+  if (JSON.stringify(before) === JSON.stringify(after)) return null;
+  return record(scope, ctx, { entity: table, entityId: id, op: "update", label, before, after: after! });
+}
+
+export async function deleteRow<T extends HistoryTable>(
+  scope: CompanyScope, ctx: ChangeContext, table: T, id: string, label: string,
+): Promise<string | null> {
+  const before = await currentRow(scope, table, id);
+  if (!before) return null;
+  await loose(scope).deleteFrom(table).where("id", "=", id).execute();
+  return record(scope, ctx, { entity: table, entityId: id, op: "delete", label, before });
+}
+
+/**
+ * Puts a row back the way it was before `changeId`. Refuses when the row
+ * changed again since, instead of silently losing the newer edit. Undoing an
+ * undo is a redo.
+ */
+export async function undoChange(scope: CompanyScope, ctx: ChangeContext, changeId: string): Promise<string> {
+  const change = await scope.selectFrom("changes").selectAll().where("id", "=", changeId).executeTakeFirst();
+  if (!change) throw new Error("That change does not exist.");
+  const already = await scope.selectFrom("changes").select("id").where("reverts", "=", changeId).executeTakeFirst();
+  if (already) throw new Error("That change was already undone.");
+
+  const table = change.entity;
+  const now = await currentRow(scope, table, change.entity_id);
+  const expected = change.after ? (JSON.parse(change.after) as Row) : undefined;
+  if (JSON.stringify(now ?? null) !== JSON.stringify(expected ?? null)) throw new HistoryConflictError(change.label);
+
+  const before = change.before ? (JSON.parse(change.before) as Row) : undefined;
+  const q = loose(scope);
+  if (!before) await q.deleteFrom(table).where("id", "=", change.entity_id).execute();
+  else if (!now) await q.insertInto(table, Object.fromEntries(Object.entries(before).filter(([k]) => k !== "company_id"))).execute();
+  else {
+    const { id: _id, company_id: _c, ...fields } = before;
+    await q.updateTable(table).set(fields).where("id", "=", change.entity_id).execute();
+  }
+  const restored = await currentRow(scope, table, change.entity_id);
+  const op = !before ? "delete" : !now ? "create" : "update";
+  return record(scope, ctx, {
+    entity: table, entityId: change.entity_id, op, label: change.label, source: "undo", reverts: changeId,
+    ...(now ? { before: now } : {}), ...(restored ? { after: restored } : {}),
+  });
+}
+
+export interface ChangeView {
+  id: string;
+  at: number;
+  userId: string | null;
+  source: string;
+  entity: string;
+  entityId: string;
+  op: string;
+  label: string;
+  reverts: string | null;
+  undone: boolean;
+}
+
+/** Newest first, with whether each change has been undone. */
+export async function listChanges(scope: CompanyScope, opts: { entity?: string; entityId?: string; limit?: number } = {}): Promise<ChangeView[]> {
+  let q = scope.selectFrom("changes").selectAll().orderBy("seq", "desc").limit(Math.min(opts.limit ?? 50, 500));
+  if (opts.entity) q = q.where("entity", "=", opts.entity);
+  if (opts.entityId) q = q.where("entity_id", "=", opts.entityId);
+  const rows = await q.execute();
+  const ids = rows.map((r) => r.id);
+  const undone = new Set(
+    ids.length
+      ? (await scope.selectFrom("changes").select("reverts").where("reverts", "in", ids).execute()).map((r) => r.reverts)
+      : [],
+  );
+  return rows.map((r) => ({
+    id: r.id, at: r.at, userId: r.user_id, source: r.source, entity: r.entity, entityId: r.entity_id,
+    op: r.op, label: r.label, reverts: r.reverts, undone: undone.has(r.id),
+  }));
+}
