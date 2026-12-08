@@ -140,6 +140,19 @@ function xlsx(rows) {
     r = await c.preview(Buffer.from(mystery), { reader: "builtin", filename: "m3.csv", vendor: "Other supplier" });
     ok("but not for another supplier", r.json.lines[0].match.via === "none", r.json.lines[0].match);
 
+    /* price per supplier: Butter at Metro 2.00 per 250 g = 8 per kg; Aldi 1.50 per 250 g = 6 per kg */
+    const bl = (price) => ({ ingredient: "Butter", price, packSize: 250, unit: "g" });
+    await c.v1("POST", "/invoices/apply", { vendor: "Aldi", lines: [bl(1.5)] });
+    r = await c.v1("GET", "/invoices/suppliers");
+    let bt = r.json.data.find((x) => x.ingredient === "Butter");
+    ok("two suppliers for Butter are compared per kg, cheapest first", r.status === 200 && bt && bt.per === "kg" && bt.suppliers.length === 2 && bt.suppliers[0].vendor === "Aldi" && bt.suppliers[0].unitPrice === 6 && bt.suppliers[0].cheapest === true && bt.suppliers[1].vendor === "Metro" && bt.suppliers[1].unitPrice === 8 && bt.suppliers[1].cheapest === false && bt.spreadPercent === 33.3333, bt);
+    await c.v1("POST", "/invoices/apply", { vendor: "Metro", lines: [bl(2.25)] });
+    bt = (await c.v1("GET", "/invoices/suppliers")).json.data.find((x) => x.ingredient === "Butter");
+    ok("a newer invoice replaces that supplier's earlier price (9 per kg, 50% above Aldi)", bt.suppliers.length === 2 && bt.suppliers[1].unitPrice === 9 && bt.spreadPercent === 50, bt);
+    r = await c.v1("POST", "/invoices/apply", { lines: [{ ingredient: "Butter", price: 3, packSize: 250, unit: "g" }] });
+    ok("an invoice without a supplier name adds nothing to the comparison", r.status === 200 && (await c.v1("GET", "/invoices/suppliers")).json.data.find((x) => x.ingredient === "Butter").suppliers.length === 2);
+    ok("an ingredient with one supplier is only listed with all=1", !(await c.v1("GET", "/invoices/suppliers")).json.data.some((x) => x.suppliers.length < 2) && (await c.v1("GET", "/invoices/suppliers?all=1")).json.data.some((x) => x.suppliers.length === 1));
+
     /* other formats */
     r = await c.preview(xlsx([["Code", "Omschrijving", "Aantal", "Prijs per stuk", "Totaal"], ["FLR-25", "Bloem 25 kg", 1, 33, 33], ["X1", "Zout fijn 1 kg", 4, 0.8, 3.2]]), { reader: "builtin", filename: "x.xlsx" });
     ok("an Excel file is read (Dutch headers)", r.status === 200 && r.json.lines.length === 2 && r.json.lines[0].sku === "FLR-25" && r.json.lines[0].new.price === 33 && r.json.lines[0].match.via === "sku" && r.json.lines[1].invoiceUnitPrice === 0.8, r.json);

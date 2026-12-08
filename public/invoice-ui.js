@@ -56,6 +56,27 @@ function nvAttach() {
   }
   nvDraw();
 }
+/* ---- supplier price comparison (what each supplier last charged per kg, litre or piece, from applied invoices) ---- */
+function nvSup() {
+  const S = NV.sup;
+  let body = `<div class="note">Opening this compares the supplier prices on your applied invoices.</div>`;
+  if (S === "loading") body = `<div class="note">Loading…</div>`;
+  else if (S && S.error) body = `<div class="warn">${esc(S.error)}</div>`;
+  else if (S) {
+    const rows = S.data.map(x => `<tr><td data-l="Ingredient">${esc(x.ingredient)}</td><td data-l="Suppliers">${x.suppliers.map(s => `<span class="${s.cheapest ? "nvgood" : ""}" title="${esc(s.packSize + " " + s.unit + " for " + nvM(s.price) + ", " + new Date(s.at).toLocaleDateString())}">${esc(s.vendor)} ${nvM(s.unitPrice)}/${esc(x.per)}${s.cheapest ? " ✓" : ""}</span>`).join(" · ")}</td><td data-l="Gap">${x.spreadPercent ? esc(nvP(x.spreadPercent, 0).replace(/^\+/, "")) + " dearest vs cheapest" : ""}</td></tr>`).join("");
+    body = S.data.length ? `<div class="scroll"><table class="nvlist"><thead><tr><th>Ingredient</th><th>Last price per supplier (cheapest ticked)</th><th>Gap</th></tr></thead><tbody>${rows}</tbody></table></div><div class="note">Only ingredients priced by two or more suppliers. Prices come from invoices applied with a supplier name.</div>`
+      : `<div class="note">No ingredient has been priced by two suppliers yet (${S.invoices} applied invoice${S.invoices === 1 ? "" : "s"} with prices). Fill in the supplier name when you import an invoice.</div>`;
+  }
+  return `<details id="nvsup"${NV.supOpen ? " open" : ""}><summary>Compare suppliers</summary>${body}</details>`;
+}
+document.addEventListener("toggle", async e => {
+  if (!e.target || e.target.id !== "nvsup") return;
+  NV.supOpen = e.target.open;
+  if (!e.target.open || NV.sup) return;
+  NV.sup = "loading"; nvDraw();
+  try { NV.sup = await nvApi("GET", "/api/v1/invoices/suppliers") } catch (er) { NV.sup = { error: er.message } }
+  nvDraw();
+}, true);
 onRender("renderPB", nvAttach);
 
 async function nvLoad() {
@@ -91,7 +112,7 @@ function nvPick() {
 <div class="row" style="margin-top:0"><label>File (PDF, photo, CSV or Excel)<input type="file" id="nvfile" accept=".pdf,.csv,.xlsx,image/jpeg,image/png,image/webp"></label><label>Supplier<input id="nvvendor" list="nvvl" value="${esc(NV.vendor)}" placeholder="optional"><datalist id="nvvl">${vl}</datalist></label></div>
 <div style="margin:8px 0"><b style="font-size:13px">Reader</b>${rs}<div class="note" style="margin:0">CSV and Excel files are always read by the built-in reader.</div></div>
 <div class="row"><button class="pri" data-nvx="read"${NV.busy ? " disabled" : ""}>${NV.busy ? "Reading…" : "Read the invoice"}</button><button data-nvx="close">Close</button></div>
-<div id="nvmsg" class="${NV.bad ? "warn" : "note"}">${esc(NV.msg)}</div>${past}${NV.cfg && NV.cfg.editable ? nvSettings() : ""}`;
+<div id="nvmsg" class="${NV.bad ? "warn" : "note"}">${esc(NV.msg)}</div>${past}${nvSup()}${NV.cfg && NV.cfg.editable ? nvSettings() : ""}`;
 }
 function nvSettings() {
   const o = NV.cfg.ocr, ai = NV.cfg.ai;
@@ -198,7 +219,7 @@ async function nvApply(dry) {
     const R = await nvApi("POST", "/api/v1/invoices/apply", { id: NV.data.id, vendor: NV.vendor, lines: p.lines, dryRun: !!dry });
     if (dry) { NV.dry = R; nvMsg("") }
     else {
-      NV.res = { ...R, filename: NV.data.file.name, vendor: NV.vendor }; NV.fromPast = false; NV.step = "result"; NV.past = null; NV.msg = "";
+      NV.res = { ...R, filename: NV.data.file.name, vendor: NV.vendor }; NV.fromPast = false; NV.step = "result"; NV.past = null; NV.sup = null; NV.msg = "";
       try { await imReload() } catch (e) { }
       try { if (typeof renderPB === "function") renderPB() } catch (e) { }
       try { if (typeof phAlerts === "function") phAlerts() } catch (e) { }
@@ -213,7 +234,7 @@ document.addEventListener("click", async e => {
   if (x === "close") { NV.open = false; NV.step = "pick"; nvDraw() }
   else if (x === "read") nvRead();
   else if (x === "back") { NV.step = "pick"; NV.dry = null; nvDraw() }
-  else if (x === "again") { NV.step = "pick"; NV.file = null; NV.data = null; NV.res = null; NV.dry = null; NV.past = null; NV.readers = null; nvDraw() }
+  else if (x === "again") { NV.step = "pick"; NV.file = null; NV.data = null; NV.res = null; NV.dry = null; NV.past = null; NV.readers = null; NV.sup = null; nvDraw() }
   else if (x === "apply") nvApply(false);
   else if (x === "dry") nvApply(true);
   else if (x === "cand") { const l = NV.lines[+b.dataset.nvi]; l.name = b.dataset.nvn; nvName(l); l.inc = true; nvDraw() }

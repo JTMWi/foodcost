@@ -98,6 +98,18 @@ with sync_playwright() as p:
     chk("an earlier import can be opened again", "Nv bread" in T("#nvp"), True)
     pg.click('[data-nvx="close"]')
 
+    # supplier comparison
+    st, _ = call("POST", "/api/v1/invoices/apply", {"vendor": "Nv Aldi", "lines": [{"ingredient": "Nv flour", "price": 1, "packSize": 1, "unit": "kg"}]})
+    chk("a second supplier's invoice is applied", st, 200)
+    pg.click("#nvopen"); pg.wait_for_selector("#nvsup"); pg.click("#nvsup summary")
+    for _ in range(40):
+        if "Nv Aldi" in T("#nvsup"): break
+        settle(150)
+    sup = T("#nvsup")
+    chk("the comparison lists Nv flour with both suppliers", "Nv flour" in sup and "Nv Aldi" in sup and "Nv Metro" in sup, True)
+    chk("the cheapest is ticked", pg.locator("#nvsup .nvgood").inner_text().startswith("Nv Aldi") and "✓" in pg.locator("#nvsup .nvgood").inner_text(), True)
+    pg.click('[data-nvx="close"]')
+
     # phone
     pg.set_viewport_size({"width": 390, "height": 800}); pg.click("#nvopen"); pg.wait_for_selector("#nvfile"); settle(300)
     chk("the panel fits a phone", pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), True)

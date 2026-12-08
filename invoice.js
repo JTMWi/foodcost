@@ -236,7 +236,9 @@ module.exports = function (c) {
     if (Object.keys(mem[vk]).length > 2000) mem[vk] = Object.fromEntries(Object.entries(mem[vk]).slice(-2000));
     await setSet("invoice_map", JSON.stringify(mem));
     const id = row ? row.id : "iv" + hex(8);
-    const record = { at: Date.now(), user: me.name || me.username || me.id, vendor, lines: lines.length, ...res };
+    /* what this supplier charged per kg, litre or piece, kept for the supplier comparison */
+    const prices = vendor ? lines.map((l) => { const p = COST.ppu({ price: l.price, pq: l.pq, pu: l.unit }); return p ? { k: key(l.name), name: l.name, price: r4(l.price), pq: r4(l.pq), unit: l.unit, v: r4(p.v), per: p.per } : null; }).filter(Boolean) : [];
+    const record = { at: Date.now(), user: me.name || me.username || me.id, vendor, lines: lines.length, prices, ...res };
     if (row) await a.run("UPDATE invoices SET result = ?, vendor = ? WHERE id = ?", [JSON.stringify(record), vendor, id]);
     else await a.run("INSERT INTO invoices (id, at, usr, vendor, filename, mime, size, reader, data, parsed, result) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)", [id, Date.now(), record.user, vendor, "(no file)", "", 0, "manual", Buffer.alloc(0), JSON.stringify(record)]);
     return { status: 200, body: { invoiceId: id, appliedAt: record.at, ...res } };
@@ -247,6 +249,33 @@ module.exports = function (c) {
     mgr(me, "see invoice imports");
     const rows = await a.all("SELECT id, at, usr, vendor, filename, size, reader, result FROM invoices WHERE result IS NOT NULL ORDER BY at DESC LIMIT 100");
     return { status: 200, body: { data: rows.map((r) => { const j = JSON.parse(r.result); return { id: r.id, at: Number(r.at), user: r.usr, vendor: r.vendor, filename: r.filename, size: r.size, reader: r.reader, lines: j.lines, summary: j.summary }; }) } };
+  });
+  /* latest price per supplier for each ingredient, from the invoices applied with a supplier name; ?all=1 also lists
+     ingredients that only one supplier has priced */
+  route("GET", "/invoices/suppliers", async ({ me, q }) => {
+    mgr(me, "compare supplier prices");
+    const rows = await a.all("SELECT id, at, vendor, result FROM invoices WHERE result IS NOT NULL ORDER BY at DESC LIMIT 1000");
+    const byItem = new Map(); let invoices = 0;
+    for (const r of rows) {
+      let j; try { j = JSON.parse(r.result); } catch { continue; }
+      if (!Array.isArray(j.prices) || !j.prices.length) continue;
+      invoices++;
+      for (const p of j.prices) {
+        const m = byItem.get(p.k) || byItem.set(p.k, { key: p.k, name: p.name, per: p.per, sup: new Map() }).get(p.k), vk = key(r.vendor);
+        if (!m.sup.has(vk) && p.per === m.per) m.sup.set(vk, { vendor: r.vendor, unitPrice: p.v, price: p.price, packSize: p.pq, unit: p.unit, at: Number(r.at), invoiceId: r.id });
+      }
+    }
+    const P = await loadPrices(), all = q.get("all") === "1", out = [];
+    for (const m of byItem.values()) {
+      const s = [...m.sup.values()].sort((x, y) => x.unitPrice - y.unitPrice || x.vendor.localeCompare(y.vendor));
+      if (s.length < 2 && !all) continue;
+      const lo = s[0].unitPrice, hi = s[s.length - 1].unitPrice;
+      s.forEach((x) => { x.cheapest = x.unitPrice === lo && s.length > 1; });
+      const b = P.book[m.key];
+      out.push({ ingredient: b ? b.n : m.name, per: m.per, suppliers: s, spreadPercent: s.length > 1 && lo > 0 ? r4(((hi - lo) / lo) * 100) : 0, current: b ? { vendor: b.vendor || "", unitPrice: unitPrice(b) } : null });
+    }
+    out.sort((x, y) => y.spreadPercent - x.spreadPercent || x.ingredient.localeCompare(y.ingredient));
+    return { status: 200, body: { invoices, data: out } };
   });
   route("GET", "/invoices/{id}", async ({ me, params }) => {
     mgr(me, "see invoice imports");
