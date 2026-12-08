@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createAuth, migrateAuth, type AuthConfig } from "@foodcost/auth";
 import { configFromEnv, connect, isolationWarning, migrateToLatest } from "@foodcost/db";
@@ -33,7 +35,12 @@ await migrateAuth(authConfig);
 const warning = await isolationWarning(db);
 if (warning) log("warning", warning);
 
-const app = createApp({ db, auth: createAuth(authConfig), baseURL, log });
+// The built phone app; build it with `pnpm build`. Without it only the API runs.
+const webRoot = resolve(env.WEB_ROOT ?? resolve(import.meta.dirname, "../../web/dist"));
+const hasWeb = existsSync(resolve(webRoot, "index.html"));
+if (!hasWeb) log("warning", `No phone app found in ${webRoot}; serving the API only. Run pnpm build first.`);
+
+const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, ...(hasWeb ? { webRoot } : {}) });
 const server = serve({ fetch: app.fetch, port }, () => log("listening", { port, database: db.kind }));
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

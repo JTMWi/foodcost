@@ -1,0 +1,45 @@
+import { useState } from "react";
+import { Actions, Body, Button, DENSITIES, FilterChips, Line, MODES, Notice, ScreenHeader, THEME_INFO, THEMES, useAppearance, type Appearance } from "@foodcost/ui";
+import { api, type Me } from "../api.ts";
+
+const ROLE: Record<string, string> = {
+  owner: "Owner", admin: "Admin", manager: "Manager", cook: "Cook (no prices)", viewer: "Viewer (read only)",
+};
+
+export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: () => void; onSwitched: () => void }) {
+  const { appearance, setAppearance } = useAppearance();
+  const set = (patch: Partial<Appearance>) => setAppearance({ ...appearance, ...patch });
+  const [error, setError] = useState<string | null>(null);
+
+  async function signOut() {
+    try { await api("/auth/sign-out", { method: "POST", body: {} }); onSignedOut(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Couldn't sign out. Try again."); }
+  }
+  async function switchTo(id: string) {
+    try { await api("/auth/organization/set-active", { method: "POST", body: { organizationId: id } }); onSwitched(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Couldn't switch. Try again."); }
+  }
+
+  return (
+    <>
+      <ScreenHeader kicker={me.user.email} title={me.user.name || "Your account"} />
+      <Body>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        {me.activeCompany ? <Line label={me.activeCompany.name} sub="Business you're working in" value={ROLE[me.activeCompany.role] ?? me.activeCompany.role} /> : null}
+        {me.user.twoFactorEnabled ? null : <Notice>Two-step sign-in is off. Turning it on protects prices and staff data if your password leaks; it's coming to this screen next.</Notice>}
+        {me.companies.length > 1 ? (
+          <>
+            <h2 className="fc-h2">Switch business</h2>
+            <FilterChips label="Business" value={me.activeCompany?.id ?? ""} onChange={(id) => void switchTo(id)} options={me.companies.map((c) => ({ value: c.id, label: c.name }))} />
+          </>
+        ) : null}
+        <h2 className="fc-h2">Look on this device</h2>
+        <FilterChips label="Theme" value={appearance.theme} onChange={(theme) => set({ theme })} options={THEMES.map((t) => ({ value: t, label: THEME_INFO[t].name }))} />
+        <p className="fc-line__sub">{THEME_INFO[appearance.theme].description}</p>
+        <FilterChips label="Mode" value={appearance.mode} onChange={(mode) => set({ mode })} options={MODES.map((m) => ({ value: m, label: m === "contrast" ? "High contrast" : m[0]!.toUpperCase() + m.slice(1) }))} />
+        <FilterChips label="Spacing" value={appearance.density} onChange={(density) => set({ density })} options={DENSITIES.map((d) => ({ value: d, label: d === "compact" ? "Compact" : "Comfortable" }))} />
+        <Actions><Button variant="secondary" onClick={() => void signOut()}>Sign out</Button></Actions>
+      </Body>
+    </>
+  );
+}

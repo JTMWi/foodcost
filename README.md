@@ -12,7 +12,8 @@ and for the characterisation tests that guard the port.
 | `packages/costing` | Costing rules (units, yield, recipes within recipes, menu food cost), no framework, checked against the current app |
 | `packages/kitchen` | Price list (ingredients, groups, vendors) and recipes: validation, history, costs per role |
 | `packages/till` | The contract every till connection implements (Lightspeed, Odoo, SumUp, Unipage, our own) |
-| `apps/server` | HTTP server (Hono): security headers, sign-in routes, device routes |
+| `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
+| `apps/web` | The phone app (React): sign-in, first business, prices, recipes, appearance |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `legacy/` | The current app, unchanged |
 | `docs/adr` | Architecture decision records |
@@ -29,6 +30,7 @@ and for the characterisation tests that guard the port.
 | `PORT` | no | Default 3000 |
 | `BREACHED_PASSWORD_CHECK` | no | `true` to refuse passwords found in known breaches (needs internet) |
 | `DEFAULT_TIME_ZONE` | no | Time zone of a new company's first site (default `Europe/Brussels`) |
+| `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 
 ## Working on it
 
@@ -40,6 +42,10 @@ pnpm check      # type check and tests (set FOODCOST_TEST_PG_URL to also test on
 pnpm build
 pnpm --filter @foodcost/preview dev
 ```
+
+To work on the phone app, start the server (`pnpm --filter @foodcost/server start` with the settings above,
+`BASE_URL=http://localhost:5173`) and `pnpm --filter @foodcost/web dev`; Vite forwards `/api` to port 3000.
+After `pnpm build` the server hands out the app itself at `/`.
 
 After changing `packages/ui/src/tokens.ts`, run `pnpm --filter @foodcost/ui tokens` to regenerate
 `tokens.css`; a test fails if you forget.

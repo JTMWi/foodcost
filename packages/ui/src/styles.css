@@ -78,6 +78,20 @@
 .fc-field label { font-size: 13px; font-weight: 600; }
 .fc-field input { font: 500 17px var(--fc-font-body); color: var(--fc-ink); min-height: 48px; box-sizing: border-box; padding: 10px 12px; border: var(--fc-border) solid var(--fc-ink); border-radius: var(--fc-radius-control); background: var(--fc-field); }
 
+.fc-field select { font: 500 17px var(--fc-font-body); color: var(--fc-ink); min-height: 48px; padding: 10px 12px; border: var(--fc-border) solid var(--fc-ink); border-radius: var(--fc-radius-control); background: var(--fc-field); }
+.fc-field__error { font-size: 14px; font-weight: 700; color: var(--fc-bad); }
+.fc-field__hint { font-size: 13px; color: var(--fc-ink-muted); }
+.fc-field input[aria-invalid="true"], .fc-field select[aria-invalid="true"] { border-color: var(--fc-bad); }
+.fc-button:disabled { opacity: 0.6; cursor: progress; }
+
+/* Notices */
+.fc-notice { margin: 0 0 12px; padding: 10px 12px; border-left: 4px solid var(--fc-ink); background: var(--fc-field); }
+.fc-notice--error { border-left-color: var(--fc-bad); color: var(--fc-ink); font-weight: 600; }
+
+/* Rows that open something */
+.fc-linkline { display: block; color: inherit; text-decoration: none; }
+.fc-linkline:hover .fc-line__label { text-decoration: underline; }
+
 /* Filter chips */
 .fc-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; }
 .fc-chip { min-height: 44px; padding: 8px 14px; border-radius: var(--fc-radius-pill); border: var(--fc-border) solid var(--fc-ink); background: transparent; color: var(--fc-ink); font: 600 14px var(--fc-font-body); cursor: pointer; }

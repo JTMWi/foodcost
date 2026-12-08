@@ -68,13 +68,17 @@ export function Button({
   children,
   variant = "primary",
   onClick,
+  type = "button",
+  disabled,
 }: {
   children: ReactNode;
   variant?: "primary" | "secondary";
   onClick?: () => void;
+  type?: "button" | "submit";
+  disabled?: boolean;
 }) {
   return (
-    <button type="button" className={variant === "primary" ? "fc-button" : "fc-button fc-button--secondary"} onClick={onClick}>
+    <button type={type} disabled={disabled} className={variant === "primary" ? "fc-button" : "fc-button fc-button--secondary"} onClick={onClick}>
       {children}
     </button>
   );
@@ -89,18 +93,84 @@ export function TextField({
   value,
   onChange,
   type = "text",
+  error,
+  hint,
+  autoComplete,
+  inputMode,
+  required,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
-  type?: "text" | "search" | "number";
+  type?: "text" | "search" | "number" | "email" | "password";
+  /** Shown under the field and announced; marks the field invalid. */
+  error?: string | null | undefined;
+  hint?: string;
+  autoComplete?: string;
+  inputMode?: "text" | "decimal" | "numeric" | "email" | "search";
+  required?: boolean;
+}) {
+  const id = useId();
+  const noteId = `${id}-note`;
+  return (
+    <div className="fc-field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoComplete={autoComplete}
+        inputMode={inputMode}
+        required={required}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? noteId : undefined}
+      />
+      {error ? <span id={noteId} className="fc-field__error">{error}</span> : hint ? <span id={noteId} className="fc-field__hint">{hint}</span> : null}
+    </div>
+  );
+}
+
+export function SelectField<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+  error,
+}: {
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string }[];
+  error?: string | null | undefined;
 }) {
   const id = useId();
   return (
     <div className="fc-field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} />
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-note` : undefined}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {error ? <span id={`${id}-note`} className="fc-field__error">{error}</span> : null}
     </div>
+  );
+}
+
+/** A message about the whole screen: an error (announced at once) or a plain note. */
+export function Notice({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "error" }) {
+  return (
+    <p className={tone === "error" ? "fc-notice fc-notice--error" : "fc-notice"} role={tone === "error" ? "alert" : "status"}>
+      {children}
+    </p>
+  );
+}
+
+/** A list row that opens something: the whole row is the link. */
+export function LinkLine({ href, label, sub, value, status, onOpen }: { href: string; label: ReactNode; sub?: ReactNode; value: ReactNode; status?: Status; onOpen?: () => void }) {
+  return (
+    <a className="fc-linkline" href={href} onClick={(e) => { if (onOpen) { e.preventDefault(); onOpen(); } }}>
+      <Line label={label} sub={sub} value={value} {...(status ? { status } : {})} />
+    </a>
   );
 }
 

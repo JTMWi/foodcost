@@ -77,6 +77,7 @@ describe("requests", () => {
 describe("sign-in over HTTP", () => {
   it("asks for sign-in, then knows who you are", async () => {
     expect((await req("/api/me")).status).toBe(401);
+    expect(await (await req("/api/setup")).json()).toEqual({ needsFirstUser: true });
     const signUp = await req("/api/auth/sign-up/email", json({ email: "john@example.com", password: "correct horse battery staple", name: "John" }));
     expect(signUp.status).toBe(200);
     const setCookie = signUp.headers.getSetCookie();
@@ -85,7 +86,8 @@ describe("sign-in over HTTP", () => {
     expect(session).toMatch(/SameSite=Lax/i);
     const me = await req("/api/me", { headers: { cookie: setCookie.map((c) => c.split(";")[0]).join("; ") } });
     expect(me.status).toBe(200);
-    expect(await me.json()).toMatchObject({ user: { email: "john@example.com", twoFactorEnabled: false } });
+    expect(await me.json()).toMatchObject({ user: { email: "john@example.com", twoFactorEnabled: false }, companies: [], activeCompany: null });
+    expect(await (await req("/api/setup")).json()).toEqual({ needsFirstUser: false });
   });
 });
 

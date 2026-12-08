@@ -5,6 +5,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { verifyDeviceToken, type Auth, type DeviceIdentity } from "@foodcost/auth";
 import type { Db } from "@foodcost/db";
 import { kitchenRoutes } from "./kitchen-routes.ts";
+import { staticFiles } from "./static.ts";
 
 export interface AppDeps {
   db: Db;
@@ -12,6 +13,8 @@ export interface AppDeps {
   /** Public address, e.g. https://foodcost.example.com. Used for CSRF and HSTS. */
   baseURL: string;
   log?: (message: string, detail?: unknown) => void;
+  /** Folder with the built phone app (apps/web/dist). Left out, only the API is served. */
+  webRoot?: string;
 }
 
 type Env = { Variables: { device: DeviceIdentity } };
@@ -22,7 +25,7 @@ type Env = { Variables: { device: DeviceIdentity } };
  * own scripts, styles, fonts and images (no inline code), which is why the
  * theme tokens are a generated CSS file.
  */
-export function createApp({ db, auth, baseURL, log = () => {} }: AppDeps) {
+export function createApp({ db, auth, baseURL, log = () => {}, webRoot }: AppDeps) {
   const https = baseURL.startsWith("https://");
   const origin = new URL(baseURL).origin;
   const app = new Hono<Env>();
@@ -78,13 +81,24 @@ export function createApp({ db, auth, baseURL, log = () => {} }: AppDeps) {
 
   app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 
+  // Tells the first screen whether to offer "set up Foodcost" (no accounts yet) or sign-in.
+  app.get("/api/setup", async (c) => {
+    const row = await db.kysely.selectFrom("users" as never).select(db.kysely.fn.countAll().as("n")).executeTakeFirst() as { n: number | string } | undefined;
+    return c.json({ needsFirstUser: Number(row?.n ?? 0) === 0 });
+  });
+
   app.get("/api/me", async (c) => {
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    const headers = c.req.raw.headers;
+    const session = await auth.api.getSession({ headers });
     if (!session) return c.json({ error: "Sign in first." }, 401);
     const { user } = session;
+    const companies = await auth.api.listOrganizations({ headers });
+    const member = session.session.activeOrganizationId ? await auth.api.getActiveMember({ headers }).catch(() => null) : null;
+    const active = member ? companies.find((co) => co.id === member.organizationId) : undefined;
     return c.json({
       user: { id: user.id, name: user.name, email: user.email, twoFactorEnabled: Boolean(user.twoFactorEnabled) },
-      activeCompanyId: session.session.activeOrganizationId ?? null,
+      companies: companies.map((co) => ({ id: co.id, name: co.name })),
+      activeCompany: active && member ? { id: active.id, name: active.name, role: member.role, currency: (active as { currency?: string }).currency ?? "EUR" } : null,
     });
   });
 
@@ -103,6 +117,14 @@ export function createApp({ db, auth, baseURL, log = () => {} }: AppDeps) {
     const d = c.get("device");
     return c.json({ deviceId: d.deviceId, siteId: d.siteId, kind: d.kind, name: d.name });
   });
+
+  if (webRoot) {
+    const serve = staticFiles(webRoot);
+    app.on(["GET", "HEAD"], "*", async (c, next) => {
+      if (c.req.path.startsWith("/api/")) return next();
+      return (await serve(c)) ?? next();
+    });
+  }
 
   app.notFound((c) => c.json({ error: "Not found." }, 404));
   app.onError((err, c) => {

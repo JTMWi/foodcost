@@ -1,0 +1,15 @@
+/* App-only layout. Shared look lives in @foodcost/ui. */
+.app-main { flex: 1; display: flex; flex-direction: column; }
+.fc-lead { margin-top: 0; }
+.fc-gap { margin-top: 16px; }
+.fc-h2 { font: 700 15px var(--fc-font-display, inherit); letter-spacing: 0.02em; margin: 20px 0 8px; }
+.fc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fc-lineedit { border: var(--fc-border) dashed var(--fc-ink); border-radius: var(--fc-radius-control); padding: 10px 12px 12px; margin: 0 0 12px; }
+.fc-lineedit legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.fc-field textarea { font: 500 16px var(--fc-font-body); color: var(--fc-ink); padding: 10px 12px; border: var(--fc-border) solid var(--fc-ink); border-radius: var(--fc-radius-control); background: var(--fc-field); }
+.fc-actions .fc-button + .fc-button { margin-top: 10px; }
+body { margin: 0; }
+.fc-lineedit { min-width: 0; }
+.fc-row > * { min-width: 0; }
+.fc-field select { width: 100%; box-sizing: border-box; }
+.fc-lineedit .fc-button--secondary { min-height: 40px; font-size: 14px; }
