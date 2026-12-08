@@ -22,3 +22,11 @@ export type UnitKind = (typeof UNITS)[Unit]["kind"];
 export function isUnit(u: unknown): u is Unit {
   return typeof u === "string" && Object.hasOwn(UNITS, u);
 }
+
+/** `qty` `from` expressed in `to`, or null when the units measure different things (weight, volume, pieces). */
+export function convertQty(qty: number, from: string, to: string): number | null {
+  if (!isUnit(from) || !isUnit(to)) return null;
+  const a = UNITS[from];
+  const b = UNITS[to];
+  return a.kind === b.kind ? (qty * a.factor) / b.factor : null;
+}

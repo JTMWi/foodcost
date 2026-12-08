@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Actions, Body, Button, FilterChips, Line, MultiFilterChips, Notice, ScreenHeader, SelectField, Stepper, TextField } from "@foodcost/ui";
-import { api, ApiError, setsUpStock } from "../api.ts";
+import { api, ApiError, countsStock, setsUpStock } from "../api.ts";
 import { parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 
@@ -90,12 +90,11 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
             {rows.length === 0 ? <p>{view.items.length === 0 ? "No ingredients are kept track of yet." : "Nothing here with this filter."}</p> : null}
           </>
         )}
-        {setup ? (
-          <Actions>
-            {view.locations.length ? <Button onClick={() => go("stock/items/new")}>Keep track of an ingredient</Button> : null}
-            <Button variant={view.locations.length ? "secondary" : "primary"} onClick={() => go("stock/locations/new")}>Add a location</Button>
-          </Actions>
-        ) : null}
+        <Actions>
+          {view.items.length && countsStock(role) ? <Button onClick={() => go("stock/used")}>Take stock off</Button> : null}
+          {setup && view.locations.length ? <Button variant={view.items.length ? "secondary" : "primary"} onClick={() => go("stock/items/new")}>Keep track of an ingredient</Button> : null}
+          {setup ? <Button variant={view.locations.length ? "secondary" : "primary"} onClick={() => go("stock/locations/new")}>Add a location</Button> : null}
+        </Actions>
       </Body>
     </>
   );

@@ -6,7 +6,7 @@ import {
   listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
   type IngredientInput, type MenuItemInput, type MenuSettings, type RecipeInput,
 } from "@foodcost/kitchen";
-import { createLocation, getStock, recordCount, renameLocation, trackItem, updateItem, type TrackInput } from "@foodcost/stock";
+import { createLocation, getStock, recordCount, recordUsage, renameLocation, trackItem, updateItem, type TrackInput, type UsageInput } from "@foodcost/stock";
 
 type Member = { userId: string; companyId: string; role: string };
 type Env = { Variables: { member: Member } };
@@ -200,6 +200,13 @@ export function kitchenRoutes(db: Db, auth: Auth) {
     if (!allowed(c, "stock", "count")) return refuse(c);
     const input = await body<{ itemId: string; locationId: string; qty: number }>(c);
     return c.json(await run(c, (s) => recordCount(s, { ...input, userId: c.get("member").userId })));
+  });
+  // Made or thrown away: whoever counts stock (cooks too). Sold by hand: stock setup (tills will send sales themselves).
+  app.post("/stock/used", async (c) => {
+    const input = await body<Omit<UsageInput, "userId" | "deviceId" | "training" | "at">>(c);
+    if (!allowed(c, "stock", input.kind === "sold" ? "setup" : "count")) return refuse(c);
+    const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, channel, note, eventId } = input;
+    return c.json(await run(c, (s) => recordUsage(s, { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, channel, note, eventId, userId: c.get("member").userId })), 201);
   });
 
   app.get("/history", async (c) => {

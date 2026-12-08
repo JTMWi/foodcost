@@ -125,5 +125,11 @@ describe("kitchen API", () => {
     const view = await (await call("/stock", cook)).json();
     expect(view.items[0]).toMatchObject({ name: "Flour", total: 12.5, low: false });
     expect(JSON.stringify(view)).not.toMatch(/price|cents/i);
+
+    const wasted = await call("/stock/used", cook, "POST", { kind: "wasted", ingredientId: flour, qty: 500, unit: "g", userId: "someone-else", training: true });
+    expect(wasted.status).toBe(201);
+    expect((await wasted.json()).moves[0]).toMatchObject({ qty: 0.5, unit: "kg" });
+    expect((await (await call("/stock", cook)).json()).items[0].total).toBe(12);
+    expect((await call("/stock/used", cook, "POST", { kind: "sold", menuItemId: "x", qty: 1 })).status).toBe(403);
   });
 });

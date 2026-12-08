@@ -22,7 +22,9 @@ Planned for Phase 2, recorded here so the modules are built to fit:
 4. **Sellable item separate from recipe**: name, prices and VAT rate per channel (dine-in, takeaway,
    delivery), station, modifiers, pointing to a recipe or straight to a stock item.
 5. **One stock-movement function** ("sold N of item X at site Y") that expands the recipe, used alike by a
-   bought till, our KDS and a future till.
+   bought till, our KDS and a future till. Built as `recordUsage` in `packages/stock` (made, sold, thrown
+   away): stock comes off the item's locations in their listed order and never below 0 (the rest is reported
+   as short); a sender's event id makes retries safe; training events never move stock.
 6. **Devices** (KDS screen, POS tablet, terminal) registered per site with their own API tokens, added with
    sign-in.
 7. **Offline**: tills and KDS screens must keep working without internet. Not built yet; event ids made by

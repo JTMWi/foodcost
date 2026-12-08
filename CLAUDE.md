@@ -15,6 +15,7 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
 - `packages/kitchen`: ingredients, groups, vendors, recipes, menu items (price + VAT per channel). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
 - `packages/stock`: stock locations per site, tracked ingredients, counts (each count is a `stock.counted` event).
+  `recordUsage` is the one stock-movement function (made / sold / thrown away): tills and screens use it too.
 - `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
