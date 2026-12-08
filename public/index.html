@@ -100,6 +100,11 @@ tr.islow{background:color-mix(in srgb,var(--bad) 8%,transparent)}tr.issel{outlin
 .labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:8px 0}
 .lab{background:#fff;color:#000;border:1px dashed #999;border-radius:6px;padding:6px;text-align:center;break-inside:avoid}.lab svg{max-width:100%;height:auto}.labn{font:600 13px system-ui,sans-serif;margin-bottom:2px;overflow-wrap:anywhere}
 .shtxt{font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap}
+.alc{display:inline-block;font:12px system-ui,sans-serif;padding:2px 8px;border-radius:999px;border:1px solid var(--line);margin:2px 4px 2px 0;color:var(--ink)}.alc.bad{border-color:var(--bad)}.alc.ok{border-color:var(--ok)}.alc.warn{border-style:dashed;border-color:var(--bad)}
+.alrow{margin:4px 0}.alwrap{overflow-x:auto}.alt{border-collapse:collapse;width:100%;font:13px system-ui,sans-serif}.alt th,.alt td{border:1px solid var(--line);padding:4px 6px;text-align:center}.alt th[scope=row],.alt thead th:first-child{text-align:left}.alt .alw{text-align:left;white-space:nowrap}.alfree{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:6px}
+.allist{display:none}.alcard{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px;background:var(--bg)}.warnt{color:var(--bad)}
+@media(max-width:640px){.alwrap{display:none}.allist{display:block}}
+@media print{.alprint{display:block!important}.alprint .alt{font-size:11px;color:#000}.alprint .alt th,.alprint .alt td{border-color:#000}body.pr-on .allist{display:none}body.pr-on .alwrap{display:block}}
 #iprint{display:none}
 @media print{body.pr-on .wrap{display:none!important}body.pr-on #iprint{display:block;color:#000;background:#fff}body.pr-on{background:#fff}}
 @media(max-width:640px){.itab td.wide{grid-column:1/-1}.qstp input{width:96px}}
@@ -526,6 +531,7 @@ function renderEd(){
 <div class="row"><button id="ai">+ Add ingredient</button><button id="as">+ Add sub-recipe</button><button id="dr" class="del">Delete recipe</button></div>
 <div class="note cost">Enter what you paid for a pack, such as 2.40 per 500 g. Costs are worked out from the amount you use. Prices are remembered by ingredient name and filled in automatically in every recipe; change one and it updates everywhere.</div>
 <div id="nu"></div>
+<div id="alr"></div>
 <div id="mk"></div>
 <h3 class="sec">Photos</h3>
 <div class="photos" id="ph"></div>
@@ -561,6 +567,7 @@ function calc(){
   $("#fx").textContent=f!==1?"× "+fmt(f):"";
   $("#wn").textContent=bad?bad+" ingredient"+(bad>1?"s use":" uses")+" a unit type (weight, volume or count) that differs from its purchase unit, so it’s left out of the total.":"";
   if(window.renderNU)renderNU();
+  if(window.renderAL)renderAL();
 }
 function setCur(r){showView(false);cur=r;target="";delArm=null;r.items.forEach(it=>{if(it.t==="r")return;const b=eff(it.n);if(b){it.price=b.price;it.pq=b.pq;it.pu=b.pu}});renderList();renderEd()}
 
@@ -790,6 +797,7 @@ function renderMB(){
 <div class="tot"><div><b id="mt1">–</b><span>Cost per portion</span></div><div><b id="mt2">–</b><span>Food cost %</span></div><div><b id="mt3">–</b><span>Margin per portion</span></div><div><b id="mt4">–</b><span id="mt4l">Suggested price</span></div><div><b id="mt5">–</b><span>Suggested price incl. VAT</span></div></div>
 <div class="warn" id="mwn"></div>
 <div id="mnu"></div>
+<div id="mal"></div>
 <div class="note" id="msg"></div>
 <div class="note">For a recipe, the amount is the number of servings used. Recipe costs use current prices from the price list.</div>`;
   mcalc();
@@ -813,6 +821,7 @@ function mcalc(){
   $("#msg").textContent=!tp||!p?"":p<tp-0.005?"Your net price is "+money(tp-p)+" below the suggestion (food cost "+fmt(tot/p*100)+"% against a target of "+fmt(te)+"%).":"Your net price meets the target food cost.";
   $("#mwn").textContent=issues?"Some components have no usable price, so this cost may be incomplete.":"";
   if(window.renderMNU)renderMNU();
+  if(window.renderMAL)renderMAL();
 }
 document.addEventListener("input",e=>{
   const t=e.target,m=menu[mcur];if(!m||!t.closest("#mn"))return;
@@ -844,6 +853,8 @@ document.addEventListener("click",e=>{
 });
 const flt={q:"",v:"",c:"",s:"n",g:false,gp:"",np:false,nn:false};
 const PSEL=new Set();
+const alSum=b=>!(window.ALG&&ALG.has(b))?"":(b.al.length||(b.am||[]).length)?b.al.map(a=>ALG.NAME[a]).concat((b.am||[]).map(a=>ALG.NAME[a]+" (traces)")).join(", "):"None";
+const alBtn=(k,b)=>{const sm=alSum(b);return sm?`<button data-ak="${esc(k)}" class="nbtn has" title="Allergens: ${esc(sm)}. Edit" aria-label="Allergens of ${esc(b.n)}: ${esc(sm)}">${esc(sm.length>22?sm.slice(0,20)+"…":sm)}</button>`:`<button data-ak="${esc(k)}" class="nbtn lnk" title="Add allergens for ${esc(b.n)}">Add allergens</button>`};
 const nuHas=b=>!!(window.NU&&NU.has(b.nu));
 const noPrice=b=>!(num(b.price)>0&&num(b.pq)>0);
 let gmOpen=false;
@@ -997,7 +1008,7 @@ function doImport(){
     if(!(p>0)||!(q>0)||!u){skip.push(n+(!(p>0)?" (no price)":!(q>0)?" (no pack size)":" (unit skipped)"));return}
     const k=key(n);book[k]?upd++:add++;
     const o={n,price:String(p),pq:String(q),pu:u},g=x=>x===undefined?"":String(r[x]).trim(),ex=book[k]||{};
-    if(ex.gp)o.gp=ex.gp;if(ex.nu)o.nu=ex.nu;
+    if(ex.gp)o.gp=ex.gp;if(ex.nu)o.nu=ex.nu;if(ex.al){o.al=ex.al;o.am=ex.am||[];o.dt=ex.dt||[]}
     o.cat=g(c.g)||ex.cat||"";o.vendor=g(c.v)||ex.vendor||"";o.sku=g(c.s)||ex.sku||"";
     if(o.vendor)addVendor(o.vendor);book[k]=o;gl.push([k,g(c.gp),g(c.df)]);
   });
@@ -1096,7 +1107,7 @@ document.addEventListener("click",e=>{
 function renderPB(){
   const es=pbList();
   for(const k of [...PSEL])if(!es.some(e=>e[0]===k))PSEL.delete(k);
-  const rows=es.map(([k,b],i)=>grp(es,i)+`<tr${noPrice(b)?` class="nop"`:""}><td class="sel"><input type="checkbox" data-psel="${esc(k)}" aria-label="Select ${esc(b.n)}"${PSEL.has(k)?" checked":""}></td><td class="nm"><input aria-label="Ingredient name: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="n" value="${esc(b.n)}"></td><td><div class="pr"><input aria-label="Price: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="price" inputmode="decimal" value="${esc(b.price)}"> per <input aria-label="Pack size: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="pq" inputmode="decimal" value="${esc(b.pq)}" style="width:58px"><select aria-label="Pack unit: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="pu">${opts(b.pu||"kg")}</select></div></td><td class="pbo"><input aria-label="Category: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="cat" value="${esc(b.cat)}"></td><td class="pbo"><input aria-label="Vendor: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="vendor" list="vk" value="${esc(b.vendor)}"></td><td class="pbo"><input aria-label="SKU: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="sku" value="${esc(b.sku)}"></td><td class="pbo"><div class="gc"><input aria-label="Group: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="gp" list="gk" placeholder="No group" value="${esc(b.gp&&groups[b.gp]?groups[b.gp].n:"")}">${b.gp&&groups[b.gp]?`<button class="star${groups[b.gp].def===k?" on":""}" data-pdef="${esc(k)}" title="${groups[b.gp].def===k?"This item is used to cost the group":"Use this item to cost the group"}" aria-pressed="${groups[b.gp].def===k}">★</button>`:""}</div></td><td class="pbo${nuHas(b)?"":" non"}">${nuHas(b)?`<button data-nk="${esc(k)}" class="nbtn has" title="Nutrition values are set. Edit them" aria-label="Nutrition of ${esc(b.n)}: set, edit">✓</button>`:`<button data-nk="${esc(k)}" class="nbtn lnk" title="Add nutrition values for ${esc(b.n)}">Add nutrition</button>`}</td><td class="pbb"><span class="pbg ${noPrice(b)?"bad":"ok"}">${noPrice(b)?"No price":"Priced"}</span><span class="pbg ${nuHas(b)?"ok":"mute"}">${nuHas(b)?"Nutrition set":"No nutrition"}</span><button class="pbx" data-pbx aria-expanded="false" aria-label="Show details of ${esc(b.n)}">Details</button></td><td><button class="del" data-pdel="${esc(k)}" title="Delete" aria-label="Delete ${esc(b.n)}">×</button></td></tr>`).join("");
+  const rows=es.map(([k,b],i)=>grp(es,i)+`<tr${noPrice(b)?` class="nop"`:""}><td class="sel"><input type="checkbox" data-psel="${esc(k)}" aria-label="Select ${esc(b.n)}"${PSEL.has(k)?" checked":""}></td><td class="nm"><input aria-label="Ingredient name: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="n" value="${esc(b.n)}"></td><td><div class="pr"><input aria-label="Price: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="price" inputmode="decimal" value="${esc(b.price)}"> per <input aria-label="Pack size: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="pq" inputmode="decimal" value="${esc(b.pq)}" style="width:58px"><select aria-label="Pack unit: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="pu">${opts(b.pu||"kg")}</select></div></td><td class="pbo"><input aria-label="Category: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="cat" value="${esc(b.cat)}"></td><td class="pbo"><input aria-label="Vendor: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="vendor" list="vk" value="${esc(b.vendor)}"></td><td class="pbo"><input aria-label="SKU: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="sku" value="${esc(b.sku)}"></td><td class="pbo"><div class="gc"><input aria-label="Group: ${esc(b.n)}" data-pk="${esc(k)}" data-pf="gp" list="gk" placeholder="No group" value="${esc(b.gp&&groups[b.gp]?groups[b.gp].n:"")}">${b.gp&&groups[b.gp]?`<button class="star${groups[b.gp].def===k?" on":""}" data-pdef="${esc(k)}" title="${groups[b.gp].def===k?"This item is used to cost the group":"Use this item to cost the group"}" aria-pressed="${groups[b.gp].def===k}">★</button>`:""}</div></td><td class="pbo">${alBtn(k,b)}</td><td class="pbo${nuHas(b)?"":" non"}">${nuHas(b)?`<button data-nk="${esc(k)}" class="nbtn has" title="Nutrition values are set. Edit them" aria-label="Nutrition of ${esc(b.n)}: set, edit">✓</button>`:`<button data-nk="${esc(k)}" class="nbtn lnk" title="Add nutrition values for ${esc(b.n)}">Add nutrition</button>`}</td><td class="pbb"><span class="pbg ${noPrice(b)?"bad":"ok"}">${noPrice(b)?"No price":"Priced"}</span><span class="pbg ${nuHas(b)?"ok":"mute"}">${nuHas(b)?"Nutrition set":"No nutrition"}</span><button class="pbx" data-pbx aria-expanded="false" aria-label="Show details of ${esc(b.n)}">Details</button></td><td><button class="del" data-pdel="${esc(k)}" title="Delete" aria-label="Delete ${esc(b.n)}">×</button></td></tr>`).join("");
   const nsel=PSEL.size,allOn=es.length&&nsel===es.length;
   $("#pb").innerHTML=`<h2 style="font-size:16px;margin-bottom:4px">Price list</h2>
 <div class="note" style="margin:0 0 10px">Prices are shared by every recipe. Changes show up when you open a recipe.</div>
@@ -1105,14 +1116,16 @@ function renderPB(){
 <div class="row" style="margin-top:0"><button id="pi">Import from Excel or CSV…</button><input type="file" id="pf" accept=".xlsx,.xls,.csv" hidden></div>
 <div id="im"></div></section>
 <div id="np"></div>
+<div id="ap"></div>
 <section class="pblist"><h3>Your ingredients</h3>
 ${filterBar()}
 ${gmHtml()}
 <div class="warn" id="pe"></div>
 <div class="selbar" id="selbar"${nsel?"":" hidden"}>${selBar()}</div>
-${es.length?`<div class="scroll"><table class="pbt" style="min-width:980px"><thead><tr><th class="sel"><input type="checkbox" id="psall" aria-label="Select all shown"${allOn?" checked":""}></th><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th>Group</th><th>Nutrition</th><th class="pbb"><span class="sr">Status</span></th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}</section>`;
+${es.length?`<div class="scroll"><table class="pbt" style="min-width:980px"><thead><tr><th class="sel"><input type="checkbox" id="psall" aria-label="Select all shown"${allOn?" checked":""}></th><th>Ingredient</th><th>Price</th><th>Category</th><th>Vendor</th><th>SKU</th><th>Group</th><th>Allergens</th><th>Nutrition</th><th class="pbb"><span class="sr">Status</span></th><th><span class="sr">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Nothing to show. Add a price above, import a file, or clear the filters.</div>`}</section>`;
   const sa=$("#psall");if(sa)sa.indeterminate=!!nsel&&!allOn;
   if(window.renderNP)renderNP();
+  if(window.renderAP)renderAP();
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-pbx]");if(!b)return;
@@ -1170,7 +1183,7 @@ document.addEventListener("click",e=>{
     const n=$("#pn").value.trim(),k=key(n),p=$("#pp").value,q=$("#pq2").value;
     if(!k||!num(p)||!num(q)){$("#pe").textContent="Enter a name, a price and a pack size.";return}
     if(gidx[k]){$("#pe").textContent="“"+n+"” is already a group name.";return}
-    const v=$("#pv2").value.trim();if(v&&addVendor(v))saveVendors();book[k]={n,price:p,pq:q,pu:$("#pu2").value,cat:$("#pc2").value.trim(),vendor:v,sku:$("#ps2").value.trim(),...(book[k]&&book[k].nu?{nu:book[k].nu}:{})};if(!setGroup(k,$("#pg2").value)){delete book[k];$("#pe").textContent="That group name is also an ingredient name.";return}saveBook();renderPB();
+    const v=$("#pv2").value.trim();if(v&&addVendor(v))saveVendors();book[k]={n,price:p,pq:q,pu:$("#pu2").value,cat:$("#pc2").value.trim(),vendor:v,sku:$("#ps2").value.trim(),...(book[k]&&book[k].nu?{nu:book[k].nu}:{}),...(book[k]&&book[k].al?{al:book[k].al,am:book[k].am||[],dt:book[k].dt||[]}:{})};if(!setGroup(k,$("#pg2").value)){delete book[k];$("#pe").textContent="That group name is also an ingredient name.";return}saveBook();renderPB();
     return;
   }
   if(b.dataset.pdef){
@@ -1639,7 +1652,9 @@ recipes=[];renderList();renderEd();
 <script src="/conflict-ui.js"></script>
 <script src="/appearance-ui.js"></script>
 <script src="/nutrition-calc.js"></script>
+<script src="/allergen-calc.js"></script>
 <script src="/nutrition-ui.js"></script>
 <script src="/import-ui.js"></script>
+<script src="/allergen-ui.js"></script>
 </body>
 </html>

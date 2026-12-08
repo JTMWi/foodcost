@@ -17,6 +17,7 @@ module.exports.buildSpec = function buildSpec({ U }) {
     group: nul(str("Name of the group it belongs to")), groupId: nul(str("Id of that group")), isDefault: { type: "boolean", description: "True when it is the item its group is costed with" },
     unitPrice: nul(obj({ value: nm("Price per kg, l or each"), per: str("kg, l or each") })),
     nutrition: nul(ref("Nutrition")),
+    allergens: nul(ref("IngredientAllergens")),
   }, null, { id: "tomato roma", name: "Tomato Roma", price: 2, packSize: 1, unit: "kg", category: "Vegetables", vendor: "Metro", sku: "TR-1", group: "Tomato", groupId: "g1a2b3c4d5e6", isDefault: true, unitPrice: { value: 2, per: "kg" } },
   "Cooks only receive id, name, category, group, groupId and isDefault. Prices, vendors and SKUs are hidden from them.");
   S.IngredientInput = obj({
@@ -24,7 +25,14 @@ module.exports.buildSpec = function buildSpec({ U }) {
     category: str("Optional"), vendor: str("Optional. A new vendor is added to the vendor list."), sku: str("Optional"),
     group: nul(str("Group name. Created when new. null or \"\" removes the ingredient from its group.")), isDefault: { type: "boolean", description: "Make this the item its group is costed with" },
     nutrition: nul(ref("Nutrition")),
+    allergens: nul(ref("IngredientAllergens")),
   }, ["name", "price", "packSize", "unit"], { name: "Tomato Roma", price: 2, packSize: 1, unit: "kg", category: "Vegetables", vendor: "Metro", sku: "TR-1", group: "Tomato", isDefault: true });
+  S.IngredientAllergens = obj({ contains: list(str("An allergen key from GET /allergens")), mayContain: list(str("Allergen keys. Anything also in contains is dropped")), dietary: list(str("vegetarian or vegan. vegan implies vegetarian")) },
+    null, { contains: ["gluten"], mayContain: ["nuts"], dietary: ["vegetarian"] }, "Reviewed allergen information of an ingredient. null means nobody has reviewed it: such an ingredient is reported as unknown, never as free. An empty contains list with a body means reviewed, no allergens.");
+  S.AllergenKey = obj({ key: str(), name: str() });
+  S.AllergenList = obj({ allergens: list(ref("AllergenKey")), dietary: list(ref("AllergenKey")) });
+  S.AllergenResult = obj({ recipeId: str(), menuItemId: str(), name: str(), contains: list(ref("AllergenKey")), mayContain: list(ref("AllergenKey")), unknownIngredients: list(str("Ingredients with no allergen information")), dietary: obj({ vegetarian: nul({ type: "boolean" }), vegan: nul({ type: "boolean" }) }) });
+  S.AllergenSheet = obj({ of: str(), freeFrom: list(str()), diet: nul(str()), data: list(ref("AllergenResult")), hiddenBecauseIngredientDataIsMissing: { type: "integer" } });
   S.Nutrition = obj({
     per: str("Always 100 g"), energyKcal: nul(nm("kcal, 0 to 1000")), fat: nul(nm("g, 0 to 100")), saturates: nul(nm("g, not more than fat")), carbohydrate: nul(nm("g")), sugars: nul(nm("g, not more than carbohydrate")),
     fibre: nul(nm("g")), protein: nul(nm("g")), salt: nul(nm("g")), gramsPerMl: nul(nm("Grams in 1 ml, above 0 and at most 25. Lets recipe lines in cups, spoons or litres count.")),
@@ -321,6 +329,11 @@ module.exports.buildSpec = function buildSpec({ U }) {
 
   /* nutrition */
   const NUTR = "Nutrition";
+  const ALR = "Allergens";
+  op("get", "/allergens", ALR, "The allergens and dietary tags", { responses: R(200, "The 14 allergens that must be declared in the EU, and the dietary tags", "AllergenList"), roles: "all" });
+  op("get", "/recipes/{id}/allergens", ALR, "Allergens of a recipe", { description: "The union over the ingredient lines and sub-recipes. An ingredient with no allergen information is listed under unknownIngredients and keeps vegetarian and vegan at null (unless another line already rules them out).", params: [pathParam("id", "Recipe id")], responses: R(200, "Allergens and dietary tags", "AllergenResult"), notFound: true, roles: "all" });
+  op("get", "/menu-items/{id}/allergens", ALR, "Allergens of a menu item", { params: [pathParam("id", "Menu item id")], responses: R(200, "Allergens and dietary tags of one portion", "AllergenResult"), notFound: true, roles: "admin, manager, viewer" });
+  op("get", "/allergens/sheet", ALR, "Allergen sheet", { description: "Every menu item (of=menu, the default) or recipe (of=recipes). freeFrom (comma-separated allergen keys) and diet keep only items that are definitely free of those allergens or tagged; items whose ingredient data is incomplete are held back and counted.", params: [qp("of", "menu or recipes"), qp("freeFrom", "Comma-separated allergen keys"), qp("diet", "vegetarian or vegan")], responses: R(200, "The rows", "AllergenSheet"), roles: "all (menu: admin, manager, viewer)" });
   op("get", "/recipes/{id}/nutrition", NUTR, "Nutrition of a recipe", { description: "Worked out from the nutrition values of the ingredients (groups use their default ingredient). Lines in cups, spoons or litres need the ingredient's gramsPerMl, lines in \"each\" need gramsPerPiece; lines that can't be counted are listed under missing.",
     params: [pathParam("id", "Recipe id"), qp("servings", "Scale to this many servings (default: the recipe's own)", { type: "number" })], responses: R(200, "Totals and per serving", "NutritionTotals"), notFound: true, roles: ALLR });
   op("get", "/menu-items/{id}/nutrition", NUTR, "Nutrition of a menu item (one portion)", { params: [pathParam("id", "Menu item id")], responses: R(200, "Per portion", "NutritionTotals"), notFound: true, roles: NC });

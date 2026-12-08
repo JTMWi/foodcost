@@ -91,6 +91,9 @@ jobs:
       - name: Yield and sub-recipes
         run: node ci/subrecipe_test.js
 
+      - name: Allergens (maths and REST API)
+        run: node ci/allergen_test.js
+
       - name: Invoice import (readers, matching, impact with hand-computed values, Tesseract on demand; starts its own app servers)
         run: node ci/invoice_test.js
 
@@ -328,6 +331,9 @@ jobs:
 
       - name: Price list cards on a phone
         run: python3 ci/phone.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
+
+      - name: Allergens in the browser (editor, panels, sheet, phone)
+        run: python3 ci/allergen.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
 
       - name: Edit-conflict banner (two sessions)
         run: python3 ci/conflict.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"

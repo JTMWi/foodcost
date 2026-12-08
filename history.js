@@ -22,6 +22,7 @@ function fieldDiff(o, n) {
     if (IGN.has(k) || k === "id" || same(o && o[k], n && n[k])) continue;
     const a = o && o[k], b = n && n[k];
     if (k === "nu") out.push("nutrition changed");
+    else if (k === "al" || k === "am" || k === "dt") { if (!out.includes("allergens changed")) out.push("allergens changed"); }
     else if (Array.isArray(a) || Array.isArray(b)) out.push(k === "items" ? `ingredient lines ${(a || []).length} → ${(b || []).length}${(a || []).length === (b || []).length ? " (edited)" : ""}` : k === "steps" ? "method changed" : k === "photos" ? "photos changed" : `${k} changed`);
     else if ((a && typeof a === "object") || (b && typeof b === "object")) out.push(`${k} changed`);
     else out.push(`${k} ${fmt(a)} → ${fmt(b)}`);

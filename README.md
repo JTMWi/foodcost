@@ -151,6 +151,14 @@ Every ingredient can carry nutrition values per 100 g: energy, fat (of which sat
 
 **Testing connections.** Every outside service has a test button that reports success with the time it took, or the exact error: Mealie (Import screen), USDA FoodData Central and Open Food Facts (Nutrition → Database settings, which can try an unsaved USDA key) and each barcode service (Inventory → Barcode services; settings typed in the form are tried without saving). API: `POST /api/v1/nutrition/test`, `POST /api/v1/inventory/providers/{id}/test`, `POST /api/v1/import/mealie/test`.
 
+## Allergens and dietary tags
+
+- **Price list → Allergens** on an ingredient opens an editor with the 14 allergens that must be declared in the EU (cereals containing gluten, crustaceans, eggs, fish, peanuts, soybeans, milk, tree nuts, celery, mustard, sesame, sulphites, lupin, molluscs). Each is *Not in it*, *Contains* or *May contain traces*. There are also *Vegetarian* and *Vegan* tags (vegan implies vegetarian). **Save as reviewed** with everything on *Not in it* records that the ingredient has none of the 14; an ingredient nobody has reviewed is **unknown**.
+- **Recipes and menu items** show what they contain, what they may contain and their dietary tags, rolled up from the ingredients and sub-recipes (groups use their default ingredient). Unknown ingredients are listed by name and **never counted as free**: a dish with one is not vegan and not "free from" anything until that ingredient is reviewed.
+- **Menu → Allergen sheet** lists every menu item (or every recipe) in a table with ● contains, ○ may contain, ? unknown and – none. *Free from* and *Diet* filters keep only dishes that are definitely free; dishes held back because an ingredient has no allergen data are counted. **Print** gives a plain black-on-white sheet. On a phone the table becomes cards.
+- API: `allergens` on ingredients (`{contains, mayContain, dietary}`, `null` = not reviewed), `GET /allergens`, `GET /recipes/{id}/allergens`, `GET /menu-items/{id}/allergens`, `GET /allergens/sheet?of=menu|recipes&freeFrom=milk,eggs&diet=vegan`. Cooks can read a recipe's allergens. The maths is in `public/allergen-calc.js`, used by the page and the server.
+- This is a helper for your own records, based on what you enter for each ingredient. Check supplier labels, and tell a customer who has an allergy what is in a dish.
+
 ## Importing recipes (Mealie and web pages)
 
 The **Recipes** tab has three panes like a mail client: buttons on the left, the recipe list (with search, servings and cost per serving) in the middle, and the selected recipe on the right with its cost on top. Nothing is open until you select a recipe.

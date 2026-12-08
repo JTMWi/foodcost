@@ -11,6 +11,7 @@ const NUT = require("./public/nutrition-calc.js");
 
 /* ---------- units and numbers (public/cost-calc.js is the one copy, shared with the browser) ---------- */
 const COST = require("./public/cost-calc.js");
+const ALG = require("./public/allergen-calc.js");
 const { U, key, num } = COST;
 const r4 = (n) => (n == null ? null : Math.round(n * 10000) / 10000);
 const isNumeric = (x) => (typeof x === "number" && Number.isFinite(x)) || (typeof x === "string" && /^\s*-?\d*[.,]?\d+\s*$/.test(x));
@@ -74,7 +75,7 @@ module.exports = function createApi(env) {
 
   function ingOut(P, k, b, me) {
     const g = b.gp && P.groups[b.gp];
-    const o = { id: k, name: b.n, category: b.cat || "", group: g ? g.n : null, groupId: g ? b.gp : null, isDefault: !!g && g.def === k, nutrition: NUT.toApi(b.nu) };
+    const o = { id: k, name: b.n, category: b.cat || "", group: g ? g.n : null, groupId: g ? b.gp : null, isDefault: !!g && g.def === k, nutrition: NUT.toApi(b.nu), allergens: ALG.toApi(b) };
     if (me.role === "cook") return o;
     const pp = ppu(b);
     return { ...o, price: num(b.price), packSize: num(b.pq), unit: b.pu, vendor: b.vendor || "", sku: b.sku || "", unitPrice: pp ? { value: r4(pp.v), per: pp.per } : null };
@@ -140,6 +141,11 @@ module.exports = function createApi(env) {
       const r = NUT.fromApi(body.nutrition);
       if (r.error) throw fail(400, r.error);
       if (r.nu) out.nu = r.nu; else delete out.nu;
+    }
+    if (has(body, "allergens")) {
+      const r = ALG.fromApi(body.allergens);
+      if (r.error) throw fail(400, r.error);
+      if (r.clear) { delete out.al; delete out.am; delete out.dt; } else { out.al = r.al; out.am = r.am; out.dt = r.dt; }
     }
     const nk = key(out.n);
     if (!nk) throw fail(400, "name is required.");
@@ -689,6 +695,9 @@ module.exports = function createApi(env) {
 
   /* nutrition */
   const nutrition = require("./nutrition")({ route, fail, readJson, need, key, num, getDoc, putDoc, loadPrices, loadMenu, fixGroups, eff, U, idParam });
+
+  /* allergens and dietary tags */
+  require("./allergen")({ route, fail, need, key, getDoc, loadPrices, loadMenu, allRecipes, fixGroups, eff, idParam });
 
   /* recipe import (Mealie and web pages) */
   require("./pricehist")({ route, fail, a, need, needCosts, readJson, key, num, r4, idParam, ingKey, recId, menuId, getDoc, loadPrices, loadMenu, allRecipes, fixGroups, recipeTotals, menuCost, ppu, eff });
