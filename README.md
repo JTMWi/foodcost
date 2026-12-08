@@ -97,6 +97,7 @@ not reachable except through your proxy, because the proxy is then the only prot
 | `DISABLE_LOGIN` | `false` | `true` turns sign-in off for everyone (see above) |
 | `OPEN_ACCESS_ROLE` | `manager` | Role everyone gets while sign-in is off |
 | `TRUST_PROXY` | `false` | `true` behind a reverse proxy |
+| `PROXY_HOPS` | `1` | with `TRUST_PROXY`, how many proxies append to `X-Forwarded-For`; the client address is taken that many entries from the right (anything the client sends itself is ignored) |
 | `SESSION_HOURS` | `12` | Session length |
 | `PORT` | `3000` | Port inside the container |
 | `SQLITE_PATH` | `/data/app.db` | SQLite file |

@@ -73,13 +73,13 @@ async function openDb() {
     fs.mkdirSync(path.dirname(SQLITE_PATH), { recursive: true });
     const db = new DatabaseSync(SQLITE_PATH);
     db.exec("PRAGMA journal_mode = WAL;");
-    a = {
+    const raw = {
       all: async (s, p = []) => db.prepare(s).all(...p),
       get: async (s, p = []) => db.prepare(s).get(...p) || null,
       run: async (s, p = []) => { db.prepare(s).run(...p); },
       exec: async (s) => { db.exec(s); },
-      tx: async (fn) => { db.exec("BEGIN"); try { const r = await fn(a); db.exec("COMMIT"); return r; } catch (e) { try { db.exec("ROLLBACK"); } catch { /* nothing open */ } throw e; } },
     };
+    a = require("./txgate")(raw, "BEGIN", "COMMIT", "ROLLBACK");
     close = () => db.close();
     kind = "sqlite";
   }
@@ -249,7 +249,16 @@ async function withDocLock(id, fn) {
   try { return await fn(); } finally { done(); if (docLocks.get(id) === tail) docLocks.delete(id); }
 }
 const fail = (status, msg, extra) => Object.assign(new Error(msg), { status, extra });
-const clientIp = (req) => (TRUST_PROXY && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()) || req.socket.remoteAddress || "?";
+/* Behind a proxy the client's own X-Forwarded-For entries come first and each proxy appends the address it saw, so the
+   leftmost value can be made up by the client. Count from the right: PROXY_HOPS proxies (default 1) are trusted. */
+const PROXY_HOPS = Math.max(1, Number(process.env.PROXY_HOPS) || 1);
+const clientIp = (req) => {
+  if (TRUST_PROXY) {
+    const l = String(req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean);
+    if (l.length) return l[Math.max(0, l.length - PROXY_HOPS)];
+  }
+  return req.socket.remoteAddress || "?";
+};
 
 /* login throttling: per IP+username, per IP and per IP for bad API tokens, 10-minute window. Kept in the database (table throttle, keys hashed)
    so a restart doesn't reset it and several containers share it. */
@@ -361,6 +370,8 @@ const brand = createBrand({ a, fail, send, readJson, readRaw, sniffImage, SEC })
   const tokenOut = (t) => ({ id: t.id, name: t.name, scope: t.scope, prefix: t.prefix, created_at: Number(t.created_at), last_used: t.last_used == null ? null : Number(t.last_used), expires_at: t.expires_at == null ? null : Number(t.expires_at), ...(t.username ? { owner: t.username } : {}) });
   const cookie = (token, maxAge) => `sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${COOKIE_SECURE ? "; Secure" : ""}`;
 
+  /* a stolen session must not be able to guess the password or a code at full speed: 10 misses per 10 minutes per account */
+  const pwGuard = async (id) => { if (await blocked("pw|" + id, 10)) throw fail(429, "Too many wrong attempts. Try again in a few minutes."); };
   async function handleApi(req, res, p, s, cfg) {
     const me = s.user, M = req.method;
     if (p === "/api/me" && M === "GET") return send(res, 200, { ...me, open: !!me.open, openAccess: !cfg.loginRequired });
@@ -373,7 +384,8 @@ const brand = createBrand({ a, fail, send, readJson, readRaw, sniffImage, SEC })
       if (me.open) throw fail(400, "Sign in with your own account to change a password.");
       const b = await readJson(req);
       const row = await getUser(me.id);
-      if (!(await checkPw(String(b.current || "").slice(0, MAX_PW), row.pass))) throw fail(400, "Your current password is wrong.");
+      await pwGuard(me.id);
+      if (!(await checkPw(String(b.current || "").slice(0, MAX_PW), row.pass))) { await miss("pw|" + me.id); throw fail(400, "Your current password is wrong."); }
       if (!validPw(b.next)) throw fail(400, `The new password must be ${MIN_PW}-${MAX_PW} characters.`);
       await a.run("UPDATE users SET pass = ? WHERE id = ?", [await hashPw(b.next), me.id]);
       await dropSessions(me.id, s.token);
@@ -386,12 +398,12 @@ const brand = createBrand({ a, fail, send, readJson, readRaw, sniffImage, SEC })
       if (sub === "" && M === "GET") return send(res, 200, { enabled: !!Number(row.totp_on), recoveryLeft: row.recovery ? JSON.parse(row.recovery).length : 0 });
       if (M !== "POST") throw fail(405, "Method not allowed.");
       const b = await readJson(req);
-      const needPw = async () => { if (!(await checkPw(String(b.password || "").slice(0, MAX_PW), row.pass))) throw fail(400, "Your password is wrong."); };
+      const needPw = async () => { await pwGuard(me.id); if (!(await checkPw(String(b.password || "").slice(0, MAX_PW), row.pass))) { await miss("pw|" + me.id); throw fail(400, "Your password is wrong."); } };
       const needCode = async () => {   // a current authenticator code or a recovery code
         const code = String(b.code || "").trim(), st = TFA.verify(unseal(row.totp_secret), code, row.totp_last);
         if (st) { await a.run("UPDATE users SET totp_last = ? WHERE id = ? AND totp_last < ?", [st, row.id, st]); return; }
         const hs = JSON.parse(row.recovery || "[]"), i = TFA.findRecovery(hs, code);
-        if (i < 0) throw fail(400, "That code is wrong or was already used.");
+        if (i < 0) { await miss("pw|" + me.id); throw fail(400, "That code is wrong or was already used."); }
         hs.splice(i, 1); await a.run("UPDATE users SET recovery = ? WHERE id = ?", [JSON.stringify(hs), row.id]);
       };
       if (sub === "/start") {
@@ -713,7 +725,8 @@ const brand = createBrand({ a, fail, send, readJson, readRaw, sniffImage, SEC })
       if (p.startsWith("/vendor/") || p === "/nutrition-calc.js" || p === "/allergen-calc.js" || p === "/cost-calc.js" || /^\/[a-z]+-ui\.js$/.test(p)) return serveFile(res, p.slice(1), req);
       return send(res, 404, "Not found");
     } catch (e) {
-      const status = e.status || 500;
+      const status = e.status || (e instanceof URIError ? 400 : 500);
+      if (e instanceof URIError) e.message = "bad request";
       if (status === 500) console.error(e);
       send(res, status, { error: status === 500 ? "Server error." : e.message, ...(status !== 500 && e.extra ? e.extra : {}) });
     }

@@ -100,6 +100,9 @@ jobs:
       - name: Two-factor sign-in (TOTP vectors, recovery codes, reset; starts its own server)
         run: node ci/twofa_test.js
 
+      - name: Hardening (transaction gate, proxy address, malformed URLs, password guessing)
+        run: node ci/hardening_test.js
+
       - name: Invoice import (readers, matching, impact with hand-computed values, Tesseract on demand; starts its own app servers)
         run: node ci/invoice_test.js
 
