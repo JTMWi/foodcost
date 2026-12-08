@@ -100,6 +100,22 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
 
+  packages/kitchen:
+    dependencies:
+      '@foodcost/costing':
+        specifier: workspace:*
+        version: link:../costing
+      '@foodcost/db':
+        specifier: workspace:*
+        version: link:../db
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
+
   packages/till:
     devDependencies:
       vitest:

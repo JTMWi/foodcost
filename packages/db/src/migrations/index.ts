@@ -3,6 +3,7 @@ import type { Db, DbKind } from "../connect.ts";
 import { foundation } from "./0001-foundation.ts";
 import { peopleAndDevices } from "./0002-people-devices.ts";
 import { history } from "./0003-history.ts";
+import { catalogAndRecipes } from "./0004-catalog-recipes.ts";
 
 /** Migrations in order. Names sort, so keep the number prefix. Never edit one that has shipped: add a new one. */
 export function migrations(kind: DbKind): Record<string, Migration> {
@@ -10,6 +11,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0001-foundation": foundation(kind),
     "0002-people-devices": peopleAndDevices(kind),
     "0003-history": history(kind),
+    "0004-catalog-recipes": catalogAndRecipes(kind),
   };
 }
 

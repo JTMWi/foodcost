@@ -217,6 +217,85 @@ export interface ChangesTable {
   at: number;
 }
 
+export interface VendorsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  contact: string | null;
+  notes: string | null;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** Interchangeable ingredients (e.g. "Tomato"); a recipe line naming the group is costed with its default. */
+export interface IngredientGroupsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  /** Lower-case trimmed name, unique per company. */
+  name_key: string;
+  default_ingredient_id: string | null;
+  created_at: number;
+}
+
+/**
+ * Something the kitchen buys, with its pack price: `pack_price_cents` for
+ * `pack_qty` `pack_unit`. Allergen fields are JSON arrays; allergens = null
+ * means "not reviewed yet", never "free of allergens".
+ */
+export interface IngredientsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  name_key: string;
+  category: string | null;
+  group_id: string | null;
+  vendor_id: string | null;
+  sku: string | null;
+  pack_price_cents: number | null;
+  pack_qty: number | null;
+  pack_unit: string | null;
+  allergens: string | null;
+  may_contain: string | null;
+  diet: string | null;
+  /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
+  nutrition: string | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface RecipesTable {
+  id: string;
+  company_id: string;
+  name: string;
+  servings: number;
+  /** JSON array of steps: { text, imageId? }. */
+  steps: string | null;
+  /** JSON: where an imported recipe came from. */
+  source: string | null;
+  reference_nutrition: string | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+/** One line of a recipe: exactly one of ingredient, group or sub-recipe (a database check enforces it). */
+export interface RecipeLinesTable {
+  id: string;
+  company_id: string;
+  recipe_id: string;
+  position: number;
+  ingredient_id: string | null;
+  group_id: string | null;
+  /** Another recipe used here: qty is a number of its servings. */
+  sub_recipe_id: string | null;
+  qty: number;
+  unit: string;
+  yield_percent: number | null;
+  note: string | null;
+}
+
 export interface Database {
   companies: CompaniesTable;
   company_settings: CompanySettingsTable;
@@ -229,6 +308,11 @@ export interface Database {
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;
   changes: ChangesTable;
+  vendors: VendorsTable;
+  ingredient_groups: IngredientGroupsTable;
+  ingredients: IngredientsTable;
+  recipes: RecipesTable;
+  recipe_lines: RecipeLinesTable;
 }
 
 /**

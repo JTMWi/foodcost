@@ -124,6 +124,19 @@ export async function undoChange(scope: CompanyScope, ctx: ChangeContext, change
   });
 }
 
+/**
+ * Undoes every change of one batch (one save), newest first, so a recipe and
+ * its lines come back together. All or nothing: run it inside withCompany,
+ * whose transaction rolls back if any change conflicts.
+ */
+export async function undoBatch(scope: CompanyScope, ctx: ChangeContext, batchId: string): Promise<string[]> {
+  const changes = await scope.selectFrom("changes").select(["id", "seq"]).where("batch_id", "=", batchId).where("source", "!=", "undo").orderBy("seq", "desc").execute();
+  if (changes.length === 0) throw new Error("Nothing to undo in that save.");
+  const out: string[] = [];
+  for (const c of changes) out.push(await undoChange(scope, ctx, c.id));
+  return out;
+}
+
 export interface ChangeView {
   id: string;
   at: number;
@@ -133,6 +146,7 @@ export interface ChangeView {
   entityId: string;
   op: string;
   label: string;
+  batchId: string;
   reverts: string | null;
   undone: boolean;
 }
@@ -151,6 +165,6 @@ export async function listChanges(scope: CompanyScope, opts: { entity?: string; 
   );
   return rows.map((r) => ({
     id: r.id, at: r.at, userId: r.user_id, source: r.source, entity: r.entity, entityId: r.entity_id,
-    op: r.op, label: r.label, reverts: r.reverts, undone: undone.has(r.id),
+    op: r.op, label: r.label, batchId: r.batch_id, reverts: r.reverts, undone: undone.has(r.id),
   }));
 }

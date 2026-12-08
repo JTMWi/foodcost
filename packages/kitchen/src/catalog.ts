@@ -1,0 +1,119 @@
+import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
+import { isUnit } from "@foodcost/costing";
+import { cleanName, InputError, nameKey } from "./errors.ts";
+
+/** Vendors, ingredient groups and ingredients (the price list). Every write is recorded in history. */
+
+export interface PackInput {
+  priceCents: number | null;
+  qty: number | null;
+  unit: string | null;
+}
+
+export interface IngredientInput {
+  name: string;
+  category?: string | null;
+  groupId?: string | null;
+  vendorId?: string | null;
+  sku?: string | null;
+  pack?: PackInput;
+}
+
+function cleanPack(p: PackInput | undefined) {
+  if (!p) return { pack_price_cents: null, pack_qty: null, pack_unit: null };
+  const price = p.priceCents;
+  if (price != null && (!Number.isInteger(price) || price < 0 || price > 100_000_000)) throw new InputError("Enter a price of 0 or more.", "pack.priceCents");
+  if (p.qty != null && !(p.qty > 0 && p.qty < 1_000_000)) throw new InputError("Enter how much is in the pack, more than 0.", "pack.qty");
+  if (p.unit != null && !isUnit(p.unit)) throw new InputError("Choose a unit from the list.", "pack.unit");
+  return { pack_price_cents: price, pack_qty: p.qty, pack_unit: p.unit };
+}
+
+const optionalText = (v: unknown, max = 120) => {
+  const s = v == null ? "" : String(v).trim();
+  return s ? s.slice(0, max) : null;
+};
+
+/** Group and ingredient names share one namespace, so a recipe line naming either is never ambiguous. */
+async function assertNameFree(scope: CompanyScope, name: string, except?: string) {
+  const key = nameKey(name);
+  const a = await scope.selectFrom("ingredients").select("id").where("name_key", "=", key).executeTakeFirst();
+  const b = await scope.selectFrom("ingredient_groups").select("id").where("name_key", "=", key).executeTakeFirst();
+  const taken = [a?.id, b?.id].filter((id) => id && id !== except);
+  if (taken.length) throw new InputError(`There is already an ingredient or group called "${name}".`, "name");
+}
+
+async function assertBelongs(scope: CompanyScope, table: "vendors" | "ingredient_groups", id: string | null | undefined, field: string) {
+  if (!id) return;
+  const row = await scope.selectFrom(table).select("id").where("id", "=", id).executeTakeFirst();
+  if (!row) throw new InputError("That choice no longer exists. Reload and try again.", field);
+}
+
+export async function createVendor(scope: CompanyScope, ctx: ChangeContext, input: { name: string; contact?: string | null; notes?: string | null }) {
+  const id = crypto.randomUUID();
+  const name = cleanName(input.name);
+  await createRow(scope, ctx, "vendors", {
+    id, name, contact: optionalText(input.contact, 500), notes: optionalText(input.notes, 2000), archived_at: null, created_at: ctx.now ?? Date.now(),
+  }, `Vendor ${name}`);
+  return id;
+}
+
+export async function createGroup(scope: CompanyScope, ctx: ChangeContext, input: { name: string; defaultIngredientId?: string | null }) {
+  const name = cleanName(input.name);
+  await assertNameFree(scope, name);
+  const id = crypto.randomUUID();
+  await createRow(scope, ctx, "ingredient_groups", {
+    id, name, name_key: nameKey(name), default_ingredient_id: input.defaultIngredientId ?? null, created_at: ctx.now ?? Date.now(),
+  }, `Group ${name}`);
+  return id;
+}
+
+export async function setGroupDefault(scope: CompanyScope, ctx: ChangeContext, groupId: string, ingredientId: string | null) {
+  if (ingredientId) {
+    const ing = await scope.selectFrom("ingredients").select(["id", "group_id"]).where("id", "=", ingredientId).executeTakeFirst();
+    if (!ing || ing.group_id !== groupId) throw new InputError("Pick an ingredient that belongs to this group.", "defaultIngredientId");
+  }
+  const g = await scope.selectFrom("ingredient_groups").select("name").where("id", "=", groupId).executeTakeFirst();
+  if (!g) throw new InputError("That group no longer exists.");
+  await updateRow(scope, ctx, "ingredient_groups", groupId, { default_ingredient_id: ingredientId }, `Group ${g.name}`);
+}
+
+export async function createIngredient(scope: CompanyScope, ctx: ChangeContext, input: IngredientInput) {
+  const name = cleanName(input.name);
+  await assertNameFree(scope, name);
+  await assertBelongs(scope, "ingredient_groups", input.groupId, "groupId");
+  await assertBelongs(scope, "vendors", input.vendorId, "vendorId");
+  const id = crypto.randomUUID();
+  const now = ctx.now ?? Date.now();
+  await createRow(scope, ctx, "ingredients", {
+    id, name, name_key: nameKey(name), category: optionalText(input.category), group_id: input.groupId ?? null, vendor_id: input.vendorId ?? null,
+    sku: optionalText(input.sku, 60), ...cleanPack(input.pack),
+    allergens: null, may_contain: null, diet: null, nutrition: null, archived_at: null, created_at: now, updated_at: now,
+  }, `Ingredient ${name}`);
+  return id;
+}
+
+export async function updateIngredient(scope: CompanyScope, ctx: ChangeContext, id: string, input: Partial<IngredientInput>) {
+  const current = await scope.selectFrom("ingredients").select(["name"]).where("id", "=", id).executeTakeFirst();
+  if (!current) throw new InputError("That ingredient no longer exists.");
+  const patch: Record<string, unknown> = { updated_at: ctx.now ?? Date.now() };
+  if (input.name !== undefined) {
+    const name = cleanName(input.name);
+    await assertNameFree(scope, name, id);
+    Object.assign(patch, { name, name_key: nameKey(name) });
+  }
+  if (input.category !== undefined) patch.category = optionalText(input.category);
+  if (input.sku !== undefined) patch.sku = optionalText(input.sku, 60);
+  if (input.groupId !== undefined) { await assertBelongs(scope, "ingredient_groups", input.groupId, "groupId"); patch.group_id = input.groupId; }
+  if (input.vendorId !== undefined) { await assertBelongs(scope, "vendors", input.vendorId, "vendorId"); patch.vendor_id = input.vendorId; }
+  if (input.pack !== undefined) Object.assign(patch, cleanPack(input.pack));
+  return updateRow(scope, ctx, "ingredients", id, patch, `Ingredient ${String(patch.name ?? current.name)}`);
+}
+
+/** Refuses while a recipe still uses the ingredient, so no recipe silently loses a line. */
+export async function deleteIngredient(scope: CompanyScope, ctx: ChangeContext, id: string) {
+  const used = await scope.selectFrom("recipe_lines").select("recipe_id").where("ingredient_id", "=", id).executeTakeFirst();
+  if (used) throw new InputError("A recipe still uses this ingredient. Remove it from those recipes first, or archive it instead.");
+  const ing = await scope.selectFrom("ingredients").select("name").where("id", "=", id).executeTakeFirst();
+  if (!ing) return null;
+  return deleteRow(scope, ctx, "ingredients", id, `Ingredient ${ing.name}`);
+}

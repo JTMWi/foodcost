@@ -200,7 +200,7 @@ for (const target of TARGETS) {
           from pg_class c join pg_attribute a on a.attrelid = c.oid
           where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace and a.attname = 'company_id'`.execute(admin.kysely);
         const companyTables = rows.filter((r) => !(SHARED_TABLES as readonly string[]).includes(r.relname));
-        expect(companyTables.length).toBeGreaterThanOrEqual(9);
+        expect(companyTables.length).toBeGreaterThanOrEqual(14);
         for (const r of companyTables) expect([r.relname, r.relrowsecurity, r.relforcerowsecurity]).toEqual([r.relname, true, true]);
       });
     }

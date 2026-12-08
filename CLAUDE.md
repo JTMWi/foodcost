@@ -12,6 +12,8 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   Apps import `@foodcost/auth`, never `better-auth`.
 - `packages/costing`: pure costing rules, money in cents as floats until display. `test/legacy-parity.test.ts`
   compares them with `legacy/public/cost-calc.js` on generated data: keep it passing until legacy is removed.
+- `packages/kitchen`: ingredients, groups, vendors, recipes. Throws `InputError` (message shown to the person,
+  `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
 - `apps/preview`: theme preview page with sample data.
