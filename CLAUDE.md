@@ -10,6 +10,8 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). `seal.ts` encrypts personal data.
 - `packages/auth`: Better Auth wrapper (companies = organizations, roles, invitations, 2FA) and device tokens.
   Apps import `@foodcost/auth`, never `better-auth`.
+- `packages/costing`: pure costing rules, money in cents as floats until display. `test/legacy-parity.test.ts`
+  compares them with `legacy/public/cost-calc.js` on generated data: keep it passing until legacy is removed.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
 - `apps/preview`: theme preview page with sample data.
