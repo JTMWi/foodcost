@@ -8,6 +8,7 @@ import { IngredientForm, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
 import { StockUse } from "./screens/StockUse.tsx";
+import { ImportScreen } from "./screens/Import.tsx";
 import { VendorForm, VendorList } from "./screens/Vendors.tsx";
 import { LocationForm, StockCount, TrackForm } from "./screens/Stock.tsx";
 
@@ -80,6 +81,8 @@ export function App() {
       screen = id === "locations" ? <LocationForm go={go} /> : id === "items" ? <TrackForm go={go} /> : id === "used" ? <StockUse role={role} go={go} /> : <StockCount role={role} go={go} />;
     } else if (section === "account") {
       screen = <Account me={me} onSignedOut={() => { go("recipes"); void load(); }} onSwitched={() => { go("recipes"); void load(); }} />;
+    } else if (id === "import") {
+      screen = <ImportScreen go={go} />;
     } else if (id && (isNew || action === "edit")) {
       screen = <RecipeEditor key={id} id={isNew ? null : id} go={go} />;
     } else if (id) {

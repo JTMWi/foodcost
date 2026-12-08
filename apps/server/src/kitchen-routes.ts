@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { can, type Auth } from "@foodcost/auth";
-import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db } from "@foodcost/db";
+import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
+import { importRoutes } from "./import-routes.ts";
 import {
   createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
   listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
@@ -17,7 +18,7 @@ type Resource = Parameters<typeof can>[1];
  * company. Every handler checks the role with can(); a cook's answers never
  * contain prices or costs.
  */
-export function kitchenRoutes(db: Db, auth: Auth) {
+export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null } = {}) {
   const app = new Hono<Env>();
 
   app.use(async (c, next) => {
@@ -208,6 +209,8 @@ export function kitchenRoutes(db: Db, auth: Auth) {
     const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, channel, note, eventId } = input;
     return c.json(await run(c, (s) => recordUsage(s, { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, channel, note, eventId, userId: c.get("member").userId })), 201);
   });
+
+  importRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
 
   app.get("/history", async (c) => {
     if (!allowed(c, "cost", "read")) return refuse(c);

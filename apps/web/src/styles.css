@@ -18,3 +18,8 @@ body { margin: 0; }
 .fc-details { margin: 16px 0; }
 .fc-details > summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
 .fc-details[open] > summary { margin-bottom: 8px; }
+.fc-checklist { list-style: none; padding: 0; margin: 0 0 12px; max-height: 50vh; overflow: auto; }
+.fc-checklist label { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 8px 0; border-bottom: 1px dashed var(--fc-rule); }
+.fc-checklist input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+.fc-muted { opacity: 0.7; font-size: 14px; }
+.fc-draft { margin-bottom: 24px; }

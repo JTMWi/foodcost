@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { verifyDeviceToken, type Auth, type DeviceIdentity } from "@foodcost/auth";
-import type { Db } from "@foodcost/db";
+import type { Db, Sealer } from "@foodcost/db";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 import { staticFiles } from "./static.ts";
 
@@ -15,6 +15,8 @@ export interface AppDeps {
   log?: (message: string, detail?: unknown) => void;
   /** Folder with the built phone app (apps/web/dist). Left out, only the API is served. */
   webRoot?: string;
+  /** Seals secrets kept in the database (FOODCOST_SEAL_KEY); without it, an import token can't be saved. */
+  sealer?: Sealer | null;
 }
 
 type Env = { Variables: { device: DeviceIdentity } };
@@ -25,7 +27,7 @@ type Env = { Variables: { device: DeviceIdentity } };
  * own scripts, styles, fonts and images (no inline code), which is why the
  * theme tokens are a generated CSS file.
  */
-export function createApp({ db, auth, baseURL, log = () => {}, webRoot }: AppDeps) {
+export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer = null }: AppDeps) {
   const https = baseURL.startsWith("https://");
   const origin = new URL(baseURL).origin;
   const app = new Hono<Env>();
@@ -102,7 +104,7 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot }: AppDep
     });
   });
 
-  app.route("/api/kitchen", kitchenRoutes(db, auth));
+  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer }));
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
   app.use("/api/device/*", async (c, next) => {

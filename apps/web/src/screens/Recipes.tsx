@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Actions, Body, Button, Figure, Line, LinkLine, Missing, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
-import { api, ApiError, editsRecipes, seesCosts } from "../api.ts";
+import { api, ApiError, editsPrices, editsRecipes, seesCosts } from "../api.ts";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { Labels, type LabelView } from "./Labels.tsx";
@@ -41,7 +41,12 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
           />
         ))}
         {items && shown.length === 0 ? <p>{items.length === 0 ? "No recipes yet." : `Nothing matches "${q}".`}</p> : null}
-        {editsRecipes(role) ? <Actions><Button onClick={() => go("recipes/new")}>Add a recipe</Button></Actions> : null}
+        {editsRecipes(role) ? (
+          <Actions>
+            <Button onClick={() => go("recipes/new")}>Add a recipe</Button>
+            {editsPrices(role) ? <Button variant="secondary" onClick={() => go("recipes/import")}>Import recipes</Button> : null}
+          </Actions>
+        ) : null}
       </Body>
     </>
   );

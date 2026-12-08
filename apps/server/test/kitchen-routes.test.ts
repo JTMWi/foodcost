@@ -132,4 +132,18 @@ describe("kitchen API", () => {
     expect((await (await call("/stock", cook)).json()).items[0].total).toBe(12);
     expect((await call("/stock/used", cook, "POST", { kind: "sold", menuItemId: "x", qty: 1 })).status).toBe(403);
   });
+
+  it("keeps import to managers and refuses a token without a seal key", async () => {
+    expect((await call("/import/settings", cook)).status).toBe(403);
+    expect((await call("/import/preview", cook, "POST", { urls: ["https://example.com/"] })).status).toBe(403);
+    const settings = await call("/import/settings", owner);
+    expect(await settings.json()).toEqual({ mealie: { url: "", tokenSet: false, configured: false }, learned: 0, editable: true });
+    const token = await call("/import/settings", owner, "PUT", { mealie: { url: "http://192.168.1.9:9925/", token: "abc" } });
+    expect(token.status).toBe(400);
+    expect((await token.json()).field).toBe("token");
+    const empty = await call("/import/preview", owner, "POST", {});
+    expect(empty.status).toBe(400);
+    const blocked = await call("/import/preview", owner, "POST", { urls: ["http://127.0.0.1:1/recipe"] });
+    expect((await blocked.json()).errors[0].error).toMatch(/private network/);
+  });
 });

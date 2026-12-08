@@ -1,5 +1,5 @@
 import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
-import { ingredientLineCost, isUnit, recipeTotals, subRecipeCost, wouldLoop, type CostProblem, type RecipeTotals } from "@foodcost/costing";
+import { ingredientLineCost, isUnit, recipeTotals, subRecipeCost, wouldLoop, type CostProblem, type Nutrition, type RecipeTotals } from "@foodcost/costing";
 import { cleanName, InputError } from "./errors.ts";
 import { loadPriceBook } from "./pricebook.ts";
 import { recipeLabels, type LabelView } from "./labels.ts";
@@ -14,6 +14,10 @@ export interface RecipeInput {
   servings: number;
   steps?: { text: string; imageId?: string }[];
   lines: LineInput[];
+  /** Where an imported recipe came from; only used when creating. */
+  source?: { type: "url" | "mealie"; ref: string; url: string; at: number } | null;
+  /** Nutrition per serving as the source states it; only used when creating. */
+  referenceNutrition?: Nutrition | null;
 }
 
 function cleanServings(n: unknown): number {
@@ -69,7 +73,9 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
 
   if (!id) {
     await createRow(scope, ctx, "recipes", {
-      id: recipeId, name, servings, steps, source: null, reference_nutrition: null, archived_at: null, created_at: now, updated_at: now,
+      id: recipeId, name, servings, steps, archived_at: null, created_at: now, updated_at: now,
+      source: input.source ? JSON.stringify({ type: input.source.type, ref: String(input.source.ref).slice(0, 500), url: String(input.source.url ?? "").slice(0, 500), at: input.source.at }) : null,
+      reference_nutrition: input.referenceNutrition ? JSON.stringify(input.referenceNutrition) : null,
     }, label);
   } else {
     const exists = await scope.selectFrom("recipes").select("id").where("id", "=", id).executeTakeFirst();

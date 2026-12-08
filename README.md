@@ -26,7 +26,7 @@ and for the characterisation tests that guard the port.
 | --- | --- | --- |
 | `BASE_URL` | yes | Public address, e.g. `https://foodcost.example.com` (HSTS and secure cookies switch on for https) |
 | `BETTER_AUTH_SECRET` | yes | At least 32 random characters (`openssl rand -hex 32`) |
-| `FOODCOST_SEAL_KEY` | for staff data | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database |
+| `FOODCOST_SEAL_KEY` | for staff data and the Mealie token | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database |
 | `DATABASE_URL` | no | `postgres://...` to use PostgreSQL; connect as a normal user, not a superuser |
 | `SQLITE_PATH` | no | SQLite file when `DATABASE_URL` is unset (default `data/foodcost.db`) |
 | `PORT` | no | Default 3000 |

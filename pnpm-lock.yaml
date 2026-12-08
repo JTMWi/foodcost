@@ -51,6 +51,9 @@ importers:
       '@foodcost/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@foodcost/importer':
+        specifier: workspace:*
+        version: link:../../packages/importer
       '@foodcost/kitchen':
         specifier: workspace:*
         version: link:../../packages/kitchen
@@ -130,6 +133,22 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
+
+  packages/importer:
+    dependencies:
+      '@foodcost/costing':
+        specifier: workspace:*
+        version: link:../costing
+      '@foodcost/db':
+        specifier: workspace:*
+        version: link:../db
+      '@foodcost/kitchen':
+        specifier: workspace:*
+        version: link:../kitchen
+    devDependencies:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))

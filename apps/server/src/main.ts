@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createAuth, migrateAuth, type AuthConfig } from "@foodcost/auth";
-import { configFromEnv, connect, isolationWarning, migrateToLatest } from "@foodcost/db";
+import { configFromEnv, connect, isolationWarning, migrateToLatest, sealerFromKey } from "@foodcost/db";
 import { createApp } from "./app.ts";
 
 /** Starts the server: reads settings from the environment, migrates, listens. */
@@ -40,7 +40,9 @@ const webRoot = resolve(env.WEB_ROOT ?? resolve(import.meta.dirname, "../../web/
 const hasWeb = existsSync(resolve(webRoot, "index.html"));
 if (!hasWeb) log("warning", `No phone app found in ${webRoot}; serving the API only. Run pnpm build first.`);
 
-const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, ...(hasWeb ? { webRoot } : {}) });
+const sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
+if (!sealer) log("warning", "FOODCOST_SEAL_KEY is not set: staff data and the Mealie token can't be saved.");
+const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, sealer, ...(hasWeb ? { webRoot } : {}) });
 const server = serve({ fetch: app.fetch, port }, () => log("listening", { port, database: db.kind }));
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
