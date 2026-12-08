@@ -1,3 +1,11 @@
-.env
 node_modules/
-ci/live-check.json
+dist/
+.turbo/
+coverage/
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
