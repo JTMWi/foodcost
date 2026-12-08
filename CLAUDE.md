@@ -14,7 +14,8 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   compares them with `legacy/public/cost-calc.js` on generated data: keep it passing until legacy is removed.
   Allergens (EU 14; null = not checked, never "free") and nutrition per 100 g live here too, checked against
   legacy `allergen-calc.js` / `nutrition-calc.js` in `test/labels-parity.test.ts`.
-- `packages/kitchen`: ingredients, groups, vendors, recipes, menu items (price + VAT per channel). Throws `InputError` (message shown to the person,
+- `packages/kitchen`: ingredients, groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
+  unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
 - `packages/stock`: stock locations per site, tracked ingredients, counts (each count is a `stock.counted` event).
   `recordUsage` is the one stock-movement function (made / sold / thrown away): tills and screens use it too.

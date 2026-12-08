@@ -39,12 +39,15 @@ export interface RecipeListItem {
   id: string;
   name: string;
   servings: number;
+  /** The main photo's image id, if any. */
+  photo: string | null;
   perServingCents?: number | null;
   incompleteLines?: number;
 }
 
 export async function listRecipes(scope: CompanyScope, opts: { withCosts: boolean }): Promise<RecipeListItem[]> {
-  const rows = await scope.selectFrom("recipes").select(["id", "name", "servings"]).where("archived_at", "is", null).orderBy("name").execute();
+  const rows = (await scope.selectFrom("recipes").select(["id", "name", "servings", "photos"]).where("archived_at", "is", null).orderBy("name").execute())
+    .map(({ photos, ...r }) => ({ ...r, photo: photos ? ((JSON.parse(photos) as string[])[0] ?? null) : null }));
   if (!opts.withCosts) return rows;
   const book = await loadPriceBook(scope);
   return rows.map((r) => {

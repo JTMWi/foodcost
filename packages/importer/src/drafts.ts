@@ -16,6 +16,9 @@ export interface Draft {
   description: string;
   /** The name of a recipe already imported from the same place. */
   alreadyImported: string | null;
+  /** Pictures found (stored, so the preview can show them); `image` is the one to use, null until picked when there are several. */
+  images?: { id: string; from: string }[];
+  image?: string | null;
 }
 
 export interface DraftLine {

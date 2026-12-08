@@ -6,7 +6,7 @@ import {
   createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
   listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
   type IngredientInput, type MenuItemInput, type MenuSettings, type RecipeInput,
-  getAlertPercent, menuCostTrend, menuReport, recipeReport, toCsv, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent,
+  getAlertPercent, getImage, saveImage, menuCostTrend, menuReport, recipeReport, toCsv, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent,
 } from "@foodcost/kitchen";
 import { createLocation, getStock, recordCount, recordUsage, renameLocation, trackItem, updateItem, type TrackInput, type UsageInput } from "@foodcost/stock";
 
@@ -244,6 +244,23 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.get("/menu/:id/cost-trend", async (c) => {
     if (!allowed(c, "cost", "read")) return refuse(c);
     return c.json(await run(c, (s) => menuCostTrend(s, c.req.param("id"), { days: days(c, 180) })));
+  });
+
+  // Pictures: the body is the image itself (the phone shrinks it first).
+  app.post("/images", async (c) => {
+    if (!allowed(c, "recipe", "write")) return refuse(c);
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    const id = await run(c, (s) => saveImage(s, bytes, { userId: c.get("member").userId }));
+    return c.json({ id }, 201);
+  });
+  app.get("/images/:id", async (c) => {
+    if (!allowed(c, "recipe", "read")) return refuse(c);
+    const img = await run(c, (s) => getImage(s, c.req.param("id")));
+    if (!img) return c.json({ error: "That picture doesn't exist." }, 404);
+    c.header("Content-Type", img.mime);
+    c.header("Cache-Control", "private, max-age=31536000, immutable");
+    c.header("X-Content-Type-Options", "nosniff");
+    return c.body(img.data as Uint8Array<ArrayBuffer>);
   });
 
   // Cost reports, as JSON or as a CSV download (?format=csv, &sep=semicolon for a decimal comma).

@@ -272,12 +272,26 @@ export interface RecipesTable {
   servings: number;
   /** JSON array of steps: { text, imageId? }. */
   steps: string | null;
+  /** JSON array of image ids; the first is the main photo. */
+  photos: string | null;
   /** JSON: where an imported recipe came from. */
   source: string | null;
   reference_nutrition: string | null;
   archived_at: number | null;
   created_at: number;
   updated_at: number;
+}
+
+/** A picture: bytes in the database so backups hold everything. */
+export interface ImagesTable {
+  id: string;
+  company_id: string;
+  /** image/jpeg, image/png or image/webp, read from the bytes. */
+  mime: string;
+  size: number;
+  data: Uint8Array;
+  created_by: string | null;
+  created_at: number;
 }
 
 /** One line of a recipe: exactly one of ingredient, group or sub-recipe (a database check enforces it). */
@@ -389,6 +403,7 @@ export interface Database {
   ingredient_groups: IngredientGroupsTable;
   ingredients: IngredientsTable;
   recipes: RecipesTable;
+  images: ImagesTable;
   recipe_lines: RecipeLinesTable;
   menu_items: MenuItemsTable;
   menu_item_prices: MenuItemPricesTable;

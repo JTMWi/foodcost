@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
+import { imageUrl } from "./Photos.tsx";
 import { parseNumber, qty, UNITS } from "../format.ts";
 
 interface Named { id: string; name: string; kind: "ingredient" | "group" }
@@ -8,12 +9,13 @@ interface DraftLine { text: string; qty: number; unit: string; use: Named | null
 interface Draft {
   source: { type: "url" | "mealie"; ref: string; url: string };
   name: string; servings: number | null; lines: DraftLine[]; steps: string[]; nutrition: unknown; description: string; alreadyImported: string | null;
+  images?: { id: string; from: string }[]; image?: string | null;
 }
 interface Settings { mealie: { url: string; tokenSet: boolean; configured: boolean }; learned: number; editable: boolean }
 interface MealieItem { id: string; slug: string; name: string; tags: string[]; imported: boolean }
 
 /** Editable copy of a draft: text fields stay text until the import. */
-interface Edit { draft: Draft; name: string; servings: string; lines: { qty: string; unit: string; choice: string; newName: string }[]; skip: boolean }
+interface Edit { draft: Draft; name: string; servings: string; lines: { qty: string; unit: string; choice: string; newName: string }[]; skip: boolean; image: string | null }
 
 const choiceOf = (l: DraftLine) => (l.use ? `${l.use.kind}:${l.use.id}` : "new");
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -51,7 +53,7 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
       });
       setReadErrors(r.errors);
       setEdits(r.drafts.map((d) => ({
-        draft: d, name: d.name, servings: d.servings ? String(d.servings) : "", skip: !!d.alreadyImported,
+        draft: d, name: d.name, servings: d.servings ? String(d.servings) : "", skip: !!d.alreadyImported, image: d.image ?? null,
         lines: d.lines.map((l) => ({ qty: l.qty ? String(l.qty) : "", unit: l.unit, choice: choiceOf(l), newName: l.newName })),
       })));
       setStep("check");
@@ -68,7 +70,7 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
     setBusy(true); setError(null);
     try {
       const drafts = chosen.map((x) => ({
-        source: x.draft.source, name: x.name, servings: parseNumber(x.servings), steps: x.draft.steps, nutrition: x.draft.nutrition,
+        source: x.draft.source, name: x.name, servings: parseNumber(x.servings), steps: x.draft.steps, nutrition: x.draft.nutrition, imageId: x.image,
         lines: x.draft.lines.map((l, i) => {
           const e = x.lines[i]!;
           const [kind, id] = e.choice.split(":") as ["ingredient" | "group" | "new", string];
@@ -208,6 +210,21 @@ function DraftEditor({ edit, ingredients, onChange }: { edit: Edit; ingredients:
               </fieldset>
             );
           })}
+          {d.images?.length ? (
+            <fieldset className="fc-pickphoto">
+              <legend>Photo{d.images.length > 1 && !edit.image ? ": pick one" : ""}</legend>
+              {d.images.map((im, k) => (
+                <label key={im.id} className="fc-pickphoto__option">
+                  <input type="radio" name={`photo-${d.source.ref}`} checked={edit.image === im.id} onChange={() => onChange({ ...edit, image: im.id })} />
+                  <img src={imageUrl(im.id)} alt={`Picture ${k + 1} from ${im.from}`} loading="lazy" />
+                </label>
+              ))}
+              <label className="fc-pickphoto__option fc-pickphoto__none">
+                <input type="radio" name={`photo-${d.source.ref}`} checked={!edit.image} onChange={() => onChange({ ...edit, image: null })} />
+                No photo
+              </label>
+            </fieldset>
+          ) : null}
           {d.steps.length ? <p className="fc-lead">{d.steps.length} {d.steps.length === 1 ? "step" : "steps"} in the method{d.nutrition ? ", and the nutrition the source states" : ""}.</p> : null}
         </>
       )}

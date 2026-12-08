@@ -2,9 +2,9 @@ import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sealerFromKey, undoBatch, withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { createIngredient, getRecipe, listIngredients } from "@foodcost/kitchen";
+import { createIngredient, getRecipe, listIngredients, saveImage } from "@foodcost/kitchen";
 import {
-  commitImport, getImportSettings, importContext, mealieAbout, mealieConfig, mealieList, mealieRecipe, pageRecipe, setMealieSettings, toDraft,
+  commitImport, getImportSettings, importContext, mealieAbout, mealieConfig, mealieList, mealiePicture, mealieRecipe, pagePictures, pageRecipe, setMealieSettings, toDraft,
 } from "../src/index.ts";
 
 let n = 0;
@@ -12,6 +12,8 @@ const ctx = (): ChangeContext => ({ userId: "u1", source: "import", batchId: `im
 const sealer = sealerFromKey(Buffer.alloc(32, 7).toString("base64"));
 const TOKEN = "tok-123";
 
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...new Array(30).fill(3)]);
+const WEBP = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBP"), Buffer.alloc(10, 1)]);
 // A stand-in Mealie and recipe site on 127.0.0.1.
 let server: Server;
 let base = "";
@@ -23,6 +25,9 @@ beforeAll(async () => {
   server = createServer((req, res) => {
     const json = (code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
     if (req.url === "/pancakes") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(PAGE); return; }
+    if (req.url === "/a.jpg" || req.url === "/same.jpg") { res.writeHead(200, { "content-type": "image/jpeg" }); res.end(JPEG); return; }
+    if (req.url === "/fake.jpg") { res.writeHead(200, { "content-type": "image/jpeg" }); res.end("<html>not a picture</html>"); return; }
+    if (req.url === "/api/media/recipes/m1/images/original.webp" && req.headers.authorization === `Bearer ${TOKEN}`) { res.writeHead(200, { "content-type": "image/webp" }); res.end(WEBP); return; }
     if (req.url === "/redirect") { res.writeHead(302, { location: "/pancakes" }); res.end(); return; }
     if (!req.url?.startsWith("/api/")) return json(404, {});
     if (req.url === "/api/app/about") return json(200, { version: "v2.8.0" });
@@ -58,6 +63,19 @@ describe("reading other servers", () => {
     } finally {
       delete process.env.FOODCOST_IMPORT_ALLOW_PRIVATE;
     }
+  });
+
+  it("fetches a page's pictures once each, skipping what isn't a picture, and Mealie's with the token", async () => {
+    expect(await pagePictures([`${base}/a.jpg`], `${base}/pancakes`)).toEqual([]); // private address, refused
+    process.env.FOODCOST_IMPORT_ALLOW_PRIVATE = "true";
+    try {
+      const pics = await pagePictures([`${base}/fake.jpg`, `${base}/a.jpg`, `${base}/same.jpg`, `${base}/missing.jpg`], `${base}/pancakes`);
+      expect(pics.map((p) => [p.mime, p.from])).toEqual([["image/jpeg", "127.0.0.1"]]);
+    } finally {
+      delete process.env.FOODCOST_IMPORT_ALLOW_PRIVATE;
+    }
+    expect((await mealiePicture({ url: base, token: TOKEN }, "m1")).map((p) => [p.mime, p.from])).toEqual([["image/webp", "Mealie"]]);
+    expect(await mealiePicture({ url: base, token: "wrong" }, "m1")).toEqual([]);
   });
 });
 
@@ -120,8 +138,11 @@ for (const target of TARGETS) {
       const c = await withCompany(db, "a", (s) => importContext(s));
       const d = toDraft(source, ref, c.names, c.learned, null);
       expect(d.lines.map((l) => [l.qty, l.unit, l.newName])).toEqual([[800, "g", "Tomatoes"], [1, "tbsp", "Olive oil"]]);
-      const out = await withCompany(db, "a", (s) => commitImport(s, ctx(), [{ ...d, servings: 2 }]));
+      const [pic] = await mealiePicture(cfg, ref.ref);
+      const imageId = await withCompany(db, "a", (s) => saveImage(s, pic!.bytes, { userId: "u1" }));
+      const out = await withCompany(db, "a", (s) => commitImport(s, ctx(), [{ ...d, servings: 2, imageId }]));
       expect(out.newIngredients).toEqual(["Tomatoes", "Olive oil"]);
+      expect((await withCompany(db, "a", (s) => getRecipe(s, out.recipes[0]!.id, { withCosts: false })))!.photos).toEqual([imageId]);
       await expect(withCompany(db, "a", (s) => commitImport(s, ctx(), [{ ...d, servings: 0 }]))).rejects.toMatchObject({ field: "drafts.0.servings" });
     });
   });

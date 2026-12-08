@@ -1,9 +1,10 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { verifyDeviceToken, type Auth, type DeviceIdentity } from "@foodcost/auth";
 import type { Db, Sealer } from "@foodcost/db";
+import { IMAGE_MAX_BYTES } from "@foodcost/kitchen";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 import { staticFiles } from "./static.ts";
 
@@ -62,9 +63,13 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer =
 
   app.use("/api/*", async (c, next) => {
     await next();
-    c.header("Cache-Control", "no-store");
+    // Pictures set their own (private, immutable: an image id never changes content).
+    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
   });
-  app.use("/api/*", bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "That upload is too large." }, 413) }));
+  const tooLarge = (c: Context) => c.json({ error: "That upload is too large." }, 413);
+  const jsonLimit = bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge });
+  const imageLimit = bodyLimit({ maxSize: IMAGE_MAX_BYTES, onError: tooLarge });
+  app.use("/api/*", (c, next) => (c.req.method === "POST" && c.req.path === "/api/kitchen/images" ? imageLimit : jsonLimit)(c, next));
   // Browsers send Origin (and Sec-Fetch-Site) on writes: refuse any write
   // that comes from another site, whatever its content type. Devices and
   // scripts that send neither are judged by their token instead.

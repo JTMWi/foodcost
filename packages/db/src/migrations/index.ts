@@ -6,6 +6,7 @@ import { history } from "./0003-history.ts";
 import { catalogAndRecipes } from "./0004-catalog-recipes.ts";
 import { menu } from "./0005-menu.ts";
 import { stock } from "./0006-stock.ts";
+import { images } from "./0007-images.ts";
 
 /** Migrations in order. Names sort, so keep the number prefix. Never edit one that has shipped: add a new one. */
 export function migrations(kind: DbKind): Record<string, Migration> {
@@ -16,6 +17,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0004-catalog-recipes": catalogAndRecipes(kind),
     "0005-menu": menu(kind),
     "0006-stock": stock(kind),
+    "0007-images": images(kind),
   };
 }
 

@@ -3,6 +3,7 @@ import { ingredientLineCost, isUnit, recipeTotals, subRecipeCost, wouldLoop, typ
 import { cleanName, InputError } from "./errors.ts";
 import { loadPriceBook } from "./pricebook.ts";
 import { recipeLabels, type LabelView } from "./labels.ts";
+import { checkImages, MAX_PHOTOS } from "./images.ts";
 
 export type LineInput =
   | { ingredientId: string; qty: number; unit: string; yieldPercent?: number | null; note?: string | null }
@@ -13,6 +14,8 @@ export interface RecipeInput {
   name: string;
   servings: number;
   steps?: { text: string; imageId?: string }[];
+  /** Image ids, the main photo first. Left out on an update: the photos stay as they are. */
+  photos?: string[];
   lines: LineInput[];
   /** Where an imported recipe came from; only used when creating. */
   source?: { type: "url" | "mealie"; ref: string; url: string; at: number } | null;
@@ -26,10 +29,19 @@ function cleanServings(n: unknown): number {
   return v;
 }
 
-function cleanSteps(steps: RecipeInput["steps"]): string | null {
+async function cleanSteps(scope: CompanyScope, steps: RecipeInput["steps"]): Promise<string | null> {
   if (!steps?.length) return null;
   if (steps.length > 200) throw new InputError("Keep it to 200 steps or fewer.", "steps");
+  await checkImages(scope, steps.flatMap((s) => (s.imageId ? [String(s.imageId)] : [])), "steps");
   return JSON.stringify(steps.map((s) => ({ text: String(s.text ?? "").slice(0, 4000), ...(s.imageId ? { imageId: String(s.imageId) } : {}) })));
+}
+
+async function cleanPhotos(scope: CompanyScope, photos: RecipeInput["photos"]): Promise<string | null | undefined> {
+  if (photos === undefined) return undefined;
+  if (!Array.isArray(photos)) throw new InputError("Photos must be a list.", "photos");
+  if (photos.length > MAX_PHOTOS) throw new InputError(`A recipe can have up to ${MAX_PHOTOS} photos.`, "photos");
+  const ids = await checkImages(scope, photos, "photos");
+  return ids.length ? JSON.stringify(ids) : null;
 }
 
 async function cleanLines(scope: CompanyScope, recipeId: string, lines: LineInput[]) {
@@ -66,14 +78,15 @@ async function cleanLines(scope: CompanyScope, recipeId: string, lines: LineInpu
 export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input: RecipeInput, id?: string): Promise<string> {
   const name = cleanName(input.name);
   const servings = cleanServings(input.servings);
-  const steps = cleanSteps(input.steps);
+  const steps = await cleanSteps(scope, input.steps);
+  const photos = await cleanPhotos(scope, input.photos);
   const now = ctx.now ?? Date.now();
   const label = `Recipe ${name}`;
   const recipeId = id ?? crypto.randomUUID();
 
   if (!id) {
     await createRow(scope, ctx, "recipes", {
-      id: recipeId, name, servings, steps, archived_at: null, created_at: now, updated_at: now,
+      id: recipeId, name, servings, steps, photos: photos ?? null, archived_at: null, created_at: now, updated_at: now,
       source: input.source ? JSON.stringify({ type: input.source.type, ref: String(input.source.ref).slice(0, 500), url: String(input.source.url ?? "").slice(0, 500), at: input.source.at }) : null,
       reference_nutrition: input.referenceNutrition ? JSON.stringify(input.referenceNutrition) : null,
     }, label);
@@ -85,7 +98,7 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
   if (id) {
     const old = await scope.selectFrom("recipe_lines").select("id").where("recipe_id", "=", id).execute();
     for (const l of old) await deleteRow(scope, ctx, "recipe_lines", l.id, label);
-    await updateRow(scope, ctx, "recipes", id, { name, servings, steps, updated_at: now }, label);
+    await updateRow(scope, ctx, "recipes", id, { name, servings, steps, ...(photos === undefined ? {} : { photos }), updated_at: now }, label);
   }
   for (const l of lines) await createRow(scope, ctx, "recipe_lines", { id: crypto.randomUUID(), recipe_id: recipeId, ...l }, label);
   return recipeId;
@@ -110,6 +123,8 @@ export interface RecipeView {
   name: string;
   servings: number;
   steps: { text: string; imageId?: string }[];
+  /** Image ids, the main photo first. */
+  photos: string[];
   lines: {
     id: string;
     ingredientId: string | null;
@@ -143,7 +158,7 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
   }
   const book = await loadPriceBook(scope);
   const view: RecipeView = {
-    id: r.id, name: r.name, servings: r.servings, steps: r.steps ? JSON.parse(r.steps) : [],
+    id: r.id, name: r.name, servings: r.servings, steps: r.steps ? JSON.parse(r.steps) : [], photos: r.photos ? JSON.parse(r.photos) : [],
     lines: lines.map((l) => ({
       id: l.id, ingredientId: l.ingredient_id, groupId: l.group_id, subRecipeId: l.sub_recipe_id,
       name: names.get((l.ingredient_id ?? l.group_id ?? l.sub_recipe_id)!) ?? "", qty: l.qty, unit: l.unit, yieldPercent: l.yield_percent, note: l.note,

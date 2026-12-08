@@ -168,4 +168,23 @@ describe("kitchen API", () => {
     const menu = await call("/reports/costs?of=menu", owner);
     expect((await menu.json()).columns[0]).toEqual(["name", "Dish"]);
   });
+  it("takes recipe photos up to the picture limit and serves them privately", async () => {
+    const upload = (bytes: Uint8Array, who = owner) => app.request(`${BASE}/api/kitchen/images`, { method: "POST", headers: { cookie: who, origin: BASE, "content-type": "image/jpeg" }, body: bytes as Uint8Array<ArrayBuffer> });
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(2 * 1024 * 1024).fill(1)]);
+    const up = await upload(jpeg);
+    expect(up.status).toBe(201);
+    const { id } = await up.json();
+    expect((await upload(new TextEncoder().encode("<svg onload=alert(1)>not a picture</svg>"))).status).toBe(400);
+    expect((await upload(new Uint8Array(7 * 1024 * 1024))).status).toBe(413);
+    const got = await call(`/images/${id}`, cook);
+    expect(got.status).toBe(200);
+    expect(got.headers.get("content-type")).toBe("image/jpeg");
+    expect(got.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    expect((await got.arrayBuffer()).byteLength).toBe(jpeg.length);
+    // JSON bodies keep the small limit.
+    expect((await app.request(`${BASE}/api/kitchen/recipes`, { method: "POST", headers: { cookie: owner, origin: BASE, "content-type": "application/json" }, body: JSON.stringify({ name: "x".repeat(2 * 1024 * 1024) }) })).status).toBe(413);
+    const r = await call("/recipes", owner, "POST", { name: "Photo cake", servings: 8, lines: [], photos: [id] });
+    expect(r.status).toBe(201);
+    expect((await (await call(`/recipes/${(await r.json()).id}`, cook)).json()).photos).toEqual([id]);
+  });
 });

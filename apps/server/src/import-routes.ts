@@ -1,10 +1,10 @@
 import type { Context, Hono } from "hono";
 import { withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import {
-  commitImport, forgetLearned, getImportSettings, importContext, mealieAbout, mealieConfig, mealieList, mealieRecipe, pageRecipe, setMealieSettings, toDraft,
+  commitImport, forgetLearned, getImportSettings, importContext, mealieAbout, mealieConfig, mealieList, mealiePicture, mealieRecipe, pagePictures, pageRecipe, setMealieSettings, toDraft,
   type CommitDraft, type Draft, type MealieConfig,
 } from "@foodcost/importer";
-import { InputError } from "@foodcost/kitchen";
+import { InputError, saveImage } from "@foodcost/kitchen";
 
 type Member = { userId: string; companyId: string; role: string };
 type Env = { Variables: { member: Member } };
@@ -78,10 +78,25 @@ export function importRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: H
     const jobs = [...slugs.map((x) => ({ kind: "mealie" as const, x })), ...urls.map((x) => ({ kind: "url" as const, x }))];
     const errors: { ref: string; error: string }[] = [];
     const fetched = await pool(jobs, 3, async (j) => {
-      try { return j.kind === "mealie" ? await mealieRecipe(cfg!, j.x) : await pageRecipe(j.x); } catch (e) { errors.push({ ref: j.x, error: (e as Error).message.slice(0, 300) }); return null; }
+      try {
+        const got = j.kind === "mealie" ? await mealieRecipe(cfg!, j.x) : await pageRecipe(j.x);
+        const pictures = j.kind === "mealie" ? await mealiePicture(cfg!, got.ref.ref) : await pagePictures(got.source.images, got.ref.url);
+        return { ...got, pictures };
+      } catch (e) { errors.push({ ref: j.x, error: (e as Error).message.slice(0, 300) }); return null; }
     });
-    const ctx = await run(c, importContext);
-    const drafts: Draft[] = fetched.filter((x) => x != null).map((x) => toDraft(x.source, x.ref, ctx.names, ctx.learned, ctx.imported.get(x.ref.ref) ?? null));
+    // Pictures are stored now so the preview can show them; the ones not picked are swept away after a day.
+    const userId = c.get("member").userId;
+    const drafts = await run(c, async (s) => {
+      const ctx = await importContext(s);
+      const drafts: Draft[] = [];
+      for (const x of fetched) {
+        if (!x) continue;
+        const images = [];
+        for (const p of x.pictures) images.push({ id: await saveImage(s, p.bytes, { userId }), from: p.from });
+        drafts.push({ ...toDraft(x.source, x.ref, ctx.names, ctx.learned, ctx.imported.get(x.ref.ref) ?? null), images, image: images.length === 1 ? images[0]!.id : null });
+      }
+      return drafts;
+    });
     return c.json({ drafts, errors });
   });
   app.post("/import/commit", async (c) => {

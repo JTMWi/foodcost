@@ -88,6 +88,8 @@ export interface CommitDraft {
   lines: { text?: string; qty: number; unit: string; use: { id: string; kind: "ingredient" | "group" } | null; newName?: string; from?: string }[];
   steps?: string[];
   nutrition?: unknown;
+  /** The picture chosen in the preview (an image id the preview stored), or none. */
+  imageId?: string | null;
 }
 
 /**
@@ -129,7 +131,7 @@ export async function commitImport(scope: CompanyScope, ctx: ChangeContext, draf
     if (withoutAmount.length) steps.push({ text: `Without an amount in the original: ${withoutAmount.join("; ")}` });
     const n = d.nutrition == null ? { nutrition: null } : cleanNutrition(d.nutrition);
     const id = await saveRecipe(scope, ctx, {
-      name: d.name, servings: Number(d.servings), steps, lines,
+      name: d.name, servings: Number(d.servings), steps, lines, photos: d.imageId ? [String(d.imageId)] : [],
       source: { type: d.source.type, ref: d.source.ref, url: d.source.url, at: ctx.now ?? Date.now() },
       referenceNutrition: "nutrition" in n ? n.nutrition : null,
     }).catch((e: unknown) => {

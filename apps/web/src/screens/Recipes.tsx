@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Actions, Body, Button, ButtonLink, Figure, Line, LinkLine, Missing, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
+import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
 import { api, ApiError, costReportHref, editsPrices, editsRecipes, seesCosts } from "../api.ts";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
@@ -11,7 +12,7 @@ interface RecipeLineView {
   id: string; ingredientId: string | null; groupId: string | null; subRecipeId: string | null; name: string;
   qty: number; unit: string; yieldPercent: number | null; note: string | null; costCents?: number | null; problem?: string;
 }
-interface RecipeView { id: string; name: string; servings: number; steps: { text: string }[]; lines: RecipeLineView[]; totals?: { totalCents: number; incompleteLines: number; perServingCents: number | null }; labels: LabelView }
+interface RecipeView { id: string; name: string; servings: number; steps: { text: string; imageId?: string }[]; photos?: string[]; lines: RecipeLineView[]; totals?: { totalCents: number; incompleteLines: number; perServingCents: number | null }; labels: LabelView }
 
 const PROBLEM: Record<string, string> = {
   no_price: "No price yet", units_differ: "Units don't match the price", unknown_unit: "Unknown unit",
@@ -65,6 +66,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
     <>
       <ScreenHeader kicker={`Recipe, ${qty(r.servings)} servings`} title={r.name} />
       <Body>
+        <PhotoGallery ids={r.photos ?? []} />
         {t ? <Figure value={money(t.perServingCents, currency)} caption={<>per serving<br />{money(t.totalCents, currency)} for the batch</>} /> : null}
         {t?.incompleteLines ? <Notice>Some lines have no usable price, so this cost is too low. Fix the lines marked below.</Notice> : null}
         {r.lines.map((l) => (
@@ -78,7 +80,12 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
         ))}
         {t ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per="per serving" /> : null}
         <Labels labels={r.labels} per="serving" />
-        {r.steps.length ? <><h2 className="fc-h2">Method</h2><ol>{r.steps.map((s, i) => <li key={i}>{s.text}</li>)}</ol></> : null}
+        {r.steps.length ? (
+          <>
+            <h2 className="fc-h2">Method</h2>
+            <ol className="fc-method">{r.steps.map((s, i) => <li key={i}><p>{s.text}</p>{s.imageId ? <StepPhoto id={s.imageId} step={i + 1} /> : null}</li>)}</ol>
+          </>
+        ) : null}
         {editsRecipes(role) ? <Actions><Button onClick={() => go(`recipes/${id}/edit`)}>Edit recipe</Button></Actions> : null}
       </Body>
     </>
@@ -92,7 +99,8 @@ const blankLine = (): Draft => ({ key: String(++draftKey), target: "", qty: "", 
 export function RecipeEditor({ id, go }: { id: string | null; go: (path: string) => void }) {
   const [name, setName] = useState("");
   const [servings, setServings] = useState("4");
-  const [steps, setSteps] = useState("");
+  const [steps, setSteps] = useState<StepDraft[]>([]);
+  const [photos, setPhotos] = useState<string[]>([]);
   const [lines, setLines] = useState<Draft[]>([blankLine()]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
@@ -107,7 +115,8 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
     api<RecipeView>(`/kitchen/recipes/${id}`).then((r) => {
       setName(r.name);
       setServings(String(r.servings));
-      setSteps(r.steps.map((s) => s.text).join("\n"));
+      setSteps(r.steps.map((s) => newStep(s.text, s.imageId)));
+      setPhotos(r.photos ?? []);
       setGroups(r.lines.filter((l) => l.groupId).map((l) => ({ value: `g:${l.groupId}`, label: `Any ${l.name}` })));
       setLines(r.lines.map((l) => ({
         key: String(++draftKey),
@@ -145,7 +154,8 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
-    const payload = { name, servings: s, lines: body, steps: steps.split("\n").map((t) => t.trim()).filter(Boolean).map((text) => ({ text })) };
+    const payload = { name, servings: s, lines: body, photos,
+      steps: steps.filter((st) => st.text.trim() || st.imageId).map((st) => ({ text: st.text.trim(), ...(st.imageId ? { imageId: st.imageId } : {}) })) };
     try {
       if (id) { await api(`/kitchen/recipes/${id}`, { method: "PUT", body: payload }); go(`recipes/${id}`); }
       else { const r = await api<{ id: string }>("/kitchen/recipes", { method: "POST", body: payload }); go(`recipes/${r.id}`); }
@@ -180,10 +190,10 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
             </fieldset>
           ))}
           <Button variant="secondary" onClick={() => setLines((ls) => [...ls, blankLine()])}>Add a line</Button>
-          <div className="fc-field fc-gap">
-            <label htmlFor="steps">Method, one step per line (optional)</label>
-            <textarea id="steps" rows={5} value={steps} onChange={(e) => setSteps(e.target.value)} />
-          </div>
+          <h2 className="fc-h2">Method (optional)</h2>
+          <StepsEditor steps={steps} onChange={setSteps} />
+          <h2 className="fc-h2">Photos (optional)</h2>
+          <PhotoEditor photos={photos} onChange={setPhotos} />
           <Actions>
             <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save recipe"}</Button>
             <Button variant="secondary" onClick={() => go(id ? `recipes/${id}` : "recipes")}>Cancel</Button>
