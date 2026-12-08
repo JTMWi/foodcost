@@ -5,6 +5,8 @@ import { importRoutes } from "./import-routes.ts";
 import { nutritionRoutes } from "./nutrition-routes.ts";
 import { barcodeRoutes } from "./barcode-routes.ts";
 import { invoiceRoutes } from "./invoice-routes.ts";
+import { backupRoutes, type BackupSettings } from "./backup-routes.ts";
+import { BackupOpenError, RemoteError } from "@foodcost/backup";
 import {
   ConflictError, createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
   listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
@@ -22,7 +24,7 @@ type Resource = Parameters<typeof can>[1];
  * company. Every handler checks the role with can(); a cook's answers never
  * contain prices or costs.
  */
-export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null } = {}) {
+export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null; backups?: BackupSettings | null } = {}) {
   const app = new Hono<Env>();
 
   app.use(async (c, next) => {
@@ -218,6 +220,7 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   nutritionRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
   barcodeRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext });
   invoiceRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext, company });
+  if (opts.backups) backupRoutes(app, db, opts.sealer ?? null, opts.backups, { allowed, refuse, body, changeContext, company });
 
   // Price history and cost trends: never for cooks (price read / cost read).
   const days = (c: Context<Env>, fallback: number) => (c.req.query("days") ? Number(c.req.query("days")) : fallback);
@@ -294,6 +297,8 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   });
 
   app.onError((err, c) => {
+    if (err instanceof BackupOpenError) return c.json({ error: err.message, field: err.field ?? null, needsPassphrase: err.needsPassphrase }, 422);
+    if (err instanceof RemoteError) return c.json({ error: err.message }, 502);
     if (err instanceof ConflictError) return c.json({ error: err.message, field: err.field ?? null }, 409);
     if (err instanceof InputError) return c.json({ error: err.message, field: err.field ?? null }, 400);
     if (err instanceof UndoRefusedError) return c.json({ error: err.message }, 409);

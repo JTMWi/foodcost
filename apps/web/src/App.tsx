@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Body, BottomNav, Notice, Screen } from "@foodcost/ui";
 import { api, ApiError, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
+import { BackupLocationForm, BackupScreen } from "./screens/Backups.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
@@ -93,6 +94,8 @@ export function App() {
         : <MenuList currency={currency} role={role} go={go} />;
     } else if (section === "stock") {
       screen = id === "scan" ? <ScanScreen role={role} currency={currency} go={go} /> : id === "barcode-services" ? <BarcodeServicesForm go={go} /> : id === "locations" ? <LocationForm go={go} /> : id === "items" ? <TrackForm go={go} /> : id === "used" ? <StockUse role={role} go={go} /> : <StockCount role={role} go={go} />;
+    } else if (section === "account" && id === "backups") {
+      screen = action ? <BackupLocationForm key={action} id={action === "new" ? null : action} go={go} /> : <BackupScreen go={go} />;
     } else if (section === "account") {
       screen = <Account me={me} onSignedOut={() => { go("recipes"); void load(); }} onSwitched={() => { go("recipes"); void load(); }} />;
     } else if (id === "import") {

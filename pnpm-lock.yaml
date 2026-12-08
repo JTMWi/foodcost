@@ -48,6 +48,9 @@ importers:
       '@foodcost/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@foodcost/backup':
+        specifier: workspace:*
+        version: link:../../packages/backup
       '@foodcost/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -117,6 +120,25 @@ importers:
         specifier: 0.29.9
         version: 0.29.9
     devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
+
+  packages/backup:
+    dependencies:
+      '@foodcost/db':
+        specifier: workspace:*
+        version: link:../db
+      '@foodcost/importer':
+        specifier: workspace:*
+        version: link:../importer
+      '@foodcost/kitchen':
+        specifier: workspace:*
+        version: link:../kitchen
+    devDependencies:
+      '@foodcost/stock':
+        specifier: workspace:*
+        version: link:../stock
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))

@@ -1,0 +1,178 @@
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sealerFromKey, SHARED_TABLES, undoBatch, withCompany, type ChangeContext, type Db } from "@foodcost/db";
+import { TARGETS } from "@foodcost/db/testing";
+import { createGroup, createIngredient, createVendor, deleteRecipe, saveImage, saveMenuItem, saveRecipe, setAlertPercent, updateIngredient } from "@foodcost/kitchen";
+import { createLocation, recordCount, trackItem } from "@foodcost/stock";
+import {
+  analyseBackup, applyBackup, BACKUP_TABLES, decodeBackup, encodeBackup, gatherBackup, listBackupFiles, makeBackup, NOT_BACKED_UP, openBackup, restoreBackup, setPassphrase,
+  type BackupEnv, type Bundle,
+} from "../src/index.ts";
+
+const sealer = sealerFromKey(Buffer.alloc(32, 7).toString("base64"));
+const otherSealer = sealerFromKey(Buffer.alloc(32, 8).toString("base64"));
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(40).fill(3)]);
+let n = 0;
+const ctx = (): ChangeContext => ({ userId: "u1", source: "app", batchId: `b${++n}` });
+const company = (id: string) => ({ id, name: `Business ${id}`, currency: "EUR", pricesIncludeTax: true });
+
+for (const target of TARGETS) {
+  describe(`backups on ${target.name}`, () => {
+    let db: Db;
+    let admin: Db;
+    let close: () => Promise<void>;
+    let dir: string;
+    const ids: Record<string, string> = {};
+    beforeAll(async () => {
+      ({ db, admin, close } = await target.open());
+      dir = mkdtempSync(join(tmpdir(), "fc-backup-"));
+      for (const c of ["a", "b"]) {
+        await admin.kysely.insertInto("companies").values({ id: c, name: `Business ${c}`, slug: c, country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null }).execute();
+        await admin.kysely.insertInto("sites").values({ id: `site-${c}`, company_id: c, name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0, business_day_starts_minute: 300, archived_at: null, created_at: 1 }).execute();
+      }
+      await withCompany(db, "a", async (s) => {
+        ids.vendor = await createVendor(s, ctx(), { name: "Metro" });
+        ids.flour = await createIngredient(s, ctx(), { name: "Flour", vendorId: ids.vendor, pack: { priceCents: 3000, qty: 25, unit: "kg" } });
+        ids.butter = await createIngredient(s, ctx(), { name: "Butter", pack: { priceCents: 420, qty: 1, unit: "kg" } });
+        ids.tomato = await createGroup(s, ctx(), { name: "Tomato" });
+        ids.roma = await createIngredient(s, ctx(), { name: "Roma tomato", groupId: ids.tomato, pack: { priceCents: 300, qty: 1, unit: "kg" } });
+        await s.updateTable("ingredient_groups").set({ default_ingredient_id: ids.roma }).where("id", "=", ids.tomato).execute();
+        ids.photo = await saveImage(s, PNG, { userId: "u1" });
+        ids.dough = await saveRecipe(s, ctx(), { name: "Dough", servings: 4, photos: [ids.photo], steps: [{ text: "Knead", imageId: ids.photo }], lines: [{ ingredientId: ids.flour, qty: 500, unit: "g" }, { ingredientId: ids.butter, qty: 50, unit: "g" }] });
+        ids.pizza = await saveRecipe(s, ctx(), { name: "Pizza", servings: 1, lines: [{ subRecipeId: ids.dough, qty: 1 }, { groupId: ids.tomato, qty: 100, unit: "g" }] });
+        ids.menu = await saveMenuItem(s, ctx(), { name: "Pizza margherita", prices: [{ channel: "dine_in", priceCents: 1200, vatPercent: 12 }], components: [{ recipeId: ids.pizza, qty: 1 }] });
+        ids.cooler = await createLocation(s, ctx(), { name: "Cooler" });
+        ids.stock = await trackItem(s, ctx(), { ingredientId: ids.butter, unit: "kg", locationIds: [ids.cooler] });
+        await recordCount(s, { itemId: ids.stock, locationId: ids.cooler, qty: 3, userId: "u1" });
+        await setAlertPercent(s, 15);
+        ids.staff = crypto.randomUUID();
+        await s.insertInto("staff", {
+          id: ids.staff, user_id: "u1", display_name: "Ana", legal_name: "Ana Peeters", email: null, phone: null, birth_date: null, nationality: null,
+          national_number_sealed: sealer.seal("85073003328", `staff.national_number_sealed:${ids.staff}`), iban_sealed: null, address_sealed: null, archived_at: null, created_at: 1,
+        }).execute();
+        await s.insertInto("company_settings", { key: "nutrition.lookups", value: '{"usda":{"key":"sealed-secret"}}', updated_at: 1 }).execute();
+      });
+    }, 60_000);
+    afterAll(async () => { rmSync(dir, { recursive: true, force: true }); await close?.(); });
+
+    const backupOf = async (c: string): Promise<Bundle> => decodeBackup(await encodeBackup(await withCompany(db, c, (s) => gatherBackup(s, company(c))), ""), []);
+
+    it("covers every company table, or says why not", async () => {
+      const tables = (await admin.kysely.introspection.getTables()).filter((t) => t.columns.some((c) => c.name === "company_id")).map((t) => t.name);
+      const company = tables.filter((t) => !(SHARED_TABLES as readonly string[]).includes(t) && !t.startsWith("kysely_"));
+      for (const t of company) expect(BACKUP_TABLES.includes(t as never) || t in NOT_BACKED_UP, t).toBe(true);
+    });
+
+    it("packs everything into a zip and reads it back the same, leaving keys out", async () => {
+      const b = await backupOf("a");
+      expect(b.tables.ingredients.map((r) => r.name).sort()).toEqual(["Butter", "Flour", "Roma tomato"]);
+      expect(b.tables.recipe_lines.length).toBe(4);
+      expect(b.pictures.get(ids.photo!)!.equals(Buffer.from(PNG))).toBe(true);
+      expect(b.tables.events.map((e) => e.type)).toEqual(["stock.counted"]);
+      expect(b.tables.company_settings.map((r) => r.key)).toEqual(["prices.alertPercent"]);
+      expect(b.tables.staff[0]!.national_number_sealed).toMatch(/^v1:/);
+      const a = await withCompany(db, "a", (s) => analyseBackup(s, b, sealer, { pricesIncludeTax: true }));
+      expect(a).toMatchObject({ conflicts: [], onlyBackup: {}, onlyHere: {}, newPictures: 0, notes: [] });
+      expect(a.identical).toBeGreaterThan(10);
+      await expect(withCompany(db, "a", (s) => applyBackup(s, ctx(), b, {}, sealer))).rejects.toThrow(/already here/);
+    });
+
+    it("compares item by item and restores only what was chosen, undoable in one step", async () => {
+      const b = await backupOf("a");
+      await withCompany(db, "a", async (s) => {
+        await updateIngredient(s, ctx(), ids.flour!, { pack: { priceCents: 3600, qty: 25, unit: "kg" } });
+        await updateIngredient(s, ctx(), ids.butter!, { pack: { priceCents: 480, qty: 1, unit: "kg" } });
+        // The pizza is on the menu, so it comes off the menu item before it can be deleted.
+        await saveMenuItem(s, ctx(), { name: "Pizza margherita", prices: [{ channel: "dine_in", priceCents: 1300, vatPercent: 12 }], components: [] }, ids.menu);
+        await saveMenuItem(s, ctx(), { name: "Lemonade", prices: [{ channel: "dine_in", priceCents: 400, vatPercent: 6 }], components: [] });
+        ids.saffron = await createIngredient(s, ctx(), { name: "Saffron", pack: { priceCents: 1200, qty: 1, unit: "g" } });
+        await deleteRecipe(s, ctx(), ids.pizza!);
+      });
+      const a = await withCompany(db, "a", (s) => analyseBackup(s, b, sealer, { pricesIncludeTax: false }));
+      expect(a.conflicts.map((c) => [c.kind, c.name])).toEqual([["ingredient", "Butter"], ["ingredient", "Flour"], ["menu", "Pizza margherita"]]);
+      expect(a.conflicts[1]!.diff).toBe("pack price: 36.00 → 30.00");
+      expect(a.conflicts[2]!.diff).toBe("prices differ; parts differ");
+      expect(a.onlyBackup).toEqual({ recipe: 1 });
+      expect(a.onlyHere).toEqual({ ingredient: 1, menu: 1 });
+      expect(a.notes[0]).toMatch(/include VAT/);
+
+      // Merge: keep what is here unless chosen; the deleted pizza comes back, flour takes the backup's price.
+      const r = await withCompany(db, "a", (s) => applyBackup(s, ctx(), b, { mode: "merge", choices: { [`ingredient:${ids.flour}`]: "backup" } }, sealer));
+      expect(r).toMatchObject({ added: { recipe: 1 }, replaced: { ingredient: 1 }, removed: {}, kept: 2, skipped: [] });
+      await withCompany(db, "a", async (s) => {
+        expect((await s.selectFrom("ingredients").select("pack_price_cents").where("id", "=", ids.flour!).executeTakeFirstOrThrow()).pack_price_cents).toBe(3000);
+        expect((await s.selectFrom("ingredients").select("pack_price_cents").where("id", "=", ids.butter!).executeTakeFirstOrThrow()).pack_price_cents).toBe(480);
+        const lines = await s.selectFrom("recipe_lines").selectAll().where("recipe_id", "=", ids.pizza!).orderBy("position").execute();
+        expect(lines.map((l) => [l.sub_recipe_id, l.group_id])).toEqual([[ids.dough, null], [null, ids.tomato]]);
+        expect(await s.selectFrom("ingredients").select("id").where("id", "=", ids.saffron!).executeTakeFirst()).toBeTruthy();
+      });
+
+      // Replace: the business looks like the backup again; one undo takes that back.
+      const rep = await withCompany(db, "a", (s) => applyBackup(s, ctx(), b, { mode: "replace" }, sealer));
+      expect(rep.removed).toEqual({ ingredient: 1, menu: 1 });
+      expect(rep.replaced).toMatchObject({ ingredient: 1, menu: 1 });
+      const after = await withCompany(db, "a", (s) => analyseBackup(s, b, sealer, { pricesIncludeTax: true }));
+      expect(after).toMatchObject({ conflicts: [], onlyBackup: {}, onlyHere: {} });
+      await withCompany(db, "a", (s) => undoBatch(s, ctx(), rep.batchId));
+      const undone = await withCompany(db, "a", (s) => analyseBackup(s, b, sealer, { pricesIncludeTax: true }));
+      expect(undone.onlyHere).toEqual({ ingredient: 1, menu: 1 });
+      expect(undone.conflicts.map((c) => c.name)).toEqual(["Butter", "Pizza margherita"]);
+      await withCompany(db, "a", (s) => applyBackup(s, ctx(), b, { mode: "replace" }, sealer));
+    });
+
+    it("restores into another business with new ids, matching by name the second time", async () => {
+      const b = await backupOf("a");
+      const a1 = await withCompany(db, "b", (s) => analyseBackup(s, b, otherSealer, { pricesIncludeTax: true }));
+      expect(a1.info.sameBusiness).toBe(false);
+      expect(a1.onlyBackup).toMatchObject({ ingredient: 3, recipe: 2, menu: 1, group: 1, vendor: 1, location: 1, stock: 1, staff: 1, setting: 1 });
+      expect(a1.notes.join(" ")).toMatch(/another business.*can't open/);
+      const r = await withCompany(db, "b", (s) => applyBackup(s, ctx(), b, {}, otherSealer));
+      expect(r.pictures).toBe(1);
+      expect(r.events).toBe(0);
+      await withCompany(db, "b", async (s) => {
+        const flour = await s.selectFrom("ingredients").selectAll().where("name", "=", "Flour").executeTakeFirstOrThrow();
+        expect(flour.id).not.toBe(ids.flour);
+        const vendor = await s.selectFrom("vendors").select("id").executeTakeFirstOrThrow();
+        expect(flour.vendor_id).toBe(vendor.id);
+        const dough = await s.selectFrom("recipes").selectAll().where("name", "=", "Dough").executeTakeFirstOrThrow();
+        const photo = (JSON.parse(dough.photos!) as string[])[0]!;
+        expect(photo).not.toBe(ids.photo);
+        expect(JSON.parse(dough.steps!)[0].imageId).toBe(photo);
+        expect((await s.selectFrom("images").select("id").where("id", "=", photo).executeTakeFirst())?.id).toBe(photo);
+        const group = await s.selectFrom("ingredient_groups").selectAll().executeTakeFirstOrThrow();
+        const roma = await s.selectFrom("ingredients").select("id").where("name", "=", "Roma tomato").executeTakeFirstOrThrow();
+        expect(group.default_ingredient_id).toBe(roma.id);
+        const level = await s.selectFrom("stock_levels").selectAll().executeTakeFirstOrThrow();
+        expect(level.qty).toBe(3);
+        const staff = await s.selectFrom("staff").selectAll().executeTakeFirstOrThrow();
+        expect([staff.user_id, staff.national_number_sealed, staff.legal_name]).toEqual([null, null, "Ana Peeters"]);
+        expect((await s.selectFrom("events").select("id").execute()).length).toBe(0);
+      });
+      const a2 = await withCompany(db, "b", (s) => analyseBackup(s, b, otherSealer, { pricesIncludeTax: true }));
+      expect(a2.onlyBackup).toEqual({ staff: 1 });
+      expect(a2.conflicts).toEqual([]);
+    });
+
+    it("keeps encrypted files on the server, opens them with the stored passphrase, and restores after a safety copy", async () => {
+      const env: BackupEnv = { db, dir, sealer, keep: 2 };
+      await withCompany(db, "a", (s) => setPassphrase(s, sealer, { passphrase: "correct horse", again: "correct horse" }));
+      for (let i = 0; i < 3; i++) await makeBackup(env, "a", "auto", new Date(2026, 11, 1 + i, 2, 30));
+      const made = await makeBackup(env, "a", "manual", new Date(2026, 11, 8, 9, 0));
+      expect(made).toMatchObject({ kind: "manual", encrypted: true, counts: { ingredients: 3, recipes: 2, pictures: 1 }, copies: [] });
+      expect(readdirSync(join(dir, "a")).sort()).toEqual(["foodcost-auto-20261202-023000.zip.enc", "foodcost-auto-20261203-023000.zip.enc", "foodcost-manual-20261208-090000.zip.enc"]);
+      const { readFileSync } = await import("node:fs");
+      const bytes = readFileSync(join(dir, "a", made.name));
+      await expect(decodeBackup(bytes, [])).rejects.toThrow(/encrypted/);
+      await expect(decodeBackup(bytes, ["wrong one"])).rejects.toThrow(/doesn't open/);
+      const bundle = await openBackup(env, "a", bytes);
+      expect(bundle.tables.recipes.length).toBe(2);
+      await withCompany(db, "a", (s) => updateIngredient(s, ctx(), ids.butter!, { pack: { priceCents: 999, qty: 1, unit: "kg" } }));
+      const r = await restoreBackup(env, "a", bundle, { defaultChoice: "backup" }, ctx());
+      expect(r.replaced).toEqual({ ingredient: 1 });
+      expect(r.safetyCopy).toMatch(/^foodcost-pre-restore-/);
+      expect(listBackupFiles(dir, "a").map((f) => f.kind)).toContain("pre-restore");
+    });
+  });
+}

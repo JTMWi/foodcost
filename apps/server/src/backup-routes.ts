@@ -1,0 +1,192 @@
+import type { Context, Hono } from "hono";
+import { withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
+import {
+  analyseBackup, BACKUP_UPLOAD_MAX, checkName, clearPassphrase, deleteBackupFile, hasPassphrase, listBackupFiles, LOCATION_TYPES, locationById,
+  locationFromInput, makeBackup, nextBackupRun, openBackup, providerFor, publicLocation, readBackupFile, readLocations, removeLocation, restoreBackup,
+  saveFetchedFile, saveLocation, setPassphrase, testProvider, NAME_RE,
+  type BackupEnv, type Bundle, type LocationInput, type RestoreOptions,
+} from "@foodcost/backup";
+import { InputError } from "@foodcost/kitchen";
+
+type Member = { userId: string; companyId: string; role: string };
+type Env = { Variables: { member: Member } };
+interface Helpers {
+  allowed: (c: Context<Env>, resource: "settings" | "hr", action: string) => boolean;
+  refuse: (c: Context<Env>) => Response;
+  body: <T>(c: Context<Env>) => Promise<T>;
+  changeContext: (c: Context<Env>) => ChangeContext;
+  company: (c: Context<Env>) => Promise<{ pricesIncludeTax: boolean }>;
+}
+export interface BackupSettings {
+  /** BACKUP_DIR. */
+  dir: string;
+  /** BACKUP_KEEP: nightly backups kept on the server. */
+  keep: number;
+  /** BACKUP_TIME, or null when nightly backups are off. */
+  time: { h: number; m: number } | null;
+}
+
+/** A backup opened for a restore: compared, waiting for the person's choices. Kept 30 minutes. */
+interface Staged { companyId: string; userId: string; name: string; bundle: Bundle; at: number }
+const STAGE_MS = 30 * 60_000;
+
+/**
+ * Backups under /api/kitchen/backups, for owners and admins only: a backup
+ * holds every price and staff record, and a restore can change all of it.
+ */
+export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, settings: BackupSettings, h: Helpers) {
+  const env: BackupEnv = { db, dir: settings.dir, sealer, keep: settings.keep };
+  const staged = new Map<string, Staged>();
+  const run = <T>(c: Context<Env>, fn: (s: CompanyScope) => Promise<T>) => withCompany(db, c.get("member").companyId, fn);
+  const ok = (c: Context<Env>) => h.allowed(c, "settings", "write") && h.allowed(c, "hr", "write");
+  const cid = (c: Context<Env>) => c.get("member").companyId;
+
+  function stage(c: Context<Env>, bundle: Bundle, name: string): string {
+    const now = Date.now();
+    for (const [k, v] of staged) if (now - v.at > STAGE_MS || v.companyId === cid(c)) staged.delete(k);
+    const id = crypto.randomUUID();
+    staged.set(id, { companyId: cid(c), userId: c.get("member").userId, name, bundle, at: now });
+    return id;
+  }
+  async function compare(c: Context<Env>, bundle: Bundle, name: string) {
+    const co = await h.company(c);
+    const analysis = await run(c, (s) => analyseBackup(s, bundle, sealer, co));
+    return c.json({ id: stage(c, bundle, name), name, ...analysis });
+  }
+  const download = (c: Context<Env>, name: string, bytes: Buffer) => {
+    c.header("Content-Type", name.endsWith(".enc") ? "application/octet-stream" : "application/zip");
+    c.header("Content-Disposition", `attachment; filename="${name}"`);
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Cache-Control", "private, no-store");
+    return c.body(new Uint8Array(bytes));
+  };
+
+  app.get("/backups", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const [encrypted, locations] = await run(c, async (s) => [await hasPassphrase(s), await readLocations(s)] as const);
+    return c.json({
+      files: listBackupFiles(env.dir, cid(c)),
+      encryption: encrypted,
+      schedule: settings.time ? { time: `${String(settings.time.h).padStart(2, "0")}:${String(settings.time.m).padStart(2, "0")}`, keep: settings.keep, next: nextBackupRun(settings.time) } : null,
+      locations: locations.map(publicLocation),
+      types: LOCATION_TYPES,
+      sealKey: !!sealer,
+    });
+  });
+
+  app.post("/backups", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    return c.json(await makeBackup(env, cid(c), "manual"), 201);
+  });
+
+  app.get("/backups/files/:name", (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const name = checkName(c.req.param("name"));
+    return download(c, name, readBackupFile(env.dir, cid(c), name));
+  });
+  app.delete("/backups/files/:name", (c) => {
+    if (!ok(c)) return h.refuse(c);
+    deleteBackupFile(env.dir, cid(c), c.req.param("name"));
+    return c.json({ ok: true });
+  });
+
+  app.post("/backups/files/:name/compare", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const name = checkName(c.req.param("name"));
+    const input = await h.body<{ passphrase?: unknown }>(c);
+    const bundle = await openBackup(env, cid(c), readBackupFile(env.dir, cid(c), name), String(input.passphrase ?? ""));
+    return compare(c, bundle, name);
+  });
+
+  /** A backup file from the person's computer: raw body, passphrase (if any) in X-Passphrase, URL-encoded. */
+  app.put("/backups/upload", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const bytes = Buffer.from(await c.req.arrayBuffer());
+    if (!bytes.length) throw new InputError("Choose the backup file first.", "file");
+    if (bytes.length > BACKUP_UPLOAD_MAX) throw new InputError("That file is too large.", "file");
+    let typed = "";
+    try { typed = decodeURIComponent(c.req.header("x-passphrase") ?? ""); } catch { /* ignore a malformed header */ }
+    return compare(c, await openBackup(env, cid(c), bytes, typed), "uploaded file");
+  });
+
+  app.post("/backups/restore", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const input = await h.body<RestoreOptions & { id?: unknown }>(c);
+    const s = staged.get(String(input.id ?? ""));
+    if (!s || s.companyId !== cid(c) || Date.now() - s.at > STAGE_MS) return c.json({ error: "That comparison has expired. Open the backup again." }, 410);
+    staged.delete(String(input.id));
+    const result = await restoreBackup(env, cid(c), s.bundle, { mode: input.mode, defaultChoice: input.defaultChoice, choices: input.choices }, h.changeContext(c));
+    return c.json({ ...result, from: s.name });
+  });
+
+  app.put("/backups/encryption", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const input = await h.body<{ passphrase?: unknown; again?: unknown }>(c);
+    await run(c, (s) => setPassphrase(s, sealer, input));
+    return c.json({ encryption: true });
+  });
+  app.delete("/backups/encryption", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    await run(c, clearPassphrase);
+    return c.json({ encryption: false });
+  });
+
+  app.post("/backups/locations", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const input = await h.body<LocationInput>(c);
+    return c.json(await run(c, (s) => saveLocation(s, sealer, input)));
+  });
+  /** Tries the form's settings (with the stored password when it is left blank) without saving them. */
+  app.post("/backups/locations/test", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const input = await h.body<LocationInput>(c);
+    const old = input.id ? await run(c, (s) => locationById(s, String(input.id))) : null;
+    const l = locationFromInput(sealer, cid(c), input, old);
+    return c.json(await testProvider(providerFor(sealer, cid(c), l)));
+  });
+  app.delete("/backups/locations/:id", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    await run(c, (s) => removeLocation(s, c.req.param("id")));
+    return c.json({ ok: true });
+  });
+
+  const provider = async (c: Context<Env>) => providerFor(sealer, cid(c), await run(c, (s) => locationById(s, c.req.param("id")!)));
+  app.get("/backups/locations/:id/files", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const files = (await (await provider(c)).list()).filter((f) => NAME_RE.test(f.name)).sort((a, b) => b.name.localeCompare(a.name));
+    return c.json(files.map((f) => ({ ...f, encrypted: f.name.endsWith(".enc") })));
+  });
+  /** Copies a backup that is on this server to the location now. */
+  app.post("/backups/locations/:id/copy", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const input = await h.body<{ file?: unknown }>(c);
+    const name = checkName(input.file);
+    await (await provider(c)).put(name, readBackupFile(env.dir, cid(c), name));
+    return c.json({ ok: true });
+  });
+  /** Opens a backup kept at the location and compares it with what is here. */
+  app.post("/backups/locations/:id/compare", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const input = await h.body<{ file?: unknown; passphrase?: unknown }>(c);
+    const name = checkName(input.file);
+    const bytes = await (await provider(c)).get(name);
+    return compare(c, await openBackup(env, cid(c), bytes, String(input.passphrase ?? "")), name);
+  });
+  /** Keeps a copy of a file from the location on this server. */
+  app.post("/backups/locations/:id/fetch", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const input = await h.body<{ file?: unknown }>(c);
+    const name = checkName(input.file);
+    return c.json(saveFetchedFile(env.dir, cid(c), name, await (await provider(c)).get(name)));
+  });
+  app.get("/backups/locations/:id/files/:name", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const name = checkName(c.req.param("name"));
+    return download(c, name, await (await provider(c)).get(name));
+  });
+  app.delete("/backups/locations/:id/files/:name", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    await (await provider(c)).del(checkName(c.req.param("name")));
+    return c.json({ ok: true });
+  });
+}

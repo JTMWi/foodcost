@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
 import { connect, migrateToLatest, type Db } from "@foodcost/db";
@@ -10,6 +13,7 @@ let auth: Auth;
 let app: ReturnType<typeof createApp>;
 let owner: string;
 let cook: string;
+const backupDir = mkdtempSync(join(tmpdir(), "fc-routes-backup-"));
 
 const cookies = (h: Headers) => h.getSetCookie().map((c) => c.split(";")[0]).join("; ");
 const call = (path: string, cookie: string, method = "GET", body?: unknown) =>
@@ -26,7 +30,7 @@ beforeAll(async () => {
   const cfg: AuthConfig = { db, secret: "y".repeat(40), baseURL: BASE, sendInvitation: async (i) => { sent.push(i.url); } };
   await migrateAuth(cfg);
   auth = createAuth(cfg);
-  app = createApp({ db, auth, baseURL: BASE });
+  app = createApp({ db, auth, baseURL: BASE, backups: { dir: backupDir, keep: 3, time: { h: 2, m: 30 } } });
 
   const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Owner" }, returnHeaders: true });
   owner = cookies(o.headers);
@@ -37,7 +41,7 @@ beforeAll(async () => {
   await auth.api.acceptInvitation({ headers: new Headers({ cookie: cook }), body: { invitationId: sent[0]!.split("/").at(-1)! } });
   await auth.api.setActiveOrganization({ headers: new Headers({ cookie: cook }), body: { organizationId: company!.id } });
 }, 30_000);
-afterAll(async () => db.close());
+afterAll(async () => { rmSync(backupDir, { recursive: true, force: true }); await db.close(); });
 
 describe("kitchen API", () => {
   let flour: string;
@@ -243,5 +247,47 @@ describe("kitchen API", () => {
     expect((await call("/invoices/settings", owner)).status).toBe(200);
     expect((await call("/invoices/settings", cook)).status).toBe(403);
     expect((await call("/invoices/settings", owner, "PUT", { ocr: "yes" })).status).toBe(400);
+  });
+
+  it("makes, downloads, compares and restores backups for owners and admins only", async () => {
+    expect((await call("/backups", cook)).status).toBe(403);
+    const info = await (await call("/backups", owner)).json();
+    expect(info).toMatchObject({ files: [], encryption: false, schedule: { time: "02:30", keep: 3 }, locations: [], sealKey: false });
+    const made = await call("/backups", owner, "POST");
+    expect(made.status).toBe(201);
+    const file = await made.json();
+    expect(file).toMatchObject({ kind: "manual", encrypted: false, counts: { ingredients: 2 } });
+    const dl = await call(`/backups/files/${file.name}`, owner);
+    expect(dl.headers.get("content-type")).toBe("application/zip");
+    const bytes = new Uint8Array(await dl.arrayBuffer());
+    expect((await call("/backups/files/..%2F..%2Fetc%2Fpasswd", owner)).status).toBe(400);
+    expect((await call("/backups/encryption", owner, "PUT", { passphrase: "long enough", again: "long enough" })).status).toBe(400);
+
+    await call(`/ingredients/${flour}`, owner, "PATCH", { pack: { priceCents: 9999, qty: 25, unit: "kg" } });
+    const up = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE, "content-type": "application/octet-stream" }, body: bytes });
+    expect(up.status).toBe(200);
+    const cmp = await up.json();
+    expect(cmp.conflicts.map((x: { name: string; diff: string }) => [x.name, x.diff])).toEqual([["Flour", "pack price: 99.99 → 34.50"]]);
+    const bad = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE }, body: "not a backup" });
+    expect(bad.status).toBe(422);
+    const done = await call("/backups/restore", owner, "POST", { id: cmp.id, defaultChoice: "backup" });
+    expect(done.status).toBe(200);
+    const r = await done.json();
+    expect(r).toMatchObject({ replaced: { ingredient: 1 }, from: "uploaded file" });
+    expect(r.safetyCopy).toMatch(/^foodcost-pre-restore-/);
+    expect((await call("/backups/restore", owner, "POST", { id: cmp.id })).status).toBe(410);
+    const list = await (await call("/ingredients", owner)).json();
+    expect(list.find((i: { id: string }) => i.id === flour).pack.priceCents).toBe(3450);
+    expect((await call(`/history/${r.batchId}/undo`, owner, "POST")).status).toBe(200);
+
+    const loc = await call("/backups/locations", owner, "POST", { type: "webdav", cfg: { url: "http://127.0.0.1:9/dav" }, auto: true });
+    expect(loc.status).toBe(200);
+    const l = await loc.json();
+    expect(l).toMatchObject({ name: "WebDAV (Nextcloud, NAS…)", hasSecret: false, auto: true });
+    const test = await call("/backups/locations/test", owner, "POST", { id: l.id });
+    expect(test.status).toBe(502);
+    expect((await test.json()).error).toMatch(/private network/);
+    expect((await call(`/backups/locations/${l.id}`, owner, "DELETE")).status).toBe(200);
+    expect((await call(`/backups/files/${file.name}`, owner, "DELETE")).status).toBe(200);
   });
 });

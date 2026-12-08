@@ -39,8 +39,12 @@ export function writeZip(entries: ZipEntry[], now = new Date()): Buffer {
   return Buffer.concat([...parts, cd, end]);
 }
 
-/** Every entry, unpacked. Refuses entries over 64 MB unpacked, so a small file can't expand without limit. */
-export function readZip(input: Uint8Array): ZipEntry[] {
+/**
+ * Every entry, unpacked. Refuses entries over 64 MB unpacked (or `maxEntry`),
+ * so a small file can't expand without limit.
+ */
+export function readZip(input: Uint8Array, opts: { maxEntry?: number } = {}): ZipEntry[] {
+  const max = opts.maxEntry ?? MAX_ENTRY;
   const buf = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   if (buf.length < 22) throw new Error("not a zip file");
   let e = -1;
@@ -63,11 +67,11 @@ export function readZip(input: Uint8Array): ZipEntry[] {
     const name = buf.toString("utf8", p + 46, p + 46 + nl);
     p += 46 + nl + xl + cl;
     if (flags & 1) throw new Error("encrypted zip");
-    if (us > MAX_ENTRY) throw new Error("a file inside the zip is too large");
+    if (us > max) throw new Error("a file inside the zip is too large");
     if (lo + 30 > buf.length || buf.readUInt32LE(lo) !== 0x04034b50) throw new Error("damaged zip");
     const ds = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28);
     const raw = buf.subarray(ds, ds + cs);
-    const data = method === 0 ? Buffer.from(raw) : method === 8 ? inflateRawSync(raw, { maxOutputLength: MAX_ENTRY }) : null;
+    const data = method === 0 ? Buffer.from(raw) : method === 8 ? inflateRawSync(raw, { maxOutputLength: max }) : null;
     if (!data) throw new Error("unsupported zip method");
     if ((crc32(data) >>> 0) !== crc) throw new Error("zip checksum mismatch");
     out.push({ name, data });

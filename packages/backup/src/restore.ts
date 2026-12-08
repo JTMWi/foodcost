@@ -1,0 +1,498 @@
+import { createHash } from "node:crypto";
+import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope, type HistoryTable, type Sealer } from "@foodcost/db";
+import { InputError } from "@foodcost/kitchen";
+import type { Bundle, Row } from "./bundle.ts";
+import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SEALED_STAFF_COLUMNS, type BackupTable } from "./tables.ts";
+
+/**
+ * Comparing a backup with what is here, and restoring it whole or item by
+ * item (legacy/backup.js did the same on documents). An "item" is what a
+ * person thinks of as one thing: an ingredient with its barcodes, a recipe
+ * with its lines, a menu item with its prices and parts, a stock item with
+ * its levels, a person with their contracts, one setting.
+ *
+ * Rows are matched by id, then by name (so a backup from another business,
+ * or a recreated "Flour", lands on the "Flour" that is here). A backup from
+ * another business gets new ids, so it can never collide with rows of the
+ * business it came from on the same server.
+ *
+ * Every row is written through createRow/updateRow/deleteRow in one batch,
+ * so one undo on the History screen takes the whole restore back. Settings,
+ * pictures, invoice wording and events are written directly; the safety copy
+ * made before a restore holds them.
+ */
+export type UnitKind = "site" | "station" | "vendor" | "group" | "ingredient" | "recipe" | "menu" | "location" | "stock" | "staff" | "setting";
+export const KIND_LABELS: Record<UnitKind, string> = {
+  site: "Sites", station: "Kitchen stations", vendor: "Vendors", group: "Ingredient groups", ingredient: "Ingredients", recipe: "Recipes",
+  menu: "Menu items", location: "Stock locations", stock: "Tracked stock", staff: "Staff", setting: "Settings",
+};
+
+interface KindSpec {
+  kind: UnitKind;
+  table: BackupTable;
+  children: { table: BackupTable; fk: string; label: string }[];
+  /** Match key for rows with different ids; unique = the database refuses two rows with the same key. */
+  natural?: (r: Row) => string | null;
+  unique?: boolean;
+  /** Replace mode removes items of this kind that the backup doesn't have. */
+  removable: boolean;
+  /** Children are deleted and written again (false: matched by id, for contracts that Dimona declarations point at). */
+  recreate: boolean;
+}
+
+const low = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().toLowerCase() : null);
+const KINDS: KindSpec[] = [
+  { kind: "site", table: "sites", children: [], natural: (r) => low(r.name), removable: false, recreate: true },
+  { kind: "station", table: "stations", children: [], natural: (r) => `${r.site_id}|${low(r.name)}`, removable: false, recreate: true },
+  { kind: "vendor", table: "vendors", children: [], natural: (r) => low(r.name), removable: true, recreate: true },
+  { kind: "group", table: "ingredient_groups", children: [], natural: (r) => low(r.name_key), unique: true, removable: true, recreate: true },
+  { kind: "ingredient", table: "ingredients", children: [{ table: "barcodes", fk: "ingredient_id", label: "barcodes" }], natural: (r) => low(r.name_key), unique: true, removable: true, recreate: true },
+  { kind: "recipe", table: "recipes", children: [{ table: "recipe_lines", fk: "recipe_id", label: "lines" }], natural: (r) => low(r.name), removable: true, recreate: true },
+  {
+    kind: "menu", table: "menu_items", natural: (r) => low(r.name_key), unique: true, removable: true, recreate: true,
+    children: [{ table: "menu_item_prices", fk: "menu_item_id", label: "prices" }, { table: "menu_item_components", fk: "menu_item_id", label: "parts" }],
+  },
+  { kind: "location", table: "stock_locations", children: [], natural: (r) => `${r.site_id}|${low(r.name_key)}`, unique: true, removable: true, recreate: true },
+  { kind: "stock", table: "stock_items", children: [{ table: "stock_levels", fk: "stock_item_id", label: "stock levels" }], natural: (r) => `${r.site_id}|${r.ingredient_id}`, unique: true, removable: true, recreate: true },
+  { kind: "staff", table: "staff", children: [{ table: "employment_contracts", fk: "staff_id", label: "contracts" }], removable: false, recreate: false },
+];
+const KIND_OF_TABLE = new Map(KINDS.map((k) => [k.table, k]));
+const CHILD_OF = new Map(KINDS.flatMap((k) => k.children.map((c) => [c.table, c] as const)));
+
+/** Columns that hold another row's id. */
+const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
+  stations: { site_id: "sites" },
+  ingredient_groups: { default_ingredient_id: "ingredients" },
+  ingredients: { group_id: "ingredient_groups", vendor_id: "vendors" },
+  barcodes: { ingredient_id: "ingredients" },
+  recipe_lines: { recipe_id: "recipes", ingredient_id: "ingredients", group_id: "ingredient_groups", sub_recipe_id: "recipes" },
+  menu_items: { station_id: "stations" },
+  menu_item_prices: { menu_item_id: "menu_items" },
+  menu_item_components: { menu_item_id: "menu_items", recipe_id: "recipes", ingredient_id: "ingredients" },
+  stock_locations: { site_id: "sites" },
+  stock_items: { site_id: "sites", ingredient_id: "ingredients" },
+  stock_levels: { stock_item_id: "stock_items", location_id: "stock_locations" },
+  invoice_matches: { ingredient_id: "ingredients" },
+  employment_contracts: { staff_id: "staff", site_id: "sites" },
+  dimona_declarations: { contract_id: "employment_contracts" },
+  events: { site_id: "sites" },
+};
+/** References a row can't do without; a row whose reference is missing is left out. */
+const REQUIRED: Partial<Record<BackupTable, string[]>> = {
+  stations: ["site_id"], barcodes: ["ingredient_id"], recipe_lines: ["recipe_id"], menu_item_prices: ["menu_item_id"], menu_item_components: ["menu_item_id"],
+  stock_locations: ["site_id"], stock_items: ["site_id", "ingredient_id"], stock_levels: ["stock_item_id", "location_id"], invoice_matches: ["ingredient_id"],
+  employment_contracts: ["staff_id"], dimona_declarations: ["contract_id"],
+};
+/** At least one of these must remain (a database check says so). */
+const ONE_OF: Partial<Record<BackupTable, string[]>> = { recipe_lines: ["ingredient_id", "group_id", "sub_recipe_id"], menu_item_components: ["recipe_id", "ingredient_id"] };
+/** Only restored into the business the backup came from: they record what happened there. */
+const SAME_BUSINESS_ONLY: BackupTable[] = ["events", "dimona_declarations"];
+
+interface Unit { id: string; kind: UnitKind; key: string; name: string; row: Row; children: Row[][] }
+type Tables = Record<BackupTable, Row[]>;
+type Loose = {
+  selectFrom(t: string): { select(cols: string[]): { execute(): Promise<Row[]> } };
+  insertInto(t: string, v: Row): { execute(): Promise<unknown>; onConflict(fn: (oc: any) => any): { execute(): Promise<unknown> } };
+  updateTable(t: string): any;
+  deleteFrom(t: string): any;
+};
+
+async function readCurrent(scope: CompanyScope): Promise<Tables> {
+  const q = scope as unknown as Loose;
+  const out = {} as Tables;
+  for (const t of BACKUP_TABLES) {
+    const cols = t === "events" ? ["id"] : t === "images" ? ["id", "data"] : COLUMNS[t].filter((c) => c !== "data");
+    let rows = await q.selectFrom(t).select([...cols]).execute();
+    // Pictures are matched by their bytes, so restoring twice doesn't add them twice.
+    if (t === "images") rows = rows.map((r) => ({ id: r.id, hash: hash(r.data as Uint8Array) }));
+    if (t === "company_settings") rows = rows.filter((r) => BACKED_UP_SETTINGS.includes(String(r.key)));
+    out[t] = rows;
+  }
+  return out;
+}
+
+const hash = (b: Uint8Array | undefined) => (b ? createHash("sha256").update(b).digest("hex") : null);
+
+/** Rewrites the backup's ids onto this business: matched rows take the id that is here. */
+function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null) {
+  const ids = new Map<BackupTable, Map<string, string>>();
+  const fresh = () => crypto.randomUUID();
+  const mapRef = (t: BackupTable, v: unknown) => (v == null ? null : ids.get(t)?.get(String(v)) ?? (same ? String(v) : null));
+  const withRefs = (t: BackupTable, r: Row) => {
+    const out = { ...r };
+    for (const [col, target] of Object.entries(FKS[t] ?? {})) if (col in out) out[col] = mapRef(target, out[col]);
+    return out;
+  };
+
+  for (const t of BACKUP_TABLES) {
+    if (t === "company_settings") continue;
+    const m = new Map<string, string>();
+    ids.set(t, m);
+    const spec = KIND_OF_TABLE.get(t);
+    const here = new Set(cur[t].map((r) => String(r.id)));
+    const claimed = new Set<string>();
+    const rows = b.tables[t];
+    if (same) for (const r of rows) if (here.has(String(r.id))) { m.set(String(r.id), String(r.id)); claimed.add(String(r.id)); }
+    const byName = new Map<string, string>();
+    const natural = t === "images" ? (r: Row) => (r.hash as string | undefined) ?? hash(b.pictures.get(String(r.id))) : spec?.natural;
+    if (natural) for (const r of cur[t]) { const k = natural(r); if (k && !byName.has(k)) byName.set(k, String(r.id)); }
+    for (const r of rows) {
+      const old = String(r.id);
+      if (m.has(old)) continue;
+      const k = natural?.(withRefs(t, r));
+      const match = k ? byName.get(k) : undefined;
+      if (match && !claimed.has(match)) { m.set(old, match); claimed.add(match); continue; }
+      m.set(old, same ? old : fresh());
+    }
+  }
+
+  const imageRef = (v: unknown) => (typeof v === "string" ? mapRef("images", v) : null);
+  let sealedLost = 0;
+  const pictureOf = new Map<string, string>();
+  const tables = {} as Tables;
+  for (const t of BACKUP_TABLES) {
+    if (!same && SAME_BUSINESS_ONLY.includes(t)) { tables[t] = []; continue; }
+    if (t === "company_settings") { tables[t] = b.tables[t].filter((r) => BACKED_UP_SETTINGS.includes(String(r.key))).map((r) => ({ ...r })); continue; }
+    const out: Row[] = [];
+    for (const r of b.tables[t]) {
+      const row = withRefs(t, r);
+      row.id = ids.get(t)!.get(String(r.id));
+      if ((REQUIRED[t] ?? []).some((c) => row[c] == null)) continue;
+      if (t === "images") pictureOf.set(String(row.id), String(r.id));
+      // Picture ids inside recipes; left as written when none of them changes.
+      if (t === "recipes" && row.photos != null) {
+        try {
+          const list = JSON.parse(String(row.photos)) as unknown[];
+          if (list.some((id) => imageRef(id) !== id)) row.photos = JSON.stringify(list.map(imageRef).filter(Boolean));
+        } catch { row.photos = "[]"; }
+      }
+      if (t === "recipes" && row.steps != null) {
+        try {
+          const steps = JSON.parse(String(row.steps)) as Row[];
+          if (steps.some((st) => st && typeof st === "object" && st.imageId != null && imageRef(st.imageId) !== st.imageId)) {
+            row.steps = JSON.stringify(steps.map((st) => {
+              if (!st || typeof st !== "object" || st.imageId == null) return st;
+              const o = { ...st };
+              const img = imageRef(st.imageId);
+              if (img) o.imageId = img; else delete o.imageId;
+              return o;
+            }));
+          }
+        } catch { row.steps = "[]"; }
+      }
+      if (t === "staff" && row.id !== r.id) {
+        if (!same) row.user_id = null;
+        let lost = false;
+        for (const col of SEALED_STAFF_COLUMNS) {
+          if (row[col] == null) continue;
+          try { row[col] = sealer!.seal(sealer!.open(String(r[col]), `staff.${col}:${r.id}`), `staff.${col}:${row.id}`); } catch { row[col] = null; lost = true; }
+        }
+        if (lost) sealedLost++;
+      }
+      out.push(row);
+    }
+    tables[t] = out;
+  }
+  return { tables, sealedLost, pictureOf };
+}
+
+const IGNORE = new Set(["created_at", "updated_at", "company_id"]);
+function stable(v: unknown): string {
+  return JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, (x as Row)[k]])) : x));
+}
+const clean = (r: Row, drop: string[] = []) => Object.fromEntries(Object.entries(r).filter(([k]) => !IGNORE.has(k) && !drop.includes(k)));
+
+function unitsOf(t: Tables): Map<string, Unit> {
+  const out = new Map<string, Unit>();
+  const names = new Map(t.ingredients.map((r) => [String(r.id), String(r.name)]));
+  const sites = new Map(t.sites.map((r) => [String(r.id), String(r.name)]));
+  for (const spec of KINDS) {
+    const byParent = spec.children.map((c) => {
+      const m = new Map<string, Row[]>();
+      for (const r of t[c.table]) { const k = String(r[c.fk]); m.set(k, [...(m.get(k) ?? []), r]); }
+      return m;
+    });
+    for (const r of t[spec.table]) {
+      const key = String(r.id);
+      const name = spec.kind === "stock" ? `${names.get(String(r.ingredient_id)) ?? "Ingredient"} (${sites.get(String(r.site_id)) ?? "site"})`
+        : spec.kind === "staff" ? String(r.display_name) : String(r.name ?? key);
+      out.set(`${spec.kind}:${key}`, { id: `${spec.kind}:${key}`, kind: spec.kind, key, name, row: r, children: byParent.map((m) => m.get(key) ?? []) });
+    }
+  }
+  for (const r of t.company_settings) {
+    const key = String(r.key);
+    out.set(`setting:${key}`, { id: `setting:${key}`, kind: "setting", key, name: SETTING_NAMES[key] ?? key, row: r, children: [] });
+  }
+  return out;
+}
+const SETTING_NAMES: Record<string, string> = { "prices.alertPercent": "Price alert threshold", "menu.defaults": "Menu defaults (target, VAT)", "dimona.mode": "Who files Dimona" };
+
+function valueOf(u: Unit): string {
+  const spec = KINDS.find((k) => k.kind === u.kind);
+  const children = (spec?.children ?? []).map((c, i) => (u.children[i] ?? []).map((r) => stable(clean(r, ["id", c.fk]))).sort());
+  return stable({ row: clean(u.row, ["id"]), children });
+}
+
+const short = (v: unknown) => {
+  const s = v == null ? "(none)" : typeof v === "string" ? v : JSON.stringify(v);
+  return s.length > 24 ? s.slice(0, 22) + "…" : s;
+};
+function diffText(cur: Unit, bak: Unit): string {
+  if (cur.kind === "setting") return `${short(cur.row.value)} → ${short(bak.row.value)}`;
+  const a = clean(cur.row, ["id"]);
+  const b = clean(bak.row, ["id"]);
+  const parts: string[] = [];
+  for (const k of [...new Set([...Object.keys(a), ...Object.keys(b)])]) {
+    if (stable(a[k]) === stable(b[k])) continue;
+    const label = k.replace(/_(cents|sealed|id|key)$/, "").replace(/_/g, " ");
+    if (/_(id|sealed)$/.test(k) || k === "steps" || k === "photos" || k === "nutrition") parts.push(`${label} changed`);
+    else if (k.endsWith("_cents")) parts.push(`${label}: ${a[k] == null ? "(none)" : (Number(a[k]) / 100).toFixed(2)} → ${b[k] == null ? "(none)" : (Number(b[k]) / 100).toFixed(2)}`);
+    else parts.push(`${label}: ${short(a[k])} → ${short(b[k])}`);
+  }
+  const spec = KINDS.find((k) => k.kind === cur.kind)!;
+  spec.children.forEach((c, i) => {
+    const x = (cur.children[i] ?? []).map((r) => stable(clean(r, ["id", c.fk]))).sort();
+    const y = (bak.children[i] ?? []).map((r) => stable(clean(r, ["id", c.fk]))).sort();
+    if (stable(x) !== stable(y)) parts.push(`${c.label} differ`);
+  });
+  return parts.slice(0, 4).join("; ") + (parts.length > 4 ? `; +${parts.length - 4} more` : "");
+}
+
+export interface Conflict { id: string; kind: UnitKind; name: string; diff: string }
+export interface Analysis {
+  info: { createdAt: number; company: string; sameBusiness: boolean };
+  identical: number;
+  conflicts: Conflict[];
+  onlyBackup: Partial<Record<UnitKind, number>>;
+  onlyHere: Partial<Record<UnitKind, number>>;
+  newPictures: number;
+  notes: string[];
+  labels: Record<UnitKind, string>;
+}
+
+async function plan(scope: CompanyScope, b: Bundle, sealer: Sealer | null) {
+  const same = b.meta.company.id === scope.companyId;
+  const cur = await readCurrent(scope);
+  const { tables: bak, sealedLost, pictureOf } = mapBackup(b, cur, same, sealer);
+  return { same, cur, bak, sealedLost, pictureOf, curUnits: unitsOf(cur), bakUnits: unitsOf(bak) };
+}
+
+export async function analyseBackup(scope: CompanyScope, b: Bundle, sealer: Sealer | null, here: { pricesIncludeTax: boolean }): Promise<Analysis> {
+  const p = await plan(scope, b, sealer);
+  const conflicts: Conflict[] = [];
+  const onlyBackup: Partial<Record<UnitKind, number>> = {};
+  const onlyHere: Partial<Record<UnitKind, number>> = {};
+  let identical = 0;
+  for (const [id, u] of p.bakUnits) {
+    const c = p.curUnits.get(id);
+    if (!c) { onlyBackup[u.kind] = (onlyBackup[u.kind] ?? 0) + 1; continue; }
+    if (valueOf(c) === valueOf(u)) { identical++; continue; }
+    conflicts.push({ id, kind: u.kind, name: u.name, diff: diffText(c, u) });
+  }
+  for (const [id, c] of p.curUnits) if (!p.bakUnits.has(id)) onlyHere[c.kind] = (onlyHere[c.kind] ?? 0) + 1;
+  const order = KINDS.map((k) => k.kind as UnitKind).concat("setting");
+  conflicts.sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind) || x.name.localeCompare(y.name));
+  const havePictures = new Set(p.cur.images.map((r) => String(r.id)));
+  const notes: string[] = [];
+  if (!p.same) notes.push(`This backup comes from another business (${b.meta.company.name || "unnamed"}). Items are matched by name; its till and stock events and Dimona declarations stay out.`);
+  if (b.meta.company.pricesIncludeTax !== here.pricesIncludeTax) {
+    notes.push(b.meta.company.pricesIncludeTax
+      ? "Menu prices in this backup include VAT, but this business enters them without VAT. Change that in the business settings before restoring, or the menu prices will be read wrongly."
+      : "Menu prices in this backup are without VAT, but this business enters them with VAT. Change that in the business settings before restoring, or the menu prices will be read wrongly.");
+  }
+  if (p.sealedLost) notes.push(`${p.sealedLost} staff ${p.sealedLost === 1 ? "record has" : "records have"} a national number, bank account or address that this server can't open (another seal key). Those details come back empty.`);
+  return {
+    info: { createdAt: b.meta.createdAt, company: b.meta.company.name, sameBusiness: p.same },
+    identical, conflicts, onlyBackup, onlyHere,
+    newPictures: p.bak.images.filter((r) => !havePictures.has(String(r.id))).length,
+    notes, labels: KIND_LABELS,
+  };
+}
+
+export interface RestoreOptions {
+  mode?: "merge" | "replace";
+  /** For items that differ: which version to keep when `choices` doesn't name it. */
+  defaultChoice?: "current" | "backup";
+  choices?: Record<string, "current" | "backup">;
+}
+export interface RestoreResult {
+  mode: "merge" | "replace";
+  added: Partial<Record<UnitKind, number>>;
+  replaced: Partial<Record<UnitKind, number>>;
+  removed: Partial<Record<UnitKind, number>>;
+  kept: number;
+  pictures: number;
+  events: number;
+  skipped: string[];
+  batchId: string;
+}
+
+/** Restores inside the caller's company transaction; all or nothing. */
+export async function applyBackup(scope: CompanyScope, ctx: ChangeContext, b: Bundle, opts: RestoreOptions, sealer: Sealer | null): Promise<RestoreResult> {
+  const mode = opts.mode === "replace" ? "replace" : "merge";
+  const def = opts.defaultChoice === "backup" ? "backup" : "current";
+  const choices = opts.choices && typeof opts.choices === "object" ? opts.choices : {};
+  const p = await plan(scope, b, sealer);
+  const q = scope as unknown as Loose;
+  const result: RestoreResult = { mode, added: {}, replaced: {}, removed: {}, kept: 0, pictures: 0, events: 0, skipped: [], batchId: ctx.batchId };
+  const bump = (m: Partial<Record<UnitKind, number>>, k: UnitKind) => { m[k] = (m[k] ?? 0) + 1; };
+  const label = (u: Unit) => `Restore: ${u.name}`.slice(0, 200);
+
+  // What changes.
+  const write: Unit[] = [];
+  for (const [id, u] of p.bakUnits) {
+    const c = p.curUnits.get(id);
+    if (c && valueOf(c) === valueOf(u)) continue;
+    if (c && mode === "merge" && (choices[id] ?? def) !== "backup") { result.kept++; continue; }
+    write.push(u);
+  }
+  const remove: Unit[] = mode === "replace"
+    ? [...p.curUnits.values()].filter((c) => !p.bakUnits.has(c.id) && (c.kind === "setting" || KINDS.find((k) => k.kind === c.kind)!.removable))
+    : [];
+
+  // Live view of what exists, kept up to date as rows are written.
+  const present = new Map<BackupTable, Set<string>>(BACKUP_TABLES.map((t) => [t, new Set(p.cur[t].map((r) => String(r.id)))]));
+  const owners = new Map<BackupTable, Map<string, string>>();
+  const naturalOf = (t: BackupTable, r: Row) => (t === "barcodes" ? low(r.code) : KIND_OF_TABLE.get(t)?.unique ? KIND_OF_TABLE.get(t)!.natural!(r) : null);
+  for (const t of [...KINDS.filter((k) => k.unique).map((k) => k.table), "barcodes" as BackupTable]) {
+    owners.set(t, new Map(p.cur[t].map((r) => [naturalOf(t, r)!, String(r.id)])));
+  }
+  const forget = (t: BackupTable, id: string) => {
+    present.get(t)!.delete(id);
+    const o = owners.get(t);
+    if (o) for (const [k, v] of o) if (v === id) o.delete(k);
+  };
+  const claim = (t: BackupTable, r: Row) => {
+    present.get(t)!.add(String(r.id));
+    const o = owners.get(t);
+    if (!o) return;
+    for (const [k, v] of o) if (v === r.id) o.delete(k);
+    o.set(naturalOf(t, r)!, String(r.id));
+  };
+  const blocked = (t: BackupTable, r: Row) => { const k = naturalOf(t, r); const o = k ? owners.get(t)?.get(k) : undefined; return !!o && o !== r.id; };
+  /** Checks references; clears optional ones that point nowhere. False when the row can't be written. */
+  const refsOk = (t: BackupTable, r: Row, skip: string[] = []) => {
+    for (const [col, target] of Object.entries(FKS[t] ?? {})) {
+      if (skip.includes(col) || r[col] == null || present.get(target)!.has(String(r[col]))) continue;
+      if ((REQUIRED[t] ?? []).includes(col)) return false;
+      r[col] = null;
+    }
+    const one = ONE_OF[t];
+    return !one || one.some((c) => r[c] != null);
+  };
+  const del = async (t: BackupTable, id: string, what: string) => { await deleteRow(scope, ctx, t as HistoryTable, id, what); forget(t, id); };
+  const put = async (t: BackupTable, r: Row, what: string) => {
+    if (present.get(t)!.has(String(r.id))) {
+      const { id, ...patch } = r;
+      await updateRow(scope, ctx, t as HistoryTable, String(id), patch as never, what);
+    } else {
+      await createRow(scope, ctx, t as HistoryTable, r as never, what);
+    }
+    claim(t, r);
+  };
+
+  // A. Children of items that will be rewritten or removed.
+  const rewritten = new Set(write.map((u) => u.id));
+  for (const spec of [...KINDS].reverse()) {
+    if (!spec.recreate) continue;
+    for (const u of [...p.curUnits.values()].filter((c) => c.kind === spec.kind && (rewritten.has(c.id) || remove.some((r) => r.id === c.id)))) {
+      for (let i = spec.children.length - 1; i >= 0; i--) for (const ch of u.children[i] ?? []) await del(spec.children[i]!.table, String(ch.id), label(u));
+    }
+  }
+  // B. Items only here, in replace mode, last-written kind first.
+  for (const spec of [...KINDS].reverse()) {
+    for (const u of remove.filter((r) => r.kind === spec.kind)) { await del(spec.table, u.key, label(u)); bump(result.removed, u.kind); }
+  }
+  for (const u of remove.filter((r) => r.kind === "setting")) {
+    await q.deleteFrom("company_settings").where("key", "=", u.key).execute();
+    bump(result.removed, "setting");
+  }
+
+  // C1. Pictures the backup has and this business doesn't.
+  for (const r of p.bak.images) {
+    if (present.get("images")!.has(String(r.id))) continue;
+    const data = b.pictures.get(p.pictureOf.get(String(r.id)) ?? "");
+    if (!data) continue;
+    await q.insertInto("images", { ...r, size: data.length, data }).execute();
+    present.get("images")!.add(String(r.id));
+    result.pictures++;
+  }
+
+  // C2. The items themselves, in reference order; a group's default comes after the ingredients.
+  const written: Unit[] = [];
+  for (const spec of KINDS) {
+    for (const u of write.filter((w) => w.kind === spec.kind)) {
+      const row = { ...u.row };
+      const existed = p.curUnits.has(u.id);
+      if (!refsOk(spec.table, row, ["default_ingredient_id"]) || blocked(spec.table, row)) {
+        result.skipped.push(`${KIND_LABELS[u.kind].replace(/s$/, "")} “${u.name}” was left as it is: ${blocked(spec.table, row) ? "something else here already has that name" : "what it belongs to wasn't restored"}.`);
+        continue;
+      }
+      if (spec.kind === "group") {
+        if (existed) delete row.default_ingredient_id;
+        else row.default_ingredient_id = null;
+      }
+      await put(spec.table, row, label(u));
+      bump(existed ? result.replaced : result.added, u.kind);
+      written.push(u);
+    }
+  }
+  for (const u of write.filter((w) => w.kind === "setting")) {
+    const now = Date.now();
+    await q.insertInto("company_settings", { key: u.key, value: u.row.value, updated_at: now })
+      .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: u.row.value, updated_at: now })).execute();
+    bump(p.curUnits.has(u.id) ? result.replaced : result.added, "setting");
+  }
+
+  // C3. Their parts: lines, prices, barcodes, levels, contracts.
+  const curContracts = new Map(p.cur.employment_contracts.map((r) => [String(r.id), r]));
+  const declared = new Set(p.cur.dimona_declarations.map((r) => String(r.contract_id)));
+  for (const u of written) {
+    const spec = KINDS.find((k) => k.kind === u.kind)!;
+    let left = 0;
+    for (const [i, c] of spec.children.entries()) {
+      const keep = new Set<string>();
+      for (const child of u.children[i] ?? []) {
+        const row = { ...child };
+        if (!spec.recreate && curContracts.has(String(row.id)) && String(curContracts.get(String(row.id))!.staff_id) !== u.key) row.id = crypto.randomUUID();
+        if (spec.recreate && present.get(c.table)!.has(String(row.id))) row.id = crypto.randomUUID();
+        if (!refsOk(c.table, row) || blocked(c.table, row)) { left++; continue; }
+        await put(c.table, row, label(u));
+        keep.add(String(row.id));
+      }
+      if (!spec.recreate) {
+        for (const old of (p.curUnits.get(u.id)?.children[i] ?? []).filter((r) => !keep.has(String(r.id)))) {
+          if (declared.has(String(old.id))) { result.skipped.push(`A contract of ${u.name} was kept: Dimona declarations refer to it.`); continue; }
+          await del(c.table, String(old.id), label(u));
+        }
+      }
+    }
+    if (left) result.skipped.push(`${left} ${left === 1 ? "part" : "parts"} of “${u.name}” were left out: what ${left === 1 ? "it uses" : "they use"} wasn't restored or is already used elsewhere.`);
+  }
+
+  // C4. Group defaults, now that the ingredients exist.
+  for (const u of written.filter((w) => w.kind === "group")) {
+    const want = u.row.default_ingredient_id != null && present.get("ingredients")!.has(String(u.row.default_ingredient_id)) ? String(u.row.default_ingredient_id) : null;
+    await updateRow(scope, ctx, "ingredient_groups", u.key, { default_ingredient_id: want }, label(u));
+  }
+
+  // D. Invoice wording the backup remembers, and (same business only) events and Dimona declarations.
+  const known = new Set(p.cur.invoice_matches.map((r) => `${r.vendor_key}|${r.description_key}`));
+  for (const r of p.bak.invoice_matches) {
+    const k = `${r.vendor_key}|${r.description_key}`;
+    if (known.has(k) || !present.get("ingredients")!.has(String(r.ingredient_id))) continue;
+    await q.insertInto("invoice_matches", { ...r, id: present.get("invoice_matches")!.has(String(r.id)) ? crypto.randomUUID() : r.id }).execute();
+    known.add(k);
+  }
+  for (const r of p.bak.dimona_declarations) {
+    if (present.get("dimona_declarations")!.has(String(r.id)) || !present.get("employment_contracts")!.has(String(r.contract_id))) continue;
+    await q.insertInto("dimona_declarations", r).execute();
+  }
+  for (const r of p.bak.events) {
+    if (present.get("events")!.has(String(r.id))) continue;
+    await q.insertInto("events", { ...r, site_id: r.site_id != null && present.get("sites")!.has(String(r.site_id)) ? r.site_id : null }).execute();
+    result.events++;
+  }
+  if (!write.length && !remove.length && !result.pictures && !result.events && !result.kept) throw new InputError("Everything in this backup is already here. Nothing was changed.");
+  return result;
+}

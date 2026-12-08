@@ -31,6 +31,12 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   official SDK), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
   through history with source "import" in one batch). The effect on recipes and dishes is `priceChangeImpact` in
   `packages/kitchen/src/impact.ts`. Files are read between two company transactions, never inside one.
+- `packages/backup`: company backups (`bundle.ts`: every company table in `tables.ts`, which must list every column;
+  a new company table goes there or into `NOT_BACKED_UP` with a reason, a test checks), passphrase encryption
+  compatible with the old app (`crypt.ts`), files per company in `BACKUP_DIR` (`files.ts`), S3/WebDAV/Azure
+  copies (`remote.ts`, SigV4 checked against legacy), item-by-item compare and restore (`restore.ts`: matched by
+  id then name, new ids for another company's backup, one undoable batch) and the nightly job (`service.ts`).
+  Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
 - `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).

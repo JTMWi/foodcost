@@ -36,7 +36,23 @@ and for the characterisation tests that guard the port.
 | `UPCITEMDB_KEY`, `GOUPC_KEY`, `BARCODELOOKUP_KEY` | no | Barcode service keys used when a company saved none |
 | `USDA_API_KEY` | no | USDA FoodData Central key for nutrition lookups when a company saved none (free at api.data.gov; without one the shared demo key allows about 30 searches an hour) |
 | `FOODCOST_OCR` | no | `tesseract` switches on reading invoice photos and scans on this server for every company (otherwise an admin switches it on per company) |
+| `BACKUP_DIR` | no | Where backups are kept, one folder per company (default `backups` next to the SQLite file, or `data/backups` with PostgreSQL) |
+| `BACKUP_TIME` | no | Time of the nightly backup of every company, server time (default `02:30`; `off` turns it off) |
+| `BACKUP_KEEP` | no | Nightly backups kept on the server per company (default 14; safety copies: the last 5; manual ones stay until deleted) |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
+
+## Backups
+
+Owners and admins make, download and restore backups under Account > Backups. A backup is one company's
+data in a zip (encrypted with AES-256-GCM when the company sets a passphrase): price list, recipes with
+their pictures, menu, stock, staff (sealed details stay sealed) and settings. Keys and passwords for other
+services and sign-in accounts are not in it: after restoring on a new server, set those up again and invite
+people back. Backups can also be copied to S3-compatible storage, WebDAV (Nextcloud, a NAS) or Azure Blob
+Storage after each backup. A restore compares the backup with what is there item by item, makes a safety
+copy first, and can be undone in one step on the History screen (settings stay as restored).
+
+These are company backups. To back up the whole server (accounts included), also copy the database (the
+SQLite file, or `pg_dump`) and keep `FOODCOST_SEAL_KEY` somewhere safe apart from it.
 
 ## Working on it
 
