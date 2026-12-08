@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { serve } from "@hono/node-server";
-import { createAuth, migrateAuth, type AuthConfig } from "@foodcost/auth";
+import { createAuth, migrateAuth, pruneSecurityEvents, type AuthConfig } from "@foodcost/auth";
 import { parseBackupTime, startNightlyBackups } from "@foodcost/backup";
 import { configFromEnv, connect, isolationWarning, migrateToLatest, sealerFromKey, withCompany } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
@@ -26,6 +26,21 @@ const baseURL = required("BASE_URL");
 const secret = required("BETTER_AUTH_SECRET");
 const port = Number(env.PORT ?? 3000);
 
+/** A whole number setting within limits, or the default when it is not set. */
+function numberSetting(name: string, fallback: number, min: number, max: number): number {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < min || n > max) {
+    console.error(`${name} must be a number from ${min} to ${max} (it is "${raw}").`);
+    process.exit(1);
+  }
+  return n;
+}
+// Signed out after this long without using the app, and this long after signing in, whatever happens.
+const sessionIdleHours = numberSetting("SESSION_IDLE_HOURS", 24, 1, 720);
+const sessionMaxDays = numberSetting("SESSION_MAX_DAYS", 14, 1, 90);
+
 const db = connect(configFromEnv(env));
 await migrateToLatest(db);
 const authConfig: AuthConfig = {
@@ -33,6 +48,7 @@ const authConfig: AuthConfig = {
   secret,
   baseURL,
   breachedPasswordCheck: env.BREACHED_PASSWORD_CHECK === "true",
+  sessionIdleHours,
   ...(env.DEFAULT_TIME_ZONE ? { defaultTimeZone: env.DEFAULT_TIME_ZONE } : {}),
 };
 await migrateAuth(authConfig);
@@ -55,7 +71,7 @@ const backups = {
 if (env.BACKUP_TIME && !backups.time && env.BACKUP_TIME.trim().toLowerCase() !== "off") log("warning", `BACKUP_TIME "${env.BACKUP_TIME}" isn't HH:MM; nightly backups are off.`);
 let trustedProxies;
 try { trustedProxies = parseTrustedProxies(env.TRUSTED_PROXIES); } catch (e) { console.error((e as Error).message); process.exit(1); }
-const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, sealer, backups, trustedProxies, ...(hasWeb ? { webRoot } : {}) });
+const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, sealer, backups, trustedProxies, sessionMaxDays, ...(hasWeb ? { webRoot } : {}) });
 startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
 // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
 async function sweepAllImages() {
@@ -66,6 +82,8 @@ async function sweepAllImages() {
     const invoices = await withCompany(db, id, (s) => sweepInvoices(s));
     if (invoices) log("invoices", { company: id, removed: invoices });
   }
+  // The security log keeps 180 days (addresses are personal data).
+  await pruneSecurityEvents(db);
 }
 setInterval(() => void sweepAllImages().catch((e: Error) => log("warning", `Picture clean-up failed: ${e.message}`)), 3600_000).unref();
 

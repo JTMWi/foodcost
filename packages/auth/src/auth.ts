@@ -5,6 +5,7 @@ import { haveIBeenPwned, organization, twoFactor } from "better-auth/plugins";
 import { sql } from "kysely";
 import { withCompany, type Db } from "@foodcost/db";
 import { ac, roles } from "./roles.ts";
+import { clearFailures, lockedFor, LOCKOUT, logSecurity, recordFailure, type SecurityEvent } from "./security.ts";
 
 export interface Invitation {
   email: string;
@@ -28,6 +29,8 @@ export interface AuthConfig {
   defaultTimeZone?: string;
   sendInvitation?: (invitation: Invitation) => Promise<void>;
   now?: () => number;
+  /** Signed out after this long without using the app (SESSION_IDLE_HOURS, default 24). */
+  sessionIdleHours?: number;
 }
 
 /** Header the server sets to the client's real address, for sign-in throttling. */
@@ -37,7 +40,25 @@ export const CLIENT_IP_HEADER = "x-foodcost-client-ip";
 export const INVITATION_HEADER = "x-invitation-id";
 
 const MINUTE = 60;
-const DAY = 24 * 60 * MINUTE;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** Paths whose outcome goes in the security log (after the request), with the event name for success. */
+const LOGGED: Record<string, string> = {
+  "/change-password": "password.changed",
+  "/two-factor/enable": "two_factor.enabled",
+  "/two-factor/disable": "two_factor.disabled",
+  "/organization/update-member-role": "member.role_changed",
+  "/organization/remove-member": "member.removed",
+  "/organization/invite-member": "invitation.created",
+  "/organization/cancel-invitation": "invitation.cancelled",
+  "/organization/accept-invitation": "invitation.accepted",
+  "/revoke-session": "session.revoked",
+  "/revoke-sessions": "sessions.revoked",
+  "/revoke-other-sessions": "sessions.revoked",
+};
+/** Request fields that may be kept in the log (never passwords, codes or tokens). */
+const SAFE_FIELDS = ["email", "role", "memberId", "memberIdOrEmail", "organizationId", "invitationId", "userId"];
 
 /**
  * Better Auth with our table names. Its own columns keep Better Auth's
@@ -48,6 +69,11 @@ export function authOptions(cfg: AuthConfig) {
   if (cfg.secret.length < 32) throw new Error("The auth secret must be at least 32 characters.");
   const db = cfg.db;
   const now = cfg.now ?? Date.now;
+  const idleHours = cfg.sessionIdleHours ?? 24;
+  if (!(idleHours >= 1 && idleHours <= 24 * 30)) throw new Error("The idle time must be from 1 hour to 30 days.");
+  const idleSeconds = Math.round(idleHours * HOUR);
+  // The log must never stop someone signing in: a failed write is only reported.
+  const log = async (ev: SecurityEvent) => { try { await logSecurity(db, ev, now()); } catch (e) { console.error("security log failed", (e as Error).message); } };
 
   return {
     appName: "Foodcost",
@@ -61,8 +87,10 @@ export function authOptions(cfg: AuthConfig) {
     verification: { modelName: "verifications" },
     session: {
       modelName: "sessions",
-      expiresIn: 14 * DAY,
-      updateAge: DAY,
+      // Idle timeout: a session ends after this long unused; using the app moves the end along (at most
+      // once an hour). The absolute limit (SESSION_MAX_DAYS) is checked by the server (apps/server session.ts).
+      expiresIn: idleSeconds,
+      updateAge: Math.min(HOUR, Math.floor(idleSeconds / 4)),
       // Changing a password, 2FA or people needs a sign-in from the last 15 minutes.
       freshAge: 15 * MINUTE,
     },
@@ -97,12 +125,22 @@ export function authOptions(cfg: AuthConfig) {
     },
 
     hooks: {
-      // Only the very first person may sign up freely (they set the place up).
-      // After that, an account needs an open invitation, shown by its id (from the invitation link) in the
-      // X-Invitation-Id header: knowing someone's address alone doesn't let a stranger take their place.
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== "/sign-up/email") return;
+        const ip = ctx.headers?.get(CLIENT_IP_HEADER) ?? null;
         const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? "").trim().toLowerCase();
+        // A locked account gets no further password checks until the lock runs out. Any address can be
+        // locked, existing or not, so the answer doesn't reveal which addresses have an account.
+        if (ctx.path === "/sign-in/email" && email) {
+          const minutes = await lockedFor(db, email, now());
+          if (minutes > 0) {
+            await log({ kind: "sign_in.refused_locked", email, ip });
+            throw new APIError("TOO_MANY_REQUESTS", { message: `Too many wrong passwords for this account. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` });
+          }
+        }
+        // Only the very first person may sign up freely (they set the place up).
+        // After that, an account needs an open invitation, shown by its id (from the invitation link) in the
+        // X-Invitation-Id header: knowing someone's address alone doesn't let a stranger take their place.
+        if (ctx.path !== "/sign-up/email") return;
         const { rows: users } = await sql<{ n: number }>`select count(*) as n from users`.execute(db.kysely);
         if (Number(users[0]?.n ?? 0) === 0) return;
         const invitationId = ctx.headers?.get(INVITATION_HEADER)?.trim() ?? "";
@@ -110,8 +148,54 @@ export function authOptions(cfg: AuthConfig) {
           select count(*) as n from invitations
           where id = ${invitationId} and lower(email) = ${email} and status = 'pending' and "expiresAt" > ${new Date(now()).toISOString()}`.execute(db.kysely);
         if (Number(rows[0]?.n ?? 0) === 0) {
+          await log({ kind: "sign_up.refused", email, ip });
           throw new APIError("FORBIDDEN", { message: "Ask an admin to invite you first, then open the link in the invitation." });
         }
+      }),
+
+      after: createAuthMiddleware(async (ctx) => {
+        const returned = ctx.context.returned as unknown;
+        const failed = returned instanceof APIError;
+        const ip = ctx.headers?.get(CLIENT_IP_HEADER) ?? null;
+        const body = (ctx.body ?? {}) as Record<string, unknown>;
+        const email = String(body.email ?? "").trim().toLowerCase() || null;
+        const userId = (ctx.context.newSession?.user.id ?? ctx.context.session?.user.id ?? null) as string | null;
+
+        if (ctx.path === "/sign-in/email") {
+          if (failed && (returned as APIError).statusCode === 401 && email) {
+            const locked = await recordFailure(db, email, now());
+            await log({ kind: "sign_in.failed", email, ip });
+            if (locked) await log({ kind: "account.locked", email, ip, detail: { minutes: LOCKOUT.lockMs / 60_000, failures: LOCKOUT.failures } });
+          } else if (!failed && email) {
+            await clearFailures(db, email);
+            const twoFactor = (returned as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect === true;
+            await log({ kind: twoFactor ? "sign_in.password_ok" : "sign_in.ok", email, ip, userId, detail: twoFactor ? { next: "two-factor code" } : null });
+          }
+          return;
+        }
+        if (ctx.path === "/two-factor/verify-totp" || ctx.path === "/two-factor/verify-backup-code") {
+          await log({ kind: failed ? "two_factor.failed" : "sign_in.ok", ip, userId, detail: { with: ctx.path.endsWith("totp") ? "authenticator code" : "backup code" } });
+          return;
+        }
+        if (ctx.path === "/sign-up/email" && !failed) {
+          const user = (returned as { user?: { id?: string; createdAt?: unknown } } | null)?.user;
+          // Two people setting up a new server at the same moment: the first account wins, the other is taken back.
+          if (user?.id && !ctx.headers?.get(INVITATION_HEADER)) {
+            const { rows } = await sql<{ id: string }>`select id from users order by "createdAt", id limit 1`.execute(db.kysely);
+            if (rows[0] && rows[0].id !== user.id) {
+              await ctx.context.internalAdapter.deleteUser(user.id);
+              await log({ kind: "sign_up.refused", email, ip, detail: { reason: "someone else set up the server first" } });
+              throw new APIError("FORBIDDEN", { message: "Someone else set up this server a moment ago. Ask them to invite you." });
+            }
+          }
+          await log({ kind: "sign_up", email, ip, userId: user?.id ?? null });
+          return;
+        }
+        const kind = LOGGED[ctx.path];
+        if (!kind) return;
+        const detail = Object.fromEntries(SAFE_FIELDS.filter((k) => body[k] != null).map((k) => [k, body[k]]));
+        const companyId = (body.organizationId as string | undefined) ?? (ctx.context.session?.session as { activeOrganizationId?: string } | undefined)?.activeOrganizationId ?? null;
+        await log({ kind: failed ? `${kind}.failed` : kind, ip, userId, companyId, detail: Object.keys(detail).length ? detail : null });
       }),
     },
 

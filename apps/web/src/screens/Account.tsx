@@ -38,6 +38,9 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
             <h2 className="fc-h2">Backups</h2>
             <p className="fc-line__sub">Make, download and restore backups of this business, and copy them to cloud storage.</p>
             <Actions><ButtonLink href="#account/backups">Backups</ButtonLink></Actions>
+            <h2 className="fc-h2">Security log</h2>
+            <p className="fc-line__sub">Who signed in, wrong passwords, lock-outs, role changes and restores.</p>
+            <Actions><ButtonLink href="#account/security">Security log</ButtonLink></Actions>
           </>
         ) : null}
         <h2 className="fc-h2">Look on this device</h2>

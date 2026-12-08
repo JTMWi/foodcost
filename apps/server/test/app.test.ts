@@ -121,6 +121,8 @@ describe("sign-in throttling", () => {
     for (let i = 0; i < 7; i++) codes.push((await signIn("203.0.113.7", { "x-forwarded-for": `198.51.100.${i}`, "x-foodcost-client-ip": `198.51.100.${i}` })).status);
     expect(codes.slice(0, 5).every((s) => s === 401)).toBe(true);
     expect(codes.slice(5)).toEqual([429, 429]);
+    const throttled = await db.kysely.selectFrom("security_events").selectAll().where("kind", "=", "sign_in.throttled").execute();
+    expect(throttled.map((e) => e.ip)).toEqual(["203.0.113.7", "203.0.113.7"]);
     // Someone else, on another address, can still sign in.
     expect((await signIn("203.0.113.8")).status).toBe(401);
   });

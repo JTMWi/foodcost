@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Actions, Body, Button, ButtonLink, Line, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
-import { api, ApiError } from "../api.ts";
+import { api, ApiError, downloadWithPassword } from "../api.ts";
 import { shortDate } from "../format.ts";
 
 /**
@@ -118,7 +118,7 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
               <div key={f.name} className="fc-invoice-line">
                 <Line label={when(f.at)} sub={`${KIND[f.kind]}${f.encrypted ? ", encrypted" : ""}`} value={size(f.size)} />
                 <p className="fc-links">
-                  <a href={`/api/kitchen/backups/files/${encodeURIComponent(f.name)}`} download>Download</a>{" · "}
+                  <a href={`/api/kitchen/backups/files/${encodeURIComponent(f.name)}`} onClick={(e) => { e.preventDefault(); void downloadWithPassword(`/api/kitchen/backups/files/${encodeURIComponent(f.name)}`).catch((err) => setError(errorText(err))); }}>Download</a>{" · "}
                   <a href="#account/backups" onClick={(e) => { e.preventDefault(); void compareFile(f.name); }}>{busy === f.name ? "Opening…" : "Compare and restore"}</a>{" · "}
                   <a href="#account/backups" onClick={(e) => { e.preventDefault(); void remove(f.name); }}>Delete</a>
                 </p>
@@ -343,7 +343,7 @@ export function BackupLocationForm({ id, go }: { id: string | null; go: (path: s
               <div key={f.name} className="fc-invoice-line">
                 <Line label={when(f.at || 0)} sub={`${f.name}${f.encrypted ? ", encrypted" : ""}`} value={size(f.size)} />
                 <p className="fc-links">
-                  <a href={`/api/kitchen/backups/locations/${l.id}/files/${encodeURIComponent(f.name)}`} download>Download</a>{" · "}
+                  <a href={`/api/kitchen/backups/locations/${l.id}/files/${encodeURIComponent(f.name)}`} onClick={(e) => { e.preventDefault(); void downloadWithPassword(`/api/kitchen/backups/locations/${l.id}/files/${encodeURIComponent(f.name)}`).catch((err) => setError(errorText(err))); }}>Download</a>{" · "}
                   <a href={`#account/backups/${l.id}`} onClick={(e) => { e.preventDefault(); void fetchHere(f.name); }}>{busy === f.name ? "Copying…" : "Copy to this server"}</a>
                 </p>
               </div>
