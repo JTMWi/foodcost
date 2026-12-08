@@ -318,10 +318,24 @@ jobs:
           PG_ADMIN_URL: ${{ matrix.db == 'postgres' && 'postgres://postgres:ci-pg-password-1@localhost:5432/postgres' || '' }}
         run: node ci/run-ui-tests.js --jobs 4 --db ${{ matrix.db }}
 
+  upgrade:
+    # A database written by older versions of the app (checked out of the git history) opens in this version.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Upgrade from five older versions (SQLite)
+        run: node ci/upgrade_test.js
+
   publish:
     # Pushes the image to ghcr.io/<owner>/foodcost once every test job has passed.
     # Runs for branch pushes (not pull requests) and for version tags such as v1.0.0.
-    needs: [build-and-test, build-and-test-postgres, ui-test, ui-suites]
+    needs: [build-and-test, build-and-test-postgres, ui-test, ui-suites, upgrade]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
