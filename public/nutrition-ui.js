@@ -152,7 +152,7 @@ function nuSettings() {
 <div class="row"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="nuuon"${c.usda.enabled ? " checked" : ""}>USDA FoodData Central</label>
 <label>USDA API key<input id="nukey" value="${esc(c.usda.key)}" autocomplete="off" placeholder="${c.usda.usingDemoKey ? "using the shared DEMO_KEY" : ""}"></label>
 <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="nuoon"${c.off.enabled ? " checked" : ""}>Open Food Facts</label>
-<button id="nucfg">Save</button></div>
+<button id="nucfg">Save</button><button data-nutest="usda">Test USDA</button><button data-nutest="off">Test Open Food Facts</button></div><div class="note" id="nutres" role="status"></div>
 <div class="note">${c.usda.usingDemoKey ? "No personal key is set, so USDA's shared DEMO_KEY is used. It allows only about 30 searches an hour. " : ""}A personal key is free: <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener noreferrer">fdc.nal.usda.gov/api-key-signup</a>. You can also set USDA_API_KEY on the server. Open Food Facts needs no key.</div></details>`;
 }
 async function nuLoadCfg() { try { NUI.cfg = await api("GET", "/api/v1/nutrition/settings"); renderNP() } catch (e) { NUI.cfg = { usda: { enabled: true, key: "", usingDemoKey: true }, off: { enabled: true } }; } }
@@ -160,4 +160,14 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b || b.id !== "nucfg") return;
   try { NUI.cfg = await api("PUT", "/api/v1/nutrition/settings", { usda: { enabled: document.getElementById("nuuon").checked, key: document.getElementById("nukey").value.trim() }, off: { enabled: document.getElementById("nuoon").checked } }); renderNP(); nuMsg("Saved.") }
   catch (x) { nuMsg(x.message, true) }
+});
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-nutest]"); if (!b) return;
+  const out = document.getElementById("nutres"); out.textContent = "Testing…";
+  try {
+    const body = { source: b.dataset.nutest }; if (body.source === "usda") body.key = document.getElementById("nukey").value.trim();
+    const r = await api("POST", "/api/v1/nutrition/test", body);
+    out.textContent = r.ok ? `${b.dataset.nutest === "usda" ? "USDA" : "Open Food Facts"} answered in ${r.ms} ms.${r.note ? " " + r.note : ""}` : `${b.dataset.nutest === "usda" ? "USDA" : "Open Food Facts"} failed after ${r.ms} ms: ${r.error}`;
+  } catch (x) { out.textContent = x.message }
 });

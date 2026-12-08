@@ -147,6 +147,8 @@ Every ingredient can carry nutrition values per 100 g: energy, fat (of which sat
 - Nutrition isn't part of the Excel price import or export yet.
 - The databases can't be reached from this project's CI; `node ci/nutrition_test.js` checks the parsing and the maths against stand-in servers, and `python3 ci/nutrition.py <url> <admin> <password>` runs the API and browser tests on a fresh instance.
 
+**Testing connections.** Every outside service has a test button that reports success with the time it took, or the exact error: Mealie (Import screen), USDA FoodData Central and Open Food Facts (Nutrition → Database settings, which can try an unsaved USDA key) and each barcode service (Inventory → Barcode services; settings typed in the form are tried without saving). API: `POST /api/v1/nutrition/test`, `POST /api/v1/inventory/providers/{id}/test`, `POST /api/v1/import/mealie/test`.
+
 ## Importing recipes (Mealie and web pages)
 
 The **Recipes** tab has three panes like a mail client: buttons on the left, the recipe list (with search, servings and cost per serving) in the middle, and the selected recipe on the right with its cost on top. Nothing is open until you select a recipe.

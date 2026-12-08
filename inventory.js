@@ -438,6 +438,15 @@ module.exports = function registerInventory(c) {
       return { status: 200, body: { data: barcode.publicConfig(await providerList()), editable: true } };
     });
   });
+  route("POST", "/inventory/providers/{id}/test", async ({ me, req, params }) => {
+    if (me.role !== "admin") throw fail(403, `Your role (${me.role}) can't test barcode services.`);
+    const id = String(idParam(params[0])), body = (await readJson(req)) || {};
+    const saved = (await getDoc("_barcode")) || {};
+    const merged = barcode.mergeConfig(saved.providers, { providers: [{ ...body, id, enabled: true }] }, fail).find((p) => p.id === id);
+    if (!merged) throw fail(404, "Unknown service.");
+    if ((barcode.PROVIDERS.find((x) => x.id === id) || {}).needsKey && !merged.key) return { status: 200, body: { ok: false, ms: 0, error: "This service needs an API key." } };
+    return { status: 200, body: await barcode.testProvider(merged, "3017620422003") };
+  });
   route("GET", "/inventory/lookup/{code}", async ({ me, params }) => {
     need("write", "inventory", me, "look up barcodes");
     const code = cleanCode(idParam(params[0]));

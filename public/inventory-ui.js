@@ -249,7 +249,7 @@ async function ivProvLoad() { IV.provs = (await api("GET", "/api/v1/inventory/pr
 function ivProvPanel() {
   const P = IV.provs;
   if (!P) return `<div class="ipan"><h3>Barcode services</h3><div class="note">Loading…</div></div>`;
-  const rows = P.map(p => `<div class="prov" data-pid="${esc(p.id)}"><label style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)"><input type="checkbox" data-pen${p.enabled ? " checked" : ""}><b>${esc(p.name)}</b></label><div class="note" style="margin:0">${esc(p.note)}${p.site ? ` (${esc(p.site)})` : ""}</div>
+  const rows = P.map(p => `<div class="prov" data-pid="${esc(p.id)}"><label style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)"><input type="checkbox" data-pen${p.enabled ? " checked" : ""}><b>${esc(p.name)}</b></label><div class="note" style="margin:0">${esc(p.note)}${p.site ? ` (${esc(p.site)})` : ""}</div><div class="row" style="margin:0"><button data-ptest="${esc(p.id)}">Test this service</button><span class="note" style="margin:0" data-ptres role="status"></span></div>
 ${"key" in p ? `<label>API key${p.needsKey ? "" : " (optional)"}<input data-pkey value="${esc(p.key)}" autocomplete="off" placeholder="${p.keySet ? "" : "not set"}"></label>` : ""}
 ${p.id === "custom" ? `<label>Address with {code} where the barcode goes<input data-purl value="${esc(p.url)}" placeholder="https://example.com/api/items/{code}"></label>
 <div class="row" style="margin:0"><label>Header name (optional)<input data-phn value="${esc(p.headerName)}" placeholder="Authorization"></label><label>Header value<input data-phv value="${esc(p.headerValue)}" autocomplete="off"></label></div>
@@ -496,6 +496,14 @@ document.addEventListener("click", async e => {
       }
       IV.unk = null; await ivApplyScan(u.code);
     } catch (x) { ivMsg(x.message, true) }
+    return;
+  }
+  const pt = e.target.closest("button[data-ptest]");
+  if (pt) {
+    const el = pt.closest(".prov"), out = el.querySelector("[data-ptres]"), body = {}; out.textContent = "Testing…";
+    const k = el.querySelector("[data-pkey]"); if (k) body.key = k.value;
+    if (el.dataset.pid === "custom") { body.url = el.querySelector("[data-purl]").value; body.headerName = el.querySelector("[data-phn]").value; body.headerValue = el.querySelector("[data-phv]").value; body.map = {}; el.querySelectorAll("[data-pmap]").forEach(i => { body.map[i.dataset.pmap] = i.value }) }
+    try { const r = await api("POST", "/api/v1/inventory/providers/" + encodeURIComponent(el.dataset.pid) + "/test", body); out.textContent = r.ok ? `Answered in ${r.ms} ms${r.found ? " and knew the test product" : " (the test product was not found, which is fine for some services)"}.` : `Failed after ${r.ms} ms: ${r.error}` } catch (x) { out.textContent = x.message }
     return;
   }
   if (id === "provsave" || id === "provtest") {

@@ -346,7 +346,8 @@ module.exports = function registerImport(c) {
     const b = await readJson(req), s = await loadSettings();
     const cfg = { url: b && b.url ? String(b.url) : s.mealie.url, token: b && b.token && !String(b.token).startsWith(MASK) ? String(b.token).trim() : s.mealie.token };
     if (!cfg.url) throw fail(400, "Enter the Mealie address first.");
-    try { return { status: 200, body: { ok: true, ...(await mealieAbout(cfg)) } }; } catch (e) { return { status: 200, body: { ok: false, error: String(e.message || e).slice(0, 300) } }; }
+    const t0 = Date.now();
+    try { return { status: 200, body: { ok: true, ...(await mealieAbout(cfg)), ms: Date.now() - t0 } }; } catch (e) { return { status: 200, body: { ok: false, ms: Date.now() - t0, error: String(e.message || e).slice(0, 300) } }; }
   });
 
   route("GET", "/import/mealie/recipes", async ({ me }) => {

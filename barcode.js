@@ -268,5 +268,12 @@ async function lookup(code, list, { timeoutMs = 6000 } = {}) {
   return val;
 }
 const clearCache = () => cache.clear();
+/* Try one service with a known code; "ok" means it answered without an error (a key-only service may still say "not found"). */
+async function testProvider(p, code = "3017620422003", { timeoutMs = 8000 } = {}) {
+  const t0 = Date.now();
+  if (!run[p.id]) return { ok: false, ms: 0, error: "Unknown service." };
+  try { const r = await run[p.id](code, { ...p, enabled: true, timeoutMs }); return { ok: true, ms: Date.now() - t0, found: !!r, ...(r ? { product: r.name || "" } : {}) }; }
+  catch (e) { return { ok: false, ms: Date.now() - t0, error: String(e.message || e).slice(0, 300) }; }
+}
 
-module.exports = { lookup, parseSize, getJson, isPrivateIp, PROVIDERS, normalize, publicConfig, mergeConfig, clearCache, defaults, MASK };
+module.exports = { testProvider, lookup, parseSize, getJson, isPrivateIp, PROVIDERS, normalize, publicConfig, mergeConfig, clearCache, defaults, MASK };

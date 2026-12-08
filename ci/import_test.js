@@ -155,6 +155,17 @@ async function client(port) {
     ok("test connection: wrong token explained", r.json.ok === false && /token/i.test(r.json.error), r.json);
     r = await c.call("POST", "/import/mealie/test", {});
     ok("test connection: ok with version and user", r.json.ok && r.json.version === "v2.8.0" && r.json.user === "john", r.json);
+    ok("test connection reports the time it took", typeof r.json.ms === "number", r.json);
+    r = await c.call("POST", "/nutrition/test", { source: "usda" });
+    ok("nutrition test: USDA answers with a time", r.status === 200 && r.json.ok === true && typeof r.json.ms === "number", r.json);
+    r = await c.call("POST", "/nutrition/test", { source: "off" });
+    ok("nutrition test: Open Food Facts stand-in answers", r.status === 200 && r.json.ok === true, r.json);
+    r = await c.call("POST", "/nutrition/test", { source: "nope" });
+    ok("nutrition test: unknown source refused", r.status === 400, r);
+    r = await c.call("POST", "/inventory/providers/goupc/test", {});
+    ok("barcode test: a key-only service without a key says so, without calling out", r.status === 200 && r.json.ok === false && /key/i.test(r.json.error), r.json);
+    r = await c.call("POST", "/inventory/providers/zzz/test", {});
+    ok("barcode test: unknown service refused", r.status >= 400, r);
     const doc = await c.call("GET", "/export");
     ok("the stored token is not readable through the export", !JSON.stringify(doc.json).includes(TOKEN));
 

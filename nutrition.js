@@ -117,6 +117,20 @@ module.exports = function registerNutrition(c) {
     return { status: 200, body: { usda: { enabled: s.usda.enabled, key: maskKey(s.usda.key), keySet: !!(s.usda.key || process.env.USDA_API_KEY), usingDemoKey: usdaKey(s) === "DEMO_KEY" }, off: { enabled: s.off.enabled }, editable: true } };
   });
 
+  /* does the database answer? (an unsaved key typed in the form can be tried before it is saved) */
+  route("POST", "/nutrition/test", async ({ me, req }) => {
+    mgr(me, "test the nutrition databases");
+    const b = await readJson(req), s = await loadSettings();
+    const source = b && b.source;
+    if (!["usda", "off"].includes(source)) throw fail(400, "source must be usda or off.");
+    let key = usdaKey(s);
+    if (source === "usda" && b.key !== undefined && !String(b.key).startsWith(MASK)) { key = String(b.key || "").trim() || "DEMO_KEY"; if (!/^[A-Za-z0-9_-]{1,80}$/.test(key)) throw fail(400, "The USDA key may only have letters, digits, dashes and underscores."); }
+    const t0 = Date.now();
+    try {
+      const r = source === "usda" ? await usdaSearch("apple", { key, limit: 1 }) : await offSearch("apple", { limit: 1 });
+      return { status: 200, body: { ok: true, source, ms: Date.now() - t0, results: r.length, ...(source === "usda" && key === "DEMO_KEY" ? { note: "Using the shared DEMO_KEY, which allows only about 30 searches an hour." } : {}) } };
+    } catch (e) { return { status: 200, body: { ok: false, source, ms: Date.now() - t0, error: String(e.message || e).slice(0, 300) } }; }
+  });
   route("GET", "/nutrition/search", async ({ me, q }) => {
     need("write", "prices", me, "look up nutrition");
     const text = String(q.get("q") || "").trim();
