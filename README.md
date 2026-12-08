@@ -7,6 +7,7 @@ and for the characterisation tests that guard the port.
 | Folder | What it is |
 | --- | --- |
 | `packages/ui` | Design system: theme tokens (3 themes × light, dark, high contrast), shared components |
+| `packages/db` | Database layer: Kysely on SQLite or PostgreSQL, migrations, per-company isolation, event log |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `legacy/` | The current app, unchanged |
 | `docs/adr` | Architecture decision records |
@@ -17,7 +18,7 @@ Needs Node 24 and pnpm (`corepack enable` picks the version from `package.json`)
 
 ```sh
 pnpm install
-pnpm check      # type check and tests
+pnpm check      # type check and tests (set FOODCOST_TEST_PG_URL to also test on PostgreSQL)
 pnpm build
 pnpm --filter @foodcost/preview dev
 ```

@@ -1,0 +1,9 @@
+# Architecture decision records
+
+One short file per decision that would be expensive to reverse: the context, what we chose, and what it costs.
+Number them in order and never rewrite an accepted one; supersede it with a new record instead.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-company-isolation.md) | Keep companies apart in code and in the database | Accepted |
+| [0002](0002-pos-ready-data-model.md) | Shape the first data model so a till and kitchen display can plug in | Accepted |
