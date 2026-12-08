@@ -10,6 +10,28 @@ const blank=()=>({id:uid(),name:"",servings:"4",items:[{n:"",q:"",u:"g",price:""
 
 let recipes=[],cur=null,target="",coll=null,timer=null,delArm=null,fresh=true,book={},groups={},gidx={},bt=null;
 const key=COST.key;
+/* Render hooks: a feature file adds work after a render function, or takes it over, without wrapping it by hand.
+   onRender("renderPB", after, before): `before` runs first and may return true to skip the render; `after` runs once it
+   finished (awaited when the render is async). A failing hook is logged and never stops the others. */
+const RH={};
+function onRender(name,after,before){
+  let h=RH[name];
+  if(!h){
+    const f=window[name]; if(typeof f!=="function")return false;
+    h=RH[name]={after:[],before:[]};
+    window[name]=function(){
+      const a=arguments;
+      for(const b of h.before){try{if(b.apply(this,a)===true)return}catch(e){console.error(e)}}
+      const r=f.apply(this,a);
+      const run=()=>h.after.map(x=>{try{return x.apply(this,a)}catch(e){console.error(e)}});
+      if(r&&typeof r.then==="function")return r.then(async v=>{try{await Promise.all(run())}catch(e){console.error(e)}return v});
+      run();return r;
+    };
+  }
+  if(before)h.before.push(before);
+  if(after)h.after.push(after);
+  return true;
+}
 function renderDl(){$("#ik").innerHTML=Object.values(book).map(b=>`<option value="${esc(b.n)}">`).join("")+Object.values(groups).map(g=>`<option value="${esc(g.n)}">`).join("");$("#gk").innerHTML=Object.values(groups).map(g=>`<option value="${esc(g.n)}">`).join("");$("#vk").innerHTML=Object.values(vendors).map(v=>`<option value="${esc(v.n)}">`).join("")}
 
 /* settings: per-viewer convenience */

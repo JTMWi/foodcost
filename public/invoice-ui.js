@@ -56,7 +56,7 @@ function nvAttach() {
   }
   nvDraw();
 }
-(function () { const f = window.renderPB; if (typeof f !== "function" || f.__nv) return; const w = function () { const r = f.apply(this, arguments); try { nvAttach() } catch (e) { console.error(e) } return r }; w.__nv = 1; window.renderPB = w })();
+onRender("renderPB", nvAttach);
 
 async function nvLoad() {
   try { NV.cfg = await nvApi("GET", "/api/v1/invoices/settings"); NV.readers = NV.cfg.readers } catch (e) { NV.cfg = null; NV.readers = []; nvMsg(e.message, true) }

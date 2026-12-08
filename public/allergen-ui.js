@@ -129,13 +129,10 @@ document.addEventListener("click", e => {
   }
 });
 /* the button on the Menu tab */
-(function () {
-  const orig = window.renderMN; if (typeof orig !== "function") return;
-  window.renderMN = function () {
-    if (AUI.sheet.open && document.getElementById("mn")) { renderSheet(); return }
-    orig.apply(this, arguments);
-    const el = document.getElementById("mn"); if (!el || el.querySelector("#alsheetb")) return;
-    const h = el.querySelector("h2"); if (h) h.insertAdjacentHTML("afterend", `<div class="row" style="margin:0 0 8px"><button id="alsheetb">Allergen sheet</button></div>`);
-    renderMAL();
-  };
-})();
+onRender("renderMN", () => {
+  const el = document.getElementById("mn"); if (!el || el.querySelector("#alsheetb")) return;
+  const h = el.querySelector("h2"); if (h) h.insertAdjacentHTML("afterend", `<div class="row" style="margin:0 0 8px"><button id="alsheetb">Allergen sheet</button></div>`);
+  renderMAL();
+}, () => {
+  if (AUI.sheet.open && document.getElementById("mn")) { renderSheet(); return true }
+});

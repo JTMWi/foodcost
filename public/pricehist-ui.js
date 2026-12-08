@@ -83,7 +83,7 @@ function phTrendBox(host, url, what) {
 }
 
 /* ---- hooks into the existing renderers ---- */
-function phWrap(name, after) { const f = window[name]; if (typeof f !== "function" || f.__ph) return; const w = function () { const r = f.apply(this, arguments); try { after() } catch (e) { console.error(e) } return r }; w.__ph = 1; window[name] = w }
+function phWrap(name, after) { onRender(name, after) }
 let phT = null; const phSoon = () => { clearTimeout(phT); phT = setTimeout(phAlerts, 4000) };
 function phInit() {
   phWrap("renderPB", () => {

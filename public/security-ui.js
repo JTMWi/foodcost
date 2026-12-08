@@ -45,7 +45,4 @@ document.addEventListener("click", async e => {
     else if (b.dataset.tfareset) { await api("POST", "/api/users/" + encodeURIComponent(b.dataset.tfareset) + "/2fa/reset"); secMsg("Two-step sign-in was reset."); secRender() }
   } catch (err) { secMsg(err.message, true) }
 });
-(function () {
-  const orig = window.renderUS; if (typeof orig !== "function") return;
-  window.renderUS = async function () { const r = await orig.apply(this, arguments); SEC2.st = null; await secRender(); return r };
-})();
+onRender("renderUS", async () => { SEC2.st = null; await secRender() });
