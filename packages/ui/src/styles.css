@@ -104,12 +104,14 @@
 .fc-meter__fill { height: 100%; background: var(--fc-ink); }
 .fc-meter__fill--over { background: var(--fc-bad); }
 .fc-meter__target { position: absolute; top: -5px; width: 3px; height: 24px; background: var(--fc-bad); }
+.fc-meter__label { font-size: 14px; font-weight: 600; }
+.fc-meter__side { text-align: right; font-size: 15px; }
 .fc-meter__note { font-size: 13px; color: var(--fc-ink-muted); margin-top: 6px; }
 
 /* Stepper */
 .fc-stepper { display: flex; align-items: center; gap: 6px; }
 .fc-stepper button { width: 44px; height: 44px; border-radius: var(--fc-radius-control); border: var(--fc-border) solid var(--fc-ink); background: var(--fc-field); color: var(--fc-ink); font: 700 22px var(--fc-font-body); cursor: pointer; }
-.fc-stepper output { min-width: 44px; text-align: center; font-family: var(--fc-font-numbers); font-stretch: var(--fc-number-stretch); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.fc-stepper input { min-width: 44px; max-width: 7em; box-sizing: content-box; padding: 4px 2px; border: 0; border-bottom: 2px dashed var(--fc-ink-muted); background: transparent; color: var(--fc-ink); text-align: center; font-family: var(--fc-font-numbers); font-stretch: var(--fc-number-stretch); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
 
 /* Bottom navigation */
 .fc-nav { position: sticky; bottom: 0; display: flex; border-top: var(--fc-border) solid var(--fc-ink); background: var(--fc-paper); padding-bottom: env(safe-area-inset-bottom); }
