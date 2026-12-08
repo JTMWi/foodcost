@@ -40,10 +40,11 @@ CSRF: state-changing requests need `X-Requested-With: recipe-app`, except Bearer
 `node ci/barcode_test.js` and `node ci/nutrition_test.js` need no server. Run a server on a throwaway database, for example:
 `PORT=3222 SQLITE_PATH=/tmp/t.db ADMIN_USER=admin ADMIN_PASSWORD=adminpass1 node server.js`
 then `python3 ci/smoke.py|groups.py|api.py http://127.0.0.1:3222 admin adminpass1` and `python3 ci/ui_full.py http://127.0.0.1:3222 admin adminpass1 prices.xlsx` (needs `pip install playwright openpyxl`; `prices.xlsx` is generated in the workflow).
+- **Run the browser suites with `npm run test:ui`** (`ci/run-ui-tests.js`): every suite gets its own server, port and empty database, `--jobs N` runs several at once, `--only a,b` / `--skip a`; with `PG_ADMIN_URL` set it creates one PostgreSQL database per suite. All 19 take about 90 s with 4 jobs. CI runs it in the `ui-suites` job (SQLite and PostgreSQL); the Docker `ui-test` job keeps only the container-level checks (ui_full, groups, api). Add a new `ci/<name>.py` suite to `SUITES` in the runner.
 - **Every suite needs a fresh database and one run per database.** Reruns give 409s or login timeouts that are not app bugs. In CI `groups.py` and `api.py` run after a `docker compose down -v` restart.
 - Playwright cannot use `wait_for_function` here (CSP blocks eval); poll from Python instead.
 - Check CI against the exact commit sha (`gh run list --json headSha,status,conclusion`); the latest run may still be an older commit.
 - Dockerfile copies files explicitly: a new server-side file must be added to the `COPY` line.
 
 ## Conventions
-Small focused commits on branch `foodcost-app` (repo JTMWi/foodcost). Update the README when behaviour changes. Keep the UI usable on phones (breakpoints 900/820/640/380, bottom nav, card tables with `data-l`) and in dark mode (use the CSS variables `--ok`, `--bad`, `--acc`, `--line`, `--card`, `--mute`).
+Small focused commits on branch `foodcost-app` (repo JTMWi/foodcost). Update the README when behaviour changes. A feature file that must run after (or instead of) a global render function registers with `onRender(name, after, before)` from `core-ui.js`; never wrap `window.renderX` by hand. Keep the UI usable on phones (breakpoints 900/820/640/380, bottom nav, card tables with `data-l`) and in dark mode (use the CSS variables `--ok`, `--bad`, `--acc`, `--line`, `--card`, `--mute`).

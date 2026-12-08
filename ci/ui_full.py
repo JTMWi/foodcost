@@ -453,7 +453,11 @@ with sync_playwright() as p:
         pg.check("#sreq"); pg.click("#sset"); chk("sign-in turned back on", um("Settings saved"), True)
         c4 = br.new_context(); p4 = c4.new_page(); r = p4.goto(B + "/"); [p4.wait_for_timeout(250) for _ in range(20) if not p4.url.endswith("/login")]; chk("anonymous is sent to sign in again", p4.url.endswith("/login"), True); c4.close()
         pg.click(f'[data-udel="{uid}"]'); chk("delete asks to confirm", pg.locator(f'[data-udel="{uid}"]').inner_text(), "Sure?")
-        pg.click(f'[data-udel="{uid}"]'); pg.wait_for_selector(f'[data-uid="{uid}"]', state="detached"); chk("user deleted", T("#um"), "User deleted.")
+        pg.click(f'[data-udel="{uid}"]'); pg.wait_for_selector(f'[data-uid="{uid}"]', state="detached")
+        for _ in range(40):
+            if T("#um") == "User deleted.": break
+            pg.wait_for_timeout(100)
+        chk("user deleted", T("#um"), "User deleted.")
         fill("#upc", AP, blur=False); fill("#upn", "abcdefgh1", blur=False); fill("#upn2", "abcdefgh1", blur=False); pg.click("#upb")
         chk("change own password", um("Password changed"), True)
 

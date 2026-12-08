@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node server.js",
     "check": "node ci/check.js",
-    "test": "node ci/run-node-tests.js"
+    "test": "node ci/run-node-tests.js",
+    "test:ui": "node ci/run-ui-tests.js"
   },
   "dependencies": {
     "pg": "8.13.1"

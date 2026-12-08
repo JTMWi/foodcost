@@ -272,94 +272,53 @@ jobs:
       - name: REST API and API tokens
         run: python3 ci/api.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
 
-      - name: Start again with an empty database (inventory test)
-        run: |
-          docker compose down -v
-          docker compose up -d
-          for i in $(seq 1 40); do
-            if curl -fsS http://localhost:8080/healthz; then echo; exit 0; fi
-            sleep 2
-          done
-          docker compose logs
-          exit 1
-
-      - name: Inventory, stations, barcodes, scanning, labels and making recipes
-        run: python3 ci/inventory.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Start again with an empty database (nutrition test)
-        run: |
-          docker compose down -v
-          docker compose up -d
-          for i in $(seq 1 40); do
-            if curl -fsS http://localhost:8080/healthz; then echo; exit 0; fi
-            sleep 2
-          done
-          docker compose logs
-          exit 1
-
-      - name: Nutrition values, recipe and menu totals
-        run: python3 ci/nutrition.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Start again with an empty database (import screen test)
-        run: |
-          docker compose down -v
-          docker compose up -d
-          for i in $(seq 1 40); do
-            if curl -fsS http://localhost:8080/healthz; then echo; exit 0; fi
-            sleep 2
-          done
-          docker compose logs
-          exit 1
-
-      - name: Import screen (Mealie list, review, picture choice, import)
-        run: python3 ci/import.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Appearance screen (theme button, colours, logo, icon, sign-in page)
-        run: python3 ci/appearance.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Backup screen (back up now, download, upload, compare, restore)
-        run: python3 ci/backup.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD" docker
-
-      - name: History screen (list, filters, undo, roles, phone)
-        run: python3 ci/history.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Price history screen (popup, price changes, badge, trend)
-        run: python3 ci/pricehist.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Invoice import screen (review, green and red effect, phone, dark)
-        run: python3 ci/invoice.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Bulk edit in the price list (vendor, category, group, pack unit, no price, undo)
-        run: python3 ci/bulk.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Yield and sub-recipes in the recipe editor
-        run: python3 ci/subrecipe.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Price list cards on a phone
-        run: python3 ci/phone.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Allergens in the browser (editor, panels, sheet, phone)
-        run: python3 ci/allergen.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Two-factor sign-in in the browser
-        run: python3 ci/twofa.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Edit-conflict banner (two sessions)
-        run: python3 ci/conflict.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
-      - name: Accessibility scan (axe-core, light and dark)
-        run: |
-          npm install --no-save --prefix /tmp/axe axe-core
-          python3 ci/a11y.py http://localhost:8080 "$ADMIN_USER" "$ADMIN_PASSWORD"
-
       - name: Logs
         if: always()
         run: docker compose logs
 
+  ui-suites:
+    # The browser suites, each against its own app server and empty database (ci/run-ui-tests.js), several at a time.
+    # The container-level checks (click-through, groups, REST API) stay in ui-test.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-pg-password-1
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: |
+          npm install --omit=dev
+          npm install --no-save --prefix /tmp/axe axe-core
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-v1
+      - name: Install browser test tools
+        run: |
+          pip install playwright openpyxl
+          playwright install --with-deps chromium
+      - name: Browser suites on ${{ matrix.db }}
+        env:
+          PG_ADMIN_URL: ${{ matrix.db == 'postgres' && 'postgres://postgres:ci-pg-password-1@localhost:5432/postgres' || '' }}
+        run: node ci/run-ui-tests.js --jobs 4 --db ${{ matrix.db }}
+
   publish:
     # Pushes the image to ghcr.io/<owner>/foodcost once every test job has passed.
     # Runs for branch pushes (not pull requests) and for version tags such as v1.0.0.
-    needs: [build-and-test, build-and-test-postgres, ui-test]
+    needs: [build-and-test, build-and-test-postgres, ui-test, ui-suites]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
