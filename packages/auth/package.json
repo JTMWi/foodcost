@@ -1,0 +1,21 @@
+{
+  "name": "@foodcost/auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@foodcost/db": "workspace:*",
+    "better-auth": "1.7.30",
+    "kysely": "0.29.9"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}

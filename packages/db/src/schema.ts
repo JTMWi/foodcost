@@ -19,7 +19,7 @@ export interface CompaniesTable {
   currency: string;
   /** 1 = menu prices include VAT (EU), 0 = tax added at the till (US, Canada). */
   prices_include_tax: number;
-  created_at: number;
+  // Better Auth adds createdAt, logo and metadata (see packages/auth).
 }
 
 export interface CompanySettingsTable {
@@ -72,18 +72,80 @@ export interface EventsTable {
   recorded_at: number;
 }
 
+/**
+ * A person who works for the company, whether or not they can sign in.
+ * Kept apart from login accounts so scheduling and payroll can cover
+ * staff who never use the app. user_id links to the login, if any.
+ */
+export interface StaffTable {
+  id: string;
+  company_id: string;
+  user_id: string | null;
+  display_name: string;
+  email: string | null;
+  phone: string | null;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** A screen or terminal at a site: kitchen display, till tablet, card terminal. */
+export interface DevicesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  kind: "kds" | "pos" | "terminal" | "other";
+  name: string;
+  created_at: number;
+  last_seen_at: number | null;
+  revoked_at: number | null;
+}
+
+/**
+ * Shared on purpose: a device's request carries only its token, so the
+ * company is found from the token before any company is known. Only the
+ * SHA-256 of the token is stored.
+ */
+export interface DeviceTokensTable {
+  token_hash: string;
+  prefix: string;
+  company_id: string;
+  device_id: string;
+  created_at: number;
+  revoked_at: number | null;
+}
+
 export interface Database {
   companies: CompaniesTable;
   company_settings: CompanySettingsTable;
   sites: SitesTable;
   stations: StationsTable;
   events: EventsTable;
+  staff: StaffTable;
+  devices: DevicesTable;
+  device_tokens: DeviceTokensTable;
 }
 
-/** Tables shared by all companies. Everything else must carry company_id. */
-export const SHARED_TABLES = ["companies"] as const;
+/**
+ * Tables shared by all companies; everything else must carry company_id.
+ * Sign-in tables are Better Auth's (packages/auth): they are needed before a
+ * company is chosen. device_tokens carries company_id but is looked up by
+ * token, so it has no row-level policy.
+ */
+export const SHARED_TABLES = [
+  "companies",
+  "device_tokens",
+  "users",
+  "sessions",
+  "accounts",
+  "verifications",
+  "memberships",
+  "invitations",
+  "two_factors",
+  "rate_limits",
+] as const;
 
 /** Names of tables that belong to one company. */
-export type CompanyTable = {
-  [K in keyof Database]: Database[K] extends { company_id: string } ? K : never;
-}[keyof Database];
+export type CompanyTable = Exclude<
+  { [K in keyof Database]: Database[K] extends { company_id: string } ? K : never }[keyof Database],
+  (typeof SHARED_TABLES)[number]
+>;

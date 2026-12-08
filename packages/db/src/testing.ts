@@ -1,16 +1,18 @@
 import { randomBytes } from "node:crypto";
 import pg from "pg";
-import { connect, migrateToLatest, type Db } from "../src/index.ts";
+import { connect, type Db } from "./connect.ts";
+import { migrateToLatest } from "./migrations/index.ts";
 
 /**
- * Databases the tests run against. SQLite always; PostgreSQL when
+ * Test helper (not for production code): databases the tests run against. SQLite always; PostgreSQL when
  * FOODCOST_TEST_PG_URL points at a server where that user may create
  * databases and roles (CI starts one). On PostgreSQL the tests connect as a
  * normal role, like the app should, so row-level security is really applied.
  */
 export interface Target {
   name: "sqlite" | "postgres";
-  open(): Promise<{ db: Db; admin: Db; close(): Promise<void> }>;
+  /** `migrate` runs extra migrations as the admin, e.g. Better Auth's tables. */
+  open(migrate?: (admin: Db) => Promise<void>): Promise<{ db: Db; admin: Db; close(): Promise<void> }>;
 }
 
 const APP_ROLE = "foodcost_app_test";
@@ -20,16 +22,17 @@ export const PG_URL = process.env.FOODCOST_TEST_PG_URL;
 
 const sqlite: Target = {
   name: "sqlite",
-  async open() {
+  async open(migrate) {
     const db = connect({ kind: "sqlite", path: ":memory:" });
     await migrateToLatest(db);
+    await migrate?.(db);
     return { db, admin: db, close: () => db.close() };
   },
 };
 
 const postgres: Target = {
   name: "postgres",
-  async open() {
+  async open(migrate) {
     const name = `fc_test_${randomBytes(6).toString("hex")}`;
     const root = new pg.Client({ connectionString: PG_URL });
     await root.connect();
@@ -44,6 +47,7 @@ const postgres: Target = {
     adminUrl.pathname = `/${name}`;
     const admin = connect({ kind: "postgres", url: adminUrl.toString(), maxConnections: 2 });
     await migrateToLatest(admin);
+    await migrate?.(admin);
     const grant = new pg.Client({ connectionString: adminUrl.toString() });
     await grant.connect();
     await grant.query(`grant usage on schema public to ${APP_ROLE};

@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "kysely";
 import { configFromEnv, isolationWarning, migrateToLatest, SHARED_TABLES, withCompany, type Db } from "../src/index.ts";
-import { TARGETS } from "./targets.ts";
+import { TARGETS } from "../src/testing.ts";
 
 const now = 1_765_000_000_000;
 
 async function addCompany(admin: Db, id: string) {
   await admin.kysely
     .insertInto("companies")
-    .values({ id, name: `Company ${id}`, slug: id, country: "BE", currency: "EUR", prices_include_tax: 1, created_at: now })
+    .values({ id, name: `Company ${id}`, slug: id, country: "BE", currency: "EUR", prices_include_tax: 1 })
     .execute();
 }
 
@@ -141,8 +141,9 @@ for (const target of TARGETS) {
           select c.relname, c.relrowsecurity, c.relforcerowsecurity
           from pg_class c join pg_attribute a on a.attrelid = c.oid
           where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace and a.attname = 'company_id'`.execute(admin.kysely);
-        expect(rows.length).toBeGreaterThanOrEqual(4);
-        for (const r of rows) expect([r.relname, r.relrowsecurity, r.relforcerowsecurity]).toEqual([r.relname, true, true]);
+        const companyTables = rows.filter((r) => !(SHARED_TABLES as readonly string[]).includes(r.relname));
+        expect(companyTables.length).toBeGreaterThanOrEqual(6);
+        for (const r of companyTables) expect([r.relname, r.relrowsecurity, r.relforcerowsecurity]).toEqual([r.relname, true, true]);
       });
     }
   });

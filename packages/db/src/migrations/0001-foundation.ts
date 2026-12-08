@@ -15,8 +15,9 @@ export const foundation = (kind: DbKind): Migration => ({
       .addColumn("country", "text", (c) => c.notNull())
       .addColumn("currency", "text", (c) => c.notNull())
       .addColumn("prices_include_tax", "integer", (c) => c.notNull().defaultTo(1))
-      .addColumn("created_at", "bigint", (c) => c.notNull())
       .execute();
+    // Better Auth (packages/auth) uses this table for its organizations and adds
+    // its own columns to it: createdAt, logo, metadata.
 
     await db.schema
       .createTable("company_settings")
