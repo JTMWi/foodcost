@@ -42,6 +42,10 @@ describe("roles", () => {
     for (const r of ["owner", "admin"]) expect(can(r, "device", "write")).toBe(true);
     for (const r of ["manager", "cook", "viewer"]) expect(can(r, "settings", "write")).toBe(false);
   });
+  it("keeps HR data with owners and admins", () => {
+    for (const r of ["owner", "admin"]) expect(can(r, "hr", "read")).toBe(true);
+    for (const r of ["manager", "cook", "viewer"]) expect(can(r, "hr", "read")).toBe(false);
+  });
   it("gives an unknown role nothing", () => {
     expect(can("superchef", "recipe", "read")).toBe(false);
     expect(can("__proto__", "recipe", "read")).toBe(false);
@@ -146,10 +150,10 @@ for (const target of TARGETS) {
       const other = { id: "other-company" };
       await admin.kysely
         .insertInto("companies")
-        .values({ id: other.id, name: "Other", slug: "other", country: "BE", currency: "EUR", prices_include_tax: 1, createdAt: new Date().toISOString() } as never)
+        .values({ id: other.id, name: "Other", slug: "other", country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null, createdAt: new Date().toISOString() } as never)
         .execute();
       const otherSite = "site-other";
-      await withCompany(db, other.id, (s) => s.insertInto("sites", { id: otherSite, name: "X", time_zone: "Europe/Brussels", archived_at: null, created_at: 0 }).execute());
+      await withCompany(db, other.id, (s) => s.insertInto("sites", { id: otherSite, name: "X", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0, archived_at: null, created_at: 0 }).execute());
       await expect(addDevice(db, companyId, { siteId: otherSite, kind: "pos", name: "Till" })).rejects.toThrow(/site/);
     });
 

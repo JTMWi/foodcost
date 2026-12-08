@@ -130,6 +130,8 @@ export function authOptions(cfg: AuthConfig) {
                 id: crypto.randomUUID(),
                 name: "Main",
                 time_zone: cfg.defaultTimeZone ?? "Europe/Brussels",
+                establishment_number: null,
+                has_registered_till: 0,
                 archived_at: null,
                 created_at: now(),
               }).execute(),

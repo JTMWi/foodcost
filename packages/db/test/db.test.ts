@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "kysely";
-import { configFromEnv, isolationWarning, migrateToLatest, SHARED_TABLES, withCompany, type Db } from "../src/index.ts";
+import { configFromEnv, isolationWarning, migrateToLatest, sealerFromKey, SHARED_TABLES, withCompany, type Db } from "../src/index.ts";
 import { TARGETS } from "../src/testing.ts";
 
 const now = 1_765_000_000_000;
@@ -8,7 +8,7 @@ const now = 1_765_000_000_000;
 async function addCompany(admin: Db, id: string) {
   await admin.kysely
     .insertInto("companies")
-    .values({ id, name: `Company ${id}`, slug: id, country: "BE", currency: "EUR", prices_include_tax: 1 })
+    .values({ id, name: `Company ${id}`, slug: id, country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null })
     .execute();
 }
 
@@ -39,7 +39,7 @@ for (const target of TARGETS) {
       await addCompany(admin, "b");
       for (const c of ["a", "b"]) {
         await withCompany(db, c, (s) =>
-          s.insertInto("sites", { id: `site-${c}`, name: "Main", time_zone: "Europe/Brussels", archived_at: null, created_at: now }).execute(),
+          s.insertInto("sites", { id: `site-${c}`, name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 1, archived_at: null, created_at: now }).execute(),
         );
       }
     }, 30_000);
@@ -72,6 +72,31 @@ for (const target of TARGETS) {
       expect(b.value).toBe("32");
       const bSites = await withCompany(db, "b", (s) => s.selectFrom("sites").select("id").execute());
       expect(bSites).toEqual([{ id: "site-b" }]);
+    });
+
+    it("keeps a dated contract and its Dimona record per company", async () => {
+      await withCompany(db, "a", async (s) => {
+        await s.insertInto("staff", {
+          id: "staff-a", user_id: null, display_name: "Sam", legal_name: "Sam Peeters", email: null, phone: null, birth_date: "2005-03-01",
+          nationality: "BE", national_number_sealed: null, iban_sealed: null, address_sealed: null, archived_at: null, created_at: now,
+        }).execute();
+        await s.insertInto("employment_contracts", {
+          id: "ctr-a", staff_id: "staff-a", site_id: "site-a", joint_committee: "302", worker_type: "STU", starts_on: "2026-12-01", ends_on: null,
+          weekly_minutes: 600, hourly_wage_cents: 1350, function_class: "1", written: 1, flexi_agreement_signed_on: null, created_at: now,
+        }).execute();
+        await s.insertInto("dimona_declarations", {
+          id: "dim-a", contract_id: "ctr-a", kind: "in", payload: "{}", status: "pending", rsz_declaration_id: null, period_id: null,
+          answer: null, created_at: now, sent_at: null, answered_at: null,
+        }).execute();
+      });
+      const seenByB = await withCompany(db, "b", (s) => s.selectFrom("dimona_declarations").select("id").execute());
+      expect(seenByB).toEqual([]);
+      await expect(
+        withCompany(db, "a", (s) => s.updateTable("employment_contracts").set({ worker_type: "XXX" as never }).execute()),
+      ).rejects.toThrow();
+      await expect(
+        withCompany(db, "a", (s) => s.updateTable("employment_contracts").set({ ends_on: "2026-01-01" }).execute()),
+      ).rejects.toThrow();
     });
 
     it("returns timestamps as numbers", async () => {
@@ -142,9 +167,33 @@ for (const target of TARGETS) {
           from pg_class c join pg_attribute a on a.attrelid = c.oid
           where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace and a.attname = 'company_id'`.execute(admin.kysely);
         const companyTables = rows.filter((r) => !(SHARED_TABLES as readonly string[]).includes(r.relname));
-        expect(companyTables.length).toBeGreaterThanOrEqual(6);
+        expect(companyTables.length).toBeGreaterThanOrEqual(8);
         for (const r of companyTables) expect([r.relname, r.relrowsecurity, r.relforcerowsecurity]).toEqual([r.relname, true, true]);
       });
     }
   });
 }
+
+describe("seal", () => {
+  const key = Buffer.alloc(32, 7).toString("base64");
+  const sealer = sealerFromKey(key);
+
+  it("opens what it sealed, in the same place only", () => {
+    const sealed = sealer.seal("85.07.30-033.28", "staff.national_number:s1");
+    expect(sealed).not.toContain("85.07.30");
+    expect(sealer.open(sealed, "staff.national_number:s1")).toBe("85.07.30-033.28");
+    expect(() => sealer.open(sealed, "staff.national_number:s2")).toThrow();
+  });
+
+  it("gives a different result each time and rejects tampering", () => {
+    const a = sealer.seal("BE68539007547034", "staff.iban:s1");
+    expect(a).not.toBe(sealer.seal("BE68539007547034", "staff.iban:s1"));
+    const tampered = a.slice(0, -2) + (a.endsWith("A") ? "BB" : "AA");
+    expect(() => sealer.open(tampered, "staff.iban:s1")).toThrow();
+    expect(() => sealerFromKey(Buffer.alloc(32, 8).toString("base64")).open(a, "staff.iban:s1")).toThrow();
+  });
+
+  it("refuses a key of the wrong length", () => {
+    expect(() => sealerFromKey(Buffer.alloc(16).toString("base64"))).toThrow(/32/);
+  });
+});

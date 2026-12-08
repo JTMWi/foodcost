@@ -8,7 +8,9 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * - admin: everything else, including people, devices and settings
  * - manager: recipes, prices, vendors, menu, stock set-up and counts
  * - cook: recipes and stock counts; never sees prices, costs or vendors
- * - viewer: reads everything, changes nothing
+ * - viewer: reads everything except HR data, changes nothing
+ * HR data (national numbers, bank accounts, contracts, wages, Dimona) is its
+ * own permission, held only by owners and admins.
  * The server enforces these; the screens only hide what a role cannot use.
  */
 export const statements = {
@@ -22,6 +24,7 @@ export const statements = {
   staff: ["read", "write"],
   device: ["read", "write"],
   settings: ["read", "write"],
+  hr: ["read", "write"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -36,6 +39,7 @@ const everything = {
   staff: ["read", "write"],
   device: ["read", "write"],
   settings: ["read", "write"],
+  hr: ["read", "write"],
 } as const;
 
 export const roles = {

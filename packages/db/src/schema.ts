@@ -19,6 +19,10 @@ export interface CompaniesTable {
   currency: string;
   /** 1 = menu prices include VAT (EU), 0 = tax added at the till (US, Canada). */
   prices_include_tax: number;
+  /** Belgian KBO/BCE enterprise number, or the local equivalent. Needed for Dimona. */
+  enterprise_number: string | null;
+  /** Social security employer number (RSZ/ONSS in Belgium). */
+  employer_number: string | null;
   // Better Auth adds createdAt, logo and metadata (see packages/auth).
 }
 
@@ -36,6 +40,10 @@ export interface SitesTable {
   name: string;
   /** IANA time zone, e.g. Europe/Brussels. */
   time_zone: string;
+  /** RSZ establishment unit number; staff reductions and till rules apply per establishment. */
+  establishment_number: string | null;
+  /** 1 when the site uses a registered (GKS) till. */
+  has_registered_till: number;
   archived_at: number | null;
   created_at: number;
 }
@@ -82,10 +90,71 @@ export interface StaffTable {
   company_id: string;
   user_id: string | null;
   display_name: string;
+  legal_name: string | null;
   email: string | null;
   phone: string | null;
+  /** ISO date, e.g. 2004-05-17. */
+  birth_date: string | null;
+  /** ISO 3166-1 alpha-2. */
+  nationality: string | null;
+  /** National number (SSIN), sealed with seal(); only roles with hr access may open it. */
+  national_number_sealed: string | null;
+  /** Bank account, sealed with seal(). */
+  iban_sealed: string | null;
+  /** Postal address as JSON, sealed with seal(). */
+  address_sealed: string | null;
   archived_at: number | null;
   created_at: number;
+}
+
+export type WorkerType = "OTH" | "FLX" | "STU" | "EXT";
+
+/**
+ * One period of employment terms. Terms change over time, so a change is a
+ * new row with a new starts_on; the old row gets its ends_on. Dimona fields
+ * come straight from here.
+ */
+export interface EmploymentContractsTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  site_id: string | null;
+  /** Belgian joint committee, e.g. 302 for horeca. */
+  joint_committee: string | null;
+  /** Dimona worker type: OTH permanent, FLX flexi-job, STU student, EXT extra. */
+  worker_type: WorkerType;
+  starts_on: string;
+  ends_on: string | null;
+  weekly_minutes: number | null;
+  hourly_wage_cents: number | null;
+  function_class: string | null;
+  /** 1 for a written contract, 0 for an oral one (allowed for some flexi work). */
+  written: number;
+  flexi_agreement_signed_on: string | null;
+  created_at: number;
+}
+
+export type DimonaKind = "in" | "out" | "update" | "cancel" | "daily";
+/** Ours: pending (not sent yet), sent, error; RSZ answers: A accepted, W warnings, B rejected, S waiting for identification. */
+export type DimonaStatus = "pending" | "sent" | "A" | "W" | "B" | "S" | "error";
+
+/** One declaration to social security, kept as proof of what was sent and when. */
+export interface DimonaDeclarationsTable {
+  id: string;
+  company_id: string;
+  contract_id: string;
+  kind: DimonaKind;
+  /** JSON sent to RSZ. */
+  payload: string;
+  status: DimonaStatus;
+  rsz_declaration_id: string | null;
+  /** RSZ period id, needed for updates and cancellations. */
+  period_id: string | null;
+  /** JSON of RSZ's answer, including warnings or reasons for rejection. */
+  answer: string | null;
+  created_at: number;
+  sent_at: number | null;
+  answered_at: number | null;
 }
 
 /** A screen or terminal at a site: kitchen display, till tablet, card terminal. */
@@ -121,6 +190,8 @@ export interface Database {
   stations: StationsTable;
   events: EventsTable;
   staff: StaffTable;
+  employment_contracts: EmploymentContractsTable;
+  dimona_declarations: DimonaDeclarationsTable;
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;
 }
