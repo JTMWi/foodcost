@@ -58,6 +58,10 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
 - `events` is append-only (triggers refuse UPDATE/DELETE). Corrections are new events.
 - National numbers, IBANs and addresses are stored only sealed (`sealerFromKey`), with context
   `"<table>.<column>:<row id>"`.
+- Sign-in throttling keys on the connection's address (`apps/server/src/client-ip.ts`, `TRUSTED_PROXIES`), never on a
+  header the client writes. Every account after the first signs up with `X-Invitation-Id`.
+- Anything unpacked from an upload (zip, PDF streams, backups) has a total size limit, not only a per-entry one.
+- Outbound requests go through `safeGet` or backup `remote.ts`; both check every resolved address with `isPrivateIp`.
 - No inline scripts or styles: the CSP is `'self'` only (`apps/server/src/app.ts`).
 - Use `.ts` extensions in relative imports in server-side packages (Node runs them with type stripping); only
   erasable TypeScript syntax (no enums, namespaces or constructor parameter properties).

@@ -8,6 +8,8 @@ import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 export interface ZipEntry { name: string; data: Buffer }
 
 const MAX_ENTRY = 64 * 1024 * 1024;
+const MAX_TOTAL = 128 * 1024 * 1024;
+const MAX_ENTRIES = 20_000;
 const dosTime = (d: Date) => ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff;
 const dosDate = (d: Date) => (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
 
@@ -40,17 +42,20 @@ export function writeZip(entries: ZipEntry[], now = new Date()): Buffer {
 }
 
 /**
- * Every entry, unpacked. Refuses entries over 64 MB unpacked (or `maxEntry`),
- * so a small file can't expand without limit.
+ * Every entry, unpacked. Refuses an entry over 64 MB unpacked (or `maxEntry`)
+ * and more than 128 MB in all (or `maxTotal`), so a small file can't expand
+ * without limit: many entries can point at the same packed data.
  */
-export function readZip(input: Uint8Array, opts: { maxEntry?: number } = {}): ZipEntry[] {
+export function readZip(input: Uint8Array, opts: { maxEntry?: number; maxTotal?: number } = {}): ZipEntry[] {
   const max = opts.maxEntry ?? MAX_ENTRY;
+  let left = opts.maxTotal ?? MAX_TOTAL;
   const buf = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   if (buf.length < 22) throw new Error("not a zip file");
   let e = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--) if (buf.readUInt32LE(i) === 0x06054b50) { e = i; break; }
   if (e < 0) throw new Error("not a zip file");
   const n = buf.readUInt16LE(e + 10);
+  if (n > MAX_ENTRIES) throw new Error("too many files inside the zip");
   let p = buf.readUInt32LE(e + 16);
   const out: ZipEntry[] = [];
   for (let k = 0; k < n; k++) {
@@ -68,11 +73,13 @@ export function readZip(input: Uint8Array, opts: { maxEntry?: number } = {}): Zi
     p += 46 + nl + xl + cl;
     if (flags & 1) throw new Error("encrypted zip");
     if (us > max) throw new Error("a file inside the zip is too large");
+    if (us > left) throw new Error("the zip unpacks to too much data");
     if (lo + 30 > buf.length || buf.readUInt32LE(lo) !== 0x04034b50) throw new Error("damaged zip");
     const ds = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28);
     const raw = buf.subarray(ds, ds + cs);
-    const data = method === 0 ? Buffer.from(raw) : method === 8 ? inflateRawSync(raw, { maxOutputLength: max }) : null;
+    const data = method === 0 ? Buffer.from(raw) : method === 8 ? inflateRawSync(raw, { maxOutputLength: Math.min(max, left) }) : null;
     if (!data) throw new Error("unsupported zip method");
+    left -= data.length;
     if ((crc32(data) >>> 0) !== crc) throw new Error("zip checksum mismatch");
     out.push({ name, data });
   }

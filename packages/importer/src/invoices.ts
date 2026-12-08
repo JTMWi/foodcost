@@ -318,6 +318,11 @@ export async function applyInvoice(scope: CompanyScope, ctx: ChangeContext, inpu
   if (input.dryRun) return { ...impact, invoiceId: row.id, dryRun: true, appliedAt: null, batchId: null };
 
   const now = ctx.now ?? Date.now();
+  // Claim the invoice first: of two people pressing Apply at once, the second waits for the first and
+  // then finds it applied, instead of writing every price twice.
+  const claim = await scope.updateTable("invoices").set({ applied_at: now, applied_by: ctx.userId, batch_id: ctx.batchId })
+    .where("id", "=", row.id).where("applied_at", "is", null).executeTakeFirst();
+  if (Number(claim.numUpdatedRows ?? 0) === 0) throw new ConflictError("This invoice was already applied.");
   const writeCtx: ChangeContext = { ...ctx, source: "import", now };
   if (!vendorId && vendorName) vendorId = await createVendor(scope, writeCtx, { name: vendorName });
   const idOf = new Map<string, string>();

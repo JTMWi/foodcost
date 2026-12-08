@@ -75,6 +75,8 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
 
   const eventId = input.eventId ?? crypto.randomUUID();
   if (input.eventId) {
+    // A till that sends the same event twice at once: the second waits here, then sees the first.
+    await scope.lock(`event:${input.eventId}`);
     const seen = await scope.selectFrom("events").select("id").where("id", "=", input.eventId).executeTakeFirst();
     if (seen) return { eventId, duplicate: true, moves: [], short: [], skipped: [], problems: [] };
   }
@@ -126,12 +128,16 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
         .where("ingredient_id", "in", [...perIngredient.keys()]).execute()
     : [];
   const itemOf = new Map(items.map((i) => [i.ingredient_id, i]));
-  const levels = items.length
-    ? await scope.selectFrom("stock_levels").innerJoin("stock_locations", "stock_locations.id", "stock_levels.location_id")
+  // Two tills selling at the same moment must not both start from the same count: on PostgreSQL the
+  // levels are locked until this transaction ends (SQLite writes one transaction at a time).
+  let levelQuery = items.length
+    ? scope.selectFrom("stock_levels").innerJoin("stock_locations", "stock_locations.id", "stock_levels.location_id")
         .select(["stock_levels.id", "stock_levels.stock_item_id", "stock_levels.location_id", "stock_levels.qty"])
         .where("stock_levels.stock_item_id", "in", items.map((i) => i.id)).where("stock_locations.archived_at", "is", null)
-        .orderBy("stock_locations.position").orderBy("stock_locations.name_key").execute()
-    : [];
+        .orderBy("stock_locations.position").orderBy("stock_locations.name_key")
+    : null;
+  if (levelQuery && scope.kind === "postgres") levelQuery = levelQuery.forUpdate("stock_levels");
+  const levels = levelQuery ? await levelQuery.execute() : [];
 
   const moves: UsageResult["moves"] = [];
   const short: UsageResult["short"] = [];

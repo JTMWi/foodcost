@@ -16,7 +16,7 @@ export async function withCompany<T>(db: Db, companyId: string, fn: (scope: Comp
   if (!companyId) throw new Error("withCompany needs a company id");
   return db.kysely.transaction().execute(async (trx) => {
     if (db.kind === "postgres") await sql`select set_config('app.company_id', ${companyId}, true)`.execute(trx);
-    return fn(new CompanyScope(trx, companyId));
+    return fn(new CompanyScope(trx, companyId, db.kind));
   });
 }
 
@@ -29,11 +29,22 @@ function onlyCompany<Q>(qb: Q, table: string, companyId: string): Q {
 
 export class CompanyScope {
   readonly companyId: string;
+  /** Which database: row locks (SELECT ... FOR UPDATE) exist only on PostgreSQL; SQLite runs one write at a time anyway. */
+  readonly kind: "sqlite" | "postgres";
   readonly #trx: Transaction<Database>;
 
-  constructor(trx: Transaction<Database>, companyId: string) {
+  constructor(trx: Transaction<Database>, companyId: string, kind: "sqlite" | "postgres" = "sqlite") {
     this.#trx = trx;
     this.companyId = companyId;
+    this.kind = kind;
+  }
+
+  /**
+   * Waits for any other transaction holding the same key in this company, until this transaction ends
+   * (PostgreSQL advisory lock). On SQLite transactions already run one at a time, so it does nothing.
+   */
+  async lock(key: string): Promise<void> {
+    if (this.kind === "postgres") await sql`select pg_advisory_xact_lock(hashtext(${`${this.companyId}|${key}`}))`.execute(this.#trx);
   }
 
   selectFrom<T extends CompanyTable>(table: T) {

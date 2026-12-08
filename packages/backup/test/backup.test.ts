@@ -174,5 +174,32 @@ for (const target of TARGETS) {
       expect(r.safetyCopy).toMatch(/^foodcost-pre-restore-/);
       expect(listBackupFiles(dir, "a").map((f) => f.kind)).toContain("pre-restore");
     });
+
+    it("takes a picture's type from its bytes and drops references to rows that aren't in this business", async () => {
+      // A hand-made backup "of business b": a script disguised as a picture, a PNG labelled as a web page,
+      // and tracked stock pointing at business a's butter.
+      const PNG2 = new Uint8Array([...PNG.slice(0, 8), ...new Array(40).fill(9)]);
+      const b: Bundle = {
+        meta: { format: "foodcost-backup", version: 2, schema: 1, createdAt: 1, company: company("b") },
+        tables: Object.fromEntries(BACKUP_TABLES.map((t) => [t, []])) as unknown as Bundle["tables"],
+        pictures: new Map([["js", Buffer.from("alert(document.cookie)")], ["png", Buffer.from(PNG2)]]),
+      };
+      b.tables.images = [
+        { id: "js", mime: "text/javascript", size: 22, created_by: null, created_at: 1 },
+        { id: "png", mime: "text/html", size: PNG2.length, created_by: null, created_at: 1 },
+      ];
+      const loc = crypto.randomUUID();
+      b.tables.stock_locations = [{ id: loc, site_id: "site-b", name: "Shelf", name_key: "shelf", position: 0, archived_at: null, created_at: 1 }];
+      b.tables.stock_items = [{ id: crypto.randomUUID(), site_id: "site-b", ingredient_id: ids.butter, unit: "kg", min_qty: null, step: 1, archived_at: null, created_at: 1 }];
+      await withCompany(db, "b", (s) => applyBackup(s, ctx(), b, { defaultChoice: "backup" }, sealer));
+      await withCompany(db, "b", async (s) => {
+        const pics = await s.selectFrom("images").select(["mime", "data"]).execute();
+        expect(pics.every((p) => p.mime === "image/png")).toBe(true);
+        expect(pics.some((p) => Buffer.from(p.data).equals(Buffer.from(PNG2)))).toBe(true);
+        expect(pics.some((p) => Buffer.from(p.data).toString().includes("alert"))).toBe(false);
+        expect(await s.selectFrom("stock_items").select("id").where("ingredient_id", "=", ids.butter!).execute()).toEqual([]);
+        expect((await s.selectFrom("stock_locations").select("name").execute()).map((r) => r.name)).toContain("Shelf");
+      });
+    });
   });
 }

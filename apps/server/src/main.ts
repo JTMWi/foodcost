@@ -7,6 +7,7 @@ import { configFromEnv, connect, isolationWarning, migrateToLatest, sealerFromKe
 import { sweepInvoices } from "@foodcost/importer";
 import { sweepImages } from "@foodcost/kitchen";
 import { createApp } from "./app.ts";
+import { parseTrustedProxies } from "./client-ip.ts";
 
 /** Starts the server: reads settings from the environment, migrates, listens. */
 const env = process.env;
@@ -52,7 +53,9 @@ const backups = {
   time: parseBackupTime(env.BACKUP_TIME),
 };
 if (env.BACKUP_TIME && !backups.time && env.BACKUP_TIME.trim().toLowerCase() !== "off") log("warning", `BACKUP_TIME "${env.BACKUP_TIME}" isn't HH:MM; nightly backups are off.`);
-const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, sealer, backups, ...(hasWeb ? { webRoot } : {}) });
+let trustedProxies;
+try { trustedProxies = parseTrustedProxies(env.TRUSTED_PROXIES); } catch (e) { console.error((e as Error).message); process.exit(1); }
+const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, sealer, backups, trustedProxies, ...(hasWeb ? { webRoot } : {}) });
 startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
 // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
 async function sweepAllImages() {

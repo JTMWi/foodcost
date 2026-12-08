@@ -21,6 +21,8 @@ services:
       BARCODELOOKUP_KEY: ${BARCODELOOKUP_KEY:-}
       BACKUP_TIME: ${BACKUP_TIME:-02:30}
       BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      # Only behind a reverse proxy: its address or network, e.g. 172.18.0.0/16.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       # Server time for the nightly backup.
       TZ: ${TZ:-Europe/Brussels}
     volumes:

@@ -266,7 +266,10 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
     if (!allowed(c, "recipe", "read")) return refuse(c);
     const img = await run(c, (s) => getImage(s, c.req.param("id")));
     if (!img) return c.json({ error: "That picture doesn't exist." }, 404);
-    c.header("Content-Type", img.mime);
+    // Only picture types are served as such; anything else (an old or damaged row) is a plain download.
+    const safe = ["image/jpeg", "image/png", "image/webp"].includes(img.mime);
+    c.header("Content-Type", safe ? img.mime : "application/octet-stream");
+    if (!safe) c.header("Content-Disposition", "attachment");
     c.header("Cache-Control", "private, max-age=31536000, immutable");
     c.header("X-Content-Type-Options", "nosniff");
     return c.body(img.data as Uint8Array<ArrayBuffer>);
@@ -289,8 +292,17 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
     if (!allowed(c, "cost", "read")) return refuse(c);
     return c.json(await run(c, (s) => listChanges(s, { limit: Number(c.req.query("limit") ?? 50) || 50 })));
   });
+  // Undo puts rows back as they were, so it needs the right for every kind of row in the save:
+  // a restore also brings back staff and contracts (HR) and sites.
+  const UNDO_NEEDS: Record<string, [Resource, string]> = {
+    staff: ["hr", "write"], employment_contracts: ["hr", "write"], sites: ["settings", "write"], stations: ["settings", "write"], devices: ["device", "write"],
+  };
   app.post("/history/:batchId/undo", async (c) => {
     if (!allowed(c, "price", "write")) return refuse(c);
+    const entities = await run(c, (s) => s.selectFrom("changes").select("entity").distinct().where("batch_id", "=", c.req.param("batchId")).execute());
+    if (entities.some(({ entity }) => UNDO_NEEDS[entity] && !allowed(c, ...UNDO_NEEDS[entity]))) {
+      return c.json({ error: "This save also changed staff or business settings, which your role can't change. Ask an owner or admin to undo it." }, 403);
+    }
     const ctx = changeContext(c);
     await run(c, (s) => undoBatch(s, ctx, c.req.param("batchId")));
     return c.json({ batchId: ctx.batchId });
