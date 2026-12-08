@@ -126,6 +126,8 @@ Each recipe has a **Photos** gallery (up to 12; the first is the main photo, the
 - Optional environment variables: `IMAGE_MAX_MB` (largest accepted upload, default 6), `IMAGE_GRACE_MS` (how long unused pictures are kept, default 86400000).
 - Printing a recipe page (Ctrl/Cmd+P) leaves out the buttons and menus, so it works as a printable recipe card.
 
+On a phone the price list is a list of cards: the name, the price (with its pack) and two badges (priced or not, nutrition set or not). **Details** opens category, vendor, SKU, group and nutrition.
+
 ## Ingredient groups
 
 Group the same or similar ingredients (two brands of flour, tinned and fresh tomatoes) by typing the same **Group** name on them in the Price list, or in the Group and Default columns of the ingredients file. The ★ on a row (or **Costed with** under Groups) chooses the default: the item recipes are costed with.
