@@ -1,5 +1,5 @@
 import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
-import { isUnit } from "@foodcost/costing";
+import { cleanAllergenInfo, cleanNutrition, isUnit, type AllergenInfo, type Nutrition } from "@foodcost/costing";
 import { cleanName, InputError, nameKey } from "./errors.ts";
 
 /** Vendors, ingredient groups and ingredients (the price list). Every write is recorded in history. */
@@ -17,6 +17,34 @@ export interface IngredientInput {
   vendorId?: string | null;
   sku?: string | null;
   pack?: PackInput;
+  /** null: not checked yet (never shown as free of allergens). */
+  allergens?: AllergenInfo | null;
+  /** Per 100 g; null: none entered. */
+  nutrition?: Nutrition | null;
+}
+
+/** Allergen and nutrition columns from what a person entered; only the keys that were sent. */
+export function labelColumns(input: { allergens?: unknown; nutrition?: unknown }) {
+  const out: { allergens?: string | null; may_contain?: string | null; diet?: string | null; nutrition?: string | null } = {};
+  if (input.allergens !== undefined) {
+    const a = cleanAllergenInfo(input.allergens);
+    if ("error" in a) throw new InputError(a.error, a.field);
+    out.allergens = a.info ? JSON.stringify(a.info.contains) : null;
+    out.may_contain = a.info ? JSON.stringify(a.info.mayContain) : null;
+    out.diet = a.info ? JSON.stringify(a.info.diet) : null;
+  }
+  if (input.nutrition !== undefined) {
+    const n = cleanNutrition(input.nutrition);
+    if ("error" in n) throw new InputError(n.error, n.field);
+    out.nutrition = n.nutrition ? JSON.stringify(n.nutrition) : null;
+  }
+  return out;
+}
+
+/** The stored columns back as allergen info; null when never checked. */
+export function allergenInfoOf(r: { allergens: string | null; may_contain: string | null; diet: string | null }): AllergenInfo | null {
+  if (r.allergens == null) return null;
+  return { contains: JSON.parse(r.allergens), mayContain: r.may_contain ? JSON.parse(r.may_contain) : [], diet: r.diet ? JSON.parse(r.diet) : [] };
 }
 
 function cleanPack(p: PackInput | undefined) {
@@ -110,12 +138,13 @@ export async function createIngredient(scope: CompanyScope, ctx: ChangeContext, 
   await assertNameFree(scope, name);
   await assertBelongs(scope, "ingredient_groups", input.groupId, "groupId");
   await assertBelongs(scope, "vendors", input.vendorId, "vendorId");
+  const labels = { allergens: null, may_contain: null, diet: null, nutrition: null, ...labelColumns(input) };
   const id = crypto.randomUUID();
   const now = ctx.now ?? Date.now();
   await createRow(scope, ctx, "ingredients", {
     id, name, name_key: nameKey(name), category: optionalText(input.category), group_id: input.groupId ?? null, vendor_id: input.vendorId ?? null,
     sku: optionalText(input.sku, 60), ...cleanPack(input.pack),
-    allergens: null, may_contain: null, diet: null, nutrition: null, archived_at: null, created_at: now, updated_at: now,
+    ...labels, archived_at: null, created_at: now, updated_at: now,
   }, `Ingredient ${name}`);
   return id;
 }
@@ -134,6 +163,7 @@ export async function updateIngredient(scope: CompanyScope, ctx: ChangeContext, 
   if (input.groupId !== undefined) { await assertBelongs(scope, "ingredient_groups", input.groupId, "groupId"); patch.group_id = input.groupId; }
   if (input.vendorId !== undefined) { await assertBelongs(scope, "vendors", input.vendorId, "vendorId"); patch.vendor_id = input.vendorId; }
   if (input.pack !== undefined) Object.assign(patch, cleanPack(input.pack));
+  Object.assign(patch, labelColumns(input));
   return updateRow(scope, ctx, "ingredients", id, patch, `Ingredient ${String(patch.name ?? current.name)}`);
 }
 

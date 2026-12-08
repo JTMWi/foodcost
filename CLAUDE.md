@@ -12,6 +12,8 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   Apps import `@foodcost/auth`, never `better-auth`.
 - `packages/costing`: pure costing rules, money in cents as floats until display. `test/legacy-parity.test.ts`
   compares them with `legacy/public/cost-calc.js` on generated data: keep it passing until legacy is removed.
+  Allergens (EU 14; null = not checked, never "free") and nutrition per 100 g live here too, checked against
+  legacy `allergen-calc.js` / `nutrition-calc.js` in `test/labels-parity.test.ts`.
 - `packages/kitchen`: ingredients, groups, vendors, recipes, menu items (price + VAT per channel). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
 - `packages/stock`: stock locations per site, tracked ingredients, counts (each count is a `stock.counted` event).

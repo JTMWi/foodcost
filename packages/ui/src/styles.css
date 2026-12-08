@@ -93,6 +93,8 @@
 .fc-linkline:hover .fc-line__label { text-decoration: underline; }
 
 /* Filter chips */
+.fc-togglechips { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+.fc-togglechips legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 6px; }
 .fc-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; }
 .fc-chip { min-height: 44px; padding: 8px 14px; border-radius: var(--fc-radius-pill); border: var(--fc-border) solid var(--fc-ink); background: transparent; color: var(--fc-ink); font: 600 14px var(--fc-font-body); cursor: pointer; }
 .fc-chip[aria-pressed="true"] { background: var(--fc-action); border-color: var(--fc-action); color: var(--fc-on-action); }

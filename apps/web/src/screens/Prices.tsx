@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Actions, Body, Button, FilterChips, LinkLine, Missing, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, LinkLine, Missing, Notice, ScreenHeader, SelectField, TextField, ToggleChips } from "@foodcost/ui";
 import { api, ApiError, editsPrices } from "../api.ts";
+import { ALLERGEN_NAMES, ALLERGENS, NUTRIENT_LABELS, NUTRIENTS, type Allergen, type AllergenInfo, type Diet, type Nutrition } from "@foodcost/costing";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 
 export interface Ingredient {
@@ -13,7 +14,15 @@ export interface Ingredient {
   sku?: string | null;
   pack?: { priceCents: number | null; qty: number | null; unit: string | null };
   unitPrice?: { cents: number; per: string } | null;
+  allergens: AllergenInfo | null;
+  nutrition: Nutrition | null;
 }
+
+const NUTRITION_FIELDS: { key: keyof Nutrition & string; label: string; hint?: string }[] = [
+  ...NUTRIENTS.map((k) => ({ key: k, label: `${NUTRIENT_LABELS[k].label[0]!.toUpperCase()}${NUTRIENT_LABELS[k].label.slice(1)} (${NUTRIENT_LABELS[k].unit})` })),
+  { key: "gramsPerMl", label: "Grams per ml", hint: "Only for liquids and things measured in spoons or cups" },
+  { key: "gramsPerPiece", label: "Grams per piece", hint: "Only for things counted, like eggs" },
+];
 
 export function PriceList({ currency, role, go }: { currency: string; role: string; go: (path: string) => void }) {
   const [items, setItems] = useState<Ingredient[] | null>(null);
@@ -64,6 +73,12 @@ export function IngredientForm({ id, go }: { id: string | null; go: (path: strin
   const [category, setCategory] = useState("");
   const [vendorId, setVendorId] = useState("");
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
+  const [checked, setChecked] = useState<"no" | "yes">("no");
+  const [contains, setContains] = useState<Allergen[]>([]);
+  const [mayContain, setMayContain] = useState<Allergen[]>([]);
+  const [diet, setDiet] = useState<Diet[]>([]);
+  const [nutri, setNutri] = useState<Record<string, string>>({});
+  const [source, setSource] = useState<Nutrition["source"]>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -79,6 +94,12 @@ export function IngredientForm({ id, go }: { id: string | null; go: (path: strin
       setPrice(i.pack?.priceCents != null ? (i.pack.priceCents / 100).toFixed(2) : "");
       setPackQty(i.pack?.qty != null ? String(i.pack.qty) : "");
       setUnit(i.pack?.unit ?? "kg");
+      setChecked(i.allergens ? "yes" : "no");
+      setContains(i.allergens?.contains ?? []);
+      setMayContain(i.allergens?.mayContain ?? []);
+      setDiet(i.allergens?.diet ?? []);
+      setNutri(Object.fromEntries(NUTRITION_FIELDS.filter((f) => i.nutrition?.[f.key] != null).map((f) => [f.key, String(i.nutrition![f.key])])));
+      setSource(i.nutrition?.source ?? null);
     });
   }, [id]);
 
@@ -90,12 +111,23 @@ export function IngredientForm({ id, go }: { id: string | null; go: (path: strin
     if (!name.trim()) errs.name = "Give it a name.";
     if (price.trim() && (p == null || p < 0)) errs.price = "Enter a price like 12.50.";
     if (packQty.trim() && (q == null || q <= 0)) errs.qty = "Enter how much is in the pack, like 5.";
+    const nutrition: Record<string, unknown> = {};
+    for (const f of NUTRITION_FIELDS) {
+      const text = nutri[f.key]?.trim();
+      if (!text) continue;
+      const v = parseNumber(text);
+      if (v == null || v < 0) errs[`nutrition.${f.key}`] = "Enter a number of 0 or more.";
+      else nutrition[f.key] = v;
+    }
+    if (source && Object.keys(nutrition).length) nutrition.source = source;
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
     const body = {
       name, category: category || null, vendorId: vendorId || null,
       pack: { priceCents: p == null ? null : Math.round(p * 100), qty: q, unit: price.trim() || packQty.trim() ? unit : null },
+      allergens: checked === "yes" ? { contains, mayContain: mayContain.filter((k) => !contains.includes(k)), diet } : null,
+      nutrition: Object.keys(nutrition).length ? nutrition : null,
     };
     try {
       if (id) await api(`/kitchen/ingredients/${id}`, { method: "PATCH", body });
@@ -103,7 +135,7 @@ export function IngredientForm({ id, go }: { id: string | null; go: (path: strin
       go("prices");
     } catch (err) {
       const field = err instanceof ApiError ? err.field : null;
-      const key = field === "pack.priceCents" ? "price" : field === "pack.qty" ? "qty" : field === "name" ? "name" : "form";
+      const key = field === "pack.priceCents" ? "price" : field === "pack.qty" ? "qty" : field === "name" || field?.startsWith("nutrition.") || field?.startsWith("allergens") ? field : "form";
       setErrors({ [key]: err instanceof Error ? err.message : "Something went wrong." });
     } finally {
       setBusy(false);
@@ -122,6 +154,33 @@ export function IngredientForm({ id, go }: { id: string | null; go: (path: strin
           <SelectField label="Unit" value={unit} onChange={setUnit} options={UNITS.map((u) => ({ value: u, label: u }))} />
           <SelectField label="Vendor (optional)" value={vendorId} onChange={setVendorId} options={[{ value: "", label: "No vendor" }, ...vendors.map((v) => ({ value: v.id, label: v.name }))]} />
           <TextField label="Category (optional)" value={category} onChange={setCategory} hint="For example Dairy or Vegetables" />
+
+          <h2 className="fc-h2">Allergens</h2>
+          <SelectField
+            label="Have you checked the label or the supplier's sheet?" value={checked} onChange={setChecked} error={errors.allergens}
+            options={[{ value: "no", label: "Not checked yet" }, { value: "yes", label: "Yes, checked" }]}
+          />
+          {checked === "yes" ? (
+            <>
+              <ToggleChips label="Contains" value={contains} onChange={setContains} options={ALLERGENS.map((k) => ({ value: k, label: ALLERGEN_NAMES[k] }))} />
+              <ToggleChips label="May contain (traces)" value={mayContain.filter((k) => !contains.includes(k))} onChange={setMayContain} options={ALLERGENS.filter((k) => !contains.includes(k)).map((k) => ({ value: k, label: ALLERGEN_NAMES[k] }))} />
+              <ToggleChips label="Suitable for" value={diet} onChange={(d) => setDiet(d.includes("vegan") && !diet.includes("vegan") ? ["vegetarian", "vegan"] : d)} options={[{ value: "vegetarian", label: "Vegetarian" }, { value: "vegan", label: "Vegan" }]} />
+              {contains.length === 0 ? <p className="fc-lead">Nothing picked under Contains means you checked and it has none of the 14 allergens.</p> : null}
+            </>
+          ) : (
+            <p className="fc-lead">Recipes and dishes with this ingredient will say their allergens aren't fully known until you check it.</p>
+          )}
+
+          <details className="fc-details">
+            <summary>Nutrition per 100 g (optional)</summary>
+            {NUTRITION_FIELDS.map((f) => (
+              <TextField
+                key={f.key} label={f.label} value={nutri[f.key] ?? ""} inputMode="decimal" error={errors[`nutrition.${f.key}`]}
+                {...(f.hint ? { hint: f.hint } : {})}
+                onChange={(v) => setNutri((x) => ({ ...x, [f.key]: v }))}
+              />
+            ))}
+          </details>
           <Actions>
             <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
             <Button variant="secondary" onClick={() => go("prices")}>Cancel</Button>

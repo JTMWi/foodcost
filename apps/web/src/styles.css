@@ -15,3 +15,6 @@ body { margin: 0; }
 .fc-lineedit .fc-button--secondary { min-height: 40px; font-size: 14px; }
 .fc-block { display: block; }
 .fc-actions .fc-button--secondary { margin-top: 10px; }
+.fc-details { margin: 16px 0; }
+.fc-details > summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.fc-details[open] > summary { margin-bottom: 8px; }

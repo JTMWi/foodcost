@@ -3,7 +3,8 @@ export {
   createGroup, createIngredient, createVendor, deleteIngredient, listVendors, setGroupDefault, updateIngredient, updateVendor,
   type IngredientInput, type PackInput, type VendorListItem,
 } from "./catalog.ts";
-export { loadPriceBook } from "./pricebook.ts";
+export { loadPriceBook, type KitchenBook } from "./pricebook.ts";
+export { dishLabels, recipeLabels, type LabelView } from "./labels.ts";
 export { deleteRecipe, getRecipe, saveRecipe, type LineInput, type RecipeInput, type RecipeView } from "./recipes.ts";
 export { listIngredients, listRecipes, type IngredientListItem, type RecipeListItem } from "./lists.ts";
 export {

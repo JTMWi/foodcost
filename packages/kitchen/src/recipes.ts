@@ -2,6 +2,7 @@ import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope 
 import { ingredientLineCost, isUnit, recipeTotals, subRecipeCost, wouldLoop, type CostProblem, type RecipeTotals } from "@foodcost/costing";
 import { cleanName, InputError } from "./errors.ts";
 import { loadPriceBook } from "./pricebook.ts";
+import { recipeLabels, type LabelView } from "./labels.ts";
 
 export type LineInput =
   | { ingredientId: string; qty: number; unit: string; yieldPercent?: number | null; note?: string | null }
@@ -120,6 +121,8 @@ export interface RecipeView {
   }[];
   /** Left out for roles that may not see costs. */
   totals?: RecipeTotals;
+  /** Per serving; for everyone. */
+  labels: LabelView;
 }
 
 /** A recipe with its lines, and with costs only when `withCosts` (a cook never gets them). */
@@ -132,15 +135,16 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
     const ids = lines.map((l) => (t === "ingredients" ? l.ingredient_id : t === "ingredient_groups" ? l.group_id : l.sub_recipe_id)).filter((x): x is string => !!x);
     if (ids.length) for (const row of await scope.selectFrom(t).select(["id", "name"]).where("id", "in", ids).execute()) names.set(row.id, row.name);
   }
+  const book = await loadPriceBook(scope);
   const view: RecipeView = {
     id: r.id, name: r.name, servings: r.servings, steps: r.steps ? JSON.parse(r.steps) : [],
     lines: lines.map((l) => ({
       id: l.id, ingredientId: l.ingredient_id, groupId: l.group_id, subRecipeId: l.sub_recipe_id,
       name: names.get((l.ingredient_id ?? l.group_id ?? l.sub_recipe_id)!) ?? "", qty: l.qty, unit: l.unit, yieldPercent: l.yield_percent, note: l.note,
     })),
+    labels: recipeLabels(book, id),
   };
   if (!opts.withCosts) return view;
-  const book = await loadPriceBook(scope);
   const recipe = book.recipe(id)!;
   view.totals = recipeTotals(book, recipe);
   view.lines.forEach((vl, i) => {

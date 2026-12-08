@@ -239,6 +239,33 @@ export function MultiFilterChips<T extends string>({
   );
 }
 
+/** Pick any number of options, or none: for facts such as allergens, not for filters. */
+export function ToggleChips<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: ChipOption<T>[];
+  value: T[];
+  onChange: (v: T[]) => void;
+}) {
+  const toggle = (v: T) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  return (
+    <fieldset className="fc-togglechips">
+      <legend>{label}</legend>
+      <div className="fc-chips">
+        {options.map((o) => (
+          <button key={o.value} type="button" className="fc-chip" aria-pressed={value.includes(o.value)} onClick={() => toggle(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 /** A percentage against a target, for example food cost. */
 export function Meter({ label, value, target }: { label: string; value: number; target: number }) {
   const over = value > target;

@@ -3,6 +3,7 @@ import {
   Actions, Body, Button, FilterChips, Line, LinkLine, Meter, Missing, Notice, ScreenHeader, SelectField, TextField,
 } from "@foodcost/ui";
 import { api, ApiError, editsMenu, seesCosts } from "../api.ts";
+import { Labels, type LabelView } from "./Labels.tsx";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 
@@ -19,6 +20,7 @@ interface MenuItemView {
   id: string; name: string; category: string | null; ownTargetPercent: number | null; targetPercent: number;
   components: { id: string; recipeId: string | null; ingredientId: string | null; name: string; qty: number; unit: string; costCents?: number | null; problem?: string; incomplete?: boolean }[];
   prices?: { channel: Channel; priceCents: number; vatPercent: number }[];
+  labels: LabelView;
   cost?: { cents: number; incompleteComponents: number };
   channels?: Figures[];
 }
@@ -116,7 +118,7 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
             value={cost ? (c.costCents == null ? <Missing>No price</Missing> : money(c.costCents, currency)) : ""}
           />
         ))}
-        {m.components.length === 0 ? <p>Nothing on the plate yet.</p> : null}
+        {m.components.length === 0 ? <p>Nothing on the plate yet.</p> : <Labels labels={m.labels} per="portion" />}
         {editsMenu(role) ? <Actions><Button onClick={() => go(`menu/${id}/edit`)}>Edit dish</Button></Actions> : null}
       </Body>
     </>

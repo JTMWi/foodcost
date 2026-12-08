@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@foodcost/costing": "workspace:*",
     "@foodcost/ui": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"

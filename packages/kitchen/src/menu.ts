@@ -2,6 +2,7 @@ import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope,
 import { ingredientLineCost, isUnit, menuFigures, netFromGross, grossFromNet, subRecipeCost, type CostProblem, type MenuFigures } from "@foodcost/costing";
 import { cleanName, InputError, nameKey } from "./errors.ts";
 import { loadPriceBook } from "./pricebook.ts";
+import { dishLabels, type LabelView } from "./labels.ts";
 
 export const CHANNELS: readonly SalesChannel[] = ["dine_in", "takeaway", "delivery"];
 
@@ -168,6 +169,8 @@ export interface MenuItemView {
   /** Left out for roles that may not see costs. */
   cost?: { cents: number; incompleteComponents: number };
   channels?: ChannelFigures[];
+  /** Per portion; for everyone. */
+  labels: LabelView;
 }
 
 interface Ctx { pricesIncludeTax: boolean; settings: MenuSettings }
@@ -213,6 +216,7 @@ export async function getMenuItem(
   const view: MenuItemView = {
     id: m.id, name: m.name, category: m.category, stationId: m.station_id, ownTargetPercent: m.target_food_cost_percent, targetPercent: target,
     components: comps.map((c) => ({ id: c.id, recipeId: c.recipe_id, ingredientId: c.ingredient_id, name: names.get((c.recipe_id ?? c.ingredient_id)!) ?? "", qty: c.qty, unit: c.unit })),
+    labels: dishLabels(await loadPriceBook(scope), comps.map((c) => (c.recipe_id ? { recipeId: c.recipe_id, qty: c.qty } : { ref: c.ingredient_id!, qty: c.qty, unit: c.unit }))),
   };
   const prices = await scope.selectFrom("menu_item_prices").selectAll().where("menu_item_id", "=", id).execute();
   prices.sort((a, b) => CHANNELS.indexOf(a.channel) - CHANNELS.indexOf(b.channel));

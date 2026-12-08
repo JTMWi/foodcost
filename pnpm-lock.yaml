@@ -70,6 +70,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@foodcost/costing':
+        specifier: workspace:*
+        version: link:../../packages/costing
       '@foodcost/ui':
         specifier: workspace:*
         version: link:../../packages/ui

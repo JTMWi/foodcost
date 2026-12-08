@@ -1,5 +1,6 @@
 import type { CompanyScope } from "@foodcost/db";
-import { recipeTotals, unitPrice } from "@foodcost/costing";
+import { recipeTotals, unitPrice, type AllergenInfo, type Nutrition } from "@foodcost/costing";
+import { allergenInfoOf } from "./catalog.ts";
 import { loadPriceBook } from "./pricebook.ts";
 
 export interface IngredientListItem {
@@ -7,6 +8,9 @@ export interface IngredientListItem {
   name: string;
   category: string | null;
   groupId: string | null;
+  /** Shown to everyone, cooks included: null means not checked yet. */
+  allergens: AllergenInfo | null;
+  nutrition: Nutrition | null;
   /** Price fields are left out for roles that may not see prices. */
   vendorId?: string | null;
   vendorName?: string | null;
@@ -19,7 +23,9 @@ export async function listIngredients(scope: CompanyScope, opts: { withPrices: b
   const rows = await scope.selectFrom("ingredients").selectAll().where("archived_at", "is", null).orderBy("name_key").execute();
   const vendorNames = new Map(opts.withPrices ? (await scope.selectFrom("vendors").select(["id", "name"]).execute()).map((v) => [v.id, v.name]) : []);
   return rows.map((r) => {
-    const base: IngredientListItem = { id: r.id, name: r.name, category: r.category, groupId: r.group_id };
+    const base: IngredientListItem = {
+      id: r.id, name: r.name, category: r.category, groupId: r.group_id, allergens: allergenInfoOf(r), nutrition: r.nutrition ? JSON.parse(r.nutrition) : null,
+    };
     if (!opts.withPrices) return base;
     const pack = { priceCents: r.pack_price_cents, qty: r.pack_qty, unit: r.pack_unit };
     return {

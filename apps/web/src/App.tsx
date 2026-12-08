@@ -90,7 +90,7 @@ export function App() {
 
     return (
       <Screen>
-        <main className="app-main">{screen}</main>
+        <div className="app-main">{screen}</div>
         <BottomNav items={NAV} current={NAV.some((n) => n.id === section) ? section : "recipes"} onNavigate={go} />
       </Screen>
     );

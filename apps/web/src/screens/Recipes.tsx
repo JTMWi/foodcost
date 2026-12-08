@@ -3,13 +3,14 @@ import { Actions, Body, Button, Figure, Line, LinkLine, Missing, Notice, ScreenH
 import { api, ApiError, editsRecipes, seesCosts } from "../api.ts";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
+import { Labels, type LabelView } from "./Labels.tsx";
 
 interface RecipeSummary { id: string; name: string; servings: number; perServingCents?: number | null; incompleteLines?: number }
 interface RecipeLineView {
   id: string; ingredientId: string | null; groupId: string | null; subRecipeId: string | null; name: string;
   qty: number; unit: string; yieldPercent: number | null; note: string | null; costCents?: number | null; problem?: string;
 }
-interface RecipeView { id: string; name: string; servings: number; steps: { text: string }[]; lines: RecipeLineView[]; totals?: { totalCents: number; incompleteLines: number; perServingCents: number | null } }
+interface RecipeView { id: string; name: string; servings: number; steps: { text: string }[]; lines: RecipeLineView[]; totals?: { totalCents: number; incompleteLines: number; perServingCents: number | null }; labels: LabelView }
 
 const PROBLEM: Record<string, string> = {
   no_price: "No price yet", units_differ: "Units don't match the price", unknown_unit: "Unknown unit",
@@ -68,6 +69,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             value={t ? (l.costCents == null ? <Missing>{PROBLEM[l.problem ?? ""] ?? "No price"}</Missing> : money(l.costCents, currency)) : ""}
           />
         ))}
+        <Labels labels={r.labels} per="serving" />
         {r.steps.length ? <><h2 className="fc-h2">Method</h2><ol>{r.steps.map((s, i) => <li key={i}>{s.text}</li>)}</ol></> : null}
         {editsRecipes(role) ? <Actions><Button onClick={() => go(`recipes/${id}/edit`)}>Edit recipe</Button></Actions> : null}
       </Body>

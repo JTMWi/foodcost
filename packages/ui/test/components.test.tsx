@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Meter, parseDecimal } from "../src/components";
+import { Meter, parseDecimal, ToggleChips } from "../src/components";
 
 describe("Meter", () => {
   const text = (value: number, target: number) => renderToStaticMarkup(<Meter label="Food cost" value={value} target={target} />);
@@ -20,5 +20,17 @@ describe("parseDecimal", () => {
     expect(parseDecimal(".5")).toBe(0.5);
     expect(parseDecimal("3.")).toBe(3);
     for (const bad of ["", "abc", "1,2,3", "1e3", "--1", "1.2.3"]) expect(parseDecimal(bad), bad).toBeNull();
+  });
+});
+
+describe("ToggleChips", () => {
+  it("marks each picked option pressed and none means none", () => {
+    const opts = [{ value: "milk", label: "Milk" }, { value: "eggs", label: "Eggs" }] as const;
+    const none = renderToStaticMarkup(<ToggleChips label="Contains" options={[...opts]} value={[]} onChange={() => {}} />);
+    expect(none.match(/aria-pressed="true"/g)).toBeNull();
+    const one = renderToStaticMarkup(<ToggleChips label="Contains" options={[...opts]} value={["eggs"]} onChange={() => {}} />);
+    expect(one).toMatch(/<legend>Contains<\/legend>/);
+    expect(one.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(one).toMatch(/aria-pressed="true"[^>]*>Eggs/);
   });
 });
