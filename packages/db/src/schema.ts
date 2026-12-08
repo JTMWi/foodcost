@@ -1,0 +1,490 @@
+/**
+ * Table types for Kysely. Every table that holds a company's data has a
+ * `company_id` column; tests check that, and on PostgreSQL that row-level
+ * security is switched on for it.
+ *
+ * Conventions: ids are text, timestamps are epoch milliseconds (bigint),
+ * money is integer cents in the company's currency, flags are 0/1 integers
+ * (SQLite has no boolean type).
+ */
+import type { Generated } from "kysely";
+
+export interface CompaniesTable {
+  id: string;
+  name: string;
+  slug: string;
+  /** ISO 3166-1 alpha-2, e.g. BE. Drives tax and fiscal rules later. */
+  country: string;
+  /** ISO 4217, e.g. EUR. */
+  currency: string;
+  /** 1 = menu prices include VAT (EU), 0 = tax added at the till (US, Canada). */
+  prices_include_tax: number;
+  /** Belgian KBO/BCE enterprise number, or the local equivalent. Needed for Dimona. */
+  enterprise_number: string | null;
+  /** Social security employer number (RSZ/ONSS in Belgium). */
+  employer_number: string | null;
+  // Better Auth adds createdAt, logo and metadata (see packages/auth).
+}
+
+export interface CompanySettingsTable {
+  company_id: string;
+  key: string;
+  value: string;
+  updated_at: number;
+}
+
+/** An establishment: tax thresholds, devices and stock locations belong to a site. */
+export interface SitesTable {
+  id: string;
+  company_id: string;
+  name: string;
+  /** IANA time zone, e.g. Europe/Brussels. */
+  time_zone: string;
+  /** RSZ establishment unit number; staff reductions and till rules apply per establishment. */
+  establishment_number: string | null;
+  /** 1 when the site uses a registered (GKS) till. */
+  has_registered_till: number;
+  /**
+   * When the business day starts, in minutes after local midnight (300 = 05:00).
+   * Sales after midnight count for the previous day, as tills book them.
+   */
+  business_day_starts_minute: number;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** A place in the kitchen or bar that prepares items: grill, cold, bar, coffee. */
+export interface StationsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  name: string;
+  sort_order: number;
+  archived_at: number | null;
+}
+
+/**
+ * Append-only log of things that happened (orders, stock movements, ...).
+ * Rows are never updated or deleted; triggers refuse it in both databases.
+ * `id` is made by the sender, so a device that retries does not record twice.
+ */
+export interface EventsTable {
+  seq: Generated<number>;
+  id: string;
+  company_id: string;
+  site_id: string | null;
+  device_id: string | null;
+  /** The sending device's own counter, to spot gaps after it was offline. */
+  device_seq: number | null;
+  user_id: string | null;
+  /** Dotted name, e.g. order.opened, line.bumped, stock.counted. */
+  type: string;
+  /** Business day the event belongs to (ISO date), see sites.business_day_starts_minute. */
+  business_date: string | null;
+  /** 1 for training-mode orders: shown on screens, never counted in sales, stock or fiscal data. */
+  training: number;
+  /** JSON text. */
+  payload: string;
+  at: number;
+  recorded_at: number;
+}
+
+/**
+ * A person who works for the company, whether or not they can sign in.
+ * Kept apart from login accounts so scheduling and payroll can cover
+ * staff who never use the app. user_id links to the login, if any.
+ */
+export interface StaffTable {
+  id: string;
+  company_id: string;
+  user_id: string | null;
+  display_name: string;
+  legal_name: string | null;
+  email: string | null;
+  phone: string | null;
+  /** ISO date, e.g. 2004-05-17. */
+  birth_date: string | null;
+  /** ISO 3166-1 alpha-2. */
+  nationality: string | null;
+  /** National number (SSIN), sealed with seal(); only roles with hr access may open it. */
+  national_number_sealed: string | null;
+  /** Bank account, sealed with seal(). */
+  iban_sealed: string | null;
+  /** Postal address as JSON, sealed with seal(). */
+  address_sealed: string | null;
+  archived_at: number | null;
+  created_at: number;
+}
+
+export type WorkerType = "OTH" | "FLX" | "STU" | "EXT";
+
+/**
+ * One period of employment terms. Terms change over time, so a change is a
+ * new row with a new starts_on; the old row gets its ends_on. Dimona fields
+ * come straight from here.
+ */
+export interface EmploymentContractsTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  site_id: string | null;
+  /** Belgian joint committee, e.g. 302 for horeca. */
+  joint_committee: string | null;
+  /** Dimona worker type: OTH permanent, FLX flexi-job, STU student, EXT extra. */
+  worker_type: WorkerType;
+  starts_on: string;
+  ends_on: string | null;
+  weekly_minutes: number | null;
+  hourly_wage_cents: number | null;
+  function_class: string | null;
+  /** 1 for a written contract, 0 for an oral one (allowed for some flexi work). */
+  written: number;
+  flexi_agreement_signed_on: string | null;
+  created_at: number;
+}
+
+export type DimonaKind = "in" | "out" | "update" | "cancel" | "daily";
+/** Ours: pending (not sent yet), sent, error; RSZ answers: A accepted, W warnings, B rejected, S waiting for identification. */
+export type DimonaStatus = "pending" | "sent" | "A" | "W" | "B" | "S" | "error";
+
+/** One declaration to social security, kept as proof of what was sent and when. */
+export interface DimonaDeclarationsTable {
+  id: string;
+  company_id: string;
+  contract_id: string;
+  kind: DimonaKind;
+  /** JSON sent to RSZ. */
+  payload: string;
+  status: DimonaStatus;
+  rsz_declaration_id: string | null;
+  /** RSZ period id, needed for updates and cancellations. */
+  period_id: string | null;
+  /** JSON of RSZ's answer, including warnings or reasons for rejection. */
+  answer: string | null;
+  created_at: number;
+  sent_at: number | null;
+  answered_at: number | null;
+}
+
+/** A screen or terminal at a site: kitchen display, till tablet, card terminal. */
+export interface DevicesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  kind: "kds" | "pos" | "terminal" | "other";
+  name: string;
+  created_at: number;
+  last_seen_at: number | null;
+  revoked_at: number | null;
+}
+
+/**
+ * Shared on purpose: a device's request carries only its token, so the
+ * company is found from the token before any company is known. Only the
+ * SHA-256 of the token is stored.
+ */
+export interface DeviceTokensTable {
+  token_hash: string;
+  prefix: string;
+  company_id: string;
+  device_id: string;
+  created_at: number;
+  revoked_at: number | null;
+}
+
+/**
+ * One change to one row, for the History screen and undo. Undo writes a new
+ * change that points back with `reverts`; rows are never updated (a trigger
+ * refuses it) and only deleted when they pass the retention period.
+ */
+export interface ChangesTable {
+  seq: Generated<number>;
+  id: string;
+  company_id: string;
+  /** Changes made by one request share a batch, so they can be shown and undone together. */
+  batch_id: string;
+  user_id: string | null;
+  source: "app" | "import" | "device" | "undo" | "system";
+  entity: string;
+  entity_id: string;
+  op: "create" | "update" | "delete";
+  /** Short human description, e.g. "Price of feta". */
+  label: string;
+  /** JSON of the row before and after; null for create / delete. */
+  before: string | null;
+  after: string | null;
+  reverts: string | null;
+  at: number;
+}
+
+export interface VendorsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  contact: string | null;
+  notes: string | null;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** Interchangeable ingredients (e.g. "Tomato"); a recipe line naming the group is costed with its default. */
+export interface IngredientGroupsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  /** Lower-case trimmed name, unique per company. */
+  name_key: string;
+  default_ingredient_id: string | null;
+  created_at: number;
+}
+
+/**
+ * Something the kitchen buys, with its pack price: `pack_price_cents` for
+ * `pack_qty` `pack_unit`. Allergen fields are JSON arrays; allergens = null
+ * means "not reviewed yet", never "free of allergens".
+ */
+export interface IngredientsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  name_key: string;
+  category: string | null;
+  group_id: string | null;
+  vendor_id: string | null;
+  sku: string | null;
+  pack_price_cents: number | null;
+  pack_qty: number | null;
+  pack_unit: string | null;
+  allergens: string | null;
+  may_contain: string | null;
+  diet: string | null;
+  /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
+  nutrition: string | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface RecipesTable {
+  id: string;
+  company_id: string;
+  name: string;
+  servings: number;
+  /** JSON array of steps: { text, imageId? }. */
+  steps: string | null;
+  /** JSON array of image ids; the first is the main photo. */
+  photos: string | null;
+  /** JSON: where an imported recipe came from. */
+  source: string | null;
+  reference_nutrition: string | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+/** A picture: bytes in the database so backups hold everything. */
+export interface InvoicesTable {
+  id: string;
+  company_id: string;
+  created_at: number;
+  created_by: string | null;
+  vendor_id: string | null;
+  vendor_name: string;
+  filename: string;
+  /** Read from the bytes. */
+  mime: string;
+  size: number;
+  /** builtin, tesseract or ai: the reader that read it. */
+  reader: string;
+  data: Uint8Array;
+  invoice_number: string;
+  /** ISO date as printed, or "". */
+  invoice_date: string;
+  /** JSON: the lines as read and matched. */
+  lines: string;
+  applied_at: number | null;
+  applied_by: string | null;
+  /** The history batch of the price changes. */
+  batch_id: string | null;
+  /** JSON: what applying it changed, and the effect on recipes and dishes. */
+  result: string | null;
+}
+
+export interface InvoiceMatchesTable {
+  id: string;
+  company_id: string;
+  /** Lower-case supplier name; "" for invoices without one. */
+  vendor_key: string;
+  description_key: string;
+  ingredient_id: string;
+  updated_at: number;
+}
+
+export interface ImagesTable {
+  id: string;
+  company_id: string;
+  /** image/jpeg, image/png or image/webp, read from the bytes. */
+  mime: string;
+  size: number;
+  data: Uint8Array;
+  created_by: string | null;
+  created_at: number;
+}
+
+/** A barcode on an ingredient; `internal` = 1 for a code the app made (starts with 2). */
+export interface BarcodesTable {
+  id: string;
+  company_id: string;
+  code: string;
+  ingredient_id: string;
+  label: string | null;
+  internal: number;
+  created_at: number;
+}
+
+/** One line of a recipe: exactly one of ingredient, group or sub-recipe (a database check enforces it). */
+export interface RecipeLinesTable {
+  id: string;
+  company_id: string;
+  recipe_id: string;
+  position: number;
+  ingredient_id: string | null;
+  group_id: string | null;
+  /** Another recipe used here: qty is a number of its servings. */
+  sub_recipe_id: string | null;
+  qty: number;
+  unit: string;
+  yield_percent: number | null;
+  note: string | null;
+}
+
+/** What a guest buys (ADR 0002): separate from recipes, priced per sales channel. */
+export interface MenuItemsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  name_key: string;
+  category: string | null;
+  /** Kitchen station that prepares it, for a kitchen display. */
+  station_id: string | null;
+  /** Null: use the company's default target. */
+  target_food_cost_percent: number | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export type SalesChannel = "dine_in" | "takeaway" | "delivery";
+
+/** One price per channel. price_cents includes VAT when the company's prices do (companies.prices_include_tax). */
+export interface MenuItemPricesTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+  channel: SalesChannel;
+  price_cents: number;
+  vat_percent: number;
+}
+
+/** Part of a menu item: a recipe (qty servings, unit "serving") or an ingredient (qty in unit). */
+export interface MenuItemComponentsTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+  position: number;
+  recipe_id: string | null;
+  ingredient_id: string | null;
+  qty: number;
+  unit: string;
+}
+
+/** A place where stock is kept at a site: walk-in cooler, freezer, dry store, bar. */
+export interface StockLocationsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  name: string;
+  name_key: string;
+  position: number;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** An ingredient a site keeps track of, counted in `unit`, with an optional minimum for the whole site. */
+export interface StockItemsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  ingredient_id: string;
+  unit: string;
+  min_qty: number | null;
+  /** How much the − and + buttons change the count. */
+  step: number;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** The current quantity of an item in one location. Each count is also an event (stock.counted). */
+export interface StockLevelsTable {
+  id: string;
+  company_id: string;
+  stock_item_id: string;
+  location_id: string;
+  qty: number;
+  counted_at: number | null;
+  counted_by: string | null;
+}
+
+export interface Database {
+  companies: CompaniesTable;
+  company_settings: CompanySettingsTable;
+  sites: SitesTable;
+  stations: StationsTable;
+  events: EventsTable;
+  staff: StaffTable;
+  employment_contracts: EmploymentContractsTable;
+  dimona_declarations: DimonaDeclarationsTable;
+  devices: DevicesTable;
+  device_tokens: DeviceTokensTable;
+  changes: ChangesTable;
+  vendors: VendorsTable;
+  ingredient_groups: IngredientGroupsTable;
+  ingredients: IngredientsTable;
+  recipes: RecipesTable;
+  images: ImagesTable;
+  barcodes: BarcodesTable;
+  invoices: InvoicesTable;
+  invoice_matches: InvoiceMatchesTable;
+  recipe_lines: RecipeLinesTable;
+  menu_items: MenuItemsTable;
+  menu_item_prices: MenuItemPricesTable;
+  menu_item_components: MenuItemComponentsTable;
+  stock_locations: StockLocationsTable;
+  stock_items: StockItemsTable;
+  stock_levels: StockLevelsTable;
+}
+
+/**
+ * Tables shared by all companies; everything else must carry company_id.
+ * Sign-in tables are Better Auth's (packages/auth): they are needed before a
+ * company is chosen. device_tokens carries company_id but is looked up by
+ * token, so it has no row-level policy.
+ */
+export const SHARED_TABLES = [
+  "companies",
+  "device_tokens",
+  "users",
+  "sessions",
+  "accounts",
+  "verifications",
+  "memberships",
+  "invitations",
+  "two_factors",
+  "rate_limits",
+] as const;
+
+/** Names of tables that belong to one company. */
+export type CompanyTable = Exclude<
+  { [K in keyof Database]: Database[K] extends { company_id: string } ? K : never }[keyof Database],
+  (typeof SHARED_TABLES)[number]
+>;

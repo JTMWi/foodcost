@@ -1,0 +1,24 @@
+{
+  "name": "@foodcost/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@foodcost/auth": "workspace:*",
+    "@foodcost/backup": "workspace:*",
+    "@foodcost/db": "workspace:*",
+    "@foodcost/importer": "workspace:*",
+    "@foodcost/kitchen": "workspace:*",
+    "@foodcost/stock": "workspace:*",
+    "@hono/node-server": "2.1.11",
+    "hono": "5.0.0"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}

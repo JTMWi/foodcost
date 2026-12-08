@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { grossFromNet, menuFigures, netFromGross, packCost, recipeTotals, wouldLoop, type PriceBook, type Recipe } from "../src/index.ts";
+
+describe("costing rules (hand-checked)", () => {
+  it("costs 500 g from a 25 kg sack at €30 as 60 cents", () => {
+    expect(packCost(500, "g", { priceCents: 3000, packQty: 25, packUnit: "kg" }).cents).toBeCloseTo(60, 9);
+  });
+
+  it("explains why a line cannot be costed", () => {
+    expect(packCost(100, "g", { priceCents: 300, packQty: 12, packUnit: "each" }).problem).toBe("units_differ");
+    expect(packCost(1, "pinch", { priceCents: 300, packQty: 1, packUnit: "kg" }).problem).toBe("unknown_unit");
+    expect(packCost(1, "g", { priceCents: 0, packQty: 1, packUnit: "kg" }).problem).toBe("no_price");
+  });
+
+  it("does not hang on loops that are already in the data", () => {
+    const recipes: Record<string, Recipe> = {
+      a: { id: "a", servings: 1, lines: [] },
+      b: { id: "b", servings: 1, lines: [{ kind: "recipe", recipeId: "c", servings: 1 }] },
+      c: { id: "c", servings: 1, lines: [{ kind: "recipe", recipeId: "b", servings: 1 }] },
+    };
+    const book: PriceBook = { pack: () => null, recipe: (id) => recipes[id] ?? null };
+    expect(wouldLoop(book, "a", "b")).toBe(false);
+    expect(recipeTotals(book, recipes.b!).incompleteLines).toBe(1);
+  });
+
+  it("round-trips a gross menu price through net and back", () => {
+    for (const vat of [6, 12, 21]) for (const gross of [100, 1450, 1999, 2350]) {
+      expect(grossFromNet(netFromGross(gross, vat), vat)).toBe(gross);
+    }
+  });
+
+  it("says when a net price is below the target", () => {
+    const f = menuFigures({ costCents: 231, netPriceCents: 1295, targetPercent: 28, vatPercent: 12 });
+    expect(f.foodCostPercent).toBeCloseTo(17.84, 2);
+    expect(f.meetsTarget).toBe(true);
+    expect(menuFigures({ costCents: 500, netPriceCents: 1000, targetPercent: 28, vatPercent: 12 }).meetsTarget).toBe(false);
+    expect(menuFigures({ costCents: 500, netPriceCents: 1000, targetPercent: 0, vatPercent: 12 }).suggestedNetCents).toBeNull();
+  });
+});

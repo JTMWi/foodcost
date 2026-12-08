@@ -1,0 +1,158 @@
+import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { HTTPException } from "hono/http-exception";
+import { secureHeaders } from "hono/secure-headers";
+import { verifyDeviceToken, type Auth, type DeviceIdentity } from "@foodcost/auth";
+import type { Db, Sealer } from "@foodcost/db";
+import { INVOICE_MAX_BYTES } from "@foodcost/importer";
+import { IMAGE_MAX_BYTES } from "@foodcost/kitchen";
+import { kitchenRoutes } from "./kitchen-routes.ts";
+import type { BackupSettings } from "./backup-routes.ts";
+import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
+import { staticFiles } from "./static.ts";
+
+export interface AppDeps {
+  db: Db;
+  auth: Auth;
+  /** Public address, e.g. https://foodcost.example.com. Used for CSRF and HSTS. */
+  baseURL: string;
+  log?: (message: string, detail?: unknown) => void;
+  /** Folder with the built phone app (apps/web/dist). Left out, only the API is served. */
+  webRoot?: string;
+  /** Seals secrets kept in the database (FOODCOST_SEAL_KEY); without it, an import token can't be saved. */
+  sealer?: Sealer | null;
+  /** Where backups are kept and when the nightly one runs; left out, backups are off. */
+  backups?: BackupSettings | null;
+}
+
+type Env = { Variables: { device: DeviceIdentity } };
+
+/**
+ * The HTTP app without a listening socket, so tests can call it directly.
+ * Every response gets strict security headers; the page may only load its
+ * own scripts, styles, fonts and images (no inline code), which is why the
+ * theme tokens are a generated CSS file.
+ */
+export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer = null, backups = null }: AppDeps) {
+  const https = baseURL.startsWith("https://");
+  const origin = new URL(baseURL).origin;
+  const app = new Hono<Env>();
+
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'"],
+        imgSrc: ["'self'", "data:", "blob:"],
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        manifestSrc: ["'self'"],
+        workerSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+        ...(https ? { upgradeInsecureRequests: [] } : {}),
+      },
+      strictTransportSecurity: https ? "max-age=31536000; includeSubDomains" : false,
+      referrerPolicy: "no-referrer",
+      crossOriginEmbedderPolicy: false,
+      crossOriginOpenerPolicy: "same-origin",
+      crossOriginResourcePolicy: "same-origin",
+      xFrameOptions: "DENY",
+      // Camera stays available to the app itself, for barcode and invoice scanning.
+      permissionsPolicy: { camera: ["self"], microphone: [], geolocation: [], payment: [], usb: [] },
+    }),
+  );
+
+  app.use("/api/*", async (c, next) => {
+    await next();
+    // Pictures set their own (private, immutable: an image id never changes content).
+    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
+  });
+  const tooLarge = (c: Context) => c.json({ error: "That upload is too large." }, 413);
+  const jsonLimit = bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge });
+  const imageLimit = bodyLimit({ maxSize: IMAGE_MAX_BYTES, onError: tooLarge });
+  const invoiceLimit = bodyLimit({ maxSize: INVOICE_MAX_BYTES, onError: (c) => c.json({ error: "That file is too large (12 MB at most)." }, 413) });
+  const backupLimit = bodyLimit({ maxSize: BACKUP_UPLOAD_MAX, onError: (c) => c.json({ error: "That file is too large (256 MB at most)." }, 413) });
+  app.use("/api/*", (c, next) => {
+    const { method, path } = c.req;
+    const raw = method === "POST" && path === "/api/kitchen/images" ? imageLimit
+      : method === "POST" && path === "/api/kitchen/invoices/preview" ? invoiceLimit
+      : method === "PUT" && path === "/api/kitchen/backups/upload" ? backupLimit : jsonLimit;
+    return raw(c, next);
+  });
+  // Browsers send Origin (and Sec-Fetch-Site) on writes: refuse any write
+  // that comes from another site, whatever its content type. Devices and
+  // scripts that send neither are judged by their token instead.
+  app.use("/api/*", async (c, next) => {
+    if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+      const from = c.req.header("origin");
+      const site = c.req.header("sec-fetch-site");
+      if ((from && from !== origin) || site === "cross-site" || site === "same-site") {
+        return c.json({ error: "This request came from another website and was refused." }, 403);
+      }
+    }
+    await next();
+  });
+
+  app.get("/api/health", (c) => c.json({ ok: true }));
+
+  app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+
+  // Tells the first screen whether to offer "set up Foodcost" (no accounts yet) or sign-in.
+  app.get("/api/setup", async (c) => {
+    const row = await db.kysely.selectFrom("users" as never).select(db.kysely.fn.countAll().as("n")).executeTakeFirst() as { n: number | string } | undefined;
+    return c.json({ needsFirstUser: Number(row?.n ?? 0) === 0 });
+  });
+
+  app.get("/api/me", async (c) => {
+    const headers = c.req.raw.headers;
+    const session = await auth.api.getSession({ headers });
+    if (!session) return c.json({ error: "Sign in first." }, 401);
+    const { user } = session;
+    const companies = await auth.api.listOrganizations({ headers });
+    const member = session.session.activeOrganizationId ? await auth.api.getActiveMember({ headers }).catch(() => null) : null;
+    const active = member ? companies.find((co) => co.id === member.organizationId) : undefined;
+    return c.json({
+      user: { id: user.id, name: user.name, email: user.email, twoFactorEnabled: Boolean(user.twoFactorEnabled) },
+      companies: companies.map((co) => ({ id: co.id, name: co.name })),
+      activeCompany: active && member ? { id: active.id, name: active.name, role: member.role, currency: (active as { currency?: string }).currency ?? "EUR" } : null,
+    });
+  });
+
+  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer, backups }));
+
+  // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
+  app.use("/api/device/*", async (c, next) => {
+    const header = c.req.header("authorization") ?? "";
+    const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+    const device = token ? await verifyDeviceToken(db, token) : null;
+    if (!device) return c.json({ error: "This device is not paired, or was removed." }, 401);
+    c.set("device", device);
+    await next();
+  });
+  app.get("/api/device/whoami", (c) => {
+    const d = c.get("device");
+    return c.json({ deviceId: d.deviceId, siteId: d.siteId, kind: d.kind, name: d.name });
+  });
+
+  if (webRoot) {
+    const serve = staticFiles(webRoot);
+    app.on(["GET", "HEAD"], "*", async (c, next) => {
+      if (c.req.path.startsWith("/api/")) return next();
+      return (await serve(c)) ?? next();
+    });
+  }
+
+  app.notFound((c) => c.json({ error: "Not found." }, 404));
+  app.onError((err, c) => {
+    if (err instanceof HTTPException) return c.json({ error: err.message || "Request refused." }, err.status);
+    // Details go to the log, never to the browser.
+    log("request failed", { path: c.req.path, error: err instanceof Error ? err.stack : String(err) });
+    return c.json({ error: "Something went wrong on our side. Try again; if it keeps happening, tell your admin." }, 500);
+  });
+
+  return app;
+}

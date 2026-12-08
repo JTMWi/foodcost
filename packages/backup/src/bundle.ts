@@ -1,0 +1,115 @@
+import { migrations, type CompanyScope } from "@foodcost/db";
+import { readZip, writeZip } from "@foodcost/importer";
+import { InputError } from "@foodcost/kitchen";
+import { decryptBackup, encryptBackup, isEncrypted } from "./crypt.ts";
+import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, type BackupTable } from "./tables.ts";
+
+/**
+ * A backup in memory: every backed-up row of one company, pictures apart.
+ * On disk it is a zip with backup.json and one entry per picture
+ * (images/<id>), encrypted when the company set a passphrase.
+ */
+export type Row = Record<string, unknown>;
+export interface BackupMeta {
+  format: "foodcost-backup";
+  version: 2;
+  /** Number of database migrations when it was made; a backup from a newer app is refused. */
+  schema: number;
+  createdAt: number;
+  company: { id: string; name: string; currency: string; pricesIncludeTax: boolean };
+}
+export interface Bundle {
+  meta: BackupMeta;
+  tables: Record<BackupTable, Row[]>;
+  /** Picture bytes by image id; the images rows carry everything else. */
+  pictures: Map<string, Buffer>;
+}
+
+export const FORMAT = "foodcost-backup";
+/** Largest backup file that can be uploaded for a restore. */
+export const BACKUP_UPLOAD_MAX = 256 * 1024 * 1024;
+export const SCHEMA = Object.keys(migrations("sqlite")).length;
+const MAX_JSON = 512 * 1024 * 1024;
+
+type Loose = { selectFrom(t: string): { select(cols: string[]): { execute(): Promise<Row[]> } } };
+
+export async function gatherBackup(scope: CompanyScope, company: BackupMeta["company"], now = Date.now()): Promise<Bundle> {
+  const q = scope as unknown as Loose;
+  const tables = {} as Record<BackupTable, Row[]>;
+  const pictures = new Map<string, Buffer>();
+  for (const t of BACKUP_TABLES) {
+    let rows = await q.selectFrom(t).select([...COLUMNS[t]]).execute();
+    if (t === "company_settings") rows = rows.filter((r) => BACKED_UP_SETTINGS.includes(String(r.key)));
+    if (t === "images") rows = rows.map(({ data, ...r }) => { pictures.set(String(r.id), Buffer.from(data as Uint8Array)); return r; });
+    tables[t] = rows;
+  }
+  return { meta: { format: FORMAT, version: 2, schema: SCHEMA, createdAt: now, company }, tables, pictures };
+}
+
+export function countRows(b: Bundle) {
+  const t = b.tables;
+  return {
+    ingredients: t.ingredients.length, recipes: t.recipes.length, menuItems: t.menu_items.length, vendors: t.vendors.length,
+    pictures: b.pictures.size, staff: t.staff.length, events: t.events.length,
+  };
+}
+
+export async function encodeBackup(b: Bundle, passphrase: string): Promise<Buffer> {
+  const entries: { name: string; data: Buffer }[] = [{ name: "backup.json", data: Buffer.from(JSON.stringify({ ...b.meta, tables: b.tables })) }];
+  for (const [id, data] of b.pictures) entries.push({ name: `images/${id}`, data });
+  const zip = writeZip(entries, new Date(b.meta.createdAt));
+  return passphrase ? encryptBackup(zip, passphrase) : zip;
+}
+
+/** Refuses with a message the person can act on; `needsPassphrase` says to ask for one. */
+export class BackupOpenError extends InputError {
+  readonly needsPassphrase: boolean;
+  constructor(message: string, needsPassphrase = false) {
+    super(message, needsPassphrase ? "passphrase" : "file");
+    this.needsPassphrase = needsPassphrase;
+  }
+}
+
+/** Opens a backup file: tries each passphrase given (the typed one first) when it is encrypted. */
+export async function decodeBackup(input: Uint8Array, passphrases: string[]): Promise<Bundle> {
+  let buf = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
+  if (isEncrypted(buf)) {
+    const tries = passphrases.filter(Boolean);
+    if (!tries.length) throw new BackupOpenError("This backup is encrypted. Enter its passphrase.", true);
+    let opened: Buffer | null = null;
+    for (const p of tries) { try { opened = await decryptBackup(buf, p); break; } catch { /* next */ } }
+    if (!opened) throw new BackupOpenError("That passphrase doesn't open this backup.", true);
+    buf = opened;
+  }
+  if (buf[0] === 0x1f && buf[1] === 0x8b) throw new BackupOpenError(OLD_APP);
+  let entries;
+  try { entries = readZip(buf, { maxEntry: MAX_JSON }); } catch { throw new BackupOpenError("That isn't a foodcost backup file (it can't be unpacked)."); }
+  const json = entries.find((e) => e.name === "backup.json");
+  let raw: Row;
+  try { raw = JSON.parse(json!.data.toString("utf8")) as Row; } catch { throw new BackupOpenError("That isn't a foodcost backup file."); }
+  if (raw.format !== FORMAT) throw new BackupOpenError("That isn't a foodcost backup file.");
+  if (raw.version === 1) throw new BackupOpenError(OLD_APP);
+  if (raw.version !== 2 || typeof raw.schema !== "number" || raw.schema > SCHEMA) throw new BackupOpenError("That backup comes from a newer version of foodcost. Update this server first, then restore it.");
+  const tables = (raw.tables ?? {}) as Record<string, unknown>;
+  const out = {} as Record<BackupTable, Row[]>;
+  for (const t of BACKUP_TABLES) {
+    const rows = tables[t] ?? [];
+    if (!Array.isArray(rows) || rows.some((r) => !r || typeof r !== "object" || Array.isArray(r))) throw new BackupOpenError("That backup file is damaged.");
+    // Only the columns this version knows; a column added since the backup takes its default.
+    out[t] = (rows as Row[]).map((r) => Object.fromEntries(COLUMNS[t].filter((k) => k in r && k !== "data").map((k) => [k, r[k]])));
+  }
+  const pictures = new Map<string, Buffer>();
+  for (const e of entries) if (e.name.startsWith("images/")) pictures.set(e.name.slice(7), e.data);
+  out.images = out.images.filter((r) => pictures.has(String(r.id)));
+  const company = (raw.company ?? {}) as Row;
+  return {
+    meta: {
+      format: FORMAT, version: 2, schema: raw.schema, createdAt: Number(raw.createdAt) || 0,
+      company: { id: String(company.id ?? ""), name: String(company.name ?? ""), currency: String(company.currency ?? ""), pricesIncludeTax: !!company.pricesIncludeTax },
+    },
+    tables: out,
+    pictures,
+  };
+}
+
+const OLD_APP = "This backup was made by the old foodcost app. Its data comes over when the app switches to the new version; it can't be restored here.";
