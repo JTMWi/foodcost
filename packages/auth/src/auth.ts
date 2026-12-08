@@ -30,6 +30,12 @@ export interface AuthConfig {
   now?: () => number;
 }
 
+/** Header the server sets to the client's real address, for sign-in throttling. */
+export const CLIENT_IP_HEADER = "x-foodcost-client-ip";
+
+/** Header a sign-up carries the invitation id in (every account after the first needs one). */
+export const INVITATION_HEADER = "x-invitation-id";
+
 const MINUTE = 60;
 const DAY = 24 * 60 * MINUTE;
 
@@ -83,23 +89,28 @@ export function authOptions(cfg: AuthConfig) {
     },
 
     advanced: {
+      // The server puts the connection's address here (apps/server client-ip.ts) and removes any copy the
+      // client sent; X-Forwarded-For, Better Auth's default, can be made up by anyone.
+      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
       cookiePrefix: "foodcost",
       useSecureCookies: cfg.baseURL.startsWith("https://"),
     },
 
     hooks: {
       // Only the very first person may sign up freely (they set the place up).
-      // After that, only people with an open invitation can create an account.
+      // After that, an account needs an open invitation, shown by its id (from the invitation link) in the
+      // X-Invitation-Id header: knowing someone's address alone doesn't let a stranger take their place.
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== "/sign-up/email") return;
         const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? "").trim().toLowerCase();
         const { rows: users } = await sql<{ n: number }>`select count(*) as n from users`.execute(db.kysely);
         if (Number(users[0]?.n ?? 0) === 0) return;
+        const invitationId = ctx.headers?.get(INVITATION_HEADER)?.trim() ?? "";
         const { rows } = await sql<{ n: number }>`
           select count(*) as n from invitations
-          where lower(email) = ${email} and status = 'pending' and "expiresAt" > ${new Date(now()).toISOString()}`.execute(db.kysely);
+          where id = ${invitationId} and lower(email) = ${email} and status = 'pending' and "expiresAt" > ${new Date(now()).toISOString()}`.execute(db.kysely);
         if (Number(rows[0]?.n ?? 0) === 0) {
-          throw new APIError("FORBIDDEN", { message: "Ask an admin to invite you first." });
+          throw new APIError("FORBIDDEN", { message: "Ask an admin to invite you first, then open the link in the invitation." });
         }
       }),
     },

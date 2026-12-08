@@ -83,7 +83,7 @@ export async function decodeBackup(input: Uint8Array, passphrases: string[]): Pr
   }
   if (buf[0] === 0x1f && buf[1] === 0x8b) throw new BackupOpenError(OLD_APP);
   let entries;
-  try { entries = readZip(buf, { maxEntry: MAX_JSON }); } catch { throw new BackupOpenError("That isn't a foodcost backup file (it can't be unpacked)."); }
+  try { entries = readZip(buf, { maxEntry: MAX_JSON, maxTotal: MAX_JSON + BACKUP_UPLOAD_MAX }); } catch { throw new BackupOpenError("That isn't a foodcost backup file (it can't be unpacked)."); }
   const json = entries.find((e) => e.name === "backup.json");
   let raw: Row;
   try { raw = JSON.parse(json!.data.toString("utf8")) as Row; } catch { throw new BackupOpenError("That isn't a foodcost backup file."); }

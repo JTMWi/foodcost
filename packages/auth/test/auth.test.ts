@@ -95,7 +95,8 @@ for (const target of TARGETS) {
 
     it("refuses short passwords", async () => {
       await auth.api.createInvitation({ headers: ownerHeaders, body: { email: "short@example.com", role: "viewer", organizationId: companyId } });
-      await expect(auth.api.signUpEmail({ body: { email: "short@example.com", password: "short", name: "X" } })).rejects.toThrow(/password/i);
+      const id = sent.at(-1)!.url.split("/").at(-1)!;
+      await expect(auth.api.signUpEmail({ headers: new Headers({ "x-invitation-id": id }), body: { email: "short@example.com", password: "short", name: "X" } })).rejects.toThrow(/password/i);
     });
 
     it("lets an invited person sign up and join with the invited role", async () => {
@@ -103,7 +104,10 @@ for (const target of TARGETS) {
       expect(sent.at(-1)).toMatchObject({ email: "chef@example.com", companyName: "Brasserie", role: "cook" });
       const invitationId = sent.at(-1)!.url.split("/").at(-1)!;
 
-      const chef = await auth.api.signUpEmail({ body: { email: "chef@example.com", password: PASSWORD, name: "Chef" }, returnHeaders: true });
+      // Knowing the address isn't enough: the sign-up must show the invitation's id.
+      await expect(auth.api.signUpEmail({ body: { email: "chef@example.com", password: PASSWORD, name: "Chef" } })).rejects.toThrow(/invite/i);
+      await expect(auth.api.signUpEmail({ headers: new Headers({ "x-invitation-id": crypto.randomUUID() }), body: { email: "chef@example.com", password: PASSWORD, name: "Chef" } })).rejects.toThrow(/invite/i);
+      const chef = await auth.api.signUpEmail({ headers: new Headers({ "x-invitation-id": invitationId }), body: { email: "chef@example.com", password: PASSWORD, name: "Chef" }, returnHeaders: true });
       await auth.api.acceptInvitation({ headers: cookieFrom(chef.headers), body: { invitationId } });
       const members = await auth.api.listMembers({ headers: ownerHeaders, query: { organizationId: companyId } });
       expect(members.members.map((m) => m.role).sort()).toEqual(["cook", "owner"]);

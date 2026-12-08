@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
-import { connect, migrateToLatest, type Db } from "@foodcost/db";
+import { connect, createRow, migrateToLatest, withCompany, type Db } from "@foodcost/db";
+import { vi } from "vitest";
 import { createApp } from "../src/app.ts";
 
 const BASE = "http://localhost:3000";
@@ -13,6 +14,8 @@ let auth: Auth;
 let app: ReturnType<typeof createApp>;
 let owner: string;
 let cook: string;
+let manager: string;
+let companyId: string;
 const backupDir = mkdtempSync(join(tmpdir(), "fc-routes-backup-"));
 
 const cookies = (h: Headers) => h.getSetCookie().map((c) => c.split(";")[0]).join("; ");
@@ -36,10 +39,17 @@ beforeAll(async () => {
   owner = cookies(o.headers);
   const company = await auth.api.createOrganization({ headers: new Headers({ cookie: owner }), body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" } });
   await auth.api.createInvitation({ headers: new Headers({ cookie: owner }), body: { email: "cook@example.com", role: "cook", organizationId: company!.id } });
-  const k = await auth.api.signUpEmail({ body: { email: "cook@example.com", password: PASSWORD, name: "Cook" }, returnHeaders: true });
+  const k = await auth.api.signUpEmail({ headers: new Headers({ "x-invitation-id": sent[0]!.split("/").at(-1)! }), body: { email: "cook@example.com", password: PASSWORD, name: "Cook" }, returnHeaders: true });
   cook = cookies(k.headers);
   await auth.api.acceptInvitation({ headers: new Headers({ cookie: cook }), body: { invitationId: sent[0]!.split("/").at(-1)! } });
   await auth.api.setActiveOrganization({ headers: new Headers({ cookie: cook }), body: { organizationId: company!.id } });
+  await auth.api.createInvitation({ headers: new Headers({ cookie: owner }), body: { email: "manager@example.com", role: "manager", organizationId: company!.id } });
+  const managerInvite = sent[1]!.split("/").at(-1)!;
+  const m = await auth.api.signUpEmail({ headers: new Headers({ "x-invitation-id": managerInvite }), body: { email: "manager@example.com", password: PASSWORD, name: "Manager" }, returnHeaders: true });
+  manager = cookies(m.headers);
+  await auth.api.acceptInvitation({ headers: new Headers({ cookie: manager }), body: { invitationId: managerInvite } });
+  await auth.api.setActiveOrganization({ headers: new Headers({ cookie: manager }), body: { organizationId: company!.id } });
+  companyId = company!.id;
 }, 30_000);
 afterAll(async () => { rmSync(backupDir, { recursive: true, force: true }); await db.close(); });
 
@@ -289,5 +299,107 @@ describe("kitchen API", () => {
     expect((await test.json()).error).toMatch(/private network/);
     expect((await call(`/backups/locations/${l.id}`, owner, "DELETE")).status).toBe(200);
     expect((await call(`/backups/files/${file.name}`, owner, "DELETE")).status).toBe(200);
+  });
+});
+
+describe("audit scenarios", () => {
+  const raw = (path: string, cookie: string, data: string) =>
+    app.request(`${BASE}/api/kitchen${path}`, { method: "POST", headers: { cookie, origin: BASE, "content-type": "application/octet-stream" }, body: data });
+  const ingredient = async (name: string) => (await (await call("/ingredients", owner)).json()).find((i: { name: string }) => i.name === name);
+  let salt: string;
+
+  it("adds a new ingredient from an invoice, then recognises the supplier's wording on the next one", async () => {
+    const csv = "Description;Qty;Unit price;Total\nGrey sea salt fine 1 kg;1;2,10;2,10\n";
+    const first = await (await raw("/invoices/preview?reader=builtin&filename=salt.csv&vendorName=Metro", owner, csv)).json();
+    expect(first.lines[0].match).toMatchObject({ via: "none", ingredientId: null });
+    const lines = [{ name: "Sea salt", create: true, priceCents: 210, packQty: 1, packUnit: "kg", description: "Grey sea salt fine 1 kg" }];
+    expect((await call("/invoices/apply", owner, "POST", { id: first.id, vendorName: "Metro", lines })).status).toBe(200);
+    salt = (await ingredient("Sea salt")).id;
+    const second = await (await raw("/invoices/preview?reader=builtin&filename=salt2.csv&vendorName=Metro", owner, csv)).json();
+    expect(second.lines[0].match).toMatchObject({ via: "memory", ingredientId: salt, ingredient: "Sea salt" });
+  });
+
+  it("shows a price change in the history, the changes list and the alerts", async () => {
+    expect((await call(`/ingredients/${salt}`, manager, "PATCH", { pack: { priceCents: 300, qty: 1, unit: "kg" } })).status).toBe(200);
+    const hist = await (await call(`/ingredients/${salt}/price-history`, owner)).json();
+    expect(hist.points.map((p: { priceCents: number; source: string }) => [p.priceCents, p.source])).toEqual([[210, "import"], [300, "app"]]);
+    const changes = await (await call("/price-changes?days=30", owner)).json();
+    expect(changes.find((x: { name: string }) => x.name === "Sea salt")).toMatchObject({ percent: 42.8571, from: { priceCents: 210 }, to: { priceCents: 300 } });
+    const alerts = await (await call("/price-alerts", owner)).json();
+    expect(alerts.thresholdPercent).toBe(15);
+    expect(alerts.ingredients.map((x: { name: string }) => x.name)).toContain("Sea salt");
+    expect((await call(`/ingredients/${salt}/price-history`, cook)).status).toBe(403);
+  });
+
+  it("restores item by item: merge keeps what you choose, replace also removes what the backup lacks", async () => {
+    const file = await (await call("/backups", owner, "POST")).json();
+    const flour = await ingredient("Flour");
+    const flourBefore = flour.pack.priceCents;
+    await call(`/ingredients/${flour.id}`, owner, "PATCH", { pack: { priceCents: 4000, qty: 25, unit: "kg" } });
+    await call(`/ingredients/${salt}`, owner, "PATCH", { pack: { priceCents: 350, qty: 1, unit: "kg" } });
+    expect((await call("/ingredients", owner, "POST", { name: "Paprika" })).status).toBe(201);
+
+    const cmp = await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json();
+    expect(cmp.conflicts.map((x: { name: string }) => x.name).sort()).toEqual(["Flour", "Sea salt"]);
+    expect(cmp.onlyHere).toEqual({ ingredient: 1 });
+    const flourUnit = cmp.conflicts.find((x: { name: string }) => x.name === "Flour").id;
+    const merged = await (await call("/backups/restore", owner, "POST", { id: cmp.id, mode: "merge", defaultChoice: "backup", choices: { [flourUnit]: "current" } })).json();
+    expect(merged).toMatchObject({ mode: "merge", replaced: { ingredient: 1 }, removed: {} });
+    expect((await ingredient("Flour")).pack.priceCents).toBe(4000);
+    expect((await ingredient("Sea salt")).pack.priceCents).toBe(300);
+    expect(await ingredient("Paprika")).toBeTruthy();
+
+    const again = await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json();
+    const replaced = await (await call("/backups/restore", owner, "POST", { id: again.id, mode: "replace", defaultChoice: "backup" })).json();
+    expect(replaced).toMatchObject({ mode: "replace", replaced: { ingredient: 1 }, removed: { ingredient: 1 } });
+    expect((await ingredient("Flour")).pack.priceCents).toBe(flourBefore);
+    expect(await ingredient("Paprika")).toBeUndefined();
+  });
+
+  it("refuses a comparison from another company or one older than 30 minutes with 410", async () => {
+    const file = (await (await call("/backups", owner)).json()).files[0];
+    const cmp = await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json();
+    const other = await auth.api.createOrganization({ headers: new Headers({ cookie: owner }), body: { name: "Cafe", slug: "cafe", country: "BE", currency: "EUR" } });
+    await auth.api.setActiveOrganization({ headers: new Headers({ cookie: owner }), body: { organizationId: other!.id } });
+    const wrong = await call("/backups/restore", owner, "POST", { id: cmp.id, defaultChoice: "backup" });
+    expect(wrong.status).toBe(410);
+    await auth.api.setActiveOrganization({ headers: new Headers({ cookie: owner }), body: { organizationId: companyId } });
+
+    const fresh = await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json();
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 31 * 60_000);
+    try {
+      expect((await call("/backups/restore", owner, "POST", { id: fresh.id, defaultChoice: "backup" })).status).toBe(410);
+    } finally { clock.mockRestore(); }
+  });
+
+  it("lets only roles with HR rights undo a save that changed staff", async () => {
+    const batchId = crypto.randomUUID();
+    await withCompany(db, companyId, (s) => createRow(s, { userId: null, source: "app", batchId }, "staff", {
+      id: crypto.randomUUID(), user_id: null, display_name: "Ana", legal_name: null, email: null, phone: null, birth_date: null, nationality: null,
+      national_number_sealed: null, iban_sealed: null, address_sealed: null, archived_at: null, created_at: 1,
+    }, "Staff Ana"));
+    const refused = await call(`/history/${batchId}/undo`, manager, "POST");
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).error).toMatch(/staff/);
+    expect((await call(`/history/${batchId}/undo`, owner, "POST")).status).toBe(200);
+  });
+
+  it("serves a stored file as a picture only when it is one", async () => {
+    const id = crypto.randomUUID();
+    await withCompany(db, companyId, (s) => s.insertInto("images", { id, mime: "text/html", size: 20, data: new TextEncoder().encode("<script>x()</script>"), created_by: null, created_at: Date.now() }).execute());
+    const got = await call(`/images/${id}`, owner);
+    expect(got.headers.get("content-type")).toBe("application/octet-stream");
+    expect(got.headers.get("content-disposition")).toBe("attachment");
+  });
+
+  it("opens one backup at a time on the server", async () => {
+    // An encrypted file takes a moment to try (scrypt), long enough for a second upload to arrive meanwhile.
+    const { encryptBackup } = await import("@foodcost/backup");
+    const locked = new Uint8Array(await encryptBackup(Buffer.from("not really a backup"), "the right passphrase"));
+    const put = () => app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE, "x-passphrase": "wrong" }, body: locked });
+    const codes = (await Promise.all([put(), put()])).map((r) => r.status).sort();
+    expect(codes).toEqual([422, 429]);
+    expect((await put()).status).toBe(422);
   });
 });

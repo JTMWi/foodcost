@@ -4,6 +4,7 @@ import { request as httpRequest, type IncomingHttpHeaders } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { isPrivateIp } from "@foodcost/importer";
+import { BACKUP_UPLOAD_MAX } from "./bundle.ts";
 
 /**
  * Other places to keep backups: S3-compatible storage (AWS S3, MinIO,
@@ -62,7 +63,7 @@ export function sigV4(o: {
 interface Answer { status: number; headers: IncomingHttpHeaders; body: Buffer }
 const PRIVATE = "That address is on a private network. Tick “This server is on my own network” to allow it.";
 
-function send(t: RemoteTarget, method: string, url: string, headers: Record<string, string>, body?: Buffer, maxBytes = 700 * 1024 * 1024): Promise<Answer> {
+function send(t: RemoteTarget, method: string, url: string, headers: Record<string, string>, body?: Buffer, maxBytes = BACKUP_UPLOAD_MAX): Promise<Answer> {
   return new Promise((resolve, reject) => {
     let u: URL;
     try { u = new URL(url); } catch { return reject(new RemoteError("That address isn't valid.")); }
@@ -81,7 +82,7 @@ function send(t: RemoteTarget, method: string, url: string, headers: Record<stri
     const req = (u.protocol === "https:" ? httpsRequest : httpRequest)(u, { method, headers: h, lookup, timeout: 60_000 }, (res) => {
       const chunks: Buffer[] = [];
       let n = 0;
-      res.on("data", (c: Buffer) => { n += c.length; if (n > maxBytes) req.destroy(new RemoteError("The answer is too large.")); else chunks.push(c); });
+      res.on("data", (c: Buffer) => { n += c.length; if (n > maxBytes) req.destroy(new RemoteError("The file there is larger than a backup can be here (256 MB).")); else chunks.push(c); });
       res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }));
       res.on("error", reject);
     });
