@@ -4,8 +4,9 @@ import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeConte
 import { importRoutes } from "./import-routes.ts";
 import { nutritionRoutes } from "./nutrition-routes.ts";
 import { barcodeRoutes } from "./barcode-routes.ts";
+import { invoiceRoutes } from "./invoice-routes.ts";
 import {
-  createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
+  ConflictError, createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
   listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
   type IngredientInput, type MenuItemInput, type MenuSettings, type RecipeInput,
   getAlertPercent, getImage, saveImage, menuCostTrend, menuReport, recipeReport, toCsv, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent,
@@ -216,6 +217,7 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   importRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
   nutritionRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
   barcodeRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext });
+  invoiceRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext, company });
 
   // Price history and cost trends: never for cooks (price read / cost read).
   const days = (c: Context<Env>, fallback: number) => (c.req.query("days") ? Number(c.req.query("days")) : fallback);
@@ -292,6 +294,7 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   });
 
   app.onError((err, c) => {
+    if (err instanceof ConflictError) return c.json({ error: err.message, field: err.field ?? null }, 409);
     if (err instanceof InputError) return c.json({ error: err.message, field: err.field ?? null }, 400);
     if (err instanceof UndoRefusedError) return c.json({ error: err.message }, 409);
     throw err;

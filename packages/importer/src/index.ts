@@ -9,3 +9,8 @@ export * from "./store.ts";
 export * from "./pictures.ts";
 export * from "./nutrition.ts";
 export * from "./barcode.ts";
+export * from "./zip.ts";
+export * from "./invoice-read.ts";
+export * from "./invoice-ai.ts";
+export * from "./invoices.ts";
+export { recognizeText, stopOcr } from "./ocr.ts";

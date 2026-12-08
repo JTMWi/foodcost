@@ -283,6 +283,43 @@ export interface RecipesTable {
 }
 
 /** A picture: bytes in the database so backups hold everything. */
+export interface InvoicesTable {
+  id: string;
+  company_id: string;
+  created_at: number;
+  created_by: string | null;
+  vendor_id: string | null;
+  vendor_name: string;
+  filename: string;
+  /** Read from the bytes. */
+  mime: string;
+  size: number;
+  /** builtin, tesseract or ai: the reader that read it. */
+  reader: string;
+  data: Uint8Array;
+  invoice_number: string;
+  /** ISO date as printed, or "". */
+  invoice_date: string;
+  /** JSON: the lines as read and matched. */
+  lines: string;
+  applied_at: number | null;
+  applied_by: string | null;
+  /** The history batch of the price changes. */
+  batch_id: string | null;
+  /** JSON: what applying it changed, and the effect on recipes and dishes. */
+  result: string | null;
+}
+
+export interface InvoiceMatchesTable {
+  id: string;
+  company_id: string;
+  /** Lower-case supplier name; "" for invoices without one. */
+  vendor_key: string;
+  description_key: string;
+  ingredient_id: string;
+  updated_at: number;
+}
+
 export interface ImagesTable {
   id: string;
   company_id: string;
@@ -416,6 +453,8 @@ export interface Database {
   recipes: RecipesTable;
   images: ImagesTable;
   barcodes: BarcodesTable;
+  invoices: InvoicesTable;
+  invoice_matches: InvoiceMatchesTable;
   recipe_lines: RecipeLinesTable;
   menu_items: MenuItemsTable;
   menu_item_prices: MenuItemPricesTable;

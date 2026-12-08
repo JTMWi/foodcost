@@ -25,6 +25,12 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   lookups (USDA FoodData Central, Open Food Facts; values checked against `legacy/nutrition.js`, USDA key sealed and
   sent as a header), barcode services (`barcode.ts`, checked against `legacy/barcode.js`) and import pictures.
   Barcodes on ingredients (`barcodes` table, in-store EAN-13 codes starting with 2) live in `packages/kitchen`.
+  Invoice import: `invoice-read.ts` (dependency-free PDF/XLSX/CSV readers, checked against `legacy/invoice-read.js`
+  in `test/invoice-parity.test.ts`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
+  `FOODCOST_OCR=tesseract`), `invoice-ai.ts` (company's own Anthropic or OpenAI key, sealed; Anthropic through the
+  official SDK), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
+  through history with source "import" in one batch). The effect on recipes and dishes is `priceChangeImpact` in
+  `packages/kitchen/src/impact.ts`. Files are read between two company transactions, never inside one.
 - `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).

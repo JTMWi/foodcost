@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { verifyDeviceToken, type Auth, type DeviceIdentity } from "@foodcost/auth";
 import type { Db, Sealer } from "@foodcost/db";
+import { INVOICE_MAX_BYTES } from "@foodcost/importer";
 import { IMAGE_MAX_BYTES } from "@foodcost/kitchen";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 import { staticFiles } from "./static.ts";
@@ -69,7 +70,11 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer =
   const tooLarge = (c: Context) => c.json({ error: "That upload is too large." }, 413);
   const jsonLimit = bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge });
   const imageLimit = bodyLimit({ maxSize: IMAGE_MAX_BYTES, onError: tooLarge });
-  app.use("/api/*", (c, next) => (c.req.method === "POST" && c.req.path === "/api/kitchen/images" ? imageLimit : jsonLimit)(c, next));
+  const invoiceLimit = bodyLimit({ maxSize: INVOICE_MAX_BYTES, onError: (c) => c.json({ error: "That file is too large (12 MB at most)." }, 413) });
+  app.use("/api/*", (c, next) => {
+    const raw = c.req.method === "POST" && c.req.path === "/api/kitchen/images" ? imageLimit : c.req.method === "POST" && c.req.path === "/api/kitchen/invoices/preview" ? invoiceLimit : jsonLimit;
+    return raw(c, next);
+  });
   // Browsers send Origin (and Sec-Fetch-Site) on writes: refuse any write
   // that comes from another site, whatever its content type. Devices and
   // scripts that send neither are judged by their token instead.

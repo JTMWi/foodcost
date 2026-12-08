@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createAuth, migrateAuth, type AuthConfig } from "@foodcost/auth";
 import { configFromEnv, connect, isolationWarning, migrateToLatest, sealerFromKey, withCompany } from "@foodcost/db";
+import { sweepInvoices } from "@foodcost/importer";
 import { sweepImages } from "@foodcost/kitchen";
 import { createApp } from "./app.ts";
 
@@ -44,11 +45,14 @@ if (!hasWeb) log("warning", `No phone app found in ${webRoot}; serving the API o
 const sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
 if (!sealer) log("warning", "FOODCOST_SEAL_KEY is not set: staff data and the Mealie token can't be saved.");
 const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, sealer, ...(hasWeb ? { webRoot } : {}) });
-// Pictures no recipe uses (a removed photo, an abandoned upload) go after a day; checked every hour.
+// Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
 async function sweepAllImages() {
   for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
     const removed = await withCompany(db, id, (s) => sweepImages(s));
     if (removed) log("pictures", { company: id, removed });
+    // Invoice files that were read but never applied, also after a day.
+    const invoices = await withCompany(db, id, (s) => sweepInvoices(s));
+    if (invoices) log("invoices", { company: id, removed: invoices });
   }
 }
 setInterval(() => void sweepAllImages().catch((e: Error) => log("warning", `Picture clean-up failed: ${e.message}`)), 3600_000).unref();

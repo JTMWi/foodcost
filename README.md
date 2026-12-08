@@ -27,7 +27,7 @@ and for the characterisation tests that guard the port.
 | --- | --- | --- |
 | `BASE_URL` | yes | Public address, e.g. `https://foodcost.example.com` (HSTS and secure cookies switch on for https) |
 | `BETTER_AUTH_SECRET` | yes | At least 32 random characters (`openssl rand -hex 32`) |
-| `FOODCOST_SEAL_KEY` | for staff data and saved API keys (Mealie, USDA, barcode services) | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database |
+| `FOODCOST_SEAL_KEY` | for staff data and saved API keys (Mealie, USDA, barcode services, invoice AI reader) | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database |
 | `DATABASE_URL` | no | `postgres://...` to use PostgreSQL; connect as a normal user, not a superuser |
 | `SQLITE_PATH` | no | SQLite file when `DATABASE_URL` is unset (default `data/foodcost.db`) |
 | `PORT` | no | Default 3000 |
@@ -35,6 +35,7 @@ and for the characterisation tests that guard the port.
 | `DEFAULT_TIME_ZONE` | no | Time zone of a new company's first site (default `Europe/Brussels`) |
 | `UPCITEMDB_KEY`, `GOUPC_KEY`, `BARCODELOOKUP_KEY` | no | Barcode service keys used when a company saved none |
 | `USDA_API_KEY` | no | USDA FoodData Central key for nutrition lookups when a company saved none (free at api.data.gov; without one the shared demo key allows about 30 searches an hour) |
+| `FOODCOST_OCR` | no | `tesseract` switches on reading invoice photos and scans on this server for every company (otherwise an admin switches it on per company) |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 
 ## Working on it

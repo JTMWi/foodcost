@@ -13,6 +13,7 @@ import { VendorForm, VendorList } from "./screens/Vendors.tsx";
 import { PriceChanges } from "./screens/PriceHistory.tsx";
 import { NutritionSettingsForm } from "./screens/Nutrition.tsx";
 import { BarcodeServicesForm, ScanScreen } from "./screens/Barcodes.tsx";
+import { InvoiceHistory, InvoiceImport, InvoiceReaderSettings, SupplierComparison } from "./screens/Invoices.tsx";
 import { LocationForm, StockCount, TrackForm } from "./screens/Stock.tsx";
 
 type State =
@@ -75,6 +76,12 @@ export function App() {
       screen = action ? <VendorForm key={action} id={action === "new" ? null : action} go={go} /> : <VendorList role={role} go={go} />;
     } else if (section === "prices" && id === "nutrition") {
       screen = <NutritionSettingsForm go={go} />;
+    } else if (section === "prices" && id === "invoices") {
+      screen = action === "history" ? <InvoiceHistory go={go} /> : <InvoiceImport currency={currency} go={go} />;
+    } else if (section === "prices" && id === "suppliers") {
+      screen = <SupplierComparison currency={currency} go={go} />;
+    } else if (section === "prices" && id === "invoice-readers") {
+      screen = <InvoiceReaderSettings go={go} />;
     } else if (section === "prices" && id === "changes") {
       screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {

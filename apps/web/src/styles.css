@@ -78,3 +78,13 @@ body { margin: 0; }
 .fc-ean { width: 220px; max-width: 100%; height: auto; }
 .fc-scanresult { margin: 16px 0; }
 @media print { .fc-ean { width: 50mm; } }
+/* Invoice import: one card per invoice line */
+.fc-invoice { list-style: none; padding: 0; margin: 12px 0; }
+.fc-invoice__line { padding: 12px 0; border-bottom: 1px solid var(--fc-rule, currentColor); }
+.fc-invoice__line--skip { opacity: 0.6; }
+.fc-invoice__head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.fc-invoice .fc-row { grid-template-columns: 1.2fr 1fr 0.9fr; }
+.fc-check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.fc-check input { width: 22px; height: 22px; flex: none; }
+.fc-links a { white-space: nowrap; }
+.fc-compare { margin-bottom: 8px; }

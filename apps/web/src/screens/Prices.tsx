@@ -62,6 +62,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
         {items && shown.length === 0 ? <p>{items.length === 0 ? "No ingredients yet. Add the first thing you buy." : `Nothing matches "${q}". Try fewer letters.`}</p> : null}
         <Actions>
           {editsPrices(role) ? <Button onClick={() => go("prices/new")}>Add an ingredient</Button> : null}
+          {editsPrices(role) ? <Button variant="secondary" onClick={() => go("prices/invoices")}>Import an invoice</Button> : null}
           <Button variant="secondary" onClick={() => go("prices/vendors")}>Vendors</Button>
           {seesCosts(role) ? <Button variant="secondary" onClick={() => go("prices/changes")}>Price changes</Button> : null}
         </Actions>
