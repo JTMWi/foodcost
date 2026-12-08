@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Body, BottomNav, Notice, Screen } from "@foodcost/ui";
 import { api, ApiError, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
+import { BackupLocationForm, BackupScreen } from "./screens/Backups.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
@@ -11,6 +12,9 @@ import { StockUse } from "./screens/StockUse.tsx";
 import { ImportScreen } from "./screens/Import.tsx";
 import { VendorForm, VendorList } from "./screens/Vendors.tsx";
 import { PriceChanges } from "./screens/PriceHistory.tsx";
+import { NutritionSettingsForm } from "./screens/Nutrition.tsx";
+import { BarcodeServicesForm, ScanScreen } from "./screens/Barcodes.tsx";
+import { InvoiceHistory, InvoiceImport, InvoiceReaderSettings, SupplierComparison } from "./screens/Invoices.tsx";
 import { LocationForm, StockCount, TrackForm } from "./screens/Stock.tsx";
 
 type State =
@@ -71,6 +75,14 @@ export function App() {
     let screen;
     if (section === "prices" && id === "vendors") {
       screen = action ? <VendorForm key={action} id={action === "new" ? null : action} go={go} /> : <VendorList role={role} go={go} />;
+    } else if (section === "prices" && id === "nutrition") {
+      screen = <NutritionSettingsForm go={go} />;
+    } else if (section === "prices" && id === "invoices") {
+      screen = action === "history" ? <InvoiceHistory go={go} /> : <InvoiceImport currency={currency} go={go} />;
+    } else if (section === "prices" && id === "suppliers") {
+      screen = <SupplierComparison currency={currency} go={go} />;
+    } else if (section === "prices" && id === "invoice-readers") {
+      screen = <InvoiceReaderSettings go={go} />;
     } else if (section === "prices" && id === "changes") {
       screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {
@@ -81,7 +93,9 @@ export function App() {
         : id ? <MenuDetail key={id} id={id} currency={currency} role={role} go={go} />
         : <MenuList currency={currency} role={role} go={go} />;
     } else if (section === "stock") {
-      screen = id === "locations" ? <LocationForm go={go} /> : id === "items" ? <TrackForm go={go} /> : id === "used" ? <StockUse role={role} go={go} /> : <StockCount role={role} go={go} />;
+      screen = id === "scan" ? <ScanScreen role={role} currency={currency} go={go} /> : id === "barcode-services" ? <BarcodeServicesForm go={go} /> : id === "locations" ? <LocationForm go={go} /> : id === "items" ? <TrackForm go={go} /> : id === "used" ? <StockUse role={role} go={go} /> : <StockCount role={role} go={go} />;
+    } else if (section === "account" && id === "backups") {
+      screen = action ? <BackupLocationForm key={action} id={action === "new" ? null : action} go={go} /> : <BackupScreen go={go} />;
     } else if (section === "account") {
       screen = <Account me={me} onSignedOut={() => { go("recipes"); void load(); }} onSwitched={() => { go("recipes"); void load(); }} />;
     } else if (id === "import") {

@@ -11,9 +11,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.18.0",
     "@foodcost/costing": "workspace:*",
     "@foodcost/db": "workspace:*",
-    "@foodcost/kitchen": "workspace:*"
+    "@foodcost/kitchen": "workspace:*",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/nld": "1.0.0",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "vitest": "5.1.2"

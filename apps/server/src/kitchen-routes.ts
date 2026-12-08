@@ -2,8 +2,13 @@ import { Hono, type Context } from "hono";
 import { can, type Auth } from "@foodcost/auth";
 import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import { importRoutes } from "./import-routes.ts";
+import { nutritionRoutes } from "./nutrition-routes.ts";
+import { barcodeRoutes } from "./barcode-routes.ts";
+import { invoiceRoutes } from "./invoice-routes.ts";
+import { backupRoutes, type BackupSettings } from "./backup-routes.ts";
+import { BackupOpenError, RemoteError } from "@foodcost/backup";
 import {
-  createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
+  ConflictError, createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
   listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
   type IngredientInput, type MenuItemInput, type MenuSettings, type RecipeInput,
   getAlertPercent, getImage, saveImage, menuCostTrend, menuReport, recipeReport, toCsv, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent,
@@ -19,7 +24,7 @@ type Resource = Parameters<typeof can>[1];
  * company. Every handler checks the role with can(); a cook's answers never
  * contain prices or costs.
  */
-export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null } = {}) {
+export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null; backups?: BackupSettings | null } = {}) {
   const app = new Hono<Env>();
 
   app.use(async (c, next) => {
@@ -207,11 +212,15 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.post("/stock/used", async (c) => {
     const input = await body<Omit<UsageInput, "userId" | "deviceId" | "training" | "at">>(c);
     if (!allowed(c, "stock", input.kind === "sold" ? "setup" : "count")) return refuse(c);
-    const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, channel, note, eventId } = input;
-    return c.json(await run(c, (s) => recordUsage(s, { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, channel, note, eventId, userId: c.get("member").userId })), 201);
+    const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId } = input;
+    return c.json(await run(c, (s) => recordUsage(s, { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId, userId: c.get("member").userId })), 201);
   });
 
   importRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
+  nutritionRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
+  barcodeRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext });
+  invoiceRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext, company });
+  if (opts.backups) backupRoutes(app, db, opts.sealer ?? null, opts.backups, { allowed, refuse, body, changeContext, company });
 
   // Price history and cost trends: never for cooks (price read / cost read).
   const days = (c: Context<Env>, fallback: number) => (c.req.query("days") ? Number(c.req.query("days")) : fallback);
@@ -288,6 +297,9 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   });
 
   app.onError((err, c) => {
+    if (err instanceof BackupOpenError) return c.json({ error: err.message, field: err.field ?? null, needsPassphrase: err.needsPassphrase }, 422);
+    if (err instanceof RemoteError) return c.json({ error: err.message }, 502);
+    if (err instanceof ConflictError) return c.json({ error: err.message, field: err.field ?? null }, 409);
     if (err instanceof InputError) return c.json({ error: err.message, field: err.field ?? null }, 400);
     if (err instanceof UndoRefusedError) return c.json({ error: err.message }, 409);
     throw err;

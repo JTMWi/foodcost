@@ -87,6 +87,21 @@ for (const target of TARGETS) {
       expect(types.map((t) => `${t.type}:${t.training}`)).toEqual(["sale.recorded:0", "production.made:0", "stock.wasted:0", "sale.recorded:1"]);
     });
 
+    it("puts a delivery on the chosen or the first location", async () => {
+      const before = await level("flourItem", "dry");
+      await withCompany(db, "a", async (s) => {
+        const r = await recordUsage(s, { kind: "received", ingredientId: ids.flour!, qty: 25, unit: "kg", userId: "u1" });
+        expect(r.moves).toEqual([expect.objectContaining({ locationId: ids.cooler, qty: 25, unit: "kg" })]);
+        await recordUsage(s, { kind: "received", ingredientId: ids.flour!, qty: 500, unit: "g", locationId: ids.dry!, userId: "u1" });
+        const skipped = await recordUsage(s, { kind: "received", ingredientId: ids.basil!, qty: 1, unit: "kg", userId: "u1" });
+        expect(skipped.skipped).toEqual([expect.objectContaining({ reason: "not_tracked" })]);
+        await expect(recordUsage(s, { kind: "received", recipeId: ids.base!, qty: 1, userId: "u1" })).rejects.toMatchObject({ field: "ingredientId" });
+      });
+      expect(await level("flourItem", "dry")).toBe(before! + 0.5);
+      const ev = await withCompany(db, "a", (s) => s.selectFrom("events").select("type").where("type", "=", "stock.received").execute());
+      expect(ev.length).toBe(3);
+    });
+
     it("refuses unclear input and other companies' dishes", async () => {
       await withCompany(db, "a", async (s) => {
         await expect(recordUsage(s, { kind: "made", menuItemId: ids.pizza!, qty: 1, userId: "u1" })).rejects.toThrow(/recipe that was made/);

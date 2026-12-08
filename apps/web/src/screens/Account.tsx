@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Actions, Body, Button, DENSITIES, FilterChips, Line, MODES, Notice, ScreenHeader, THEME_INFO, THEMES, useAppearance, type Appearance } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, DENSITIES, FilterChips, Line, MODES, Notice, ScreenHeader, THEME_INFO, THEMES, useAppearance, type Appearance } from "@foodcost/ui";
 import { api, type Me } from "../api.ts";
 
 const ROLE: Record<string, string> = {
@@ -31,6 +31,13 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
           <>
             <h2 className="fc-h2">Switch business</h2>
             <FilterChips label="Business" value={me.activeCompany?.id ?? ""} onChange={(id) => void switchTo(id)} options={me.companies.map((c) => ({ value: c.id, label: c.name }))} />
+          </>
+        ) : null}
+        {me.activeCompany && (me.activeCompany.role === "owner" || me.activeCompany.role === "admin") ? (
+          <>
+            <h2 className="fc-h2">Backups</h2>
+            <p className="fc-line__sub">Make, download and restore backups of this business, and copy them to cloud storage.</p>
+            <Actions><ButtonLink href="#account/backups">Backups</ButtonLink></Actions>
           </>
         ) : null}
         <h2 className="fc-h2">Look on this device</h2>

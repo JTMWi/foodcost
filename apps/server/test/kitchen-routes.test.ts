@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
 import { connect, migrateToLatest, type Db } from "@foodcost/db";
@@ -10,6 +13,7 @@ let auth: Auth;
 let app: ReturnType<typeof createApp>;
 let owner: string;
 let cook: string;
+const backupDir = mkdtempSync(join(tmpdir(), "fc-routes-backup-"));
 
 const cookies = (h: Headers) => h.getSetCookie().map((c) => c.split(";")[0]).join("; ");
 const call = (path: string, cookie: string, method = "GET", body?: unknown) =>
@@ -26,7 +30,7 @@ beforeAll(async () => {
   const cfg: AuthConfig = { db, secret: "y".repeat(40), baseURL: BASE, sendInvitation: async (i) => { sent.push(i.url); } };
   await migrateAuth(cfg);
   auth = createAuth(cfg);
-  app = createApp({ db, auth, baseURL: BASE });
+  app = createApp({ db, auth, baseURL: BASE, backups: { dir: backupDir, keep: 3, time: { h: 2, m: 30 } } });
 
   const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Owner" }, returnHeaders: true });
   owner = cookies(o.headers);
@@ -37,7 +41,7 @@ beforeAll(async () => {
   await auth.api.acceptInvitation({ headers: new Headers({ cookie: cook }), body: { invitationId: sent[0]!.split("/").at(-1)! } });
   await auth.api.setActiveOrganization({ headers: new Headers({ cookie: cook }), body: { organizationId: company!.id } });
 }, 30_000);
-afterAll(async () => db.close());
+afterAll(async () => { rmSync(backupDir, { recursive: true, force: true }); await db.close(); });
 
 describe("kitchen API", () => {
   let flour: string;
@@ -186,5 +190,104 @@ describe("kitchen API", () => {
     const r = await call("/recipes", owner, "POST", { name: "Photo cake", servings: 8, lines: [], photos: [id] });
     expect(r.status).toBe(201);
     expect((await (await call(`/recipes/${(await r.json()).id}`, cook)).json()).photos).toEqual([id]);
+  });
+  it("keeps nutrition lookups to price editors and refuses a USDA key without a seal key", async () => {
+    expect((await call("/nutrition/search?q=flour", cook)).status).toBe(403);
+    expect((await call("/nutrition/settings", cook)).status).toBe(403);
+    expect(await (await call("/nutrition/settings", owner)).json()).toEqual({ usda: { enabled: true, keySet: false, usingDemoKey: true }, off: { enabled: true }, editable: true });
+    const key = await call("/nutrition/settings", owner, "PUT", { usda: { key: "abc" } });
+    expect(key.status).toBe(400);
+    expect((await key.json()).field).toBe("usda.key");
+    expect((await call("/nutrition/search?q=f", owner)).status).toBe(400);
+    expect((await call("/nutrition/detail?source=usda&id=../x", owner)).status).toBe(400);
+  });
+  it("links barcodes for price editors, lets cooks scan, and keeps services to admins", async () => {
+    const made = await call("/barcodes", owner, "POST", { create: { name: "Oat milk", pack: { priceCents: 199, qty: 1, unit: "l" } }, code: "5411188112345" });
+    expect(made.status).toBe(201);
+    const code = await made.json();
+    expect(code).toMatchObject({ code: "5411188112345", ingredient: "Oat milk", internal: false });
+    expect((await call("/barcodes", cook, "POST", { ingredientId: code.ingredientId })).status).toBe(403);
+    const scan = await (await call("/barcodes/lookup?code=5411188112345", cook)).json();
+    expect(scan).toMatchObject({ known: true, barcode: { ingredient: "Oat milk" } });
+    expect((await call("/barcodes/lookup?code=a b", cook)).status).toBe(400);
+    const dup = await call("/barcodes", owner, "POST", { create: { name: "Soy milk" }, code: "5411188112345" });
+    expect(dup.status).toBe(400);
+    expect((await call("/ingredients", owner)).status).toBe(200);
+    expect((await (await call("/ingredients", owner)).json()).some((x: { name: string }) => x.name === "Soy milk")).toBe(false);
+    expect((await call("/barcodes/services", owner, "PUT", { services: [{ id: "off", enabled: true }] })).status).toBe(200);
+    expect((await call("/barcodes/services", cook, "PUT", { services: [] })).status).toBe(403);
+    expect(await (await call("/barcodes/services", cook)).json()).toEqual({ services: [{ id: "off", name: "Open Food Facts" }], editable: false });
+    expect((await call(`/barcodes/${code.id}`, owner, "DELETE")).status).toBe(200);
+  });
+  it("imports invoices for price editors only, with a size limit and the file kept for download", async () => {
+    const raw = (path: string, cookie: string, data: Uint8Array | string) => app.request(`${BASE}/api/kitchen${path}`, { method: "POST", headers: { cookie, origin: BASE, "content-type": "application/octet-stream" }, body: data as BodyInit });
+    const csv = "Description;Qty;Unit price;Total\nPlain flour 25 kg;2;34,50;69,00\nSea salt 1 kg;1;2,00;2,00\n";
+    expect((await raw("/invoices/preview?reader=builtin&filename=d.csv", cook, csv)).status).toBe(403);
+    expect((await call("/invoices", cook)).status).toBe(403);
+    expect((await raw("/invoices/preview?reader=tesseract", owner, csv)).status).toBe(400);
+    expect((await raw("/invoices/preview?reader=builtin", owner, "\u0001\u0002 not a file")).status).toBe(422);
+    const big = await raw("/invoices/preview", owner, new Uint8Array(12 * 1024 * 1024 + 10));
+    expect(big.status).toBe(413);
+    const res = await raw("/invoices/preview?reader=builtin&filename=d.csv&vendorName=Metro", owner, csv);
+    expect(res.status).toBe(201);
+    const p = await res.json();
+    expect(p.lines.map((l: { match: { ingredient: string } }) => l.match.ingredient)).toEqual(["Flour", ""]);
+    const lines = [{ ingredientId: p.lines[0].match.ingredientId, priceCents: 3450, packQty: 25, packUnit: "kg", description: "Plain flour 25 kg" }, { skip: true }];
+    expect((await call("/invoices/apply", cook, "POST", { id: p.id, lines })).status).toBe(403);
+    const dry = await (await call("/invoices/apply", owner, "POST", { id: p.id, lines, dryRun: true })).json();
+    expect(dry.recipes[0].name).toBe("Bread");
+    const done = await call("/invoices/apply", owner, "POST", { id: p.id, vendorName: "Metro", lines });
+    expect(done.status).toBe(200);
+    expect((await call("/invoices/apply", owner, "POST", { id: p.id, lines })).status).toBe(409);
+    const list = await (await call("/invoices", owner)).json();
+    expect(list.map((x: { vendorName: string }) => x.vendorName)).toEqual(["Metro"]);
+    const file = await call(`/invoices/${p.id}/file`, owner);
+    expect(file.headers.get("content-disposition")).toBe('attachment; filename="d.csv"');
+    expect(await file.text()).toBe(csv);
+    expect((await call("/invoices/settings", owner)).status).toBe(200);
+    expect((await call("/invoices/settings", cook)).status).toBe(403);
+    expect((await call("/invoices/settings", owner, "PUT", { ocr: "yes" })).status).toBe(400);
+  });
+
+  it("makes, downloads, compares and restores backups for owners and admins only", async () => {
+    expect((await call("/backups", cook)).status).toBe(403);
+    const info = await (await call("/backups", owner)).json();
+    expect(info).toMatchObject({ files: [], encryption: false, schedule: { time: "02:30", keep: 3 }, locations: [], sealKey: false });
+    const made = await call("/backups", owner, "POST");
+    expect(made.status).toBe(201);
+    const file = await made.json();
+    expect(file).toMatchObject({ kind: "manual", encrypted: false, counts: { ingredients: 2 } });
+    const dl = await call(`/backups/files/${file.name}`, owner);
+    expect(dl.headers.get("content-type")).toBe("application/zip");
+    const bytes = new Uint8Array(await dl.arrayBuffer());
+    expect((await call("/backups/files/..%2F..%2Fetc%2Fpasswd", owner)).status).toBe(400);
+    expect((await call("/backups/encryption", owner, "PUT", { passphrase: "long enough", again: "long enough" })).status).toBe(400);
+
+    await call(`/ingredients/${flour}`, owner, "PATCH", { pack: { priceCents: 9999, qty: 25, unit: "kg" } });
+    const up = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE, "content-type": "application/octet-stream" }, body: bytes });
+    expect(up.status).toBe(200);
+    const cmp = await up.json();
+    expect(cmp.conflicts.map((x: { name: string; diff: string }) => [x.name, x.diff])).toEqual([["Flour", "pack price: 99.99 → 34.50"]]);
+    const bad = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE }, body: "not a backup" });
+    expect(bad.status).toBe(422);
+    const done = await call("/backups/restore", owner, "POST", { id: cmp.id, defaultChoice: "backup" });
+    expect(done.status).toBe(200);
+    const r = await done.json();
+    expect(r).toMatchObject({ replaced: { ingredient: 1 }, from: "uploaded file" });
+    expect(r.safetyCopy).toMatch(/^foodcost-pre-restore-/);
+    expect((await call("/backups/restore", owner, "POST", { id: cmp.id })).status).toBe(410);
+    const list = await (await call("/ingredients", owner)).json();
+    expect(list.find((i: { id: string }) => i.id === flour).pack.priceCents).toBe(3450);
+    expect((await call(`/history/${r.batchId}/undo`, owner, "POST")).status).toBe(200);
+
+    const loc = await call("/backups/locations", owner, "POST", { type: "webdav", cfg: { url: "http://127.0.0.1:9/dav" }, auto: true });
+    expect(loc.status).toBe(200);
+    const l = await loc.json();
+    expect(l).toMatchObject({ name: "WebDAV (Nextcloud, NAS…)", hasSecret: false, auto: true });
+    const test = await call("/backups/locations/test", owner, "POST", { id: l.id });
+    expect(test.status).toBe(502);
+    expect((await test.json()).error).toMatch(/private network/);
+    expect((await call(`/backups/locations/${l.id}`, owner, "DELETE")).status).toBe(200);
+    expect((await call(`/backups/files/${file.name}`, owner, "DELETE")).status).toBe(200);
   });
 });

@@ -15,3 +15,6 @@ export function cleanName(raw: unknown, field = "name", what = "name"): string {
   if (name.length > 120) throw new InputError(`Keep the ${what} under 120 characters.`, field);
   return name;
 }
+
+/** The request clashes with what is stored now (answered with 409); the message is shown as is. */
+export class ConflictError extends InputError {}

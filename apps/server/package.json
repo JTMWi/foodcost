@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@foodcost/auth": "workspace:*",
+    "@foodcost/backup": "workspace:*",
     "@foodcost/db": "workspace:*",
     "@foodcost/importer": "workspace:*",
     "@foodcost/kitchen": "workspace:*",

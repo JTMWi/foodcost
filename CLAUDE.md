@@ -18,10 +18,25 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
 - `packages/stock`: stock locations per site, tracked ingredients, counts (each count is a `stock.counted` event).
-  `recordUsage` is the one stock-movement function (made / sold / thrown away): tills and screens use it too.
+  `recordUsage` is the one stock-movement function (made / sold / thrown away / received): tills and screens use it too.
 - `packages/importer`: recipe import from web pages (schema.org JSON-LD) and Mealie; line parser and price-list
   matcher checked against `legacy/importer.js`. Other hosts only through `safeGet` (private addresses refused, except
-  the configured Mealie host), never inside a `withCompany` transaction. The Mealie token is sealed.
+  the configured Mealie host), never inside a `withCompany` transaction. The Mealie token is sealed. Also nutrition
+  lookups (USDA FoodData Central, Open Food Facts; values checked against `legacy/nutrition.js`, USDA key sealed and
+  sent as a header), barcode services (`barcode.ts`, checked against `legacy/barcode.js`) and import pictures.
+  Barcodes on ingredients (`barcodes` table, in-store EAN-13 codes starting with 2) live in `packages/kitchen`.
+  Invoice import: `invoice-read.ts` (dependency-free PDF/XLSX/CSV readers, checked against `legacy/invoice-read.js`
+  in `test/invoice-parity.test.ts`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
+  `FOODCOST_OCR=tesseract`), `invoice-ai.ts` (company's own Anthropic or OpenAI key, sealed; Anthropic through the
+  official SDK), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
+  through history with source "import" in one batch). The effect on recipes and dishes is `priceChangeImpact` in
+  `packages/kitchen/src/impact.ts`. Files are read between two company transactions, never inside one.
+- `packages/backup`: company backups (`bundle.ts`: every company table in `tables.ts`, which must list every column;
+  a new company table goes there or into `NOT_BACKED_UP` with a reason, a test checks), passphrase encryption
+  compatible with the old app (`crypt.ts`), files per company in `BACKUP_DIR` (`files.ts`), S3/WebDAV/Azure
+  copies (`remote.ts`, SigV4 checked against legacy), item-by-item compare and restore (`restore.ts`: matched by
+  id then name, new ids for another company's backup, one undoable batch) and the nightly job (`service.ts`).
+  Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
 - `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).

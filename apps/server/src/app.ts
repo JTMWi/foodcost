@@ -4,8 +4,11 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { verifyDeviceToken, type Auth, type DeviceIdentity } from "@foodcost/auth";
 import type { Db, Sealer } from "@foodcost/db";
+import { INVOICE_MAX_BYTES } from "@foodcost/importer";
 import { IMAGE_MAX_BYTES } from "@foodcost/kitchen";
 import { kitchenRoutes } from "./kitchen-routes.ts";
+import type { BackupSettings } from "./backup-routes.ts";
+import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
 import { staticFiles } from "./static.ts";
 
 export interface AppDeps {
@@ -18,6 +21,8 @@ export interface AppDeps {
   webRoot?: string;
   /** Seals secrets kept in the database (FOODCOST_SEAL_KEY); without it, an import token can't be saved. */
   sealer?: Sealer | null;
+  /** Where backups are kept and when the nightly one runs; left out, backups are off. */
+  backups?: BackupSettings | null;
 }
 
 type Env = { Variables: { device: DeviceIdentity } };
@@ -28,7 +33,7 @@ type Env = { Variables: { device: DeviceIdentity } };
  * own scripts, styles, fonts and images (no inline code), which is why the
  * theme tokens are a generated CSS file.
  */
-export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer = null }: AppDeps) {
+export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer = null, backups = null }: AppDeps) {
   const https = baseURL.startsWith("https://");
   const origin = new URL(baseURL).origin;
   const app = new Hono<Env>();
@@ -69,7 +74,15 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer =
   const tooLarge = (c: Context) => c.json({ error: "That upload is too large." }, 413);
   const jsonLimit = bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge });
   const imageLimit = bodyLimit({ maxSize: IMAGE_MAX_BYTES, onError: tooLarge });
-  app.use("/api/*", (c, next) => (c.req.method === "POST" && c.req.path === "/api/kitchen/images" ? imageLimit : jsonLimit)(c, next));
+  const invoiceLimit = bodyLimit({ maxSize: INVOICE_MAX_BYTES, onError: (c) => c.json({ error: "That file is too large (12 MB at most)." }, 413) });
+  const backupLimit = bodyLimit({ maxSize: BACKUP_UPLOAD_MAX, onError: (c) => c.json({ error: "That file is too large (256 MB at most)." }, 413) });
+  app.use("/api/*", (c, next) => {
+    const { method, path } = c.req;
+    const raw = method === "POST" && path === "/api/kitchen/images" ? imageLimit
+      : method === "POST" && path === "/api/kitchen/invoices/preview" ? invoiceLimit
+      : method === "PUT" && path === "/api/kitchen/backups/upload" ? backupLimit : jsonLimit;
+    return raw(c, next);
+  });
   // Browsers send Origin (and Sec-Fetch-Site) on writes: refuse any write
   // that comes from another site, whatever its content type. Devices and
   // scripts that send neither are judged by their token instead.
@@ -109,7 +122,7 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer =
     });
   });
 
-  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer }));
+  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer, backups }));
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
   app.use("/api/device/*", async (c, next) => {
