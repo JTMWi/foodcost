@@ -54,6 +54,10 @@ document.addEventListener("click",e=>{
   if(a.confirm&&pbArm!==id){pbArm=id;$("#selbar").innerHTML=selBar();return}
   const keys=[...PSEL];PSEL.clear();pbArm=null;a.run(keys);renderPB();
 });
+/* the "Add or import" form: open on a desktop, closed on a phone once the price list has ingredients (a person's own choice is kept) */
+let PBA=null;
+const pbaOpen=()=>PBA!==null?PBA:!(window.matchMedia&&window.matchMedia("(max-width:640px)").matches&&Object.keys(book).length>0);
+document.addEventListener("click",e=>{const s=e.target.closest&&e.target.closest(".pbadd>summary");if(s)PBA=!s.parentNode.open});   // state before the click toggles it
 function renderPB(){
   const es=pbList();
   for(const k of [...PSEL])if(!es.some(e=>e[0]===k))PSEL.delete(k);
@@ -61,10 +65,10 @@ function renderPB(){
   const nsel=PSEL.size,allOn=es.length&&nsel===es.length;
   $("#pb").innerHTML=`<h2 style="font-size:16px;margin-bottom:4px">Price list</h2>
 <div class="note" style="margin:0 0 10px">Prices are shared by every recipe. Changes show up when you open a recipe.</div>
-<section class="pbadd"><h3>Add or import ingredients</h3>
+<details class="pbadd"${pbaOpen()?" open":""}><summary><h3>Add or import ingredients</h3></summary>
 <div class="row"><label>Ingredient<input id="pn"></label><label>Price<input id="pp" class="sm" inputmode="decimal"></label><label>Pack size<input id="pq2" class="sm" inputmode="decimal"></label><label>Unit<select id="pu2">${opts("kg")}</select></label><label>Category<input id="pc2"></label><label>Vendor<input id="pv2" list="vk"></label><label>SKU<input id="ps2" class="sm"></label><label>Group<input id="pg2" list="gk" placeholder="Optional"></label><button id="pa" class="pri">Add</button></div>
 <div class="row" style="margin-top:0"><button id="pi">Import from Excel or CSV…</button><input type="file" id="pf" accept=".xlsx,.xls,.csv" hidden></div>
-<div id="im"></div></section>
+<div id="im"></div></details>
 <div id="np"></div>
 <div id="ap"></div>
 <section class="pblist"><h3>Your ingredients</h3>

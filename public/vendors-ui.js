@@ -125,6 +125,7 @@ function showView(v){ddClose();
   const on={pb:"pl",vd:"vl",mn:"ml",dt:"dl",us:"ul",iv:"il",hs:"hl"}[v]||"rl";
   ["rl","pl","vl","ml","il","hl","dl","ul"].forEach(i=>$("#"+i).classList.toggle("on",i===on));
   document.body.classList.toggle("alt",!!v);document.body.classList.toggle("wide",v==="pb");
+  const cv=document.querySelector(".conv");if(cv)cv.hidden=!(!v||v==="mn");   // the unit converter belongs to recipes and the menu
   if(v)window.scrollTo({top:0});
   if(v==="pb")renderPB();if(v==="vd")renderVD();if(v==="mn")renderMN();if(v==="us")renderUS();if(v==="dt")renderDT();if(v==="iv"&&window.renderIV)renderIV();if(v==="im"&&window.renderIM)renderIM();if(v==="hs"&&window.renderHS)renderHS();
 }

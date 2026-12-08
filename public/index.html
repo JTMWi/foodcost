@@ -83,7 +83,8 @@ td.out{font:14px system-ui,sans-serif;white-space:nowrap;padding:3px 8px}
 .ddp{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.ddp small{display:block;font-size:12px;font-weight:600}
 .ddp.cheap{color:var(--ok)}.ddp.dear{color:var(--bad)}
 .nbadge{background:var(--bad);color:#fff;border-radius:999px;font:600 11px system-ui,sans-serif;padding:1px 6px;min-width:18px;text-align:center}
-@media(max-width:640px){.nbadge{position:absolute;top:2px;right:calc(50% - 22px)}nav button{position:relative}}
+nav .sh{display:none}
+@media(max-width:640px){.nbadge{position:absolute;top:2px;right:calc(50% - 22px)}nav button{position:relative}nav .lg{display:none}nav .sh{display:inline}}
 /* ---- inventory ---- */
 .ibar{margin:6px 0}.ipan{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--bg)}
 .ipan h3{font-size:15px;margin:0 0 6px}.ipan h4.sh{margin:10px 0 2px;font-size:14px}.shv ul{margin:2px 0 6px;padding-left:18px;font:14px system-ui,sans-serif}
@@ -109,12 +110,12 @@ tr.islow{background:color-mix(in srgb,var(--bad) 8%,transparent)}tr.issel{outlin
 @media print{body.pr-on .wrap{display:none!important}body.pr-on #iprint{display:block;color:#000;background:#fff}body.pr-on{background:#fff}}
 @media(max-width:640px){.itab td.wide{grid-column:1/-1}.qstp input{width:96px}}
 .nbtn{min-width:40px}.nbtn.has{border-color:var(--ok);color:var(--ok);font-weight:700}
-.nbtn.lnk{border:0;background:none;color:var(--ink);font-weight:600;text-decoration:underline;padding:4px 2px;white-space:nowrap}
+.nbtn.lnk{border:0;background:none;color:var(--mute);font-weight:400;text-decoration:underline dotted;text-underline-offset:3px;padding:4px 2px;white-space:nowrap}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .pbadd{background:var(--acc2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 18px}
-.pbadd h3,.pblist h3{margin:0 0 4px;font-size:14px}
+.pbadd h3,.pblist h3{margin:0 0 4px;font-size:14px}.pbadd>summary{cursor:pointer;list-style:revert}.pbadd>summary h3{display:inline;margin:0}.pbadd[open]>summary{margin-bottom:6px}
 .pblist{border-top:2px solid var(--line);padding-top:14px}
 .selbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--acc2);border:1px solid var(--acc);border-radius:8px;padding:6px 10px;margin:6px 0;font:13px system-ui,sans-serif}
 td.pbb,th.pbb{display:none}
@@ -276,10 +277,10 @@ td.lbl{display:none}
   </div>
   <nav id="nav" aria-label="Sections">
     <button id="rl" class="on"><i>🍲</i><span>Recipes</span></button>
-    <button id="pl"><i>🏷️</i><span>Price list</span></button>
+    <button id="pl"><i>🏷️</i><span class="lg">Price list</span><span class="sh">Prices</span></button>
     <button id="vl"><i>🚚</i><span>Vendors</span></button>
     <button id="ml"><i>📋</i><span>Menu</span></button>
-    <button id="il"><i>📦</i><span>Inventory</span><b id="ilb" class="nbadge" hidden></b></button>
+    <button id="il"><i>📦</i><span class="lg">Inventory</span><span class="sh">Stock</span><b id="ilb" class="nbadge" hidden></b></button>
     <button id="hl" hidden><i>🕘</i><span>History</span></button>
     <button id="dl"><i>💾</i><span>Data</span></button>
     <button id="ul"><i>👤</i><span>Account</span></button>
