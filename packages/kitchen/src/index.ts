@@ -14,3 +14,4 @@ export {
 export { getAlertPercent, menuCostTrend, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent, type PriceChange, type PricePoint, type TrendPoint } from "./prices.ts";
 export { menuReport, recipeReport, toCsv, type Report, type ReportRow } from "./reports.ts";
 export { checkImages, getImage, IMAGE_GRACE_MS, IMAGE_MAX_BYTES, imagesOfRecipeRow, MAX_PHOTOS, saveImage, sniffImage, sweepImages, type ImageMime } from "./images.ts";
+export { addBarcode, cleanCode, codeVariants, deleteBarcode, ean13, findBarcode, listBarcodes, type BarcodeView } from "./barcodes.ts";

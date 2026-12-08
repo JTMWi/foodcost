@@ -92,6 +92,7 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
         )}
         <Actions>
           {view.items.length && countsStock(role) ? <Button onClick={() => go("stock/used")}>Take stock off</Button> : null}
+          {countsStock(role) ? <Button variant="secondary" onClick={() => go("stock/scan")}>Scan a barcode</Button> : null}
           {setup && view.locations.length ? <Button variant={view.items.length ? "secondary" : "primary"} onClick={() => go("stock/items/new")}>Keep track of an ingredient</Button> : null}
           {setup ? <Button variant={view.locations.length ? "secondary" : "primary"} onClick={() => go("stock/locations/new")}>Add a location</Button> : null}
         </Actions>

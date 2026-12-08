@@ -294,6 +294,17 @@ export interface ImagesTable {
   created_at: number;
 }
 
+/** A barcode on an ingredient; `internal` = 1 for a code the app made (starts with 2). */
+export interface BarcodesTable {
+  id: string;
+  company_id: string;
+  code: string;
+  ingredient_id: string;
+  label: string | null;
+  internal: number;
+  created_at: number;
+}
+
 /** One line of a recipe: exactly one of ingredient, group or sub-recipe (a database check enforces it). */
 export interface RecipeLinesTable {
   id: string;
@@ -404,6 +415,7 @@ export interface Database {
   ingredients: IngredientsTable;
   recipes: RecipesTable;
   images: ImagesTable;
+  barcodes: BarcodesTable;
   recipe_lines: RecipeLinesTable;
   menu_items: MenuItemsTable;
   menu_item_prices: MenuItemPricesTable;

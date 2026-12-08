@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Actions, Body, Button, FilterChips, LinkLine, Missing, Notice, ScreenHeader, SelectField, TextField, ToggleChips } from "@foodcost/ui";
 import { api, ApiError, editsPrices, seesCosts } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
+import { IngredientBarcodes } from "./Barcodes.tsx";
 import { PriceAlertNotice, PriceHistoryBlock } from "./PriceHistory.tsx";
 import { ALLERGEN_NAMES, ALLERGENS, NUTRIENT_LABELS, NUTRIENTS, type Allergen, type AllergenInfo, type Diet, type Nutrition } from "@foodcost/costing";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
@@ -197,6 +198,7 @@ export function IngredientForm({ id, currency, go }: { id: string | null; curren
             <Button variant="secondary" onClick={() => go("prices")}>Cancel</Button>
           </Actions>
         </form>
+        {id ? <IngredientBarcodes ingredientId={id} /> : null}
         {id ? <PriceHistoryBlock id={id} currency={currency} /> : null}
       </Body>
     </>

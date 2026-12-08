@@ -12,6 +12,7 @@ import { ImportScreen } from "./screens/Import.tsx";
 import { VendorForm, VendorList } from "./screens/Vendors.tsx";
 import { PriceChanges } from "./screens/PriceHistory.tsx";
 import { NutritionSettingsForm } from "./screens/Nutrition.tsx";
+import { BarcodeServicesForm, ScanScreen } from "./screens/Barcodes.tsx";
 import { LocationForm, StockCount, TrackForm } from "./screens/Stock.tsx";
 
 type State =
@@ -84,7 +85,7 @@ export function App() {
         : id ? <MenuDetail key={id} id={id} currency={currency} role={role} go={go} />
         : <MenuList currency={currency} role={role} go={go} />;
     } else if (section === "stock") {
-      screen = id === "locations" ? <LocationForm go={go} /> : id === "items" ? <TrackForm go={go} /> : id === "used" ? <StockUse role={role} go={go} /> : <StockCount role={role} go={go} />;
+      screen = id === "scan" ? <ScanScreen role={role} currency={currency} go={go} /> : id === "barcode-services" ? <BarcodeServicesForm go={go} /> : id === "locations" ? <LocationForm go={go} /> : id === "items" ? <TrackForm go={go} /> : id === "used" ? <StockUse role={role} go={go} /> : <StockCount role={role} go={go} />;
     } else if (section === "account") {
       screen = <Account me={me} onSignedOut={() => { go("recipes"); void load(); }} onSwitched={() => { go("recipes"); void load(); }} />;
     } else if (id === "import") {

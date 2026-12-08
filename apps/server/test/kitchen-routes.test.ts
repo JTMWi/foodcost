@@ -197,4 +197,22 @@ describe("kitchen API", () => {
     expect((await call("/nutrition/search?q=f", owner)).status).toBe(400);
     expect((await call("/nutrition/detail?source=usda&id=../x", owner)).status).toBe(400);
   });
+  it("links barcodes for price editors, lets cooks scan, and keeps services to admins", async () => {
+    const made = await call("/barcodes", owner, "POST", { create: { name: "Oat milk", pack: { priceCents: 199, qty: 1, unit: "l" } }, code: "5411188112345" });
+    expect(made.status).toBe(201);
+    const code = await made.json();
+    expect(code).toMatchObject({ code: "5411188112345", ingredient: "Oat milk", internal: false });
+    expect((await call("/barcodes", cook, "POST", { ingredientId: code.ingredientId })).status).toBe(403);
+    const scan = await (await call("/barcodes/lookup?code=5411188112345", cook)).json();
+    expect(scan).toMatchObject({ known: true, barcode: { ingredient: "Oat milk" } });
+    expect((await call("/barcodes/lookup?code=a b", cook)).status).toBe(400);
+    const dup = await call("/barcodes", owner, "POST", { create: { name: "Soy milk" }, code: "5411188112345" });
+    expect(dup.status).toBe(400);
+    expect((await call("/ingredients", owner)).status).toBe(200);
+    expect((await (await call("/ingredients", owner)).json()).some((x: { name: string }) => x.name === "Soy milk")).toBe(false);
+    expect((await call("/barcodes/services", owner, "PUT", { services: [{ id: "off", enabled: true }] })).status).toBe(200);
+    expect((await call("/barcodes/services", cook, "PUT", { services: [] })).status).toBe(403);
+    expect(await (await call("/barcodes/services", cook)).json()).toEqual({ services: [{ id: "off", name: "Open Food Facts" }], editable: false });
+    expect((await call(`/barcodes/${code.id}`, owner, "DELETE")).status).toBe(200);
+  });
 });

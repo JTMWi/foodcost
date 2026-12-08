@@ -4,6 +4,7 @@ import { InputError, loadPriceBook } from "@foodcost/kitchen";
 
 /**
  * The one stock-movement function (ADR 0002 item 5): "made N of recipe X",
+ * "received N of ingredient Z" (a delivery, onto one location),
  * "sold N of menu item Y", "threw away N of Z". It expands recipes into
  * ingredients, takes them off the stock of the ingredients kept track of at
  * the site, and writes one append-only event saying what happened, who did
@@ -16,9 +17,9 @@ import { InputError, loadPriceBook } from "@foodcost/kitchen";
  * record each dish one way.
  */
 
-export type UsageKind = "made" | "sold" | "wasted";
+export type UsageKind = "made" | "sold" | "wasted" | "received";
 
-export const USAGE_EVENT: Record<UsageKind, string> = { made: "production.made", sold: "sale.recorded", wasted: "stock.wasted" };
+export const USAGE_EVENT: Record<UsageKind, string> = { made: "production.made", sold: "sale.recorded", wasted: "stock.wasted", received: "stock.received" };
 
 export interface UsageInput {
   kind: UsageKind;
@@ -26,6 +27,8 @@ export interface UsageInput {
   recipeId?: string | null;
   menuItemId?: string | null;
   ingredientId?: string | null;
+  /** received: where it was put away (default: the item's first location). */
+  locationId?: string | null;
   /** Servings of a recipe, portions of a menu item, or an amount of an ingredient in `unit`. */
   qty: number;
   unit?: string | null;
@@ -57,7 +60,7 @@ export interface UsageResult {
 
 const round = (n: number) => Math.round(n * 10_000) / 10_000;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KINDS: UsageKind[] = ["made", "sold", "wasted"];
+const KINDS: UsageKind[] = ["made", "sold", "wasted", "received"];
 
 export async function recordUsage(scope: CompanyScope, input: UsageInput): Promise<UsageResult> {
   if (!KINDS.includes(input.kind)) throw new InputError("Choose made, sold or thrown away.", "kind");
@@ -65,6 +68,7 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   if (targets.length !== 1) throw new InputError("Choose one recipe, dish or ingredient.", "target");
   if (input.kind === "made" && !input.recipeId) throw new InputError("Choose the recipe that was made.", "recipeId");
   if (input.kind === "sold" && !input.menuItemId) throw new InputError("Choose the dish that was sold.", "menuItemId");
+  if (input.kind === "received" && !input.ingredientId) throw new InputError("Choose the ingredient that came in.", "ingredientId");
   const qty = Number(input.qty);
   if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000) throw new InputError("The amount is a number above 0.", "qty");
   if (input.eventId != null && !ID.test(input.eventId)) throw new InputError("The event id is not valid.", "eventId");
@@ -132,7 +136,27 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   const moves: UsageResult["moves"] = [];
   const short: UsageResult["short"] = [];
   const updates: { id: string; qty: number }[] = [];
-  for (const [ingredientId, list] of perIngredient) {
+  const inserts: { id: string; stock_item_id: string; location_id: string; qty: number }[] = [];
+  if (input.kind === "received") {
+    // A delivery goes onto one location: the one given, or the item's first.
+    const [ingredientId, list] = [...perIngredient][0]!;
+    const name = names.get(ingredientId) ?? "";
+    const item = itemOf.get(ingredientId);
+    const c = item ? convertQty(list[0]!.qty, list[0]!.unit, item.unit) : null;
+    if (!item) skipped.push({ ingredientId, name, reason: "not_tracked" });
+    else if (c == null) skipped.push({ ingredientId, name, reason: "units_differ" });
+    else {
+      const locs = await scope.selectFrom("stock_locations").select("id").where("site_id", "=", site.id).where("archived_at", "is", null).orderBy("position").orderBy("name_key").execute();
+      const own = levels.filter((l) => l.stock_item_id === item.id);
+      const locationId = input.locationId ?? own[0]?.location_id ?? locs[0]?.id;
+      if (!locationId || !locs.some((l) => l.id === locationId)) throw new InputError(locs.length ? "That location doesn't exist at this site." : "Add a stock location first.", "locationId");
+      const level = own.find((l) => l.location_id === locationId);
+      const add = round(c);
+      if (level) updates.push({ id: level.id, qty: round(level.qty + add) });
+      else inserts.push({ id: crypto.randomUUID(), stock_item_id: item.id, location_id: locationId, qty: add });
+      moves.push({ itemId: item.id, ingredientId, name, locationId, qty: add, unit: item.unit });
+    }
+  } else for (const [ingredientId, list] of perIngredient) {
     const name = names.get(ingredientId) ?? "";
     const item = itemOf.get(ingredientId);
     if (!item) { skipped.push({ ingredientId, name, reason: "not_tracked" }); continue; }
@@ -157,7 +181,10 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   }
 
   const training = input.training ? 1 : 0;
-  if (!training) for (const u of updates) await scope.updateTable("stock_levels").set({ qty: u.qty }).where("id", "=", u.id).execute();
+  if (!training) {
+    for (const u of updates) await scope.updateTable("stock_levels").set({ qty: u.qty }).where("id", "=", u.id).execute();
+    for (const r of inserts) await scope.insertInto("stock_levels", { ...r, counted_at: null, counted_by: null }).execute();
+  }
 
   const at = input.at ?? Date.now();
   await scope.insertInto("events", {

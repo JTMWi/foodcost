@@ -8,3 +8,4 @@ export * from "./mealie.ts";
 export * from "./store.ts";
 export * from "./pictures.ts";
 export * from "./nutrition.ts";
+export * from "./barcode.ts";

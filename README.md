@@ -12,7 +12,7 @@ and for the characterisation tests that guard the port.
 | `packages/costing` | Costing rules (units, yield, recipes within recipes, menu food cost), no framework, checked against the current app |
 | `packages/kitchen` | Price list (ingredients, groups, vendors), recipes with photos, menu items, price history, cost reports: validation, history, costs per role |
 | `packages/stock` | Stock locations, tracked ingredients with minimums, counts (kept as events) |
-| `packages/importer` | Data from other servers: recipe import (web pages, Mealie) with pictures, nutrition lookups (USDA, Open Food Facts) |
+| `packages/importer` | Data from other servers: recipe import (web pages, Mealie) with pictures, nutrition lookups (USDA, Open Food Facts), barcode services |
 | `packages/staff` | Staff and Dimona rules; so far the per-quarter choice of who files Dimona |
 | `packages/till` | The contract every till connection implements (Lightspeed, Odoo, SumUp, Unipage, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
@@ -27,12 +27,13 @@ and for the characterisation tests that guard the port.
 | --- | --- | --- |
 | `BASE_URL` | yes | Public address, e.g. `https://foodcost.example.com` (HSTS and secure cookies switch on for https) |
 | `BETTER_AUTH_SECRET` | yes | At least 32 random characters (`openssl rand -hex 32`) |
-| `FOODCOST_SEAL_KEY` | for staff data, the Mealie token and a USDA key | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database |
+| `FOODCOST_SEAL_KEY` | for staff data and saved API keys (Mealie, USDA, barcode services) | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database |
 | `DATABASE_URL` | no | `postgres://...` to use PostgreSQL; connect as a normal user, not a superuser |
 | `SQLITE_PATH` | no | SQLite file when `DATABASE_URL` is unset (default `data/foodcost.db`) |
 | `PORT` | no | Default 3000 |
 | `BREACHED_PASSWORD_CHECK` | no | `true` to refuse passwords found in known breaches (needs internet) |
 | `DEFAULT_TIME_ZONE` | no | Time zone of a new company's first site (default `Europe/Brussels`) |
+| `UPCITEMDB_KEY`, `GOUPC_KEY`, `BARCODELOOKUP_KEY` | no | Barcode service keys used when a company saved none |
 | `USDA_API_KEY` | no | USDA FoodData Central key for nutrition lookups when a company saved none (free at api.data.gov; without one the shared demo key allows about 30 searches an hour) |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 

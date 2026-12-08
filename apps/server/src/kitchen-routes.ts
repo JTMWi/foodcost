@@ -3,6 +3,7 @@ import { can, type Auth } from "@foodcost/auth";
 import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import { importRoutes } from "./import-routes.ts";
 import { nutritionRoutes } from "./nutrition-routes.ts";
+import { barcodeRoutes } from "./barcode-routes.ts";
 import {
   createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
   listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
@@ -208,12 +209,13 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.post("/stock/used", async (c) => {
     const input = await body<Omit<UsageInput, "userId" | "deviceId" | "training" | "at">>(c);
     if (!allowed(c, "stock", input.kind === "sold" ? "setup" : "count")) return refuse(c);
-    const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, channel, note, eventId } = input;
-    return c.json(await run(c, (s) => recordUsage(s, { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, channel, note, eventId, userId: c.get("member").userId })), 201);
+    const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId } = input;
+    return c.json(await run(c, (s) => recordUsage(s, { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId, userId: c.get("member").userId })), 201);
   });
 
   importRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
   nutritionRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
+  barcodeRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext });
 
   // Price history and cost trends: never for cooks (price read / cost read).
   const days = (c: Context<Env>, fallback: number) => (c.req.query("days") ? Number(c.req.query("days")) : fallback);
