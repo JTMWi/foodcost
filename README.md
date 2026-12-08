@@ -11,6 +11,7 @@ and for the characterisation tests that guard the port.
 | `packages/auth` | Sign-in: Better Auth with companies, roles, invitations, two-factor; device tokens |
 | `packages/costing` | Costing rules (units, yield, recipes within recipes, menu food cost), no framework, checked against the current app |
 | `packages/kitchen` | Price list (ingredients, groups, vendors) and recipes: validation, history, costs per role |
+| `packages/staff` | Staff and Dimona rules; so far the per-quarter choice of who files Dimona |
 | `packages/till` | The contract every till connection implements (Lightspeed, Odoo, SumUp, Unipage, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, appearance |
