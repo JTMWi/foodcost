@@ -37,10 +37,15 @@ const postgres: Target = {
     const root = new pg.Client({ connectionString: PG_URL });
     await root.connect();
     await root.query(`create database ${name}`);
+    // Test files of several packages run at once and share this role: a lock
+    // makes the check-and-create one step, and a lost race is fine too.
     await root.query(`do $$ begin
+      perform pg_advisory_xact_lock(hashtext('${APP_ROLE}'));
       if not exists (select from pg_roles where rolname = '${APP_ROLE}') then
         create role ${APP_ROLE} login password '${APP_PASSWORD}' nosuperuser nobypassrls;
-      end if; end $$`);
+      end if;
+    exception when duplicate_object or unique_violation then null;
+    end $$`);
     await root.end();
 
     const adminUrl = new URL(PG_URL!);
