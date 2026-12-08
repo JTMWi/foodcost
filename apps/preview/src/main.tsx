@@ -14,6 +14,7 @@ import {
   Figure,
   Line,
   Meter,
+  MultiFilterChips,
   Missing,
   MODES,
   Screen,
@@ -133,21 +134,37 @@ function MenuScreen() {
   );
 }
 
-const STOCK = [
-  { n: "Eggs, free range", unit: "pieces", min: 60, start: 46, step: 1 },
-  { n: "Feta", unit: "kg", min: 1, start: 1.2, step: 0.1 },
-  { n: "Oat milk", unit: "litres", min: 12, start: 7, step: 1 },
-  { n: "Butter, unsalted", unit: "blocks", min: 6, start: 9, step: 1 },
-  { n: "Passata", unit: "litres", min: 4, start: 6, step: 1 },
+const LOCATIONS = [
+  { value: "cooler", label: "Walk-in cooler" },
+  { value: "freezer", label: "Freezer" },
+  { value: "dry", label: "Dry store" },
+  { value: "bar", label: "Bar" },
+] as const;
+type LocationId = (typeof LOCATIONS)[number]["value"];
+
+const STOCK: { n: string; unit: string; min: number; start: number; step: number; at: LocationId }[] = [
+  { n: "Eggs, free range", unit: "pieces", min: 60, start: 46, step: 1, at: "cooler" },
+  { n: "Feta", unit: "kg", min: 1, start: 1.2, step: 0.1, at: "cooler" },
+  { n: "Butter, unsalted", unit: "blocks", min: 6, start: 9, step: 1, at: "cooler" },
+  { n: "Puff pastry", unit: "sheets", min: 10, start: 14, step: 1, at: "freezer" },
+  { n: "Passata", unit: "litres", min: 4, start: 6, step: 1, at: "dry" },
+  { n: "Flour, T55", unit: "kg", min: 10, start: 8.5, step: 0.5, at: "dry" },
+  { n: "Oat milk", unit: "litres", min: 12, start: 7, step: 1, at: "bar" },
 ];
 
 function StockScreen() {
   const [qty, setQty] = useState(() => Object.fromEntries(STOCK.map((s) => [s.n, s.start])));
+  const [where, setWhere] = useState<LocationId[]>(["cooler"]);
+  const shown = STOCK.filter((s) => where.length === 0 || where.includes(s.at));
+  const names = where.length === 0 ? "All locations" : LOCATIONS.filter((l) => where.includes(l.value)).map((l) => l.label).join(", ");
+  const one = where.length === 1;
   return (
     <>
-      <ScreenHeader kicker="Kitchen, counting now" title="Walk-in cooler" />
+      <ScreenHeader kicker="Counting now" title={one ? names : "Stock"} />
       <Body>
-        {STOCK.map((s) => {
+        <MultiFilterChips label="Locations" allLabel="All locations" value={where} onChange={setWhere} options={[...LOCATIONS]} />
+        {one ? null : <p className="fc-line__sub">{names}, {shown.length} items</p>}
+        {shown.map((s) => {
           const q = qty[s.n] ?? 0;
           const low = q < s.min;
           return (
@@ -155,7 +172,7 @@ function StockScreen() {
               key={s.n}
               status={low ? "bad" : "good"}
               label={<strong>{s.n}</strong>}
-              sub={low ? <span className="fc-delta--bad">Below {s.min}, order now</span> : `${s.unit}, keep ${s.min}`}
+              sub={low ? <span className="fc-delta--bad">Below {s.min}, order now</span> : `${s.unit}, keep ${s.min}${one ? "" : ` · ${LOCATIONS.find((l) => l.value === s.at)!.label}`}`}
               value={<Stepper label={s.n} value={q} step={s.step} onChange={(v) => setQty({ ...qty, [s.n]: v })} />}
             />
           );

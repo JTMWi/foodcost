@@ -1,0 +1,177 @@
+import { businessDate, type CompanyScope, type SalesChannel } from "@foodcost/db";
+import { convertQty, ingredientAmounts, isUnit, type IngredientAmount, type UsageProblem } from "@foodcost/costing";
+import { InputError, loadPriceBook } from "@foodcost/kitchen";
+
+/**
+ * The one stock-movement function (ADR 0002 item 5): "made N of recipe X",
+ * "sold N of menu item Y", "threw away N of Z". It expands recipes into
+ * ingredients, takes them off the stock of the ingredients kept track of at
+ * the site, and writes one append-only event saying what happened, who did
+ * it and what moved. A bought till, our own kitchen screen and this app all
+ * use it.
+ *
+ * Stock comes off the item's locations in their listed order; it never goes
+ * below 0, and what could not be taken off is reported as short (a count is
+ * due). A dish recorded both as made and as sold would come off twice, so
+ * record each dish one way.
+ */
+
+export type UsageKind = "made" | "sold" | "wasted";
+
+export const USAGE_EVENT: Record<UsageKind, string> = { made: "production.made", sold: "sale.recorded", wasted: "stock.wasted" };
+
+export interface UsageInput {
+  kind: UsageKind;
+  /** Exactly one of these. made: a recipe. sold: a menu item. wasted: any of the three. */
+  recipeId?: string | null;
+  menuItemId?: string | null;
+  ingredientId?: string | null;
+  /** Servings of a recipe, portions of a menu item, or an amount of an ingredient in `unit`. */
+  qty: number;
+  unit?: string | null;
+  siteId?: string | null;
+  userId: string | null;
+  staffId?: string | null;
+  deviceId?: string | null;
+  stationId?: string | null;
+  channel?: SalesChannel | null;
+  note?: string | null;
+  /** The sender's own id for this event: sending it again does nothing (tills retry). */
+  eventId?: string | null;
+  at?: number;
+  /** Training orders are recorded but never move stock. */
+  training?: boolean;
+}
+
+export interface UsageResult {
+  eventId: string;
+  /** True when this event id was already recorded: nothing was done again. */
+  duplicate: boolean;
+  moves: { itemId: string; ingredientId: string; name: string; locationId: string; qty: number; unit: string }[];
+  /** Amounts that could not come off because the stock was already at 0. */
+  short: { itemId: string; name: string; qty: number; unit: string }[];
+  /** Ingredients used that are not kept track of here, or whose unit doesn't match the stock unit. */
+  skipped: { ingredientId: string; name: string; reason: "not_tracked" | "units_differ" | "group_without_default" }[];
+  problems: { recipeId: string; problem: UsageProblem }[];
+}
+
+const round = (n: number) => Math.round(n * 10_000) / 10_000;
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const KINDS: UsageKind[] = ["made", "sold", "wasted"];
+
+export async function recordUsage(scope: CompanyScope, input: UsageInput): Promise<UsageResult> {
+  if (!KINDS.includes(input.kind)) throw new InputError("Choose made, sold or thrown away.", "kind");
+  const targets = [input.recipeId, input.menuItemId, input.ingredientId].filter(Boolean);
+  if (targets.length !== 1) throw new InputError("Choose one recipe, dish or ingredient.", "target");
+  if (input.kind === "made" && !input.recipeId) throw new InputError("Choose the recipe that was made.", "recipeId");
+  if (input.kind === "sold" && !input.menuItemId) throw new InputError("Choose the dish that was sold.", "menuItemId");
+  const qty = Number(input.qty);
+  if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000) throw new InputError("The amount is a number above 0.", "qty");
+  if (input.eventId != null && !ID.test(input.eventId)) throw new InputError("The event id is not valid.", "eventId");
+
+  const eventId = input.eventId ?? crypto.randomUUID();
+  if (input.eventId) {
+    const seen = await scope.selectFrom("events").select("id").where("id", "=", input.eventId).executeTakeFirst();
+    if (seen) return { eventId, duplicate: true, moves: [], short: [], skipped: [], problems: [] };
+  }
+
+  const siteQ = scope.selectFrom("sites").select(["id", "time_zone", "business_day_starts_minute"]).where("archived_at", "is", null);
+  const site = input.siteId ? await siteQ.where("id", "=", input.siteId).executeTakeFirst() : await siteQ.orderBy("created_at").executeTakeFirst();
+  if (!site) throw new InputError(input.siteId ? "That site doesn't exist." : "Add a site first.", "siteId");
+
+  // What the event uses, in ingredient (or group) amounts.
+  const book = await loadPriceBook(scope);
+  let amounts: IngredientAmount[] = [];
+  const problems: UsageResult["problems"] = [];
+  if (input.recipeId) {
+    const r = await scope.selectFrom("recipes").select("id").where("id", "=", input.recipeId).executeTakeFirst();
+    if (!r) throw new InputError("That recipe doesn't exist any more.", "recipeId");
+    const x = ingredientAmounts(book, r.id, qty);
+    amounts = x.amounts; problems.push(...x.problems);
+  } else if (input.menuItemId) {
+    const m = await scope.selectFrom("menu_items").select("id").where("id", "=", input.menuItemId).executeTakeFirst();
+    if (!m) throw new InputError("That dish isn't on the menu any more.", "menuItemId");
+    const parts = await scope.selectFrom("menu_item_components").selectAll().where("menu_item_id", "=", m.id).orderBy("position").execute();
+    for (const p of parts) {
+      if (p.recipe_id) {
+        const x = ingredientAmounts(book, p.recipe_id, p.qty * qty);
+        amounts.push(...x.amounts); problems.push(...x.problems);
+      } else if (p.ingredient_id) amounts.push({ ref: p.ingredient_id, qty: p.qty * qty, unit: p.unit });
+    }
+  } else {
+    const i = await scope.selectFrom("ingredients").select("id").where("id", "=", input.ingredientId!).executeTakeFirst();
+    if (!i) throw new InputError("That ingredient doesn't exist any more.", "ingredientId");
+    if (!isUnit(input.unit)) throw new InputError("Choose a unit from the list.", "unit");
+    amounts = [{ ref: i.id, qty, unit: input.unit }];
+  }
+
+  // Groups are taken from their default ingredient, like in costing.
+  const groups = new Map((await scope.selectFrom("ingredient_groups").select(["id", "name", "default_ingredient_id"]).execute()).map((g) => [g.id, g]));
+  const names = new Map((await scope.selectFrom("ingredients").select(["id", "name"]).execute()).map((i) => [i.id, i.name]));
+  const skipped: UsageResult["skipped"] = [];
+  const perIngredient = new Map<string, IngredientAmount[]>();
+  for (const a of amounts) {
+    const g = groups.get(a.ref);
+    const ingredientId = g ? g.default_ingredient_id : a.ref;
+    if (!ingredientId) { skipped.push({ ingredientId: a.ref, name: g!.name, reason: "group_without_default" }); continue; }
+    perIngredient.set(ingredientId, [...(perIngredient.get(ingredientId) ?? []), a]);
+  }
+
+  const items = perIngredient.size
+    ? await scope.selectFrom("stock_items").select(["id", "ingredient_id", "unit"]).where("site_id", "=", site.id).where("archived_at", "is", null)
+        .where("ingredient_id", "in", [...perIngredient.keys()]).execute()
+    : [];
+  const itemOf = new Map(items.map((i) => [i.ingredient_id, i]));
+  const levels = items.length
+    ? await scope.selectFrom("stock_levels").innerJoin("stock_locations", "stock_locations.id", "stock_levels.location_id")
+        .select(["stock_levels.id", "stock_levels.stock_item_id", "stock_levels.location_id", "stock_levels.qty"])
+        .where("stock_levels.stock_item_id", "in", items.map((i) => i.id)).where("stock_locations.archived_at", "is", null)
+        .orderBy("stock_locations.position").orderBy("stock_locations.name_key").execute()
+    : [];
+
+  const moves: UsageResult["moves"] = [];
+  const short: UsageResult["short"] = [];
+  const updates: { id: string; qty: number }[] = [];
+  for (const [ingredientId, list] of perIngredient) {
+    const name = names.get(ingredientId) ?? "";
+    const item = itemOf.get(ingredientId);
+    if (!item) { skipped.push({ ingredientId, name, reason: "not_tracked" }); continue; }
+    let need = 0;
+    let convertible = true;
+    for (const a of list) {
+      const c = convertQty(a.qty, a.unit, item.unit);
+      if (c == null) convertible = false;
+      else need += c;
+    }
+    if (!convertible) { skipped.push({ ingredientId, name, reason: "units_differ" }); continue; }
+    need = round(need);
+    for (const l of levels.filter((x) => x.stock_item_id === item.id)) {
+      if (need <= 0) break;
+      const take = round(Math.min(need, Math.max(l.qty, 0)));
+      if (take <= 0) continue;
+      need = round(need - take);
+      moves.push({ itemId: item.id, ingredientId, name, locationId: l.location_id, qty: take, unit: item.unit });
+      updates.push({ id: l.id, qty: round(l.qty - take) });
+    }
+    if (need > 0) short.push({ itemId: item.id, name, qty: need, unit: item.unit });
+  }
+
+  const training = input.training ? 1 : 0;
+  if (!training) for (const u of updates) await scope.updateTable("stock_levels").set({ qty: u.qty }).where("id", "=", u.id).execute();
+
+  const at = input.at ?? Date.now();
+  await scope.insertInto("events", {
+    id: eventId, site_id: site.id, device_id: input.deviceId ?? null, device_seq: null, user_id: input.userId,
+    type: USAGE_EVENT[input.kind], business_date: businessDate(at, site.time_zone, site.business_day_starts_minute), training,
+    payload: JSON.stringify({
+      recipeId: input.recipeId ?? undefined, menuItemId: input.menuItemId ?? undefined, ingredientId: input.ingredientId ?? undefined,
+      qty, unit: input.ingredientId ? input.unit : undefined, channel: input.channel ?? undefined,
+      staffId: input.staffId ?? null, stationId: input.stationId ?? null, note: input.note?.slice(0, 500) || undefined,
+      moves: training ? [] : moves.map(({ name: _n, ...m }) => m), short: training ? [] : short.map(({ name: _n, ...s }) => s),
+      skipped: skipped.map(({ name: _n, ...s }) => s), problems,
+    }),
+    at, recorded_at: Date.now(),
+  }).execute();
+
+  return training ? { eventId, duplicate: false, moves: [], short: [], skipped, problems } : { eventId, duplicate: false, moves, short, skipped, problems };
+}

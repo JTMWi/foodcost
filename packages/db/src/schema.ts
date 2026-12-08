@@ -217,6 +217,176 @@ export interface ChangesTable {
   at: number;
 }
 
+export interface VendorsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  contact: string | null;
+  notes: string | null;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** Interchangeable ingredients (e.g. "Tomato"); a recipe line naming the group is costed with its default. */
+export interface IngredientGroupsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  /** Lower-case trimmed name, unique per company. */
+  name_key: string;
+  default_ingredient_id: string | null;
+  created_at: number;
+}
+
+/**
+ * Something the kitchen buys, with its pack price: `pack_price_cents` for
+ * `pack_qty` `pack_unit`. Allergen fields are JSON arrays; allergens = null
+ * means "not reviewed yet", never "free of allergens".
+ */
+export interface IngredientsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  name_key: string;
+  category: string | null;
+  group_id: string | null;
+  vendor_id: string | null;
+  sku: string | null;
+  pack_price_cents: number | null;
+  pack_qty: number | null;
+  pack_unit: string | null;
+  allergens: string | null;
+  may_contain: string | null;
+  diet: string | null;
+  /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
+  nutrition: string | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface RecipesTable {
+  id: string;
+  company_id: string;
+  name: string;
+  servings: number;
+  /** JSON array of steps: { text, imageId? }. */
+  steps: string | null;
+  /** JSON array of image ids; the first is the main photo. */
+  photos: string | null;
+  /** JSON: where an imported recipe came from. */
+  source: string | null;
+  reference_nutrition: string | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+/** A picture: bytes in the database so backups hold everything. */
+export interface ImagesTable {
+  id: string;
+  company_id: string;
+  /** image/jpeg, image/png or image/webp, read from the bytes. */
+  mime: string;
+  size: number;
+  data: Uint8Array;
+  created_by: string | null;
+  created_at: number;
+}
+
+/** One line of a recipe: exactly one of ingredient, group or sub-recipe (a database check enforces it). */
+export interface RecipeLinesTable {
+  id: string;
+  company_id: string;
+  recipe_id: string;
+  position: number;
+  ingredient_id: string | null;
+  group_id: string | null;
+  /** Another recipe used here: qty is a number of its servings. */
+  sub_recipe_id: string | null;
+  qty: number;
+  unit: string;
+  yield_percent: number | null;
+  note: string | null;
+}
+
+/** What a guest buys (ADR 0002): separate from recipes, priced per sales channel. */
+export interface MenuItemsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  name_key: string;
+  category: string | null;
+  /** Kitchen station that prepares it, for a kitchen display. */
+  station_id: string | null;
+  /** Null: use the company's default target. */
+  target_food_cost_percent: number | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export type SalesChannel = "dine_in" | "takeaway" | "delivery";
+
+/** One price per channel. price_cents includes VAT when the company's prices do (companies.prices_include_tax). */
+export interface MenuItemPricesTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+  channel: SalesChannel;
+  price_cents: number;
+  vat_percent: number;
+}
+
+/** Part of a menu item: a recipe (qty servings, unit "serving") or an ingredient (qty in unit). */
+export interface MenuItemComponentsTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+  position: number;
+  recipe_id: string | null;
+  ingredient_id: string | null;
+  qty: number;
+  unit: string;
+}
+
+/** A place where stock is kept at a site: walk-in cooler, freezer, dry store, bar. */
+export interface StockLocationsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  name: string;
+  name_key: string;
+  position: number;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** An ingredient a site keeps track of, counted in `unit`, with an optional minimum for the whole site. */
+export interface StockItemsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  ingredient_id: string;
+  unit: string;
+  min_qty: number | null;
+  /** How much the − and + buttons change the count. */
+  step: number;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** The current quantity of an item in one location. Each count is also an event (stock.counted). */
+export interface StockLevelsTable {
+  id: string;
+  company_id: string;
+  stock_item_id: string;
+  location_id: string;
+  qty: number;
+  counted_at: number | null;
+  counted_by: string | null;
+}
+
 export interface Database {
   companies: CompaniesTable;
   company_settings: CompanySettingsTable;
@@ -229,6 +399,18 @@ export interface Database {
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;
   changes: ChangesTable;
+  vendors: VendorsTable;
+  ingredient_groups: IngredientGroupsTable;
+  ingredients: IngredientsTable;
+  recipes: RecipesTable;
+  images: ImagesTable;
+  recipe_lines: RecipeLinesTable;
+  menu_items: MenuItemsTable;
+  menu_item_prices: MenuItemPricesTable;
+  menu_item_components: MenuItemComponentsTable;
+  stock_locations: StockLocationsTable;
+  stock_items: StockItemsTable;
+  stock_levels: StockLevelsTable;
 }
 
 /**

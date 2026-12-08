@@ -1,0 +1,178 @@
+import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
+import { ingredientLineCost, isUnit, recipeTotals, subRecipeCost, wouldLoop, type CostProblem, type Nutrition, type RecipeTotals } from "@foodcost/costing";
+import { cleanName, InputError } from "./errors.ts";
+import { loadPriceBook } from "./pricebook.ts";
+import { recipeLabels, type LabelView } from "./labels.ts";
+import { checkImages, MAX_PHOTOS } from "./images.ts";
+
+export type LineInput =
+  | { ingredientId: string; qty: number; unit: string; yieldPercent?: number | null; note?: string | null }
+  | { groupId: string; qty: number; unit: string; yieldPercent?: number | null; note?: string | null }
+  | { subRecipeId: string; qty: number; note?: string | null };
+
+export interface RecipeInput {
+  name: string;
+  servings: number;
+  steps?: { text: string; imageId?: string }[];
+  /** Image ids, the main photo first. Left out on an update: the photos stay as they are. */
+  photos?: string[];
+  lines: LineInput[];
+  /** Where an imported recipe came from; only used when creating. */
+  source?: { type: "url" | "mealie"; ref: string; url: string; at: number } | null;
+  /** Nutrition per serving as the source states it; only used when creating. */
+  referenceNutrition?: Nutrition | null;
+}
+
+function cleanServings(n: unknown): number {
+  const v = Number(n);
+  if (!(v > 0 && v <= 10_000)) throw new InputError("Enter how many servings the recipe makes, more than 0.", "servings");
+  return v;
+}
+
+async function cleanSteps(scope: CompanyScope, steps: RecipeInput["steps"]): Promise<string | null> {
+  if (!steps?.length) return null;
+  if (steps.length > 200) throw new InputError("Keep it to 200 steps or fewer.", "steps");
+  await checkImages(scope, steps.flatMap((s) => (s.imageId ? [String(s.imageId)] : [])), "steps");
+  return JSON.stringify(steps.map((s) => ({ text: String(s.text ?? "").slice(0, 4000), ...(s.imageId ? { imageId: String(s.imageId) } : {}) })));
+}
+
+async function cleanPhotos(scope: CompanyScope, photos: RecipeInput["photos"]): Promise<string | null | undefined> {
+  if (photos === undefined) return undefined;
+  if (!Array.isArray(photos)) throw new InputError("Photos must be a list.", "photos");
+  if (photos.length > MAX_PHOTOS) throw new InputError(`A recipe can have up to ${MAX_PHOTOS} photos.`, "photos");
+  const ids = await checkImages(scope, photos, "photos");
+  return ids.length ? JSON.stringify(ids) : null;
+}
+
+async function cleanLines(scope: CompanyScope, recipeId: string, lines: LineInput[]) {
+  if (lines.length > 300) throw new InputError("Keep it to 300 lines or fewer.", "lines");
+  const book = await loadPriceBook(scope);
+  const out = [];
+  for (const [i, l] of lines.entries()) {
+    const field = `lines.${i}`;
+    if (!(Number(l.qty) > 0 && Number(l.qty) < 1_000_000)) throw new InputError("Enter an amount more than 0.", `${field}.qty`);
+    const base = { position: i, qty: Number(l.qty), note: l.note ? String(l.note).slice(0, 500) : null };
+    if ("subRecipeId" in l) {
+      if (!book.recipe(l.subRecipeId)) throw new InputError("That recipe no longer exists.", field);
+      if (wouldLoop(book, recipeId, l.subRecipeId)) throw new InputError("A recipe can't contain itself, directly or through another recipe.", field);
+      out.push({ ...base, ingredient_id: null, group_id: null, sub_recipe_id: l.subRecipeId, unit: "serving", yield_percent: null });
+      continue;
+    }
+    if (!isUnit(l.unit)) throw new InputError("Choose a unit from the list.", `${field}.unit`);
+    const y = l.yieldPercent == null ? null : Number(l.yieldPercent);
+    if (y != null && !(y > 0 && y <= 100)) throw new InputError("Yield is a percentage from 1 to 100.", `${field}.yieldPercent`);
+    if ("ingredientId" in l) {
+      const ok = await scope.selectFrom("ingredients").select("id").where("id", "=", l.ingredientId).executeTakeFirst();
+      if (!ok) throw new InputError("That ingredient no longer exists.", field);
+      out.push({ ...base, ingredient_id: l.ingredientId, group_id: null, sub_recipe_id: null, unit: l.unit, yield_percent: y });
+    } else {
+      const ok = await scope.selectFrom("ingredient_groups").select("id").where("id", "=", l.groupId).executeTakeFirst();
+      if (!ok) throw new InputError("That group no longer exists.", field);
+      out.push({ ...base, ingredient_id: null, group_id: l.groupId, sub_recipe_id: null, unit: l.unit, yield_percent: y });
+    }
+  }
+  return out;
+}
+
+/** Creates or replaces a recipe and its lines in one recorded save (undo restores both). */
+export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input: RecipeInput, id?: string): Promise<string> {
+  const name = cleanName(input.name);
+  const servings = cleanServings(input.servings);
+  const steps = await cleanSteps(scope, input.steps);
+  const photos = await cleanPhotos(scope, input.photos);
+  const now = ctx.now ?? Date.now();
+  const label = `Recipe ${name}`;
+  const recipeId = id ?? crypto.randomUUID();
+
+  if (!id) {
+    await createRow(scope, ctx, "recipes", {
+      id: recipeId, name, servings, steps, photos: photos ?? null, archived_at: null, created_at: now, updated_at: now,
+      source: input.source ? JSON.stringify({ type: input.source.type, ref: String(input.source.ref).slice(0, 500), url: String(input.source.url ?? "").slice(0, 500), at: input.source.at }) : null,
+      reference_nutrition: input.referenceNutrition ? JSON.stringify(input.referenceNutrition) : null,
+    }, label);
+  } else {
+    const exists = await scope.selectFrom("recipes").select("id").where("id", "=", id).executeTakeFirst();
+    if (!exists) throw new InputError("That recipe no longer exists.");
+  }
+  const lines = await cleanLines(scope, recipeId, input.lines);
+  if (id) {
+    const old = await scope.selectFrom("recipe_lines").select("id").where("recipe_id", "=", id).execute();
+    for (const l of old) await deleteRow(scope, ctx, "recipe_lines", l.id, label);
+    await updateRow(scope, ctx, "recipes", id, { name, servings, steps, ...(photos === undefined ? {} : { photos }), updated_at: now }, label);
+  }
+  for (const l of lines) await createRow(scope, ctx, "recipe_lines", { id: crypto.randomUUID(), recipe_id: recipeId, ...l }, label);
+  return recipeId;
+}
+
+/** Refuses while another recipe uses this one, so no recipe silently loses a line. */
+export async function deleteRecipe(scope: CompanyScope, ctx: ChangeContext, id: string) {
+  const usedBy = await scope.selectFrom("recipe_lines").select("recipe_id").where("sub_recipe_id", "=", id).executeTakeFirst();
+  if (usedBy) throw new InputError("Another recipe uses this one. Remove it there first.");
+  const onMenu = await scope.selectFrom("menu_item_components").select("menu_item_id").where("recipe_id", "=", id).executeTakeFirst();
+  if (onMenu) throw new InputError("A menu item uses this recipe. Remove it from that menu item first.");
+  const r = await scope.selectFrom("recipes").select("name").where("id", "=", id).executeTakeFirst();
+  if (!r) return;
+  const label = `Recipe ${r.name}`;
+  const lines = await scope.selectFrom("recipe_lines").select("id").where("recipe_id", "=", id).execute();
+  for (const l of lines) await deleteRow(scope, ctx, "recipe_lines", l.id, label);
+  await deleteRow(scope, ctx, "recipes", id, label);
+}
+
+export interface RecipeView {
+  id: string;
+  name: string;
+  servings: number;
+  steps: { text: string; imageId?: string }[];
+  /** Image ids, the main photo first. */
+  photos: string[];
+  lines: {
+    id: string;
+    ingredientId: string | null;
+    groupId: string | null;
+    subRecipeId: string | null;
+    /** Name of the ingredient, group or recipe, for showing. */
+    name: string;
+    qty: number;
+    unit: string;
+    yieldPercent: number | null;
+    note: string | null;
+    /** Left out for roles that may not see costs. */
+    costCents?: number | null;
+    problem?: CostProblem;
+  }[];
+  /** Left out for roles that may not see costs. */
+  totals?: RecipeTotals;
+  /** Per serving; for everyone. */
+  labels: LabelView;
+}
+
+/** A recipe with its lines, and with costs only when `withCosts` (a cook never gets them). */
+export async function getRecipe(scope: CompanyScope, id: string, opts: { withCosts: boolean }): Promise<RecipeView | null> {
+  const r = await scope.selectFrom("recipes").selectAll().where("id", "=", id).executeTakeFirst();
+  if (!r) return null;
+  const lines = await scope.selectFrom("recipe_lines").selectAll().where("recipe_id", "=", id).orderBy("position").execute();
+  const names = new Map<string, string>();
+  for (const t of ["ingredients", "ingredient_groups", "recipes"] as const) {
+    const ids = lines.map((l) => (t === "ingredients" ? l.ingredient_id : t === "ingredient_groups" ? l.group_id : l.sub_recipe_id)).filter((x): x is string => !!x);
+    if (ids.length) for (const row of await scope.selectFrom(t).select(["id", "name"]).where("id", "in", ids).execute()) names.set(row.id, row.name);
+  }
+  const book = await loadPriceBook(scope);
+  const view: RecipeView = {
+    id: r.id, name: r.name, servings: r.servings, steps: r.steps ? JSON.parse(r.steps) : [], photos: r.photos ? JSON.parse(r.photos) : [],
+    lines: lines.map((l) => ({
+      id: l.id, ingredientId: l.ingredient_id, groupId: l.group_id, subRecipeId: l.sub_recipe_id,
+      name: names.get((l.ingredient_id ?? l.group_id ?? l.sub_recipe_id)!) ?? "", qty: l.qty, unit: l.unit, yieldPercent: l.yield_percent, note: l.note,
+    })),
+    labels: recipeLabels(book, id),
+  };
+  if (!opts.withCosts) return view;
+  const recipe = book.recipe(id)!;
+  view.totals = recipeTotals(book, recipe);
+  view.lines.forEach((vl, i) => {
+    const line = recipe.lines[i]!;
+    const c = line.kind === "recipe" ? subRecipeCost(book, line, {}, [id]) : ingredientLineCost(book, line);
+    vl.costCents = c.cents;
+    if (c.cents == null) vl.problem = c.problem;
+  });
+  return view;
+}

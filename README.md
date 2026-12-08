@@ -9,8 +9,13 @@ and for the characterisation tests that guard the port.
 | `packages/ui` | Design system: theme tokens (3 themes × light, dark, high contrast), shared components |
 | `packages/db` | Database layer: Kysely on SQLite or PostgreSQL, migrations, per-company isolation, event log |
 | `packages/auth` | Sign-in: Better Auth with companies, roles, invitations, two-factor; device tokens |
+| `packages/costing` | Costing rules (units, yield, recipes within recipes, menu food cost), no framework, checked against the current app |
+| `packages/kitchen` | Price list (ingredients, groups, vendors), recipes and menu items: validation, history, costs per role |
+| `packages/stock` | Stock locations, tracked ingredients with minimums, counts (kept as events) |
+| `packages/staff` | Staff and Dimona rules; so far the per-quarter choice of who files Dimona |
 | `packages/till` | The contract every till connection implements (Lightspeed, Odoo, SumUp, Unipage, our own) |
-| `apps/server` | HTTP server (Hono): security headers, sign-in routes, device routes |
+| `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
+| `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `legacy/` | The current app, unchanged |
 | `docs/adr` | Architecture decision records |
@@ -21,12 +26,13 @@ and for the characterisation tests that guard the port.
 | --- | --- | --- |
 | `BASE_URL` | yes | Public address, e.g. `https://foodcost.example.com` (HSTS and secure cookies switch on for https) |
 | `BETTER_AUTH_SECRET` | yes | At least 32 random characters (`openssl rand -hex 32`) |
-| `FOODCOST_SEAL_KEY` | for staff data | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database |
+| `FOODCOST_SEAL_KEY` | for staff data and the Mealie token | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database |
 | `DATABASE_URL` | no | `postgres://...` to use PostgreSQL; connect as a normal user, not a superuser |
 | `SQLITE_PATH` | no | SQLite file when `DATABASE_URL` is unset (default `data/foodcost.db`) |
 | `PORT` | no | Default 3000 |
 | `BREACHED_PASSWORD_CHECK` | no | `true` to refuse passwords found in known breaches (needs internet) |
 | `DEFAULT_TIME_ZONE` | no | Time zone of a new company's first site (default `Europe/Brussels`) |
+| `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 
 ## Working on it
 
@@ -38,6 +44,10 @@ pnpm check      # type check and tests (set FOODCOST_TEST_PG_URL to also test on
 pnpm build
 pnpm --filter @foodcost/preview dev
 ```
+
+To work on the phone app, start the server (`pnpm --filter @foodcost/server start` with the settings above,
+`BASE_URL=http://localhost:5173`) and `pnpm --filter @foodcost/web dev`; Vite forwards `/api` to port 3000.
+After `pnpm build` the server hands out the app itself at `/`.
 
 After changing `packages/ui/src/tokens.ts`, run `pnpm --filter @foodcost/ui tokens` to regenerate
 `tokens.css`; a test fails if you forget.

@@ -20,7 +20,10 @@ export interface ChangeContext {
   now?: number;
 }
 
-export class HistoryConflictError extends Error {
+/** Undo was refused for a reason the person can understand; the message is meant to be shown. */
+export class UndoRefusedError extends Error {}
+
+export class HistoryConflictError extends UndoRefusedError {
   constructor(label: string) {
     super(`"${label}" was changed again after this edit, so undoing it would overwrite newer work. Undo the newer change first.`);
   }
@@ -99,9 +102,9 @@ export async function deleteRow<T extends HistoryTable>(
  */
 export async function undoChange(scope: CompanyScope, ctx: ChangeContext, changeId: string): Promise<string> {
   const change = await scope.selectFrom("changes").selectAll().where("id", "=", changeId).executeTakeFirst();
-  if (!change) throw new Error("That change does not exist.");
+  if (!change) throw new UndoRefusedError("That change does not exist.");
   const already = await scope.selectFrom("changes").select("id").where("reverts", "=", changeId).executeTakeFirst();
-  if (already) throw new Error("That change was already undone.");
+  if (already) throw new UndoRefusedError("That change was already undone.");
 
   const table = change.entity;
   const now = await currentRow(scope, table, change.entity_id);
@@ -124,6 +127,19 @@ export async function undoChange(scope: CompanyScope, ctx: ChangeContext, change
   });
 }
 
+/**
+ * Undoes every change of one batch (one save), newest first, so a recipe and
+ * its lines come back together. All or nothing: run it inside withCompany,
+ * whose transaction rolls back if any change conflicts.
+ */
+export async function undoBatch(scope: CompanyScope, ctx: ChangeContext, batchId: string): Promise<string[]> {
+  const changes = await scope.selectFrom("changes").select(["id", "seq"]).where("batch_id", "=", batchId).where("source", "!=", "undo").orderBy("seq", "desc").execute();
+  if (changes.length === 0) throw new UndoRefusedError("Nothing to undo in that save.");
+  const out: string[] = [];
+  for (const c of changes) out.push(await undoChange(scope, ctx, c.id));
+  return out;
+}
+
 export interface ChangeView {
   id: string;
   at: number;
@@ -133,6 +149,7 @@ export interface ChangeView {
   entityId: string;
   op: string;
   label: string;
+  batchId: string;
   reverts: string | null;
   undone: boolean;
 }
@@ -151,6 +168,6 @@ export async function listChanges(scope: CompanyScope, opts: { entity?: string; 
   );
   return rows.map((r) => ({
     id: r.id, at: r.at, userId: r.user_id, source: r.source, entity: r.entity, entityId: r.entity_id,
-    op: r.op, label: r.label, reverts: r.reverts, undone: undone.has(r.id),
+    op: r.op, label: r.label, batchId: r.batch_id, reverts: r.reverts, undone: undone.has(r.id),
   }));
 }

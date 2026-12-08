@@ -51,6 +51,15 @@ importers:
       '@foodcost/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@foodcost/importer':
+        specifier: workspace:*
+        version: link:../../packages/importer
+      '@foodcost/kitchen':
+        specifier: workspace:*
+        version: link:../../packages/kitchen
+      '@foodcost/stock':
+        specifier: workspace:*
+        version: link:../../packages/stock
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@5.0.0)
@@ -61,6 +70,34 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
+
+  apps/web:
+    dependencies:
+      '@foodcost/costing':
+        specifier: workspace:*
+        version: link:../../packages/costing
+      '@foodcost/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.1
+        version: 6.3.1(vite@8.4.2(@types/node@24.19.4))
+      vite:
+        specifier: 8.4.2
+        version: 8.4.2(@types/node@24.19.4)
 
   packages/auth:
     dependencies:
@@ -78,6 +115,12 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
 
+  packages/costing:
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
+
   packages/db:
     dependencies:
       kysely:
@@ -90,6 +133,64 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
+
+  packages/importer:
+    dependencies:
+      '@foodcost/costing':
+        specifier: workspace:*
+        version: link:../costing
+      '@foodcost/db':
+        specifier: workspace:*
+        version: link:../db
+      '@foodcost/kitchen':
+        specifier: workspace:*
+        version: link:../kitchen
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
+
+  packages/kitchen:
+    dependencies:
+      '@foodcost/costing':
+        specifier: workspace:*
+        version: link:../costing
+      '@foodcost/db':
+        specifier: workspace:*
+        version: link:../db
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
+
+  packages/staff:
+    dependencies:
+      '@foodcost/db':
+        specifier: workspace:*
+        version: link:../db
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))
+
+  packages/stock:
+    dependencies:
+      '@foodcost/costing':
+        specifier: workspace:*
+        version: link:../costing
+      '@foodcost/db':
+        specifier: workspace:*
+        version: link:../db
+      '@foodcost/kitchen':
+        specifier: workspace:*
+        version: link:../kitchen
+    devDependencies:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.2(@types/node@24.19.4))

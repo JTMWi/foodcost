@@ -34,3 +34,12 @@ stored in UTC and shown in the site's time zone, because Dimona deadlines are lo
   database backup.
 - The RSZ connection (OAuth client with a certificate, simulation service first) and the export to John's social
   secretariat come with the scheduling work, after John answers the research's open questions.
+
+## Addendum, 2026-12-08: who files Dimona
+John accepted the research. Nobody has been chosen yet to file Dimona, so each company has a setting:
+the app files it (`app`) or someone else does and the app only keeps track (`tracking`, the default). It
+changes per quarter, from the next quarter at the earliest, because declarations already made in a quarter
+were made under the old arrangement. Stored as a schedule in `company_settings` (`dimona.mode`), with the
+rules in `packages/staff`. The till doesn't record clock-in, so the app's own clock-in events are the source
+of worked hours. Hours go to the future social secretariat as a generic CSV/XLSX export with a mapping per
+provider.

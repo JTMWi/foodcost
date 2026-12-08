@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /* Small, theme-agnostic building blocks. They only use fc-* classes; the look comes from tokens. */
 
@@ -68,15 +68,28 @@ export function Button({
   children,
   variant = "primary",
   onClick,
+  type = "button",
+  disabled,
 }: {
   children: ReactNode;
   variant?: "primary" | "secondary";
   onClick?: () => void;
+  type?: "button" | "submit";
+  disabled?: boolean;
 }) {
   return (
-    <button type="button" className={variant === "primary" ? "fc-button" : "fc-button fc-button--secondary"} onClick={onClick}>
+    <button type={type} disabled={disabled} className={variant === "primary" ? "fc-button" : "fc-button fc-button--secondary"} onClick={onClick}>
       {children}
     </button>
+  );
+}
+
+/** A link styled as a button, for downloads and pages outside the app. */
+export function ButtonLink({ children, href, variant = "secondary", download }: { children: ReactNode; href: string; variant?: "primary" | "secondary"; download?: boolean }) {
+  return (
+    <a href={href} download={download || undefined} className={variant === "primary" ? "fc-button" : "fc-button fc-button--secondary"}>
+      {children}
+    </a>
   );
 }
 
@@ -89,18 +102,84 @@ export function TextField({
   value,
   onChange,
   type = "text",
+  error,
+  hint,
+  autoComplete,
+  inputMode,
+  required,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
-  type?: "text" | "search" | "number";
+  type?: "text" | "search" | "number" | "email" | "password";
+  /** Shown under the field and announced; marks the field invalid. */
+  error?: string | null | undefined;
+  hint?: string;
+  autoComplete?: string;
+  inputMode?: "text" | "decimal" | "numeric" | "email" | "search";
+  required?: boolean;
+}) {
+  const id = useId();
+  const noteId = `${id}-note`;
+  return (
+    <div className="fc-field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoComplete={autoComplete}
+        inputMode={inputMode}
+        required={required}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? noteId : undefined}
+      />
+      {error ? <span id={noteId} className="fc-field__error">{error}</span> : hint ? <span id={noteId} className="fc-field__hint">{hint}</span> : null}
+    </div>
+  );
+}
+
+export function SelectField<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+  error,
+}: {
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string }[];
+  error?: string | null | undefined;
 }) {
   const id = useId();
   return (
     <div className="fc-field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} />
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-note` : undefined}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {error ? <span id={`${id}-note`} className="fc-field__error">{error}</span> : null}
     </div>
+  );
+}
+
+/** A message about the whole screen: an error (announced at once) or a plain note. */
+export function Notice({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "error" }) {
+  return (
+    <p className={tone === "error" ? "fc-notice fc-notice--error" : "fc-notice"} role={tone === "error" ? "alert" : "status"}>
+      {children}
+    </p>
+  );
+}
+
+/** A list row that opens something: the whole row is the link. */
+export function LinkLine({ href, label, sub, value, status, onOpen }: { href: string; label: ReactNode; sub?: ReactNode; value: ReactNode; status?: Status; onOpen?: () => void }) {
+  return (
+    <a className="fc-linkline" href={href} onClick={(e) => { if (onOpen) { e.preventDefault(); onOpen(); } }}>
+      <Line label={label} sub={sub} value={value} {...(status ? { status } : {})} />
+    </a>
   );
 }
 
@@ -131,24 +210,88 @@ export function FilterChips<T extends string>({
   );
 }
 
+/**
+ * Chips that pick one, several or all options, for example stock locations.
+ * An empty list means all. Tapping an option while all are shown picks just
+ * that one; tapping more adds them; "All" goes back to everything.
+ */
+export function MultiFilterChips<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  allLabel = "All",
+}: {
+  label: string;
+  options: ChipOption<T>[];
+  value: T[];
+  onChange: (v: T[]) => void;
+  allLabel?: string;
+}) {
+  const all = value.length === 0 || value.length === options.length;
+  const toggle = (v: T) => {
+    if (all) return onChange([v]);
+    const next = value.includes(v) ? value.filter((x) => x !== v) : [...value, v];
+    onChange(next.length === options.length ? [] : next);
+  };
+  return (
+    <div className="fc-chips" role="group" aria-label={label}>
+      <button type="button" className="fc-chip" aria-pressed={all} onClick={() => onChange([])}>
+        {allLabel}
+      </button>
+      {options.map((o) => (
+        <button key={o.value} type="button" className="fc-chip" aria-pressed={!all && value.includes(o.value)} onClick={() => toggle(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Pick any number of options, or none: for facts such as allergens, not for filters. */
+export function ToggleChips<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: ChipOption<T>[];
+  value: T[];
+  onChange: (v: T[]) => void;
+}) {
+  const toggle = (v: T) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  return (
+    <fieldset className="fc-togglechips">
+      <legend>{label}</legend>
+      <div className="fc-chips">
+        {options.map((o) => (
+          <button key={o.value} type="button" className="fc-chip" aria-pressed={value.includes(o.value)} onClick={() => toggle(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 /** A percentage against a target, for example food cost. */
 export function Meter({ label, value, target }: { label: string; value: number; target: number }) {
   const over = value > target;
   const pct = (n: number) => `${Math.max(0, Math.min(100, n))}%`;
-  const diff = Math.abs(target - value).toFixed(1);
+  const gap = Math.round(Math.abs(target - value) * 10) / 10;
+  const verdict = gap === 0 ? "On target" : over ? `${formatPercent(gap)} too much` : `${formatPercent(gap)} better`;
   return (
     <div className="fc-meter">
       <div className="fc-meter__head">
         <div>
-          <div style={{ fontSize: 14, fontWeight: 600 }}>{label}</div>
+          <div className="fc-meter__label">{label}</div>
           <div className="fc-figure__value">{value.toFixed(1)}%</div>
         </div>
-        <div style={{ textAlign: "right", fontSize: 15 }}>
+        <div className="fc-meter__side">
           Target {target}%
           <br />
-          <strong className={over ? "fc-delta--bad" : undefined}>
-            {diff} points {over ? "over" : "under"}
-          </strong>
+          <strong className={over ? "fc-delta--bad" : undefined}>{verdict}</strong>
         </div>
       </div>
       <div
@@ -158,7 +301,7 @@ export function Meter({ label, value, target }: { label: string; value: number; 
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={value}
-        aria-valuetext={`${value.toFixed(1)}%, target ${target}%`}
+        aria-valuetext={`${value.toFixed(1)}%, target ${target}%, ${verdict.toLowerCase()}`}
       >
         <div className={over ? "fc-meter__fill fc-meter__fill--over" : "fc-meter__fill"} style={{ width: pct(value) }} />
         <div className="fc-meter__target" style={{ left: pct(target) }} />
@@ -168,6 +311,21 @@ export function Meter({ label, value, target }: { label: string; value: number; 
   );
 }
 
+/** 2.5 → "2.5%", 3 → "3%". */
+const formatPercent = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)}%`;
+
+/** Reads "1,5" and "1.5" alike; null when it isn't a number. */
+export function parseDecimal(text: string): number | null {
+  const t = text.trim().replace(/\s/g, "").replace(",", ".");
+  if (!t || !/^-?\d*\.?\d+$|^-?\d+\.$/.test(t)) return null;
+  return Number(t);
+}
+
+/**
+ * A number with − and + buttons. The number itself is a field too: tap it,
+ * type the amount and press Enter or leave the field. Anything that isn't a
+ * number puts the last value back.
+ */
 export function Stepper({
   label,
   value,
@@ -182,14 +340,39 @@ export function Stepper({
   format?: (n: number) => string;
 }) {
   const round = (n: number) => Math.round(n * 1000) / 1000;
+  const [draft, setDraft] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const justFocused = useRef(false);
+  const editing = draft !== null;
+  // Select the whole number once the field shows the raw value, so typing replaces it.
+  useEffect(() => { if (editing) field.current?.select(); }, [editing]);
+  const commit = () => {
+    if (draft === null) return;
+    const n = parseDecimal(draft);
+    if (n !== null && n >= 0 && round(n) !== value) onChange(round(n));
+    setDraft(null);
+  };
   return (
     <div className="fc-stepper">
       <button type="button" aria-label={`Less ${label}`} onClick={() => onChange(Math.max(0, round(value - step)))}>
         −
       </button>
-      <output aria-live="polite" aria-label={label}>
-        {format(value)}
-      </output>
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label={label}
+        value={draft ?? format(value)}
+        size={Math.max(3, (draft ?? format(value)).length)}
+        ref={field}
+        onFocus={() => { justFocused.current = true; setDraft(String(value)); }}
+        onMouseUp={(e) => { if (justFocused.current) e.preventDefault(); justFocused.current = false; }}
+        onChange={(e) => setDraft(e.currentTarget.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") { setDraft(null); e.currentTarget.blur(); }
+        }}
+      />
       <button type="button" aria-label={`More ${label}`} onClick={() => onChange(round(value + step))}>
         +
       </button>

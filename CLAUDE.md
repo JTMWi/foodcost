@@ -10,8 +10,23 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). `seal.ts` encrypts personal data.
 - `packages/auth`: Better Auth wrapper (companies = organizations, roles, invitations, 2FA) and device tokens.
   Apps import `@foodcost/auth`, never `better-auth`.
+- `packages/costing`: pure costing rules, money in cents as floats until display. `test/legacy-parity.test.ts`
+  compares them with `legacy/public/cost-calc.js` on generated data: keep it passing until legacy is removed.
+  Allergens (EU 14; null = not checked, never "free") and nutrition per 100 g live here too, checked against
+  legacy `allergen-calc.js` / `nutrition-calc.js` in `test/labels-parity.test.ts`.
+- `packages/kitchen`: ingredients, groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
+  unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
+  `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
+- `packages/stock`: stock locations per site, tracked ingredients, counts (each count is a `stock.counted` event).
+  `recordUsage` is the one stock-movement function (made / sold / thrown away): tills and screens use it too.
+- `packages/importer`: recipe import from web pages (schema.org JSON-LD) and Mealie; line parser and price-list
+  matcher checked against `legacy/importer.js`. Other hosts only through `safeGet` (private addresses refused, except
+  the configured Mealie host), never inside a `withCompany` transaction. The Mealie token is sealed.
+- `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
+- `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`). Role helpers in
+  `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).
 - `apps/preview`: theme preview page with sample data.
 
 ## Rules

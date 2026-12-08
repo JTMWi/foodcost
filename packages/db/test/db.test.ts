@@ -200,7 +200,7 @@ for (const target of TARGETS) {
           from pg_class c join pg_attribute a on a.attrelid = c.oid
           where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace and a.attname = 'company_id'`.execute(admin.kysely);
         const companyTables = rows.filter((r) => !(SHARED_TABLES as readonly string[]).includes(r.relname));
-        expect(companyTables.length).toBeGreaterThanOrEqual(9);
+        expect(companyTables.length).toBeGreaterThanOrEqual(14);
         for (const r of companyTables) expect([r.relname, r.relrowsecurity, r.relforcerowsecurity]).toEqual([r.relname, true, true]);
       });
     }
@@ -234,7 +234,10 @@ describe("seal", () => {
   it("gives a different result each time and rejects tampering", () => {
     const a = sealer.seal("BE68539007547034", "staff.iban:s1");
     expect(a).not.toBe(sealer.seal("BE68539007547034", "staff.iban:s1"));
-    const tampered = a.slice(0, -2) + (a.endsWith("A") ? "BB" : "AA");
+    // Flip a byte of the sealed body: changing the last base64 letter may only touch padding bits.
+    const raw = Buffer.from(a.split(":")[1]!, "base64url");
+    raw[raw.length - 1]! ^= 1;
+    const tampered = `${a.split(":")[0]}:${raw.toString("base64url")}`;
     expect(() => sealer.open(tampered, "staff.iban:s1")).toThrow();
     expect(() => sealerFromKey(Buffer.alloc(32, 8).toString("base64")).open(a, "staff.iban:s1")).toThrow();
   });
