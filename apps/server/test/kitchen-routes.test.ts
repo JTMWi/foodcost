@@ -1,0 +1,91 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
+import { connect, migrateToLatest, type Db } from "@foodcost/db";
+import { createApp } from "../src/app.ts";
+
+const BASE = "http://localhost:3000";
+const PASSWORD = "correct horse battery staple";
+let db: Db;
+let auth: Auth;
+let app: ReturnType<typeof createApp>;
+let owner: string;
+let cook: string;
+
+const cookies = (h: Headers) => h.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+const call = (path: string, cookie: string, method = "GET", body?: unknown) =>
+  app.request(`${BASE}/api/kitchen${path}`, {
+    method,
+    headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+
+beforeAll(async () => {
+  db = connect({ kind: "sqlite", path: ":memory:" });
+  await migrateToLatest(db);
+  const sent: string[] = [];
+  const cfg: AuthConfig = { db, secret: "y".repeat(40), baseURL: BASE, sendInvitation: async (i) => { sent.push(i.url); } };
+  await migrateAuth(cfg);
+  auth = createAuth(cfg);
+  app = createApp({ db, auth, baseURL: BASE });
+
+  const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Owner" }, returnHeaders: true });
+  owner = cookies(o.headers);
+  const company = await auth.api.createOrganization({ headers: new Headers({ cookie: owner }), body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" } });
+  await auth.api.createInvitation({ headers: new Headers({ cookie: owner }), body: { email: "cook@example.com", role: "cook", organizationId: company!.id } });
+  const k = await auth.api.signUpEmail({ body: { email: "cook@example.com", password: PASSWORD, name: "Cook" }, returnHeaders: true });
+  cook = cookies(k.headers);
+  await auth.api.acceptInvitation({ headers: new Headers({ cookie: cook }), body: { invitationId: sent[0]!.split("/").at(-1)! } });
+  await auth.api.setActiveOrganization({ headers: new Headers({ cookie: cook }), body: { organizationId: company!.id } });
+}, 30_000);
+afterAll(async () => db.close());
+
+describe("kitchen API", () => {
+  let flour: string;
+  let bread: string;
+
+  it("asks for sign-in", async () => {
+    expect((await call("/recipes", "")).status).toBe(401);
+  });
+
+  it("lets the owner build a price list and a recipe", async () => {
+    const res = await call("/ingredients", owner, "POST", { name: "Flour", pack: { priceCents: 3000, qty: 25, unit: "kg" } });
+    expect(res.status).toBe(201);
+    flour = (await res.json()).id;
+    const r = await call("/recipes", owner, "POST", { name: "Bread", servings: 2, lines: [{ ingredientId: flour, qty: 500, unit: "g" }] });
+    expect(r.status).toBe(201);
+    bread = (await r.json()).id;
+    const detail = await (await call(`/recipes/${bread}`, owner)).json();
+    expect(detail.totals.perServingCents).toBeCloseTo(30, 9);
+  });
+
+  it("explains a bad input next to the field", async () => {
+    const res = await call("/ingredients", owner, "POST", { name: "Salt", pack: { priceCents: 100, qty: 1, unit: "handful" } });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Choose a unit from the list.", field: "pack.unit" });
+  });
+
+  it("never sends a cook prices or costs, and refuses their price edits", async () => {
+    const list = await call("/ingredients", cook);
+    expect(list.status).toBe(200);
+    const text = await list.text();
+    expect(text).toContain("Flour");
+    expect(text).not.toMatch(/price|cents|pack/i);
+    const recipe = await (await call(`/recipes/${bread}`, cook)).text();
+    expect(recipe).not.toMatch(/cost|cents|totals/i);
+    expect((await call("/ingredients", cook, "POST", { name: "Sugar" })).status).toBe(403);
+    expect((await call(`/recipes/${bread}`, cook, "DELETE")).status).toBe(403);
+    expect((await call("/history", cook)).status).toBe(403);
+  });
+
+  it("lets a cook edit a recipe, and the owner undo it", async () => {
+    const res = await call(`/recipes/${bread}`, cook, "PUT", { name: "Bread", servings: 4, lines: [{ ingredientId: flour, qty: 600, unit: "g" }] });
+    expect(res.status).toBe(200);
+    const { batchId } = await res.json();
+    expect((await call(`/history/${batchId}/undo`, owner, "POST")).status).toBe(200);
+    const back = await (await call(`/recipes/${bread}`, owner)).json();
+    expect(back.servings).toBe(2);
+    const again = await call(`/history/${batchId}/undo`, owner, "POST");
+    expect(again.status).toBe(409);
+    expect((await again.json()).error).toMatch(/already undone/);
+  });
+});

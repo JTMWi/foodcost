@@ -1,0 +1,46 @@
+import type { CompanyScope } from "@foodcost/db";
+import { recipeTotals, unitPrice } from "@foodcost/costing";
+import { loadPriceBook } from "./pricebook.ts";
+
+export interface IngredientListItem {
+  id: string;
+  name: string;
+  category: string | null;
+  groupId: string | null;
+  /** Price fields are left out for roles that may not see prices. */
+  vendorId?: string | null;
+  sku?: string | null;
+  pack?: { priceCents: number | null; qty: number | null; unit: string | null };
+  unitPrice?: { cents: number; per: "kg" | "l" | "each" } | null;
+}
+
+export async function listIngredients(scope: CompanyScope, opts: { withPrices: boolean }): Promise<IngredientListItem[]> {
+  const rows = await scope.selectFrom("ingredients").selectAll().where("archived_at", "is", null).orderBy("name_key").execute();
+  return rows.map((r) => {
+    const base: IngredientListItem = { id: r.id, name: r.name, category: r.category, groupId: r.group_id };
+    if (!opts.withPrices) return base;
+    const pack = { priceCents: r.pack_price_cents, qty: r.pack_qty, unit: r.pack_unit };
+    return {
+      ...base, vendorId: r.vendor_id, sku: r.sku, pack,
+      unitPrice: r.pack_price_cents != null && r.pack_qty != null && r.pack_unit ? unitPrice({ priceCents: r.pack_price_cents, packQty: r.pack_qty, packUnit: r.pack_unit }) : null,
+    };
+  });
+}
+
+export interface RecipeListItem {
+  id: string;
+  name: string;
+  servings: number;
+  perServingCents?: number | null;
+  incompleteLines?: number;
+}
+
+export async function listRecipes(scope: CompanyScope, opts: { withCosts: boolean }): Promise<RecipeListItem[]> {
+  const rows = await scope.selectFrom("recipes").select(["id", "name", "servings"]).where("archived_at", "is", null).orderBy("name").execute();
+  if (!opts.withCosts) return rows;
+  const book = await loadPriceBook(scope);
+  return rows.map((r) => {
+    const t = recipeTotals(book, book.recipe(r.id)!);
+    return { ...r, perServingCents: t.perServingCents, incompleteLines: t.incompleteLines };
+  });
+}

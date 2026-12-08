@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { verifyDeviceToken, type Auth, type DeviceIdentity } from "@foodcost/auth";
 import type { Db } from "@foodcost/db";
+import { kitchenRoutes } from "./kitchen-routes.ts";
 
 export interface AppDeps {
   db: Db;
@@ -86,6 +87,8 @@ export function createApp({ db, auth, baseURL, log = () => {} }: AppDeps) {
       activeCompanyId: session.session.activeOrganizationId ?? null,
     });
   });
+
+  app.route("/api/kitchen", kitchenRoutes(db, auth));
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
   app.use("/api/device/*", async (c, next) => {

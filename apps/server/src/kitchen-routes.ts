@@ -1,0 +1,111 @@
+import { Hono, type Context } from "hono";
+import { can, type Auth } from "@foodcost/auth";
+import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db } from "@foodcost/db";
+import {
+  createIngredient, deleteIngredient, deleteRecipe, getRecipe, InputError, listIngredients, listRecipes, saveRecipe, updateIngredient,
+  type IngredientInput, type RecipeInput,
+} from "@foodcost/kitchen";
+
+type Member = { userId: string; companyId: string; role: string };
+type Env = { Variables: { member: Member } };
+type Resource = Parameters<typeof can>[1];
+
+/**
+ * Kitchen API: price list and recipes for the signed-in person's active
+ * company. Every handler checks the role with can(); a cook's answers never
+ * contain prices or costs.
+ */
+export function kitchenRoutes(db: Db, auth: Auth) {
+  const app = new Hono<Env>();
+
+  app.use(async (c, next) => {
+    const member = await auth.api.getActiveMember({ headers: c.req.raw.headers }).catch(() => null);
+    if (!member) {
+      const session = await auth.api.getSession({ headers: c.req.raw.headers });
+      return session ? c.json({ error: "Choose a company first." }, 409) : c.json({ error: "Sign in first." }, 401);
+    }
+    c.set("member", { userId: member.userId, companyId: member.organizationId, role: member.role });
+    await next();
+  });
+
+  const allowed = (c: Context<Env>, resource: Resource, action: string) => can(c.get("member").role, resource as never, action as never);
+  const refuse = (c: Context<Env>) => c.json({ error: "Your role can't do this. Ask an admin if you need it." }, 403);
+  const changeContext = (c: Context<Env>): ChangeContext => ({ userId: c.get("member").userId, source: "app", batchId: crypto.randomUUID() });
+  const run = <T>(c: Context<Env>, fn: (s: CompanyScope) => Promise<T>) => withCompany(db, c.get("member").companyId, fn);
+  async function body<T>(c: Context<Env>): Promise<T> {
+    try { return (await c.req.json()) as T; } catch { throw new InputError("The request was not valid JSON."); }
+  }
+
+  app.get("/ingredients", async (c) => {
+    if (!allowed(c, "recipe", "read")) return refuse(c);
+    return c.json(await run(c, (s) => listIngredients(s, { withPrices: allowed(c, "price", "read") })));
+  });
+  app.post("/ingredients", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const input = await body<IngredientInput>(c);
+    const ctx = changeContext(c);
+    const id = await run(c, (s) => createIngredient(s, ctx, input));
+    return c.json({ id, batchId: ctx.batchId }, 201);
+  });
+  app.patch("/ingredients/:id", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const input = await body<Partial<IngredientInput>>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => updateIngredient(s, ctx, c.req.param("id"), input));
+    return c.json({ batchId: ctx.batchId });
+  });
+  app.delete("/ingredients/:id", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => deleteIngredient(s, ctx, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId });
+  });
+
+  app.get("/recipes", async (c) => {
+    if (!allowed(c, "recipe", "read")) return refuse(c);
+    return c.json(await run(c, (s) => listRecipes(s, { withCosts: allowed(c, "cost", "read") })));
+  });
+  app.get("/recipes/:id", async (c) => {
+    if (!allowed(c, "recipe", "read")) return refuse(c);
+    const r = await run(c, (s) => getRecipe(s, c.req.param("id"), { withCosts: allowed(c, "cost", "read") }));
+    return r ? c.json(r) : c.json({ error: "That recipe doesn't exist." }, 404);
+  });
+  app.post("/recipes", async (c) => {
+    if (!allowed(c, "recipe", "write")) return refuse(c);
+    const input = await body<RecipeInput>(c);
+    const ctx = changeContext(c);
+    const id = await run(c, (s) => saveRecipe(s, ctx, input));
+    return c.json({ id, batchId: ctx.batchId }, 201);
+  });
+  app.put("/recipes/:id", async (c) => {
+    if (!allowed(c, "recipe", "write")) return refuse(c);
+    const input = await body<RecipeInput>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => saveRecipe(s, ctx, input, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId });
+  });
+  app.delete("/recipes/:id", async (c) => {
+    if (!allowed(c, "recipe", "delete")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => deleteRecipe(s, ctx, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId });
+  });
+
+  app.get("/history", async (c) => {
+    if (!allowed(c, "cost", "read")) return refuse(c);
+    return c.json(await run(c, (s) => listChanges(s, { limit: Number(c.req.query("limit") ?? 50) || 50 })));
+  });
+  app.post("/history/:batchId/undo", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => undoBatch(s, ctx, c.req.param("batchId")));
+    return c.json({ batchId: ctx.batchId });
+  });
+
+  app.onError((err, c) => {
+    if (err instanceof InputError) return c.json({ error: err.message, field: err.field ?? null }, 400);
+    if (err instanceof UndoRefusedError) return c.json({ error: err.message }, 409);
+    throw err;
+  });
+  return app;
+}
