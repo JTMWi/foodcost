@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, "..");
 const USER = "admin", PASS = "adminpass1";
 // name -> extra args after url, user, password. "ui_full" gets the price workbook, "backup" skips the stand-in
 // WebDAV part only when the app cannot reach this machine (never here).
-const SUITES = ["smoke", "groups", "api", "inventory", "nutrition", "import", "appearance", "backup", "history", "pricehist", "invoice", "bulk", "subrecipe", "phone", "allergen", "twofa", "conflict", "a11y", "ui_full"];
+const SUITES = ["smoke", "groups", "api", "inventory", "nutrition", "import", "appearance", "backup", "history", "pricehist", "invoice", "bulk", "subrecipe", "phone", "allergen", "report", "twofa", "conflict", "a11y", "ui_full"];
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf("--" + n); return i >= 0 ? argv[i + 1] : d; };

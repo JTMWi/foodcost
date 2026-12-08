@@ -120,6 +120,7 @@ The **Data** tab (managers, admins and viewers; viewers can export only) imports
 - Every section has a **template** to download (with example rows and an Instructions sheet), an **export** and an **import**. Exports use the same layout as the templates, so an exported file can be edited in Excel and imported again.
 - Imports show a preview first (new items, items that will be replaced, lines that will be skipped and why) and change nothing until you press Import. An item with the same name is replaced.
 - Import in this order: ingredients, then recipes (prices come from the price list by ingredient name), then menu items (which can use recipes).
+- **Cost report** (managers, admins and viewers; never cooks): at the bottom of the Data tab, pick Recipes or Menu items and download a `.csv` (it follows the CSV format choice above) or print a sheet. Each row has cost, per-serving cost or food cost % and margin, the allergens it contains or may contain, and a ⚠ when some ingredient has no price. The same data is at `GET /api/v1/reports/costs?of=recipes|menu&format=json|csv[&sep=semi]`.
 - **CSV format**: choose comma or semicolon. Excel in many European regions opens and saves CSV with semicolons and decimal commas; both are read correctly.
 
 | Data | Columns |

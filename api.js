@@ -700,6 +700,7 @@ module.exports = function createApi(env) {
   require("./allergen")({ route, fail, need, key, getDoc, loadPrices, loadMenu, allRecipes, fixGroups, eff, idParam });
 
   /* recipe import (Mealie and web pages) */
+  require("./reports")({ SEC, route, fail, need, needCosts, r4, loadPrices, loadMenu, allRecipes, fixGroups, recipeTotals, menuCost, eff });
   require("./pricehist")({ route, fail, a, need, needCosts, readJson, key, num, r4, idParam, ingKey, recId, menuId, getDoc, loadPrices, loadMenu, allRecipes, fixGroups, recipeTotals, menuCost, ppu, eff });
   require("./invoice")({ route, fail, a, need, readJson, readRaw, key, num, r4, getDoc, putDoc, loadPrices, loadMenu, allRecipes, fixGroups, recipeTotals, menuCost, ppu, eff, hist, U, SEC, dataDir });
   require("./importer")({ hist, route, fail, readJson, need, key, getDoc, putDoc, loadPrices, fixGroups, eff, U, allRecipes, a, sniffImage, IMAGE_MAX, nutrition });
