@@ -64,6 +64,18 @@ Locked out? Reset any account from the command line:
 
     docker compose exec app node server.js reset-password <username>
 
+## Two-factor sign-in and login throttling
+
+Every account can turn on two-factor sign-in under Account → Security: enter your password, scan or type the key into an authenticator app (any TOTP app: 6 digits, 30 seconds), confirm with a code, and keep the ten one-time recovery codes that are shown once. From then on the login page asks for a code after the password; a recovery code works once instead. A code can be used only once. Turning it on signs out your other sessions. The secret is stored sealed (`SECRET_KEY` or `<data dir>/.secret`, see "Keys and secrets"); History records that 2FA was turned on, off or reset, never a secret.
+
+Locked out? An admin can reset a user's 2FA in Account → Users, or run `node server.js reset-2fa <username>` on the server.
+
+Failed sign-ins are counted in the database (table `throttle`, keys hashed): 5 per address and user name, 30 per address, in 10 minutes. Restarting the app no longer clears the counters.
+
+## Supply chain
+
+GitHub Actions are pinned to commit SHAs. The workflow `dependency-scan` runs weekly (and on demand) with `npm audit` and a Trivy image scan. The Dockerfile uses `node:24-alpine`; pin it to a digest (`FROM node:24-alpine@sha256:...`) where you can reach the registry.
+
 ## Turning sign-in off (for example behind Pangolin)
 
 If access is controlled elsewhere, sign-in can be switched off in two ways:
