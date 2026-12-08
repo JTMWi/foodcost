@@ -65,6 +65,7 @@ async function one(name) {
     dbName = ("fcui_" + name + "_" + process.pid).toLowerCase();
     await pgAdmin(`DROP DATABASE IF EXISTS ${dbName}`); await pgAdmin(`CREATE DATABASE ${dbName}`);
     const u = new URL(process.env.PG_ADMIN_URL); u.pathname = "/" + dbName; env.DATABASE_URL = u.toString();
+    env.SQLITE_PATH = path.join(dir, "unused.db"); // only its folder matters here: the data folder (.secret key, OCR, backups) lives next to it
   } else { env.SQLITE_PATH = path.join(dir, "t.db"); delete env.DATABASE_URL; }
   const srv = spawn(process.execPath, ["server.js"], { cwd: ROOT, env, stdio: ["ignore", fs.openSync(path.join(dir, "server.log"), "a"), fs.openSync(path.join(dir, "server.log"), "a")] });
   let code = 1, why = "";
