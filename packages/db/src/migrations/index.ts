@@ -9,6 +9,7 @@ import { stock } from "./0006-stock.ts";
 import { images } from "./0007-images.ts";
 import { barcodes } from "./0008-barcodes.ts";
 import { invoices } from "./0009-invoices.ts";
+import { security } from "./0010-security.ts";
 
 /** Migrations in order. Names sort, so keep the number prefix. Never edit one that has shipped: add a new one. */
 export function migrations(kind: DbKind): Record<string, Migration> {
@@ -22,6 +23,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0007-images": images(kind),
     "0008-barcodes": barcodes(kind),
     "0009-invoices": invoices(kind),
+    "0010-security": security(kind),
   };
 }
 

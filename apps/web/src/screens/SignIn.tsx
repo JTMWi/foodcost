@@ -31,7 +31,7 @@ export function SignIn({ firstRun, onDone }: { firstRun: boolean; onDone: () => 
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401 ? "That email and password don't match. Check them and try again."
-        : err instanceof ApiError && err.status === 429 ? "Too many tries. Wait a minute, then try again."
+        : err instanceof ApiError && err.status === 429 ? (/this account/.test(err.message) ? err.message : "Too many tries. Wait a minute, then try again.")
         : err instanceof Error ? err.message : "Something went wrong. Try again.",
       );
     } finally {

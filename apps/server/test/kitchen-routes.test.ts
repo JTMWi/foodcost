@@ -18,6 +18,8 @@ let manager: string;
 let companyId: string;
 const backupDir = mkdtempSync(join(tmpdir(), "fc-routes-backup-"));
 
+/** Content-Length, as a browser sends it with a file (uploads without it are refused). */
+const len = (data: Uint8Array | string) => ({ "content-length": String(typeof data === "string" ? Buffer.byteLength(data) : data.byteLength) });
 const cookies = (h: Headers) => h.getSetCookie().map((c) => c.split(";")[0]).join("; ");
 const call = (path: string, cookie: string, method = "GET", body?: unknown) =>
   app.request(`${BASE}/api/kitchen${path}`, {
@@ -183,7 +185,7 @@ describe("kitchen API", () => {
     expect((await menu.json()).columns[0]).toEqual(["name", "Dish"]);
   });
   it("takes recipe photos up to the picture limit and serves them privately", async () => {
-    const upload = (bytes: Uint8Array, who = owner) => app.request(`${BASE}/api/kitchen/images`, { method: "POST", headers: { cookie: who, origin: BASE, "content-type": "image/jpeg" }, body: bytes as Uint8Array<ArrayBuffer> });
+    const upload = (bytes: Uint8Array, who = owner) => app.request(`${BASE}/api/kitchen/images`, { method: "POST", headers: { cookie: who, origin: BASE, "content-type": "image/jpeg", ...len(bytes) }, body: bytes as Uint8Array<ArrayBuffer> });
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(2 * 1024 * 1024).fill(1)]);
     const up = await upload(jpeg);
     expect(up.status).toBe(201);
@@ -230,7 +232,7 @@ describe("kitchen API", () => {
     expect((await call(`/barcodes/${code.id}`, owner, "DELETE")).status).toBe(200);
   });
   it("imports invoices for price editors only, with a size limit and the file kept for download", async () => {
-    const raw = (path: string, cookie: string, data: Uint8Array | string) => app.request(`${BASE}/api/kitchen${path}`, { method: "POST", headers: { cookie, origin: BASE, "content-type": "application/octet-stream" }, body: data as BodyInit });
+    const raw = (path: string, cookie: string, data: Uint8Array | string) => app.request(`${BASE}/api/kitchen${path}`, { method: "POST", headers: { cookie, origin: BASE, "content-type": "application/octet-stream", ...len(data) }, body: data as BodyInit });
     const csv = "Description;Qty;Unit price;Total\nPlain flour 25 kg;2;34,50;69,00\nSea salt 1 kg;1;2,00;2,00\n";
     expect((await raw("/invoices/preview?reader=builtin&filename=d.csv", cook, csv)).status).toBe(403);
     expect((await call("/invoices", cook)).status).toBe(403);
@@ -267,6 +269,12 @@ describe("kitchen API", () => {
     expect(made.status).toBe(201);
     const file = await made.json();
     expect(file).toMatchObject({ kind: "manual", encrypted: false, counts: { ingredients: 2 } });
+    // Downloading, deleting and restoring ask for the password again.
+    const asked = await call(`/backups/files/${file.name}`, owner);
+    expect(asked.status).toBe(403);
+    expect(await asked.json()).toMatchObject({ reauth: true });
+    expect((await call("/confirm-password", owner, "POST", { password: "not my password" })).status).toBe(400);
+    expect((await call("/confirm-password", owner, "POST", { password: PASSWORD })).status).toBe(200);
     const dl = await call(`/backups/files/${file.name}`, owner);
     expect(dl.headers.get("content-type")).toBe("application/zip");
     const bytes = new Uint8Array(await dl.arrayBuffer());
@@ -274,11 +282,11 @@ describe("kitchen API", () => {
     expect((await call("/backups/encryption", owner, "PUT", { passphrase: "long enough", again: "long enough" })).status).toBe(400);
 
     await call(`/ingredients/${flour}`, owner, "PATCH", { pack: { priceCents: 9999, qty: 25, unit: "kg" } });
-    const up = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE, "content-type": "application/octet-stream" }, body: bytes });
+    const up = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE, "content-type": "application/octet-stream", ...len(bytes) }, body: bytes });
     expect(up.status).toBe(200);
     const cmp = await up.json();
     expect(cmp.conflicts.map((x: { name: string; diff: string }) => [x.name, x.diff])).toEqual([["Flour", "pack price: 99.99 → 34.50"]]);
-    const bad = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE }, body: "not a backup" });
+    const bad = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE, ...len("not a backup") }, body: "not a backup" });
     expect(bad.status).toBe(422);
     const done = await call("/backups/restore", owner, "POST", { id: cmp.id, defaultChoice: "backup" });
     expect(done.status).toBe(200);
@@ -304,7 +312,7 @@ describe("kitchen API", () => {
 
 describe("audit scenarios", () => {
   const raw = (path: string, cookie: string, data: string) =>
-    app.request(`${BASE}/api/kitchen${path}`, { method: "POST", headers: { cookie, origin: BASE, "content-type": "application/octet-stream" }, body: data });
+    app.request(`${BASE}/api/kitchen${path}`, { method: "POST", headers: { cookie, origin: BASE, "content-type": "application/octet-stream", ...len(data) }, body: data });
   const ingredient = async (name: string) => (await (await call("/ingredients", owner)).json()).find((i: { name: string }) => i.name === name);
   let salt: string;
 
@@ -397,9 +405,36 @@ describe("audit scenarios", () => {
     // An encrypted file takes a moment to try (scrypt), long enough for a second upload to arrive meanwhile.
     const { encryptBackup } = await import("@foodcost/backup");
     const locked = new Uint8Array(await encryptBackup(Buffer.from("not really a backup"), "the right passphrase"));
-    const put = () => app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE, "x-passphrase": "wrong" }, body: locked });
+    // Without a size the upload is refused before anything is read.
+    const chunked = new ReadableStream({ start(ctl) { ctl.enqueue(new Uint8Array(10)); ctl.close(); } });
+    const noSize = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE }, body: chunked, duplex: "half" } as RequestInit);
+    expect(noSize.status).toBe(411);
+    const put = () => app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE, "x-passphrase": "wrong", ...len(locked) }, body: locked });
     const codes = (await Promise.all([put(), put()])).map((r) => r.status).sort();
     expect(codes).toEqual([422, 429]);
     expect((await put()).status).toBe(422);
+  });
+
+  it("keeps a security log of sign-ins, refusals, restores and password checks for owners and admins", async () => {
+    // A refused undo and a refused action by role are logged too.
+    expect((await call("/security-log", cook)).status).toBe(403);
+    const res = await call("/security-log", owner);
+    expect(res.status).toBe(200);
+    const kinds = (await res.json()).map((e: { kind: string }) => e.kind);
+    for (const k of ["password_confirm.failed", "password_confirm.ok", "backup.downloaded", "backup.restored", "access.refused", "undo.refused"]) expect(kinds).toContain(k);
+  });
+
+  it("signs people out once a session is older than the limit", async () => {
+    const o = await auth.api.signInEmail({ body: { email: "manager@example.com", password: PASSWORD }, returnHeaders: true });
+    const cookie = cookies(o.headers);
+    await auth.api.setActiveOrganization({ headers: new Headers({ cookie }), body: { organizationId: companyId } });
+    expect((await call("/recipes", cookie)).status).toBe(200);
+    const fifteenDays = new Date(Date.now() - 15 * 86_400_000);
+    const token = cookie.match(/session_token=([^.;]+)/)![1]!;
+    await db.kysely.updateTable("sessions" as never).set({ createdAt: db.kind === "sqlite" ? fifteenDays.toISOString() : fifteenDays } as never).where("token" as never, "=", decodeURIComponent(token) as never).execute();
+    const out = await call("/recipes", cookie);
+    expect(out.status).toBe(401);
+    expect((await out.json()).error).toMatch(/more than 14 days ago/);
+    expect((await call("/recipes", cookie)).status).toBe(401);
   });
 });

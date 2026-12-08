@@ -9,7 +9,38 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+/**
+ * Asks the person for their password (the PasswordPrompt on screen); resolves with what they typed,
+ * or null when they cancel. `problem` is the reason the last try failed.
+ */
+export type PasswordAsker = (problem: string | null) => Promise<string | null>;
+let askPassword: PasswordAsker | null = null;
+export function setPasswordAsker(asker: PasswordAsker | null) { askPassword = asker; }
+
+/** Has the person type their password again (some actions need it within the last 10 minutes). False if they cancel. */
+export async function confirmPassword(): Promise<boolean> {
+  let problem: string | null = null;
+  for (;;) {
+    const password = askPassword ? await askPassword(problem) : null;
+    if (password === null) return false;
+    try {
+      await api("/kitchen/confirm-password", { method: "POST", body: { password } });
+      return true;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 400) { problem = e.message; continue; }
+      throw e;
+    }
+  }
+}
+
+/** Downloads a file that needs the password again (backups): asks for it first when needed. */
+export async function downloadWithPassword(href: string): Promise<void> {
+  const { recent } = await api<{ recent: boolean }>("/kitchen/confirm-password");
+  if (!recent && !(await confirmPassword())) return;
+  window.location.assign(href);
+}
+
+export async function api<T>(path: string, init: { method?: string; body?: unknown; retried?: boolean } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -23,6 +54,11 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   }
   const text = await res.text();
   const data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  if (res.status === 403 && data.reauth === true && !init.retried) {
+    // The server wants the password again: ask, then send the same request once more.
+    if (await confirmPassword()) return api<T>(path, { ...init, retried: true });
+    throw new ApiError(403, "Not done: this needs your password.");
+  }
   if (!res.ok) {
     const message = String(data.error ?? data.message ?? "Something went wrong. Try again.");
     throw new ApiError(res.status, message, typeof data.field === "string" ? data.field : null);
