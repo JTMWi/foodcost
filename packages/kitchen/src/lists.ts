@@ -9,6 +9,7 @@ export interface IngredientListItem {
   groupId: string | null;
   /** Price fields are left out for roles that may not see prices. */
   vendorId?: string | null;
+  vendorName?: string | null;
   sku?: string | null;
   pack?: { priceCents: number | null; qty: number | null; unit: string | null };
   unitPrice?: { cents: number; per: "kg" | "l" | "each" } | null;
@@ -16,12 +17,13 @@ export interface IngredientListItem {
 
 export async function listIngredients(scope: CompanyScope, opts: { withPrices: boolean }): Promise<IngredientListItem[]> {
   const rows = await scope.selectFrom("ingredients").selectAll().where("archived_at", "is", null).orderBy("name_key").execute();
+  const vendorNames = new Map(opts.withPrices ? (await scope.selectFrom("vendors").select(["id", "name"]).execute()).map((v) => [v.id, v.name]) : []);
   return rows.map((r) => {
     const base: IngredientListItem = { id: r.id, name: r.name, category: r.category, groupId: r.group_id };
     if (!opts.withPrices) return base;
     const pack = { priceCents: r.pack_price_cents, qty: r.pack_qty, unit: r.pack_unit };
     return {
-      ...base, vendorId: r.vendor_id, sku: r.sku, pack,
+      ...base, vendorId: r.vendor_id, vendorName: r.vendor_id ? vendorNames.get(r.vendor_id) ?? null : null, sku: r.sku, pack,
       unitPrice: r.pack_price_cents != null && r.pack_qty != null && r.pack_unit ? unitPrice({ priceCents: r.pack_price_cents, packQty: r.pack_qty, packUnit: r.pack_unit }) : null,
     };
   });

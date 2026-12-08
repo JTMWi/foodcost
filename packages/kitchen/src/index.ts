@@ -1,5 +1,8 @@
 export { cleanName, InputError, nameKey } from "./errors.ts";
-export { createGroup, createIngredient, createVendor, deleteIngredient, setGroupDefault, updateIngredient, type IngredientInput, type PackInput } from "./catalog.ts";
+export {
+  createGroup, createIngredient, createVendor, deleteIngredient, listVendors, setGroupDefault, updateIngredient, updateVendor,
+  type IngredientInput, type PackInput, type VendorListItem,
+} from "./catalog.ts";
 export { loadPriceBook } from "./pricebook.ts";
 export { deleteRecipe, getRecipe, saveRecipe, type LineInput, type RecipeInput, type RecipeView } from "./recipes.ts";
 export { listIngredients, listRecipes, type IngredientListItem, type RecipeListItem } from "./lists.ts";

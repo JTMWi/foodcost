@@ -75,6 +75,7 @@ describe("kitchen API", () => {
     expect((await call("/ingredients", cook, "POST", { name: "Sugar" })).status).toBe(403);
     expect((await call(`/recipes/${bread}`, cook, "DELETE")).status).toBe(403);
     expect((await call("/history", cook)).status).toBe(403);
+    expect((await call("/vendors", cook)).status).toBe(403);
   });
 
   it("lets a cook edit a recipe, and the owner undo it", async () => {

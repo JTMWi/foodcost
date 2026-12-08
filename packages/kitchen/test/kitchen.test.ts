@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listChanges, undoBatch, withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { createGroup, createIngredient, createVendor, deleteIngredient, deleteRecipe, getRecipe, InputError, saveRecipe, setGroupDefault, updateIngredient } from "../src/index.ts";
+import {
+  createGroup, createIngredient, createVendor, deleteIngredient, deleteRecipe, getRecipe, InputError, listVendors, saveRecipe, setGroupDefault, updateIngredient, updateVendor,
+} from "../src/index.ts";
 
 let n = 0;
 const ctx = (): ChangeContext => ({ userId: "u1", source: "app", batchId: `batch-${++n}`, now: 1_765_000_000_000 });
@@ -97,6 +99,19 @@ for (const target of TARGETS) {
         // The same name is free in another company.
         await createIngredient(s, ctx(), { name: "Flour" });
       });
+    });
+
+    it("lists vendors with their ingredients, and archives one", async () => {
+      await withCompany(db, "a", async (s) => {
+        const list = await listVendors(s);
+        expect(list).toEqual([{ id: ids.vendor, name: "Metro", contact: null, notes: null, archived: false, ingredients: 1, withoutPrice: 0 }]);
+        await updateVendor(s, ctx(), ids.vendor!, { contact: "orders@metro.example", archived: true });
+        expect(await listVendors(s)).toEqual([]);
+        expect((await listVendors(s, { includeArchived: true }))[0]).toMatchObject({ contact: "orders@metro.example", archived: true });
+        await expect(updateVendor(s, ctx(), ids.vendor!, { name: " " })).rejects.toBeInstanceOf(InputError);
+        await updateVendor(s, ctx(), ids.vendor!, { archived: false });
+      });
+      expect(await withCompany(db, "b", (s) => listVendors(s, { includeArchived: true }))).toEqual([]);
     });
   });
 }

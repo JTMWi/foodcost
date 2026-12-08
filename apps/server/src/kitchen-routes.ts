@@ -3,7 +3,7 @@ import { can, type Auth } from "@foodcost/auth";
 import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db } from "@foodcost/db";
 import {
   createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
-  listRecipes, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient,
+  listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
   type IngredientInput, type MenuItemInput, type MenuSettings, type RecipeInput,
 } from "@foodcost/kitchen";
 import { createLocation, getStock, recordCount, renameLocation, trackItem, updateItem, type TrackInput } from "@foodcost/stock";
@@ -60,6 +60,26 @@ export function kitchenRoutes(db: Db, auth: Auth) {
     if (!allowed(c, "price", "write")) return refuse(c);
     const ctx = changeContext(c);
     await run(c, (s) => deleteIngredient(s, ctx, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId });
+  });
+
+  // Vendors are price information: cooks never see them.
+  app.get("/vendors", async (c) => {
+    if (!allowed(c, "price", "read")) return refuse(c);
+    return c.json(await run(c, (s) => listVendors(s, { includeArchived: c.req.query("archived") === "1" })));
+  });
+  app.post("/vendors", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const input = await body<{ name: string; contact?: string | null; notes?: string | null }>(c);
+    const ctx = changeContext(c);
+    const id = await run(c, (s) => createVendor(s, ctx, input));
+    return c.json({ id, batchId: ctx.batchId }, 201);
+  });
+  app.patch("/vendors/:id", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const input = await body<{ name?: string; contact?: string | null; notes?: string | null; archived?: boolean }>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => updateVendor(s, ctx, c.req.param("id"), input));
     return c.json({ batchId: ctx.batchId });
   });
 

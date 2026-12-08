@@ -57,6 +57,34 @@ export async function createVendor(scope: CompanyScope, ctx: ChangeContext, inpu
   return id;
 }
 
+export async function updateVendor(scope: CompanyScope, ctx: ChangeContext, id: string, input: { name?: string; contact?: string | null; notes?: string | null; archived?: boolean }) {
+  const v = await scope.selectFrom("vendors").select(["name", "archived_at"]).where("id", "=", id).executeTakeFirst();
+  if (!v) throw new InputError("That vendor no longer exists.");
+  const patch: { name?: string; contact?: string | null; notes?: string | null; archived_at?: number | null } = {};
+  if (input.name !== undefined) patch.name = cleanName(input.name);
+  if (input.contact !== undefined) patch.contact = optionalText(input.contact, 500);
+  if (input.notes !== undefined) patch.notes = optionalText(input.notes, 2000);
+  if (input.archived !== undefined) patch.archived_at = input.archived ? (v.archived_at ?? ctx.now ?? Date.now()) : null;
+  return updateRow(scope, ctx, "vendors", id, patch, `Vendor ${patch.name ?? v.name}`);
+}
+
+export interface VendorListItem { id: string; name: string; contact: string | null; notes: string | null; archived: boolean; ingredients: number; withoutPrice: number }
+
+/** Vendors with how many ingredients come from each and how many of those still lack a price. */
+export async function listVendors(scope: CompanyScope, opts: { includeArchived?: boolean } = {}): Promise<VendorListItem[]> {
+  let q = scope.selectFrom("vendors").selectAll().orderBy("name");
+  if (!opts.includeArchived) q = q.where("archived_at", "is", null);
+  const vendors = await q.execute();
+  const ings = await scope.selectFrom("ingredients").select(["vendor_id", "pack_price_cents"]).where("archived_at", "is", null).where("vendor_id", "is not", null).execute();
+  return vendors.map((v) => {
+    const mine = ings.filter((i) => i.vendor_id === v.id);
+    return {
+      id: v.id, name: v.name, contact: v.contact, notes: v.notes, archived: v.archived_at != null,
+      ingredients: mine.length, withoutPrice: mine.filter((i) => i.pack_price_cents == null).length,
+    };
+  });
+}
+
 export async function createGroup(scope: CompanyScope, ctx: ChangeContext, input: { name: string; defaultIngredientId?: string | null }) {
   const name = cleanName(input.name);
   await assertNameFree(scope, name);

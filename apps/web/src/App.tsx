@@ -7,6 +7,7 @@ import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
+import { VendorForm, VendorList } from "./screens/Vendors.tsx";
 import { LocationForm, StockCount, TrackForm } from "./screens/Stock.tsx";
 
 type State =
@@ -65,7 +66,9 @@ export function App() {
     const [section = "recipes", id, action] = path.split("/");
     const isNew = id === "new";
     let screen;
-    if (section === "prices") {
+    if (section === "prices" && id === "vendors") {
+      screen = action ? <VendorForm key={action} id={action === "new" ? null : action} go={go} /> : <VendorList role={role} go={go} />;
+    } else if (section === "prices") {
       screen = id ? <IngredientForm key={id} id={isNew ? null : id} go={go} /> : <PriceList currency={currency} role={role} go={go} />;
     } else if (section === "menu") {
       screen = id === "settings" ? <MenuSettingsForm go={go} />
