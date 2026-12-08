@@ -47,6 +47,8 @@ const client = async (port, user, pw) => {
     const dir = path.join(tmp, "old" + n), db = path.join(tmp, "db" + n, "app.db"); fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.dirname(db), { recursive: true });
     const ar = spawnSync("sh", ["-c", `git archive ${rev} | tar -x -C ${dir}`], { cwd: root });
     if (ar.status !== 0) { ok("could check out " + short, false, String(ar.stderr)); n++; continue; }
+    // old versions need the same npm packages (pg): reuse the ones installed in the repository
+    try { fs.symlinkSync(path.join(root, "node_modules"), path.join(dir, "node_modules"), "dir"); } catch { }
     const port = 3290 + n; n++;
     // 1. the old version writes the data
     let p = await start(dir, port, db);
