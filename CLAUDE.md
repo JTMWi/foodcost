@@ -43,6 +43,9 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
 - `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`). Role helpers in
   `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).
 - `apps/preview`: theme preview page with sample data.
+- `Dockerfile` keeps the workspace layout (pnpm symlinks to package `src/`), because Node won't strip types under
+  `node_modules`. A new workspace package needs its `package.json` and `src` copied there. CI publishes
+  `ghcr.io/jtmwi/foodcost:main|next|sha-*` on push; `:latest` is the old app's and is never moved.
 
 ## Rules
 - Company data only through `withCompany(db, companyId, fn)` and its helpers. A new company table needs a

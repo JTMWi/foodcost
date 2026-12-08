@@ -1,0 +1,42 @@
+# Add-on: PostgreSQL instead of SQLite.
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+# The app connects as a normal user (not a superuser), so row-level security keeps companies apart.
+services:
+  app:
+    environment:
+      DATABASE_URL: postgres://foodcost:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env}@db:5432/foodcost
+      BACKUP_DIR: /data/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+    configs:
+      - source: create-app-user
+        target: /docker-entrypoint-initdb.d/10-app-user.sh
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d foodcost"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+configs:
+  create-app-user:
+    # Runs once, when the database volume is first created.
+    content: |
+      #!/bin/sh
+      set -e
+      psql -v ON_ERROR_STOP=1 -U postgres -v pw="$$POSTGRES_APP_PASSWORD" <<'SQL'
+      create role foodcost login password :'pw' nosuperuser nobypassrls nocreatedb nocreaterole;
+      create database foodcost owner foodcost;
+      SQL
+
+volumes:
+  pg-data:

@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/*.db
+**/*.db-*
+.git
+.github
+.env
+.env.*
+legacy
+docs

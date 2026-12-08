@@ -1,0 +1,70 @@
+# The new foodcost app: the API server plus the built phone app, in one image.
+# The server's packages run as TypeScript source (Node 24 strips the types), so the
+# workspace keeps its layout and only production dependencies are installed.
+ARG NODE_IMAGE=node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+FROM ${NODE_IMAGE} AS build
+WORKDIR /src
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
+COPY apps/preview/package.json apps/preview/
+COPY packages/auth/package.json packages/auth/
+COPY packages/backup/package.json packages/backup/
+COPY packages/costing/package.json packages/costing/
+COPY packages/db/package.json packages/db/
+COPY packages/importer/package.json packages/importer/
+COPY packages/kitchen/package.json packages/kitchen/
+COPY packages/staff/package.json packages/staff/
+COPY packages/stock/package.json packages/stock/
+COPY packages/till/package.json packages/till/
+COPY packages/ui/package.json packages/ui/
+RUN pnpm install --frozen-lockfile
+COPY tsconfig.base.json turbo.json ./
+COPY apps ./apps
+COPY packages ./packages
+RUN pnpm --filter @foodcost/web build
+
+FROM ${NODE_IMAGE}
+ENV NODE_ENV=production
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY --from=build /src/apps/server/package.json apps/server/
+COPY --from=build /src/packages/auth/package.json packages/auth/
+COPY --from=build /src/packages/backup/package.json packages/backup/
+COPY --from=build /src/packages/costing/package.json packages/costing/
+COPY --from=build /src/packages/db/package.json packages/db/
+COPY --from=build /src/packages/importer/package.json packages/importer/
+COPY --from=build /src/packages/kitchen/package.json packages/kitchen/
+COPY --from=build /src/packages/staff/package.json packages/staff/
+COPY --from=build /src/packages/stock/package.json packages/stock/
+COPY --from=build /src/packages/till/package.json packages/till/
+COPY --from=build /src/packages/ui/package.json packages/ui/
+RUN pnpm install --prod --frozen-lockfile --filter "@foodcost/server..." && pnpm store prune && rm -rf /root/.cache /root/.local/share/pnpm
+COPY --from=build /src/apps/server/src apps/server/src
+COPY --from=build /src/packages/auth/src packages/auth/src
+COPY --from=build /src/packages/backup/src packages/backup/src
+COPY --from=build /src/packages/costing/src packages/costing/src
+COPY --from=build /src/packages/db/src packages/db/src
+COPY --from=build /src/packages/importer/src packages/importer/src
+COPY --from=build /src/packages/kitchen/src packages/kitchen/src
+COPY --from=build /src/packages/staff/src packages/staff/src
+COPY --from=build /src/packages/stock/src packages/stock/src
+COPY --from=build /src/packages/till/src packages/till/src
+COPY --from=build /src/packages/ui/src packages/ui/src
+COPY --from=build /src/apps/web/dist apps/web/dist
+
+# The SQLite database and backups live here; mount a volume to keep them.
+RUN mkdir -p /data && chown node:node /data
+VOLUME /data
+ENV SQLITE_PATH=/data/foodcost.db \
+    WEB_ROOT=/app/apps/web/dist \
+    PORT=3000
+
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s \
+  CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
+
+USER node
+CMD ["node", "--disable-warning=ExperimentalWarning", "apps/server/src/main.ts"]
