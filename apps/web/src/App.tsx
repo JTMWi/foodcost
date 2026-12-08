@@ -10,6 +10,7 @@ import { SignIn } from "./screens/SignIn.tsx";
 import { StockUse } from "./screens/StockUse.tsx";
 import { ImportScreen } from "./screens/Import.tsx";
 import { VendorForm, VendorList } from "./screens/Vendors.tsx";
+import { PriceChanges } from "./screens/PriceHistory.tsx";
 import { LocationForm, StockCount, TrackForm } from "./screens/Stock.tsx";
 
 type State =
@@ -70,8 +71,10 @@ export function App() {
     let screen;
     if (section === "prices" && id === "vendors") {
       screen = action ? <VendorForm key={action} id={action === "new" ? null : action} go={go} /> : <VendorList role={role} go={go} />;
+    } else if (section === "prices" && id === "changes") {
+      screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {
-      screen = id ? <IngredientForm key={id} id={isNew ? null : id} go={go} /> : <PriceList currency={currency} role={role} go={go} />;
+      screen = id ? <IngredientForm key={id} id={isNew ? null : id} currency={currency} go={go} /> : <PriceList currency={currency} role={role} go={go} />;
     } else if (section === "menu") {
       screen = id === "settings" ? <MenuSettingsForm go={go} />
         : id && (isNew || action === "edit") ? <MenuEditor key={id} id={isNew ? null : id} go={go} />

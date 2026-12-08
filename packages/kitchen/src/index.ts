@@ -11,3 +11,4 @@ export {
   CHANNELS, deleteMenuItem, getMenuItem, getMenuSettings, listMenuItems, saveMenuItem, setMenuSettings,
   type ChannelFigures, type ComponentInput, type MenuItemInput, type MenuItemView, type MenuListItem, type MenuSettings,
 } from "./menu.ts";
+export { getAlertPercent, menuCostTrend, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent, type PriceChange, type PricePoint, type TrendPoint } from "./prices.ts";

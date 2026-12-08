@@ -4,6 +4,7 @@ import {
 } from "@foodcost/ui";
 import { api, ApiError, editsMenu, seesCosts } from "../api.ts";
 import { Labels, type LabelView } from "./Labels.tsx";
+import { CostTrend } from "./PriceHistory.tsx";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 
@@ -118,7 +119,12 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
             value={cost ? (c.costCents == null ? <Missing>No price</Missing> : money(c.costCents, currency)) : ""}
           />
         ))}
-        {m.components.length === 0 ? <p>Nothing on the plate yet.</p> : <Labels labels={m.labels} per="portion" />}
+        {m.components.length === 0 ? <p>Nothing on the plate yet.</p> : (
+          <>
+            {cost ? <CostTrend path={`/kitchen/menu/${id}/cost-trend`} currency={currency} per="per portion" /> : null}
+            <Labels labels={m.labels} per="portion" />
+          </>
+        )}
         {editsMenu(role) ? <Actions><Button onClick={() => go(`menu/${id}/edit`)}>Edit dish</Button></Actions> : null}
       </Body>
     </>

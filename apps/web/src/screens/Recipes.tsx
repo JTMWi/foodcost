@@ -4,6 +4,7 @@ import { api, ApiError, editsPrices, editsRecipes, seesCosts } from "../api.ts";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { Labels, type LabelView } from "./Labels.tsx";
+import { CostTrend } from "./PriceHistory.tsx";
 
 interface RecipeSummary { id: string; name: string; servings: number; perServingCents?: number | null; incompleteLines?: number }
 interface RecipeLineView {
@@ -74,6 +75,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             value={t ? (l.costCents == null ? <Missing>{PROBLEM[l.problem ?? ""] ?? "No price"}</Missing> : money(l.costCents, currency)) : ""}
           />
         ))}
+        {t ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per="per serving" /> : null}
         <Labels labels={r.labels} per="serving" />
         {r.steps.length ? <><h2 className="fc-h2">Method</h2><ol>{r.steps.map((s, i) => <li key={i}>{s.text}</li>)}</ol></> : null}
         {editsRecipes(role) ? <Actions><Button onClick={() => go(`recipes/${id}/edit`)}>Edit recipe</Button></Actions> : null}

@@ -146,4 +146,13 @@ describe("kitchen API", () => {
     const blocked = await call("/import/preview", owner, "POST", { urls: ["http://127.0.0.1:1/recipe"] });
     expect((await blocked.json()).errors[0].error).toMatch(/private network/);
   });
+
+  it("keeps price history and cost trends from cooks", async () => {
+    expect((await call("/price-changes", cook)).status).toBe(403);
+    expect((await call("/price-alerts", cook)).status).toBe(403);
+    const alerts = await call("/price-alerts", owner);
+    expect(await alerts.json()).toMatchObject({ thresholdPercent: 10, windowDays: 30, editable: true });
+    expect((await call("/price-alerts/threshold", owner, "PUT", { percent: 15 })).status).toBe(200);
+    expect((await call("/price-changes?days=0", owner)).status).toBe(400);
+  });
 });

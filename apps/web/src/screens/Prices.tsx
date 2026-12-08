@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Actions, Body, Button, FilterChips, LinkLine, Missing, Notice, ScreenHeader, SelectField, TextField, ToggleChips } from "@foodcost/ui";
-import { api, ApiError, editsPrices } from "../api.ts";
+import { api, ApiError, editsPrices, seesCosts } from "../api.ts";
+import { PriceAlertNotice, PriceHistoryBlock } from "./PriceHistory.tsx";
 import { ALLERGEN_NAMES, ALLERGENS, NUTRIENT_LABELS, NUTRIENTS, type Allergen, type AllergenInfo, type Diet, type Nutrition } from "@foodcost/costing";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 
@@ -40,6 +41,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
       <ScreenHeader kicker={items ? `${items.length} ${items.length === 1 ? "ingredient" : "ingredients"}${missing ? `, ${missing} without a price` : ""}` : "Loading…"} title="Prices" />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
+        {seesCosts(role) ? <PriceAlertNotice go={go} /> : null}
         <TextField label="Find an ingredient" type="search" value={q} onChange={setQ} />
         <FilterChips label="Show" value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "missing", label: `No price (${missing})` }]} />
         {shown.map((i) => (
@@ -59,13 +61,14 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
         <Actions>
           {editsPrices(role) ? <Button onClick={() => go("prices/new")}>Add an ingredient</Button> : null}
           <Button variant="secondary" onClick={() => go("prices/vendors")}>Vendors</Button>
+          {seesCosts(role) ? <Button variant="secondary" onClick={() => go("prices/changes")}>Price changes</Button> : null}
         </Actions>
       </Body>
     </>
   );
 }
 
-export function IngredientForm({ id, go }: { id: string | null; go: (path: string) => void }) {
+export function IngredientForm({ id, currency, go }: { id: string | null; currency: string; go: (path: string) => void }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [packQty, setPackQty] = useState("");
@@ -186,6 +189,7 @@ export function IngredientForm({ id, go }: { id: string | null; go: (path: strin
             <Button variant="secondary" onClick={() => go("prices")}>Cancel</Button>
           </Actions>
         </form>
+        {id ? <PriceHistoryBlock id={id} currency={currency} /> : null}
       </Body>
     </>
   );
