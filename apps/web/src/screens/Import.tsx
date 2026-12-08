@@ -33,7 +33,8 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
   const [ingredients, setIngredients] = useState<Named[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ recipes: { id: string; name: string }[]; newIngredients: string[]; batchId: string } | null>(null);
+  const [result, setResult] = useState<{ recipes: { id: string; name: string }[]; newIngredients: string[]; batchId: string; nutritionFilled?: { ingredient: string; from: string; database: string }[]; nutritionMissing?: string[] } | null>(null);
+  const [autoNutrition, setAutoNutrition] = useState<"yes" | "no">("yes");
 
   useEffect(() => {
     api<Settings>("/kitchen/import/settings").then(setSettings, (e) => setError(errorText(e)));
@@ -77,7 +78,7 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
           return { text: l.text, qty: parseNumber(e.qty) ?? 0, unit: e.unit, use: kind === "new" ? null : { id, kind }, newName: e.newName, from: l.from };
         }),
       }));
-      setResult(await api("/kitchen/import/commit", { method: "POST", body: { drafts } }));
+      setResult(await api("/kitchen/import/commit", { method: "POST", body: { drafts, autoNutrition: autoNutrition === "yes" } }));
       setStep("done");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : errorText(err));
@@ -98,6 +99,8 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
           <Notice>
             Saved {result.recipes.length} {result.recipes.length === 1 ? "recipe" : "recipes"}.
             {result.newIngredients.length ? ` Added to the price list without a price: ${result.newIngredients.join(", ")}. Add their prices and check their allergens on the Prices tab.` : ""}
+            {result.nutritionFilled?.length ? ` Nutrition filled in for ${result.nutritionFilled.map((f) => `${f.ingredient} (from ${f.from}, ${f.database})`).join(", ")}: check it.` : ""}
+            {result.nutritionMissing?.length ? ` No nutrition found for ${result.nutritionMissing.join(", ")}.` : ""}
           </Notice>
           {result.recipes.map((r) => <Line key={r.id} label={<a href={`#recipes/${r.id}`}>{r.name}</a>} value="" />)}
           <Actions>
@@ -121,6 +124,12 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
           {edits.map((x, di) => (
             <DraftEditor key={di} edit={x} ingredients={ingredients} onChange={(next) => setEdits((all) => all.map((y, i) => (i === di ? next : y)))} />
           ))}
+          {count ? (
+            <SelectField label="Nutrition for new ingredients" value={autoNutrition} onChange={setAutoNutrition} options={[
+              { value: "yes", label: "Look it up in USDA and Open Food Facts" }, { value: "no", label: "Leave it empty" },
+            ]} />
+          ) : null}
+          {count && autoNutrition === "yes" ? <p className="fc-muted">Only for ingredients this import adds. You can check every value on the Prices tab.</p> : null}
           <Actions>
             {count ? <Button disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : `Save ${count} ${count === 1 ? "recipe" : "recipes"}`}</Button> : null}
             <Button variant="secondary" onClick={() => setStep("pick")}>Back</Button>

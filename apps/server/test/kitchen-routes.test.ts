@@ -187,4 +187,14 @@ describe("kitchen API", () => {
     expect(r.status).toBe(201);
     expect((await (await call(`/recipes/${(await r.json()).id}`, cook)).json()).photos).toEqual([id]);
   });
+  it("keeps nutrition lookups to price editors and refuses a USDA key without a seal key", async () => {
+    expect((await call("/nutrition/search?q=flour", cook)).status).toBe(403);
+    expect((await call("/nutrition/settings", cook)).status).toBe(403);
+    expect(await (await call("/nutrition/settings", owner)).json()).toEqual({ usda: { enabled: true, keySet: false, usingDemoKey: true }, off: { enabled: true }, editable: true });
+    const key = await call("/nutrition/settings", owner, "PUT", { usda: { key: "abc" } });
+    expect(key.status).toBe(400);
+    expect((await key.json()).field).toBe("usda.key");
+    expect((await call("/nutrition/search?q=f", owner)).status).toBe(400);
+    expect((await call("/nutrition/detail?source=usda&id=../x", owner)).status).toBe(400);
+  });
 });

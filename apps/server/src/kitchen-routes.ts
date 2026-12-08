@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { can, type Auth } from "@foodcost/auth";
 import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import { importRoutes } from "./import-routes.ts";
+import { nutritionRoutes } from "./nutrition-routes.ts";
 import {
   createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
   listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
@@ -212,6 +213,7 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   });
 
   importRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
+  nutritionRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
 
   // Price history and cost trends: never for cooks (price read / cost read).
   const days = (c: Context<Env>, fallback: number) => (c.req.query("days") ? Number(c.req.query("days")) : fallback);

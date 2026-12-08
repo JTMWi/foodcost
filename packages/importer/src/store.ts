@@ -102,6 +102,7 @@ export async function commitImport(scope: CompanyScope, ctx: ChangeContext, draf
   const learned = ((await read(scope, LEARNED)) ?? {}) as Record<string, string>;
   const created: { id: string; name: string }[] = [];
   const newIngredients: string[] = [];
+  const createdIngredients: { id: string; name: string }[] = [];
   const byKey = new Map((await scope.selectFrom("ingredients").select(["id", "name_key"]).execute()).map((i) => [i.name_key, i.id]));
   for (const [di, d] of drafts.entries()) {
     const field = `drafts.${di}`;
@@ -122,7 +123,7 @@ export async function commitImport(scope: CompanyScope, ctx: ChangeContext, draf
         if (!nm) continue;
         const k = nameKey(nm);
         let id = byKey.get(k);
-        if (!id) { id = await createIngredient(scope, ctx, { name: nm }); byKey.set(k, id); newIngredients.push(nm); }
+        if (!id) { id = await createIngredient(scope, ctx, { name: nm }); byKey.set(k, id); newIngredients.push(nm); createdIngredients.push({ id, name: nm }); }
         use = { id, kind: "ingredient" };
       }
       lines.push(use.kind === "group" ? { groupId: use.id, qty: r4(qty), unit: l.unit } : { ingredientId: use.id, qty: r4(qty), unit: l.unit });
@@ -143,5 +144,5 @@ export async function commitImport(scope: CompanyScope, ctx: ChangeContext, draf
   const keys = Object.keys(learned);
   for (const k of keys.slice(0, Math.max(0, keys.length - 3000))) delete learned[k];
   await write(scope, LEARNED, learned);
-  return { recipes: created, newIngredients };
+  return { recipes: created, newIngredients, createdIngredients };
 }

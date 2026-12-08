@@ -60,3 +60,10 @@ body { margin: 0; }
 .fc-pickphoto__option:has(input:checked) { border-color: var(--fc-action); }
 .fc-pickphoto__option img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--fc-radius-control); }
 .fc-pickphoto__none { justify-content: center; align-items: center; min-height: 80px; font-weight: 600; }
+
+/* Nutrition lookup in the ingredient form. */
+.fc-lookup { margin-bottom: 16px; }
+.fc-lookup__hits { list-style: none; padding: 0; margin: 12px 0; }
+.fc-lookup__hits li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--fc-rule, currentColor); }
+.fc-lookup__hits li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fc-lookup__hits button { flex: none; }

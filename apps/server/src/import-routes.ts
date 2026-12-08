@@ -1,10 +1,10 @@
 import type { Context, Hono } from "hono";
 import { withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import {
-  commitImport, forgetLearned, getImportSettings, importContext, mealieAbout, mealieConfig, mealieList, mealiePicture, mealieRecipe, pagePictures, pageRecipe, setMealieSettings, toDraft,
+  commitImport, forgetLearned, guessNutrition, nutritionConfig, getImportSettings, importContext, mealieAbout, mealieConfig, mealieList, mealiePicture, mealieRecipe, pagePictures, pageRecipe, setMealieSettings, toDraft,
   type CommitDraft, type Draft, type MealieConfig,
 } from "@foodcost/importer";
-import { InputError, saveImage } from "@foodcost/kitchen";
+import { InputError, saveImage, updateIngredient } from "@foodcost/kitchen";
 
 type Member = { userId: string; companyId: string; role: string };
 type Env = { Variables: { member: Member } };
@@ -101,9 +101,29 @@ export function importRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: H
   });
   app.post("/import/commit", async (c) => {
     if (!imports(c)) return h.refuse(c);
-    const input = await h.body<{ drafts: CommitDraft[] }>(c);
+    const input = await h.body<{ drafts: CommitDraft[]; autoNutrition?: boolean }>(c);
     const ctx: ChangeContext = { userId: c.get("member").userId, source: "import", batchId: crypto.randomUUID() };
-    const out = await run(c, (s) => commitImport(s, ctx, input.drafts));
-    return c.json({ ...out, batchId: ctx.batchId }, 201);
+    const { createdIngredients, ...out } = await run(c, (s) => commitImport(s, ctx, input.drafts));
+    // Nutrition guesses for the ingredients the import added: looked up after the save, written in the
+    // same change batch, so one undo still takes the whole import back.
+    const nutritionFilled: { ingredient: string; from: string; database: string }[] = [];
+    const nutritionMissing: string[] = [];
+    if (input.autoNutrition === true && createdIngredients.length) {
+      const cfg = await run(c, (s) => nutritionConfig(s, sealer));
+      const targets = createdIngredients.slice(0, 40);
+      const guesses = await pool(targets, 3, (i) => guessNutrition(cfg, i.name).catch(() => null));
+      await run(c, async (s) => {
+        for (const [k, g] of guesses.entries()) {
+          const ing = targets[k]!;
+          if (!g) { nutritionMissing.push(ing.name); continue; }
+          const now = await s.selectFrom("ingredients").select("nutrition").where("id", "=", ing.id).executeTakeFirst();
+          if (!now || now.nutrition) continue;
+          await updateIngredient(s, ctx, ing.id, { nutrition: g.nutrition });
+          nutritionFilled.push({ ingredient: ing.name, from: g.from, database: g.database });
+        }
+      });
+      nutritionMissing.push(...createdIngredients.slice(40).map((i) => i.name));
+    }
+    return c.json({ ...out, nutritionFilled, nutritionMissing, batchId: ctx.batchId }, 201);
   });
 }

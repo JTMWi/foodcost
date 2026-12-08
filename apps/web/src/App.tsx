@@ -11,6 +11,7 @@ import { StockUse } from "./screens/StockUse.tsx";
 import { ImportScreen } from "./screens/Import.tsx";
 import { VendorForm, VendorList } from "./screens/Vendors.tsx";
 import { PriceChanges } from "./screens/PriceHistory.tsx";
+import { NutritionSettingsForm } from "./screens/Nutrition.tsx";
 import { LocationForm, StockCount, TrackForm } from "./screens/Stock.tsx";
 
 type State =
@@ -71,6 +72,8 @@ export function App() {
     let screen;
     if (section === "prices" && id === "vendors") {
       screen = action ? <VendorForm key={action} id={action === "new" ? null : action} go={go} /> : <VendorList role={role} go={go} />;
+    } else if (section === "prices" && id === "nutrition") {
+      screen = <NutritionSettingsForm go={go} />;
     } else if (section === "prices" && id === "changes") {
       screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Actions, Body, Button, FilterChips, LinkLine, Missing, Notice, ScreenHeader, SelectField, TextField, ToggleChips } from "@foodcost/ui";
 import { api, ApiError, editsPrices, seesCosts } from "../api.ts";
+import { NutritionLookup } from "./Nutrition.tsx";
 import { PriceAlertNotice, PriceHistoryBlock } from "./PriceHistory.tsx";
 import { ALLERGEN_NAMES, ALLERGENS, NUTRIENT_LABELS, NUTRIENTS, type Allergen, type AllergenInfo, type Diet, type Nutrition } from "@foodcost/costing";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
@@ -82,6 +83,7 @@ export function IngredientForm({ id, currency, go }: { id: string | null; curren
   const [diet, setDiet] = useState<Diet[]>([]);
   const [nutri, setNutri] = useState<Record<string, string>>({});
   const [source, setSource] = useState<Nutrition["source"]>(null);
+  const [filled, setFilled] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -176,6 +178,12 @@ export function IngredientForm({ id, currency, go }: { id: string | null; curren
 
           <details className="fc-details">
             <summary>Nutrition per 100 g (optional)</summary>
+            <NutritionLookup initial={name} go={go} onPick={(n, from) => {
+              setNutri(Object.fromEntries(NUTRITION_FIELDS.filter((f) => n[f.key] != null).map((f) => [f.key, String(n[f.key])])));
+              setSource(n.source ?? null);
+              setFilled(from);
+            }} />
+            {filled ? <Notice>Filled in from {filled}. Check the numbers, then save.</Notice> : source ? <p className="fc-muted">From {source.name} ({source.database === "usda" ? "USDA" : source.database === "off" ? "Open Food Facts" : source.database}).</p> : null}
             {NUTRITION_FIELDS.map((f) => (
               <TextField
                 key={f.key} label={f.label} value={nutri[f.key] ?? ""} inputMode="decimal" error={errors[`nutrition.${f.key}`]}
