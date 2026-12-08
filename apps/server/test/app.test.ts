@@ -109,3 +109,35 @@ describe("devices", () => {
     expect(await ok.json()).toMatchObject({ siteId: "s1", kind: "kds", name: "Pass" });
   });
 });
+
+describe("sign-in throttling", () => {
+  // The connection's address, as @hono/node-server hands it over.
+  const from = (ip: string) => ({ incoming: { socket: { remoteAddress: ip } } });
+  const signIn = (ip: string, extra: Record<string, string> = {}) =>
+    app.request(`${BASE}/api/auth/sign-in/email`, json({ email: "nobody@example.com", password: "wrong-password-123" }, extra), from(ip));
+
+  it("counts guesses per real address, whatever X-Forwarded-For says", async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 7; i++) codes.push((await signIn("203.0.113.7", { "x-forwarded-for": `198.51.100.${i}`, "x-foodcost-client-ip": `198.51.100.${i}` })).status);
+    expect(codes.slice(0, 5).every((s) => s === 401)).toBe(true);
+    expect(codes.slice(5)).toEqual([429, 429]);
+    // Someone else, on another address, can still sign in.
+    expect((await signIn("203.0.113.8")).status).toBe(401);
+  });
+});
+
+describe("client address", () => {
+  it("believes X-Forwarded-For only from a listed proxy, read from the right", async () => {
+    const { clientIp, parseTrustedProxies } = await import("../src/client-ip.ts");
+    const proxies = parseTrustedProxies("172.18.0.0/16, ::1");
+    const probe = new (await import("hono")).Hono();
+    probe.get("/", (c) => c.text(String(clientIp(c, proxies))));
+    const ask = async (peer: string, xff?: string) =>
+      (await probe.request("/", { headers: xff ? { "x-forwarded-for": xff } : {} }, { incoming: { socket: { remoteAddress: peer } } })).text();
+    expect(await ask("203.0.113.9", "1.2.3.4")).toBe("203.0.113.9");
+    expect(await ask("::ffff:172.18.0.2", "1.2.3.4, 198.51.100.5")).toBe("198.51.100.5");
+    expect(await ask("172.18.0.2", "198.51.100.5, 172.18.0.3")).toBe("198.51.100.5");
+    expect(await ask("172.18.0.2")).toBe("172.18.0.2");
+    expect(() => parseTrustedProxies("nonsense")).toThrow(/TRUSTED_PROXIES/);
+  });
+});

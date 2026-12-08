@@ -43,6 +43,9 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
 - `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`). Role helpers in
   `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).
 - `apps/preview`: theme preview page with sample data.
+- `Dockerfile` keeps the workspace layout (pnpm symlinks to package `src/`), because Node won't strip types under
+  `node_modules`. A new workspace package needs its `package.json` and `src` copied there. CI publishes
+  `ghcr.io/jtmwi/foodcost:main|next|sha-*` on push; `:latest` is the old app's and is never moved.
 
 ## Rules
 - Company data only through `withCompany(db, companyId, fn)` and its helpers. A new company table needs a
@@ -55,6 +58,10 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
 - `events` is append-only (triggers refuse UPDATE/DELETE). Corrections are new events.
 - National numbers, IBANs and addresses are stored only sealed (`sealerFromKey`), with context
   `"<table>.<column>:<row id>"`.
+- Sign-in throttling keys on the connection's address (`apps/server/src/client-ip.ts`, `TRUSTED_PROXIES`), never on a
+  header the client writes. Every account after the first signs up with `X-Invitation-Id`.
+- Anything unpacked from an upload (zip, PDF streams, backups) has a total size limit, not only a per-entry one.
+- Outbound requests go through `safeGet` or backup `remote.ts`; both check every resolved address with `isPrivateIp`.
 - No inline scripts or styles: the CSP is `'self'` only (`apps/server/src/app.ts`).
 - Use `.ts` extensions in relative imports in server-side packages (Node runs them with type stripping); only
   erasable TypeScript syntax (no enums, namespaces or constructor parameter properties).

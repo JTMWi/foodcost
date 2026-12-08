@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope, type HistoryTable, type Sealer } from "@foodcost/db";
-import { InputError } from "@foodcost/kitchen";
+import { IMAGE_MAX_BYTES, InputError, sniffImage } from "@foodcost/kitchen";
 import type { Bundle, Row } from "./bundle.ts";
 import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SEALED_STAFF_COLUMNS, type BackupTable } from "./tables.ts";
 
@@ -117,7 +117,10 @@ const hash = (b: Uint8Array | undefined) => (b ? createHash("sha256").update(b).
 function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null) {
   const ids = new Map<BackupTable, Map<string, string>>();
   const fresh = () => crypto.randomUUID();
-  const mapRef = (t: BackupTable, v: unknown) => (v == null ? null : ids.get(t)?.get(String(v)) ?? (same ? String(v) : null));
+  // A reference the backup can't resolve is kept only if that row is here: a crafted file must not point
+  // at another business's rows (SQLite has no row-level security behind the company filter).
+  const hereIds = new Map(BACKUP_TABLES.map((t) => [t, new Set(cur[t].map((r) => String(r.id)))]));
+  const mapRef = (t: BackupTable, v: unknown) => (v == null ? null : ids.get(t)?.get(String(v)) ?? (same && hereIds.get(t)?.has(String(v)) ? String(v) : null));
   const withRefs = (t: BackupTable, r: Row) => {
     const out = { ...r };
     for (const [col, target] of Object.entries(FKS[t] ?? {})) if (col in out) out[col] = mapRef(target, out[col]);
@@ -412,8 +415,10 @@ export async function applyBackup(scope: CompanyScope, ctx: ChangeContext, b: Bu
   for (const r of p.bak.images) {
     if (present.get("images")!.has(String(r.id))) continue;
     const data = b.pictures.get(p.pictureOf.get(String(r.id)) ?? "");
-    if (!data) continue;
-    await q.insertInto("images", { ...r, size: data.length, data }).execute();
+    // The type comes from the bytes, never from the file: a picture is served with it.
+    const mime = data ? sniffImage(data) : null;
+    if (!data || !mime || data.length > IMAGE_MAX_BYTES) continue;
+    await q.insertInto("images", { ...r, mime, size: data.length, data }).execute();
     present.get("images")!.add(String(r.id));
     result.pictures++;
   }

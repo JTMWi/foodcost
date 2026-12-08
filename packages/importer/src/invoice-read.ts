@@ -339,9 +339,12 @@ function a85(b: Buffer): Buffer {
 }
 
 const MAX_STREAM = 32 * 1024 * 1024;
-const inflate = (b: Buffer): Buffer | null => {
-  try { return inflateSync(b, { maxOutputLength: MAX_STREAM }); } catch {
-    try { return inflateSync(b, { finishFlush: zc.Z_SYNC_FLUSH, maxOutputLength: MAX_STREAM }); } catch { return null; }
+/** All streams of one PDF together: many small streams can each unpack to the per-stream limit. */
+const MAX_PDF_UNPACKED = 96 * 1024 * 1024;
+const inflate = (b: Buffer, max = MAX_STREAM): Buffer | null => {
+  if (max <= 0) return null;
+  try { return inflateSync(b, { maxOutputLength: max }); } catch {
+    try { return inflateSync(b, { finishFlush: zc.Z_SYNC_FLUSH, maxOutputLength: max }); } catch { return null; }
   }
 };
 
@@ -376,13 +379,14 @@ export function parsePdf(input: Uint8Array): { lines: string[]; images: Buffer[]
   }
   const get = (v: PV): PV => { for (let k = 0; v && typeof v === "object" && v.r != null && k < 8; k++) { const o = objs.get(v.r); v = o ? o.val : null; } return v; };
   const filters = (d: PV): string[] => { const f = get(d.Filter); return (Array.isArray(f) ? f.map(get) : f ? [f] : []).map(String); };
+  let unpackedLeft = MAX_PDF_UNPACKED;
   const decoded = (o: PdfObj | undefined): Buffer | null => {
     if (!o || !o.raw) return null;
     if (o.dec !== undefined) return o.dec;
     let b: Buffer | null = o.raw;
     for (const f of filters(o.val)) {
       if (!b) break;
-      if (/Flate/.test(f)) b = inflate(b);
+      if (/Flate/.test(f)) { b = inflate(b, Math.min(MAX_STREAM, unpackedLeft)); if (b) unpackedLeft -= b.length; }
       else if (/ASCII85/.test(f)) b = a85(b);
       else if (/ASCIIHex/.test(f)) b = Buffer.from(b.toString("latin1").replace(/[^0-9a-fA-F]/g, ""), "hex");
       else if (!/DCT/.test(f)) { b = null; break; }

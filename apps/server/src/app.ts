@@ -10,6 +10,8 @@ import { kitchenRoutes } from "./kitchen-routes.ts";
 import type { BackupSettings } from "./backup-routes.ts";
 import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
 import { staticFiles } from "./static.ts";
+import { withClientIp } from "./client-ip.ts";
+import type { BlockList } from "node:net";
 
 export interface AppDeps {
   db: Db;
@@ -23,6 +25,8 @@ export interface AppDeps {
   sealer?: Sealer | null;
   /** Where backups are kept and when the nightly one runs; left out, backups are off. */
   backups?: BackupSettings | null;
+  /** Reverse proxies whose X-Forwarded-For is believed (TRUSTED_PROXIES); left out, only the connection's address counts. */
+  trustedProxies?: BlockList | null;
 }
 
 type Env = { Variables: { device: DeviceIdentity } };
@@ -33,7 +37,7 @@ type Env = { Variables: { device: DeviceIdentity } };
  * own scripts, styles, fonts and images (no inline code), which is why the
  * theme tokens are a generated CSS file.
  */
-export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer = null, backups = null }: AppDeps) {
+export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer = null, backups = null, trustedProxies = null }: AppDeps) {
   const https = baseURL.startsWith("https://");
   const origin = new URL(baseURL).origin;
   const app = new Hono<Env>();
@@ -99,7 +103,8 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer =
 
   app.get("/api/health", (c) => c.json({ ok: true }));
 
-  app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+  // Sign-in throttling counts per client address, taken from the connection (client-ip.ts).
+  app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(withClientIp(c, trustedProxies)));
 
   // Tells the first screen whether to offer "set up Foodcost" (no accounts yet) or sign-in.
   app.get("/api/setup", async (c) => {

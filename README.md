@@ -1,8 +1,36 @@
-# Foodcost (rewrite, `next` branch)
+# Foodcost
 
-This branch holds the rewrite of Foodcost as a TypeScript monorepo. The current app
-still runs from `main`; on this branch its code lives in [`legacy/`](legacy/) for reference
-and for the characterisation tests that guard the port.
+The rewrite of Foodcost as a TypeScript monorepo. Work happens on `next` and is merged into `main`.
+The old app's code lives in [`legacy/`](legacy/) for reference and for the characterisation tests
+that guard the port.
+
+## Running it with Docker
+
+Every push to `main` or `next` that passes the checks publishes `ghcr.io/jtmwi/foodcost:main` (or `:next`),
+plus `:sha-<commit>`, for 64-bit Intel/AMD and ARM. The old app's image keeps the `:latest` tag, which this
+repository no longer moves, so a server that pulls `:latest` keeps running the old app until you switch.
+
+With Dockge (or any `docker compose`):
+
+1. Make a new stack and paste [`docker-compose.yml`](docker-compose.yml) as its compose file.
+2. Fill in the environment from [`.env.example`](.env.example). At least `BASE_URL` (the address people
+   open, such as `http://192.168.1.10:8081`) and the two secrets:
+   `openssl rand -hex 32` for `BETTER_AUTH_SECRET`, `openssl rand -base64 32` for `FOODCOST_SEAL_KEY`.
+   Keep a copy of `FOODCOST_SEAL_KEY` apart from the server.
+3. Start it, open `BASE_URL` and sign up straight away: the first account sets the place up, and after
+   that only people with an invitation can make one.
+
+The app listens on port 8081 by default (the old app uses 8080, so both can run side by side). Its data is
+`/data/foodcost.db` in the `data` volume and backups go to `/data/backups`. The old app's database is
+`/data/app.db`, so the two never touch each other's files even in one volume. The old app's data does not
+come over yet.
+
+PostgreSQL instead of SQLite: add [`docker-compose.postgres.yml`](docker-compose.postgres.yml) and set
+`POSTGRES_ADMIN_PASSWORD` and `POSTGRES_APP_PASSWORD`. The database container creates a normal user for the
+app on first start, so row-level security keeps companies apart. To build the image from this folder
+instead of pulling it, add [`docker-compose.build.yml`](docker-compose.build.yml).
+
+To update: pull the image again and recreate the container (Dockge: Update). Migrations run on start.
 
 | Folder | What it is |
 | --- | --- |
@@ -39,6 +67,7 @@ and for the characterisation tests that guard the port.
 | `BACKUP_DIR` | no | Where backups are kept, one folder per company (default `backups` next to the SQLite file, or `data/backups` with PostgreSQL) |
 | `BACKUP_TIME` | no | Time of the nightly backup of every company, server time (default `02:30`; `off` turns it off) |
 | `BACKUP_KEEP` | no | Nightly backups kept on the server per company (default 14; safety copies: the last 5; manual ones stay until deleted) |
+| `TRUSTED_PROXIES` | no | Reverse proxies in front of the app (IP addresses or ranges, comma-separated, e.g. `172.18.0.0/16`). Only from these is `X-Forwarded-For` believed, so sign-in throttling sees each person's real address; leave it empty when nothing sits in front |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 
 ## Backups

@@ -112,5 +112,17 @@ for (const target of TARGETS) {
       });
       await expect(withCompany(db, "b", (s) => recordUsage(s, { kind: "sold", menuItemId: ids.pizza!, qty: 1, userId: "u9" }))).rejects.toThrow(/isn't on the menu/);
     });
+
+    it("loses no movement when many arrive at once, and records a repeated event id once", async () => {
+      await withCompany(db, "a", (s) => recordCount(s, { itemId: ids.eggItem!, locationId: ids.cooler!, qty: 30, userId: "u1" }));
+      await Promise.all(Array.from({ length: 10 }, () =>
+        withCompany(db, "a", (s) => recordUsage(s, { kind: "wasted", ingredientId: ids.eggs!, qty: 1, unit: "each", userId: "u1" }))));
+      expect(await level("eggItem", "cooler")).toBe(20);
+      const eventId = crypto.randomUUID();
+      const twice = await Promise.all([1, 2].map(() =>
+        withCompany(db, "a", (s) => recordUsage(s, { kind: "wasted", ingredientId: ids.eggs!, qty: 1, unit: "each", userId: "u1", eventId }))));
+      expect(twice.map((r) => r.duplicate).sort()).toEqual([false, true]);
+      expect(await level("eggItem", "cooler")).toBe(19);
+    });
   });
 }

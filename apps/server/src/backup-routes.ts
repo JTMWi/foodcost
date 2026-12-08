@@ -37,6 +37,14 @@ const STAGE_MS = 30 * 60_000;
 export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, settings: BackupSettings, h: Helpers) {
   const env: BackupEnv = { db, dir: settings.dir, sealer, keep: settings.keep };
   const staged = new Map<string, Staged>();
+  // A backup is held whole in memory while it is opened, made or restored (up to 256 MB, unpacked and
+  // decrypted copies on top): one at a time on this server, so several at once can't exhaust its memory.
+  let busy = false;
+  async function oneAtATime(c: Context<Env>, fn: () => Promise<Response>): Promise<Response> {
+    if (busy) return c.json({ error: "Another backup is being made or opened on this server. Try again in a minute." }, 429);
+    busy = true;
+    try { return await fn(); } finally { busy = false; }
+  }
   const run = <T>(c: Context<Env>, fn: (s: CompanyScope) => Promise<T>) => withCompany(db, c.get("member").companyId, fn);
   const ok = (c: Context<Env>) => h.allowed(c, "settings", "write") && h.allowed(c, "hr", "write");
   const cid = (c: Context<Env>) => c.get("member").companyId;
@@ -76,7 +84,7 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
 
   app.post("/backups", async (c) => {
     if (!ok(c)) return h.refuse(c);
-    return c.json(await makeBackup(env, cid(c), "manual"), 201);
+    return oneAtATime(c, async () => c.json(await makeBackup(env, cid(c), "manual"), 201));
   });
 
   app.get("/backups/files/:name", (c) => {
@@ -94,19 +102,20 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     if (!ok(c)) return h.refuse(c);
     const name = checkName(c.req.param("name"));
     const input = await h.body<{ passphrase?: unknown }>(c);
-    const bundle = await openBackup(env, cid(c), readBackupFile(env.dir, cid(c), name), String(input.passphrase ?? ""));
-    return compare(c, bundle, name);
+    return oneAtATime(c, async () => compare(c, await openBackup(env, cid(c), readBackupFile(env.dir, cid(c), name), String(input.passphrase ?? "")), name));
   });
 
   /** A backup file from the person's computer: raw body, passphrase (if any) in X-Passphrase, URL-encoded. */
   app.put("/backups/upload", async (c) => {
     if (!ok(c)) return h.refuse(c);
-    const bytes = Buffer.from(await c.req.arrayBuffer());
-    if (!bytes.length) throw new InputError("Choose the backup file first.", "file");
-    if (bytes.length > BACKUP_UPLOAD_MAX) throw new InputError("That file is too large.", "file");
-    let typed = "";
-    try { typed = decodeURIComponent(c.req.header("x-passphrase") ?? ""); } catch { /* ignore a malformed header */ }
-    return compare(c, await openBackup(env, cid(c), bytes, typed), "uploaded file");
+    return oneAtATime(c, async () => {
+      const bytes = Buffer.from(await c.req.arrayBuffer());
+      if (!bytes.length) throw new InputError("Choose the backup file first.", "file");
+      if (bytes.length > BACKUP_UPLOAD_MAX) throw new InputError("That file is too large.", "file");
+      let typed = "";
+      try { typed = decodeURIComponent(c.req.header("x-passphrase") ?? ""); } catch { /* ignore a malformed header */ }
+      return compare(c, await openBackup(env, cid(c), bytes, typed), "uploaded file");
+    });
   });
 
   app.post("/backups/restore", async (c) => {
@@ -114,9 +123,11 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     const input = await h.body<RestoreOptions & { id?: unknown }>(c);
     const s = staged.get(String(input.id ?? ""));
     if (!s || s.companyId !== cid(c) || Date.now() - s.at > STAGE_MS) return c.json({ error: "That comparison has expired. Open the backup again." }, 410);
-    staged.delete(String(input.id));
-    const result = await restoreBackup(env, cid(c), s.bundle, { mode: input.mode, defaultChoice: input.defaultChoice, choices: input.choices }, h.changeContext(c));
-    return c.json({ ...result, from: s.name });
+    return oneAtATime(c, async () => {
+      staged.delete(String(input.id));
+      const result = await restoreBackup(env, cid(c), s.bundle, { mode: input.mode, defaultChoice: input.defaultChoice, choices: input.choices }, h.changeContext(c));
+      return c.json({ ...result, from: s.name });
+    });
   });
 
   app.put("/backups/encryption", async (c) => {
@@ -169,8 +180,7 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     if (!ok(c)) return h.refuse(c);
     const input = await h.body<{ file?: unknown; passphrase?: unknown }>(c);
     const name = checkName(input.file);
-    const bytes = await (await provider(c)).get(name);
-    return compare(c, await openBackup(env, cid(c), bytes, String(input.passphrase ?? "")), name);
+    return oneAtATime(c, async () => compare(c, await openBackup(env, cid(c), await (await provider(c)).get(name), String(input.passphrase ?? "")), name));
   });
   /** Keeps a copy of a file from the location on this server. */
   app.post("/backups/locations/:id/fetch", async (c) => {

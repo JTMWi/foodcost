@@ -185,5 +185,17 @@ for (const target of TARGETS) {
       const cleared = await withCompany(db, "a", (s) => setInvoiceSettings(s, sealer, { ocr: false, ai: { clear: true } }));
       expect(cleared.readers.map((x) => x.available)).toEqual([true, false, false]);
     });
+
+    it("applies an invoice once when Apply is pressed twice at the same moment", async () => {
+      const read = await readInvoice(Buffer.from(CSV), "builtin");
+      const p = await withCompany(db, "a", (s) => saveInvoicePreview(s, { bytes: Buffer.from(CSV), read, filename: "twice.csv", vendorName: "Metro", userId: "u1" }));
+      const lines: ApplyLine[] = [{ ingredientId: ids.oil!, priceCents: 2750, packQty: 5, packUnit: "l" }];
+      const oilChanges = () => withCompany(db, "a", (s) => s.selectFrom("changes").select("id").where("entity_id", "=", ids.oil!).execute());
+      const before = (await oilChanges()).length;
+      const both = await Promise.allSettled([1, 2].map(() => withCompany(db, "a", (s) => applyInvoice(s, ctx(), { id: p.id, lines }, { pricesIncludeTax: false }))));
+      expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+      expect((both.find((r) => r.status === "rejected") as PromiseRejectedResult).reason.message).toBe("This invoice was already applied.");
+      expect((await oilChanges()).length - before).toBe(1);
+    });
   });
 }
