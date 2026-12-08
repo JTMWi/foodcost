@@ -1,0 +1,44 @@
+import { serve } from "@hono/node-server";
+import { createAuth, migrateAuth, type AuthConfig } from "@foodcost/auth";
+import { configFromEnv, connect, isolationWarning, migrateToLatest } from "@foodcost/db";
+import { createApp } from "./app.ts";
+
+/** Starts the server: reads settings from the environment, migrates, listens. */
+const env = process.env;
+const log = (message: string, detail?: unknown) => console.log(JSON.stringify({ at: new Date().toISOString(), message, detail }));
+
+function required(name: string): string {
+  const v = env[name]?.trim();
+  if (!v) {
+    console.error(`${name} is not set. See README.md for the settings the server needs.`);
+    process.exit(1);
+  }
+  return v;
+}
+
+const baseURL = required("BASE_URL");
+const secret = required("BETTER_AUTH_SECRET");
+const port = Number(env.PORT ?? 3000);
+
+const db = connect(configFromEnv(env));
+await migrateToLatest(db);
+const authConfig: AuthConfig = {
+  db,
+  secret,
+  baseURL,
+  breachedPasswordCheck: env.BREACHED_PASSWORD_CHECK === "true",
+  ...(env.DEFAULT_TIME_ZONE ? { defaultTimeZone: env.DEFAULT_TIME_ZONE } : {}),
+};
+await migrateAuth(authConfig);
+const warning = await isolationWarning(db);
+if (warning) log("warning", warning);
+
+const app = createApp({ db, auth: createAuth(authConfig), baseURL, log });
+const server = serve({ fetch: app.fetch, port }, () => log("listening", { port, database: db.kind }));
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => {
+    log("stopping", { signal });
+    server.close(() => void db.close().then(() => process.exit(0)));
+  });
+}

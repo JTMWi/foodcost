@@ -9,9 +9,23 @@ and for the characterisation tests that guard the port.
 | `packages/ui` | Design system: theme tokens (3 themes × light, dark, high contrast), shared components |
 | `packages/db` | Database layer: Kysely on SQLite or PostgreSQL, migrations, per-company isolation, event log |
 | `packages/auth` | Sign-in: Better Auth with companies, roles, invitations, two-factor; device tokens |
+| `apps/server` | HTTP server (Hono): security headers, sign-in routes, device routes |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `legacy/` | The current app, unchanged |
 | `docs/adr` | Architecture decision records |
+
+## Settings (environment variables)
+
+| Name | Needed | What it is |
+| --- | --- | --- |
+| `BASE_URL` | yes | Public address, e.g. `https://foodcost.example.com` (HSTS and secure cookies switch on for https) |
+| `BETTER_AUTH_SECRET` | yes | At least 32 random characters (`openssl rand -hex 32`) |
+| `FOODCOST_SEAL_KEY` | for staff data | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database |
+| `DATABASE_URL` | no | `postgres://...` to use PostgreSQL; connect as a normal user, not a superuser |
+| `SQLITE_PATH` | no | SQLite file when `DATABASE_URL` is unset (default `data/foodcost.db`) |
+| `PORT` | no | Default 3000 |
+| `BREACHED_PASSWORD_CHECK` | no | `true` to refuse passwords found in known breaches (needs internet) |
+| `DEFAULT_TIME_ZONE` | no | Time zone of a new company's first site (default `Europe/Brussels`) |
 
 ## Working on it
 

@@ -1,0 +1,35 @@
+# Foodcost rewrite (branch `next`)
+
+TypeScript monorepo (pnpm workspaces + Turborepo). The current app lives unchanged in `legacy/` (its own
+CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/` before changing structure.
+
+## Layout
+- `packages/ui`: design tokens (`src/tokens.ts`, 3 themes x light/dark/contrast) and shared React components.
+  After editing tokens run `pnpm --filter @foodcost/ui tokens`; a test fails if `tokens.css` is stale.
+- `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
+  `src/migrations/` (never edit one that has shipped on `next`; add a new one). `seal.ts` encrypts personal data.
+- `packages/auth`: Better Auth wrapper (companies = organizations, roles, invitations, 2FA) and device tokens.
+  Apps import `@foodcost/auth`, never `better-auth`.
+- `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
+- `apps/preview`: theme preview page with sample data.
+
+## Rules
+- Company data only through `withCompany(db, companyId, fn)` and its helpers. A new company table needs a
+  `company_id` column and, on PostgreSQL, `enableCompanyIsolation` in its migration (ADR 0001). Tables without
+  company_id must be listed in `SHARED_TABLES` with a reason. Tests enforce both.
+- Permissions only through `can(role, resource, action)` (`packages/auth/src/roles.ts`). Cooks never receive
+  prices or costs; HR data needs the `hr` permission.
+- Money is integer cents; timestamps are epoch ms (bigint); dates are ISO strings; flags are 0/1.
+- `events` is append-only (triggers refuse UPDATE/DELETE). Corrections are new events.
+- National numbers, IBANs and addresses are stored only sealed (`sealerFromKey`), with context
+  `"<table>.<column>:<row id>"`.
+- No inline scripts or styles: the CSP is `'self'` only (`apps/server/src/app.ts`).
+- Use `.ts` extensions in relative imports in server-side packages (Node runs them with type stripping); only
+  erasable TypeScript syntax (no enums, namespaces or constructor parameter properties).
+- Exact dependency versions (`.npmrc` save-exact); commit `pnpm-lock.yaml`.
+
+## Checks
+- `pnpm check` (type check + tests), `pnpm build`. CI runs both on Node 24 with a PostgreSQL service.
+- Database tests also run on PostgreSQL when `FOODCOST_TEST_PG_URL` is set to a superuser URL (they create a
+  throwaway database and a normal role, so row-level security is really applied).
+- UI copy: plain, specific, no jargon; say what happened and what to do next.
