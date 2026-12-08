@@ -296,6 +296,46 @@ export interface RecipeLinesTable {
   note: string | null;
 }
 
+/** What a guest buys (ADR 0002): separate from recipes, priced per sales channel. */
+export interface MenuItemsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  name_key: string;
+  category: string | null;
+  /** Kitchen station that prepares it, for a kitchen display. */
+  station_id: string | null;
+  /** Null: use the company's default target. */
+  target_food_cost_percent: number | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export type SalesChannel = "dine_in" | "takeaway" | "delivery";
+
+/** One price per channel. price_cents includes VAT when the company's prices do (companies.prices_include_tax). */
+export interface MenuItemPricesTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+  channel: SalesChannel;
+  price_cents: number;
+  vat_percent: number;
+}
+
+/** Part of a menu item: a recipe (qty servings, unit "serving") or an ingredient (qty in unit). */
+export interface MenuItemComponentsTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+  position: number;
+  recipe_id: string | null;
+  ingredient_id: string | null;
+  qty: number;
+  unit: string;
+}
+
 export interface Database {
   companies: CompaniesTable;
   company_settings: CompanySettingsTable;
@@ -313,6 +353,9 @@ export interface Database {
   ingredients: IngredientsTable;
   recipes: RecipesTable;
   recipe_lines: RecipeLinesTable;
+  menu_items: MenuItemsTable;
+  menu_item_prices: MenuItemPricesTable;
+  menu_item_components: MenuItemComponentsTable;
 }
 
 /**

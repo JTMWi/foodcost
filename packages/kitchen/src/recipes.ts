@@ -88,6 +88,8 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
 export async function deleteRecipe(scope: CompanyScope, ctx: ChangeContext, id: string) {
   const usedBy = await scope.selectFrom("recipe_lines").select("recipe_id").where("sub_recipe_id", "=", id).executeTakeFirst();
   if (usedBy) throw new InputError("Another recipe uses this one. Remove it there first.");
+  const onMenu = await scope.selectFrom("menu_item_components").select("menu_item_id").where("recipe_id", "=", id).executeTakeFirst();
+  if (onMenu) throw new InputError("A menu item uses this recipe. Remove it from that menu item first.");
   const r = await scope.selectFrom("recipes").select("name").where("id", "=", id).executeTakeFirst();
   if (!r) return;
   const label = `Recipe ${r.name}`;

@@ -88,4 +88,26 @@ describe("kitchen API", () => {
     expect(again.status).toBe(409);
     expect((await again.json()).error).toMatch(/already undone/);
   });
+
+  it("prices a menu item for the owner and hides the money from a cook", async () => {
+    const settings = await (await call("/menu-settings", owner)).json();
+    expect(settings).toMatchObject({ targetPercent: 30, vat: { dine_in: 12, takeaway: 6 }, pricesIncludeTax: true });
+    const res = await call("/menu", owner, "POST", {
+      name: "Bread basket", prices: [{ channel: "dine_in", priceCents: 336, vatPercent: 12 }], components: [{ recipeId: bread, qty: 1 }],
+    });
+    expect(res.status).toBe(201);
+    const { id } = await res.json();
+    const item = await (await call(`/menu/${id}`, owner)).json();
+    // 30 cents against a net 3.00: 10% food cost.
+    expect(item.channels[0].foodCostPercent).toBeCloseTo(10, 9);
+    const forCook = await call(`/menu/${id}`, cook);
+    expect(forCook.status).toBe(200);
+    expect(await forCook.text()).not.toMatch(/cents|channels|"prices"|cost/i);
+    expect(await (await call("/menu", cook)).text()).not.toMatch(/cents|"main"/i);
+    expect((await call(`/menu/${id}`, cook, "PUT", { name: "Basket", prices: [], components: [] })).status).toBe(403);
+    expect((await call("/menu-settings", cook, "PUT", settings)).status).toBe(403);
+    const bad = await call("/menu", owner, "POST", { name: "Bread basket", prices: [], components: [] });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).field).toBe("name");
+  });
 });

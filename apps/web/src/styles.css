@@ -13,3 +13,5 @@ body { margin: 0; }
 .fc-row > * { min-width: 0; }
 .fc-field select { width: 100%; box-sizing: border-box; }
 .fc-lineedit .fc-button--secondary { min-height: 40px; font-size: 14px; }
+.fc-block { display: block; }
+.fc-actions .fc-button--secondary { margin-top: 10px; }

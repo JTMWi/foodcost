@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Body, BottomNav, Notice, Screen } from "@foodcost/ui";
 import { api, ApiError, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
+import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
@@ -17,6 +18,7 @@ type State =
 const NAV = [
   { id: "recipes", label: "Recipes", href: "#recipes" },
   { id: "prices", label: "Prices", href: "#prices" },
+  { id: "menu", label: "Menu", href: "#menu" },
   { id: "account", label: "You", href: "#account" },
 ];
 
@@ -63,6 +65,11 @@ export function App() {
     let screen;
     if (section === "prices") {
       screen = id ? <IngredientForm key={id} id={isNew ? null : id} go={go} /> : <PriceList currency={currency} role={role} go={go} />;
+    } else if (section === "menu") {
+      screen = id === "settings" ? <MenuSettingsForm go={go} />
+        : id && (isNew || action === "edit") ? <MenuEditor key={id} id={isNew ? null : id} go={go} />
+        : id ? <MenuDetail key={id} id={id} currency={currency} role={role} go={go} />
+        : <MenuList currency={currency} role={role} go={go} />;
     } else if (section === "account") {
       screen = <Account me={me} onSignedOut={() => { go("recipes"); void load(); }} onSwitched={() => { go("recipes"); void load(); }} />;
     } else if (id && (isNew || action === "edit")) {

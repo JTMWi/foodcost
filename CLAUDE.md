@@ -12,12 +12,12 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   Apps import `@foodcost/auth`, never `better-auth`.
 - `packages/costing`: pure costing rules, money in cents as floats until display. `test/legacy-parity.test.ts`
   compares them with `legacy/public/cost-calc.js` on generated data: keep it passing until legacy is removed.
-- `packages/kitchen`: ingredients, groups, vendors, recipes. Throws `InputError` (message shown to the person,
+- `packages/kitchen`: ingredients, groups, vendors, recipes, menu items (price + VAT per channel). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
 - `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
-- `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#account`). Role helpers in
+- `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#account`). Role helpers in
   `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).
 - `apps/preview`: theme preview page with sample data.
 

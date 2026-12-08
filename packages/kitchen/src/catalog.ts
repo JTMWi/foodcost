@@ -113,6 +113,8 @@ export async function updateIngredient(scope: CompanyScope, ctx: ChangeContext, 
 export async function deleteIngredient(scope: CompanyScope, ctx: ChangeContext, id: string) {
   const used = await scope.selectFrom("recipe_lines").select("recipe_id").where("ingredient_id", "=", id).executeTakeFirst();
   if (used) throw new InputError("A recipe still uses this ingredient. Remove it from those recipes first, or archive it instead.");
+  const onMenu = await scope.selectFrom("menu_item_components").select("menu_item_id").where("ingredient_id", "=", id).executeTakeFirst();
+  if (onMenu) throw new InputError("A menu item still uses this ingredient. Remove it from that menu item first, or archive it instead.");
   const ing = await scope.selectFrom("ingredients").select("name").where("id", "=", id).executeTakeFirst();
   if (!ing) return null;
   return deleteRow(scope, ctx, "ingredients", id, `Ingredient ${ing.name}`);

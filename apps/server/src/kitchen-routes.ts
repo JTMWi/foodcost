@@ -2,8 +2,9 @@ import { Hono, type Context } from "hono";
 import { can, type Auth } from "@foodcost/auth";
 import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db } from "@foodcost/db";
 import {
-  createIngredient, deleteIngredient, deleteRecipe, getRecipe, InputError, listIngredients, listRecipes, saveRecipe, updateIngredient,
-  type IngredientInput, type RecipeInput,
+  createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
+  listRecipes, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient,
+  type IngredientInput, type MenuItemInput, type MenuSettings, type RecipeInput,
 } from "@foodcost/kitchen";
 
 type Member = { userId: string; companyId: string; role: string };
@@ -89,6 +90,56 @@ export function kitchenRoutes(db: Db, auth: Auth) {
     const ctx = changeContext(c);
     await run(c, (s) => deleteRecipe(s, ctx, c.req.param("id")));
     return c.json({ batchId: ctx.batchId });
+  });
+
+  // Menu items. Prices and costs only for roles that may see them.
+  // Read the company before opening the company transaction: SQLite has one connection.
+  async function company(c: Context<Env>) {
+    const co = await db.kysely.selectFrom("companies").select(["country", "prices_include_tax"]).where("id", "=", c.get("member").companyId).executeTakeFirstOrThrow();
+    return { pricesIncludeTax: co.prices_include_tax === 1, country: co.country };
+  }
+  app.get("/menu", async (c) => {
+    if (!allowed(c, "menu", "read")) return refuse(c);
+    const co = await company(c);
+    return c.json(await run(c, async (s) => listMenuItems(s, { withCosts: allowed(c, "cost", "read"), ...co, settings: await getMenuSettings(s, co.country) })));
+  });
+  app.get("/menu/:id", async (c) => {
+    if (!allowed(c, "menu", "read")) return refuse(c);
+    const co = await company(c);
+    const m = await run(c, async (s) => getMenuItem(s, c.req.param("id"), {
+      withCosts: allowed(c, "cost", "read"), withPrices: allowed(c, "price", "read"), ...co, settings: await getMenuSettings(s, co.country),
+    }));
+    return m ? c.json(m) : c.json({ error: "That menu item doesn't exist." }, 404);
+  });
+  app.post("/menu", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<MenuItemInput>(c);
+    const ctx = changeContext(c);
+    const id = await run(c, (s) => saveMenuItem(s, ctx, input));
+    return c.json({ id, batchId: ctx.batchId }, 201);
+  });
+  app.put("/menu/:id", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<MenuItemInput>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => saveMenuItem(s, ctx, input, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId });
+  });
+  app.delete("/menu/:id", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => deleteMenuItem(s, ctx, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId });
+  });
+  app.get("/menu-settings", async (c) => {
+    if (!allowed(c, "menu", "read")) return refuse(c);
+    const co = await company(c);
+    return c.json(await run(c, async (s) => ({ ...(await getMenuSettings(s, co.country)), pricesIncludeTax: co.pricesIncludeTax })));
+  });
+  app.put("/menu-settings", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<MenuSettings>(c);
+    return c.json(await run(c, (s) => setMenuSettings(s, input)));
   });
 
   app.get("/history", async (c) => {
