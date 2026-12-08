@@ -88,11 +88,13 @@ async function openDb() {
     "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL, pass TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL, last_login BIGINT, email TEXT);" +
     "CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at BIGINT NOT NULL);" +
     "CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);" +
+    "CREATE TABLE IF NOT EXISTS throttle (k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at BIGINT NOT NULL);" +
     `CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, size INTEGER NOT NULL, data ${kind === "postgres" ? "BYTEA" : "BLOB"} NOT NULL, user_id TEXT, created_at BIGINT NOT NULL);` +
     "CREATE TABLE IF NOT EXISTS api_tokens (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, prefix TEXT NOT NULL, scope TEXT NOT NULL, created_at BIGINT NOT NULL, last_used BIGINT, expires_at BIGINT);" +
     `CREATE TABLE IF NOT EXISTS invoices (id TEXT PRIMARY KEY, at BIGINT NOT NULL, usr TEXT NOT NULL, vendor TEXT NOT NULL, filename TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, reader TEXT NOT NULL, data ${kind === "postgres" ? "BYTEA" : "BLOB"} NOT NULL, parsed TEXT, result TEXT);`
   );
   try { await a.exec("ALTER TABLE users ADD COLUMN email TEXT"); } catch { /* column already exists */ }
+  for (const col of ["totp_secret TEXT", "totp_on INTEGER NOT NULL DEFAULT 0", "totp_last BIGINT NOT NULL DEFAULT 0", "recovery TEXT"]) { try { await a.exec("ALTER TABLE users ADD COLUMN " + col); } catch { /* column already exists */ } }
   await a.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email)");
   return { a, close, kind };
 }
@@ -114,7 +116,7 @@ const sha = (t) => crypto.createHash("sha256").update(t).digest("hex");
 const pubUser = (u) => ({
   id: u.id, username: u.username, name: u.name, email: u.email || "", role: u.role,
   active: !!Number(u.active), created_at: Number(u.created_at),
-  last_login: u.last_login == null ? null : Number(u.last_login),
+  last_login: u.last_login == null ? null : Number(u.last_login), twofa: !!Number(u.totp_on || 0),
 });
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const cleanEmail = (e) => String(e == null ? "" : e).trim().toLowerCase();
@@ -249,19 +251,30 @@ async function withDocLock(id, fn) {
 const fail = (status, msg, extra) => Object.assign(new Error(msg), { status, extra });
 const clientIp = (req) => (TRUST_PROXY && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()) || req.socket.remoteAddress || "?";
 
-/* login throttling (in memory): per IP+username and per IP, 10-minute window */
-const attempts = new Map();
-const blocked = (k, limit) => { const e = attempts.get(k); return !!e && e.reset > Date.now() && e.n >= limit; };
-const miss = (k) => { const now = Date.now(); let e = attempts.get(k); if (!e || e.reset < now) e = { n: 0, reset: now + 600000 }; e.n++; attempts.set(k, e); };
+/* login throttling: per IP+username, per IP and per IP for bad API tokens, 10-minute window. Kept in the database (table throttle, keys hashed)
+   so a restart doesn't reset it and several containers share it. */
+const THROTTLE_MS = 600000;
+const makeThrottle = (a) => ({
+  async blocked(k, limit) { const e = await a.get("SELECT n, reset_at FROM throttle WHERE k = ?", [sha(k)]); return !!e && Number(e.reset_at) > Date.now() && Number(e.n) >= limit; },
+  async miss(k) {
+    const now = Date.now(), until = now + THROTTLE_MS;
+    await a.run("INSERT INTO throttle (k, n, reset_at) VALUES (?, 1, ?) ON CONFLICT (k) DO UPDATE SET n = CASE WHEN throttle.reset_at < ? THEN 1 ELSE throttle.n + 1 END, reset_at = CASE WHEN throttle.reset_at < ? THEN ? ELSE throttle.reset_at END", [sha(k), until, now, now, until]);
+  },
+  async clear(k) { await a.run("DELETE FROM throttle WHERE k = ?", [sha(k)]); },
+  async sweep() { await a.run("DELETE FROM throttle WHERE reset_at < ?", [Date.now()]); },
+});
 
 async function main() {
   const { a, close, kind } = await openDb();
+  const { blocked, miss, clear: clearMiss, sweep: sweepThrottle } = makeThrottle(a);
   const DUMMY = await hashPw("not-a-real-password");
   const canWrite = (id, role) => { const k = kindOf(id); return k ? CAN.write[k].includes(role) : id === "_inventory" ? ["admin", "manager"].includes(role) : false; };
   const hist = createHistory({ a, fail, send, readJson, canWrite, SEC });
   await hist.init(); hist.start();
   const api = createApi({ a, fail, send, readJson, readRaw, CAN, sniffImage, IMAGE_MAX, IMG_ID_RE, ID_RE, SEC, hist, dataDir: path.dirname(SQLITE_PATH) });
-  const brand = createBrand({ a, fail, send, readJson, readRaw, sniffImage, SEC });
+  const TFA = require("./twofactor");
+  const { seal, unseal } = require("./secret")(path.dirname(SQLITE_PATH), fail);
+const brand = createBrand({ a, fail, send, readJson, readRaw, sniffImage, SEC });
   const backup = createBackup({ hist, a, kind, fail, send, readJson, readRaw, SEC, dataDir: path.dirname(SQLITE_PATH), version: require("./package.json").version });
   backup.start();
   if (ENV_ROLE_RAW && !ROLES.includes(ENV_ROLE_RAW)) throw new Error("OPEN_ACCESS_ROLE must be one of: " + ROLES.join(", "));
@@ -296,6 +309,17 @@ async function main() {
     await a.run("UPDATE users SET pass = ?, active = 1 WHERE id = ?", [await hashPw(pw), u.id]);
     await dropSessions(u.id);
     console.log(`New password for ${un}: ${pw}`);
+    await close(); process.exit(0);
+  }
+
+  /* command line: docker compose exec app node server.js reset-2fa <username> (for a locked-out admin) */
+  if (process.argv[2] === "reset-2fa") {
+    const un = String(process.argv[3] || "").toLowerCase();
+    const u = await a.get("SELECT * FROM users WHERE username = ?", [un]);
+    if (!u) { console.error("No such user: " + un); await close(); process.exit(1); }
+    await a.run("UPDATE users SET totp_on = 0, totp_secret = NULL, totp_last = 0, recovery = NULL WHERE id = ?", [u.id]);
+    await dropSessions(u.id);
+    console.log(`Two-step sign-in is off for ${un}.`);
     await close(); process.exit(0);
   }
 
@@ -354,6 +378,55 @@ async function main() {
       await a.run("UPDATE users SET pass = ? WHERE id = ?", [await hashPw(b.next), me.id]);
       await dropSessions(me.id, s.token);
       return send(res, 204, null);
+    }
+
+    if (p === "/api/me/2fa" || p.startsWith("/api/me/2fa/")) {
+      if (me.open) throw fail(400, "Sign in with your own account to use two-step sign-in.");
+      const row = await getUser(me.id), sub = p.slice("/api/me/2fa".length);
+      if (sub === "" && M === "GET") return send(res, 200, { enabled: !!Number(row.totp_on), recoveryLeft: row.recovery ? JSON.parse(row.recovery).length : 0 });
+      if (M !== "POST") throw fail(405, "Method not allowed.");
+      const b = await readJson(req);
+      const needPw = async () => { if (!(await checkPw(String(b.password || "").slice(0, MAX_PW), row.pass))) throw fail(400, "Your password is wrong."); };
+      const needCode = async () => {   // a current authenticator code or a recovery code
+        const code = String(b.code || "").trim(), st = TFA.verify(unseal(row.totp_secret), code, row.totp_last);
+        if (st) { await a.run("UPDATE users SET totp_last = ? WHERE id = ? AND totp_last < ?", [st, row.id, st]); return; }
+        const hs = JSON.parse(row.recovery || "[]"), i = TFA.findRecovery(hs, code);
+        if (i < 0) throw fail(400, "That code is wrong or was already used.");
+        hs.splice(i, 1); await a.run("UPDATE users SET recovery = ? WHERE id = ?", [JSON.stringify(hs), row.id]);
+      };
+      if (sub === "/start") {
+        if (Number(row.totp_on)) throw fail(400, "Two-step sign-in is already on.");
+        await needPw();
+        const secret = TFA.newSecret();
+        await a.run("UPDATE users SET totp_secret = ?, totp_on = 0, totp_last = 0 WHERE id = ?", [seal(secret), me.id]);
+        const issuer = ((await brand.load()).name || "foodcost").replace(/[:\/]/g, " ");
+        return send(res, 200, { secret: secret.match(/.{1,4}/g).join(" "), uri: TFA.uri(issuer, row.username, secret) });
+      }
+      if (sub === "/enable") {
+        if (Number(row.totp_on)) throw fail(400, "Two-step sign-in is already on.");
+        if (!row.totp_secret) throw fail(400, "Start the setup first.");
+        const st = TFA.verify(unseal(row.totp_secret), b.code, 0);
+        if (!st) throw fail(400, "That code is wrong. Check the time on your phone and try the next code.");
+        const rc = TFA.recoveryCodes();
+        await a.run("UPDATE users SET totp_on = 1, totp_last = ?, recovery = ? WHERE id = ?", [st, JSON.stringify(rc.hashes), me.id]);
+        await dropSessions(me.id, s.token);
+        await hist.note("users", `User ${row.username}: two-step sign-in turned on`);
+        return send(res, 200, { recovery: rc.plain });
+      }
+      if (!Number(row.totp_on)) throw fail(400, "Two-step sign-in is not on.");
+      if (sub === "/disable") {
+        await needPw(); await needCode();
+        await a.run("UPDATE users SET totp_on = 0, totp_secret = NULL, totp_last = 0, recovery = NULL WHERE id = ?", [me.id]);
+        await hist.note("users", `User ${row.username}: two-step sign-in turned off`);
+        return send(res, 204, null);
+      }
+      if (sub === "/recovery") {
+        await needPw(); await needCode();
+        const rc = TFA.recoveryCodes();
+        await a.run("UPDATE users SET recovery = ? WHERE id = ?", [JSON.stringify(rc.hashes), me.id]);
+        return send(res, 200, { recovery: rc.plain });
+      }
+      throw fail(404, "Not found.");
     }
 
     if (p === "/api/tokens" || p.startsWith("/api/tokens/")) {
@@ -506,6 +579,14 @@ async function main() {
         await hist.note("users", `User ${username} added as ${b.role}`);
         return send(res, 204, null);
       }
+      m = /^\/api\/users\/([A-Za-z0-9]+)\/2fa\/reset$/.exec(p);
+      if (m && M === "POST") {   // an admin helps someone who lost their phone and recovery codes
+        const t = await getUser(m[1]); if (!t) throw fail(404, "No such user.");
+        await a.run("UPDATE users SET totp_on = 0, totp_secret = NULL, totp_last = 0, recovery = NULL WHERE id = ?", [t.id]);
+        await dropSessions(t.id);
+        await hist.note("users", `User ${t.username}: two-step sign-in reset by ${me.username}`);
+        return send(res, 204, null);
+      }
       m = /^\/api\/users\/([A-Za-z0-9]+)$/.exec(p);
       if (!m) throw fail(404, "not found");
       const t = await getUser(m[1]);
@@ -585,11 +666,23 @@ async function main() {
         const b = await readJson(req);
         const un = String(b.username || "").trim().toLowerCase().slice(0, 120);
         const ip = clientIp(req), k1 = ip + "|" + un, k2 = ip;
-        if (blocked(k1, 5) || blocked(k2, 30)) throw fail(429, "Too many attempts. Try again in a few minutes.");
+        if (await blocked(k1, 5) || await blocked(k2, 30)) throw fail(429, "Too many attempts. Try again in a few minutes.");
         const u = await a.get("SELECT * FROM users WHERE username = ? OR email = ?", [un, un]);
         const ok = await checkPw(String(b.password || "").slice(0, MAX_PW), u ? u.pass : DUMMY);
-        if (!u || !ok || !Number(u.active)) { miss(k1); miss(k2); throw fail(401, "Wrong username or password."); }
-        attempts.delete(k1);
+        if (!u || !ok || !Number(u.active)) { await miss(k1); await miss(k2); throw fail(401, "Wrong username or password."); }
+        if (Number(u.totp_on)) {   // second step: an authenticator code or a recovery code
+          const code = String(b.code || "").trim();
+          if (!code) return send(res, 200, { needCode: true });
+          let good = false;
+          const st = TFA.verify(unseal(u.totp_secret), code, u.totp_last);
+          if (st) { await a.run("UPDATE users SET totp_last = ? WHERE id = ? AND totp_last < ?", [st, u.id, st]); good = true; }
+          else {
+            const hs = JSON.parse(u.recovery || "[]"), i = TFA.findRecovery(hs, code);
+            if (i >= 0) { hs.splice(i, 1); await a.run("UPDATE users SET recovery = ? WHERE id = ?", [JSON.stringify(hs), u.id]); good = true; await hist.note("users", `User ${u.username}: signed in with a recovery code (${hs.length} left)`); }
+          }
+          if (!good) { await miss(k1); await miss(k2); throw fail(401, "That code is wrong or was already used."); }
+        }
+        await clearMiss(k1);
         await a.run("UPDATE users SET last_login = ? WHERE id = ?", [Date.now(), u.id]);
         const token = crypto.randomBytes(32).toString("base64url");
         await a.run("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)", [sha(token), u.id, Date.now() + SESSION_MS]);
@@ -598,9 +691,9 @@ async function main() {
 
       if (bearer) {
         const ip = clientIp(req);
-        if (blocked("tok|" + ip, 30)) throw fail(429, "Too many invalid tokens. Try again in a few minutes.");
+        if (await blocked("tok|" + ip, 30)) throw fail(429, "Too many invalid tokens. Try again in a few minutes.");
         const t = await tokenAuth(req);
-        if (!t) { miss("tok|" + ip); return send(res, 401, { error: "Invalid, expired or revoked API token." }, { "WWW-Authenticate": 'Bearer realm="foodcost"' }); }
+        if (!t) { await miss("tok|" + ip); return send(res, 401, { error: "Invalid, expired or revoked API token." }, { "WWW-Authenticate": 'Bearer realm="foodcost"' }); }
         if (t.api.scope === "read" && M !== "GET" && M !== "HEAD") throw fail(403, "This token is read-only.");
         hist.enter(t.user.username, "api");
         return await api.handle(req, res, p, { me: t.user, scope: t.api.scope, tokenName: t.api.name });
@@ -644,7 +737,7 @@ async function main() {
   imgSweep.unref();
   const sweep = setInterval(() => {
     const now = Date.now();
-    for (const [k, e] of attempts) if (e.reset < now) attempts.delete(k);
+    sweepThrottle().catch(() => {});
     a.run("DELETE FROM sessions WHERE expires_at < ?", [now]).catch(() => {});
   }, 3600000);
   sweep.unref();
