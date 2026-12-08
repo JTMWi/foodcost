@@ -1,0 +1,10 @@
+{
+  "usdaKey": "your FoodData Central key (optional; DEMO_KEY is used otherwise)",
+  "mealie": { "url": "https://mealie.example.com", "token": "your Mealie API token" },
+  "barcode": { "upcitemdb": {}, "goupc": { "key": "your key" } },
+  "backupLocations": [
+    { "name": "S3", "type": "s3", "cfg": { "endpoint": "https://s3.eu-west-1.amazonaws.com", "region": "eu-west-1", "bucket": "my-backups", "prefix": "foodcost/", "accessKey": "AKIA..." }, "secret": "secret access key" },
+    { "name": "WebDAV", "type": "webdav", "cfg": { "url": "https://cloud.example.com/remote.php/dav/files/me/foodcost/", "username": "me" }, "secret": "app password" },
+    { "name": "Azure", "type": "azure", "cfg": { "url": "https://account.blob.core.windows.net/container" }, "secret": "SAS query string" }
+  ]
+}

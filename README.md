@@ -303,3 +303,12 @@ History also records, by who and when, changes to users (added, role, activated 
 
 ## Bulk edit in the price list
 Tick ingredients in the Price list; the bar above the list offers *Delete* and, next to it, **Set vendor**, **Set category**, **Set group**, **Set pack unit** (the price stays as it is, so check it) and **Mark as having no price**, applied to every ticked ingredient at once. One action is one save and one History entry, so one undo reverts it.
+
+## Checking the external services against your own setup
+The automated tests use stand-in servers, so they cannot prove that your real Mealie, S3, WebDAV, Azure, USDA or barcode accounts work. `ci/live-check.js` does that against a running app, using the same "Test" calls as the buttons in the screens. It saves nothing and never prints secrets.
+
+1. Copy `ci/live-check.example.json` to `ci/live-check.json` (git-ignored) and keep only the services you use.
+2. Run `FC_URL=http://localhost:3000 FC_USER=admin FC_PASS=... node ci/live-check.js` (add `FC_CODE=123456` if two-factor is on). The account must be an admin.
+3. Each service prints PASS, FAIL (with the reason) or SKIP. A FAIL about a private address means the service is on your own network: allow it in the screen's settings first.
+
+Not covered by the script, because they need your eyes: a real restore from each backup location (Account → Backup → pick a file → Compare → Restore into a scratch copy), an invoice photo through Tesseract or the AI reader (Prices → Import invoice, check the preview), and one Mealie import with pictures.
