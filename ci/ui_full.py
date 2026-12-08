@@ -90,7 +90,11 @@ with sync_playwright() as p:
         fill(r + '[data-k=n]', "flour")   # price list already knows flour -> autofill
         chk("price autofilled from price list", pg.input_value(r + '[data-k=price]'), "2")
         pg.click('[data-del="1"]')
-        settle(); chk("save status", T("#st"), "Saved to the server")
+        settle()
+        for _ in range(30):   # the save is debounced; wait for it instead of racing it
+            if T("#st") == "Saved to the server": break
+            pg.wait_for_timeout(200)
+        chk("save status", T("#st"), "Saved to the server")
         pg.reload(); pg.wait_for_selector("#ed"); pg.wait_for_timeout(500)
         chk("recipe survives reload", pg.locator("#list button", has_text="Bread").count(), 1)
         pg.click("#new"); chk("new recipe is selected", pg.input_value("#rn"), "")

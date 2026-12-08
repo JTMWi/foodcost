@@ -16,7 +16,7 @@ if (git("rev-parse", "--git-dir").status !== 0 || git("rev-list", "--count", "HE
 // the first commit, one with photos and steps, one before the change log, one before backups
 const subj = (s) => git("log", "--format=%H", "--grep", s, "-n", "1").stdout.trim();
 const revs = process.argv.length > 2 ? process.argv.slice(2) : [
-  git("rev-list", "--max-parents=0", "HEAD").stdout.trim(),
+  git("log", "--diff-filter=A", "--format=%H", "--", "server.js").stdout.trim().split("\n").pop(),   // the commit that added the app (a repository can have older root commits, such as one with only a LICENSE)
   subj("Recipe photos and numbered method steps"),
   subj("Change log and undo") + "^",
   subj("Backup and restore: nightly and manual") + "^",
