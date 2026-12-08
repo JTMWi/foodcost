@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "kysely";
-import { configFromEnv, isolationWarning, migrateToLatest, sealerFromKey, SHARED_TABLES, withCompany, type Db } from "../src/index.ts";
+import {
+  configFromEnv, createRow, deleteRow, HistoryConflictError, isolationWarning, listChanges, migrateToLatest, sealerFromKey, SHARED_TABLES,
+  undoChange, updateRow, withCompany, type ChangeContext, type Db,
+} from "../src/index.ts";
 import { TARGETS } from "../src/testing.ts";
 
 const now = 1_765_000_000_000;
@@ -99,6 +102,36 @@ for (const target of TARGETS) {
       ).rejects.toThrow();
     });
 
+    it("records edits and undoes them, refusing to overwrite newer work", async () => {
+      const ctx: ChangeContext = { userId: "u1", source: "app", batchId: "b1", now };
+      const station = { id: "st-1", site_id: "site-a", name: "Grill", sort_order: 1, archived_at: null };
+      const created = await withCompany(db, "a", (s) => createRow(s, ctx, "stations", station, "Station Grill"));
+      const renamed = await withCompany(db, "a", (s) => updateRow(s, ctx, "stations", "st-1", { name: "Grill & plancha" }, "Station Grill"));
+      expect(await withCompany(db, "a", (s) => updateRow(s, ctx, "stations", "st-1", { name: "Grill & plancha" }, "Station Grill"))).toBeNull();
+
+      const name = () => withCompany(db, "a", (s) => s.selectFrom("stations").select("name").where("id", "=", "st-1").executeTakeFirst());
+      // Undoing the creation while a later rename stands would lose the rename.
+      await expect(withCompany(db, "a", (s) => undoChange(s, ctx, created))).rejects.toBeInstanceOf(HistoryConflictError);
+
+      const undo = await withCompany(db, "a", (s) => undoChange(s, ctx, renamed!));
+      expect(await name()).toEqual({ name: "Grill" });
+      await expect(withCompany(db, "a", (s) => undoChange(s, ctx, renamed!))).rejects.toThrow(/already/);
+      await withCompany(db, "a", (s) => undoChange(s, ctx, undo)); // redo
+      expect(await name()).toEqual({ name: "Grill & plancha" });
+
+      const removed = await withCompany(db, "a", (s) => deleteRow(s, ctx, "stations", "st-1", "Station Grill"));
+      expect(await name()).toBeUndefined();
+      await withCompany(db, "a", (s) => undoChange(s, ctx, removed!));
+      expect(await name()).toEqual({ name: "Grill & plancha" });
+
+      const list = await withCompany(db, "a", (s) => listChanges(s, { entity: "stations" }));
+      expect(list.map((c) => [c.op, c.undone])).toEqual([
+        ["create", false], ["delete", true], ["update", false], ["update", true], ["update", true], ["create", false],
+      ]);
+      expect(await withCompany(db, "b", (s) => listChanges(s))).toEqual([]);
+      await expect(withCompany(db, "a", (s) => s.updateTable("changes").set({ label: "x" }).execute())).rejects.toThrow(/append-only/);
+    });
+
     it("returns timestamps as numbers", async () => {
       const site = await withCompany(db, "a", (s) => s.selectFrom("sites").select("created_at").executeTakeFirstOrThrow());
       expect(site.created_at).toBe(now);
@@ -167,7 +200,7 @@ for (const target of TARGETS) {
           from pg_class c join pg_attribute a on a.attrelid = c.oid
           where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace and a.attname = 'company_id'`.execute(admin.kysely);
         const companyTables = rows.filter((r) => !(SHARED_TABLES as readonly string[]).includes(r.relname));
-        expect(companyTables.length).toBeGreaterThanOrEqual(8);
+        expect(companyTables.length).toBeGreaterThanOrEqual(9);
         for (const r of companyTables) expect([r.relname, r.relrowsecurity, r.relforcerowsecurity]).toEqual([r.relname, true, true]);
       });
     }

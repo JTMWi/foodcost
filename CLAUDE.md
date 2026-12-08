@@ -20,6 +20,7 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
 - Permissions only through `can(role, resource, action)` (`packages/auth/src/roles.ts`). Cooks never receive
   prices or costs; HR data needs the `hr` permission.
 - Money is integer cents; timestamps are epoch ms (bigint); dates are ISO strings; flags are 0/1.
+- Edits users may want to undo go through `createRow`/`updateRow`/`deleteRow` (ADR 0005), not raw writes.
 - `events` is append-only (triggers refuse UPDATE/DELETE). Corrections are new events.
 - National numbers, IBANs and addresses are stored only sealed (`sealerFromKey`), with context
   `"<table>.<column>:<row id>"`.

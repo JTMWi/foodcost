@@ -183,6 +183,31 @@ export interface DeviceTokensTable {
   revoked_at: number | null;
 }
 
+/**
+ * One change to one row, for the History screen and undo. Undo writes a new
+ * change that points back with `reverts`; rows are never updated (a trigger
+ * refuses it) and only deleted when they pass the retention period.
+ */
+export interface ChangesTable {
+  seq: Generated<number>;
+  id: string;
+  company_id: string;
+  /** Changes made by one request share a batch, so they can be shown and undone together. */
+  batch_id: string;
+  user_id: string | null;
+  source: "app" | "import" | "device" | "undo" | "system";
+  entity: string;
+  entity_id: string;
+  op: "create" | "update" | "delete";
+  /** Short human description, e.g. "Price of feta". */
+  label: string;
+  /** JSON of the row before and after; null for create / delete. */
+  before: string | null;
+  after: string | null;
+  reverts: string | null;
+  at: number;
+}
+
 export interface Database {
   companies: CompaniesTable;
   company_settings: CompanySettingsTable;
@@ -194,6 +219,7 @@ export interface Database {
   dimona_declarations: DimonaDeclarationsTable;
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;
+  changes: ChangesTable;
 }
 
 /**

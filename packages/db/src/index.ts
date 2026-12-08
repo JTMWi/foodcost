@@ -3,3 +3,4 @@ export { migrateToLatest, migrations } from "./migrations/index.ts";
 export { withCompany, CompanyScope } from "./scope.ts";
 export { SHARED_TABLES, type CompanyTable, type Database, type DimonaKind, type DimonaStatus, type WorkerType } from "./schema.ts";
 export { sealerFromKey, type Sealer } from "./seal.ts";
+export { createRow, deleteRow, HistoryConflictError, listChanges, undoChange, updateRow, type ChangeContext, type ChangeView, type HistoryTable } from "./history.ts";

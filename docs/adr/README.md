@@ -9,3 +9,4 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0002](0002-pos-ready-data-model.md) | Shape the first data model so a till and kitchen display can plug in | Accepted |
 | [0003](0003-sign-in.md) | Sign-in with Better Auth, wrapped in our own package | Accepted |
 | [0004](0004-staff-and-payroll-data.md) | Keep staff, contracts and Dimona records ready for scheduling and payroll | Accepted |
+| [0005](0005-change-history.md) | Record every edit so it can be shown and undone | Accepted |
