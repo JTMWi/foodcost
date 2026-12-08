@@ -44,6 +44,11 @@ export interface SitesTable {
   establishment_number: string | null;
   /** 1 when the site uses a registered (GKS) till. */
   has_registered_till: number;
+  /**
+   * When the business day starts, in minutes after local midnight (300 = 05:00).
+   * Sales after midnight count for the previous day, as tills book them.
+   */
+  business_day_starts_minute: number;
   archived_at: number | null;
   created_at: number;
 }
@@ -74,6 +79,10 @@ export interface EventsTable {
   user_id: string | null;
   /** Dotted name, e.g. order.opened, line.bumped, stock.counted. */
   type: string;
+  /** Business day the event belongs to (ISO date), see sites.business_day_starts_minute. */
+  business_date: string | null;
+  /** 1 for training-mode orders: shown on screens, never counted in sales, stock or fiscal data. */
+  training: number;
   /** JSON text. */
   payload: string;
   at: number;

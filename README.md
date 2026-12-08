@@ -9,6 +9,7 @@ and for the characterisation tests that guard the port.
 | `packages/ui` | Design system: theme tokens (3 themes × light, dark, high contrast), shared components |
 | `packages/db` | Database layer: Kysely on SQLite or PostgreSQL, migrations, per-company isolation, event log |
 | `packages/auth` | Sign-in: Better Auth with companies, roles, invitations, two-factor; device tokens |
+| `packages/till` | The contract every till connection implements (Lightspeed, Odoo, SumUp, Unipage, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in routes, device routes |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `legacy/` | The current app, unchanged |

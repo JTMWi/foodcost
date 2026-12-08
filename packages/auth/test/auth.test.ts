@@ -153,7 +153,7 @@ for (const target of TARGETS) {
         .values({ id: other.id, name: "Other", slug: "other", country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null, createdAt: new Date().toISOString() } as never)
         .execute();
       const otherSite = "site-other";
-      await withCompany(db, other.id, (s) => s.insertInto("sites", { id: otherSite, name: "X", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0, archived_at: null, created_at: 0 }).execute());
+      await withCompany(db, other.id, (s) => s.insertInto("sites", { id: otherSite, name: "X", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0, business_day_starts_minute: 300, archived_at: null, created_at: 0 }).execute());
       await expect(addDevice(db, companyId, { siteId: otherSite, kind: "pos", name: "Till" })).rejects.toThrow(/site/);
     });
 

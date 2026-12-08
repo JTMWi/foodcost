@@ -38,6 +38,7 @@ export const foundation = (kind: DbKind): Migration => ({
       .addColumn("time_zone", "text", (c) => c.notNull())
       .addColumn("establishment_number", "text")
       .addColumn("has_registered_till", "integer", (c) => c.notNull().defaultTo(0))
+      .addColumn("business_day_starts_minute", "integer", (c) => c.notNull().defaultTo(300))
       .addColumn("archived_at", "bigint")
       .addColumn("created_at", "bigint", (c) => c.notNull())
       .execute();
@@ -66,6 +67,8 @@ export const foundation = (kind: DbKind): Migration => ({
       .addColumn("device_seq", "bigint")
       .addColumn("user_id", "text")
       .addColumn("type", "text", (c) => c.notNull())
+      .addColumn("business_date", "text")
+      .addColumn("training", "integer", (c) => c.notNull().defaultTo(0))
       .addColumn("payload", "text", (c) => c.notNull())
       .addColumn("at", "bigint", (c) => c.notNull())
       .addColumn("recorded_at", "bigint", (c) => c.notNull())

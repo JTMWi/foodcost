@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "kysely";
 import {
-  configFromEnv, createRow, deleteRow, HistoryConflictError, isolationWarning, listChanges, migrateToLatest, sealerFromKey, SHARED_TABLES,
+  configFromEnv, createRow, deleteRow, HistoryConflictError, isolationWarning, listChanges, migrateToLatest, businessDate, sealerFromKey, SHARED_TABLES,
   undoChange, updateRow, withCompany, type ChangeContext, type Db,
 } from "../src/index.ts";
 import { TARGETS } from "../src/testing.ts";
@@ -42,7 +42,7 @@ for (const target of TARGETS) {
       await addCompany(admin, "b");
       for (const c of ["a", "b"]) {
         await withCompany(db, c, (s) =>
-          s.insertInto("sites", { id: `site-${c}`, name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 1, archived_at: null, created_at: now }).execute(),
+          s.insertInto("sites", { id: `site-${c}`, name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 1, business_day_starts_minute: 300, archived_at: null, created_at: now }).execute(),
         );
       }
     }, 30_000);
@@ -141,7 +141,7 @@ for (const target of TARGETS) {
       await withCompany(db, "a", async (s) => {
         for (const [i, type] of ["order.opened", "line.added", "order.fired"].entries()) {
           await s.insertInto("events", {
-            id: `ev-${i}`, site_id: "site-a", device_id: "kds-1", device_seq: i, user_id: null, type, payload: "{}", at: now + i, recorded_at: now,
+            id: `ev-${i}`, site_id: "site-a", device_id: "kds-1", device_seq: i, user_id: null, type, business_date: "2026-12-08", training: 0, payload: "{}", at: now + i, recorded_at: now,
           }).execute();
         }
       });
@@ -155,7 +155,7 @@ for (const target of TARGETS) {
 
     it("refuses an event id that was already recorded", async () => {
       const add = () => withCompany(db, "a", (s) =>
-        s.insertInto("events", { id: "dup", site_id: null, device_id: null, device_seq: null, user_id: null, type: "t", payload: "{}", at: now, recorded_at: now }).execute());
+        s.insertInto("events", { id: "dup", site_id: null, device_id: null, device_seq: null, user_id: null, type: "t", business_date: null, training: 0, payload: "{}", at: now, recorded_at: now }).execute());
       await add();
       await expect(add()).rejects.toThrow();
     });
@@ -206,6 +206,19 @@ for (const target of TARGETS) {
     }
   });
 }
+
+describe("businessDate", () => {
+  const at = (iso: string) => Date.parse(iso);
+  it("books sales after midnight on the previous business day", () => {
+    // 02:30 in Brussels on 9 December (UTC+1) belongs to 8 December when the day starts at 05:00.
+    expect(businessDate(at("2026-12-09T01:30:00Z"), "Europe/Brussels", 300)).toBe("2026-12-08");
+    expect(businessDate(at("2026-12-09T04:30:00Z"), "Europe/Brussels", 300)).toBe("2026-12-09");
+  });
+  it("follows the site's time zone, across summer time", () => {
+    expect(businessDate(at("2026-07-01T03:30:00Z"), "Europe/Brussels", 300)).toBe("2026-07-01");
+    expect(businessDate(at("2026-07-01T03:30:00Z"), "America/Toronto", 300)).toBe("2026-06-30");
+  });
+});
 
 describe("seal", () => {
   const key = Buffer.alloc(32, 7).toString("base64");

@@ -132,6 +132,7 @@ export function authOptions(cfg: AuthConfig) {
                 time_zone: cfg.defaultTimeZone ?? "Europe/Brussels",
                 establishment_number: null,
                 has_registered_till: 0,
+                business_day_starts_minute: 300,
                 archived_at: null,
                 created_at: now(),
               }).execute(),

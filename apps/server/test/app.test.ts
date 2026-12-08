@@ -96,7 +96,7 @@ describe("devices", () => {
       createdAt: new Date().toISOString(),
     } as never).execute();
     await withCompany(db, "c1", (s) => s.insertInto("sites", {
-      id: "s1", name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0, archived_at: null, created_at: 0,
+      id: "s1", name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0, business_day_starts_minute: 300, archived_at: null, created_at: 0,
     }).execute());
     const { token } = await addDevice(db, "c1", { siteId: "s1", kind: "kds", name: "Pass" });
 
