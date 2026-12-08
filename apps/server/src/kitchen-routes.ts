@@ -6,7 +6,7 @@ import {
   createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
   listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
   type IngredientInput, type MenuItemInput, type MenuSettings, type RecipeInput,
-  getAlertPercent, menuCostTrend, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent,
+  getAlertPercent, menuCostTrend, menuReport, recipeReport, toCsv, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent,
 } from "@foodcost/kitchen";
 import { createLocation, getStock, recordCount, recordUsage, renameLocation, trackItem, updateItem, type TrackInput, type UsageInput } from "@foodcost/stock";
 
@@ -244,6 +244,19 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.get("/menu/:id/cost-trend", async (c) => {
     if (!allowed(c, "cost", "read")) return refuse(c);
     return c.json(await run(c, (s) => menuCostTrend(s, c.req.param("id"), { days: days(c, 180) })));
+  });
+
+  // Cost reports, as JSON or as a CSV download (?format=csv, &sep=semicolon for a decimal comma).
+  app.get("/reports/costs", async (c) => {
+    const of = c.req.query("of") === "menu" ? "menu" : "recipes";
+    if (!allowed(c, "cost", "read") || (of === "menu" ? !allowed(c, "menu", "read") || !allowed(c, "price", "read") : !allowed(c, "recipe", "read"))) return refuse(c);
+    const co = of === "menu" ? await company(c) : null;
+    const report = await run(c, async (s) => (co ? menuReport(s, { pricesIncludeTax: co.pricesIncludeTax, settings: await getMenuSettings(s, co.country) }) : recipeReport(s)));
+    if (c.req.query("format") !== "csv") return c.json(report);
+    const day = new Date().toISOString().slice(0, 10);
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="${of === "menu" ? "menu" : "recipe"}-costs-${day}.csv"`);
+    return c.body(toCsv(report, c.req.query("sep") === "semicolon"));
   });
 
   app.get("/history", async (c) => {

@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  Actions, Body, Button, FilterChips, Line, LinkLine, Meter, Missing, Notice, ScreenHeader, SelectField, TextField,
+  Actions, Body, Button, ButtonLink, FilterChips, Line, LinkLine, Meter, Missing, Notice, ScreenHeader, SelectField, TextField,
 } from "@foodcost/ui";
-import { api, ApiError, editsMenu, seesCosts } from "../api.ts";
+import { api, ApiError, costReportHref, editsMenu, seesCosts } from "../api.ts";
 import { Labels, type LabelView } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
@@ -73,6 +73,7 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
             <Button variant="secondary" onClick={() => go("menu/settings")}>Target and VAT</Button>
           </Actions>
         ) : null}
+        {costs && items?.length ? <Actions><ButtonLink href={costReportHref("menu")} download>Download menu costs (CSV)</ButtonLink></Actions> : null}
       </Body>
     </>
   );

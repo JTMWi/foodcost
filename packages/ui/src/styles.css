@@ -70,6 +70,7 @@
 
 /* Buttons */
 .fc-button { display: block; width: 100%; min-height: 48px; padding: 14px; border-radius: var(--fc-radius-control); font: 700 17px var(--fc-font-body); cursor: pointer; border: var(--fc-border) solid var(--fc-action); background: var(--fc-action); color: var(--fc-on-action); }
+a.fc-button { box-sizing: border-box; text-align: center; text-decoration: none; }
 .fc-button--secondary { background: transparent; color: var(--fc-ink); border-color: var(--fc-ink); }
 .fc-actions { margin-top: auto; padding-top: 16px; }
 

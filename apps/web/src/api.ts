@@ -43,3 +43,9 @@ export const editsRecipes = (role: string) => role !== "viewer";
 export const editsMenu = editsPrices;
 export const setsUpStock = editsPrices;
 export const countsStock = editsRecipes;
+
+/** Where to download a cost report. Spreadsheets set to a decimal comma (as in Belgium) want semicolons. */
+export function costReportHref(of: "recipes" | "menu"): string {
+  const comma = (1.5).toLocaleString().includes(",");
+  return `/api/kitchen/reports/costs?of=${of}&format=csv${comma ? "&sep=semicolon" : ""}`;
+}

@@ -84,6 +84,15 @@ export function Button({
   );
 }
 
+/** A link styled as a button, for downloads and pages outside the app. */
+export function ButtonLink({ children, href, variant = "secondary", download }: { children: ReactNode; href: string; variant?: "primary" | "secondary"; download?: boolean }) {
+  return (
+    <a href={href} download={download || undefined} className={variant === "primary" ? "fc-button" : "fc-button fc-button--secondary"}>
+      {children}
+    </a>
+  );
+}
+
 export function Actions({ children }: { children: ReactNode }) {
   return <div className="fc-actions">{children}</div>;
 }

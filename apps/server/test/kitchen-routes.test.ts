@@ -155,4 +155,17 @@ describe("kitchen API", () => {
     expect((await call("/price-alerts/threshold", owner, "PUT", { percent: 15 })).status).toBe(200);
     expect((await call("/price-changes?days=0", owner)).status).toBe(400);
   });
+  it("keeps cost reports from cooks and sends CSV as a private download", async () => {
+    expect((await call("/reports/costs?of=recipes&format=csv", cook)).status).toBe(403);
+    expect((await call("/reports/costs?of=menu", cook)).status).toBe(403);
+    const csv = await call("/reports/costs?of=recipes&format=csv&sep=semicolon", owner);
+    expect(csv.status).toBe(200);
+    expect(csv.headers.get("content-disposition")).toMatch(/^attachment; filename="recipe-costs-\d{4}-\d{2}-\d{2}\.csv"$/);
+    expect(csv.headers.get("cache-control")).toBe("no-store");
+    const bytes = new Uint8Array(await csv.arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(new TextDecoder().decode(bytes).split("\r\n")[0]).toBe("Recipe;Servings;Total cost;Cost per serving;Missing prices;Contains;May contain;Allergens not checked;Vegetarian;Vegan");
+    const menu = await call("/reports/costs?of=menu", owner);
+    expect((await menu.json()).columns[0]).toEqual(["name", "Dish"]);
+  });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Figure, Line, LinkLine, Missing, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
-import { api, ApiError, editsPrices, editsRecipes, seesCosts } from "../api.ts";
+import { Actions, Body, Button, ButtonLink, Figure, Line, LinkLine, Missing, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
+import { api, ApiError, costReportHref, editsPrices, editsRecipes, seesCosts } from "../api.ts";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { Labels, type LabelView } from "./Labels.tsx";
@@ -48,6 +48,7 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             {editsPrices(role) ? <Button variant="secondary" onClick={() => go("recipes/import")}>Import recipes</Button> : null}
           </Actions>
         ) : null}
+        {seesCosts(role) && items?.length ? <Actions><ButtonLink href={costReportHref("recipes")} download>Download recipe costs (CSV)</ButtonLink></Actions> : null}
       </Body>
     </>
   );
