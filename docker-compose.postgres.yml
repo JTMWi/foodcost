@@ -1,0 +1,28 @@
+# Add-on: use PostgreSQL instead of SQLite (SQLite file is then ignored).
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+# (add  -f docker-compose.build.yml --build  to build from source instead of pulling the image)
+services:
+  app:
+    environment:
+      DATABASE_URL: postgres://foodcost:change-me@db:5432/foodcost
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: foodcost
+      POSTGRES_PASSWORD: change-me
+      POSTGRES_DB: foodcost
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U foodcost -d foodcost"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pg-data:
