@@ -43,6 +43,13 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
             <Actions><ButtonLink href="#account/security">Security log</ButtonLink></Actions>
           </>
         ) : null}
+        {me.activeCompany ? (
+          <>
+            <h2 className="fc-h2">API tokens</h2>
+            <p className="fc-line__sub">Let a script, spreadsheet or other app use this business's data, with your role.</p>
+            <Actions><ButtonLink href="#account/api-tokens">API tokens</ButtonLink></Actions>
+          </>
+        ) : null}
         <h2 className="fc-h2">Look on this device</h2>
         <FilterChips label="Theme" value={appearance.theme} onChange={(theme) => set({ theme })} options={THEMES.map((t) => ({ value: t, label: THEME_INFO[t].name }))} />
         <p className="fc-line__sub">{THEME_INFO[appearance.theme].description}</p>

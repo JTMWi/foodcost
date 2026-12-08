@@ -1,0 +1,155 @@
+import { Hono, type Context } from "hono";
+import { logSecurity, verifyApiToken, type Auth } from "@foodcost/auth";
+import type { Db, Sealer } from "@foodcost/db";
+import { kitchenRoutes } from "./kitchen-routes.ts";
+
+type Member = { userId: string; companyId: string; role: string };
+type Env = { Variables: { member: Member; apiToken?: { id: string; name: string }; ip?: string | null } };
+
+/**
+ * /api/v1: the app's own API for scripts, spreadsheets and other apps, with a
+ * personal API token (Authorization: Bearer fct_...). Each request runs with
+ * the token owner's current role, so can() decides exactly as in the app; a
+ * read token only reads. Backups, keys and security settings stay in the app.
+ */
+
+/** Paths a token never reaches: they hold or change keys, passwords or whole-business data. */
+const APP_ONLY = /^\/(backups|confirm-password|security-log|api-tokens|import\/(settings|learned|mealie)|nutrition\/(settings|test)|barcodes\/services|invoices\/settings)(\/|$)/;
+
+/** Requests per token per minute, and bad-token tries per address per minute. */
+export const API_LIMITS = { perToken: 300, badTokensPerAddress: 20, windowMs: 60_000 };
+
+export function apiV1(db: Db, auth: Auth, opts: { sealer?: Sealer | null; baseURL: string; ip: (c: Context) => string | null; now?: () => number }) {
+  const now = opts.now ?? Date.now;
+  const app = new Hono<Env>();
+  const counts = new Map<string, { start: number; n: number }>();
+  /** Counts one more hit for key; true when it is over the limit for this minute. */
+  const over = (key: string, limit: number) => {
+    const t = now();
+    if (counts.size > 10_000) for (const [k, v] of counts) if (t - v.start >= API_LIMITS.windowMs) counts.delete(k);
+    const e = counts.get(key);
+    if (!e || t - e.start >= API_LIMITS.windowMs) { counts.set(key, { start: t, n: 1 }); return 1 > limit; }
+    e.n++;
+    return e.n > limit;
+  };
+  const log = async (kind: string, fields: Omit<Parameters<typeof logSecurity>[1], "kind">) => {
+    try { await logSecurity(db, { ...fields, kind }, now()); } catch (e) { console.error("security log failed", (e as Error).message); }
+  };
+
+  // The description needs no token, so tools can read it.
+  app.get("/openapi.json", (c) => c.json(openApi(opts.baseURL)));
+
+  app.use(async (c, next) => {
+    const ip = opts.ip(c);
+    c.set("ip", ip);
+    const header = c.req.header("authorization") ?? "";
+    const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+    const badKey = `bad:${ip ?? "?"}`;
+    const bad = counts.get(badKey);
+    if (bad && now() - bad.start < API_LIMITS.windowMs && bad.n >= API_LIMITS.badTokensPerAddress) {
+      return c.json({ error: "Too many wrong tokens from this address. Wait a minute." }, 429);
+    }
+    const who = token ? await verifyApiToken(db, token, now()) : null;
+    if (!who) {
+      over(badKey, API_LIMITS.badTokensPerAddress);
+      const n = counts.get(badKey)!.n;
+      if (n === 1 || n === API_LIMITS.badTokensPerAddress) await log("api.token_refused", { ip, detail: { prefix: token.slice(0, 10) || null, path: c.req.path } });
+      c.header("WWW-Authenticate", 'Bearer realm="foodcost"');
+      return c.json({ error: token ? "This API token is not valid: it may have been revoked or expired, or its owner left the business." : "Send an API token: Authorization: Bearer fct_… (make one under Account > API tokens)." }, 401);
+    }
+    const path = c.req.path.replace(/^\/api\/v1/, "");
+    if (APP_ONLY.test(path)) {
+      await log("api.refused", { ip, userId: who.userId, companyId: who.companyId, detail: { apiToken: who.tokenName, path, reason: "app only" } });
+      return c.json({ error: "This can only be done in the app, not with an API token." }, 403);
+    }
+    if (who.scope === "read" && !["GET", "HEAD"].includes(c.req.method)) {
+      return c.json({ error: "This token may only read. Make a token that may also change things." }, 403);
+    }
+    if (over(`token:${who.tokenId}`, API_LIMITS.perToken)) {
+      c.header("Retry-After", "60");
+      return c.json({ error: `More than ${API_LIMITS.perToken} requests in a minute with this token. Slow down and try again in a minute.` }, 429);
+    }
+    c.set("member", { userId: who.userId, companyId: who.companyId, role: who.role });
+    c.set("apiToken", { id: who.tokenId, name: who.tokenName });
+    await next();
+  });
+
+  app.route("/", kitchenRoutes(db, auth, { sealer: opts.sealer ?? null }));
+  return app;
+}
+
+/* ---------------- OpenAPI description ---------------- */
+
+type Op = [method: string, path: string, summary: string, tag: string];
+const OPS: Op[] = [
+  ["get", "/ingredients", "Price list: every ingredient, with prices when your role may see them", "Prices"],
+  ["post", "/ingredients", "Add an ingredient", "Prices"],
+  ["patch", "/ingredients/{id}", "Change an ingredient (a new price is kept in its price history)", "Prices"],
+  ["delete", "/ingredients/{id}", "Remove an ingredient", "Prices"],
+  ["get", "/ingredients/{id}/price-history", "Price history of one ingredient", "Prices"],
+  ["get", "/price-changes", "Price changes in a period, biggest first", "Prices"],
+  ["get", "/price-alerts", "Prices that rose by the alert percentage, and the recipes and dishes they affect", "Prices"],
+  ["get", "/vendors", "Suppliers", "Prices"],
+  ["post", "/vendors", "Add a supplier", "Prices"],
+  ["patch", "/vendors/{id}", "Change a supplier", "Prices"],
+  ["get", "/recipes", "Recipes, with cost per serving when your role may see costs", "Recipes"],
+  ["get", "/recipes/{id}", "One recipe with lines, steps, allergens, nutrition and costs", "Recipes"],
+  ["post", "/recipes", "Add a recipe", "Recipes"],
+  ["put", "/recipes/{id}", "Replace a recipe", "Recipes"],
+  ["delete", "/recipes/{id}", "Remove a recipe", "Recipes"],
+  ["get", "/recipes/{id}/cost-trend", "Cost per serving over time", "Recipes"],
+  ["get", "/menu", "Dishes on the menu with prices per channel and food cost", "Menu"],
+  ["get", "/menu/{id}", "One dish", "Menu"],
+  ["post", "/menu", "Add a dish", "Menu"],
+  ["put", "/menu/{id}", "Replace a dish", "Menu"],
+  ["delete", "/menu/{id}", "Remove a dish", "Menu"],
+  ["get", "/menu/{id}/cost-trend", "A dish's cost over time", "Menu"],
+  ["get", "/menu-settings", "Target food cost and VAT", "Menu"],
+  ["put", "/menu-settings", "Change target food cost and VAT", "Menu"],
+  ["get", "/reports/costs", "Cost report as CSV (?of=recipes|menu&sep=;|,)", "Reports"],
+  ["get", "/stock", "Stock locations, tracked items and levels", "Stock"],
+  ["put", "/stock/count", "Record a stock count", "Stock"],
+  ["post", "/stock/used", "Record stock made, sold, thrown away or received (send an id so a retry isn't counted twice)", "Stock"],
+  ["get", "/barcodes", "Barcodes on ingredients", "Stock"],
+  ["get", "/barcodes/lookup", "Find the ingredient for a barcode (?code=)", "Stock"],
+  ["get", "/invoices", "Imported invoices", "Invoices"],
+  ["get", "/invoices/suppliers", "Prices compared between suppliers", "Invoices"],
+  ["get", "/history", "Recent saves, newest first", "History"],
+  ["post", "/history/{batchId}/undo", "Undo one save", "History"],
+  ["post", "/images", "Upload a picture (raw JPEG, PNG, WebP or GIF body with Content-Length)", "Pictures"],
+  ["get", "/images/{id}", "A picture", "Pictures"],
+];
+
+export function openApi(baseURL: string) {
+  const paths: Record<string, Record<string, unknown>> = {};
+  for (const [method, path, summary, tag] of OPS) {
+    const params = [...path.matchAll(/\{(\w+)\}/g)].map((m) => ({ name: m[1], in: "path", required: true, schema: { type: "string" } }));
+    const write = method !== "get";
+    (paths[path] ??= {})[method] = {
+      summary, tags: [tag],
+      ...(params.length ? { parameters: params } : {}),
+      ...(write && path !== "/images" && !path.endsWith("/undo") && method !== "delete" ? { requestBody: { required: true, content: { "application/json": { schema: { type: "object" } } } } } : {}),
+      responses: {
+        "200": { description: "Done" },
+        "400": { description: "Something in the request isn't valid; `error` says what and `field` which input", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+        "401": { description: "No token, or the token is not valid" },
+        "403": { description: write ? "Your role can't do this, or the token may only read" : "Your role can't see this" },
+        "429": { description: "Too many requests with this token in a minute" },
+      },
+    };
+  }
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "Foodcost API", version: "1",
+      description: "The app's own API. Make a token under Account > API tokens and send it as `Authorization: Bearer fct_…`. A token can do what its owner's role allows in the business it was made for (a cook's token never sees prices or costs); a read token only reads. Money is in cents. Backups, keys and security settings are only in the app.",
+    },
+    servers: [{ url: `${baseURL.replace(/\/$/, "")}/api/v1` }],
+    security: [{ token: [] }],
+    components: {
+      securitySchemes: { token: { type: "http", scheme: "bearer", description: "A personal API token (fct_…)" } },
+      schemas: { Error: { type: "object", properties: { error: { type: "string" }, field: { type: ["string", "null"] } }, required: ["error"] } },
+    },
+    paths,
+  };
+}

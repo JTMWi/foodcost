@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { can, listSecurityEvents, type Auth, type SecurityEvent } from "@foodcost/auth";
+import { ApiTokenError, can, createApiToken, listApiTokens, listSecurityEvents, revokeApiToken, type Auth, type SecurityEvent } from "@foodcost/auth";
 import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import { importRoutes } from "./import-routes.ts";
 import { nutritionRoutes } from "./nutrition-routes.ts";
@@ -17,7 +17,7 @@ import {
 import { createLocation, getStock, recordCount, recordUsage, renameLocation, trackItem, updateItem, type TrackInput, type UsageInput } from "@foodcost/stock";
 
 type Member = { userId: string; companyId: string; role: string };
-type Env = { Variables: { member: Member } & SessionVars };
+type Env = { Variables: { member: Member; apiToken?: { id: string; name: string } } & SessionVars };
 type Resource = Parameters<typeof can>[1];
 
 /**
@@ -32,10 +32,13 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   /** Logs a security event for the signed-in person and their company. */
   const log = (c: Context<Env>, kind: string, detail: SecurityEvent["detail"] = null) => {
     const m = c.get("member");
-    return security({ kind, userId: m?.userId ?? null, companyId: m?.companyId ?? null, email: c.get("session")?.email ?? null, ip: c.get("ip") ?? null, detail });
+    const token = c.get("apiToken");
+    return security({ kind, userId: m?.userId ?? null, companyId: m?.companyId ?? null, email: c.get("session")?.email ?? null, ip: c.get("ip") ?? null, detail: token ? { ...detail, apiToken: token.name } : detail });
   };
 
   app.use(async (c, next) => {
+    // /api/v1 has already found the person from their API token.
+    if (c.get("member")) return next();
     const member = await auth.api.getActiveMember({ headers: c.req.raw.headers }).catch(() => null);
     if (!member) {
       const session = await auth.api.getSession({ headers: c.req.raw.headers });
@@ -61,6 +64,30 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
     const input = await body<{ password?: unknown }>(c);
     return confirmations.confirm(c, session, typeof input.password === "string" ? input.password : "", c.get("member").companyId);
   });
+  /** API tokens: everyone manages their own; owners and admins see and revoke everyone's in the business. */
+  app.get("/api-tokens", async (c) => {
+    const m = c.get("member");
+    const all = allowed(c, "settings", "write");
+    return c.json({ tokens: await listApiTokens(db, m.companyId, all ? {} : { userId: m.userId }), seesEveryone: all });
+  });
+  app.post("/api-tokens", async (c) => {
+    // A token keeps working without the password, so making one asks for it again.
+    const again = passwordAgain(c);
+    if (again) return again;
+    const m = c.get("member");
+    const input = await body<{ name?: unknown; scope?: unknown; expiresInDays?: unknown }>(c);
+    const made = await createApiToken(db, { companyId: m.companyId, userId: m.userId, name: input.name, scope: input.scope, expiresInDays: input.expiresInDays });
+    await log(c, "api_token.created", { token: made.view.name, scope: made.view.scope, prefix: made.view.prefix });
+    return c.json({ ...made.view, token: made.token }, 201);
+  });
+  app.delete("/api-tokens/:id", async (c) => {
+    const m = c.get("member");
+    const ok = await revokeApiToken(db, m.companyId, c.req.param("id"), allowed(c, "settings", "write") ? {} : { userId: m.userId });
+    if (!ok) return c.json({ error: "That token doesn't exist or was already revoked." }, 404);
+    await log(c, "api_token.revoked", { id: c.req.param("id") });
+    return c.json({ ok: true });
+  });
+
   /** Sign-ins, lock-outs, role changes, restores and refusals: for owners and admins. */
   app.get("/security-log", async (c) => {
     if (!allowed(c, "settings", "write")) return refuse(c);
@@ -341,6 +368,7 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
     if (err instanceof BackupOpenError) return c.json({ error: err.message, field: err.field ?? null, needsPassphrase: err.needsPassphrase }, 422);
     if (err instanceof RemoteError) return c.json({ error: err.message }, 502);
     if (err instanceof ConflictError) return c.json({ error: err.message, field: err.field ?? null }, 409);
+    if (err instanceof ApiTokenError) return c.json({ error: err.message, field: err.field }, 400);
     if (err instanceof InputError) return c.json({ error: err.message, field: err.field ?? null }, 400);
     if (err instanceof UndoRefusedError) return c.json({ error: err.message }, 409);
     throw err;

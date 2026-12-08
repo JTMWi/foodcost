@@ -85,6 +85,18 @@ copy first, and can be undone in one step on the History screen (settings stay a
 These are company backups. To back up the whole server (accounts included), also copy the database (the
 SQLite file, or `pg_dump`) and keep `FOODCOST_SEAL_KEY` somewhere safe apart from it.
 
+## API
+
+Scripts, spreadsheets and other apps can use the same data through `/api/v1`. Make a token under **Account > API
+tokens** (it asks for your password again), then send it with every request:
+
+```sh
+curl -H "Authorization: Bearer fct_…" https://foodcost.example.com/api/v1/recipes
+```
+
+A token can do what your role allows in that business, and a read token only reads. Backups, keys and security
+settings stay in the app. The full list of endpoints is at `/api/v1/openapi.json`.
+
 ## Working on it
 
 Needs Node 24 and pnpm (`corepack enable` picks the version from `package.json`).
