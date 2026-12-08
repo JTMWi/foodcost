@@ -74,7 +74,7 @@ Failed sign-ins are counted in the database (table `throttle`, keys hashed): 5 p
 
 ## Supply chain
 
-GitHub Actions are pinned to commit SHAs. The workflow `dependency-scan` runs weekly (and on demand) with `npm audit` and a Trivy image scan. The Dockerfile uses `node:24-alpine`; pin it to a digest (`FROM node:24-alpine@sha256:...`) where you can reach the registry.
+GitHub Actions are pinned to commit SHAs. The workflow `dependency-scan` runs weekly (and on demand) with `npm audit` and a Trivy image scan. The Dockerfile pins `node:24-alpine` to an image digest. To update Node, get the new digest with `docker buildx imagetools inspect node:24-alpine` and replace it.
 
 ## Turning sign-in off (for example behind Pangolin)
 
