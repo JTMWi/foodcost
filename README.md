@@ -56,7 +56,7 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | --- | --- | --- |
 | `BASE_URL` | yes | Public address, e.g. `https://foodcost.example.com` (HSTS and secure cookies switch on for https) |
 | `BETTER_AUTH_SECRET` | yes | At least 32 random characters (`openssl rand -hex 32`) |
-| `FOODCOST_SEAL_KEY` | for staff data and saved API keys (Mealie, USDA, barcode services, invoice AI reader) | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database |
+| `FOODCOST_SEAL_KEY` | yes, for backups, staff data and saved API keys (Mealie, USDA, barcode services, invoice AI reader) | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database. Without it, backups are never encrypted: a passphrase can't be kept and backup locations can't store their password |
 | `DATABASE_URL` | no | `postgres://...` to use PostgreSQL; connect as a normal user, not a superuser |
 | `SQLITE_PATH` | no | SQLite file when `DATABASE_URL` is unset (default `data/foodcost.db`) |
 | `PORT` | no | Default 3000 |
@@ -84,8 +84,19 @@ people back. Backups can also be copied to S3-compatible storage, WebDAV (Nextcl
 Storage after each backup. A restore compares the backup with what is there item by item, makes a safety
 copy first, and can be undone in one step on the History screen (settings stay as restored).
 
+`FOODCOST_SEAL_KEY` is part of backups in two ways, so keep a copy of it apart from the server and from the
+backups themselves:
+
+- It encrypts the backup passphrase. Restoring on another server without the same key finds no passphrase and
+  asks for the one the backup was made with.
+- It seals staff details (national number, IBAN, address) inside the backup. Without the same key those details
+  come back empty: the restore says so, and the rest of the data restores as usual.
+
+Without `FOODCOST_SEAL_KEY` at all, a company can't set a passphrase, so its backups stay unencrypted zips, and
+backup locations that need a password can't be used.
+
 These are company backups. To back up the whole server (accounts included), also copy the database (the
-SQLite file, or `pg_dump`) and keep `FOODCOST_SEAL_KEY` somewhere safe apart from it.
+SQLite file, or `pg_dump`), kept apart from `FOODCOST_SEAL_KEY`.
 
 ## API
 
