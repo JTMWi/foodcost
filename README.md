@@ -121,6 +121,10 @@ To work on the phone app, start the server (`pnpm --filter @foodcost/server star
 `BASE_URL=http://localhost:5173`) and `pnpm --filter @foodcost/web dev`; Vite forwards `/api` to port 3000.
 After `pnpm build` the server hands out the app itself at `/`.
 
+`pnpm e2e` runs a browser test against the built app ([`e2e/`](e2e/)): it starts the server on port 3100 with an
+empty database, signs up, creates a business and adds an ingredient. Run `pnpm build` first, and once
+`pnpm exec playwright install chromium` for the browser.
+
 After changing `packages/ui/src/tokens.ts`, run `pnpm --filter @foodcost/ui tokens` to regenerate
 `tokens.css`; a test fails if you forget.
 

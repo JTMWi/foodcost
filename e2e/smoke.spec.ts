@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+
+// The shortest useful walk through the phone app: the first person signs up,
+// names their business and adds one ingredient with a price.
+test("sign up, create a business, add an ingredient", async ({ page }) => {
+  await page.goto("/");
+
+  // An empty server asks the first visitor to create the first account.
+  await expect(page.getByRole("heading", { name: "Set up Foodcost" })).toBeVisible();
+  await page.getByLabel("Your name").fill("Smoke Tester");
+  await page.getByLabel("Email").fill("smoke@example.com");
+  await page.getByLabel("Password").fill("smoke test only password 42");
+  await page.getByRole("button", { name: "Create my account" }).click();
+
+  await expect(page.getByRole("heading", { name: "Your business" })).toBeVisible();
+  await page.getByLabel("Business name").fill("Smoke Kitchen");
+  await page.getByRole("button", { name: "Start" }).click();
+
+  // Signed in: the recipe list, still empty.
+  await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
+  await expect(page.getByText("No recipes yet.")).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Prices" }).click();
+  await expect(page.getByText("No ingredients yet. Add the first thing you buy.")).toBeVisible();
+  await page.getByRole("button", { name: "Add an ingredient" }).click();
+
+  await expect(page.getByRole("heading", { name: "New ingredient" })).toBeVisible();
+  await page.getByLabel("Name", { exact: true }).fill("Flour");
+  await page.getByLabel("Price of one pack").fill("12.50");
+  await page.getByLabel("How much is in the pack").fill("25");
+  await page.getByLabel("Unit", { exact: true }).selectOption("kg");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  // Back on the list: one ingredient, with its price per kg (12.50 / 25 = 0.50).
+  await expect(page.getByText("1 ingredient", { exact: true })).toBeVisible();
+  const line = page.getByRole("link", { name: /Flour/ });
+  await expect(line).toBeVisible();
+  await expect(line).toContainText("12.50");
+  await expect(line).toContainText("/ kg");
+
+  // It is really saved: still there after a reload.
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Flour/ })).toBeVisible();
+});
