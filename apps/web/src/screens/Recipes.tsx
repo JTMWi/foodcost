@@ -128,7 +128,8 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
 
   const targets = [
     { value: "", label: "Choose…" },
-    ...ingredients.map((i) => ({ value: `i:${i.id}`, label: i.name })),
+    // Supplies (cleaning products, packaging) are counted in stock but never go into a recipe.
+    ...ingredients.filter((i) => i.kind !== "supply").map((i) => ({ value: `i:${i.id}`, label: i.name })),
     ...groups.filter((g, i, all) => all.findIndex((x) => x.value === g.value) === i),
     ...recipes.map((r) => ({ value: `r:${r.id}`, label: `Recipe: ${r.name}` })),
   ];

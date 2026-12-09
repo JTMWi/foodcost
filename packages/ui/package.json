@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./styles.css": "./src/styles.css",
     "./fonts/*": "./src/fonts/*",
-    "./tokens.css": "./src/tokens.css"
+    "./tokens.css": "./src/tokens.css",
+    "./scanner": "./src/scanner.tsx"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -19,7 +20,9 @@
     "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
     "@fontsource-variable/hanken-grotesk": "5.3.1",
     "@fontsource-variable/newsreader": "5.3.1",
-    "@fontsource/permanent-marker": "5.3.1"
+    "@fontsource/permanent-marker": "5.3.1",
+    "@zxing/browser": "0.2.1",
+    "@zxing/library": "0.23.0"
   },
   "peerDependencies": {
     "react": "^19.0.0"

@@ -59,6 +59,10 @@ if (warning) log("warning", warning);
 const webRoot = resolve(env.WEB_ROOT ?? resolve(import.meta.dirname, "../../web/dist"));
 const hasWeb = existsSync(resolve(webRoot, "index.html"));
 if (!hasWeb) log("warning", `No phone app found in ${webRoot}; serving the API only. Run pnpm build first.`);
+// The inventory app, served under /inventory/.
+const inventoryRoot = resolve(env.INVENTORY_ROOT ?? resolve(import.meta.dirname, "../../inventory/dist"));
+const hasInventory = existsSync(resolve(inventoryRoot, "index.html"));
+if (!hasInventory) log("warning", `No inventory app found in ${inventoryRoot}; /inventory/ is not served. Run pnpm build first.`);
 
 const sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
 if (!sealer) log("warning", "FOODCOST_SEAL_KEY is not set: staff data and the Mealie token can't be saved.");
@@ -71,7 +75,7 @@ const backups = {
 if (env.BACKUP_TIME && !backups.time && env.BACKUP_TIME.trim().toLowerCase() !== "off") log("warning", `BACKUP_TIME "${env.BACKUP_TIME}" isn't HH:MM; nightly backups are off.`);
 let trustedProxies;
 try { trustedProxies = parseTrustedProxies(env.TRUSTED_PROXIES); } catch (e) { console.error((e as Error).message); process.exit(1); }
-const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, sealer, backups, trustedProxies, sessionMaxDays, ...(hasWeb ? { webRoot } : {}) });
+const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, sealer, backups, trustedProxies, sessionMaxDays, ...(hasWeb ? { webRoot } : {}), ...(hasInventory ? { inventoryRoot } : {}) });
 startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
 // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
 async function sweepAllImages() {

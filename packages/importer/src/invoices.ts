@@ -1,3 +1,4 @@
+import { recordUsage } from "@foodcost/stock";
 import type { ChangeContext, CompanyScope, Sealer } from "@foodcost/db";
 import { isUnit, unitPrice, type Pack } from "@foodcost/costing";
 import { ConflictError, createIngredient, createVendor, InputError, nameKey, priceChangeImpact, updateIngredient, type Impact, type PriceChangeIn } from "@foodcost/kitchen";
@@ -238,9 +239,13 @@ export async function sweepInvoices(scope: CompanyScope, now = Date.now()) {
 }
 
 /* ---------------- apply ---------------- */
-export interface ApplyLine { skip?: boolean; ingredientId?: string | null; name?: string; create?: boolean; priceCents: number; packQty: number; packUnit: string; sku?: string; description?: string }
-export interface ApplyInput { id: string; vendorId?: string | null; vendorName?: string; lines: ApplyLine[]; dryRun?: boolean }
-interface Checked { ingredientId: string | null; name: string; create: boolean; pack: Pack; sku: string; description: string }
+export interface ApplyLine {
+  skip?: boolean; ingredientId?: string | null; name?: string; create?: boolean; priceCents: number; packQty: number; packUnit: string; sku?: string; description?: string;
+  /** What came in, to put into stock when the input says `toStock`. */
+  received?: { qty: number; unit: string } | null;
+}
+export interface ApplyInput { id: string; vendorId?: string | null; vendorName?: string; lines: ApplyLine[]; dryRun?: boolean; toStock?: boolean; siteId?: string | null }
+interface Checked { ingredientId: string | null; name: string; create: boolean; pack: Pack; sku: string; description: string; received: { qty: number; unit: string } | null }
 
 function checkLines(lines: unknown): Checked[] {
   if (!Array.isArray(lines) || !lines.length || lines.length > MAX_LINES) throw new InputError(`Send from 1 to ${MAX_LINES} lines.`, "lines");
@@ -256,13 +261,24 @@ function checkLines(lines: unknown): Checked[] {
     if (!isUnit(l.packUnit)) throw new InputError(`Line ${i + 1}: choose a unit from the list.`, `lines.${i}.packUnit`);
     const name = clean(l.name, 120);
     if (!l.ingredientId && !name) throw new InputError(`Line ${i + 1}: choose an ingredient, or name the new one.`, `lines.${i}.name`);
-    out.push({ ingredientId: l.ingredientId ? String(l.ingredientId) : null, name, create: l.create === true, pack: { priceCents: price, packQty: qty, packUnit: l.packUnit }, sku: clean(l.sku, 60), description: clean(l.description, 200) });
+    let received: Checked["received"] = null;
+    if (l.received != null) {
+      const rq = Number(l.received.qty);
+      if (!(rq > 0 && rq < 1_000_000)) throw new InputError(`Line ${i + 1}: enter how much came in, more than 0.`, `lines.${i}.received`);
+      if (!isUnit(l.received.unit)) throw new InputError(`Line ${i + 1}: choose a unit for what came in.`, `lines.${i}.received`);
+      received = { qty: rq, unit: l.received.unit };
+    }
+    out.push({ ingredientId: l.ingredientId ? String(l.ingredientId) : null, name, create: l.create === true, pack: { priceCents: price, packQty: qty, packUnit: l.packUnit }, sku: clean(l.sku, 60), description: clean(l.description, 200), received });
   });
   if (!out.length) throw new InputError("Every line is skipped, so there is nothing to update.", "lines");
   return out;
 }
 
-export interface ApplyResult extends Impact { invoiceId: string; dryRun: boolean; appliedAt: number | null; batchId: string | null }
+export interface ApplyResult extends Impact {
+  invoiceId: string; dryRun: boolean; appliedAt: number | null; batchId: string | null;
+  /** With `toStock`: what went into stock, and what didn't (not kept track of, or a unit that doesn't fit). */
+  stock?: { received: { ingredientId: string; name: string; qty: number; unit: string }[]; skipped: { ingredientId: string; name: string; reason: string }[] };
+}
 
 /**
  * Checks the lines a person reviewed, works out the effect on recipes and
@@ -349,9 +365,22 @@ export async function applyInvoice(scope: CompanyScope, ctx: ChangeContext, inpu
     return u ? { ingredientId: idOf.get(k)!, name: c.name, priceCents: c.pack.priceCents, packQty: c.pack.packQty, packUnit: c.pack.packUnit, unitCents: Math.round(u.cents * 10_000) / 10_000, per: u.per } : null;
   }).filter((x) => !!x) : [];
   const forStore = { ...impact, ingredients: impact.ingredients.map((i) => (i.ingredientId ? i : { ...i, ingredientId: idOf.get(`new:${nameKey(i.name)}`) ?? null })) };
-  const record = { at: now, userId: ctx.userId, vendorId, vendorName, lines: lines.length, prices, ...forStore };
+  // The delivery into stock: one stock.received event per line, onto each item's first location. Undoing the
+  // prices later leaves these (stock that came in stays in; a count corrects it if it was wrong).
+  let stock: ApplyResult["stock"];
+  if (input.toStock) {
+    stock = { received: [], skipped: [] };
+    for (const c of resolved) {
+      if (!c.received) continue;
+      const ingredientId = idOf.get(c.ingredientId ?? `new:${nameKey(c.name)}`)!;
+      const r = await recordUsage(scope, { kind: "received", ingredientId, qty: c.received.qty, unit: c.received.unit, siteId: input.siteId ?? null, userId: ctx.userId, note: `Invoice ${row.id}`, at: now });
+      for (const m of r.moves) stock.received.push({ ingredientId, name: c.name, qty: m.qty, unit: m.unit });
+      for (const k of r.skipped) stock.skipped.push({ ingredientId, name: c.name, reason: k.reason === "not_tracked" ? "not counted in stock" : "its unit doesn't fit the stock unit" });
+    }
+  }
+  const record = { at: now, userId: ctx.userId, vendorId, vendorName, lines: lines.length, prices, ...forStore, ...(stock ? { stock } : {}) };
   await scope.updateTable("invoices").set({ applied_at: now, applied_by: ctx.userId, batch_id: ctx.batchId, vendor_id: vendorId, vendor_name: vendorName, result: JSON.stringify(record) }).where("id", "=", row.id).execute();
-  return { ...forStore, invoiceId: row.id, dryRun: false, appliedAt: now, batchId: ctx.batchId };
+  return { ...forStore, invoiceId: row.id, dryRun: false, appliedAt: now, batchId: ctx.batchId, ...(stock ? { stock } : {}) };
 }
 
 /* ---------------- history of imports ---------------- */

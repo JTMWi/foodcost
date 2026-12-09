@@ -62,8 +62,9 @@ async function cleanLines(scope: CompanyScope, recipeId: string, lines: LineInpu
     const y = l.yieldPercent == null ? null : Number(l.yieldPercent);
     if (y != null && !(y > 0 && y <= 100)) throw new InputError("Yield is a percentage from 1 to 100.", `${field}.yieldPercent`);
     if ("ingredientId" in l) {
-      const ok = await scope.selectFrom("ingredients").select("id").where("id", "=", l.ingredientId).executeTakeFirst();
+      const ok = await scope.selectFrom("ingredients").select(["id", "name", "kind"]).where("id", "=", l.ingredientId).executeTakeFirst();
       if (!ok) throw new InputError("That ingredient no longer exists.", field);
+      if (ok.kind === "supply") throw new InputError(`${ok.name} is a supply, not food, so it can't go into a recipe.`, field);
       out.push({ ...base, ingredient_id: l.ingredientId, group_id: null, sub_recipe_id: null, unit: l.unit, yield_percent: y });
     } else {
       const ok = await scope.selectFrom("ingredient_groups").select("id").where("id", "=", l.groupId).executeTakeFirst();

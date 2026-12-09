@@ -111,7 +111,7 @@ export function TextField({
   label: string;
   value: string;
   onChange: (v: string) => void;
-  type?: "text" | "search" | "number" | "email" | "password";
+  type?: "text" | "search" | "number" | "email" | "password" | "date";
   /** Shown under the field and announced; marks the field invalid. */
   error?: string | null | undefined;
   hint?: string;

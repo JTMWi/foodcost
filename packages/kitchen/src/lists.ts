@@ -8,6 +8,8 @@ export interface IngredientListItem {
   name: string;
   category: string | null;
   groupId: string | null;
+  /** "supply": counted in stock, never offered in recipes. */
+  kind: "food" | "supply";
   /** Shown to everyone, cooks included: null means not checked yet. */
   allergens: AllergenInfo | null;
   nutrition: Nutrition | null;
@@ -24,7 +26,7 @@ export async function listIngredients(scope: CompanyScope, opts: { withPrices: b
   const vendorNames = new Map(opts.withPrices ? (await scope.selectFrom("vendors").select(["id", "name"]).execute()).map((v) => [v.id, v.name]) : []);
   return rows.map((r) => {
     const base: IngredientListItem = {
-      id: r.id, name: r.name, category: r.category, groupId: r.group_id, allergens: allergenInfoOf(r), nutrition: r.nutrition ? JSON.parse(r.nutrition) : null,
+      id: r.id, name: r.name, category: r.category, groupId: r.group_id, kind: r.kind, allergens: allergenInfoOf(r), nutrition: r.nutrition ? JSON.parse(r.nutrition) : null,
     };
     if (!opts.withPrices) return base;
     const pack = { priceCents: r.pack_price_cents, qty: r.pack_qty, unit: r.pack_unit };

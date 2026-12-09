@@ -1,0 +1,83 @@
+/** Talks to the server (the same one as the phone app, so the same sign-in). */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly field: string | null;
+  constructor(status: number, message: string, field: string | null = null) {
+    super(message);
+    this.status = status;
+    this.field = field;
+  }
+}
+
+/** status 0: the server couldn't be reached (no signal). */
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method: init.method ?? "GET",
+      credentials: "same-origin",
+      headers: init.body !== undefined ? { "content-type": "application/json" } : {},
+      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+    });
+  } catch {
+    throw new ApiError(0, "No connection to the server right now.");
+  }
+  const text = await res.text();
+  let data: Record<string, unknown> = {};
+  try { data = text ? (JSON.parse(text) as Record<string, unknown>) : {}; } catch { throw new ApiError(res.status || 0, "No connection to the server right now."); }
+  if (!res.ok) throw new ApiError(res.status, String(data.error ?? "Something went wrong. Try again."), typeof data.field === "string" ? data.field : null);
+  return data as T;
+}
+
+export interface Me {
+  user: { id: string; name: string };
+  activeCompany: { id: string; name: string; role: string; currency: string } | null;
+}
+
+export interface StockItem {
+  id: string; ingredientId: string; name: string; unit: string; minQty: number | null; parQty: number | null; step: number;
+  packName: string | null; packSize: number | null; supply: boolean;
+  levels: Record<string, number>; total: number; low: boolean; countedAt: number | null;
+  valueCents?: number | null;
+}
+export interface StockView {
+  site: { id: string; name: string };
+  locations: { id: string; name: string }[];
+  items: StockItem[];
+  valueCents?: number;
+  unpriced?: number;
+}
+
+export interface StocktakeHead {
+  id: string; siteId: string; startedAt: number; startedBy: string | null; note: string | null;
+  status: "open" | "finished" | "cancelled"; endedAt: number | null; endedBy: string | null;
+}
+export interface StocktakeView extends StocktakeHead {
+  site: { id: string; name: string };
+  places: number;
+  counted: number;
+  counts: { itemId: string; locationId: string; qty: number; packs: number | null; at: number; by: string | null }[];
+  items: { itemId: string; name: string; unit: string; expected: number; found: number; difference: number; foundCents?: number | null; differenceCents?: number | null }[];
+  notCounted: { itemId: string; name: string; locationId: string; location: string }[];
+  valueCents?: number;
+  differenceCents?: number;
+  unpriced?: number;
+}
+
+export interface Barcode { code: string; ingredientId: string; ingredient: string }
+
+/** Mirrors can() on the server, which is what really decides; these only hide buttons. */
+export const countsStock = (role: string) => role !== "viewer";
+export const setsUpStock = (role: string) => role === "owner" || role === "admin" || role === "manager";
+export const seesNumbers = (role: string) => role === "owner" || role === "admin" || role === "manager" || role === "viewer";
+
+export interface SuggestedLine {
+  ingredientId: string; itemId: string; name: string; sku: string | null; unit: string; total: number; onOrder: number; minQty: number | null; parQty: number | null;
+  need: number; packs: number; packQty: number; packUnit: string; packLabel: string; packPriceCents?: number | null;
+}
+export interface Suggestion { vendorId: string | null; vendorName: string; lines: SuggestedLine[]; totalCents?: number }
+export interface OrderLine { id: string; ingredientId: string; name: string; sku: string | null; packs: number; packQty: number; packUnit: string; receivedPacks: number; packPriceCents?: number | null }
+export interface Order {
+  id: string; siteId: string; vendorId: string | null; vendorName: string; status: "draft" | "ordered" | "received" | "cancelled"; note: string | null; sentVia: string | null;
+  createdAt: number; orderedAt: number | null; closedAt: number | null; lines: OrderLine[]; totalCents?: number;
+}

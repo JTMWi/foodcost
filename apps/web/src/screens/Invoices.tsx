@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
-import { api, ApiError } from "../api.ts";
+import { api, ApiError, countsStock } from "../api.ts";
 import { money, parseNumber, qty, shortDate, signedPercent, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 
@@ -31,9 +31,10 @@ interface Impact {
   recipes: { id: string; name: string; ingredients: string[]; costPerServing: Delta }[];
   menuItems: { id: string; name: string; ingredients: string[]; cost: Delta; margin: Delta; marginPercent: Delta }[];
   dryRun: boolean; batchId: string | null;
+  stock?: { received: { ingredientId: string; name: string; qty: number; unit: string }[]; skipped: { ingredientId: string; name: string; reason: string }[] };
 }
 /** What the person decided for one line. */
-interface Choice { skip: boolean; target: string; name: string; price: string; packQty: string; packUnit: string }
+interface Choice { skip: boolean; target: string; name: string; price: string; packQty: string; packUnit: string; inQty: string; inUnit: string }
 
 const NEW = "__new__";
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -58,7 +59,15 @@ function Links({ go, settings }: { go: (p: string) => void; settings?: boolean }
   return <p className="fc-muted fc-links">{link("prices/invoices/history", "Earlier invoices")} · {link("prices/suppliers", "Compare suppliers")}{settings ? <> · {link("prices/invoice-readers", "Reader settings")}</> : null}</p>;
 }
 
-export function InvoiceImport({ currency, go }: { currency: string; go: (path: string) => void }) {
+/** What came in for one line: packs times pack size when the invoice counts packs, else the invoice quantity. */
+function delivered(l: Line): { inQty: string; inUnit: string } {
+  const u = l.quantityUnit.trim().toLowerCase();
+  if (l.quantity == null || l.quantity <= 0) return { inQty: "", inUnit: l.new.packUnit };
+  if (UNITS.includes(u as never) && u !== "each") return { inQty: String(l.quantity), inUnit: u };
+  return { inQty: String(Math.round(l.quantity * l.new.packQty * 10_000) / 10_000), inUnit: l.new.packUnit };
+}
+
+export function InvoiceImport({ currency, role, go }: { currency: string; role: string; go: (path: string) => void }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -72,6 +81,7 @@ export function InvoiceImport({ currency, go }: { currency: string; go: (path: s
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [undone, setUndone] = useState(false);
+  const [toStock, setToStock] = useState(false);
 
   useEffect(() => {
     api<Settings>("/kitchen/invoices/settings").then(setSettings, (e) => setError(errorText(e)));
@@ -99,7 +109,7 @@ export function InvoiceImport({ currency, go }: { currency: string; go: (path: s
       const p = await sendFile(`/kitchen/invoices/preview?${q}`, file);
       setPreview(p);
       setChoices(p.lines.map((l) => ({
-        skip: false, target: l.match.ingredientId ?? NEW, name: l.suggestedName, price: decimal(l.new.priceCents), packQty: String(l.new.packQty), packUnit: l.new.packUnit,
+        skip: false, target: l.match.ingredientId ?? NEW, name: l.suggestedName, price: decimal(l.new.priceCents), packQty: String(l.new.packQty), packUnit: l.new.packUnit, ...delivered(l),
       })));
       if (!p.vendor.id && p.vendor.name) { setVendorId(NEW); setVendorName(p.vendor.name); } else if (p.vendor.id) setVendorId(p.vendor.id);
     } catch (err) { setError(errorText(err)); } finally { setBusy(null); }
@@ -118,9 +128,12 @@ export function InvoiceImport({ currency, go }: { currency: string; go: (path: s
       if (price == null || price <= 0) return { problem: `Line ${n}: enter a price above 0.` };
       if (pq == null || pq <= 0) return { problem: `Line ${n}: enter how much is in the pack.` };
       if (c.target === NEW && !c.name.trim()) return { problem: `Line ${n}: name the new ingredient, or pick one from the list.` };
+      const inQty = toStock && c.inQty.trim() ? parseNumber(c.inQty) : null;
+      if (toStock && c.inQty.trim() && (inQty == null || inQty <= 0)) return { problem: `Line ${n}: enter how much came in, or leave it empty to keep it out of stock.` };
       lines.push({
         ...(c.target === NEW ? { name: c.name.trim(), create: true } : { ingredientId: c.target }),
         priceCents: Math.round(price * 100), packQty: pq, packUnit: c.packUnit, sku: l.sku, description: l.description,
+        ...(inQty != null ? { received: { qty: inQty, unit: c.inUnit } } : {}),
       });
     }
     return { lines };
@@ -132,7 +145,7 @@ export function InvoiceImport({ currency, go }: { currency: string; go: (path: s
     setBusy(dryRun ? "check" : "apply"); setError(null);
     try {
       const vendor = vendorId === NEW ? { vendorName: vendorName.trim() } : vendorId ? { vendorId } : {};
-      setImpact(await api<Impact>("/kitchen/invoices/apply", { method: "POST", body: { id: preview!.id, ...vendor, lines: out.lines, dryRun } }));
+      setImpact(await api<Impact>("/kitchen/invoices/apply", { method: "POST", body: { id: preview!.id, ...vendor, lines: out.lines, dryRun, toStock: toStock && !dryRun } }));
     } catch (err) { setError(errorText(err)); } finally { setBusy(null); }
   }
 
@@ -157,7 +170,8 @@ export function InvoiceImport({ currency, go }: { currency: string; go: (path: s
         <ScreenHeader kicker="Invoice" title="Prices updated" />
         <Body>
           {error ? <Notice tone="error">{error}</Notice> : null}
-          {undone ? <Notice>The price changes were undone. The invoice stays in the list of earlier invoices.</Notice> : <Notice>{summaryText(impact)}</Notice>}
+          {undone ? <Notice>The price changes were undone. The invoice stays in the list of earlier invoices.{impact.stock?.received.length ? " The delivery stays in stock: take it off by counting again if it was wrong." : ""}</Notice> : <Notice>{summaryText(impact)}</Notice>}
+          {impact.stock ? <StockResult stock={impact.stock} /> : null}
           <ImpactView impact={impact} currency={currency} />
           <Actions>
             <Button onClick={() => go("prices")}>Back to prices</Button>
@@ -210,12 +224,21 @@ export function InvoiceImport({ currency, go }: { currency: string; go: (path: s
                         {l.new.assumed ? "The pack size isn't on the invoice, so it was taken from the price list. Check it. " : l.new.from === "description" ? "Pack size read from the description. " : ""}
                         {l.old && c.target === l.match.ingredientId ? `Now ${money(l.old.priceCents, currency)} for ${qty(l.old.packQty)} ${l.old.packUnit}${l.old.unitPrice ? ` (${money(l.old.unitPrice.cents, currency)} / ${l.old.unitPrice.per})` : ""}.` : ""}
                       </p>
+                      {toStock ? (
+                        <div className="fc-row">
+                          <TextField label="Came in" value={c.inQty} onChange={(v) => setChoice(i, { inQty: v })} inputMode="decimal" hint="Empty keeps it out of stock" />
+                          <SelectField label="Unit" value={c.inUnit} onChange={(v) => setChoice(i, { inUnit: v })} options={UNITS.map((u) => ({ value: u, label: u }))} />
+                        </div>
+                      ) : null}
                     </>
                   )}
                 </li>
               );
             })}
           </ol>
+          {countsStock(role) ? (
+            <label className="fc-check"><input type="checkbox" checked={toStock} onChange={(e) => { setToStock(e.target.checked); setImpact(null); }} /> Also put what came in into stock</label>
+          ) : null}
           {impact ? (<><h2 className="fc-h2">If you update the prices</h2><Notice>{summaryText(impact)}</Notice><ImpactView impact={impact} currency={currency} /></>) : null}
           <Actions>
             <Button onClick={() => void apply(false)} disabled={busy != null || !active}>{busy === "apply" ? "Updating…" : `Update ${plural(active, "price", "prices")}`}</Button>
@@ -251,6 +274,18 @@ export function InvoiceImport({ currency, go }: { currency: string; go: (path: s
         )}
         <Links go={go} settings />
       </Body>
+    </>
+  );
+}
+
+function StockResult({ stock }: { stock: NonNullable<Impact["stock"]> }) {
+  const why = (r: string) => (r === "not counted in stock" ? "not counted in stock" : "its unit doesn't fit the stock unit");
+  return (
+    <>
+      <h2 className="fc-h2">Into stock</h2>
+      {stock.received.map((r, i) => <Line key={`${r.ingredientId}-${i}`} label={<strong>{r.name}</strong>} value={`+${qty(r.qty)} ${r.unit}`} />)}
+      {stock.received.length === 0 ? <p className="fc-muted">Nothing went into stock.</p> : null}
+      {stock.skipped.length ? <p className="fc-muted">Left out: {stock.skipped.map((s) => `${s.name} (${why(s.reason)})`).join(", ")}.</p> : null}
     </>
   );
 }

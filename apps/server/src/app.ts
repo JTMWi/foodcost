@@ -23,6 +23,8 @@ export interface AppDeps {
   log?: (message: string, detail?: unknown) => void;
   /** Folder with the built phone app (apps/web/dist). Left out, only the API is served. */
   webRoot?: string;
+  /** Folder with the built inventory app (apps/inventory/dist), served under /inventory/. */
+  inventoryRoot?: string;
   /** Seals secrets kept in the database (FOODCOST_SEAL_KEY); without it, an import token can't be saved. */
   sealer?: Sealer | null;
   /** Where backups are kept and when the nightly one runs; left out, backups are off. */
@@ -41,7 +43,7 @@ type Env = { Variables: { device: DeviceIdentity } & SessionVars };
  * own scripts, styles, fonts and images (no inline code), which is why the
  * theme tokens are a generated CSS file.
  */
-export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer = null, backups = null, trustedProxies = null, sessionMaxDays = 14 }: AppDeps) {
+export function createApp({ db, auth, baseURL, log = () => {}, webRoot, inventoryRoot, sealer = null, backups = null, trustedProxies = null, sessionMaxDays = 14 }: AppDeps) {
   const https = baseURL.startsWith("https://");
   const origin = new URL(baseURL).origin;
   const app = new Hono<Env>();
@@ -171,6 +173,11 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer =
     return c.json({ deviceId: d.deviceId, siteId: d.siteId, kind: d.kind, name: d.name });
   });
 
+  if (inventoryRoot) {
+    const serve = staticFiles(inventoryRoot, "/inventory");
+    app.on(["GET", "HEAD"], "/inventory", (c) => c.redirect("/inventory/", 301));
+    app.on(["GET", "HEAD"], "/inventory/*", async (c, next) => (await serve(c)) ?? next());
+  }
   if (webRoot) {
     const serve = staticFiles(webRoot);
     app.on(["GET", "HEAD"], "*", async (c, next) => {

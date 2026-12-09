@@ -13,3 +13,4 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0006](0006-till-adapters.md) | Connect tills through one adapter contract | Accepted |
 | [0007](0007-future-team-apps.md) | Keep the door open for tasks, clock-in and floor plans | Accepted |
 | [0008](0008-api-tokens.md) | One API, reached by the app and by personal API tokens | Accepted |
+| [0009](0009-inventory-app.md) | Inventory as a second front end, stocktakes as events | Accepted |
