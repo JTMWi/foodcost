@@ -23,6 +23,8 @@ services:
       BACKUP_KEEP: ${BACKUP_KEEP:-14}
       # Only behind a reverse proxy: its address or network, e.g. 172.18.0.0/16.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-24}
+      SESSION_MAX_DAYS: ${SESSION_MAX_DAYS:-14}
       # Server time for the nightly backup.
       TZ: ${TZ:-Europe/Brussels}
     volumes:

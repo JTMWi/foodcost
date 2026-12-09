@@ -7,10 +7,12 @@ import type { Db, Sealer } from "@foodcost/db";
 import { INVOICE_MAX_BYTES } from "@foodcost/importer";
 import { IMAGE_MAX_BYTES } from "@foodcost/kitchen";
 import { kitchenRoutes } from "./kitchen-routes.ts";
+import { apiV1 } from "./api-v1.ts";
 import type { BackupSettings } from "./backup-routes.ts";
 import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
 import { staticFiles } from "./static.ts";
-import { withClientIp } from "./client-ip.ts";
+import { clientIp, withClientIp } from "./client-ip.ts";
+import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
 import type { BlockList } from "node:net";
 
 export interface AppDeps {
@@ -27,9 +29,11 @@ export interface AppDeps {
   backups?: BackupSettings | null;
   /** Reverse proxies whose X-Forwarded-For is believed (TRUSTED_PROXIES); left out, only the connection's address counts. */
   trustedProxies?: BlockList | null;
+  /** SESSION_MAX_DAYS: everyone signs in again this long after their last sign-in (default 14). */
+  sessionMaxDays?: number;
 }
 
-type Env = { Variables: { device: DeviceIdentity } };
+type Env = { Variables: { device: DeviceIdentity } & SessionVars };
 
 /**
  * The HTTP app without a listening socket, so tests can call it directly.
@@ -37,7 +41,7 @@ type Env = { Variables: { device: DeviceIdentity } };
  * own scripts, styles, fonts and images (no inline code), which is why the
  * theme tokens are a generated CSS file.
  */
-export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer = null, backups = null, trustedProxies = null }: AppDeps) {
+export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer = null, backups = null, trustedProxies = null, sessionMaxDays = 14 }: AppDeps) {
   const https = baseURL.startsWith("https://");
   const origin = new URL(baseURL).origin;
   const app = new Hono<Env>();
@@ -81,10 +85,18 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer =
   const invoiceLimit = bodyLimit({ maxSize: INVOICE_MAX_BYTES, onError: (c) => c.json({ error: "That file is too large (12 MB at most)." }, 413) });
   const backupLimit = bodyLimit({ maxSize: BACKUP_UPLOAD_MAX, onError: (c) => c.json({ error: "That file is too large (256 MB at most)." }, 413) });
   app.use("/api/*", (c, next) => {
-    const { method, path } = c.req;
-    const raw = method === "POST" && path === "/api/kitchen/images" ? imageLimit
-      : method === "POST" && path === "/api/kitchen/invoices/preview" ? invoiceLimit
-      : method === "PUT" && path === "/api/kitchen/backups/upload" ? backupLimit : jsonLimit;
+    const { method } = c.req;
+    // The same routes answer under /api/kitchen (the app) and /api/v1 (API tokens).
+    const path = c.req.path.replace(/^\/api\/(kitchen|v1)(?=\/)/, "");
+    const raw = method === "POST" && path === "/images" ? imageLimit
+      : method === "POST" && path === "/invoices/preview" ? invoiceLimit
+      : method === "PUT" && path === "/backups/upload" ? backupLimit : jsonLimit;
+    // Uploads must say their size up front, so the limit (and "one backup at a time") is checked
+    // before the body is read; browsers always send it for a file. Without it the whole body would be
+    // read into memory first.
+    if (raw !== jsonLimit && !c.req.header("content-length")) {
+      return Promise.resolve(c.json({ error: "The upload didn't say how large it is. Try again from the app." }, 411));
+    }
     return raw(c, next);
   });
   // Browsers send Origin (and Sec-Fetch-Site) on writes: refuse any write
@@ -104,7 +116,21 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer =
   app.get("/api/health", (c) => c.json({ ok: true }));
 
   // Sign-in throttling counts per client address, taken from the connection (client-ip.ts).
-  app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(withClientIp(c, trustedProxies)));
+  // Refusals by the per-address limit happen before Better Auth's hooks, so they are logged here.
+  const security = securityLog(db);
+  app.on(["GET", "POST"], "/api/auth/*", async (c) => {
+    const res = await auth.handler(withClientIp(c, trustedProxies));
+    if (res.status === 429 && res.headers.has("x-retry-after")) {
+      await security({ kind: "sign_in.throttled", ip: clientIp(c, trustedProxies), detail: { path: c.req.path.replace(/^\/api\/auth/, "") } });
+    }
+    return res;
+  });
+
+  // Ends sessions older than SESSION_MAX_DAYS, and tells the routes who is signed in.
+  const guard = sessionGuard({ db, auth, maxDays: sessionMaxDays, ip: (c) => clientIp(c, trustedProxies) });
+  app.use("/api/me", guard);
+  app.use("/api/kitchen/*", guard);
+  const confirmations = passwordConfirmations(db, auth);
 
   // Tells the first screen whether to offer "set up Foodcost" (no accounts yet) or sign-in.
   app.get("/api/setup", async (c) => {
@@ -127,7 +153,9 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, sealer =
     });
   });
 
-  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer, backups }));
+  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer, backups, confirmations }));
+  // The same API for scripts and other apps, with a personal API token (Authorization: Bearer fct_...).
+  app.route("/api/v1", apiV1(db, auth, { sealer, baseURL, ip: (c) => clientIp(c, trustedProxies) }));
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
   app.use("/api/device/*", async (c, next) => {

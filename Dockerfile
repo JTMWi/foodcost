@@ -41,7 +41,15 @@ COPY --from=build /src/packages/staff/package.json packages/staff/
 COPY --from=build /src/packages/stock/package.json packages/stock/
 COPY --from=build /src/packages/till/package.json packages/till/
 COPY --from=build /src/packages/ui/package.json packages/ui/
-RUN pnpm install --prod --frozen-lockfile --filter "@foodcost/server..." && pnpm store prune && rm -rf /root/.cache /root/.local/share/pnpm
+# Better Auth lists test and front-end tools as optional peers (vitest with its bundler and CSS
+# tools, React), so pnpm installs them with the production packages. The server never loads them.
+# CI's docker job starts this image and signs up, so a removal that something needs fails there.
+# (One RUN: files removed in a later layer would still be in the image.)
+RUN pnpm install --prod --frozen-lockfile --filter "@foodcost/server..." && pnpm store prune && rm -rf /root/.cache /root/.local/share/pnpm \
+ && cd node_modules/.pnpm && rm -rf vitest@* @vitest+* vite@* rolldown@* @rolldown+* @oxc-project+* lightningcss* postcss@* \
+      chai@* assertion-error@* expect-type@* tinybench@* tinyexec@* tinyglobby@* fdir@* picomatch@* magic-string@* \
+      why-is-node-running@* es-module-lexer@* estree-walker@* @jridgewell+* source-map-js@* @types+* undici-types@* \
+      react@* react-dom@* scheduler@*
 COPY --from=build /src/apps/server/src apps/server/src
 COPY --from=build /src/packages/auth/src packages/auth/src
 COPY --from=build /src/packages/backup/src packages/backup/src

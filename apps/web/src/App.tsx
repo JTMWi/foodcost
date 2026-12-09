@@ -8,6 +8,9 @@ import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
+import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
+import { SecurityLog } from "./screens/SecurityLog.tsx";
+import { ApiTokens } from "./screens/ApiTokens.tsx";
 import { StockUse } from "./screens/StockUse.tsx";
 import { ImportScreen } from "./screens/Import.tsx";
 import { VendorForm, VendorList } from "./screens/Vendors.tsx";
@@ -94,6 +97,10 @@ export function App() {
         : <MenuList currency={currency} role={role} go={go} />;
     } else if (section === "stock") {
       screen = id === "scan" ? <ScanScreen role={role} currency={currency} go={go} /> : id === "barcode-services" ? <BarcodeServicesForm go={go} /> : id === "locations" ? <LocationForm go={go} /> : id === "items" ? <TrackForm go={go} /> : id === "used" ? <StockUse role={role} go={go} /> : <StockCount role={role} go={go} />;
+    } else if (section === "account" && id === "api-tokens") {
+      screen = <ApiTokens />;
+    } else if (section === "account" && id === "security") {
+      screen = <SecurityLog />;
     } else if (section === "account" && id === "backups") {
       screen = action ? <BackupLocationForm key={action} id={action === "new" ? null : action} go={go} /> : <BackupScreen go={go} />;
     } else if (section === "account") {
@@ -111,6 +118,7 @@ export function App() {
     return (
       <Screen>
         <div className="app-main">{screen}</div>
+        <PasswordPrompt />
         <BottomNav items={NAV} current={NAV.some((n) => n.id === section) ? section : "recipes"} onNavigate={go} />
       </Screen>
     );

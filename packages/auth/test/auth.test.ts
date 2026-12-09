@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SHARED_TABLES, withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { addDevice, can, createAuth, migrateAuth, revokeDevice, verifyDeviceToken, type Auth, type AuthConfig, type Invitation } from "../src/index.ts";
+import { addDevice, can, createAuth, listSecurityEvents, LOCKOUT, migrateAuth, revokeDevice, verifyDeviceToken, type Auth, type AuthConfig, type Invitation } from "../src/index.ts";
 
 const SECRET = "test-secret-that-is-at-least-32-characters-long";
 const PASSWORD = "correct horse battery staple";
@@ -113,6 +113,14 @@ for (const target of TARGETS) {
       expect(members.members.map((m) => m.role).sort()).toEqual(["cook", "owner"]);
     });
 
+    it("logs role changes in the company's security log", async () => {
+      const members = await auth.api.listMembers({ headers: ownerHeaders, query: { organizationId: companyId } });
+      const chef = members.members.find((m) => m.role === "cook")!;
+      await auth.api.updateMemberRole({ headers: ownerHeaders, body: { memberId: chef.id, role: "manager", organizationId: companyId } });
+      const events = await listSecurityEvents(db, companyId);
+      expect(events[0]).toMatchObject({ kind: "member.role_changed", detail: { memberId: chef.id, role: "manager" } });
+    });
+
     it("asks for a code at sign-in once two-factor is on", async () => {
       const enabled = await auth.api.enableTwoFactor({ headers: ownerHeaders, body: { password: PASSWORD } });
       if (enabled.method !== "totp") throw new Error("expected an authenticator-app set-up");
@@ -134,6 +142,48 @@ for (const target of TARGETS) {
       expect(statuses.slice(0, 5).every((s) => s === 401)).toBe(true);
       expect(statuses.at(-1)).toBe(429);
     });
+
+    it("locks an account after repeated wrong passwords, from any address", async () => {
+      // A different address for every try, so the per-address limit never steps in.
+      const attempt = (n: number, password: string) =>
+        auth.handler(new Request("http://localhost:3000/api/auth/sign-in/email", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-foodcost-client-ip": `198.51.100.${n}`, origin: "http://localhost:3000" },
+          body: JSON.stringify({ email: "Chef@example.com", password }),
+        }));
+      for (let i = 0; i < LOCKOUT.failures; i++) expect((await attempt(10 + i, "wrong password here")).status).toBe(401);
+      const locked = await attempt(50, PASSWORD);
+      expect(locked.status).toBe(429);
+      expect((await locked.json()).message).toMatch(/Too many wrong passwords for this account. Try again in 15 minutes/);
+
+      const events = await listSecurityEvents(db, companyId);
+      const kinds = events.filter((e) => e.email === "chef@example.com").map((e) => e.kind);
+      expect(kinds.filter((k) => k === "sign_in.failed")).toHaveLength(LOCKOUT.failures);
+      expect(kinds).toContain("account.locked");
+      expect(kinds).toContain("sign_in.refused_locked");
+      expect(events.find((e) => e.kind === "account.locked")?.ip).toBe(`198.51.100.${10 + LOCKOUT.failures - 1}`);
+      // Never a password in the log.
+      expect(JSON.stringify(events)).not.toContain("wrong password");
+
+      // The lock runs out on its own.
+      await admin.kysely.updateTable("sign_in_failures").set({ locked_until: Date.now() - 1 }).execute();
+      expect((await attempt(51, PASSWORD)).status).toBe(200);
+      expect(await admin.kysely.selectFrom("sign_in_failures").selectAll().where("email", "=", "chef@example.com").executeTakeFirst()).toBeUndefined();
+    }, 60_000);
+
+    it("keeps one first account when two people set up a new server at once", async () => {
+      const fresh = await target.open((a) => migrateAuth(config(a)));
+      try {
+        const freshAuth = createAuth(config(fresh.db));
+        const results = await Promise.allSettled(["a", "b", "c"].map((n) =>
+          freshAuth.api.signUpEmail({ body: { email: `${n}@example.com`, password: PASSWORD, name: n } })));
+        expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+        for (const r of results) if (r.status === "rejected") expect(String(r.reason)).toMatch(/invite/i);
+        expect(await fresh.admin.kysely.selectFrom("users" as never).select("id" as never).execute()).toHaveLength(1);
+      } finally {
+        await fresh.close();
+      }
+    }, 30_000);
 
     it("signs devices in with a token that can be revoked", async () => {
       const site = await withCompany(db, companyId, (s) => s.selectFrom("sites").select("id").executeTakeFirstOrThrow());

@@ -183,6 +183,21 @@ export interface DevicesTable {
  * company is found from the token before any company is known. Only the
  * SHA-256 of the token is stored.
  */
+export interface ApiTokensTable {
+  id: string;
+  token_hash: string;
+  prefix: string;
+  company_id: string;
+  user_id: string;
+  name: string;
+  /** "read" (GET only) or "write". */
+  scope: string;
+  created_at: number;
+  last_used_at: number | null;
+  expires_at: number | null;
+  revoked_at: number | null;
+}
+
 export interface DeviceTokensTable {
   token_hash: string;
   prefix: string;
@@ -446,6 +461,7 @@ export interface Database {
   dimona_declarations: DimonaDeclarationsTable;
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;
+  api_tokens: ApiTokensTable;
   changes: ChangesTable;
   vendors: VendorsTable;
   ingredient_groups: IngredientGroupsTable;
@@ -462,17 +478,44 @@ export interface Database {
   stock_locations: StockLocationsTable;
   stock_items: StockItemsTable;
   stock_levels: StockLevelsTable;
+  security_events: SecurityEventsTable;
+  sign_in_failures: SignInFailuresTable;
+}
+
+/** One security-relevant event (sign-in, lock-out, role change, restore, refusal). Kept 180 days. */
+export interface SecurityEventsTable {
+  id: string;
+  at: number;
+  kind: string;
+  user_id: string | null;
+  /** The company it concerns, when known; shared table, so no row-level policy. */
+  company_id: string | null;
+  email: string | null;
+  ip: string | null;
+  /** JSON with more detail, never a password or token. */
+  detail: string | null;
+}
+
+/** Wrong passwords per account address (lower case); `locked_until` set once there were too many. */
+export interface SignInFailuresTable {
+  email: string;
+  failures: number;
+  first_at: number;
+  locked_until: number | null;
 }
 
 /**
  * Tables shared by all companies; everything else must carry company_id.
  * Sign-in tables are Better Auth's (packages/auth): they are needed before a
- * company is chosen. device_tokens carries company_id but is looked up by
- * token, so it has no row-level policy.
+ * company is chosen. device_tokens and api_tokens carry company_id but are looked up by
+ * token, so they have no row-level policy. security_events and sign_in_failures
+ * are written at sign-in, before a company is chosen (security_events carries
+ * company_id when known; owners and admins read it filtered by company).
  */
 export const SHARED_TABLES = [
   "companies",
   "device_tokens",
+  "api_tokens",
   "users",
   "sessions",
   "accounts",
@@ -481,6 +524,8 @@ export const SHARED_TABLES = [
   "invitations",
   "two_factors",
   "rate_limits",
+  "security_events",
+  "sign_in_failures",
 ] as const;
 
 /** Names of tables that belong to one company. */

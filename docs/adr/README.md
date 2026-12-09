@@ -12,3 +12,4 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0005](0005-change-history.md) | Record every edit so it can be shown and undone | Accepted |
 | [0006](0006-till-adapters.md) | Connect tills through one adapter contract | Accepted |
 | [0007](0007-future-team-apps.md) | Keep the door open for tasks, clock-in and floor plans | Accepted |
+| [0008](0008-api-tokens.md) | One API, reached by the app and by personal API tokens | Accepted |

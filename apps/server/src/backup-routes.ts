@@ -7,15 +7,20 @@ import {
   type BackupEnv, type Bundle, type LocationInput, type RestoreOptions,
 } from "@foodcost/backup";
 import { InputError } from "@foodcost/kitchen";
+import type { SecurityEvent } from "@foodcost/auth";
+import type { SessionVars } from "./session.ts";
 
 type Member = { userId: string; companyId: string; role: string };
-type Env = { Variables: { member: Member } };
+type Env = { Variables: { member: Member } & SessionVars };
 interface Helpers {
   allowed: (c: Context<Env>, resource: "settings" | "hr", action: string) => boolean;
   refuse: (c: Context<Env>) => Response;
   body: <T>(c: Context<Env>) => Promise<T>;
   changeContext: (c: Context<Env>) => ChangeContext;
   company: (c: Context<Env>) => Promise<{ pricesIncludeTax: boolean }>;
+  /** Null when the password was typed again recently; otherwise the 403 that asks for it. */
+  passwordAgain: (c: Context<Env>) => Response | null;
+  log: (c: Context<Env>, kind: string, detail?: SecurityEvent["detail"]) => Promise<void>;
 }
 export interface BackupSettings {
   /** BACKUP_DIR. */
@@ -87,14 +92,21 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     return oneAtATime(c, async () => c.json(await makeBackup(env, cid(c), "manual"), 201));
   });
 
-  app.get("/backups/files/:name", (c) => {
+  app.get("/backups/files/:name", async (c) => {
     if (!ok(c)) return h.refuse(c);
+    const again = h.passwordAgain(c);
+    if (again) return again;
     const name = checkName(c.req.param("name"));
-    return download(c, name, readBackupFile(env.dir, cid(c), name));
+    const bytes = readBackupFile(env.dir, cid(c), name);
+    await h.log(c, "backup.downloaded", { file: name });
+    return download(c, name, bytes);
   });
-  app.delete("/backups/files/:name", (c) => {
+  app.delete("/backups/files/:name", async (c) => {
     if (!ok(c)) return h.refuse(c);
+    const again = h.passwordAgain(c);
+    if (again) return again;
     deleteBackupFile(env.dir, cid(c), c.req.param("name"));
+    await h.log(c, "backup.deleted", { file: c.req.param("name") });
     return c.json({ ok: true });
   });
 
@@ -123,9 +135,13 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     const input = await h.body<RestoreOptions & { id?: unknown }>(c);
     const s = staged.get(String(input.id ?? ""));
     if (!s || s.companyId !== cid(c) || Date.now() - s.at > STAGE_MS) return c.json({ error: "That comparison has expired. Open the backup again." }, 410);
+    const again = h.passwordAgain(c);
+    if (again) return again;
     return oneAtATime(c, async () => {
       staged.delete(String(input.id));
-      const result = await restoreBackup(env, cid(c), s.bundle, { mode: input.mode, defaultChoice: input.defaultChoice, choices: input.choices }, h.changeContext(c));
+      const ctx = h.changeContext(c);
+      const result = await restoreBackup(env, cid(c), s.bundle, { mode: input.mode, defaultChoice: input.defaultChoice, choices: input.choices }, ctx);
+      await h.log(c, "backup.restored", { from: s.name, mode: input.mode ?? null, batchId: ctx.batchId });
       return c.json({ ...result, from: s.name });
     });
   });
@@ -138,6 +154,9 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
   });
   app.delete("/backups/encryption", async (c) => {
     if (!ok(c)) return h.refuse(c);
+    const again = h.passwordAgain(c);
+    if (again) return again;
+    await h.log(c, "backup.encryption_removed");
     await run(c, clearPassphrase);
     return c.json({ encryption: false });
   });
@@ -157,6 +176,7 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
   });
   app.delete("/backups/locations/:id", async (c) => {
     if (!ok(c)) return h.refuse(c);
+    await h.log(c, "backup.location_removed", { location: c.req.param("id") });
     await run(c, (s) => removeLocation(s, c.req.param("id")));
     return c.json({ ok: true });
   });
@@ -191,12 +211,19 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
   });
   app.get("/backups/locations/:id/files/:name", async (c) => {
     if (!ok(c)) return h.refuse(c);
+    const again = h.passwordAgain(c);
+    if (again) return again;
     const name = checkName(c.req.param("name"));
-    return download(c, name, await (await provider(c)).get(name));
+    const bytes = await (await provider(c)).get(name);
+    await h.log(c, "backup.downloaded", { file: name, location: c.req.param("id") });
+    return download(c, name, bytes);
   });
   app.delete("/backups/locations/:id/files/:name", async (c) => {
     if (!ok(c)) return h.refuse(c);
+    const again = h.passwordAgain(c);
+    if (again) return again;
     await (await provider(c)).del(checkName(c.req.param("name")));
+    await h.log(c, "backup.deleted", { file: c.req.param("name"), location: c.req.param("id") });
     return c.json({ ok: true });
   });
 }
