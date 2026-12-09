@@ -1,12 +1,9 @@
 import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sealerFromKey, withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import { barcodeServices, clearBarcodeCache, getBarcodeServices, lookupBarcode, parseSize, setBarcodeServices, testBarcodeService, type Service } from "../src/index.ts";
 
-const require = createRequire(import.meta.url);
-const legacy = require("../../../legacy/barcode.js");
 const sealer = sealerFromKey(Buffer.alloc(32, 5).toString("base64"));
 const hits: string[] = [];
 let server: Server;
@@ -43,11 +40,10 @@ afterAll(() => {
 const off = (enabled: boolean): Service => ({ id: "off", enabled });
 const upc = (enabled: boolean, key = ""): Service => ({ id: "upcitemdb", enabled, key });
 
-describe("pack sizes like legacy/barcode.js", () => {
-  it("reads the same sizes", () => {
-    for (const s of ["500 g", "1,5 L", "6 x 330ml", "33cl", "12 fl oz", "12 pcs", "a big one", "2 x 1.5 kg", "250mg", "1 gallon", "", "x 3", "constructor 5"]) {
-      expect(parseSize(s)).toEqual(legacy.parseSize(s));
-    }
+describe("pack sizes", () => {
+  it("reads sizes as written on a pack", () => {
+    const sizes = ["500 g", "1,5 L", "6 x 330ml", "33cl", "12 fl oz", "12 pcs", "a big one", "2 x 1.5 kg", "250mg", "1 gallon", "", "x 3", "constructor 5"];
+    expect(sizes.map((s) => [s, parseSize(s)])).toMatchSnapshot();
     expect(parseSize("6 x 330ml")).toEqual({ value: 1980, unit: "ml" });
   });
 });
@@ -64,16 +60,15 @@ describe("barcode services against stand-in servers", () => {
     ["4444444444444", [{ id: "barcodelookup", enabled: true, key: "" }]],
     ["5555555555555", [custom]],
   ];
-  it("finds the same products as the old app, service by service", async () => {
+  it("finds the product, service by service, and says what each service answered", async () => {
+    const seenAll: unknown[] = [];
     for (const [code, list] of cases) {
       const services = list.map((s) => (s.id === "custom" ? { ...s, url: `${base}/custom/{code}` } : s));
-      legacy.clearCache();
       clearBarcodeCache();
-      const old = await legacy.lookup(code, legacy.normalize([...services, ...["off", "upcitemdb"].filter((id) => !services.some((s) => s.id === id)).map((id) => ({ id, enabled: false }))]));
       const now = await lookupBarcode(services, code, { companyId: "a" });
-      expect([now.found, now.source, now.product]).toEqual([old.found, old.source, old.product]);
-      expect(now.tried.map((t) => [t.service, t.result, t.error ?? null])).toEqual(old.tried.map((t: { provider: string; result: string; error?: string }) => [t.provider, t.result, t.error ?? null]));
+      seenAll.push({ code, found: now.found, source: now.source, product: now.product, tried: now.tried.map((t) => [t.service, t.result, t.error ?? null]) });
     }
+    expect(seenAll).toMatchSnapshot();
     expect(hits.some((h) => h.includes("/custom/5555555555555 [x-api k1]"))).toBe(true);
   });
 

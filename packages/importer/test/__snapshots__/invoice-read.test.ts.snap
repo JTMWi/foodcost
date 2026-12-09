@@ -1,0 +1,474 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`invoice readers > finds the invoice number and date, sniffs file types and works out packs 1`] = `
+[
+  [
+    "Invoice no. INV-2026-0042 Date 2026-12-01",
+    {
+      "date": "2026-12-01",
+      "number": "INV-2026-0042",
+    },
+  ],
+  [
+    "Factuur nr: F/2026/77 datum 3/12/2026",
+    {
+      "date": "2026-12-03",
+      "number": "F/2026/77",
+    },
+  ],
+  [
+    "Pakbon 12345",
+    {
+      "date": "",
+      "number": "12345",
+    },
+  ],
+  [
+    "nothing here",
+    {
+      "date": "",
+      "number": "",
+    },
+  ],
+]
+`;
+
+exports[`invoice readers > finds the invoice number and date, sniffs file types and works out packs 2`] = `
+[
+  [
+    "pdf",
+    {
+      "kind": "pdf",
+      "mime": "application/pdf",
+    },
+  ],
+  [
+    "png",
+    {
+      "kind": "image",
+      "mime": "image/png",
+    },
+  ],
+  [
+    "xlsx",
+    {
+      "kind": "xlsx",
+      "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    },
+  ],
+  [
+    "csv",
+    {
+      "kind": "csv",
+      "mime": "text/csv",
+    },
+  ],
+  [
+    "jpeg",
+    {
+      "kind": "image",
+      "mime": "image/jpeg",
+    },
+  ],
+  [
+    "text",
+    null,
+  ],
+  [
+    "other zip",
+    null,
+  ],
+]
+`;
+
+exports[`invoice readers > finds the invoice number and date, sniffs file types and works out packs 3`] = `
+[
+  [
+    "Butter unsalted 250 g",
+    1.89,
+    250,
+    "g",
+    "description",
+    false,
+  ],
+  [
+    "Flour",
+    1.2,
+    1,
+    "kg",
+    "quantity unit",
+    false,
+  ],
+  [
+    "Salt fine",
+    2,
+    5,
+    "kg",
+    "assumed",
+    true,
+  ],
+  [
+    "Tomatoes 6x400g",
+    9,
+    2400,
+    "g",
+    "description",
+    false,
+  ],
+  [
+    "Lemons",
+    0.3,
+    1,
+    "each",
+    "assumed",
+    true,
+  ],
+]
+`;
+
+exports[`invoice readers > reads CSV and Excel tables, with and without a header row 1`] = `
+[
+  {
+    "lines": [
+      "{"raw":"FLR-25 | Plain flour 25 kg | 2 | 34.50 | 69.00","description":"Plain flour 25 kg","sku":"FLR-25","qty":2,"qtyUnit":null,"unitPrice":34.5,"total":69}",
+      "{"raw":"BUT-250 | Butter unsalted 250 g | 10 | 1,89 | 18,90","description":"Butter unsalted 250 g","sku":"BUT-250","qty":10,"qtyUnit":null,"unitPrice":1.89,"total":18.9}",
+      "{"raw":"OIL5 | Olive oil extra virgin 5 l | 3 | 27,40 | 82,20","description":"Olive oil extra virgin 5 l","sku":"OIL5","qty":3,"qtyUnit":null,"unitPrice":27.4,"total":82.2}",
+    ],
+    "rows": [
+      [
+        "Article",
+        "Description",
+        "Qty",
+        "Unit price",
+        "Total",
+      ],
+      [
+        "FLR-25",
+        "Plain flour 25 kg",
+        "2",
+        "34.50",
+        "69.00",
+      ],
+      [
+        "BUT-250",
+        "Butter unsalted 250 g",
+        "10",
+        "1,89",
+        "18,90",
+      ],
+      [
+        "OIL5",
+        "Olive oil extra virgin 5 l",
+        "3",
+        "27,40",
+        "82,20",
+      ],
+      [
+        "Total",
+        "",
+        "",
+        "",
+        "169,10",
+      ],
+    ],
+  },
+  {
+    "lines": [
+      "{"raw":"Bloem | 2 | kg | 1.10 | 2.20","description":"Bloem","sku":"","qty":2,"qtyUnit":"kg","unitPrice":1.1,"total":2.2}",
+      "{"raw":"Eieren | 30 | st | 0.20 | 6.00","description":"Eieren","sku":"","qty":30,"qtyUnit":"each","unitPrice":0.2,"total":6}",
+    ],
+    "rows": [
+      [
+        "Omschrijving",
+        "Aantal",
+        "Eenheid",
+        "Prijs",
+        "Bedrag",
+      ],
+      [
+        "Bloem",
+        "2",
+        "kg",
+        "1.10",
+        "2.20",
+      ],
+      [
+        "Eieren",
+        "30",
+        "st",
+        "0.20",
+        "6.00",
+      ],
+    ],
+  },
+  {
+    "lines": [
+      "{"raw":"Melk 1 l 12 0.95 11.40","description":"Melk 1 l","sku":"","qty":12,"qtyUnit":null,"unitPrice":0.95,"total":11.4}",
+      "{"raw":"Kaas 1 kg 1 14.00 14.00","description":"Kaas 1 kg","sku":"","qty":1,"qtyUnit":null,"unitPrice":14,"total":14}",
+    ],
+    "rows": [
+      [
+        "Melk 1 l",
+        "12",
+        "0.95",
+        "11.40",
+      ],
+      [
+        "Kaas 1 kg",
+        "1",
+        "14.00",
+        "14.00",
+      ],
+    ],
+  },
+  {
+    "lines": [
+      "{"raw":"Sugar 1 kg | 3 | 4,50","description":"Sugar 1 kg","sku":"","qty":3,"qtyUnit":null,"unitPrice":1.5,"total":4.5}",
+    ],
+    "rows": [
+      [
+        "Item",
+        "Qty",
+        "Amount",
+      ],
+      [
+        "Sugar 1 kg",
+        "3",
+        "4,50",
+      ],
+    ],
+  },
+]
+`;
+
+exports[`invoice readers > reads CSV and Excel tables, with and without a header row 2`] = `
+{
+  "lines": [
+    "{"raw":"FLR-25 | Flour 25 kg | 2 | pc | 34.5 | 69","description":"Flour 25 kg","sku":"FLR-25","qty":2,"qtyUnit":"each","unitPrice":34.5,"total":69}",
+    "{"raw":"B1 | Butter & cream 250 g | 10 | st | 1,89 | 18,90","description":"Butter & cream 250 g","sku":"B1","qty":10,"qtyUnit":"each","unitPrice":1.89,"total":18.9}",
+  ],
+  "rows": [
+    [
+      "Supplier Metro",
+    ],
+    [
+      "Code",
+      "Product",
+      "Qty",
+      "Unit",
+      "Unit price",
+      "Total",
+    ],
+    [
+      "FLR-25",
+      "Flour 25 kg",
+      "2",
+      "pc",
+      "34.5",
+      "69",
+    ],
+    [
+      "B1",
+      "Butter & cream 250 g",
+      "10",
+      "st",
+      "1,89",
+      "18,90",
+    ],
+  ],
+}
+`;
+
+exports[`invoice readers > reads numbers written the Belgian and the English way 1`] = `
+[
+  [
+    "1.234,56",
+    1234.56,
+  ],
+  [
+    "1,234.56",
+    1234.56,
+  ],
+  [
+    "€ 12,50",
+    12.5,
+  ],
+  [
+    "27,40",
+    27.4,
+  ],
+  [
+    "0.125",
+    0.125,
+  ],
+  [
+    "abc",
+    null,
+  ],
+  [
+    "12.50-",
+    -12.5,
+  ],
+  [
+    "(3,00)",
+    -3,
+  ],
+  [
+    "1.000",
+    1000,
+  ],
+  [
+    "1,000",
+    1,
+  ],
+  [
+    "1,000,000",
+    1000000,
+  ],
+  [
+    "10.5",
+    10.5,
+  ],
+  [
+    "EUR 7",
+    7,
+  ],
+  [
+    "",
+    null,
+  ],
+  [
+    "1.2.3",
+    123,
+  ],
+]
+`;
+
+exports[`invoice readers > reads the three PDFs (text, browser-made Type0 fonts, a scan) 1`] = `
+{
+  "images": [],
+  "lines": [
+    "Invoice no. INV-2026-0042   Date 2026-12-01",
+    "Article  Description  Qty  Unit price  Total",
+    "FLR-25  Plain flour 25 kg  2  34.50  69.00",
+    "BUT-250  Butter unsalted 250 g  10  1.89  18.90",
+    "OIL5  Olive oil extra virgin 5 l  3  27,40  82,20",
+    "Subtotal  170.10",
+    "VAT 21%  35.72",
+  ],
+  "read": [
+    "{"raw":"FLR-25 Plain flour 25 kg 2 34.50 69.00","description":"Plain flour 25 kg","sku":"FLR-25","qty":2,"qtyUnit":null,"unitPrice":34.5,"total":69}",
+    "{"raw":"BUT-250 Butter unsalted 250 g 10 1.89 18.90","description":"Butter unsalted 250 g","sku":"BUT-250","qty":10,"qtyUnit":null,"unitPrice":1.89,"total":18.9}",
+    "{"raw":"OIL5 Olive oil extra virgin 5 l 3 27,40 82,20","description":"Olive oil extra virgin 5 l","sku":"OIL5","qty":3,"qtyUnit":null,"unitPrice":27.4,"total":82.2}",
+  ],
+}
+`;
+
+exports[`invoice readers > reads the three PDFs (text, browser-made Type0 fonts, a scan) 2`] = `
+{
+  "images": [],
+  "lines": [
+    "Factuur 2026-17",
+    "Datum: 03-12-2026",
+    "Art.nr  Omschrijving  Aantal  Prijs  Totaal",
+    "FL25  Bloem tarwe 25 kg  2  € 34,50 € 69,00",
+    "BO250  Boter ongezouten 250 g 10  € 1,89  € 18,90",
+    "Totaal 87,90",
+  ],
+  "read": [
+    "{"raw":"FL25 Bloem tarwe 25 kg 2 € 34,50 € 69,00","description":"Bloem tarwe 25 kg","sku":"FL25","qty":2,"qtyUnit":null,"unitPrice":34.5,"total":69}",
+    "{"raw":"BO250 Boter ongezouten 250 g 10 € 1,89 € 18,90","description":"Boter ongezouten 250 g","sku":"BO250","qty":10,"qtyUnit":null,"unitPrice":1.89,"total":18.9}",
+  ],
+}
+`;
+
+exports[`invoice readers > reads the three PDFs (text, browser-made Type0 fonts, a scan) 3`] = `
+{
+  "images": [
+    32540,
+  ],
+  "lines": [],
+  "read": [],
+}
+`;
+
+exports[`invoice readers > splits text lines 1`] = `
+[
+  [
+    "FL25  Bloem tarwe 25 kg  2  € 34,50 € 69,00",
+    "{"raw":"FL25 Bloem tarwe 25 kg 2 € 34,50 € 69,00","description":"Bloem tarwe 25 kg","sku":"FL25","qty":2,"qtyUnit":null,"unitPrice":34.5,"total":69}",
+  ],
+  [
+    "Subtotal  170.10",
+    "null",
+  ],
+  [
+    "VAT 21%  35.72",
+    "null",
+  ],
+  [
+    "Totaal 87,90",
+    "null",
+  ],
+  [
+    "Invoice no. INV-2026-0042   Date 2026-12-01",
+    "null",
+  ],
+  [
+    "Rice basmati 10 kg 3 12.00 36.00",
+    "{"raw":"Rice basmati 10 kg 3 12.00 36.00","description":"Rice basmati 10 kg","sku":"","qty":3,"qtyUnit":null,"unitPrice":12,"total":36}",
+  ],
+  [
+    "Butter 250g 10 x 1,89 18,90",
+    "{"raw":"Butter 250g 10 x 1,89 18,90","description":"Butter 250g","sku":"","qty":10,"qtyUnit":"each","unitPrice":1.89,"total":18.9}",
+  ],
+  [
+    "Tomatoes 6x400g 4 st 2.10 8.40",
+    "{"raw":"Tomatoes 6x400g 4 st 2.10 8.40","description":"Tomatoes 6x400g","sku":"","qty":4,"qtyUnit":"each","unitPrice":2.1,"total":8.4}",
+  ],
+  [
+    "Melk vol 1 l 12 0,95 11,40",
+    "{"raw":"Melk vol 1 l 12 0,95 11,40","description":"Melk vol 1 l","sku":"","qty":12,"qtyUnit":null,"unitPrice":0.95,"total":11.4}",
+  ],
+  [
+    "Saffron 1 g 12,00",
+    "{"raw":"Saffron 1 g 12,00","description":"Saffron","sku":"","qty":1,"qtyUnit":"g","unitPrice":12,"total":12}",
+  ],
+  [
+    "Olive oil 5 l 27.40 27.40",
+    "{"raw":"Olive oil 5 l 27.40 27.40","description":"Olive oil 5 l","sku":"","qty":1,"qtyUnit":null,"unitPrice":27.4,"total":27.4}",
+  ],
+  [
+    "ABC123 Cream 35% 1 l 6 3,10 18,60",
+    "{"raw":"ABC123 Cream 35% 1 l 6 3,10 18,60","description":"Cream 35% 1 l","sku":"ABC123","qty":6,"qtyUnit":null,"unitPrice":3.1,"total":18.6}",
+  ],
+  [
+    "Eggs 30 pcs 1 (5,00) 5,00",
+    "null",
+  ],
+  [
+    "Onions 2 kg 1.234,50",
+    "{"raw":"Onions 2 kg 1.234,50","description":"Onions","sku":"","qty":2,"qtyUnit":"kg","unitPrice":617.25,"total":1234.5}",
+  ],
+  [
+    "Peper zwart 500 g 2 7,25 14,50 21%",
+    "{"raw":"Peper zwart 500 g 2 7,25 14,50 21%","description":"Peper zwart 500 g","sku":"","qty":2,"qtyUnit":null,"unitPrice":7.25,"total":14.5}",
+  ],
+  [
+    "x",
+    "null",
+  ],
+  [
+    "  12 13 14  ",
+    "null",
+  ],
+  [
+    "Discount 10%  -5,00",
+    "null",
+  ],
+  [
+    "Chicken breast 2,5 kg 3 kg 8,90 26,70",
+    "{"raw":"Chicken breast 2,5 kg 3 kg 8,90 26,70","description":"Chicken breast 2,5 kg","sku":"","qty":3,"qtyUnit":"kg","unitPrice":8.9,"total":26.7}",
+  ],
+]
+`;
