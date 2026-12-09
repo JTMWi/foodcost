@@ -10,9 +10,11 @@
     "dev": "turbo run dev",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
-    "check": "turbo run typecheck test"
+    "check": "turbo run typecheck test",
+    "e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/node": "24.19.4",
     "turbo": "2.11.14",
     "typescript": "5.9.3"

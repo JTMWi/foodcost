@@ -47,6 +47,10 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+      - name: Browser test (sign up, add an ingredient)
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm e2e
 
   docker:
     # Builds the image and starts it with both compose setups: SQLite, then PostgreSQL as a normal user.
