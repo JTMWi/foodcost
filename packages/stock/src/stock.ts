@@ -138,8 +138,8 @@ export interface CountResult {
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Stock movements that change levels, and which way (see usage.ts). */
-const MOVES: Record<string, 1 | -1> = { "production.made": -1, "sale.recorded": -1, "stock.wasted": -1, "stock.received": 1 };
+/** Stock movements that change levels, and which way (usage.ts, moves.ts). stock.moved carries signed amounts. */
+const MOVES: Record<string, 1 | -1> = { "production.made": -1, "sale.recorded": -1, "stock.wasted": -1, "stock.received": 1, "stock.moved": 1 };
 
 /**
  * Records a count: the quantity in one location at one moment. Adds the

@@ -496,4 +496,25 @@ describe("inventory app API", () => {
     expect(r.status).toBe(400);
     expect((await r.json()).error).toMatch(/supply/);
   });
+
+  it("moves stock, throws it away with a reason and shows an item's history with names", async () => {
+    const lemons = (await (await call("/ingredients", owner, "POST", { name: "Lemons" })).json()).id;
+    const fridge = (await (await call("/stock/locations", owner, "POST", { name: "Bar fridge" })).json()).id;
+    const crate = (await (await call("/stock/locations", owner, "POST", { name: "Crate room" })).json()).id;
+    const itemId = (await (await call("/stock/items", owner, "POST", { ingredientId: lemons, unit: "each", locationIds: [crate] })).json()).id;
+    await call("/stock/count", cook, "PUT", { itemId, locationId: crate, qty: 40 });
+    const moved = await call("/stock/moved", cook, "POST", { itemId, fromLocationId: crate, toLocationId: fridge, qty: 12 });
+    expect(moved.status).toBe(201);
+    const tooMany = await call("/stock/moved", cook, "POST", { itemId, fromLocationId: crate, toLocationId: fridge, qty: 30 });
+    expect([tooMany.status, (await tooMany.json()).field]).toEqual([400, "qty"]);
+    expect(await (await call("/stock/waste-reasons", cook)).json()).toContain("Spoiled");
+    expect((await call("/stock/waste-reasons", cook, "PUT", { reasons: ["Mouldy"] })).status).toBe(403);
+    expect(await (await call("/stock/waste-reasons", manager, "PUT", { reasons: ["Mouldy", "Other"] })).json()).toEqual(["Mouldy", "Other"]);
+    const wasted = await call("/stock/used", cook, "POST", { kind: "wasted", ingredientId: lemons, qty: 2, unit: "each", locationId: fridge, reason: "Mouldy" });
+    expect(wasted.status).toBe(201);
+    const history = await (await call(`/stock/items/${itemId}/history`, cook)).json();
+    expect(history.map((h: { kind: string; by: string }) => [h.kind, h.by])).toEqual([["wasted", "Cook"], ["moved", "Cook"], ["counted", "Cook"]]);
+    expect(history[0]).toMatchObject({ reason: "Mouldy", changes: [{ locationId: fridge, qty: -2 }] });
+    expect(JSON.stringify(history)).not.toMatch(/cents/i);
+  });
 });

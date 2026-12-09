@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { ApiTokenError, can, createApiToken, listApiTokens, listSecurityEvents, revokeApiToken, type Auth, type SecurityEvent } from "@foodcost/auth";
+import { ApiTokenError, can, createApiToken, memberNames, listApiTokens, listSecurityEvents, revokeApiToken, type Auth, type SecurityEvent } from "@foodcost/auth";
 import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import { importRoutes } from "./import-routes.ts";
 import { nutritionRoutes } from "./nutrition-routes.ts";
@@ -15,7 +15,8 @@ import {
   getAlertPercent, getCompanyApps, setCompanyApps, getImage, saveImage, menuCostTrend, menuReport, recipeReport, toCsv, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent,
 } from "@foodcost/kitchen";
 import {
-  cancelStocktake, createLocation, finishStocktake, getStock, getStocktake, listStocktakes, openStocktake, recordCount, recordUsage, renameLocation, startStocktake,
+  cancelStocktake, createLocation, finishStocktake, getStock, getStocktake, itemHistory, listStocktakes, moveStock, openStocktake, recordCount, recordUsage, renameLocation, setWasteReasons, startStocktake,
+  wasteReasons, type MoveInput,
   trackItem, updateItem, type CountInput, type TrackInput, type UsageInput,
 } from "@foodcost/stock";
 
@@ -337,8 +338,32 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.post("/stock/used", async (c) => {
     const input = await body<Omit<UsageInput, "userId" | "deviceId" | "training" | "at">>(c);
     if (!allowed(c, "stock", input.kind === "sold" ? "setup" : "count")) return refuse(c);
-    const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId } = input;
-    return c.json(await run(c, (s) => recordUsage(s, { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId, userId: c.get("member").userId })), 201);
+    const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId, reason } = input;
+    return c.json(await run(c, (s) => recordUsage(s, { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId, reason, userId: c.get("member").userId })), 201);
+  });
+  // Moving stock between locations: whoever counts stock.
+  app.post("/stock/moved", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const b = await body<Omit<MoveInput, "userId" | "deviceId">>(c);
+    return c.json(await run(c, (s) => moveStock(s, { itemId: b.itemId, fromLocationId: b.fromLocationId, toLocationId: b.toLocationId, qty: b.qty, unit: b.unit ?? null, note: b.note ?? null, eventId: b.eventId ?? null, userId: c.get("member").userId })), 201);
+  });
+  /** What happened to one item: amounts only, so cooks see it too. Names of the people come from their accounts. */
+  app.get("/stock/items/:id/history", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    const entries = await run(c, (s) => itemHistory(s, c.req.param("id"), { limit: Number(c.req.query("limit") ?? 50) || 50 }));
+    const ids = [...new Set(entries.map((e) => e.userId).filter((x): x is string => !!x))];
+    // Only people who are members of this company are named.
+    const names = await memberNames(db, c.get("member").companyId, ids);
+    return c.json(entries.map((e) => ({ ...e, by: e.userId ? names.get(e.userId) ?? null : null })));
+  });
+  app.get("/stock/waste-reasons", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    return c.json(await run(c, wasteReasons));
+  });
+  app.put("/stock/waste-reasons", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const input = await body<{ reasons?: unknown }>(c);
+    return c.json(await run(c, (s) => setWasteReasons(s, input.reasons)));
   });
 
   importRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
