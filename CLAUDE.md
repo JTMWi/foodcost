@@ -17,8 +17,11 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
 - `packages/kitchen`: ingredients, groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
   unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
-- `packages/stock`: stock locations per site, tracked ingredients, counts (each count is a `stock.counted` event).
+- `packages/stock`: stock locations per site, tracked ingredients (pack name + size), counts (each count is a
+  `stock.counted` event; a late count keeps its `at`, stock moved since is applied on top, a later count wins, the
+  sender's `eventId` makes a resend a no-op) and stocktakes (`stocktake.ts`: events, no table; ADR 0009).
   `recordUsage` is the one stock-movement function (made / sold / thrown away / received): tills and screens use it too.
+  A new movement event type must be added to `MOVES` in `stock.ts`. Ingredients of kind `supply` never go into recipes.
 - `packages/importer`: recipe import from web pages (schema.org JSON-LD) and Mealie; line parser and price-list
   matcher checked against `legacy/importer.js`. Other hosts only through `safeGet` (private addresses refused, except
   the configured Mealie host), never inside a `withCompany` transaction. The Mealie token is sealed. Also nutrition
@@ -42,9 +45,12 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
 - `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`). Role helpers in
   `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).
+- `apps/inventory`: the inventory app (React + Vite, base `/inventory/`, served by `apps/server` from `INVENTORY_ROOT`,
+  hidden when the company setting `apps.inventory` is "0"). Offline: `public/sw.js` keeps the files, `src/offline.ts`
+  keeps the last answers and queues counts for `POST /stock/counts`. Barcode reading is `@foodcost/ui/scanner`.
 - `apps/preview`: theme preview page with sample data.
 - `Dockerfile` keeps the workspace layout (pnpm symlinks to package `src/`), because Node won't strip types under
-  `node_modules`. A new workspace package needs its `package.json` and `src` copied there. CI publishes
+  `node_modules`. A new workspace package needs its `package.json` and `src` copied there (a front end: its `package.json` and `dist`). CI publishes
   `ghcr.io/jtmwi/foodcost:main|next|sha-*` on push; `:latest` is the old app's and is never moved.
 
 ## Rules

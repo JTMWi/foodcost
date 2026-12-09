@@ -1,0 +1,88 @@
+import { useCallback, useEffect, useState } from "react";
+import { Actions, Body, ButtonLink, Notice, Screen, ScreenHeader } from "@foodcost/ui";
+import { api, ApiError, type Me } from "./api.ts";
+import { cached, keep, setCompany } from "./offline.ts";
+import { Home } from "./screens/Home.tsx";
+import { Stocktake } from "./screens/Stocktake.tsx";
+import { Review } from "./screens/Review.tsx";
+
+export type Company = NonNullable<Me["activeCompany"]>;
+type State =
+  | { kind: "loading" }
+  | { kind: "signin" }
+  | { kind: "nocompany" }
+  | { kind: "off"; company: Company }
+  | { kind: "ready"; me: Me & { activeCompany: Company } }
+  | { kind: "error"; message: string };
+
+const readHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
+const LAST = "last";
+
+export function App() {
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [path, setPath] = useState(readHash);
+
+  const load = useCallback(async () => {
+    try {
+      const me = await api<Me>("/me");
+      if (!me.activeCompany) return setState({ kind: "nocompany" });
+      setCompany(me.activeCompany.id);
+      keep("all", LAST, me);
+      const apps = await api<{ inventory: boolean }>("/kitchen/apps");
+      keep(me.activeCompany.id, "apps", apps);
+      setState(apps.inventory ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] } : { kind: "off", company: me.activeCompany });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return setState({ kind: "signin" });
+      // No signal: carry on with what this phone knew last time.
+      const me = cached<Me>("all", LAST);
+      if (e instanceof ApiError && e.status === 0 && me?.activeCompany) {
+        setCompany(me.activeCompany.id);
+        const apps = cached<{ inventory: boolean }>(me.activeCompany.id, "apps");
+        return setState(apps?.inventory === false ? { kind: "off", company: me.activeCompany } : { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] });
+      }
+      setState({ kind: "error", message: e instanceof Error ? e.message : "Something went wrong." });
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const onHash = () => { setPath(readHash()); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  const go = useCallback((p: string) => { window.location.hash = p; }, []);
+
+  return <div className="fc-app"><Screen>{content()}</Screen></div>;
+
+  function content() {
+    if (state.kind === "loading") return <Body><p>Loading…</p></Body>;
+    if (state.kind === "error") return <Body><Notice tone="error">{state.message}</Notice></Body>;
+    if (state.kind === "signin" || state.kind === "nocompany") {
+      return (
+        <>
+          <ScreenHeader kicker="Foodcost" title="Inventory" />
+          <Body>
+            <p>{state.kind === "signin" ? "Sign in to Foodcost first. Inventory uses the same account." : "Choose or set up your business in Foodcost first."}</p>
+            <Actions><ButtonLink href="/" variant="primary">Open Foodcost</ButtonLink></Actions>
+          </Body>
+        </>
+      );
+    }
+    if (state.kind === "off") {
+      return (
+        <>
+          <ScreenHeader kicker={state.company.name} title="Inventory" />
+          <Body>
+            <p>Inventory is turned off for this business. An owner or admin can turn it on in Foodcost, under You.</p>
+            <Actions><ButtonLink href="/" variant="primary">Open Foodcost</ButtonLink></Actions>
+          </Body>
+        </>
+      );
+    }
+    const company = state.me.activeCompany;
+    const [section = "home", id, action] = path.split("/");
+    if (section === "take" && id && action === "review") return <Review key={id} id={id} company={company} go={go} />;
+    if (section === "take" && id) return <Stocktake key={id} id={id} company={company} go={go} />;
+    return <Home company={company} go={go} />;
+  }
+}
