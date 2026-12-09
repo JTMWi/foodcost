@@ -199,9 +199,11 @@ export function MenuEditor({ id, go }: { id: string | null; go: (path: string) =
       else priceList.push({ channel: c, priceCents: cents, vatPercent: vat });
     });
     const used = parts.filter((p) => p.target);
+    // Errors go on the part as shown: parts with nothing chosen are left out of what is sent.
+    const shownAt = (i: number) => parts.indexOf(used[i]!);
     const components = used.map((p, i) => {
       const n = parseNumber(p.qty);
-      if (n == null || n <= 0) errs[`components.${i}`] = "Enter an amount.";
+      if (n == null || n <= 0) errs[`components.${shownAt(i)}`] = "Enter an amount.";
       const [kind, ref] = p.target.split(":") as ["r" | "i", string];
       return kind === "r" ? { recipeId: ref, qty: n ?? 0 } : { ingredientId: ref, qty: n ?? 0, unit: p.unit };
     });
@@ -213,7 +215,7 @@ export function MenuEditor({ id, go }: { id: string | null; go: (path: string) =
       if (id) { await api(`/kitchen/menu/${id}`, { method: "PUT", body }); go(`menu/${id}`); }
       else { const r = await api<{ id: string }>("/kitchen/menu", { method: "POST", body }); go(`menu/${r.id}`); }
     } catch (err) {
-      const field = err instanceof ApiError && err.field ? err.field.replace(/^prices\.(\d)\..*/, (_, i: string) => `price.${priceList[Number(i)]?.channel}`).replace(/\.(qty|unit)$/, "") : "form";
+      const field = err instanceof ApiError && err.field ? err.field.replace(/^prices\.(\d)\..*/, (_, i: string) => `price.${priceList[Number(i)]?.channel}`).replace(/\.(qty|unit)$/, "").replace(/^components\.(\d+)$/, (_, i: string) => `components.${shownAt(Number(i))}`) : "form";
       setErrors({ [field]: err instanceof Error ? err.message : "Something went wrong." });
     } finally {
       setBusy(false);
