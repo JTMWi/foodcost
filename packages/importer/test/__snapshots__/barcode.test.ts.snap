@@ -1,0 +1,239 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`barcode services against stand-in servers > finds the product, service by service, and says what each service answered 1`] = `
+[
+  {
+    "code": "3017620422003",
+    "found": true,
+    "product": {
+      "brand": "Ferrero",
+      "category": "Spreads",
+      "imageUrl": "https://img.example/n.jpg",
+      "name": "Nutella",
+      "packSize": 400,
+      "sizeText": "400 g",
+      "unit": "g",
+    },
+    "source": "off",
+    "tried": [
+      [
+        "off",
+        "found",
+        null,
+      ],
+    ],
+  },
+  {
+    "code": "012345678905",
+    "found": true,
+    "product": {
+      "brand": "Fizz",
+      "category": "Food",
+      "imageUrl": "https://img.example/w.jpg",
+      "name": "Sparkling water",
+      "packSize": 1980,
+      "sizeText": "6 x 330 ml",
+      "unit": "ml",
+    },
+    "source": "upcitemdb",
+    "tried": [
+      [
+        "off",
+        "not found",
+        null,
+      ],
+      [
+        "upcitemdb",
+        "found",
+        null,
+      ],
+    ],
+  },
+  {
+    "code": "429",
+    "found": false,
+    "product": null,
+    "source": null,
+    "tried": [
+      [
+        "upcitemdb",
+        "error",
+        "Daily limit reached",
+      ],
+    ],
+  },
+  {
+    "code": "1111111111111",
+    "found": true,
+    "product": {
+      "brand": "Oro",
+      "category": "Food",
+      "imageUrl": "https://img.example/o.jpg",
+      "name": "Olive oil",
+      "packSize": 1,
+      "sizeText": "1 l",
+      "unit": "l",
+    },
+    "source": "goupc",
+    "tried": [
+      [
+        "goupc",
+        "found",
+        null,
+      ],
+    ],
+  },
+  {
+    "code": "2222222222222",
+    "found": false,
+    "product": null,
+    "source": null,
+    "tried": [
+      [
+        "goupc",
+        "error",
+        "The API key was refused",
+      ],
+    ],
+  },
+  {
+    "code": "3333333333333",
+    "found": true,
+    "product": {
+      "brand": "Tilda",
+      "category": "Food",
+      "imageUrl": "https://img.example/r.jpg",
+      "name": "Basmati rice",
+      "packSize": 5,
+      "sizeText": "5 kg",
+      "unit": "kg",
+    },
+    "source": "barcodelookup",
+    "tried": [
+      [
+        "barcodelookup",
+        "found",
+        null,
+      ],
+    ],
+  },
+  {
+    "code": "4444444444444",
+    "found": false,
+    "product": null,
+    "source": null,
+    "tried": [
+      [
+        "barcodelookup",
+        "error",
+        "No API key set",
+      ],
+    ],
+  },
+  {
+    "code": "5555555555555",
+    "found": true,
+    "product": {
+      "brand": "ACME",
+      "category": "",
+      "imageUrl": "",
+      "name": "Mystery box",
+      "packSize": 2.5,
+      "sizeText": "2,5 kg",
+      "unit": "kg",
+    },
+    "source": "custom",
+    "tried": [
+      [
+        "custom",
+        "found",
+        null,
+      ],
+    ],
+  },
+]
+`;
+
+exports[`pack sizes > reads sizes as written on a pack 1`] = `
+[
+  [
+    "500 g",
+    {
+      "unit": "g",
+      "value": 500,
+    },
+  ],
+  [
+    "1,5 L",
+    {
+      "unit": "l",
+      "value": 1.5,
+    },
+  ],
+  [
+    "6 x 330ml",
+    {
+      "unit": "ml",
+      "value": 1980,
+    },
+  ],
+  [
+    "33cl",
+    {
+      "unit": "ml",
+      "value": 330,
+    },
+  ],
+  [
+    "12 fl oz",
+    {
+      "unit": "fl oz",
+      "value": 12,
+    },
+  ],
+  [
+    "12 pcs",
+    {
+      "unit": "each",
+      "value": 12,
+    },
+  ],
+  [
+    "a big one",
+    null,
+  ],
+  [
+    "2 x 1.5 kg",
+    {
+      "unit": "kg",
+      "value": 3,
+    },
+  ],
+  [
+    "250mg",
+    {
+      "unit": "g",
+      "value": 0.25,
+    },
+  ],
+  [
+    "1 gallon",
+    {
+      "unit": "gal",
+      "value": 1,
+    },
+  ],
+  [
+    "",
+    null,
+  ],
+  [
+    "x 3",
+    null,
+  ],
+  [
+    "constructor 5",
+    null,
+  ],
+]
+`;

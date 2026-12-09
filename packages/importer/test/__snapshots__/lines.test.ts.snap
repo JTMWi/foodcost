@@ -1,0 +1,241 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`reading recipes > matches wording against the price list 1`] = `
+[
+  "{"q":"all-purpose flour","type":"close","pick":"Flour","score":0.95,"candidates":[["Flour",0.95]],"newName":"All-purpose flour"}",
+  "{"q":"large eggs","type":"close","pick":"Eggs","score":0.95,"candidates":[["Eggs",0.95]],"newName":"Eggs"}",
+  "{"q":"flour","type":"exact","pick":"Flour","score":1,"candidates":[["Flour",1]],"newName":"Flour"}",
+  "{"q":"saffron","type":"none","pick":"","score":0,"candidates":[],"newName":"Saffron"}",
+  "{"q":"chopped tomatoes","type":"close","pick":"Tomatoes (canned)","score":0.95,"candidates":[["Tomatoes (canned)",0.95]],"newName":"Tomatoes"}",
+  "{"q":"red onion","type":"close","pick":"Red onions","score":0.95,"candidates":[["Red onions",0.95],["Onion",0.75]],"newName":"Red onion"}",
+  "{"q":"garlic cloves","type":"close","pick":"Garlic","score":0.75,"candidates":[["Garlic",0.75]],"newName":"Garlic cloves"}",
+  "{"q":"milk","type":"exact","pick":"Milk","score":1,"candidates":[["Milk",1],["Oat milk",0.75]],"newName":"Milk"}",
+  "{"q":"salt","type":"exact","pick":"Salt","score":1,"candidates":[["Salt",1],["Sea salt",0.75]],"newName":"Salt"}",
+  "{"q":"unsalted butter","type":"close","pick":"Butter, unsalted","score":0.8,"candidates":[["Butter, unsalted",0.8]],"newName":"Unsalted butter"}",
+  "{"q":"","type":"none","pick":"","score":0,"candidates":[],"newName":""}",
+  "{"q":"extra virgin olive oil","type":"close","pick":"Olive oil","score":0.95,"candidates":[["Olive oil",0.95]],"newName":"Olive oil"}",
+  "{"q":"oats","type":"close","pick":"Oat milk","score":0.75,"candidates":[["Oat milk",0.75]],"newName":"Oats"}",
+]
+`;
+
+exports[`reading recipes > parses ingredient lines 1`] = `
+[
+  "{"text":"2 1/2 cups all-purpose flour, sifted","q":2.5,"u":"cup","name":"all-purpose flour","note":"sifted","approx":false,"range":false}",
+  "{"text":"1 1/2 tsp salt","q":1.5,"u":"tsp","name":"salt","note":"","approx":false,"range":false}",
+  "{"text":"200g butter, softened","q":200,"u":"g","name":"butter","note":"softened","approx":false,"range":false}",
+  "{"text":"3 large eggs","q":3,"u":"each","name":"large eggs","note":"","approx":false,"range":false}",
+  "{"text":"1 (14 oz) can chopped tomatoes","q":14,"u":"oz","name":"chopped tomatoes","note":"can","approx":false,"range":false}",
+  "{"text":"2 x 400 g tomatoes","q":800,"u":"g","name":"tomatoes","note":"","approx":false,"range":false}",
+  "{"text":"2 el olijfolie","q":2,"u":"tbsp","name":"olijfolie","note":"","approx":false,"range":false}",
+  "{"text":"250 gram bloem","q":250,"u":"g","name":"bloem","note":"","approx":false,"range":false}",
+  "{"text":"2 dl melk","q":200,"u":"ml","name":"melk","note":"","approx":false,"range":false}",
+  "{"text":"2-3 cloves garlic, minced","q":2.5,"u":"each","name":"garlic","note":"cloves, minced","approx":false,"range":true}",
+  "{"text":"Salt and pepper to taste","q":0,"u":"g","name":"Salt and pepper","note":"","approx":false,"range":false}",
+  "{"text":"a pinch of salt","q":0.0625,"u":"tsp","name":"salt","note":"","approx":true,"range":false}",
+  "{"text":"100 ml (about 1/2 cup) milk","q":100,"u":"ml","name":"milk","note":"about 1/2 cup","approx":false,"range":false}",
+  "{"text":"1 3/4 cups cups milk","q":1.75,"u":"cup","name":"milk","note":"","approx":false,"range":false}",
+  "{"text":"4 tsp butter (, melted)","q":4,"u":"tsp","name":"butter","note":", melted","approx":false,"range":false}",
+  "{"text":"1/2 theelepel zout","q":0.5,"u":"tsp","name":"zout","note":"","approx":false,"range":false}",
+  "{"text":"1 kg aardappelen - geschild","q":1,"u":"kg","name":"aardappelen","note":"geschild","approx":false,"range":false}",
+  "{"text":"3 teentjes knoflook","q":3,"u":"each","name":"knoflook","note":"teentjes","approx":false,"range":false}",
+  "{"text":"1 blik tomatenblokjes (400 g)","q":1,"u":"each","name":"tomatenblokjes","note":"blik, 400 g","approx":false,"range":false}",
+  "{"text":"2 fl oz cream","q":2,"u":"fl oz","name":"cream","note":"","approx":false,"range":false}",
+  "{"text":"1 fluid ounce rum","q":1,"u":"fl oz","name":"rum","note":"","approx":false,"range":false}",
+  "{"text":"10 mg saffron","q":0.01,"u":"g","name":"saffron","note":"","approx":false,"range":false}",
+  "{"text":"1.5 l water","q":1.5,"u":"l","name":"water","note":"","approx":false,"range":false}",
+  "{"text":"1,5 kg kip","q":1.5,"u":"kg","name":"kip","note":"","approx":false,"range":false}",
+  "{"text":"2 tot 3 uien","q":2.5,"u":"each","name":"uien","note":"","approx":false,"range":true}",
+  "{"text":"een snufje peper","q":0.0625,"u":"tsp","name":"peper","note":"","approx":true,"range":false}",
+  "{"text":"A handful of basil leaves","q":1,"u":"each","name":"basil leaves","note":"handful","approx":false,"range":false}",
+  "{"text":"4 eggs","q":4,"u":"each","name":"eggs","note":"","approx":false,"range":false}",
+  "{"text":"1 bunch parsley","q":1,"u":"each","name":"parsley","note":"bunch","approx":false,"range":false}",
+  "{"text":"2 sprigs thyme","q":2,"u":"each","name":"thyme","note":"sprigs","approx":false,"range":false}",
+  "{"text":"3/4 cup sugar","q":0.75,"u":"cup","name":"sugar","note":"","approx":false,"range":false}",
+  "{"text":"2 lbs. potatoes","q":2,"u":"lb","name":"potatoes","note":"","approx":false,"range":false}",
+  "{"text":"8 oz. cheese","q":8,"u":"oz","name":"cheese","note":"","approx":false,"range":false}",
+  "{"text":"1 tbsp. honey","q":1,"u":"tbsp","name":"honey","note":"","approx":false,"range":false}",
+  "{"text":"2 stuks paprika","q":2,"u":"each","name":"paprika","note":"","approx":false,"range":false}",
+  "{"text":"Olive oil, for frying","q":0,"u":"g","name":"Olive oil","note":"for frying","approx":false,"range":false}",
+  "{"text":"1 cup and 2 tbsp flour","q":1,"u":"cup","name":"2 tbsp flour","note":"","approx":false,"range":false}",
+  "{"text":"6 slices bacon, chopped","q":6,"u":"each","name":"bacon","note":"slices, chopped","approx":false,"range":false}",
+  "{"text":"400 g pasta","q":400,"u":"g","name":"pasta","note":"","approx":false,"range":false}",
+  "{"text":"1 kopje rijst","q":1,"u":"cup","name":"rijst","note":"","approx":true,"range":false}",
+  "{"text":"5 cl gin","q":50,"u":"ml","name":"gin","note":"","approx":false,"range":false}",
+  "{"text":"2 to 3 tbsp lemon juice","q":2.5,"u":"tbsp","name":"lemon juice","note":"","approx":false,"range":true}",
+  "{"text":"1 pkg yeast","q":1,"u":"each","name":"pkg yeast","note":"","approx":false,"range":false}",
+  "{"text":"1 (about 200 g) block feta","q":200,"u":"g","name":"block feta","note":"","approx":false,"range":false}",
+  "{"text":"12 ounces spaghetti","q":12,"u":"oz","name":"spaghetti","note":"","approx":false,"range":false}",
+  "{"text":"a dash of tabasco","q":0.125,"u":"tsp","name":"tabasco","note":"","approx":true,"range":false}",
+  "{"text":"1 1/2 teaspoons baking powder","q":1.5,"u":"tsp","name":"baking powder","note":"","approx":false,"range":false}",
+  "{"text":"","q":0,"u":"each","name":"","note":"","approx":false}",
+  "{"text":"","q":0,"u":"each","name":"","note":"","approx":false}",
+  "{"text":"of ricotta","q":0,"u":"g","name":"ricotta","note":"","approx":false,"range":false}",
+  "{"text":"3 1/2 cups stock","q":3.5,"u":"cup","name":"stock","note":"","approx":false,"range":false}",
+  "{"text":"2—3 apples","q":2.5,"u":"each","name":"apples","note":"","approx":false,"range":true}",
+  "{"text":"100 g de boter","q":100,"u":"g","name":"boter","note":"","approx":false,"range":false}",
+  "{"text":"Fresh herbs (optional)","q":0,"u":"g","name":"Fresh herbs","note":"optional","approx":false,"range":false}",
+  "{"text":"2 cups plain / all purpose flour ((Note 1))","q":2,"u":"cup","name":"plain / all purpose flour","note":"(Note 1)","approx":false,"range":false}",
+  "{"text":"4 tsp baking powder (NOT baking soda / bi-carb (Note 1))","q":4,"u":"tsp","name":"baking powder","note":"NOT baking soda / bi-carb (Note 1)","approx":false,"range":false}",
+  "{"text":"1/4 cup white sugar ((caster / super fine is best but not essential))","q":0.25,"u":"cup","name":"white sugar","note":"(caster / super fine is best but not essential)","approx":false,"range":false}",
+  "{"text":"Pinch of salt","q":0.0625,"u":"tsp","name":"salt","note":"","approx":true,"range":false}",
+  "{"text":"1 large egg ((~50g / 2oz in shell))","q":1,"u":"each","name":"large egg","note":"(~50g / 2oz in shell)","approx":false,"range":false}",
+  "{"text":"1 3/4 cups cups milk ((any type, any fat %))","q":1.75,"u":"cup","name":"milk","note":"(any type, any fat %)","approx":false,"range":false}",
+  "{"text":"1 tsp vanilla extract or essence","q":1,"u":"tsp","name":"vanilla extract or essence","note":"","approx":false,"range":false}",
+  "{"text":"4 tsp butter (, for cooking)","q":4,"u":"tsp","name":"butter","note":", for cooking","approx":false,"range":false}",
+]
+`;
+
+exports[`reading recipes > reads Mealie recipes and units 1`] = `
+{
+  "description": "Warm",
+  "ingredients": [
+    {
+      "parsed": {
+        "name": "olive oil",
+        "note": "",
+        "q": 2,
+        "unit": "tbsp",
+        "units": [
+          "tbsp",
+          "tablespoon",
+        ],
+      },
+      "text": "2 tbsp olive oil",
+    },
+    {
+      "parsed": {
+        "name": "Tomatoes",
+        "note": "canned",
+        "q": 800,
+        "unit": "gram",
+        "units": [
+          "gram",
+        ],
+      },
+      "text": "800 gram Tomatoes canned",
+    },
+    {
+      "parsed": {
+        "name": "onion",
+        "note": "",
+        "q": 1,
+        "unit": "",
+        "units": [],
+      },
+      "text": "1 onion",
+    },
+    "salt to taste",
+    "1 l water",
+  ],
+  "name": "Tomato soup",
+  "servings": 4,
+  "steps": [
+    "Start: Fry the onion.",
+    "Add tomatoes.",
+  ],
+}
+`;
+
+exports[`reading recipes > reads Mealie recipes and units 2`] = `
+[
+  [
+    "tablespoon",
+    2,
+    {
+      "q": 2,
+      "u": "tbsp",
+    },
+  ],
+  [
+    "gram",
+    800,
+    {
+      "q": 800,
+      "u": "g",
+    },
+  ],
+  [
+    "eetlepel",
+    1,
+    {
+      "q": 1,
+      "u": "tbsp",
+    },
+  ],
+  [
+    "",
+    3,
+    {
+      "q": 3,
+      "u": "each",
+    },
+  ],
+  [
+    "handful",
+    1,
+    null,
+  ],
+  [
+    "snufje",
+    1,
+    {
+      "q": 0.0625,
+      "u": "tsp",
+    },
+  ],
+  [
+    "Kilos.",
+    2,
+    {
+      "q": 2,
+      "u": "kg",
+    },
+  ],
+]
+`;
+
+exports[`reading recipes > reads a web page and the nutrition it states 1`] = `
+{
+  "description": "Simple, fluffy pancakes made from scratch. The key is getting the batter consistency right so it doesn't spread too thinly.",
+  "images": [
+    "https://www.recipetineats.com/tachyon/2017/06/Pancakes-SQ.jpg",
+    "https://www.recipetineats.com/tachyon/2017/06/Pancakes-featured.jpg",
+  ],
+  "ingredients": [
+    "2 cups plain / all purpose flour ((Note 1))",
+    "4 tsp baking powder (NOT baking soda / bi-carb (Note 1))",
+    "1/4 cup white sugar ((caster / super fine is best but not essential))",
+    "Pinch of salt",
+    "1 large egg ((~50g / 2oz in shell))",
+    "1 3/4 cups cups milk ((any type, any fat %))",
+    "1 tsp vanilla extract or essence",
+    "4 tsp butter (, for cooking)",
+  ],
+  "name": "Simple, Fluffy Pancakes",
+  "servings": 13,
+  "steps": [
+    "Whisk dry - Place flour, baking powder, sugar and salt in a bowl, whisk to combine.",
+    "Add wet ingredients - Add egg, milk and vanilla. Whisk until lump free - no longer than 30 seconds.",
+    "Cook - Swirl pan lightly to spread or use the ice cream scoop edge to spread into 11cm / 4.5" circle (ruler is a must) (joking!). When bubbles rise to the surface, flip and cook the other side until golden.",
+  ],
+}
+`;
+
+exports[`reading recipes > reads a web page and the nutrition it states 2`] = `
+[
+  {
+    "energyKcal": 250,
+    "fat": 10,
+    "salt": 1,
+  },
+  {
+    "energyKcal": 239,
+    "protein": 1.2,
+  },
+  {
+    "salt": 0.8,
+  },
+  null,
+  null,
+]
+`;

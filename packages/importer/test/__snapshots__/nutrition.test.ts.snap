@@ -1,0 +1,67 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`reading nutrition values > gives values per 100 g for USDA and Open Food Facts records 1`] = `
+[
+  [
+    "Wheat flour, white, all-purpose",
+    {
+      "carbohydrate": 76.3,
+      "energyKcal": 364,
+      "fat": 0.98,
+      "fibre": 2.7,
+      "protein": 10.3,
+      "salt": 0.01,
+      "saturates": 0.16,
+      "sugars": 0.27,
+    },
+  ],
+  [
+    "Kilojoule only",
+    {
+      "energyKcal": 100,
+      "protein": 1,
+    },
+  ],
+  [
+    "Nothing useful",
+    {},
+  ],
+  [
+    "Branded cookie",
+    {
+      "energyKcal": 480,
+    },
+  ],
+]
+`;
+
+exports[`reading nutrition values > gives values per 100 g for USDA and Open Food Facts records 2`] = `
+[
+  [
+    "Hazelnut spread",
+    {
+      "carbohydrate": 57.5,
+      "energyKcal": 539,
+      "fat": 30.9,
+      "fibre": 0,
+      "protein": 6.3,
+      "salt": 0.11,
+      "saturates": 10.6,
+      "sugars": 56.3,
+    },
+  ],
+  [
+    "Cola",
+    {
+      "carbohydrate": 10.6,
+      "energyKcal": 43.02,
+      "salt": 0.01,
+      "sugars": 10.6,
+    },
+  ],
+  [
+    "No data",
+    {},
+  ],
+]
+`;

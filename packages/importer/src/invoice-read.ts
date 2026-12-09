@@ -11,7 +11,7 @@ import { readZip } from "./zip.ts";
  *   builtin    CSV, Excel (.xlsx) and PDFs that contain text; nothing leaves the server
  *   tesseract  photos and scanned PDFs, read on this server (see ocr.ts)
  *   ai         photos and PDFs sent to Anthropic or OpenAI with the company's own key (see invoice-ai.ts)
- * Ported from legacy/invoice-read.js and checked against it in test/invoice-parity.test.ts.
+ * Ported from legacy/invoice-read.js and checked against recorded results in test/invoice-read.test.ts.
  */
 export interface InvoiceLine {
   raw: string;

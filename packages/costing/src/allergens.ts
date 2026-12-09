@@ -3,7 +3,7 @@ import type { Recipe } from "./cost.ts";
 /**
  * The 14 allergens EU food law (Regulation 1169/2011, Annex II) requires to be
  * declared, plus two dietary tags. Ported from legacy/public/allergen-calc.js
- * and checked against it (test/legacy-parity.test.ts).
+ * and checked against recorded results (test/labels.test.ts).
  *
  * An ingredient whose allergens were never reviewed is unknown, and unknown is
  * never reported as free of anything.

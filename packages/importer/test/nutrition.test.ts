@@ -1,5 +1,4 @@
 import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sealerFromKey, withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
@@ -7,11 +6,7 @@ import {
   getNutritionSettings, guessNutrition, nutritionConfig, offSearch, offValues, searchNutrition, setNutritionSettings, usdaDetail, usdaSearch, usdaValues,
 } from "../src/index.ts";
 
-const require = createRequire(import.meta.url);
-const legacy = require("../../../legacy/nutrition.js");
 const sealer = sealerFromKey(Buffer.alloc(32, 9).toString("base64"));
-const RENAME: Record<string, string> = { kcal: "energyKcal", sat: "saturates", carb: "carbohydrate", sugar: "sugars", fiber: "fibre" };
-const fromLegacy = (o: Record<string, number | null>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => [RENAME[k] ?? k, v]));
 
 const FLOUR = { fdcId: 790018, description: "Wheat flour, white, all-purpose", dataType: "SR Legacy", foodNutrients: [
   { nutrientNumber: "208", unitName: "KCAL", value: 364 }, { nutrientNumber: "203", unitName: "G", value: 10.3 }, { nutrientNumber: "204", unitName: "G", value: 0.98 }, { nutrientNumber: "205", unitName: "G", value: 76.3 },
@@ -48,10 +43,10 @@ afterAll(() => {
   return new Promise<void>((r) => server.close(() => r()));
 });
 
-describe("reading nutrition values like legacy/nutrition.js", () => {
-  it("gives the same values per 100 g for USDA and Open Food Facts records", () => {
-    for (const f of FOODS) expect(usdaValues(f.foodNutrients)).toEqual(fromLegacy(legacy.usdaValues(f.foodNutrients)));
-    for (const h of HITS) expect(offValues(h.nutriments)).toEqual(fromLegacy(legacy.offValues(h.nutriments)));
+describe("reading nutrition values", () => {
+  it("gives values per 100 g for USDA and Open Food Facts records", () => {
+    expect(FOODS.map((f) => [f.description, usdaValues(f.foodNutrients)])).toMatchSnapshot();
+    expect(HITS.map((h) => [h.product_name, offValues(h.nutriments)])).toMatchSnapshot();
     expect(usdaValues(FLOUR.foodNutrients)).toEqual({ energyKcal: 364, fat: 0.98, saturates: 0.16, carbohydrate: 76.3, sugars: 0.27, fibre: 2.7, protein: 10.3, salt: 0.01 });
   });
 });
