@@ -16,7 +16,7 @@ import {
 } from "@foodcost/kitchen";
 import {
   cancelStocktake, createLocation, finishStocktake, getStock, getStocktake, itemHistory, listStocktakes, moveStock, openStocktake, recordCount, recordUsage, renameLocation, setWasteReasons, startStocktake,
-  wasteReasons, type MoveInput,
+  wasteReasons, type MoveInput, lastTwoStocktakes, stockValueReport, usageReport, usageTable, valueTable, wasteReport, wasteTable,
   trackItem, updateItem, type CountInput, type TrackInput, type UsageInput,
 } from "@foodcost/stock";
 
@@ -364,6 +364,36 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
     if (!allowed(c, "stock", "setup")) return refuse(c);
     const input = await body<{ reasons?: unknown }>(c);
     return c.json(await run(c, (s) => setWasteReasons(s, input.reasons)));
+  });
+
+  // Stock numbers (value, usage between two stocktakes, waste by reason): roles that see costs and reports.
+  // JSON, or a CSV download with ?format=csv (&sep=semicolon for a decimal comma).
+  const numbers = (c: Context<Env>) => allowed(c, "report", "read") && allowed(c, "cost", "read") && allowed(c, "stock", "read");
+  const csvOr = (c: Context<Env>, data: object, table: Parameters<typeof toCsv>[0], name: string) => {
+    if (c.req.query("format") !== "csv") return c.json(data);
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"`);
+    return c.body(toCsv(table, c.req.query("sep") === "semicolon"));
+  };
+  app.get("/stock/reports/value", async (c) => {
+    if (!numbers(c)) return refuse(c);
+    const v = await run(c, stockValueReport);
+    return csvOr(c, v, valueTable(v), "stock-value");
+  });
+  app.get("/stock/reports/usage", async (c) => {
+    if (!numbers(c)) return refuse(c);
+    const u = await run(c, async (s) => {
+      let ids: [string, string] | null = c.req.query("from") && c.req.query("to") ? [c.req.query("from")!, c.req.query("to")!] : null;
+      ids ??= await lastTwoStocktakes(s, { siteId: c.req.query("site") ?? null });
+      if (!ids) throw new InputError("Finish two stocktakes at this site first: usage is worked out between two of them.", "from");
+      return usageReport(s, { fromId: ids[0], toId: ids[1] });
+    });
+    return csvOr(c, u, usageTable(u), "stock-usage");
+  });
+  app.get("/stock/reports/waste", async (c) => {
+    if (!numbers(c)) return refuse(c);
+    const w = await run(c, (s) => wasteReport(s, { siteId: c.req.query("site") ?? null, from: c.req.query("from") ?? "", to: c.req.query("to") ?? "" }));
+    return csvOr(c, w, wasteTable(w), "stock-waste");
   });
 
   importRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });

@@ -37,3 +37,7 @@ https://claude.ai/artifact/P7TtNjzzFbDAiTNLQ3UhHU (decisions answered 2026-12-09
 - Phase 2 (built): `stock.moved` is in `MOVES`, so late counts stay right after a move. Waste needs a reason from
   the company's list. Movements need signal; only counts are queued offline. An invoice can put its delivered
   amounts into stock; undoing its prices leaves that stock, which is fixed by counting. Emailing orders to suppliers (Phase 3) is left out but needs only a sender added later.
+- Phase 4 (built): numbers are read from levels, counts and events, with no table. Usage between two finished
+  stocktakes follows each place from its last count in the first to its last count in the second; what recipes made
+  and dishes sold say should have gone includes amounts that were short. Training events never count. Money is at
+  today's prices. Only roles with `report` and `cost` read see them.

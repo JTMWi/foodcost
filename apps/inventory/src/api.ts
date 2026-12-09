@@ -69,3 +69,4 @@ export interface Barcode { code: string; ingredientId: string; ingredient: strin
 /** Mirrors can() on the server, which is what really decides; these only hide buttons. */
 export const countsStock = (role: string) => role !== "viewer";
 export const setsUpStock = (role: string) => role === "owner" || role === "admin" || role === "manager";
+export const seesNumbers = (role: string) => role === "owner" || role === "admin" || role === "manager" || role === "viewer";

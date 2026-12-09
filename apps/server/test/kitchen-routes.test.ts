@@ -517,4 +517,24 @@ describe("inventory app API", () => {
     expect(history[0]).toMatchObject({ reason: "Mouldy", changes: [{ locationId: fridge, qty: -2 }] });
     expect(JSON.stringify(history)).not.toMatch(/cents/i);
   });
+
+  it("shows stock numbers to managers only, as JSON or CSV", async () => {
+    const lemons = (await (await call("/ingredients", owner, "GET")).json()).find((i: { name: string }) => i.name === "Lemons").id;
+    const itemId = (await (await call("/stock", owner)).json()).items.find((i: { ingredientId: string }) => i.ingredientId === lemons).id;
+    const crate = (await (await call("/stock", owner)).json()).locations.find((l: { name: string }) => l.name === "Crate room").id;
+    for (const qty of [26, 20]) {
+      const take = (await (await call("/stocktakes", manager, "POST", {})).json()).stocktake.id;
+      expect((await call("/stock/count", cook, "PUT", { itemId, locationId: crate, qty, stocktakeId: take })).status).toBe(200);
+      expect((await call(`/stocktakes/${take}/finish`, cook, "POST")).status).toBe(200);
+    }
+    for (const r of ["value", "usage", "waste?from=2000-01-01&to=2100-01-01"]) expect((await call(`/stock/reports/${r}`, cook)).status).toBe(403);
+    const usage = await (await call("/stock/reports/usage", manager)).json();
+    expect(usage.items.find((l: { name: string }) => l.name === "Lemons")).toMatchObject({ opening: 26, closing: 20, used: 6 });
+    const waste = await (await call("/stock/reports/waste?from=2000-01-01&to=2100-01-01", manager)).json();
+    expect(waste.reasons.map((r: { reason: string }) => r.reason)).toContain("Mouldy");
+    expect((await call("/stock/reports/waste?from=yesterday&to=2100-01-01", manager)).status).toBe(400);
+    const csv = await call("/stock/reports/value?format=csv&sep=semicolon", manager);
+    expect(csv.headers.get("content-disposition")).toMatch(/stock-value-\d{4}-\d{2}-\d{2}\.csv/);
+    expect((await csv.text()).replace(/^\uFEFF/, "").split("\r\n")[0]).toBe("Site;Location;Item;Amount;Unit;Value");
+  });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Actions, Body, Button, ButtonLink, Figure, LinkLine, Notice, ScreenHeader } from "@foodcost/ui";
-import { api, ApiError, countsStock, type StockView, type StocktakeHead } from "../api.ts";
+import { api, ApiError, countsStock, seesNumbers, type StockView, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, packsAndLoose, qty } from "../format.ts";
 import { cached, keep } from "../offline.ts";
@@ -64,6 +64,7 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
             {stock.valueCents != null ? (
               <Figure value={money(stock.valueCents, company.currency)} caption={<>stock on hand at today's prices{stock.unpriced ? <span className="fc-block fc-muted">{stock.unpriced === 1 ? "1 item has" : `${stock.unpriced} items have`} no price and isn't counted in</span> : null}</>} />
             ) : null}
+            {seesNumbers(company.role) ? <LinkLine href="#numbers" onOpen={() => go("numbers")} label={<strong>Numbers</strong>} sub="Worth per place, usage between stocktakes, what was thrown away" value="" /> : null}
 
             {countsStock(company.role) ? (
               <div className="inv-quick">

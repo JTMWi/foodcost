@@ -24,6 +24,8 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   `moves.ts`: `moveStock` (between places, a `stock.moved` event with signed moves), waste reasons (company setting
   `stock.wasteReasons`; a waste needs one) and `itemHistory`. Invoice apply with `toStock` records each delivered line
   through `recordUsage` (undoing the prices leaves the stock).
+  `reports.ts`: stock value per location, usage between two finished stocktakes (each place followed from its count in
+  the first to its count in the second; made/sold/wasted include `short`), waste per reason; `*Table` gives CSV rows.
   A new movement event type must be added to `MOVES` in `stock.ts`. Ingredients of kind `supply` never go into recipes.
 - `packages/importer`: recipe import from web pages (schema.org JSON-LD) and Mealie; line parser and price-list
   matcher checked against `legacy/importer.js`. Other hosts only through `safeGet` (private addresses refused, except
