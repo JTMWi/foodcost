@@ -64,6 +64,7 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
             {stock.valueCents != null ? (
               <Figure value={money(stock.valueCents, company.currency)} caption={<>stock on hand at today's prices{stock.unpriced ? <span className="fc-block fc-muted">{stock.unpriced === 1 ? "1 item has" : `${stock.unpriced} items have`} no price and isn't counted in</span> : null}</>} />
             ) : null}
+            <LinkLine href="#orders" onOpen={() => go("orders")} label={<strong>Orders</strong>} sub="What to order per supplier, and deliveries to tick off" value="" />
             {seesNumbers(company.role) ? <LinkLine href="#numbers" onOpen={() => go("numbers")} label={<strong>Numbers</strong>} sub="Worth per place, usage between stocktakes, what was thrown away" value="" /> : null}
 
             {countsStock(company.role) ? (

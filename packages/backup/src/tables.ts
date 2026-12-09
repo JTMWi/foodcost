@@ -27,8 +27,15 @@ export const COLUMNS = {
   menu_item_prices: c<"menu_item_prices">({ id: true, menu_item_id: true, channel: true, price_cents: true, vat_percent: true }),
   menu_item_components: c<"menu_item_components">({ id: true, menu_item_id: true, position: true, recipe_id: true, ingredient_id: true, qty: true, unit: true }),
   stock_locations: c<"stock_locations">({ id: true, site_id: true, name: true, name_key: true, position: true, archived_at: true, created_at: true }),
-  stock_items: c<"stock_items">({ id: true, site_id: true, ingredient_id: true, unit: true, min_qty: true, step: true, pack_name: true, pack_size: true, archived_at: true, created_at: true }),
+  stock_items: c<"stock_items">({ id: true, site_id: true, ingredient_id: true, unit: true, min_qty: true, step: true, pack_name: true, pack_size: true, par_qty: true, archived_at: true, created_at: true }),
   stock_levels: c<"stock_levels">({ id: true, stock_item_id: true, location_id: true, qty: true, counted_at: true, counted_by: true }),
+  purchase_orders: c<"purchase_orders">({
+    id: true, site_id: true, vendor_id: true, vendor_name: true, status: true, note: true, sent_via: true, created_at: true, created_by: true,
+    ordered_at: true, ordered_by: true, closed_at: true, closed_by: true,
+  }),
+  purchase_order_lines: c<"purchase_order_lines">({
+    id: true, order_id: true, position: true, ingredient_id: true, name: true, sku: true, packs: true, pack_qty: true, pack_unit: true, pack_price_cents: true, received_packs: true,
+  }),
   invoice_matches: c<"invoice_matches">({ id: true, vendor_key: true, description_key: true, ingredient_id: true, updated_at: true }),
   staff: c<"staff">({
     id: true, user_id: true, display_name: true, legal_name: true, email: true, phone: true, birth_date: true, nationality: true,

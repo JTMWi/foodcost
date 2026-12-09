@@ -137,6 +137,7 @@ export function TrackForm({ go }: { go: (path: string) => void }) {
   const [ingredientId, setIngredientId] = useState("");
   const [unit, setUnit] = useState("each");
   const [min, setMin] = useState("");
+  const [par, setPar] = useState("");
   const [step, setStep] = useState("1");
   const [packName, setPackName] = useState("");
   const [packSize, setPackSize] = useState("");
@@ -152,12 +153,14 @@ export function TrackForm({ go }: { go: (path: string) => void }) {
     e.preventDefault();
     const minQty = min.trim() ? parseNumber(min) : null;
     if (min.trim() && minQty == null) return setErrors({ minQty: "Enter a number, or leave it empty." });
+    const parQty = par.trim() ? parseNumber(par) : null;
+    if (par.trim() && parQty == null) return setErrors({ parQty: "Enter a number, or leave it empty." });
     const size = packSize.trim() ? parseNumber(packSize) : null;
     if (packSize.trim() && (size == null || size <= 0)) return setErrors({ packSize: "Enter how much one pack holds, like 6." });
     setBusy(true);
     try {
       await api("/kitchen/stock/items", { method: "POST", body: {
-        ingredientId, unit, minQty, step: parseNumber(step) ?? 1, packName: packName.trim() || null, packSize: size,
+        ingredientId, unit, minQty, parQty, step: parseNumber(step) ?? 1, packName: packName.trim() || null, packSize: size,
         locationIds: where.length ? where : view?.locations.map((l) => l.id) ?? [],
       } });
       go("stock");
@@ -186,6 +189,7 @@ export function TrackForm({ go }: { go: (path: string) => void }) {
             <TextField label={`${unit} in one`} value={packSize} onChange={setPackSize} inputMode="decimal" error={errors.packSize} hint="Lets you count 3 cases + 2" />
           </div>
           <TextField label="Minimum for the whole site (optional)" value={min} onChange={setMin} inputMode="decimal" error={errors.minQty} hint="Below this, the count turns red so you know to order" />
+          <TextField label="Order up to (optional)" value={par} onChange={setPar} inputMode="decimal" error={errors.parQty} hint="Orders suggest enough to get back to this" />
           {view && view.locations.length > 1 ? (
             <>
               <h2 className="fc-h2">Kept in</h2>

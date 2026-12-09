@@ -45,7 +45,7 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/till` | The contract every till connection implements (Lightspeed, Odoo, SumUp, Unipage, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
-| `apps/inventory` | The inventory app at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV) |
+| `apps/inventory` | The inventory app at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `legacy/` | The current app, unchanged |
 | `docs/adr` | Architecture decision records |

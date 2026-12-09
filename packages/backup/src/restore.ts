@@ -73,6 +73,8 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   stock_items: { site_id: "sites", ingredient_id: "ingredients" },
   stock_levels: { stock_item_id: "stock_items", location_id: "stock_locations" },
   invoice_matches: { ingredient_id: "ingredients" },
+  purchase_orders: { site_id: "sites", vendor_id: "vendors" },
+  purchase_order_lines: { order_id: "purchase_orders", ingredient_id: "ingredients" },
   employment_contracts: { staff_id: "staff", site_id: "sites" },
   dimona_declarations: { contract_id: "employment_contracts" },
   events: { site_id: "sites" },
@@ -81,12 +83,13 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
 const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   stations: ["site_id"], barcodes: ["ingredient_id"], recipe_lines: ["recipe_id"], menu_item_prices: ["menu_item_id"], menu_item_components: ["menu_item_id"],
   stock_locations: ["site_id"], stock_items: ["site_id", "ingredient_id"], stock_levels: ["stock_item_id", "location_id"], invoice_matches: ["ingredient_id"],
+  purchase_orders: ["site_id"], purchase_order_lines: ["order_id", "ingredient_id"],
   employment_contracts: ["staff_id"], dimona_declarations: ["contract_id"],
 };
 /** At least one of these must remain (a database check says so). */
 const ONE_OF: Partial<Record<BackupTable, string[]>> = { recipe_lines: ["ingredient_id", "group_id", "sub_recipe_id"], menu_item_components: ["recipe_id", "ingredient_id"] };
 /** Only restored into the business the backup came from: they record what happened there. */
-const SAME_BUSINESS_ONLY: BackupTable[] = ["events", "dimona_declarations"];
+const SAME_BUSINESS_ONLY: BackupTable[] = ["events", "dimona_declarations", "purchase_orders", "purchase_order_lines"];
 
 interface Unit { id: string; kind: UnitKind; key: string; name: string; row: Row; children: Row[][] }
 type Tables = Record<BackupTable, Row[]>;
@@ -492,6 +495,17 @@ export async function applyBackup(scope: CompanyScope, ctx: ChangeContext, b: Bu
   for (const r of p.bak.dimona_declarations) {
     if (present.get("dimona_declarations")!.has(String(r.id)) || !present.get("employment_contracts")!.has(String(r.contract_id))) continue;
     await q.insertInto("dimona_declarations", r).execute();
+  }
+  // Orders are records of what was bought there: put back the ones that are gone, with their lines.
+  const ordersBack = new Set<string>();
+  for (const r of p.bak.purchase_orders) {
+    if (present.get("purchase_orders")!.has(String(r.id)) || !present.get("sites")!.has(String(r.site_id))) continue;
+    await q.insertInto("purchase_orders", { ...r, vendor_id: r.vendor_id != null && present.get("vendors")!.has(String(r.vendor_id)) ? r.vendor_id : null }).execute();
+    ordersBack.add(String(r.id));
+  }
+  for (const r of p.bak.purchase_order_lines) {
+    if (!ordersBack.has(String(r.order_id)) || !present.get("ingredients")!.has(String(r.ingredient_id))) continue;
+    await q.insertInto("purchase_order_lines", r).execute();
   }
   for (const r of p.bak.events) {
     if (present.get("events")!.has(String(r.id))) continue;

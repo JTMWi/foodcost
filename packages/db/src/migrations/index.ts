@@ -12,6 +12,7 @@ import { invoices } from "./0009-invoices.ts";
 import { security } from "./0010-security.ts";
 import { apiTokens } from "./0011-api-tokens.ts";
 import { inventory } from "./0012-inventory.ts";
+import { ordering } from "./0013-ordering.ts";
 
 /** Migrations in order. Names sort, so keep the number prefix. Never edit one that has shipped: add a new one. */
 export function migrations(kind: DbKind): Record<string, Migration> {
@@ -28,6 +29,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0010-security": security(kind),
     "0011-api-tokens": apiTokens(kind),
     "0012-inventory": inventory(kind),
+    "0013-ordering": ordering(kind),
   };
 }
 

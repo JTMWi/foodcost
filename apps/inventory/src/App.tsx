@@ -8,6 +8,7 @@ import { Review } from "./screens/Review.tsx";
 import { Movement, type MoveKind } from "./screens/Movement.tsx";
 import { ItemDetail, Items } from "./screens/Items.tsx";
 import { Numbers } from "./screens/Numbers.tsx";
+import { OrderDetail, Orders } from "./screens/Orders.tsx";
 
 export type Company = NonNullable<Me["activeCompany"]>;
 type State =
@@ -87,6 +88,8 @@ export function App() {
     if (section === "take" && id && action === "review") return <Review key={id} id={id} company={company} go={go} />;
     if (section === "take" && id) return <Stocktake key={id} id={id} company={company} go={go} />;
     if (section === "move" && (id === "received" || id === "moved" || id === "wasted")) return <Movement key={path} kind={id as MoveKind} itemId={action} company={company} go={go} />;
+    if (section === "orders") return <Orders company={company} go={go} />;
+    if (section === "order" && id) return <OrderDetail key={id} id={id} company={company} go={go} />;
     if (section === "numbers") return <Numbers company={company} go={go} />;
     if (section === "items") return <Items company={company} go={go} />;
     if (section === "item" && id) return <ItemDetail key={id} id={id} company={company} go={go} />;

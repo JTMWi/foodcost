@@ -41,3 +41,10 @@ https://claude.ai/artifact/P7TtNjzzFbDAiTNLQ3UhHU (decisions answered 2026-12-09
   stocktakes follows each place from its last count in the first to its last count in the second; what recipes made
   and dishes sold say should have gone includes amounts that were short. Training events never count. Money is at
   today's prices. Only roles with `report` and `cost` read see them.
+- Phase 3 (built): `stock_items.par_qty` ("order up to"), `purchase_orders` and `purchase_order_lines` (migration
+  0013; backed up, and restored into the same business only, like events). An item is suggested when stock plus what
+  is on order is below its minimum, up to "order up to", in whole packs of the price list's pack. Orders are records,
+  not undoable edits: a draft is changed, a sent order is received (in parts) or closed. Receiving writes
+  `stock.received` events with ids made from the delivery's own id, so a resend counts once. Orders go out by hand
+  (shared, printed or downloaded; `sent_via` "manual"). Emailing suppliers was left out on purpose; adding it later is a
+  new `ORDER_SENDERS` value and a send step in `markOrdered`, plus a mail server setting.

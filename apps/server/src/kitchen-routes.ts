@@ -17,6 +17,7 @@ import {
 import {
   cancelStocktake, createLocation, finishStocktake, getStock, getStocktake, itemHistory, listStocktakes, moveStock, openStocktake, recordCount, recordUsage, renameLocation, setWasteReasons, startStocktake,
   wasteReasons, type MoveInput, lastTwoStocktakes, stockValueReport, usageReport, usageTable, valueTable, wasteReport, wasteTable,
+  cancelOrder, createOrder, getOrder, listOrders, markOrdered, orderSuggestions, orderTable, receiveOrder, updateOrder, type OrderInput,
   trackItem, updateItem, type CountInput, type TrackInput, type UsageInput,
 } from "@foodcost/stock";
 
@@ -257,7 +258,7 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   });
   app.patch("/stock/items/:id", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
-    const input = await body<{ minQty?: number | null; step?: number; packName?: string | null; packSize?: number | null }>(c);
+    const input = await body<{ minQty?: number | null; parQty?: number | null; step?: number; packName?: string | null; packSize?: number | null }>(c);
     const ctx = changeContext(c);
     await run(c, (s) => updateItem(s, ctx, c.req.param("id"), input));
     return c.json({ batchId: ctx.batchId });
@@ -394,6 +395,60 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
     if (!numbers(c)) return refuse(c);
     const w = await run(c, (s) => wasteReport(s, { siteId: c.req.query("site") ?? null, from: c.req.query("from") ?? "", to: c.req.query("to") ?? "" }));
     return csvOr(c, w, wasteTable(w), "stock-waste");
+  });
+
+  // Ordering: managers and up make and send orders; whoever counts stock ticks off a delivery.
+  // Prices only for roles that see costs. A CSV of one order with ?format=csv.
+  app.get("/stock/orders/suggestions", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    return c.json(await run(c, (s) => orderSuggestions(s, { siteId: c.req.query("site") ?? null, withPrices: allowed(c, "cost", "read") })));
+  });
+  app.get("/stock/orders", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    return c.json(await run(c, (s) => listOrders(s, { siteId: c.req.query("site") ?? null, withPrices: allowed(c, "cost", "read") })));
+  });
+  app.get("/stock/orders/:id", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    const o = await run(c, (s) => getOrder(s, c.req.param("id"), { withPrices: allowed(c, "cost", "read") }));
+    const name = `order-${(o.vendorName || "supplier").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "supplier"}`;
+    return csvOr(c, o, orderTable(o), name);
+  });
+  app.post("/stock/orders", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const b = await body<OrderInput>(c);
+    const id = await run(c, (s) => createOrder(s, { siteId: b.siteId ?? null, vendorId: b.vendorId ?? null, note: b.note ?? null, lines: b.lines, userId: c.get("member").userId }));
+    return c.json(await run(c, (s) => getOrder(s, id, { withPrices: allowed(c, "cost", "read") })), 201);
+  });
+  app.put("/stock/orders/:id", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const b = await body<{ note?: string | null; lines?: OrderInput["lines"] }>(c);
+    const id = c.req.param("id");
+    return c.json(await run(c, async (s) => {
+      await updateOrder(s, id, { ...("note" in b ? { note: b.note ?? null } : {}), ...(b.lines !== undefined ? { lines: b.lines } : {}) });
+      return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
+    }));
+  });
+  app.post("/stock/orders/:id/ordered", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const id = c.req.param("id");
+    return c.json(await run(c, async (s) => {
+      await markOrdered(s, id, { userId: c.get("member").userId, via: "manual" });
+      return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
+    }));
+  });
+  app.post("/stock/orders/:id/cancel", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const id = c.req.param("id");
+    return c.json(await run(c, async (s) => {
+      await cancelOrder(s, id, { userId: c.get("member").userId });
+      return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
+    }));
+  });
+  app.post("/stock/orders/:id/receive", async (c) => {
+    const b = await body<{ lines?: { lineId: string; packs: number }[]; close?: boolean; receiptId?: string | null }>(c);
+    // Closing an order with part of it missing is a manager's call; ticking off what came in is not.
+    if (!allowed(c, "stock", b.close ? "setup" : "count")) return refuse(c);
+    return c.json(await run(c, (s) => receiveOrder(s, c.req.param("id"), { lines: b.lines ?? [], close: b.close === true, receiptId: b.receiptId ?? null, userId: c.get("member").userId, withPrices: allowed(c, "cost", "read") })));
   });
 
   importRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });

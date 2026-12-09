@@ -126,6 +126,25 @@ for (const target of TARGETS) {
       expect(Object.keys(paths)).toEqual(expect.arrayContaining(["/stocktakes", "/stocktakes/{id}/finish", "/stock/counts"]));
     });
 
+    it("lists what to order and makes orders through the API", async () => {
+      const ing = await (await v1("/ingredients", ownerWrite, "POST", { name: "Sparkling water", pack: { priceCents: 600, qty: 12, unit: "each" } })).json();
+      const loc = (await (await v1("/stock", ownerRead)).json()).locations[0].id;
+      expect((await v1("/stock/items", ownerWrite, "POST", { ingredientId: ing.id, unit: "each", minQty: 24, parQty: 36, locationIds: [loc] })).status).toBe(201);
+      const groups = await (await v1("/stock/orders/suggestions", ownerRead)).json();
+      const line = groups.flatMap((g: { lines: { name: string }[] }) => g.lines).find((l: { name: string }) => l.name === "Sparkling water");
+      expect(line).toMatchObject({ need: 36, packs: 3, packPriceCents: 600 });
+      expect((await v1("/stock/orders", ownerRead, "POST", { lines: [{ ingredientId: ing.id, packs: 3 }] })).status).toBe(403);
+      expect((await v1("/stock/orders", cookToken, "POST", { lines: [{ ingredientId: ing.id, packs: 3 }] })).status).toBe(403);
+      const made = await v1("/stock/orders", ownerWrite, "POST", { lines: [{ ingredientId: ing.id, packs: 3 }] });
+      expect(made.status).toBe(201);
+      const order = await made.json();
+      expect((await v1(`/stock/orders/${order.id}/ordered`, ownerWrite, "POST", {})).status).toBe(200);
+      const cookView = await (await v1(`/stock/orders/${order.id}`, cookToken)).json();
+      expect(JSON.stringify(cookView)).not.toMatch(/cents/i);
+      const got = await (await v1(`/stock/orders/${order.id}/receive`, cookToken, "POST", { lines: [{ lineId: order.lines[0].id, packs: 3 }] })).json();
+      expect(got.order.status).toBe("received");
+    });
+
     it("keeps backups, keys and security settings in the app", async () => {
       for (const path of ["/backups", "/security-log", "/api-tokens", "/import/settings", "/nutrition/settings", "/invoices/settings", "/barcodes/services", "/confirm-password"]) {
         const res = await v1(path, ownerWrite);

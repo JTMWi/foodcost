@@ -443,8 +443,51 @@ export interface StockItemsTable {
   pack_name: string | null;
   /** How much of `unit` one pack holds (a case of 6 l: 6). */
   pack_size: number | null;
+  /** "Order up to" for the whole site; the minimum is the point to order at. */
+  par_qty: number | null;
   archived_at: number | null;
   created_at: number;
+}
+
+export type PurchaseOrderStatus = "draft" | "ordered" | "received" | "cancelled";
+
+/** One order to one supplier for one site (ADR 0009). */
+export interface PurchaseOrdersTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  vendor_id: string | null;
+  /** The supplier's name when the order was made (kept if the vendor is removed). */
+  vendor_name: string;
+  status: PurchaseOrderStatus;
+  note: string | null;
+  /** How it went out: "manual" (shared, printed or downloaded); a later sender adds its own value. */
+  sent_via: string | null;
+  created_at: number;
+  created_by: string | null;
+  ordered_at: number | null;
+  ordered_by: string | null;
+  /** Received in full, closed with part of it missing, or cancelled. */
+  closed_at: number | null;
+  closed_by: string | null;
+}
+
+export interface PurchaseOrderLinesTable {
+  id: string;
+  company_id: string;
+  order_id: string;
+  position: number;
+  ingredient_id: string;
+  /** The ingredient's name and article number when ordered. */
+  name: string;
+  sku: string | null;
+  /** Whole packs of the supplier's pack. */
+  packs: number;
+  pack_qty: number;
+  pack_unit: string;
+  /** The pack price when ordered; null without one. */
+  pack_price_cents: number | null;
+  received_packs: number;
 }
 
 /** The current quantity of an item in one location. Each count is also an event (stock.counted). */
@@ -472,6 +515,8 @@ export interface Database {
   api_tokens: ApiTokensTable;
   changes: ChangesTable;
   vendors: VendorsTable;
+  purchase_orders: PurchaseOrdersTable;
+  purchase_order_lines: PurchaseOrderLinesTable;
   ingredient_groups: IngredientGroupsTable;
   ingredients: IngredientsTable;
   recipes: RecipesTable;

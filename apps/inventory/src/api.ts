@@ -35,7 +35,7 @@ export interface Me {
 }
 
 export interface StockItem {
-  id: string; ingredientId: string; name: string; unit: string; minQty: number | null; step: number;
+  id: string; ingredientId: string; name: string; unit: string; minQty: number | null; parQty: number | null; step: number;
   packName: string | null; packSize: number | null; supply: boolean;
   levels: Record<string, number>; total: number; low: boolean; countedAt: number | null;
   valueCents?: number | null;
@@ -70,3 +70,14 @@ export interface Barcode { code: string; ingredientId: string; ingredient: strin
 export const countsStock = (role: string) => role !== "viewer";
 export const setsUpStock = (role: string) => role === "owner" || role === "admin" || role === "manager";
 export const seesNumbers = (role: string) => role === "owner" || role === "admin" || role === "manager" || role === "viewer";
+
+export interface SuggestedLine {
+  ingredientId: string; itemId: string; name: string; sku: string | null; unit: string; total: number; onOrder: number; minQty: number | null; parQty: number | null;
+  need: number; packs: number; packQty: number; packUnit: string; packLabel: string; packPriceCents?: number | null;
+}
+export interface Suggestion { vendorId: string | null; vendorName: string; lines: SuggestedLine[]; totalCents?: number }
+export interface OrderLine { id: string; ingredientId: string; name: string; sku: string | null; packs: number; packQty: number; packUnit: string; receivedPacks: number; packPriceCents?: number | null }
+export interface Order {
+  id: string; siteId: string; vendorId: string | null; vendorName: string; status: "draft" | "ordered" | "received" | "cancelled"; note: string | null; sentVia: string | null;
+  createdAt: number; orderedAt: number | null; closedAt: number | null; lines: OrderLine[]; totalCents?: number;
+}

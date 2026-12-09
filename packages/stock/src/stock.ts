@@ -48,6 +48,8 @@ export async function renameLocation(scope: CompanyScope, ctx: ChangeContext, id
 
 export interface TrackInput {
   ingredientId: string; unit: string; minQty?: number | null; step?: number | null; locationIds: string[]; siteId?: string | null;
+  /** "Order up to" for the site; ordering suggests enough to reach it. */
+  parQty?: number | null;
   /** How it is bought and counted, e.g. "case"; both or neither. */
   packName?: string | null;
   /** How much of `unit` one pack holds. */
@@ -66,6 +68,14 @@ function cleanPack(name: unknown, size: unknown): { pack_name: string | null; pa
   return { pack_name: n || "pack", pack_size: q };
 }
 
+/** "Order up to": empty, or at least the minimum. */
+function cleanPar(v: unknown, min: number | null): number | null {
+  if (v == null || v === "") return null;
+  const q = quantity(v, "parQty", "Order up to");
+  if (min != null && q < min) throw new InputError("Order up to is at least the minimum.", "parQty");
+  return q;
+}
+
 /** Starts keeping track of an ingredient at a site, in the given locations (starting at 0 until counted). */
 export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: TrackInput): Promise<string> {
   const site = await siteOf(scope, input.siteId);
@@ -75,6 +85,7 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
   if (taken) throw new InputError("This ingredient is already kept track of here.", "ingredientId");
   if (!isUnit(input.unit)) throw new InputError("Choose a unit from the list.", "unit");
   const minQty = input.minQty == null ? null : quantity(input.minQty, "minQty", "The minimum");
+  const parQty = cleanPar(input.parQty, minQty);
   const step = input.step == null ? 1 : quantity(input.step, "step", "The step");
   if (step === 0) throw new InputError("The step is more than 0.", "step");
   const locations = [...new Set(input.locationIds ?? [])];
@@ -85,20 +96,21 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
   const id = crypto.randomUUID();
   const label = `Stock ${ing.name}`;
   const pack = cleanPack(input.packName, input.packSize);
-  await createRow(scope, ctx, "stock_items", { id, site_id: site.id, ingredient_id: ing.id, unit: input.unit, min_qty: minQty, step, ...pack, archived_at: null, created_at: ctx.now ?? Date.now() }, label);
+  await createRow(scope, ctx, "stock_items", { id, site_id: site.id, ingredient_id: ing.id, unit: input.unit, min_qty: minQty, par_qty: parQty, step, ...pack, archived_at: null, created_at: ctx.now ?? Date.now() }, label);
   for (const l of locations) {
     await createRow(scope, ctx, "stock_levels", { id: crypto.randomUUID(), stock_item_id: id, location_id: l, qty: 0, counted_at: null, counted_by: null }, label);
   }
   return id;
 }
 
-export async function updateItem(scope: CompanyScope, ctx: ChangeContext, id: string, input: { minQty?: number | null; step?: number; packName?: string | null; packSize?: number | null }) {
+export async function updateItem(scope: CompanyScope, ctx: ChangeContext, id: string, input: { minQty?: number | null; parQty?: number | null; step?: number; packName?: string | null; packSize?: number | null }) {
   const item = await scope.selectFrom("stock_items").innerJoin("ingredients", "ingredients.id", "stock_items.ingredient_id")
-    .select(["stock_items.id", "ingredients.name"]).where("stock_items.id", "=", id).executeTakeFirst();
+    .select(["stock_items.id", "ingredients.name", "stock_items.min_qty", "stock_items.par_qty"]).where("stock_items.id", "=", id).executeTakeFirst();
   if (!item) throw new InputError("That item is no longer kept track of.");
-  const patch: { min_qty?: number | null; step?: number; pack_name?: string | null; pack_size?: number | null } = {};
+  const patch: { min_qty?: number | null; par_qty?: number | null; step?: number; pack_name?: string | null; pack_size?: number | null } = {};
   if ("packSize" in input || "packName" in input) Object.assign(patch, cleanPack(input.packName, input.packSize));
   if ("minQty" in input) patch.min_qty = input.minQty == null ? null : quantity(input.minQty, "minQty", "The minimum");
+  if ("parQty" in input || ("minQty" in input && item.par_qty != null)) patch.par_qty = cleanPar("parQty" in input ? input.parQty : item.par_qty, "minQty" in input ? patch.min_qty! : item.min_qty);
   if (input.step !== undefined) {
     patch.step = quantity(input.step, "step", "The step");
     if (patch.step === 0) throw new InputError("The step is more than 0.", "step");
@@ -222,7 +234,7 @@ export interface StockView {
   site: { id: string; name: string };
   locations: { id: string; name: string }[];
   items: {
-    id: string; ingredientId: string; name: string; unit: string; minQty: number | null; step: number;
+    id: string; ingredientId: string; name: string; unit: string; minQty: number | null; parQty: number | null; step: number;
     packName: string | null; packSize: number | null;
     /** A supply (cleaning products, packaging) rather than food. */
     supply: boolean;
@@ -252,7 +264,7 @@ export async function getStock(scope: CompanyScope, opts: { siteId?: string | nu
   const site = await siteOf(scope, opts.siteId);
   const locations = await scope.selectFrom("stock_locations").select(["id", "name"]).where("site_id", "=", site.id).where("archived_at", "is", null).orderBy("position").orderBy("name_key").execute();
   const items = await scope.selectFrom("stock_items").innerJoin("ingredients", "ingredients.id", "stock_items.ingredient_id")
-    .select(["stock_items.id", "stock_items.ingredient_id", "ingredients.name", "ingredients.name_key", "ingredients.kind", "stock_items.unit", "stock_items.min_qty", "stock_items.step",
+    .select(["stock_items.id", "stock_items.ingredient_id", "ingredients.name", "ingredients.name_key", "ingredients.kind", "stock_items.unit", "stock_items.min_qty", "stock_items.par_qty", "stock_items.step",
       "stock_items.pack_name", "stock_items.pack_size", "ingredients.pack_price_cents", "ingredients.pack_qty", "ingredients.pack_unit"])
     .where("stock_items.site_id", "=", site.id).where("stock_items.archived_at", "is", null).orderBy("ingredients.name_key").execute();
   const ids = items.map((i) => i.id);
@@ -266,7 +278,7 @@ export async function getStock(scope: CompanyScope, opts: { siteId?: string | nu
       const total = Math.round(mine.reduce((t, l) => t + l.qty, 0) * 10_000) / 10_000;
       const counted = mine.map((l) => l.counted_at).filter((x): x is number => x != null);
       return {
-        id: i.id, ingredientId: i.ingredient_id, name: i.name, unit: i.unit, minQty: i.min_qty, step: i.step,
+        id: i.id, ingredientId: i.ingredient_id, name: i.name, unit: i.unit, minQty: i.min_qty, parQty: i.par_qty, step: i.step,
         packName: i.pack_name, packSize: i.pack_size, supply: i.kind === "supply",
         levels: Object.fromEntries(mine.map((l) => [l.location_id, l.qty])),
         total, low: i.min_qty != null && total < i.min_qty, countedAt: counted.length ? Math.max(...counted) : null,
