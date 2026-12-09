@@ -17,7 +17,7 @@ export const COLUMNS = {
   ingredient_groups: c<"ingredient_groups">({ id: true, name: true, name_key: true, default_ingredient_id: true, created_at: true }),
   ingredients: c<"ingredients">({
     id: true, name: true, name_key: true, category: true, group_id: true, vendor_id: true, sku: true, pack_price_cents: true, pack_qty: true, pack_unit: true,
-    allergens: true, may_contain: true, diet: true, nutrition: true, archived_at: true, created_at: true, updated_at: true,
+    allergens: true, may_contain: true, diet: true, nutrition: true, kind: true, archived_at: true, created_at: true, updated_at: true,
   }),
   barcodes: c<"barcodes">({ id: true, code: true, ingredient_id: true, label: true, internal: true, created_at: true }),
   images: c<"images">({ id: true, mime: true, size: true, data: true, created_by: true, created_at: true }),
@@ -27,7 +27,7 @@ export const COLUMNS = {
   menu_item_prices: c<"menu_item_prices">({ id: true, menu_item_id: true, channel: true, price_cents: true, vat_percent: true }),
   menu_item_components: c<"menu_item_components">({ id: true, menu_item_id: true, position: true, recipe_id: true, ingredient_id: true, qty: true, unit: true }),
   stock_locations: c<"stock_locations">({ id: true, site_id: true, name: true, name_key: true, position: true, archived_at: true, created_at: true }),
-  stock_items: c<"stock_items">({ id: true, site_id: true, ingredient_id: true, unit: true, min_qty: true, step: true, archived_at: true, created_at: true }),
+  stock_items: c<"stock_items">({ id: true, site_id: true, ingredient_id: true, unit: true, min_qty: true, step: true, pack_name: true, pack_size: true, archived_at: true, created_at: true }),
   stock_levels: c<"stock_levels">({ id: true, stock_item_id: true, location_id: true, qty: true, counted_at: true, counted_by: true }),
   invoice_matches: c<"invoice_matches">({ id: true, vendor_key: true, description_key: true, ingredient_id: true, updated_at: true }),
   staff: c<"staff">({
@@ -60,7 +60,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
  * locations and passphrase) stay on the server: they are sealed with this
  * server's key and name this company, so they would not open elsewhere.
  */
-export const BACKED_UP_SETTINGS = ["prices.alertPercent", "menu.defaults", "dimona.mode"];
+export const BACKED_UP_SETTINGS = ["prices.alertPercent", "menu.defaults", "dimona.mode", "apps.inventory"];
 
 /** Staff columns sealed with context "staff.<column>:<staff id>". */
 export const SEALED_STAFF_COLUMNS = ["national_number_sealed", "iban_sealed", "address_sealed"] as const;

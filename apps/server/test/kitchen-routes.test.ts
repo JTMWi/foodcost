@@ -438,3 +438,62 @@ describe("audit scenarios", () => {
     expect((await call("/recipes", cookie)).status).toBe(401);
   });
 });
+
+describe("inventory app API", () => {
+  it("runs a stocktake from a phone: late counts sent together, value only for those who see costs", async () => {
+    const rice = (await (await call("/ingredients", owner, "POST", { name: "Rice", pack: { priceCents: 1000, qty: 5, unit: "kg" } })).json()).id;
+    const locationId = (await (await call("/stock/locations", owner, "POST", { name: "Dry store" })).json()).id;
+    const item = await call("/stock/items", owner, "POST", { ingredientId: rice, unit: "kg", packName: "sack", packSize: 5, locationIds: [locationId] });
+    expect(item.status).toBe(201);
+    const itemId = (await item.json()).id;
+
+    const start = await call("/stocktakes", cook, "POST", { note: "Monday" });
+    expect(start.status).toBe(201);
+    const id = (await start.json()).stocktake.id;
+    expect((await call("/stocktakes", manager, "POST", {})).status).toBe(200);
+    expect((await (await call("/stocktakes", cook)).json()).open.id).toBe(id);
+
+    // Counted in the cellar a minute ago: 2 sacks + 1.5 kg, sent twice; one count is for an item that isn't kept.
+    const eventId = crypto.randomUUID();
+    const late = { itemId, locationId, packs: 2, qty: 1.5, at: Date.now() - 60_000, stocktakeId: id, eventId };
+    const sent = await call("/stock/counts", cook, "POST", { counts: [late, late, { itemId: "gone", locationId, qty: 1, eventId: crypto.randomUUID() }] });
+    expect(sent.status).toBe(200);
+    const { results } = await sent.json();
+    expect(results.map((r: { ok: boolean; duplicate?: boolean; qty?: number }) => [r.ok, r.duplicate ?? false, r.qty ?? null])).toEqual([[true, false, 11.5], [true, true, 11.5], [false, false, null]]);
+    expect(results[2].error).toMatch(/no longer kept/);
+    const old = await call("/stock/count", cook, "PUT", { itemId, locationId, qty: 1, at: Date.now() - 8 * 86_400_000 });
+    expect(old.status).toBe(400);
+    expect((await old.json()).field).toBe("at");
+
+    const cookView = await (await call(`/stocktakes/${id}`, cook)).json();
+    expect(cookView.items[0]).toMatchObject({ name: "Rice", expected: 0, found: 11.5, difference: 11.5 });
+    expect(JSON.stringify(cookView)).not.toMatch(/cents/i);
+    expect(JSON.stringify(await (await call("/stock", cook)).json())).not.toMatch(/cents/i);
+    const ownerView = await (await call(`/stocktakes/${id}`, owner)).json();
+    expect(ownerView.items[0]).toMatchObject({ foundCents: 2300, differenceCents: 2300 });
+
+    expect((await call(`/stocktakes/${id}/cancel`, cook, "POST")).status).toBe(403);
+    const done = await call(`/stocktakes/${id}/finish`, cook, "POST");
+    expect(done.status).toBe(200);
+    expect((await done.json()).status).toBe("finished");
+    expect((await call(`/stocktakes/${id}/finish`, cook, "POST")).status).toBe(400);
+  });
+
+  it("lets the owner turn the inventory app off", async () => {
+    expect(await (await call("/apps", cook)).json()).toEqual({ inventory: true });
+    expect((await call("/apps", cook, "PUT", { inventory: false })).status).toBe(403);
+    expect((await call("/apps", owner, "PUT", { inventory: "no" })).status).toBe(400);
+    expect(await (await call("/apps", owner, "PUT", { inventory: false })).json()).toEqual({ inventory: false });
+    expect(await (await call("/apps", cook)).json()).toEqual({ inventory: false });
+    await call("/apps", owner, "PUT", { inventory: true });
+  });
+
+  it("keeps supplies out of the recipe editor", async () => {
+    const cups = (await (await call("/ingredients", owner, "POST", { name: "Paper cups", kind: "supply" })).json()).id;
+    const list = await (await call("/ingredients", cook)).json();
+    expect(list.find((i: { id: string }) => i.id === cups).kind).toBe("supply");
+    const r = await call("/recipes", owner, "POST", { name: "Coffee to go", servings: 1, lines: [{ ingredientId: cups, qty: 1, unit: "each" }] });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toMatch(/supply/);
+  });
+});

@@ -275,10 +275,14 @@ export interface IngredientsTable {
   diet: string | null;
   /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
   nutrition: string | null;
+  /** "food", or "supply" for things that are bought and counted but never go into a recipe (cleaning products, packaging). */
+  kind: IngredientKind;
   archived_at: number | null;
   created_at: number;
   updated_at: number;
 }
+
+export type IngredientKind = "food" | "supply";
 
 export interface RecipesTable {
   id: string;
@@ -435,6 +439,10 @@ export interface StockItemsTable {
   min_qty: number | null;
   /** How much the − and + buttons change the count. */
   step: number;
+  /** How it is bought and counted, e.g. "case"; null when counted loose only. */
+  pack_name: string | null;
+  /** How much of `unit` one pack holds (a case of 6 l: 6). */
+  pack_size: number | null;
   archived_at: number | null;
   created_at: number;
 }

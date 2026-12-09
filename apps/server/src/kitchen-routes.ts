@@ -12,9 +12,12 @@ import {
   ConflictError, createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
   listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
   type IngredientInput, type MenuItemInput, type MenuSettings, type RecipeInput,
-  getAlertPercent, getImage, saveImage, menuCostTrend, menuReport, recipeReport, toCsv, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent,
+  getAlertPercent, getCompanyApps, setCompanyApps, getImage, saveImage, menuCostTrend, menuReport, recipeReport, toCsv, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent,
 } from "@foodcost/kitchen";
-import { createLocation, getStock, recordCount, recordUsage, renameLocation, trackItem, updateItem, type TrackInput, type UsageInput } from "@foodcost/stock";
+import {
+  cancelStocktake, createLocation, finishStocktake, getStock, getStocktake, listStocktakes, openStocktake, recordCount, recordUsage, renameLocation, startStocktake,
+  trackItem, updateItem, type CountInput, type TrackInput, type UsageInput,
+} from "@foodcost/stock";
 
 type Member = { userId: string; companyId: string; role: string };
 type Env = { Variables: { member: Member; apiToken?: { id: string; name: string } } & SessionVars };
@@ -228,7 +231,7 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   // Stock: counting is for cooks too (stock count); setting up locations and items needs stock setup.
   app.get("/stock", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);
-    return c.json(await run(c, (s) => getStock(s, { siteId: c.req.query("site") ?? null })));
+    return c.json(await run(c, (s) => getStock(s, { siteId: c.req.query("site") ?? null, withValue: allowed(c, "cost", "read") })));
   });
   app.post("/stock/locations", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
@@ -253,15 +256,82 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   });
   app.patch("/stock/items/:id", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
-    const input = await body<{ minQty?: number | null; step?: number }>(c);
+    const input = await body<{ minQty?: number | null; step?: number; packName?: string | null; packSize?: number | null }>(c);
     const ctx = changeContext(c);
     await run(c, (s) => updateItem(s, ctx, c.req.param("id"), input));
     return c.json({ batchId: ctx.batchId });
   });
+  /** A count as sent by a phone; `at` only for counts made without signal and sent later (at most a week back). */
+  type CountBody = Pick<CountInput, "itemId" | "locationId" | "qty" | "packs" | "at" | "stocktakeId" | "eventId">;
+  const countInput = (c: Context<Env>, b: CountBody): CountInput => {
+    const now = Date.now();
+    if (b.at != null && (!Number.isFinite(b.at) || b.at < now - 7 * 86_400_000)) throw new InputError("This count is more than a week old, so it wasn't added. Count again.", "at");
+    return {
+      itemId: String(b.itemId ?? ""), locationId: String(b.locationId ?? ""), qty: b.qty, packs: b.packs ?? null, at: b.at ?? undefined,
+      stocktakeId: b.stocktakeId ?? null, eventId: b.eventId ?? null, userId: c.get("member").userId,
+    };
+  };
   app.put("/stock/count", async (c) => {
     if (!allowed(c, "stock", "count")) return refuse(c);
-    const input = await body<{ itemId: string; locationId: string; qty: number }>(c);
-    return c.json(await run(c, (s) => recordCount(s, { ...input, userId: c.get("member").userId })));
+    const input = countInput(c, await body<CountBody>(c));
+    return c.json(await run(c, (s) => recordCount(s, input)));
+  });
+  // Counts kept on a phone while it had no signal, sent together. Each is saved on its own, so one
+  // that can't be saved (an item no longer kept) doesn't hold up the others; each says how it went.
+  app.post("/stock/counts", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const input = await body<{ counts?: CountBody[] }>(c);
+    if (!Array.isArray(input.counts) || input.counts.length > 200) throw new InputError("Send up to 200 counts at a time.", "counts");
+    const results = [];
+    for (const b of input.counts) {
+      try {
+        const r = await run(c, (s) => recordCount(s, countInput(c, b)));
+        results.push({ eventId: b.eventId ?? null, ok: true as const, ...r });
+      } catch (e) {
+        if (!(e instanceof InputError)) throw e;
+        results.push({ eventId: b.eventId ?? null, ok: false as const, error: e.message });
+      }
+    }
+    return c.json({ results });
+  });
+
+  // Stocktakes: whoever counts can start, count and finish one; cancelling needs stock setup.
+  // The value of the stock (and of the differences) only for roles that see costs.
+  app.get("/stocktakes", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    const siteId = c.req.query("site") ?? null;
+    return c.json(await run(c, async (s) => ({ open: await openStocktake(s, { siteId }), recent: await listStocktakes(s, { siteId }) })));
+  });
+  app.post("/stocktakes", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const input = await body<{ siteId?: string | null; note?: string | null }>(c);
+    const r = await run(c, (s) => startStocktake(s, { siteId: input.siteId ?? null, note: input.note ?? null, userId: c.get("member").userId }));
+    return c.json(r, r.alreadyOpen ? 200 : 201);
+  });
+  app.get("/stocktakes/:id", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    return c.json(await run(c, (s) => getStocktake(s, c.req.param("id"), { withValue: allowed(c, "cost", "read") })));
+  });
+  app.post("/stocktakes/:id/finish", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const id = c.req.param("id");
+    return c.json(await run(c, async (s) => {
+      await finishStocktake(s, { id, userId: c.get("member").userId });
+      return getStocktake(s, id, { withValue: allowed(c, "cost", "read") });
+    }));
+  });
+  app.post("/stocktakes/:id/cancel", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    await run(c, (s) => cancelStocktake(s, { id: c.req.param("id"), userId: c.get("member").userId }));
+    return c.json({ ok: true });
+  });
+
+  // Which apps this business uses (the inventory app can be turned off). Everyone may read it.
+  app.get("/apps", async (c) => c.json(await run(c, (s) => getCompanyApps(s))));
+  app.put("/apps", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    const input = await body<Record<string, unknown>>(c);
+    return c.json(await run(c, (s) => setCompanyApps(s, input)));
   });
   // Made or thrown away: whoever counts stock (cooks too). Sold by hand: stock setup (tills will send sales themselves).
   app.post("/stock/used", async (c) => {

@@ -110,6 +110,22 @@ for (const target of TARGETS) {
       expect((await v1("/ingredients", cookToken, "POST", { name: "Salt", pack: { priceCents: 1, qty: 1, unit: "kg" } })).status).toBe(403);
     });
 
+    it("runs stocktakes through the API, and a read token only looks", async () => {
+      expect((await v1("/stocktakes", ownerRead, "POST", {})).status).toBe(403);
+      expect((await v1("/stocktakes", ownerRead)).status).toBe(200);
+      const loc = await v1("/stock/locations", ownerWrite, "POST", { name: "Cellar" });
+      expect(loc.status).toBe(201);
+      const started = await v1("/stocktakes", cookToken, "POST", {});
+      expect(started.status).toBe(201);
+      const { stocktake } = await started.json();
+      const view = await (await v1(`/stocktakes/${stocktake.id}`, cookToken)).json();
+      expect([view.status, view.places]).toEqual(["open", 0]);
+      expect((await v1(`/stocktakes/${stocktake.id}/finish`, cookToken, "POST", {})).status).toBe(200);
+      expect((await v1("/openapi.json", "")).status).toBe(200);
+      const paths = (await (await v1("/openapi.json", "")).json()).paths;
+      expect(Object.keys(paths)).toEqual(expect.arrayContaining(["/stocktakes", "/stocktakes/{id}/finish", "/stock/counts"]));
+    });
+
     it("keeps backups, keys and security settings in the app", async () => {
       for (const path of ["/backups", "/security-log", "/api-tokens", "/import/settings", "/nutrition/settings", "/invoices/settings", "/barcodes/services", "/confirm-password"]) {
         const res = await v1(path, ownerWrite);

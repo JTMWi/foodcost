@@ -1,4 +1,4 @@
-import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
+import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope, type IngredientKind } from "@foodcost/db";
 import { cleanAllergenInfo, cleanNutrition, isUnit, type AllergenInfo, type Nutrition } from "@foodcost/costing";
 import { cleanName, InputError, nameKey } from "./errors.ts";
 
@@ -21,6 +21,14 @@ export interface IngredientInput {
   allergens?: AllergenInfo | null;
   /** Per 100 g; null: none entered. */
   nutrition?: Nutrition | null;
+  /** "supply": bought and counted, never in a recipe (cleaning products, packaging). Default "food". */
+  kind?: IngredientKind;
+}
+
+function cleanKind(v: unknown): IngredientKind {
+  if (v == null || v === "food") return "food";
+  if (v === "supply") return "supply";
+  throw new InputError("Choose food or supply.", "kind");
 }
 
 /** Allergen and nutrition columns from what a person entered; only the keys that were sent. */
@@ -144,7 +152,7 @@ export async function createIngredient(scope: CompanyScope, ctx: ChangeContext, 
   await createRow(scope, ctx, "ingredients", {
     id, name, name_key: nameKey(name), category: optionalText(input.category), group_id: input.groupId ?? null, vendor_id: input.vendorId ?? null,
     sku: optionalText(input.sku, 60), ...cleanPack(input.pack),
-    ...labels, archived_at: null, created_at: now, updated_at: now,
+    ...labels, kind: cleanKind(input.kind), archived_at: null, created_at: now, updated_at: now,
   }, `Ingredient ${name}`);
   return id;
 }
@@ -163,6 +171,13 @@ export async function updateIngredient(scope: CompanyScope, ctx: ChangeContext, 
   if (input.groupId !== undefined) { await assertBelongs(scope, "ingredient_groups", input.groupId, "groupId"); patch.group_id = input.groupId; }
   if (input.vendorId !== undefined) { await assertBelongs(scope, "vendors", input.vendorId, "vendorId"); patch.vendor_id = input.vendorId; }
   if (input.pack !== undefined) Object.assign(patch, cleanPack(input.pack));
+  if (input.kind !== undefined) {
+    patch.kind = cleanKind(input.kind);
+    if (patch.kind === "supply") {
+      const used = await scope.selectFrom("recipe_lines").select("recipe_id").where("ingredient_id", "=", id).executeTakeFirst();
+      if (used) throw new InputError("A recipe still uses this ingredient, so it can't be a supply. Remove it from those recipes first.", "kind");
+    }
+  }
   Object.assign(patch, labelColumns(input));
   return updateRow(scope, ctx, "ingredients", id, patch, `Ingredient ${String(patch.name ?? current.name)}`);
 }

@@ -16,3 +16,4 @@ export { menuReport, recipeReport, toCsv, type Report, type ReportRow } from "./
 export { checkImages, getImage, IMAGE_GRACE_MS, IMAGE_MAX_BYTES, imagesOfRecipeRow, MAX_PHOTOS, saveImage, sniffImage, sweepImages, type ImageMime } from "./images.ts";
 export { addBarcode, cleanCode, codeVariants, deleteBarcode, ean13, findBarcode, listBarcodes, type BarcodeView } from "./barcodes.ts";
 export { priceChangeImpact, withPacks, type Delta, type Impact, type PriceChangeIn } from "./impact.ts";
+export { getCompanyApps, setCompanyApps, type CompanyApps } from "./apps.ts";
