@@ -1,0 +1,33 @@
+const cache = new Map<string, Intl.NumberFormat>();
+export function money(cents: number | null | undefined, currency: string): string {
+  if (cents == null) return "–";
+  let f = cache.get(currency);
+  if (!f) { f = new Intl.NumberFormat(undefined, { style: "currency", currency }); cache.set(currency, f); }
+  return f.format(cents / 100);
+}
+export const qty = (n: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(n);
+export const signedQty = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${qty(Math.abs(n))}`;
+export const signedMoney = (cents: number, currency: string) => `${cents > 0 ? "+" : cents < 0 ? "−" : ""}${money(Math.abs(cents), currency)}`;
+
+/** "3 cases + 2 l", "20 l", "1 case". */
+export function packsAndLoose(total: number, unit: string, packName: string | null, packSize: number | null): string {
+  if (!packName || !packSize) return `${qty(total)} ${unit}`;
+  const packs = Math.floor((total + 1e-9) / packSize);
+  const loose = Math.round((total - packs * packSize) * 1000) / 1000;
+  const p = packs ? `${packs} ${packs === 1 ? packName : plural(packName)}` : "";
+  const l = loose || !packs ? `${qty(loose)} ${unit}` : "";
+  return [p, l].filter(Boolean).join(" + ");
+}
+
+/** Good enough for pack names: case → cases, box → boxes, bottle → bottles. */
+export const plural = (w: string) => (/(s|x|z|ch|sh)$/i.test(w) ? `${w}es` : `${w}s`);
+
+export function time(ms: number): string {
+  return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(ms);
+}
+export function dayAndTime(ms: number): string {
+  const d = new Date(ms);
+  const today = new Date();
+  const same = d.toDateString() === today.toDateString();
+  return same ? `today ${time(ms)}` : new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
+}

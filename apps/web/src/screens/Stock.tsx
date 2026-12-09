@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, FilterChips, Line, MultiFilterChips, Notice, ScreenHeader, SelectField, Stepper, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, FilterChips, Line, MultiFilterChips, Notice, ScreenHeader, SelectField, Stepper, TextField } from "@foodcost/ui";
 import { api, ApiError, countsStock, setsUpStock } from "../api.ts";
 import { parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
@@ -20,6 +20,8 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
   const [error, setError] = useState<string | null>(null);
   const [where, setWhere] = useState<string[]>(savedLocations);
   const [filter, setFilter] = useState<"all" | "low">("all");
+  const [inventory, setInventory] = useState(false);
+  useEffect(() => { api<{ inventory: boolean }>("/kitchen/apps").then((a) => setInventory(a.inventory), () => {}); }, []);
   useEffect(() => {
     api<StockView>("/kitchen/stock").then((v) => {
       setView(v);
@@ -91,7 +93,8 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
           </>
         )}
         <Actions>
-          {view.items.length && countsStock(role) ? <Button onClick={() => go("stock/used")}>Take stock off</Button> : null}
+          {inventory ? <ButtonLink href="/inventory/" variant="primary">Stocktake in the Inventory app</ButtonLink> : null}
+          {view.items.length && countsStock(role) ? <Button variant={inventory ? "secondary" : "primary"} onClick={() => go("stock/used")}>Take stock off</Button> : null}
           {countsStock(role) ? <Button variant="secondary" onClick={() => go("stock/scan")}>Scan a barcode</Button> : null}
           {setup && view.locations.length ? <Button variant={view.items.length ? "secondary" : "primary"} onClick={() => go("stock/items/new")}>Keep track of an ingredient</Button> : null}
           {setup ? <Button variant={view.locations.length ? "secondary" : "primary"} onClick={() => go("stock/locations/new")}>Add a location</Button> : null}
@@ -134,7 +137,10 @@ export function TrackForm({ go }: { go: (path: string) => void }) {
   const [ingredientId, setIngredientId] = useState("");
   const [unit, setUnit] = useState("each");
   const [min, setMin] = useState("");
+  const [par, setPar] = useState("");
   const [step, setStep] = useState("1");
+  const [packName, setPackName] = useState("");
+  const [packSize, setPackSize] = useState("");
   const [where, setWhere] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -147,9 +153,16 @@ export function TrackForm({ go }: { go: (path: string) => void }) {
     e.preventDefault();
     const minQty = min.trim() ? parseNumber(min) : null;
     if (min.trim() && minQty == null) return setErrors({ minQty: "Enter a number, or leave it empty." });
+    const parQty = par.trim() ? parseNumber(par) : null;
+    if (par.trim() && parQty == null) return setErrors({ parQty: "Enter a number, or leave it empty." });
+    const size = packSize.trim() ? parseNumber(packSize) : null;
+    if (packSize.trim() && (size == null || size <= 0)) return setErrors({ packSize: "Enter how much one pack holds, like 6." });
     setBusy(true);
     try {
-      await api("/kitchen/stock/items", { method: "POST", body: { ingredientId, unit, minQty, step: parseNumber(step) ?? 1, locationIds: where.length ? where : view?.locations.map((l) => l.id) ?? [] } });
+      await api("/kitchen/stock/items", { method: "POST", body: {
+        ingredientId, unit, minQty, parQty, step: parseNumber(step) ?? 1, packName: packName.trim() || null, packSize: size,
+        locationIds: where.length ? where : view?.locations.map((l) => l.id) ?? [],
+      } });
       go("stock");
     } catch (err) {
       setErrors({ [err instanceof ApiError && err.field ? err.field : "form"]: err instanceof Error ? err.message : "Something went wrong." });
@@ -171,7 +184,12 @@ export function TrackForm({ go }: { go: (path: string) => void }) {
             <SelectField label="Counted in" value={unit} onChange={setUnit} error={errors.unit} options={UNITS.map((u) => ({ value: u, label: u }))} />
             <TextField label="Buttons change it by" value={step} onChange={setStep} inputMode="decimal" error={errors.step} />
           </div>
+          <div className="fc-row">
+            <TextField label="Bought in (optional)" value={packName} onChange={setPackName} error={errors.packName} hint="For example case, box or sack" />
+            <TextField label={`${unit} in one`} value={packSize} onChange={setPackSize} inputMode="decimal" error={errors.packSize} hint="Lets you count 3 cases + 2" />
+          </div>
           <TextField label="Minimum for the whole site (optional)" value={min} onChange={setMin} inputMode="decimal" error={errors.minQty} hint="Below this, the count turns red so you know to order" />
+          <TextField label="Order up to (optional)" value={par} onChange={setPar} inputMode="decimal" error={errors.parQty} hint="Orders suggest enough to get back to this" />
           {view && view.locations.length > 1 ? (
             <>
               <h2 className="fc-h2">Kept in</h2>

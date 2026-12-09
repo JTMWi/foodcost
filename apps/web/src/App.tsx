@@ -81,7 +81,7 @@ export function App() {
     } else if (section === "prices" && id === "nutrition") {
       screen = <NutritionSettingsForm go={go} />;
     } else if (section === "prices" && id === "invoices") {
-      screen = action === "history" ? <InvoiceHistory go={go} /> : <InvoiceImport currency={currency} go={go} />;
+      screen = action === "history" ? <InvoiceHistory go={go} /> : <InvoiceImport currency={currency} role={role} go={go} />;
     } else if (section === "prices" && id === "suppliers") {
       screen = <SupplierComparison currency={currency} go={go} />;
     } else if (section === "prices" && id === "invoice-readers") {

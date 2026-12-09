@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Actions, Body, Button, ButtonLink, DENSITIES, FilterChips, Line, MODES, Notice, ScreenHeader, THEME_INFO, THEMES, useAppearance, type Appearance } from "@foodcost/ui";
 import { api, type Me } from "../api.ts";
 
@@ -10,6 +10,13 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
   const { appearance, setAppearance } = useAppearance();
   const set = (patch: Partial<Appearance>) => setAppearance({ ...appearance, ...patch });
   const [error, setError] = useState<string | null>(null);
+  const [inventory, setInventory] = useState<boolean | null>(null);
+  const admin = !!me.activeCompany && (me.activeCompany.role === "owner" || me.activeCompany.role === "admin");
+  useEffect(() => { if (admin) api<{ inventory: boolean }>("/kitchen/apps").then((a) => setInventory(a.inventory), () => {}); }, [admin]);
+  async function setApp(on: boolean) {
+    try { setInventory((await api<{ inventory: boolean }>("/kitchen/apps", { method: "PUT", body: { inventory: on } })).inventory); }
+    catch (e) { setError(e instanceof Error ? e.message : "Couldn't change it. Try again."); }
+  }
 
   async function signOut() {
     try { await api("/auth/sign-out", { method: "POST", body: {} }); onSignedOut(); }
@@ -33,7 +40,7 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
             <FilterChips label="Business" value={me.activeCompany?.id ?? ""} onChange={(id) => void switchTo(id)} options={me.companies.map((c) => ({ value: c.id, label: c.name }))} />
           </>
         ) : null}
-        {me.activeCompany && (me.activeCompany.role === "owner" || me.activeCompany.role === "admin") ? (
+        {admin ? (
           <>
             <h2 className="fc-h2">Backups</h2>
             <p className="fc-line__sub">Make, download and restore backups of this business, and copy them to cloud storage.</p>
@@ -41,6 +48,13 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
             <h2 className="fc-h2">Security log</h2>
             <p className="fc-line__sub">Who signed in, wrong passwords, lock-outs, role changes and restores.</p>
             <Actions><ButtonLink href="#account/security">Security log</ButtonLink></Actions>
+            {inventory !== null ? (
+              <>
+                <h2 className="fc-h2">Inventory app</h2>
+                <p className="fc-line__sub">Stocktakes and counting without signal, at /inventory/ on this server. Turning it off hides it; counts and stock stay.</p>
+                <FilterChips label="Inventory app" value={inventory ? "on" : "off"} onChange={(v) => void setApp(v === "on")} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
+              </>
+            ) : null}
           </>
         ) : null}
         {me.activeCompany ? (

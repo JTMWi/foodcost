@@ -39,12 +39,13 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/auth` | Sign-in: Better Auth with companies, roles, invitations, two-factor; device tokens |
 | `packages/costing` | Costing rules (units, yield, recipes within recipes, menu food cost), no framework, checked against the current app |
 | `packages/kitchen` | Price list (ingredients, groups, vendors), recipes with photos, menu items, price history, cost reports: validation, history, costs per role |
-| `packages/stock` | Stock locations, tracked ingredients with minimums, counts (kept as events) |
+| `packages/stock` | Stock locations, tracked ingredients with minimums and pack sizes, counts and stocktakes (kept as events) |
 | `packages/importer` | Data from other servers: recipe import (web pages, Mealie) with pictures, nutrition lookups (USDA, Open Food Facts), barcode services |
 | `packages/staff` | Staff and Dimona rules; so far the per-quarter choice of who files Dimona |
 | `packages/till` | The contract every till connection implements (Lightspeed, Odoo, SumUp, Unipage, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
+| `apps/inventory` | The inventory app at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `legacy/` | The current app, unchanged |
 | `docs/adr` | Architecture decision records |
@@ -71,6 +72,7 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `SESSION_MAX_DAYS` | no | Everyone signs in again this many days after their last sign-in, however busy (default 14, 1 to 90) |
 | `TRUSTED_PROXIES` | no | Reverse proxies in front of the app (IP addresses or ranges, comma-separated, e.g. `172.18.0.0/16`). Only from these is `X-Forwarded-For` believed, so sign-in throttling sees each person's real address; leave it empty when nothing sits in front |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
+| `INVENTORY_ROOT` | no | Folder with the built inventory app (default `apps/inventory/dist`), served at `/inventory/` |
 
 ## Backups
 

@@ -9,7 +9,7 @@ import { InputError } from "@foodcost/kitchen";
 type Member = { userId: string; companyId: string; role: string };
 type Env = { Variables: { member: Member } };
 interface Helpers {
-  allowed: (c: Context<Env>, resource: "price" | "cost" | "settings", action: string) => boolean;
+  allowed: (c: Context<Env>, resource: "price" | "cost" | "settings" | "stock", action: string) => boolean;
   refuse: (c: Context<Env>) => Response;
   body: <T>(c: Context<Env>) => Promise<T>;
   changeContext: (c: Context<Env>) => ChangeContext;
@@ -57,6 +57,7 @@ export function invoiceRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: 
   app.post("/invoices/apply", async (c) => {
     if (!imports(c)) return h.refuse(c);
     const input = await h.body<ApplyInput>(c);
+    if (input.toStock && !h.allowed(c, "stock", "count")) return h.refuse(c);
     const ctx = h.changeContext(c);
     const co = await h.company(c);
     return c.json(await run(c, (s) => applyInvoice(s, ctx, input, co)));

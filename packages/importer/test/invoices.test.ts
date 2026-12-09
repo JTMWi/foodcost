@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sealerFromKey, withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { createLocation, trackItem } from "@foodcost/stock";
 import { createIngredient, saveMenuItem, saveRecipe } from "@foodcost/kitchen";
 import {
   applyInvoice, getInvoice, getInvoiceSettings, invoiceFile, listInvoices, readerTools, readInvoice, saveInvoicePreview, setInvoiceSettings, supplierPrices, sweepInvoices, type ApplyLine,
@@ -184,6 +185,32 @@ for (const target of TARGETS) {
       await expect(readInvoice(png, "ai", await withCompany(db, "a", (s) => readerTools(s, sealer, "ai")))).rejects.toThrow(/refused the API key/);
       const cleared = await withCompany(db, "a", (s) => setInvoiceSettings(s, sealer, { ocr: false, ai: { clear: true } }));
       expect(cleared.readers.map((x) => x.available)).toEqual([true, false, false]);
+    });
+
+    it("puts a delivery into stock when asked, and says what it couldn't put in", async () => {
+      const read = await readInvoice(Buffer.from(CSV), "builtin");
+      const { p, item, cellar } = await withCompany(db, "a", async (s) => {
+        await s.insertInto("sites", { id: "site-a", name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0, business_day_starts_minute: 300, archived_at: null, created_at: 1 }).execute();
+        const cellar = await createLocation(s, ctx(), { name: "Cellar" });
+        const item = await trackItem(s, ctx(), { ingredientId: ids.oil!, unit: "l", locationIds: [cellar] });
+        const p = await saveInvoicePreview(s, { bytes: Buffer.from(CSV), read, filename: "delivery.csv", vendorName: "Metro", userId: "u1" });
+        return { p, item, cellar };
+      });
+      // 2 cans of 5 l olive oil, and 1 kg butter that isn't counted in stock.
+      const r = await withCompany(db, "a", (s) => applyInvoice(s, ctx(), { id: p.id, toStock: true, lines: [
+        { ingredientId: ids.oil!, priceCents: 2600, packQty: 5, packUnit: "l", received: { qty: 10, unit: "l" } },
+        { ingredientId: ids.butter!, priceCents: 430, packQty: 1, packUnit: "kg", received: { qty: 1, unit: "kg" } },
+      ] }, { pricesIncludeTax: false }));
+      expect(r.stock).toEqual({
+        received: [{ ingredientId: ids.oil, name: "Olive oil", qty: 10, unit: "l" }],
+        skipped: [{ ingredientId: ids.butter, name: "Butter", reason: "not counted in stock" }],
+      });
+      const level = await withCompany(db, "a", (s) => s.selectFrom("stock_levels").select("qty").where("stock_item_id", "=", item).where("location_id", "=", cellar).executeTakeFirstOrThrow());
+      expect(level.qty).toBe(10);
+      await expect(withCompany(db, "a", async (s) => {
+        const q = await saveInvoicePreview(s, { bytes: Buffer.from(CSV), read, filename: "bad.csv", vendorName: "Metro", userId: "u1" });
+        return applyInvoice(s, ctx(), { id: q.id, toStock: true, lines: [{ ingredientId: ids.oil!, priceCents: 2600, packQty: 5, packUnit: "l", received: { qty: -1, unit: "l" } }] }, { pricesIncludeTax: false });
+      })).rejects.toThrow(/how much came in/);
     });
 
     it("applies an invoice once when Apply is pressed twice at the same moment", async () => {

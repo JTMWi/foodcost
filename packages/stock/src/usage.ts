@@ -1,6 +1,7 @@
 import { businessDate, type CompanyScope, type SalesChannel } from "@foodcost/db";
 import { convertQty, ingredientAmounts, isUnit, type IngredientAmount, type UsageProblem } from "@foodcost/costing";
 import { InputError, loadPriceBook } from "@foodcost/kitchen";
+import { wasteReasons } from "./moves.ts";
 
 /**
  * The one stock-movement function (ADR 0002 item 5): "made N of recipe X",
@@ -27,7 +28,7 @@ export interface UsageInput {
   recipeId?: string | null;
   menuItemId?: string | null;
   ingredientId?: string | null;
-  /** received: where it was put away (default: the item's first location). */
+  /** received: where it was put away (default: the item's first location). wasted: taken from here first. */
   locationId?: string | null;
   /** Servings of a recipe, portions of a menu item, or an amount of an ingredient in `unit`. */
   qty: number;
@@ -39,6 +40,8 @@ export interface UsageInput {
   stationId?: string | null;
   channel?: SalesChannel | null;
   note?: string | null;
+  /** wasted: why, one of the company's waste reasons (see wasteReasons). */
+  reason?: string | null;
   /** The sender's own id for this event: sending it again does nothing (tills retry). */
   eventId?: string | null;
   at?: number;
@@ -73,6 +76,12 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000) throw new InputError("The amount is a number above 0.", "qty");
   if (input.eventId != null && !ID.test(input.eventId)) throw new InputError("The event id is not valid.", "eventId");
 
+  let reason: string | null = null;
+  if (input.reason != null && String(input.reason).trim()) {
+    if (input.kind !== "wasted") throw new InputError("A reason is only for stock thrown away.", "reason");
+    reason = String(input.reason).trim();
+  }
+
   const eventId = input.eventId ?? crypto.randomUUID();
   if (input.eventId) {
     // A till that sends the same event twice at once: the second waits here, then sees the first.
@@ -80,6 +89,8 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     const seen = await scope.selectFrom("events").select("id").where("id", "=", input.eventId).executeTakeFirst();
     if (seen) return { eventId, duplicate: true, moves: [], short: [], skipped: [], problems: [] };
   }
+
+  if (reason && !(await wasteReasons(scope)).includes(reason)) throw new InputError("Choose a reason from the list.", "reason");
 
   const siteQ = scope.selectFrom("sites").select(["id", "time_zone", "business_day_starts_minute"]).where("archived_at", "is", null);
   const site = input.siteId ? await siteQ.where("id", "=", input.siteId).executeTakeFirst() : await siteQ.orderBy("created_at").executeTakeFirst();
@@ -163,6 +174,8 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
       moves.push({ itemId: item.id, ingredientId, name, locationId, qty: add, unit: item.unit });
     }
   } else for (const [ingredientId, list] of perIngredient) {
+    // Thrown away from one place: that place first, then the others in their order.
+    const order = (l: { location_id: string }) => (input.kind === "wasted" && input.locationId && l.location_id === input.locationId ? 0 : 1);
     const name = names.get(ingredientId) ?? "";
     const item = itemOf.get(ingredientId);
     if (!item) { skipped.push({ ingredientId, name, reason: "not_tracked" }); continue; }
@@ -175,7 +188,7 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     }
     if (!convertible) { skipped.push({ ingredientId, name, reason: "units_differ" }); continue; }
     need = round(need);
-    for (const l of levels.filter((x) => x.stock_item_id === item.id)) {
+    for (const l of levels.filter((x) => x.stock_item_id === item.id).sort((a, b) => order(a) - order(b))) {
       if (need <= 0) break;
       const take = round(Math.min(need, Math.max(l.qty, 0)));
       if (take <= 0) continue;
@@ -199,7 +212,7 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     payload: JSON.stringify({
       recipeId: input.recipeId ?? undefined, menuItemId: input.menuItemId ?? undefined, ingredientId: input.ingredientId ?? undefined,
       qty, unit: input.ingredientId ? input.unit : undefined, channel: input.channel ?? undefined,
-      staffId: input.staffId ?? null, stationId: input.stationId ?? null, note: input.note?.slice(0, 500) || undefined,
+      staffId: input.staffId ?? null, stationId: input.stationId ?? null, note: input.note?.slice(0, 500) || undefined, reason: reason ?? undefined,
       moves: training ? [] : moves.map(({ name: _n, ...m }) => m), short: training ? [] : short.map(({ name: _n, ...s }) => s),
       skipped: skipped.map(({ name: _n, ...s }) => s), problems,
     }),

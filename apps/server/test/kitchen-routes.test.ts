@@ -438,3 +438,103 @@ describe("audit scenarios", () => {
     expect((await call("/recipes", cookie)).status).toBe(401);
   });
 });
+
+describe("inventory app API", () => {
+  it("runs a stocktake from a phone: late counts sent together, value only for those who see costs", async () => {
+    const rice = (await (await call("/ingredients", owner, "POST", { name: "Rice", pack: { priceCents: 1000, qty: 5, unit: "kg" } })).json()).id;
+    const locationId = (await (await call("/stock/locations", owner, "POST", { name: "Dry store" })).json()).id;
+    const item = await call("/stock/items", owner, "POST", { ingredientId: rice, unit: "kg", packName: "sack", packSize: 5, locationIds: [locationId] });
+    expect(item.status).toBe(201);
+    const itemId = (await item.json()).id;
+
+    const start = await call("/stocktakes", cook, "POST", { note: "Monday" });
+    expect(start.status).toBe(201);
+    const id = (await start.json()).stocktake.id;
+    expect((await call("/stocktakes", manager, "POST", {})).status).toBe(200);
+    expect((await (await call("/stocktakes", cook)).json()).open.id).toBe(id);
+
+    // Counted in the cellar a minute ago: 2 sacks + 1.5 kg, sent twice; one count is for an item that isn't kept.
+    const eventId = crypto.randomUUID();
+    const late = { itemId, locationId, packs: 2, qty: 1.5, at: Date.now() - 60_000, stocktakeId: id, eventId };
+    const sent = await call("/stock/counts", cook, "POST", { counts: [late, late, { itemId: "gone", locationId, qty: 1, eventId: crypto.randomUUID() }] });
+    expect(sent.status).toBe(200);
+    const { results } = await sent.json();
+    expect(results.map((r: { ok: boolean; duplicate?: boolean; qty?: number }) => [r.ok, r.duplicate ?? false, r.qty ?? null])).toEqual([[true, false, 11.5], [true, true, 11.5], [false, false, null]]);
+    expect(results[2].error).toMatch(/no longer kept/);
+    const old = await call("/stock/count", cook, "PUT", { itemId, locationId, qty: 1, at: Date.now() - 8 * 86_400_000 });
+    expect(old.status).toBe(400);
+    expect((await old.json()).field).toBe("at");
+
+    const cookView = await (await call(`/stocktakes/${id}`, cook)).json();
+    expect(cookView.items[0]).toMatchObject({ name: "Rice", expected: 0, found: 11.5, difference: 11.5 });
+    expect(JSON.stringify(cookView)).not.toMatch(/cents/i);
+    expect(JSON.stringify(await (await call("/stock", cook)).json())).not.toMatch(/cents/i);
+    const ownerView = await (await call(`/stocktakes/${id}`, owner)).json();
+    expect(ownerView.items[0]).toMatchObject({ foundCents: 2300, differenceCents: 2300 });
+
+    expect((await call(`/stocktakes/${id}/cancel`, cook, "POST")).status).toBe(403);
+    const done = await call(`/stocktakes/${id}/finish`, cook, "POST");
+    expect(done.status).toBe(200);
+    expect((await done.json()).status).toBe("finished");
+    expect((await call(`/stocktakes/${id}/finish`, cook, "POST")).status).toBe(400);
+  });
+
+  it("lets the owner turn the inventory app off", async () => {
+    expect(await (await call("/apps", cook)).json()).toEqual({ inventory: true });
+    expect((await call("/apps", cook, "PUT", { inventory: false })).status).toBe(403);
+    expect((await call("/apps", owner, "PUT", { inventory: "no" })).status).toBe(400);
+    expect(await (await call("/apps", owner, "PUT", { inventory: false })).json()).toEqual({ inventory: false });
+    expect(await (await call("/apps", cook)).json()).toEqual({ inventory: false });
+    await call("/apps", owner, "PUT", { inventory: true });
+  });
+
+  it("keeps supplies out of the recipe editor", async () => {
+    const cups = (await (await call("/ingredients", owner, "POST", { name: "Paper cups", kind: "supply" })).json()).id;
+    const list = await (await call("/ingredients", cook)).json();
+    expect(list.find((i: { id: string }) => i.id === cups).kind).toBe("supply");
+    const r = await call("/recipes", owner, "POST", { name: "Coffee to go", servings: 1, lines: [{ ingredientId: cups, qty: 1, unit: "each" }] });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toMatch(/supply/);
+  });
+
+  it("moves stock, throws it away with a reason and shows an item's history with names", async () => {
+    const lemons = (await (await call("/ingredients", owner, "POST", { name: "Lemons" })).json()).id;
+    const fridge = (await (await call("/stock/locations", owner, "POST", { name: "Bar fridge" })).json()).id;
+    const crate = (await (await call("/stock/locations", owner, "POST", { name: "Crate room" })).json()).id;
+    const itemId = (await (await call("/stock/items", owner, "POST", { ingredientId: lemons, unit: "each", locationIds: [crate] })).json()).id;
+    await call("/stock/count", cook, "PUT", { itemId, locationId: crate, qty: 40 });
+    const moved = await call("/stock/moved", cook, "POST", { itemId, fromLocationId: crate, toLocationId: fridge, qty: 12 });
+    expect(moved.status).toBe(201);
+    const tooMany = await call("/stock/moved", cook, "POST", { itemId, fromLocationId: crate, toLocationId: fridge, qty: 30 });
+    expect([tooMany.status, (await tooMany.json()).field]).toEqual([400, "qty"]);
+    expect(await (await call("/stock/waste-reasons", cook)).json()).toContain("Spoiled");
+    expect((await call("/stock/waste-reasons", cook, "PUT", { reasons: ["Mouldy"] })).status).toBe(403);
+    expect(await (await call("/stock/waste-reasons", manager, "PUT", { reasons: ["Mouldy", "Other"] })).json()).toEqual(["Mouldy", "Other"]);
+    const wasted = await call("/stock/used", cook, "POST", { kind: "wasted", ingredientId: lemons, qty: 2, unit: "each", locationId: fridge, reason: "Mouldy" });
+    expect(wasted.status).toBe(201);
+    const history = await (await call(`/stock/items/${itemId}/history`, cook)).json();
+    expect(history.map((h: { kind: string; by: string }) => [h.kind, h.by])).toEqual([["wasted", "Cook"], ["moved", "Cook"], ["counted", "Cook"]]);
+    expect(history[0]).toMatchObject({ reason: "Mouldy", changes: [{ locationId: fridge, qty: -2 }] });
+    expect(JSON.stringify(history)).not.toMatch(/cents/i);
+  });
+
+  it("shows stock numbers to managers only, as JSON or CSV", async () => {
+    const lemons = (await (await call("/ingredients", owner, "GET")).json()).find((i: { name: string }) => i.name === "Lemons").id;
+    const itemId = (await (await call("/stock", owner)).json()).items.find((i: { ingredientId: string }) => i.ingredientId === lemons).id;
+    const crate = (await (await call("/stock", owner)).json()).locations.find((l: { name: string }) => l.name === "Crate room").id;
+    for (const qty of [26, 20]) {
+      const take = (await (await call("/stocktakes", manager, "POST", {})).json()).stocktake.id;
+      expect((await call("/stock/count", cook, "PUT", { itemId, locationId: crate, qty, stocktakeId: take })).status).toBe(200);
+      expect((await call(`/stocktakes/${take}/finish`, cook, "POST")).status).toBe(200);
+    }
+    for (const r of ["value", "usage", "waste?from=2000-01-01&to=2100-01-01"]) expect((await call(`/stock/reports/${r}`, cook)).status).toBe(403);
+    const usage = await (await call("/stock/reports/usage", manager)).json();
+    expect(usage.items.find((l: { name: string }) => l.name === "Lemons")).toMatchObject({ opening: 26, closing: 20, used: 6 });
+    const waste = await (await call("/stock/reports/waste?from=2000-01-01&to=2100-01-01", manager)).json();
+    expect(waste.reasons.map((r: { reason: string }) => r.reason)).toContain("Mouldy");
+    expect((await call("/stock/reports/waste?from=yesterday&to=2100-01-01", manager)).status).toBe(400);
+    const csv = await call("/stock/reports/value?format=csv&sep=semicolon", manager);
+    expect(csv.headers.get("content-disposition")).toMatch(/stock-value-\d{4}-\d{2}-\d{2}\.csv/);
+    expect((await csv.text()).replace(/^\uFEFF/, "").split("\r\n")[0]).toBe("Site;Location;Item;Amount;Unit;Value");
+  });
+});

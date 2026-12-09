@@ -12,6 +12,8 @@ export interface Ingredient {
   name: string;
   category: string | null;
   groupId: string | null;
+  /** "supply": counted in stock, never in recipes (cleaning products, packaging). */
+  kind: "food" | "supply";
   vendorId?: string | null;
   vendorName?: string | null;
   sku?: string | null;
@@ -53,7 +55,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
             onOpen={() => go(`prices/${i.id}`)}
             status={i.pack?.priceCents == null ? "attention" : "good"}
             label={<strong>{i.name}</strong>}
-            sub={[i.pack?.qty && i.pack.unit ? `${qty(i.pack.qty)} ${i.pack.unit}` : null, i.vendorName, i.category].filter(Boolean).join(", ") || undefined}
+            sub={[i.kind === "supply" ? "supply" : null, i.pack?.qty && i.pack.unit ? `${qty(i.pack.qty)} ${i.pack.unit}` : null, i.vendorName, i.category].filter(Boolean).join(", ") || undefined}
             value={i.pack?.priceCents == null ? <Missing>No price yet</Missing> : (
               <>{money(i.pack.priceCents, currency)}{i.unitPrice ? <span className="fc-line__sub">{money(i.unitPrice.cents, currency)} / {i.unitPrice.per}</span> : null}</>
             )}
@@ -77,6 +79,7 @@ export function IngredientForm({ id, currency, go }: { id: string | null; curren
   const [packQty, setPackQty] = useState("");
   const [unit, setUnit] = useState<string>("kg");
   const [category, setCategory] = useState("");
+  const [kind, setKind] = useState<"food" | "supply">("food");
   const [vendorId, setVendorId] = useState("");
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
   const [checked, setChecked] = useState<"no" | "yes">("no");
@@ -97,6 +100,7 @@ export function IngredientForm({ id, currency, go }: { id: string | null; curren
       if (!i) return setErrors({ form: "That ingredient doesn't exist any more." });
       setName(i.name);
       setCategory(i.category ?? "");
+      setKind(i.kind ?? "food");
       setVendorId(i.vendorId ?? "");
       setPrice(i.pack?.priceCents != null ? (i.pack.priceCents / 100).toFixed(2) : "");
       setPackQty(i.pack?.qty != null ? String(i.pack.qty) : "");
@@ -131,7 +135,7 @@ export function IngredientForm({ id, currency, go }: { id: string | null; curren
     if (Object.keys(errs).length) return;
     setBusy(true);
     const body = {
-      name, category: category || null, vendorId: vendorId || null,
+      name, category: category || null, vendorId: vendorId || null, kind,
       pack: { priceCents: p == null ? null : Math.round(p * 100), qty: q, unit: price.trim() || packQty.trim() ? unit : null },
       allergens: checked === "yes" ? { contains, mayContain: mayContain.filter((k) => !contains.includes(k)), diet } : null,
       nutrition: Object.keys(nutrition).length ? nutrition : null,
@@ -142,7 +146,7 @@ export function IngredientForm({ id, currency, go }: { id: string | null; curren
       go("prices");
     } catch (err) {
       const field = err instanceof ApiError ? err.field : null;
-      const key = field === "pack.priceCents" ? "price" : field === "pack.qty" ? "qty" : field === "name" || field?.startsWith("nutrition.") || field?.startsWith("allergens") ? field : "form";
+      const key = field === "pack.priceCents" ? "price" : field === "pack.qty" ? "qty" : field === "name" || field === "kind" || field?.startsWith("nutrition.") || field?.startsWith("allergens") ? field : "form";
       setErrors({ [key]: err instanceof Error ? err.message : "Something went wrong." });
     } finally {
       setBusy(false);
@@ -161,6 +165,10 @@ export function IngredientForm({ id, currency, go }: { id: string | null; curren
           <SelectField label="Unit" value={unit} onChange={setUnit} options={UNITS.map((u) => ({ value: u, label: u }))} />
           <SelectField label="Vendor (optional)" value={vendorId} onChange={setVendorId} options={[{ value: "", label: "No vendor" }, ...vendors.map((v) => ({ value: v.id, label: v.name }))]} />
           <TextField label="Category (optional)" value={category} onChange={setCategory} hint="For example Dairy or Vegetables" />
+          <SelectField
+            label="What is it?" value={kind} onChange={setKind} error={errors.kind}
+            options={[{ value: "food", label: "Food or drink: used in recipes" }, { value: "supply", label: "Supply: counted in stock, not in recipes" }]}
+          />
 
           <h2 className="fc-h2">Allergens</h2>
           <SelectField
