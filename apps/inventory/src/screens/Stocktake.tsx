@@ -4,7 +4,7 @@ import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockItem, type StockView, type StocktakeView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { packsAndLoose, plural, qty, time } from "../format.ts";
-import { addCount, cached, keep, useOffline } from "../offline.ts";
+import { addCount, cached, keep, useOffline, type PendingCount } from "../offline.ts";
 import { SyncBar } from "./SyncBar.tsx";
 
 type Counted = { qty: number; packs: number | null };
@@ -26,7 +26,8 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const [scanning, setScanning] = useState(false);
-  const { queue } = useOffline();
+  const { queue, problems, lastSent } = useOffline();
+  const [sent, setSent] = useState<PendingCount[]>([]);
 
   useEffect(() => {
     api<StockView>("/kitchen/stock").then((v) => { setStock(v); keep(company.id, "stock", v); }, () => {});
@@ -35,17 +36,25 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
     });
     api<Barcode[]>("/kitchen/barcodes").then((b) => { const slim = b.map(({ code, ingredientId, ingredient }) => ({ code, ingredientId, ingredient })); setBarcodes(slim); keep(company.id, "barcodes", slim); }, () => {});
   }, [company.id, id]);
+  // A sent count leaves the phone's queue, so fetch the stocktake again to keep showing it as counted.
+  useEffect(() => {
+    if (lastSent == null) return;
+    api<StocktakeView>(`/kitchen/stocktakes/${id}`).then((t) => { setTake(t); keep(company.id, `take.${id}`, t); }, () => {});
+  }, [lastSent, company.id, id]);
 
-  // What has been counted in this stocktake: the server's counts, then the ones still on this phone.
+  // What has been counted in this stocktake: the server's counts, the ones still on this phone, and the ones
+  // sent from this screen since the stocktake was last fetched. The latest count of each item and place wins.
   const counted = useMemo(() => {
-    const m = new Map<string, Counted>();
-    for (const c of take?.counts ?? []) m.set(key(c.itemId, c.locationId), { qty: c.qty, packs: c.packs });
-    for (const c of queue) if (c.stocktakeId === id) {
+    const m = new Map<string, Counted & { at: number }>();
+    const put = (k: string, c: Counted & { at: number }) => { const was = m.get(k); if (!was || c.at >= was.at) m.set(k, c); };
+    for (const c of take?.counts ?? []) put(key(c.itemId, c.locationId), { qty: c.qty, packs: c.packs, at: c.at });
+    const refused = new Set(problems.map((p) => p.count.eventId));
+    for (const c of [...sent, ...queue]) if (c.stocktakeId === id && !refused.has(c.eventId)) {
       const item = stock?.items.find((i) => i.id === c.itemId);
-      m.set(key(c.itemId, c.locationId), { qty: Math.round(((c.packs ?? 0) * (item?.packSize ?? 0) + c.qty) * 10_000) / 10_000, packs: c.packs });
+      put(key(c.itemId, c.locationId), { qty: Math.round(((c.packs ?? 0) * (item?.packSize ?? 0) + c.qty) * 10_000) / 10_000, packs: c.packs, at: c.at });
     }
     return m;
-  }, [take, queue, id, stock]);
+  }, [take, queue, problems, sent, id, stock]);
 
   if (!stock || !take) {
     return <Body>{message ? <Notice tone="error">{message.text}</Notice> : <p>{take || stock ? "Loading…" : "Opening the stocktake…"}</p>}</Body>;
@@ -123,7 +132,8 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
                 </button>
                 {isOpen && here ? (
                   <CountPanel key={`${item.id}:${here}`} item={item} start={c} onSave={(packs, loose) => {
-                    addCount({ itemId: item.id, locationId: here, packs, qty: loose, stocktakeId: id, label: `${item.name} in ${location?.name ?? ""}` });
+                    const made = addCount({ itemId: item.id, locationId: here, packs, qty: loose, stocktakeId: id, label: `${item.name} in ${location?.name ?? ""}` });
+                    setSent((all) => [...all, made]);
                     saved(item, here);
                   }} />
                 ) : null}

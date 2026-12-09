@@ -1,14 +1,13 @@
 # Foodcost
 
-The rewrite of Foodcost as a TypeScript monorepo. Work happens on `next` and is merged into `main`.
-The old app's code lives in [`legacy/`](legacy/) for reference and for the characterisation tests
-that guard the port.
+Recipe and menu costing for a kitchen, as a TypeScript monorepo. Work happens on `next` and is merged into `main`.
 
 ## Running it with Docker
 
 Every push to `main` or `next` that passes the checks publishes `ghcr.io/jtmwi/foodcost:main` (or `:next`),
-plus `:sha-<commit>`, for 64-bit Intel/AMD and ARM. The old app's image keeps the `:latest` tag, which this
-repository no longer moves, so a server that pulls `:latest` keeps running the old app until you switch.
+plus `:sha-<commit>`, for 64-bit Intel/AMD and ARM. A push to `main` also moves `:latest`, the tag
+[`docker-compose.yml`](docker-compose.yml) uses, so `ghcr.io/jtmwi/foodcost:latest` is always the newest `main`.
+Write the image name in lower case: Docker refuses capitals.
 
 With Dockge (or any `docker compose`):
 
@@ -20,10 +19,8 @@ With Dockge (or any `docker compose`):
 3. Start it, open `BASE_URL` and sign up straight away: the first account sets the place up, and after
    that only people with an invitation can make one.
 
-The app listens on port 8081 by default (the old app uses 8080, so both can run side by side). Its data is
-`/data/foodcost.db` in the `data` volume and backups go to `/data/backups`. The old app's database is
-`/data/app.db`, so the two never touch each other's files even in one volume. The old app's data does not
-come over yet.
+The app listens on port 8081 by default. Its data is `/data/foodcost.db` in the `data` volume and backups go
+to `/data/backups`.
 
 PostgreSQL instead of SQLite: add [`docker-compose.postgres.yml`](docker-compose.postgres.yml) and set
 `POSTGRES_ADMIN_PASSWORD` and `POSTGRES_APP_PASSWORD`. The database container creates a normal user for the
@@ -37,7 +34,7 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/ui` | Design system: theme tokens (3 themes × light, dark, high contrast), shared components |
 | `packages/db` | Database layer: Kysely on SQLite or PostgreSQL, migrations, per-company isolation, event log |
 | `packages/auth` | Sign-in: Better Auth with companies, roles, invitations, two-factor; device tokens |
-| `packages/costing` | Costing rules (units, yield, recipes within recipes, menu food cost), no framework, checked against the current app |
+| `packages/costing` | Costing rules (units, yield, recipes within recipes, menu food cost), no framework |
 | `packages/kitchen` | Price list (ingredients, groups, vendors), recipes with photos, menu items, price history, cost reports: validation, history, costs per role |
 | `packages/stock` | Stock locations, tracked ingredients with minimums and pack sizes, counts and stocktakes (kept as events) |
 | `packages/importer` | Data from other servers: recipe import (web pages, Mealie) with pictures, nutrition lookups (USDA, Open Food Facts), barcode services |
@@ -47,7 +44,6 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
 | `apps/inventory` | The inventory app at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
-| `legacy/` | The current app, unchanged |
 | `docs/adr` | Architecture decision records |
 
 ## Settings (environment variables)
@@ -56,7 +52,7 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | --- | --- | --- |
 | `BASE_URL` | yes | Public address, e.g. `https://foodcost.example.com` (HSTS and secure cookies switch on for https) |
 | `BETTER_AUTH_SECRET` | yes | At least 32 random characters (`openssl rand -hex 32`) |
-| `FOODCOST_SEAL_KEY` | for staff data and saved API keys (Mealie, USDA, barcode services, invoice AI reader) | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database |
+| `FOODCOST_SEAL_KEY` | yes, for backups, staff data and saved API keys (Mealie, USDA, barcode services, invoice AI reader) | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database. Without it, backups are never encrypted: a passphrase can't be kept and backup locations can't store their password |
 | `DATABASE_URL` | no | `postgres://...` to use PostgreSQL; connect as a normal user, not a superuser |
 | `SQLITE_PATH` | no | SQLite file when `DATABASE_URL` is unset (default `data/foodcost.db`) |
 | `PORT` | no | Default 3000 |
@@ -84,8 +80,19 @@ people back. Backups can also be copied to S3-compatible storage, WebDAV (Nextcl
 Storage after each backup. A restore compares the backup with what is there item by item, makes a safety
 copy first, and can be undone in one step on the History screen (settings stay as restored).
 
+`FOODCOST_SEAL_KEY` is part of backups in two ways, so keep a copy of it apart from the server and from the
+backups themselves:
+
+- It encrypts the backup passphrase. Restoring on another server without the same key finds no passphrase and
+  asks for the one the backup was made with.
+- It seals staff details (national number, IBAN, address) inside the backup. Without the same key those details
+  come back empty: the restore says so, and the rest of the data restores as usual.
+
+Without `FOODCOST_SEAL_KEY` at all, a company can't set a passphrase, so its backups stay unencrypted zips, and
+backup locations that need a password can't be used.
+
 These are company backups. To back up the whole server (accounts included), also copy the database (the
-SQLite file, or `pg_dump`) and keep `FOODCOST_SEAL_KEY` somewhere safe apart from it.
+SQLite file, or `pg_dump`), kept apart from `FOODCOST_SEAL_KEY`.
 
 ## API
 

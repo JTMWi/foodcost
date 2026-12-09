@@ -4,7 +4,7 @@ import { isUnit, UNITS, type Unit } from "./units.ts";
  * Costing rules. Pure functions: no database, no framework, no rounding.
  * Money is in cents, as floating point while calculating; round only when
  * showing or storing a result. Ported from legacy/public/cost-calc.js and
- * checked against it (test/legacy-parity.test.ts).
+ * checked against recorded results (test/worlds.test.ts).
  */
 
 /** What a supplier sells: a pack of `packQty` `packUnit` for `priceCents`. */

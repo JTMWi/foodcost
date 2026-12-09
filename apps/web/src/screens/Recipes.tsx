@@ -142,10 +142,12 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
     const s = parseNumber(servings);
     if (s == null || s <= 0) errs.servings = "Enter how many servings it makes.";
     const used = lines.filter((l) => l.target || l.qty.trim());
+    // Errors go on the line as shown: blank lines are left out of what is sent, so count them here.
+    const shownAt = (i: number) => lines.indexOf(used[i]!);
     const body = used.map((l, i) => {
       const n = parseNumber(l.qty);
-      if (!l.target) errs[`lines.${i}`] = "Choose an ingredient or recipe.";
-      else if (n == null || n <= 0) errs[`lines.${i}`] = "Enter an amount.";
+      if (!l.target) errs[`lines.${shownAt(i)}`] = "Choose an ingredient or recipe.";
+      else if (n == null || n <= 0) errs[`lines.${shownAt(i)}`] = "Enter an amount.";
       const [kind, ref] = l.target.split(":") as ["i" | "g" | "r", string];
       const y = parseNumber(l.yieldPercent);
       return kind === "r" ? { subRecipeId: ref, qty: n ?? 0 }
@@ -161,7 +163,8 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
       if (id) { await api(`/kitchen/recipes/${id}`, { method: "PUT", body: payload }); go(`recipes/${id}`); }
       else { const r = await api<{ id: string }>("/kitchen/recipes", { method: "POST", body: payload }); go(`recipes/${r.id}`); }
     } catch (err) {
-      setErrors({ [err instanceof ApiError && err.field ? err.field.replace(/\.(qty|unit|yieldPercent)$/, "") : "form"]: err instanceof Error ? err.message : "Something went wrong." });
+      const field = err instanceof ApiError && err.field ? err.field.replace(/\.(qty|unit|yieldPercent)$/, "").replace(/^lines\.(\d+)$/, (_, i: string) => `lines.${shownAt(Number(i))}`) : "form";
+      setErrors({ [field]: err instanceof Error ? err.message : "Something went wrong." });
     } finally {
       setBusy(false);
     }

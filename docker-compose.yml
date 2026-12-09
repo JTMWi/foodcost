@@ -4,8 +4,8 @@
 # PostgreSQL instead of SQLite: docker-compose.postgres.yml. Build from source: docker-compose.build.yml.
 services:
   app:
-    # The old app is published as :latest; the rewrite as :main (and :next for the test branch).
-    image: ${FOODCOST_IMAGE:-ghcr.io/jtmwi/foodcost:main}
+    # :latest follows the main branch. For the test branch set FOODCOST_IMAGE=ghcr.io/jtmwi/foodcost:next.
+    image: ${FOODCOST_IMAGE:-ghcr.io/jtmwi/foodcost:latest}
     ports:
       - "${FOODCOST_PORT:-8081}:3000"
     environment:

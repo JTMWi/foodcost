@@ -1,7 +1,9 @@
-# Foodcost rewrite (branch `next`)
+# Foodcost (branch `next`)
 
-TypeScript monorepo (pnpm workspaces + Turborepo). The current app lives unchanged in `legacy/` (its own
-CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/` before changing structure.
+TypeScript monorepo (pnpm workspaces + Turborepo). Read `docs/adr/` before changing structure. The app this
+one replaced (the old `legacy/` folder) is gone from the tree; "legacy" in comments and ADRs means that app, and
+its code is in git history. Tests that compared against it now compare against recorded results
+(`test/__snapshots__`): update a snapshot (`vitest run -u`) only when a result is meant to change.
 
 ## Layout
 - `packages/ui`: design tokens (`src/tokens.ts`, 3 themes x light/dark/contrast) and shared React components.
@@ -10,10 +12,9 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). `seal.ts` encrypts personal data.
 - `packages/auth`: Better Auth wrapper (companies = organizations, roles, invitations, 2FA) and device tokens.
   Apps import `@foodcost/auth`, never `better-auth`.
-- `packages/costing`: pure costing rules, money in cents as floats until display. `test/legacy-parity.test.ts`
-  compares them with `legacy/public/cost-calc.js` on generated data: keep it passing until legacy is removed.
-  Allergens (EU 14; null = not checked, never "free") and nutrition per 100 g live here too, checked against
-  legacy `allergen-calc.js` / `nutrition-calc.js` in `test/labels-parity.test.ts`.
+- `packages/costing`: pure costing rules, money in cents as floats until display. `test/worlds.test.ts`
+  runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
+  nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.
 - `packages/kitchen`: ingredients, groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
   unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
@@ -31,21 +32,21 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   Orders go out by hand (`sent_via` "manual"); a sender such as email is a new `ORDER_SENDERS` value, nothing else.
   A new movement event type must be added to `MOVES` in `stock.ts`. Ingredients of kind `supply` never go into recipes.
 - `packages/importer`: recipe import from web pages (schema.org JSON-LD) and Mealie; line parser and price-list
-  matcher checked against `legacy/importer.js`. Other hosts only through `safeGet` (private addresses refused, except
+  matcher checked against recorded results (`test/lines.test.ts`). Other hosts only through `safeGet` (private addresses refused, except
   the configured Mealie host), never inside a `withCompany` transaction. The Mealie token is sealed. Also nutrition
-  lookups (USDA FoodData Central, Open Food Facts; values checked against `legacy/nutrition.js`, USDA key sealed and
-  sent as a header), barcode services (`barcode.ts`, checked against `legacy/barcode.js`) and import pictures.
+  lookups (USDA FoodData Central, Open Food Facts; USDA key sealed and
+  sent as a header), barcode services (`barcode.ts`) and import pictures.
   Barcodes on ingredients (`barcodes` table, in-store EAN-13 codes starting with 2) live in `packages/kitchen`.
-  Invoice import: `invoice-read.ts` (dependency-free PDF/XLSX/CSV readers, checked against `legacy/invoice-read.js`
-  in `test/invoice-parity.test.ts`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
+  Invoice import: `invoice-read.ts` (dependency-free PDF/XLSX/CSV readers, checked against recorded results
+  in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
   `FOODCOST_OCR=tesseract`), `invoice-ai.ts` (company's own Anthropic or OpenAI key, sealed; Anthropic through the
   official SDK), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
   through history with source "import" in one batch). The effect on recipes and dishes is `priceChangeImpact` in
   `packages/kitchen/src/impact.ts`. Files are read between two company transactions, never inside one.
 - `packages/backup`: company backups (`bundle.ts`: every company table in `tables.ts`, which must list every column;
   a new company table goes there or into `NOT_BACKED_UP` with a reason, a test checks), passphrase encryption
-  compatible with the old app (`crypt.ts`), files per company in `BACKUP_DIR` (`files.ts`), S3/WebDAV/Azure
-  copies (`remote.ts`, SigV4 checked against legacy), item-by-item compare and restore (`restore.ts`: matched by
+  (`crypt.ts`), files per company in `BACKUP_DIR` (`files.ts`), S3/WebDAV/Azure
+  copies (`remote.ts`, SigV4 checked against AWS's example), item-by-item compare and restore (`restore.ts`: matched by
   id then name, new ids for another company's backup, one undoable batch) and the nightly job (`service.ts`).
   Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
 - `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
@@ -59,7 +60,7 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
 - `apps/preview`: theme preview page with sample data.
 - `Dockerfile` keeps the workspace layout (pnpm symlinks to package `src/`), because Node won't strip types under
   `node_modules`. A new workspace package needs its `package.json` and `src` copied there (a front end: its `package.json` and `dist`). CI publishes
-  `ghcr.io/jtmwi/foodcost:main|next|sha-*` on push; `:latest` is the old app's and is never moved.
+  `ghcr.io/jtmwi/foodcost:main|next|sha-*` on push, and moves `:latest` on a push to `main`.
 
 ## Rules
 - Company data only through `withCompany(db, companyId, fn)` and its helpers. A new company table needs a

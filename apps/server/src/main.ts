@@ -64,8 +64,13 @@ const inventoryRoot = resolve(env.INVENTORY_ROOT ?? resolve(import.meta.dirname,
 const hasInventory = existsSync(resolve(inventoryRoot, "index.html"));
 if (!hasInventory) log("warning", `No inventory app found in ${inventoryRoot}; /inventory/ is not served. Run pnpm build first.`);
 
-const sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
-if (!sealer) log("warning", "FOODCOST_SEAL_KEY is not set: staff data and the Mealie token can't be saved.");
+let sealer = null;
+try { sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null; } catch (e) { console.error((e as Error).message); process.exit(1); }
+if (!sealer) {
+  log("warning", "FOODCOST_SEAL_KEY is not set. Backups are written unencrypted (no passphrase can be kept) and backup locations "
+    + "can't store a password. Staff details and API keys (Mealie, USDA, barcode services, the invoice AI reader) can't be saved. "
+    + "Set it once (openssl rand -base64 32) and keep a copy apart from the server.");
+}
 // Backups: one folder per company; a nightly one at BACKUP_TIME (server time, "off" to stop it).
 const backups = {
   dir: resolve(env.BACKUP_DIR?.trim() || (env.DATABASE_URL ? "data/backups" : resolve(dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "backups"))),
