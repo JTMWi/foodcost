@@ -93,3 +93,4 @@ body { margin: 0; }
 .fc-ask { border: var(--fc-border) solid var(--fc-ink); border-radius: var(--fc-radius-control); background: var(--fc-paper); color: var(--fc-ink); padding: 16px 20px 20px; width: min(420px, calc(100vw - 32px)); box-sizing: border-box; }
 .fc-ask::backdrop { background: rgb(0 0 0 / 0.6); }
 .fc-ask .fc-h2 { margin-top: 0; }
+.fc-token { display: block; margin-top: 8px; padding: 8px; word-break: break-all; user-select: all; border: 1px dashed var(--fc-rule); border-radius: var(--fc-radius-control); }

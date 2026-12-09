@@ -62,6 +62,8 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   the per-address limit. Security-relevant actions are written with `logSecurity` (never a password, code or
   token; kept 180 days). Restoring, downloading or deleting backups needs the password typed again
   (`apps/server/src/session.ts`, 10 minutes per session); add new destructive actions there too.
+- `/api/v1` serves the same `kitchenRoutes` with a personal API token (ADR 0008): the token owner's current role,
+  `read` tokens GET only. Routes that must stay in the app go into `APP_ONLY` (`apps/server/src/api-v1.ts`).
 - Upload routes need Content-Length (411 otherwise), so limits and guards run before the body is read.
 - Sign-in throttling keys on the connection's address (`apps/server/src/client-ip.ts`, `TRUSTED_PROXIES`), never on a
   header the client writes. Every account after the first signs up with `X-Invitation-Id`.
