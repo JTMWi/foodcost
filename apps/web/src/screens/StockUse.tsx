@@ -29,6 +29,8 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
   const [amount, setAmount] = useState("1");
   const [unit, setUnit] = useState("kg");
   const [note, setNote] = useState("");
+  const [reasons, setReasons] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ what: string; r: Result } | null>(null);
@@ -38,6 +40,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
     api<Named[]>("/kitchen/menu").then((menu) => setLists((l) => ({ ...l, menu })), () => {});
     api<Named[]>("/kitchen/ingredients").then((ingredient) => setLists((l) => ({ ...l, ingredient })), () => {});
     api<{ locations: Named[] }>("/kitchen/stock").then((v) => setLocations(v.locations), () => {});
+    api<string[]>("/kitchen/stock/waste-reasons").then(setReasons, () => {});
   }, []);
 
   const kinds = [
@@ -58,16 +61,17 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
     e.preventDefault();
     const n = parseNumber(amount);
     if (n == null || n <= 0) return setErrors({ qty: "Enter a number above 0." });
+    if (kind === "wasted" && !reason) return setErrors({ reason: "Choose why it was thrown away." });
     const field = target === "recipe" ? "recipeId" : target === "menu" ? "menuItemId" : "ingredientId";
     setBusy(true); setErrors({});
     try {
       const r = await api<Result>("/kitchen/stock/used", {
         method: "POST",
-        body: { kind, [field]: chosen, qty: n, unit: target === "ingredient" ? unit : undefined, note: note || undefined, eventId: crypto.randomUUID() },
+        body: { kind, [field]: chosen, qty: n, unit: target === "ingredient" ? unit : undefined, reason: kind === "wasted" ? reason : undefined, note: note || undefined, eventId: crypto.randomUUID() },
       });
       const name = list.find((x) => x.id === chosen)?.name ?? "";
       setResult({ what: `${kind === "made" ? "Made" : kind === "sold" ? "Sold" : "Threw away"} ${qty(n)}${target === "ingredient" ? ` ${unit}` : ""} ${name}`, r });
-      setChosen(""); setAmount("1"); setNote("");
+      setChosen(""); setAmount("1"); setNote(""); setReason("");
     } catch (err) {
       setErrors({ [err instanceof ApiError && err.field ? err.field : "form"]: err instanceof Error ? err.message : "Something went wrong." });
     } finally {
@@ -112,7 +116,13 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
           ) : (
             <TextField label={amountLabel} value={amount} onChange={setAmount} inputMode="decimal" error={errors.qty} />
           )}
-          {kind === "wasted" ? <TextField label="Why (optional)" value={note} onChange={setNote} hint="For example past its date or dropped" /> : null}
+          {kind === "wasted" ? (
+            <>
+              <FilterChips label="Why" value={reason} onChange={setReason} options={reasons.map((r) => ({ value: r, label: r }))} />
+              {errors.reason ? <Notice tone="error">{errors.reason}</Notice> : null}
+              <TextField label="Note (optional)" value={note} onChange={setNote} />
+            </>
+          ) : <TextField label="Note (optional)" value={note} onChange={setNote} />}
           <p className="fc-lead">Record each dish one way: as made or as sold. Recording both takes its ingredients off twice.</p>
           <Actions>
             <Button type="submit" disabled={busy || !chosen}>{busy ? "Saving…" : "Take it off stock"}</Button>

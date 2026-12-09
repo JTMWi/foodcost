@@ -5,6 +5,8 @@ import { cached, keep, setCompany } from "./offline.ts";
 import { Home } from "./screens/Home.tsx";
 import { Stocktake } from "./screens/Stocktake.tsx";
 import { Review } from "./screens/Review.tsx";
+import { Movement, type MoveKind } from "./screens/Movement.tsx";
+import { ItemDetail, Items } from "./screens/Items.tsx";
 
 export type Company = NonNullable<Me["activeCompany"]>;
 type State =
@@ -83,6 +85,9 @@ export function App() {
     const [section = "home", id, action] = path.split("/");
     if (section === "take" && id && action === "review") return <Review key={id} id={id} company={company} go={go} />;
     if (section === "take" && id) return <Stocktake key={id} id={id} company={company} go={go} />;
+    if (section === "move" && (id === "received" || id === "moved" || id === "wasted")) return <Movement key={path} kind={id as MoveKind} itemId={action} company={company} go={go} />;
+    if (section === "items") return <Items company={company} go={go} />;
+    if (section === "item" && id) return <ItemDetail key={id} id={id} company={company} go={go} />;
     return <Home company={company} go={go} />;
   }
 }

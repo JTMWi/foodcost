@@ -21,6 +21,9 @@ CLAUDE.md) and keeps running from `main` until the switch-over. Read `docs/adr/`
   `stock.counted` event; a late count keeps its `at`, stock moved since is applied on top, a later count wins, the
   sender's `eventId` makes a resend a no-op) and stocktakes (`stocktake.ts`: events, no table; ADR 0009).
   `recordUsage` is the one stock-movement function (made / sold / thrown away / received): tills and screens use it too.
+  `moves.ts`: `moveStock` (between places, a `stock.moved` event with signed moves), waste reasons (company setting
+  `stock.wasteReasons`; a waste needs one) and `itemHistory`. Invoice apply with `toStock` records each delivered line
+  through `recordUsage` (undoing the prices leaves the stock).
   A new movement event type must be added to `MOVES` in `stock.ts`. Ingredients of kind `supply` never go into recipes.
 - `packages/importer`: recipe import from web pages (schema.org JSON-LD) and Mealie; line parser and price-list
   matcher checked against `legacy/importer.js`. Other hosts only through `safeGet` (private addresses refused, except

@@ -34,5 +34,6 @@ https://claude.ai/artifact/P7TtNjzzFbDAiTNLQ3UhHU (decisions answered 2026-12-09
 - Stocktakes are in every backup with the events, and can't be edited; a wrong count is fixed by counting again.
 - Reading a stocktake scans that site's count events since it started; fine for one site's day, to revisit if
   stocktakes ever span months of events.
-- Phase 2 movements (`stock.moved`, waste reasons) must be added to the movement list in `recordCount` so late
-  counts stay right. Emailing orders to suppliers (Phase 3) is left out but needs only a sender added later.
+- Phase 2 (built): `stock.moved` is in `MOVES`, so late counts stay right after a move. Waste needs a reason from
+  the company's list. Movements need signal; only counts are queued offline. An invoice can put its delivered
+  amounts into stock; undoing its prices leaves that stock, which is fixed by counting. Emailing orders to suppliers (Phase 3) is left out but needs only a sender added later.

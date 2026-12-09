@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Figure, Line, LinkLine, Notice, ScreenHeader } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, Figure, LinkLine, Notice, ScreenHeader } from "@foodcost/ui";
 import { api, ApiError, countsStock, type StockView, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, packsAndLoose, qty } from "../format.ts";
@@ -65,9 +65,18 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
               <Figure value={money(stock.valueCents, company.currency)} caption={<>stock on hand at today's prices{stock.unpriced ? <span className="fc-block fc-muted">{stock.unpriced === 1 ? "1 item has" : `${stock.unpriced} items have`} no price and isn't counted in</span> : null}</>} />
             ) : null}
 
+            {countsStock(company.role) ? (
+              <div className="inv-quick">
+                <Button variant="secondary" onClick={() => go("move/received")}>A delivery came in</Button>
+                <Button variant="secondary" onClick={() => go("move/moved")}>Move stock</Button>
+                <Button variant="secondary" onClick={() => go("move/wasted")}>Throw away</Button>
+                <Button variant="secondary" onClick={() => go("items")}>Everything in stock</Button>
+              </div>
+            ) : <Actions><Button variant="secondary" onClick={() => go("items")}>Everything in stock</Button></Actions>}
+
             <h2 className="fc-h2">Below the minimum</h2>
             {low.length === 0 ? <p className="fc-muted">Nothing. Everything is at or above its minimum.</p> : low.map((i) => (
-              <Line key={i.id} status="bad" label={<strong>{i.name}</strong>} sub={`keep ${qty(i.minQty!)} ${i.unit}`} value={packsAndLoose(i.total, i.unit, i.packName, i.packSize)} />
+              <LinkLine key={i.id} href={`#item/${i.id}`} onOpen={() => go(`item/${i.id}`)} status="bad" label={<strong>{i.name}</strong>} sub={`keep ${qty(i.minQty!)} ${i.unit}`} value={packsAndLoose(i.total, i.unit, i.packName, i.packSize)} />
             ))}
 
             {finished.length ? (
