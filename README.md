@@ -106,8 +106,21 @@ backups themselves:
 Without `FOODCOST_SEAL_KEY` at all, a company can't set a passphrase, so its backups stay unencrypted zips, and
 backup locations that need a password can't be used.
 
-These are company backups. To back up the whole server (accounts included), also copy the database (the
-SQLite file, or `pg_dump`), kept apart from `FOODCOST_SEAL_KEY`.
+### The whole server
+
+Company backups leave sign-in accounts out. For the whole server, accounts and every company included:
+
+- **SQLite (the default).** Each night, with the company backups, Foodcost writes a complete copy of the database
+  to `BACKUP_DIR/server/foodcost-server-<date>-<time>.db` and keeps the newest `BACKUP_KEEP`. The copy is made
+  with SQLite's own `VACUUM INTO`, so it is consistent while the app runs. Do not copy the live `foodcost.db`
+  file by hand instead: the newest changes sit in `foodcost.db-wal` beside it, and a copy can catch it half-written.
+  Copy the files in `BACKUP_DIR/server` somewhere off the server; they are readable only by the app's user and
+  cannot be downloaded in the app, because they hold every company's data.
+- **PostgreSQL.** Use `pg_dump` on the database; the app does not make this copy.
+
+To bring a server back from a SQLite copy: stop the container, put the copy in place of `foodcost.db`, remove any
+`foodcost.db-wal` and `foodcost.db-shm` next to it, and start the container with the same `BETTER_AUTH_SECRET`
+and `FOODCOST_SEAL_KEY` as before (keep both apart from the backups). Everyone signs in with the password they had.
 
 ## API
 
