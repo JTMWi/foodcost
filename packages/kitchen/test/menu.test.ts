@@ -110,5 +110,43 @@ for (const target of TARGETS) {
       expect((await withCompany(db, "a", (s) => getMenuSettings(s, "BE"))).targetPercent).toBe(28);
       expect((await withCompany(db, "b", (s) => getMenuSettings(s, "BE"))).targetPercent).toBe(30);
     });
+
+    it("keeps what was set for a till when a menu item is saved again", async () => {
+      const input = {
+        name: "Gift card", prices: [{ channel: "dine_in" as const, priceCents: 2500, vatPercent: 0 }],
+        components: [{ ingredientId: ids.cheese!, qty: 10, unit: "g" }],
+      };
+      const id = await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), input));
+      await withCompany(db, "a", async (s) => {
+        expect(await s.selectFrom("menu_items").select(["product_code", "department_id", "quantity_type", "open_price", "kind"]).where("id", "=", id).executeTakeFirstOrThrow())
+          .toEqual({ product_code: null, department_id: null, quantity_type: "piece", open_price: 0, kind: "dish" });
+        await s.insertInto("departments", { id: "dep-1", code: "9", name: "Vouchers", archived_at: null, created_at: 1 }).execute();
+        await s.updateTable("menu_items").set({ product_code: "30001", department_id: "dep-1", kind: "voucher_multi" }).where("id", "=", id).execute();
+        await s.updateTable("menu_item_prices").set({ vat_code: "X" }).where("menu_item_id", "=", id).execute();
+        await s.updateTable("menu_item_components").set({ price_share_cents: 2500 }).where("menu_item_id", "=", id).execute();
+      });
+
+      await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), { ...input, name: "Gift card 25" }, id));
+      await withCompany(db, "a", async (s) => {
+        expect(await s.selectFrom("menu_items").select(["product_code", "department_id", "kind"]).where("id", "=", id).executeTakeFirstOrThrow())
+          .toEqual({ product_code: "30001", department_id: "dep-1", kind: "voucher_multi" });
+        expect((await s.selectFrom("menu_item_prices").select("vat_code").where("menu_item_id", "=", id).executeTakeFirstOrThrow()).vat_code).toBe("X");
+        expect((await s.selectFrom("menu_item_components").select("price_share_cents").where("menu_item_id", "=", id).executeTakeFirstOrThrow()).price_share_cents).toBe(2500);
+      });
+
+      // A new VAT rate or a different part no longer means the same, so the old value is dropped.
+      await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), {
+        name: "Gift card 25", prices: [{ channel: "dine_in", priceCents: 2500, vatPercent: 21 }], components: [{ ingredientId: ids.flour!, qty: 10, unit: "g" }],
+      }, id));
+      await withCompany(db, "a", async (s) => {
+        expect((await s.selectFrom("menu_item_prices").select("vat_code").where("menu_item_id", "=", id).executeTakeFirstOrThrow()).vat_code).toBeNull();
+        expect((await s.selectFrom("menu_item_components").select("price_share_cents").where("menu_item_id", "=", id).executeTakeFirstOrThrow()).price_share_cents).toBeNull();
+      });
+
+      // Two products never share a code; another company may use the same one.
+      const other = await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), { name: "Gift card 50", prices: [], components: [{ ingredientId: ids.cheese!, qty: 10, unit: "g" }] }));
+      await expect(withCompany(db, "a", (s) => s.updateTable("menu_items").set({ product_code: "30001" }).where("id", "=", other).execute())).rejects.toThrow();
+      await expect(withCompany(db, "a", (s) => s.updateTable("menu_item_prices").set({ vat_code: "Z" as never }).where("menu_item_id", "=", id).execute())).rejects.toThrow();
+    });
   });
 }

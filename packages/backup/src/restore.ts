@@ -21,10 +21,10 @@ import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SEALED_STAFF_COLUMNS, type 
  * pictures, invoice wording and events are written directly; the safety copy
  * made before a restore holds them.
  */
-export type UnitKind = "site" | "station" | "vendor" | "group" | "ingredient" | "recipe" | "menu" | "location" | "stock" | "staff" | "setting";
+export type UnitKind = "site" | "station" | "vendor" | "group" | "ingredient" | "recipe" | "department" | "menu" | "location" | "stock" | "staff" | "setting";
 export const KIND_LABELS: Record<UnitKind, string> = {
   site: "Sites", station: "Kitchen stations", vendor: "Vendors", group: "Ingredient groups", ingredient: "Ingredients", recipe: "Recipes",
-  menu: "Menu items", location: "Stock locations", stock: "Tracked stock", staff: "Staff", setting: "Settings",
+  department: "Till departments", menu: "Menu items", location: "Stock locations", stock: "Tracked stock", staff: "Staff", setting: "Settings",
 };
 
 interface KindSpec {
@@ -48,6 +48,7 @@ const KINDS: KindSpec[] = [
   { kind: "group", table: "ingredient_groups", children: [], natural: (r) => low(r.name_key), unique: true, removable: true, recreate: true },
   { kind: "ingredient", table: "ingredients", children: [{ table: "barcodes", fk: "ingredient_id", label: "barcodes" }], natural: (r) => low(r.name_key), unique: true, removable: true, recreate: true },
   { kind: "recipe", table: "recipes", children: [{ table: "recipe_lines", fk: "recipe_id", label: "lines" }], natural: (r) => low(r.name), removable: true, recreate: true },
+  { kind: "department", table: "departments", children: [], natural: (r) => low(r.code), unique: true, removable: true, recreate: true },
   {
     kind: "menu", table: "menu_items", natural: (r) => low(r.name_key), unique: true, removable: true, recreate: true,
     children: [{ table: "menu_item_prices", fk: "menu_item_id", label: "prices" }, { table: "menu_item_components", fk: "menu_item_id", label: "parts" }],
@@ -66,7 +67,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   ingredients: { group_id: "ingredient_groups", vendor_id: "vendors" },
   barcodes: { ingredient_id: "ingredients" },
   recipe_lines: { recipe_id: "recipes", ingredient_id: "ingredients", group_id: "ingredient_groups", sub_recipe_id: "recipes" },
-  menu_items: { station_id: "stations" },
+  menu_items: { station_id: "stations", department_id: "departments" },
   menu_item_prices: { menu_item_id: "menu_items" },
   menu_item_components: { menu_item_id: "menu_items", recipe_id: "recipes", ingredient_id: "ingredients" },
   stock_locations: { site_id: "sites" },
@@ -153,6 +154,8 @@ function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null)
   }
 
   const imageRef = (v: unknown) => (typeof v === "string" ? mapRef("images", v) : null);
+  const curById = new Map(BACKUP_TABLES.map((t) => [t, new Map(cur[t].map((r) => [String(r.id), r]))]));
+  const codeOwner = new Map(cur.menu_items.filter((r) => r.product_code != null).map((r) => [String(r.product_code), String(r.id)]));
   let sealedLost = 0;
   const pictureOf = new Map<string, string>();
   const tables = {} as Tables;
@@ -164,6 +167,12 @@ function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null)
       const row = withRefs(t, r);
       row.id = ids.get(t)!.get(String(r.id));
       if ((REQUIRED[t] ?? []).some((c) => row[c] == null)) continue;
+      // A column added since the backup was made keeps the value that is here, so an older backup
+      // doesn't show every row as different or reset what was set since.
+      const here = curById.get(t)!.get(String(row.id));
+      if (here) for (const col of COLUMNS[t]) if (!(col in row) && col in here) row[col] = here[col];
+      // A product code that another menu item here already has is left out; the database allows it once.
+      if (t === "menu_items" && row.product_code != null && (codeOwner.get(String(row.product_code)) ?? row.id) !== row.id) row.product_code = null;
       if (t === "images") pictureOf.set(String(row.id), String(r.id));
       // Picture ids inside recipes; left as written when none of them changes.
       if (t === "recipes" && row.photos != null) {

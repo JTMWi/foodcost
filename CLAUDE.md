@@ -18,7 +18,7 @@ its code is in git history. Tests that compared against it now compare against r
   runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
   nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.
 - `packages/kitchen`: ingredients, groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
-  unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
+  unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel; till fields such as `product_code`, department and `vat_code` are kept on save, ADR 0010), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
   `deleteIngredient` archives instead of deleting when stock items, barcodes, invoice wording or order lines name it
   (their cascade would not come back on undo).
@@ -55,6 +55,8 @@ its code is in git history. Tests that compared against it now compare against r
   Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
 - `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
+  Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
+  it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
 - `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
@@ -74,6 +76,15 @@ its code is in git history. Tests that compared against it now compare against r
   company_id must be listed in `SHARED_TABLES` with a reason. Tests enforce both.
 - Permissions only through `can(role, resource, action)` (`packages/auth/src/roles.ts`). Cooks never receive
   prices or costs; HR data needs the `hr` permission.
+- Foodcost holds no fiscal code or fiscal tables and never talks to an FDM: signing, VAT receipts and payments
+  belong to a till (ADR 0010, 0011). Each site is fiscal one way (`sites.fiscal_mode`); sales from any till arrive
+  through a `TillAdapter` and are management figures, checked against the till's Z report.
+- Never copy code between this repository (GPL-3.0) and the till's (closed). Shared code goes into an MIT package first.
+- A published `menu_versions` row is never edited or deleted. A menu item's `product_code` is never given to another
+  product. National numbers leave foodcost only to an enrolled till hub at an `own_till` site (ADR 0011).
+- Kitchen screens, kitchen printers and the inventory app never receive prices, totals or payment actions (ADR 0013).
+- Staff may use their own phones for every foodcost app; only our registered till needs company handhelds, and
+  that rule lives in the till.
 - Money is integer cents; timestamps are epoch ms (bigint); dates are ISO strings; flags are 0/1.
 - Edits users may want to undo go through `createRow`/`updateRow`/`deleteRow` (ADR 0005), not raw writes.
 - `events` is append-only (triggers refuse UPDATE/DELETE). Corrections are new events.

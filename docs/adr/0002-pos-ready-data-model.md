@@ -1,6 +1,7 @@
 # 0002 Shape the first data model so a till and kitchen display can plug in
 
 Date: 2026-12-08 · Status: accepted
+Later: fiscal adapters do not read the event stream; a till keeps its own fiscal journal (ADR 0010, 0011).
 
 ## Context
 John may later add a kitchen display (KDS), his own till (POS) and an accounting app. The POS research

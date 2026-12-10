@@ -38,3 +38,18 @@ export function grossFromNet(netCents: number, vatPercent: number): number {
 export function netFromGross(grossCents: number, vatPercent: number): number {
   return Math.round((grossCents / (1 + vatPercent / 100)) * 100) / 100;
 }
+
+/** VAT codes a Belgian registered till sends: A 21%, B 12%, C 6%, D 0%, X outside VAT. */
+export type VatCode = "A" | "B" | "C" | "D" | "X";
+const BE_VAT_CODES: Record<number, VatCode> = { 21: "A", 12: "B", 6: "C", 0: "D" };
+
+/**
+ * The VAT code a till needs for a price. A code set by hand wins (X can't be told from a
+ * percentage). Otherwise Belgian rates map to their code; null when the country has no codes
+ * or the percentage isn't a Belgian rate, so a screen can ask instead of guessing.
+ */
+export function vatCode(country: string, vatPercent: number, chosen?: VatCode | null): VatCode | null {
+  if (chosen) return chosen;
+  if (country !== "BE") return null;
+  return BE_VAT_CODES[vatPercent] ?? null;
+}
