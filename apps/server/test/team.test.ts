@@ -1,0 +1,161 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
+import { connect, migrateToLatest, type Db } from "@foodcost/db";
+import { createApp } from "../src/app.ts";
+
+const BASE = "http://localhost:3000";
+const PASSWORD = "correct horse battery staple";
+let db: Db;
+let auth: Auth;
+let app: ReturnType<typeof createApp>;
+let owner: string;
+let companyId: string;
+
+const cookies = (h: Headers) => h.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+const call = (path: string, cookie: string, method = "GET", body?: unknown, extra: Record<string, string> = {}) =>
+  app.request(`${BASE}/api${path}`, {
+    method,
+    headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}), ...extra },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+const confirm = (cookie: string) => call("/kitchen/confirm-password", cookie, "POST", { password: PASSWORD });
+
+/** Signs up with an invitation link, as the join screen does, and opens the business. */
+async function join(link: string, email: string, name: string): Promise<string> {
+  const id = link.split("/").at(-1)!;
+  const info = await call(`/invitations/${id}`, "");
+  expect(info.status).toBe(200);
+  const res = await call("/auth/sign-up/email", "", "POST", { email, password: PASSWORD, name }, { "x-invitation-id": id });
+  expect(res.status).toBe(200);
+  const cookie = cookies(res.headers);
+  expect((await call("/auth/organization/accept-invitation", cookie, "POST", { invitationId: id })).status).toBe(200);
+  expect((await call("/auth/organization/set-active", cookie, "POST", { organizationId: companyId })).status).toBe(200);
+  return cookie;
+}
+
+beforeAll(async () => {
+  db = connect({ kind: "sqlite", path: ":memory:" });
+  await migrateToLatest(db);
+  const cfg: AuthConfig = { db, secret: "z".repeat(40), baseURL: BASE };
+  await migrateAuth(cfg);
+  auth = createAuth(cfg);
+  app = createApp({ db, auth, baseURL: BASE });
+  const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Olga Owner" }, returnHeaders: true });
+  owner = cookies(o.headers);
+  const company = await auth.api.createOrganization({ headers: new Headers({ cookie: owner }), body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" } });
+  companyId = company!.id;
+}, 30_000);
+afterAll(async () => { await db.close(); });
+
+describe("team", () => {
+  let admin: string;
+  let cook: string;
+  let cookMember: string;
+  let adminMember: string;
+
+  it("invites someone and gives the link to send, which the join screen can read", async () => {
+    const res = await call("/kitchen/team/invitations", owner, "POST", { email: "Ada@Example.com", role: "admin" });
+    expect(res.status).toBe(201);
+    const inv = await res.json();
+    expect(inv).toMatchObject({ email: "ada@example.com", role: "admin" });
+    expect(inv.link).toBe(`${BASE}/#join/${inv.id}`);
+    const info = await (await call(`/invitations/${inv.id}`, "")).json();
+    expect(info).toMatchObject({ email: "ada@example.com", role: "admin", companyName: "Bistro", inviterName: "Olga Owner", hasAccount: false });
+    admin = await join(inv.link, "ada@example.com", "Ada Admin");
+  });
+
+  it("answers nothing for a made-up or used invitation", async () => {
+    expect((await call("/invitations/made-up-invitation-id-123", "")).status).toBe(404);
+    const team = await (await call("/kitchen/team", owner)).json();
+    expect(team.invitations).toEqual([]);
+  });
+
+  it("explains bad invitations next to the field", async () => {
+    const bad = await call("/kitchen/team/invitations", owner, "POST", { email: "not an address", role: "cook" });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: "Enter their email address, like sam@example.com.", field: "email" });
+    const role = await call("/kitchen/team/invitations", owner, "POST", { email: "x@example.com", role: "chef" });
+    expect((await role.json()).field).toBe("role");
+  });
+
+  it("lets an admin invite a cook but not an owner", async () => {
+    const asOwner = await call("/kitchen/team/invitations", admin, "POST", { email: "boss@example.com", role: "owner" });
+    expect(asOwner.status).toBe(403);
+    expect((await asOwner.json()).error).toBe("Only an owner can make someone an owner.");
+    const res = await call("/kitchen/team/invitations", admin, "POST", { email: "sam@example.com", role: "cook" });
+    expect(res.status).toBe(201);
+    const again = await call("/kitchen/team/invitations", admin, "POST", { email: "sam@example.com", role: "cook" });
+    expect(again.status).toBe(409);
+    cook = await join((await res.json()).link, "sam@example.com", "Sam Cook");
+  });
+
+  it("shows owners and admins the team, and nobody else", async () => {
+    expect((await call("/kitchen/team", cook)).status).toBe(403);
+    const team = await (await call("/kitchen/team", admin)).json();
+    expect(team.members.map((m: { name: string; role: string }) => `${m.name}:${m.role}`)).toEqual(["Ada Admin:admin", "Olga Owner:owner", "Sam Cook:cook"]);
+    expect(team.roles).not.toContain("owner");
+    expect(team.members.find((m: { you: boolean }) => m.you).name).toBe("Ada Admin");
+    cookMember = team.members.find((m: { role: string }) => m.role === "cook").id;
+    adminMember = team.members.find((m: { role: string }) => m.role === "admin").id;
+  });
+
+  it("asks for the password again before changing a role, then changes it", async () => {
+    const first = await call(`/kitchen/team/members/${cookMember}`, admin, "PATCH", { role: "manager" });
+    expect(first.status).toBe(403);
+    expect((await first.json()).reauth).toBe(true);
+    expect((await confirm(admin)).status).toBe(200);
+    expect((await call(`/kitchen/team/members/${cookMember}`, admin, "PATCH", { role: "manager" })).status).toBe(200);
+    const team = await (await call("/kitchen/team", owner)).json();
+    expect(team.members.find((m: { id: string }) => m.id === cookMember).role).toBe("manager");
+  });
+
+  it("keeps admins away from owners and from their own role", async () => {
+    const team = await (await call("/kitchen/team", owner)).json();
+    const ownerMember = team.members.find((m: { role: string }) => m.role === "owner").id;
+    expect((await call(`/kitchen/team/members/${ownerMember}`, admin, "PATCH", { role: "cook" })).status).toBe(403);
+    expect((await call(`/kitchen/team/members/${ownerMember}`, admin, "DELETE")).status).toBe(403);
+    expect((await call(`/kitchen/team/members/${adminMember}`, admin, "PATCH", { role: "owner" })).status).toBe(403);
+    const self = await call(`/kitchen/team/members/${adminMember}`, admin, "DELETE");
+    expect(self.status).toBe(400);
+  });
+
+  it("gives a temporary password that works, and signs the person out", async () => {
+    const res = await call(`/kitchen/team/members/${cookMember}/reset-password`, admin, "POST");
+    expect(res.status).toBe(200);
+    const { password } = await res.json();
+    expect(password).toMatch(/^([a-z]+-){4}\d{2}$/);
+    expect((await call("/me", cook)).status).toBe(401);
+    const old = await call("/auth/sign-in/email", "", "POST", { email: "sam@example.com", password: PASSWORD });
+    expect(old.status).toBe(401);
+    const signIn = await call("/auth/sign-in/email", "", "POST", { email: "sam@example.com", password });
+    expect(signIn.status).toBe(200);
+    const log = await (await call("/kitchen/security-log", owner)).json();
+    expect(JSON.stringify(log)).toContain("password.reset_by_admin");
+    expect(JSON.stringify(log)).not.toContain(password);
+  });
+
+  it("refuses a temporary password for someone who also works elsewhere", async () => {
+    const other = await auth.api.createOrganization({ headers: new Headers({ cookie: owner }), body: { name: "Cafe Two", slug: "cafe-two", country: "BE", currency: "EUR" } });
+    await auth.api.setActiveOrganization({ headers: new Headers({ cookie: owner }), body: { organizationId: companyId } });
+    const inv = await auth.api.createInvitation({ headers: new Headers({ cookie: owner }), body: { email: "ada@example.com", role: "cook", organizationId: other!.id } });
+    await auth.api.acceptInvitation({ headers: new Headers({ cookie: admin }), body: { invitationId: inv.id } });
+    await auth.api.setActiveOrganization({ headers: new Headers({ cookie: admin }), body: { organizationId: companyId } });
+    expect((await confirm(owner)).status).toBe(200);
+    const res = await call(`/kitchen/team/members/${adminMember}/reset-password`, owner, "POST");
+    expect(res.status).toBe(409);
+  });
+
+  it("removes someone, after the password, and they lose the business", async () => {
+    expect((await call(`/kitchen/team/members/${cookMember}`, owner, "DELETE")).status).toBe(200);
+    const team = await (await call("/kitchen/team", owner)).json();
+    expect(team.members.some((m: { id: string }) => m.id === cookMember)).toBe(false);
+  });
+
+  it("cancels an invitation, after which its link stops working", async () => {
+    const inv = await (await call("/kitchen/team/invitations", owner, "POST", { email: "late@example.com", role: "viewer" })).json();
+    expect((await call(`/kitchen/team/invitations/${inv.id}`, owner, "DELETE")).status).toBe(200);
+    expect((await call(`/invitations/${inv.id}`, "")).status).toBe(404);
+    const signUp = await call("/auth/sign-up/email", "", "POST", { email: "late@example.com", password: PASSWORD, name: "Late" }, { "x-invitation-id": inv.id });
+    expect(signUp.status).toBe(403);
+  });
+});

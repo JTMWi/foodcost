@@ -1,0 +1,278 @@
+import { createHmac } from "node:crypto";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+// The everyday basics on a phone-sized screen, against their own server and empty database (port 3101):
+// inviting someone and their joining, roles, temporary passwords, removing; deleting with undo; the change
+// history; stock places and items; passwords and two-step sign-in. One owner walks through it in order.
+test.use({ baseURL: "http://localhost:3101", viewport: { width: 390, height: 844 } });
+// One walk-through with one database: a retry would start again on a database that already has an owner.
+test.describe.configure({ mode: "serial", retries: 0 });
+
+const OWNER = { name: "Olga Owner", email: "olga@example.com", password: "basics walk owner password 1" };
+const NEW_PASSWORD = "basics walk owner password changed";
+const COOK = { name: "Sam Cook", email: "sam@example.com", password: "basics walk cook password 22" };
+
+let owner: Page;
+
+/** Types the password into the "Type your password again" box when it opens. */
+async function passwordAgain(page: Page, password = OWNER.password) {
+  const dialog = page.getByRole("dialog", { name: "Type your password again" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Password").fill(password);
+  await dialog.getByRole("button", { name: "Go on" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+/** RFC 6238 code for an authenticator-app key, as the phone app would show it. */
+function totp(key: string, now = Date.now()): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of key.replace(/[\s=]/g, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const secret = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(now / 1000 / 30)));
+  const h = createHmac("sha1", secret).update(counter).digest();
+  const o = h[h.length - 1]! & 0xf;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+async function signIn(browser: Browser, email: string, password: string): Promise<Page> {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await page.goto("/");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  return page;
+}
+
+test.beforeAll(async ({ browser }) => {
+  owner = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await owner.goto("/");
+  await owner.getByLabel("Your name").fill(OWNER.name);
+  await owner.getByLabel("Email").fill(OWNER.email);
+  await owner.getByLabel("Password").fill(OWNER.password);
+  await owner.getByRole("button", { name: "Create my account" }).click();
+  await owner.getByLabel("Business name").fill("Basics Bistro");
+  await owner.getByRole("button", { name: "Start" }).click();
+  await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
+});
+
+test.describe("team", () => {
+  let link = "";
+
+  test("the owner invites a cook and gets a link to send", async () => {
+    await owner.goto("/#account");
+    await owner.getByRole("link", { name: "Team" }).click();
+    await expect(owner.getByRole("heading", { name: "Team" })).toBeVisible();
+    await expect(owner.getByText("People (1)")).toBeVisible();
+    await owner.getByLabel("Their email").fill(COOK.email);
+    await owner.getByLabel("Role").selectOption("cook");
+    await expect(owner.getByText("Never sees prices or costs.")).toBeVisible();
+    await owner.getByRole("button", { name: "Make an invitation link" }).click();
+    await expect(owner.getByText(`Invitation ready for ${COOK.email}`)).toBeVisible();
+    link = (await owner.locator(".fc-code").innerText()).trim();
+    expect(link).toMatch(/^http:\/\/localhost:3101\/#join\/\S+$/);
+    await owner.getByRole("button", { name: "Done" }).click();
+    await expect(owner.getByText("Waiting to join")).toBeVisible();
+  });
+
+  test("the cook opens the link, makes an account and lands in the business", async ({ browser }) => {
+    const cook = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    await cook.goto(link);
+    await expect(cook.getByRole("heading", { name: "Join Basics Bistro" })).toBeVisible();
+    await expect(cook.getByText(COOK.email)).toBeVisible();
+    await expect(cook.getByText("Cook (no prices)")).toBeVisible();
+    await cook.getByLabel("Your name").fill(COOK.name);
+    await cook.getByLabel("Choose a password").fill(COOK.password);
+    await cook.getByRole("button", { name: "Create my account and join" }).click();
+    await expect(cook.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await cook.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "You" }).click();
+    await expect(cook.getByText("Cook (no prices)")).toBeVisible();
+    await expect(cook.getByRole("link", { name: "Team" })).toHaveCount(0);
+    await cook.context().close();
+  });
+
+  test("a used link no longer works", async ({ browser }) => {
+    const stranger = await (await browser.newContext()).newPage();
+    await stranger.goto(link);
+    await expect(stranger.getByText("This invitation link has expired or was already used. Ask for a new one.")).toBeVisible();
+    await stranger.context().close();
+  });
+
+  test("the owner changes the cook's role after typing the password again", async () => {
+    await owner.reload();
+    await expect(owner.getByText("People (2)")).toBeVisible();
+    await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
+    await owner.getByLabel(`Role for ${COOK.name}`).selectOption("manager");
+    await owner.getByRole("button", { name: "Change role" }).click();
+    await passwordAgain(owner);
+    await expect(owner.getByText(`${COOK.name} is now manager.`)).toBeVisible();
+  });
+
+  test("a temporary password lets someone back in", async ({ browser }) => {
+    await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
+    await owner.getByRole("button", { name: "Forgot their password? Make a temporary one" }).click();
+    await expect(owner.getByText(`Temporary password for ${COOK.name}`)).toBeVisible();
+    const temporary = (await owner.locator(".fc-code").innerText()).trim();
+    await owner.getByRole("button", { name: "Done" }).click();
+    const cook = await signIn(browser, COOK.email, temporary);
+    await expect(cook.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await cook.context().close();
+  });
+
+  test("the owner removes them in two taps", async () => {
+    await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
+    await owner.getByRole("button", { name: "Remove from the team" }).click();
+    await owner.getByRole("button", { name: `Yes, remove ${COOK.name}` }).click();
+    await expect(owner.getByText(`${COOK.name} was removed`)).toBeVisible();
+    await expect(owner.getByText("People (1)")).toBeVisible();
+  });
+});
+
+test.describe("delete with undo", () => {
+  let flour = "";
+  let focaccia = "";
+
+  test("an ingredient is deleted in two taps and comes back with Undo", async () => {
+    await owner.goto("/#prices/new");
+    await owner.getByLabel("Name").fill("Saffron");
+    await owner.getByRole("button", { name: "Save" }).click();
+    await owner.getByRole("link", { name: /Saffron/ }).click();
+    await owner.getByRole("button", { name: "Delete this ingredient" }).click();
+    await owner.getByRole("button", { name: "Yes, delete Saffron" }).click();
+    const bar = owner.locator(".fc-undo");
+    await expect(bar).toContainText("Deleted Saffron.");
+    await expect(owner.getByRole("link", { name: /Saffron/ })).toHaveCount(0);
+    await bar.getByRole("button", { name: "Undo" }).click();
+    await expect(owner.getByRole("heading", { name: "Saffron" })).toBeVisible();
+    await expect(bar).toContainText("Undone.");
+  });
+
+  test("a recipe is deleted and brought back; an ingredient a recipe uses is kept", async () => {
+    flour = (await (await owner.request.post("/api/kitchen/ingredients", { data: { name: "Flour", pack: { priceCents: 1200, qty: 25, unit: "kg" } } })).json()).id;
+    focaccia = (await (await owner.request.post("/api/kitchen/recipes", { data: { name: "Focaccia", servings: 8, lines: [{ ingredientId: flour, qty: 1000, unit: "g" }] } })).json()).id;
+    await owner.goto(`/#recipes/${focaccia}`);
+    await owner.getByRole("button", { name: "Delete this recipe" }).click();
+    await owner.getByRole("button", { name: "Keep it" }).click();
+    await owner.getByRole("button", { name: "Delete this recipe" }).click();
+    await owner.getByRole("button", { name: "Yes, delete Focaccia" }).click();
+    await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await expect(owner.getByRole("link", { name: /Focaccia/ })).toHaveCount(0);
+    await owner.locator(".fc-undo").getByRole("button", { name: "Undo" }).click();
+    await expect(owner.getByRole("heading", { name: "Focaccia" })).toBeVisible();
+
+    await owner.goto(`/#prices/${flour}`);
+    await owner.getByRole("button", { name: "Delete this ingredient" }).click();
+    await owner.getByRole("button", { name: "Yes, delete Flour" }).click();
+    await expect(owner.getByText('The recipe "Focaccia" still uses this ingredient. Take it out of that recipe first.')).toBeVisible();
+  });
+});
+
+test.describe("change history", () => {
+  test("shows each save with who made it, and undoes one", async () => {
+    const saffron = (await (await owner.request.get("/api/kitchen/ingredients")).json()).find((i: { name: string }) => i.name === "Saffron");
+    await owner.request.patch(`/api/kitchen/ingredients/${saffron.id}`, { data: { name: "Saffron threads" } });
+    await owner.goto("/#account");
+    await owner.getByRole("link", { name: "Changes", exact: true }).click();
+    await expect(owner.getByRole("heading", { name: "Changes" })).toBeVisible();
+    await expect(owner.getByText("Undid a change to Recipe Focaccia")).toBeVisible();
+    const latest = owner.locator(".fc-changes li").first();
+    await expect(latest).toContainText("Saffron threads");
+    await expect(latest).toContainText(`by ${OWNER.name}`);
+    await latest.getByRole("button", { name: "Undo" }).click();
+    await expect(owner.getByText(/^Undone:/)).toBeVisible();
+    const names = (await (await owner.request.get("/api/kitchen/ingredients")).json()).map((i: { name: string }) => i.name);
+    expect(names).toContain("Saffron");
+  });
+});
+
+test.describe("stock set-up", () => {
+  test("places are added, renamed and stopped; items are changed and stopped", async () => {
+    for (const name of ["Walk-in cooler", "Dry store"]) {
+      await owner.goto("/#stock");
+      await owner.getByRole("button", { name: "Add a location" }).click();
+      await owner.getByLabel("Name").fill(name);
+      await owner.getByRole("button", { name: "Add location" }).click();
+      await expect(owner.getByRole("heading", { name: "Stock" })).toBeVisible();
+    }
+    await owner.getByRole("button", { name: "Keep track of an ingredient" }).click();
+    await owner.getByLabel("Ingredient").selectOption({ label: "Saffron" });
+    await owner.getByLabel("Counted in").selectOption("g");
+    await owner.getByRole("button", { name: "Start counting it" }).click();
+    await expect(owner.getByRole("heading", { name: "Stock" })).toBeVisible();
+
+    await owner.getByRole("button", { name: "Change places and items" }).click();
+    await owner.getByRole("link", { name: /Dry store/ }).click();
+    await expect(owner.getByLabel("Name")).toHaveValue("Dry store");
+    await owner.getByLabel("Name").fill("Dry store 2");
+    await owner.getByRole("button", { name: "Save" }).click();
+    await owner.getByRole("link", { name: /Dry store 2/ }).click();
+    await expect(owner.getByRole("heading", { name: "Dry store 2" })).toBeVisible();
+    await owner.getByRole("button", { name: "Stop using this place" }).click();
+    await owner.getByRole("button", { name: "Yes, stop using Dry store 2" }).click();
+    await expect(owner.locator(".fc-undo")).toContainText("Stopped using Dry store 2.");
+    await expect(owner.getByRole("link", { name: /Dry store/ })).toHaveCount(0);
+
+    await owner.getByRole("link", { name: /Saffron/ }).click();
+    await expect(owner.getByRole("heading", { name: "Saffron" })).toBeVisible();
+    await expect(owner.getByText("Fixed once counting starts")).toBeVisible();
+    await owner.getByLabel("Minimum for the whole site (optional)").fill("5");
+    await owner.getByRole("button", { name: "Save" }).click();
+    await expect(owner.getByRole("link", { name: /Saffron/ })).toContainText("keep 5 g");
+    await owner.getByRole("link", { name: /Saffron/ }).click();
+    await owner.getByRole("button", { name: "Stop counting this" }).click();
+    await owner.getByRole("button", { name: "Yes, stop counting Saffron" }).click();
+    await expect(owner.getByText("No ingredients are kept track of yet.")).toBeVisible();
+  });
+});
+
+test.describe("signing in", () => {
+  test("the owner changes the password, and the new one works", async ({ browser }) => {
+    await owner.goto("/#account");
+    await owner.getByRole("link", { name: "Change password" }).click();
+    await owner.getByLabel("Current password").fill("not my password at all");
+    await owner.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
+    await owner.getByLabel("New password again").fill(NEW_PASSWORD);
+    await owner.getByRole("button", { name: "Change password" }).click();
+    await expect(owner.getByText("That isn't your current password. Try again.")).toBeVisible();
+    await owner.getByLabel("Current password").fill(OWNER.password);
+    await owner.getByRole("button", { name: "Change password" }).click();
+    await expect(owner.getByText("Your password is changed.")).toBeVisible();
+    OWNER.password = NEW_PASSWORD;
+    const again = await signIn(browser, OWNER.email, NEW_PASSWORD);
+    await expect(again.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await again.context().close();
+  });
+
+  test("two-step sign-in is turned on with an app code, a backup code signs in, and it turns off", async ({ browser }) => {
+    await owner.goto("/#account");
+    await owner.getByRole("link", { name: "Turn on two-step sign-in" }).click();
+    await owner.getByLabel("Your password", { exact: true }).fill(OWNER.password);
+    await owner.getByRole("button", { name: "Set up two-step sign-in" }).click();
+    await expect(owner.getByRole("img", { name: /QR code/ })).toBeVisible();
+    const key = await owner.locator(".fc-code--wrap").innerText();
+    await owner.getByLabel("Code from the app").fill("000000" === totp(key) ? "111111" : "000000");
+    await owner.getByRole("button", { name: "Turn on two-step sign-in" }).click();
+    await expect(owner.getByText(/That code didn't match/)).toBeVisible();
+    await owner.getByLabel("Code from the app").fill(totp(key));
+    await owner.getByRole("button", { name: "Turn on two-step sign-in" }).click();
+    await expect(owner.getByText("Two-step sign-in is on.", { exact: false })).toBeVisible();
+    const codes = await owner.locator(".fc-backup-codes li").allInnerTexts();
+    expect(codes.length).toBeGreaterThanOrEqual(8);
+    await owner.getByRole("button", { name: "I've saved them" }).click();
+    await expect(owner.getByText("Two-step sign-in is off.")).toHaveCount(0);
+
+    const phone = await signIn(browser, OWNER.email, OWNER.password);
+    await expect(phone.getByRole("heading", { name: "Enter your code" })).toBeVisible();
+    await phone.getByRole("button", { name: "Lost your phone? Use a backup code" }).click();
+    await phone.getByLabel("One of your backup codes").fill(codes[0]!);
+    await phone.getByRole("button", { name: "Check code" }).click();
+    await expect(phone.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await phone.context().close();
+
+    await owner.getByRole("link", { name: "Two-step sign-in", exact: true }).click();
+    await owner.getByLabel("Your password", { exact: true }).fill(OWNER.password);
+    await owner.getByRole("button", { name: "Turn off two-step sign-in" }).click();
+    await expect(owner.getByText("Two-step sign-in is off. Signing in now needs only your password.")).toBeVisible();
+  });
+});

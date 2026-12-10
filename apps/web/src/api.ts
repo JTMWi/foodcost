@@ -2,10 +2,13 @@
 export class ApiError extends Error {
   readonly status: number;
   readonly field: string | null;
-  constructor(status: number, message: string, field: string | null = null) {
+  /** Better Auth's error code (for example INVALID_PASSWORD), when the sign-in service sent one. */
+  readonly code: string | null;
+  constructor(status: number, message: string, field: string | null = null, code: string | null = null) {
     super(message);
     this.status = status;
     this.field = field;
+    this.code = code;
   }
 }
 
@@ -40,13 +43,13 @@ export async function downloadWithPassword(href: string): Promise<void> {
   window.location.assign(href);
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; retried?: boolean } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: string; body?: unknown; retried?: boolean; headers?: Record<string, string> } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method: init.method ?? "GET",
       credentials: "same-origin",
-      headers: init.body !== undefined ? { "content-type": "application/json" } : {},
+      headers: { ...(init.body !== undefined ? { "content-type": "application/json" } : {}), ...init.headers },
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
     });
   } catch {
@@ -61,7 +64,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   }
   if (!res.ok) {
     const message = String(data.error ?? data.message ?? "Something went wrong. Try again.");
-    throw new ApiError(res.status, message, typeof data.field === "string" ? data.field : null);
+    throw new ApiError(res.status, message, typeof data.field === "string" ? data.field : null, typeof data.code === "string" ? data.code : null);
   }
   return data as T;
 }
@@ -85,3 +88,5 @@ export function costReportHref(of: "recipes" | "menu"): string {
   const comma = (1.5).toLocaleString().includes(",");
   return `/api/kitchen/reports/costs?of=${of}&format=csv${comma ? "&sep=semicolon" : ""}`;
 }
+
+export const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");

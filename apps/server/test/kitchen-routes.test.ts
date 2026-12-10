@@ -106,6 +106,21 @@ describe("kitchen API", () => {
     expect((await again.json()).error).toMatch(/already undone/);
   });
 
+  it("lists saves with who made them, and marks an undone save", async () => {
+    const res = await call(`/recipes/${bread}`, cook, "PUT", { name: "Bread", servings: 3, lines: [{ ingredientId: flour, qty: 500, unit: "g" }] });
+    const { batchId } = await res.json();
+    expect((await call("/history/saves", cook)).status).toBe(403);
+    let saves = await (await call("/history/saves", owner)).json();
+    const mine = saves.find((b: { batchId: string }) => b.batchId === batchId);
+    expect(mine).toMatchObject({ op: "update", undone: false, isUndo: false });
+    expect(mine.labels[0]).toBe("Recipe Bread");
+    expect(typeof mine.by).toBe("string");
+    expect((await call(`/history/${batchId}/undo`, owner, "POST")).status).toBe(200);
+    saves = await (await call("/history/saves", owner)).json();
+    expect(saves[0]).toMatchObject({ isUndo: true, undone: false });
+    expect(saves.find((b: { batchId: string }) => b.batchId === batchId).undone).toBe(true);
+  });
+
   it("prices a menu item for the owner and hides the money from a cook", async () => {
     const settings = await (await call("/menu-settings", owner)).json();
     expect(settings).toMatchObject({ targetPercent: 30, vat: { dine_in: 12, takeaway: 6 }, pricesIncludeTax: true });

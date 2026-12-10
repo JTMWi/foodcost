@@ -1,4 +1,4 @@
-import { businessDate, createRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
+import { businessDate, createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { isUnit, packCost, UNITS } from "@foodcost/costing";
 import { cleanName, InputError, nameKey } from "@foodcost/kitchen";
 
@@ -26,8 +26,13 @@ export async function createLocation(scope: CompanyScope, ctx: ChangeContext, in
   const site = await siteOf(scope, input.siteId);
   const name = cleanName(input.name);
   const key = nameKey(name);
-  const clash = await scope.selectFrom("stock_locations").select("id").where("site_id", "=", site.id).where("name_key", "=", key).executeTakeFirst();
-  if (clash) throw new InputError("There is already a location with that name.", "name");
+  const clash = await scope.selectFrom("stock_locations").select(["id", "archived_at"]).where("site_id", "=", site.id).where("name_key", "=", key).executeTakeFirst();
+  if (clash && clash.archived_at == null) throw new InputError("There is already a location with that name.", "name");
+  // A place that was removed earlier comes back, with what was counted there before.
+  if (clash) {
+    await updateRow(scope, ctx, "stock_locations", clash.id, { name, archived_at: null }, `Location ${name}`);
+    return clash.id;
+  }
   const existing = await scope.selectFrom("stock_locations").select("id").where("site_id", "=", site.id).execute();
   const id = crypto.randomUUID();
   await createRow(scope, ctx, "stock_locations", {
@@ -44,6 +49,53 @@ export async function renameLocation(scope: CompanyScope, ctx: ChangeContext, id
   const clash = await scope.selectFrom("stock_locations").select("id").where("site_id", "=", loc.site_id).where("name_key", "=", key).executeTakeFirst();
   if (clash && clash.id !== id) throw new InputError("There is already a location with that name.", "name");
   await updateRow(scope, ctx, "stock_locations", id, { name, name_key: key }, `Location ${name}`);
+}
+
+/**
+ * Stops using a place. Refused while stock is still there, so the stock value doesn't silently drop:
+ * move it or count it as 0 first. Undo, or adding a place with the same name, brings it back.
+ */
+export async function archiveLocation(scope: CompanyScope, ctx: ChangeContext, id: string) {
+  const loc = await scope.selectFrom("stock_locations").select(["site_id", "name", "archived_at"]).where("id", "=", id).executeTakeFirst();
+  if (!loc || loc.archived_at != null) throw new InputError("That location no longer exists.");
+  const left = await scope.selectFrom("stock_levels")
+    .innerJoin("stock_items", "stock_items.id", "stock_levels.stock_item_id")
+    .innerJoin("ingredients", "ingredients.id", "stock_items.ingredient_id")
+    .select(["ingredients.name"]).where("stock_levels.location_id", "=", id).where("stock_items.archived_at", "is", null).where("stock_levels.qty", "!=", 0)
+    .orderBy("ingredients.name_key").execute();
+  if (left.length) {
+    const names = left.slice(0, 3).map((l) => l.name).join(", ") + (left.length > 3 ? ` and ${left.length - 3} more` : "");
+    throw new InputError(`There is still stock in ${loc.name} (${names}). Move it or count it as 0 first.`);
+  }
+  const open = await scope.selectFrom("stock_locations").select("id").where("site_id", "=", loc.site_id).where("archived_at", "is", null).execute();
+  if (open.length <= 1) throw new InputError("This is the only place left. Add another place before removing this one.");
+  await updateRow(scope, ctx, "stock_locations", id, { archived_at: ctx.now ?? Date.now() }, `Location ${loc.name}`);
+}
+
+/** Stops keeping track of an item. Its counts and history stay; tracking it again brings them back. */
+export async function stopTracking(scope: CompanyScope, ctx: ChangeContext, id: string) {
+  const item = await scope.selectFrom("stock_items").innerJoin("ingredients", "ingredients.id", "stock_items.ingredient_id")
+    .select(["stock_items.archived_at", "ingredients.name"]).where("stock_items.id", "=", id).executeTakeFirst();
+  if (!item || item.archived_at != null) throw new InputError("That item is no longer kept track of.");
+  await updateRow(scope, ctx, "stock_items", id, { archived_at: ctx.now ?? Date.now() }, `Stock ${item.name}`);
+}
+
+/** Puts an item in exactly these places: new places start at 0, a place is only dropped when nothing is there. */
+async function setPlaces(scope: CompanyScope, ctx: ChangeContext, item: { id: string; site_id: string }, locationIds: unknown, label: string) {
+  const wanted = [...new Set(Array.isArray(locationIds) ? locationIds.map(String) : [])];
+  if (!wanted.length) throw new InputError("Choose at least one location.", "locationIds");
+  const open = await scope.selectFrom("stock_locations").select(["id", "name"]).where("site_id", "=", item.site_id).where("archived_at", "is", null).execute();
+  if (wanted.some((w) => !open.some((o) => o.id === w))) throw new InputError("One of those locations no longer exists.", "locationIds");
+  const levels = await scope.selectFrom("stock_levels").select(["id", "location_id", "qty"]).where("stock_item_id", "=", item.id).execute();
+  for (const l of levels) {
+    if (wanted.includes(l.location_id) || !open.some((o) => o.id === l.location_id)) continue;
+    if (l.qty !== 0) throw new InputError(`There is still some in ${open.find((o) => o.id === l.location_id)!.name}. Move it or count it as 0 first.`, "locationIds");
+    await deleteRow(scope, ctx, "stock_levels", l.id, label);
+  }
+  for (const w of wanted) {
+    if (levels.some((l) => l.location_id === w)) continue;
+    await createRow(scope, ctx, "stock_levels", { id: crypto.randomUUID(), stock_item_id: item.id, location_id: w, qty: 0, counted_at: null, counted_by: null }, label);
+  }
 }
 
 export interface TrackInput {
@@ -81,8 +133,8 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
   const site = await siteOf(scope, input.siteId);
   const ing = await scope.selectFrom("ingredients").select(["id", "name"]).where("id", "=", input.ingredientId).executeTakeFirst();
   if (!ing) throw new InputError("Choose an ingredient from the price list.", "ingredientId");
-  const taken = await scope.selectFrom("stock_items").select("id").where("site_id", "=", site.id).where("ingredient_id", "=", ing.id).executeTakeFirst();
-  if (taken) throw new InputError("This ingredient is already kept track of here.", "ingredientId");
+  const taken = await scope.selectFrom("stock_items").select(["id", "archived_at"]).where("site_id", "=", site.id).where("ingredient_id", "=", ing.id).executeTakeFirst();
+  if (taken && taken.archived_at == null) throw new InputError("This ingredient is already kept track of here.", "ingredientId");
   if (!isUnit(input.unit)) throw new InputError("Choose a unit from the list.", "unit");
   const minQty = input.minQty == null ? null : quantity(input.minQty, "minQty", "The minimum");
   const parQty = cleanPar(input.parQty, minQty);
@@ -90,12 +142,18 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
   if (step === 0) throw new InputError("The step is more than 0.", "step");
   const locations = [...new Set(input.locationIds ?? [])];
   if (!locations.length) throw new InputError("Choose at least one location.", "locationIds");
-  const found = await scope.selectFrom("stock_locations").select("id").where("site_id", "=", site.id).where("id", "in", locations).execute();
+  const found = await scope.selectFrom("stock_locations").select("id").where("site_id", "=", site.id).where("id", "in", locations).where("archived_at", "is", null).execute();
   if (found.length !== locations.length) throw new InputError("One of those locations no longer exists.", "locationIds");
 
-  const id = crypto.randomUUID();
   const label = `Stock ${ing.name}`;
   const pack = cleanPack(input.packName, input.packSize);
+  // Tracked before and stopped: it comes back with its counts and history, and the new settings.
+  if (taken) {
+    await updateRow(scope, ctx, "stock_items", taken.id, { unit: input.unit, min_qty: minQty, par_qty: parQty, step, ...pack, archived_at: null }, label);
+    await setPlaces(scope, ctx, { id: taken.id, site_id: site.id }, locations, label);
+    return taken.id;
+  }
+  const id = crypto.randomUUID();
   await createRow(scope, ctx, "stock_items", { id, site_id: site.id, ingredient_id: ing.id, unit: input.unit, min_qty: minQty, par_qty: parQty, step, ...pack, archived_at: null, created_at: ctx.now ?? Date.now() }, label);
   for (const l of locations) {
     await createRow(scope, ctx, "stock_levels", { id: crypto.randomUUID(), stock_item_id: id, location_id: l, qty: 0, counted_at: null, counted_by: null }, label);
@@ -103,10 +161,11 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
   return id;
 }
 
-export async function updateItem(scope: CompanyScope, ctx: ChangeContext, id: string, input: { minQty?: number | null; parQty?: number | null; step?: number; packName?: string | null; packSize?: number | null }) {
+export async function updateItem(scope: CompanyScope, ctx: ChangeContext, id: string, input: { minQty?: number | null; parQty?: number | null; step?: number; packName?: string | null; packSize?: number | null; locationIds?: string[] }) {
   const item = await scope.selectFrom("stock_items").innerJoin("ingredients", "ingredients.id", "stock_items.ingredient_id")
-    .select(["stock_items.id", "ingredients.name", "stock_items.min_qty", "stock_items.par_qty"]).where("stock_items.id", "=", id).executeTakeFirst();
+    .select(["stock_items.id", "stock_items.site_id", "ingredients.name", "stock_items.min_qty", "stock_items.par_qty"]).where("stock_items.id", "=", id).where("stock_items.archived_at", "is", null).executeTakeFirst();
   if (!item) throw new InputError("That item is no longer kept track of.");
+  if (input.locationIds !== undefined) await setPlaces(scope, ctx, item, input.locationIds, `Stock ${item.name}`);
   const patch: { min_qty?: number | null; par_qty?: number | null; step?: number; pack_name?: string | null; pack_size?: number | null } = {};
   if ("packSize" in input || "packName" in input) Object.assign(patch, cleanPack(input.packName, input.packSize));
   if ("minQty" in input) patch.min_qty = input.minQty == null ? null : quantity(input.minQty, "minQty", "The minimum");
@@ -115,7 +174,7 @@ export async function updateItem(scope: CompanyScope, ctx: ChangeContext, id: st
     patch.step = quantity(input.step, "step", "The step");
     if (patch.step === 0) throw new InputError("The step is more than 0.", "step");
   }
-  await updateRow(scope, ctx, "stock_items", id, patch, `Stock ${item.name}`);
+  if (Object.keys(patch).length) await updateRow(scope, ctx, "stock_items", id, patch, `Stock ${item.name}`);
 }
 
 export interface CountInput {

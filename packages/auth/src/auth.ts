@@ -240,7 +240,7 @@ export function authOptions(cfg: AuthConfig) {
             inviterName: data.inviter.user.name,
             companyName: data.organization.name,
             role: data.role,
-            url: `${cfg.baseURL}/accept-invitation/${data.id}`,
+            url: `${cfg.baseURL.replace(/\/+$/, "")}/#join/${data.id}`,
           });
         },
       }),
