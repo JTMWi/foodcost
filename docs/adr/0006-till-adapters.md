@@ -1,6 +1,7 @@
 # 0006 Connect tills through one adapter contract
 
 Date: 2026-12-08 · Status: accepted
+Extended by ADR 0010: the adapter serves both till modes, our own till is one more adapter, and foodcost never signs for any till.
 
 ## Context
 John wants to be ready for Unipage, Odoo, Lightspeed and SumUp tills, and may build a GKS 2.0 certified till of

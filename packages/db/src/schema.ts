@@ -23,6 +23,8 @@ export interface CompaniesTable {
   enterprise_number: string | null;
   /** Social security employer number (RSZ/ONSS in Belgium). */
   employer_number: string | null;
+  /** VAT number as a till sends it (ADR 0010), e.g. BE0123456789. */
+  vat_number: string | null;
   // Better Auth adds createdAt, logo and metadata (see packages/auth).
 }
 
@@ -42,8 +44,21 @@ export interface SitesTable {
   time_zone: string;
   /** RSZ establishment unit number; staff reductions and till rules apply per establishment. */
   establishment_number: string | null;
-  /** 1 when the site uses a registered (GKS) till. */
+  /** Older flag, kept because it shipped. Read fiscal_mode instead. */
   has_registered_till: number;
+  /**
+   * How the site is fiscal (ADR 0010): "none", "external_till" (a registered till we bought signs
+   * the sales) or "own_till" (the foodcost till signs them). Foodcost never signs.
+   */
+  fiscal_mode: Generated<FiscalMode>;
+  /** Trading name printed on receipts; null: the site's name. */
+  commercial_name: string | null;
+  /** The establishment's address as printed on receipts, one line per row. A business address, not a person's. */
+  receipt_address: string | null;
+  /** Language of the fixed receipt texts; null: not chosen yet. */
+  receipt_language: "nl" | "fr" | "de" | null;
+  /** 0 switches cash off on the foodcost till (no cash payment, no money in or out). */
+  till_cash: Generated<number>;
   /**
    * When the business day starts, in minutes after local midnight (300 = 05:00).
    * Sales after midnight count for the previous day, as tills book them.
@@ -52,6 +67,8 @@ export interface SitesTable {
   archived_at: number | null;
   created_at: number;
 }
+
+export type FiscalMode = "none" | "external_till" | "own_till";
 
 /** A place in the kitchen or bar that prepares items: grill, cold, bar, coffee. */
 export interface StationsTable {
@@ -388,9 +405,52 @@ export interface MenuItemsTable {
   station_id: string | null;
   /** Null: use the company's default target. */
   target_food_cost_percent: number | null;
+  /** The number a till knows this product by. Set by the person, unique, never given to another product. */
+  product_code: string | null;
+  department_id: string | null;
+  /** What one unit sold is: a piece, or a weight or volume keyed in at the till. */
+  quantity_type: Generated<QuantityType>;
+  /** 1: the price is typed at the till (dish of the day). */
+  open_price: Generated<number>;
+  kind: Generated<MenuItemKind>;
   archived_at: number | null;
   created_at: number;
   updated_at: number;
+}
+
+export type QuantityType = "piece" | "weight_g" | "volume_ml";
+export type MenuItemKind = "dish" | "voucher_multi" | "voucher_single" | "deposit" | "other";
+/** VAT codes a Belgian till sends: A 21%, B 12%, C 6%, D 0%, X outside VAT. */
+export type VatCode = "A" | "B" | "C" | "D" | "X";
+
+/** A till department (food, drinks, ...): every product a till sells names one. */
+export interface DepartmentsTable {
+  id: string;
+  company_id: string;
+  /** Short code sent to the till, unique in the company. */
+  code: string;
+  name: string;
+  position: Generated<number>;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/**
+ * The menu as a till imports it (ADR 0011): one numbered copy per site. A published version is
+ * never edited or deleted; a change to the menu is the next number.
+ */
+export interface MenuVersionsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  /** 1, 2, 3, ... per site. */
+  number: number;
+  /** JSON text in the till contract's shape. */
+  snapshot: string;
+  /** SHA-256 of snapshot, hex, so a till can check what it imported. */
+  sha256: string;
+  published_at: number;
+  published_by: string | null;
 }
 
 export type SalesChannel = "dine_in" | "takeaway" | "delivery";
@@ -403,6 +463,8 @@ export interface MenuItemPricesTable {
   channel: SalesChannel;
   price_cents: number;
   vat_percent: number;
+  /** Null: told from the percentage (vatCode in @foodcost/costing). Set when it can't be, such as X. */
+  vat_code: VatCode | null;
 }
 
 /** Part of a menu item: a recipe (qty servings, unit "serving") or an ingredient (qty in unit). */
@@ -415,6 +477,8 @@ export interface MenuItemComponentsTable {
   ingredient_id: string | null;
   qty: number;
   unit: string;
+  /** Part of the menu item's price that belongs to this component, for menus with mixed VAT rates. */
+  price_share_cents: number | null;
 }
 
 /** A place where stock is kept at a site: walk-in cooler, freezer, dry store, bar. */
@@ -528,6 +592,8 @@ export interface Database {
   menu_items: MenuItemsTable;
   menu_item_prices: MenuItemPricesTable;
   menu_item_components: MenuItemComponentsTable;
+  departments: DepartmentsTable;
+  menu_versions: MenuVersionsTable;
   stock_locations: StockLocationsTable;
   stock_items: StockItemsTable;
   stock_levels: StockLevelsTable;

@@ -14,3 +14,7 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0007](0007-future-team-apps.md) | Keep the door open for tasks, clock-in and floor plans | Accepted |
 | [0008](0008-api-tokens.md) | One API, reached by the app and by personal API tokens | Accepted |
 | [0009](0009-inventory-app.md) | Inventory as a second front end, stocktakes as events | Accepted |
+| [0010](0010-fiscal-mode-per-site.md) | Each site is fiscal one way: a registered till or our own till | Accepted |
+| [0011](0011-own-till-private-repository.md) | Our till is a separate product in a private repository, joined by a public contract | Accepted |
+| 0012 | Fiscal records are an append-only journal | Kept in the till's repository (ADR 0011) |
+| [0013](0013-kitchen-screens-never-a-till.md) | Kitchen screens never act as a till | Accepted |

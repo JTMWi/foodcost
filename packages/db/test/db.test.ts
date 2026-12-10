@@ -160,6 +160,27 @@ for (const target of TARGETS) {
       await expect(add()).rejects.toThrow();
     });
 
+    it("gives a site a fiscal mode and a till its numbered menus", async () => {
+      await withCompany(db, "a", async (s) => {
+        expect(await s.selectFrom("sites").select(["fiscal_mode", "till_cash", "receipt_language"]).executeTakeFirstOrThrow()).toEqual({ fiscal_mode: "none", till_cash: 1, receipt_language: null });
+        await s.updateTable("sites").set({ fiscal_mode: "own_till", receipt_language: "nl" }).execute();
+      });
+      await expect(withCompany(db, "a", (s) => s.updateTable("sites").set({ fiscal_mode: "both" as never }).execute())).rejects.toThrow();
+      await expect(withCompany(db, "a", (s) => s.updateTable("sites").set({ receipt_language: "en" as never }).execute())).rejects.toThrow();
+
+      const version = (company: string, id: string, number: number) => withCompany(db, company, (s) =>
+        s.insertInto("menu_versions", { id, site_id: `site-${company}`, number, snapshot: "{}", sha256: "0".repeat(64), published_at: now, published_by: null }).execute());
+      await version("a", "mv-1", 1);
+      await version("a", "mv-2", 2);
+      await version("b", "mv-b1", 1);
+      await expect(version("a", "mv-3", 2)).rejects.toThrow();
+      expect((await withCompany(db, "b", (s) => s.selectFrom("menu_versions").select("id").execute())).map((r) => r.id)).toEqual(["mv-b1"]);
+
+      const department = (id: string, code: string) => withCompany(db, "a", (s) => s.insertInto("departments", { id, code, name: "Food", archived_at: null, created_at: now }).execute());
+      await department("d1", "1");
+      await expect(department("d2", "1")).rejects.toThrow();
+    });
+
     if (target.name === "postgres") {
       it("connects as a role that cannot bypass row-level security", async () => {
         expect(await isolationWarning(db)).toBeNull();

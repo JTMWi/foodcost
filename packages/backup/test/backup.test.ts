@@ -201,5 +201,43 @@ for (const target of TARGETS) {
         expect((await s.selectFrom("stock_locations").select("name").execute()).map((r) => r.name)).toContain("Shelf");
       });
     });
+
+    it("carries till departments, and reads a backup made before the till columns existed", async () => {
+      await withCompany(db, "a", async (s) => {
+        await s.insertInto("departments", { id: "dep-food", code: "1", name: "Food", archived_at: null, created_at: 1 }).execute();
+        await s.updateTable("menu_items").set({ department_id: "dep-food", product_code: "10006" }).where("id", "=", ids.menu!).execute();
+        await s.updateTable("sites").set({ fiscal_mode: "own_till", till_cash: 0 }).execute();
+      });
+      const full = await backupOf("a");
+      expect(full.tables.departments).toEqual([{ id: "dep-food", code: "1", name: "Food", position: 0, archived_at: null, created_at: 1 }]);
+      expect(full.tables.sites[0]).toMatchObject({ fiscal_mode: "own_till", till_cash: 0 });
+
+      // The same backup as an older version would have written it: no till columns, no departments.
+      const old = await backupOf("a");
+      old.tables.departments = [];
+      for (const r of old.tables.sites) for (const k of ["fiscal_mode", "commercial_name", "receipt_address", "receipt_language", "till_cash"]) delete r[k];
+      for (const r of old.tables.menu_items) for (const k of ["product_code", "department_id", "quantity_type", "open_price", "kind"]) delete r[k];
+      for (const r of old.tables.menu_item_prices) delete r.vat_code;
+      for (const r of old.tables.menu_item_components) delete r.price_share_cents;
+      const a = await withCompany(db, "a", (s) => analyseBackup(s, old, sealer, { pricesIncludeTax: true }));
+      expect(a.conflicts).toEqual([]);
+      expect(a.onlyHere).toEqual({ department: 1 });
+      // Nothing to restore, so what was set since stays as it is.
+      await expect(withCompany(db, "a", (s) => applyBackup(s, ctx(), old, { defaultChoice: "backup" }, sealer))).rejects.toThrow(/already here/);
+      await withCompany(db, "a", async (s) => {
+        expect(await s.selectFrom("menu_items").select(["department_id", "product_code"]).where("id", "=", ids.menu!).executeTakeFirstOrThrow()).toEqual({ department_id: "dep-food", product_code: "10006" });
+        expect((await s.selectFrom("sites").select("fiscal_mode").executeTakeFirstOrThrow()).fiscal_mode).toBe("own_till");
+      });
+
+      // Into another business: the department comes along under a new id and the menu item points at it.
+      await withCompany(db, "b", (s) => applyBackup(s, ctx(), full, { defaultChoice: "backup" }, sealer));
+      await withCompany(db, "b", async (s) => {
+        const dep = await s.selectFrom("departments").select(["id", "code", "name"]).executeTakeFirstOrThrow();
+        expect(dep).toMatchObject({ code: "1", name: "Food" });
+        expect(dep.id).not.toBe("dep-food");
+        const item = await s.selectFrom("menu_items").select(["department_id", "product_code"]).where("name_key", "=", "pizza margherita").executeTakeFirstOrThrow();
+        expect(item).toEqual({ department_id: dep.id, product_code: "10006" });
+      });
+    });
   });
 }

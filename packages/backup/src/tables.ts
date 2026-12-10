@@ -11,7 +11,10 @@ type Columns<T extends CompanyTable> = Record<Exclude<keyof Database[T], "compan
 const c = <T extends CompanyTable>(cols: Columns<T>) => Object.keys(cols);
 
 export const COLUMNS = {
-  sites: c<"sites">({ id: true, name: true, time_zone: true, establishment_number: true, has_registered_till: true, business_day_starts_minute: true, archived_at: true, created_at: true }),
+  sites: c<"sites">({
+    id: true, name: true, time_zone: true, establishment_number: true, has_registered_till: true, business_day_starts_minute: true, archived_at: true, created_at: true,
+    fiscal_mode: true, commercial_name: true, receipt_address: true, receipt_language: true, till_cash: true,
+  }),
   stations: c<"stations">({ id: true, site_id: true, name: true, sort_order: true, archived_at: true }),
   vendors: c<"vendors">({ id: true, name: true, contact: true, notes: true, archived_at: true, created_at: true }),
   ingredient_groups: c<"ingredient_groups">({ id: true, name: true, name_key: true, default_ingredient_id: true, created_at: true }),
@@ -23,9 +26,13 @@ export const COLUMNS = {
   images: c<"images">({ id: true, mime: true, size: true, data: true, created_by: true, created_at: true }),
   recipes: c<"recipes">({ id: true, name: true, servings: true, steps: true, photos: true, source: true, reference_nutrition: true, archived_at: true, created_at: true, updated_at: true }),
   recipe_lines: c<"recipe_lines">({ id: true, recipe_id: true, position: true, ingredient_id: true, group_id: true, sub_recipe_id: true, qty: true, unit: true, yield_percent: true, note: true }),
-  menu_items: c<"menu_items">({ id: true, name: true, name_key: true, category: true, station_id: true, target_food_cost_percent: true, archived_at: true, created_at: true, updated_at: true }),
-  menu_item_prices: c<"menu_item_prices">({ id: true, menu_item_id: true, channel: true, price_cents: true, vat_percent: true }),
-  menu_item_components: c<"menu_item_components">({ id: true, menu_item_id: true, position: true, recipe_id: true, ingredient_id: true, qty: true, unit: true }),
+  departments: c<"departments">({ id: true, code: true, name: true, position: true, archived_at: true, created_at: true }),
+  menu_items: c<"menu_items">({
+    id: true, name: true, name_key: true, category: true, station_id: true, target_food_cost_percent: true, product_code: true, department_id: true,
+    quantity_type: true, open_price: true, kind: true, archived_at: true, created_at: true, updated_at: true,
+  }),
+  menu_item_prices: c<"menu_item_prices">({ id: true, menu_item_id: true, channel: true, price_cents: true, vat_percent: true, vat_code: true }),
+  menu_item_components: c<"menu_item_components">({ id: true, menu_item_id: true, position: true, recipe_id: true, ingredient_id: true, qty: true, unit: true, price_share_cents: true }),
   stock_locations: c<"stock_locations">({ id: true, site_id: true, name: true, name_key: true, position: true, archived_at: true, created_at: true }),
   stock_items: c<"stock_items">({ id: true, site_id: true, ingredient_id: true, unit: true, min_qty: true, step: true, pack_name: true, pack_size: true, par_qty: true, archived_at: true, created_at: true }),
   stock_levels: c<"stock_levels">({ id: true, stock_item_id: true, location_id: true, qty: true, counted_at: true, counted_by: true }),
@@ -59,6 +66,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   changes: "the change history stays with the server; a restore is recorded as one change of its own",
   invoices: "invoice files can be large and are kept only as a record; the prices they set are in the backup",
   devices: "screens and tills are paired again after a restore, so a copied backup can't act as one",
+  menu_versions: "a published menu is a copy made for a till, which keeps what it imported; publishing makes the next one",
 };
 
 /**

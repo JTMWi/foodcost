@@ -1,6 +1,7 @@
 # 0007 Keep the door open for tasks, clock-in and floor plans
 
 Date: 2026-12-08 · Status: accepted
+Later: the kassakorting time record can come from our till's clock events when a site runs it (ADR 0011).
 
 ## Context
 John added three apps to the long-term scope (8 Dec 2026): **Tasks** (design, assign, mark done),

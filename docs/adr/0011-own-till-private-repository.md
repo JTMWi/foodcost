@@ -1,0 +1,50 @@
+# 0011 Our till is a separate product in a private repository
+
+Date: 2026-12-10 · Status: accepted
+
+## Context
+Every installed GKS 2.0 till must match the certified version, and an update may be installed only after FPS
+Finance certifies it. If the till shipped as part of this app, each recipe or stock release would be a till
+change. John wants the till to be a stand-alone add-on under a closed licence that integrates seamlessly with
+foodcost, while foodcost stays GPL-3.0 (decided 10 Dec 2026). Options compared in
+https://claude.ai/artifact/Pa7M1nd7aHUsdbsgWxKwWk, "How the private till integrates".
+
+## Decision
+- **The till lives in its own private repository** (`JTMWi/foodcost-till`), closed licence. It holds everything
+  that is certified: fiscal event building and the FDM port, the till screens, and the hub (the till's back end
+  on the site's network, the only part that talks to the FDM). Its decisions are in its own `docs/adr`, starting
+  with the fiscal journal (written up in the proposal as "ADR 0012", a number left unused here).
+- **One public contract.** Foodcost and the till meet only through `@foodcost/till-contract`, a small package
+  in this repository: JSON Schemas, types and a sample message for menu versions, till settings, till staff, and
+  sale, order, clock and kitchen events. It is published under the MIT licence and the till pins an exact
+  version. Foodcost serves it on `/till/v1` routes; a change that breaks an older till gets a new route version.
+- **Menus go over as numbered versions.** Foodcost publishes a `menu_versions` row each time a menu is made or
+  changed; a manager imports it on the till. A menu version is data, so it needs no recertification (to be
+  confirmed with a certifier). A published version is never edited or deleted. The till never reads foodcost's
+  database or calls its code.
+- **The hub is one enrolled device.** It enrols in foodcost as a device of kind `pos` and uses that device
+  token. It sends sale, order and clock events back, each with its own event id, so a resend is a no-op. Foodcost
+  records them through the own-till `TillAdapter` (ADR 0010), so stock, the kitchen display and reports work
+  exactly as with a bought till.
+- **One sign-in and one look.** Staff sign in to the till with their foodcost account, and the till uses
+  foodcost's design tokens, also published under MIT.
+- **A till simulator in this repository** speaks the contract, so foodcost's tests, the kitchen display and the
+  stock pipeline run without the private code.
+- **Devices.** Selling and order taking on our till happen only on company handhelds and counter terminals,
+  because the FDM must be given a hardware serial number or MAC address per device and a phone's browser can
+  read neither. That rule lives in the till. Everywhere else, including sites with a bought till or no till and
+  every foodcost app (inventory, kitchen screens, tasks), staff may use their own phones, signed in as
+  themselves, wherever no rule or specification forbids it.
+
+## Consequences
+- Foodcost releases never touch the certificate, and the certification file describes only the till repository.
+  Foodcost holds no fiscal code and no fiscal tables, and its backups hold no fiscal records.
+- The licence boundary is the API plus the MIT packages. No code is copied between the two repositories: a
+  helper both sides need moves into an MIT package first. This works because John holds the copyright to all of
+  foodcost so far; outside contributions would need a contributor agreement before such a move.
+- A staff member's national number leaves foodcost only on the till staff route, only to an enrolled hub at a
+  site in `own_till` mode, and each send is written with `logSecurity`. The hub seals it with its own key.
+- Some duplication is accepted: the till reads a menu snapshot instead of calling kitchen code, and changes to
+  the till wait for certification, while recipes, stock and the kitchen display keep their own pace.
+- Not built yet: the contract package, the `/till/v1` routes, the own-till adapter and the simulator. They come
+  with the kitchen display, their first user.
