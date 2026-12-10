@@ -1,0 +1,235 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { InvoiceImport } from "../src/screens/Invoices.tsx";
+import { fakeServer } from "./server.ts";
+
+/* Importing an invoice: read the file, check the lines, see the effect, update the prices, undo. */
+const settings = {
+  ocr: { enabled: false, fromEnvironment: false },
+  ai: { provider: "", model: "", keySet: false, keyHint: "", providers: [] },
+  readers: [
+    { id: "builtin", name: "Built-in reader", available: true, note: "" },
+    { id: "tesseract", name: "Tesseract", available: true, note: "" },
+    { id: "ai", name: "AI reader", available: false, note: "No key set" },
+  ],
+  editable: true,
+};
+const ingredients = [
+  { id: "flour", name: "Flour", category: null, archived: false },
+  { id: "butter", name: "Butter", category: null, archived: false },
+];
+const preview = {
+  id: "inv1",
+  file: { name: "metro.pdf", size: 1234 },
+  reader: "builtin",
+  vendor: { id: null, name: "Metro" },
+  date: "2026-12-01",
+  number: "INV-42",
+  warnings: [],
+  duplicates: [],
+  lines: [
+    {
+      i: 0,
+      raw: "FLR-25 Plain flour 25 kg 2 34.50 69.00",
+      description: "Plain flour 25 kg",
+      sku: "FLR-25",
+      quantity: 2,
+      quantityUnit: "",
+      invoiceUnitPriceCents: 3450,
+      invoiceTotalCents: 6900,
+      match: { via: "sku", ingredientId: "flour", ingredient: "Flour", score: 1, candidates: [] },
+      suggestedName: "Plain flour",
+      create: false,
+      old: { priceCents: 3000, packQty: 25, packUnit: "kg", unitPrice: { cents: 120, per: "kg" } },
+      new: { priceCents: 3450, packQty: 25, packUnit: "kg", from: "description", assumed: false },
+    },
+    {
+      i: 1,
+      raw: "Sea salt 1 kg 4 1.20 4.80",
+      description: "Sea salt 1 kg",
+      sku: "",
+      quantity: 4,
+      quantityUnit: "",
+      invoiceUnitPriceCents: 120,
+      invoiceTotalCents: 480,
+      match: { via: "none", ingredientId: null, ingredient: "", score: 0, candidates: [] },
+      suggestedName: "Sea salt",
+      create: true,
+      old: null,
+      new: { priceCents: 120, packQty: 1, packUnit: "kg", from: "description", assumed: false },
+    },
+  ],
+};
+const impact = (dryRun: boolean, prices: number) => ({
+  summary: {
+    ingredients: prices,
+    newIngredients: prices - 1,
+    recipes: 1,
+    menuItems: 0,
+    recipesCostUp: 1,
+    recipesCostDown: 0,
+    menuItemsMarginDown: 0,
+    menuItemsMarginUp: 0,
+  },
+  ingredients: [],
+  recipes: [],
+  menuItems: [],
+  dryRun,
+  batchId: dryRun ? null : "batch1",
+});
+const routes = {
+  "GET /kitchen/invoices/settings": { body: settings },
+  "GET /kitchen/vendors": {
+    body: [
+      { id: "v1", name: "Bakker Jan", archived: false },
+      { id: "v2", name: "Closed down", archived: true },
+    ],
+  },
+  "GET /kitchen/ingredients": { body: ingredients },
+  "POST /kitchen/invoices/preview": { body: preview },
+};
+
+const fill = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+const lineItem = (n: number) => within(screen.getAllByRole("listitem").filter((li) => li.className.includes("fc-invoice__line"))[n - 1]!);
+async function readInvoice(file = new File(["%PDF-1.4"], "metro.pdf", { type: "application/pdf" })) {
+  const { container } = render(<InvoiceImport currency="EUR" role="owner" go={go} />);
+  await screen.findByRole("button", { name: "Read the invoice" });
+  fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  fireEvent.click(screen.getByRole("button", { name: "Read the invoice" }));
+  await screen.findByRole("heading", { name: "Check the lines" });
+}
+const go = vi.fn();
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  go.mockReset();
+});
+
+describe("invoice import", () => {
+  it("won't read without a file, and suggests a reader that can read a photo", async () => {
+    const server = fakeServer(routes);
+    const { container } = render(<InvoiceImport currency="EUR" role="owner" go={go} />);
+    const read = await screen.findByRole("button", { name: "Read the invoice" });
+    expect((read as HTMLButtonElement).disabled).toBe(true);
+    // Archived vendors are not offered.
+    const suppliers = within(screen.getByLabelText("Supplier"))
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(suppliers).toEqual(["Read it from the invoice", "Bakker Jan", "Another supplier…"]);
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [new File(["x"], "bon.jpg", { type: "image/jpeg" })] },
+    });
+    expect(screen.getByText("File: bon.jpg")).toBeTruthy();
+    // The built-in reader can't read a picture: the first reader that can and is switched on is chosen.
+    expect((screen.getByLabelText("Read it with") as HTMLSelectElement).value).toBe("tesseract");
+    fireEvent.click(read);
+    await screen.findByRole("heading", { name: "Check the lines" });
+    expect(server.sent("/kitchen/invoices/preview")[0]!.path).toBe("/kitchen/invoices/preview?reader=tesseract&filename=bon.jpg");
+  });
+
+  it("shows what was read, matched and new, with the supplier from the invoice", async () => {
+    fakeServer(routes);
+    await readInvoice();
+    expect(screen.getByText(/2 lines were read \(invoice date 2026-12-01\)/)).toBeTruthy();
+    expect(screen.getByText(/Invoice INV-42/)).toBeTruthy();
+    // A supplier we don't have yet: offered as a new one, by the name on the invoice.
+    expect((screen.getByLabelText("Supplier") as HTMLSelectElement).selectedOptions[0]!.textContent).toBe("Another supplier…");
+    expect((screen.getByLabelText("Supplier name") as HTMLInputElement).value).toBe("Metro");
+
+    expect(lineItem(1).getByText(/Article FLR-25 · 2 × .*34[.,]50.* · matched by article number/)).toBeTruthy();
+    expect((lineItem(1).getByLabelText("Ingredient") as HTMLSelectElement).selectedOptions[0]!.textContent).toBe("Flour");
+    expect((lineItem(1).getByLabelText("Pack size") as HTMLInputElement).value).toBe("25");
+    expect(lineItem(1).getByText(/Now .*30[.,]00.* for 25 kg/)).toBeTruthy();
+    expect(lineItem(2).getByText(/not in the price list/)).toBeTruthy();
+    expect((lineItem(2).getByLabelText("Name of the new ingredient") as HTMLInputElement).value).toBe("Sea salt");
+    expect(screen.getByRole("button", { name: "Update 2 prices" })).toBeTruthy();
+  });
+
+  it("checks the lines before sending, shows the effect, updates the prices and can undo", async () => {
+    const server = fakeServer({
+      ...routes,
+      "POST /kitchen/invoices/apply": (call) => ({
+        body: impact(
+          (call.body as { dryRun: boolean }).dryRun,
+          (call.body as { lines: { skip?: boolean }[] }).lines.filter((l) => !l.skip).length,
+        ),
+      }),
+      "POST /kitchen/history/batch1/undo": { body: {} },
+    });
+    await readInvoice();
+    const applies = () => server.sent("/kitchen/invoices/apply");
+
+    fill(lineItem(2).getByLabelText("Name of the new ingredient"), "  ");
+    fireEvent.click(screen.getByRole("button", { name: "Update 2 prices" }));
+    expect(screen.getByText("Line 2: name the new ingredient, or pick one from the list.")).toBeTruthy();
+    fill(lineItem(1).getByLabelText("Price per pack"), "0");
+    fireEvent.click(screen.getByRole("button", { name: "Show the effect first" }));
+    expect(screen.getByText("Line 1: enter a price above 0.")).toBeTruthy();
+    expect(applies()).toEqual([]);
+
+    // A decimal comma, as a Belgian invoice has it.
+    fill(lineItem(1).getByLabelText("Price per pack"), "34,50");
+    fill(lineItem(2).getByLabelText("Name of the new ingredient"), "Sea salt fine");
+    fireEvent.click(screen.getByRole("button", { name: "Show the effect first" }));
+    expect(await screen.findByText("This would change 2 prices (1 new ingredient), 1 recipe costs more.")).toBeTruthy();
+    expect(applies()[0]!.body).toEqual({
+      id: "inv1",
+      vendorName: "Metro",
+      lines: [
+        { ingredientId: "flour", priceCents: 3450, packQty: 25, packUnit: "kg", sku: "FLR-25", description: "Plain flour 25 kg" },
+        { name: "Sea salt fine", create: true, priceCents: 120, packQty: 1, packUnit: "kg", sku: "", description: "Sea salt 1 kg" },
+      ],
+      dryRun: true,
+      toStock: false,
+    });
+
+    // Changing a line makes the shown effect out of date: it goes away.
+    fireEvent.click(lineItem(2).getByLabelText("Skip this line"));
+    expect(screen.queryByText(/This would change/)).toBeNull();
+    expect(lineItem(2).queryByLabelText("Ingredient")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Update 1 price" }));
+    await screen.findByRole("heading", { name: "Prices updated" });
+    expect(applies()[1]!.body).toMatchObject({ dryRun: false, lines: [{ ingredientId: "flour", priceCents: 3450 }, { skip: true }] });
+    expect(screen.getByText("Changed 1 price, 1 recipe costs more.")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo these price changes" }));
+    expect(await screen.findByText(/The price changes were undone/)).toBeTruthy();
+    expect(server.sent("/kitchen/history/batch1/undo")).toHaveLength(1);
+  });
+
+  it("puts what came in into stock only when asked, and only for someone who counts stock", async () => {
+    const server = fakeServer({ ...routes, "POST /kitchen/invoices/apply": { body: impact(false, 2) } });
+    await readInvoice();
+    fireEvent.click(screen.getByLabelText("Also put what came in into stock"));
+    fill(lineItem(1).getByLabelText("Came in"), "abc");
+    fireEvent.click(screen.getByRole("button", { name: "Update 2 prices" }));
+    expect(screen.getByText("Line 1: enter how much came in, or leave it empty to keep it out of stock.")).toBeTruthy();
+    fill(lineItem(1).getByLabelText("Came in"), "50");
+    fill(lineItem(2).getByLabelText("Came in"), "");
+    fireEvent.click(screen.getByRole("button", { name: "Update 2 prices" }));
+    await waitFor(() => expect(server.sent("/kitchen/invoices/apply")).toHaveLength(1));
+    const sent = server.sent("/kitchen/invoices/apply")[0]!.body as { toStock: boolean; lines: { received?: unknown }[] };
+    expect(sent.toStock).toBe(true);
+    expect(sent.lines[0]!.received).toEqual({ qty: 50, unit: "kg" });
+    expect(sent.lines[1]!.received).toBeUndefined();
+  });
+
+  it("says what the server says when the file can't be read", async () => {
+    fakeServer({
+      ...routes,
+      "POST /kitchen/invoices/preview": {
+        status: 422,
+        body: { error: "This PDF is locked with a password. Save a copy without the password and try again." },
+      },
+    });
+    const { container } = render(<InvoiceImport currency="EUR" role="owner" go={go} />);
+    await screen.findByRole("button", { name: "Read the invoice" });
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [new File(["x"], "locked.pdf", { type: "application/pdf" })] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Read the invoice" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("locked with a password");
+    expect(screen.getByRole("button", { name: "Read the invoice" })).toBeTruthy();
+  });
+});

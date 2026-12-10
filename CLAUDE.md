@@ -151,8 +151,14 @@ test's list in the same change.
 - `pnpm budget` after `pnpm build`: fails when the first script of either app is over its size in
   `scripts/bundle-budget.mjs` (gzipped). Screens people open rarely are `later(...)` in `apps/web/src/App.tsx`, fetched on
   first use; `apps/server/src/static.ts` sends text files packed (brotli or gzip) and never packs an API answer.
+- Screen tests (`apps/web/test`, `apps/inventory/test`; Vitest with jsdom and Testing Library, part of `pnpm check`):
+  a screen is drawn and used through its labels and buttons, the server is `fakeServer` (`test/server.ts`: answers per
+  "METHOD /path", keeps what was sent). They check what a screen sends and shows, with amounts worked out by hand; a
+  screen that works out or checks something before sending (recipe editor, invoice import, counting, the offline queue)
+  gets one. Find things by what people read, never by class name where a label exists.
 - `pnpm e2e` after `pnpm build`: Playwright, one server and empty database per spec file (`smoke` on 3100, `basics`
-  on 3101, a serial walk-through at phone size; `plain-http` on 3102, opened as `http://foodcost.test:3102`). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
+  on 3101, a serial walk-through at phone size; `plain-http` on 3102, opened as `http://foodcost.test:3102`; `inventory`
+  on 3103, the inventory app with a count made without signal). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
   `PLAYWRIGHT_CHROMIUM` points at an installed Chromium when the downloaded one is missing.
 - Database tests also run on PostgreSQL when `FOODCOST_TEST_PG_URL` is set to a superuser URL (they create a
   throwaway database and a normal role, so row-level security is really applied).
