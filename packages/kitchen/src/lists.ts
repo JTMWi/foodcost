@@ -56,6 +56,8 @@ export interface RecipeListItem {
   id: string;
   name: string;
   servings: number;
+  /** How much the whole recipe makes, when it says: another recipe can then use part of it by amount. */
+  yield: { qty: number; unit: string } | null;
   /** The main photo's image id, if any. */
   photo: string | null;
   perServingCents?: number | null;
@@ -66,11 +68,15 @@ export async function listRecipes(scope: CompanyScope, opts: { withCosts: boolea
   const rows = (
     await scope
       .selectFrom("recipes")
-      .select(["id", "name", "servings", "photos"])
+      .select(["id", "name", "servings", "photos", "yield_qty", "yield_unit"])
       .where("archived_at", "is", null)
       .orderBy("name")
       .execute()
-  ).map(({ photos, ...r }) => ({ ...r, photo: photos ? ((JSON.parse(photos) as string[])[0] ?? null) : null }));
+  ).map(({ photos, yield_qty, yield_unit, ...r }) => ({
+    ...r,
+    yield: yield_qty != null && yield_unit ? { qty: yield_qty, unit: yield_unit } : null,
+    photo: photos ? ((JSON.parse(photos) as string[])[0] ?? null) : null,
+  }));
   if (!opts.withCosts) return rows;
   const book = await loadPriceBook(scope);
   return rows.map((r) => {

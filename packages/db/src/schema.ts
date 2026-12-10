@@ -306,6 +306,9 @@ export interface RecipesTable {
   company_id: string;
   name: string;
   servings: number;
+  /** How much the whole recipe makes ("2.5", "l"); both null when not said. */
+  yield_qty: number | null;
+  yield_unit: string | null;
   /** JSON array of steps: { text, imageId? }. */
   steps: string | null;
   /** JSON array of image ids; the first is the main photo. */

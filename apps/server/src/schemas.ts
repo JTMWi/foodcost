@@ -40,6 +40,7 @@ const recipeLine = obj({ ingredientId: str, groupId: str, subRecipeId: str, qty:
 const recipe = obj({
   name: str,
   servings: num,
+  yield: obj({ qty: num, unit: str }).nullish(),
   steps: list(obj({ text: str, imageId: str })).nullish(),
   photos: strings,
   lines: list(recipeLine),

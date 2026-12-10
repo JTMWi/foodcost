@@ -1,5 +1,5 @@
 import { businessDate, type CompanyScope, type SalesChannel } from "@foodcost/db";
-import { convertQty, ingredientAmounts, isUnit, type IngredientAmount, type UsageProblem } from "@foodcost/costing";
+import { convertVia, ingredientAmounts, isUnit, type IngredientAmount, type UsageProblem } from "@foodcost/costing";
 import { InputError, loadPriceBook } from "@foodcost/kitchen";
 import { wasteReasons } from "./moves.ts";
 
@@ -188,7 +188,7 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     const [ingredientId, list] = [...perIngredient][0]!;
     const name = names.get(ingredientId) ?? "";
     const item = itemOf.get(ingredientId);
-    const c = item ? convertQty(list[0]!.qty, list[0]!.unit, item.unit) : null;
+    const c = item ? convertVia(list[0]!.qty, list[0]!.unit, item.unit, book.nutrition(ingredientId)) : null;
     if (!item) skipped.push({ ingredientId, name, reason: "not_tracked" });
     else if (c == null) skipped.push({ ingredientId, name, reason: "units_differ" });
     else {
@@ -224,7 +224,8 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
       let need = 0;
       let convertible = true;
       for (const a of list) {
-        const c = convertQty(a.qty, a.unit, item.unit);
+        // Spoons or pieces of something kept in kilos: through what it weighs, when the price list says.
+        const c = convertVia(a.qty, a.unit, item.unit, book.nutrition(ingredientId));
         if (c == null) convertible = false;
         else need += c;
       }

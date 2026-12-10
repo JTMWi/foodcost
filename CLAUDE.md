@@ -14,7 +14,12 @@ its code is in git history. Tests that compared against it now compare against r
   Apps import `@foodcost/auth`, never `better-auth`. `team.ts`: invitation details for the join page
   (`#join/<id>`, public `GET /api/invitations/:id`), temporary passwords set by an owner/admin (refused for someone
   who also works in another company). Team routes are `apps/server/src/team-routes.ts`.
-- `packages/costing`: pure costing rules, money in cents as floats until display. `test/worlds.test.ts`
+- `packages/costing`: pure costing rules, money in cents as floats until display. Amounts cross between weight,
+  volume and pieces only through what the ingredient weighs (`convertVia`; `gramsPerMl` and `gramsPerPiece`, kept in the
+  ingredient's `nutrition` JSON and put on its `Pack`): costing, stock use and nutrition all use that one rule. A recipe
+  may say how much it makes (`yield`); a line can then take part of it by amount (`amount` on the line, stored as the
+  line's unit; `"serving"` means servings). `subServings` turns an amount into servings for every caller.
+  `test/worlds.test.ts`
   runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
   nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.
 - `packages/kitchen`: ingredients, groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
@@ -128,6 +133,8 @@ its code is in git history. Tests that compared against it now compare against r
   `pnpm format` rewrites files to the Prettier style (line width 140); `pnpm lint` runs ESLint (`eslint.config.mjs`).
   A lint rule is switched off only with a comment that says why. `.git-blame-ignore-revs` lists formatting-only commits.
 - Dependency updates come from Renovate (`renovate.json`): weekly, grouped, into `next`, a week after release.
+- Tests run with a 20 s limit per test (`--testTimeout` in each package's script): all packages test at once, and the
+  ones that hash passwords, encrypt or unpack timed out now and then at the default 5 s on a two-core machine.
 - `pnpm e2e` after `pnpm build`: Playwright, one server and empty database per spec file (`smoke` on 3100, `basics`
   on 3101, a serial walk-through at phone size; `plain-http` on 3102, opened as `http://foodcost.test:3102`). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
   `PLAYWRIGHT_CHROMIUM` points at an installed Chromium when the downloaded one is missing.

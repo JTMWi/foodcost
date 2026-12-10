@@ -55,6 +55,8 @@ export const COLUMNS = {
     id: true,
     name: true,
     servings: true,
+    yield_qty: true,
+    yield_unit: true,
     steps: true,
     photos: true,
     source: true,
