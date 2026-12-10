@@ -5,6 +5,7 @@ import {
 import { api, ApiError, costReportHref, editsMenu, seesCosts } from "../api.ts";
 import { Labels, type LabelView } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
+import { DeleteButton, offerUndo } from "../undo.tsx";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 
@@ -127,6 +128,16 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
           </>
         )}
         {editsMenu(role) ? <Actions><Button onClick={() => go(`menu/${id}/edit`)}>Edit dish</Button></Actions> : null}
+        {editsMenu(role) ? (
+          <DeleteButton
+            label="Delete this dish" confirm={`Yes, delete ${m.name}`}
+            onDelete={async () => {
+              const out = await api<{ batchId: string }>(`/kitchen/menu/${id}`, { method: "DELETE" });
+              offerUndo(`Deleted ${m.name} from the menu.`, out.batchId, `menu/${id}`);
+              go("menu");
+            }}
+          />
+        ) : null}
       </Body>
     </>
   );

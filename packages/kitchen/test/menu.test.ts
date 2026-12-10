@@ -86,7 +86,7 @@ for (const target of TARGETS) {
         await expect(saveMenuItem(s, ctx(), { name: "X", prices: [{ channel: "dine_in", priceCents: 10.5, vatPercent: 12 }], components: [] })).rejects.toBeInstanceOf(InputError);
         await expect(saveMenuItem(s, ctx(), { name: "X", prices: [], components: [{ ingredientId: ids.cheese!, qty: 1, unit: "scoop" }] })).rejects.toThrow(/unit/);
         await expect(deleteRecipe(s, ctx(), ids.base!)).rejects.toThrow(/menu item/);
-        await expect(deleteIngredient(s, ctx(), ids.cheese!)).rejects.toThrow(/menu item/);
+        await expect(deleteIngredient(s, ctx(), ids.cheese!)).rejects.toThrow(/The dish "Pizza margherita" still uses this ingredient/);
       });
     });
 

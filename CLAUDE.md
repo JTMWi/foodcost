@@ -11,13 +11,17 @@ its code is in git history. Tests that compared against it now compare against r
 - `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). `seal.ts` encrypts personal data.
 - `packages/auth`: Better Auth wrapper (companies = organizations, roles, invitations, 2FA) and device tokens.
-  Apps import `@foodcost/auth`, never `better-auth`.
+  Apps import `@foodcost/auth`, never `better-auth`. `team.ts`: invitation details for the join page
+  (`#join/<id>`, public `GET /api/invitations/:id`), temporary passwords set by an owner/admin (refused for someone
+  who also works in another company). Team routes are `apps/server/src/team-routes.ts`.
 - `packages/costing`: pure costing rules, money in cents as floats until display. `test/worlds.test.ts`
   runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
   nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.
 - `packages/kitchen`: ingredients, groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
   unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
+  `deleteIngredient` archives instead of deleting when stock items, barcodes, invoice wording or order lines name it
+  (their cascade would not come back on undo).
 - `packages/stock`: stock locations per site, tracked ingredients (pack name + size), counts (each count is a
   `stock.counted` event; a late count keeps its `at`, stock moved since is applied on top, a later count wins, the
   sender's `eventId` makes a resend a no-op) and stocktakes (`stocktake.ts`: events, no table; ADR 0009).
@@ -52,7 +56,9 @@ its code is in git history. Tests that compared against it now compare against r
 - `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
-- `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`). Role helpers in
+- `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
+  Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
+  You, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in
   `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).
 - `apps/inventory`: the inventory app (React + Vite, base `/inventory/`, served by `apps/server` from `INVENTORY_ROOT`,
   hidden when the company setting `apps.inventory` is "0"). Offline: `public/sw.js` keeps the files, `src/offline.ts`
@@ -91,6 +97,9 @@ its code is in git history. Tests that compared against it now compare against r
 
 ## Checks
 - `pnpm check` (type check + tests), `pnpm build`. CI runs both on Node 24 with a PostgreSQL service.
+- `pnpm e2e` after `pnpm build`: Playwright, one server and empty database per spec file (`smoke` on 3100, `basics`
+  on 3101, a serial walk-through at phone size). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
+  `PLAYWRIGHT_CHROMIUM` points at an installed Chromium when the downloaded one is missing.
 - Database tests also run on PostgreSQL when `FOODCOST_TEST_PG_URL` is set to a superuser URL (they create a
   throwaway database and a normal role, so row-level security is really applied).
 - UI copy: plain, specific, no jargon; say what happened and what to do next.

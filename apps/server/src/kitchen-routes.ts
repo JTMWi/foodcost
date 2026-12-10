@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 import { ApiTokenError, can, createApiToken, memberNames, listApiTokens, listSecurityEvents, revokeApiToken, type Auth, type SecurityEvent } from "@foodcost/auth";
-import { listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
+import { listBatches, listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import { importRoutes } from "./import-routes.ts";
 import { nutritionRoutes } from "./nutrition-routes.ts";
 import { barcodeRoutes } from "./barcode-routes.ts";
@@ -16,10 +16,10 @@ import {
   getAlertPercent, getCompanyApps, setCompanyApps, getImage, saveImage, menuCostTrend, menuReport, recipeReport, toCsv, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent,
 } from "@foodcost/kitchen";
 import {
-  cancelStocktake, createLocation, finishStocktake, getStock, getStocktake, itemHistory, listStocktakes, moveStock, openStocktake, recordCount, recordUsage, renameLocation, setWasteReasons, startStocktake,
+  archiveLocation, cancelStocktake, createLocation, finishStocktake, getStock, getStocktake, itemHistory, listStocktakes, moveStock, openStocktake, recordCount, recordUsage, renameLocation, setWasteReasons, startStocktake,
   wasteReasons, type MoveInput, lastTwoStocktakes, stockValueReport, usageReport, usageTable, valueTable, wasteReport, wasteTable,
   cancelOrder, createOrder, getOrder, listOrders, markOrdered, orderSuggestions, orderTable, receiveOrder, updateOrder, type OrderInput,
-  trackItem, updateItem, type CountInput, type TrackInput, type UsageInput,
+  stopTracking, trackItem, updateItem, type CountInput, type TrackInput, type UsageInput,
 } from "@foodcost/stock";
 
 type Member = { userId: string; companyId: string; role: string };
@@ -129,8 +129,8 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.delete("/ingredients/:id", async (c) => {
     if (!allowed(c, "price", "write")) return refuse(c);
     const ctx = changeContext(c);
-    await run(c, (s) => deleteIngredient(s, ctx, c.req.param("id")));
-    return c.json({ batchId: ctx.batchId });
+    const out = await run(c, (s) => deleteIngredient(s, ctx, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId, archived: out?.archived ?? false });
   });
 
   // Vendors are price information: cooks never see them.
@@ -252,6 +252,12 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
     await run(c, (s) => renameLocation(s, ctx, c.req.param("id"), input));
     return c.json({ batchId: ctx.batchId });
   });
+  app.delete("/stock/locations/:id", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => archiveLocation(s, ctx, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId });
+  });
   app.post("/stock/items", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
     const input = await body<TrackInput>(c);
@@ -261,9 +267,15 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   });
   app.patch("/stock/items/:id", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
-    const input = await body<{ minQty?: number | null; parQty?: number | null; step?: number; packName?: string | null; packSize?: number | null }>(c);
+    const input = await body<{ minQty?: number | null; parQty?: number | null; step?: number; packName?: string | null; packSize?: number | null; locationIds?: string[] }>(c);
     const ctx = changeContext(c);
     await run(c, (s) => updateItem(s, ctx, c.req.param("id"), input));
+    return c.json({ batchId: ctx.batchId });
+  });
+  app.delete("/stock/items/:id", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => stopTracking(s, ctx, c.req.param("id")));
     return c.json({ batchId: ctx.batchId });
   });
   /** A count as sent by a phone; `at` only for counts made without signal and sent later (at most a week back). */
@@ -529,6 +541,13 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.get("/history", async (c) => {
     if (!allowed(c, "cost", "read")) return refuse(c);
     return c.json(await run(c, (s) => listChanges(s, { limit: Number(c.req.query("limit") ?? 50) || 50 })));
+  });
+  /** One line per save, with the name of who saved it (members of this company only). */
+  app.get("/history/saves", async (c) => {
+    if (!allowed(c, "cost", "read")) return refuse(c);
+    const saves = await run(c, (s) => listBatches(s, { limit: Number(c.req.query("limit") ?? 50) || 50 }));
+    const names = await memberNames(db, c.get("member").companyId, [...new Set(saves.map((b) => b.userId).filter((x): x is string => !!x))]);
+    return c.json(saves.map((b) => ({ ...b, by: b.userId ? names.get(b.userId) ?? null : null })));
   });
   // Undo puts rows back as they were, so it needs the right for every kind of row in the save:
   // a restore also brings back staff and contracts (HR) and sites.

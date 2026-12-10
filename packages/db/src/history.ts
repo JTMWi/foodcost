@@ -171,3 +171,50 @@ export async function listChanges(scope: CompanyScope, opts: { entity?: string; 
     op: r.op, label: r.label, batchId: r.batch_id, reverts: r.reverts, undone: undone.has(r.id),
   }));
 }
+
+export interface BatchView {
+  batchId: string;
+  at: number;
+  userId: string | null;
+  source: string;
+  /** "create" or "delete" when every change in the save did that, otherwise "update". */
+  op: string;
+  /** What the save touched, by label, first one first (a recipe before its lines). */
+  labels: string[];
+  entities: string[];
+  changes: number;
+  /** Every change in the save was undone. */
+  undone: boolean;
+  /** The save is itself an undo. */
+  isUndo: boolean;
+}
+
+/** Saves (batches), newest first: the change history screen shows one line per save. */
+export async function listBatches(scope: CompanyScope, opts: { limit?: number } = {}): Promise<BatchView[]> {
+  const rows = await listChanges(scope, { limit: 500 });
+  const byBatch = new Map<string, ChangeView[]>();
+  for (const r of rows) {
+    const list = byBatch.get(r.batchId);
+    if (list) list.push(r);
+    else byBatch.set(r.batchId, [r]);
+  }
+  // With a full page, the oldest save may be cut off: leave it out rather than show half of it.
+  if (rows.length === 500) byBatch.delete(rows[rows.length - 1]!.batchId);
+  const out: BatchView[] = [];
+  for (const [batchId, list] of byBatch) {
+    if (out.length >= Math.min(opts.limit ?? 50, 200)) break;
+    const oldestFirst = [...list].reverse();
+    const ops = new Set(list.map((r) => r.op));
+    const isUndo = list.every((r) => r.source === "undo");
+    out.push({
+      batchId, at: list[0]!.at, userId: list[0]!.userId, source: isUndo ? "undo" : oldestFirst[0]!.source,
+      op: ops.size === 1 ? [...ops][0]! : "update",
+      labels: [...new Set(oldestFirst.map((r) => r.label))],
+      entities: [...new Set(oldestFirst.map((r) => r.entity))],
+      changes: list.length,
+      undone: !isUndo && list.filter((r) => r.source !== "undo").every((r) => r.undone),
+      isUndo,
+    });
+  }
+  return out;
+}

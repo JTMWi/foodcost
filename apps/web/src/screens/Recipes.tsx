@@ -6,6 +6,7 @@ import { money, parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { Labels, type LabelView } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
+import { DeleteButton, offerUndo } from "../undo.tsx";
 
 interface RecipeSummary { id: string; name: string; servings: number; perServingCents?: number | null; incompleteLines?: number }
 interface RecipeLineView {
@@ -87,6 +88,16 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           </>
         ) : null}
         {editsRecipes(role) ? <Actions><Button onClick={() => go(`recipes/${id}/edit`)}>Edit recipe</Button></Actions> : null}
+        {editsPrices(role) ? (
+          <DeleteButton
+            label="Delete this recipe" confirm={`Yes, delete ${r.name}`}
+            onDelete={async () => {
+              const out = await api<{ batchId: string }>(`/kitchen/recipes/${id}`, { method: "DELETE" });
+              offerUndo(`Deleted ${r.name}.`, out.batchId, `recipes/${id}`);
+              go("recipes");
+            }}
+          />
+        ) : null}
       </Body>
     </>
   );

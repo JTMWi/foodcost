@@ -11,6 +11,9 @@ import { SignIn } from "./screens/SignIn.tsx";
 import { Join } from "./screens/Join.tsx";
 import { TeamScreen } from "./screens/Team.tsx";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
+import { UndoBar } from "./undo.tsx";
+import { ChangesScreen } from "./screens/Changes.tsx";
+import { PasswordScreen, TwoStepScreen } from "./screens/SignInSettings.tsx";
 import { SecurityLog } from "./screens/SecurityLog.tsx";
 import { ApiTokens } from "./screens/ApiTokens.tsx";
 import { StockUse } from "./screens/StockUse.tsx";
@@ -20,7 +23,7 @@ import { PriceChanges } from "./screens/PriceHistory.tsx";
 import { NutritionSettingsForm } from "./screens/Nutrition.tsx";
 import { BarcodeServicesForm, ScanScreen } from "./screens/Barcodes.tsx";
 import { InvoiceHistory, InvoiceImport, InvoiceReaderSettings, SupplierComparison } from "./screens/Invoices.tsx";
-import { LocationForm, StockCount, TrackForm } from "./screens/Stock.tsx";
+import { LocationForm, StockCount, StockSetup, TrackForm } from "./screens/Stock.tsx";
 
 type State =
   | { kind: "loading" }
@@ -104,18 +107,24 @@ export function App() {
     } else if (section === "prices" && id === "changes") {
       screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {
-      screen = id ? <IngredientForm key={id} id={isNew ? null : id} currency={currency} go={go} /> : <PriceList currency={currency} role={role} go={go} />;
+      screen = id ? <IngredientForm key={id} id={isNew ? null : id} currency={currency} role={role} go={go} /> : <PriceList currency={currency} role={role} go={go} />;
     } else if (section === "menu") {
       screen = id === "settings" ? <MenuSettingsForm go={go} />
         : id && (isNew || action === "edit") ? <MenuEditor key={id} id={isNew ? null : id} go={go} />
         : id ? <MenuDetail key={id} id={id} currency={currency} role={role} go={go} />
         : <MenuList currency={currency} role={role} go={go} />;
     } else if (section === "stock") {
-      screen = id === "scan" ? <ScanScreen role={role} currency={currency} go={go} /> : id === "barcode-services" ? <BarcodeServicesForm go={go} /> : id === "locations" ? <LocationForm go={go} /> : id === "items" ? <TrackForm go={go} /> : id === "used" ? <StockUse role={role} go={go} /> : <StockCount role={role} go={go} />;
+      screen = id === "scan" ? <ScanScreen role={role} currency={currency} go={go} /> : id === "barcode-services" ? <BarcodeServicesForm go={go} /> : id === "setup" ? <StockSetup go={go} /> : id === "locations" ? <LocationForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} /> : id === "items" ? <TrackForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} /> : id === "used" ? <StockUse role={role} go={go} /> : <StockCount role={role} go={go} />;
     } else if (section === "account" && id === "api-tokens") {
       screen = <ApiTokens />;
     } else if (section === "account" && id === "team") {
       screen = <TeamScreen company={me.activeCompany.name} go={go} />;
+    } else if (section === "account" && id === "password") {
+      screen = <PasswordScreen go={go} />;
+    } else if (section === "account" && id === "two-step") {
+      screen = <TwoStepScreen me={me} onChanged={() => void load()} go={go} />;
+    } else if (section === "account" && id === "changes") {
+      screen = <ChangesScreen role={role} />;
     } else if (section === "account" && id === "security") {
       screen = <SecurityLog />;
     } else if (section === "account" && id === "backups") {
@@ -136,6 +145,7 @@ export function App() {
       <Screen>
         <div className="app-main">{screen}</div>
         <PasswordPrompt />
+        <UndoBar />
         <BottomNav items={NAV} current={NAV.some((n) => n.id === section) ? section : "recipes"} onNavigate={go} />
       </Screen>
     );

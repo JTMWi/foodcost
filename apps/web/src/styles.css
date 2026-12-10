@@ -104,3 +104,24 @@ body { margin: 0; }
 .fc-callout p { margin: 0 0 8px; }
 .fc-code { font: 700 18px ui-monospace, SFMono-Regular, Menlo, monospace; user-select: all; letter-spacing: 0.02em; }
 .fc-code--wrap { font-size: 14px; overflow-wrap: anywhere; }
+
+/* "Deleted X. Undo" bar above the bottom navigation, and two-tap delete buttons. */
+.fc-undo { position: sticky; bottom: 56px; z-index: 5; display: flex; gap: 10px; align-items: center; margin: 0 12px 8px; padding: 8px 8px 8px 14px; border: var(--fc-border) solid var(--fc-ink); border-radius: var(--fc-radius-control); background: var(--fc-paper); color: var(--fc-ink); box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
+.fc-undo > span { flex: 1; font-weight: 600; }
+.fc-undo .fc-button { min-height: 40px; }
+.fc-undo__close { flex: none; width: 40px; height: 40px; border: 0; background: none; color: inherit; font-size: 22px; cursor: pointer; }
+.fc-delete { margin-top: 24px; padding-top: 16px; border-top: 1px dashed var(--fc-rule, currentColor); display: flex; flex-direction: column; gap: 8px; }
+.fc-delete--asking { flex-direction: row; flex-wrap: wrap; }
+
+/* You > Changes: one line per save. */
+.fc-changes { list-style: none; padding: 0; margin: 12px 0; }
+.fc-changes li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--fc-rule, currentColor); }
+.fc-changes li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fc-changes li .fc-button { flex: none; min-height: 40px; }
+.fc-changes__undone .fc-line__label { text-decoration: line-through; color: var(--fc-ink-muted); }
+.fc-field__label { font-weight: 600; }
+.fc-field__fixed { display: flex; align-items: center; min-height: 44px; font-size: 18px; }
+
+/* You > Two-step sign-in */
+.fc-qr { display: block; width: min(240px, 70vw); height: auto; margin: 8px 0 12px; border: var(--fc-border) solid var(--fc-ink); }
+.fc-backup-codes { list-style: none; padding: 0; margin: 0 0 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
