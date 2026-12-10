@@ -139,7 +139,7 @@ export function authOptions(cfg: AuthConfig) {
         // A locked account gets no further password checks until the lock runs out. Any address can be
         // locked, existing or not, so the answer doesn't reveal which addresses have an account.
         if (ctx.path === "/sign-in/email" && email) {
-          const minutes = await lockedFor(db, email, now());
+          const minutes = await lockedFor(db, email, ip, now());
           if (minutes > 0) {
             await log({ kind: "sign_in.refused_locked", email, ip });
             throw new APIError("TOO_MANY_REQUESTS", {
@@ -178,12 +178,12 @@ export function authOptions(cfg: AuthConfig) {
 
         if (ctx.path === "/sign-in/email") {
           if (failed && (returned as APIError).statusCode === 401 && email) {
-            const locked = await recordFailure(db, email, now());
+            const locked = await recordFailure(db, email, ip, now());
             await log({ kind: "sign_in.failed", email, ip });
             if (locked)
               await log({ kind: "account.locked", email, ip, detail: { minutes: LOCKOUT.lockMs / 60_000, failures: LOCKOUT.failures } });
           } else if (!failed && email) {
-            await clearFailures(db, email);
+            await clearFailures(db, email, ip);
             const twoFactor = (returned as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect === true;
             await log({
               kind: twoFactor ? "sign_in.password_ok" : "sign_in.ok",

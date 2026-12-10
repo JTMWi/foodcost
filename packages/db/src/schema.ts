@@ -618,6 +618,8 @@ export interface SecurityEventsTable {
 /** Wrong passwords per account address (lower case); `locked_until` set once there were too many. */
 export interface SignInFailuresTable {
   email: string;
+  /** The address the wrong passwords came from; "" when unknown, "*" for all addresses together. */
+  ip: string;
   failures: number;
   first_at: number;
   locked_until: number | null;
