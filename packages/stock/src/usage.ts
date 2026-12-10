@@ -139,6 +139,8 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
         .where("ingredient_id", "in", [...perIngredient.keys()]).execute()
     : [];
   const itemOf = new Map(items.map((i) => [i.ingredient_id, i]));
+  // A place's first delivery adds its level row: one item at a time, so two at once can't both add it.
+  for (const id of items.map((i) => i.id).sort()) await scope.lock(`stock-item:${id}`);
   // Two tills selling at the same moment must not both start from the same count: on PostgreSQL the
   // levels are locked until this transaction ends (SQLite writes one transaction at a time).
   let levelQuery = items.length

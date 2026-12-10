@@ -124,5 +124,13 @@ for (const target of TARGETS) {
       expect(twice.map((r) => r.duplicate).sort()).toEqual([false, true]);
       expect(await level("eggItem", "cooler")).toBe(19);
     });
+
+    it("takes two first deliveries into a new place at once", async () => {
+      const pantry = await withCompany(db, "a", (s) => createLocation(s, ctx(), { name: "Pantry" }));
+      ids.pantry = pantry;
+      await Promise.all([1, 2].map(() =>
+        withCompany(db, "a", (s) => recordUsage(s, { kind: "received", ingredientId: ids.eggs!, qty: 6, unit: "each", locationId: pantry, userId: "u1" }))));
+      expect(await level("eggItem", "pantry")).toBe(12);
+    });
   });
 }

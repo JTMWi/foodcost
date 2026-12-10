@@ -146,6 +146,8 @@ export interface CountResult {
   duplicate?: boolean;
   /** A later count of the same place was already in: this one is kept as history only. */
   superseded?: boolean;
+  /** The stocktake had ended before this count was made: it is kept as an ordinary count. */
+  outsideStocktake?: boolean;
 }
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -165,8 +167,9 @@ export async function recordCount(scope: CompanyScope, input: CountInput): Promi
   if (input.eventId != null && !ID.test(input.eventId)) throw new InputError("The count id is not valid.", "eventId");
   if (input.eventId) {
     await scope.lock(`event:${input.eventId}`);
-    const seen = await scope.selectFrom("events").select("payload").where("id", "=", input.eventId).executeTakeFirst();
+    const seen = await scope.selectFrom("events").select(["type", "payload"]).where("id", "=", input.eventId).executeTakeFirst();
     if (seen) {
+      if (seen.type !== "stock.counted") throw new InputError("That id is already used for something else.", "eventId");
       const p = JSON.parse(seen.payload) as { itemId: string; locationId: string; after: number; counted?: number };
       return { itemId: p.itemId, locationId: p.locationId, qty: p.after, counted: p.counted ?? p.after, duplicate: true };
     }
@@ -187,11 +190,20 @@ export async function recordCount(scope: CompanyScope, input: CountInput): Promi
   // A phone whose clock runs ahead can't put a count in the future.
   const at = Math.min(input.at ?? now, now);
   const site = await siteOf(scope, item.site_id);
-  if (input.stocktakeId) {
-    const take = await scope.selectFrom("events").select("site_id").where("id", "=", input.stocktakeId).where("type", "=", "stocktake.started").executeTakeFirst();
+  let stocktakeId = input.stocktakeId || null;
+  let outsideStocktake = false;
+  if (stocktakeId) {
+    const take = await scope.selectFrom("events").select(["site_id", "recorded_at"]).where("id", "=", stocktakeId).where("type", "=", "stocktake.started").executeTakeFirst();
     if (!take || take.site_id !== item.site_id) throw new InputError("That stocktake doesn't exist at this site.", "stocktakeId");
+    // A finished or cancelled stocktake keeps its results: only a count made before it ended
+    // (sent late, from a phone without signal) still joins it. A later one is an ordinary count.
+    const ends = await scope.selectFrom("events").select(["payload", "at"]).where("site_id", "=", item.site_id)
+      .where("type", "in", ["stocktake.finished", "stocktake.cancelled"]).where("recorded_at", ">=", take.recorded_at).execute();
+    const ended = ends.find((e) => (JSON.parse(e.payload) as { stocktakeId?: string }).stocktakeId === stocktakeId);
+    if (ended && at > ended.at) { stocktakeId = null; outsideStocktake = true; }
   }
 
+  await scope.lock(`stock-item:${item.id}`);
   let levelQuery = scope.selectFrom("stock_levels").select(["id", "qty", "counted_at"]).where("stock_item_id", "=", item.id).where("location_id", "=", loc.id);
   if (scope.kind === "postgres") levelQuery = levelQuery.forUpdate();
   const level = await levelQuery.executeTakeFirst();
@@ -211,11 +223,11 @@ export async function recordCount(scope: CompanyScope, input: CountInput): Promi
     type: "stock.counted", business_date: businessDate(at, site.time_zone, site.business_day_starts_minute), training: 0,
     payload: JSON.stringify({
       itemId: item.id, locationId: loc.id, unit: item.unit, before: level?.qty ?? null, after, counted,
-      ...(packs ? { packs, packSize: item.pack_size } : {}), ...(input.stocktakeId ? { stocktakeId: input.stocktakeId } : {}), ...(superseded ? { superseded: true } : {}),
+      ...(packs ? { packs, packSize: item.pack_size } : {}), ...(stocktakeId ? { stocktakeId } : {}), ...(superseded ? { superseded: true } : {}),
     }),
     at, recorded_at: now,
   }).execute();
-  return { itemId: item.id, locationId: loc.id, qty: after, counted, ...(superseded ? { superseded: true } : {}) };
+  return { itemId: item.id, locationId: loc.id, qty: after, counted, ...(superseded ? { superseded: true } : {}), ...(outsideStocktake ? { outsideStocktake: true } : {}) };
 }
 
 /** How much stock moved in or out of one place after `at` (already applied to its level). */

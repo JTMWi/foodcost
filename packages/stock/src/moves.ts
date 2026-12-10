@@ -31,7 +31,8 @@ export async function moveStock(scope: CompanyScope, input: MoveInput): Promise<
   if (input.eventId != null && !ID.test(input.eventId)) throw new InputError("The event id is not valid.", "eventId");
   if (input.eventId) {
     await scope.lock(`event:${input.eventId}`);
-    const seen = await scope.selectFrom("events").select("payload").where("id", "=", input.eventId).executeTakeFirst();
+    const seen = await scope.selectFrom("events").select(["type", "payload"]).where("id", "=", input.eventId).executeTakeFirst();
+    if (seen && seen.type !== "stock.moved") throw new InputError("That id is already used for something else.", "eventId");
     if (seen) { const p = JSON.parse(seen.payload) as { qty: number; unit: string }; return { eventId: input.eventId, duplicate: true, qty: p.qty, unit: p.unit }; }
   }
   const item = await scope.selectFrom("stock_items").innerJoin("ingredients", "ingredients.id", "stock_items.ingredient_id")
@@ -52,6 +53,7 @@ export async function moveStock(scope: CompanyScope, input: MoveInput): Promise<
   if (c == null) throw new InputError(`${item.name} is counted in ${item.unit}; choose a unit like that.`, "unit");
   const qty = round(c);
 
+  await scope.lock(`stock-item:${item.id}`);
   let q = scope.selectFrom("stock_levels").select(["id", "location_id", "qty"]).where("stock_item_id", "=", item.id).where("location_id", "in", [from.id, to.id]);
   if (scope.kind === "postgres") q = q.forUpdate();
   const levels = await q.execute();
