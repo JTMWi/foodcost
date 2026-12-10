@@ -5,6 +5,7 @@ import { importRoutes } from "./import-routes.ts";
 import { nutritionRoutes } from "./nutrition-routes.ts";
 import { barcodeRoutes } from "./barcode-routes.ts";
 import { invoiceRoutes } from "./invoice-routes.ts";
+import { teamRoutes } from "./team-routes.ts";
 import { backupRoutes, type BackupSettings } from "./backup-routes.ts";
 import { needPassword, passwordConfirmations, securityLog, type PasswordConfirmations, type SessionVars } from "./session.ts";
 import { BackupOpenError, RemoteError } from "@foodcost/backup";
@@ -30,7 +31,7 @@ type Resource = Parameters<typeof can>[1];
  * company. Every handler checks the role with can(); a cook's answers never
  * contain prices or costs.
  */
-export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null; backups?: BackupSettings | null; confirmations?: PasswordConfirmations } = {}) {
+export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null; backups?: BackupSettings | null; confirmations?: PasswordConfirmations; baseURL?: string } = {}) {
   const app = new Hono<Env>();
   const confirmations = opts.confirmations ?? passwordConfirmations(db, auth);
   const security = securityLog(db);
@@ -104,6 +105,8 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   async function body<T>(c: Context<Env>): Promise<T> {
     try { return (await c.req.json()) as T; } catch { throw new InputError("The request was not valid JSON."); }
   }
+
+  teamRoutes(app, db, auth, opts.baseURL ?? "", { allowed, refuse, body, passwordAgain, log: (c, kind, detail) => log(c, kind, (detail ?? null) as SecurityEvent["detail"]) });
 
   app.get("/ingredients", async (c) => {
     if (!allowed(c, "recipe", "read")) return refuse(c);

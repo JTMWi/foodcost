@@ -3,8 +3,7 @@ import { Actions, Button, Notice, TextField } from "@foodcost/ui";
 import { setPasswordAsker } from "../api.ts";
 
 /**
- * "Type your password again": shown when an action needs it (restoring,
- * downloading or deleting a backup). One per app; api.ts opens it.
+ * "Type your password again": shown when an action needs it (backups, team changes, temporary passwords). One per app; api.ts opens it.
  */
 export function PasswordPrompt() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -34,7 +33,7 @@ export function PasswordPrompt() {
     <dialog ref={dialog} className="fc-ask" aria-labelledby="fc-ask-title" onCancel={(e) => { e.preventDefault(); finish(null); }}>
       <form onSubmit={submit}>
         <h2 id="fc-ask-title" className="fc-h2">Type your password again</h2>
-        <p className="fc-lead">This changes or takes out all of the business's data, so we check it's really you. It counts for 10 minutes.</p>
+        <p className="fc-lead">This change matters for the whole business, so we check it's really you. It counts for 10 minutes.</p>
         {problem && <Notice tone="error">{problem}</Notice>}
         <TextField label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" required />
         <Actions>

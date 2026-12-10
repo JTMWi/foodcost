@@ -8,6 +8,8 @@ import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
+import { Join } from "./screens/Join.tsx";
+import { TeamScreen } from "./screens/Team.tsx";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
 import { SecurityLog } from "./screens/SecurityLog.tsx";
 import { ApiTokens } from "./screens/ApiTokens.tsx";
@@ -35,6 +37,7 @@ const NAV = [
   { id: "account", label: "You", href: "#account" },
 ];
 
+const LAST_COMPANY = "foodcost.company";
 const readHash = () => window.location.hash.replace(/^#\/?/, "") || "recipes";
 
 export function App() {
@@ -43,7 +46,15 @@ export function App() {
 
   const load = useCallback(async () => {
     try {
-      const me = await api<Me>("/me");
+      let me = await api<Me>("/me");
+      // A new sign-in has no business open yet: open the one used last on this phone, or the first.
+      if (!me.activeCompany && me.companies.length) {
+        const last = localStorage.getItem(LAST_COMPANY);
+        const pick = me.companies.find((c) => c.id === last) ?? me.companies[0]!;
+        await api("/auth/organization/set-active", { method: "POST", body: { organizationId: pick.id } });
+        me = await api<Me>("/me");
+      }
+      if (me.activeCompany) { try { localStorage.setItem(LAST_COMPANY, me.activeCompany.id); } catch { /* private mode */ } }
       setState(me.activeCompany ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] } : { kind: "company", me });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
@@ -68,6 +79,10 @@ export function App() {
   function content() {
     if (state.kind === "loading") return <Screen><Body><p>Loading…</p></Body></Screen>;
     if (state.kind === "offline") return <Screen><Body><Notice tone="error">{state.message}</Notice></Body></Screen>;
+    // An invitation link works signed in or not: it makes the account or joins with the one signed in.
+    if (path.startsWith("join/") && (state.kind === "signin" || state.kind === "company" || state.kind === "ready")) {
+      return <Screen><Join id={path.slice(5)} me={state.kind === "signin" ? null : state.me} onDone={() => void load()} /></Screen>;
+    }
     if (state.kind === "signin") return <Screen><SignIn firstRun={state.firstRun} onDone={() => void load()} /></Screen>;
     if (state.kind === "company") return <Screen><NewCompany onDone={() => void load()} /></Screen>;
 
@@ -99,6 +114,8 @@ export function App() {
       screen = id === "scan" ? <ScanScreen role={role} currency={currency} go={go} /> : id === "barcode-services" ? <BarcodeServicesForm go={go} /> : id === "locations" ? <LocationForm go={go} /> : id === "items" ? <TrackForm go={go} /> : id === "used" ? <StockUse role={role} go={go} /> : <StockCount role={role} go={go} />;
     } else if (section === "account" && id === "api-tokens") {
       screen = <ApiTokens />;
+    } else if (section === "account" && id === "team") {
+      screen = <TeamScreen company={me.activeCompany.name} go={go} />;
     } else if (section === "account" && id === "security") {
       screen = <SecurityLog />;
     } else if (section === "account" && id === "backups") {

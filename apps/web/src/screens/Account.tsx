@@ -42,6 +42,9 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
         ) : null}
         {admin ? (
           <>
+            <h2 className="fc-h2">Team</h2>
+            <p className="fc-line__sub">Invite people with a link, change what they can do, or make a temporary password.</p>
+            <Actions><ButtonLink href="#account/team">Team</ButtonLink></Actions>
             <h2 className="fc-h2">Backups</h2>
             <p className="fc-line__sub">Make, download and restore backups of this business, and copy them to cloud storage.</p>
             <Actions><ButtonLink href="#account/backups">Backups</ButtonLink></Actions>

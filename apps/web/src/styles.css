@@ -94,3 +94,13 @@ body { margin: 0; }
 .fc-ask::backdrop { background: rgb(0 0 0 / 0.6); }
 .fc-ask .fc-h2 { margin-top: 0; }
 .fc-token { display: block; margin-top: 8px; padding: 8px; word-break: break-all; user-select: all; border: 1px dashed var(--fc-rule); border-radius: var(--fc-radius-control); }
+
+/* Team: people, invitations, links and temporary passwords to pass on. */
+.team-person { padding-bottom: 8px; border-bottom: 1px dashed var(--fc-rule, currentColor); margin-bottom: 8px; }
+.team-person > .fc-line { border-bottom: 0; }
+.team-person > .fc-button--secondary { min-height: 40px; font-size: 14px; }
+.team-panel { padding: 4px 0 8px; }
+.fc-callout { border: var(--fc-border) solid var(--fc-ink); border-radius: var(--fc-radius-control); padding: 12px 14px; margin: 0 0 16px; background: var(--fc-field); }
+.fc-callout p { margin: 0 0 8px; }
+.fc-code { font: 700 18px ui-monospace, SFMono-Regular, Menlo, monospace; user-select: all; letter-spacing: 0.02em; }
+.fc-code--wrap { font-size: 14px; overflow-wrap: anywhere; }

@@ -40,13 +40,13 @@ export async function downloadWithPassword(href: string): Promise<void> {
   window.location.assign(href);
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; retried?: boolean } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: string; body?: unknown; retried?: boolean; headers?: Record<string, string> } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method: init.method ?? "GET",
       credentials: "same-origin",
-      headers: init.body !== undefined ? { "content-type": "application/json" } : {},
+      headers: { ...(init.body !== undefined ? { "content-type": "application/json" } : {}), ...init.headers },
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
     });
   } catch {

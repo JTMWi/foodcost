@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import { verifyDeviceToken, type Auth, type DeviceIdentity } from "@foodcost/auth";
+import { accountExists, invitationInfo, verifyDeviceToken, type Auth, type DeviceIdentity } from "@foodcost/auth";
 import type { Db, Sealer } from "@foodcost/db";
 import { INVOICE_MAX_BYTES } from "@foodcost/importer";
 import { IMAGE_MAX_BYTES } from "@foodcost/kitchen";
@@ -140,6 +140,14 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, inventor
     return c.json({ needsFirstUser: Number(row?.n ?? 0) === 0 });
   });
 
+  // What an invitation link is for (the join screen shows it before anyone has an account). The id in the
+  // link is the secret; only open invitations answer, and nothing else about the business is shown.
+  app.get("/api/invitations/:id", async (c) => {
+    const info = await invitationInfo(db, c.req.param("id"));
+    if (!info) return c.json({ error: "This invitation link has expired or was already used. Ask for a new one." }, 404);
+    return c.json({ ...info, hasAccount: await accountExists(db, info.email) });
+  });
+
   app.get("/api/me", async (c) => {
     const headers = c.req.raw.headers;
     const session = await auth.api.getSession({ headers });
@@ -155,7 +163,7 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, inventor
     });
   });
 
-  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer, backups, confirmations }));
+  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer, backups, confirmations, baseURL }));
   // The same API for scripts and other apps, with a personal API token (Authorization: Bearer fct_...).
   app.route("/api/v1", apiV1(db, auth, { sealer, baseURL, ip: (c) => clientIp(c, trustedProxies) }));
 
