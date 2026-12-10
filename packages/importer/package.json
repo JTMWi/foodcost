@@ -18,7 +18,9 @@
     "@foodcost/stock": "workspace:*",
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/nld": "1.0.0",
-    "tesseract.js": "7.0.0"
+    "read-excel-file": "9.3.20",
+    "tesseract.js": "7.0.0",
+    "unpdf": "2.2.3"
   },
   "devDependencies": {
     "vitest": "5.1.2"
