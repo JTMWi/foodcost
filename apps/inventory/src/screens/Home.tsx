@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Figure, LinkLine, Notice, ScreenHeader } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, Figure, LinkLine, Notice, ScreenHeader, secureConnection } from "@foodcost/ui";
 import { api, ApiError, countsStock, seesNumbers, type StockView, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, packsAndLoose, qty } from "../format.ts";
@@ -60,6 +60,12 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
       <ScreenHeader kicker={stock ? `${company.name}, ${stock.site.name}` : company.name} title="Inventory" />
       <Body>
         <SyncBar />
+        {!secureConnection() ? (
+          <Notice>
+            Foodcost is opened over plain http here, so this app can't be opened without signal and the camera can't read barcodes. Counts
+            you make while it is open are still kept on this phone and sent later. Both work once Foodcost runs on https.
+          </Notice>
+        ) : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
         {!stock ? (
           <p>Loading…</p>

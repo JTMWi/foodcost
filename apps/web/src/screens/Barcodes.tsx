@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, newId } from "@foodcost/ui";
 import { api, ApiError, countsStock, editsPrices, setsUpStock } from "../api.ts";
 import { parseNumber, qty as fmtQty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
@@ -226,7 +226,7 @@ function KnownCode({
             qty: n,
             unit,
             ...(what === "received" ? { locationId: location } : {}),
-            eventId: crypto.randomUUID(),
+            eventId: newId(),
           },
         });
         const moved = r.moves.reduce((a, m) => a + m.qty, 0);

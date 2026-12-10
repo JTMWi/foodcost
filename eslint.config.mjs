@@ -29,7 +29,12 @@ export default tseslint.config(
     files: ["apps/web/**", "apps/inventory/**", "apps/preview/**", "packages/ui/**"],
     languageOptions: { globals: { ...globals.browser, ...globals.serviceworker } },
     plugins: { "react-hooks": reactHooks },
-    rules: { "react-hooks/rules-of-hooks": "error", "react-hooks/exhaustive-deps": "warn" },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
+      // Missing on plain http (a kitchen's own network): newId() from @foodcost/ui works everywhere.
+      "no-restricted-properties": ["error", { object: "crypto", property: "randomUUID", message: "Use newId() from @foodcost/ui." }],
+    },
   },
   {
     // The server's entry point and scripts print to the console on purpose.

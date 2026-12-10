@@ -47,6 +47,19 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `docs/adr` | Architecture decision records |
 
+## Plain http or https
+
+Foodcost works at a plain address on your own network, such as `http://192.168.1.10:8081`: prices, recipes,
+menu, stock counts, deliveries and orders. Two things do not, because browsers only allow them on https (or on
+`localhost`):
+
+- **The camera for barcodes.** Type the code or use a hand scanner instead; the app says so.
+- **Opening the inventory app without signal.** Counts made while the app is open are still kept on the phone
+  and sent when the signal is back, but the app cannot be opened fresh in a cellar with no signal.
+
+For both, put Foodcost behind a reverse proxy with a certificate, set `BASE_URL` to the `https://` address and
+set `TRUSTED_PROXIES` to the proxy's address.
+
 ## Settings (environment variables)
 
 | Name | Needed | What it is |

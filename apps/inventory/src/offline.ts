@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { newId } from "@foodcost/ui";
 import { api, ApiError } from "./api.ts";
 
 /**
@@ -84,7 +85,7 @@ export function setCompany(id: string) {
 /** Keeps a count on the phone and tries to send it straight away. */
 export function addCount(c: Omit<PendingCount, "eventId" | "companyId" | "at">): PendingCount {
   if (!company) throw new Error("No company chosen.");
-  const count: PendingCount = { ...c, eventId: crypto.randomUUID(), companyId: company, at: Date.now() };
+  const count: PendingCount = { ...c, eventId: newId(), companyId: company, at: Date.now() };
   set({ queue: [...state.queue, count] });
   void send();
   return count;

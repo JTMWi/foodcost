@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Notice } from "./components";
+import { secureConnection } from "./ids";
+
+/** Shown instead of the camera on plain http, where browsers give no camera. */
+export const NEEDS_HTTPS =
+  "The camera only works when Foodcost is opened over https. Type the code instead, or ask whoever set up Foodcost to turn on https.";
 
 /**
  * Reading barcodes: a hand scanner types the code and presses Enter, so a
@@ -33,6 +38,11 @@ function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; on
       callback.current(code.trim());
     };
     (async () => {
+      // On plain http (anything but localhost) the browser gives no camera at all.
+      if (!secureConnection() || !navigator.mediaDevices) {
+        setError(NEEDS_HTTPS);
+        return;
+      }
       try {
         if (window.BarcodeDetector) {
           stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });

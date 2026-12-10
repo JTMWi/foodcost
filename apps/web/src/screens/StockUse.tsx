@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, TextField, newId } from "@foodcost/ui";
 import { api, ApiError, setsUpStock } from "../api.ts";
 import { parseNumber, qty, UNITS } from "../format.ts";
 
@@ -94,7 +94,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
           unit: target === "ingredient" ? unit : undefined,
           reason: kind === "wasted" ? reason : undefined,
           note: note || undefined,
-          eventId: crypto.randomUUID(),
+          eventId: newId(),
         },
       });
       const name = list.find((x) => x.id === chosen)?.name ?? "";

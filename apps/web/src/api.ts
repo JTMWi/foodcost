@@ -64,7 +64,13 @@ export async function api<T>(
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
   }
   const text = await res.text();
-  const data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  let data: Record<string, unknown>;
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    // Not from foodcost (a proxy's error page, a captive portal): say so instead of a parser error.
+    throw new ApiError(res.status, "The server gave an answer Foodcost can't read. Try again in a moment.");
+  }
   if (res.status === 403 && data.reauth === true && !init.retried) {
     // The server wants the password again: ask, then send the same request once more.
     if (await confirmPassword()) return api<T>(path, { ...init, retried: true });
