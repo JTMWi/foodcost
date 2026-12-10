@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * list in CLAUDE.md ("Reserved, not in use yet") honest: when a feature starts using one of
  * these, take it off both lists in the same change.
  */
-const RESERVED_TABLES = ["employment_contracts", "dimona_declarations", "departments", "menu_versions"];
+const RESERVED_TABLES = ["staff", "employment_contracts", "dimona_declarations", "departments", "menu_versions"];
 const RESERVED_PACKAGES = ["@foodcost/till", "@foodcost/staff"];
 
 const root = join(import.meta.dirname, "..", "..", "..");
@@ -34,11 +34,16 @@ const feature = ["apps", "packages"]
 describe("parked scope", () => {
   it("no feature reads or writes a reserved table", () => {
     expect(feature.length).toBeGreaterThan(100);
+    // A query on the table, or a recorded write to it; the bare word (a label on a screen) is not use.
+    const uses = (table: string) => new RegExp(`(From|Into|Table|Join)\\(\\s*"${table}["\\s]|Row\\(\\s*\\w+,\\s*\\w+,\\s*"${table}"`);
     for (const table of RESERVED_TABLES)
       expect(
-        feature.filter((f) => f.text.includes(`"${table}"`)).map((f) => f.file),
+        feature.filter((f) => uses(table).test(f.text)).map((f) => f.file),
         table,
       ).toEqual([]);
+    // The check itself works: a table that is in use is found.
+    expect(feature.some((f) => uses("recipes").test(f.text))).toBe(true);
+    expect(feature.some((f) => uses("recipe_lines").test(f.text))).toBe(true);
   });
 
   it("no app or package uses a reserved package", () => {

@@ -132,8 +132,8 @@ its code is in git history. Tests that compared against it now compare against r
 Built ahead of the features that need them, and parked on 2026-12-10 after a code review: they stay as they are and
 get no new code, columns or screens until that feature is actually being built. Starting one is a decision to take
 with John first, not a side effect of other work.
-- Tables `employment_contracts`, `dimona_declarations`, `departments`, `menu_versions`: no feature reads or writes
-  them. (`staff`, `sites`, `stations` and `events` are in use.) They are in backups, so nothing is lost by waiting.
+- Tables `staff`, `employment_contracts`, `dimona_declarations`, `departments`, `menu_versions`: no feature reads or
+  writes them (backups carry them, and undo knows who may restore them; that is all). Nothing is lost by waiting.
 - `packages/staff` (who files Dimona, ADR 0004) and `packages/till` (the `TillAdapter` contract, ADR 0006): nothing
   imports them.
 - Device tokens (`packages/auth/src/devices.ts`): `/api/device/whoami` checks one, but no screen or route makes one.
