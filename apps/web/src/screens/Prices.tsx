@@ -4,6 +4,7 @@ import { api, ApiError, editsPrices, seesCosts } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
 import { PriceAlertNotice, PriceHistoryBlock } from "./PriceHistory.tsx";
+import { DeleteButton, offerUndo } from "../undo.tsx";
 import { ALLERGEN_NAMES, ALLERGENS, NUTRIENT_LABELS, NUTRIENTS, type Allergen, type AllergenInfo, type Diet, type Nutrition } from "@foodcost/costing";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 
@@ -73,7 +74,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
   );
 }
 
-export function IngredientForm({ id, currency, go }: { id: string | null; currency: string; go: (path: string) => void }) {
+export function IngredientForm({ id, currency, role, go }: { id: string | null; currency: string; role: string; go: (path: string) => void }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [packQty, setPackQty] = useState("");
@@ -209,6 +210,16 @@ export function IngredientForm({ id, currency, go }: { id: string | null; curren
         </form>
         {id ? <IngredientBarcodes ingredientId={id} /> : null}
         {id ? <PriceHistoryBlock id={id} currency={currency} /> : null}
+        {id && name && editsPrices(role) ? (
+          <DeleteButton
+            label="Delete this ingredient" confirm={`Yes, delete ${name}`}
+            onDelete={async () => {
+              const out = await api<{ batchId: string; archived: boolean }>(`/kitchen/ingredients/${id}`, { method: "DELETE" });
+              offerUndo(out.archived ? `Took ${name} off the price list. Its barcodes and stock history are kept.` : `Deleted ${name}.`, out.batchId, `prices/${id}`);
+              go("prices");
+            }}
+          />
+        ) : null}
       </Body>
     </>
   );

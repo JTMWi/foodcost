@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { undoBatch, withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import { createIngredient, InputError } from "@foodcost/kitchen";
-import { createLocation, getStock, recordCount, renameLocation, trackItem, updateItem } from "../src/index.ts";
+import { archiveLocation, createLocation, getStock, recordCount, renameLocation, stopTracking, trackItem, updateItem } from "../src/index.ts";
 
 let n = 0;
 const ctx = (): ChangeContext => ({ userId: "u1", source: "app", batchId: `stock-${++n}`, now: 1_765_000_000_000 });
@@ -80,6 +80,36 @@ for (const target of TARGETS) {
       const other = await withCompany(db, "b", (s) => getStock(s));
       expect(other.items).toEqual([]);
       await expect(withCompany(db, "b", (s) => recordCount(s, { itemId: ids.milkItem!, locationId: ids.bar!, qty: 1, userId: "x" }))).rejects.toThrow(/no longer/);
+    });
+
+    it("moves an item between places, stops a place only when it is empty, and brings both back", async () => {
+      await withCompany(db, "a", async (s) => {
+        await expect(archiveLocation(s, ctx(), ids.bar!)).rejects.toThrow("There is still stock in Bar (Eggs, Oat milk). Move it or count it as 0 first.");
+        ids.dry = await createLocation(s, ctx(), { name: "Dry store" });
+        await expect(updateItem(s, ctx(), ids.milkItem!, { locationIds: [ids.cooler!] })).rejects.toThrow("There is still some in Bar. Move it or count it as 0 first.");
+        await updateItem(s, ctx(), ids.eggItem!, { locationIds: [ids.cooler!, ids.bar!, ids.dry!] });
+      });
+      let v = await withCompany(db, "a", (s) => getStock(s));
+      expect(v.items.find((i) => i.name === "Eggs")!.levels).toEqual({ [ids.cooler!]: 52, [ids.bar!]: 12, [ids.dry!]: 0 });
+
+      // Dry store is empty, so it can go; undo brings it back, and so does adding it again by name.
+      const c = ctx();
+      await withCompany(db, "a", (s) => archiveLocation(s, c, ids.dry!));
+      expect((await withCompany(db, "a", (s) => getStock(s))).locations.map((l) => l.name)).toEqual(["Walk-in cooler", "Bar"]);
+      await withCompany(db, "a", (s) => undoBatch(s, ctx(), c.batchId));
+      await withCompany(db, "a", (s) => archiveLocation(s, ctx(), ids.dry!));
+      expect(await withCompany(db, "a", (s) => createLocation(s, ctx(), { name: "dry store" }))).toBe(ids.dry);
+
+      // Stopping keeps the counts: tracking it again brings them back with the new settings.
+      const stop = ctx();
+      await withCompany(db, "a", (s) => stopTracking(s, stop, ids.eggItem!));
+      v = await withCompany(db, "a", (s) => getStock(s));
+      expect(v.items.map((i) => i.name)).toEqual(["Oat milk"]);
+      await expect(withCompany(db, "a", (s) => stopTracking(s, ctx(), ids.eggItem!))).rejects.toThrow(/no longer/);
+      await expect(withCompany(db, "a", (s) => updateItem(s, ctx(), ids.eggItem!, { minQty: 1 }))).rejects.toThrow(/no longer/);
+      expect(await withCompany(db, "a", (s) => trackItem(s, ctx(), { ingredientId: ids.eggs!, unit: "each", minQty: 30, locationIds: [ids.cooler!, ids.bar!] }))).toBe(ids.eggItem);
+      v = await withCompany(db, "a", (s) => getStock(s));
+      expect(v.items.find((i) => i.name === "Eggs")).toMatchObject({ minQty: 30, levels: { [ids.cooler!]: 52, [ids.bar!]: 12 } });
     });
   });
 }

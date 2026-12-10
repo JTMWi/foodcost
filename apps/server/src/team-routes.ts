@@ -1,0 +1,130 @@
+import type { Context, Hono } from "hono";
+import { resetMemberPassword, TEAM_ROLES, TeamError, teamErrorFrom, type Auth } from "@foodcost/auth";
+import type { Db } from "@foodcost/db";
+import type { SessionVars } from "./session.ts";
+
+type Member = { userId: string; companyId: string; role: string };
+type Env = { Variables: { member: Member } & SessionVars };
+interface Helpers {
+  allowed: (c: Context<Env>, resource: "settings", action: string) => boolean;
+  refuse: (c: Context<Env>) => Response;
+  body: <T>(c: Context<Env>) => Promise<T>;
+  /** Null when the password was typed in the last 10 minutes; otherwise the answer that asks for it. */
+  passwordAgain: (c: Context<Env>) => Response | null;
+  log: (c: Context<Env>, kind: string, detail?: Record<string, unknown> | null) => Promise<void>;
+}
+
+export interface TeamMemberView { id: string; userId: string; name: string; email: string; role: string; joinedAt: number; you: boolean }
+export interface InvitationView { id: string; email: string; role: string; expiresAt: number; link: string }
+
+/** Link an invited person opens: the phone app's join screen. */
+export const invitationLink = (baseURL: string, id: string) => `${baseURL.replace(/\/+$/, "")}/#join/${id}`;
+
+/**
+ * The team under /api/kitchen/team: who works in the business, open
+ * invitations (with the link to send, as the server sends no email),
+ * role changes, removal and temporary passwords. Owners and admins only;
+ * changing or removing someone, and resetting a password, need the password
+ * typed again. Better Auth's organization plugin does the work and keeps its
+ * own rules (only an owner makes an owner, a business keeps an owner).
+ */
+export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, h: Helpers) {
+  const headers = (c: Context<Env>) => c.req.raw.headers;
+  const fail = (c: Context<Env>, e: unknown) => {
+    const err = teamErrorFrom(e);
+    return c.json({ error: err.message, field: err.field }, err.status);
+  };
+  const cleanRole = (c: Context<Env>, role: unknown): string => {
+    const r = String(role ?? "");
+    if (!(TEAM_ROLES as readonly string[]).includes(r)) throw new TeamError("Choose a role from the list.", 400, "role");
+    if (r === "owner" && c.get("member").role !== "owner") throw new TeamError("Only an owner can make someone an owner.", 403, "role");
+    return r;
+  };
+
+  app.get("/team", async (c) => {
+    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
+    const m = c.get("member");
+    try {
+      const [{ members }, invitations] = await Promise.all([
+        auth.api.listMembers({ headers: headers(c), query: { organizationId: m.companyId, limit: 500 } }),
+        auth.api.listInvitations({ headers: headers(c), query: { organizationId: m.companyId } }),
+      ]);
+      const now = Date.now();
+      const people: TeamMemberView[] = members.map((x) => ({
+        id: x.id, userId: x.userId, name: x.user.name, email: x.user.email, role: x.role, joinedAt: new Date(x.createdAt).getTime(), you: x.userId === m.userId,
+      })).sort((a, b) => a.name.localeCompare(b.name));
+      const open: InvitationView[] = invitations
+        .filter((i) => i.status === "pending" && new Date(i.expiresAt).getTime() > now)
+        .map((i) => ({ id: i.id, email: i.email, role: i.role, expiresAt: new Date(i.expiresAt).getTime(), link: invitationLink(baseURL, i.id) }));
+      return c.json({ members: people, invitations: open, roles: m.role === "owner" ? TEAM_ROLES : TEAM_ROLES.filter((r) => r !== "owner") });
+    } catch (e) { return fail(c, e); }
+  });
+
+  app.post("/team/invitations", async (c) => {
+    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
+    const input = await h.body<{ email?: unknown; role?: unknown }>(c);
+    try {
+      const email = String(input.email ?? "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new TeamError("Enter their email address, like sam@example.com.", 400, "email");
+      const role = cleanRole(c, input.role);
+      const made = await auth.api.createInvitation({ headers: headers(c), body: { email, role: role as "cook", organizationId: c.get("member").companyId } });
+      return c.json({ id: made.id, email: made.email, role: made.role, expiresAt: new Date(made.expiresAt).getTime(), link: invitationLink(baseURL, made.id) }, 201);
+    } catch (e) { return fail(c, e); }
+  });
+
+  app.delete("/team/invitations/:id", async (c) => {
+    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
+    try {
+      await auth.api.cancelInvitation({ headers: headers(c), body: { invitationId: c.req.param("id") } });
+      return c.json({ ok: true });
+    } catch (e) { return fail(c, e); }
+  });
+
+  app.patch("/team/members/:id", async (c) => {
+    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
+    const again = h.passwordAgain(c);
+    if (again) return again;
+    const input = await h.body<{ role?: unknown }>(c);
+    try {
+      const role = cleanRole(c, input.role);
+      const target = await memberOf(c, c.req.param("id"));
+      if (target.role === "owner" && c.get("member").role !== "owner") throw new TeamError("Only an owner can change an owner's role.", 403);
+      if (target.userId === c.get("member").userId) throw new TeamError("You can't change your own role. Ask another owner.", 400);
+      await auth.api.updateMemberRole({ headers: headers(c), body: { memberId: target.id, role: role as "cook", organizationId: c.get("member").companyId } });
+      return c.json({ ok: true });
+    } catch (e) { return fail(c, e); }
+  });
+
+  app.delete("/team/members/:id", async (c) => {
+    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
+    const again = h.passwordAgain(c);
+    if (again) return again;
+    try {
+      const target = await memberOf(c, c.req.param("id"));
+      if (target.role === "owner" && c.get("member").role !== "owner") throw new TeamError("Only an owner can remove an owner.", 403);
+      if (target.userId === c.get("member").userId) throw new TeamError("You can't remove yourself here. Ask another owner or admin.", 400);
+      await auth.api.removeMember({ headers: headers(c), body: { memberIdOrEmail: target.id, organizationId: c.get("member").companyId } });
+      return c.json({ ok: true });
+    } catch (e) { return fail(c, e); }
+  });
+
+  /** A temporary password for someone who forgot theirs; shown once, to pass on in person. */
+  app.post("/team/members/:id/reset-password", async (c) => {
+    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
+    const again = h.passwordAgain(c);
+    if (again) return again;
+    const m = c.get("member");
+    try {
+      const out = await resetMemberPassword(auth, db, { companyId: m.companyId, actorRole: m.role, actorUserId: m.userId, memberId: c.req.param("id") });
+      await h.log(c, "password.reset_by_admin", { userId: out.userId, email: out.email });
+      return c.json({ password: out.password });
+    } catch (e) { return fail(c, e); }
+  });
+
+  async function memberOf(c: Context<Env>, id: string) {
+    const { members } = await auth.api.listMembers({ headers: headers(c), query: { organizationId: c.get("member").companyId, limit: 500 } });
+    const found = members.find((x) => x.id === id);
+    if (!found) throw new TeamError("That person isn't in this business any more.", 404);
+    return found;
+  }
+}

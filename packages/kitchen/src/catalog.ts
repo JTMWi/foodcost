@@ -72,8 +72,11 @@ const optionalText = (v: unknown, max = 120) => {
 /** Group and ingredient names share one namespace, so a recipe line naming either is never ambiguous. */
 async function assertNameFree(scope: CompanyScope, name: string, except?: string) {
   const key = nameKey(name);
-  const a = await scope.selectFrom("ingredients").select("id").where("name_key", "=", key).executeTakeFirst();
+  const a = await scope.selectFrom("ingredients").select(["id", "archived_at"]).where("name_key", "=", key).executeTakeFirst();
   const b = await scope.selectFrom("ingredient_groups").select("id").where("name_key", "=", key).executeTakeFirst();
+  if (a && a.id !== except && a.archived_at != null) {
+    throw new InputError(`An ingredient called "${name}" was removed from the price list earlier. Undo that under You, Changes, or choose another name.`, "name");
+  }
   const taken = [a?.id, b?.id].filter((id) => id && id !== except);
   if (taken.length) throw new InputError(`There is already an ingredient or group called "${name}".`, "name");
 }
@@ -183,12 +186,32 @@ export async function updateIngredient(scope: CompanyScope, ctx: ChangeContext, 
 }
 
 /** Refuses while a recipe still uses the ingredient, so no recipe silently loses a line. */
-export async function deleteIngredient(scope: CompanyScope, ctx: ChangeContext, id: string) {
-  const used = await scope.selectFrom("recipe_lines").select("recipe_id").where("ingredient_id", "=", id).executeTakeFirst();
-  if (used) throw new InputError("A recipe still uses this ingredient. Remove it from those recipes first, or archive it instead.");
-  const onMenu = await scope.selectFrom("menu_item_components").select("menu_item_id").where("ingredient_id", "=", id).executeTakeFirst();
-  if (onMenu) throw new InputError("A menu item still uses this ingredient. Remove it from that menu item first, or archive it instead.");
-  const ing = await scope.selectFrom("ingredients").select("name").where("id", "=", id).executeTakeFirst();
-  if (!ing) return null;
-  return deleteRow(scope, ctx, "ingredients", id, `Ingredient ${ing.name}`);
+/**
+ * Takes an ingredient off the price list. Refused while a recipe or dish uses it. When stock,
+ * barcodes, invoices or orders name it, it is archived instead of deleted (with its stock items),
+ * so their history stays; either way it is one undoable save.
+ */
+export async function deleteIngredient(scope: CompanyScope, ctx: ChangeContext, id: string): Promise<{ archived: boolean } | null> {
+  const used = await scope.selectFrom("recipe_lines").innerJoin("recipes", "recipes.id", "recipe_lines.recipe_id").select("recipes.name").where("recipe_lines.ingredient_id", "=", id).executeTakeFirst();
+  if (used) throw new InputError(`The recipe "${used.name}" still uses this ingredient. Take it out of that recipe first.`);
+  const onMenu = await scope.selectFrom("menu_item_components").innerJoin("menu_items", "menu_items.id", "menu_item_components.menu_item_id").select("menu_items.name").where("menu_item_components.ingredient_id", "=", id).executeTakeFirst();
+  if (onMenu) throw new InputError(`The dish "${onMenu.name}" still uses this ingredient. Take it off that dish first.`);
+  const ing = await scope.selectFrom("ingredients").select(["name", "archived_at"]).where("id", "=", id).executeTakeFirst();
+  if (!ing || ing.archived_at != null) return null;
+  const label = `Ingredient ${ing.name}`;
+  const named = await Promise.all([
+    scope.selectFrom("stock_items").select("id").where("ingredient_id", "=", id).execute(),
+    scope.selectFrom("barcodes").select("id").where("ingredient_id", "=", id).executeTakeFirst(),
+    scope.selectFrom("invoice_matches").select("id").where("ingredient_id", "=", id).executeTakeFirst(),
+    scope.selectFrom("purchase_order_lines").select("id").where("ingredient_id", "=", id).executeTakeFirst(),
+  ]);
+  const [stockItems, ...others] = named;
+  if (stockItems.length || others.some(Boolean)) {
+    const now = ctx.now ?? Date.now();
+    for (const item of stockItems) await updateRow(scope, ctx, "stock_items", item.id, { archived_at: now }, label);
+    await updateRow(scope, ctx, "ingredients", id, { archived_at: now }, label);
+    return { archived: true };
+  }
+  await deleteRow(scope, ctx, "ingredients", id, label);
+  return { archived: false };
 }

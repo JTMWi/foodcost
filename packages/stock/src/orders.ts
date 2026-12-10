@@ -173,6 +173,7 @@ async function head(scope: CompanyScope, id: string) {
 
 /** Changes a draft: its lines and note. Sent orders are not changed; they are received or closed. */
 export async function updateOrder(scope: CompanyScope, id: string, input: { note?: string | null; lines?: OrderLineInput[] }) {
+  await scope.lock(`order:${id}`);
   const o = await head(scope, id);
   if (o.status !== "draft") throw new InputError("This order has been sent, so it can't be changed. Close it and make a new one.");
   if (input.lines !== undefined) await writeLines(scope, id, await cleanLines(scope, input.lines));
@@ -181,6 +182,7 @@ export async function updateOrder(scope: CompanyScope, id: string, input: { note
 
 /** The order went out. `via` says how; only "manual" (shared, printed or downloaded) exists today. */
 export async function markOrdered(scope: CompanyScope, id: string, input: { userId: string | null; via?: string | null }) {
+  await scope.lock(`order:${id}`);
   const o = await head(scope, id);
   if (o.status !== "draft") throw new InputError("This order was already sent.");
   const via = (input.via ?? "manual") as OrderSender;
@@ -190,6 +192,7 @@ export async function markOrdered(scope: CompanyScope, id: string, input: { user
 
 /** A draft, or a sent order with nothing received yet, is cancelled. */
 export async function cancelOrder(scope: CompanyScope, id: string, input: { userId: string | null }) {
+  await scope.lock(`order:${id}`);
   const o = await head(scope, id);
   if (o.status === "received" || o.status === "cancelled") throw new InputError("This order is already closed.");
   const got = await scope.selectFrom("purchase_order_lines").select("id").where("order_id", "=", id).where("received_packs", ">", 0).executeTakeFirst();

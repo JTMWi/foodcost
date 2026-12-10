@@ -1,13 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, ButtonLink, FilterChips, Line, MultiFilterChips, Notice, ScreenHeader, SelectField, Stepper, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, FilterChips, Line, LinkLine, MultiFilterChips, Notice, ScreenHeader, SelectField, Stepper, TextField } from "@foodcost/ui";
 import { api, ApiError, countsStock, setsUpStock } from "../api.ts";
 import { parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
+import { DeleteButton, offerUndo } from "../undo.tsx";
 
 interface StockView {
   site: { id: string; name: string };
   locations: { id: string; name: string }[];
-  items: { id: string; ingredientId: string; name: string; unit: string; minQty: number | null; step: number; levels: Record<string, number>; total: number; low: boolean }[];
+  items: {
+    id: string; ingredientId: string; name: string; unit: string; minQty: number | null; parQty: number | null; step: number;
+    packName: string | null; packSize: number | null; levels: Record<string, number>; total: number; low: boolean;
+  }[];
 }
 
 /* Which locations this device last looked at; a per-device choice like the theme. */
@@ -98,40 +102,95 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
           {countsStock(role) ? <Button variant="secondary" onClick={() => go("stock/scan")}>Scan a barcode</Button> : null}
           {setup && view.locations.length ? <Button variant={view.items.length ? "secondary" : "primary"} onClick={() => go("stock/items/new")}>Keep track of an ingredient</Button> : null}
           {setup ? <Button variant={view.locations.length ? "secondary" : "primary"} onClick={() => go("stock/locations/new")}>Add a location</Button> : null}
+          {setup && view.locations.length ? <Button variant="secondary" onClick={() => go("stock/setup")}>Change places and items</Button> : null}
         </Actions>
       </Body>
     </>
   );
 }
 
-export function LocationForm({ go }: { go: (path: string) => void }) {
-  const [name, setName] = useState("");
+/** Stock > Change places and items: every place and tracked item, each opening its form. */
+export function StockSetup({ go }: { go: (path: string) => void }) {
+  const [view, setView] = useState<StockView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try { await api("/kitchen/stock/locations", { method: "POST", body: { name } }); go("stock"); }
-    catch (err) { setError(err instanceof Error ? err.message : "Something went wrong."); }
-    finally { setBusy(false); }
-  }
+  useEffect(() => { api<StockView>("/kitchen/stock").then(setView, (e: Error) => setError(e.message)); }, []);
+  if (!view) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>Loading…</p>}</Body>;
+  const where = (i: StockView["items"][number]) => view.locations.filter((l) => l.id in i.levels).map((l) => l.name).join(", ");
   return (
     <>
-      <ScreenHeader kicker="Stock" title="New location" />
+      <ScreenHeader kicker={view.site.name} title="Places and items" />
       <Body>
-        <form onSubmit={submit} noValidate>
-          <TextField label="Name" value={name} onChange={setName} error={error} hint="For example Walk-in cooler, Freezer, Dry store or Bar" required />
-          <Actions>
-            <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Add location"}</Button>
-            <Button variant="secondary" onClick={() => go("stock")}>Cancel</Button>
-          </Actions>
-        </form>
+        <h2 className="fc-h2">Places</h2>
+        {view.locations.map((l) => (
+          <LinkLine key={l.id} href={`#stock/locations/${l.id}`} onOpen={() => go(`stock/locations/${l.id}`)} label={l.name}
+            value={`${view.items.filter((i) => l.id in i.levels).length} items`} />
+        ))}
+        <Actions><Button variant="secondary" onClick={() => go("stock/locations/new")}>Add a location</Button></Actions>
+        <h2 className="fc-h2">Items you count</h2>
+        {view.items.length === 0 ? <p>No ingredients are kept track of yet.</p> : null}
+        {view.items.map((i) => (
+          <LinkLine key={i.id} href={`#stock/items/${i.id}`} onOpen={() => go(`stock/items/${i.id}`)} label={i.name}
+            sub={[where(i), i.minQty != null ? `keep ${qty(i.minQty)} ${i.unit}` : null].filter(Boolean).join(" · ")} value={i.packName ? `${i.packName} of ${qty(i.packSize!)} ${i.unit}` : i.unit} />
+        ))}
+        <Actions>
+          <Button variant="secondary" onClick={() => go("stock/items/new")}>Keep track of an ingredient</Button>
+          <Button variant="secondary" onClick={() => go("stock")}>Back to counting</Button>
+        </Actions>
       </Body>
     </>
   );
 }
 
-export function TrackForm({ go }: { go: (path: string) => void }) {
+export function LocationForm({ id, go }: { id: string | null; go: (path: string) => void }) {
+  const [name, setName] = useState("");
+  const [was, setWas] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!id) return;
+    api<StockView>("/kitchen/stock").then((v) => {
+      const l = v.locations.find((x) => x.id === id);
+      if (!l) return setError("That location doesn't exist any more.");
+      setName(l.name); setWas(l.name);
+    }, (e: Error) => setError(e.message));
+  }, [id]);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      if (id) { await api(`/kitchen/stock/locations/${id}`, { method: "PATCH", body: { name } }); go("stock/setup"); }
+      else { await api("/kitchen/stock/locations", { method: "POST", body: { name } }); go("stock"); }
+    }
+    catch (err) { setError(err instanceof Error ? err.message : "Something went wrong."); }
+    finally { setBusy(false); }
+  }
+  return (
+    <>
+      <ScreenHeader kicker="Stock" title={id ? was || "Location" : "New location"} />
+      <Body>
+        <form onSubmit={submit} noValidate>
+          <TextField label="Name" value={name} onChange={setName} error={error} hint="For example Walk-in cooler, Freezer, Dry store or Bar" required />
+          <Actions>
+            <Button type="submit" disabled={busy}>{busy ? "Saving…" : id ? "Save" : "Add location"}</Button>
+            <Button variant="secondary" onClick={() => go(id ? "stock/setup" : "stock")}>Cancel</Button>
+          </Actions>
+        </form>
+        {id && was ? (
+          <DeleteButton
+            label="Stop using this place" confirm={`Yes, stop using ${was}`}
+            onDelete={async () => {
+              const out = await api<{ batchId: string }>(`/kitchen/stock/locations/${id}`, { method: "DELETE" });
+              offerUndo(`Stopped using ${was}.`, out.batchId, `stock/locations/${id}`);
+              go("stock/setup");
+            }}
+          />
+        ) : null}
+      </Body>
+    </>
+  );
+}
+
+export function TrackForm({ id, go }: { id: string | null; go: (path: string) => void }) {
   const [view, setView] = useState<StockView | null>(null);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [ingredientId, setIngredientId] = useState("");
@@ -144,10 +203,21 @@ export function TrackForm({ go }: { go: (path: string) => void }) {
   const [where, setWhere] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [name, setName] = useState("");
   useEffect(() => {
-    api<StockView>("/kitchen/stock").then((v) => { setView(v); setWhere(v.locations[0] ? [v.locations[0].id] : []); }, (e: Error) => setErrors({ form: e.message }));
-    api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {});
-  }, []);
+    api<StockView>("/kitchen/stock").then((v) => {
+      setView(v);
+      const item = id ? v.items.find((i) => i.id === id) : null;
+      if (id && !item) return setErrors({ form: "This item isn't kept track of any more." });
+      if (!item) return setWhere(v.locations[0] ? [v.locations[0].id] : []);
+      setName(item.name); setIngredientId(item.ingredientId); setUnit(item.unit);
+      setMin(item.minQty != null ? String(item.minQty) : ""); setPar(item.parQty != null ? String(item.parQty) : "");
+      setStep(String(item.step)); setPackName(item.packName ?? ""); setPackSize(item.packSize != null ? String(item.packSize) : "");
+      const at = v.locations.filter((l) => l.id in item.levels).map((l) => l.id);
+      setWhere(at.length === v.locations.length ? [] : at);
+    }, (e: Error) => setErrors({ form: e.message }));
+    if (!id) api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {});
+  }, [id]);
   const tracked = new Set(view?.items.map((i) => i.ingredientId));
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -159,11 +229,12 @@ export function TrackForm({ go }: { go: (path: string) => void }) {
     if (packSize.trim() && (size == null || size <= 0)) return setErrors({ packSize: "Enter how much one pack holds, like 6." });
     setBusy(true);
     try {
-      await api("/kitchen/stock/items", { method: "POST", body: {
-        ingredientId, unit, minQty, parQty, step: parseNumber(step) ?? 1, packName: packName.trim() || null, packSize: size,
+      const settings = {
+        minQty, parQty, step: parseNumber(step) ?? 1, packName: packName.trim() || null, packSize: size,
         locationIds: where.length ? where : view?.locations.map((l) => l.id) ?? [],
-      } });
-      go("stock");
+      };
+      if (id) { await api(`/kitchen/stock/items/${id}`, { method: "PATCH", body: settings }); go("stock/setup"); }
+      else { await api("/kitchen/stock/items", { method: "POST", body: { ingredientId, unit, ...settings } }); go("stock"); }
     } catch (err) {
       setErrors({ [err instanceof ApiError && err.field ? err.field : "form"]: err instanceof Error ? err.message : "Something went wrong." });
     } finally {
@@ -172,16 +243,19 @@ export function TrackForm({ go }: { go: (path: string) => void }) {
   }
   return (
     <>
-      <ScreenHeader kicker="Stock" title="Keep track of an ingredient" />
+      <ScreenHeader kicker="Stock" title={id ? name || "Item" : "Keep track of an ingredient"} />
       <Body>
         <form onSubmit={submit} noValidate>
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
-          <SelectField
-            label="Ingredient" value={ingredientId} onChange={setIngredientId} error={errors.ingredientId}
-            options={[{ value: "", label: "Choose…" }, ...ingredients.filter((i) => !tracked.has(i.id)).map((i) => ({ value: i.id, label: i.name }))]}
-          />
+          {id ? null : (
+            <SelectField
+              label="Ingredient" value={ingredientId} onChange={setIngredientId} error={errors.ingredientId}
+              options={[{ value: "", label: "Choose…" }, ...ingredients.filter((i) => !tracked.has(i.id)).map((i) => ({ value: i.id, label: i.name }))]}
+            />
+          )}
           <div className="fc-row">
-            <SelectField label="Counted in" value={unit} onChange={setUnit} error={errors.unit} options={UNITS.map((u) => ({ value: u, label: u }))} />
+            {id ? <div className="fc-field"><span className="fc-field__label">Counted in</span><strong className="fc-field__fixed">{unit}</strong><span className="fc-field__hint">Fixed once counting starts</span></div>
+              : <SelectField label="Counted in" value={unit} onChange={setUnit} error={errors.unit} options={UNITS.map((u) => ({ value: u, label: u }))} />}
             <TextField label="Buttons change it by" value={step} onChange={setStep} inputMode="decimal" error={errors.step} />
           </div>
           <div className="fc-row">
@@ -198,10 +272,20 @@ export function TrackForm({ go }: { go: (path: string) => void }) {
             </>
           ) : null}
           <Actions>
-            <Button type="submit" disabled={busy || !ingredientId}>{busy ? "Saving…" : "Start counting it"}</Button>
-            <Button variant="secondary" onClick={() => go("stock")}>Cancel</Button>
+            <Button type="submit" disabled={busy || !ingredientId}>{busy ? "Saving…" : id ? "Save" : "Start counting it"}</Button>
+            <Button variant="secondary" onClick={() => go(id ? "stock/setup" : "stock")}>Cancel</Button>
           </Actions>
         </form>
+        {id && name ? (
+          <DeleteButton
+            label="Stop counting this" confirm={`Yes, stop counting ${name}`}
+            onDelete={async () => {
+              const out = await api<{ batchId: string }>(`/kitchen/stock/items/${id}`, { method: "DELETE" });
+              offerUndo(`Stopped counting ${name}. Its counts are kept if you start again.`, out.batchId, `stock/items/${id}`);
+              go("stock/setup");
+            }}
+          />
+        ) : null}
       </Body>
     </>
   );

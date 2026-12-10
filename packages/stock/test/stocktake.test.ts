@@ -123,6 +123,29 @@ for (const target of TARGETS) {
       expect(list.map((t) => t.status)).toEqual(["cancelled", "finished"]);
     });
 
+    it("keeps a finished stocktake's results: only counts made before it ended still join it", async () => {
+      const { stocktake } = await a((s) => startStocktake(s, { userId: "u1" }));
+      const madeDuring = Date.now() - 1_000;
+      await a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, qty: 4, userId: "u1", stocktakeId: stocktake.id }));
+      await a((s) => finishStocktake(s, { id: stocktake.id, userId: "u1" }));
+      const before = await a((s) => getStocktake(s, stocktake.id));
+      // A phone sends a count made after the end: it is kept, but as an ordinary count.
+      const late = await a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, qty: 9, userId: "u2", stocktakeId: stocktake.id }));
+      expect(late).toMatchObject({ outsideStocktake: true, qty: 9 });
+      expect((await a((s) => getStocktake(s, stocktake.id))).items).toEqual(before.items);
+      expect(await level("riceItem", "dry")).toBe(9);
+      // A count made while it was open, sent after the end (no signal in the cellar), still belongs to it.
+      const offline = await a((s) => recordCount(s, { itemId: ids.milkItem!, locationId: ids.dry!, qty: 3, userId: "u2", stocktakeId: stocktake.id, at: madeDuring + 500 }));
+      expect(offline.outsideStocktake).toBeUndefined();
+      expect((await a((s) => getStocktake(s, stocktake.id))).counts.map((c) => c.itemId)).toContain(ids.milkItem);
+    });
+
+    it("refuses a count id that was used for another kind of event", async () => {
+      const eventId = crypto.randomUUID();
+      await a((s) => recordUsage(s, { kind: "received", ingredientId: ids.rice!, qty: 1, unit: "kg", userId: "u1", eventId }));
+      await expect(a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, qty: 1, userId: "u1", eventId }))).rejects.toThrow(/already used/);
+    });
+
     it("keeps stocktakes inside their company", async () => {
       const [take] = await a((s) => listStocktakes(s));
       await expect(withCompany(db, "b", (s) => getStocktake(s, take!.id))).rejects.toThrow(/doesn't exist/);

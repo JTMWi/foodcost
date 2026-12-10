@@ -33,15 +33,31 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {me.activeCompany ? <Line label={me.activeCompany.name} sub="Business you're working in" value={ROLE[me.activeCompany.role] ?? me.activeCompany.role} /> : null}
-        {me.user.twoFactorEnabled ? null : <Notice>Two-step sign-in is off. Turning it on protects prices and staff data if your password leaks; it's coming to this screen next.</Notice>}
+        {me.user.twoFactorEnabled ? null : <Notice>Two-step sign-in is off. Turn it on below: it protects prices and staff data if your password leaks.</Notice>}
+        <h2 className="fc-h2">Signing in</h2>
+        <Line label="Two-step sign-in" value={me.user.twoFactorEnabled ? "On" : "Off"} />
+        <Actions>
+          <ButtonLink href="#account/two-step">{me.user.twoFactorEnabled ? "Two-step sign-in" : "Turn on two-step sign-in"}</ButtonLink>
+          <ButtonLink href="#account/password">Change password</ButtonLink>
+        </Actions>
         {me.companies.length > 1 ? (
           <>
             <h2 className="fc-h2">Switch business</h2>
             <FilterChips label="Business" value={me.activeCompany?.id ?? ""} onChange={(id) => void switchTo(id)} options={me.companies.map((c) => ({ value: c.id, label: c.name }))} />
           </>
         ) : null}
+        {me.activeCompany && me.activeCompany.role !== "cook" ? (
+          <>
+            <h2 className="fc-h2">Changes</h2>
+            <p className="fc-line__sub">Every save to recipes, prices and dishes, who made it, and undo.</p>
+            <Actions><ButtonLink href="#account/changes">Changes</ButtonLink></Actions>
+          </>
+        ) : null}
         {admin ? (
           <>
+            <h2 className="fc-h2">Team</h2>
+            <p className="fc-line__sub">Invite people with a link, change what they can do, or make a temporary password.</p>
+            <Actions><ButtonLink href="#account/team">Team</ButtonLink></Actions>
             <h2 className="fc-h2">Backups</h2>
             <p className="fc-line__sub">Make, download and restore backups of this business, and copy them to cloud storage.</p>
             <Actions><ButtonLink href="#account/backups">Backups</ButtonLink></Actions>

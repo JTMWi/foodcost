@@ -17,7 +17,8 @@ With Dockge (or any `docker compose`):
    `openssl rand -hex 32` for `BETTER_AUTH_SECRET`, `openssl rand -base64 32` for `FOODCOST_SEAL_KEY`.
    Keep a copy of `FOODCOST_SEAL_KEY` apart from the server.
 3. Start it, open `BASE_URL` and sign up straight away: the first account sets the place up, and after
-   that only people with an invitation can make one.
+   that only people with an invitation can make one. Invite them under You, Team: the app makes a link to send
+   (by message or email, the server sends no mail), and opening it lets them make an account and join.
 
 The app listens on port 8081 by default. Its data is `/data/foodcost.db` in the `data` volume and backups go
 to `/data/backups`.
@@ -78,7 +79,7 @@ their pictures, menu, stock, staff (sealed details stay sealed) and settings. Ke
 services and sign-in accounts are not in it: after restoring on a new server, set those up again and invite
 people back. Backups can also be copied to S3-compatible storage, WebDAV (Nextcloud, a NAS) or Azure Blob
 Storage after each backup. A restore compares the backup with what is there item by item, makes a safety
-copy first, and can be undone in one step on the History screen (settings stay as restored).
+copy first, and can be undone in one step under You, Changes (settings stay as restored).
 
 `FOODCOST_SEAL_KEY` is part of backups in two ways, so keep a copy of it apart from the server and from the
 backups themselves:
@@ -121,9 +122,12 @@ To work on the phone app, start the server (`pnpm --filter @foodcost/server star
 `BASE_URL=http://localhost:5173`) and `pnpm --filter @foodcost/web dev`; Vite forwards `/api` to port 3000.
 After `pnpm build` the server hands out the app itself at `/`.
 
-`pnpm e2e` runs a browser test against the built app ([`e2e/`](e2e/)): it starts the server on port 3100 with an
-empty database, signs up, creates a business and adds an ingredient. Run `pnpm build` first, and once
-`pnpm exec playwright install chromium` for the browser.
+`pnpm e2e` runs the browser tests against the built app ([`e2e/`](e2e/)), each file on its own server with an
+empty database: `smoke.spec.ts` on port 3100 signs up, creates a business and adds an ingredient;
+`basics.spec.ts` on port 3101 walks through the team (invitation link, joining, roles, temporary password),
+deleting with undo, the change history, stock places and items, changing the password and two-step sign-in, on a
+phone-sized screen. Run `pnpm build` first, and once `pnpm exec playwright install chromium` for the browser
+(or point `PLAYWRIGHT_CHROMIUM` at a Chromium you already have).
 
 After changing `packages/ui/src/tokens.ts`, run `pnpm --filter @foodcost/ui tokens` to regenerate
 `tokens.css`; a test fails if you forget.

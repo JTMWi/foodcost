@@ -3,28 +3,37 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 
-// Browser smoke test. Run `pnpm build` first: the server hands out the built phone app.
-// Each run gets an empty database, so the first visitor is the first user.
-const PORT = 3100;
-process.env.FOODCOST_E2E_DB ??= join(mkdtempSync(join(tmpdir(), "foodcost-e2e-")), "e2e.db");
+// Browser tests. Run `pnpm build` first: the server hands out the built phone app.
+// Each run gets empty databases, so the first visitor is the first user. Each spec file that needs its own
+// first user gets its own server (and database): the smoke test on 3100, the team and editing walk on 3101.
+const SERVERS = [
+  { port: 3100, db: process.env.FOODCOST_E2E_DB },
+  { port: 3101, db: process.env.FOODCOST_E2E_DB_BASICS },
+];
+const dir = mkdtempSync(join(tmpdir(), "foodcost-e2e-"));
 
 export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   reporter: "list",
-  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
-  webServer: {
+  use: {
+    baseURL: "http://localhost:3100",
+    trace: "retain-on-failure",
+    // A Chromium already on the machine, when it isn't the one this Playwright version downloads.
+    ...(process.env.PLAYWRIGHT_CHROMIUM ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM } } : {}),
+  },
+  webServer: SERVERS.map(({ port, db }) => ({
     // The same Node that runs the tests, so it works where "node" is not on the PATH.
     command: `"${process.execPath}" --disable-warning=ExperimentalWarning apps/server/src/main.ts`,
-    url: `http://localhost:${PORT}/api/health`,
+    url: `http://localhost:${port}/api/health`,
     reuseExistingServer: false,
     env: {
-      BASE_URL: `http://localhost:${PORT}`,
-      PORT: String(PORT),
+      BASE_URL: `http://localhost:${port}`,
+      PORT: String(port),
       BETTER_AUTH_SECRET: "e2e-only-secret-e2e-only-secret-0123456789",
-      SQLITE_PATH: process.env.FOODCOST_E2E_DB,
+      SQLITE_PATH: db ?? join(dir, `e2e-${port}.db`),
       BACKUP_TIME: "off",
     },
-  },
+  })),
 });

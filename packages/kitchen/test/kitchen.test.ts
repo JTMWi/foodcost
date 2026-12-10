@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listChanges, undoBatch, withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import {
-  createGroup, createIngredient, createVendor, deleteIngredient, deleteRecipe, getRecipe, InputError, listVendors, saveRecipe, setGroupDefault, updateIngredient, updateVendor,
+  addBarcode, createGroup, createIngredient, createVendor, deleteIngredient, deleteRecipe, getRecipe, InputError, listVendors, saveRecipe, setGroupDefault, updateIngredient, updateVendor,
 } from "../src/index.ts";
 
 let n = 0;
@@ -67,9 +67,33 @@ for (const target of TARGETS) {
 
     it("keeps ingredients and recipes that are in use", async () => {
       await withCompany(db, "a", async (s) => {
-        await expect(deleteIngredient(s, ctx(), ids.flour!)).rejects.toThrow(/recipe still uses/);
+        await expect(deleteIngredient(s, ctx(), ids.flour!)).rejects.toThrow(/The recipe "Dough" still uses this ingredient/);
         await expect(deleteRecipe(s, ctx(), ids.dough!)).rejects.toThrow(/Another recipe/);
       });
+    });
+
+    it("deletes an unused ingredient, and undo brings it back", async () => {
+      const c = ctx();
+      const id = await withCompany(db, "a", (s) => createIngredient(s, ctx(), { name: "Saffron", pack: { priceCents: 900, qty: 1, unit: "g" } }));
+      expect(await withCompany(db, "a", (s) => deleteIngredient(s, c, id))).toEqual({ archived: false });
+      expect(await withCompany(db, "a", (s) => s.selectFrom("ingredients").select("id").where("id", "=", id).executeTakeFirst())).toBeUndefined();
+      await withCompany(db, "a", (s) => undoBatch(s, ctx(), c.batchId));
+      expect(await withCompany(db, "a", (s) => s.selectFrom("ingredients").select("name").where("id", "=", id).executeTakeFirst())).toEqual({ name: "Saffron" });
+    });
+
+    it("archives an ingredient that a barcode names, keeps its name taken, and undo brings it back", async () => {
+      const id = await withCompany(db, "a", (s) => createIngredient(s, ctx(), { name: "Oat milk" }));
+      await withCompany(db, "a", (s) => addBarcode(s, ctx(), { ingredientId: id, code: "5411188112709", label: null }));
+      const c = ctx();
+      expect(await withCompany(db, "a", (s) => deleteIngredient(s, c, id))).toEqual({ archived: true });
+      const row = await withCompany(db, "a", (s) => s.selectFrom("ingredients").select("archived_at").where("id", "=", id).executeTakeFirst());
+      expect(row?.archived_at).not.toBeNull();
+      await withCompany(db, "a", async (s) => {
+        await expect(createIngredient(s, ctx(), { name: "oat milk" })).rejects.toThrow(/removed from the price list earlier/);
+      });
+      await withCompany(db, "a", (s) => undoBatch(s, ctx(), c.batchId));
+      const back = await withCompany(db, "a", (s) => s.selectFrom("ingredients").select("archived_at").where("id", "=", id).executeTakeFirst());
+      expect(back?.archived_at).toBeNull();
     });
 
     it("undoes a whole recipe save, lines included", async () => {
