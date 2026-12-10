@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Actions, Body, Button, ButtonLink, Line, LinkLine, Notice, ScreenHeader, Stepper, TextField } from "@foodcost/ui";
 import { api, ApiError, setsUpStock, type Order, type Suggestion } from "../api.ts";
 import type { Company } from "../App.tsx";
-import { dayAndTime, money, plural, qty } from "../format.ts";
+import { dayAndTime, money, qty } from "../format.ts";
 
 const errorText = (e: unknown) =>
   e instanceof ApiError && e.status === 0

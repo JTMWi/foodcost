@@ -122,7 +122,6 @@ const KINDS: KindSpec[] = [
   },
 ];
 const KIND_OF_TABLE = new Map(KINDS.map((k) => [k.table, k]));
-const CHILD_OF = new Map(KINDS.flatMap((k) => k.children.map((c) => [c.table, c] as const)));
 
 /** Columns that hold another row's id. */
 const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
@@ -177,12 +176,14 @@ interface Unit {
   children: Row[][];
 }
 type Tables = Record<BackupTable, Row[]>;
+/* eslint-disable @typescript-eslint/no-explicit-any -- restore walks tables by name; the typed helpers are per table */
 type Loose = {
   selectFrom(t: string): { select(cols: string[]): { execute(): Promise<Row[]> } };
   insertInto(t: string, v: Row): { execute(): Promise<unknown>; onConflict(fn: (oc: any) => any): { execute(): Promise<unknown> } };
   updateTable(t: string): any;
   deleteFrom(t: string): any;
 };
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 async function readCurrent(scope: CompanyScope): Promise<Tables> {
   const q = scope as unknown as Loose;

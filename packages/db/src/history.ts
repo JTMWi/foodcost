@@ -32,12 +32,14 @@ export class HistoryConflictError extends UndoRefusedError {
 type Row = Record<string, unknown>;
 // The scope's helpers are typed per table; history works on any history
 // table, so it goes through this one untyped view of them.
+/* eslint-disable @typescript-eslint/no-explicit-any -- see the comment above */
 type Loose = {
   selectFrom(t: string): any;
   insertInto(t: string, v: Row): any;
   updateTable(t: string): any;
   deleteFrom(t: string): any;
 };
+/* eslint-enable @typescript-eslint/no-explicit-any */
 const loose = (s: CompanyScope) => s as unknown as Loose;
 
 async function currentRow(scope: CompanyScope, table: string, id: string): Promise<Row | undefined> {

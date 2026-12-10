@@ -54,6 +54,7 @@ export function IngredientBarcodes({ ingredientId }: { ingredientId: string }) {
     api<Barcode[]>(`/kitchen/barcodes?ingredientId=${encodeURIComponent(ingredientId)}`).then(setCodes, (e) => setError(errorText(e)));
   useEffect(() => {
     void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the ingredient changes
   }, [ingredientId]);
   async function add(code: string | null) {
     setBusy(true);

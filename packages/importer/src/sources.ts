@@ -94,7 +94,6 @@ function jsonLdBlocks(html: string): unknown[] {
     try {
       out.push(JSON.parse(body));
     } catch {
-      // eslint-disable-next-line no-control-regex
       try {
         out.push(JSON.parse(body.replace(/[\u0000-\u001f]+/g, " ")));
       } catch {

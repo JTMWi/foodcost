@@ -273,7 +273,7 @@ export async function matchInvoiceLines(scope: CompanyScope, lines: InvoiceLine[
   return lines.slice(0, MAX_LINES).map((l, i) => {
     let via: MatchedLine["match"]["via"] = "none";
     let found: IngredientRow | null = null;
-    let candidates: { id: string; name: string; score: number }[] = [];
+    let candidates: { id: string; name: string; score: number }[];
     let score = 0;
     if (l.sku && bySku.has(key(l.sku))) {
       found = bySku.get(key(l.sku))!;
@@ -541,7 +541,7 @@ export async function applyInvoice(
   const groups = new Set((await scope.selectFrom("ingredient_groups").select("name_key").execute()).map((g) => g.name_key));
   const resolved: Checked[] = [];
   lines.forEach((l, i) => {
-    let ing = l.ingredientId ? byId.get(l.ingredientId) : byKey.get(nameKey(l.name));
+    const ing = l.ingredientId ? byId.get(l.ingredientId) : byKey.get(nameKey(l.name));
     if (l.ingredientId && !ing)
       throw new InputError(`Line ${i + 1}: that ingredient no longer exists. Reload and try again.`, `lines.${i}.ingredientId`);
     if (!ing) {

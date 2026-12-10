@@ -23,7 +23,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     throw new ApiError(0, "No connection to the server right now.");
   }
   const text = await res.text();
-  let data: Record<string, unknown> = {};
+  let data: Record<string, unknown>;
   try {
     data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
   } catch {

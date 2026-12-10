@@ -8,7 +8,7 @@ export const imageUrl = (id: string) => `/api/kitchen/images/${encodeURIComponen
 
 /** Shrinks a phone photo to at most 1600 px on the long side as JPEG (about 200-500 KB), turned the right way up. */
 async function shrink(file: File): Promise<Blob> {
-  let bmp: ImageBitmap | null = null;
+  let bmp: ImageBitmap | null;
   try {
     bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
   } catch {

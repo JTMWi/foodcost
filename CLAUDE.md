@@ -58,6 +58,9 @@ its code is in git history. Tests that compared against it now compare against r
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
+  Kitchen routes are one file per area (`price-`, `recipe-`, `menu-`, `stock-`, `order-`, `trend-`, `report-`,
+  `history-`, `account-routes.ts`); each takes the shared helpers (`Kit` in `route-kit.ts`) that `kitchen-routes.ts`
+  builds once. A new group of routes is a new file registered there, not more lines in an existing one.
 - `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
   You, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in
@@ -107,7 +110,10 @@ its code is in git history. Tests that compared against it now compare against r
 - Exact dependency versions (`.npmrc` save-exact); commit `pnpm-lock.yaml`.
 
 ## Checks
-- `pnpm check` (type check + tests), `pnpm build`. CI runs both on Node 24 with a PostgreSQL service.
+- `pnpm check` (type check, tests, ESLint, Prettier), `pnpm build`. CI runs them on Node 24 with a PostgreSQL service.
+  `pnpm format` rewrites files to the Prettier style (line width 140); `pnpm lint` runs ESLint (`eslint.config.mjs`).
+  A lint rule is switched off only with a comment that says why. `.git-blame-ignore-revs` lists formatting-only commits.
+- Dependency updates come from Renovate (`renovate.json`): weekly, grouped, into `next`, a week after release.
 - `pnpm e2e` after `pnpm build`: Playwright, one server and empty database per spec file (`smoke` on 3100, `basics`
   on 3101, a serial walk-through at phone size). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
   `PLAYWRIGHT_CHROMIUM` points at an installed Chromium when the downloaded one is missing.

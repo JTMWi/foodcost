@@ -122,9 +122,11 @@ async function readWithAnthropic(cfg: AiConfig, bytes: Buffer, file: { kind: Inv
     return res.content.map((c) => (c.type === "text" ? c.text : "")).join("");
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError)
-      throw new Error("Anthropic refused the API key.");
-    if (e instanceof Anthropic.RateLimitError) throw new Error("Anthropic says there have been too many requests. Try again in a minute.");
-    if (e instanceof Anthropic.APIError) throw new Error(`Anthropic answered HTTP ${e.status ?? "error"}: ${clean(e.message, 200)}`);
+      throw new Error("Anthropic refused the API key.", { cause: e });
+    if (e instanceof Anthropic.RateLimitError)
+      throw new Error("Anthropic says there have been too many requests. Try again in a minute.", { cause: e });
+    if (e instanceof Anthropic.APIError)
+      throw new Error(`Anthropic answered HTTP ${e.status ?? "error"}: ${clean(e.message, 200)}`, { cause: e });
     throw e;
   }
 }

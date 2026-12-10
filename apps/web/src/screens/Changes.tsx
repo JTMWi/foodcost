@@ -38,6 +38,7 @@ export function ChangesScreen({ role }: { role: string }) {
   const load = (n = limit) => api<Save[]>(`/kitchen/history/saves?limit=${n}`).then(setSaves, (e) => setError(errorText(e)));
   useEffect(() => {
     void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once when the screen opens
   }, []);
 
   const undo = async (s: Save) => {

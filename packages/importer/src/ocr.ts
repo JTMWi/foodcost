@@ -64,7 +64,7 @@ export function recognizeText(img: Buffer): Promise<string> {
       w = await worker;
     } catch (e) {
       worker = null;
-      throw new Error(`Tesseract couldn't start: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+      throw new Error(`Tesseract couldn't start: ${String((e as Error)?.message ?? e).slice(0, 200)}`, { cause: e });
     }
     try {
       const r = await w.recognize(img);

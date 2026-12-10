@@ -1,0 +1,61 @@
+import type { Hono } from "hono";
+import {
+  createIngredient,
+  deleteIngredient,
+  listIngredients,
+  listVendors,
+  updateIngredient,
+  createVendor,
+  updateVendor,
+  type IngredientInput,
+} from "@foodcost/kitchen";
+import { type Env, type Kit } from "./route-kit.ts";
+
+/** Price list: ingredients and vendors. */
+export function priceRoutes(app: Hono<Env>, k: Kit) {
+  const { allowed, refuse, changeContext, run, body } = k;
+  app.get("/ingredients", async (c) => {
+    if (!allowed(c, "recipe", "read")) return refuse(c);
+    return c.json(await run(c, (s) => listIngredients(s, { withPrices: allowed(c, "price", "read") })));
+  });
+  app.post("/ingredients", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const input = await body<IngredientInput>(c);
+    const ctx = changeContext(c);
+    const id = await run(c, (s) => createIngredient(s, ctx, input));
+    return c.json({ id, batchId: ctx.batchId }, 201);
+  });
+  app.patch("/ingredients/:id", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const input = await body<Partial<IngredientInput>>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => updateIngredient(s, ctx, c.req.param("id"), input));
+    return c.json({ batchId: ctx.batchId });
+  });
+  app.delete("/ingredients/:id", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const ctx = changeContext(c);
+    const out = await run(c, (s) => deleteIngredient(s, ctx, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId, archived: out?.archived ?? false });
+  });
+
+  // Vendors are price information: cooks never see them.
+  app.get("/vendors", async (c) => {
+    if (!allowed(c, "price", "read")) return refuse(c);
+    return c.json(await run(c, (s) => listVendors(s, { includeArchived: c.req.query("archived") === "1" })));
+  });
+  app.post("/vendors", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const input = await body<{ name: string; contact?: string | null; notes?: string | null }>(c);
+    const ctx = changeContext(c);
+    const id = await run(c, (s) => createVendor(s, ctx, input));
+    return c.json({ id, batchId: ctx.batchId }, 201);
+  });
+  app.patch("/vendors/:id", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const input = await body<{ name?: string; contact?: string | null; notes?: string | null; archived?: boolean }>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => updateVendor(s, ctx, c.req.param("id"), input));
+    return c.json({ batchId: ctx.batchId });
+  });
+}

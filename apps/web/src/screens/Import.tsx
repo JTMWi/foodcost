@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { imageUrl } from "./Photos.tsx";
-import { parseNumber, qty, UNITS } from "../format.ts";
+import { parseNumber, UNITS } from "../format.ts";
 
 interface Named {
   id: string;
