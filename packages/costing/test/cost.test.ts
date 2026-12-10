@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { grossFromNet, menuFigures, netFromGross, packCost, recipeTotals, wouldLoop, type PriceBook, type Recipe } from "../src/index.ts";
+import { grossFromNet, menuFigures, netFromGross, packCost, vatCode, recipeTotals, wouldLoop, type PriceBook, type Recipe } from "../src/index.ts";
 
 describe("costing rules (hand-checked)", () => {
   it("costs 500 g from a 25 kg sack at €30 as 60 cents", () => {
@@ -35,5 +35,12 @@ describe("costing rules (hand-checked)", () => {
     expect(f.meetsTarget).toBe(true);
     expect(menuFigures({ costCents: 500, netPriceCents: 1000, targetPercent: 28, vatPercent: 12 }).meetsTarget).toBe(false);
     expect(menuFigures({ costCents: 500, netPriceCents: 1000, targetPercent: 0, vatPercent: 12 }).suggestedNetCents).toBeNull();
+  });
+
+  it("names the VAT code a Belgian till needs, and doesn't guess", () => {
+    expect([21, 12, 6, 0].map((p) => vatCode("BE", p))).toEqual(["A", "B", "C", "D"]);
+    expect(vatCode("BE", 9)).toBeNull();
+    expect(vatCode("NL", 21)).toBeNull();
+    expect(vatCode("BE", 0, "X")).toBe("X");
   });
 });

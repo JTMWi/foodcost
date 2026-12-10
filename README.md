@@ -40,7 +40,7 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/stock` | Stock locations, tracked ingredients with minimums and pack sizes, counts and stocktakes (kept as events) |
 | `packages/importer` | Data from other servers: recipe import (web pages, Mealie) with pictures, nutrition lookups (USDA, Open Food Facts), barcode services |
 | `packages/staff` | Staff and Dimona rules; so far the per-quarter choice of who files Dimona |
-| `packages/till` | The contract every till connection implements (Lightspeed, Odoo, SumUp, Unipage, our own) |
+| `packages/till` | The contract every till connection implements (Unipos, Odoo, Lightspeed, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
 | `apps/inventory` | The inventory app at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |
@@ -133,3 +133,9 @@ After changing `packages/ui/src/tokens.ts`, run `pnpm --filter @foodcost/ui toke
 `tokens.css`; a test fails if you forget.
 
 Licensed under GPL-3.0, see [LICENSE](LICENSE).
+
+## Tills
+
+Foodcost works with registered tills (Unipos, Odoo) and with its own GKS 2.0 till. The foodcost till is a
+separate add-on under its own licence and is not part of this repository; everything here works without it.
+See [ADR 0010](docs/adr/0010-fiscal-mode-per-site.md) and [ADR 0011](docs/adr/0011-own-till-private-repository.md).
