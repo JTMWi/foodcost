@@ -2,8 +2,12 @@ import { useEffect, useState } from "react";
 import { Actions, Body, Button, Notice, ScreenHeader } from "@foodcost/ui";
 import { api, editsPrices, errorText } from "../api.ts";
 
+const PAGE = 50;
+
 interface Save {
   batchId: string;
+  /** Where the save sits in the history: the next page starts before the last one shown. */
+  seq: number;
   at: number;
   by: string | null;
   source: string;
@@ -34,8 +38,34 @@ export function ChangesScreen({ role }: { role: string }) {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [limit, setLimit] = useState(50);
-  const load = (n = limit) => api<Save[]>(`/kitchen/history/saves?limit=${n}`).then(setSaves, (e) => setError(errorText(e)));
+  // False once a page comes back short: there is nothing older.
+  const [more, setMore] = useState(false);
+  const page = (before?: number) => api<Save[]>(`/kitchen/history/saves?limit=${PAGE}${before ? `&before=${before}` : ""}`);
+  /** The newest saves again (after an undo), as many as are on screen now. */
+  const load = async () => {
+    try {
+      const shown = Math.max(PAGE, saves?.length ?? 0);
+      let all: Save[] = [];
+      let last: Save[] = [];
+      do {
+        last = await page(all.at(-1)?.seq);
+        all = [...all, ...last];
+      } while (last.length === PAGE && all.length < shown);
+      setSaves(all);
+      setMore(last.length === PAGE);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  const older = async () => {
+    try {
+      const next = await page(saves?.at(-1)?.seq);
+      setSaves([...(saves ?? []), ...next]);
+      setMore(next.length === PAGE);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once when the screen opens
@@ -85,16 +115,9 @@ export function ChangesScreen({ role }: { role: string }) {
             </li>
           ))}
         </ul>
-        {saves && saves.length >= limit && limit < 200 ? (
+        {saves && more ? (
           <Actions>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                const n = Math.min(limit + 50, 200);
-                setLimit(n);
-                void load(n);
-              }}
-            >
+            <Button variant="secondary" onClick={() => void older()}>
               Show older
             </Button>
           </Actions>
