@@ -128,6 +128,8 @@ its code is in git history. Tests that compared against it now compare against r
   `pnpm format` rewrites files to the Prettier style (line width 140); `pnpm lint` runs ESLint (`eslint.config.mjs`).
   A lint rule is switched off only with a comment that says why. `.git-blame-ignore-revs` lists formatting-only commits.
 - Dependency updates come from Renovate (`renovate.json`): weekly, grouped, into `next`, a week after release.
+- Tests run with a 20 s limit per test (`--testTimeout` in each package's script): all packages test at once, and the
+  ones that hash passwords, encrypt or unpack timed out now and then at the default 5 s on a two-core machine.
 - `pnpm e2e` after `pnpm build`: Playwright, one server and empty database per spec file (`smoke` on 3100, `basics`
   on 3101, a serial walk-through at phone size; `plain-http` on 3102, opened as `http://foodcost.test:3102`). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
   `PLAYWRIGHT_CHROMIUM` points at an installed Chromium when the downloaded one is missing.
