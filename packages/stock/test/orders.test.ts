@@ -109,5 +109,20 @@ for (const target of TARGETS) {
       expect([r.order.status, r.notInStock]).toEqual(["received", []]);
       expect(await total("lemonItem")).toBe(29);
     });
+
+    it("never ends up both cancelled and received when both happen at once", async () => {
+      const id = await a((s) => createOrder(s, { vendorId: ids.dairy, lines: [{ ingredientId: ids.lemons!, packs: 1, packQty: 12, packUnit: "each" }], userId: "u1" }));
+      await a((s) => markOrdered(s, id, { userId: "u1" }));
+      const o = await a((s) => getOrder(s, id));
+      const before = await total("lemonItem");
+      const [received, cancelled] = await Promise.allSettled([
+        a((s) => receiveOrder(s, id, { lines: [{ lineId: o.lines[0]!.id, packs: 1 }], userId: "u1" })),
+        a((s) => cancelOrder(s, id, { userId: "u2" })),
+      ]);
+      expect([received.status, cancelled.status].filter((x) => x === "fulfilled")).toHaveLength(1);
+      const after = await a((s) => getOrder(s, id));
+      expect(after.status).toBe(received.status === "fulfilled" ? "received" : "cancelled");
+      expect(await total("lemonItem")).toBe(before + (received.status === "fulfilled" ? 12 : 0));
+    });
   });
 }
