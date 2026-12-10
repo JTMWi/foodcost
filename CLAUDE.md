@@ -135,6 +135,9 @@ its code is in git history. Tests that compared against it now compare against r
 - Dependency updates come from Renovate (`renovate.json`): weekly, grouped, into `next`, a week after release.
 - Tests run with a 20 s limit per test (`--testTimeout` in each package's script): all packages test at once, and the
   ones that hash passwords, encrypt or unpack timed out now and then at the default 5 s on a two-core machine.
+- `pnpm budget` after `pnpm build`: fails when the first script of either app is over its size in
+  `scripts/bundle-budget.mjs` (gzipped). Screens people open rarely are `later(...)` in `apps/web/src/App.tsx`, fetched on
+  first use; `apps/server/src/static.ts` sends text files packed (brotli or gzip) and never packs an API answer.
 - `pnpm e2e` after `pnpm build`: Playwright, one server and empty database per spec file (`smoke` on 3100, `basics`
   on 3101, a serial walk-through at phone size; `plain-http` on 3102, opened as `http://foodcost.test:3102`). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
   `PLAYWRIGHT_CHROMIUM` points at an installed Chromium when the downloaded one is missing.
