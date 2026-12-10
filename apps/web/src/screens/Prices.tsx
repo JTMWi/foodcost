@@ -11,6 +11,7 @@ import {
   SelectField,
   TextField,
   ToggleChips,
+  textsOf,
 } from "@foodcost/ui";
 import { api, ApiError, editsPrices, seesCosts } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
@@ -28,6 +29,9 @@ import {
   type Nutrition,
 } from "@foodcost/costing";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
+import en from "../locales/en/prices.json";
+
+const t = textsOf("web", en);
 
 export interface Ingredient {
   id: string;
@@ -45,20 +49,20 @@ export interface Ingredient {
   nutrition: Nutrition | null;
 }
 
-const NUTRITION_FIELDS: { key: keyof Nutrition & string; label: string; hint?: string }[] = [
+const NUTRITION_FIELDS = (): { key: keyof Nutrition & string; label: string; hint?: string }[] => [
   ...NUTRIENTS.map((k) => ({
     key: k,
     label: `${NUTRIENT_LABELS[k].label[0]!.toUpperCase()}${NUTRIENT_LABELS[k].label.slice(1)} (${NUTRIENT_LABELS[k].unit})`,
   })),
   {
     key: "gramsPerMl",
-    label: "Grams per ml",
-    hint: "For liquids and things measured in spoons or cups. Recipes also need it to cost spoons of something you buy by weight (water is 1, oil about 0.92, flour about 0.53)",
+    label: t("prices.gramsPerMl"),
+    hint: t("prices.forLiquidsAndThingsMeasuredIn"),
   },
   {
     key: "gramsPerPiece",
-    label: "Grams per piece",
-    hint: "For things counted, like eggs. Recipes also need it to cost pieces of something you buy by the kilo (an onion is about 150)",
+    label: t("prices.gramsPerPiece"),
+    hint: t("prices.forThingsCountedLikeEggsRecipes"),
   },
 ];
 
@@ -83,22 +87,22 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
       <ScreenHeader
         kicker={
           items
-            ? `${items.length} ${items.length === 1 ? "ingredient" : "ingredients"}${missing ? `, ${missing} without a price` : ""}`
-            : "Loading…"
+            ? `${items.length} ${t("prices.ingredients", { count: items.length })}${missing ? t("prices.withoutAPrice", { missing }) : ""}`
+            : t("prices.loading")
         }
-        title="Prices"
+        title={t("prices.prices")}
       />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {seesCosts(role) ? <PriceAlertNotice go={go} /> : null}
-        <TextField label="Find an ingredient" type="search" value={q} onChange={setQ} />
+        <TextField label={t("prices.findAnIngredient")} type="search" value={q} onChange={setQ} />
         <FilterChips
-          label="Show"
+          label={t("prices.show")}
           value={filter}
           onChange={setFilter}
           options={[
-            { value: "all", label: "All" },
-            { value: "missing", label: `No price (${missing})` },
+            { value: "all", label: t("prices.all") },
+            { value: "missing", label: t("prices.noPrice", { missing }) },
           ]}
         />
         {shown.map((i) => (
@@ -120,7 +124,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
             }
             value={
               i.pack?.priceCents == null ? (
-                <Missing>No price yet</Missing>
+                <Missing>{t("prices.noPriceYet")}</Missing>
               ) : (
                 <>
                   {money(i.pack.priceCents, currency)}
@@ -135,21 +139,21 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
           />
         ))}
         {items && shown.length === 0 ? (
-          <p>{items.length === 0 ? "No ingredients yet. Add the first thing you buy." : `Nothing matches "${q}". Try fewer letters.`}</p>
+          <p>{items.length === 0 ? t("prices.noIngredientsYetAddTheFirst") : t("prices.nothingMatchesTryFewerLetters", { q })}</p>
         ) : null}
         <Actions>
-          {editsPrices(role) ? <Button onClick={() => go("prices/new")}>Add an ingredient</Button> : null}
+          {editsPrices(role) ? <Button onClick={() => go("prices/new")}>{t("prices.addAnIngredient")}</Button> : null}
           {editsPrices(role) ? (
             <Button variant="secondary" onClick={() => go("prices/invoices")}>
-              Import an invoice
+              {t("prices.importAnInvoice")}
             </Button>
           ) : null}
           <Button variant="secondary" onClick={() => go("prices/vendors")}>
-            Vendors
+            {t("prices.vendors")}
           </Button>
           {seesCosts(role) ? (
             <Button variant="secondary" onClick={() => go("prices/changes")}>
-              Price changes
+              {t("prices.priceChanges")}
             </Button>
           ) : null}
         </Actions>
@@ -194,7 +198,7 @@ export function IngredientForm({
     if (!id) return;
     api<Ingredient[]>("/kitchen/ingredients").then((all) => {
       const i = all.find((x) => x.id === id);
-      if (!i) return setErrors({ form: "That ingredient doesn't exist any more." });
+      if (!i) return setErrors({ form: t("prices.thatIngredientDoesnTExistAny") });
       setName(i.name);
       setCategory(i.category ?? "");
       setKind(i.kind ?? "food");
@@ -207,7 +211,11 @@ export function IngredientForm({
       setMayContain(i.allergens?.mayContain ?? []);
       setDiet(i.allergens?.diet ?? []);
       setNutri(
-        Object.fromEntries(NUTRITION_FIELDS.filter((f) => i.nutrition?.[f.key] != null).map((f) => [f.key, String(i.nutrition![f.key])])),
+        Object.fromEntries(
+          NUTRITION_FIELDS()
+            .filter((f) => i.nutrition?.[f.key] != null)
+            .map((f) => [f.key, String(i.nutrition![f.key])]),
+        ),
       );
       setSource(i.nutrition?.source ?? null);
     });
@@ -218,15 +226,15 @@ export function IngredientForm({
     const p = parseNumber(price);
     const q = parseNumber(packQty);
     const errs: Record<string, string> = {};
-    if (!name.trim()) errs.name = "Give it a name.";
-    if (price.trim() && (p == null || p < 0)) errs.price = "Enter a price like 12.50.";
-    if (packQty.trim() && (q == null || q <= 0)) errs.qty = "Enter how much is in the pack, like 5.";
+    if (!name.trim()) errs.name = t("prices.giveItAName");
+    if (price.trim() && (p == null || p < 0)) errs.price = t("prices.enterAPriceLike1250");
+    if (packQty.trim() && (q == null || q <= 0)) errs.qty = t("prices.enterHowMuchIsInThe");
     const nutrition: Record<string, unknown> = {};
-    for (const f of NUTRITION_FIELDS) {
+    for (const f of NUTRITION_FIELDS()) {
       const text = nutri[f.key]?.trim();
       if (!text) continue;
       const v = parseNumber(text);
-      if (v == null || v < 0) errs[`nutrition.${f.key}`] = "Enter a number of 0 or more.";
+      if (v == null || v < 0) errs[`nutrition.${f.key}`] = t("prices.enterANumberOf0Or");
       else nutrition[f.key] = v;
     }
     if (source && Object.keys(nutrition).length) nutrition.source = source;
@@ -256,7 +264,7 @@ export function IngredientForm({
             : field === "name" || field === "kind" || field?.startsWith("nutrition.") || field?.startsWith("allergens")
               ? field
               : "form";
-      setErrors({ [key]: err instanceof Error ? err.message : "Something went wrong." });
+      setErrors({ [key]: err instanceof Error ? err.message : t("prices.somethingWentWrong") });
     } finally {
       setBusy(false);
     }
@@ -264,103 +272,111 @@ export function IngredientForm({
 
   return (
     <>
-      <ScreenHeader kicker="Prices" title={id ? name || "Ingredient" : "New ingredient"} />
+      <ScreenHeader kicker={t("prices.prices")} title={id ? name || t("prices.ingredient") : t("prices.newIngredient")} />
       <Body>
         <form onSubmit={submit} noValidate>
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
-          <TextField label="Name" value={name} onChange={setName} error={errors.name} required />
+          <TextField label={t("prices.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField
-            label="Price of one pack"
+            label={t("prices.priceOfOnePack")}
             value={price}
             onChange={setPrice}
             inputMode="decimal"
             error={errors.price}
-            hint="What you pay the supplier, for example 12.50"
+            hint={t("prices.whatYouPayTheSupplierFor")}
           />
-          <TextField label="How much is in the pack" value={packQty} onChange={setPackQty} inputMode="decimal" error={errors.qty} />
-          <SelectField label="Unit" value={unit} onChange={setUnit} options={UNITS.map((u) => ({ value: u, label: u }))} />
+          <TextField label={t("prices.howMuchIsInThePack")} value={packQty} onChange={setPackQty} inputMode="decimal" error={errors.qty} />
+          <SelectField label={t("prices.unit")} value={unit} onChange={setUnit} options={UNITS.map((u) => ({ value: u, label: u }))} />
           <SelectField
-            label="Vendor (optional)"
+            label={t("prices.vendorOptional")}
             value={vendorId}
             onChange={setVendorId}
-            options={[{ value: "", label: "No vendor" }, ...vendors.map((v) => ({ value: v.id, label: v.name }))]}
+            options={[{ value: "", label: t("prices.noVendor") }, ...vendors.map((v) => ({ value: v.id, label: v.name }))]}
           />
-          <TextField label="Category (optional)" value={category} onChange={setCategory} hint="For example Dairy or Vegetables" />
+          <TextField
+            label={t("prices.categoryOptional")}
+            value={category}
+            onChange={setCategory}
+            hint={t("prices.forExampleDairyOrVegetables")}
+          />
           <SelectField
-            label="What is it?"
+            label={t("prices.whatIsIt")}
             value={kind}
             onChange={setKind}
             error={errors.kind}
             options={[
-              { value: "food", label: "Food or drink: used in recipes" },
-              { value: "supply", label: "Supply: counted in stock, not in recipes" },
+              { value: "food", label: t("prices.foodOrDrinkUsedInRecipes") },
+              { value: "supply", label: t("prices.supplyCountedInStockNotIn") },
             ]}
           />
 
-          <h2 className="fc-h2">Allergens</h2>
+          <h2 className="fc-h2">{t("prices.allergens")}</h2>
           <SelectField
-            label="Have you checked the label or the supplier's sheet?"
+            label={t("prices.haveYouCheckedTheLabelOr")}
             value={checked}
             onChange={setChecked}
             error={errors.allergens}
             options={[
-              { value: "no", label: "Not checked yet" },
-              { value: "yes", label: "Yes, checked" },
+              { value: "no", label: t("prices.notCheckedYet") },
+              { value: "yes", label: t("prices.yesChecked") },
             ]}
           />
           {checked === "yes" ? (
             <>
               <ToggleChips
-                label="Contains"
+                label={t("prices.contains")}
                 value={contains}
                 onChange={setContains}
                 options={ALLERGENS.map((k) => ({ value: k, label: ALLERGEN_NAMES[k] }))}
               />
               <ToggleChips
-                label="May contain (traces)"
+                label={t("prices.mayContainTraces")}
                 value={mayContain.filter((k) => !contains.includes(k))}
                 onChange={setMayContain}
                 options={ALLERGENS.filter((k) => !contains.includes(k)).map((k) => ({ value: k, label: ALLERGEN_NAMES[k] }))}
               />
               <ToggleChips
-                label="Suitable for"
+                label={t("prices.suitableFor")}
                 value={diet}
                 onChange={(d) => setDiet(d.includes("vegan") && !diet.includes("vegan") ? ["vegetarian", "vegan"] : d)}
                 options={[
-                  { value: "vegetarian", label: "Vegetarian" },
-                  { value: "vegan", label: "Vegan" },
+                  { value: "vegetarian", label: t("prices.vegetarian") },
+                  { value: "vegan", label: t("prices.vegan") },
                 ]}
               />
-              {contains.length === 0 ? (
-                <p className="fc-lead">Nothing picked under Contains means you checked and it has none of the 14 allergens.</p>
-              ) : null}
+              {contains.length === 0 ? <p className="fc-lead">{t("prices.nothingPickedUnderContainsMeansYou")}</p> : null}
             </>
           ) : (
-            <p className="fc-lead">
-              Recipes and dishes with this ingredient will say their allergens aren't fully known until you check it.
-            </p>
+            <p className="fc-lead">{t("prices.recipesAndDishesWithThisIngredient")}</p>
           )}
 
           <details className="fc-details">
-            <summary>Nutrition per 100 g (optional)</summary>
+            <summary>{t("prices.nutritionPer100GOptional")}</summary>
             <NutritionLookup
               initial={name}
               go={go}
               onPick={(n, from) => {
-                setNutri(Object.fromEntries(NUTRITION_FIELDS.filter((f) => n[f.key] != null).map((f) => [f.key, String(n[f.key])])));
+                setNutri(
+                  Object.fromEntries(
+                    NUTRITION_FIELDS()
+                      .filter((f) => n[f.key] != null)
+                      .map((f) => [f.key, String(n[f.key])]),
+                  ),
+                );
                 setSource(n.source ?? null);
                 setFilled(from);
               }}
             />
             {filled ? (
-              <Notice>Filled in from {filled}. Check the numbers, then save.</Notice>
+              <Notice>{t("prices.filledInFromCheckTheNumbers", { filled })}</Notice>
             ) : source ? (
               <p className="fc-muted">
-                From {source.name} ({source.database === "usda" ? "USDA" : source.database === "off" ? "Open Food Facts" : source.database}
+                {t("prices.from", { name: source.name })}
+                {source.database === "usda" ? t("prices.usda") : source.database === "off" ? t("prices.openFoodFacts") : source.database}
                 ).
               </p>
             ) : null}
-            {NUTRITION_FIELDS.map((f) => (
+            {NUTRITION_FIELDS().map((f) => (
               <TextField
                 key={f.key}
                 label={f.label}
@@ -374,10 +390,10 @@ export function IngredientForm({
           </details>
           <Actions>
             <Button type="submit" disabled={busy}>
-              {busy ? "Saving…" : "Save"}
+              {busy ? t("prices.saving") : t("prices.save")}
             </Button>
             <Button variant="secondary" onClick={() => go("prices")}>
-              Cancel
+              {t("prices.cancel")}
             </Button>
           </Actions>
         </form>
@@ -385,12 +401,12 @@ export function IngredientForm({
         {id ? <PriceHistoryBlock id={id} currency={currency} /> : null}
         {id && name && editsPrices(role) ? (
           <DeleteButton
-            label="Delete this ingredient"
-            confirm={`Yes, delete ${name}`}
+            label={t("prices.deleteThisIngredient")}
+            confirm={t("prices.yesDelete", { name })}
             onDelete={async () => {
               const out = await api<{ batchId: string; archived: boolean }>(`/kitchen/ingredients/${id}`, { method: "DELETE" });
               offerUndo(
-                out.archived ? `Took ${name} off the price list. Its barcodes and stock history are kept.` : `Deleted ${name}.`,
+                out.archived ? t("prices.tookOffThePriceListIts", { name }) : t("prices.deleted", { name }),
                 out.batchId,
                 `prices/${id}`,
               );

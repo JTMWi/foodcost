@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, countsStock } from "../api.ts";
 import { money, parseNumber, qty, shortDate, signedPercent, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
+import en from "../locales/en/invoices.json";
+
+const t = textsOf("web", en);
 
 /**
  * Invoice and delivery-note import: read a supplier's file, check each line
@@ -111,16 +114,15 @@ interface Choice {
 }
 
 const NEW = "__new__";
-const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const errorText = (e: unknown) => (e instanceof Error ? e.message : t("invoices.somethingWentWrong"));
 const decimal = (cents: number) =>
   new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }).format(cents / 100);
-const VIA: Record<Line["match"]["via"], string> = {
-  sku: "matched by article number",
-  memory: "matched like last time",
+const VIA = (): Record<Line["match"]["via"], string> => ({
+  sku: t("invoices.matchedByArticleNumber"),
+  memory: t("invoices.matchedLikeLastTime"),
   name: "matched by name",
-  none: "not in the price list",
-};
+  none: t("invoices.notInThePriceList"),
+});
 
 async function sendFile(path: string, file: File) {
   let res: Response;
@@ -132,13 +134,13 @@ async function sendFile(path: string, file: File) {
       body: file,
     });
   } catch {
-    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    throw new ApiError(0, t("invoices.canTReachTheServerCheck"));
   }
   const data = (await res.json().catch(() => ({}))) as Preview & { error?: string; field?: string };
   if (!res.ok)
     throw new ApiError(
       res.status,
-      data.error ?? (res.status === 413 ? "That file is too large (12 MB at most)." : "The file couldn't be read. Try again."),
+      data.error ?? (res.status === 413 ? t("invoices.thatFileIsTooLarge12") : t("invoices.theFileCouldnTBeRead")),
       data.field ?? null,
     );
   return data;
@@ -158,8 +160,8 @@ function Links({ go, settings }: { go: (p: string) => void; settings?: boolean }
   );
   return (
     <p className="fc-muted fc-links">
-      {link("prices/invoices/history", "Earlier invoices")} · {link("prices/suppliers", "Compare suppliers")}
-      {settings ? <> · {link("prices/invoice-readers", "Reader settings")}</> : null}
+      {link("prices/invoices/history", t("invoices.earlierInvoices"))} · {link("prices/suppliers", t("invoices.compareSuppliers"))}
+      {settings ? <> · {link("prices/invoice-readers", t("invoices.readerSettings"))}</> : null}
     </p>
   );
 }
@@ -210,7 +212,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
 
   async function read(e: FormEvent) {
     e.preventDefault();
-    if (!file) return setError("Choose the invoice file first.");
+    if (!file) return setError(t("invoices.chooseTheInvoiceFileFirst"));
     setBusy("read");
     setError(null);
     setImpact(null);
@@ -261,12 +263,11 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
       const price = parseNumber(c.price);
       const pq = parseNumber(c.packQty);
       const n = i + 1;
-      if (price == null || price <= 0) return { problem: `Line ${n}: enter a price above 0.` };
-      if (pq == null || pq <= 0) return { problem: `Line ${n}: enter how much is in the pack.` };
-      if (c.target === NEW && !c.name.trim()) return { problem: `Line ${n}: name the new ingredient, or pick one from the list.` };
+      if (price == null || price <= 0) return { problem: t("invoices.lineEnterAPriceAbove0", { n }) };
+      if (pq == null || pq <= 0) return { problem: t("invoices.lineEnterHowMuchIsIn", { n }) };
+      if (c.target === NEW && !c.name.trim()) return { problem: t("invoices.lineNameTheNewIngredientOr", { n }) };
       const inQty = toStock && c.inQty.trim() ? parseNumber(c.inQty) : null;
-      if (toStock && c.inQty.trim() && (inQty == null || inQty <= 0))
-        return { problem: `Line ${n}: enter how much came in, or leave it empty to keep it out of stock.` };
+      if (toStock && c.inQty.trim() && (inQty == null || inQty <= 0)) return { problem: t("invoices.lineEnterHowMuchCameIn", { n }) };
       lines.push({
         ...(c.target === NEW ? { name: c.name.trim(), create: true } : { ingredientId: c.target }),
         priceCents: Math.round(price * 100),
@@ -317,21 +318,21 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
   const vendorSelect = (
     <>
       <SelectField
-        label="Supplier"
+        label={t("invoices.supplier")}
         value={vendorId}
         onChange={setVendorId}
         options={[
-          { value: "", label: preview ? "No supplier" : "Read it from the invoice" },
+          { value: "", label: preview ? t("invoices.noSupplier") : t("invoices.readItFromTheInvoice") },
           ...vendors.map((v) => ({ value: v.id, label: v.name })),
-          { value: NEW, label: "Another supplier…" },
+          { value: NEW, label: t("invoices.anotherSupplier") },
         ]}
       />
       {vendorId === NEW ? (
         <TextField
-          label="Supplier name"
+          label={t("invoices.supplierName")}
           value={vendorName}
           onChange={setVendorName}
-          hint="Added to your vendors when you update the prices"
+          hint={t("invoices.addedToYourVendorsWhenYou")}
         />
       ) : null}
     </>
@@ -340,13 +341,13 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
   if (impact && !impact.dryRun) {
     return (
       <>
-        <ScreenHeader kicker="Invoice" title="Prices updated" />
+        <ScreenHeader kicker={t("invoices.invoice")} title={t("invoices.pricesUpdated")} />
         <Body>
           {error ? <Notice tone="error">{error}</Notice> : null}
           {undone ? (
             <Notice>
-              The price changes were undone. The invoice stays in the list of earlier invoices.
-              {impact.stock?.received.length ? " The delivery stays in stock: take it off by counting again if it was wrong." : ""}
+              {t("invoices.thePriceChangesWereUndoneThe")}
+              {impact.stock?.received.length ? t("invoices.theDeliveryStaysInStockTake") : ""}
             </Notice>
           ) : (
             <Notice>{summaryText(impact)}</Notice>
@@ -354,10 +355,10 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
           {impact.stock ? <StockResult stock={impact.stock} /> : null}
           <ImpactView impact={impact} currency={currency} />
           <Actions>
-            <Button onClick={() => go("prices")}>Back to prices</Button>
+            <Button onClick={() => go("prices")}>{t("invoices.backToPrices")}</Button>
             {!undone && impact.batchId ? (
               <Button variant="secondary" onClick={() => void undo()} disabled={busy != null}>
-                {busy === "undo" ? "Undoing…" : "Undo these price changes"}
+                {busy === "undo" ? t("invoices.undoing") : t("invoices.undoThesePriceChanges")}
               </Button>
             ) : null}
             <Button
@@ -369,7 +370,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                 setUndone(false);
               }}
             >
-              Import another invoice
+              {t("invoices.importAnotherInvoice")}
             </Button>
           </Actions>
         </Body>
@@ -381,11 +382,12 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
     const active = choices.filter((c) => !c.skip).length;
     return (
       <>
-        <ScreenHeader kicker={`Invoice ${preview.number || preview.file.name}`} title="Check the lines" />
+        <ScreenHeader kicker={t("invoices.invoice2", { value: preview.number || preview.file.name })} title={t("invoices.checkTheLines")} />
         <Body>
           <p className="fc-lead">
-            {plural(preview.lines.length, "line was", "lines were")} read{preview.date ? ` (invoice date ${preview.date})` : ""}. Check that
-            each one points at the right ingredient and pack, then update the prices. Nothing has changed yet.
+            {t("invoices.linesWereRead", { count: preview.lines.length })}
+            {preview.date ? t("invoices.invoiceDate", { date: preview.date }) : ""}
+            {t("invoices.checkThatEachOnePointsAt")}
           </p>
           {preview.warnings.map((w) => (
             <Notice key={w} tone="error">
@@ -394,8 +396,8 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
           ))}
           {preview.duplicates.length ? (
             <Notice>
-              More than one line matched {preview.duplicates.join(", ")}. The last of those lines sets the price; skip the others if they
-              are not the same product.
+              {t("invoices.moreThanOneLineMatched")} {preview.duplicates.join(", ")}
+              {t("invoices.theLastOfThoseLinesSets")}
             </Notice>
           ) : null}
           {error ? <Notice tone="error">{error}</Notice> : null}
@@ -406,7 +408,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
               const options = [
                 ...l.match.candidates.map((x) => ({ value: x.id, label: x.name })),
                 ...byName.filter((x) => !l.match.candidates.some((y) => y.id === x.id)).map((x) => ({ value: x.id, label: x.name })),
-                { value: NEW, label: "New ingredient…" },
+                { value: NEW, label: t("invoices.newIngredient") },
               ];
               return (
                 <li key={l.i} className={`fc-invoice__line${c.skip ? " fc-invoice__line--skip" : ""}`}>
@@ -414,35 +416,50 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                     <strong>{l.description}</strong>
                     <span className="fc-muted">
                       {[
-                        l.sku ? `Article ${l.sku}` : "",
+                        l.sku ? t("invoices.article", { sku: l.sku }) : "",
                         l.quantity != null
                           ? `${qty(l.quantity)}${l.quantityUnit ? ` ${l.quantityUnit}` : ""} × ${money(l.invoiceUnitPriceCents, currency)}`
                           : money(l.invoiceUnitPriceCents, currency),
-                        VIA[l.match.via],
+                        VIA()[l.match.via],
                       ]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
                   </div>
                   <label className="fc-check">
-                    <input type="checkbox" checked={c.skip} onChange={(e) => setChoice(i, { skip: e.target.checked })} /> Skip this line
+                    <input type="checkbox" checked={c.skip} onChange={(e) => setChoice(i, { skip: e.target.checked })} />{" "}
+                    {t("invoices.skipThisLine")}
                   </label>
                   {c.skip ? null : (
                     <>
-                      <SelectField label="Ingredient" value={c.target} onChange={(v) => setChoice(i, { target: v })} options={options} />
+                      <SelectField
+                        label={t("invoices.ingredient")}
+                        value={c.target}
+                        onChange={(v) => setChoice(i, { target: v })}
+                        options={options}
+                      />
                       {c.target === NEW ? (
-                        <TextField label="Name of the new ingredient" value={c.name} onChange={(v) => setChoice(i, { name: v })} />
+                        <TextField
+                          label={t("invoices.nameOfTheNewIngredient")}
+                          value={c.name}
+                          onChange={(v) => setChoice(i, { name: v })}
+                        />
                       ) : null}
                       <div className="fc-row">
                         <TextField
-                          label="Price per pack"
+                          label={t("invoices.pricePerPack")}
                           value={c.price}
                           onChange={(v) => setChoice(i, { price: v })}
                           inputMode="decimal"
                         />
-                        <TextField label="Pack size" value={c.packQty} onChange={(v) => setChoice(i, { packQty: v })} inputMode="decimal" />
+                        <TextField
+                          label={t("invoices.packSize")}
+                          value={c.packQty}
+                          onChange={(v) => setChoice(i, { packQty: v })}
+                          inputMode="decimal"
+                        />
                         <SelectField
-                          label="Unit"
+                          label={t("invoices.unit")}
                           value={c.packUnit}
                           onChange={(v) => setChoice(i, { packUnit: v })}
                           options={UNITS.map((u) => ({ value: u, label: u }))}
@@ -450,25 +467,30 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                       </div>
                       <p className="fc-muted">
                         {l.new.assumed
-                          ? "The pack size isn't on the invoice, so it was taken from the price list. Check it. "
+                          ? t("invoices.thePackSizeIsnTOn")
                           : l.new.from === "description"
-                            ? "Pack size read from the description. "
+                            ? t("invoices.packSizeReadFromTheDescription")
                             : ""}
                         {l.old && c.target === l.match.ingredientId
-                          ? `Now ${money(l.old.priceCents, currency)} for ${qty(l.old.packQty)} ${l.old.packUnit}${l.old.unitPrice ? ` (${money(l.old.unitPrice.cents, currency)} / ${l.old.unitPrice.per})` : ""}.`
+                          ? t("invoices.nowFor", {
+                              priceCents: money(l.old.priceCents, currency),
+                              packQty: qty(l.old.packQty),
+                              packUnit: l.old.packUnit,
+                              value: l.old.unitPrice ? ` (${money(l.old.unitPrice.cents, currency)} / ${l.old.unitPrice.per})` : "",
+                            })
                           : ""}
                       </p>
                       {toStock ? (
                         <div className="fc-row">
                           <TextField
-                            label="Came in"
+                            label={t("invoices.cameIn")}
                             value={c.inQty}
                             onChange={(v) => setChoice(i, { inQty: v })}
                             inputMode="decimal"
-                            hint="Empty keeps it out of stock"
+                            hint={t("invoices.emptyKeepsItOutOfStock")}
                           />
                           <SelectField
-                            label="Unit"
+                            label={t("invoices.unit")}
                             value={c.inUnit}
                             onChange={(v) => setChoice(i, { inUnit: v })}
                             options={UNITS.map((u) => ({ value: u, label: u }))}
@@ -491,22 +513,22 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                   setImpact(null);
                 }}
               />{" "}
-              Also put what came in into stock
+              {t("invoices.alsoPutWhatCameInInto")}
             </label>
           ) : null}
           {impact ? (
             <>
-              <h2 className="fc-h2">If you update the prices</h2>
+              <h2 className="fc-h2">{t("invoices.ifYouUpdateThePrices")}</h2>
               <Notice>{summaryText(impact)}</Notice>
               <ImpactView impact={impact} currency={currency} />
             </>
           ) : null}
           <Actions>
             <Button onClick={() => void apply(false)} disabled={busy != null || !active}>
-              {busy === "apply" ? "Updating…" : `Update ${plural(active, "price", "prices")}`}
+              {busy === "apply" ? t("invoices.updating") : t("invoices.updatePrices", { count: active })}
             </Button>
             <Button variant="secondary" onClick={() => void apply(true)} disabled={busy != null || !active}>
-              {busy === "check" ? "Working it out…" : "Show the effect first"}
+              {busy === "check" ? t("invoices.workingItOut") : t("invoices.showTheEffectFirst")}
             </Button>
             <Button
               variant="secondary"
@@ -515,7 +537,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                 setImpact(null);
               }}
             >
-              Read another file
+              {t("invoices.readAnotherFile")}
             </Button>
           </Actions>
         </Body>
@@ -525,28 +547,25 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
 
   return (
     <>
-      <ScreenHeader kicker="Prices" title="Import an invoice" />
+      <ScreenHeader kicker={t("invoices.prices")} title={t("invoices.importAnInvoice")} />
       <Body>
-        <p className="fc-lead">
-          Read a supplier's invoice or delivery note, check the lines, and update your prices in one go. You see what it does to your
-          recipes and dishes before anything changes.
-        </p>
+        <p className="fc-lead">{t("invoices.readASupplierSInvoiceOr")}</p>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {!settings ? (
-          <p>Loading…</p>
+          <p>{t("invoices.loading")}</p>
         ) : (
           <form onSubmit={read} noValidate>
             <label className="fc-button fc-button--secondary fc-file">
-              {file ? `File: ${file.name}` : "Choose a file or take a photo"}
+              {file ? t("invoices.file", { name: file.name }) : t("invoices.chooseAFileOrTakeA")}
               <input
                 type="file"
                 accept=".pdf,.csv,.xlsx,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/*"
                 onChange={pick}
               />
             </label>
-            <p className="fc-muted">PDF, Excel (.xlsx), CSV, or a photo (JPG, PNG, WebP). Up to 12 MB.</p>
+            <p className="fc-muted">{t("invoices.pdfExcelXlsxCsvOrA")}</p>
             <SelectField
-              label="Read it with"
+              label={t("invoices.readItWith")}
               value={reader}
               onChange={setReader}
               options={settings.readers.filter((r) => r.available).map((r) => ({ value: r.id, label: r.name }))}
@@ -555,10 +574,14 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
             {vendorSelect}
             <Actions>
               <Button type="submit" disabled={busy != null || !file}>
-                {busy === "read" ? (reader === "builtin" ? "Reading…" : "Reading, this can take a minute…") : "Read the invoice"}
+                {busy === "read"
+                  ? reader === "builtin"
+                    ? t("invoices.reading")
+                    : t("invoices.readingThisCanTakeAMinute")
+                  : t("invoices.readTheInvoice")}
               </Button>
               <Button variant="secondary" onClick={() => go("prices")}>
-                Cancel
+                {t("invoices.cancel")}
               </Button>
             </Actions>
           </form>
@@ -570,16 +593,18 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
 }
 
 function StockResult({ stock }: { stock: NonNullable<Impact["stock"]> }) {
-  const why = (r: string) => (r === "not counted in stock" ? "not counted in stock" : "its unit doesn't fit the stock unit");
+  const why = (r: string) => (r === "not counted in stock" ? t("invoices.notCountedInStock") : t("invoices.itsUnitDoesnTFitThe"));
   return (
     <>
-      <h2 className="fc-h2">Into stock</h2>
+      <h2 className="fc-h2">{t("invoices.intoStock")}</h2>
       {stock.received.map((r, i) => (
         <Line key={`${r.ingredientId}-${i}`} label={<strong>{r.name}</strong>} value={`+${qty(r.qty)} ${r.unit}`} />
       ))}
-      {stock.received.length === 0 ? <p className="fc-muted">Nothing went into stock.</p> : null}
+      {stock.received.length === 0 ? <p className="fc-muted">{t("invoices.nothingWentIntoStock")}</p> : null}
       {stock.skipped.length ? (
-        <p className="fc-muted">Left out: {stock.skipped.map((s) => `${s.name} (${why(s.reason)})`).join(", ")}.</p>
+        <p className="fc-muted">
+          {t("invoices.leftOut")} {stock.skipped.map((s) => `${s.name} (${why(s.reason)})`).join(", ")}.
+        </p>
       ) : null}
     </>
   );
@@ -588,17 +613,31 @@ function StockResult({ stock }: { stock: NonNullable<Impact["stock"]> }) {
 function summaryText(i: Impact) {
   const s = i.summary;
   const parts = [
-    `${plural(s.ingredients, "price", "prices")}${s.newIngredients ? ` (${plural(s.newIngredients, "new ingredient", "new ingredients")})` : ""}`,
+    `${t("invoices.nPrices", { count: s.ingredients })}${s.newIngredients ? ` (${t("invoices.nNewIngredients", { count: s.newIngredients })})` : ""}`,
   ];
   if (s.recipes)
     parts.push(
-      `${plural(s.recipes, "recipe costs", "recipes cost")} ${s.recipesCostUp && !s.recipesCostDown ? "more" : s.recipesCostDown && !s.recipesCostUp ? "less" : "differently"}`,
+      t(
+        s.recipesCostUp && !s.recipesCostDown
+          ? "invoices.recipesCostMore"
+          : s.recipesCostDown && !s.recipesCostUp
+            ? "invoices.recipesCostLess"
+            : "invoices.recipesCostDifferently",
+        { count: s.recipes },
+      ),
     );
   if (s.menuItems)
     parts.push(
-      `${plural(s.menuItems, "dish has", "dishes have")} ${s.menuItemsMarginDown && !s.menuItemsMarginUp ? "a smaller margin" : s.menuItemsMarginUp && !s.menuItemsMarginDown ? "a bigger margin" : "a different margin"}`,
+      t(
+        s.menuItemsMarginDown && !s.menuItemsMarginUp
+          ? "invoices.dishesSmallerMargin"
+          : s.menuItemsMarginUp && !s.menuItemsMarginDown
+            ? "invoices.dishesBiggerMargin"
+            : "invoices.dishesDifferentMargin",
+        { count: s.menuItems },
+      ),
     );
-  return `${i.dryRun ? "This would change" : "Changed"} ${parts.join(", ")}.${!s.recipes && !s.menuItems ? " No recipe or dish uses these ingredients yet." : ""}`;
+  return `${i.dryRun ? t("invoices.thisWouldChange") : t("invoices.changed")} ${parts.join(", ")}.${!s.recipes && !s.menuItems ? t("invoices.noRecipeOrDishUsesThese") : ""}`;
 }
 
 function ImpactView({ impact, currency }: { impact: Impact; currency: string }) {
@@ -607,7 +646,7 @@ function ImpactView({ impact, currency }: { impact: Impact; currency: string }) 
   const m = (n: number) => money(n, currency);
   return (
     <>
-      {impact.ingredients.length ? <h2 className="fc-h2">Prices</h2> : null}
+      {impact.ingredients.length ? <h2 className="fc-h2">{t("invoices.prices")}</h2> : null}
       {impact.ingredients.map((x) => (
         <Line
           key={x.name}
@@ -615,31 +654,34 @@ function ImpactView({ impact, currency }: { impact: Impact; currency: string }) 
           label={<strong>{x.name}</strong>}
           sub={
             x.created
-              ? "New ingredient"
+              ? t("invoices.newIngredient3")
               : x.unitChange
                 ? `${arrow(x.unitChange, m)} / ${x.unitChange.per}`
-                : `${m(x.after.priceCents)} for ${qty(x.after.packQty)} ${x.after.packUnit}`
+                : t("invoices.for", { priceCents: m(x.after.priceCents), packQty: qty(x.after.packQty), packUnit: x.after.packUnit })
           }
           value={x.unitChange?.percent != null ? signedPercent(x.unitChange.percent) : ""}
         />
       ))}
-      {impact.recipes.length ? <h2 className="fc-h2">Recipes, cost per serving</h2> : null}
+      {impact.recipes.length ? <h2 className="fc-h2">{t("invoices.recipesCostPerServing")}</h2> : null}
       {impact.recipes.map((r) => (
         <Line
           key={r.id}
           status={(r.costPerServing.change ?? 0) > 0 ? "bad" : "good"}
           label={<strong>{r.name}</strong>}
-          sub={`${arrow(r.costPerServing, m)} · because of ${r.ingredients.join(", ")}`}
+          sub={t("invoices.becauseOf", { costPerServing: arrow(r.costPerServing, m), join: r.ingredients.join(", ") })}
           value={r.costPerServing.percent != null ? signedPercent(r.costPerServing.percent) : ""}
         />
       ))}
-      {impact.menuItems.length ? <h2 className="fc-h2">Dishes, margin</h2> : null}
+      {impact.menuItems.length ? <h2 className="fc-h2">{t("invoices.dishesMargin")}</h2> : null}
       {impact.menuItems.map((d) => (
         <Line
           key={d.id}
           status={(d.margin.change ?? 0) < 0 ? "bad" : "good"}
           label={<strong>{d.name}</strong>}
-          sub={`Cost ${arrow(d.cost, m)}${d.margin.new != null ? ` · margin ${arrow(d.margin, m)}` : " · no price set"}`}
+          sub={t("invoices.cost", {
+            cost: arrow(d.cost, m),
+            value: d.margin.new != null ? t("invoices.margin", { margin: arrow(d.margin, m) }) : t("invoices.noPriceSet"),
+          })}
           value={
             d.marginPercent.old != null && d.marginPercent.new != null
               ? `${Math.round(d.marginPercent.old * 10) / 10}% → ${Math.round(d.marginPercent.new * 10) / 10}%`
@@ -672,20 +714,20 @@ export function InvoiceHistory({ go }: { go: (path: string) => void }) {
   }, []);
   return (
     <>
-      <ScreenHeader kicker="Prices" title="Earlier invoices" />
+      <ScreenHeader kicker={t("invoices.prices")} title={t("invoices.earlierInvoices")} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {list && !list.length ? <p>No invoices were imported yet.</p> : null}
+        {list && !list.length ? <p>{t("invoices.noInvoicesWereImportedYet")}</p> : null}
         {(list ?? []).map((x) => (
           <Line
             key={x.id}
             label={
               <strong>
-                {x.vendorName || "No supplier"}
+                {x.vendorName || t("invoices.noSupplier")}
                 {x.number ? `, ${x.number}` : ""}
               </strong>
             }
-            sub={`${shortDate(x.appliedAt)} · ${plural(x.lines, "line", "lines")}${x.summary ? ` · ${plural(x.summary.recipes, "recipe", "recipes")} and ${plural(x.summary.menuItems, "dish", "dishes")} affected` : ""}`}
+            sub={`${shortDate(x.appliedAt)} · ${t("invoices.nLines", { count: x.lines })}${x.summary ? t("invoices.andAffected", { recipes: t("invoices.nRecipes", { count: x.summary.recipes }), menuItems: t("invoices.nDishes", { count: x.summary.menuItems }) }) : ""}`}
             value={
               <a href={`/api/kitchen/invoices/${x.id}/file`} download>
                 {x.filename}
@@ -694,9 +736,9 @@ export function InvoiceHistory({ go }: { go: (path: string) => void }) {
           />
         ))}
         <Actions>
-          <Button onClick={() => go("prices/invoices")}>Import an invoice</Button>
+          <Button onClick={() => go("prices/invoices")}>{t("invoices.importAnInvoice")}</Button>
           <Button variant="secondary" onClick={() => go("prices/suppliers")}>
-            Compare suppliers
+            {t("invoices.compareSuppliers")}
           </Button>
         </Actions>
       </Body>
@@ -732,24 +774,20 @@ export function SupplierComparison({ currency, go }: { currency: string; go: (pa
   }, [all]);
   return (
     <>
-      <ScreenHeader kicker="Prices" title="Compare suppliers" />
+      <ScreenHeader kicker={t("invoices.prices")} title={t("invoices.compareSuppliers")} />
       <Body>
-        <p className="fc-lead">
-          The latest price each supplier charged per kg, litre or piece, from the invoices you imported with a supplier name.
-        </p>
+        <p className="fc-lead">{t("invoices.theLatestPriceEachSupplierCharged")}</p>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {data && !data.data.length ? (
-          <p>
-            {data.invoices
-              ? "No ingredient was bought from two suppliers yet."
-              : "Import invoices with a supplier name to compare prices here."}
-          </p>
+          <p>{data.invoices ? t("invoices.noIngredientWasBoughtFromTwo") : t("invoices.importInvoicesWithASupplierName")}</p>
         ) : null}
         {(data?.data ?? []).map((r) => (
           <div key={r.ingredientId} className="fc-compare">
             <h2 className="fc-h2">
               {r.ingredient}
-              {r.spreadPercent ? <span className="fc-muted"> · {Math.round(r.spreadPercent)}% between cheapest and dearest</span> : null}
+              {r.spreadPercent ? (
+                <span className="fc-muted"> {t("invoices.betweenCheapestAndDearest", { spreadPercent: Math.round(r.spreadPercent) })}</span>
+              ) : null}
             </h2>
             {r.suppliers.map((s) => (
               <Line
@@ -758,11 +796,16 @@ export function SupplierComparison({ currency, go }: { currency: string; go: (pa
                 label={
                   <>
                     {s.vendorName}
-                    {s.cheapest ? " (cheapest)" : ""}
-                    {r.current?.vendorName === s.vendorName ? " · in your price list" : ""}
+                    {s.cheapest ? t("invoices.cheapest") : ""}
+                    {r.current?.vendorName === s.vendorName ? t("invoices.inYourPriceList") : ""}
                   </>
                 }
-                sub={`${money(s.priceCents, currency)} for ${qty(s.packQty)} ${s.packUnit} · ${shortDate(s.at)}`}
+                sub={t("invoices.for2", {
+                  priceCents: money(s.priceCents, currency),
+                  packQty: qty(s.packQty),
+                  packUnit: s.packUnit,
+                  at: shortDate(s.at),
+                })}
                 value={`${money(s.unitCents, currency)} / ${r.per}`}
               />
             ))}
@@ -770,10 +813,10 @@ export function SupplierComparison({ currency, go }: { currency: string; go: (pa
         ))}
         <Actions>
           <Button variant="secondary" onClick={() => setAll((x) => !x)}>
-            {all ? "Only ingredients with two or more suppliers" : "Also show ingredients from one supplier"}
+            {all ? t("invoices.onlyIngredientsWithTwoOrMore") : t("invoices.alsoShowIngredientsFromOneSupplier")}
           </Button>
           <Button variant="secondary" onClick={() => go("prices/invoices")}>
-            Import an invoice
+            {t("invoices.importAnInvoice")}
           </Button>
         </Actions>
       </Body>
@@ -817,86 +860,89 @@ export function InvoiceReaderSettings({ go }: { go: (path: string) => void }) {
   }
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void save({ ...(s?.ocr.fromEnvironment ? {} : { ocr: ocr === "on" }), ai: { provider, model, ...(key ? { key } : {}) } }, "Saved.");
+    void save(
+      { ...(s?.ocr.fromEnvironment ? {} : { ocr: ocr === "on" }), ai: { provider, model, ...(key ? { key } : {}) } },
+      t("invoices.saved"),
+    );
   };
   const chosen = s?.ai.providers.find((p) => p.id === provider);
   return (
     <>
-      <ScreenHeader kicker="Invoices" title="Reader settings" />
+      <ScreenHeader kicker={t("invoices.invoices")} title={t("invoices.readerSettings")} />
       <Body>
-        <p className="fc-lead">
-          The built-in reader handles CSV, Excel and PDFs with text. For photos and scans, switch on Tesseract (reads on this server) or add
-          a key for an AI reader (the file is sent to that company).
-        </p>
+        <p className="fc-lead">{t("invoices.theBuiltInReaderHandlesCsv")}</p>
         {!s ? (
           errors.form ? (
             <Notice tone="error">{errors.form}</Notice>
           ) : (
-            <p>Loading…</p>
+            <p>{t("invoices.loading")}</p>
           )
         ) : (
           <form onSubmit={submit} noValidate>
             {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
             {status ? <Notice>{status}</Notice> : null}
             <SelectField
-              label="Tesseract (photos and scans, on this server)"
+              label={t("invoices.tesseractPhotosAndScansOnThis")}
               value={ocr}
               onChange={setOcr}
               options={[
-                { value: "on", label: "Use it" },
-                { value: "off", label: "Don't use it" },
+                { value: "on", label: t("invoices.useIt") },
+                { value: "off", label: t("invoices.donTUseIt") },
               ]}
             />
-            {s.ocr.fromEnvironment ? <p className="fc-muted">Switched on for the whole server (FOODCOST_OCR=tesseract).</p> : null}
+            {s.ocr.fromEnvironment ? <p className="fc-muted">{t("invoices.switchedOnForTheWholeServer")}</p> : null}
             <SelectField
-              label="AI reader"
+              label={t("invoices.aiReader")}
               value={provider}
               onChange={setProvider}
-              options={[{ value: "", label: "None" }, ...s.ai.providers.map((p) => ({ value: p.id, label: p.name }))]}
+              options={[{ value: "", label: t("invoices.none") }, ...s.ai.providers.map((p) => ({ value: p.id, label: p.name }))]}
             />
             {provider ? (
               <>
                 <TextField
-                  label="API key"
+                  label={t("invoices.apiKey")}
                   type="password"
                   value={key}
                   onChange={setKey}
                   error={errors["ai.key"]}
                   hint={
                     s.ai.keySet && s.ai.provider === provider
-                      ? `A key ending in ${s.ai.keyHint.replace(/•/g, "")} is saved. Type a new one only to replace it.`
-                      : "Your company's own key from that provider. It is stored encrypted."
+                      ? t("invoices.aKeyEndingInIsSaved", { replaceValue: s.ai.keyHint.replace(/•/g, "") })
+                      : t("invoices.yourCompanySOwnKeyFrom")
                   }
                 />
                 <TextField
-                  label="Model (optional)"
+                  label={t("invoices.modelOptional")}
                   value={model}
                   onChange={setModel}
                   error={errors["ai.model"]}
-                  hint={`Leave empty for ${chosen?.defaultModel ?? "the default"}.${chosen && !chosen.pdf ? " This provider reads photos only, not PDFs." : ""}`}
+                  hint={t("invoices.leaveEmptyFor", {
+                    value: chosen?.defaultModel ?? t("invoices.theDefault"),
+                    value2: chosen && !chosen.pdf ? t("invoices.thisProviderReadsPhotosOnlyNot") : "",
+                  })}
                 />
               </>
             ) : null}
             <Actions>
               {s.editable ? (
                 <Button type="submit" disabled={busy}>
-                  {busy ? "Saving…" : "Save"}
+                  {busy ? t("invoices.saving") : t("invoices.save")}
                 </Button>
               ) : null}
               {s.editable && s.ai.keySet ? (
                 <Button
                   variant="secondary"
-                  onClick={() => void save({ ai: { clear: true } }, "The AI reader key was removed.")}
+                  onClick={() => void save({ ai: { clear: true } }, t("invoices.theAiReaderKeyWasRemoved"))}
                   disabled={busy}
                 >
-                  Remove the AI key
+                  {t("invoices.removeTheAiKey")}
                 </Button>
               ) : null}
               <Button variant="secondary" onClick={() => go("prices/invoices")}>
-                Back to the invoice import
+                {t("invoices.backToTheInvoiceImport")}
               </Button>
             </Actions>
-            {s.editable ? null : <p className="fc-muted">Only owners and admins can change these settings.</p>}
+            {s.editable ? null : <p className="fc-muted">{t("invoices.onlyOwnersAndAdminsCanChange")}</p>}
           </form>
         )}
       </Body>

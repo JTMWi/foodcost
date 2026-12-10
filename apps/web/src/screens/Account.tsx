@@ -14,16 +14,20 @@ import {
   THEMES,
   useAppearance,
   type Appearance,
+  textsOf,
 } from "@foodcost/ui";
 import { api, type Me } from "../api.ts";
+import en from "../locales/en/account.json";
 
-const ROLE: Record<string, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  manager: "Manager",
-  cook: "Cook (no prices)",
-  viewer: "Viewer (read only)",
-};
+const t = textsOf("web", en);
+
+const ROLE = (): Record<string, string> => ({
+  owner: t("account.owner"),
+  admin: t("account.admin"),
+  manager: t("account.manager"),
+  cook: t("account.cookNoPrices"),
+  viewer: t("account.viewerReadOnly"),
+});
 
 export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: () => void; onSwitched: () => void }) {
   const { appearance, setAppearance } = useAppearance();
@@ -42,7 +46,7 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
     try {
       setInventory((await api<{ inventory: boolean }>("/kitchen/apps", { method: "PUT", body: { inventory: on } })).inventory);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't change it. Try again.");
+      setError(e instanceof Error ? e.message : t("account.couldnTChangeItTryAgain"));
     }
   }
 
@@ -51,7 +55,7 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
       await api("/auth/sign-out", { method: "POST", body: {} });
       onSignedOut();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't sign out. Try again.");
+      setError(e instanceof Error ? e.message : t("account.couldnTSignOutTryAgain"));
     }
   }
   async function switchTo(id: string) {
@@ -59,36 +63,36 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
       await api("/auth/organization/set-active", { method: "POST", body: { organizationId: id } });
       onSwitched();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't switch. Try again.");
+      setError(e instanceof Error ? e.message : t("account.couldnTSwitchTryAgain"));
     }
   }
 
   return (
     <>
-      <ScreenHeader kicker={me.user.email} title={me.user.name || "Your account"} />
+      <ScreenHeader kicker={me.user.email} title={me.user.name || t("account.yourAccount")} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {me.activeCompany ? (
           <Line
             label={me.activeCompany.name}
-            sub="Business you're working in"
-            value={ROLE[me.activeCompany.role] ?? me.activeCompany.role}
+            sub={t("account.businessYouReWorkingIn")}
+            value={ROLE()[me.activeCompany.role] ?? me.activeCompany.role}
           />
         ) : null}
-        {me.user.twoFactorEnabled ? null : (
-          <Notice>Two-step sign-in is off. Turn it on below: it protects prices and staff data if your password leaks.</Notice>
-        )}
-        <h2 className="fc-h2">Signing in</h2>
-        <Line label="Two-step sign-in" value={me.user.twoFactorEnabled ? "On" : "Off"} />
+        {me.user.twoFactorEnabled ? null : <Notice>{t("account.twoStepSignInIsOff")}</Notice>}
+        <h2 className="fc-h2">{t("account.signingIn")}</h2>
+        <Line label={t("account.twoStepSignIn")} value={me.user.twoFactorEnabled ? t("account.on2") : t("account.off2")} />
         <Actions>
-          <ButtonLink href="#account/two-step">{me.user.twoFactorEnabled ? "Two-step sign-in" : "Turn on two-step sign-in"}</ButtonLink>
-          <ButtonLink href="#account/password">Change password</ButtonLink>
+          <ButtonLink href="#account/two-step">
+            {me.user.twoFactorEnabled ? t("account.twoStepSignIn") : t("account.turnOnTwoStepSignIn")}
+          </ButtonLink>
+          <ButtonLink href="#account/password">{t("account.changePassword")}</ButtonLink>
         </Actions>
         {me.companies.length > 1 ? (
           <>
-            <h2 className="fc-h2">Switch business</h2>
+            <h2 className="fc-h2">{t("account.switchBusiness")}</h2>
             <FilterChips
-              label="Business"
+              label={t("account.business")}
               value={me.activeCompany?.id ?? ""}
               onChange={(id) => void switchTo(id)}
               options={me.companies.map((c) => ({ value: c.id, label: c.name }))}
@@ -97,43 +101,41 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
         ) : null}
         {me.activeCompany && me.activeCompany.role !== "cook" ? (
           <>
-            <h2 className="fc-h2">Changes</h2>
-            <p className="fc-line__sub">Every save to recipes, prices and dishes, who made it, and undo.</p>
+            <h2 className="fc-h2">{t("account.changes")}</h2>
+            <p className="fc-line__sub">{t("account.everySaveToRecipesPricesAnd")}</p>
             <Actions>
-              <ButtonLink href="#account/changes">Changes</ButtonLink>
+              <ButtonLink href="#account/changes">{t("account.changes")}</ButtonLink>
             </Actions>
           </>
         ) : null}
         {admin ? (
           <>
-            <h2 className="fc-h2">Team</h2>
-            <p className="fc-line__sub">Invite people with a link, change what they can do, or make a temporary password.</p>
+            <h2 className="fc-h2">{t("account.team")}</h2>
+            <p className="fc-line__sub">{t("account.invitePeopleWithALinkChange")}</p>
             <Actions>
-              <ButtonLink href="#account/team">Team</ButtonLink>
+              <ButtonLink href="#account/team">{t("account.team")}</ButtonLink>
             </Actions>
-            <h2 className="fc-h2">Backups</h2>
-            <p className="fc-line__sub">Make, download and restore backups of this business, and copy them to cloud storage.</p>
+            <h2 className="fc-h2">{t("account.backups")}</h2>
+            <p className="fc-line__sub">{t("account.makeDownloadAndRestoreBackupsOf")}</p>
             <Actions>
-              <ButtonLink href="#account/backups">Backups</ButtonLink>
+              <ButtonLink href="#account/backups">{t("account.backups")}</ButtonLink>
             </Actions>
-            <h2 className="fc-h2">Security log</h2>
-            <p className="fc-line__sub">Who signed in, wrong passwords, lock-outs, role changes and restores.</p>
+            <h2 className="fc-h2">{t("account.securityLog")}</h2>
+            <p className="fc-line__sub">{t("account.whoSignedInWrongPasswordsLock")}</p>
             <Actions>
-              <ButtonLink href="#account/security">Security log</ButtonLink>
+              <ButtonLink href="#account/security">{t("account.securityLog")}</ButtonLink>
             </Actions>
             {inventory !== null ? (
               <>
-                <h2 className="fc-h2">Inventory app</h2>
-                <p className="fc-line__sub">
-                  Stocktakes and counting without signal, at /inventory/ on this server. Turning it off hides it; counts and stock stay.
-                </p>
+                <h2 className="fc-h2">{t("account.inventoryApp")}</h2>
+                <p className="fc-line__sub">{t("account.stocktakesAndCountingWithoutSignalAt")}</p>
                 <FilterChips
-                  label="Inventory app"
+                  label={t("account.inventoryApp")}
                   value={inventory ? "on" : "off"}
                   onChange={(v) => void setApp(v === "on")}
                   options={[
-                    { value: "on", label: "On" },
-                    { value: "off", label: "Off" },
+                    { value: "on", label: t("account.on") },
+                    { value: "off", label: t("account.off") },
                   ]}
                 />
               </>
@@ -142,36 +144,36 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
         ) : null}
         {me.activeCompany ? (
           <>
-            <h2 className="fc-h2">API tokens</h2>
-            <p className="fc-line__sub">Let a script, spreadsheet or other app use this business's data, with your role.</p>
+            <h2 className="fc-h2">{t("account.apiTokens")}</h2>
+            <p className="fc-line__sub">{t("account.letAScriptSpreadsheetOrOther")}</p>
             <Actions>
-              <ButtonLink href="#account/api-tokens">API tokens</ButtonLink>
+              <ButtonLink href="#account/api-tokens">{t("account.apiTokens")}</ButtonLink>
             </Actions>
           </>
         ) : null}
-        <h2 className="fc-h2">Look on this device</h2>
+        <h2 className="fc-h2">{t("account.lookOnThisDevice")}</h2>
         <FilterChips
-          label="Theme"
+          label={t("account.theme")}
           value={appearance.theme}
           onChange={(theme) => set({ theme })}
-          options={THEMES.map((t) => ({ value: t, label: THEME_INFO[t].name }))}
+          options={THEMES.map((theme) => ({ value: theme, label: THEME_INFO[theme].name }))}
         />
         <p className="fc-line__sub">{THEME_INFO[appearance.theme].description}</p>
         <FilterChips
-          label="Mode"
+          label={t("account.mode")}
           value={appearance.mode}
           onChange={(mode) => set({ mode })}
-          options={MODES.map((m) => ({ value: m, label: m === "contrast" ? "High contrast" : m[0]!.toUpperCase() + m.slice(1) }))}
+          options={MODES.map((m) => ({ value: m, label: m === "contrast" ? t("account.highContrast") : m[0]!.toUpperCase() + m.slice(1) }))}
         />
         <FilterChips
-          label="Spacing"
+          label={t("account.spacing")}
           value={appearance.density}
           onChange={(density) => set({ density })}
-          options={DENSITIES.map((d) => ({ value: d, label: d === "compact" ? "Compact" : "Comfortable" }))}
+          options={DENSITIES.map((d) => ({ value: d, label: d === "compact" ? t("account.compact") : t("account.comfortable") }))}
         />
         <Actions>
           <Button variant="secondary" onClick={() => void signOut()}>
-            Sign out
+            {t("account.signOut")}
           </Button>
         </Actions>
       </Body>

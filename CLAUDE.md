@@ -6,7 +6,8 @@ its code is in git history. Tests that compared against it now compare against r
 (`test/__snapshots__`): update a snapshot (`vitest run -u`) only when a result is meant to change.
 
 ## Layout
-- `packages/ui`: design tokens (`src/tokens.ts`, 3 themes x light/dark/contrast) and shared React components.
+- `packages/ui`: design tokens (`src/tokens.ts`, 3 themes x light/dark/contrast), shared React components and the
+  screens' words (`src/i18n.ts`: `textsOf`, `startLanguage`, `chooseLanguage`).
   After editing tokens run `pnpm --filter @foodcost/ui tokens`; a test fails if `tokens.css` is stale.
 - `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). `seal.ts` encrypts personal data.
@@ -163,3 +164,10 @@ test's list in the same change.
 - Database tests also run on PostgreSQL when `FOODCOST_TEST_PG_URL` is set to a superuser URL (they create a
   throwaway database and a normal role, so row-level security is really applied).
 - UI copy: plain, specific, no jargon; say what happened and what to do next.
+- Words on a screen are never written in the screen (ADR 0015): they are in `src/locales/en/<screen>.json` (shared
+  components: `packages/ui/src/locales/en.json`) and read with `t("screen.name", { values })`, where
+  `const t = textsOf("<app>", en)` (`@foodcost/ui`; only `packages/ui/src/i18n.ts` imports i18next). One and many are
+  `name_one` / `name_other` with `count`; write whole sentences, not pieces to join. Call `t` when the screen is drawn,
+  not when the file loads (a list of labels is a function). ESLint refuses words in JSX and text props; `pnpm texts`
+  (in `pnpm check`) fails for a text nobody uses. Another language is a folder next to `en`; server messages are
+  still English only.

@@ -1,7 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, TextField, newId } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, TextField, newId, textsOf } from "@foodcost/ui";
 import { api, ApiError, setsUpStock } from "../api.ts";
 import { parseNumber, qty, UNITS } from "../format.ts";
+import en from "../locales/en/stockUse.json";
+
+const t = textsOf("web", en);
 
 type Kind = "made" | "sold" | "wasted";
 type Target = "recipe" | "menu" | "ingredient";
@@ -16,11 +19,11 @@ interface Result {
   problems: { recipeId: string; problem: string }[];
 }
 
-const SKIPPED: Record<Result["skipped"][number]["reason"], string> = {
-  not_tracked: "not kept track of here",
-  units_differ: "the recipe's unit doesn't match the stock unit",
-  group_without_default: "the group has no usual ingredient",
-};
+const SKIPPED = (): Record<Result["skipped"][number]["reason"], string> => ({
+  not_tracked: t("stockUse.notKeptTrackOfHere"),
+  units_differ: t("stockUse.theRecipeSUnitDoesnT"),
+  group_without_default: t("stockUse.theGroupHasNoUsualIngredient"),
+});
 
 /** Records food made, sold or thrown away; the server takes the ingredients off stock. */
 export function StockUse({ role, go }: { role: string; go: (path: string) => void }) {
@@ -59,9 +62,9 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
   }, []);
 
   const kinds = [
-    { value: "made" as const, label: "Made" },
-    ...(setsUpStock(role) ? [{ value: "sold" as const, label: "Sold" }] : []),
-    { value: "wasted" as const, label: "Thrown away" },
+    { value: "made" as const, label: t("stockUse.made") },
+    ...(setsUpStock(role) ? [{ value: "sold" as const, label: t("stockUse.sold") }] : []),
+    { value: "wasted" as const, label: t("stockUse.thrownAway") },
   ];
   const pickKind = (k: Kind) => {
     setKind(k);
@@ -69,18 +72,18 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
     setChosen("");
     setErrors({});
   };
-  const pickTarget = (t: Target) => {
-    setTarget(t);
+  const pickTarget = (picked: Target) => {
+    setTarget(picked);
     setChosen("");
   };
   const list = lists[target];
-  const amountLabel = target === "recipe" ? "Servings" : target === "menu" ? "Portions" : "Amount";
+  const amountLabel = target === "recipe" ? t("stockUse.servings") : target === "menu" ? t("stockUse.portions") : t("stockUse.amount");
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const n = parseNumber(amount);
-    if (n == null || n <= 0) return setErrors({ qty: "Enter a number above 0." });
-    if (kind === "wasted" && !reason) return setErrors({ reason: "Choose why it was thrown away." });
+    if (n == null || n <= 0) return setErrors({ qty: t("stockUse.enterANumberAbove0") });
+    if (kind === "wasted" && !reason) return setErrors({ reason: t("stockUse.chooseWhyItWasThrownAway") });
     const field = target === "recipe" ? "recipeId" : target === "menu" ? "menuItemId" : "ingredientId";
     setBusy(true);
     setErrors({});
@@ -99,7 +102,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
       });
       const name = list.find((x) => x.id === chosen)?.name ?? "";
       setResult({
-        what: `${kind === "made" ? "Made" : kind === "sold" ? "Sold" : "Threw away"} ${qty(n)}${target === "ingredient" ? ` ${unit}` : ""} ${name}`,
+        what: `${kind === "made" ? t("stockUse.made") : kind === "sold" ? t("stockUse.sold") : t("stockUse.threwAway")} ${qty(n)}${target === "ingredient" ? ` ${unit}` : ""} ${name}`,
         r,
       });
       setChosen("");
@@ -108,7 +111,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
       setReason("");
     } catch (err) {
       setErrors({
-        [err instanceof ApiError && err.field ? err.field : "form"]: err instanceof Error ? err.message : "Something went wrong.",
+        [err instanceof ApiError && err.field ? err.field : "form"]: err instanceof Error ? err.message : t("stockUse.somethingWentWrong"),
       });
     } finally {
       setBusy(false);
@@ -118,53 +121,53 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
   const where = (id: string) => locations.find((l) => l.id === id)?.name ?? "";
   return (
     <>
-      <ScreenHeader kicker="Stock" title="Take stock off" />
+      <ScreenHeader kicker={t("stockUse.stock")} title={t("stockUse.takeStockOff")} />
       <Body>
         {result ? (
           <Notice>
             {result.what}.{" "}
             {result.r.moves.length
-              ? `Taken off: ${result.r.moves.map((m) => `${qty(m.qty)} ${m.unit} ${m.name} (${where(m.locationId)})`).join(", ")}.`
-              : "Nothing came off stock: none of its ingredients are kept track of here."}
+              ? t("stockUse.takenOff", {
+                  join: result.r.moves.map((m) => `${qty(m.qty)} ${m.unit} ${m.name} (${where(m.locationId)})`).join(", "),
+                })
+              : t("stockUse.nothingCameOffStockNoneOf")}
             {result.r.short.length
-              ? ` Not enough in stock for ${result.r.short.map((s) => `${qty(s.qty)} ${s.unit} ${s.name}`).join(", ")}: count it again when you can.`
+              ? t("stockUse.notEnoughInStockForCount", { join: result.r.short.map((s) => `${qty(s.qty)} ${s.unit} ${s.name}`).join(", ") })
               : ""}
             {result.r.skipped
               .filter((s) => s.reason !== "not_tracked")
-              .map((s) => ` ${s.name} was left out: ${SKIPPED[s.reason]}.`)
+              .map((s) => t("stockUse.wasLeftOut", { name: s.name, SKIPPED: SKIPPED()[s.reason] }))
               .join("")}
-            {result.r.problems.length
-              ? " Part of the recipe couldn't be followed (a recipe inside it is missing, uses itself, has no servings or doesn't say how much it makes), so check it."
-              : ""}
+            {result.r.problems.length ? t("stockUse.partOfTheRecipeCouldnT") : ""}
           </Notice>
         ) : null}
         <form onSubmit={submit} noValidate>
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
-          <FilterChips label="What happened" value={kind} onChange={pickKind} options={kinds} />
+          <FilterChips label={t("stockUse.whatHappened")} value={kind} onChange={pickKind} options={kinds} />
           {kind === "wasted" ? (
             <FilterChips
-              label="What was it"
+              label={t("stockUse.whatWasIt")}
               value={target}
               onChange={pickTarget}
               options={[
-                { value: "ingredient", label: "An ingredient" },
-                { value: "recipe", label: "A recipe" },
-                { value: "menu", label: "A dish" },
+                { value: "ingredient", label: t("stockUse.anIngredient") },
+                { value: "recipe", label: t("stockUse.aRecipe") },
+                { value: "menu", label: t("stockUse.aDish") },
               ]}
             />
           ) : null}
           <SelectField
-            label={target === "recipe" ? "Recipe" : target === "menu" ? "Dish" : "Ingredient"}
+            label={target === "recipe" ? t("stockUse.recipe") : target === "menu" ? t("stockUse.dish") : t("stockUse.ingredient")}
             value={chosen}
             onChange={setChosen}
             error={errors.recipeId ?? errors.menuItemId ?? errors.ingredientId ?? errors.target}
-            options={[{ value: "", label: "Choose…" }, ...list.map((x) => ({ value: x.id, label: x.name }))]}
+            options={[{ value: "", label: t("stockUse.choose") }, ...list.map((x) => ({ value: x.id, label: x.name }))]}
           />
           {target === "ingredient" ? (
             <div className="fc-row">
               <TextField label={amountLabel} value={amount} onChange={setAmount} inputMode="decimal" error={errors.qty} />
               <SelectField
-                label="Unit"
+                label={t("stockUse.unit")}
                 value={unit}
                 onChange={setUnit}
                 error={errors.unit}
@@ -176,20 +179,25 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
           )}
           {kind === "wasted" ? (
             <>
-              <FilterChips label="Why" value={reason} onChange={setReason} options={reasons.map((r) => ({ value: r, label: r }))} />
+              <FilterChips
+                label={t("stockUse.why")}
+                value={reason}
+                onChange={setReason}
+                options={reasons.map((r) => ({ value: r, label: r }))}
+              />
               {errors.reason ? <Notice tone="error">{errors.reason}</Notice> : null}
-              <TextField label="Note (optional)" value={note} onChange={setNote} />
+              <TextField label={t("stockUse.noteOptional")} value={note} onChange={setNote} />
             </>
           ) : (
-            <TextField label="Note (optional)" value={note} onChange={setNote} />
+            <TextField label={t("stockUse.noteOptional")} value={note} onChange={setNote} />
           )}
-          <p className="fc-lead">Record each dish one way: as made or as sold. Recording both takes its ingredients off twice.</p>
+          <p className="fc-lead">{t("stockUse.recordEachDishOneWayAs")}</p>
           <Actions>
             <Button type="submit" disabled={busy || !chosen}>
-              {busy ? "Saving…" : "Take it off stock"}
+              {busy ? t("stockUse.saving") : t("stockUse.takeItOffStock")}
             </Button>
             <Button variant="secondary" onClick={() => go("stock")}>
-              Back to counting
+              {t("stockUse.backToCounting")}
             </Button>
           </Actions>
         </form>

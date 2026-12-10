@@ -1,22 +1,25 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Line, LinkLine, Notice, ScreenHeader, Stepper, TextField, newId } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, Line, LinkLine, Notice, ScreenHeader, Stepper, TextField, newId, textsOf } from "@foodcost/ui";
 import { api, ApiError, setsUpStock, type Order, type Suggestion } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, qty } from "../format.ts";
+import en from "../locales/en/orders.json";
+
+const t = textsOf("inventory", en);
 
 const errorText = (e: unknown) =>
   e instanceof ApiError && e.status === 0
-    ? "Orders need signal. Nothing was changed; try again when you have it."
+    ? t("orders.ordersNeedSignalNothingWasChanged")
     : e instanceof Error
       ? e.message
-      : "Something went wrong.";
-const supplier = (name: string) => name || "No supplier set";
-const STATUS: Record<Order["status"], string> = {
-  draft: "Not sent yet",
-  ordered: "Sent, waiting for the delivery",
-  received: "Closed",
-  cancelled: "Cancelled",
-};
+      : t("orders.somethingWentWrong");
+const supplier = (name: string) => name || t("orders.noSupplierSet");
+const STATUS = (): Record<Order["status"], string> => ({
+  draft: t("orders.notSentYet"),
+  ordered: t("orders.sentWaitingForTheDelivery"),
+  received: t("orders.closed"),
+  cancelled: t("orders.cancelled"),
+});
 const packText = (packs: number, packQty: number, packUnit: string) =>
   packQty === 1 ? `${qty(packs)} ${packUnit}` : `${qty(packs)} × ${qty(packQty)} ${packUnit}`;
 const csv = (id: string) => `/api/kitchen/stock/orders/${id}?format=csv${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`;
@@ -55,10 +58,10 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
   const closed = orders?.filter((o) => o.status === "received" || o.status === "cancelled") ?? [];
   return (
     <>
-      <ScreenHeader kicker="Inventory" title="Orders" />
+      <ScreenHeader kicker={t("orders.inventory")} title={t("orders.orders")} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {open.length ? <h2 className="fc-h2">On their way or not sent yet</h2> : null}
+        {open.length ? <h2 className="fc-h2">{t("orders.onTheirWayOrNotSent")}</h2> : null}
         {open.map((o) => (
           <LinkLine
             key={o.id}
@@ -66,18 +69,16 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
             onOpen={() => go(`order/${o.id}`)}
             status={o.status === "draft" ? "bad" : "good"}
             label={<strong>{supplier(o.vendorName)}</strong>}
-            sub={`${STATUS[o.status]}, ${dayAndTime(o.orderedAt ?? o.createdAt)}`}
-            value={
-              o.totalCents != null ? money(o.totalCents, company.currency) : `${o.lines.length} ${o.lines.length === 1 ? "line" : "lines"}`
-            }
+            sub={`${STATUS()[o.status]}, ${dayAndTime(o.orderedAt ?? o.createdAt)}`}
+            value={o.totalCents != null ? money(o.totalCents, company.currency) : t("orders.nLines", { count: o.lines.length })}
           />
         ))}
 
-        <h2 className="fc-h2">What to order now</h2>
+        <h2 className="fc-h2">{t("orders.whatToOrderNow")}</h2>
         {!suggestions ? (
-          <p>Loading…</p>
+          <p>{t("orders.loading")}</p>
         ) : suggestions.length === 0 ? (
-          <p className="fc-muted">Nothing. Everything with a minimum is above it, counting what is already on order.</p>
+          <p className="fc-muted">{t("orders.nothingEverythingWithAMinimumIs")}</p>
         ) : (
           suggestions.map((g) => (
             <div key={g.vendorId ?? "none"} className="inv-group">
@@ -86,7 +87,12 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
                 <Line
                   key={l.itemId}
                   label={l.name}
-                  sub={`${qty(l.total)} ${l.unit} here${l.onOrder ? `, ${qty(l.onOrder)} on order` : ""}; up to ${qty(l.parQty ?? l.minQty ?? 0)} ${l.unit}`}
+                  sub={t("orders.hereUpTo", {
+                    total: qty(l.total),
+                    unit: l.unit,
+                    value: l.onOrder ? t("orders.onOrder", { onOrder: qty(l.onOrder) }) : "",
+                    qty: qty(l.parQty ?? l.minQty ?? 0),
+                  })}
                   value={
                     <>
                       {packText(l.packs, l.packQty, l.packUnit)}
@@ -101,35 +107,32 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
                 <Actions>
                   <Button variant="secondary" onClick={() => void make(g)} disabled={busy != null}>
                     {busy === (g.vendorId ?? "")
-                      ? "Making it…"
+                      ? t("orders.makingIt")
                       : g.vendorName
-                        ? `Make an order for ${g.vendorName}`
-                        : "Make an order without a supplier"}
+                        ? t("orders.makeAnOrderFor", { vendorName: g.vendorName })
+                        : t("orders.makeAnOrderWithoutASupplier")}
                   </Button>
                 </Actions>
               ) : null}
             </div>
           ))
         )}
-        <p className="fc-muted">
-          Suggested when what is here plus what is on order is below the minimum, up to "order up to" (or the minimum), in the supplier's
-          pack from the price list.
-        </p>
+        <p className="fc-muted">{t("orders.suggestedWhenWhatIsHerePlus")}</p>
 
-        {closed.length ? <h2 className="fc-h2">Closed in the last 60 days</h2> : null}
+        {closed.length ? <h2 className="fc-h2">{t("orders.closedInTheLast60Days")}</h2> : null}
         {closed.map((o) => (
           <LinkLine
             key={o.id}
             href={`#order/${o.id}`}
             onOpen={() => go(`order/${o.id}`)}
             label={supplier(o.vendorName)}
-            sub={`${STATUS[o.status]}, ${dayAndTime(o.closedAt ?? o.createdAt)}`}
+            sub={`${STATUS()[o.status]}, ${dayAndTime(o.closedAt ?? o.createdAt)}`}
             value=""
           />
         ))}
         <Actions>
           <Button variant="secondary" onClick={() => go("home")}>
-            Back
+            {t("orders.back")}
           </Button>
         </Actions>
       </Body>
@@ -140,7 +143,12 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
 /** The order as plain text, for sharing in a message or mail. */
 function orderText(o: Order, site: string) {
   const lines = o.lines.map((l) => `${packText(l.packs, l.packQty, l.packUnit)}  ${l.name}${l.sku ? ` (${l.sku})` : ""}`);
-  return [`Order for ${supplier(o.vendorName)}${site ? `, ${site}` : ""}`, "", ...lines, ...(o.note ? ["", o.note] : [])].join("\n");
+  return [
+    t("orders.orderFor", { vendorName: supplier(o.vendorName), value: site ? `, ${site}` : "" }),
+    "",
+    ...lines,
+    ...(o.note ? ["", o.note] : []),
+  ].join("\n");
 }
 
 /** One order: edit and send a draft, or tick off a delivery for a sent one. */
@@ -166,7 +174,7 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
       () => {},
     );
   }, [id]);
-  if (!o) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>Loading…</p>}</Body>;
+  if (!o) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("orders.loading")}</p>}</Body>;
 
   const draft = o.status === "draft";
   const changed = draft && (o.lines.some((l) => packs[l.id] !== l.packs) || (o.note ?? "") !== note);
@@ -197,10 +205,10 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
   async function share() {
     const text = orderText(o!, site);
     try {
-      if (navigator.share) await navigator.share({ title: `Order for ${supplier(o!.vendorName)}`, text });
+      if (navigator.share) await navigator.share({ title: t("orders.orderFor2", { vendorName: supplier(o!.vendorName) }), text });
       else {
         await navigator.clipboard.writeText(text);
-        setDone("The order is copied. Paste it into a message or mail to the supplier.");
+        setDone(t("orders.theOrderIsCopiedPasteIt"));
       }
     } catch {
       /* closed the share sheet */
@@ -228,9 +236,9 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
       setCame(null);
       setDone(
         [
-          r.received.length ? `In stock: ${r.received.map((x) => `${qty(x.packs)} × ${x.name}`).join(", ")}.` : "",
-          r.notInStock.length ? `Not counted in stock here, so left out of it: ${r.notInStock.map((x) => x.name).join(", ")}.` : "",
-          r.order.status === "received" ? "The order is closed." : "",
+          r.received.length ? t("orders.inStock", { join: r.received.map((x) => `${qty(x.packs)} × ${x.name}`).join(", ") }) : "",
+          r.notInStock.length ? t("orders.notCountedInStockHereSo", { join: r.notInStock.map((x) => x.name).join(", ") }) : "",
+          r.order.status === "received" ? t("orders.theOrderIsClosed") : "",
         ]
           .filter(Boolean)
           .join(" ") || null,
@@ -240,7 +248,7 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
 
   return (
     <>
-      <ScreenHeader kicker={STATUS[o.status]} title={supplier(o.vendorName)} />
+      <ScreenHeader kicker={STATUS()[o.status]} title={supplier(o.vendorName)} />
       <Body>
         {done ? <Notice>{done}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
@@ -253,15 +261,17 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
               <span>
                 <strong>{l.name}</strong>
                 <span className="fc-block fc-muted">
-                  {l.packQty === 1 ? `in ${l.packUnit}` : `packs of ${qty(l.packQty)} ${l.packUnit}`}
-                  {l.sku ? `, article ${l.sku}` : ""}
+                  {l.packQty === 1
+                    ? t("orders.in", { packUnit: l.packUnit })
+                    : t("orders.packsOf", { packQty: qty(l.packQty), packUnit: l.packUnit })}
+                  {l.sku ? t("orders.article", { sku: l.sku }) : ""}
                   {l.packPriceCents != null
-                    ? `, ${money(l.packPriceCents, company.currency)} ${l.packQty === 1 ? `per ${l.packUnit}` : "a pack"}`
+                    ? `, ${money(l.packPriceCents, company.currency)} ${l.packQty === 1 ? t("orders.per", { packUnit: l.packUnit }) : t("orders.aPack")}`
                     : ""}
                 </span>
               </span>
               <Stepper
-                label={`${l.name}, packs`}
+                label={t("orders.packs", { name: l.name })}
                 value={packs[l.id] ?? 0}
                 onChange={(v) => setPacks((p) => ({ ...p, [l.id]: v }))}
                 format={qty}
@@ -272,11 +282,11 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
               <span>
                 <strong>{l.name}</strong>
                 <span className="fc-block fc-muted">
-                  {qty(l.receivedPacks)} of {qty(l.packs)} in so far
+                  {t("orders.ofInSoFar", { receivedPacks: qty(l.receivedPacks), packs: qty(l.packs) })}
                 </span>
               </span>
               <Stepper
-                label={`${l.name}, packs that came in`}
+                label={t("orders.packsThatCameIn", { name: l.name })}
                 value={came[l.id] ?? 0}
                 onChange={(v) => setCame((c) => ({ ...c, [l.id]: v }))}
                 format={qty}
@@ -288,7 +298,10 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
               status={o.status === "ordered" ? (l.receivedPacks >= l.packs ? "good" : "bad") : undefined}
               label={<strong>{l.name}</strong>}
               sub={
-                [l.sku ? `article ${l.sku}` : "", o.status !== "draft" ? `${qty(l.receivedPacks)} of ${qty(l.packs)} came in` : ""]
+                [
+                  l.sku ? `article ${l.sku}` : "",
+                  o.status !== "draft" ? t("orders.ofCameIn", { receivedPacks: qty(l.receivedPacks), packs: qty(l.packs) }) : "",
+                ]
                   .filter(Boolean)
                   .join(", ") || undefined
               }
@@ -306,15 +319,15 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
         {o.totalCents != null ? (
           <Line
             total
-            label="In all"
+            label={t("orders.inAll")}
             value={money(
-              draft ? Math.round(o.lines.reduce((t, l) => t + (l.packPriceCents ?? 0) * (packs[l.id] ?? 0), 0)) : o.totalCents,
+              draft ? Math.round(o.lines.reduce((sum, l) => sum + (l.packPriceCents ?? 0) * (packs[l.id] ?? 0), 0)) : o.totalCents,
               company.currency,
             )}
           />
         ) : null}
         {draft && manager ? (
-          <TextField label="Note for the supplier (optional)" value={note} onChange={setNote} />
+          <TextField label={t("orders.noteForTheSupplierOptional")} value={note} onChange={setNote} />
         ) : o.note ? (
           <p>{o.note}</p>
         ) : null}
@@ -323,65 +336,62 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
           {draft && manager ? (
             <Actions>
               {changed ? (
-                <Button onClick={() => void act(save, "Saved.")} disabled={busy}>
-                  Save the changes
+                <Button onClick={() => void act(save, t("orders.saved"))} disabled={busy}>
+                  {t("orders.saveTheChanges")}
                 </Button>
               ) : null}
               <Button variant={changed ? "secondary" : "primary"} onClick={() => void share()} disabled={changed}>
-                Share
+                {t("orders.share")}
               </Button>
               <Button variant="secondary" onClick={() => window.print()} disabled={changed}>
-                Print
+                {t("orders.print")}
               </Button>
               {changed ? null : (
                 <ButtonLink href={csv(o.id)} download>
-                  Download (CSV)
+                  {t("orders.downloadCsv")}
                 </ButtonLink>
               )}
               <Button
                 variant="secondary"
                 onClick={() =>
-                  void act(
-                    () => api<Order>(`/kitchen/stock/orders/${id}/ordered`, { method: "POST" }),
-                    "Marked as sent. Tick it off here when the delivery comes.",
-                  )
+                  void act(() => api<Order>(`/kitchen/stock/orders/${id}/ordered`, { method: "POST" }), t("orders.markedAsSentTickItOff"))
                 }
                 disabled={busy || changed}
               >
-                It's sent: mark as ordered
+                {t("orders.itSSentMarkAsOrdered")}
               </Button>
               <Button
                 variant="secondary"
-                onClick={() => void act(() => api<Order>(`/kitchen/stock/orders/${id}/cancel`, { method: "POST" }), "Cancelled.")}
+                onClick={() => void act(() => api<Order>(`/kitchen/stock/orders/${id}/cancel`, { method: "POST" }), t("orders.cancelled2"))}
                 disabled={busy}
               >
-                Cancel the order
+                {t("orders.cancelTheOrder")}
               </Button>
             </Actions>
           ) : o.status === "ordered" ? (
             came ? (
               <Actions>
                 <Button onClick={() => void receive(false)} disabled={busy || !Object.values(came).some((n) => n > 0)}>
-                  {busy ? "Saving…" : "Put it in stock"}
+                  {busy ? t("orders.saving") : t("orders.putItInStock")}
                 </Button>
                 <Button variant="secondary" onClick={() => setCame(null)}>
-                  Back
+                  {t("orders.back")}
                 </Button>
               </Actions>
             ) : (
               <Actions>
                 <Button onClick={() => setCame(Object.fromEntries(o.lines.map((l) => [l.id, Math.max(0, l.packs - l.receivedPacks)])))}>
-                  A delivery came in
+                  {t("orders.aDeliveryCameIn")}
                 </Button>
                 <Button variant="secondary" onClick={() => window.print()}>
-                  Print
+                  {t("orders.print")}
                 </Button>
                 <ButtonLink href={csv(o.id)} download>
-                  Download (CSV)
+                  {t("orders.downloadCsv")}
                 </ButtonLink>
                 {manager ? (
                   <Button variant="secondary" onClick={() => void receive(true)} disabled={busy}>
-                    Close it: the rest isn't coming
+                    {t("orders.closeItTheRestIsnT")}
                   </Button>
                 ) : null}
               </Actions>
@@ -389,7 +399,7 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
           ) : null}
           <Actions>
             <Button variant="secondary" onClick={() => go("orders")}>
-              All orders
+              {t("orders.allOrders")}
             </Button>
           </Actions>
         </div>

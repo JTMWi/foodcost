@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { money, parseNumber, shortDate, signedPercent } from "../format.ts";
+import en from "../locales/en/priceHistory.json";
+
+const t = textsOf("web", en);
 
 interface Point {
   at: number | null;
@@ -38,8 +41,7 @@ const perUnit = (p: Point, currency: string) =>
     ? `${money(p.unitPrice.cents, currency)} / ${p.unitPrice.per}`
     : p.priceCents != null
       ? money(p.priceCents, currency)
-      : "no price";
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+      : t("priceHistory.noPrice");
 
 /** On the price list: prices that rose by the alert percentage in the last 30 days. */
 export function PriceAlertNotice({ go }: { go: (path: string) => void }) {
@@ -53,16 +55,16 @@ export function PriceAlertNotice({ go }: { go: (path: string) => void }) {
     .map((x) => `${x.name} (${signedPercent(x.percent!)})`)
     .join(", ");
   const reach = [
-    a.recipes.length ? plural(a.recipes.length, "recipe", "recipes") : "",
-    a.menuItems.length ? plural(a.menuItems.length, "dish", "dishes") : "",
+    a.recipes.length ? t("priceHistory.nRecipes", { count: a.recipes.length }) : "",
+    a.menuItems.length ? t("priceHistory.nDishes", { count: a.menuItems.length }) : "",
   ]
     .filter(Boolean)
-    .join(" and ");
+    .join(t("priceHistory.and"));
   return (
     <Notice>
-      Up {a.thresholdPercent}% or more in the last {a.windowDays} days: {names}
-      {a.ingredients.length > 3 ? ` and ${a.ingredients.length - 3} more` : ""}.
-      {reach ? ` ${reach} ${a.recipes.length + a.menuItems.length === 1 ? "costs" : "cost"} more because of it.` : ""}{" "}
+      {t("priceHistory.upOrMoreInTheLast", { thresholdPercent: a.thresholdPercent, windowDays: a.windowDays, names })}
+      {a.ingredients.length > 3 ? t("priceHistory.andMore", { value: a.ingredients.length - 3 }) : ""}.
+      {reach ? t("priceHistory.costMoreBecauseOfIt", { reach, count: a.recipes.length + a.menuItems.length }) : ""}{" "}
       <a
         href="#prices/changes"
         onClick={(e) => {
@@ -70,7 +72,7 @@ export function PriceAlertNotice({ go }: { go: (path: string) => void }) {
           go("prices/changes");
         }}
       >
-        See all price changes
+        {t("priceHistory.seeAllPriceChanges")}
       </a>
     </Notice>
   );
@@ -99,29 +101,29 @@ export function PriceChanges({ currency, go }: { currency: string; go: (path: st
   }, []);
   async function saveThreshold() {
     const v = parseNumber(threshold);
-    if (v == null || v <= 0) return setError("Enter a percentage above 0, for example 10.");
+    if (v == null || v <= 0) return setError(t("priceHistory.enterAPercentageAbove0For"));
     try {
       const r = await api<{ thresholdPercent: number }>("/kitchen/price-alerts/threshold", { method: "PUT", body: { percent: v } });
-      setSaved(`Saved. Rises of ${r.thresholdPercent}% or more are flagged.`);
+      setSaved(t("priceHistory.savedRisesOfOrMoreAre", { thresholdPercent: r.thresholdPercent }));
       setError(null);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Something went wrong.");
+      setError(e instanceof ApiError ? e.message : t("priceHistory.somethingWentWrong"));
     }
   }
   const limit = alerts?.thresholdPercent ?? 10;
   return (
     <>
-      <ScreenHeader kicker="Prices" title="Price changes" />
+      <ScreenHeader kicker={t("priceHistory.prices")} title={t("priceHistory.priceChanges")} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         <FilterChips
-          label="Period"
+          label={t("priceHistory.period")}
           value={days}
           onChange={setDays}
           options={[
-            { value: "30", label: "30 days" },
-            { value: "90", label: "90 days" },
-            { value: "365", label: "A year" },
+            { value: "30", label: t("priceHistory.30Days") },
+            { value: "90", label: t("priceHistory.90Days") },
+            { value: "365", label: t("priceHistory.aYear") },
           ]}
         />
         {(list ?? []).map((c) => (
@@ -131,27 +133,31 @@ export function PriceChanges({ currency, go }: { currency: string; go: (path: st
             onOpen={() => go(`prices/${c.ingredientId}`)}
             status={c.percent != null && c.percent >= limit ? "bad" : "good"}
             label={<strong>{c.name}</strong>}
-            sub={`${perUnit(c.from, currency)} → ${perUnit(c.to, currency)}, last changed ${shortDate(c.lastChange)}`}
-            value={c.percent == null ? "New price" : signedPercent(c.percent)}
+            sub={t("priceHistory.lastChanged", {
+              from: perUnit(c.from, currency),
+              to: perUnit(c.to, currency),
+              lastChange: shortDate(c.lastChange),
+            })}
+            value={c.percent == null ? t("priceHistory.newPrice") : signedPercent(c.percent)}
           />
         ))}
-        {list && list.length === 0 ? <p>No prices changed in this period.</p> : null}
-        {list === null && !error ? <p>Loading…</p> : null}
+        {list && list.length === 0 ? <p>{t("priceHistory.noPricesChangedInThisPeriod")}</p> : null}
+        {list === null && !error ? <p>{t("priceHistory.loading")}</p> : null}
         {alerts?.editable ? (
           <>
-            <h2 className="fc-h2">When to flag a rise</h2>
+            <h2 className="fc-h2">{t("priceHistory.whenToFlagARise")}</h2>
             {saved ? <Notice>{saved}</Notice> : null}
-            <TextField label="Flag rises of this many percent or more" value={threshold} onChange={setThreshold} inputMode="decimal" />
+            <TextField label={t("priceHistory.flagRisesOfThisManyPercent")} value={threshold} onChange={setThreshold} inputMode="decimal" />
             <Actions>
               <Button variant="secondary" onClick={() => void saveThreshold()}>
-                Save
+                {t("priceHistory.save")}
               </Button>
             </Actions>
           </>
         ) : null}
         <Actions>
           <Button variant="secondary" onClick={() => go("prices")}>
-            Back to prices
+            {t("priceHistory.backToPrices")}
           </Button>
         </Actions>
       </Body>
@@ -171,13 +177,15 @@ export function PriceHistoryBlock({ id, currency }: { id: string; currency: stri
   if (!points || points.length < 2) return null;
   return (
     <>
-      <h2 className="fc-h2">Price history</h2>
+      <h2 className="fc-h2">{t("priceHistory.priceHistory")}</h2>
       {[...points].reverse().map((p, i) => (
         <Line
           key={i}
-          label={p.at == null ? "Before" : shortDate(p.at)}
+          label={p.at == null ? t("priceHistory.before") : shortDate(p.at)}
           sub={
-            p.priceCents != null && p.packQty && p.packUnit ? `${money(p.priceCents, currency)} for ${p.packQty} ${p.packUnit}` : undefined
+            p.priceCents != null && p.packQty && p.packUnit
+              ? t("priceHistory.for", { priceCents: money(p.priceCents, currency), packQty: p.packQty, packUnit: p.packUnit })
+              : undefined
           }
           value={perUnit(p, currency)}
         />
@@ -188,24 +196,30 @@ export function PriceHistoryBlock({ id, currency }: { id: string; currency: stri
 
 /** On a recipe or dish: what it cost at the start of the period and now. */
 export function CostTrend({ path, currency, per }: { path: string; currency: string; per: string }) {
-  const [t, setT] = useState<Trend | null>(null);
+  const [trend, setTrend] = useState<Trend | null>(null);
   useEffect(() => {
-    api<Trend>(path).then(setT, () => {});
+    api<Trend>(path).then(setTrend, () => {});
   }, [path]);
-  if (!t || t.points.length < 2) return null;
-  const first = t.points[0]!;
-  const last = t.points.at(-1)!;
+  if (!trend || trend.points.length < 2) return null;
+  const first = trend.points[0]!;
+  const last = trend.points.at(-1)!;
   if (first.cents == null || last.cents == null || Math.abs(last.cents - first.cents) < 0.5) return null;
   const pct = first.cents ? ((last.cents - first.cents) / first.cents) * 100 : null;
-  const mover = t.movers?.[0];
+  const mover = trend.movers?.[0];
   return (
     <>
-      <h2 className="fc-h2">Cost over {t.days} days</h2>
+      <h2 className="fc-h2">{t("priceHistory.costOverDays", { days: trend.days })}</h2>
       <Line
         status={last.cents > first.cents ? "bad" : "good"}
         label={`${money(first.cents, currency)} → ${money(last.cents, currency)} ${per}`}
         {...(mover
-          ? { sub: `Moved most by ${mover.name} (${mover.changeCents > 0 ? "+" : "−"}${money(Math.abs(mover.changeCents), currency)})` }
+          ? {
+              sub: t("priceHistory.movedMostBy", {
+                name: mover.name,
+                value: mover.changeCents > 0 ? "+" : "−",
+                money: money(Math.abs(mover.changeCents), currency),
+              }),
+            }
           : {})}
         value={pct == null ? "" : signedPercent(pct)}
       />

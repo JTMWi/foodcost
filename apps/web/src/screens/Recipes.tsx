@@ -12,6 +12,7 @@ import {
   ScreenHeader,
   SelectField,
   TextField,
+  textsOf,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
 import { api, ApiError, costReportHref, editsPrices, editsRecipes, seesCosts } from "../api.ts";
@@ -21,6 +22,9 @@ import type { Ingredient } from "./Prices.tsx";
 import { Labels, type LabelView } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
+import en from "../locales/en/recipes.json";
+
+const t = textsOf("web", en);
 
 interface RecipeSummary {
   id: string;
@@ -55,16 +59,16 @@ interface RecipeView {
   labels: LabelView;
 }
 
-const PROBLEM: Record<string, string> = {
-  no_price: "No price yet",
-  units_differ: "Units don't match the price",
-  unknown_unit: "Unknown unit",
-  recipe_missing: "Recipe missing",
-  recipe_uses_itself: "Recipe uses itself",
-  no_servings: "Recipe has no servings",
-  no_yield: "That recipe doesn't say how much it makes",
-  no_quantity: "No amount",
-};
+const PROBLEM = (): Record<string, string> => ({
+  no_price: t("recipes.noPriceYet"),
+  units_differ: t("recipes.unitsDonTMatchThePrice"),
+  unknown_unit: t("recipes.unknownUnit"),
+  recipe_missing: t("recipes.recipeMissing"),
+  recipe_uses_itself: t("recipes.recipeUsesItself"),
+  no_servings: t("recipes.recipeHasNoServings"),
+  no_yield: t("recipes.thatRecipeDoesnTSayHow"),
+  no_quantity: t("recipes.noAmount"),
+});
 
 export function RecipeList({ currency, role, go }: { currency: string; role: string; go: (path: string) => void }) {
   const [items, setItems] = useState<RecipeSummary[] | null>(null);
@@ -76,26 +80,29 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
   const shown = (items ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
-      <ScreenHeader kicker={items ? `${items.length} ${items.length === 1 ? "recipe" : "recipes"}` : "Loading…"} title="Recipes" />
+      <ScreenHeader
+        kicker={items ? `${items.length} ${t("recipes.recipes", { count: items.length })}` : t("recipes.loading")}
+        title={t("recipes.recipes2")}
+      />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        <TextField label="Find a recipe" type="search" value={q} onChange={setQ} />
+        <TextField label={t("recipes.findARecipe")} type="search" value={q} onChange={setQ} />
         {shown.map((r) => (
           <LinkLine
             key={r.id}
             href={`#recipes/${r.id}`}
             onOpen={() => go(`recipes/${r.id}`)}
             label={<strong>{r.name}</strong>}
-            sub={`${qty(r.servings)} servings`}
+            sub={t("recipes.servings", { servings: qty(r.servings) })}
             {...(seesCosts(role) ? { status: r.incompleteLines ? ("attention" as const) : ("good" as const) } : {})}
             value={
               seesCosts(role) ? (
                 r.incompleteLines ? (
-                  <Missing>Price missing</Missing>
+                  <Missing>{t("recipes.priceMissing")}</Missing>
                 ) : (
                   <>
                     {money(r.perServingCents, currency)}
-                    <span className="fc-line__sub">per serving</span>
+                    <span className="fc-line__sub">{t("recipes.perServing")}</span>
                   </>
                 )
               ) : (
@@ -104,13 +111,13 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             }
           />
         ))}
-        {items && shown.length === 0 ? <p>{items.length === 0 ? "No recipes yet." : `Nothing matches "${q}".`}</p> : null}
+        {items && shown.length === 0 ? <p>{items.length === 0 ? t("recipes.noRecipesYet") : t("recipes.nothingMatches", { q })}</p> : null}
         {editsRecipes(role) ? (
           <Actions>
-            <Button onClick={() => go("recipes/new")}>Add a recipe</Button>
+            <Button onClick={() => go("recipes/new")}>{t("recipes.addARecipe")}</Button>
             {editsPrices(role) ? (
               <Button variant="secondary" onClick={() => go("recipes/import")}>
-                Import recipes
+                {t("recipes.importRecipes")}
               </Button>
             ) : null}
           </Actions>
@@ -118,7 +125,7 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
         {seesCosts(role) && items?.length ? (
           <Actions>
             <ButtonLink href={costReportHref("recipes")} download>
-              Download recipe costs (CSV)
+              {t("recipes.downloadRecipeCostsCsv")}
             </ButtonLink>
           </Actions>
         ) : null}
@@ -142,47 +149,58 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
   if (!r)
     return (
       <Body>
-        <p>Loading…</p>
+        <p>{t("recipes.loading")}</p>
       </Body>
     );
-  const t = r.totals;
+  const totals = r.totals;
   return (
     <>
       <ScreenHeader
-        kicker={`Recipe, ${qty(r.servings)} servings${r.yield ? `, makes ${qty(r.yield.qty)} ${r.yield.unit}` : ""}`}
+        kicker={t("recipes.recipeServings", {
+          servings: qty(r.servings),
+          value: r.yield ? t("recipes.makes", { qty: qty(r.yield.qty), unit: r.yield.unit }) : "",
+        })}
         title={r.name}
       />
       <Body>
         <PhotoGallery ids={r.photos ?? []} />
-        {t ? (
+        {totals ? (
           <Figure
-            value={money(t.perServingCents, currency)}
+            value={money(totals.perServingCents, currency)}
             caption={
               <>
-                per serving
+                {t("recipes.perServing")}
                 <br />
-                {money(t.totalCents, currency)} for the batch
+                {t("recipes.forTheBatch", { totalCents: money(totals.totalCents, currency) })}
               </>
             }
           />
         ) : null}
-        {t?.incompleteLines ? <Notice>Some lines have no usable price, so this cost is too low. Fix the lines marked below.</Notice> : null}
+        {totals?.incompleteLines ? <Notice>{t("recipes.someLinesHaveNoUsablePrice")}</Notice> : null}
         {r.lines.map((l) => (
           <Line
             key={l.id}
-            {...(t ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
-            label={`${qty(l.qty)} ${l.unit === SERVING ? (l.qty === 1 ? "serving" : "servings") : l.unit} ${l.name}`}
-            {...(l.yieldPercent ? { sub: `${qty(l.yieldPercent)}% usable after prep` } : {})}
+            {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
+            label={`${qty(l.qty)} ${l.unit === SERVING ? t("recipes.servings2", { count: l.qty }) : l.unit} ${l.name}`}
+            {...(l.yieldPercent ? { sub: t("recipes.usableAfterPrep", { yieldPercent: qty(l.yieldPercent) }) } : {})}
             value={
-              t ? l.costCents == null ? <Missing>{PROBLEM[l.problem ?? ""] ?? "No price"}</Missing> : money(l.costCents, currency) : ""
+              totals ? (
+                l.costCents == null ? (
+                  <Missing>{PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice")}</Missing>
+                ) : (
+                  money(l.costCents, currency)
+                )
+              ) : (
+                ""
+              )
             }
           />
         ))}
-        {t ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per="per serving" /> : null}
+        {totals ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per={t("recipes.perServing")} /> : null}
         <Labels labels={r.labels} per="serving" />
         {r.steps.length ? (
           <>
-            <h2 className="fc-h2">Method</h2>
+            <h2 className="fc-h2">{t("recipes.method")}</h2>
             <ol className="fc-method">
               {r.steps.map((s, i) => (
                 <li key={i}>
@@ -195,16 +213,16 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
         ) : null}
         {editsRecipes(role) ? (
           <Actions>
-            <Button onClick={() => go(`recipes/${id}/edit`)}>Edit recipe</Button>
+            <Button onClick={() => go(`recipes/${id}/edit`)}>{t("recipes.editRecipe")}</Button>
           </Actions>
         ) : null}
         {editsPrices(role) ? (
           <DeleteButton
-            label="Delete this recipe"
-            confirm={`Yes, delete ${r.name}`}
+            label={t("recipes.deleteThisRecipe")}
+            confirm={t("recipes.yesDelete", { name: r.name })}
             onDelete={async () => {
               const out = await api<{ batchId: string }>(`/kitchen/recipes/${id}`, { method: "DELETE" });
-              offerUndo(`Deleted ${r.name}.`, out.batchId, `recipes/${id}`);
+              offerUndo(t("recipes.deleted", { name: r.name }), out.batchId, `recipes/${id}`);
               go("recipes");
             }}
           />
@@ -251,7 +269,7 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
         setMakes(r.yield ? { qty: String(r.yield.qty), unit: r.yield.unit } : { qty: "", unit: "" });
         setSteps(r.steps.map((s) => newStep(s.text, s.imageId)));
         setPhotos(r.photos ?? []);
-        setGroups(r.lines.filter((l) => l.groupId).map((l) => ({ value: `g:${l.groupId}`, label: `Any ${l.name}` })));
+        setGroups(r.lines.filter((l) => l.groupId).map((l) => ({ value: `g:${l.groupId}`, label: t("recipes.any", { name: l.name }) })));
         setLines(
           r.lines.map((l) => ({
             key: String(++draftKey),
@@ -267,11 +285,11 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
   }, [id]);
 
   const targets = [
-    { value: "", label: "Choose…" },
+    { value: "", label: t("recipes.choose") },
     // Supplies (cleaning products, packaging) are counted in stock but never go into a recipe.
     ...ingredients.filter((i) => i.kind !== "supply").map((i) => ({ value: `i:${i.id}`, label: i.name })),
     ...groups.filter((g, i, all) => all.findIndex((x) => x.value === g.value) === i),
-    ...recipes.map((r) => ({ value: `r:${r.id}`, label: `Recipe: ${r.name}` })),
+    ...recipes.map((r) => ({ value: `r:${r.id}`, label: t("recipes.recipe", { name: r.name }) })),
   ];
   const set = (key: string, patch: Partial<Draft>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   /** Choosing a recipe starts the line in servings; choosing an ingredient after a recipe goes back to grams. */
@@ -282,7 +300,7 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
     if (!l.target.startsWith("r:")) return UNITS.map((u) => ({ value: u as string, label: u as string }));
     const made = recipes.find((r) => `r:${r.id}` === l.target)?.yield;
     return [
-      { value: SERVING, label: "servings" },
+      { value: SERVING, label: t("recipes.servings4") },
       ...(made ? sameKind(made.unit).map((u) => ({ value: u as string, label: u as string })) : []),
     ];
   };
@@ -290,21 +308,21 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
   async function submit(e: FormEvent) {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!name.trim()) errs.name = "Give the recipe a name.";
+    if (!name.trim()) errs.name = t("recipes.giveTheRecipeAName");
     const s = parseNumber(servings);
-    if (s == null || s <= 0) errs.servings = "Enter how many servings it makes.";
+    if (s == null || s <= 0) errs.servings = t("recipes.enterHowManyServingsItMakes");
     const made = parseNumber(makes.qty);
     if (makes.qty.trim() || makes.unit) {
-      if (made == null || made <= 0) errs.yield = "Enter how much it makes, or clear both to leave it out.";
-      else if (!makes.unit) errs.yield = "Choose the unit for how much it makes.";
+      if (made == null || made <= 0) errs.yield = t("recipes.enterHowMuchItMakesOr");
+      else if (!makes.unit) errs.yield = t("recipes.chooseTheUnitForHowMuch");
     }
     const used = lines.filter((l) => l.target || l.qty.trim());
     // Errors go on the line as shown: blank lines are left out of what is sent, so count them here.
     const shownAt = (i: number) => lines.indexOf(used[i]!);
     const body = used.map((l, i) => {
       const n = parseNumber(l.qty);
-      if (!l.target) errs[`lines.${shownAt(i)}`] = "Choose an ingredient or recipe.";
-      else if (n == null || n <= 0) errs[`lines.${shownAt(i)}`] = "Enter an amount.";
+      if (!l.target) errs[`lines.${shownAt(i)}`] = t("recipes.chooseAnIngredientOrRecipe");
+      else if (n == null || n <= 0) errs[`lines.${shownAt(i)}`] = t("recipes.enterAnAmount");
       const [kind, ref] = l.target.split(":") as ["i" | "g" | "r", string];
       const y = parseNumber(l.yieldPercent);
       return kind === "r"
@@ -342,7 +360,7 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
               .replace(/\.(qty|unit|yieldPercent)$/, "")
               .replace(/^lines\.(\d+)$/, (_, i: string) => `lines.${shownAt(Number(i))}`)
           : "form";
-      setErrors({ [field]: err instanceof Error ? err.message : "Something went wrong." });
+      setErrors({ [field]: err instanceof Error ? err.message : t("recipes.somethingWentWrong") });
     } finally {
       setBusy(false);
     }
@@ -350,34 +368,34 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
 
   return (
     <>
-      <ScreenHeader kicker="Recipe" title={id ? "Edit recipe" : "New recipe"} />
+      <ScreenHeader kicker={t("recipes.recipe2")} title={id ? t("recipes.editRecipe") : t("recipes.newRecipe")} />
       <Body>
         <form onSubmit={submit} noValidate>
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
-          <TextField label="Name" value={name} onChange={setName} error={errors.name} required />
-          <TextField label="Servings" value={servings} onChange={setServings} inputMode="decimal" error={errors.servings} />
+          <TextField label={t("recipes.name")} value={name} onChange={setName} error={errors.name} required />
+          <TextField label={t("recipes.servings3")} value={servings} onChange={setServings} inputMode="decimal" error={errors.servings} />
           <div className="fc-row">
             <TextField
-              label="Makes in all (optional)"
+              label={t("recipes.makesInAllOptional")}
               value={makes.qty}
               onChange={(v) => setMakes((m) => ({ ...m, qty: v }))}
               inputMode="decimal"
               error={errors.yield}
-              hint="For example 2.5 l of stock. Other recipes can then use part of it by weight or volume"
+              hint={t("recipes.forExample25LOf")}
             />
             <SelectField
-              label="Unit of what it makes"
+              label={t("recipes.unitOfWhatItMakes")}
               value={makes.unit}
               onChange={(v) => setMakes((m) => ({ ...m, unit: v }))}
-              options={[{ value: "", label: "Not said" }, ...UNITS.map((u) => ({ value: u, label: u }))]}
+              options={[{ value: "", label: t("recipes.notSaid") }, ...UNITS.map((u) => ({ value: u, label: u }))]}
             />
           </div>
-          <h2 className="fc-h2">Ingredients</h2>
+          <h2 className="fc-h2">{t("recipes.ingredients")}</h2>
           {lines.map((l, i) => (
             <fieldset key={l.key} className="fc-lineedit">
-              <legend>Line {i + 1}</legend>
+              <legend>{t("recipes.line", { value: i + 1 })}</legend>
               <SelectField
-                label="Ingredient or recipe"
+                label={t("recipes.ingredientOrRecipe")}
                 value={l.target}
                 onChange={(v) => pick(l, v)}
                 options={targets}
@@ -385,42 +403,42 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
               />
               <div className="fc-row">
                 <TextField
-                  label={l.unit === SERVING ? "Servings" : "Amount"}
+                  label={l.unit === SERVING ? t("recipes.servings3") : t("recipes.amount")}
                   value={l.qty}
                   onChange={(v) => set(l.key, { qty: v })}
                   inputMode="decimal"
                 />
                 {unitsFor(l).length > 1 ? (
-                  <SelectField label="Unit" value={l.unit} onChange={(v) => set(l.key, { unit: v })} options={unitsFor(l)} />
+                  <SelectField label={t("recipes.unit")} value={l.unit} onChange={(v) => set(l.key, { unit: v })} options={unitsFor(l)} />
                 ) : null}
               </div>
               {l.target.startsWith("r:") ? null : (
                 <TextField
-                  label="Usable after prep, % (optional)"
+                  label={t("recipes.usableAfterPrepOptional")}
                   value={l.yieldPercent}
                   onChange={(v) => set(l.key, { yieldPercent: v })}
                   inputMode="decimal"
-                  hint="For example 80 if a fifth is peeled or trimmed off"
+                  hint={t("recipes.forExample80IfAFifth")}
                 />
               )}
               <Button variant="secondary" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
-                Remove line {i + 1}
+                {t("recipes.removeLine", { value: i + 1 })}
               </Button>
             </fieldset>
           ))}
           <Button variant="secondary" onClick={() => setLines((ls) => [...ls, blankLine()])}>
-            Add a line
+            {t("recipes.addALine")}
           </Button>
-          <h2 className="fc-h2">Method (optional)</h2>
+          <h2 className="fc-h2">{t("recipes.methodOptional")}</h2>
           <StepsEditor steps={steps} onChange={setSteps} />
-          <h2 className="fc-h2">Photos (optional)</h2>
+          <h2 className="fc-h2">{t("recipes.photosOptional")}</h2>
           <PhotoEditor photos={photos} onChange={setPhotos} />
           <Actions>
             <Button type="submit" disabled={busy}>
-              {busy ? "Saving…" : "Save recipe"}
+              {busy ? t("recipes.saving") : t("recipes.saveRecipe")}
             </Button>
             <Button variant="secondary" onClick={() => go(id ? `recipes/${id}` : "recipes")}>
-              Cancel
+              {t("recipes.cancel")}
             </Button>
           </Actions>
         </form>

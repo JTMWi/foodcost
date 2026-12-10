@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Button, Notice } from "@foodcost/ui";
+import { Button, Notice, textsOf } from "@foodcost/ui";
 import { ApiError } from "../api.ts";
+import en from "../locales/en/photos.json";
+
+const t = textsOf("web", en);
 
 /** Recipe photos and step photos (ported from the old app). */
 export const MAX_PHOTOS = 12;
@@ -20,7 +23,7 @@ async function shrink(file: File): Promise<Blob> {
   }
   if (!bmp) {
     if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size < 4 * 1024 * 1024) return file;
-    throw new Error("That picture couldn't be read. Try a JPEG or PNG photo.");
+    throw new Error(t("photos.thatPictureCouldnTBeRead"));
   }
   const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");
@@ -32,7 +35,7 @@ async function shrink(file: File): Promise<Blob> {
   cx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
   return new Promise((ok, no) =>
-    canvas.toBlob((b) => (b ? ok(b) : no(new Error("That picture couldn't be prepared."))), "image/jpeg", 0.82),
+    canvas.toBlob((b) => (b ? ok(b) : no(new Error(t("photos.thatPictureCouldnTBePrepared")))), "image/jpeg", 0.82),
   );
 }
 
@@ -47,10 +50,10 @@ export async function uploadPicture(file: File): Promise<string> {
       body: blob,
     });
   } catch {
-    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    throw new ApiError(0, t("photos.canTReachTheServerCheck"));
   }
   const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
-  if (!res.ok || !data.id) throw new ApiError(res.status, data.error ?? "The upload failed. Try again.");
+  if (!res.ok || !data.id) throw new ApiError(res.status, data.error ?? t("photos.theUploadFailedTryAgain"));
   return data.id;
 }
 
@@ -88,13 +91,13 @@ export function PhotoEditor({ photos, onChange }: { photos: string[]; onChange: 
 
   async function add(files: File[]) {
     const room = MAX_PHOTOS - latest.current.length;
-    if (room <= 0) return setStatus({ text: `A recipe can have up to ${MAX_PHOTOS} photos. Remove one first.`, bad: true });
+    if (room <= 0) return setStatus({ text: t("photos.aRecipeCanHaveUpTo", { MAXPHOTOS: MAX_PHOTOS }), bad: true });
     const todo = files.slice(0, room);
     setBusy(true);
     let done = 0;
     try {
       for (const f of todo) {
-        setStatus({ text: `Uploading ${done + 1} of ${todo.length}…` });
+        setStatus({ text: t("photos.uploadingOf", { value: done + 1, length: todo.length }) });
         const id = await uploadPicture(f);
         latest.current = [...latest.current, id];
         onChange(latest.current);
@@ -102,11 +105,11 @@ export function PhotoEditor({ photos, onChange }: { photos: string[]; onChange: 
       }
       setStatus(
         files.length > room
-          ? { text: `Added ${done}. Only ${MAX_PHOTOS} photos fit on a recipe, so the rest were left out.`, bad: true }
-          : { text: `Added ${done} photo${done === 1 ? "" : "s"}. Save the recipe to keep ${done === 1 ? "it" : "them"}.` },
+          ? { text: t("photos.addedOnlyPhotosFitOnA", { done, MAXPHOTOS: MAX_PHOTOS }), bad: true }
+          : { text: t("photos.addedPhotoSaveTheRecipeTo", { done, value: done === 1 ? "" : "s", count: done }) },
       );
     } catch (e) {
-      setStatus({ text: `${done ? `Added ${done}, then: ` : ""}${(e as Error).message}`, bad: true });
+      setStatus({ text: `${done ? t("photos.addedThen", { done }) : ""}${(e as Error).message}`, bad: true });
     } finally {
       setBusy(false);
     }
@@ -118,30 +121,35 @@ export function PhotoEditor({ photos, onChange }: { photos: string[]; onChange: 
         <ul className="fc-photos__grid">
           {photos.map((id, i) => (
             <li key={id} className="fc-photos__item">
-              <img src={imageUrl(id)} alt={i === 0 ? "Main photo" : `Photo ${i + 1}`} loading="lazy" />
+              <img src={imageUrl(id)} alt={i === 0 ? t("photos.mainPhoto") : t("photos.photo", { value: i + 1 })} loading="lazy" />
               {i === 0 ? (
-                <span className="fc-photos__badge">Main photo</span>
+                <span className="fc-photos__badge">{t("photos.mainPhoto")}</span>
               ) : (
                 <button type="button" className="fc-photos__btn" onClick={() => onChange([id, ...photos.filter((x) => x !== id)])}>
-                  Make main
+                  {t("photos.makeMain")}
                 </button>
               )}
               <button
                 type="button"
                 className="fc-photos__btn"
                 onClick={() => onChange(photos.filter((x) => x !== id))}
-                aria-label={`Remove photo ${i + 1}`}
+                aria-label={t("photos.removePhoto", { value: i + 1 })}
               >
-                Remove
+                {t("photos.remove")}
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="fc-muted">No photos yet.</p>
+        <p className="fc-muted">{t("photos.noPhotosYet")}</p>
       )}
       {status ? <Notice tone={status.bad ? "error" : "info"}>{status.text}</Notice> : null}
-      <PickFiles label={busy ? "Uploading…" : "Add photos"} multiple onFiles={add} disabled={busy || photos.length >= MAX_PHOTOS} />
+      <PickFiles
+        label={busy ? t("photos.uploading") : t("photos.addPhotos")}
+        multiple
+        onFiles={add}
+        disabled={busy || photos.length >= MAX_PHOTOS}
+      />
     </div>
   );
 }
@@ -165,7 +173,7 @@ export function StepsEditor({ steps, onChange }: { steps: StepDraft[]; onChange:
 
   async function photo(key: string, file: File) {
     setBusyKey(key);
-    setStatus({ text: "Uploading…" });
+    setStatus({ text: t("photos.uploading") });
     try {
       const id = await uploadPicture(file);
       set(key, { imageId: id });
@@ -179,24 +187,24 @@ export function StepsEditor({ steps, onChange }: { steps: StepDraft[]; onChange:
 
   return (
     <div className="fc-steps">
-      {steps.length ? null : <p className="fc-muted">No steps yet.</p>}
+      {steps.length ? null : <p className="fc-muted">{t("photos.noStepsYet")}</p>}
       <ol className="fc-steps__list">
         {steps.map((s, i) => (
           <li key={s.key} className="fc-steps__item">
             <div className="fc-field">
-              <label htmlFor={`step-${s.key}`}>Step {i + 1}</label>
+              <label htmlFor={`step-${s.key}`}>{t("photos.step", { value: i + 1 })}</label>
               <textarea id={`step-${s.key}`} rows={2} value={s.text} onChange={(e) => set(s.key, { text: e.target.value })} />
             </div>
             {s.imageId ? (
               <div className="fc-steps__photo">
-                <img src={imageUrl(s.imageId)} alt={`Photo for step ${i + 1}`} loading="lazy" />
+                <img src={imageUrl(s.imageId)} alt={t("photos.photoForStep", { value: i + 1 })} loading="lazy" />
                 <button type="button" className="fc-photos__btn" onClick={() => set(s.key, { imageId: undefined })}>
-                  Remove photo
+                  {t("photos.removePhoto2")}
                 </button>
               </div>
             ) : (
               <PickFiles
-                label={busyKey === s.key ? "Uploading…" : "Add a photo"}
+                label={busyKey === s.key ? t("photos.uploading") : t("photos.addAPhoto")}
                 onFiles={(f) => void photo(s.key, f[0]!)}
                 disabled={busyKey != null}
               />
@@ -207,26 +215,26 @@ export function StepsEditor({ steps, onChange }: { steps: StepDraft[]; onChange:
                 className="fc-photos__btn"
                 onClick={() => move(i, -1)}
                 disabled={i === 0}
-                aria-label={`Move step ${i + 1} up`}
+                aria-label={t("photos.moveStepUp", { value: i + 1 })}
               >
-                Up
+                {t("photos.up")}
               </button>
               <button
                 type="button"
                 className="fc-photos__btn"
                 onClick={() => move(i, 1)}
                 disabled={i === steps.length - 1}
-                aria-label={`Move step ${i + 1} down`}
+                aria-label={t("photos.moveStepDown", { value: i + 1 })}
               >
-                Down
+                {t("photos.down")}
               </button>
               <button
                 type="button"
                 className="fc-photos__btn"
                 onClick={() => onChange(steps.filter((x) => x.key !== s.key))}
-                aria-label={`Remove step ${i + 1}`}
+                aria-label={t("photos.removeStep", { value: i + 1 })}
               >
-                Remove
+                {t("photos.remove")}
               </button>
             </div>
           </li>
@@ -234,7 +242,7 @@ export function StepsEditor({ steps, onChange }: { steps: StepDraft[]; onChange:
       </ol>
       {status ? <Notice tone={status.bad ? "error" : "info"}>{status.text}</Notice> : null}
       <Button variant="secondary" onClick={() => onChange([...steps, newStep()])}>
-        Add a step
+        {t("photos.addAStep")}
       </Button>
     </div>
   );
@@ -262,21 +270,21 @@ export function PhotoViewer({ ids, start, onClose }: { ids: string[]; start: num
       onClick={(e) => {
         if (e.target === ref.current) ref.current.close();
       }}
-      aria-label="Photo"
+      aria-label={t("photos.photo2")}
     >
-      <img src={imageUrl(ids[i]!)} alt={ids.length > 1 ? `Photo ${i + 1} of ${ids.length}` : "Photo"} />
+      <img src={imageUrl(ids[i]!)} alt={ids.length > 1 ? t("photos.photoOf", { value: i + 1, length: ids.length }) : t("photos.photo2")} />
       <div className="fc-viewer__bar">
         {ids.length > 1 ? (
           <button type="button" className="fc-photos__btn" onClick={() => setI((x) => (x + ids.length - 1) % ids.length)}>
-            Previous
+            {t("photos.previous")}
           </button>
         ) : null}
         <button type="button" className="fc-photos__btn" onClick={() => ref.current?.close()}>
-          Close
+          {t("photos.close")}
         </button>
         {ids.length > 1 ? (
           <button type="button" className="fc-photos__btn" onClick={() => setI((x) => (x + 1) % ids.length)}>
-            Next
+            {t("photos.next")}
           </button>
         ) : null}
       </div>
@@ -290,13 +298,13 @@ export function PhotoGallery({ ids }: { ids: string[] }) {
   if (!ids.length) return null;
   return (
     <div className="fc-gallery">
-      <button type="button" className="fc-gallery__main" onClick={() => setOpen(0)} aria-label="See the main photo full screen">
-        <img src={imageUrl(ids[0]!)} alt="Main photo" />
+      <button type="button" className="fc-gallery__main" onClick={() => setOpen(0)} aria-label={t("photos.seeTheMainPhotoFullScreen")}>
+        <img src={imageUrl(ids[0]!)} alt={t("photos.mainPhoto")} />
       </button>
       {ids.length > 1 ? (
         <div className="fc-gallery__more">
           {ids.slice(1).map((id, k) => (
-            <button key={id} type="button" onClick={() => setOpen(k + 1)} aria-label={`See photo ${k + 2} full screen`}>
+            <button key={id} type="button" onClick={() => setOpen(k + 1)} aria-label={t("photos.seePhotoFullScreen", { value: k + 2 })}>
               <img src={imageUrl(id)} alt="" loading="lazy" />
             </button>
           ))}
@@ -316,7 +324,7 @@ export function StepPhoto({ id, step }: { id: string; step: number }) {
         type="button"
         className="fc-steps__view"
         onClick={() => setOpen(true)}
-        aria-label={`See the photo for step ${step} full screen`}
+        aria-label={t("photos.seeThePhotoForStepFull", { step })}
       >
         <img src={imageUrl(id)} alt="" loading="lazy" />
       </button>

@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader } from "@foodcost/ui";
+import { Actions, Body, Button, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
 import { api, editsPrices, errorText } from "../api.ts";
+import en from "../locales/en/changes.json";
+
+const t = textsOf("web", en);
 
 const PAGE = 50;
 
@@ -24,13 +27,23 @@ const when = (ms: number) =>
 
 /** "Recipe Bread", "Recipe Bread line" … : the labels say what kind of thing it is and its name. */
 function what(s: Save): string {
-  const first = s.labels[0] ?? "Something";
+  const first = s.labels[0] ?? t("changes.something");
   const others = s.labels.length - 1;
-  const verb = s.isUndo ? "Undid a change to" : s.op === "create" ? "Added" : s.op === "delete" ? "Deleted" : "Changed";
-  return `${verb} ${first}${others > 0 ? ` and ${others} more` : ""}`;
+  const verb = s.isUndo
+    ? t("changes.undidAChangeTo")
+    : s.op === "create"
+      ? t("changes.added")
+      : s.op === "delete"
+        ? t("changes.deleted")
+        : t("changes.changed");
+  return `${verb} ${first}${others > 0 ? t("changes.andMore", { others }) : ""}`;
 }
 
-const HOW: Record<string, string> = { import: "from an import", device: "from a device", system: "by the app" };
+const HOW = (): Record<string, string> => ({
+  import: t("changes.fromAnImport"),
+  device: t("changes.fromADevice"),
+  system: t("changes.byTheApp"),
+});
 
 /** You > Changes: every save, newest first, with who made it, and undo for roles that may. */
 export function ChangesScreen({ role }: { role: string }) {
@@ -88,28 +101,32 @@ export function ChangesScreen({ role }: { role: string }) {
 
   return (
     <>
-      <ScreenHeader kicker="You" title="Changes" />
+      <ScreenHeader kicker={t("changes.you")} title={t("changes.changes")} />
       <Body>
-        <p className="fc-lead">
-          Every save to recipes, prices, dishes and stock set-up, newest first. Undo puts things back as they were before that save. If
-          something was changed again since, undo the newer change first.
-        </p>
+        <p className="fc-lead">{t("changes.everySaveToRecipesPricesDishes")}</p>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {status ? <Notice>{status}</Notice> : null}
-        {saves === null && !error ? <p>Loading…</p> : null}
-        {saves?.length === 0 ? <p>Nothing saved yet.</p> : null}
+        {saves === null && !error ? <p>{t("changes.loading")}</p> : null}
+        {saves?.length === 0 ? <p>{t("changes.nothingSavedYet")}</p> : null}
         <ul className="fc-changes">
           {saves?.map((s) => (
             <li key={s.batchId} className={s.undone ? "fc-changes__undone" : undefined}>
               <div>
                 <span className="fc-line__label">{what(s)}</span>
                 <span className="fc-line__sub">
-                  {[when(s.at), s.by ? `by ${s.by}` : null, HOW[s.source] ?? null, s.undone ? "undone" : null].filter(Boolean).join(" · ")}
+                  {[
+                    when(s.at),
+                    s.by ? t("changes.by", { name: s.by }) : null,
+                    HOW()[s.source] ?? null,
+                    s.undone ? t("changes.undone") : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               </div>
               {editsPrices(role) && !s.undone && !s.isUndo ? (
                 <Button variant="secondary" disabled={busy !== null} onClick={() => void undo(s)}>
-                  {busy === s.batchId ? "Undoing…" : "Undo"}
+                  {busy === s.batchId ? t("changes.undoing") : t("changes.undo")}
                 </Button>
               ) : null}
             </li>
@@ -118,7 +135,7 @@ export function ChangesScreen({ role }: { role: string }) {
         {saves && more ? (
           <Actions>
             <Button variant="secondary" onClick={() => void older()}>
-              Show older
+              {t("changes.showOlder")}
             </Button>
           </Actions>
         ) : null}

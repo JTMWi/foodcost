@@ -1,10 +1,10 @@
+import { t } from "./texts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Notice } from "./components";
 import { secureConnection } from "./ids";
 
 /** Shown instead of the camera on plain http, where browsers give no camera. */
-export const NEEDS_HTTPS =
-  "The camera only works when Foodcost is opened over https. Type the code instead, or ask whoever set up Foodcost to turn on https.";
+export const NEEDS_HTTPS = () => t("scanner.theCameraOnlyWorksWhenFoodcost");
 
 /**
  * Reading barcodes: a hand scanner types the code and presses Enter, so a
@@ -40,7 +40,7 @@ function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; on
     (async () => {
       // On plain http (anything but localhost) the browser gives no camera at all.
       if (!secureConnection() || !navigator.mediaDevices) {
-        setError(NEEDS_HTTPS);
+        setError(NEEDS_HTTPS());
         return;
       }
       try {
@@ -92,10 +92,10 @@ function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; on
         const name = (e as Error).name;
         setError(
           name === "NotAllowedError"
-            ? "The camera is blocked for this app. Allow it in the browser's site settings, or type the code."
+            ? t("scanner.theCameraIsBlockedForThis")
             : name === "NotFoundError"
-              ? "No camera was found. Type the code instead."
-              : "The camera couldn't start. Type the code instead.",
+              ? t("scanner.noCameraWasFoundTypeThe")
+              : t("scanner.theCameraCouldnTStartType"),
         );
       }
     })();
@@ -111,10 +111,10 @@ function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; on
       {error ? (
         <Notice tone="error">{error}</Notice>
       ) : (
-        <video ref={video} className="fc-camera__video" muted playsInline aria-label="Camera view: point it at the barcode" />
+        <video ref={video} className="fc-camera__video" muted playsInline aria-label={t("scanner.cameraViewPointItAtThe")} />
       )}
       <Button variant="secondary" onClick={onClose}>
-        Stop the camera
+        {t("scanner.stopTheCamera")}
       </Button>
     </div>
   );
@@ -122,7 +122,7 @@ function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; on
 
 /** A barcode field with a camera button. `onCode` gets the code once per scan or Enter. */
 export function BarcodeInput({
-  label = "Barcode",
+  label = t("scanner.barcode"),
   onCode,
   busy,
   autoFocus,
@@ -154,14 +154,14 @@ export function BarcodeInput({
             if (e.key === "Enter") submit(e);
           }}
         />
-        <span className="fc-field__hint">Type it, use a hand scanner, or scan it with the camera.</span>
+        <span className="fc-field__hint">{t("scanner.typeItUseAHandScanner")}</span>
       </div>
       <div className="fc-row">
         <Button variant="secondary" onClick={() => submit()} disabled={busy || !code.trim()}>
-          {busy ? "Looking…" : "Find"}
+          {busy ? t("scanner.looking") : t("scanner.find")}
         </Button>
         <Button variant="secondary" onClick={() => setCamera((x) => !x)}>
-          {camera ? "Stop the camera" : "Scan with camera"}
+          {camera ? t("scanner.stopTheCamera") : t("scanner.scanWithCamera")}
         </Button>
       </div>
       {camera ? (

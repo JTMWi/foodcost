@@ -1,0 +1,11 @@
+{
+  "syncBar.countsKeptOnThisPhone_one": "1 count kept on this phone.",
+  "syncBar.countsKeptOnThisPhone_other": "{{count}} counts kept on this phone.",
+  "syncBar.sending": "Sending…",
+  "syncBar.theyLlBeSentInA": "They'll be sent in a moment.",
+  "syncBar.noSignalTheyLlBeSent": "No signal: they'll be sent when it's back.",
+  "syncBar.sendNow": "Send now",
+  "syncBar.noSignalYouCanKeepCounting": "No signal. You can keep counting: counts stay on this phone until it's back.",
+  "syncBar.notSaved": "{{label}}: not saved. {{error}}",
+  "syncBar.ok": "OK"
+}

@@ -161,6 +161,18 @@ After changing `packages/ui/src/tokens.ts`, run `pnpm --filter @foodcost/ui toke
 
 Licensed under GPL-3.0, see [LICENSE](LICENSE).
 
+## Translating
+
+The words on the screens are in files, one per screen: `apps/web/src/locales/en/`, `apps/inventory/src/locales/en/`
+and `packages/ui/src/locales/en.json`. Each line is a name and a text; `{{name}}` is a value the app fills in, and
+`..._one` / `..._other` are the wording for one and for many.
+
+To add a language, copy an `en` folder to a folder named after the language (`nl`, `fr`), keep the file names and the
+names on the left, and translate the texts on the right. Build the app again. Someone whose browser is set to that
+language then gets it; a text that is not translated yet is shown in English. `pnpm texts` lists how many are left
+and fails for a name English doesn't have. There is no language picker yet, and the messages the server sends
+(mostly what was wrong with something you typed) are still English only.
+
 ## Tills
 
 Foodcost works with registered tills (Unipos, Odoo) and with its own GKS 2.0 till. The foodcost till is a

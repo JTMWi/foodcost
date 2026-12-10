@@ -37,6 +37,33 @@ export default tseslint.config(
     },
   },
   {
+    // Words on a screen come from the catalogues (locales/<language>/*.json) through t(), so they can be translated.
+    files: ["apps/web/src/**", "apps/inventory/src/**", "packages/ui/src/**"],
+    ignores: ["packages/ui/src/tokens.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "JSXText[value=/\\p{L}{2}/u]", message: 'Text on a screen goes into the catalogue: {t("screen.key")}.' },
+        {
+          selector:
+            "JSXAttribute[name.name=/^(label|title|placeholder|hint|sub|kicker|alt|aria-label|caption|allLabel)$/] > Literal[value=/\\p{L}{2}/u]",
+          message: 'Text on a screen goes into the catalogue: label={t("screen.key")}.',
+        },
+        {
+          // Asked for while the file loads, the text would stay English whatever language is chosen afterwards.
+          selector:
+            "Program > :not(FunctionDeclaration, ExportNamedDeclaration, ExportDefaultDeclaration) CallExpression[callee.name='t']:not(:function CallExpression)",
+          message: "Ask for text when the screen is drawn: make this a function that calls t().",
+        },
+        {
+          selector:
+            "Program > :matches(ExportNamedDeclaration, ExportDefaultDeclaration) > VariableDeclaration CallExpression[callee.name='t']:not(:function CallExpression)",
+          message: "Ask for text when the screen is drawn: make this a function that calls t().",
+        },
+      ],
+    },
+  },
+  {
     // The server's entry point and scripts print to the console on purpose.
     files: ["apps/server/src/main.ts", "**/scripts/**", "e2e/**", "**/*.config.*"],
     rules: { "no-console": "off" },

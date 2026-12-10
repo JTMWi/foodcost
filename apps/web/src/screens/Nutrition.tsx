@@ -1,7 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import type { Nutrition } from "@foodcost/costing";
 import { api, ApiError } from "../api.ts";
+import en from "../locales/en/nutrition.json";
+
+const t = textsOf("web", en);
 
 /** Nutrition lookups in USDA FoodData Central and Open Food Facts (the server asks them; the phone can't). */
 interface Hit {
@@ -18,8 +21,8 @@ interface Settings {
   off: { enabled: boolean };
   editable: boolean;
 }
-const DB_NAME = { usda: "USDA", off: "Open Food Facts" } as const;
-const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
+const DB_NAME = () => ({ usda: "USDA", off: t("nutrition.openFoodFacts") }) as const;
+const errorText = (e: unknown) => (e instanceof Error ? e.message : t("nutrition.somethingWentWrong"));
 
 /**
  * Search box for the ingredient form. It sits inside that form, so it is not
@@ -42,7 +45,7 @@ export function NutritionLookup({
   const [busy, setBusy] = useState<string | null>(null);
 
   async function search() {
-    if (q.trim().length < 2) return setProblems(["Type at least 2 letters."]);
+    if (q.trim().length < 2) return setProblems([t("nutrition.typeAtLeast2Letters")]);
     setBusy("search");
     setProblems([]);
     setHits(null);
@@ -51,7 +54,7 @@ export function NutritionLookup({
         `/kitchen/nutrition/search?q=${encodeURIComponent(q.trim())}`,
       );
       setHits(r.data);
-      setProblems(r.errors.map((e) => `${DB_NAME[e.source]}: ${e.error}`));
+      setProblems(r.errors.map((e) => `${DB_NAME()[e.source]}: ${e.error}`));
     } catch (e) {
       setProblems([errorText(e)]);
     } finally {
@@ -73,14 +76,14 @@ export function NutritionLookup({
       }
     }
     setBusy(null);
-    onPick({ ...h.nutrition, ...extra, source: { name: h.name, database: h.source, id: h.id } }, `${h.name} (${DB_NAME[h.source]})`);
+    onPick({ ...h.nutrition, ...extra, source: { name: h.name, database: h.source, id: h.id } }, `${h.name} (${DB_NAME()[h.source]})`);
     setHits(null);
   }
 
   return (
     <div className="fc-lookup">
       <div className="fc-field">
-        <label htmlFor="nutrition-q">Look up in USDA and Open Food Facts</label>
+        <label htmlFor="nutrition-q">{t("nutrition.lookUpInUsdaAndOpen")}</label>
         <input
           id="nutrition-q"
           type="search"
@@ -95,16 +98,14 @@ export function NutritionLookup({
         />
       </div>
       <Button variant="secondary" onClick={() => void search()} disabled={busy != null}>
-        {busy === "search" ? "Looking up…" : "Look up"}
+        {busy === "search" ? t("nutrition.lookingUp") : t("nutrition.lookUp")}
       </Button>
       {problems.map((p) => (
         <Notice key={p} tone="error">
           {p}
         </Notice>
       ))}
-      {hits && !hits.length && !problems.length ? (
-        <p className="fc-muted">Nothing found. Try a shorter or more general name, like "flour" instead of "organic spelt flour".</p>
-      ) : null}
+      {hits && !hits.length && !problems.length ? <p className="fc-muted">{t("nutrition.nothingFoundTryAShorterOr")}</p> : null}
       {hits?.length ? (
         <ul className="fc-lookup__hits">
           {hits.map((h) => (
@@ -114,8 +115,8 @@ export function NutritionLookup({
                 <span className="fc-muted">
                   {[
                     h.brand,
-                    DB_NAME[h.source],
-                    h.nutrition.energyKcal != null ? `${Math.round(h.nutrition.energyKcal)} kcal per 100 g` : "",
+                    DB_NAME()[h.source],
+                    h.nutrition.energyKcal != null ? t("nutrition.kcalPer100G", { energyKcal: Math.round(h.nutrition.energyKcal) }) : "",
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -123,7 +124,7 @@ export function NutritionLookup({
                 {h.note ? <span className="fc-muted">{h.note}</span> : null}
               </div>
               <button type="button" className="fc-photos__btn" onClick={() => void use(h)} disabled={busy != null}>
-                {busy === h.id ? "Reading…" : "Use this"}
+                {busy === h.id ? t("nutrition.reading") : t("nutrition.useThis")}
               </button>
             </li>
           ))}
@@ -137,7 +138,7 @@ export function NutritionLookup({
             go("prices/nutrition");
           }}
         >
-          Lookup settings
+          {t("nutrition.lookupSettings")}
         </a>
       </p>
     </div>
@@ -186,12 +187,14 @@ export function NutritionSettingsForm({ go }: { go: (path: string) => void }) {
     setStatus(null);
     setErrors({});
     try {
-      const t = await api<{ ok: boolean; ms: number; note?: string; error?: string }>("/kitchen/nutrition/test", {
+      const answer = await api<{ ok: boolean; ms: number; note?: string; error?: string }>("/kitchen/nutrition/test", {
         method: "POST",
         body: { source, ...(source === "usda" && key ? { key } : {}) },
       });
       setStatus(
-        t.ok ? `${DB_NAME[source]} answered in ${t.ms} ms.${t.note ? ` ${t.note}` : ""}` : `${DB_NAME[source]} didn't work: ${t.error}`,
+        answer.ok
+          ? t("nutrition.answeredInMs", { DBNAME: DB_NAME()[source], ms: answer.ms, value: answer.note ? ` ${answer.note}` : "" })
+          : t("nutrition.didnTWork", { DBNAME: DB_NAME()[source], error: answer.error }),
       );
     } catch (err) {
       setErrors({ form: errorText(err) });
@@ -201,60 +204,53 @@ export function NutritionSettingsForm({ go }: { go: (path: string) => void }) {
   }
 
   const onOff = [
-    { value: "on" as const, label: "Use it" },
-    { value: "off" as const, label: "Don't use it" },
+    { value: "on" as const, label: t("nutrition.useIt") },
+    { value: "off" as const, label: t("nutrition.donTUseIt") },
   ];
   return (
     <>
-      <ScreenHeader kicker="Price list" title="Nutrition lookups" />
+      <ScreenHeader kicker={t("nutrition.priceList")} title={t("nutrition.nutritionLookups")} />
       <Body>
-        <p className="fc-lead">
-          Looking up an ingredient fills in its nutrition per 100 g from USDA FoodData Central (plain foods) or Open Food Facts (packaged
-          products). Check the numbers against the pack when you have it.
-        </p>
+        <p className="fc-lead">{t("nutrition.lookingUpAnIngredientFillsIn")}</p>
         {!s ? (
           errors.form ? (
             <Notice tone="error">{errors.form}</Notice>
           ) : (
-            <p>Loading…</p>
+            <p>{t("nutrition.loading")}</p>
           )
         ) : (
           <form onSubmit={save} noValidate>
             {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
             {status ? <Notice>{status}</Notice> : null}
-            <SelectField label="USDA FoodData Central" value={usda} onChange={setUsda} options={onOff} />
+            <SelectField label={t("nutrition.usdaFooddataCentral")} value={usda} onChange={setUsda} options={onOff} />
             {s.editable ? (
               <TextField
-                label="USDA API key (optional)"
+                label={t("nutrition.usdaApiKeyOptional")}
                 type="password"
                 value={key}
                 onChange={setKey}
                 error={errors["usda.key"]}
-                hint={
-                  s.usda.keySet
-                    ? "A key is saved. Type a new one only to replace it."
-                    : "Without one, a shared demo key allows about 30 searches an hour. A free key comes from api.data.gov."
-                }
+                hint={s.usda.keySet ? t("nutrition.aKeyIsSavedTypeA") : t("nutrition.withoutOneASharedDemoKey")}
               />
             ) : null}
-            <SelectField label="Open Food Facts" value={off} onChange={setOff} options={onOff} />
+            <SelectField label={t("nutrition.openFoodFacts")} value={off} onChange={setOff} options={onOff} />
             <Actions>
               {s.editable ? (
                 <Button type="submit" disabled={busy}>
-                  {busy ? "Saving…" : "Save"}
+                  {busy ? t("nutrition.saving") : t("nutrition.save")}
                 </Button>
               ) : null}
               <Button variant="secondary" onClick={() => void test("usda")} disabled={busy}>
-                Test USDA
+                {t("nutrition.testUsda")}
               </Button>
               <Button variant="secondary" onClick={() => void test("off")} disabled={busy}>
-                Test Open Food Facts
+                {t("nutrition.testOpenFoodFacts")}
               </Button>
               <Button variant="secondary" onClick={() => go("prices")}>
-                Back to prices
+                {t("nutrition.backToPrices")}
               </Button>
             </Actions>
-            {s.editable ? null : <p className="fc-muted">Only owners and admins can change these settings.</p>}
+            {s.editable ? null : <p className="fc-muted">{t("nutrition.onlyOwnersAndAdminsCanChange")}</p>}
           </form>
         )}
       </Body>

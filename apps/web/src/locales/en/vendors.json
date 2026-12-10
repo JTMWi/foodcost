@@ -1,0 +1,23 @@
+{
+  "vendors.prices": "Prices",
+  "vendors.vendors": "Vendors",
+  "vendors.items_one": "{{count}} item",
+  "vendors.items_other": "{{count}} items",
+  "vendors.withoutAPrice": "{{withoutPrice}} without a price",
+  "vendors.noVendorsYetAddTheSuppliers": "No vendors yet. Add the suppliers you buy from, then pick one on each ingredient.",
+  "vendors.addAVendor": "Add a vendor",
+  "vendors.backToPrices": "Back to prices",
+  "vendors.thatVendorDoesnTExistAny": "That vendor doesn't exist any more.",
+  "vendors.somethingWentWrong": "Something went wrong.",
+  "vendors.vendor": "Vendor",
+  "vendors.newVendor": "New vendor",
+  "vendors.name": "Name",
+  "vendors.howToOrderOptional": "How to order (optional)",
+  "vendors.phoneEmailOrWebsite": "Phone, email or website",
+  "vendors.notesOptional": "Notes (optional)",
+  "vendors.forExampleDeliveryDaysOrMinimum": "For example delivery days or minimum order",
+  "vendors.saving": "Saving…",
+  "vendors.save": "Save",
+  "vendors.stopUsingThisVendor": "Stop using this vendor",
+  "vendors.cancel": "Cancel"
+}

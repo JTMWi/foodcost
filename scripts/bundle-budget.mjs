@@ -6,8 +6,11 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const BUDGETS = [
-  { app: "apps/web", kB: 115 }, // 100 kB on 2026-12-10, with rarely used screens fetched on first use
-  { app: "apps/inventory", kB: 95 }, // 83 kB on 2026-12-10
+  // 100 kB on 2026-12-10, with rarely used screens fetched on first use; 124 kB the same day with the words in
+  // catalogues: i18next is about 15 kB of it, the names of the texts the rest (ADR 0015).
+  { app: "apps/web", kB: 132 },
+  // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
+  { app: "apps/inventory", kB: 110 },
 ];
 
 let failed = false;

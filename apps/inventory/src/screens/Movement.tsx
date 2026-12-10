@@ -1,13 +1,20 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, Stepper, TextField, newId } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, Stepper, TextField, newId, textsOf } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { packsAndLoose, plural, qty } from "../format.ts";
 import { cached, keep } from "../offline.ts";
+import en from "../locales/en/movement.json";
+
+const t = textsOf("inventory", en);
 
 export type MoveKind = "received" | "moved" | "wasted";
-const TITLE: Record<MoveKind, string> = { received: "A delivery came in", moved: "Move stock", wasted: "Throw away" };
+const TITLE = (): Record<MoveKind, string> => ({
+  received: t("movement.aDeliveryCameIn"),
+  moved: t("movement.moveStock"),
+  wasted: t("movement.throwAway"),
+});
 const core = (code: string) => code.trim().replace(/^0+/, "");
 
 /**
@@ -75,13 +82,13 @@ export function Movement({
     if (!it) return;
     const first = locations.find((l) => l.id in it.levels)?.id ?? locations[0]?.id ?? "";
     setFrom((f) => (f && f in it.levels ? f : first));
-    setTo((t) => t || (kind === "received" ? first : (locations.find((l) => l.id !== first)?.id ?? "")));
+    setTo((now) => now || (kind === "received" ? first : (locations.find((l) => l.id !== first)?.id ?? "")));
   }, [it?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!stock)
     return (
       <Body>
-        <p>Loading…</p>
+        <p>{t("movement.loading")}</p>
       </Body>
     );
   const hasPacks = !!(it?.packName && it.packSize);
@@ -90,16 +97,17 @@ export function Movement({
   function scanned(code: string) {
     const hit = barcodes.find((b) => core(b.code) === core(code));
     const found = hit ? stock!.items.find((i) => i.ingredientId === hit.ingredientId) : undefined;
-    if (!found) return setError(hit ? `${hit.ingredient} isn't counted at this site.` : `No item has barcode ${code}.`);
+    if (!found)
+      return setError(hit ? t("movement.isnTCountedAtThisSite", { ingredient: hit.ingredient }) : t("movement.noItemHasBarcode", { code }));
     setItem(found.id);
     setScanning(false);
     setError(null);
   }
 
   async function save() {
-    if (!it) return setError("Choose an item.");
-    if (amount <= 0) return setError("Enter how much.");
-    if (kind === "wasted" && !reason) return setError("Choose why it was thrown away.");
+    if (!it) return setError(t("movement.chooseAnItem"));
+    if (amount <= 0) return setError(t("movement.enterHowMuch"));
+    if (kind === "wasted" && !reason) return setError(t("movement.chooseWhyItWasThrownAway"));
     setBusy(true);
     setError(null);
     try {
@@ -127,10 +135,10 @@ export function Movement({
       const what = packsAndLoose(amount, it.unit, it.packName, it.packSize);
       setDone(
         kind === "received"
-          ? `${what} ${it.name} put in ${where(to)}.`
+          ? t("movement.putIn", { what, name: it.name, to: where(to) })
           : kind === "moved"
-            ? `${what} ${it.name} moved from ${where(from)} to ${where(to)}.`
-            : `${what} ${it.name} thrown away (${reason.toLowerCase()}).`,
+            ? t("movement.movedFromTo", { what, name: it.name, from: where(from), to: where(to) })
+            : t("movement.thrownAway", { what, name: it.name, reason: reason.toLowerCase() }),
       );
       setPacks(0);
       setLoose(0);
@@ -143,11 +151,7 @@ export function Movement({
         () => {},
       );
     } catch (e) {
-      setError(
-        e instanceof ApiError && e.status === 0
-          ? "This needs signal. Nothing was saved; try again when you have it."
-          : (e as Error).message,
-      );
+      setError(e instanceof ApiError && e.status === 0 ? t("movement.thisNeedsSignalNothingWasSaved") : (e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -160,25 +164,25 @@ export function Movement({
     }));
   return (
     <>
-      <ScreenHeader kicker="Stock" title={TITLE[kind]} />
+      <ScreenHeader kicker={t("movement.stock")} title={TITLE()[kind]} />
       <Body>
         {done ? <Notice>{done}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
         <SelectField
-          label="Item"
+          label={t("movement.item")}
           value={item}
           onChange={(v) => {
             setItem(v);
             setDone(null);
           }}
-          options={[{ value: "", label: "Choose…" }, ...stock.items.map((i) => ({ value: i.id, label: i.name }))]}
+          options={[{ value: "", label: t("movement.choose") }, ...stock.items.map((i) => ({ value: i.id, label: i.name }))]}
         />
         <div className="inv-scan">
           {scanning ? (
-            <BarcodeInput label="Barcode on the pack" onCode={scanned} autoFocus />
+            <BarcodeInput label={t("movement.barcodeOnThePack")} onCode={scanned} autoFocus />
           ) : (
             <Button variant="secondary" onClick={() => setScanning(true)}>
-              Find by barcode
+              {t("movement.findByBarcode")}
             </Button>
           )}
         </div>
@@ -186,7 +190,7 @@ export function Movement({
           <>
             {kind !== "received" ? (
               <SelectField
-                label={kind === "moved" ? "From" : "Thrown away from"}
+                label={kind === "moved" ? t("movement.from") : t("movement.thrownAwayFrom")}
                 value={from}
                 onChange={setFrom}
                 options={locOptions(kept.length ? kept : locations)}
@@ -194,7 +198,7 @@ export function Movement({
             ) : null}
             {kind !== "wasted" ? (
               <SelectField
-                label={kind === "moved" ? "To" : "Put in"}
+                label={kind === "moved" ? t("movement.to") : t("movement.putIn2")}
                 value={to}
                 onChange={setTo}
                 options={locOptions(locations.filter((l) => kind !== "moved" || l.id !== from))}
@@ -205,48 +209,59 @@ export function Movement({
                 <div className="inv-panel__row">
                   <span>
                     {plural(it.packName!)}{" "}
-                    <span className="fc-muted">
-                      of {qty(it.packSize!)} {it.unit}
-                    </span>
+                    <span className="fc-muted">{t("movement.of", { packSize: qty(it.packSize!), unit: it.unit })}</span>
                   </span>
                   <Stepper label={`${plural(it.packName!)}`} value={packs} onChange={(v) => setPacks(Math.round(v))} format={qty} />
                 </div>
               ) : null}
               <div className="inv-panel__row">
-                <span>{hasPacks ? `loose ${it.unit}` : it.unit}</span>
-                <Stepper label={hasPacks ? `loose ${it.unit}` : it.unit} value={loose} step={it.step} onChange={setLoose} format={qty} />
+                <span>{hasPacks ? t("movement.loose", { unit: it.unit }) : it.unit}</span>
+                <Stepper
+                  label={hasPacks ? t("movement.loose", { unit: it.unit }) : it.unit}
+                  value={loose}
+                  step={it.step}
+                  onChange={setLoose}
+                  format={qty}
+                />
               </div>
-              {hasPacks ? (
-                <p className="fc-muted">
-                  {qty(amount)} {it.unit} in all
-                </p>
-              ) : null}
+              {hasPacks ? <p className="fc-muted">{t("movement.inAll", { amount: qty(amount), unit: it.unit })}</p> : null}
             </div>
             {kind === "wasted" ? (
               <>
-                <p className="inv-ask">Why was it thrown away?</p>
-                <FilterChips label="Why" value={reason} onChange={setReason} options={reasons.map((r) => ({ value: r, label: r }))} />
+                <p className="inv-ask">{t("movement.whyWasItThrownAway")}</p>
+                <FilterChips
+                  label={t("movement.why")}
+                  value={reason}
+                  onChange={setReason}
+                  options={reasons.map((r) => ({ value: r, label: r }))}
+                />
               </>
             ) : null}
             <TextField
-              label="Note (optional)"
+              label={t("movement.noteOptional")}
               value={note}
               onChange={setNote}
-              hint={kind === "received" ? "For example the delivery note number" : undefined}
+              hint={kind === "received" ? t("movement.forExampleTheDeliveryNoteNumber") : undefined}
             />
           </>
         ) : null}
         <Actions>
           <Button onClick={() => void save()} disabled={busy || !it}>
-            {busy ? "Saving…" : kind === "received" ? "Put it in stock" : kind === "moved" ? "Move it" : "Throw it away"}
+            {busy
+              ? t("movement.saving")
+              : kind === "received"
+                ? t("movement.putItInStock")
+                : kind === "moved"
+                  ? t("movement.moveIt")
+                  : t("movement.throwItAway")}
           </Button>
           {it ? (
             <Button variant="secondary" onClick={() => go(`item/${it.id}`)}>
-              See {it.name}
+              {t("movement.see", { name: it.name })}
             </Button>
           ) : null}
           <Button variant="secondary" onClick={() => go("home")}>
-            Back
+            {t("movement.back")}
           </Button>
         </Actions>
       </Body>

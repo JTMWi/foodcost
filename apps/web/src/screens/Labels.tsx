@@ -1,6 +1,9 @@
 import { ALLERGEN_NAMES, NUTRIENT_LABELS, NUTRIENTS, type Allergen, type Diet, type Nutrient } from "@foodcost/costing";
-import { Line, Notice } from "@foodcost/ui";
+import { Line, Notice, textsOf } from "@foodcost/ui";
 import { qty } from "../format.ts";
+import en from "../locales/en/labels.json";
+
+const t = textsOf("web", en);
 
 export interface LabelView {
   allergens: { contains: Allergen[]; mayContain: Allergen[]; notChecked: string[]; diet: Record<Diet, boolean | null> };
@@ -12,15 +15,15 @@ export interface LabelView {
   } | null;
 }
 
-const WHY: Record<string, string> = {
-  data: "no nutrition data",
-  unit: "unknown unit",
-  density: "needs grams per ml",
-  piece: "needs grams per piece",
-  recipe_missing: "recipe not found",
-};
+const WHY = (): Record<string, string> => ({
+  data: t("labels.noNutritionData"),
+  unit: t("labels.unknownUnit"),
+  density: t("labels.needsGramsPerMl"),
+  piece: t("labels.needsGramsPerPiece"),
+  recipe_missing: t("labels.recipeNotFound"),
+});
 const list = (keys: Allergen[]) => keys.map((k) => ALLERGEN_NAMES[k]).join(", ");
-const yesNo = (v: boolean | null) => (v == null ? "Can't tell yet" : v ? "Yes" : "No");
+const yesNo = (v: boolean | null) => (v == null ? t("labels.canTTellYet") : v ? t("labels.yes") : t("labels.no"));
 
 /** Allergens and nutrition for one serving or portion. Unknown is never shown as free of anything. */
 export function Labels({ labels, per }: { labels: LabelView; per: "serving" | "portion" }) {
@@ -29,21 +32,24 @@ export function Labels({ labels, per }: { labels: LabelView; per: "serving" | "p
   const n = labels.nutrition;
   return (
     <>
-      <h2 className="fc-h2">Allergens</h2>
+      <h2 className="fc-h2">{t("labels.allergens")}</h2>
       {unsure ? (
         <Notice>
-          Not checked yet: {a.notChecked.join(", ")}. Until a manager checks {a.notChecked.length === 1 ? "it" : "them"} on the price list,
-          don't tell guests this is free of any allergen.
+          {t("labels.notCheckedYet")} {a.notChecked.join(", ")}
+          {t("labels.untilAManagerChecksThemOn", { count: a.notChecked.length })}
         </Notice>
       ) : null}
-      <Line label="Contains" value={a.contains.length ? list(a.contains) : unsure ? "None found so far" : "None of the 14"} />
-      {a.mayContain.length ? <Line label="May contain" value={list(a.mayContain)} /> : null}
-      <Line label="Vegetarian" value={yesNo(a.diet.vegetarian)} />
-      <Line label="Vegan" value={yesNo(a.diet.vegan)} />
+      <Line
+        label={t("labels.contains")}
+        value={a.contains.length ? list(a.contains) : unsure ? t("labels.noneFoundSoFar") : t("labels.noneOfThe14")}
+      />
+      {a.mayContain.length ? <Line label={t("labels.mayContain")} value={list(a.mayContain)} /> : null}
+      <Line label={t("labels.vegetarian")} value={yesNo(a.diet.vegetarian)} />
+      <Line label={t("labels.vegan")} value={yesNo(a.diet.vegan)} />
       {n ? (
         <>
           <h2 className="fc-h2">
-            Nutrition per {per}
+            {t("labels.nutritionPer", { per })}
             {n.grams ? ` (${qty(Math.round(n.grams))} g)` : ""}
           </h2>
           {NUTRIENTS.filter((k) => n.values[k] != null).map((k) => {
@@ -53,12 +59,14 @@ export function Labels({ labels, per }: { labels: LabelView; per: "serving" | "p
               <Line
                 key={k}
                 label={f.label}
-                value={`${n.partial.includes(k) ? "at least " : ""}${qty(Math.round(v * 10 ** f.decimals) / 10 ** f.decimals)} ${f.unit}`}
+                value={`${n.partial.includes(k) ? t("labels.atLeast") : ""}${qty(Math.round(v * 10 ** f.decimals) / 10 ** f.decimals)} ${f.unit}`}
               />
             );
           })}
           {n.missing.length ? (
-            <p className="fc-lead">Left out: {n.missing.map((m) => `${m.name} (${WHY[m.why] ?? m.why})`).join(", ")}.</p>
+            <p className="fc-lead">
+              {t("labels.leftOut")} {n.missing.map((m) => `${m.name} (${WHY()[m.why] ?? m.why})`).join(", ")}.
+            </p>
           ) : null}
         </>
       ) : null}

@@ -1,0 +1,21 @@
+{
+  "changes.something": "Something",
+  "changes.undidAChangeTo": "Undid a change to",
+  "changes.added": "Added",
+  "changes.deleted": "Deleted",
+  "changes.changed": "Changed",
+  "changes.andMore": " and {{others}} more",
+  "changes.fromAnImport": "from an import",
+  "changes.fromADevice": "from a device",
+  "changes.byTheApp": "by the app",
+  "changes.you": "You",
+  "changes.changes": "Changes",
+  "changes.everySaveToRecipesPricesDishes": "Every save to recipes, prices, dishes and stock set-up, newest first. Undo puts things back as they were before that save. If something was changed again since, undo the newer change first.",
+  "changes.loading": "Loading…",
+  "changes.nothingSavedYet": "Nothing saved yet.",
+  "changes.undoing": "Undoing…",
+  "changes.undo": "Undo",
+  "changes.showOlder": "Show older",
+  "changes.by": "by {{name}}",
+  "changes.undone": "undone"
+}

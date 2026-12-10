@@ -1,3 +1,7 @@
+import { textsOf } from "@foodcost/ui";
+import en from "./locales/en/api.json";
+
+const t = textsOf("web", en);
 /** Talks to the server. Errors carry the server's plain message and, for form errors, the field. */
 export class ApiError extends Error {
   readonly status: number;
@@ -61,7 +65,7 @@ export async function api<T>(
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
     });
   } catch {
-    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    throw new ApiError(0, t("api.canTReachTheServerCheck"));
   }
   const text = await res.text();
   let data: Record<string, unknown>;
@@ -69,15 +73,15 @@ export async function api<T>(
     data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
   } catch {
     // Not from foodcost (a proxy's error page, a captive portal): say so instead of a parser error.
-    throw new ApiError(res.status, "The server gave an answer Foodcost can't read. Try again in a moment.");
+    throw new ApiError(res.status, t("api.theServerGaveAnAnswerFoodcost"));
   }
   if (res.status === 403 && data.reauth === true && !init.retried) {
     // The server wants the password again: ask, then send the same request once more.
     if (await confirmPassword()) return api<T>(path, { ...init, retried: true });
-    throw new ApiError(403, "Not done: this needs your password.");
+    throw new ApiError(403, t("api.notDoneThisNeedsYourPassword"));
   }
   if (!res.ok) {
-    const message = String(data.error ?? data.message ?? "Something went wrong. Try again.");
+    const message = String(data.error ?? data.message ?? t("api.somethingWentWrongTryAgain"));
     throw new ApiError(
       res.status,
       message,
@@ -108,4 +112,4 @@ export function costReportHref(of: "recipes" | "menu"): string {
   return `/api/kitchen/reports/costs?of=${of}&format=csv${comma ? "&sep=semicolon" : ""}`;
 }
 
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
+export const errorText = (e: unknown) => (e instanceof Error ? e.message : t("api.somethingWentWrongTryAgain"));

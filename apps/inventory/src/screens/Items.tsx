@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, countsStock, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, packsAndLoose, qty } from "../format.ts";
 import { cached, keep } from "../offline.ts";
+import en from "../locales/en/items.json";
+
+const t = textsOf("inventory", en);
 
 export function Items({ company, go }: { company: Company; go: (path: string) => void }) {
   const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
@@ -20,15 +23,15 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
   if (!stock)
     return (
       <Body>
-        <p>Loading…</p>
+        <p>{t("items.loading")}</p>
       </Body>
     );
   const shown = stock.items.filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
-      <ScreenHeader kicker={stock.site.name} title="Everything in stock" />
+      <ScreenHeader kicker={stock.site.name} title={t("items.everythingInStock")} />
       <Body>
-        <TextField label="Find an item" type="search" value={q} onChange={setQ} />
+        <TextField label={t("items.findAnItem")} type="search" value={q} onChange={setQ} />
         {shown.map((i) => (
           <LinkLine
             key={i.id}
@@ -44,11 +47,11 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
           />
         ))}
         {shown.length === 0 ? (
-          <p className="fc-muted">{stock.items.length ? `Nothing matches "${q}".` : "Nothing is counted at this site yet."}</p>
+          <p className="fc-muted">{stock.items.length ? t("items.nothingMatches", { q }) : t("items.nothingIsCountedAtThisSite")}</p>
         ) : null}
         <Actions>
           <Button variant="secondary" onClick={() => go("home")}>
-            Back
+            {t("items.back")}
           </Button>
         </Actions>
       </Body>
@@ -68,14 +71,14 @@ interface Entry {
   reason?: string;
   note?: string;
 }
-const WHAT: Record<Entry["kind"], string> = {
-  counted: "Counted",
-  received: "Came in",
-  moved: "Moved",
-  wasted: "Thrown away",
-  made: "Used in a recipe",
-  sold: "Sold",
-};
+const WHAT = (): Record<Entry["kind"], string> => ({
+  counted: t("items.counted"),
+  received: t("items.cameIn"),
+  moved: t("items.moved"),
+  wasted: t("items.thrownAway"),
+  made: t("items.usedInARecipe"),
+  sold: t("items.sold"),
+});
 
 /** One item: how much is where, and what happened to it, newest first. */
 export function ItemDetail({ id, company, go }: { id: string; company: Company; go: (path: string) => void }) {
@@ -91,59 +94,59 @@ export function ItemDetail({ id, company, go }: { id: string; company: Company; 
       () => {},
     );
     api<Entry[]>(`/kitchen/stock/items/${id}/history`).then(setHistory, (e: Error) =>
-      setError(e instanceof ApiError && e.status === 0 ? "The history needs signal." : e.message),
+      setError(e instanceof ApiError && e.status === 0 ? t("items.theHistoryNeedsSignal") : e.message),
     );
   }, [company.id, id]);
   const it = stock?.items.find((i) => i.id === id);
   if (!stock)
     return (
       <Body>
-        <p>Loading…</p>
+        <p>{t("items.loading")}</p>
       </Body>
     );
   if (!it)
     return (
       <Body>
-        <Notice tone="error">This item is no longer counted here.</Notice>
+        <Notice tone="error">{t("items.thisItemIsNoLongerCounted")}</Notice>
         <Actions>
-          <Button onClick={() => go("items")}>Back</Button>
+          <Button onClick={() => go("items")}>{t("items.back")}</Button>
         </Actions>
       </Body>
     );
-  const name = (l: string) => stock.locations.find((x) => x.id === l)?.name ?? "a removed location";
+  const name = (l: string) => stock.locations.find((x) => x.id === l)?.name ?? t("items.aRemovedLocation");
   const amount = (n: number) => packsAndLoose(Math.abs(n), it.unit, it.packName, it.packSize);
   return (
     <>
-      <ScreenHeader kicker="Stock" title={it.name} />
+      <ScreenHeader kicker={t("items.stock")} title={it.name} />
       <Body>
         {stock.locations
           .filter((l) => l.id in it.levels)
           .map((l) => (
             <Line key={l.id} label={l.name} value={amount(it.levels[l.id]!)} />
           ))}
-        <Line total label="In all" value={amount(it.total)} {...(it.low ? { status: "bad" as const } : {})} />
+        <Line total label={t("items.inAll")} value={amount(it.total)} {...(it.low ? { status: "bad" as const } : {})} />
         {countsStock(company.role) ? (
           <Actions>
             <Button variant="secondary" onClick={() => go(`move/received/${it.id}`)}>
-              A delivery came in
+              {t("items.aDeliveryCameIn")}
             </Button>
             <Button variant="secondary" onClick={() => go(`move/moved/${it.id}`)}>
-              Move it
+              {t("items.moveIt")}
             </Button>
             <Button variant="secondary" onClick={() => go(`move/wasted/${it.id}`)}>
-              Throw some away
+              {t("items.throwSomeAway")}
             </Button>
           </Actions>
         ) : null}
-        <h2 className="fc-h2">What happened</h2>
+        <h2 className="fc-h2">{t("items.whatHappened")}</h2>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {history?.length === 0 ? <p className="fc-muted">Nothing yet.</p> : null}
+        {history?.length === 0 ? <p className="fc-muted">{t("items.nothingYet")}</p> : null}
         {history?.map((e) => (
           <Line
             key={e.eventId}
             label={
               <strong>
-                {WHAT[e.kind]}
+                {WHAT()[e.kind]}
                 {e.reason ? `: ${e.reason.toLowerCase()}` : ""}
               </strong>
             }
@@ -158,13 +161,13 @@ export function ItemDetail({ id, company, go }: { id: string; company: Company; 
                 <>
                   {amount(e.changes[1]?.qty ?? 0)}
                   <span className="fc-block fc-muted">
-                    {name(e.changes[0]!.locationId)} to {name(e.changes[1]?.locationId ?? "")}
+                    {t("items.to", { locationId: name(e.changes[0]!.locationId) })} {name(e.changes[1]?.locationId ?? "")}
                   </span>
                 </>
               ) : (
                 <>
-                  {e.changes.reduce((t, c) => t + c.qty, 0) > 0 ? "+" : "−"}
-                  {amount(e.changes.reduce((t, c) => t + c.qty, 0))}
+                  {e.changes.reduce((sum, c) => sum + c.qty, 0) > 0 ? "+" : "−"}
+                  {amount(e.changes.reduce((sum, c) => sum + c.qty, 0))}
                   <span className="fc-block fc-muted">{e.changes.map((c) => name(c.locationId)).join(", ")}</span>
                 </>
               )
@@ -173,7 +176,7 @@ export function ItemDetail({ id, company, go }: { id: string; company: Company; 
         ))}
         <Actions>
           <Button variant="secondary" onClick={() => go("items")}>
-            All items
+            {t("items.allItems")}
           </Button>
         </Actions>
       </Body>
