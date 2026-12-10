@@ -33,7 +33,11 @@ export const ordering = (kind: DbKind): Migration => ({
       .addColumn("closed_at", "bigint")
       .addColumn("closed_by", "text")
       .execute();
-    await db.schema.createIndex("purchase_orders_company_site").on("purchase_orders").columns(["company_id", "site_id", "created_at"]).execute();
+    await db.schema
+      .createIndex("purchase_orders_company_site")
+      .on("purchase_orders")
+      .columns(["company_id", "site_id", "created_at"])
+      .execute();
     await db.schema
       .createTable("purchase_order_lines")
       .addColumn("id", "text", (c) => c.primaryKey())
@@ -49,7 +53,11 @@ export const ordering = (kind: DbKind): Migration => ({
       .addColumn("pack_price_cents", "integer")
       .addColumn("received_packs", real, (c) => c.notNull().defaultTo(0))
       .execute();
-    await db.schema.createIndex("purchase_order_lines_order").on("purchase_order_lines").columns(["company_id", "order_id", "position"]).execute();
+    await db.schema
+      .createIndex("purchase_order_lines_order")
+      .on("purchase_order_lines")
+      .columns(["company_id", "order_id", "position"])
+      .execute();
     if (kind === "postgres") {
       await enableCompanyIsolation(db, "purchase_orders");
       await enableCompanyIsolation(db, "purchase_order_lines");

@@ -2,7 +2,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import {
-  createIngredient, menuCostTrend, priceAlerts, priceChanges, priceHistory, recipeCostTrend, saveMenuItem, saveRecipe, setAlertPercent, updateIngredient,
+  createIngredient,
+  menuCostTrend,
+  priceAlerts,
+  priceChanges,
+  priceHistory,
+  recipeCostTrend,
+  saveMenuItem,
+  saveRecipe,
+  setAlertPercent,
+  updateIngredient,
 } from "../src/index.ts";
 
 const DAY = 86_400_000;
@@ -19,14 +28,31 @@ for (const target of TARGETS) {
     beforeAll(async () => {
       let admin: Db;
       ({ db, admin, close } = await target.open());
-      await admin.kysely.insertInto("companies").values({
-        id: "a", name: "a", slug: "a", country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null,
-      }).execute();
+      await admin.kysely
+        .insertInto("companies")
+        .values({
+          id: "a",
+          name: "a",
+          slug: "a",
+          country: "BE",
+          currency: "EUR",
+          prices_include_tax: 1,
+          enterprise_number: null,
+          employer_number: null,
+        })
+        .execute();
       await withCompany(db, "a", async (s) => {
         ids.butter = await createIngredient(s, at(100), { name: "Butter", pack: { priceCents: 800, qty: 1, unit: "kg" } });
         ids.flour = await createIngredient(s, at(100), { name: "Flour", pack: { priceCents: 100, qty: 1, unit: "kg" } });
         ids.salt = await createIngredient(s, at(100), { name: "Salt", pack: { priceCents: 50, qty: 1, unit: "kg" } });
-        ids.cake = await saveRecipe(s, at(100), { name: "Cake", servings: 10, lines: [{ ingredientId: ids.butter!, qty: 500, unit: "g" }, { ingredientId: ids.flour!, qty: 1, unit: "kg" }] });
+        ids.cake = await saveRecipe(s, at(100), {
+          name: "Cake",
+          servings: 10,
+          lines: [
+            { ingredientId: ids.butter!, qty: 500, unit: "g" },
+            { ingredientId: ids.flour!, qty: 1, unit: "kg" },
+          ],
+        });
         ids.slice = await saveMenuItem(s, at(100), { name: "Cake slice", prices: [], components: [{ recipeId: ids.cake!, qty: 1 }] });
         await updateIngredient(s, at(60), ids.butter!, { pack: { priceCents: 900, qty: 1, unit: "kg" } });
         await updateIngredient(s, at(10), ids.butter!, { pack: { priceCents: 1000, qty: 1, unit: "kg" } });
@@ -39,13 +65,19 @@ for (const target of TARGETS) {
 
     it("follows one ingredient's price from its first save", async () => {
       const h = await withCompany(db, "a", (s) => priceHistory(s, ids.butter!, NOW));
-      expect(h.points.map((p) => [p.at, p.priceCents, p.unitPrice?.cents])).toEqual([[NOW - 100 * DAY, 800, 800], [NOW - 60 * DAY, 900, 900], [NOW - 10 * DAY, 1000, 1000]]);
+      expect(h.points.map((p) => [p.at, p.priceCents, p.unitPrice?.cents])).toEqual([
+        [NOW - 100 * DAY, 800, 800],
+        [NOW - 60 * DAY, 900, 900],
+        [NOW - 10 * DAY, 1000, 1000],
+      ]);
     });
 
     it("lists changes in a window by price per kg, and alerts on rises", async () => {
       const list = await withCompany(db, "a", (s) => priceChanges(s, { days: 30, now: NOW }));
       expect(list.map((c) => [c.name, c.from.priceCents, c.to.priceCents, c.percent])).toEqual([
-        ["Butter", 900, 1000, 11.1111], ["Salt", 50, 52, 4], ["Flour", 100, 2500, 0],
+        ["Butter", 900, 1000, 11.1111],
+        ["Salt", 50, 52, 4],
+        ["Flour", 100, 2500, 0],
       ]);
       const alerts = await withCompany(db, "a", (s) => priceAlerts(s, NOW));
       expect(alerts.ingredients.map((x) => x.name)).toEqual(["Butter"]);

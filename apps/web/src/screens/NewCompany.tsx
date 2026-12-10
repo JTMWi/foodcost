@@ -12,7 +12,13 @@ const COUNTRIES = [
 ] as const;
 type Country = (typeof COUNTRIES)[number]["value"];
 
-const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "company";
+const slugify = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40) || "company";
 
 export function NewCompany({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState("");
@@ -49,8 +55,17 @@ export function NewCompany({ onDone }: { onDone: () => void }) {
           <p className="fc-lead">Prices, recipes and staff belong to a business. You can add a second one later.</p>
           {error ? <Notice tone="error">{error}</Notice> : null}
           <TextField label="Business name" value={name} onChange={setName} autoComplete="organization" required />
-          <SelectField label="Country" value={country} onChange={setCountry} options={COUNTRIES.map(({ value, label }) => ({ value, label }))} />
-          <Actions><Button type="submit" disabled={busy}>{busy ? "One moment…" : "Start"}</Button></Actions>
+          <SelectField
+            label="Country"
+            value={country}
+            onChange={setCountry}
+            options={COUNTRIES.map(({ value, label }) => ({ value, label }))}
+          />
+          <Actions>
+            <Button type="submit" disabled={busy}>
+              {busy ? "One moment…" : "Start"}
+            </Button>
+          </Actions>
         </form>
       </Body>
     </>

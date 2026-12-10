@@ -1,6 +1,26 @@
 import { Hono, type Context } from "hono";
-import { ApiTokenError, can, createApiToken, memberNames, listApiTokens, listSecurityEvents, revokeApiToken, type Auth, type SecurityEvent } from "@foodcost/auth";
-import { listBatches, listChanges, undoBatch, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
+import {
+  ApiTokenError,
+  can,
+  createApiToken,
+  memberNames,
+  listApiTokens,
+  listSecurityEvents,
+  revokeApiToken,
+  type Auth,
+  type SecurityEvent,
+} from "@foodcost/auth";
+import {
+  listBatches,
+  listChanges,
+  undoBatch,
+  UndoRefusedError,
+  withCompany,
+  type ChangeContext,
+  type CompanyScope,
+  type Db,
+  type Sealer,
+} from "@foodcost/db";
 import { importRoutes } from "./import-routes.ts";
 import { nutritionRoutes } from "./nutrition-routes.ts";
 import { barcodeRoutes } from "./barcode-routes.ts";
@@ -10,16 +30,85 @@ import { backupRoutes, type BackupSettings } from "./backup-routes.ts";
 import { needPassword, passwordConfirmations, securityLog, type PasswordConfirmations, type SessionVars } from "./session.ts";
 import { BackupOpenError, RemoteError } from "@foodcost/backup";
 import {
-  ConflictError, createIngredient, deleteIngredient, deleteMenuItem, deleteRecipe, getMenuItem, getMenuSettings, getRecipe, InputError, listIngredients, listMenuItems,
-  listRecipes, listVendors, saveMenuItem, saveRecipe, setMenuSettings, updateIngredient, createVendor, updateVendor,
-  type IngredientInput, type MenuItemInput, type MenuSettings, type RecipeInput,
-  getAlertPercent, getCompanyApps, setCompanyApps, getImage, saveImage, menuCostTrend, menuReport, recipeReport, toCsv, priceAlerts, priceChanges, priceHistory, recipeCostTrend, setAlertPercent,
+  ConflictError,
+  createIngredient,
+  deleteIngredient,
+  deleteMenuItem,
+  deleteRecipe,
+  getMenuItem,
+  getMenuSettings,
+  getRecipe,
+  InputError,
+  listIngredients,
+  listMenuItems,
+  listRecipes,
+  listVendors,
+  saveMenuItem,
+  saveRecipe,
+  setMenuSettings,
+  updateIngredient,
+  createVendor,
+  updateVendor,
+  type IngredientInput,
+  type MenuItemInput,
+  type MenuSettings,
+  type RecipeInput,
+  getAlertPercent,
+  getCompanyApps,
+  setCompanyApps,
+  getImage,
+  saveImage,
+  menuCostTrend,
+  menuReport,
+  recipeReport,
+  toCsv,
+  priceAlerts,
+  priceChanges,
+  priceHistory,
+  recipeCostTrend,
+  setAlertPercent,
 } from "@foodcost/kitchen";
 import {
-  archiveLocation, cancelStocktake, createLocation, finishStocktake, getStock, getStocktake, itemHistory, listStocktakes, moveStock, openStocktake, recordCount, recordUsage, renameLocation, setWasteReasons, startStocktake,
-  wasteReasons, type MoveInput, lastTwoStocktakes, stockValueReport, usageReport, usageTable, valueTable, wasteReport, wasteTable,
-  cancelOrder, createOrder, getOrder, listOrders, markOrdered, orderSuggestions, orderTable, receiveOrder, updateOrder, type OrderInput,
-  stopTracking, trackItem, updateItem, type CountInput, type TrackInput, type UsageInput,
+  archiveLocation,
+  cancelStocktake,
+  createLocation,
+  finishStocktake,
+  getStock,
+  getStocktake,
+  itemHistory,
+  listStocktakes,
+  moveStock,
+  openStocktake,
+  recordCount,
+  recordUsage,
+  renameLocation,
+  setWasteReasons,
+  startStocktake,
+  wasteReasons,
+  type MoveInput,
+  lastTwoStocktakes,
+  stockValueReport,
+  usageReport,
+  usageTable,
+  valueTable,
+  wasteReport,
+  wasteTable,
+  cancelOrder,
+  createOrder,
+  getOrder,
+  listOrders,
+  markOrdered,
+  orderSuggestions,
+  orderTable,
+  receiveOrder,
+  updateOrder,
+  type OrderInput,
+  stopTracking,
+  trackItem,
+  updateItem,
+  type CountInput,
+  type TrackInput,
+  type UsageInput,
 } from "@foodcost/stock";
 
 type Member = { userId: string; companyId: string; role: string };
@@ -31,7 +120,11 @@ type Resource = Parameters<typeof can>[1];
  * company. Every handler checks the role with can(); a cook's answers never
  * contain prices or costs.
  */
-export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null; backups?: BackupSettings | null; confirmations?: PasswordConfirmations; baseURL?: string } = {}) {
+export function kitchenRoutes(
+  db: Db,
+  auth: Auth,
+  opts: { sealer?: Sealer | null; backups?: BackupSettings | null; confirmations?: PasswordConfirmations; baseURL?: string } = {},
+) {
   const app = new Hono<Env>();
   const confirmations = opts.confirmations ?? passwordConfirmations(db, auth);
   const security = securityLog(db);
@@ -39,7 +132,14 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   const log = (c: Context<Env>, kind: string, detail: SecurityEvent["detail"] = null) => {
     const m = c.get("member");
     const token = c.get("apiToken");
-    return security({ kind, userId: m?.userId ?? null, companyId: m?.companyId ?? null, email: c.get("session")?.email ?? null, ip: c.get("ip") ?? null, detail: token ? { ...detail, apiToken: token.name } : detail });
+    return security({
+      kind,
+      userId: m?.userId ?? null,
+      companyId: m?.companyId ?? null,
+      email: c.get("session")?.email ?? null,
+      ip: c.get("ip") ?? null,
+      detail: token ? { ...detail, apiToken: token.name } : detail,
+    });
   };
 
   app.use(async (c, next) => {
@@ -82,7 +182,13 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
     if (again) return again;
     const m = c.get("member");
     const input = await body<{ name?: unknown; scope?: unknown; expiresInDays?: unknown }>(c);
-    const made = await createApiToken(db, { companyId: m.companyId, userId: m.userId, name: input.name, scope: input.scope, expiresInDays: input.expiresInDays });
+    const made = await createApiToken(db, {
+      companyId: m.companyId,
+      userId: m.userId,
+      name: input.name,
+      scope: input.scope,
+      expiresInDays: input.expiresInDays,
+    });
     await log(c, "api_token.created", { token: made.view.name, scope: made.view.scope, prefix: made.view.prefix });
     return c.json({ ...made.view, token: made.token }, 201);
   });
@@ -98,15 +204,34 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.get("/security-log", async (c) => {
     if (!allowed(c, "settings", "write")) return refuse(c);
     const before = Number(c.req.query("before") ?? 0) || undefined;
-    return c.json(await listSecurityEvents(db, c.get("member").companyId, { limit: Number(c.req.query("limit") ?? 100) || 100, ...(before ? { before } : {}) }));
+    return c.json(
+      await listSecurityEvents(db, c.get("member").companyId, {
+        limit: Number(c.req.query("limit") ?? 100) || 100,
+        ...(before ? { before } : {}),
+      }),
+    );
   });
-  const changeContext = (c: Context<Env>): ChangeContext => ({ userId: c.get("member").userId, source: "app", batchId: crypto.randomUUID() });
+  const changeContext = (c: Context<Env>): ChangeContext => ({
+    userId: c.get("member").userId,
+    source: "app",
+    batchId: crypto.randomUUID(),
+  });
   const run = <T>(c: Context<Env>, fn: (s: CompanyScope) => Promise<T>) => withCompany(db, c.get("member").companyId, fn);
   async function body<T>(c: Context<Env>): Promise<T> {
-    try { return (await c.req.json()) as T; } catch { throw new InputError("The request was not valid JSON."); }
+    try {
+      return (await c.req.json()) as T;
+    } catch {
+      throw new InputError("The request was not valid JSON.");
+    }
   }
 
-  teamRoutes(app, db, auth, opts.baseURL ?? "", { allowed, refuse, body, passwordAgain, log: (c, kind, detail) => log(c, kind, (detail ?? null) as SecurityEvent["detail"]) });
+  teamRoutes(app, db, auth, opts.baseURL ?? "", {
+    allowed,
+    refuse,
+    body,
+    passwordAgain,
+    log: (c, kind, detail) => log(c, kind, (detail ?? null) as SecurityEvent["detail"]),
+  });
 
   app.get("/ingredients", async (c) => {
     if (!allowed(c, "recipe", "read")) return refuse(c);
@@ -186,20 +311,33 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   // Menu items. Prices and costs only for roles that may see them.
   // Read the company before opening the company transaction: SQLite has one connection.
   async function company(c: Context<Env>) {
-    const co = await db.kysely.selectFrom("companies").select(["country", "prices_include_tax"]).where("id", "=", c.get("member").companyId).executeTakeFirstOrThrow();
+    const co = await db.kysely
+      .selectFrom("companies")
+      .select(["country", "prices_include_tax"])
+      .where("id", "=", c.get("member").companyId)
+      .executeTakeFirstOrThrow();
     return { pricesIncludeTax: co.prices_include_tax === 1, country: co.country };
   }
   app.get("/menu", async (c) => {
     if (!allowed(c, "menu", "read")) return refuse(c);
     const co = await company(c);
-    return c.json(await run(c, async (s) => listMenuItems(s, { withCosts: allowed(c, "cost", "read"), ...co, settings: await getMenuSettings(s, co.country) })));
+    return c.json(
+      await run(c, async (s) =>
+        listMenuItems(s, { withCosts: allowed(c, "cost", "read"), ...co, settings: await getMenuSettings(s, co.country) }),
+      ),
+    );
   });
   app.get("/menu/:id", async (c) => {
     if (!allowed(c, "menu", "read")) return refuse(c);
     const co = await company(c);
-    const m = await run(c, async (s) => getMenuItem(s, c.req.param("id"), {
-      withCosts: allowed(c, "cost", "read"), withPrices: allowed(c, "price", "read"), ...co, settings: await getMenuSettings(s, co.country),
-    }));
+    const m = await run(c, async (s) =>
+      getMenuItem(s, c.req.param("id"), {
+        withCosts: allowed(c, "cost", "read"),
+        withPrices: allowed(c, "price", "read"),
+        ...co,
+        settings: await getMenuSettings(s, co.country),
+      }),
+    );
     return m ? c.json(m) : c.json({ error: "That menu item doesn't exist." }, 404);
   });
   app.post("/menu", async (c) => {
@@ -267,7 +405,14 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   });
   app.patch("/stock/items/:id", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
-    const input = await body<{ minQty?: number | null; parQty?: number | null; step?: number; packName?: string | null; packSize?: number | null; locationIds?: string[] }>(c);
+    const input = await body<{
+      minQty?: number | null;
+      parQty?: number | null;
+      step?: number;
+      packName?: string | null;
+      packSize?: number | null;
+      locationIds?: string[];
+    }>(c);
     const ctx = changeContext(c);
     await run(c, (s) => updateItem(s, ctx, c.req.param("id"), input));
     return c.json({ batchId: ctx.batchId });
@@ -282,10 +427,17 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   type CountBody = Pick<CountInput, "itemId" | "locationId" | "qty" | "packs" | "at" | "stocktakeId" | "eventId">;
   const countInput = (c: Context<Env>, b: CountBody): CountInput => {
     const now = Date.now();
-    if (b.at != null && (!Number.isFinite(b.at) || b.at < now - 7 * 86_400_000)) throw new InputError("This count is more than a week old, so it wasn't added. Count again.", "at");
+    if (b.at != null && (!Number.isFinite(b.at) || b.at < now - 7 * 86_400_000))
+      throw new InputError("This count is more than a week old, so it wasn't added. Count again.", "at");
     return {
-      itemId: String(b.itemId ?? ""), locationId: String(b.locationId ?? ""), qty: b.qty, packs: b.packs ?? null, at: b.at ?? undefined,
-      stocktakeId: b.stocktakeId ?? null, eventId: b.eventId ?? null, userId: c.get("member").userId,
+      itemId: String(b.itemId ?? ""),
+      locationId: String(b.locationId ?? ""),
+      qty: b.qty,
+      packs: b.packs ?? null,
+      at: b.at ?? undefined,
+      stocktakeId: b.stocktakeId ?? null,
+      eventId: b.eventId ?? null,
+      userId: c.get("member").userId,
     };
   };
   app.put("/stock/count", async (c) => {
@@ -322,7 +474,9 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.post("/stocktakes", async (c) => {
     if (!allowed(c, "stock", "count")) return refuse(c);
     const input = await body<{ siteId?: string | null; note?: string | null }>(c);
-    const r = await run(c, (s) => startStocktake(s, { siteId: input.siteId ?? null, note: input.note ?? null, userId: c.get("member").userId }));
+    const r = await run(c, (s) =>
+      startStocktake(s, { siteId: input.siteId ?? null, note: input.note ?? null, userId: c.get("member").userId }),
+    );
     return c.json(r, r.alreadyOpen ? 200 : 201);
   });
   app.get("/stocktakes/:id", async (c) => {
@@ -332,10 +486,12 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.post("/stocktakes/:id/finish", async (c) => {
     if (!allowed(c, "stock", "count")) return refuse(c);
     const id = c.req.param("id");
-    return c.json(await run(c, async (s) => {
-      await finishStocktake(s, { id, userId: c.get("member").userId });
-      return getStocktake(s, id, { withValue: allowed(c, "cost", "read") });
-    }));
+    return c.json(
+      await run(c, async (s) => {
+        await finishStocktake(s, { id, userId: c.get("member").userId });
+        return getStocktake(s, id, { withValue: allowed(c, "cost", "read") });
+      }),
+    );
   });
   app.post("/stocktakes/:id/cancel", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
@@ -355,13 +511,46 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
     const input = await body<Omit<UsageInput, "userId" | "deviceId" | "training" | "at">>(c);
     if (!allowed(c, "stock", input.kind === "sold" ? "setup" : "count")) return refuse(c);
     const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId, reason } = input;
-    return c.json(await run(c, (s) => recordUsage(s, { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId, reason, userId: c.get("member").userId })), 201);
+    return c.json(
+      await run(c, (s) =>
+        recordUsage(s, {
+          kind,
+          recipeId,
+          menuItemId,
+          ingredientId,
+          qty,
+          unit,
+          siteId,
+          locationId,
+          channel,
+          note,
+          eventId,
+          reason,
+          userId: c.get("member").userId,
+        }),
+      ),
+      201,
+    );
   });
   // Moving stock between locations: whoever counts stock.
   app.post("/stock/moved", async (c) => {
     if (!allowed(c, "stock", "count")) return refuse(c);
     const b = await body<Omit<MoveInput, "userId" | "deviceId">>(c);
-    return c.json(await run(c, (s) => moveStock(s, { itemId: b.itemId, fromLocationId: b.fromLocationId, toLocationId: b.toLocationId, qty: b.qty, unit: b.unit ?? null, note: b.note ?? null, eventId: b.eventId ?? null, userId: c.get("member").userId })), 201);
+    return c.json(
+      await run(c, (s) =>
+        moveStock(s, {
+          itemId: b.itemId,
+          fromLocationId: b.fromLocationId,
+          toLocationId: b.toLocationId,
+          qty: b.qty,
+          unit: b.unit ?? null,
+          note: b.note ?? null,
+          eventId: b.eventId ?? null,
+          userId: c.get("member").userId,
+        }),
+      ),
+      201,
+    );
   });
   /** What happened to one item: amounts only, so cooks see it too. Names of the people come from their accounts. */
   app.get("/stock/items/:id/history", async (c) => {
@@ -370,7 +559,7 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
     const ids = [...new Set(entries.map((e) => e.userId).filter((x): x is string => !!x))];
     // Only people who are members of this company are named.
     const names = await memberNames(db, c.get("member").companyId, ids);
-    return c.json(entries.map((e) => ({ ...e, by: e.userId ? names.get(e.userId) ?? null : null })));
+    return c.json(entries.map((e) => ({ ...e, by: e.userId ? (names.get(e.userId) ?? null) : null })));
   });
   app.get("/stock/waste-reasons", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);
@@ -408,7 +597,9 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   });
   app.get("/stock/reports/waste", async (c) => {
     if (!numbers(c)) return refuse(c);
-    const w = await run(c, (s) => wasteReport(s, { siteId: c.req.query("site") ?? null, from: c.req.query("from") ?? "", to: c.req.query("to") ?? "" }));
+    const w = await run(c, (s) =>
+      wasteReport(s, { siteId: c.req.query("site") ?? null, from: c.req.query("from") ?? "", to: c.req.query("to") ?? "" }),
+    );
     return csvOr(c, w, wasteTable(w), "stock-waste");
   });
 
@@ -416,7 +607,9 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   // Prices only for roles that see costs. A CSV of one order with ?format=csv.
   app.get("/stock/orders/suggestions", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);
-    return c.json(await run(c, (s) => orderSuggestions(s, { siteId: c.req.query("site") ?? null, withPrices: allowed(c, "cost", "read") })));
+    return c.json(
+      await run(c, (s) => orderSuggestions(s, { siteId: c.req.query("site") ?? null, withPrices: allowed(c, "cost", "read") })),
+    );
   });
   app.get("/stock/orders", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);
@@ -425,52 +618,85 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.get("/stock/orders/:id", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);
     const o = await run(c, (s) => getOrder(s, c.req.param("id"), { withPrices: allowed(c, "cost", "read") }));
-    const name = `order-${(o.vendorName || "supplier").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "supplier"}`;
+    const name = `order-${
+      (o.vendorName || "supplier")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") || "supplier"
+    }`;
     return csvOr(c, o, orderTable(o), name);
   });
   app.post("/stock/orders", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
     const b = await body<OrderInput>(c);
-    const id = await run(c, (s) => createOrder(s, { siteId: b.siteId ?? null, vendorId: b.vendorId ?? null, note: b.note ?? null, lines: b.lines, userId: c.get("member").userId }));
+    const id = await run(c, (s) =>
+      createOrder(s, {
+        siteId: b.siteId ?? null,
+        vendorId: b.vendorId ?? null,
+        note: b.note ?? null,
+        lines: b.lines,
+        userId: c.get("member").userId,
+      }),
+    );
     return c.json(await run(c, (s) => getOrder(s, id, { withPrices: allowed(c, "cost", "read") })), 201);
   });
   app.put("/stock/orders/:id", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
     const b = await body<{ note?: string | null; lines?: OrderInput["lines"] }>(c);
     const id = c.req.param("id");
-    return c.json(await run(c, async (s) => {
-      await updateOrder(s, id, { ...("note" in b ? { note: b.note ?? null } : {}), ...(b.lines !== undefined ? { lines: b.lines } : {}) });
-      return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
-    }));
+    return c.json(
+      await run(c, async (s) => {
+        await updateOrder(s, id, {
+          ...("note" in b ? { note: b.note ?? null } : {}),
+          ...(b.lines !== undefined ? { lines: b.lines } : {}),
+        });
+        return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
+      }),
+    );
   });
   app.post("/stock/orders/:id/ordered", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
     const id = c.req.param("id");
-    return c.json(await run(c, async (s) => {
-      await markOrdered(s, id, { userId: c.get("member").userId, via: "manual" });
-      return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
-    }));
+    return c.json(
+      await run(c, async (s) => {
+        await markOrdered(s, id, { userId: c.get("member").userId, via: "manual" });
+        return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
+      }),
+    );
   });
   app.post("/stock/orders/:id/cancel", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
     const id = c.req.param("id");
-    return c.json(await run(c, async (s) => {
-      await cancelOrder(s, id, { userId: c.get("member").userId });
-      return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
-    }));
+    return c.json(
+      await run(c, async (s) => {
+        await cancelOrder(s, id, { userId: c.get("member").userId });
+        return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
+      }),
+    );
   });
   app.post("/stock/orders/:id/receive", async (c) => {
     const b = await body<{ lines?: { lineId: string; packs: number }[]; close?: boolean; receiptId?: string | null }>(c);
     // Closing an order with part of it missing is a manager's call; ticking off what came in is not.
     if (!allowed(c, "stock", b.close ? "setup" : "count")) return refuse(c);
-    return c.json(await run(c, (s) => receiveOrder(s, c.req.param("id"), { lines: b.lines ?? [], close: b.close === true, receiptId: b.receiptId ?? null, userId: c.get("member").userId, withPrices: allowed(c, "cost", "read") })));
+    return c.json(
+      await run(c, (s) =>
+        receiveOrder(s, c.req.param("id"), {
+          lines: b.lines ?? [],
+          close: b.close === true,
+          receiptId: b.receiptId ?? null,
+          userId: c.get("member").userId,
+          withPrices: allowed(c, "cost", "read"),
+        }),
+      ),
+    );
   });
 
   importRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
   nutritionRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
   barcodeRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext });
   invoiceRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext, company });
-  if (opts.backups) backupRoutes(app, db, opts.sealer ?? null, opts.backups, { allowed, refuse, body, changeContext, company, passwordAgain, log });
+  if (opts.backups)
+    backupRoutes(app, db, opts.sealer ?? null, opts.backups, { allowed, refuse, body, changeContext, company, passwordAgain, log });
 
   // Price history and cost trends: never for cooks (price read / cost read).
   const days = (c: Context<Env>, fallback: number) => (c.req.query("days") ? Number(c.req.query("days")) : fallback);
@@ -528,9 +754,15 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   // Cost reports, as JSON or as a CSV download (?format=csv, &sep=semicolon for a decimal comma).
   app.get("/reports/costs", async (c) => {
     const of = c.req.query("of") === "menu" ? "menu" : "recipes";
-    if (!allowed(c, "cost", "read") || (of === "menu" ? !allowed(c, "menu", "read") || !allowed(c, "price", "read") : !allowed(c, "recipe", "read"))) return refuse(c);
+    if (
+      !allowed(c, "cost", "read") ||
+      (of === "menu" ? !allowed(c, "menu", "read") || !allowed(c, "price", "read") : !allowed(c, "recipe", "read"))
+    )
+      return refuse(c);
     const co = of === "menu" ? await company(c) : null;
-    const report = await run(c, async (s) => (co ? menuReport(s, { pricesIncludeTax: co.pricesIncludeTax, settings: await getMenuSettings(s, co.country) }) : recipeReport(s)));
+    const report = await run(c, async (s) =>
+      co ? menuReport(s, { pricesIncludeTax: co.pricesIncludeTax, settings: await getMenuSettings(s, co.country) }) : recipeReport(s),
+    );
     if (c.req.query("format") !== "csv") return c.json(report);
     const day = new Date().toISOString().slice(0, 10);
     c.header("Content-Type", "text/csv; charset=utf-8");
@@ -546,20 +778,31 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   app.get("/history/saves", async (c) => {
     if (!allowed(c, "cost", "read")) return refuse(c);
     const saves = await run(c, (s) => listBatches(s, { limit: Number(c.req.query("limit") ?? 50) || 50 }));
-    const names = await memberNames(db, c.get("member").companyId, [...new Set(saves.map((b) => b.userId).filter((x): x is string => !!x))]);
-    return c.json(saves.map((b) => ({ ...b, by: b.userId ? names.get(b.userId) ?? null : null })));
+    const names = await memberNames(db, c.get("member").companyId, [
+      ...new Set(saves.map((b) => b.userId).filter((x): x is string => !!x)),
+    ]);
+    return c.json(saves.map((b) => ({ ...b, by: b.userId ? (names.get(b.userId) ?? null) : null })));
   });
   // Undo puts rows back as they were, so it needs the right for every kind of row in the save:
   // a restore also brings back staff and contracts (HR) and sites.
   const UNDO_NEEDS: Record<string, [Resource, string]> = {
-    staff: ["hr", "write"], employment_contracts: ["hr", "write"], sites: ["settings", "write"], stations: ["settings", "write"], devices: ["device", "write"],
+    staff: ["hr", "write"],
+    employment_contracts: ["hr", "write"],
+    sites: ["settings", "write"],
+    stations: ["settings", "write"],
+    devices: ["device", "write"],
   };
   app.post("/history/:batchId/undo", async (c) => {
     if (!allowed(c, "price", "write")) return refuse(c);
-    const entities = await run(c, (s) => s.selectFrom("changes").select("entity").distinct().where("batch_id", "=", c.req.param("batchId")).execute());
+    const entities = await run(c, (s) =>
+      s.selectFrom("changes").select("entity").distinct().where("batch_id", "=", c.req.param("batchId")).execute(),
+    );
     if (entities.some(({ entity }) => UNDO_NEEDS[entity] && !allowed(c, ...UNDO_NEEDS[entity]))) {
       await log(c, "undo.refused", { batchId: c.req.param("batchId"), entities: entities.map((e) => e.entity) });
-      return c.json({ error: "This save also changed staff or business settings, which your role can't change. Ask an owner or admin to undo it." }, 403);
+      return c.json(
+        { error: "This save also changed staff or business settings, which your role can't change. Ask an owner or admin to undo it." },
+        403,
+      );
     }
     const ctx = changeContext(c);
     await run(c, (s) => undoBatch(s, ctx, c.req.param("batchId")));
@@ -567,7 +810,8 @@ export function kitchenRoutes(db: Db, auth: Auth, opts: { sealer?: Sealer | null
   });
 
   app.onError((err, c) => {
-    if (err instanceof BackupOpenError) return c.json({ error: err.message, field: err.field ?? null, needsPassphrase: err.needsPassphrase }, 422);
+    if (err instanceof BackupOpenError)
+      return c.json({ error: err.message, field: err.field ?? null, needsPassphrase: err.needsPassphrase }, 422);
     if (err instanceof RemoteError) return c.json({ error: err.message }, 502);
     if (err instanceof ConflictError) return c.json({ error: err.message, field: err.field ?? null }, 409);
     if (err instanceof ApiTokenError) return c.json({ error: err.message, field: err.field }, 400);

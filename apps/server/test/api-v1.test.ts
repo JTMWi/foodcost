@@ -7,7 +7,11 @@ import { API_LIMITS } from "../src/api-v1.ts";
 
 const BASE = "http://localhost:3000";
 const PASSWORD = "correct horse battery staple";
-const cookies = (h: Headers) => h.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+const cookies = (h: Headers) =>
+  h
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
 
 for (const target of TARGETS) {
   describe(`API v1 on ${target.name}`, () => {
@@ -26,11 +30,19 @@ for (const target of TARGETS) {
     let cookTokenId: string;
 
     const kitchen = (path: string, cookie: string, method = "GET", body?: unknown) =>
-      app.request(`${BASE}/api/kitchen${path}`, { method, headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      app.request(`${BASE}/api/kitchen${path}`, {
+        method,
+        headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
     const v1 = (path: string, token: string | null, method = "GET", body?: unknown, extra: Record<string, string> = {}) =>
       app.request(`${BASE}/api/v1${path}`, {
         method,
-        headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { "content-type": "application/json" } : {}), ...extra },
+        headers: {
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+          ...(body ? { "content-type": "application/json" } : {}),
+          ...extra,
+        },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
     async function makeToken(cookie: string, input: Record<string, unknown>) {
@@ -42,17 +54,37 @@ for (const target of TARGETS) {
 
     beforeAll(async () => {
       const sent: string[] = [];
-      const cfg = (d: Db): AuthConfig => ({ db: d, secret: "z".repeat(40), baseURL: BASE, sendInvitation: async (i) => { sent.push(i.url); } });
+      const cfg = (d: Db): AuthConfig => ({
+        db: d,
+        secret: "z".repeat(40),
+        baseURL: BASE,
+        sendInvitation: async (i) => {
+          sent.push(i.url);
+        },
+      });
       ({ db, admin, close } = await target.open((a) => migrateAuth(cfg(a))));
       auth = createAuth(cfg(db));
       app = createApp({ db, auth, baseURL: BASE });
-      const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Owner" }, returnHeaders: true });
+      const o = await auth.api.signUpEmail({
+        body: { email: "owner@example.com", password: PASSWORD, name: "Owner" },
+        returnHeaders: true,
+      });
       owner = cookies(o.headers);
-      const company = await auth.api.createOrganization({ headers: new Headers({ cookie: owner }), body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" } });
+      const company = await auth.api.createOrganization({
+        headers: new Headers({ cookie: owner }),
+        body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" },
+      });
       companyId = company!.id;
-      await auth.api.createInvitation({ headers: new Headers({ cookie: owner }), body: { email: "cook@example.com", role: "cook", organizationId: companyId } });
+      await auth.api.createInvitation({
+        headers: new Headers({ cookie: owner }),
+        body: { email: "cook@example.com", role: "cook", organizationId: companyId },
+      });
       const invite = sent[0]!.split("/").at(-1)!;
-      const k = await auth.api.signUpEmail({ headers: new Headers({ "x-invitation-id": invite }), body: { email: "cook@example.com", password: PASSWORD, name: "Cook" }, returnHeaders: true });
+      const k = await auth.api.signUpEmail({
+        headers: new Headers({ "x-invitation-id": invite }),
+        body: { email: "cook@example.com", password: PASSWORD, name: "Cook" },
+        returnHeaders: true,
+      });
       cook = cookies(k.headers);
       const joined = await auth.api.acceptInvitation({ headers: new Headers({ cookie: cook }), body: { invitationId: invite } });
       cookMemberId = joined!.member.id;
@@ -127,11 +159,18 @@ for (const target of TARGETS) {
     });
 
     it("lists what to order and makes orders through the API", async () => {
-      const ing = await (await v1("/ingredients", ownerWrite, "POST", { name: "Sparkling water", pack: { priceCents: 600, qty: 12, unit: "each" } })).json();
+      const ing = await (
+        await v1("/ingredients", ownerWrite, "POST", { name: "Sparkling water", pack: { priceCents: 600, qty: 12, unit: "each" } })
+      ).json();
       const loc = (await (await v1("/stock", ownerRead)).json()).locations[0].id;
-      expect((await v1("/stock/items", ownerWrite, "POST", { ingredientId: ing.id, unit: "each", minQty: 24, parQty: 36, locationIds: [loc] })).status).toBe(201);
+      expect(
+        (await v1("/stock/items", ownerWrite, "POST", { ingredientId: ing.id, unit: "each", minQty: 24, parQty: 36, locationIds: [loc] }))
+          .status,
+      ).toBe(201);
       const groups = await (await v1("/stock/orders/suggestions", ownerRead)).json();
-      const line = groups.flatMap((g: { lines: { name: string }[] }) => g.lines).find((l: { name: string }) => l.name === "Sparkling water");
+      const line = groups
+        .flatMap((g: { lines: { name: string }[] }) => g.lines)
+        .find((l: { name: string }) => l.name === "Sparkling water");
       expect(line).toMatchObject({ need: 36, packs: 3, packPriceCents: 600 });
       expect((await v1("/stock/orders", ownerRead, "POST", { lines: [{ ingredientId: ing.id, packs: 3 }] })).status).toBe(403);
       expect((await v1("/stock/orders", cookToken, "POST", { lines: [{ ingredientId: ing.id, packs: 3 }] })).status).toBe(403);
@@ -141,12 +180,23 @@ for (const target of TARGETS) {
       expect((await v1(`/stock/orders/${order.id}/ordered`, ownerWrite, "POST", {})).status).toBe(200);
       const cookView = await (await v1(`/stock/orders/${order.id}`, cookToken)).json();
       expect(JSON.stringify(cookView)).not.toMatch(/cents/i);
-      const got = await (await v1(`/stock/orders/${order.id}/receive`, cookToken, "POST", { lines: [{ lineId: order.lines[0].id, packs: 3 }] })).json();
+      const got = await (
+        await v1(`/stock/orders/${order.id}/receive`, cookToken, "POST", { lines: [{ lineId: order.lines[0].id, packs: 3 }] })
+      ).json();
       expect(got.order.status).toBe("received");
     });
 
     it("keeps backups, keys and security settings in the app", async () => {
-      for (const path of ["/backups", "/security-log", "/api-tokens", "/import/settings", "/nutrition/settings", "/invoices/settings", "/barcodes/services", "/confirm-password"]) {
+      for (const path of [
+        "/backups",
+        "/security-log",
+        "/api-tokens",
+        "/import/settings",
+        "/nutrition/settings",
+        "/invoices/settings",
+        "/barcodes/services",
+        "/confirm-password",
+      ]) {
         const res = await v1(path, ownerWrite);
         expect(res.status, path).toBe(403);
         expect((await res.json()).error).toMatch(/only be done in the app/);
@@ -154,8 +204,18 @@ for (const target of TARGETS) {
     });
 
     it("needs Content-Length on uploads through the API too", async () => {
-      const chunked = new ReadableStream({ start(ctl) { ctl.enqueue(new Uint8Array(10)); ctl.close(); } });
-      const res = await app.request(`${BASE}/api/v1/images`, { method: "POST", headers: { authorization: `Bearer ${ownerWrite}`, "content-type": "image/png" }, body: chunked, duplex: "half" } as RequestInit);
+      const chunked = new ReadableStream({
+        start(ctl) {
+          ctl.enqueue(new Uint8Array(10));
+          ctl.close();
+        },
+      });
+      const res = await app.request(`${BASE}/api/v1/images`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${ownerWrite}`, "content-type": "image/png" },
+        body: chunked,
+        duplex: "half",
+      } as RequestInit);
       expect(res.status).toBe(411);
     });
 
@@ -164,7 +224,10 @@ for (const target of TARGETS) {
       expect(cookList).toMatchObject({ seesEveryone: false });
       expect(cookList.tokens.map((t: { name: string }) => t.name)).toEqual(["Kitchen tablet"]);
       const ownerList = await (await kitchen("/api-tokens", owner)).json();
-      expect(ownerList.tokens.find((t: { name: string }) => t.name === "Kitchen tablet")).toMatchObject({ owner: "cook@example.com", scope: "write" });
+      expect(ownerList.tokens.find((t: { name: string }) => t.name === "Kitchen tablet")).toMatchObject({
+        owner: "cook@example.com",
+        scope: "write",
+      });
       const ownerTokenId = ownerList.tokens.find((t: { name: string }) => t.name === "Dashboard").id;
       expect((await kitchen(`/api-tokens/${ownerTokenId}`, cook, "DELETE")).status).toBe(404);
       expect((await v1("/recipes", cookToken)).status).toBe(200);
@@ -175,10 +238,17 @@ for (const target of TARGETS) {
     it("stops a token when it expires or its owner leaves the business", async () => {
       const t = await makeToken(cook, { name: "Leaving", scope: "read" });
       expect((await v1("/recipes", t.token)).status).toBe(200);
-      await auth.api.removeMember({ headers: new Headers({ cookie: owner }), body: { memberIdOrEmail: cookMemberId, organizationId: companyId } });
+      await auth.api.removeMember({
+        headers: new Headers({ cookie: owner }),
+        body: { memberIdOrEmail: cookMemberId, organizationId: companyId },
+      });
       expect((await v1("/recipes", t.token)).status).toBe(401);
 
-      await admin.kysely.updateTable("api_tokens").set({ expires_at: Date.now() - 1 }).where("name", "=", "Dashboard").execute();
+      await admin.kysely
+        .updateTable("api_tokens")
+        .set({ expires_at: Date.now() - 1 })
+        .where("name", "=", "Dashboard")
+        .execute();
       expect((await v1("/recipes", ownerRead)).status).toBe(401);
     });
 
@@ -205,7 +275,9 @@ for (const target of TARGETS) {
       const kinds = (await (await kitchen("/security-log", owner)).json()).map((e: { kind: string }) => e.kind);
       for (const k of ["api_token.created", "api_token.revoked", "api.refused"]) expect(kinds).toContain(k);
       // Wrong tokens belong to no business: they are in the server-wide log.
-      expect(await admin.kysely.selectFrom("security_events").select("kind").where("kind", "=", "api.token_refused").execute()).not.toHaveLength(0);
+      expect(
+        await admin.kysely.selectFrom("security_events").select("kind").where("kind", "=", "api.token_refused").execute(),
+      ).not.toHaveLength(0);
     });
   });
 }

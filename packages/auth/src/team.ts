@@ -18,7 +18,13 @@ export class TeamError extends Error {
   }
 }
 
-export interface InvitationInfo { email: string; role: string; companyName: string; inviterName: string; expiresAt: number }
+export interface InvitationInfo {
+  email: string;
+  role: string;
+  companyName: string;
+  inviterName: string;
+  expiresAt: number;
+}
 
 /**
  * What an invitation link is for, so the person opening it sees which business invited them
@@ -40,14 +46,49 @@ export async function invitationInfo(db: Db, id: string, now: number = Date.now(
 
 /** Whether an account exists for this address (only asked for the address an open invitation names). */
 export async function accountExists(db: Db, email: string): Promise<boolean> {
-  const { rows } = await sql<{ n: number | string }>`select count(*) as n from users where lower(email) = ${email.trim().toLowerCase()}`.execute(db.kysely);
+  const { rows } = await sql<{
+    n: number | string;
+  }>`select count(*) as n from users where lower(email) = ${email.trim().toLowerCase()}`.execute(db.kysely);
   return Number(rows[0]?.n ?? 0) > 0;
 }
 
 const WORDS = [
-  "apple", "basil", "bread", "butter", "carrot", "cheese", "cherry", "cocoa", "coffee", "cream", "garlic", "ginger", "honey", "lemon",
-  "mango", "maple", "melon", "mint", "olive", "onion", "orange", "paprika", "peach", "pepper", "plum", "potato", "radish", "salmon",
-  "sesame", "spinach", "sugar", "thyme", "tomato", "vanilla", "walnut", "yogurt",
+  "apple",
+  "basil",
+  "bread",
+  "butter",
+  "carrot",
+  "cheese",
+  "cherry",
+  "cocoa",
+  "coffee",
+  "cream",
+  "garlic",
+  "ginger",
+  "honey",
+  "lemon",
+  "mango",
+  "maple",
+  "melon",
+  "mint",
+  "olive",
+  "onion",
+  "orange",
+  "paprika",
+  "peach",
+  "pepper",
+  "plum",
+  "potato",
+  "radish",
+  "salmon",
+  "sesame",
+  "spinach",
+  "sugar",
+  "thyme",
+  "tomato",
+  "vanilla",
+  "walnut",
+  "yogurt",
 ];
 /** A temporary password: four kitchen words and two digits, easy to read out and type on a phone. */
 export function temporaryPassword(): string {
@@ -60,7 +101,11 @@ export function temporaryPassword(): string {
  * Only for people who work in this business alone: an admin here must not be able to take over an
  * account that also opens another business. Signs the person out everywhere.
  */
-export async function resetMemberPassword(auth: Auth, db: Db, input: { companyId: string; actorRole: string; actorUserId: string; memberId: string }): Promise<{ password: string; userId: string; email: string }> {
+export async function resetMemberPassword(
+  auth: Auth,
+  db: Db,
+  input: { companyId: string; actorRole: string; actorUserId: string; memberId: string },
+): Promise<{ password: string; userId: string; email: string }> {
   const { rows } = await sql<{ userId: string; role: string; email: string }>`
     select m."userId", m.role, u.email from memberships m join users u on u.id = m."userId"
     where m.id = ${input.memberId} and m."organizationId" = ${input.companyId}`.execute(db.kysely);
@@ -71,13 +116,17 @@ export async function resetMemberPassword(auth: Auth, db: Db, input: { companyId
   const { rows: others } = await sql<{ n: number | string }>`
     select count(*) as n from memberships where "userId" = ${target.userId} and "organizationId" <> ${input.companyId}`.execute(db.kysely);
   if (Number(others[0]?.n ?? 0) > 0) {
-    throw new TeamError("This person also works in another business, so only they can change their password. They can sign in and change it under You.", 409);
+    throw new TeamError(
+      "This person also works in another business, so only they can change their password. They can sign in and change it under You.",
+      409,
+    );
   }
   const ctx = await auth.$context;
   const password = temporaryPassword();
   const hash = await ctx.password.hash(password);
   if (await ctx.internalAdapter.findCredentialAccount(target.userId)) await ctx.internalAdapter.updatePassword(target.userId, hash);
-  else await ctx.internalAdapter.createAccount({ userId: target.userId, providerId: "credential", accountId: target.userId, password: hash });
+  else
+    await ctx.internalAdapter.createAccount({ userId: target.userId, providerId: "credential", accountId: target.userId, password: hash });
   await ctx.internalAdapter.deleteUserSessions(target.userId);
   return { password, userId: target.userId, email: target.email };
 }
@@ -89,7 +138,10 @@ export function teamErrorFrom(e: unknown): TeamError {
   const code = err.body?.code ?? "";
   const known: Record<string, [string, 400 | 403 | 404 | 409]> = {
     USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: ["This person is already in your team.", 409],
-    USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION: ["This address already has an open invitation. Copy its link below, or cancel it and invite again.", 409],
+    USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION: [
+      "This address already has an open invitation. Copy its link below, or cancel it and invite again.",
+      409,
+    ],
     YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE: ["Only an owner can invite another owner.", 403],
     YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION: ["Your role can't invite people. Ask an owner or admin.", 403],
     YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER: ["Your role can't change this person's role.", 403],

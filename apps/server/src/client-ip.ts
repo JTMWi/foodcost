@@ -22,7 +22,10 @@ const plain = (ip: string) => {
 
 /** "10.0.0.0/8, 172.18.0.1" → a list of trusted proxies; bad entries are refused at start-up. */
 export function parseTrustedProxies(value: string | undefined): BlockList | null {
-  const parts = (value ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+  const parts = (value ?? "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
   if (!parts.length) return null;
   const list = new BlockList();
   for (const p of parts) {
@@ -33,7 +36,8 @@ export function parseTrustedProxies(value: string | undefined): BlockList | null
     if (bits === undefined) list.addAddress(ip, kind);
     else {
       const n = Number(bits);
-      if (!Number.isInteger(n) || n < 0 || n > (kind === "ipv4" ? 32 : 128)) throw new Error(`TRUSTED_PROXIES: "${p}" has a bad prefix length.`);
+      if (!Number.isInteger(n) || n < 0 || n > (kind === "ipv4" ? 32 : 128))
+        throw new Error(`TRUSTED_PROXIES: "${p}" has a bad prefix length.`);
       list.addSubnet(ip, n, kind);
     }
   }

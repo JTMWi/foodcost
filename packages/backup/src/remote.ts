@@ -15,11 +15,32 @@ import { BACKUP_UPLOAD_MAX } from "./bundle.ts";
  * unless the location allows them (a NAS on the restaurant's own network).
  */
 export type LocationType = "s3" | "webdav" | "azure";
-export const LOCATION_TYPES: Record<LocationType, string> = { s3: "S3-compatible storage", webdav: "WebDAV (Nextcloud, NAS…)", azure: "Azure Blob Storage" };
+export const LOCATION_TYPES: Record<LocationType, string> = {
+  s3: "S3-compatible storage",
+  webdav: "WebDAV (Nextcloud, NAS…)",
+  azure: "Azure Blob Storage",
+};
 
-export interface LocationConfig { endpoint?: string; region?: string; bucket?: string; prefix?: string; accessKey?: string; url?: string; username?: string; pathStyle?: boolean }
-export interface RemoteTarget { type: LocationType; cfg: LocationConfig; allowPrivate: boolean }
-export interface RemoteFile { name: string; size: number; at: number }
+export interface LocationConfig {
+  endpoint?: string;
+  region?: string;
+  bucket?: string;
+  prefix?: string;
+  accessKey?: string;
+  url?: string;
+  username?: string;
+  pathStyle?: boolean;
+}
+export interface RemoteTarget {
+  type: LocationType;
+  cfg: LocationConfig;
+  allowPrivate: boolean;
+}
+export interface RemoteFile {
+  name: string;
+  size: number;
+  at: number;
+}
 export interface Provider {
   list(): Promise<RemoteFile[]>;
   put(name: string, body: Buffer): Promise<void>;
@@ -37,18 +58,38 @@ const encPath = (p: string) => p.split("/").map(enc).join("/");
 const EMPTY = sha("");
 const tag = (xml: string, t: string) => new RegExp(`<(?:\\w+:)?${t}[^>]*>([\\s\\S]*?)</(?:\\w+:)?${t}>`).exec(xml)?.[1] ?? "";
 const blocks = (xml: string, t: string) => xml.match(new RegExp(`<(?:\\w+:)?${t}[ >][\\s\\S]*?</(?:\\w+:)?${t}>`, "g")) ?? [];
-const unxml = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
-const cleanPrefix = (p: unknown) => String(p ?? "").trim().replace(/^\/+|\/+$/g, "");
+const unxml = (s: string) =>
+  s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+const cleanPrefix = (p: unknown) =>
+  String(p ?? "")
+    .trim()
+    .replace(/^\/+|\/+$/g, "");
 
 /** AWS Signature Version 4; `headers` keys in lower case. Returns the Authorization header. */
 export function sigV4(o: {
-  method: string; path: string; query?: Record<string, string>; headers: Record<string, string>; payloadHash: string;
-  accessKey: string; secretKey: string; region: string; amzDate: string; service?: string;
+  method: string;
+  path: string;
+  query?: Record<string, string>;
+  headers: Record<string, string>;
+  payloadHash: string;
+  accessKey: string;
+  secretKey: string;
+  region: string;
+  amzDate: string;
+  service?: string;
 }): string {
   const service = o.service ?? "s3";
   const date = o.amzDate.slice(0, 8);
   const query = o.query ?? {};
-  const cq = Object.keys(query).sort().map((k) => enc(k) + "=" + enc(query[k]!)).join("&");
+  const cq = Object.keys(query)
+    .sort()
+    .map((k) => enc(k) + "=" + enc(query[k]!))
+    .join("&");
   const names = Object.keys(o.headers).sort();
   const ch = names.map((k) => k + ":" + String(o.headers[k]).trim().replace(/\s+/g, " ") + "\n").join("");
   const sh = names.join(";");
@@ -60,20 +101,41 @@ export function sigV4(o: {
   return `AWS4-HMAC-SHA256 Credential=${o.accessKey}/${scope}, SignedHeaders=${sh}, Signature=${sig}`;
 }
 
-interface Answer { status: number; headers: IncomingHttpHeaders; body: Buffer }
+interface Answer {
+  status: number;
+  headers: IncomingHttpHeaders;
+  body: Buffer;
+}
 const PRIVATE = "That address is on a private network. Tick “This server is on my own network” to allow it.";
 
-function send(t: RemoteTarget, method: string, url: string, headers: Record<string, string>, body?: Buffer, maxBytes = BACKUP_UPLOAD_MAX): Promise<Answer> {
+function send(
+  t: RemoteTarget,
+  method: string,
+  url: string,
+  headers: Record<string, string>,
+  body?: Buffer,
+  maxBytes = BACKUP_UPLOAD_MAX,
+): Promise<Answer> {
   return new Promise((resolve, reject) => {
     let u: URL;
-    try { u = new URL(url); } catch { return reject(new RemoteError("That address isn't valid.")); }
-    if (u.protocol !== "https:" && u.protocol !== "http:") return reject(new RemoteError("The address must start with https:// (or http://)."));
+    try {
+      u = new URL(url);
+    } catch {
+      return reject(new RemoteError("That address isn't valid."));
+    }
+    if (u.protocol !== "https:" && u.protocol !== "http:")
+      return reject(new RemoteError("The address must start with https:// (or http://)."));
     const host = u.hostname.replace(/^\[|\]$/g, "");
     if (!t.allowPrivate && isIP(host) && isPrivateIp(host)) return reject(new RemoteError(PRIVATE));
-    const lookup = (hostname: string, options: object, cb: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void) => {
+    const lookup = (
+      hostname: string,
+      options: object,
+      cb: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void,
+    ) => {
       dnsLookup(hostname, { ...options, all: true }, (err, list) => {
         if (err) return cb(err, "");
-        if (!t.allowPrivate && list.some((x) => isPrivateIp(x.address))) return cb(Object.assign(new Error(PRIVATE), { code: "EBLOCKED" }), "");
+        if (!t.allowPrivate && list.some((x) => isPrivateIp(x.address)))
+          return cb(Object.assign(new Error(PRIVATE), { code: "EBLOCKED" }), "");
         if ((options as { all?: boolean }).all) return cb(null, list);
         cb(null, list[0]!.address, list[0]!.family);
       });
@@ -82,15 +144,30 @@ function send(t: RemoteTarget, method: string, url: string, headers: Record<stri
     const req = (u.protocol === "https:" ? httpsRequest : httpRequest)(u, { method, headers: h, lookup, timeout: 60_000 }, (res) => {
       const chunks: Buffer[] = [];
       let n = 0;
-      res.on("data", (c: Buffer) => { n += c.length; if (n > maxBytes) req.destroy(new RemoteError("The file there is larger than a backup can be here (256 MB).")); else chunks.push(c); });
+      res.on("data", (c: Buffer) => {
+        n += c.length;
+        if (n > maxBytes) req.destroy(new RemoteError("The file there is larger than a backup can be here (256 MB)."));
+        else chunks.push(c);
+      });
       res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }));
       res.on("error", reject);
     });
     req.on("timeout", () => req.destroy(new RemoteError("The server didn't answer in time.")));
-    req.on("error", (e: NodeJS.ErrnoException) => reject(
-      e instanceof RemoteError ? e
-        : new RemoteError(e.code === "EBLOCKED" ? PRIVATE : e.code === "ENOTFOUND" ? "That address can't be found." : e.code === "ECONNREFUSED" ? "The connection was refused." : e.message),
-    ));
+    req.on("error", (e: NodeJS.ErrnoException) =>
+      reject(
+        e instanceof RemoteError
+          ? e
+          : new RemoteError(
+              e.code === "EBLOCKED"
+                ? PRIVATE
+                : e.code === "ENOTFOUND"
+                  ? "That address can't be found."
+                  : e.code === "ECONNREFUSED"
+                    ? "The connection was refused."
+                    : e.message,
+            ),
+      ),
+    );
     if (body) req.write(body);
     req.end();
   });
@@ -99,8 +176,12 @@ function send(t: RemoteTarget, method: string, url: string, headers: Record<stri
 function failText(r: Answer): string {
   const text = r.body.toString("utf8");
   const detail = unxml(tag(text, "Message") || tag(text, "Code") || "").slice(0, 160);
-  const hint = r.status === 401 || r.status === 403 ? "Access was refused: check the keys or password."
-    : r.status === 404 ? "Not found: check the address, bucket or folder." : `The server answered ${r.status}.`;
+  const hint =
+    r.status === 401 || r.status === 403
+      ? "Access was refused: check the keys or password."
+      : r.status === 404
+        ? "Not found: check the address, bucket or folder."
+        : `The server answered ${r.status}.`;
   return detail ? `${hint} (${detail})` : hint;
 }
 const fail = (r: Answer) => new RemoteError(failText(r));
@@ -116,7 +197,11 @@ function s3(t: RemoteTarget, secret: string, clock: () => Date): Provider {
   let base = (cfg.endpoint || "").trim().replace(/\/+$/, "");
   if (!base) base = pathStyle ? `https://s3.${region}.amazonaws.com` : `https://${bucket}.s3.${region}.amazonaws.com`;
   let bu: URL;
-  try { bu = new URL(base); } catch { throw new RemoteError("That endpoint address isn't valid."); }
+  try {
+    bu = new URL(base);
+  } catch {
+    throw new RemoteError("That endpoint address isn't valid.");
+  }
   const host = pathStyle || !cfg.endpoint ? bu.host : `${bucket}.${bu.host}`;
   const pre = pathStyle ? "/" + enc(bucket) : "";
   const keyOf = (name: string) => (prefix ? prefix + "/" : "") + name;
@@ -126,7 +211,10 @@ function s3(t: RemoteTarget, secret: string, clock: () => Date): Provider {
     const p = pre + "/" + (key ? encPath(key) : "");
     const headers = { host, "x-amz-content-sha256": payloadHash, "x-amz-date": amzDate };
     const auth = sigV4({ method, path: p, query, headers, payloadHash, accessKey: cfg.accessKey!, secretKey: secret, region, amzDate });
-    const qs = Object.keys(query).sort().map((k) => enc(k) + "=" + enc(query[k]!)).join("&");
+    const qs = Object.keys(query)
+      .sort()
+      .map((k) => enc(k) + "=" + enc(query[k]!))
+      .join("&");
     const { host: _h, ...rest } = headers;
     return send(t, method, `${bu.protocol}//${host}${p}${qs ? "?" + qs : ""}`, { ...rest, Authorization: auth }, body);
   }
@@ -142,7 +230,11 @@ function s3(t: RemoteTarget, secret: string, clock: () => Date): Provider {
         const x = r.body.toString("utf8");
         for (const c of blocks(x, "Contents")) {
           const k = unxml(tag(c, "Key"));
-          out.push({ name: k.slice(prefix ? prefix.length + 1 : 0), size: Number(tag(c, "Size")), at: Date.parse(tag(c, "LastModified")) || 0 });
+          out.push({
+            name: k.slice(prefix ? prefix.length + 1 : 0),
+            size: Number(tag(c, "Size")),
+            at: Date.parse(tag(c, "LastModified")) || 0,
+          });
         }
         if (tag(x, "IsTruncated") !== "true") break;
         token = unxml(tag(x, "NextContinuationToken"));
@@ -150,16 +242,27 @@ function s3(t: RemoteTarget, secret: string, clock: () => Date): Provider {
       }
       return out.filter((f) => !f.name.includes("/"));
     },
-    async put(name, body) { const r = await call("PUT", keyOf(name), {}, body); if (r.status < 200 || r.status > 299) throw fail(r); },
-    async get(name) { const r = await call("GET", keyOf(name)); if (r.status !== 200) throw fail(r); return r.body; },
-    async del(name) { const r = await call("DELETE", keyOf(name)); if (r.status !== 204 && r.status !== 200 && r.status !== 404) throw fail(r); },
+    async put(name, body) {
+      const r = await call("PUT", keyOf(name), {}, body);
+      if (r.status < 200 || r.status > 299) throw fail(r);
+    },
+    async get(name) {
+      const r = await call("GET", keyOf(name));
+      if (r.status !== 200) throw fail(r);
+      return r.body;
+    },
+    async del(name) {
+      const r = await call("DELETE", keyOf(name));
+      if (r.status !== 204 && r.status !== 200 && r.status !== 404) throw fail(r);
+    },
   };
 }
 
 function webdav(t: RemoteTarget, secret: string): Provider {
   const base = (t.cfg.url || "").trim().replace(/\/+$/, "");
   if (!base) throw new RemoteError("The WebDAV address is missing.");
-  const auth: Record<string, string> = t.cfg.username || secret ? { Authorization: "Basic " + Buffer.from(`${t.cfg.username || ""}:${secret || ""}`).toString("base64") } : {};
+  const auth: Record<string, string> =
+    t.cfg.username || secret ? { Authorization: "Basic " + Buffer.from(`${t.cfg.username || ""}:${secret || ""}`).toString("base64") } : {};
   const U = (name: string) => base + (name ? "/" + enc(name) : "/");
   // Creates the folder (and the folders above it) when it is missing.
   async function ensure() {
@@ -168,12 +271,17 @@ function webdav(t: RemoteTarget, secret: string): Provider {
     for (let i = 1; i <= parts.length; i++) {
       const p = `${u.protocol}//${u.host}/${parts.slice(0, i).join("/")}/`;
       const r = await send(t, "PROPFIND", p, { ...auth, Depth: "0" });
-      if (r.status === 404) { const m = await send(t, "MKCOL", p, auth); if (m.status !== 201 && m.status !== 405) throw fail(m); }
+      if (r.status === 404) {
+        const m = await send(t, "MKCOL", p, auth);
+        if (m.status !== 201 && m.status !== 405) throw fail(m);
+      }
     }
   }
   return {
     async list() {
-      const q = Buffer.from('<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getcontentlength/><d:getlastmodified/><d:resourcetype/></d:prop></d:propfind>');
+      const q = Buffer.from(
+        '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getcontentlength/><d:getlastmodified/><d:resourcetype/></d:prop></d:propfind>',
+      );
       const r = await send(t, "PROPFIND", U(""), { ...auth, Depth: "1", "Content-Type": "application/xml" }, q);
       if (r.status === 404) return [];
       if (r.status !== 207 && r.status !== 200) throw fail(r);
@@ -181,18 +289,32 @@ function webdav(t: RemoteTarget, secret: string): Provider {
       for (const b of blocks(r.body.toString("utf8"), "response")) {
         if (/<(?:\w+:)?collection\s*\/?>/.test(b)) continue;
         let name = unxml(tag(b, "href")).replace(/\/+$/, "").split("/").pop() ?? "";
-        try { name = decodeURIComponent(name); } catch { /* keep */ }
+        try {
+          name = decodeURIComponent(name);
+        } catch {
+          /* keep */
+        }
         out.push({ name, size: Number(tag(b, "getcontentlength")) || 0, at: Date.parse(tag(b, "getlastmodified")) || 0 });
       }
       return out;
     },
     async put(name, body) {
       let r = await send(t, "PUT", U(name), auth, body);
-      if (r.status === 404 || r.status === 409) { await ensure(); r = await send(t, "PUT", U(name), auth, body); }
+      if (r.status === 404 || r.status === 409) {
+        await ensure();
+        r = await send(t, "PUT", U(name), auth, body);
+      }
       if (r.status < 200 || r.status > 299) throw fail(r);
     },
-    async get(name) { const r = await send(t, "GET", U(name), auth); if (r.status !== 200) throw fail(r); return r.body; },
-    async del(name) { const r = await send(t, "DELETE", U(name), auth); if (r.status > 299 && r.status !== 404) throw fail(r); },
+    async get(name) {
+      const r = await send(t, "GET", U(name), auth);
+      if (r.status !== 200) throw fail(r);
+      return r.body;
+    },
+    async del(name) {
+      const r = await send(t, "DELETE", U(name), auth);
+      if (r.status > 299 && r.status !== 404) throw fail(r);
+    },
   };
 }
 
@@ -210,21 +332,40 @@ function azure(t: RemoteTarget, secret: string): Provider {
       const out: RemoteFile[] = [];
       let marker = "";
       for (let i = 0; i < 50; i++) {
-        const r = await send(t, "GET", `${base}?restype=container&comp=list&prefix=${enc(prefix ? prefix + "/" : "")}${marker ? "&marker=" + enc(marker) : ""}&${sas}`, H);
+        const r = await send(
+          t,
+          "GET",
+          `${base}?restype=container&comp=list&prefix=${enc(prefix ? prefix + "/" : "")}${marker ? "&marker=" + enc(marker) : ""}&${sas}`,
+          H,
+        );
         if (r.status !== 200) throw fail(r);
         const x = r.body.toString("utf8");
         for (const b of blocks(x, "Blob")) {
           const k = unxml(tag(b, "Name"));
-          out.push({ name: k.slice(prefix ? prefix.length + 1 : 0), size: Number(tag(b, "Content-Length")), at: Date.parse(tag(b, "Last-Modified")) || 0 });
+          out.push({
+            name: k.slice(prefix ? prefix.length + 1 : 0),
+            size: Number(tag(b, "Content-Length")),
+            at: Date.parse(tag(b, "Last-Modified")) || 0,
+          });
         }
         marker = unxml(tag(x, "NextMarker"));
         if (!marker) break;
       }
       return out.filter((f) => !f.name.includes("/"));
     },
-    async put(name, body) { const r = await send(t, "PUT", U(name), { ...H, "x-ms-blob-type": "BlockBlob", "Content-Type": "application/octet-stream" }, body); if (r.status !== 201 && r.status !== 200) throw fail(r); },
-    async get(name) { const r = await send(t, "GET", U(name), H); if (r.status !== 200) throw fail(r); return r.body; },
-    async del(name) { const r = await send(t, "DELETE", U(name), H); if (r.status !== 202 && r.status !== 200 && r.status !== 404) throw fail(r); },
+    async put(name, body) {
+      const r = await send(t, "PUT", U(name), { ...H, "x-ms-blob-type": "BlockBlob", "Content-Type": "application/octet-stream" }, body);
+      if (r.status !== 201 && r.status !== 200) throw fail(r);
+    },
+    async get(name) {
+      const r = await send(t, "GET", U(name), H);
+      if (r.status !== 200) throw fail(r);
+      return r.body;
+    },
+    async del(name) {
+      const r = await send(t, "DELETE", U(name), H);
+      if (r.status !== 202 && r.status !== 200 && r.status !== 404) throw fail(r);
+    },
   };
 }
 

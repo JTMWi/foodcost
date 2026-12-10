@@ -8,18 +8,48 @@ import type { Recipe } from "./cost.ts";
  * An ingredient whose allergens were never reviewed is unknown, and unknown is
  * never reported as free of anything.
  */
-export const ALLERGENS = ["gluten", "crustaceans", "eggs", "fish", "peanuts", "soy", "milk", "nuts", "celery", "mustard", "sesame", "sulphites", "lupin", "molluscs"] as const;
+export const ALLERGENS = [
+  "gluten",
+  "crustaceans",
+  "eggs",
+  "fish",
+  "peanuts",
+  "soy",
+  "milk",
+  "nuts",
+  "celery",
+  "mustard",
+  "sesame",
+  "sulphites",
+  "lupin",
+  "molluscs",
+] as const;
 export type Allergen = (typeof ALLERGENS)[number];
 export const ALLERGEN_NAMES: Record<Allergen, string> = {
-  gluten: "Cereals containing gluten", crustaceans: "Crustaceans", eggs: "Eggs", fish: "Fish", peanuts: "Peanuts", soy: "Soybeans",
-  milk: "Milk", nuts: "Tree nuts", celery: "Celery", mustard: "Mustard", sesame: "Sesame", sulphites: "Sulphur dioxide and sulphites",
-  lupin: "Lupin", molluscs: "Molluscs",
+  gluten: "Cereals containing gluten",
+  crustaceans: "Crustaceans",
+  eggs: "Eggs",
+  fish: "Fish",
+  peanuts: "Peanuts",
+  soy: "Soybeans",
+  milk: "Milk",
+  nuts: "Tree nuts",
+  celery: "Celery",
+  mustard: "Mustard",
+  sesame: "Sesame",
+  sulphites: "Sulphur dioxide and sulphites",
+  lupin: "Lupin",
+  molluscs: "Molluscs",
 };
 export const DIETS = ["vegetarian", "vegan"] as const;
 export type Diet = (typeof DIETS)[number];
 
 /** What one ingredient contains, as reviewed by a person. */
-export interface AllergenInfo { contains: Allergen[]; mayContain: Allergen[]; diet: Diet[] }
+export interface AllergenInfo {
+  contains: Allergen[];
+  mayContain: Allergen[];
+  diet: Diet[];
+}
 
 export interface AllergenSummary {
   contains: Allergen[];
@@ -40,13 +70,22 @@ export interface AllergenBook {
 /** A dish's part: a recipe (any amount) or an ingredient ref. */
 export type Part = { recipeId: string } | { ref: string };
 
-interface Acc { contains: Set<Allergen>; may: Set<Allergen>; unknown: Set<string>; lines: number; not: Record<Diet, boolean> }
+interface Acc {
+  contains: Set<Allergen>;
+  may: Set<Allergen>;
+  unknown: Set<string>;
+  lines: number;
+  not: Record<Diet, boolean>;
+}
 const blank = (): Acc => ({ contains: new Set(), may: new Set(), unknown: new Set(), lines: 0, not: { vegetarian: false, vegan: false } });
 
 function addIngredient(acc: Acc, book: AllergenBook, ref: string) {
   acc.lines++;
   const a = book.allergens(ref);
-  if (!a) { acc.unknown.add(ref); return; }
+  if (!a) {
+    acc.unknown.add(ref);
+    return;
+  }
   for (const k of a.contains) acc.contains.add(k);
   for (const k of a.mayContain) acc.may.add(k);
   const vegan = a.diet.includes("vegan");
@@ -58,7 +97,11 @@ function walk(acc: Acc, book: AllergenBook, recipe: Recipe, path: string[]) {
   for (const line of recipe.lines) {
     if (line.kind === "recipe") {
       const sub = line.recipeId && !path.includes(line.recipeId) ? book.recipe(line.recipeId) : null;
-      if (!sub) { acc.unknown.add(line.recipeId); acc.lines++; continue; }
+      if (!sub) {
+        acc.unknown.add(line.recipeId);
+        acc.lines++;
+        continue;
+      }
       walk(acc, book, sub, [...path, line.recipeId]);
     } else if (line.ref.trim()) addIngredient(acc, book, line.ref);
   }
@@ -78,7 +121,10 @@ function finish(acc: Acc): AllergenSummary {
 export function recipeAllergens(book: AllergenBook, recipeId: string): AllergenSummary {
   const acc = blank();
   const r = book.recipe(recipeId);
-  if (!r) { acc.unknown.add(recipeId); acc.lines++; } else walk(acc, book, r, [recipeId]);
+  if (!r) {
+    acc.unknown.add(recipeId);
+    acc.lines++;
+  } else walk(acc, book, r, [recipeId]);
   return finish(acc);
 }
 
@@ -87,7 +133,10 @@ export function partsAllergens(book: AllergenBook, parts: Part[]): AllergenSumma
   for (const p of parts) {
     if ("recipeId" in p) {
       const r = book.recipe(p.recipeId);
-      if (!r) { acc.unknown.add(p.recipeId); acc.lines++; } else walk(acc, book, r, [p.recipeId]);
+      if (!r) {
+        acc.unknown.add(p.recipeId);
+        acc.lines++;
+      } else walk(acc, book, r, [p.recipeId]);
     } else if (p.ref.trim()) addIngredient(acc, book, p.ref);
   }
   return finish(acc);
@@ -99,7 +148,8 @@ export function partsAllergens(book: AllergenBook, parts: Part[]): AllergenSumma
  */
 export function cleanAllergenInfo(input: unknown): { info: AllergenInfo | null } | { error: string; field: string } {
   if (input === null) return { info: null };
-  if (!input || typeof input !== "object" || Array.isArray(input)) return { error: "Allergens are a list per kind, or empty when not checked yet.", field: "allergens" };
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    return { error: "Allergens are a list per kind, or empty when not checked yet.", field: "allergens" };
   const o = input as Record<string, unknown>;
   const pick = <K extends string>(field: string, keys: readonly K[]): K[] | { error: string; field: string } => {
     const v = o[field] ?? [];

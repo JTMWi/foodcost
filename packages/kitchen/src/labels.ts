@@ -1,6 +1,16 @@
 import {
-  NUTRIENTS, partsAllergens, partsNutrition, recipeAllergens, recipeNutrition,
-  type Allergen, type AllergenSummary, type Diet, type Nutrient, type NutritionMissing, type NutritionTotals, type Part,
+  NUTRIENTS,
+  partsAllergens,
+  partsNutrition,
+  recipeAllergens,
+  recipeNutrition,
+  type Allergen,
+  type AllergenSummary,
+  type Diet,
+  type Nutrient,
+  type NutritionMissing,
+  type NutritionTotals,
+  type Part,
 } from "@foodcost/costing";
 import type { KitchenBook } from "./pricebook.ts";
 
@@ -27,9 +37,22 @@ function view(book: KitchenBook, a: AllergenSummary, n: NutritionTotals, divide:
   const values: Partial<Record<Nutrient, number>> = {};
   for (const k of NUTRIENTS) if (n.total[k] != null) values[k] = n.total[k]! / divide;
   return {
-    allergens: { contains: a.contains, mayContain: a.mayContain, notChecked: a.unknown.map((ref) => book.name(ref) || "A missing recipe"), diet: a.diet },
+    allergens: {
+      contains: a.contains,
+      mayContain: a.mayContain,
+      notChecked: a.unknown.map((ref) => book.name(ref) || "A missing recipe"),
+      diet: a.diet,
+    },
     nutrition: n.used
-      ? { values, partial: n.partial, missing: n.missing.map((m) => ({ name: [m.via ? book.name(m.via) : "", book.name(m.ref)].filter(Boolean).join(": "), why: m.why })), grams: n.grams / divide }
+      ? {
+          values,
+          partial: n.partial,
+          missing: n.missing.map((m) => ({
+            name: [m.via ? book.name(m.via) : "", book.name(m.ref)].filter(Boolean).join(": "),
+            why: m.why,
+          })),
+          grams: n.grams / divide,
+        }
       : null,
   };
 }

@@ -14,12 +14,17 @@ type Env = { Variables: { member: Member; apiToken?: { id: string; name: string 
  */
 
 /** Paths a token never reaches: they hold or change keys, passwords or whole-business data. */
-const APP_ONLY = /^\/(team|backups|confirm-password|security-log|api-tokens|import\/(settings|learned|mealie)|nutrition\/(settings|test)|barcodes\/services|invoices\/settings)(\/|$)/;
+const APP_ONLY =
+  /^\/(team|backups|confirm-password|security-log|api-tokens|import\/(settings|learned|mealie)|nutrition\/(settings|test)|barcodes\/services|invoices\/settings)(\/|$)/;
 
 /** Requests per token per minute, and bad-token tries per address per minute. */
 export const API_LIMITS = { perToken: 300, badTokensPerAddress: 20, windowMs: 60_000 };
 
-export function apiV1(db: Db, auth: Auth, opts: { sealer?: Sealer | null; baseURL: string; ip: (c: Context) => string | null; now?: () => number }) {
+export function apiV1(
+  db: Db,
+  auth: Auth,
+  opts: { sealer?: Sealer | null; baseURL: string; ip: (c: Context) => string | null; now?: () => number },
+) {
   const now = opts.now ?? Date.now;
   const app = new Hono<Env>();
   const counts = new Map<string, { start: number; n: number }>();
@@ -28,12 +33,19 @@ export function apiV1(db: Db, auth: Auth, opts: { sealer?: Sealer | null; baseUR
     const t = now();
     if (counts.size > 10_000) for (const [k, v] of counts) if (t - v.start >= API_LIMITS.windowMs) counts.delete(k);
     const e = counts.get(key);
-    if (!e || t - e.start >= API_LIMITS.windowMs) { counts.set(key, { start: t, n: 1 }); return 1 > limit; }
+    if (!e || t - e.start >= API_LIMITS.windowMs) {
+      counts.set(key, { start: t, n: 1 });
+      return 1 > limit;
+    }
     e.n++;
     return e.n > limit;
   };
   const log = async (kind: string, fields: Omit<Parameters<typeof logSecurity>[1], "kind">) => {
-    try { await logSecurity(db, { ...fields, kind }, now()); } catch (e) { console.error("security log failed", (e as Error).message); }
+    try {
+      await logSecurity(db, { ...fields, kind }, now());
+    } catch (e) {
+      console.error("security log failed", (e as Error).message);
+    }
   };
 
   // The description needs no token, so tools can read it.
@@ -53,13 +65,26 @@ export function apiV1(db: Db, auth: Auth, opts: { sealer?: Sealer | null; baseUR
     if (!who) {
       over(badKey, API_LIMITS.badTokensPerAddress);
       const n = counts.get(badKey)!.n;
-      if (n === 1 || n === API_LIMITS.badTokensPerAddress) await log("api.token_refused", { ip, detail: { prefix: token.slice(0, 10) || null, path: c.req.path } });
+      if (n === 1 || n === API_LIMITS.badTokensPerAddress)
+        await log("api.token_refused", { ip, detail: { prefix: token.slice(0, 10) || null, path: c.req.path } });
       c.header("WWW-Authenticate", 'Bearer realm="foodcost"');
-      return c.json({ error: token ? "This API token is not valid: it may have been revoked or expired, or its owner left the business." : "Send an API token: Authorization: Bearer fct_… (make one under Account > API tokens)." }, 401);
+      return c.json(
+        {
+          error: token
+            ? "This API token is not valid: it may have been revoked or expired, or its owner left the business."
+            : "Send an API token: Authorization: Bearer fct_… (make one under Account > API tokens).",
+        },
+        401,
+      );
     }
     const path = c.req.path.replace(/^\/api\/v1/, "");
     if (APP_ONLY.test(path)) {
-      await log("api.refused", { ip, userId: who.userId, companyId: who.companyId, detail: { apiToken: who.tokenName, path, reason: "app only" } });
+      await log("api.refused", {
+        ip,
+        userId: who.userId,
+        companyId: who.companyId,
+        detail: { apiToken: who.tokenName, path, reason: "app only" },
+      });
       return c.json({ error: "This can only be done in the app, not with an API token." }, 403);
     }
     if (who.scope === "read" && !["GET", "HEAD"].includes(c.req.method)) {
@@ -67,7 +92,10 @@ export function apiV1(db: Db, auth: Auth, opts: { sealer?: Sealer | null; baseUR
     }
     if (over(`token:${who.tokenId}`, API_LIMITS.perToken)) {
       c.header("Retry-After", "60");
-      return c.json({ error: `More than ${API_LIMITS.perToken} requests in a minute with this token. Slow down and try again in a minute.` }, 429);
+      return c.json(
+        { error: `More than ${API_LIMITS.perToken} requests in a minute with this token. Slow down and try again in a minute.` },
+        429,
+      );
     }
     c.set("member", { userId: who.userId, companyId: who.companyId, role: who.role });
     c.set("apiToken", { id: who.tokenId, name: who.tokenName });
@@ -147,12 +175,18 @@ export function openApi(baseURL: string) {
     const params = [...path.matchAll(/\{(\w+)\}/g)].map((m) => ({ name: m[1], in: "path", required: true, schema: { type: "string" } }));
     const write = method !== "get";
     (paths[path] ??= {})[method] = {
-      summary, tags: [tag],
+      summary,
+      tags: [tag],
       ...(params.length ? { parameters: params } : {}),
-      ...(write && path !== "/images" && !path.endsWith("/undo") && method !== "delete" ? { requestBody: { required: true, content: { "application/json": { schema: { type: "object" } } } } } : {}),
+      ...(write && path !== "/images" && !path.endsWith("/undo") && method !== "delete"
+        ? { requestBody: { required: true, content: { "application/json": { schema: { type: "object" } } } } }
+        : {}),
       responses: {
         "200": { description: "Done" },
-        "400": { description: "Something in the request isn't valid; `error` says what and `field` which input", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+        "400": {
+          description: "Something in the request isn't valid; `error` says what and `field` which input",
+          content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+        },
         "401": { description: "No token, or the token is not valid" },
         "403": { description: write ? "Your role can't do this, or the token may only read" : "Your role can't see this" },
         "429": { description: "Too many requests with this token in a minute" },
@@ -162,14 +196,18 @@ export function openApi(baseURL: string) {
   return {
     openapi: "3.1.0",
     info: {
-      title: "Foodcost API", version: "1",
-      description: "The app's own API. Make a token under Account > API tokens and send it as `Authorization: Bearer fct_…`. A token can do what its owner's role allows in the business it was made for (a cook's token never sees prices or costs); a read token only reads. Money is in cents. Backups, keys and security settings are only in the app.",
+      title: "Foodcost API",
+      version: "1",
+      description:
+        "The app's own API. Make a token under Account > API tokens and send it as `Authorization: Bearer fct_…`. A token can do what its owner's role allows in the business it was made for (a cook's token never sees prices or costs); a read token only reads. Money is in cents. Backups, keys and security settings are only in the app.",
     },
     servers: [{ url: `${baseURL.replace(/\/$/, "")}/api/v1` }],
     security: [{ token: [] }],
     components: {
       securitySchemes: { token: { type: "http", scheme: "bearer", description: "A personal API token (fct_…)" } },
-      schemas: { Error: { type: "object", properties: { error: { type: "string" }, field: { type: ["string", "null"] } }, required: ["error"] } },
+      schemas: {
+        Error: { type: "object", properties: { error: { type: "string" }, field: { type: ["string", "null"] } }, required: ["error"] },
+      },
     },
     paths,
   };

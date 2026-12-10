@@ -28,7 +28,9 @@ export async function saveImage(scope: CompanyScope, bytes: Uint8Array, opts: { 
   const mime = sniffImage(bytes);
   if (!mime) throw new InputError("That file isn't a JPEG, PNG or WebP picture.");
   const id = crypto.randomUUID();
-  await scope.insertInto("images", { id, mime, size: bytes.length, data: bytes, created_by: opts.userId, created_at: opts.now ?? Date.now() }).execute();
+  await scope
+    .insertInto("images", { id, mime, size: bytes.length, data: bytes, created_by: opts.userId, created_at: opts.now ?? Date.now() })
+    .execute();
   return id;
 }
 
@@ -41,8 +43,16 @@ export async function getImage(scope: CompanyScope, id: string): Promise<{ mime:
 /** Image ids a recipe row points at: its photos and its step photos. */
 export function imagesOfRecipeRow(row: { photos?: string | null; steps?: string | null }): string[] {
   const ids: string[] = [];
-  try { for (const id of JSON.parse(row.photos ?? "[]") as unknown[]) if (typeof id === "string") ids.push(id); } catch { /* not ours */ }
-  try { for (const s of JSON.parse(row.steps ?? "[]") as { imageId?: unknown }[]) if (typeof s?.imageId === "string") ids.push(s.imageId); } catch { /* not ours */ }
+  try {
+    for (const id of JSON.parse(row.photos ?? "[]") as unknown[]) if (typeof id === "string") ids.push(id);
+  } catch {
+    /* not ours */
+  }
+  try {
+    for (const s of JSON.parse(row.steps ?? "[]") as { imageId?: unknown }[]) if (typeof s?.imageId === "string") ids.push(s.imageId);
+  } catch {
+    /* not ours */
+  }
   return ids;
 }
 
@@ -65,14 +75,23 @@ export async function sweepImages(scope: CompanyScope, opts: { now?: number; gra
   const old = await scope.selectFrom("images").select("id").where("created_at", "<", before).execute();
   if (!old.length) return 0;
   const used = new Set<string>();
-  for (const r of await scope.selectFrom("recipes").select(["photos", "steps"]).execute()) for (const id of imagesOfRecipeRow(r)) used.add(id);
+  for (const r of await scope.selectFrom("recipes").select(["photos", "steps"]).execute())
+    for (const id of imagesOfRecipeRow(r)) used.add(id);
   for (const ch of await scope.selectFrom("changes").select(["before", "after"]).where("entity", "=", "recipes").execute()) {
     for (const json of [ch.before, ch.after]) {
       if (!json) continue;
-      try { for (const id of imagesOfRecipeRow(JSON.parse(json))) used.add(id); } catch { /* skip */ }
+      try {
+        for (const id of imagesOfRecipeRow(JSON.parse(json))) used.add(id);
+      } catch {
+        /* skip */
+      }
     }
   }
   const unused = old.map((r) => r.id).filter((id) => !used.has(id));
-  for (let i = 0; i < unused.length; i += 200) await scope.deleteFrom("images").where("id", "in", unused.slice(i, i + 200)).execute();
+  for (let i = 0; i < unused.length; i += 200)
+    await scope
+      .deleteFrom("images")
+      .where("id", "in", unused.slice(i, i + 200))
+      .execute();
   return unused.length;
 }

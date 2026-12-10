@@ -2,25 +2,15 @@
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
     "build": {
-      "dependsOn": [
-        "^build"
-      ],
-      "outputs": [
-        "dist/**"
-      ]
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
     },
     "typecheck": {
-      "dependsOn": [
-        "^build"
-      ]
+      "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": [
-        "^build"
-      ],
-      "passThroughEnv": [
-        "FOODCOST_TEST_PG_URL"
-      ]
+      "dependsOn": ["^build"],
+      "passThroughEnv": ["FOODCOST_TEST_PG_URL"]
     },
     "dev": {
       "cache": false,

@@ -14,7 +14,8 @@ export interface Pack {
   packUnit: Unit | string;
 }
 
-export type CostProblem = "no_price" | "unknown_unit" | "units_differ" | "no_quantity" | "recipe_missing" | "recipe_uses_itself" | "no_servings";
+export type CostProblem =
+  "no_price" | "unknown_unit" | "units_differ" | "no_quantity" | "recipe_missing" | "recipe_uses_itself" | "no_servings";
 
 export type CostResult = { cents: number; problem?: undefined } | { cents: null; problem: CostProblem };
 
@@ -93,7 +94,12 @@ export interface RecipeTotals {
 }
 
 /** A recipe used as a line of another: `servings` servings of it. */
-export function subRecipeCost(book: PriceBook, line: Extract<RecipeLine, { kind: "recipe" }>, opts: CostOptions, path: string[]): CostResult & { incomplete: boolean } {
+export function subRecipeCost(
+  book: PriceBook,
+  line: Extract<RecipeLine, { kind: "recipe" }>,
+  opts: CostOptions,
+  path: string[],
+): CostResult & { incomplete: boolean } {
   const sub = line.recipeId ? book.recipe(line.recipeId) : null;
   if (!sub) return { cents: null, problem: "recipe_missing", incomplete: true };
   if (path.includes(line.recipeId)) return { cents: null, problem: "recipe_uses_itself", incomplete: true };

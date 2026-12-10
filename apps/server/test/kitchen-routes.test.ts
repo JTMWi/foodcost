@@ -19,8 +19,14 @@ let companyId: string;
 const backupDir = mkdtempSync(join(tmpdir(), "fc-routes-backup-"));
 
 /** Content-Length, as a browser sends it with a file (uploads without it are refused). */
-const len = (data: Uint8Array | string) => ({ "content-length": String(typeof data === "string" ? Buffer.byteLength(data) : data.byteLength) });
-const cookies = (h: Headers) => h.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+const len = (data: Uint8Array | string) => ({
+  "content-length": String(typeof data === "string" ? Buffer.byteLength(data) : data.byteLength),
+});
+const cookies = (h: Headers) =>
+  h
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
 const call = (path: string, cookie: string, method = "GET", body?: unknown) =>
   app.request(`${BASE}/api/kitchen${path}`, {
     method,
@@ -32,28 +38,55 @@ beforeAll(async () => {
   db = connect({ kind: "sqlite", path: ":memory:" });
   await migrateToLatest(db);
   const sent: string[] = [];
-  const cfg: AuthConfig = { db, secret: "y".repeat(40), baseURL: BASE, sendInvitation: async (i) => { sent.push(i.url); } };
+  const cfg: AuthConfig = {
+    db,
+    secret: "y".repeat(40),
+    baseURL: BASE,
+    sendInvitation: async (i) => {
+      sent.push(i.url);
+    },
+  };
   await migrateAuth(cfg);
   auth = createAuth(cfg);
   app = createApp({ db, auth, baseURL: BASE, backups: { dir: backupDir, keep: 3, time: { h: 2, m: 30 } } });
 
   const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Owner" }, returnHeaders: true });
   owner = cookies(o.headers);
-  const company = await auth.api.createOrganization({ headers: new Headers({ cookie: owner }), body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" } });
-  await auth.api.createInvitation({ headers: new Headers({ cookie: owner }), body: { email: "cook@example.com", role: "cook", organizationId: company!.id } });
-  const k = await auth.api.signUpEmail({ headers: new Headers({ "x-invitation-id": sent[0]!.split("/").at(-1)! }), body: { email: "cook@example.com", password: PASSWORD, name: "Cook" }, returnHeaders: true });
+  const company = await auth.api.createOrganization({
+    headers: new Headers({ cookie: owner }),
+    body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" },
+  });
+  await auth.api.createInvitation({
+    headers: new Headers({ cookie: owner }),
+    body: { email: "cook@example.com", role: "cook", organizationId: company!.id },
+  });
+  const k = await auth.api.signUpEmail({
+    headers: new Headers({ "x-invitation-id": sent[0]!.split("/").at(-1)! }),
+    body: { email: "cook@example.com", password: PASSWORD, name: "Cook" },
+    returnHeaders: true,
+  });
   cook = cookies(k.headers);
   await auth.api.acceptInvitation({ headers: new Headers({ cookie: cook }), body: { invitationId: sent[0]!.split("/").at(-1)! } });
   await auth.api.setActiveOrganization({ headers: new Headers({ cookie: cook }), body: { organizationId: company!.id } });
-  await auth.api.createInvitation({ headers: new Headers({ cookie: owner }), body: { email: "manager@example.com", role: "manager", organizationId: company!.id } });
+  await auth.api.createInvitation({
+    headers: new Headers({ cookie: owner }),
+    body: { email: "manager@example.com", role: "manager", organizationId: company!.id },
+  });
   const managerInvite = sent[1]!.split("/").at(-1)!;
-  const m = await auth.api.signUpEmail({ headers: new Headers({ "x-invitation-id": managerInvite }), body: { email: "manager@example.com", password: PASSWORD, name: "Manager" }, returnHeaders: true });
+  const m = await auth.api.signUpEmail({
+    headers: new Headers({ "x-invitation-id": managerInvite }),
+    body: { email: "manager@example.com", password: PASSWORD, name: "Manager" },
+    returnHeaders: true,
+  });
   manager = cookies(m.headers);
   await auth.api.acceptInvitation({ headers: new Headers({ cookie: manager }), body: { invitationId: managerInvite } });
   await auth.api.setActiveOrganization({ headers: new Headers({ cookie: manager }), body: { organizationId: company!.id } });
   companyId = company!.id;
 }, 30_000);
-afterAll(async () => { rmSync(backupDir, { recursive: true, force: true }); await db.close(); });
+afterAll(async () => {
+  rmSync(backupDir, { recursive: true, force: true });
+  await db.close();
+});
 
 describe("kitchen API", () => {
   let flour: string;
@@ -95,7 +128,11 @@ describe("kitchen API", () => {
   });
 
   it("lets a cook edit a recipe, and the owner undo it", async () => {
-    const res = await call(`/recipes/${bread}`, cook, "PUT", { name: "Bread", servings: 4, lines: [{ ingredientId: flour, qty: 600, unit: "g" }] });
+    const res = await call(`/recipes/${bread}`, cook, "PUT", {
+      name: "Bread",
+      servings: 4,
+      lines: [{ ingredientId: flour, qty: 600, unit: "g" }],
+    });
     expect(res.status).toBe(200);
     const { batchId } = await res.json();
     expect((await call(`/history/${batchId}/undo`, owner, "POST")).status).toBe(200);
@@ -107,7 +144,11 @@ describe("kitchen API", () => {
   });
 
   it("lists saves with who made them, and marks an undone save", async () => {
-    const res = await call(`/recipes/${bread}`, cook, "PUT", { name: "Bread", servings: 3, lines: [{ ingredientId: flour, qty: 500, unit: "g" }] });
+    const res = await call(`/recipes/${bread}`, cook, "PUT", {
+      name: "Bread",
+      servings: 3,
+      lines: [{ ingredientId: flour, qty: 500, unit: "g" }],
+    });
     const { batchId } = await res.json();
     expect((await call("/history/saves", cook)).status).toBe(403);
     let saves = await (await call("/history/saves", owner)).json();
@@ -125,7 +166,9 @@ describe("kitchen API", () => {
     const settings = await (await call("/menu-settings", owner)).json();
     expect(settings).toMatchObject({ targetPercent: 30, vat: { dine_in: 12, takeaway: 6 }, pricesIncludeTax: true });
     const res = await call("/menu", owner, "POST", {
-      name: "Bread basket", prices: [{ channel: "dine_in", priceCents: 336, vatPercent: 12 }], components: [{ recipeId: bread, qty: 1 }],
+      name: "Bread basket",
+      prices: [{ channel: "dine_in", priceCents: 336, vatPercent: 12 }],
+      components: [{ recipeId: bread, qty: 1 }],
     });
     expect(res.status).toBe(201);
     const { id } = await res.json();
@@ -157,7 +200,14 @@ describe("kitchen API", () => {
     expect(view.items[0]).toMatchObject({ name: "Flour", total: 12.5, low: false });
     expect(JSON.stringify(view)).not.toMatch(/price|cents/i);
 
-    const wasted = await call("/stock/used", cook, "POST", { kind: "wasted", ingredientId: flour, qty: 500, unit: "g", userId: "someone-else", training: true });
+    const wasted = await call("/stock/used", cook, "POST", {
+      kind: "wasted",
+      ingredientId: flour,
+      qty: 500,
+      unit: "g",
+      userId: "someone-else",
+      training: true,
+    });
     expect(wasted.status).toBe(201);
     expect((await wasted.json()).moves[0]).toMatchObject({ qty: 0.5, unit: "kg" });
     expect((await (await call("/stock", cook)).json()).items[0].total).toBe(12);
@@ -195,12 +245,19 @@ describe("kitchen API", () => {
     expect(csv.headers.get("cache-control")).toBe("no-store");
     const bytes = new Uint8Array(await csv.arrayBuffer());
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
-    expect(new TextDecoder().decode(bytes).split("\r\n")[0]).toBe("Recipe;Servings;Total cost;Cost per serving;Missing prices;Contains;May contain;Allergens not checked;Vegetarian;Vegan");
+    expect(new TextDecoder().decode(bytes).split("\r\n")[0]).toBe(
+      "Recipe;Servings;Total cost;Cost per serving;Missing prices;Contains;May contain;Allergens not checked;Vegetarian;Vegan",
+    );
     const menu = await call("/reports/costs?of=menu", owner);
     expect((await menu.json()).columns[0]).toEqual(["name", "Dish"]);
   });
   it("takes recipe photos up to the picture limit and serves them privately", async () => {
-    const upload = (bytes: Uint8Array, who = owner) => app.request(`${BASE}/api/kitchen/images`, { method: "POST", headers: { cookie: who, origin: BASE, "content-type": "image/jpeg", ...len(bytes) }, body: bytes as Uint8Array<ArrayBuffer> });
+    const upload = (bytes: Uint8Array, who = owner) =>
+      app.request(`${BASE}/api/kitchen/images`, {
+        method: "POST",
+        headers: { cookie: who, origin: BASE, "content-type": "image/jpeg", ...len(bytes) },
+        body: bytes as Uint8Array<ArrayBuffer>,
+      });
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(2 * 1024 * 1024).fill(1)]);
     const up = await upload(jpeg);
     expect(up.status).toBe(201);
@@ -213,7 +270,15 @@ describe("kitchen API", () => {
     expect(got.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
     expect((await got.arrayBuffer()).byteLength).toBe(jpeg.length);
     // JSON bodies keep the small limit.
-    expect((await app.request(`${BASE}/api/kitchen/recipes`, { method: "POST", headers: { cookie: owner, origin: BASE, "content-type": "application/json" }, body: JSON.stringify({ name: "x".repeat(2 * 1024 * 1024) }) })).status).toBe(413);
+    expect(
+      (
+        await app.request(`${BASE}/api/kitchen/recipes`, {
+          method: "POST",
+          headers: { cookie: owner, origin: BASE, "content-type": "application/json" },
+          body: JSON.stringify({ name: "x".repeat(2 * 1024 * 1024) }),
+        })
+      ).status,
+    ).toBe(413);
     const r = await call("/recipes", owner, "POST", { name: "Photo cake", servings: 8, lines: [], photos: [id] });
     expect(r.status).toBe(201);
     expect((await (await call(`/recipes/${(await r.json()).id}`, cook)).json()).photos).toEqual([id]);
@@ -221,7 +286,11 @@ describe("kitchen API", () => {
   it("keeps nutrition lookups to price editors and refuses a USDA key without a seal key", async () => {
     expect((await call("/nutrition/search?q=flour", cook)).status).toBe(403);
     expect((await call("/nutrition/settings", cook)).status).toBe(403);
-    expect(await (await call("/nutrition/settings", owner)).json()).toEqual({ usda: { enabled: true, keySet: false, usingDemoKey: true }, off: { enabled: true }, editable: true });
+    expect(await (await call("/nutrition/settings", owner)).json()).toEqual({
+      usda: { enabled: true, keySet: false, usingDemoKey: true },
+      off: { enabled: true },
+      editable: true,
+    });
     const key = await call("/nutrition/settings", owner, "PUT", { usda: { key: "abc" } });
     expect(key.status).toBe(400);
     expect((await key.json()).field).toBe("usda.key");
@@ -229,7 +298,10 @@ describe("kitchen API", () => {
     expect((await call("/nutrition/detail?source=usda&id=../x", owner)).status).toBe(400);
   });
   it("links barcodes for price editors, lets cooks scan, and keeps services to admins", async () => {
-    const made = await call("/barcodes", owner, "POST", { create: { name: "Oat milk", pack: { priceCents: 199, qty: 1, unit: "l" } }, code: "5411188112345" });
+    const made = await call("/barcodes", owner, "POST", {
+      create: { name: "Oat milk", pack: { priceCents: 199, qty: 1, unit: "l" } },
+      code: "5411188112345",
+    });
     expect(made.status).toBe(201);
     const code = await made.json();
     expect(code).toMatchObject({ code: "5411188112345", ingredient: "Oat milk", internal: false });
@@ -243,11 +315,19 @@ describe("kitchen API", () => {
     expect((await (await call("/ingredients", owner)).json()).some((x: { name: string }) => x.name === "Soy milk")).toBe(false);
     expect((await call("/barcodes/services", owner, "PUT", { services: [{ id: "off", enabled: true }] })).status).toBe(200);
     expect((await call("/barcodes/services", cook, "PUT", { services: [] })).status).toBe(403);
-    expect(await (await call("/barcodes/services", cook)).json()).toEqual({ services: [{ id: "off", name: "Open Food Facts" }], editable: false });
+    expect(await (await call("/barcodes/services", cook)).json()).toEqual({
+      services: [{ id: "off", name: "Open Food Facts" }],
+      editable: false,
+    });
     expect((await call(`/barcodes/${code.id}`, owner, "DELETE")).status).toBe(200);
   });
   it("imports invoices for price editors only, with a size limit and the file kept for download", async () => {
-    const raw = (path: string, cookie: string, data: Uint8Array | string) => app.request(`${BASE}/api/kitchen${path}`, { method: "POST", headers: { cookie, origin: BASE, "content-type": "application/octet-stream", ...len(data) }, body: data as BodyInit });
+    const raw = (path: string, cookie: string, data: Uint8Array | string) =>
+      app.request(`${BASE}/api/kitchen${path}`, {
+        method: "POST",
+        headers: { cookie, origin: BASE, "content-type": "application/octet-stream", ...len(data) },
+        body: data as BodyInit,
+      });
     const csv = "Description;Qty;Unit price;Total\nPlain flour 25 kg;2;34,50;69,00\nSea salt 1 kg;1;2,00;2,00\n";
     expect((await raw("/invoices/preview?reader=builtin&filename=d.csv", cook, csv)).status).toBe(403);
     expect((await call("/invoices", cook)).status).toBe(403);
@@ -259,7 +339,10 @@ describe("kitchen API", () => {
     expect(res.status).toBe(201);
     const p = await res.json();
     expect(p.lines.map((l: { match: { ingredient: string } }) => l.match.ingredient)).toEqual(["Flour", ""]);
-    const lines = [{ ingredientId: p.lines[0].match.ingredientId, priceCents: 3450, packQty: 25, packUnit: "kg", description: "Plain flour 25 kg" }, { skip: true }];
+    const lines = [
+      { ingredientId: p.lines[0].match.ingredientId, priceCents: 3450, packQty: 25, packUnit: "kg", description: "Plain flour 25 kg" },
+      { skip: true },
+    ];
     expect((await call("/invoices/apply", cook, "POST", { id: p.id, lines })).status).toBe(403);
     const dry = await (await call("/invoices/apply", owner, "POST", { id: p.id, lines, dryRun: true })).json();
     expect(dry.recipes[0].name).toBe("Bread");
@@ -297,11 +380,19 @@ describe("kitchen API", () => {
     expect((await call("/backups/encryption", owner, "PUT", { passphrase: "long enough", again: "long enough" })).status).toBe(400);
 
     await call(`/ingredients/${flour}`, owner, "PATCH", { pack: { priceCents: 9999, qty: 25, unit: "kg" } });
-    const up = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE, "content-type": "application/octet-stream", ...len(bytes) }, body: bytes });
+    const up = await app.request(`${BASE}/api/kitchen/backups/upload`, {
+      method: "PUT",
+      headers: { cookie: owner, origin: BASE, "content-type": "application/octet-stream", ...len(bytes) },
+      body: bytes,
+    });
     expect(up.status).toBe(200);
     const cmp = await up.json();
     expect(cmp.conflicts.map((x: { name: string; diff: string }) => [x.name, x.diff])).toEqual([["Flour", "pack price: 99.99 → 34.50"]]);
-    const bad = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE, ...len("not a backup") }, body: "not a backup" });
+    const bad = await app.request(`${BASE}/api/kitchen/backups/upload`, {
+      method: "PUT",
+      headers: { cookie: owner, origin: BASE, ...len("not a backup") },
+      body: "not a backup",
+    });
     expect(bad.status).toBe(422);
     const done = await call("/backups/restore", owner, "POST", { id: cmp.id, defaultChoice: "backup" });
     expect(done.status).toBe(200);
@@ -327,8 +418,13 @@ describe("kitchen API", () => {
 
 describe("audit scenarios", () => {
   const raw = (path: string, cookie: string, data: string) =>
-    app.request(`${BASE}/api/kitchen${path}`, { method: "POST", headers: { cookie, origin: BASE, "content-type": "application/octet-stream", ...len(data) }, body: data });
-  const ingredient = async (name: string) => (await (await call("/ingredients", owner)).json()).find((i: { name: string }) => i.name === name);
+    app.request(`${BASE}/api/kitchen${path}`, {
+      method: "POST",
+      headers: { cookie, origin: BASE, "content-type": "application/octet-stream", ...len(data) },
+      body: data,
+    });
+  const ingredient = async (name: string) =>
+    (await (await call("/ingredients", owner)).json()).find((i: { name: string }) => i.name === name);
   let salt: string;
 
   it("adds a new ingredient from an invoice, then recognises the supplier's wording on the next one", async () => {
@@ -345,9 +441,16 @@ describe("audit scenarios", () => {
   it("shows a price change in the history, the changes list and the alerts", async () => {
     expect((await call(`/ingredients/${salt}`, manager, "PATCH", { pack: { priceCents: 300, qty: 1, unit: "kg" } })).status).toBe(200);
     const hist = await (await call(`/ingredients/${salt}/price-history`, owner)).json();
-    expect(hist.points.map((p: { priceCents: number; source: string }) => [p.priceCents, p.source])).toEqual([[210, "import"], [300, "app"]]);
+    expect(hist.points.map((p: { priceCents: number; source: string }) => [p.priceCents, p.source])).toEqual([
+      [210, "import"],
+      [300, "app"],
+    ]);
     const changes = await (await call("/price-changes?days=30", owner)).json();
-    expect(changes.find((x: { name: string }) => x.name === "Sea salt")).toMatchObject({ percent: 42.8571, from: { priceCents: 210 }, to: { priceCents: 300 } });
+    expect(changes.find((x: { name: string }) => x.name === "Sea salt")).toMatchObject({
+      percent: 42.8571,
+      from: { priceCents: 210 },
+      to: { priceCents: 300 },
+    });
     const alerts = await (await call("/price-alerts", owner)).json();
     expect(alerts.thresholdPercent).toBe(15);
     expect(alerts.ingredients.map((x: { name: string }) => x.name)).toContain("Sea salt");
@@ -366,14 +469,23 @@ describe("audit scenarios", () => {
     expect(cmp.conflicts.map((x: { name: string }) => x.name).sort()).toEqual(["Flour", "Sea salt"]);
     expect(cmp.onlyHere).toEqual({ ingredient: 1 });
     const flourUnit = cmp.conflicts.find((x: { name: string }) => x.name === "Flour").id;
-    const merged = await (await call("/backups/restore", owner, "POST", { id: cmp.id, mode: "merge", defaultChoice: "backup", choices: { [flourUnit]: "current" } })).json();
+    const merged = await (
+      await call("/backups/restore", owner, "POST", {
+        id: cmp.id,
+        mode: "merge",
+        defaultChoice: "backup",
+        choices: { [flourUnit]: "current" },
+      })
+    ).json();
     expect(merged).toMatchObject({ mode: "merge", replaced: { ingredient: 1 }, removed: {} });
     expect((await ingredient("Flour")).pack.priceCents).toBe(4000);
     expect((await ingredient("Sea salt")).pack.priceCents).toBe(300);
     expect(await ingredient("Paprika")).toBeTruthy();
 
     const again = await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json();
-    const replaced = await (await call("/backups/restore", owner, "POST", { id: again.id, mode: "replace", defaultChoice: "backup" })).json();
+    const replaced = await (
+      await call("/backups/restore", owner, "POST", { id: again.id, mode: "replace", defaultChoice: "backup" })
+    ).json();
     expect(replaced).toMatchObject({ mode: "replace", replaced: { ingredient: 1 }, removed: { ingredient: 1 } });
     expect((await ingredient("Flour")).pack.priceCents).toBe(flourBefore);
     expect(await ingredient("Paprika")).toBeUndefined();
@@ -382,7 +494,10 @@ describe("audit scenarios", () => {
   it("refuses a comparison from another company or one older than 30 minutes with 410", async () => {
     const file = (await (await call("/backups", owner)).json()).files[0];
     const cmp = await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json();
-    const other = await auth.api.createOrganization({ headers: new Headers({ cookie: owner }), body: { name: "Cafe", slug: "cafe", country: "BE", currency: "EUR" } });
+    const other = await auth.api.createOrganization({
+      headers: new Headers({ cookie: owner }),
+      body: { name: "Cafe", slug: "cafe", country: "BE", currency: "EUR" },
+    });
     await auth.api.setActiveOrganization({ headers: new Headers({ cookie: owner }), body: { organizationId: other!.id } });
     const wrong = await call("/backups/restore", owner, "POST", { id: cmp.id, defaultChoice: "backup" });
     expect(wrong.status).toBe(410);
@@ -393,15 +508,36 @@ describe("audit scenarios", () => {
     const clock = vi.spyOn(Date, "now").mockReturnValue(now + 31 * 60_000);
     try {
       expect((await call("/backups/restore", owner, "POST", { id: fresh.id, defaultChoice: "backup" })).status).toBe(410);
-    } finally { clock.mockRestore(); }
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("lets only roles with HR rights undo a save that changed staff", async () => {
     const batchId = crypto.randomUUID();
-    await withCompany(db, companyId, (s) => createRow(s, { userId: null, source: "app", batchId }, "staff", {
-      id: crypto.randomUUID(), user_id: null, display_name: "Ana", legal_name: null, email: null, phone: null, birth_date: null, nationality: null,
-      national_number_sealed: null, iban_sealed: null, address_sealed: null, archived_at: null, created_at: 1,
-    }, "Staff Ana"));
+    await withCompany(db, companyId, (s) =>
+      createRow(
+        s,
+        { userId: null, source: "app", batchId },
+        "staff",
+        {
+          id: crypto.randomUUID(),
+          user_id: null,
+          display_name: "Ana",
+          legal_name: null,
+          email: null,
+          phone: null,
+          birth_date: null,
+          nationality: null,
+          national_number_sealed: null,
+          iban_sealed: null,
+          address_sealed: null,
+          archived_at: null,
+          created_at: 1,
+        },
+        "Staff Ana",
+      ),
+    );
     const refused = await call(`/history/${batchId}/undo`, manager, "POST");
     expect(refused.status).toBe(403);
     expect((await refused.json()).error).toMatch(/staff/);
@@ -410,7 +546,18 @@ describe("audit scenarios", () => {
 
   it("serves a stored file as a picture only when it is one", async () => {
     const id = crypto.randomUUID();
-    await withCompany(db, companyId, (s) => s.insertInto("images", { id, mime: "text/html", size: 20, data: new TextEncoder().encode("<script>x()</script>"), created_by: null, created_at: Date.now() }).execute());
+    await withCompany(db, companyId, (s) =>
+      s
+        .insertInto("images", {
+          id,
+          mime: "text/html",
+          size: 20,
+          data: new TextEncoder().encode("<script>x()</script>"),
+          created_by: null,
+          created_at: Date.now(),
+        })
+        .execute(),
+    );
     const got = await call(`/images/${id}`, owner);
     expect(got.headers.get("content-type")).toBe("application/octet-stream");
     expect(got.headers.get("content-disposition")).toBe("attachment");
@@ -421,10 +568,25 @@ describe("audit scenarios", () => {
     const { encryptBackup } = await import("@foodcost/backup");
     const locked = new Uint8Array(await encryptBackup(Buffer.from("not really a backup"), "the right passphrase"));
     // Without a size the upload is refused before anything is read.
-    const chunked = new ReadableStream({ start(ctl) { ctl.enqueue(new Uint8Array(10)); ctl.close(); } });
-    const noSize = await app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE }, body: chunked, duplex: "half" } as RequestInit);
+    const chunked = new ReadableStream({
+      start(ctl) {
+        ctl.enqueue(new Uint8Array(10));
+        ctl.close();
+      },
+    });
+    const noSize = await app.request(`${BASE}/api/kitchen/backups/upload`, {
+      method: "PUT",
+      headers: { cookie: owner, origin: BASE },
+      body: chunked,
+      duplex: "half",
+    } as RequestInit);
     expect(noSize.status).toBe(411);
-    const put = () => app.request(`${BASE}/api/kitchen/backups/upload`, { method: "PUT", headers: { cookie: owner, origin: BASE, "x-passphrase": "wrong", ...len(locked) }, body: locked });
+    const put = () =>
+      app.request(`${BASE}/api/kitchen/backups/upload`, {
+        method: "PUT",
+        headers: { cookie: owner, origin: BASE, "x-passphrase": "wrong", ...len(locked) },
+        body: locked,
+      });
     const codes = (await Promise.all([put(), put()])).map((r) => r.status).sort();
     expect(codes).toEqual([422, 429]);
     expect((await put()).status).toBe(422);
@@ -436,7 +598,15 @@ describe("audit scenarios", () => {
     const res = await call("/security-log", owner);
     expect(res.status).toBe(200);
     const kinds = (await res.json()).map((e: { kind: string }) => e.kind);
-    for (const k of ["password_confirm.failed", "password_confirm.ok", "backup.downloaded", "backup.restored", "access.refused", "undo.refused"]) expect(kinds).toContain(k);
+    for (const k of [
+      "password_confirm.failed",
+      "password_confirm.ok",
+      "backup.downloaded",
+      "backup.restored",
+      "access.refused",
+      "undo.refused",
+    ])
+      expect(kinds).toContain(k);
   });
 
   it("signs people out once a session is older than the limit", async () => {
@@ -446,7 +616,11 @@ describe("audit scenarios", () => {
     expect((await call("/recipes", cookie)).status).toBe(200);
     const fifteenDays = new Date(Date.now() - 15 * 86_400_000);
     const token = cookie.match(/session_token=([^.;]+)/)![1]!;
-    await db.kysely.updateTable("sessions" as never).set({ createdAt: db.kind === "sqlite" ? fifteenDays.toISOString() : fifteenDays } as never).where("token" as never, "=", decodeURIComponent(token) as never).execute();
+    await db.kysely
+      .updateTable("sessions" as never)
+      .set({ createdAt: db.kind === "sqlite" ? fifteenDays.toISOString() : fifteenDays } as never)
+      .where("token" as never, "=", decodeURIComponent(token) as never)
+      .execute();
     const out = await call("/recipes", cookie);
     expect(out.status).toBe(401);
     expect((await out.json()).error).toMatch(/more than 14 days ago/);
@@ -456,9 +630,17 @@ describe("audit scenarios", () => {
 
 describe("inventory app API", () => {
   it("runs a stocktake from a phone: late counts sent together, value only for those who see costs", async () => {
-    const rice = (await (await call("/ingredients", owner, "POST", { name: "Rice", pack: { priceCents: 1000, qty: 5, unit: "kg" } })).json()).id;
+    const rice = (
+      await (await call("/ingredients", owner, "POST", { name: "Rice", pack: { priceCents: 1000, qty: 5, unit: "kg" } })).json()
+    ).id;
     const locationId = (await (await call("/stock/locations", owner, "POST", { name: "Dry store" })).json()).id;
-    const item = await call("/stock/items", owner, "POST", { ingredientId: rice, unit: "kg", packName: "sack", packSize: 5, locationIds: [locationId] });
+    const item = await call("/stock/items", owner, "POST", {
+      ingredientId: rice,
+      unit: "kg",
+      packName: "sack",
+      packSize: 5,
+      locationIds: [locationId],
+    });
     expect(item.status).toBe(201);
     const itemId = (await item.json()).id;
 
@@ -471,10 +653,16 @@ describe("inventory app API", () => {
     // Counted in the cellar a minute ago: 2 sacks + 1.5 kg, sent twice; one count is for an item that isn't kept.
     const eventId = crypto.randomUUID();
     const late = { itemId, locationId, packs: 2, qty: 1.5, at: Date.now() - 60_000, stocktakeId: id, eventId };
-    const sent = await call("/stock/counts", cook, "POST", { counts: [late, late, { itemId: "gone", locationId, qty: 1, eventId: crypto.randomUUID() }] });
+    const sent = await call("/stock/counts", cook, "POST", {
+      counts: [late, late, { itemId: "gone", locationId, qty: 1, eventId: crypto.randomUUID() }],
+    });
     expect(sent.status).toBe(200);
     const { results } = await sent.json();
-    expect(results.map((r: { ok: boolean; duplicate?: boolean; qty?: number }) => [r.ok, r.duplicate ?? false, r.qty ?? null])).toEqual([[true, false, 11.5], [true, true, 11.5], [false, false, null]]);
+    expect(results.map((r: { ok: boolean; duplicate?: boolean; qty?: number }) => [r.ok, r.duplicate ?? false, r.qty ?? null])).toEqual([
+      [true, false, 11.5],
+      [true, true, 11.5],
+      [false, false, null],
+    ]);
     expect(results[2].error).toMatch(/no longer kept/);
     const old = await call("/stock/count", cook, "PUT", { itemId, locationId, qty: 1, at: Date.now() - 8 * 86_400_000 });
     expect(old.status).toBe(400);
@@ -507,7 +695,11 @@ describe("inventory app API", () => {
     const cups = (await (await call("/ingredients", owner, "POST", { name: "Paper cups", kind: "supply" })).json()).id;
     const list = await (await call("/ingredients", cook)).json();
     expect(list.find((i: { id: string }) => i.id === cups).kind).toBe("supply");
-    const r = await call("/recipes", owner, "POST", { name: "Coffee to go", servings: 1, lines: [{ ingredientId: cups, qty: 1, unit: "each" }] });
+    const r = await call("/recipes", owner, "POST", {
+      name: "Coffee to go",
+      servings: 1,
+      lines: [{ ingredientId: cups, qty: 1, unit: "each" }],
+    });
     expect(r.status).toBe(400);
     expect((await r.json()).error).toMatch(/supply/);
   });
@@ -516,7 +708,8 @@ describe("inventory app API", () => {
     const lemons = (await (await call("/ingredients", owner, "POST", { name: "Lemons" })).json()).id;
     const fridge = (await (await call("/stock/locations", owner, "POST", { name: "Bar fridge" })).json()).id;
     const crate = (await (await call("/stock/locations", owner, "POST", { name: "Crate room" })).json()).id;
-    const itemId = (await (await call("/stock/items", owner, "POST", { ingredientId: lemons, unit: "each", locationIds: [crate] })).json()).id;
+    const itemId = (await (await call("/stock/items", owner, "POST", { ingredientId: lemons, unit: "each", locationIds: [crate] })).json())
+      .id;
     await call("/stock/count", cook, "PUT", { itemId, locationId: crate, qty: 40 });
     const moved = await call("/stock/moved", cook, "POST", { itemId, fromLocationId: crate, toLocationId: fridge, qty: 12 });
     expect(moved.status).toBe(201);
@@ -524,11 +717,25 @@ describe("inventory app API", () => {
     expect([tooMany.status, (await tooMany.json()).field]).toEqual([400, "qty"]);
     expect(await (await call("/stock/waste-reasons", cook)).json()).toContain("Spoiled");
     expect((await call("/stock/waste-reasons", cook, "PUT", { reasons: ["Mouldy"] })).status).toBe(403);
-    expect(await (await call("/stock/waste-reasons", manager, "PUT", { reasons: ["Mouldy", "Other"] })).json()).toEqual(["Mouldy", "Other"]);
-    const wasted = await call("/stock/used", cook, "POST", { kind: "wasted", ingredientId: lemons, qty: 2, unit: "each", locationId: fridge, reason: "Mouldy" });
+    expect(await (await call("/stock/waste-reasons", manager, "PUT", { reasons: ["Mouldy", "Other"] })).json()).toEqual([
+      "Mouldy",
+      "Other",
+    ]);
+    const wasted = await call("/stock/used", cook, "POST", {
+      kind: "wasted",
+      ingredientId: lemons,
+      qty: 2,
+      unit: "each",
+      locationId: fridge,
+      reason: "Mouldy",
+    });
     expect(wasted.status).toBe(201);
     const history = await (await call(`/stock/items/${itemId}/history`, cook)).json();
-    expect(history.map((h: { kind: string; by: string }) => [h.kind, h.by])).toEqual([["wasted", "Cook"], ["moved", "Cook"], ["counted", "Cook"]]);
+    expect(history.map((h: { kind: string; by: string }) => [h.kind, h.by])).toEqual([
+      ["wasted", "Cook"],
+      ["moved", "Cook"],
+      ["counted", "Cook"],
+    ]);
     expect(history[0]).toMatchObject({ reason: "Mouldy", changes: [{ locationId: fridge, qty: -2 }] });
     expect(JSON.stringify(history)).not.toMatch(/cents/i);
   });
@@ -542,7 +749,8 @@ describe("inventory app API", () => {
       expect((await call("/stock/count", cook, "PUT", { itemId, locationId: crate, qty, stocktakeId: take })).status).toBe(200);
       expect((await call(`/stocktakes/${take}/finish`, cook, "POST")).status).toBe(200);
     }
-    for (const r of ["value", "usage", "waste?from=2000-01-01&to=2100-01-01"]) expect((await call(`/stock/reports/${r}`, cook)).status).toBe(403);
+    for (const r of ["value", "usage", "waste?from=2000-01-01&to=2100-01-01"])
+      expect((await call(`/stock/reports/${r}`, cook)).status).toBe(403);
     const usage = await (await call("/stock/reports/usage", manager)).json();
     expect(usage.items.find((l: { name: string }) => l.name === "Lemons")).toMatchObject({ opening: 26, closing: 20, used: 6 });
     const waste = await (await call("/stock/reports/waste?from=2000-01-01&to=2100-01-01", manager)).json();

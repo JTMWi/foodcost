@@ -2,7 +2,53 @@ import { fold } from "./text.ts";
 
 /** Matching a recipe's ingredient wording against the price list. Ported from legacy/importer.js. */
 
-const STOP = new Set(["all", "purpose", "fresh", "freshly", "finely", "roughly", "coarsely", "chopped", "diced", "sliced", "minced", "grated", "peeled", "large", "small", "medium", "big", "ripe", "raw", "whole", "organic", "good", "quality", "extra", "virgin", "the", "a", "an", "of", "and", "or", "de", "het", "een", "van", "en", "vers", "verse", "gesneden", "gehakt", "geraspte", "grote", "kleine", "middelgrote", "biologische"]);
+const STOP = new Set([
+  "all",
+  "purpose",
+  "fresh",
+  "freshly",
+  "finely",
+  "roughly",
+  "coarsely",
+  "chopped",
+  "diced",
+  "sliced",
+  "minced",
+  "grated",
+  "peeled",
+  "large",
+  "small",
+  "medium",
+  "big",
+  "ripe",
+  "raw",
+  "whole",
+  "organic",
+  "good",
+  "quality",
+  "extra",
+  "virgin",
+  "the",
+  "a",
+  "an",
+  "of",
+  "and",
+  "or",
+  "de",
+  "het",
+  "een",
+  "van",
+  "en",
+  "vers",
+  "verse",
+  "gesneden",
+  "gehakt",
+  "geraspte",
+  "grote",
+  "kleine",
+  "middelgrote",
+  "biologische",
+]);
 
 function singular(w: string) {
   if (w.length > 4 && w.endsWith("ies")) return w.slice(0, -3) + "y";
@@ -12,7 +58,12 @@ function singular(w: string) {
 }
 
 export const tokens = (s: string, keepStop = false) =>
-  fold(s).replace(/\([^)]*\)/g, " ").split(/[^a-z0-9]+/).filter(Boolean).map(singular).filter((w) => keepStop || !STOP.has(w));
+  fold(s)
+    .replace(/\([^)]*\)/g, " ")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map(singular)
+    .filter((w) => keepStop || !STOP.has(w));
 
 export function score(a: string, b: string): number {
   const ta = tokens(a);
@@ -30,7 +81,11 @@ export function score(a: string, b: string): number {
 
 const AUTO = 0.75;
 
-export interface Named { id: string; name: string; kind: "ingredient" | "group" }
+export interface Named {
+  id: string;
+  name: string;
+  kind: "ingredient" | "group";
+}
 export interface MatchResult {
   type: "exact" | "close" | "none" | "learned";
   /** The chosen entry, when the score is high enough. */
@@ -40,11 +95,16 @@ export interface MatchResult {
 }
 
 export function match(name: string, names: Named[]): MatchResult {
-  const k = String(name || "").trim().toLowerCase();
+  const k = String(name || "")
+    .trim()
+    .toLowerCase();
   if (!k) return { type: "none", pick: null, score: 0, candidates: [] };
   const exact = names.find((x) => x.name.toLowerCase() === k);
-  const all = names.map((x) => ({ ...x, score: exact && x === exact ? 1 : score(name, x.name) })).filter((x) => x.score >= 0.4)
-    .sort((x, y) => y.score - x.score || x.name.length - y.name.length).slice(0, 5);
+  const all = names
+    .map((x) => ({ ...x, score: exact && x === exact ? 1 : score(name, x.name) }))
+    .filter((x) => x.score >= 0.4)
+    .sort((x, y) => y.score - x.score || x.name.length - y.name.length)
+    .slice(0, 5);
   const top = all[0];
   if (!top) return { type: "none", pick: null, score: 0, candidates: [] };
   const round = (n: number) => Math.round(n * 100) / 100;
@@ -58,8 +118,15 @@ export function match(name: string, names: Named[]): MatchResult {
 
 /** A readable price-list name for a new ingredient: "finely chopped red onions" -> "Red onions". */
 export function newName(n: string): string {
-  const t = String(n || "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  const t = String(n || "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   const words = t.split(" ");
-  const cleaned = words.filter((w) => !STOP.has(fold(w)) || words.length === 1).join(" ").trim() || t;
+  const cleaned =
+    words
+      .filter((w) => !STOP.has(fold(w)) || words.length === 1)
+      .join(" ")
+      .trim() || t;
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }

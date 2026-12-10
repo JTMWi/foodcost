@@ -2,7 +2,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { undoBatch, withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import { createIngredient, InputError } from "@foodcost/kitchen";
-import { archiveLocation, createLocation, getStock, recordCount, renameLocation, stopTracking, trackItem, updateItem } from "../src/index.ts";
+import {
+  archiveLocation,
+  createLocation,
+  getStock,
+  recordCount,
+  renameLocation,
+  stopTracking,
+  trackItem,
+  updateItem,
+} from "../src/index.ts";
 
 let n = 0;
 const ctx = (): ChangeContext => ({ userId: "u1", source: "app", batchId: `stock-${++n}`, now: 1_765_000_000_000 });
@@ -17,13 +26,33 @@ for (const target of TARGETS) {
     beforeAll(async () => {
       ({ db, admin, close } = await target.open());
       for (const c of ["a", "b"]) {
-        await admin.kysely.insertInto("companies").values({
-          id: c, name: c, slug: c, country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null,
-        }).execute();
-        await admin.kysely.insertInto("sites").values({
-          id: `site-${c}`, company_id: c, name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0,
-          business_day_starts_minute: 300, archived_at: null, created_at: 1,
-        }).execute();
+        await admin.kysely
+          .insertInto("companies")
+          .values({
+            id: c,
+            name: c,
+            slug: c,
+            country: "BE",
+            currency: "EUR",
+            prices_include_tax: 1,
+            enterprise_number: null,
+            employer_number: null,
+          })
+          .execute();
+        await admin.kysely
+          .insertInto("sites")
+          .values({
+            id: `site-${c}`,
+            company_id: c,
+            name: "Main",
+            time_zone: "Europe/Brussels",
+            establishment_number: null,
+            has_registered_till: 0,
+            business_day_starts_minute: 300,
+            archived_at: null,
+            created_at: 1,
+          })
+          .execute();
       }
       await withCompany(db, "a", async (s) => {
         ids.eggs = await createIngredient(s, ctx(), { name: "Eggs" });
@@ -40,14 +69,19 @@ for (const target of TARGETS) {
         ids.eggItem = await trackItem(s, ctx(), { ingredientId: ids.eggs!, unit: "each", minQty: 60, locationIds: [ids.cooler!] });
         ids.milkItem = await trackItem(s, ctx(), { ingredientId: ids.milk!, unit: "l", minQty: 12, locationIds: [ids.cooler!, ids.bar!] });
         await expect(trackItem(s, ctx(), { ingredientId: ids.eggs!, unit: "each", locationIds: [ids.cooler!] })).rejects.toThrow(/already/);
-        await expect(trackItem(s, ctx(), { ingredientId: ids.milk!, unit: "bucket", locationIds: [ids.bar!] })).rejects.toBeInstanceOf(InputError);
+        await expect(trackItem(s, ctx(), { ingredientId: ids.milk!, unit: "bucket", locationIds: [ids.bar!] })).rejects.toBeInstanceOf(
+          InputError,
+        );
         const c = ctx();
         await renameLocation(s, c, ids.bar!, { name: "Coffee bar" });
         await undoBatch(s, ctx(), c.batchId);
       });
       const v = await withCompany(db, "a", (s) => getStock(s));
       expect(v.locations.map((l) => l.name)).toEqual(["Walk-in cooler", "Bar"]);
-      expect(v.items.map((i) => [i.name, i.total, i.low])).toEqual([["Eggs", 0, true], ["Oat milk", 0, true]]);
+      expect(v.items.map((i) => [i.name, i.total, i.low])).toEqual([
+        ["Eggs", 0, true],
+        ["Oat milk", 0, true],
+      ]);
     });
 
     it("records counts per location as events, and adds totals across locations", async () => {
@@ -65,7 +99,9 @@ for (const target of TARGETS) {
       expect([milk.total, milk.low]).toEqual([13.5, false]);
       const eggs = v.items.find((i) => i.name === "Eggs")!;
       expect([eggs.total, eggs.low]).toEqual([64, false]);
-      const events = await withCompany(db, "a", (s) => s.selectFrom("events").select(["type", "payload", "business_date"]).where("type", "=", "stock.counted").execute());
+      const events = await withCompany(db, "a", (s) =>
+        s.selectFrom("events").select(["type", "payload", "business_date"]).where("type", "=", "stock.counted").execute(),
+      );
       expect(events).toHaveLength(4);
       expect(JSON.parse(events[0]!.payload)).toMatchObject({ before: 0, after: 8, unit: "l" });
       expect(events[0]!.business_date).toBe("2025-12-06");
@@ -79,14 +115,20 @@ for (const target of TARGETS) {
       expect((await withCompany(db, "a", (s) => getStock(s))).items.find((i) => i.name === "Oat milk")!.low).toBe(true);
       const other = await withCompany(db, "b", (s) => getStock(s));
       expect(other.items).toEqual([]);
-      await expect(withCompany(db, "b", (s) => recordCount(s, { itemId: ids.milkItem!, locationId: ids.bar!, qty: 1, userId: "x" }))).rejects.toThrow(/no longer/);
+      await expect(
+        withCompany(db, "b", (s) => recordCount(s, { itemId: ids.milkItem!, locationId: ids.bar!, qty: 1, userId: "x" })),
+      ).rejects.toThrow(/no longer/);
     });
 
     it("moves an item between places, stops a place only when it is empty, and brings both back", async () => {
       await withCompany(db, "a", async (s) => {
-        await expect(archiveLocation(s, ctx(), ids.bar!)).rejects.toThrow("There is still stock in Bar (Eggs, Oat milk). Move it or count it as 0 first.");
+        await expect(archiveLocation(s, ctx(), ids.bar!)).rejects.toThrow(
+          "There is still stock in Bar (Eggs, Oat milk). Move it or count it as 0 first.",
+        );
         ids.dry = await createLocation(s, ctx(), { name: "Dry store" });
-        await expect(updateItem(s, ctx(), ids.milkItem!, { locationIds: [ids.cooler!] })).rejects.toThrow("There is still some in Bar. Move it or count it as 0 first.");
+        await expect(updateItem(s, ctx(), ids.milkItem!, { locationIds: [ids.cooler!] })).rejects.toThrow(
+          "There is still some in Bar. Move it or count it as 0 first.",
+        );
         await updateItem(s, ctx(), ids.eggItem!, { locationIds: [ids.cooler!, ids.bar!, ids.dry!] });
       });
       let v = await withCompany(db, "a", (s) => getStock(s));
@@ -107,7 +149,11 @@ for (const target of TARGETS) {
       expect(v.items.map((i) => i.name)).toEqual(["Oat milk"]);
       await expect(withCompany(db, "a", (s) => stopTracking(s, ctx(), ids.eggItem!))).rejects.toThrow(/no longer/);
       await expect(withCompany(db, "a", (s) => updateItem(s, ctx(), ids.eggItem!, { minQty: 1 }))).rejects.toThrow(/no longer/);
-      expect(await withCompany(db, "a", (s) => trackItem(s, ctx(), { ingredientId: ids.eggs!, unit: "each", minQty: 30, locationIds: [ids.cooler!, ids.bar!] }))).toBe(ids.eggItem);
+      expect(
+        await withCompany(db, "a", (s) =>
+          trackItem(s, ctx(), { ingredientId: ids.eggs!, unit: "each", minQty: 30, locationIds: [ids.cooler!, ids.bar!] }),
+        ),
+      ).toBe(ids.eggItem);
       v = await withCompany(db, "a", (s) => getStock(s));
       expect(v.items.find((i) => i.name === "Eggs")).toMatchObject({ minQty: 30, levels: { [ids.cooler!]: 52, [ids.bar!]: 12 } });
     });

@@ -14,8 +14,22 @@ interface Helpers {
   log: (c: Context<Env>, kind: string, detail?: Record<string, unknown> | null) => Promise<void>;
 }
 
-export interface TeamMemberView { id: string; userId: string; name: string; email: string; role: string; joinedAt: number; you: boolean }
-export interface InvitationView { id: string; email: string; role: string; expiresAt: number; link: string }
+export interface TeamMemberView {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  joinedAt: number;
+  you: boolean;
+}
+export interface InvitationView {
+  id: string;
+  email: string;
+  role: string;
+  expiresAt: number;
+  link: string;
+}
 
 /** Link an invited person opens: the phone app's join screen. */
 export const invitationLink = (baseURL: string, id: string) => `${baseURL.replace(/\/+$/, "")}/#join/${id}`;
@@ -50,26 +64,63 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
         auth.api.listInvitations({ headers: headers(c), query: { organizationId: m.companyId } }),
       ]);
       const now = Date.now();
-      const people: TeamMemberView[] = members.map((x) => ({
-        id: x.id, userId: x.userId, name: x.user.name, email: x.user.email, role: x.role, joinedAt: new Date(x.createdAt).getTime(), you: x.userId === m.userId,
-      })).sort((a, b) => a.name.localeCompare(b.name));
+      const people: TeamMemberView[] = members
+        .map((x) => ({
+          id: x.id,
+          userId: x.userId,
+          name: x.user.name,
+          email: x.user.email,
+          role: x.role,
+          joinedAt: new Date(x.createdAt).getTime(),
+          you: x.userId === m.userId,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
       const open: InvitationView[] = invitations
         .filter((i) => i.status === "pending" && new Date(i.expiresAt).getTime() > now)
-        .map((i) => ({ id: i.id, email: i.email, role: i.role, expiresAt: new Date(i.expiresAt).getTime(), link: invitationLink(baseURL, i.id) }));
-      return c.json({ members: people, invitations: open, roles: m.role === "owner" ? TEAM_ROLES : TEAM_ROLES.filter((r) => r !== "owner") });
-    } catch (e) { return fail(c, e); }
+        .map((i) => ({
+          id: i.id,
+          email: i.email,
+          role: i.role,
+          expiresAt: new Date(i.expiresAt).getTime(),
+          link: invitationLink(baseURL, i.id),
+        }));
+      return c.json({
+        members: people,
+        invitations: open,
+        roles: m.role === "owner" ? TEAM_ROLES : TEAM_ROLES.filter((r) => r !== "owner"),
+      });
+    } catch (e) {
+      return fail(c, e);
+    }
   });
 
   app.post("/team/invitations", async (c) => {
     if (!h.allowed(c, "settings", "write")) return h.refuse(c);
     const input = await h.body<{ email?: unknown; role?: unknown }>(c);
     try {
-      const email = String(input.email ?? "").trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new TeamError("Enter their email address, like sam@example.com.", 400, "email");
+      const email = String(input.email ?? "")
+        .trim()
+        .toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
+        throw new TeamError("Enter their email address, like sam@example.com.", 400, "email");
       const role = cleanRole(c, input.role);
-      const made = await auth.api.createInvitation({ headers: headers(c), body: { email, role: role as "cook", organizationId: c.get("member").companyId } });
-      return c.json({ id: made.id, email: made.email, role: made.role, expiresAt: new Date(made.expiresAt).getTime(), link: invitationLink(baseURL, made.id) }, 201);
-    } catch (e) { return fail(c, e); }
+      const made = await auth.api.createInvitation({
+        headers: headers(c),
+        body: { email, role: role as "cook", organizationId: c.get("member").companyId },
+      });
+      return c.json(
+        {
+          id: made.id,
+          email: made.email,
+          role: made.role,
+          expiresAt: new Date(made.expiresAt).getTime(),
+          link: invitationLink(baseURL, made.id),
+        },
+        201,
+      );
+    } catch (e) {
+      return fail(c, e);
+    }
   });
 
   app.delete("/team/invitations/:id", async (c) => {
@@ -77,7 +128,9 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
     try {
       await auth.api.cancelInvitation({ headers: headers(c), body: { invitationId: c.req.param("id") } });
       return c.json({ ok: true });
-    } catch (e) { return fail(c, e); }
+    } catch (e) {
+      return fail(c, e);
+    }
   });
 
   app.patch("/team/members/:id", async (c) => {
@@ -88,11 +141,17 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
     try {
       const role = cleanRole(c, input.role);
       const target = await memberOf(c, c.req.param("id"));
-      if (target.role === "owner" && c.get("member").role !== "owner") throw new TeamError("Only an owner can change an owner's role.", 403);
+      if (target.role === "owner" && c.get("member").role !== "owner")
+        throw new TeamError("Only an owner can change an owner's role.", 403);
       if (target.userId === c.get("member").userId) throw new TeamError("You can't change your own role. Ask another owner.", 400);
-      await auth.api.updateMemberRole({ headers: headers(c), body: { memberId: target.id, role: role as "cook", organizationId: c.get("member").companyId } });
+      await auth.api.updateMemberRole({
+        headers: headers(c),
+        body: { memberId: target.id, role: role as "cook", organizationId: c.get("member").companyId },
+      });
       return c.json({ ok: true });
-    } catch (e) { return fail(c, e); }
+    } catch (e) {
+      return fail(c, e);
+    }
   });
 
   app.delete("/team/members/:id", async (c) => {
@@ -105,7 +164,9 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
       if (target.userId === c.get("member").userId) throw new TeamError("You can't remove yourself here. Ask another owner or admin.", 400);
       await auth.api.removeMember({ headers: headers(c), body: { memberIdOrEmail: target.id, organizationId: c.get("member").companyId } });
       return c.json({ ok: true });
-    } catch (e) { return fail(c, e); }
+    } catch (e) {
+      return fail(c, e);
+    }
   });
 
   /** A temporary password for someone who forgot theirs; shown once, to pass on in person. */
@@ -115,14 +176,24 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
     if (again) return again;
     const m = c.get("member");
     try {
-      const out = await resetMemberPassword(auth, db, { companyId: m.companyId, actorRole: m.role, actorUserId: m.userId, memberId: c.req.param("id") });
+      const out = await resetMemberPassword(auth, db, {
+        companyId: m.companyId,
+        actorRole: m.role,
+        actorUserId: m.userId,
+        memberId: c.req.param("id"),
+      });
       await h.log(c, "password.reset_by_admin", { userId: out.userId, email: out.email });
       return c.json({ password: out.password });
-    } catch (e) { return fail(c, e); }
+    } catch (e) {
+      return fail(c, e);
+    }
   });
 
   async function memberOf(c: Context<Env>, id: string) {
-    const { members } = await auth.api.listMembers({ headers: headers(c), query: { organizationId: c.get("member").companyId, limit: 500 } });
+    const { members } = await auth.api.listMembers({
+      headers: headers(c),
+      query: { organizationId: c.get("member").companyId, limit: 500 },
+    });
     const found = members.find((x) => x.id === id);
     if (!found) throw new TeamError("That person isn't in this business any more.", 404);
     return found;

@@ -1,6 +1,13 @@
 import type { Context, Hono } from "hono";
 import { withCompany, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
-import { getNutritionSettings, nutritionConfig, searchNutrition, setNutritionSettings, testNutritionSource, usdaDetail } from "@foodcost/importer";
+import {
+  getNutritionSettings,
+  nutritionConfig,
+  searchNutrition,
+  setNutritionSettings,
+  testNutritionSource,
+  usdaDetail,
+} from "@foodcost/importer";
 import { InputError } from "@foodcost/kitchen";
 
 type Member = { userId: string; companyId: string; role: string };
@@ -47,7 +54,9 @@ export function nutritionRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h
     if (!looksUp(c)) return h.refuse(c);
     if (c.req.query("source") !== "usda") return c.json({ gramsPerMl: null, gramsPerPiece: null, note: "" });
     const cfg = await config(c);
-    try { return c.json(await usdaDetail(c.req.query("id") ?? "", { key: cfg.usda.key })); } catch (e) {
+    try {
+      return c.json(await usdaDetail(c.req.query("id") ?? "", { key: cfg.usda.key }));
+    } catch (e) {
       if (e instanceof InputError) throw e;
       return c.json({ error: (e as Error).message }, 502);
     }

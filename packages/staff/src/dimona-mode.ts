@@ -8,7 +8,10 @@ import type { CompanyScope } from "@foodcost/db";
  * were made under the old arrangement.
  */
 export type DimonaMode = "app" | "tracking";
-export interface DimonaModePeriod { from: Quarter; mode: DimonaMode }
+export interface DimonaModePeriod {
+  from: Quarter;
+  mode: DimonaMode;
+}
 /** "2027-Q1". */
 export type Quarter = `${number}-Q${1 | 2 | 3 | 4}`;
 

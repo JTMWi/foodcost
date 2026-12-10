@@ -11,7 +11,11 @@ let app: ReturnType<typeof createApp>;
 let owner: string;
 let companyId: string;
 
-const cookies = (h: Headers) => h.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+const cookies = (h: Headers) =>
+  h
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
 const call = (path: string, cookie: string, method = "GET", body?: unknown, extra: Record<string, string> = {}) =>
   app.request(`${BASE}/api${path}`, {
     method,
@@ -40,12 +44,20 @@ beforeAll(async () => {
   await migrateAuth(cfg);
   auth = createAuth(cfg);
   app = createApp({ db, auth, baseURL: BASE });
-  const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Olga Owner" }, returnHeaders: true });
+  const o = await auth.api.signUpEmail({
+    body: { email: "owner@example.com", password: PASSWORD, name: "Olga Owner" },
+    returnHeaders: true,
+  });
   owner = cookies(o.headers);
-  const company = await auth.api.createOrganization({ headers: new Headers({ cookie: owner }), body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" } });
+  const company = await auth.api.createOrganization({
+    headers: new Headers({ cookie: owner }),
+    body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" },
+  });
   companyId = company!.id;
 }, 30_000);
-afterAll(async () => { await db.close(); });
+afterAll(async () => {
+  await db.close();
+});
 
 describe("team", () => {
   let admin: string;
@@ -60,7 +72,13 @@ describe("team", () => {
     expect(inv).toMatchObject({ email: "ada@example.com", role: "admin" });
     expect(inv.link).toBe(`${BASE}/#join/${inv.id}`);
     const info = await (await call(`/invitations/${inv.id}`, "")).json();
-    expect(info).toMatchObject({ email: "ada@example.com", role: "admin", companyName: "Bistro", inviterName: "Olga Owner", hasAccount: false });
+    expect(info).toMatchObject({
+      email: "ada@example.com",
+      role: "admin",
+      companyName: "Bistro",
+      inviterName: "Olga Owner",
+      hasAccount: false,
+    });
     admin = await join(inv.link, "ada@example.com", "Ada Admin");
   });
 
@@ -92,7 +110,11 @@ describe("team", () => {
   it("shows owners and admins the team, and nobody else", async () => {
     expect((await call("/kitchen/team", cook)).status).toBe(403);
     const team = await (await call("/kitchen/team", admin)).json();
-    expect(team.members.map((m: { name: string; role: string }) => `${m.name}:${m.role}`)).toEqual(["Ada Admin:admin", "Olga Owner:owner", "Sam Cook:cook"]);
+    expect(team.members.map((m: { name: string; role: string }) => `${m.name}:${m.role}`)).toEqual([
+      "Ada Admin:admin",
+      "Olga Owner:owner",
+      "Sam Cook:cook",
+    ]);
     expect(team.roles).not.toContain("owner");
     expect(team.members.find((m: { you: boolean }) => m.you).name).toBe("Ada Admin");
     cookMember = team.members.find((m: { role: string }) => m.role === "cook").id;
@@ -135,9 +157,15 @@ describe("team", () => {
   });
 
   it("refuses a temporary password for someone who also works elsewhere", async () => {
-    const other = await auth.api.createOrganization({ headers: new Headers({ cookie: owner }), body: { name: "Cafe Two", slug: "cafe-two", country: "BE", currency: "EUR" } });
+    const other = await auth.api.createOrganization({
+      headers: new Headers({ cookie: owner }),
+      body: { name: "Cafe Two", slug: "cafe-two", country: "BE", currency: "EUR" },
+    });
     await auth.api.setActiveOrganization({ headers: new Headers({ cookie: owner }), body: { organizationId: companyId } });
-    const inv = await auth.api.createInvitation({ headers: new Headers({ cookie: owner }), body: { email: "ada@example.com", role: "cook", organizationId: other!.id } });
+    const inv = await auth.api.createInvitation({
+      headers: new Headers({ cookie: owner }),
+      body: { email: "ada@example.com", role: "cook", organizationId: other!.id },
+    });
     await auth.api.acceptInvitation({ headers: new Headers({ cookie: admin }), body: { invitationId: inv.id } });
     await auth.api.setActiveOrganization({ headers: new Headers({ cookie: admin }), body: { organizationId: companyId } });
     expect((await confirm(owner)).status).toBe(200);
@@ -155,7 +183,13 @@ describe("team", () => {
     const inv = await (await call("/kitchen/team/invitations", owner, "POST", { email: "late@example.com", role: "viewer" })).json();
     expect((await call(`/kitchen/team/invitations/${inv.id}`, owner, "DELETE")).status).toBe(200);
     expect((await call(`/invitations/${inv.id}`, "")).status).toBe(404);
-    const signUp = await call("/auth/sign-up/email", "", "POST", { email: "late@example.com", password: PASSWORD, name: "Late" }, { "x-invitation-id": inv.id });
+    const signUp = await call(
+      "/auth/sign-up/email",
+      "",
+      "POST",
+      { email: "late@example.com", password: PASSWORD, name: "Late" },
+      { "x-invitation-id": inv.id },
+    );
     expect(signUp.status).toBe(403);
   });
 });

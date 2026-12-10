@@ -1,7 +1,11 @@
 import { yieldShare, type PriceBook, type RecipeLine } from "./cost.ts";
 
 /** An amount of one ingredient (or group) as bought: yield already added back. */
-export interface IngredientAmount { ref: string; qty: number; unit: string }
+export interface IngredientAmount {
+  ref: string;
+  qty: number;
+  unit: string;
+}
 
 export type UsageProblem = "recipe_missing" | "recipe_uses_itself" | "no_servings";
 

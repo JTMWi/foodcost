@@ -10,27 +10,58 @@ import { loadPriceBook } from "./pricebook.ts";
  * for roles that see costs.
  */
 export type ReportRow = Record<string, string | number | boolean | null>;
-export interface Report { columns: [key: string, title: string][]; rows: ReportRow[] }
+export interface Report {
+  columns: [key: string, title: string][];
+  rows: ReportRow[];
+}
 
 const names = (keys: Allergen[]) => keys.map((k) => ALLERGEN_NAMES[k]).join(", ");
 const yesNo = (v: boolean | null) => (v == null ? "unknown" : v ? "yes" : "no");
 const euros = (cents: number | null | undefined) => (cents == null ? null : Math.round(cents) / 100);
 const pct = (n: number | null | undefined) => (n == null ? null : Math.round(n * 10) / 10);
 const allergenCells = (l: LabelView) => ({
-  contains: names(l.allergens.contains), mayContain: names(l.allergens.mayContain), notChecked: l.allergens.notChecked.join(", "),
-  vegetarian: yesNo(l.allergens.diet.vegetarian), vegan: yesNo(l.allergens.diet.vegan),
+  contains: names(l.allergens.contains),
+  mayContain: names(l.allergens.mayContain),
+  notChecked: l.allergens.notChecked.join(", "),
+  vegetarian: yesNo(l.allergens.diet.vegetarian),
+  vegan: yesNo(l.allergens.diet.vegan),
 });
-const ALLERGEN_COLUMNS: Report["columns"] = [["contains", "Contains"], ["mayContain", "May contain"], ["notChecked", "Allergens not checked"], ["vegetarian", "Vegetarian"], ["vegan", "Vegan"]];
+const ALLERGEN_COLUMNS: Report["columns"] = [
+  ["contains", "Contains"],
+  ["mayContain", "May contain"],
+  ["notChecked", "Allergens not checked"],
+  ["vegetarian", "Vegetarian"],
+  ["vegan", "Vegan"],
+];
 const CHANNEL_NAMES = { dine_in: "Dine in", takeaway: "Takeaway", delivery: "Delivery" } as const;
 
 export async function recipeReport(scope: CompanyScope): Promise<Report> {
   const book = await loadPriceBook(scope);
-  const recipes = await scope.selectFrom("recipes").select(["id", "name", "servings"]).where("archived_at", "is", null).orderBy("name").execute();
+  const recipes = await scope
+    .selectFrom("recipes")
+    .select(["id", "name", "servings"])
+    .where("archived_at", "is", null)
+    .orderBy("name")
+    .execute();
   return {
-    columns: [["name", "Recipe"], ["servings", "Servings"], ["totalCost", "Total cost"], ["costPerServing", "Cost per serving"], ["incomplete", "Missing prices"], ...ALLERGEN_COLUMNS],
+    columns: [
+      ["name", "Recipe"],
+      ["servings", "Servings"],
+      ["totalCost", "Total cost"],
+      ["costPerServing", "Cost per serving"],
+      ["incomplete", "Missing prices"],
+      ...ALLERGEN_COLUMNS,
+    ],
     rows: recipes.map((r) => {
       const t = recipeTotals(book, book.recipe(r.id)!);
-      return { name: r.name, servings: r.servings, totalCost: euros(t.totalCents), costPerServing: euros(t.perServingCents), incomplete: t.incompleteLines > 0, ...allergenCells(recipeLabels(book, r.id)) };
+      return {
+        name: r.name,
+        servings: r.servings,
+        totalCost: euros(t.totalCents),
+        costPerServing: euros(t.perServingCents),
+        incomplete: t.incompleteLines > 0,
+        ...allergenCells(recipeLabels(book, r.id)),
+      };
     }),
   };
 }
@@ -40,20 +71,56 @@ export async function menuReport(scope: CompanyScope, opts: { pricesIncludeTax: 
   const rows: ReportRow[] = [];
   for (const { id } of items) {
     const m = (await getMenuItem(scope, id, { withCosts: true, withPrices: true, ...opts }))!;
-    const base = { name: m.name, category: m.category ?? "", totalCost: euros(m.cost?.cents), targetPercent: m.targetPercent, incomplete: (m.cost?.incompleteComponents ?? 0) > 0, ...allergenCells(m.labels) };
-    if (!m.channels?.length) rows.push({ ...base, channel: "", netPrice: null, grossPrice: null, vatPercent: null, foodCostPercent: null, margin: null, suggestedNetPrice: null, meetsTarget: null });
+    const base = {
+      name: m.name,
+      category: m.category ?? "",
+      totalCost: euros(m.cost?.cents),
+      targetPercent: m.targetPercent,
+      incomplete: (m.cost?.incompleteComponents ?? 0) > 0,
+      ...allergenCells(m.labels),
+    };
+    if (!m.channels?.length)
+      rows.push({
+        ...base,
+        channel: "",
+        netPrice: null,
+        grossPrice: null,
+        vatPercent: null,
+        foodCostPercent: null,
+        margin: null,
+        suggestedNetPrice: null,
+        meetsTarget: null,
+      });
     for (const ch of m.channels ?? []) {
       rows.push({
-        ...base, channel: CHANNEL_NAMES[ch.channel], netPrice: euros(ch.netCents), grossPrice: euros(ch.grossCents), vatPercent: ch.vatPercent,
-        foodCostPercent: pct(ch.foodCostPercent), margin: euros(ch.marginCents), suggestedNetPrice: euros(ch.suggestedNetCents), meetsTarget: ch.meetsTarget,
+        ...base,
+        channel: CHANNEL_NAMES[ch.channel],
+        netPrice: euros(ch.netCents),
+        grossPrice: euros(ch.grossCents),
+        vatPercent: ch.vatPercent,
+        foodCostPercent: pct(ch.foodCostPercent),
+        margin: euros(ch.marginCents),
+        suggestedNetPrice: euros(ch.suggestedNetCents),
+        meetsTarget: ch.meetsTarget,
       });
     }
   }
   return {
     columns: [
-      ["name", "Dish"], ["category", "Category"], ["channel", "Channel"], ["netPrice", "Net price"], ["grossPrice", "Price with VAT"], ["vatPercent", "VAT %"],
-      ["totalCost", "Cost"], ["foodCostPercent", "Food cost %"], ["margin", "Margin"], ["targetPercent", "Target food cost %"], ["suggestedNetPrice", "Net price for the target"],
-      ["meetsTarget", "Meets target"], ["incomplete", "Missing prices"], ...ALLERGEN_COLUMNS,
+      ["name", "Dish"],
+      ["category", "Category"],
+      ["channel", "Channel"],
+      ["netPrice", "Net price"],
+      ["grossPrice", "Price with VAT"],
+      ["vatPercent", "VAT %"],
+      ["totalCost", "Cost"],
+      ["foodCostPercent", "Food cost %"],
+      ["margin", "Margin"],
+      ["targetPercent", "Target food cost %"],
+      ["suggestedNetPrice", "Net price for the target"],
+      ["meetsTarget", "Meets target"],
+      ["incomplete", "Missing prices"],
+      ...ALLERGEN_COLUMNS,
     ],
     rows,
   };
@@ -75,6 +142,9 @@ export function toCsv(report: Report, semicolon = false): string {
     if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return (semicolon ? /[";\r\n]/ : /[",\r\n]/).test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const lines = [report.columns.map(([, title]) => cell(title)).join(sep), ...report.rows.map((r) => report.columns.map(([k]) => cell(r[k] ?? null)).join(sep))];
+  const lines = [
+    report.columns.map(([, title]) => cell(title)).join(sep),
+    ...report.rows.map((r) => report.columns.map(([k]) => cell(r[k] ?? null)).join(sep)),
+  ];
   return `﻿${lines.join("\r\n")}\r\n`;
 }

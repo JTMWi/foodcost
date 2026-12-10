@@ -19,13 +19,24 @@ export function UndoBar() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    listener = (o) => { setOffer(o); setDone(null); };
-    return () => { listener = null; };
+    listener = (o) => {
+      setOffer(o);
+      setDone(null);
+    };
+    return () => {
+      listener = null;
+    };
   }, []);
   // The offer stays for 20 seconds; after that, undo is still under You, Changes.
   useEffect(() => {
     if (!offer && !done) return;
-    const t = window.setTimeout(() => { setOffer(null); setDone(null); }, offer ? 20000 : 6000);
+    const t = window.setTimeout(
+      () => {
+        setOffer(null);
+        setDone(null);
+      },
+      offer ? 20000 : 6000,
+    );
     return () => window.clearTimeout(t);
   }, [offer, done]);
 
@@ -51,22 +62,59 @@ export function UndoBar() {
   return (
     <div className="fc-undo" role="status">
       <span>{offer ? offer.text : done}</span>
-      {offer ? <Button variant="secondary" onClick={undo} disabled={busy}>{busy ? "Undoing…" : "Undo"}</Button> : null}
-      <button type="button" className="fc-undo__close" aria-label="Close" onClick={() => { setOffer(null); setDone(null); }}>×</button>
+      {offer ? (
+        <Button variant="secondary" onClick={undo} disabled={busy}>
+          {busy ? "Undoing…" : "Undo"}
+        </Button>
+      ) : null}
+      <button
+        type="button"
+        className="fc-undo__close"
+        aria-label="Close"
+        onClick={() => {
+          setOffer(null);
+          setDone(null);
+        }}
+      >
+        ×
+      </button>
     </div>
   );
 }
 
 /** Two taps to delete: "Delete …", then "Yes, delete …" with a way back. */
-export function DeleteButton({ label, confirm, onDelete, disabled }: { label: string; confirm: string; onDelete: () => Promise<void>; disabled?: boolean }) {
+export function DeleteButton({
+  label,
+  confirm,
+  onDelete,
+  disabled,
+}: {
+  label: string;
+  confirm: string;
+  onDelete: () => Promise<void>;
+  disabled?: boolean;
+}) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!asking) {
     return (
       <div className="fc-delete">
-        <Button variant="secondary" disabled={disabled} onClick={() => { setError(null); setAsking(true); }}>{label}</Button>
-        {error ? <p className="fc-field__error" role="alert">{error}</p> : null}
+        <Button
+          variant="secondary"
+          disabled={disabled}
+          onClick={() => {
+            setError(null);
+            setAsking(true);
+          }}
+        >
+          {label}
+        </Button>
+        {error ? (
+          <p className="fc-field__error" role="alert">
+            {error}
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -76,10 +124,21 @@ export function DeleteButton({ label, confirm, onDelete, disabled }: { label: st
         disabled={busy}
         onClick={async () => {
           setBusy(true);
-          try { await onDelete(); } catch (err) { setError(errorText(err)); setAsking(false); } finally { setBusy(false); }
+          try {
+            await onDelete();
+          } catch (err) {
+            setError(errorText(err));
+            setAsking(false);
+          } finally {
+            setBusy(false);
+          }
         }}
-      >{busy ? "Deleting…" : confirm}</Button>
-      <Button variant="secondary" onClick={() => setAsking(false)}>Keep it</Button>
+      >
+        {busy ? "Deleting…" : confirm}
+      </Button>
+      <Button variant="secondary" onClick={() => setAsking(false)}>
+        Keep it
+      </Button>
     </div>
   );
 }

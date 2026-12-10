@@ -3,8 +3,18 @@ import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import { createIngredient, saveRecipe, updateIngredient } from "@foodcost/kitchen";
 import {
-  cancelStocktake, createLocation, finishStocktake, getStock, getStocktake, listStocktakes, openStocktake, recordCount, recordUsage,
-  startStocktake, trackItem, updateItem,
+  cancelStocktake,
+  createLocation,
+  finishStocktake,
+  getStock,
+  getStocktake,
+  listStocktakes,
+  openStocktake,
+  recordCount,
+  recordUsage,
+  startStocktake,
+  trackItem,
+  updateItem,
 } from "../src/index.ts";
 
 let n = 0;
@@ -17,18 +27,39 @@ for (const target of TARGETS) {
     let close: () => Promise<void>;
     const ids: Record<string, string> = {};
     const a = <T>(fn: Parameters<typeof withCompany<T>>[2]) => withCompany(db, "a", fn);
-    const level = async (item: string, loc: string) => (await a((s) => getStock(s))).items.find((i) => i.id === ids[item])!.levels[ids[loc]!];
+    const level = async (item: string, loc: string) =>
+      (await a((s) => getStock(s))).items.find((i) => i.id === ids[item])!.levels[ids[loc]!];
 
     beforeAll(async () => {
       ({ db, admin, close } = await target.open());
       for (const c of ["a", "b"]) {
-        await admin.kysely.insertInto("companies").values({
-          id: c, name: c, slug: c, country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null,
-        }).execute();
-        await admin.kysely.insertInto("sites").values({
-          id: `site-${c}`, company_id: c, name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0,
-          business_day_starts_minute: 300, archived_at: null, created_at: 1,
-        }).execute();
+        await admin.kysely
+          .insertInto("companies")
+          .values({
+            id: c,
+            name: c,
+            slug: c,
+            country: "BE",
+            currency: "EUR",
+            prices_include_tax: 1,
+            enterprise_number: null,
+            employer_number: null,
+          })
+          .execute();
+        await admin.kysely
+          .insertInto("sites")
+          .values({
+            id: `site-${c}`,
+            company_id: c,
+            name: "Main",
+            time_zone: "Europe/Brussels",
+            establishment_number: null,
+            has_registered_till: 0,
+            business_day_starts_minute: 300,
+            archived_at: null,
+            created_at: 1,
+          })
+          .execute();
       }
       await a(async (s) => {
         // Oat milk: a case of 6 l costs €12.00, so 2 €/l. Rice: 5 kg for €10.00, 2 €/kg. Cups: no price.
@@ -37,9 +68,21 @@ for (const target of TARGETS) {
         ids.cups = await createIngredient(s, ctx(), { name: "Takeaway cups", kind: "supply" });
         ids.cooler = await createLocation(s, ctx(), { name: "Cooler" });
         ids.dry = await createLocation(s, ctx(), { name: "Dry store" });
-        ids.milkItem = await trackItem(s, ctx(), { ingredientId: ids.milk!, unit: "l", packName: "case", packSize: 6, locationIds: [ids.cooler!, ids.dry!] });
+        ids.milkItem = await trackItem(s, ctx(), {
+          ingredientId: ids.milk!,
+          unit: "l",
+          packName: "case",
+          packSize: 6,
+          locationIds: [ids.cooler!, ids.dry!],
+        });
         ids.riceItem = await trackItem(s, ctx(), { ingredientId: ids.rice!, unit: "kg", locationIds: [ids.dry!] });
-        ids.cupItem = await trackItem(s, ctx(), { ingredientId: ids.cups!, unit: "each", packName: "sleeve", packSize: 50, locationIds: [ids.dry!] });
+        ids.cupItem = await trackItem(s, ctx(), {
+          ingredientId: ids.cups!,
+          unit: "each",
+          packName: "sleeve",
+          packSize: 50,
+          locationIds: [ids.dry!],
+        });
       });
     }, 30_000);
     afterAll(async () => close?.());
@@ -47,9 +90,15 @@ for (const target of TARGETS) {
     it("counts in packs plus loose units", async () => {
       const r = await a((s) => recordCount(s, { itemId: ids.milkItem!, locationId: ids.cooler!, packs: 3, qty: 2, userId: "u1" }));
       expect([r.counted, r.qty]).toEqual([20, 20]);
-      await expect(a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, packs: 1, qty: 0, userId: "u1" }))).rejects.toThrow(/no pack size/);
-      await expect(a((s) => recordCount(s, { itemId: ids.milkItem!, locationId: ids.cooler!, packs: 1.5, qty: 0, userId: "u1" }))).rejects.toThrow(/whole number/);
-      await expect(a((s) => updateItem(s, ctx(), ids.riceItem!, { packName: "sack", packSize: null }))).rejects.toThrow(/how much one pack holds/);
+      await expect(
+        a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, packs: 1, qty: 0, userId: "u1" })),
+      ).rejects.toThrow(/no pack size/);
+      await expect(
+        a((s) => recordCount(s, { itemId: ids.milkItem!, locationId: ids.cooler!, packs: 1.5, qty: 0, userId: "u1" })),
+      ).rejects.toThrow(/whole number/);
+      await expect(a((s) => updateItem(s, ctx(), ids.riceItem!, { packName: "sack", packSize: null }))).rejects.toThrow(
+        /how much one pack holds/,
+      );
       const view = await a((s) => getStock(s));
       expect(view.items.find((i) => i.id === ids.milkItem)).toMatchObject({ packName: "case", packSize: 6, supply: false });
       expect(view.items.find((i) => i.id === ids.cupItem)).toMatchObject({ packName: "sleeve", packSize: 50, supply: true });
@@ -72,14 +121,20 @@ for (const target of TARGETS) {
 
     it("records a count sent twice only once", async () => {
       const eventId = crypto.randomUUID();
-      const first = await a((s) => recordCount(s, { itemId: ids.cupItem!, locationId: ids.dry!, packs: 4, qty: 10, userId: "u1", eventId }));
+      const first = await a((s) =>
+        recordCount(s, { itemId: ids.cupItem!, locationId: ids.dry!, packs: 4, qty: 10, userId: "u1", eventId }),
+      );
       await a((s) => recordUsage(s, { kind: "wasted", ingredientId: ids.cups!, qty: 10, unit: "each", userId: "u1" }));
-      const again = await a((s) => recordCount(s, { itemId: ids.cupItem!, locationId: ids.dry!, packs: 4, qty: 10, userId: "u1", eventId }));
+      const again = await a((s) =>
+        recordCount(s, { itemId: ids.cupItem!, locationId: ids.dry!, packs: 4, qty: 10, userId: "u1", eventId }),
+      );
       expect([first.qty, again.qty, again.duplicate]).toEqual([210, 210, true]);
       expect(await level("cupItem", "dry")).toBe(200);
       const events = await a((s) => s.selectFrom("events").select("id").where("id", "=", eventId).execute());
       expect(events).toHaveLength(1);
-      await expect(a((s) => recordCount(s, { itemId: ids.cupItem!, locationId: ids.dry!, qty: 1, userId: "u1", eventId: "not-an-id" }))).rejects.toThrow(/not valid/);
+      await expect(
+        a((s) => recordCount(s, { itemId: ids.cupItem!, locationId: ids.dry!, qty: 1, userId: "u1", eventId: "not-an-id" })),
+      ).rejects.toThrow(/not valid/);
     });
 
     it("runs a stocktake: one at a time, differences per item, value for those who may see it", async () => {
@@ -102,8 +157,26 @@ for (const target of TARGETS) {
       expect([view.status, view.note, view.places, view.counted]).toEqual(["open", "Month end", 4, 2]);
       expect(view.notCounted.map((x) => `${x.name} in ${x.location}`)).toEqual(["Oat milk in Dry store", "Takeaway cups in Dry store"]);
       expect(view.items).toEqual([
-        { itemId: ids.milkItem, name: "Oat milk", unit: "l", expected: 20, found: 13, difference: -7, foundCents: 2600, differenceCents: -1400 },
-        { itemId: ids.riceItem, name: "Rice", unit: "kg", expected: 11, found: 11.5, difference: 0.5, foundCents: 2300, differenceCents: 100 },
+        {
+          itemId: ids.milkItem,
+          name: "Oat milk",
+          unit: "l",
+          expected: 20,
+          found: 13,
+          difference: -7,
+          foundCents: 2600,
+          differenceCents: -1400,
+        },
+        {
+          itemId: ids.riceItem,
+          name: "Rice",
+          unit: "kg",
+          expected: 11,
+          found: 11.5,
+          difference: 0.5,
+          foundCents: 2300,
+          differenceCents: 100,
+        },
       ]);
       // The whole site at today's prices: 13 l milk (€26) + 11.5 kg rice (€23); cups have no price.
       expect([view.valueCents, view.differenceCents, view.unpriced]).toEqual([4900, -1300, 1]);
@@ -130,12 +203,23 @@ for (const target of TARGETS) {
       await a((s) => finishStocktake(s, { id: stocktake.id, userId: "u1" }));
       const before = await a((s) => getStocktake(s, stocktake.id));
       // A phone sends a count made after the end: it is kept, but as an ordinary count.
-      const late = await a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, qty: 9, userId: "u2", stocktakeId: stocktake.id }));
+      const late = await a((s) =>
+        recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, qty: 9, userId: "u2", stocktakeId: stocktake.id }),
+      );
       expect(late).toMatchObject({ outsideStocktake: true, qty: 9 });
       expect((await a((s) => getStocktake(s, stocktake.id))).items).toEqual(before.items);
       expect(await level("riceItem", "dry")).toBe(9);
       // A count made while it was open, sent after the end (no signal in the cellar), still belongs to it.
-      const offline = await a((s) => recordCount(s, { itemId: ids.milkItem!, locationId: ids.dry!, qty: 3, userId: "u2", stocktakeId: stocktake.id, at: madeDuring + 500 }));
+      const offline = await a((s) =>
+        recordCount(s, {
+          itemId: ids.milkItem!,
+          locationId: ids.dry!,
+          qty: 3,
+          userId: "u2",
+          stocktakeId: stocktake.id,
+          at: madeDuring + 500,
+        }),
+      );
       expect(offline.outsideStocktake).toBeUndefined();
       expect((await a((s) => getStocktake(s, stocktake.id))).counts.map((c) => c.itemId)).toContain(ids.milkItem);
     });
@@ -143,20 +227,25 @@ for (const target of TARGETS) {
     it("refuses a count id that was used for another kind of event", async () => {
       const eventId = crypto.randomUUID();
       await a((s) => recordUsage(s, { kind: "received", ingredientId: ids.rice!, qty: 1, unit: "kg", userId: "u1", eventId }));
-      await expect(a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, qty: 1, userId: "u1", eventId }))).rejects.toThrow(/already used/);
+      await expect(
+        a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, qty: 1, userId: "u1", eventId })),
+      ).rejects.toThrow(/already used/);
     });
 
     it("keeps stocktakes inside their company", async () => {
       const [take] = await a((s) => listStocktakes(s));
       await expect(withCompany(db, "b", (s) => getStocktake(s, take!.id))).rejects.toThrow(/doesn't exist/);
       await expect(withCompany(db, "b", (s) => finishStocktake(s, { id: take!.id, userId: "x" }))).rejects.toThrow(/doesn't exist/);
-      await expect(a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, qty: 1, userId: "u1", stocktakeId: crypto.randomUUID() }))).rejects.toThrow(/stocktake/);
+      await expect(
+        a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, qty: 1, userId: "u1", stocktakeId: crypto.randomUUID() })),
+      ).rejects.toThrow(/stocktake/);
       expect(await withCompany(db, "b", (s) => listStocktakes(s))).toEqual([]);
     });
 
     it("keeps supplies out of recipes", async () => {
-      await expect(a((s) => saveRecipe(s, ctx(), { name: "Coffee to go", servings: 1, lines: [{ ingredientId: ids.cups!, qty: 1, unit: "each" }] })))
-        .rejects.toThrow(/supply/);
+      await expect(
+        a((s) => saveRecipe(s, ctx(), { name: "Coffee to go", servings: 1, lines: [{ ingredientId: ids.cups!, qty: 1, unit: "each" }] })),
+      ).rejects.toThrow(/supply/);
       await a((s) => saveRecipe(s, ctx(), { name: "Rice bowl", servings: 1, lines: [{ ingredientId: ids.rice!, qty: 100, unit: "g" }] }));
       await expect(a((s) => updateIngredient(s, ctx(), ids.rice!, { kind: "supply" }))).rejects.toThrow(/recipe still uses/);
       await expect(a((s) => updateIngredient(s, ctx(), ids.milk!, { kind: "drink" as never }))).rejects.toThrow(/food or supply/);

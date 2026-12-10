@@ -9,9 +9,19 @@ import { App } from "./App.tsx";
 /* The look is a per-device choice, so it lives in this browser only. */
 const STORE = "foodcost.appearance";
 function saved(): Appearance | undefined {
-  try { return parseAppearance(JSON.parse(localStorage.getItem(STORE) ?? "null")); } catch { return undefined; }
+  try {
+    return parseAppearance(JSON.parse(localStorage.getItem(STORE) ?? "null"));
+  } catch {
+    return undefined;
+  }
 }
-const remember = (a: Appearance) => { try { localStorage.setItem(STORE, JSON.stringify(a)); } catch { /* private mode */ } };
+const remember = (a: Appearance) => {
+  try {
+    localStorage.setItem(STORE, JSON.stringify(a));
+  } catch {
+    /* private mode */
+  }
+};
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

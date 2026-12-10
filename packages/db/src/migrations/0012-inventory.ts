@@ -14,7 +14,10 @@ import type { DbKind } from "../connect.ts";
 export const inventory = (kind: DbKind): Migration => ({
   async up(db: Kysely<any>) {
     const real = kind === "postgres" ? "double precision" : "real";
-    await db.schema.alterTable("ingredients").addColumn("kind", "text", (c) => c.notNull().defaultTo("food")).execute();
+    await db.schema
+      .alterTable("ingredients")
+      .addColumn("kind", "text", (c) => c.notNull().defaultTo("food"))
+      .execute();
     await db.schema.alterTable("stock_items").addColumn("pack_name", "text").execute();
     await db.schema.alterTable("stock_items").addColumn("pack_size", real).execute();
     // Stocktakes and offline counts look events up by site and type.

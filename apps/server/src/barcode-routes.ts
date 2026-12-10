@@ -1,7 +1,23 @@
 import type { Context, Hono } from "hono";
 import { withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
-import { barcodeServices, getBarcodeServices, lookupBarcode, setBarcodeServices, testBarcodeService, type ServiceInput } from "@foodcost/importer";
-import { addBarcode, cleanCode, createIngredient, deleteBarcode, findBarcode, InputError, listBarcodes, type IngredientInput } from "@foodcost/kitchen";
+import {
+  barcodeServices,
+  getBarcodeServices,
+  lookupBarcode,
+  setBarcodeServices,
+  testBarcodeService,
+  type ServiceInput,
+} from "@foodcost/importer";
+import {
+  addBarcode,
+  cleanCode,
+  createIngredient,
+  deleteBarcode,
+  findBarcode,
+  InputError,
+  listBarcodes,
+  type IngredientInput,
+} from "@foodcost/kitchen";
 
 type Member = { userId: string; companyId: string; role: string };
 type Env = { Variables: { member: Member } };
@@ -56,7 +72,10 @@ export function barcodeRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: 
   app.get("/barcodes/lookup", async (c) => {
     if (!scans(c)) return h.refuse(c);
     const code = cleanCode(c.req.query("code"));
-    const { known, services } = await run(c, async (s) => ({ known: await findBarcode(s, code), services: await barcodeServices(s, sealer) }));
+    const { known, services } = await run(c, async (s) => ({
+      known: await findBarcode(s, code),
+      services: await barcodeServices(s, sealer),
+    }));
     if (known) return c.json({ code, known: true, barcode: known });
     const r = await lookupBarcode(services, code, { companyId: c.get("member").companyId });
     return c.json({ known: false, ...r });

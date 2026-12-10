@@ -13,11 +13,15 @@ describe("what a recipe takes from stock", () => {
 
   it("scales lines to the servings, adds back yield and goes through sub-recipes", () => {
     const b = book([
-      { id: "soup", servings: 10, lines: [
-        { kind: "ingredient", ref: "carrot", qty: 800, unit: "g", yieldPercent: 80 },
-        { kind: "recipe", recipeId: "stock", servings: 2 },
-        { kind: "ingredient", ref: "", qty: 5, unit: "g" },
-      ] },
+      {
+        id: "soup",
+        servings: 10,
+        lines: [
+          { kind: "ingredient", ref: "carrot", qty: 800, unit: "g", yieldPercent: 80 },
+          { kind: "recipe", recipeId: "stock", servings: 2 },
+          { kind: "ingredient", ref: "", qty: 5, unit: "g" },
+        ],
+      },
       { id: "stock", servings: 4, lines: [{ kind: "ingredient", ref: "bones", qty: 2, unit: "kg" }] },
     ]);
     const r = ingredientAmounts(b, "soup", 5);
@@ -31,7 +35,14 @@ describe("what a recipe takes from stock", () => {
   it("reports loops and recipes without servings instead of hanging", () => {
     const b = book([
       { id: "a", servings: 1, lines: [{ kind: "recipe", recipeId: "b", servings: 1 }] },
-      { id: "b", servings: 1, lines: [{ kind: "recipe", recipeId: "a", servings: 1 }, { kind: "recipe", recipeId: "c", servings: 1 }] },
+      {
+        id: "b",
+        servings: 1,
+        lines: [
+          { kind: "recipe", recipeId: "a", servings: 1 },
+          { kind: "recipe", recipeId: "c", servings: 1 },
+        ],
+      },
       { id: "c", servings: 0, lines: [] },
     ]);
     expect(ingredientAmounts(b, "a", 1).problems).toEqual([

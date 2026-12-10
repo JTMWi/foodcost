@@ -149,8 +149,18 @@ test.describe("delete with undo", () => {
   });
 
   test("a recipe is deleted and brought back; an ingredient a recipe uses is kept", async () => {
-    flour = (await (await owner.request.post("/api/kitchen/ingredients", { data: { name: "Flour", pack: { priceCents: 1200, qty: 25, unit: "kg" } } })).json()).id;
-    focaccia = (await (await owner.request.post("/api/kitchen/recipes", { data: { name: "Focaccia", servings: 8, lines: [{ ingredientId: flour, qty: 1000, unit: "g" }] } })).json()).id;
+    flour = (
+      await (
+        await owner.request.post("/api/kitchen/ingredients", { data: { name: "Flour", pack: { priceCents: 1200, qty: 25, unit: "kg" } } })
+      ).json()
+    ).id;
+    focaccia = (
+      await (
+        await owner.request.post("/api/kitchen/recipes", {
+          data: { name: "Focaccia", servings: 8, lines: [{ ingredientId: flour, qty: 1000, unit: "g" }] },
+        })
+      ).json()
+    ).id;
     await owner.goto(`/#recipes/${focaccia}`);
     await owner.getByRole("button", { name: "Delete this recipe" }).click();
     await owner.getByRole("button", { name: "Keep it" }).click();
@@ -170,7 +180,9 @@ test.describe("delete with undo", () => {
 
 test.describe("change history", () => {
   test("shows each save with who made it, and undoes one", async () => {
-    const saffron = (await (await owner.request.get("/api/kitchen/ingredients")).json()).find((i: { name: string }) => i.name === "Saffron");
+    const saffron = (await (await owner.request.get("/api/kitchen/ingredients")).json()).find(
+      (i: { name: string }) => i.name === "Saffron",
+    );
     await owner.request.patch(`/api/kitchen/ingredients/${saffron.id}`, { data: { name: "Saffron threads" } });
     await owner.goto("/#account");
     await owner.getByRole("link", { name: "Changes", exact: true }).click();

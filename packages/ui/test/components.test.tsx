@@ -25,7 +25,10 @@ describe("parseDecimal", () => {
 
 describe("ToggleChips", () => {
   it("marks each picked option pressed and none means none", () => {
-    const opts = [{ value: "milk", label: "Milk" }, { value: "eggs", label: "Eggs" }] as const;
+    const opts = [
+      { value: "milk", label: "Milk" },
+      { value: "eggs", label: "Eggs" },
+    ] as const;
     const none = renderToStaticMarkup(<ToggleChips label="Contains" options={[...opts]} value={[]} onChange={() => {}} />);
     expect(none.match(/aria-pressed="true"/g)).toBeNull();
     const one = renderToStaticMarkup(<ToggleChips label="Contains" options={[...opts]} value={["eggs"]} onChange={() => {}} />);

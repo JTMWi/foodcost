@@ -17,15 +17,24 @@ const sealContext = (companyId: string) => `company_settings.value:${companyId}:
 async function read(scope: CompanyScope, key: string): Promise<Record<string, unknown> | null> {
   const row = await scope.selectFrom("company_settings").select("value").where("key", "=", key).executeTakeFirst();
   if (!row) return null;
-  try { return JSON.parse(row.value) as Record<string, unknown>; } catch { return null; }
+  try {
+    return JSON.parse(row.value) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
 }
 async function write(scope: CompanyScope, key: string, value: unknown, now = Date.now()) {
   const v = JSON.stringify(value);
-  await scope.insertInto("company_settings", { key, value: v, updated_at: now })
-    .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: v, updated_at: now })).execute();
+  await scope
+    .insertInto("company_settings", { key, value: v, updated_at: now })
+    .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: v, updated_at: now }))
+    .execute();
 }
 
-export interface ImportSettings { mealie: { url: string; tokenSet: boolean; configured: boolean }; learned: number }
+export interface ImportSettings {
+  mealie: { url: string; tokenSet: boolean; configured: boolean };
+  learned: number;
+}
 
 export async function getImportSettings(scope: CompanyScope): Promise<ImportSettings> {
   const m = await read(scope, MEALIE);
@@ -36,17 +45,29 @@ export async function getImportSettings(scope: CompanyScope): Promise<ImportSett
 }
 
 /** `token`: undefined keeps the saved one, "" removes it. */
-export async function setMealieSettings(scope: CompanyScope, sealer: Sealer | null, input: { url?: string | null; token?: string | null }): Promise<ImportSettings> {
+export async function setMealieSettings(
+  scope: CompanyScope,
+  sealer: Sealer | null,
+  input: { url?: string | null; token?: string | null },
+): Promise<ImportSettings> {
   const m = (await read(scope, MEALIE)) ?? {};
   const next: Record<string, unknown> = { url: m.url ?? "", token: m.token ?? "" };
   if (input.url !== undefined) {
     const u = String(input.url ?? "").trim();
-    try { next.url = u ? cleanBase(u) : ""; } catch (e) { throw new InputError((e as Error).message, "url"); }
+    try {
+      next.url = u ? cleanBase(u) : "";
+    } catch (e) {
+      throw new InputError((e as Error).message, "url");
+    }
   }
   if (input.token !== undefined) {
     const t = String(input.token ?? "").trim();
     if (t.length > 4000 || /\s/.test(t)) throw new InputError("That doesn't look like an API token.", "token");
-    if (t && !sealer) throw new InputError("The server has no FOODCOST_SEAL_KEY, so it can't store the token safely. Ask whoever runs the server to set it.", "token");
+    if (t && !sealer)
+      throw new InputError(
+        "The server has no FOODCOST_SEAL_KEY, so it can't store the token safely. Ask whoever runs the server to set it.",
+        "token",
+      );
     next.token = t ? sealer!.seal(t, sealContext(scope.companyId)) : "";
   }
   await write(scope, MEALIE, next);
@@ -67,14 +88,26 @@ export async function forgetLearned(scope: CompanyScope): Promise<number> {
 }
 
 /** What drafts are matched against: the price list, learned matches, and recipes already imported (by source ref). */
-export async function importContext(scope: CompanyScope): Promise<{ names: Named[]; learned: Record<string, string>; imported: Map<string, string> }> {
+export async function importContext(
+  scope: CompanyScope,
+): Promise<{ names: Named[]; learned: Record<string, string>; imported: Map<string, string> }> {
   const ingredients = await scope.selectFrom("ingredients").select(["id", "name"]).where("archived_at", "is", null).execute();
   const groups = await scope.selectFrom("ingredient_groups").select(["id", "name"]).execute();
   const recipes = await scope.selectFrom("recipes").select(["name", "source"]).where("source", "is not", null).execute();
   const imported = new Map<string, string>();
-  for (const r of recipes) { try { const s = JSON.parse(r.source!) as { ref?: string }; if (s.ref) imported.set(s.ref, r.name); } catch { /* skip */ } }
+  for (const r of recipes) {
+    try {
+      const s = JSON.parse(r.source!) as { ref?: string };
+      if (s.ref) imported.set(s.ref, r.name);
+    } catch {
+      /* skip */
+    }
+  }
   return {
-    names: [...ingredients.map((i) => ({ id: i.id, name: i.name, kind: "ingredient" as const })), ...groups.map((g) => ({ id: g.id, name: g.name, kind: "group" as const }))],
+    names: [
+      ...ingredients.map((i) => ({ id: i.id, name: i.name, kind: "ingredient" as const })),
+      ...groups.map((g) => ({ id: g.id, name: g.name, kind: "group" as const })),
+    ],
     learned: ((await read(scope, LEARNED)) ?? {}) as Record<string, string>,
     imported,
   };
@@ -85,7 +118,14 @@ export interface CommitDraft {
   source: SourceRef;
   name: string;
   servings: number;
-  lines: { text?: string; qty: number; unit: string; use: { id: string; kind: "ingredient" | "group" } | null; newName?: string; from?: string }[];
+  lines: {
+    text?: string;
+    qty: number;
+    unit: string;
+    use: { id: string; kind: "ingredient" | "group" } | null;
+    newName?: string;
+    from?: string;
+  }[];
   steps?: string[];
   nutrition?: unknown;
   /** The picture chosen in the preview (an image id the preview stored), or none. */
@@ -98,7 +138,8 @@ export interface CommitDraft {
  * an amount can't be costed, so they are listed in a last step instead.
  */
 export async function commitImport(scope: CompanyScope, ctx: ChangeContext, drafts: CommitDraft[]) {
-  if (!Array.isArray(drafts) || drafts.length < 1 || drafts.length > 25) throw new InputError("Import 1 to 25 recipes at a time.", "drafts");
+  if (!Array.isArray(drafts) || drafts.length < 1 || drafts.length > 25)
+    throw new InputError("Import 1 to 25 recipes at a time.", "drafts");
   const learned = ((await read(scope, LEARNED)) ?? {}) as Record<string, string>;
   const created: { id: string; name: string }[] = [];
   const newIngredients: string[] = [];
@@ -106,7 +147,8 @@ export async function commitImport(scope: CompanyScope, ctx: ChangeContext, draf
   const byKey = new Map((await scope.selectFrom("ingredients").select(["id", "name_key"]).execute()).map((i) => [i.name_key, i.id]));
   for (const [di, d] of drafts.entries()) {
     const field = `drafts.${di}`;
-    if (!d || typeof d !== "object" || !d.source || !["url", "mealie"].includes(d.source.type)) throw new InputError("A recipe in the list is not valid.", field);
+    if (!d || typeof d !== "object" || !d.source || !["url", "mealie"].includes(d.source.type))
+      throw new InputError("A recipe in the list is not valid.", field);
     if (!Array.isArray(d.lines) || d.lines.length > 300) throw new InputError("A recipe can have at most 300 lines.", `${field}.lines`);
     const lines: LineInput[] = [];
     const withoutAmount: string[] = [];
@@ -115,28 +157,49 @@ export async function commitImport(scope: CompanyScope, ctx: ChangeContext, draf
       const qty = Number(l.qty);
       if (!isUnit(l.unit)) throw new InputError("Choose a unit from the list.", `${lf}.unit`);
       const from = clean(l.from, 120).toLowerCase();
-      if (from) { if (l.use) learned[from] = l.use.id; else delete learned[from]; }
-      if (!(qty > 0)) { withoutAmount.push(clean(l.text, 300) || clean(l.newName, 120)); continue; }
+      if (from) {
+        if (l.use) learned[from] = l.use.id;
+        else delete learned[from];
+      }
+      if (!(qty > 0)) {
+        withoutAmount.push(clean(l.text, 300) || clean(l.newName, 120));
+        continue;
+      }
       let use = l.use;
       if (!use) {
         const nm = clean(l.newName, 120);
         if (!nm) continue;
         const k = nameKey(nm);
         let id = byKey.get(k);
-        if (!id) { id = await createIngredient(scope, ctx, { name: nm }); byKey.set(k, id); newIngredients.push(nm); createdIngredients.push({ id, name: nm }); }
+        if (!id) {
+          id = await createIngredient(scope, ctx, { name: nm });
+          byKey.set(k, id);
+          newIngredients.push(nm);
+          createdIngredients.push({ id, name: nm });
+        }
         use = { id, kind: "ingredient" };
       }
-      lines.push(use.kind === "group" ? { groupId: use.id, qty: r4(qty), unit: l.unit } : { ingredientId: use.id, qty: r4(qty), unit: l.unit });
+      lines.push(
+        use.kind === "group" ? { groupId: use.id, qty: r4(qty), unit: l.unit } : { ingredientId: use.id, qty: r4(qty), unit: l.unit },
+      );
     }
-    const steps = (Array.isArray(d.steps) ? d.steps : []).slice(0, 100).map((t) => ({ text: clean(t, 4000) })).filter((s) => s.text);
+    const steps = (Array.isArray(d.steps) ? d.steps : [])
+      .slice(0, 100)
+      .map((t) => ({ text: clean(t, 4000) }))
+      .filter((s) => s.text);
     if (withoutAmount.length) steps.push({ text: `Without an amount in the original: ${withoutAmount.join("; ")}` });
     const n = d.nutrition == null ? { nutrition: null } : cleanNutrition(d.nutrition);
     const id = await saveRecipe(scope, ctx, {
-      name: d.name, servings: Number(d.servings), steps, lines, photos: d.imageId ? [String(d.imageId)] : [],
+      name: d.name,
+      servings: Number(d.servings),
+      steps,
+      lines,
+      photos: d.imageId ? [String(d.imageId)] : [],
       source: { type: d.source.type, ref: d.source.ref, url: d.source.url, at: ctx.now ?? Date.now() },
       referenceNutrition: "nutrition" in n ? n.nutrition : null,
     }).catch((e: unknown) => {
-      if (e instanceof InputError) throw new InputError(`${clean(d.name, 120) || "A recipe"}: ${e.message}`, e.field ? `${field}.${e.field}` : field);
+      if (e instanceof InputError)
+        throw new InputError(`${clean(d.name, 120) || "A recipe"}: ${e.message}`, e.field ? `${field}.${e.field}` : field);
       throw e;
     });
     created.push({ id, name: clean(d.name, 120) });

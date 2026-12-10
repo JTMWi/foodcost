@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+**/dist/
+**/node_modules/
+**/__snapshots__/
+**/test/fixtures/
+packages/ui/src/tokens.css
+*.md
+.turbo/
+test-results/
+playwright-report/

@@ -13,10 +13,7 @@ export const DEFAULT_APPEARANCE: Appearance = { theme: "ticket", mode: "light", 
 const FONT_LOADERS: Record<ThemeId, () => Promise<unknown>> = {
   ticket: () => import("@fontsource-variable/archivo/wdth.css"),
   label: () =>
-    Promise.all([
-      import("@fontsource-variable/atkinson-hyperlegible-next/wght.css"),
-      import("@fontsource/permanent-marker/400.css"),
-    ]),
+    Promise.all([import("@fontsource-variable/atkinson-hyperlegible-next/wght.css"), import("@fontsource/permanent-marker/400.css")]),
   menu: () =>
     Promise.all([
       import("@fontsource-variable/newsreader/opsz.css"),

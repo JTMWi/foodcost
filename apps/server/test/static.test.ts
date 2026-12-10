@@ -28,7 +28,10 @@ beforeAll(async () => {
   await migrateAuth(cfg);
   app = createApp({ db, auth: createAuth(cfg), baseURL: BASE, webRoot: dir, inventoryRoot: join(outside, "inventory") });
 });
-afterAll(async () => { await db.close(); rmSync(join(dir, ".."), { recursive: true, force: true }); });
+afterAll(async () => {
+  await db.close();
+  rmSync(join(dir, ".."), { recursive: true, force: true });
+});
 
 const req = (path: string) => app.request(`${BASE}${path}`);
 
@@ -45,7 +48,14 @@ describe("phone app files", () => {
   });
 
   it("serves nothing outside the folder or of an unknown type", async () => {
-    for (const p of ["/../secret.html", "/%2e%2e/secret.html", "/assets/%2e%2e%2f%2e%2e/secret.html", "/notes.txt", "/missing.js", "/%E0%A4%A"]) {
+    for (const p of [
+      "/../secret.html",
+      "/%2e%2e/secret.html",
+      "/assets/%2e%2e%2f%2e%2e/secret.html",
+      "/notes.txt",
+      "/missing.js",
+      "/%E0%A4%A",
+    ]) {
       const res = await req(p);
       expect(res.status, p).toBe(404);
       expect(await res.text()).not.toContain("outside the web folder");
