@@ -19,3 +19,9 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | 0012 | Fiscal records are an append-only journal | Kept in the till's repository (ADR 0011) |
 | [0013](0013-kitchen-screens-never-a-till.md) | Kitchen screens never act as a till | Accepted |
 | [0014](0014-pdf-and-excel-libraries.md) | Read PDFs and Excel files with maintained libraries | Accepted |
+
+## Parked
+
+What ADRs 0004 (staff and Dimona), 0006, 0010 and 0011 (tills) prepared in code is parked since 10 December 2026: the
+tables and packages stay, unused, and get no new code until the feature is being built. The decisions stand. See
+"Reserved, not in use yet" in `CLAUDE.md`.
