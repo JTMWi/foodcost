@@ -15,9 +15,28 @@
     },
     {
       "description": "The app runs on Node 24: stay on that line until we choose to move",
-      "matchPackageNames": ["node", "@types/node"],
+      "matchDepNames": ["node", "@types/node"],
       "matchUpdateTypes": ["major"],
       "enabled": false
+    },
+    {
+      "description": "A new major PostgreSQL cannot open the old data folder: that move is made by hand",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Our own image stays on :latest, or docker compose pull would stop bringing updates",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["ghcr.io/jtmwi/foodcost"],
+      "enabled": false
+    },
+    {
+      "description": "Rewrites of core tooling come one at a time, when ticked on the Dependency Dashboard",
+      "matchDepNames": ["typescript", "pnpm"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
     }
   ]
 }
