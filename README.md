@@ -72,7 +72,8 @@ refuses those routes for a business that has food costing off, also for API toke
 on the screens. Either kind of business can switch the other app on later; switching one off keeps its data.
 
 Shift planning has people (with the kind of contract and its dates; wages are not kept), positions, and sites with
-their opening hours. People and positions are changed by owners and admins and read by managers; contracts are
+their opening hours. People and positions are changed by owners and admins and read by managers (a position can be
+deleted, several at once; one that people, shifts or staffing needs still name is archived instead); contracts are
 seen by owners and admins only. Signing in, the team and backups are under You, in the app at `/`.
 
 **The roster** (Roster, for owners, admins and managers; a viewer reads it) is planned per site by day or week and

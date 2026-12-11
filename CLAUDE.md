@@ -73,7 +73,7 @@ its code is in git history. Tests that compared against it now compare against r
 - `packages/staff`: what shift planning stands on (ADR 0017), depending on `@foodcost/db` only: people (`people.ts`:
   `staff` rows with positions and an optional login; contracts in `employment_contracts`, where new terms are a new
   contract from a date that ends the running one the day before, and an edit is a correction; no wages are written
-  or shown), positions (`positions.ts`), sites and their opening hours (`sites.ts`, `hours.ts`: typed per weekday as
+  or shown), positions (`positions.ts`; `removePositions` deletes what nothing names and archives the rest), sites and their opening hours (`sites.ts`, `hours.ts`: typed per weekday as
   "11:30-14:30, 18:00-23:00"). `dimona-mode.ts` (who files Dimona, per quarter, ADR 0004) is parked.
 - `packages/shifts` (package name `@foodcost/roster`; the app is `@foodcost/shifts`): the roster (ADR 0019), on
   `@foodcost/db` only. `shifts.ts`: a shift is a row (site, day, minutes from midnight with an end past 1440 on the

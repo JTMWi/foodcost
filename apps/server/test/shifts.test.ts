@@ -264,6 +264,29 @@ describe("people, positions and sites", () => {
     expect((await (await call("/people", owner)).json()).people).toHaveLength(1);
   });
 
+  it("lets owners delete positions: an unused one goes, one a person has is archived, and one undo brings both back", async () => {
+    const { call, owner, manager } = alone;
+    const temp = (await (await call("/positions", owner, "POST", { name: "Temp" })).json()).id as string;
+    const kept = (await (await call("/positions", owner, "POST", { name: "Keeper" })).json()).id as string;
+    const person = (await (await call("/people", owner, "POST", { name: "Kim", positionIds: [kept] })).json()).id as string;
+    expect((await call("/positions/delete", manager, "POST", { ids: [temp] })).status).toBe(403);
+    expect((await call("/positions/delete", owner, "POST", { ids: "all" })).status).toBe(400);
+    expect((await call("/positions/delete", owner, "POST", {})).status).toBe(400);
+    const done = await (await call("/positions/delete", owner, "POST", { ids: [temp, kept] })).json();
+    expect(done).toMatchObject({ deleted: ["Temp"], archived: ["Keeper"] });
+    const names = async (q = "") => ((await (await call(`/positions${q}`, owner)).json()) as { name: string }[]).map((p) => p.name);
+    expect(await names()).not.toEqual(expect.arrayContaining(["Temp", "Keeper"]));
+    expect(await names("?archived=1")).toContain("Keeper");
+    expect(await names("?archived=1")).not.toContain("Temp");
+    // Kim still has the archived position.
+    const all = (await (await call("/positions?archived=1", owner)).json()) as { id: string; people: number; archived: boolean }[];
+    expect(all.find((p) => p.id === kept)).toMatchObject({ archived: true, people: 1 });
+    expect((await call(`/history/${done.batchId}/undo`, owner, "POST")).status).toBe(200);
+    expect(await names()).toEqual(expect.arrayContaining(["Temp", "Keeper"]));
+    await call(`/people/${person}`, owner, "PUT", { archived: true });
+    await call("/positions/delete", owner, "POST", { ids: [temp] });
+  });
+
   it("lets owners add sites with opening hours; everyone reads them", async () => {
     const { call, owner, manager, cook } = alone;
     expect((await (await call("/sites", cook)).json()).map((s: { name: string }) => s.name)).toEqual(["Main"]);

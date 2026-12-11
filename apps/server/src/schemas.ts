@@ -128,6 +128,7 @@ export const BODY = {
   "POST /people/:id/contracts": contract,
   "PUT /people/:id/contracts/:contractId": contract,
   "POST /positions": obj({ name: str }),
+  "POST /positions/delete": obj({ ids: any }),
   "PATCH /positions/:id": obj({ name: str, archived: any }),
   "POST /shifts": shift,
   "PUT /shifts/:id": shift,
