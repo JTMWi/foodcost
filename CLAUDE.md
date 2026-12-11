@@ -75,6 +75,17 @@ its code is in git history. Tests that compared against it now compare against r
   contract from a date that ends the running one the day before, and an edit is a correction; no wages are written
   or shown), positions (`positions.ts`), sites and their opening hours (`sites.ts`, `hours.ts`: typed per weekday as
   "11:30-14:30, 18:00-23:00"). `dimona-mode.ts` (who files Dimona, per quarter, ADR 0004) is parked.
+- `packages/shifts` (package name `@foodcost/roster`; the app is `@foodcost/shifts`): the roster (ADR 0019), on
+  `@foodcost/db` only. `shifts.ts`: a shift is a row (site, day, minutes from midnight with an end past 1440 on the
+  next day, optional position and person; no person is an open shift); a repeat is one row per day linked by
+  `shift_series` (`repeat.ts`), changed `one`/`following`/`all`. `refuseBusy` is the one check that blocks (two
+  shifts at once at any site, approved time off): every way a person gets a shift goes through it. `publish.ts`:
+  changes are drafts with undo; `shifts.told` is what staff were told, a told shift taken off is `removed` until the
+  next publish; `publish` writes one `roster.published` event and is not undoable. `hours.ts` (week hours against
+  contract hours), `holidays.ts` (Belgium), `needs.ts` (staffing needs, short days), `templates.ts`,
+  `availability.ts` (what people say; blocks nothing), `timeoff.ts` (asked, approved or refused), `mine.ts` (what a
+  person sees: told shifts only; requests for open shifts), `notices.ts` (what a publish told one person and their
+  `roster.seen`, both read from the events). Staff never get a draft: a new answer for staff reads `told`.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
@@ -84,7 +95,10 @@ its code is in git history. Tests that compared against it now compare against r
   builds once. A new group of routes is a new file registered there, not more lines in an existing one.
   `app-routes.ts` closes the routes of an app the business has switched off (403 with `appOff`): a path counts as
   food costing unless `appOfPath` names it as shared (`SHARED`) or as shift planning (`SHIFTS`), so a new shift
-  route is added there. `people-routes.ts` (people, contracts, positions) and `site-routes.ts` are the shift routes.
+  route is added there. `people-routes.ts` (people, contracts, positions), `site-routes.ts`,
+  `roster-routes.ts` (the planners' roster), `leave-routes.ts` (availability, time off, requests and "seen" for planners;
+  notes only with `roster write`) and `my-routes.ts` (`/my/*`: the signed-in person's own, any role, the person found
+  from the login and never from an id in the request) are the shift routes.
   `START_APP` (`kitchen` or `shifts`) and `PRODUCT_NAME` say what the install is; `GET /api/setup` tells the browser.
   ADR 0018: `main.ts` reads settings from the environment first and, for what that leaves open (empty counts as not
   set), from the settings file in the data folder (`settings-file.ts`; `foodcost.env`, mode 600). Without an address
@@ -100,9 +114,12 @@ its code is in git history. Tests that compared against it now compare against r
 - `apps/inventory`: the inventory app (React + Vite, base `/inventory/`, served by `apps/server` from `INVENTORY_ROOT`,
   hidden when the company setting `apps.inventory` is "0"). Offline: `public/sw.js` keeps the files, `src/offline.ts`
   keeps the last answers and queues counts for `POST /stock/counts`. Barcode reading is `@foodcost/ui/scanner`.
-- `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): people
-  with their contracts, positions, sites. No sign-in of its own: "You" is `/#account` in the phone app, which shows
-  only that and a way here when food costing is off. No roster yet.
+- `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
+  roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,
+  `Asks.tsx` for the planners' answers), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their
+  contracts, positions, sites. `src/roster.ts` and `src/mine.ts` hold what the screens share. Only Home, the roster
+  and the shift form are in the first script; every other screen is `later(...)` in `App.tsx`. No sign-in of its
+  own: "You" is `/#account` in the phone app, which shows only that and a way here when food costing is off.
 - `apps/preview`: theme preview page with sample data.
 - `Dockerfile` keeps the workspace layout (pnpm symlinks to package `src/`), because Node won't strip types under
   `node_modules`. A new workspace package needs its `package.json` and `src` copied there (a front end: its `package.json` and `dist`). CI publishes

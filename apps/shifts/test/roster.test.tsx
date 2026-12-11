@@ -367,6 +367,7 @@ describe("the roster of a week", () => {
       "GET /kitchen/roster": {
         body: {
           shifts: week,
+          waiting: 3,
           marks: [
             { staffId: "p1", day: "2027-01-05", kind: "unavailable", startMin: 540, endMin: 720, note: null },
             { staffId: "p2", day: "2027-01-05", kind: "unavailable", startMin: null, endMin: null, note: null },
@@ -392,7 +393,7 @@ describe("the roster of a week", () => {
     expect(dayOf("2027-01-08").getByText("Asked to be off: Bob")).toBeTruthy();
     expect(dayOf("2027-01-04").queryByText(/^(Off|Can't work|Asked)/)).toBeNull();
     expect(dayOf("2027-01-05").getByRole("link", { name: /^09:00–12:00/ }).textContent).toContain("2 people ask for it");
-    // Two requests and one day off to answer.
+    // What waits is counted by the server, over every day.
     fireEvent.click(screen.getByRole("button", { name: "Requests and days off (3 waiting)" }));
     expect(go).toHaveBeenCalledWith("roster/asks");
   });

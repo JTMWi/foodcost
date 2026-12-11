@@ -54,7 +54,11 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
         const marks = await marksBetween(s, from, to);
         const timeOff = (await listTimeOff(s, { from, to })).filter((r) => r.status !== "refused");
         const ids = (await listShifts(s, { from, to, siteId })).filter((x) => x.staffId === null).map((x) => x.id);
+        // Everything that waits for a planner's answer, whatever days are on the screen.
+        const today = new Date().toISOString().slice(0, 10);
+        const waiting = (await openRequests(s)).length + (await listTimeOff(s, { from: today })).filter((r) => r.status === "asked").length;
         return {
+          waiting,
           requests: await openRequests(s, ids),
           marks: notes ? marks : marks.map((m) => ({ ...m, note: null })),
           timeOff: notes ? timeOff : timeOff.map((r) => ({ ...r, note: null, answer: null })),

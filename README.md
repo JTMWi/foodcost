@@ -50,11 +50,12 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/stock` | Stock locations, tracked ingredients with minimums and pack sizes, counts and stocktakes (kept as events) |
 | `packages/importer` | Data from other servers: recipe import (web pages, Mealie) with pictures, nutrition lookups (USDA, Open Food Facts), barcode services |
 | `packages/staff` | What shift planning stands on: people and their contracts (kind and dates, no wages), positions, sites and opening hours |
+| `packages/shifts` | The roster (package `@foodcost/roster`): shifts and repeats, draft and publish, hours, public holidays, staffing needs, templates, availability, time off, requests for open shifts and notices |
 | `packages/till` | The contract every till connection implements (Unipos, Odoo, Lightspeed, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
 | `apps/inventory` | The inventory app at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |
-| `apps/shifts` | The shift planning app at `/shifts/` (React): people with their contracts, positions, sites and opening hours. The roster comes next |
+| `apps/shifts` | The shift planning app at `/shifts/` (React): the roster by day, week, month or quarter with filters, publish, copy and templates; My shifts for everyone (published shifts, open shifts to ask for, when they can work, days off); people with their contracts, positions, sites and opening hours |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `docs/adr` | Architecture decision records |
 
@@ -67,8 +68,25 @@ refuses those routes for a business that has food costing off, also for API toke
 on the screens. Either kind of business can switch the other app on later; switching one off keeps its data.
 
 Shift planning has people (with the kind of contract and its dates; wages are not kept), positions, and sites with
-their opening hours so far. People and positions are changed by owners and admins and read by managers; contracts are
+their opening hours. People and positions are changed by owners and admins and read by managers; contracts are
 seen by owners and admins only. Signing in, the team and backups are under You, in the app at `/`.
+
+**The roster** (Roster, for owners, admins and managers; a viewer reads it) is planned per site by day or week and
+read by month or quarter. A shift has a day, two times, a break, and optionally a position and a person; one without
+a person is an open shift. A shift can repeat (every day, every 1 to 4 weeks, every month, until a day or a number of
+times). Filters for position, person, contract type and repeating combine and are remembered on the device. The week
+shows planned hours against contract hours, public holidays (Belgium), and the days that have fewer people than the
+site's staffing needs. A week can be copied from the week before or laid from a template, and printed.
+
+Nothing reaches staff until you **publish**: until then changes are drafts and can be undone under You, Changes.
+Publishing tells staff, keeps a record of what they were told and when, and can't be undone; a later change is a new
+publish. The same person can't be planned twice at once or on approved days off.
+
+**My shifts** is for everyone with a login that is linked to a person (People, on the person's page): what the last
+publish changed for them with an "I've seen this" button, their shifts of the next six weeks, who else works (a
+switch per site, under Sites), and open shifts they can ask for. Under "When I can work and days off" they say when
+they can't or would like to work, and ask for days off. Planners answer under Roster, Requests and days off, where
+they also see who has seen a publish. Notices are in the app only for now: no push message or email is sent.
 
 ## Plain http or https
 

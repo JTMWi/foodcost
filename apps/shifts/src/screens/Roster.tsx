@@ -60,6 +60,8 @@ interface Loaded {
   marks: DayMark[];
   timeOff: TimeOff[];
   requests: ShiftRequest[];
+  /** How many requests and days off wait for an answer, on any day. */
+  waiting: number;
 }
 
 /**
@@ -111,6 +113,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
         marks: roster.marks ?? [],
         timeOff: roster.timeOff ?? [],
         requests: roster.requests ?? [],
+        waiting: roster.waiting ?? 0,
       });
       setHours(week.people);
       setTemplates(kept.templates);
@@ -239,7 +242,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       said("available") && t("roster.canWork", { names: said("available") }),
     ].filter((x): x is string => !!x);
   };
-  const waitingCount = (loaded?.requests.length ?? 0) + (loaded?.timeOff.filter((r) => r.status === "asked").length ?? 0);
+  const waitingCount = loaded?.waiting ?? 0;
   const weekIsEmpty = view === "week" && shifts !== null && shifts.every((s) => s.state === "removed");
 
   return (

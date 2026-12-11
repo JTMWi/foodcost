@@ -153,8 +153,11 @@ describe("the routes for staff themselves and the planners' answers", () => {
     );
     expect(waiting.requests).toMatchObject([{ id: again.id, staffId: ids.ann, shiftId: ids.openCook }]);
     expect(waiting.shifts.map((x) => x.id)).toEqual([ids.openCook]);
-    const roster = await json<{ requests: { id: string }[] }>(await call(`/roster?from=${day(0)}&to=${day(20)}`, manager));
+    const roster = await json<{ requests: { id: string }[]; waiting: number }>(await call(`/roster?from=${day(0)}&to=${day(20)}`, manager));
     expect(roster.requests.map((r) => r.id)).toEqual([again.id]);
+    // Counted whatever days are asked for.
+    expect(roster.waiting).toBe(1);
+    expect(await json(await call(`/roster?from=${day(30)}&to=${day(31)}`, manager))).toMatchObject({ requests: [], waiting: 1 });
     expect((await call(`/shift-requests/${again.id}/answer`, manager, "POST", { accept: "yes" })).status).toBe(400);
     expect(await json(await call(`/shift-requests/${again.id}/answer`, manager, "POST", { accept: true }))).toMatchObject({
       accepted: true,

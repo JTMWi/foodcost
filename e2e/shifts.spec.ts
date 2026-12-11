@@ -25,7 +25,7 @@ test("the first owner signs up under the product's name and lands in shift plann
   // The front door hands a new business straight on to shift planning, and does so again on a later visit.
   await expect(page).toHaveURL(/\/shifts\/$/);
   await expect(page.getByRole("heading", { name: "Shifty" })).toBeVisible();
-  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifty", "Roster", "People", "You"]);
+  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifty", "My shifts", "Roster", "People", "You"]);
   await page.goto("/");
   await expect(page).toHaveURL(/\/shifts\/$/);
   await expect(page.getByText("Food costing")).toHaveCount(0);
@@ -164,6 +164,75 @@ test("the roster says where a day is short, and shows the month", async () => {
   await expect(page.getByRole("grid")).toBeVisible();
   expect(await page.getByRole("gridcell").count()).toBeGreaterThanOrEqual(28);
   await expect(page.getByRole("gridcell", { name: /1 shift.*Short/ }).first()).toBeVisible();
+});
+
+test("someone sees their published shifts, confirms them, asks for an open shift and for a day off", async () => {
+  // Next week: Bo's copied shift on Monday, and an open one on Tuesday.
+  const here = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date());
+  const weekday = (new Date(`${here}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const nextMonday = new Date(Date.parse(`${here}T00:00:00Z`) + (7 - weekday) * 86_400_000).toISOString().slice(0, 10);
+  await page.goto(`/shifts/#roster/week/${nextMonday}`);
+  await page
+    .getByRole("link", { name: /^Add a shift on/ })
+    .nth(1)
+    .click();
+  await page.getByLabel("Start").fill("10:00");
+  await page.getByLabel("End").fill("14:00");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "Yes, tell staff now" }).click();
+  await expect(page.getByText("Published. 1 person has something new to see.")).toBeVisible();
+
+  // Sam's own login is the person Bo.
+  await page.getByRole("navigation").getByRole("link", { name: "People" }).click();
+  await page.getByRole("link", { name: /^Bo/ }).click();
+  await page.getByLabel("Login").selectOption({ label: "Sam Shifts (sam@example.com)" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await page.getByRole("navigation").getByRole("link", { name: "My shifts" }).click();
+  await expect(page.getByRole("heading", { name: "My shifts" })).toBeVisible();
+  // Next Monday, 19:00 to 23:00, is new for Bo; the first week's publishes may be in the past by now.
+  const news = page.getByRole("region", { name: /changed for you$/ }).filter({ hasText: "19:00–23:00" });
+  await expect(news.getByRole("listitem")).toHaveText([/^New: .*19:00–23:00$/]);
+  await news.getByRole("button", { name: "I've seen this" }).click();
+  await expect(page.getByRole("region", { name: /changed for you$/ }).filter({ hasText: "19:00–23:00" })).toHaveCount(0);
+  await expect(page.locator(".fc-line", { hasText: "19:00–23:00" })).toContainText("Bartender · Main");
+
+  await page.getByRole("button", { name: /^Ask for the shift on .*10:00–14:00$/ }).click();
+  await expect(page.getByText("Asked. Your manager answers; you see the answer here.")).toBeVisible();
+
+  await page.getByRole("button", { name: "When I can work and days off" }).click();
+  await page.getByLabel("When", { exact: true }).selectOption("week");
+  await page.getByLabel("Day of the week").selectOption({ label: "Sunday" });
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Can't work every Sunday", { exact: true })).toBeVisible();
+  const far = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel("First day").fill(far);
+  await page.getByRole("button", { name: "Ask for these days" }).click();
+  await expect(page.getByText("Waiting for an answer")).toBeVisible();
+
+  // The planner (the same Sam) answers both.
+  await page.getByRole("navigation").getByRole("link", { name: "Roster" }).click();
+  await page.getByRole("button", { name: "Requests and days off (2 waiting)" }).click();
+  await page.getByRole("button", { name: /^Approve Bo/ }).click();
+  await expect(page.getByText("Approved. Bo can't be planned on those days.")).toBeVisible();
+  await page.getByRole("button", { name: /^Give it to Bo/ }).click();
+  await expect(page.getByText("Bo has the shift. Publish the roster to tell them.")).toBeVisible();
+  // Bo confirmed the publish of next week.
+  await expect(page.locator(".fc-line", { hasText: "Bo" }).filter({ hasText: "Seen" }).first()).toBeVisible();
+
+  // An approved day off can't be planned.
+  const refused = await page.request.post("/api/kitchen/shifts", {
+    data: {
+      siteId: (await (await page.request.get("/api/kitchen/sites")).json())[0].id,
+      staffId: (await (await page.request.get("/api/kitchen/people")).json()).people[0].id,
+      day: far,
+      start: "09:00",
+      end: "12:00",
+    },
+  });
+  expect(refused.status()).toBe(400);
+  expect(((await refused.json()) as { error: string }).error).toContain("approved time off");
 });
 
 test("You is the account screen at the front door, where staff are called Staff", async () => {
