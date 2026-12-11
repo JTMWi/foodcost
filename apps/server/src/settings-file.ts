@@ -135,7 +135,7 @@ export const CHANGEABLE: SettingRule[] = [
     },
   },
   { name: "SESSION_IDLE_HOURS", clean: whole("Hours until someone idle is signed out", 1, 720) },
-  { name: "SESSION_MAX_DAYS", clean: whole("Days until everyone signs in again", 1, 90) },
+  { name: "SESSION_MAX_DAYS", clean: whole("Stay signed in for at most (days)", 1, 90) },
   {
     name: "BREACHED_PASSWORD_CHECK",
     clean(raw) {

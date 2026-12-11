@@ -20,6 +20,11 @@ export interface ServerSettingsAnswer {
 }
 
 /** What each setting is, in people's words. A list made when the screen is drawn. */
+/** What a setting does, where its name alone leaves that open. */
+const hints = (): Record<string, string> => ({
+  SESSION_IDLE_HOURS: t("serverSettings.idleHoursHint"),
+  SESSION_MAX_DAYS: t("serverSettings.maxDaysHint"),
+});
 const labels = (): Record<string, string> => ({
   BASE_URL: t("serverSettings.addressPeopleOpen"),
   PRODUCT_NAME: t("serverSettings.nameOnTheScreens"),
@@ -133,7 +138,7 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
         label={label}
         value={value}
         onChange={set(s.name)}
-        hint={t("serverSettings.emptyIsTheDefault")}
+        hint={hints()[s.name] ?? t("serverSettings.emptyIsTheDefault")}
         error={at(s.name)}
       />
     );

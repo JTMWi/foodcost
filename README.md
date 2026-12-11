@@ -121,7 +121,7 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `BACKUP_DIR` | no | Where backups are kept, one folder per company (default `backups` next to the SQLite file, or `data/backups` with PostgreSQL) |
 | `BACKUP_TIME` | no | Time of the nightly backup of every company, server time (default `02:30`; `off` turns it off) |
 | `SESSION_IDLE_HOURS` | no | Signed out after this many hours without using the app (default 24, 1 to 720) |
-| `SESSION_MAX_DAYS` | no | Everyone signs in again this many days after their last sign-in, however busy (default 14, 1 to 90) |
+| `SESSION_MAX_DAYS` | no | How long a sign-in lasts at most: after this many days a person types their password again, however busy (default 14, 1 to 90) |
 | `TRUSTED_PROXIES` | no | Reverse proxies in front of the app (IP addresses or ranges, comma-separated, e.g. `172.18.0.0/16`). Only from these is `X-Forwarded-For` believed, so sign-in throttling sees each person's real address; leave it empty when nothing sits in front |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 | `INVENTORY_ROOT` | no | Folder with the built inventory app (default `apps/inventory/dist`), served at `/inventory/` |

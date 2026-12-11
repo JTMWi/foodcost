@@ -23,6 +23,7 @@ const answer = (over: Partial<ServerSettingsAnswer> = {}): ServerSettingsAnswer 
     s("START_APP", null, "default"),
     s("BACKUP_TIME", "03:15", "env"),
     s("SESSION_IDLE_HOURS", null, "default"),
+    s("SESSION_MAX_DAYS", null, "default"),
     s("TRUSTED_PROXIES", null, "default", { changeable: false }),
     s("BETTER_AUTH_SECRET", null, "file", { secret: true, set: true, changeable: false }),
     s("DATABASE_URL", null, "default", { secret: true, changeable: false }),
@@ -61,6 +62,10 @@ describe("server settings", () => {
     });
     render(<ServerSettingsScreen go={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText("Name on the screens"), { target: { value: " Shifty Bar " } });
+    // The two sign-in settings say what they do under the field.
+    expect(screen.getByLabelText("Stay signed in for at most (days)")).toBeTruthy();
+    expect(screen.getByText(/types their password again, even when they use the app every day/)).toBeTruthy();
+    expect(screen.getByText(/hasn't opened the app for this many hours is signed out/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Hours until someone idle is signed out"), { target: { value: "48" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("status")).textContent).toMatch(/Restart the server to use it/);
