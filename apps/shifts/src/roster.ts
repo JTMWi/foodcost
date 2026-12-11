@@ -1,4 +1,5 @@
 import type { ContractKind, Person } from "./api.ts";
+import { addDays, addMonths, firstOfMonth, firstOfQuarter, lastOfMonth, mondayOf } from "./days.ts";
 
 /* What the roster screens share: the shape of a shift, the filters and what is waiting to be published. */
 export interface Told {
@@ -28,7 +29,62 @@ export interface WeekHours {
   contractMinutes: number | null;
   overMinutes: number | null;
 }
-export type View = "week" | "day";
+export type View = "day" | "week" | "month" | "quarter";
+export const VIEWS: View[] = ["day", "week", "month", "quarter"];
+export interface Holiday {
+  day: string;
+  name: string;
+}
+/** A day with fewer people planned in a position than the site needs. */
+export interface Short {
+  day: string;
+  positionId: string;
+  needed: number;
+  planned: number;
+}
+export interface Template {
+  id: string;
+  siteId: string;
+  name: string;
+  shifts: number;
+}
+
+/** The days a view is about: the day, its week from Monday, its month or its quarter. */
+export function spanOf(view: View, day: string): { from: string; to: string } {
+  if (view === "day") return { from: day, to: day };
+  if (view === "week") return { from: mondayOf(day), to: addDays(mondayOf(day), 6) };
+  if (view === "month") return { from: firstOfMonth(day), to: lastOfMonth(day) };
+  const from = firstOfQuarter(day);
+  return { from, to: lastOfMonth(addMonths(from, 2)) };
+}
+/** The days a view shows: a month and a quarter are filled out to whole weeks. */
+export function gridOf(view: View, day: string): { from: string; to: string } {
+  const span = spanOf(view, day);
+  return view === "month" || view === "quarter" ? { from: mondayOf(span.from), to: addDays(mondayOf(span.to), 6) } : span;
+}
+/** Where "earlier" (-1) and "later" (1) lead. */
+export function stepOf(view: View, day: string, dir: 1 | -1): string {
+  if (view === "day") return addDays(day, dir);
+  if (view === "week") return addDays(mondayOf(day), 7 * dir);
+  return addMonths(spanOf(view, day).from, (view === "month" ? 1 : 3) * dir);
+}
+/** The day another view opens on: today when the days shown hold it, else their first day. */
+export function anchorOf(view: View, day: string, now: string): string {
+  const span = spanOf(view, day);
+  return now >= span.from && now <= span.to ? now : span.from;
+}
+/** What a day or a week holds, for the month and quarter views. Shifts taken off don't count as work. */
+export function sumOf(shifts: Shift[]): { shifts: number; open: number; minutes: number; pending: number } {
+  const sum = { shifts: 0, open: 0, minutes: 0, pending: 0 };
+  for (const s of shifts) {
+    if (s.state !== "same") sum.pending++;
+    if (s.state === "removed") continue;
+    sum.shifts++;
+    if (s.staffId === null) sum.open++;
+    sum.minutes += s.minutes;
+  }
+  return sum;
+}
 
 /** "" means all. `who` is a person's id, or "open" for shifts nobody has yet. */
 export interface Filters {

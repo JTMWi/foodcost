@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Actions, Body, BottomNav, ButtonLink, install, Notice, productName, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
 import { api, ApiError, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
-import { isDay, mondayOf, today } from "./days.ts";
+import { isDay, today } from "./days.ts";
+import { VIEWS } from "./roster.ts";
 import { Home } from "./screens/Home.tsx";
 import { Roster } from "./screens/Roster.tsx";
 import { ShiftForm } from "./screens/Shift.tsx";
@@ -16,6 +17,7 @@ const PersonForm = later(() => import("./screens/People.tsx").then((m) => m.Pers
 const ContractForm = later(() => import("./screens/People.tsx").then((m) => m.ContractForm));
 const PositionList = later(() => import("./screens/Positions.tsx").then((m) => m.PositionList));
 const PositionForm = later(() => import("./screens/Positions.tsx").then((m) => m.PositionForm));
+const NeedsForm = later(() => import("./screens/Needs.tsx").then((m) => m.NeedsForm));
 const SiteList = later(() => import("./screens/Sites.tsx").then((m) => m.SiteList));
 const SiteForm = later(() => import("./screens/Sites.tsx").then((m) => m.SiteForm));
 
@@ -133,14 +135,11 @@ export function App() {
       screen = <ContractForm key={`${id}/${subId}`} personId={id} id={subId === "new" ? null : subId} go={go} />;
     else if (section === "roster" && id === "shift" && sub && plansRoster(role))
       screen = <ShiftForm key={`${sub}/${subId ?? ""}`} id={sub === "new" ? null : sub} day={isDay(subId) ? subId : today()} go={go} />;
-    else if (section === "roster")
-      screen =
-        id === "day" ? (
-          <Roster company={company} view="day" day={isDay(sub) ? sub : today()} go={go} />
-        ) : (
-          <Roster company={company} view="week" day={isDay(sub) ? sub : mondayOf(today())} go={go} />
-        );
-    else if (section === "people" && id) screen = <PersonForm key={id} id={id === "new" ? null : id} go={go} />;
+    else if (section === "roster" && id === "needs" && plansRoster(role)) screen = <NeedsForm go={go} />;
+    else if (section === "roster") {
+      const view = VIEWS.find((v) => v === id) ?? "week";
+      screen = <Roster company={company} view={view} day={isDay(sub) ? sub : today()} go={go} />;
+    } else if (section === "people" && id) screen = <PersonForm key={id} id={id === "new" ? null : id} go={go} />;
     else if (section === "people") screen = <PeopleList company={company} go={go} />;
     else if (section === "positions" && id) screen = <PositionForm key={id} id={id} go={go} />;
     else if (section === "positions") screen = <PositionList company={company} go={go} />;

@@ -152,6 +152,20 @@ test("a shift is planned, published, changed and copied to the next week", async
   expect(events.changes).toEqual([]);
 });
 
+test("the roster says where a day is short, and shows the month", async () => {
+  await page.getByRole("button", { name: "Staffing needs" }).click();
+  await page.getByLabel("Bartender, Monday").fill("2");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved. The roster marks the days that are short.")).toBeVisible();
+  await page.getByRole("button", { name: "Back to the roster" }).click();
+  // Bo is the only bartender planned on Monday.
+  await expect(page.getByText("Short: Bartender, 1 of 2 planned")).toBeVisible();
+  await page.getByRole("button", { name: "Month" }).click();
+  await expect(page.getByRole("grid")).toBeVisible();
+  expect(await page.getByRole("gridcell").count()).toBeGreaterThanOrEqual(28);
+  await expect(page.getByRole("gridcell", { name: /1 shift.*Short/ }).first()).toBeVisible();
+});
+
 test("You is the account screen at the front door, where staff are called Staff", async () => {
   await page.getByRole("navigation").getByRole("link", { name: "You" }).click();
   await expect(page).toHaveURL(/\/#account$/);

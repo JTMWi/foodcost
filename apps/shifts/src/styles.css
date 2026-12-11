@@ -133,3 +133,73 @@ body {
     break-inside: avoid;
   }
 }
+
+/* What is special about a day: a public holiday, or fewer people than the site needs. */
+.sh-mark {
+  margin: 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sh-mark--short::before,
+.sh-cell__mark--short::before {
+  content: "! ";
+}
+.sh-template {
+  margin: 0 0 12px;
+}
+/* A month: seven columns, a row per week; each day is a link to that day. */
+.sh-month {
+  margin-top: 16px;
+}
+.sh-month__row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.sh-month__head {
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.sh-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 64px;
+  padding: 4px;
+  border: 1px solid var(--fc-rule, currentColor);
+  border-radius: var(--fc-radius, 6px);
+  color: inherit;
+  text-decoration: none;
+  font-size: 11px;
+  overflow: hidden;
+}
+.sh-cell--outside {
+  opacity: 0.45;
+}
+.sh-cell--today {
+  border-width: 3px;
+}
+.sh-cell__day {
+  font-weight: 700;
+  font-size: 13px;
+}
+.sh-cell__count {
+  font-size: 16px;
+  font-weight: 700;
+}
+.sh-cell__mark {
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.sh-needs {
+  border: 0;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.sh-needs__days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0 10px;
+}

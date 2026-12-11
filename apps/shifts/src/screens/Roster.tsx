@@ -1,26 +1,35 @@
-import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, SelectField, textsOf } from "@foodcost/ui";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, plansRoster, problemOf, type ContractKind, type PeopleList, type Person, type Position, type Site } from "../api.ts";
 import type { Company } from "../App.tsx";
-import { addDays, dateName, dayName, hoursOf, mondayOf, today } from "../days.ts";
+import { addDays, dateName, dayName, hoursOf, monthName, today } from "../days.ts";
 import { TwoTap } from "../form.tsx";
 import {
+  anchorOf,
   applyFilters,
   filtering,
+  gridOf,
   loadFilters,
   loadSite,
   NO_FILTERS,
   pendingOf,
   saveFilters,
   saveSite,
+  spanOf,
+  stepOf,
   type Filters,
+  type Holiday,
   type Shift,
+  type Short,
+  type Template,
   type View,
   type WeekHours,
 } from "../roster.ts";
 import en from "../locales/en/roster.json";
 
 const t = textsOf("shifts", en);
+// The month and the quarter are looked at now and then; they are fetched when first opened.
+const RosterOverview = lazy(async () => ({ default: (await import("./RosterOverview.tsx")).RosterOverview }));
 
 /** 930 minutes as "15 h 30". */
 export function hoursText(minutes: number): string {
@@ -42,23 +51,33 @@ interface Base {
   positions: Position[];
   people: Person[];
 }
+interface Loaded {
+  shifts: Shift[];
+  holidays: Holiday[];
+  short: Short[];
+}
 
 /**
- * The working roster of one site: a week, or one day, of shifts as the planners have them, with what is waiting
- * to be published. Planners add, change and publish here; someone who only reads gets the same view without the buttons.
+ * The working roster of one site: a day, a week, a month or a quarter of shifts as the planners have them,
+ * with what is waiting to be published. Planners add, change and publish here; someone who only reads gets
+ * the same view without the buttons.
  */
 export function Roster({ company, view, day, go }: { company: Company; view: View; day: string; go: (path: string) => void }) {
   const [base, setBase] = useState<Base | null>(null);
   const [siteId, setSiteId] = useState(loadSite);
-  const [shifts, setShifts] = useState<Shift[] | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [hours, setHours] = useState<WeekHours[]>([]);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [templateName, setTemplateName] = useState("");
   const [filters, setFilters] = useState<Filters>(loadFilters);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const plans = plansRoster(company.role);
-  const from = view === "day" ? day : mondayOf(day);
-  const to = view === "day" ? day : addDays(from, 6);
+  const span = spanOf(view, day);
+  const grid = gridOf(view, day);
+  const byDay = view === "day" || view === "week";
+  const { from, to } = span;
 
   useEffect(() => {
     Promise.all([api<Site[]>("/kitchen/sites"), api<Position[]>("/kitchen/positions"), api<PeopleList>("/kitchen/people")]).then(
@@ -73,18 +92,21 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
 
   const load = useCallback(async () => {
     if (!base || !siteId) return;
+    const site = encodeURIComponent(siteId);
     try {
-      const [roster, week] = await Promise.all([
-        api<{ shifts: Shift[] }>(`/kitchen/roster?from=${from}&to=${to}&siteId=${encodeURIComponent(siteId)}`),
-        api<{ people: WeekHours[] }>(`/kitchen/roster/hours?day=${from}`),
+      const [roster, week, kept] = await Promise.all([
+        api<Loaded>(`/kitchen/roster?from=${grid.from}&to=${grid.to}&siteId=${site}`),
+        byDay ? api<{ people: WeekHours[] }>(`/kitchen/roster/hours?day=${from}`) : { people: [] },
+        view === "week" && plans ? api<{ templates: Template[] }>(`/kitchen/roster/templates?siteId=${site}`) : { templates: [] },
       ]);
-      setShifts(roster.shifts);
+      setLoaded({ shifts: roster.shifts, holidays: roster.holidays ?? [], short: roster.short ?? [] });
       setHours(week.people);
+      setTemplates(kept.templates);
       setError(null);
     } catch (e) {
       setError(problemOf(e).message);
     }
-  }, [base, siteId, from, to]);
+  }, [base, siteId, grid.from, grid.to, from, byDay, view, plans]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -107,6 +129,10 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       setBusy(false);
     }
   }
+  const copiedText = (done: { copied: number; open: number }) => {
+    const copied = t("roster.copied", { count: done.copied });
+    return done.open === 0 ? copied : `${copied} ${t("roster.copiedOpen", { count: done.open })}`;
+  };
   const publish = () =>
     act(async () => {
       const done = await api<{ staffIds: string[] }>("/kitchen/roster/publish", { method: "POST", body: { siteId, from, to } });
@@ -118,9 +144,24 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
         method: "POST",
         body: { siteId, from: addDays(from, -7), to: from },
       });
-      if (done.copied === 0) return t("roster.nothingToCopy");
-      const copied = t("roster.copied", { count: done.copied });
-      return done.open === 0 ? copied : `${copied} ${t("roster.copiedOpen", { count: done.open })}`;
+      return done.copied === 0 ? t("roster.nothingToCopy") : copiedText(done);
+    });
+  const saveTemplate = () =>
+    act(async () => {
+      const made = await api<Template>("/kitchen/roster/templates", { method: "POST", body: { siteId, name: templateName, from } });
+      setTemplateName("");
+      return t("roster.templateSaved", { name: made.name });
+    });
+  const layTemplate = (id: string) =>
+    act(async () =>
+      copiedText(
+        await api<{ copied: number; open: number }>(`/kitchen/roster/templates/${id}/use`, { method: "POST", body: { to: from } }),
+      ),
+    );
+  const deleteTemplate = (tpl: Template) =>
+    act(async () => {
+      await api(`/kitchen/roster/templates/${tpl.id}`, { method: "DELETE" });
+      return t("roster.templateDeleted", { name: tpl.name });
     });
 
   if (!base) {
@@ -131,13 +172,14 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       </>
     );
   }
+  const shifts = loaded?.shifts ?? null;
   const nameOf = new Map(base.people.map((p) => [p.id, p.name]));
   const positionOf = new Map(base.positions.map((p) => [p.id, p.name]));
   const who = (id: string | null) => (id === null ? t("roster.openShift") : (nameOf.get(id) ?? t("roster.someoneWhoLeft")));
   const shown = applyFilters(shifts ?? [], filters, base.people);
-  const pending = pendingOf(shifts ?? []);
-  const days = view === "day" ? [day] : Array.from({ length: 7 }, (_, i) => addDays(from, i));
-  const step = view === "day" ? 1 : 7;
+  // A month is shown in whole weeks; what is published is the month itself.
+  const pending = pendingOf((shifts ?? []).filter((s) => s.day >= from && s.day <= to));
+  const days = byDay ? Array.from({ length: view === "day" ? 1 : 7 }, (_, i) => addDays(from, i)) : [];
   const now = today();
   const hasKinds = base.people.some((p) => p.contract);
   const kinds = kindNames();
@@ -147,6 +189,21 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
     changed: t("roster.changed"),
     removed: t("roster.takenOff"),
   };
+  const views: Record<View, string> = {
+    day: t("roster.day"),
+    week: t("roster.week"),
+    month: t("roster.month"),
+    quarter: t("roster.quarter"),
+  };
+  const nowNames: Record<View, string> = {
+    day: t("roster.today"),
+    week: t("roster.thisWeek"),
+    month: t("roster.thisMonth"),
+    quarter: t("roster.thisQuarter"),
+  };
+  const heading =
+    view === "day" ? dateName(day) : view === "month" ? monthName(from) : t("roster.fromTo", { from: dateName(from), to: dateName(to) });
+  const weekIsEmpty = view === "week" && shifts !== null && shifts.every((s) => s.state === "removed");
 
   return (
     <>
@@ -166,7 +223,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                   onChange={(id) => {
                     setSiteId(id);
                     saveSite(id);
-                    setShifts(null);
+                    setLoaded(null);
                   }}
                   options={base.sites.map((s) => ({ value: s.id, label: s.name }))}
                 />
@@ -174,20 +231,17 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
               <FilterChips<View>
                 label={t("roster.view")}
                 value={view}
-                onChange={(v) => go(`roster/${v}/${v === "day" ? (now >= from && now <= to ? now : from) : mondayOf(day)}`)}
-                options={[
-                  { value: "week", label: t("roster.week") },
-                  { value: "day", label: t("roster.day") },
-                ]}
+                onChange={(v) => go(`roster/${v}/${anchorOf(view, day, now)}`)}
+                options={(["day", "week", "month", "quarter"] as const).map((v) => ({ value: v, label: views[v] }))}
               />
               <div className="sh-steps">
-                <Button variant="secondary" onClick={() => go(`roster/${view}/${addDays(from, -step)}`)}>
+                <Button variant="secondary" onClick={() => go(`roster/${view}/${stepOf(view, day, -1)}`)}>
                   {t("roster.earlier")}
                 </Button>
-                <Button variant="secondary" onClick={() => go(`roster/${view}/${view === "day" ? now : mondayOf(now)}`)}>
-                  {view === "day" ? t("roster.today") : t("roster.thisWeek")}
+                <Button variant="secondary" onClick={() => go(`roster/${view}/${now}`)}>
+                  {nowNames[view]}
                 </Button>
-                <Button variant="secondary" onClick={() => go(`roster/${view}/${addDays(from, step)}`)}>
+                <Button variant="secondary" onClick={() => go(`roster/${view}/${stepOf(view, day, 1)}`)}>
                   {t("roster.later")}
                 </Button>
               </div>
@@ -235,7 +289,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
               </details>
             </div>
 
-            <h2 className="fc-h2">{view === "day" ? dateName(day) : t("roster.fromTo", { from: dateName(from), to: dateName(to) })}</h2>
+            <h2 className="fc-h2">{heading}</h2>
             {pending.total > 0 ? (
               <div className="sh-noprint">
                 <Notice>
@@ -255,16 +309,38 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
               </div>
             ) : null}
 
-            {!shifts ? (
+            {!loaded || !shifts ? (
               <p>{t("roster.loading")}</p>
+            ) : !byDay ? (
+              <Suspense fallback={<p>{t("roster.loading")}</p>}>
+                <RosterOverview
+                  view={view}
+                  span={span}
+                  grid={grid}
+                  shifts={shown}
+                  holidays={loaded.holidays}
+                  short={loaded.short}
+                  now={now}
+                  go={go}
+                />
+              </Suspense>
             ) : (
               <div className={view === "week" ? "sh-week" : "sh-week sh-week--day"}>
                 {days.map((d) => {
                   const list = shown.filter((s) => s.day === d);
                   const hidden = shifts.some((s) => s.day === d) && list.length === 0;
+                  const holiday = loaded.holidays.find((h) => h.day === d);
                   return (
                     <section key={d} className={d === now ? "sh-daycol sh-daycol--today" : "sh-daycol"} aria-label={dayName(d)}>
                       <h3 className="sh-daycol__name">{dayName(d)}</h3>
+                      {holiday ? <p className="sh-mark">{holiday.name}</p> : null}
+                      {loaded.short
+                        .filter((x) => x.day === d)
+                        .map((x) => (
+                          <p key={x.positionId} className="sh-mark sh-mark--short">
+                            {t("roster.shortOf", { position: positionOf.get(x.positionId) ?? "", planned: x.planned, needed: x.needed })}
+                          </p>
+                        ))}
                       {list.length === 0 ? <p className="fc-muted">{hidden ? t("roster.noShiftsFit") : t("roster.noShifts")}</p> : null}
                       {list.map((s) => {
                         const label = `${s.start}–${s.end}`;
@@ -304,7 +380,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
               </div>
             )}
 
-            {hours.length > 0 ? (
+            {byDay && hours.length > 0 ? (
               <>
                 <h2 className="fc-h2">{t("roster.hoursThisWeek")}</h2>
                 <p className="fc-muted">{t("roster.hoursEverySite")}</p>
@@ -333,11 +409,50 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
               </>
             ) : null}
 
+            {plans && view === "week" && shifts ? (
+              <details className="sh-filters sh-noprint">
+                <summary>{t("roster.templates")}</summary>
+                {templates.length === 0 ? <p className="fc-muted">{t("roster.noTemplatesYet")}</p> : null}
+                {templates.map((tpl) => (
+                  <div key={tpl.id} className="sh-template">
+                    <Line label={tpl.name} value={t("roster.shifts", { count: tpl.shifts })} />
+                    <div className="fc-row">
+                      {weekIsEmpty ? (
+                        <Button variant="secondary" disabled={busy} onClick={() => void layTemplate(tpl.id)}>
+                          {t("roster.useTemplate", { name: tpl.name })}
+                        </Button>
+                      ) : null}
+                      <TwoTap again={t("roster.yesDeleteTemplate", { name: tpl.name })} onConfirm={() => void deleteTemplate(tpl)}>
+                        {t("roster.deleteTemplate", { name: tpl.name })}
+                      </TwoTap>
+                    </div>
+                  </div>
+                ))}
+                {weekIsEmpty ? (
+                  templates.length > 0 ? null : (
+                    <p className="fc-muted">{t("roster.planAWeekFirst")}</p>
+                  )
+                ) : (
+                  <>
+                    <TextField label={t("roster.templateName")} value={templateName} onChange={setTemplateName} />
+                    <Button variant="secondary" disabled={busy} onClick={() => void saveTemplate()}>
+                      {t("roster.saveAsTemplate")}
+                    </Button>
+                  </>
+                )}
+              </details>
+            ) : null}
+
             <div className="sh-noprint">
               <Actions>
-                {plans && view === "week" && shifts?.length === 0 ? (
+                {plans && weekIsEmpty ? (
                   <Button variant="secondary" disabled={busy} onClick={() => void copyLastWeek()}>
                     {t("roster.copyLastWeek")}
+                  </Button>
+                ) : null}
+                {plans ? (
+                  <Button variant="secondary" onClick={() => go("roster/needs")}>
+                    {t("roster.staffingNeeds")}
                   </Button>
                 ) : null}
                 <Button variant="secondary" onClick={() => window.print()}>

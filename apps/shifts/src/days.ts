@@ -20,3 +20,25 @@ export const hoursOf = (minutes: number): { hours: number; minutes: number } => 
   hours: Math.trunc(Math.abs(minutes) / 60),
   minutes: Math.abs(minutes) % 60,
 });
+
+/** The first and the last day of the month a day is in. */
+export const firstOfMonth = (day: string): string => `${day.slice(0, 8)}01`;
+export function addMonths(day: string, n: number): string {
+  const [y, m] = day.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10);
+}
+export const lastOfMonth = (day: string): string => addDays(addMonths(day, 1), -1);
+/** The first day of the quarter a day is in: 1 January, April, July or October. */
+export function firstOfQuarter(day: string): string {
+  const month = Number(day.slice(5, 7));
+  return `${day.slice(0, 5)}${String(month - ((month - 1) % 3)).padStart(2, "0")}-01`;
+}
+/** "January 2027". */
+export const monthName = (day: string): string =>
+  new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" }).format(ms(day));
+/** "4 Jan". */
+export const shortDate = (day: string): string =>
+  new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", timeZone: "UTC" }).format(ms(day));
+/** "Monday" for 0 … "Sunday" for 6; `short` gives "Mon". 4 January 2027 is a Monday. */
+export const weekdayName = (weekday: number, short = false): string =>
+  new Intl.DateTimeFormat(undefined, { weekday: short ? "short" : "long", timeZone: "UTC" }).format(ms(addDays("2027-01-04", weekday)));
