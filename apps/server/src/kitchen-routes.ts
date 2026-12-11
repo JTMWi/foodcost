@@ -1,10 +1,10 @@
 import { Hono, type Context } from "hono";
 import { routePath } from "hono/route";
-import { ApiTokenError, can, type Auth, type SecurityEvent } from "@foodcost/auth";
-import { UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
+import { ApiTokenError, can, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
+import { ConflictError, InputError, UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import { BackupOpenError, RemoteError } from "@foodcost/backup";
-import { ConflictError, InputError } from "@foodcost/kitchen";
 import { accountRoutes } from "./account-routes.ts";
+import { appRoutes } from "./app-routes.ts";
 import { backupRoutes, type BackupSettings } from "./backup-routes.ts";
 import { barcodeRoutes } from "./barcode-routes.ts";
 import { historyRoutes } from "./history-routes.ts";
@@ -19,13 +19,16 @@ import { reportRoutes } from "./report-routes.ts";
 import type { Env, Kit, Resource } from "./route-kit.ts";
 import { checkShape, shapeFor } from "./schemas.ts";
 import { optionRoutes } from "./option-routes.ts";
+import { peopleRoutes } from "./people-routes.ts";
 import { needPassword, passwordConfirmations, securityLog, type PasswordConfirmations } from "./session.ts";
+import { siteRoutes } from "./site-routes.ts";
 import { stockRoutes } from "./stock-routes.ts";
 import { teamRoutes } from "./team-routes.ts";
 import { trendRoutes } from "./trend-routes.ts";
 
 /**
- * Kitchen API: price list and recipes for the signed-in person's active
+ * The API of every app (the name is from when food costing was the only one): price list, recipes, menu
+ * and stock, and people, positions and sites for shift planning, for the signed-in person's active
  * company. Every handler checks the role with can(); a cook's answers never
  * contain prices or costs. This file holds what all routes share (who is asking,
  * the helpers in `kit`, error answers); the routes themselves are one file per area.
@@ -40,6 +43,8 @@ export function kitchenRoutes(
     baseURL?: string;
     /** Months a business keeps its saves when it has not chosen (HISTORY_KEEP_MONTHS); 0 keeps everything. */
     historyKeepMonths?: number;
+    /** What the install is for (START_APP): the apps a business uses when it has not chosen. */
+    startApp?: StartApp;
   } = {},
 ) {
   const app = new Hono<Env>();
@@ -110,7 +115,11 @@ export function kitchenRoutes(
   }
   const kit: Kit = { db, confirmations, allowed, refuse, passwordAgain, changeContext, run, body, log, company };
 
+  // First: the gate that closes the routes of an app that is switched off.
+  appRoutes(app, kit, opts.startApp ?? "kitchen");
   accountRoutes(app, kit);
+  siteRoutes(app, kit);
+  peopleRoutes(app, kit);
   teamRoutes(app, db, auth, opts.baseURL ?? "", {
     allowed,
     refuse,

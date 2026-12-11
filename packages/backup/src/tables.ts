@@ -18,6 +18,7 @@ export const COLUMNS = {
     establishment_number: true,
     has_registered_till: true,
     business_day_starts_minute: true,
+    opening_hours: true,
     archived_at: true,
     created_at: true,
     fiscal_mode: true,
@@ -165,6 +166,7 @@ export const COLUMNS = {
     received_packs: true,
   }),
   invoice_matches: c<"invoice_matches">({ id: true, vendor_key: true, description_key: true, ingredient_id: true, updated_at: true }),
+  positions: c<"positions">({ id: true, name: true, archived_at: true, created_at: true }),
   staff: c<"staff">({
     id: true,
     user_id: true,
@@ -193,8 +195,11 @@ export const COLUMNS = {
     function_class: true,
     written: true,
     flexi_agreement_signed_on: true,
+    via_agency: true,
+    variable_roster: true,
     created_at: true,
   }),
+  staff_positions: c<"staff_positions">({ id: true, staff_id: true, position_id: true }),
   dimona_declarations: c<"dimona_declarations">({
     id: true,
     contract_id: true,
@@ -240,7 +245,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
  * locations and passphrase) stay on the server: they are sealed with this
  * server's key and name this company, so they would not open elsewhere.
  */
-export const BACKED_UP_SETTINGS = ["prices.alertPercent", "menu.defaults", "dimona.mode", "apps.inventory", "stock.wasteReasons"];
+export const BACKED_UP_SETTINGS = ["prices.alertPercent", "menu.defaults", "dimona.mode", "apps.inventory", "apps.kitchen", "apps.shifts", "stock.wasteReasons"];
 
 /** Staff columns sealed with context "staff.<column>:<staff id>". */
 export const SEALED_STAFF_COLUMNS = ["national_number_sealed", "iban_sealed", "address_sealed"] as const;

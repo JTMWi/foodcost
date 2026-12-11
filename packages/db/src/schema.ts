@@ -64,6 +64,12 @@ export interface SitesTable {
    * Sales after midnight count for the previous day, as tills book them.
    */
   business_day_starts_minute: number;
+  /**
+   * When the site is open, as JSON: `{"mon":[{"from":"11:30","to":"14:30"}], ...}` with a list per weekday
+   * (`mon` to `sun`); a day left out is closed, and a `to` at or before its `from` ends the next day.
+   * Null: not filled in. Read and written through packages/staff (`openingHours`).
+   */
+  opening_hours: string | null;
   archived_at: number | null;
   created_at: number;
 }
@@ -157,7 +163,28 @@ export interface EmploymentContractsTable {
   /** 1 for a written contract, 0 for an oral one (allowed for some flexi work). */
   written: number;
   flexi_agreement_signed_on: string | null;
+  /** 1 when the person comes through an agency: planned like anyone else, declared by the agency, not by the business. */
+  via_agency: Generated<number>;
+  /** 1 for a roster that changes from week to week, 0 for fixed days and hours. */
+  variable_roster: Generated<number>;
   created_at: number;
+}
+
+/** What a shift needs and a person can do: cook, bartender, server. Each business keeps its own list. */
+export interface PositionsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** One position a person can do. */
+export interface StaffPositionsTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  position_id: string;
 }
 
 export type DimonaKind = "in" | "out" | "update" | "cancel" | "daily";
@@ -581,6 +608,8 @@ export interface Database {
   events: EventsTable;
   staff: StaffTable;
   employment_contracts: EmploymentContractsTable;
+  positions: PositionsTable;
+  staff_positions: StaffPositionsTable;
   dimona_declarations: DimonaDeclarationsTable;
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;

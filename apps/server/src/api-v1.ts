@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { logSecurity, verifyApiToken, type Auth } from "@foodcost/auth";
+import { logSecurity, verifyApiToken, type Auth, type StartApp } from "@foodcost/auth";
 import type { Db, Sealer } from "@foodcost/db";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 
@@ -23,7 +23,7 @@ export const API_LIMITS = { perToken: 300, badTokensPerAddress: 20, windowMs: 60
 export function apiV1(
   db: Db,
   auth: Auth,
-  opts: { sealer?: Sealer | null; baseURL: string; ip: (c: Context) => string | null; now?: () => number },
+  opts: { sealer?: Sealer | null; baseURL: string; ip: (c: Context) => string | null; now?: () => number; startApp?: StartApp },
 ) {
   const now = opts.now ?? Date.now;
   const app = new Hono<Env>();
@@ -102,7 +102,7 @@ export function apiV1(
     await next();
   });
 
-  app.route("/", kitchenRoutes(db, auth, { sealer: opts.sealer ?? null }));
+  app.route("/", kitchenRoutes(db, auth, { sealer: opts.sealer ?? null, startApp: opts.startApp ?? "kitchen" }));
   return app;
 }
 
@@ -159,6 +159,19 @@ const OPS: Op[] = [
   ["post", "/stocktakes/{id}/finish", "Finish a stocktake", "Stock"],
   ["post", "/stocktakes/{id}/cancel", "Cancel a stocktake", "Stock"],
   ["get", "/apps", "Which apps the business uses", "Settings"],
+  ["get", "/sites", "The places of the business, with opening hours", "Settings"],
+  ["post", "/sites", "Add a site", "Settings"],
+  ["patch", "/sites/{id}", "Change a site, or archive it", "Settings"],
+  ["get", "/people", "People who work for the business, with positions (and their contract when your role may see HR data)", "People"],
+  ["get", "/people/{id}", "One person, with every contract when your role may see HR data", "People"],
+  ["post", "/people", "Add a person", "People"],
+  ["put", "/people/{id}", "Change a person, or archive them", "People"],
+  ["post", "/people/{id}/contracts", "New contract terms from a date (the contract before it ends the day before)", "People"],
+  ["put", "/people/{id}/contracts/{contractId}", "Correct a contract", "People"],
+  ["delete", "/people/{id}/contracts/{contractId}", "Remove a contract typed by mistake", "People"],
+  ["get", "/positions", "Positions a shift needs and a person can do", "People"],
+  ["post", "/positions", "Add a position", "People"],
+  ["patch", "/positions/{id}", "Rename a position, or archive it", "People"],
   ["get", "/barcodes", "Barcodes on ingredients", "Stock"],
   ["get", "/barcodes/lookup", "Find the ingredient for a barcode (?code=)", "Stock"],
   ["get", "/invoices", "Imported invoices", "Invoices"],

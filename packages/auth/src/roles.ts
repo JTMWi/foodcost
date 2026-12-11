@@ -11,6 +11,10 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * - viewer: reads everything except HR data, changes nothing
  * HR data (national numbers, bank accounts, contracts, wages, Dimona) is its
  * own permission, held only by owners and admins.
+ * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a
+ * block with a reason), `task` (see and set tasks) and `clock` (clock in and out; correct someone's times).
+ * A person's own shifts, tasks and clock times come with their staff record, not with a permission. In an
+ * install that only plans shifts, "cook" is the role of ordinary staff.
  * The server enforces these; the screens only hide what a role cannot use.
  */
 export const statements = {
@@ -25,6 +29,9 @@ export const statements = {
   device: ["read", "write"],
   settings: ["read", "write"],
   hr: ["read", "write"],
+  roster: ["read", "write", "publish", "override"],
+  task: ["read", "write"],
+  clock: ["use", "correct"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -40,6 +47,9 @@ const everything = {
   device: ["read", "write"],
   settings: ["read", "write"],
   hr: ["read", "write"],
+  roster: ["read", "write", "publish", "override"],
+  task: ["read", "write"],
+  clock: ["use", "correct"],
 } as const;
 
 export const roles = {
@@ -66,11 +76,15 @@ export const roles = {
     staff: ["read"],
     device: ["read"],
     settings: ["read"],
+    roster: ["read", "write", "publish"],
+    task: ["read", "write"],
+    clock: ["use", "correct"],
   }),
   cook: ac.newRole({
     recipe: ["read", "write"],
     menu: ["read"],
     stock: ["read", "count"],
+    clock: ["use"],
   }),
   viewer: ac.newRole({
     recipe: ["read"],
@@ -82,6 +96,8 @@ export const roles = {
     staff: ["read"],
     device: ["read"],
     settings: ["read"],
+    roster: ["read"],
+    task: ["read"],
   }),
 };
 

@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import { accountExists, invitationInfo, verifyDeviceToken, type Auth, type DeviceIdentity } from "@foodcost/auth";
+import { accountExists, invitationInfo, verifyDeviceToken, type Auth, type DeviceIdentity, type StartApp } from "@foodcost/auth";
 import type { Db, Sealer } from "@foodcost/db";
 import { INVOICE_MAX_BYTES } from "@foodcost/importer";
 import { IMAGE_MAX_BYTES } from "@foodcost/kitchen";
@@ -25,6 +25,12 @@ export interface AppDeps {
   webRoot?: string;
   /** Folder with the built inventory app (apps/inventory/dist), served under /inventory/. */
   inventoryRoot?: string;
+  /** Folder with the built shift planning app (apps/shifts/dist), served under /shifts/. */
+  shiftsRoot?: string;
+  /** What the install is called on its screens (PRODUCT_NAME): "Foodcost", or "Shifty" where it only plans shifts. */
+  productName?: string;
+  /** What the install is for (START_APP): the app the front page opens, and the apps a business uses when it has not chosen. */
+  startApp?: StartApp;
   /** Seals secrets kept in the database (FOODCOST_SEAL_KEY); without it, an import token can't be saved. */
   sealer?: Sealer | null;
   /** Where backups are kept and when the nightly one runs; left out, backups are off. */
@@ -52,6 +58,9 @@ export function createApp({
   log = () => {},
   webRoot,
   inventoryRoot,
+  shiftsRoot,
+  startApp = "kitchen",
+  productName = startApp === "shifts" ? "Shifty" : "Foodcost",
   sealer = null,
   backups = null,
   trustedProxies = null,
@@ -163,13 +172,14 @@ export function createApp({
   app.use("/api/kitchen/*", guard);
   const confirmations = passwordConfirmations(db, auth);
 
-  // Tells the first screen whether to offer "set up Foodcost" (no accounts yet) or sign-in.
+  // Tells the first screen whether to offer "set up" (no accounts yet) or sign-in, what the install is called
+  // and which app it opens with. Read before anyone is signed in, so it says nothing about a business.
   app.get("/api/setup", async (c) => {
     const row = (await db.kysely
       .selectFrom("users" as never)
       .select(db.kysely.fn.countAll().as("n"))
       .executeTakeFirst()) as { n: number | string } | undefined;
-    return c.json({ needsFirstUser: Number(row?.n ?? 0) === 0 });
+    return c.json({ needsFirstUser: Number(row?.n ?? 0) === 0, productName, startApp });
   });
 
   // What an invitation link is for (the join screen shows it before anyone has an account). The id in the
@@ -198,9 +208,9 @@ export function createApp({
     });
   });
 
-  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer, backups, confirmations, baseURL, historyKeepMonths }));
+  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer, backups, confirmations, baseURL, historyKeepMonths, startApp }));
   // The same API for scripts and other apps, with a personal API token (Authorization: Bearer fct_...).
-  app.route("/api/v1", apiV1(db, auth, { sealer, baseURL, ip: (c) => clientIp(c, trustedProxies) }));
+  app.route("/api/v1", apiV1(db, auth, { sealer, baseURL, startApp, ip: (c) => clientIp(c, trustedProxies) }));
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
   app.use("/api/device/*", async (c, next) => {
@@ -220,6 +230,11 @@ export function createApp({
     const serve = staticFiles(inventoryRoot, "/inventory");
     app.on(["GET", "HEAD"], "/inventory", (c) => c.redirect("/inventory/", 301));
     app.on(["GET", "HEAD"], "/inventory/*", async (c, next) => (await serve(c)) ?? next());
+  }
+  if (shiftsRoot) {
+    const serve = staticFiles(shiftsRoot, "/shifts");
+    app.on(["GET", "HEAD"], "/shifts", (c) => c.redirect("/shifts/", 301));
+    app.on(["GET", "HEAD"], "/shifts/*", async (c, next) => (await serve(c)) ?? next());
   }
   if (webRoot) {
     const serve = staticFiles(webRoot);

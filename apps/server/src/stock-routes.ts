@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
 import { memberNames } from "@foodcost/auth";
-import { InputError, getCompanyApps, setCompanyApps } from "@foodcost/kitchen";
+import { InputError } from "@foodcost/kitchen";
 import {
   archiveLocation,
   cancelStocktake,
@@ -166,13 +166,6 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
     return c.json({ ok: true });
   });
 
-  // Which apps this business uses (the inventory app can be turned off). Everyone may read it.
-  app.get("/apps", async (c) => c.json(await run(c, (s) => getCompanyApps(s))));
-  app.put("/apps", async (c) => {
-    if (!allowed(c, "settings", "write")) return refuse(c);
-    const input = await body<Record<string, unknown>>(c);
-    return c.json(await run(c, (s) => setCompanyApps(s, input)));
-  });
   // Made or thrown away: whoever counts stock (cooks too). Sold by hand: stock setup (tills will send sales themselves).
   app.post("/stock/used", async (c) => {
     const input = await body<Omit<UsageInput, "userId" | "deviceId" | "training" | "at">>(c);

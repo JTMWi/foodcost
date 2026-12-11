@@ -34,5 +34,6 @@ export {
   pruneChanges,
   HISTORY_KEPT_FOREVER,
 } from "./history.ts";
-export { businessDate } from "./business-day.ts";
+export { businessDate, isTimeZone } from "./business-day.ts";
+export { ConflictError, InputError } from "./errors.ts";
 export { copyDatabaseTo } from "./copy.ts";

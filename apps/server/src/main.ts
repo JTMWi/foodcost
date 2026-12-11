@@ -64,6 +64,19 @@ const inventoryRoot = resolve(env.INVENTORY_ROOT ?? resolve(import.meta.dirname,
 const hasInventory = existsSync(resolve(inventoryRoot, "index.html"));
 if (!hasInventory) log("warning", `No inventory app found in ${inventoryRoot}; /inventory/ is not served. Run pnpm build first.`);
 
+// The shift planning app, served under /shifts/.
+const shiftsRoot = resolve(env.SHIFTS_ROOT ?? resolve(import.meta.dirname, "../../shifts/dist"));
+const hasShifts = existsSync(resolve(shiftsRoot, "index.html"));
+if (!hasShifts) log("warning", `No shift planning app found in ${shiftsRoot}; /shifts/ is not served. Run pnpm build first.`);
+// What this install is for: food costing (the default) or shift planning alone. It decides which app the front
+// page opens and which apps a business uses until it chooses for itself; PRODUCT_NAME is what the screens call it.
+const startApp = (env.START_APP?.trim().toLowerCase() || "kitchen") as "kitchen" | "shifts";
+if (startApp !== "kitchen" && startApp !== "shifts") {
+  console.error(`START_APP must be "kitchen" or "shifts" (it is "${env.START_APP}").`);
+  process.exit(1);
+}
+const productName = env.PRODUCT_NAME?.trim().slice(0, 40) || (startApp === "shifts" ? "Shifty" : "Foodcost");
+
 let sealer = null;
 try {
   sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
@@ -111,6 +124,9 @@ const app = createApp({
   historyKeepMonths,
   ...(hasWeb ? { webRoot } : {}),
   ...(hasInventory ? { inventoryRoot } : {}),
+  ...(hasShifts ? { shiftsRoot } : {}),
+  startApp,
+  productName,
 });
 startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
 // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.

@@ -298,6 +298,9 @@ importers:
       '@foodcost/kitchen':
         specifier: workspace:*
         version: link:../../packages/kitchen
+      '@foodcost/staff':
+        specifier: workspace:*
+        version: link:../../packages/staff
       '@foodcost/stock':
         specifier: workspace:*
         version: link:../../packages/stock

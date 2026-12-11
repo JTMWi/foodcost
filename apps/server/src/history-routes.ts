@@ -26,6 +26,8 @@ export function historyRoutes(app: Hono<Env>, k: Kit) {
   const UNDO_NEEDS: Record<string, [Resource, string]> = {
     staff: ["hr", "write"],
     employment_contracts: ["hr", "write"],
+    positions: ["staff", "write"],
+    staff_positions: ["staff", "write"],
     sites: ["settings", "write"],
     stations: ["settings", "write"],
     devices: ["device", "write"],
