@@ -132,20 +132,68 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
     if (!exists) throw new InputError("That recipe no longer exists.");
   }
   const lines = await cleanLines(scope, recipeId, input.lines);
-  if (id) {
-    const old = await scope.selectFrom("recipe_lines").select("id").where("recipe_id", "=", id).execute();
-    for (const l of old) await deleteRow(scope, ctx, "recipe_lines", l.id, label);
-    await updateRow(
-      scope,
-      ctx,
-      "recipes",
-      id,
-      { name, servings, steps, ...(photos === undefined ? {} : { photos }), updated_at: now },
-      label,
-    );
+  if (!id) {
+    for (const l of lines) await createRow(scope, ctx, "recipe_lines", { id: crypto.randomUUID(), recipe_id: recipeId, ...l }, label);
+    return recipeId;
   }
-  for (const l of lines) await createRow(scope, ctx, "recipe_lines", { id: crypto.randomUUID(), recipe_id: recipeId, ...l }, label);
+  await updateRow(
+    scope,
+    ctx,
+    "recipes",
+    id,
+    { name, servings, steps, ...(photos === undefined ? {} : { photos }), updated_at: now },
+    label,
+  );
+  // Only what changed is written (and recorded): a line that stays keeps its row, so saving a long recipe
+  // after changing one amount records one change, not every line twice.
+  const old = await scope.selectFrom("recipe_lines").select(LINE_COLUMNS).where("recipe_id", "=", id).orderBy("position").execute();
+  const { keep, add, remove } = matchLines(old, lines);
+  for (const l of remove) await deleteRow(scope, ctx, "recipe_lines", l.id, label);
+  for (const { was, now: next } of keep)
+    if (LINE_COLUMNS.some((c) => c !== "id" && was[c] !== next[c])) await updateRow(scope, ctx, "recipe_lines", was.id, next, label);
+  for (const l of add) await createRow(scope, ctx, "recipe_lines", { id: crypto.randomUUID(), recipe_id: recipeId, ...l }, label);
   return recipeId;
+}
+
+const LINE_COLUMNS = ["id", "position", "ingredient_id", "group_id", "sub_recipe_id", "qty", "unit", "yield_percent", "note"] as const;
+type LineValues = {
+  position: number;
+  ingredient_id: string | null;
+  group_id: string | null;
+  sub_recipe_id: string | null;
+  qty: number;
+  unit: string;
+  yield_percent: number | null;
+  note: string | null;
+};
+/** What a line is a line of: the same thing in the old and the new recipe is the same line. */
+const lineOf = (l: LineValues) => `${l.ingredient_id ?? ""}|${l.group_id ?? ""}|${l.sub_recipe_id ?? ""}`;
+
+/**
+ * Pairs the lines a recipe had with the lines it is saved with. A line of the same thing is kept (and
+ * changed where it differs): first the one at the same place, then, in order, any other of that thing.
+ * Old lines without a pair are removed, new ones without a pair are added.
+ */
+export function matchLines<Old extends LineValues & { id: string }, New extends LineValues>(
+  old: Old[],
+  next: New[],
+): { keep: { was: Old; now: New }[]; add: New[]; remove: Old[] } {
+  const free = new Map<string, Old[]>();
+  for (const o of old) free.set(lineOf(o), [...(free.get(lineOf(o)) ?? []), o]);
+  const pairs = new Map<New, Old>();
+  const take = (n: New, pick: (candidates: Old[]) => number) => {
+    const candidates = free.get(lineOf(n));
+    if (!candidates?.length || pairs.has(n)) return;
+    const i = pick(candidates);
+    if (i >= 0) pairs.set(n, candidates.splice(i, 1)[0]!);
+  };
+  for (const n of next) take(n, (c) => c.findIndex((o) => o.position === n.position));
+  for (const n of next) take(n, () => 0);
+  return {
+    keep: next.filter((n) => pairs.has(n)).map((n) => ({ was: pairs.get(n)!, now: n })),
+    add: next.filter((n) => !pairs.has(n)),
+    remove: [...free.values()].flat(),
+  };
 }
 
 /** Refuses while another recipe uses this one, so no recipe silently loses a line. */

@@ -90,6 +90,9 @@ its code is in git history. Tests that compared against it now compare against r
   that rule lives in the till.
 - Money is integer cents; timestamps are epoch ms (bigint); dates are ISO strings; flags are 0/1.
 - Edits users may want to undo go through `createRow`/`updateRow`/`deleteRow` (ADR 0005), not raw writes.
+  Saving something with many child rows writes only the rows that changed (`matchLines` in `recipes.ts`), never
+  "delete all, make again". The history is listed by save (`listBatches`, paged with `before`) and trimmed after
+  `HISTORY_KEEP_MONTHS` (`pruneChanges`), except the tables in `HISTORY_KEPT_FOREVER`: price history is read from them.
 - `events` is append-only (triggers refuse UPDATE/DELETE). Corrections are new events.
 - National numbers, IBANs and addresses are stored only sealed (`sealerFromKey`), with context
   `"<table>.<column>:<row id>"`.

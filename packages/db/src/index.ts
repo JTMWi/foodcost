@@ -31,5 +31,7 @@ export {
   type BatchView,
   type ChangeView,
   type HistoryTable,
+  pruneChanges,
+  HISTORY_KEPT_FOREVER,
 } from "./history.ts";
 export { businessDate } from "./business-day.ts";

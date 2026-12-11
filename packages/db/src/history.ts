@@ -230,6 +230,8 @@ export async function listChanges(
 
 export interface BatchView {
   batchId: string;
+  /** Where this save sits in the history; pass the last one shown as `before` for the next page. */
+  seq: number;
   at: number;
   userId: string | null;
   source: string;
@@ -245,25 +247,69 @@ export interface BatchView {
   isUndo: boolean;
 }
 
-/** Saves (batches), newest first: the change history screen shows one line per save. */
-export async function listBatches(scope: CompanyScope, opts: { limit?: number } = {}): Promise<BatchView[]> {
-  const rows = await listChanges(scope, { limit: 500 });
+/**
+ * Saves (batches), newest first: the change history screen shows one line per save.
+ * Pages by save, however many rows a save wrote: `before` is the `seq` of the last save already shown.
+ */
+export async function listBatches(scope: CompanyScope, opts: { limit?: number; before?: number } = {}): Promise<BatchView[]> {
+  const limit = Math.min(Math.max(1, opts.limit ?? 50), 200);
+  let page = scope
+    .selectFrom("changes")
+    .select((eb) => ["batch_id", eb.fn.max("seq").as("last")])
+    .groupBy("batch_id")
+    .orderBy("last", "desc")
+    .limit(limit);
+  if (opts.before) page = page.having((eb) => eb.fn.max("seq"), "<", opts.before);
+  const batches = await page.execute();
+  if (!batches.length) return [];
+  const found = await scope
+    .selectFrom("changes")
+    .selectAll()
+    .where(
+      "batch_id",
+      "in",
+      batches.map((b) => b.batch_id),
+    )
+    .orderBy("seq", "desc")
+    .execute();
+  const ids = found.map((r) => r.id);
+  const reverted = new Set<string | null>();
+  // In pieces: a save of a long recipe has many rows, and databases limit how many values one question takes.
+  for (let i = 0; i < ids.length; i += 500)
+    for (const r of await scope
+      .selectFrom("changes")
+      .select("reverts")
+      .where("reverts", "in", ids.slice(i, i + 500))
+      .execute())
+      reverted.add(r.reverts);
   const byBatch = new Map<string, ChangeView[]>();
-  for (const r of rows) {
-    const list = byBatch.get(r.batchId);
-    if (list) list.push(r);
-    else byBatch.set(r.batchId, [r]);
+  for (const r of found) {
+    const view: ChangeView = {
+      id: r.id,
+      at: r.at,
+      userId: r.user_id,
+      source: r.source,
+      entity: r.entity,
+      entityId: r.entity_id,
+      op: r.op,
+      label: r.label,
+      batchId: r.batch_id,
+      reverts: r.reverts,
+      undone: reverted.has(r.id),
+    };
+    const list = byBatch.get(r.batch_id);
+    if (list) list.push(view);
+    else byBatch.set(r.batch_id, [view]);
   }
-  // With a full page, the oldest save may be cut off: leave it out rather than show half of it.
-  if (rows.length === 500) byBatch.delete(rows[rows.length - 1]!.batchId);
   const out: BatchView[] = [];
-  for (const [batchId, list] of byBatch) {
-    if (out.length >= Math.min(opts.limit ?? 50, 200)) break;
+  for (const { batch_id: batchId, last } of batches) {
+    const list = byBatch.get(batchId)!;
     const oldestFirst = [...list].reverse();
     const ops = new Set(list.map((r) => r.op));
     const isUndo = list.every((r) => r.source === "undo");
     out.push({
       batchId,
+      seq: Number(last),
       at: list[0]!.at,
       userId: list[0]!.userId,
       source: isUndo ? "undo" : oldestFirst[0]!.source,
@@ -276,4 +322,23 @@ export async function listBatches(scope: CompanyScope, opts: { limit?: number } 
     });
   }
   return out;
+}
+
+/**
+ * History rows that are never trimmed, whatever their age: the price list's own history
+ * (price history, price alerts and cost trends are read from the changes to `ingredients`).
+ */
+export const HISTORY_KEPT_FOREVER = ["ingredients"] as const;
+
+/**
+ * Removes history older than `before` (epoch ms), except what HISTORY_KEPT_FOREVER names.
+ * A save older than that can no longer be shown or undone. Returns how many rows went.
+ */
+export async function pruneChanges(scope: CompanyScope, before: number): Promise<number> {
+  const r = await scope
+    .deleteFrom("changes")
+    .where("at", "<", before)
+    .where("entity", "not in", [...HISTORY_KEPT_FOREVER])
+    .executeTakeFirst();
+  return Number(r?.numDeletedRows ?? 0);
 }

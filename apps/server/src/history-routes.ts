@@ -13,7 +13,9 @@ export function historyRoutes(app: Hono<Env>, k: Kit) {
   /** One line per save, with the name of who saved it (members of this company only). */
   app.get("/history/saves", async (c) => {
     if (!allowed(c, "cost", "read")) return refuse(c);
-    const saves = await run(c, (s) => listBatches(s, { limit: Number(c.req.query("limit") ?? 50) || 50 }));
+    // ?before=<seq of the last save shown> gives the next page: every save can be reached, however old.
+    const before = Number(c.req.query("before") ?? 0) || undefined;
+    const saves = await run(c, (s) => listBatches(s, { limit: Number(c.req.query("limit") ?? 50) || 50, ...(before ? { before } : {}) }));
     const names = await memberNames(db, c.get("member").companyId, [
       ...new Set(saves.map((b) => b.userId).filter((x): x is string => !!x)),
     ]);
