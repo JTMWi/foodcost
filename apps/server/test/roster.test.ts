@@ -47,7 +47,7 @@ describe("the roster routes", () => {
 
   it("give ordinary staff nothing of the planners' roster", async () => {
     const { call, cook } = alone;
-    for (const path of [`/roster?${week}`, "/roster/hours?day=2027-01-04", `/roster/pending?${week}`])
+    for (const path of [`/roster?${week}`, "/roster/hours?day=2027-01-04", `/roster/pending?${week}`, "/shifts/x"])
       expect((await call(path, cook)).status, path).toBe(403);
     expect((await call("/shifts", cook, "POST", { siteId: ids.site, day: "2027-01-04", start: "09:00", end: "12:00" })).status).toBe(403);
     expect((await call("/shifts/x", cook, "PUT", { note: "x" })).status).toBe(403);
@@ -113,6 +113,13 @@ describe("the roster routes", () => {
     expect((await call(`/shifts/${ids.shift}?scope=some`, manager, "DELETE")).status).toBe(400);
     expect((await call("/shifts/nope", manager, "PUT", { note: "x" })).status).toBe(400);
 
+    expect(await json(await call(`/shifts/${ids.shift}`, manager))).toMatchObject({
+      id: ids.shift,
+      start: "18:00",
+      minutes: 270,
+      told: null,
+    });
+    expect((await call("/shifts/nope", manager)).status).toBe(400);
     const changed = await json<{ shift: Shift; changed: number }>(await call(`/shifts/${ids.shift}`, manager, "PUT", { start: "17:00" }));
     expect(changed).toMatchObject({ changed: 1, shift: { start: "17:00", end: "22:00" } });
 

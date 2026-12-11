@@ -38,7 +38,8 @@ describe("the shift planning app", () => {
     expect(main.getByRole("link", { name: /^Sites/ }).textContent).toMatch(/1$/);
     expect(screen.getByRole("link", { name: /^Food costing/ }).getAttribute("href")).toBe("/");
     const nav = within(screen.getByRole("navigation"));
-    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Shifts", "People", "Positions", "Sites", "You"]);
+    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Shifts", "Roster", "People", "You"]);
+    expect(main.getByRole("link", { name: /^Roster/ }).getAttribute("href")).toBe("#roster");
     expect(nav.getByRole("link", { name: "You" }).getAttribute("href")).toBe("/#account");
   });
 

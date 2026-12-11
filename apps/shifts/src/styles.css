@@ -44,3 +44,92 @@ body {
   opacity: 0.7;
   font-size: 14px;
 }
+
+/* The roster: one column of days on a phone, seven next to each other where there is room. */
+.sh-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+.sh-filters {
+  margin: 10px 0;
+}
+.sh-filters summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.sh-daycol {
+  margin: 0 0 16px;
+  min-width: 0;
+}
+.sh-daycol__name {
+  font: 700 14px var(--fc-font-display, inherit);
+  margin: 0 0 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid currentColor;
+}
+.sh-daycol--today .sh-daycol__name {
+  border-bottom-width: 3px;
+}
+.sh-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 6px;
+  border: 1px dashed var(--fc-rule, currentColor);
+  border-radius: var(--fc-radius, 6px);
+  color: inherit;
+  font-size: 14px;
+  text-decoration: none;
+}
+.sh-week {
+  margin-top: 16px;
+}
+/* Seven days next to each other where there is room for them; the screen itself grows for it. */
+@supports selector(:has(*)) {
+  @media (min-width: 1100px) {
+    .fc-screen:has(.sh-week:not(.sh-week--day)) {
+      max-width: 1280px;
+    }
+    .sh-week:not(.sh-week--day) {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 14px;
+    }
+  }
+}
+/* In a narrow column a shift's state goes under it instead of beside it. */
+@media (min-width: 1100px), print {
+  .sh-week:not(.sh-week--day) .fc-line {
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
+  .sh-week:not(.sh-week--day) .fc-line__leader {
+    display: none;
+  }
+  .sh-week:not(.sh-week--day) .fc-line__value {
+    font-size: 13px;
+  }
+}
+@media print {
+  .fc-nav,
+  .sh-noprint {
+    display: none !important;
+  }
+  .fc-screen {
+    max-width: none;
+  }
+  .sh-week:not(.sh-week--day) {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sh-daycol {
+    break-inside: avoid;
+  }
+}

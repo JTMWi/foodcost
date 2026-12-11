@@ -71,6 +71,12 @@ for (const target of TARGETS) {
             { staffId: "cy-a", minutes: 120, shifts: 1, contractMinutes: null, overMinutes: null },
           ],
         });
+        // Someone who only reads the roster gets the planned hours and nothing of the contract.
+        expect((await weekHours(s, "2027-01-06", { withContract: false })).people).toEqual([
+          { staffId: "ann-a", minutes: 930, shifts: 3, contractMinutes: null, overMinutes: null },
+          { staffId: "bob-a", minutes: 600, shifts: 1, contractMinutes: null, overMinutes: null },
+          { staffId: "cy-a", minutes: 120, shifts: 1, contractMinutes: null, overMinutes: null },
+        ]);
         // Any day of the week gives the same week.
         expect(await weekHours(s, "2027-01-04")).toEqual(week);
         expect(await weekHours(s, "2027-01-10")).toEqual(week);

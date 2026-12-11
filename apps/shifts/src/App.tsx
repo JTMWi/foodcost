@@ -1,13 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Actions, Body, BottomNav, ButtonLink, install, Notice, productName, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
-import { api, ApiError, seesPeople, type Apps, type Me } from "./api.ts";
+import { api, ApiError, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
+import { isDay, mondayOf, today } from "./days.ts";
 import { Home } from "./screens/Home.tsx";
-import { ContractForm, PeopleList, PersonForm } from "./screens/People.tsx";
-import { PositionForm, PositionList } from "./screens/Positions.tsx";
-import { SiteForm, SiteList } from "./screens/Sites.tsx";
+import { Roster } from "./screens/Roster.tsx";
+import { ShiftForm } from "./screens/Shift.tsx";
 import en from "./locales/en/app.json";
 
 const t = textsOf("shifts", en);
+
+// The roster is what this app is opened for; the screens that set it up are fetched when first used.
+const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const PeopleList = later(() => import("./screens/People.tsx").then((m) => m.PeopleList));
+const PersonForm = later(() => import("./screens/People.tsx").then((m) => m.PersonForm));
+const ContractForm = later(() => import("./screens/People.tsx").then((m) => m.ContractForm));
+const PositionList = later(() => import("./screens/Positions.tsx").then((m) => m.PositionList));
+const PositionForm = later(() => import("./screens/Positions.tsx").then((m) => m.PositionForm));
+const SiteList = later(() => import("./screens/Sites.tsx").then((m) => m.SiteList));
+const SiteForm = later(() => import("./screens/Sites.tsx").then((m) => m.SiteForm));
 
 export type Company = NonNullable<Me["activeCompany"]>;
 type State =
@@ -121,6 +131,15 @@ export function App() {
     let screen;
     if (section === "people" && id && sub === "contract" && subId)
       screen = <ContractForm key={`${id}/${subId}`} personId={id} id={subId === "new" ? null : subId} go={go} />;
+    else if (section === "roster" && id === "shift" && sub && plansRoster(role))
+      screen = <ShiftForm key={`${sub}/${subId ?? ""}`} id={sub === "new" ? null : sub} day={isDay(subId) ? subId : today()} go={go} />;
+    else if (section === "roster")
+      screen =
+        id === "day" ? (
+          <Roster company={company} view="day" day={isDay(sub) ? sub : today()} go={go} />
+        ) : (
+          <Roster company={company} view="week" day={isDay(sub) ? sub : mondayOf(today())} go={go} />
+        );
     else if (section === "people" && id) screen = <PersonForm key={id} id={id === "new" ? null : id} go={go} />;
     else if (section === "people") screen = <PeopleList company={company} go={go} />;
     else if (section === "positions" && id) screen = <PositionForm key={id} id={id} go={go} />;
@@ -133,16 +152,25 @@ export function App() {
       { id: "home", label: appName(), href: "#home" },
       ...(seesPeople(role)
         ? [
+            { id: "roster", label: t("app.roster"), href: "#roster" },
             { id: "people", label: t("app.people"), href: "#people" },
-            { id: "positions", label: t("app.positions"), href: "#positions" },
-            { id: "sites", label: t("app.sites"), href: "#sites" },
           ]
         : []),
       { id: "account", label: t("app.you"), href: ACCOUNT },
     ];
     return (
       <Screen>
-        <div className="app-main">{screen}</div>
+        <div className="app-main">
+          <Suspense
+            fallback={
+              <Body>
+                <p>{t("app.loading")}</p>
+              </Body>
+            }
+          >
+            {screen}
+          </Suspense>
+        </div>
         <BottomNav items={nav} current={nav.some((n) => n.id === section) ? section : "home"} onNavigate={go} />
       </Screen>
     );

@@ -18,7 +18,12 @@ export interface WeekHours {
   overMinutes: number | null;
 }
 
-export async function weekHours(scope: CompanyScope, day: string): Promise<{ from: string; to: string; people: WeekHours[] }> {
+export async function weekHours(
+  scope: CompanyScope,
+  day: string,
+  // Hours a week on the contract are for whoever plans the roster; someone who only reads it gets the planned hours.
+  opts: { withContract: boolean } = { withContract: true },
+): Promise<{ from: string; to: string; people: WeekHours[] }> {
   const from = mondayOf(day);
   const to = addDays(from, 6);
   const planned = new Map<string, { minutes: number; shifts: number }>();
@@ -30,11 +35,13 @@ export async function weekHours(scope: CompanyScope, day: string): Promise<{ fro
     planned.set(r.staff_id, p);
   }
   if (planned.size === 0) return { from, to, people: [] };
-  const contracts = await scope
-    .selectFrom("employment_contracts")
-    .select(["staff_id", "starts_on", "ends_on", "weekly_minutes"])
-    .where("staff_id", "in", [...planned.keys()])
-    .execute();
+  const contracts = opts.withContract
+    ? await scope
+        .selectFrom("employment_contracts")
+        .select(["staff_id", "starts_on", "ends_on", "weekly_minutes"])
+        .where("staff_id", "in", [...planned.keys()])
+        .execute()
+    : [];
   const people = [...planned.entries()].map(([staffId, p]) => {
     // The contract that runs on the last day of the week it touches; the latest one when two touch it.
     const running = contracts

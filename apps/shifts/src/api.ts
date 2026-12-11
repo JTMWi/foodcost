@@ -112,4 +112,6 @@ export interface PeopleList {
 
 /** Mirror can() on the server, which is what really decides; these only hide what a role can't use. */
 export const seesPeople = (role: string) => role === "owner" || role === "admin" || role === "manager" || role === "viewer";
+/** Planning and publishing the roster: owners, admins and managers. Viewers read it. */
+export const plansRoster = (role: string) => role === "owner" || role === "admin" || role === "manager";
 export const changesPeople = (role: string) => role === "owner" || role === "admin";

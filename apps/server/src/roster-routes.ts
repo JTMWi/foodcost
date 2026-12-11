@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import {
   addShift,
   copyWeek,
+  getShift,
   listShifts,
   pendingChanges,
   publish,
@@ -34,7 +35,8 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
   app.get("/roster/hours", async (c) => {
     if (!allowed(c, "roster", "read")) return refuse(c);
     const day = dayOf(c.req.query("day"), "day");
-    return c.json(await run(c, (s) => weekHours(s, day)));
+    const withContract = allowed(c, "roster", "write");
+    return c.json(await run(c, (s) => weekHours(s, day, { withContract })));
   });
   /** What a publish of these days would tell staff. */
   app.get("/roster/pending", async (c) => {
@@ -56,6 +58,10 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     return c.json({ ...(await run(c, (s) => copyWeek(s, ctx, input))), batchId: ctx.batchId }, 201);
   });
 
+  app.get("/shifts/:id", async (c) => {
+    if (!allowed(c, "roster", "read")) return refuse(c);
+    return c.json(await run(c, (s) => getShift(s, c.req.param("id"))));
+  });
   app.post("/shifts", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
     const input = await body<ShiftInput>(c);

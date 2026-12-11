@@ -25,7 +25,7 @@ test("the first owner signs up under the product's name and lands in shift plann
   // The front door hands a new business straight on to shift planning, and does so again on a later visit.
   await expect(page).toHaveURL(/\/shifts\/$/);
   await expect(page.getByRole("heading", { name: "Shifty" })).toBeVisible();
-  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifty", "People", "Positions", "Sites", "You"]);
+  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifty", "Roster", "People", "You"]);
   await page.goto("/");
   await expect(page).toHaveURL(/\/shifts\/$/);
   await expect(page.getByText("Food costing")).toHaveCount(0);
@@ -39,7 +39,10 @@ test("food costing is closed behind the screens too", async () => {
 });
 
 test("the site gets its opening hours", async () => {
-  await page.getByRole("navigation").getByRole("link", { name: "Sites" }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Sites/ })
+    .click();
   await page.getByRole("link", { name: /^Main/ }).click();
   await page.getByLabel("Friday").fill("11:30-14:30, 18:00-01:00");
   await page.getByLabel("Saturday").fill("18-26");
@@ -52,7 +55,11 @@ test("the site gets its opening hours", async () => {
 });
 
 test("positions start from the usual five", async () => {
-  await page.getByRole("navigation").getByRole("link", { name: "Positions" }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "Shifty" }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Positions/ })
+    .click();
   await page.getByRole("button", { name: "Add the usual five" }).click();
   await expect(page.getByRole("main").getByRole("link")).toHaveText([/^Bartender/, /^Busser/, /^Cook/, /^Runner/, /^Server/]);
   await page.getByLabel("Name").fill("Host");
@@ -86,6 +93,63 @@ test("a person is added with a position and a flexi-job contract", async () => {
   });
   // Wages are not kept: nothing in the answer is about money.
   expect(JSON.stringify(people)).not.toMatch(/wage|cents/i);
+});
+
+test("a shift is planned, published, changed and copied to the next week", async () => {
+  await page.getByRole("navigation").getByRole("link", { name: "Roster" }).click();
+  // Monday of this week.
+  await page
+    .getByRole("link", { name: /^Add a shift on/ })
+    .first()
+    .click();
+  await page.getByLabel("Start").fill("18:00");
+  await page.getByLabel("End").fill("23:00");
+  await page.getByLabel("Position").selectOption({ label: "Bartender" });
+  await page.getByLabel("Person").selectOption({ label: "Bo" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const shift = page.getByRole("link", { name: /18:00–23:00/ });
+  await expect(shift).toContainText("Bo · Bartender");
+  await expect(shift).toContainText("Not published");
+  await expect(page.getByText("Not published yet: 1 new, 0 changed, 0 taken off.")).toBeVisible();
+  // Five hours planned; the flexi-job contract names no hours a week.
+  await expect(page.getByText("5 h", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "Yes, tell staff now" }).click();
+  await expect(page.getByText("Published. 1 person has something new to see.")).toBeVisible();
+  await expect(shift).not.toContainText("Not published");
+
+  // The same person can't be planned twice at once.
+  await page
+    .getByRole("link", { name: /^Add a shift on/ })
+    .first()
+    .click();
+  await page.getByLabel("Start").fill("22:00");
+  await page.getByLabel("End").fill("02:00");
+  await page.getByLabel("Person").selectOption({ label: "Bo" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByLabel("Person")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText(/^Bo already works on/)).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+
+  await shift.click();
+  await page.getByLabel("Start").fill("19:00");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const moved = page.getByRole("link", { name: /19:00–23:00/ });
+  await expect(moved).toContainText("Changed");
+  await moved.click();
+  await expect(page.getByText(/^Staff were told: .*18:00 to 23:00, Bo\./)).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+
+  await page.getByRole("button", { name: "Later" }).click();
+  await page.getByRole("button", { name: "Copy last week" }).click();
+  await expect(page.getByText("1 shift copied. It is not published yet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /19:00–23:00/ })).toContainText("Not published");
+  // The record of what staff were told.
+  const events = (await (await page.request.get("/api/kitchen/roster/pending?from=2020-01-01&to=2020-01-02")).json()) as {
+    changes: unknown[];
+  };
+  expect(events.changes).toEqual([]);
 });
 
 test("You is the account screen at the front door, where staff are called Staff", async () => {

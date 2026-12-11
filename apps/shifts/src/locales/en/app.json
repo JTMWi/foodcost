@@ -1,8 +1,7 @@
 {
   "app.shifts": "Shifts",
   "app.people": "People",
-  "app.positions": "Positions",
-  "app.sites": "Sites",
+  "app.roster": "Roster",
   "app.you": "You",
   "app.loading": "Loading…",
   "app.somethingWentWrong": "Something went wrong.",
