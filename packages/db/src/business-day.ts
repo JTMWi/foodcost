@@ -18,3 +18,13 @@ export function businessDate(at: number, timeZone: string, dayStartsMinute: numb
   const day = minuteOfDay < dayStartsMinute ? local - 86_400_000 : local;
   return new Date(day).toISOString().slice(0, 10);
 }
+
+/** True for an IANA time zone name this server knows, such as "Europe/Brussels". */
+export function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}

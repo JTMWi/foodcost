@@ -1,4 +1,4 @@
-import { pruneChanges, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
+import { isTimeZone, pruneChanges, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { InputError } from "./errors.ts";
 
 /**
@@ -37,14 +37,7 @@ export async function pruneOldChanges(
   return { months, removed: months > 0 ? await pruneChanges(scope, now - months * MONTH) : 0 };
 }
 
-export function isTimeZone(name: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: name });
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { isTimeZone };
 
 const sitesOf = (scope: CompanyScope) =>
   scope

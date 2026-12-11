@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, productName, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Me } from "../api.ts";
 import { ROLE_NAMES } from "./Team.tsx";
 import en from "../locales/en/join.json";
@@ -91,7 +91,7 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
   if (problem) {
     return (
       <>
-        <ScreenHeader kicker={t("join.foodcost")} title={t("join.invitation")} />
+        <ScreenHeader kicker={productName()} title={t("join.invitation")} />
         <Body>
           <Notice tone="error">{problem}</Notice>
           <Actions>
@@ -157,7 +157,7 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
               <p className="fc-lead">{t("join.youReSignedInWithThis", { companyName: info.companyName })}</p>
             ) : info.hasAccount ? (
               <>
-                <p className="fc-lead">{t("join.youAlreadyHaveAFoodcostAccount")}</p>
+                <p className="fc-lead">{t("join.youAlreadyHaveAFoodcostAccount", { product: productName() })}</p>
                 <TextField
                   label={t("join.password")}
                   type="password"

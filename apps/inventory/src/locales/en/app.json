@@ -1,10 +1,9 @@
 {
   "app.somethingWentWrong": "Something went wrong.",
   "app.loading": "Loading…",
-  "app.foodcost": "Foodcost",
   "app.inventory": "Inventory",
-  "app.signInToFoodcostFirstInventory": "Sign in to Foodcost first. Inventory uses the same account.",
-  "app.chooseOrSetUpYourBusiness": "Choose or set up your business in Foodcost first.",
-  "app.openFoodcost": "Open Foodcost",
-  "app.inventoryIsTurnedOffForThis": "Inventory is turned off for this business. An owner or admin can turn it on in Foodcost, under You."
+  "app.signInToFoodcostFirstInventory": "Sign in to {{product}} first. Inventory uses the same account.",
+  "app.chooseOrSetUpYourBusiness": "Choose or set up your business in {{product}} first.",
+  "app.openFoodcost": "Open {{product}}",
+  "app.inventoryIsTurnedOffForThis": "Inventory is turned off for this business. An owner or admin can turn it on in {{product}}, under You."
 }

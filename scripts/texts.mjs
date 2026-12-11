@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
-const PARTS = ["apps/web/src", "apps/inventory/src", "packages/ui/src"];
+const PARTS = ["apps/web/src", "apps/inventory/src", "apps/shifts/src", "packages/ui/src"];
 const problems = [];
 const notes = [];
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));

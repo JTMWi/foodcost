@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, productName, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { shortDate } from "../format.ts";
 import en from "../locales/en/team.json";
@@ -49,8 +49,8 @@ async function shareLink(link: string, company: string): Promise<string> {
   if (nav.share) {
     try {
       await nav.share({
-        title: t("team.joinOnFoodcost", { company }),
-        text: t("team.youReInvitedToOnFoodcost", { company }),
+        title: t("team.joinOnFoodcost", { company, product: productName() }),
+        text: t("team.youReInvitedToOnFoodcost", { company, product: productName() }),
         url: link,
       });
       return t("team.shared");

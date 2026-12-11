@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createAuth, migrateAuth, pruneSecurityEvents, type AuthConfig } from "@foodcost/auth";
@@ -8,136 +9,243 @@ import { sweepInvoices } from "@foodcost/importer";
 import { pruneOldChanges, sweepImages } from "@foodcost/kitchen";
 import { createApp } from "./app.ts";
 import { parseTrustedProxies } from "./client-ip.ts";
+import { mergeSettings, readSettingsFile, settingsPath, writeSettingsFile, type Env, type Source } from "./settings-file.ts";
+import { createSetupApp, needsSetup, newSetupCode } from "./setup-mode.ts";
 
-/** Starts the server: reads settings from the environment, migrates, listens. */
-const env = process.env;
+/**
+ * Starts the server. Settings come from the environment (someone's own .env) and, for what that leaves open,
+ * from the settings file the set-up wizard writes into the data folder. A server with no address or sign-in
+ * secret yet starts in set-up mode: it serves the wizard, and becomes the real server when the wizard is done.
+ */
 const log = (message: string, detail?: unknown) => console.log(JSON.stringify({ at: new Date().toISOString(), message, detail }));
-
-function required(name: string): string {
-  const v = env[name]?.trim();
-  if (!v) {
-    console.error(`${name} is not set. See README.md for the settings the server needs.`);
-    process.exit(1);
-  }
-  return v;
-}
-
-const baseURL = required("BASE_URL");
-const secret = required("BETTER_AUTH_SECRET");
-const port = Number(env.PORT ?? 3000);
-
-/** A whole number setting within limits, or the default when it is not set. */
-function numberSetting(name: string, fallback: number, min: number, max: number): number {
-  const raw = env[name]?.trim();
-  if (!raw) return fallback;
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n < min || n > max) {
-    console.error(`${name} must be a number from ${min} to ${max} (it is "${raw}").`);
-    process.exit(1);
-  }
-  return n;
-}
-// Signed out after this long without using the app, and this long after signing in, whatever happens.
-const sessionIdleHours = numberSetting("SESSION_IDLE_HOURS", 24, 1, 720);
-const sessionMaxDays = numberSetting("SESSION_MAX_DAYS", 14, 1, 90);
-
-const db = connect(configFromEnv(env));
-await migrateToLatest(db);
-const authConfig: AuthConfig = {
-  db,
-  secret,
-  baseURL,
-  breachedPasswordCheck: env.BREACHED_PASSWORD_CHECK === "true",
-  sessionIdleHours,
-  ...(env.DEFAULT_TIME_ZONE ? { defaultTimeZone: env.DEFAULT_TIME_ZONE } : {}),
-};
-await migrateAuth(authConfig);
-const warning = await isolationWarning(db);
-if (warning) log("warning", warning);
-
-// The built phone app; build it with `pnpm build`. Without it only the API runs.
-const webRoot = resolve(env.WEB_ROOT ?? resolve(import.meta.dirname, "../../web/dist"));
+const port = Number(process.env.PORT ?? 3000);
+const file = settingsPath(process.env);
+// The built phone app; build it with `pnpm build`. Without it only the API runs (and there is no wizard to show).
+const webRoot = resolve(process.env.WEB_ROOT ?? resolve(import.meta.dirname, "../../web/dist"));
 const hasWeb = existsSync(resolve(webRoot, "index.html"));
-if (!hasWeb) log("warning", `No phone app found in ${webRoot}; serving the API only. Run pnpm build first.`);
-// The inventory app, served under /inventory/.
-const inventoryRoot = resolve(env.INVENTORY_ROOT ?? resolve(import.meta.dirname, "../../inventory/dist"));
-const hasInventory = existsSync(resolve(inventoryRoot, "index.html"));
-if (!hasInventory) log("warning", `No inventory app found in ${inventoryRoot}; /inventory/ is not served. Run pnpm build first.`);
 
-let sealer = null;
-try {
-  sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
-} catch (e) {
-  console.error((e as Error).message);
-  process.exit(1);
-}
-if (!sealer) {
-  log(
-    "warning",
-    "FOODCOST_SEAL_KEY is not set. Backups are written unencrypted (no passphrase can be kept) and backup locations " +
-      "can't store a password. Staff details and API keys (Mealie, USDA, barcode services, the invoice AI reader) can't be saved. " +
-      "Set it once (openssl rand -base64 32) and keep a copy apart from the server.",
-  );
-}
-// Backups: one folder per company; a nightly one at BACKUP_TIME (server time, "off" to stop it).
-const backups = {
-  dir: resolve(
-    env.BACKUP_DIR?.trim() ||
-      (env.DATABASE_URL ? "data/backups" : resolve(dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "backups")),
-  ),
-  keep: Math.max(1, Number.parseInt(env.BACKUP_KEEP ?? "", 10) || 14),
-  time: parseBackupTime(env.BACKUP_TIME),
-};
-if (env.BACKUP_TIME && !backups.time && env.BACKUP_TIME.trim().toLowerCase() !== "off")
-  log("warning", `BACKUP_TIME "${env.BACKUP_TIME}" isn't HH:MM; nightly backups are off.`);
-// How long saves stay in the change history (and can be undone). 0 keeps everything.
-const historyKeepMonths = env.HISTORY_KEEP_MONTHS?.trim() ? Math.max(0, Number.parseInt(env.HISTORY_KEEP_MONTHS, 10) || 0) : 12;
-let trustedProxies;
-try {
-  trustedProxies = parseTrustedProxies(env.TRUSTED_PROXIES);
-} catch (e) {
-  console.error((e as Error).message);
-  process.exit(1);
-}
-const app = createApp({
-  db,
-  auth: createAuth(authConfig),
-  baseURL,
-  log,
-  sealer,
-  backups,
-  trustedProxies,
-  sessionMaxDays,
-  historyKeepMonths,
-  ...(hasWeb ? { webRoot } : {}),
-  ...(hasInventory ? { inventoryRoot } : {}),
-});
-startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
-// Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
-async function sweepAllImages() {
-  for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
-    const removed = await withCompany(db, id, (s) => sweepImages(s));
-    if (removed) log("pictures", { company: id, removed });
-    // Invoice files that were read but never applied, also after a day.
-    const invoices = await withCompany(db, id, (s) => sweepInvoices(s));
-    if (invoices) log("invoices", { company: id, removed: invoices });
+const first = mergeSettings(process.env, readSettingsFile(file));
+if (needsSetup(first.values)) setUp(first.values);
+else await start(first.values, first.source);
+
+/** Set-up mode: the wizard and nothing else, until its answers are in the settings file. */
+function setUp(known: Env) {
+  if (!hasWeb) {
+    console.error(
+      "BASE_URL and BETTER_AUTH_SECRET are not set, and there is no built phone app to show the set-up wizard. " +
+        "Set them (see README.md), or run pnpm build first.",
+    );
+    process.exit(1);
   }
-  // The security log keeps 180 days (addresses are personal data).
-  await pruneSecurityEvents(db);
-  // Old change history goes after the months a business keeps it (price history is kept for good).
-  // Each business chooses the months under You, Changes; HISTORY_KEEP_MONTHS is for those that have not.
-  for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
-    const { removed, months } = await withCompany(db, id, (s) => pruneOldChanges(s, historyKeepMonths));
-    if (removed) log("history", { company: id, removed, olderThanMonths: months });
+  const code = newSetupCode();
+  // Also in a file beside the settings file, for whoever can't reach the log (docker compose exec app cat ...).
+  const codeFile = resolve(dirname(file), "setup-code.txt");
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(codeFile, `${code}\n`, { mode: 0o600 });
+  } catch (e) {
+    console.error(`The data folder can't be written (${(e as Error).message}). The set-up wizard needs it for the settings file.`);
+    process.exit(1);
   }
-}
-setInterval(() => void sweepAllImages().catch((e: Error) => log("warning", `Picture clean-up failed: ${e.message}`)), 3600_000).unref();
-
-const server = serve({ fetch: app.fetch, port }, () => log("listening", { port, database: db.kind }));
-
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, () => {
-    log("stopping", { signal });
-    server.close(() => void db.close().then(() => process.exit(0)));
+  const app = createSetupApp({
+    known,
+    code,
+    webRoot,
+    log,
+    async testDatabase(url) {
+      let db;
+      try {
+        db = connect(configFromEnv({ DATABASE_URL: url }));
+        return (await isolationWarning(db))
+          ? "That account is a superuser. Make an ordinary database user for this server and give its address instead: it keeps each business's data apart."
+          : null;
+      } catch (e) {
+        return `The database did not answer: ${(e as Error).message}`;
+      } finally {
+        await db?.close().catch(() => {});
+      }
+    },
+    async finish(answers) {
+      // Only what the environment leaves open is written; what it sets stays its own.
+      const kept = readSettingsFile(file);
+      const open = (name: string) => !process.env[name]?.trim();
+      const next: Record<string, string> = { ...kept };
+      if (open("BASE_URL")) next.BASE_URL = answers.baseURL;
+      if (open("BETTER_AUTH_SECRET") && !kept.BETTER_AUTH_SECRET) next.BETTER_AUTH_SECRET = randomBytes(32).toString("hex");
+      let sealKey: string | null = null;
+      if (open("FOODCOST_SEAL_KEY") && !kept.FOODCOST_SEAL_KEY) {
+        sealKey = randomBytes(32).toString("base64");
+        next.FOODCOST_SEAL_KEY = sealKey;
+      }
+      if (open("DATABASE_URL") && answers.databaseUrl) next.DATABASE_URL = answers.databaseUrl;
+      if (open("START_APP")) next.START_APP = answers.startApp;
+      if (open("PRODUCT_NAME") && answers.productName) next.PRODUCT_NAME = answers.productName;
+      writeSettingsFile(file, next);
+      return { sealKey };
+    },
+    done() {
+      rmSync(codeFile, { force: true });
+      waiting.close(() => {
+        const now = mergeSettings(process.env, readSettingsFile(file));
+        void start(now.values, now.source).catch((e: Error) => {
+          console.error(e.message);
+          process.exit(1);
+        });
+      });
+      // Browsers keep connections open; the wizard's own are not worth waiting for.
+      (waiting as { closeAllConnections?: () => void }).closeAllConnections?.();
+    },
   });
+  const waiting = serve({ fetch: app.fetch, port }, () => {
+    log("set-up mode", { port, settingsFile: file, codeFile });
+    // On a line of its own, so it is easy to find in `docker compose logs`.
+    console.log(`Set-up code: ${code}   (open this server in a browser and type it there)`);
+  });
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => waiting.close(() => process.exit(0)));
+}
+
+/** The real server: migrates, listens. */
+async function start(env: Env, source: Record<string, Source>) {
+  function required(name: string): string {
+    const v = env[name]?.trim();
+    if (!v) {
+      console.error(`${name} is not set. See README.md for the settings the server needs.`);
+      process.exit(1);
+    }
+    return v;
+  }
+
+  const baseURL = required("BASE_URL");
+  const secret = required("BETTER_AUTH_SECRET");
+
+  /** A whole number setting within limits, or the default when it is not set. */
+  function numberSetting(name: string, fallback: number, min: number, max: number): number {
+    const raw = env[name]?.trim();
+    if (!raw) return fallback;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < min || n > max) {
+      console.error(`${name} must be a number from ${min} to ${max} (it is "${raw}").`);
+      process.exit(1);
+    }
+    return n;
+  }
+  // Signed out after this long without using the app, and this long after signing in, whatever happens.
+  const sessionIdleHours = numberSetting("SESSION_IDLE_HOURS", 24, 1, 720);
+  const sessionMaxDays = numberSetting("SESSION_MAX_DAYS", 14, 1, 90);
+
+  // What this install is for: food costing (the default) or shift planning alone. It decides which app the front
+  // page opens and which apps a business uses until it chooses for itself; PRODUCT_NAME is what the screens call it.
+  const startApp = (env.START_APP?.trim().toLowerCase() || "kitchen") as "kitchen" | "shifts";
+  if (startApp !== "kitchen" && startApp !== "shifts") {
+    console.error(`START_APP must be "kitchen" or "shifts" (it is "${env.START_APP}").`);
+    process.exit(1);
+  }
+  const productName = env.PRODUCT_NAME?.trim().slice(0, 40) || (startApp === "shifts" ? "Shifty" : "Foodcost");
+
+  const db = connect(configFromEnv(env));
+  await migrateToLatest(db);
+  const authConfig: AuthConfig = {
+    db,
+    secret,
+    baseURL,
+    breachedPasswordCheck: env.BREACHED_PASSWORD_CHECK === "true",
+    sessionIdleHours,
+    productName,
+    ...(env.DEFAULT_TIME_ZONE ? { defaultTimeZone: env.DEFAULT_TIME_ZONE } : {}),
+  };
+  await migrateAuth(authConfig);
+  const warning = await isolationWarning(db);
+  if (warning) log("warning", warning);
+
+  if (!hasWeb) log("warning", `No phone app found in ${webRoot}; serving the API only. Run pnpm build first.`);
+  // The inventory app, served under /inventory/.
+  const inventoryRoot = resolve(env.INVENTORY_ROOT ?? resolve(import.meta.dirname, "../../inventory/dist"));
+  const hasInventory = existsSync(resolve(inventoryRoot, "index.html"));
+  if (!hasInventory) log("warning", `No inventory app found in ${inventoryRoot}; /inventory/ is not served. Run pnpm build first.`);
+
+  // The shift planning app, served under /shifts/.
+  const shiftsRoot = resolve(env.SHIFTS_ROOT ?? resolve(import.meta.dirname, "../../shifts/dist"));
+  const hasShifts = existsSync(resolve(shiftsRoot, "index.html"));
+  if (!hasShifts) log("warning", `No shift planning app found in ${shiftsRoot}; /shifts/ is not served. Run pnpm build first.`);
+  let sealer = null;
+  try {
+    sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
+  if (!sealer) {
+    log(
+      "warning",
+      "FOODCOST_SEAL_KEY is not set. Backups are written unencrypted (no passphrase can be kept) and backup locations " +
+        "can't store a password. Staff details and API keys (Mealie, USDA, barcode services, the invoice AI reader) can't be saved. " +
+        "Set it once (openssl rand -base64 32) and keep a copy apart from the server.",
+    );
+  }
+  // Backups: one folder per company; a nightly one at BACKUP_TIME (server time, "off" to stop it).
+  const backups = {
+    dir: resolve(
+      env.BACKUP_DIR?.trim() ||
+        (env.DATABASE_URL ? "data/backups" : resolve(dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "backups")),
+    ),
+    keep: Math.max(1, Number.parseInt(env.BACKUP_KEEP ?? "", 10) || 14),
+    time: parseBackupTime(env.BACKUP_TIME),
+  };
+  if (env.BACKUP_TIME && !backups.time && env.BACKUP_TIME.trim().toLowerCase() !== "off")
+    log("warning", `BACKUP_TIME "${env.BACKUP_TIME}" isn't HH:MM; nightly backups are off.`);
+  // How long saves stay in the change history (and can be undone). 0 keeps everything.
+  const historyKeepMonths = env.HISTORY_KEEP_MONTHS?.trim() ? Math.max(0, Number.parseInt(env.HISTORY_KEEP_MONTHS, 10) || 0) : 12;
+  let trustedProxies;
+  try {
+    trustedProxies = parseTrustedProxies(env.TRUSTED_PROXIES);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
+  const app = createApp({
+    db,
+    auth: createAuth(authConfig),
+    baseURL,
+    log,
+    sealer,
+    backups,
+    trustedProxies,
+    sessionMaxDays,
+    historyKeepMonths,
+    ...(hasWeb ? { webRoot } : {}),
+    ...(hasInventory ? { inventoryRoot } : {}),
+    ...(hasShifts ? { shiftsRoot } : {}),
+    startApp,
+    productName,
+    serverSettings: { file, env, source },
+  });
+  startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
+  // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
+  async function sweepAllImages() {
+    for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
+      const removed = await withCompany(db, id, (s) => sweepImages(s));
+      if (removed) log("pictures", { company: id, removed });
+      // Invoice files that were read but never applied, also after a day.
+      const invoices = await withCompany(db, id, (s) => sweepInvoices(s));
+      if (invoices) log("invoices", { company: id, removed: invoices });
+    }
+    // The security log keeps 180 days (addresses are personal data).
+    await pruneSecurityEvents(db);
+    // Old change history goes after the months a business keeps it (price history is kept for good).
+    // Each business chooses the months under You, Changes; HISTORY_KEEP_MONTHS is for those that have not.
+    for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
+      const { removed, months } = await withCompany(db, id, (s) => pruneOldChanges(s, historyKeepMonths));
+      if (removed) log("history", { company: id, removed, olderThanMonths: months });
+    }
+  }
+  setInterval(() => void sweepAllImages().catch((e: Error) => log("warning", `Picture clean-up failed: ${e.message}`)), 3600_000).unref();
+
+  const server = serve({ fetch: app.fetch, port }, () => log("listening", { port, database: db.kind }));
+
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      log("stopping", { signal });
+      server.close(() => void db.close().then(() => process.exit(0)));
+    });
+  }
 }

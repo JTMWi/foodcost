@@ -1,10 +1,10 @@
 {
   "home.startingAStocktakeNeedsSignalOnce": "Starting a stocktake needs signal, once. After that you can count without it.",
   "home.inventory": "Inventory",
-  "home.foodcostIsOpenedOverPlainHttp": "Foodcost is opened over plain http here, so this app can't be opened without signal and the camera can't read barcodes. Counts you make while it is open are still kept on this phone and sent later. Both work once Foodcost runs on https.",
+  "home.foodcostIsOpenedOverPlainHttp": "{{product}} is opened over plain http here, so this app can't be opened without signal and the camera can't read barcodes. Counts you make while it is open are still kept on this phone and sent later. Both work once {{product}} runs on https.",
   "home.loading": "Loading…",
-  "home.nobodyHasSetUpWhereYou": "Nobody has set up where you keep stock yet. Add locations (Walk-in cooler, Dry store) and the items you count in Foodcost, under Stock.",
-  "home.setUpStockInFoodcost": "Set up stock in Foodcost",
+  "home.nobodyHasSetUpWhereYou": "Nobody has set up where you keep stock yet. Add locations (Walk-in cooler, Dry store) and the items you count in {{product}}, under Stock.",
+  "home.setUpStockInFoodcost": "Set up stock in {{product}}",
   "home.aStocktakeIsRunning": "A stocktake is running",
   "home.started": "Started {{startedAt}}",
   "home.carryOnCounting": "Carry on counting",
@@ -28,5 +28,5 @@
   "home.keep": "keep {{minQty}} {{unit}}",
   "home.earlierStocktakes": "Earlier stocktakes",
   "home.seeWhatChanged": "See what changed",
-  "home.backToFoodcost": "Back to Foodcost"
+  "home.backToFoodcost": "Back to {{product}}"
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { InputError } from "@foodcost/kitchen";
+import { InputError } from "@foodcost/db";
 
 /**
  * The shape of every JSON body the kitchen API reads, by route. A request is
@@ -77,11 +77,35 @@ const backupLocation = obj({
   allowPrivate: any,
 });
 
+const site = obj({ name: str, timeZone: str, establishmentNumber: str, hours: z.record(z.string(), any).nullish(), archived: any });
+const person = obj({ name: str, legalName: str, email: str, phone: str, birthDate: str, userId: any, positionIds: any, archived: any });
+const contract = obj({
+  kind: any,
+  startsOn: str,
+  endsOn: str,
+  weeklyHours: any,
+  siteId: any,
+  variableRoster: any,
+  written: any,
+  viaAgency: any,
+});
+
 export const BODY = {
   "POST /confirm-password": obj({ password: any }),
   "POST /api-tokens": obj({ name: any, scope: any, expiresInDays: any }),
   "POST /team/invitations": obj({ email: any, role: any }),
   "PATCH /team/members/:id": obj({ role: any }),
+  "PUT /server-settings": obj({ values: z.record(z.string(), any).nullish() }),
+  "PUT /apps": obj({ kitchen: any, inventory: any, shifts: any }),
+
+  "POST /sites": site,
+  "PATCH /sites/:id": site,
+  "POST /people": person,
+  "PUT /people/:id": person,
+  "POST /people/:id/contracts": contract,
+  "PUT /people/:id/contracts/:contractId": contract,
+  "POST /positions": obj({ name: str }),
+  "PATCH /positions/:id": obj({ name: str, archived: any }),
 
   "POST /ingredients": ingredient,
   "PATCH /ingredients/:id": ingredient,
@@ -114,7 +138,6 @@ export const BODY = {
   "PUT /stock/count": count,
   "POST /stock/counts": obj({ counts: list(count, 200) }),
   "POST /stocktakes": obj({ siteId: str, note: str }),
-  "PUT /apps": obj({}),
   "POST /stock/used": obj({
     kind: str,
     recipeId: str,

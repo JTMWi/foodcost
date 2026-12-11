@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import qrcode from "qrcode-generator";
-import { Actions, Body, Button, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Notice, ScreenHeader, TextField, productName, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Me } from "../api.ts";
 import en from "../locales/en/signInSettings.json";
 
@@ -13,7 +13,7 @@ function explain(err: unknown, passwordField = "current"): { field: string; mess
   if (code === "PASSWORD_TOO_SHORT") return { field: "next", message: t("signInSettings.useAtLeast12CharactersA") };
   if (code === "PASSWORD_TOO_LONG") return { field: "next", message: t("signInSettings.useAtMost128Characters") };
   if (code === "PASSWORD_COMPROMISED") return { field: "next", message: t("signInSettings.thisPasswordShowsUpInLeaked") };
-  if (code === "INVALID_CODE") return { field: "code", message: t("signInSettings.thatCodeDidnTMatchCheck") };
+  if (code === "INVALID_CODE") return { field: "code", message: t("signInSettings.thatCodeDidnTMatchCheck", { product: productName() }) };
   if (err instanceof ApiError && err.status === 429) return { field: "form", message: t("signInSettings.tooManyTriesWaitAMinute") };
   return { field: "form", message: err instanceof Error ? err.message : t("signInSettings.somethingWentWrongTryAgain") };
 }
@@ -237,7 +237,7 @@ export function TwoStepScreen({ me, onChanged, go }: { me: Me; onChanged: () => 
             <QrCode text={step.uri} />
             <p className="fc-line__sub">{t("signInSettings.canTScanAddAnAccount")}</p>
             <p className="fc-code fc-code--wrap">{secret.replace(/(.{4})/g, "$1 ").trim()}</p>
-            <p className="fc-lead">{t("signInSettings.2TypeThe6NumbersThe")}</p>
+            <p className="fc-lead">{t("signInSettings.2TypeThe6NumbersThe", { product: productName() })}</p>
             <TextField
               label={t("signInSettings.codeFromTheApp")}
               value={code}

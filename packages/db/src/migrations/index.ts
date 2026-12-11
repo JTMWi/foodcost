@@ -18,6 +18,7 @@ import { lockoutPerAddress } from "./0015-lockout-per-address.ts";
 import { historyPaging } from "./0016-history-paging.ts";
 import { recipeYield } from "./0017-recipe-yield.ts";
 import { prepStock } from "./0018-prep-stock.ts";
+import { shiftsBase } from "./0019-shifts-base.ts";
 
 /** Migrations in order. Names sort, so keep the number prefix. Never edit one that has shipped: add a new one. */
 export function migrations(kind: DbKind): Record<string, Migration> {
@@ -40,6 +41,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0016-history-paging": historyPaging(kind),
     "0017-recipe-yield": recipeYield(kind),
     "0018-prep-stock": prepStock(kind),
+    "0019-shifts-base": shiftsBase(kind),
   };
 }
 

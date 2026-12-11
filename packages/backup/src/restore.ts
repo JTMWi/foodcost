@@ -22,7 +22,19 @@ import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SEALED_STAFF_COLUMNS, type 
  * made before a restore holds them.
  */
 export type UnitKind =
-  "site" | "station" | "vendor" | "group" | "ingredient" | "recipe" | "department" | "menu" | "location" | "stock" | "staff" | "setting";
+  | "site"
+  | "station"
+  | "vendor"
+  | "group"
+  | "ingredient"
+  | "recipe"
+  | "department"
+  | "menu"
+  | "location"
+  | "stock"
+  | "position"
+  | "staff"
+  | "setting";
 export const KIND_LABELS: Record<UnitKind, string> = {
   site: "Sites",
   station: "Kitchen stations",
@@ -34,6 +46,7 @@ export const KIND_LABELS: Record<UnitKind, string> = {
   menu: "Menu items",
   location: "Stock locations",
   stock: "Tracked stock",
+  position: "Positions",
   staff: "Staff",
   setting: "Settings",
 };
@@ -113,10 +126,14 @@ const KINDS: KindSpec[] = [
     removable: true,
     recreate: true,
   },
+  { kind: "position", table: "positions", children: [], natural: (r) => low(r.name), removable: false, recreate: true },
   {
     kind: "staff",
     table: "staff",
-    children: [{ table: "employment_contracts", fk: "staff_id", label: "contracts" }],
+    children: [
+      { table: "employment_contracts", fk: "staff_id", label: "contracts" },
+      { table: "staff_positions", fk: "staff_id", label: "positions" },
+    ],
     removable: false,
     recreate: false,
   },
@@ -141,6 +158,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   purchase_orders: { site_id: "sites", vendor_id: "vendors" },
   purchase_order_lines: { order_id: "purchase_orders", ingredient_id: "ingredients" },
   employment_contracts: { staff_id: "staff", site_id: "sites" },
+  staff_positions: { staff_id: "staff", position_id: "positions" },
   dimona_declarations: { contract_id: "employment_contracts" },
   events: { site_id: "sites" },
 };
@@ -158,6 +176,7 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   purchase_orders: ["site_id"],
   purchase_order_lines: ["order_id", "ingredient_id"],
   employment_contracts: ["staff_id"],
+  staff_positions: ["staff_id", "position_id"],
   dimona_declarations: ["contract_id"],
 };
 /** At least one of these must remain (a database check says so). */
@@ -387,6 +406,9 @@ const SETTING_NAMES: Record<string, string> = {
   "prices.alertPercent": "Price alert threshold",
   "menu.defaults": "Menu defaults (target, VAT)",
   "dimona.mode": "Who files Dimona",
+  "apps.kitchen": "Food costing app on or off",
+  "apps.inventory": "Inventory app on or off",
+  "apps.shifts": "Shift planning app on or off",
 };
 
 function valueOf(u: Unit): string {

@@ -1,4 +1,6 @@
 {
+  "account.serverSettings": "Server settings",
+  "account.theAddressTheNameOnThe": "The address, the name on the screens, the nightly backup time and sign-in rules, for every business on this server.",
   "account.owner": "Owner",
   "account.admin": "Admin",
   "account.manager": "Manager",
@@ -39,5 +41,13 @@
   "account.comfortable": "Comfortable",
   "account.signOut": "Sign out",
   "account.on2": "On",
-  "account.off2": "Off"
+  "account.off2": "Off",
+  "account.staff": "Staff",
+  "account.apps": "Apps",
+  "account.whatThisBusinessUsesSwitchingOne": "What this business uses in {{product}}. Switching one off hides it and closes it for everyone; nothing is deleted.",
+  "account.foodCosting": "Food costing",
+  "account.recipesPricesMenuAndStock": "Recipes, prices, menu and stock: the Recipes, Prices, Menu and Stock tabs.",
+  "account.shiftPlanning": "Shift planning",
+  "account.peoplePositionsAndSitesAtShifts": "People, positions and sites, in an app of its own at /shifts/.",
+  "account.openShiftPlanning": "Open shift planning"
 }
