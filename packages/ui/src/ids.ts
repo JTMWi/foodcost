@@ -3,7 +3,7 @@
  * app's files only on a secure connection: https, or localhost. A kitchen that
  * opens foodcost at an address like http://192.168.1.10:8081 has none of them.
  */
-type RandomSource = { getRandomValues(a: Uint8Array): Uint8Array; randomUUID?: () => string };
+type RandomSource = { getRandomValues(a: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer>; randomUUID?: () => string };
 
 /**
  * A random id (UUID v4) for something the server must recognise when it is sent
