@@ -47,5 +47,10 @@
   "signInSettings.turnOffTwoStepSignIn": "Turn off two-step sign-in",
   "signInSettings.starting": "Starting…",
   "signInSettings.setUpTwoStepSignIn": "Set up two-step sign-in",
-  "signInSettings.back": "Back"
+  "signInSettings.back": "Back",
+  "signInSettings.downloadTheCodes": "Download the codes",
+  "signInSettings.theCodesAreCopied": "The codes are copied. Paste them somewhere safe, not on this phone only.",
+  "signInSettings.couldntCopySelected": "This browser won't copy from here. The codes are selected: copy them yourself, or download them.",
+  "signInSettings.theCodesAreDownloaded": "The codes are saved as a text file with your downloads. Keep it somewhere safe.",
+  "signInSettings.codesFileName": "{{product}} backup codes.txt"
 }

@@ -48,5 +48,7 @@
   "team.sendTheLinkAgain": "Send the link again",
   "team.cancelInvitation": "Cancel invitation",
   "team.theInvitationForIsCancelledIts": "The invitation for {{email}} is cancelled; its link no longer works.",
-  "team.backToYourAccount": "Back to your account"
+  "team.backToYourAccount": "Back to your account",
+  "team.kitchenHelpNoPrices": "Kitchen help (no prices)",
+  "team.theSameAsACook": "The same as a cook: recipes and stock counts. Never sees prices or costs."
 }

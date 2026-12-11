@@ -131,7 +131,9 @@ its code is in git history. Tests that compared against it now compare against r
 - Company data only through `withCompany(db, companyId, fn)` and its helpers. A new company table needs a
   `company_id` column and, on PostgreSQL, `enableCompanyIsolation` in its migration (ADR 0001). Tables without
   company_id must be listed in `SHARED_TABLES` with a reason. Tests enforce both.
-- Permissions only through `can(role, resource, action)` (`packages/auth/src/roles.ts`). Cooks never receive
+- Permissions only through `can(role, resource, action)` (`packages/auth/src/roles.ts`). The role `kitchen_help` is `cook`
+  under another name (one definition, `kitchenStaff`): a rule for cooks is a rule for both, so screens ask a helper
+  such as `seesCosts(role)`, never `role === "cook"`. Cooks never receive
   prices or costs; HR data (contracts) needs the `hr` permission, so a manager's list of people carries none.
 - Shift planning must run without food costing (ADR 0017): `apps/shifts`, `packages/staff`, a later `packages/shifts`
   or `packages/tasks` and the shift routes never import `@foodcost/kitchen`, `costing`, `stock`, `importer` or `till`
@@ -173,7 +175,8 @@ its code is in git history. Tests that compared against it now compare against r
 - Outbound requests go through `safeGet` or backup `remote.ts`; both check every resolved address with `isPrivateIp`.
 - No inline scripts or styles: the CSP is `'self'` only (`apps/server/src/app.ts`).
 - The apps must work on plain http at a network address (not a secure context): ids in the browser come from
-  `newId()` (`packages/ui/src/ids.ts`), never `crypto.randomUUID` (ESLint refuses it). What browsers only give on
+  `newId()` (`packages/ui/src/ids.ts`), never `crypto.randomUUID` (ESLint refuses it). Copying is `copyText` (`packages/ui/src/copy.ts`), never
+  `navigator.clipboard` directly: it falls back to the old copy command and says when nothing worked. What browsers only give on
   https (camera, service worker) checks `secureConnection()` and says so. `e2e/plain-http.spec.ts` runs on such an address.
 - Use `.ts` extensions in relative imports in server-side packages (Node runs them with type stripping); only
   erasable TypeScript syntax (no enums, namespaces or constructor parameter properties).

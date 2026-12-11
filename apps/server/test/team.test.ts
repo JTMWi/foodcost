@@ -128,6 +128,12 @@ describe("team", () => {
     expect((await confirm(admin)).status).toBe(200);
     expect((await call(`/kitchen/team/members/${cookMember}`, admin, "PATCH", { role: "manager" })).status).toBe(200);
     const team = await (await call("/kitchen/team", owner)).json();
+    // Kitchen help is a role of its own with a cook's rights: offered in the list, and it sticks.
+    expect(team.roles).toContain("kitchen_help");
+    expect((await call(`/kitchen/team/members/${cookMember}`, admin, "PATCH", { role: "kitchen_help" })).status).toBe(200);
+    const helping = await (await call("/kitchen/team", admin)).json();
+    expect(helping.members.find((m: { id: string }) => m.id === cookMember).role).toBe("kitchen_help");
+    expect((await call(`/kitchen/team/members/${cookMember}`, admin, "PATCH", { role: "manager" })).status).toBe(200);
     expect(team.members.find((m: { id: string }) => m.id === cookMember).role).toBe("manager");
   });
 
