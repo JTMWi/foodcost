@@ -1,5 +1,14 @@
 export { configFromEnv, connect, isolationWarning, type Db, type DbConfig, type DbKind } from "./connect.ts";
-export { migrateToLatest, migrations } from "./migrations/index.ts";
+export {
+  allOrNothing,
+  migrateTo,
+  migrateToLatest,
+  migrations,
+  MigrationFailedError,
+  NewerDatabaseError,
+  pendingMigrations,
+  type MigrationState,
+} from "./migrations/index.ts";
 export { withCompany, CompanyScope } from "./scope.ts";
 export {
   SHARED_TABLES,

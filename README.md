@@ -102,6 +102,7 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 | `INVENTORY_ROOT` | no | Folder with the built inventory app (default `apps/inventory/dist`), served at `/inventory/` |
 | `SETTINGS_FILE` | no | Where the set-up wizard and the server settings screen keep their settings (default `foodcost.env` next to the SQLite file, `/data/foodcost.env` in Docker). Same format as `.env`; the environment wins over it |
+| `UPGRADE_WITHOUT_COPY` | no | `1` lets an update go on when the copy of the database that is kept first can't be written (see "Updating"). Set it for one start, then take it away |
 | `SHIFTS_ROOT` | no | Folder with the built shift planning app (default `apps/shifts/dist`), served at `/shifts/` |
 | `START_APP` | no | `kitchen` (default) or `shifts`: the app the front page opens, and what a business uses until it chooses under You, Apps. See "Shift planning on its own" |
 | `PRODUCT_NAME` | no | What the screens and the sign-in call the app (default `Foodcost`, or `Shifty` with `START_APP=shifts`; at most 40 characters) |
@@ -119,6 +120,29 @@ they are what a business gets until it has chosen for itself, so an existing `.e
 | `USDA_API_KEY` | Prices, Nutrition lookups | Key used when a business saved none (free at api.data.gov; without one the shared demo key allows about 30 searches an hour) |
 | `UPCITEMDB_KEY`, `GOUPC_KEY`, `BARCODELOOKUP_KEY` | Stock, Barcode services | Keys used when a business saved none |
 | `FOODCOST_OCR` | Prices, Import an invoice, Reader settings | `tesseract` switches on reading invoice photos and scans for every business, whatever each chose |
+
+## Updating
+
+Pull the new image and start it (`docker compose pull && docker compose up -d`). When the new version needs to
+change the database, the server does this as it starts:
+
+1. **A copy first (SQLite).** The whole database as the earlier version left it is written to
+   `BACKUP_DIR/server/foodcost-before-upgrade-<date>-<time>.db`, checked, and only then is anything changed.
+   The newest three are kept, apart from the nightly copies. A new, empty database gets no copy.
+2. **If the copy can't be written** (disk full, folder not writable), the server does not start and does not
+   touch the database. The message says why and names the folder. Free up space and start again, or start once
+   with `UPGRADE_WITHOUT_COPY=1` to update without a copy.
+3. **Each step of the update applies whole or not at all.** If one fails, the server stops with a message that
+   names the step and the copy; nothing of that step is kept.
+4. **Going back to an older image** on a database a newer one has used is refused with a message that says so.
+   Start the newer image again, or put the copy back as below.
+
+To put a copy back: stop the container, put the copy in place of `foodcost.db`, remove any `foodcost.db-wal` and
+`foodcost.db-shm` next to it, and start the image you had before, by its `sha-` tag (`ghcr.io/jtmwi/foodcost:sha-...`),
+not `:latest` or `:next`. What was entered after the copy was made is not in it.
+
+**PostgreSQL.** The app makes no copy: run `pg_dump` yourself before pulling a new image. A failed update there
+leaves the database exactly as it was.
 
 ## Backups
 
