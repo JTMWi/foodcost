@@ -93,13 +93,18 @@ its code is in git history. Tests that compared against it now compare against r
 - `events` is append-only (triggers refuse UPDATE/DELETE). Corrections are new events.
 - National numbers, IBANs and addresses are stored only sealed (`sealerFromKey`), with context
   `"<table>.<column>:<row id>"`.
-- Accounts lock for 15 minutes after 10 wrong passwords in 15 minutes (`packages/auth/src/security.ts`), on top of
-  the per-address limit. Security-relevant actions are written with `logSecurity` (never a password, code or
+- Sign-in locks for 15 minutes after 10 wrong passwords in 15 minutes for one account from one address, and for
+  everyone after 50 from all addresses together (`packages/auth/src/security.ts`), on top of the per-address limit:
+  whoever guesses locks their own address, not the account's owner. Security-relevant actions are written with `logSecurity` (never a password, code or
   token; kept 180 days). Restoring, downloading or deleting backups needs the password typed again
   (`apps/server/src/session.ts`, 10 minutes per session); add new destructive actions there too.
 - `/api/v1` serves the same `kitchenRoutes` with a personal API token (ADR 0008): the token owner's current role,
   `read` tokens GET only. Routes that must stay in the app go into `APP_ONLY` (`apps/server/src/api-v1.ts`).
 - Upload routes need Content-Length (411 otherwise), so limits and guards run before the body is read.
+- Every kitchen route that reads a JSON body has its shape in `apps/server/src/schemas.ts` (Zod, by method and path);
+  `body()` checks it first, so a body of the wrong shape is a 400, never a 500. Shapes check kinds (text, number,
+  list), the packages check values and keep their own messages. `test/bodies.test.ts` sends wrong values for every
+  named field and fails for a route without a shape: name each field the code reads.
 - Sign-in throttling keys on the connection's address (`apps/server/src/client-ip.ts`, `TRUSTED_PROXIES`), never on a
   header the client writes. Every account after the first signs up with `X-Invitation-Id`.
 - Anything unpacked from an upload (zip, PDF streams, backups) has a total size limit, not only a per-entry one.

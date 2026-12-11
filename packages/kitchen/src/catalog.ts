@@ -217,8 +217,8 @@ export async function createIngredient(scope: CompanyScope, ctx: ChangeContext, 
       name,
       name_key: nameKey(name),
       category: optionalText(input.category),
-      group_id: input.groupId ?? null,
-      vendor_id: input.vendorId ?? null,
+      group_id: input.groupId || null,
+      vendor_id: input.vendorId || null,
       sku: optionalText(input.sku, 60),
       ...cleanPack(input.pack),
       ...labels,
@@ -245,11 +245,11 @@ export async function updateIngredient(scope: CompanyScope, ctx: ChangeContext, 
   if (input.sku !== undefined) patch.sku = optionalText(input.sku, 60);
   if (input.groupId !== undefined) {
     await assertBelongs(scope, "ingredient_groups", input.groupId, "groupId");
-    patch.group_id = input.groupId;
+    patch.group_id = input.groupId || null;
   }
   if (input.vendorId !== undefined) {
     await assertBelongs(scope, "vendors", input.vendorId, "vendorId");
-    patch.vendor_id = input.vendorId;
+    patch.vendor_id = input.vendorId || null;
   }
   if (input.pack !== undefined) Object.assign(patch, cleanPack(input.pack));
   if (input.kind !== undefined) {

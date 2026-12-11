@@ -103,7 +103,7 @@ export function passwordConfirmations(db: Db, auth: Auth, now: () => number = Da
     /** Checks the password; answers the request. */
     async confirm(c: Context, session: SessionInfo, password: string, companyId: string | null): Promise<Response> {
       const ip = (c.get("ip") as string | null | undefined) ?? null;
-      const minutes = await lockedFor(db, session.email, now());
+      const minutes = await lockedFor(db, session.email, ip, now());
       if (minutes > 0) {
         await log({ kind: "password_confirm.refused_locked", userId: session.userId, companyId, email: session.email, ip });
         return c.json(
@@ -118,12 +118,12 @@ export function passwordConfirmations(db: Db, auth: Auth, now: () => number = Da
           )
         : false;
       if (!ok) {
-        const locked = await recordFailure(db, session.email, now());
+        const locked = await recordFailure(db, session.email, ip, now());
         await log({ kind: "password_confirm.failed", userId: session.userId, companyId, email: session.email, ip });
         if (locked) await log({ kind: "account.locked", userId: session.userId, email: session.email, ip });
         return c.json({ error: "That password isn't right.", field: "password" }, 400);
       }
-      await clearFailures(db, session.email);
+      await clearFailures(db, session.email, ip);
       confirmed.set(session.id, now());
       await log({ kind: "password_confirm.ok", userId: session.userId, companyId, email: session.email, ip });
       return c.json({ ok: true, validMinutes: REAUTH_MS / 60_000 });

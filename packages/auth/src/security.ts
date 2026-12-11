@@ -93,42 +93,60 @@ export async function listSecurityEvents(
 
 /* ---------------- account lock-out (ASVS 5.0 V6.3.1) ---------------- */
 
-/** Wrong passwords for one account within the window before it is locked, and for how long. */
-export const LOCKOUT = { failures: 10, windowMs: 15 * 60_000, lockMs: 15 * 60_000 } as const;
+/**
+ * Wrong passwords within the window before sign-in is locked, and for how long.
+ * `failures` counts one account from one address: whoever is guessing locks their own address, and the
+ * account's owner, somewhere else, can still sign in. `anyAddress` counts one account from all addresses
+ * together and locks it for everyone, so guessing spread over many addresses is stopped too.
+ */
+export const LOCKOUT = { failures: 10, anyAddress: 50, windowMs: 15 * 60_000, lockMs: 15 * 60_000 } as const;
 
-/** Minutes left on a lock, or 0 when the account may try. */
-export async function lockedFor(db: Db, email: string, now: number = Date.now()): Promise<number> {
-  const row = await db.kysely
+const ANY_ADDRESS = "*";
+/** One bucket for requests whose address the server couldn't tell. */
+const bucket = (ip: string | null | undefined) => (ip && ip !== ANY_ADDRESS ? ip : "");
+
+/** Minutes left on a lock for this account from this address, or 0 when it may try. */
+export async function lockedFor(db: Db, email: string, ip: string | null, now: number = Date.now()): Promise<number> {
+  const rows = await db.kysely
     .selectFrom("sign_in_failures")
     .select("locked_until")
     .where("email", "=", email.toLowerCase())
-    .executeTakeFirst();
-  const until = row?.locked_until ? Number(row.locked_until) : 0;
+    .where("ip", "in", [bucket(ip), ANY_ADDRESS])
+    .execute();
+  const until = Math.max(0, ...rows.map((r) => (r.locked_until ? Number(r.locked_until) : 0)));
   return until > now ? Math.ceil((until - now) / 60_000) : 0;
 }
 
-/** Counts a wrong password; returns true when this one locked the account. */
-export async function recordFailure(db: Db, email: string, now: number = Date.now()): Promise<boolean> {
-  const key = email.toLowerCase();
-  const row = await db.kysely.selectFrom("sign_in_failures").selectAll().where("email", "=", key).executeTakeFirst();
+async function count(db: Db, email: string, ip: string, limit: number, now: number): Promise<boolean> {
+  const row = await db.kysely.selectFrom("sign_in_failures").selectAll().where("email", "=", email).where("ip", "=", ip).executeTakeFirst();
   const fresh = !row || now - Number(row.first_at) > LOCKOUT.windowMs || (row.locked_until != null && Number(row.locked_until) <= now);
   const failures = fresh ? 1 : row!.failures + 1;
-  const lock = failures >= LOCKOUT.failures ? now + LOCKOUT.lockMs : null;
+  const lock = failures >= limit ? now + LOCKOUT.lockMs : null;
   if (!row)
     await db.kysely
       .insertInto("sign_in_failures")
-      .values({ email: key, failures, first_at: now, locked_until: lock })
-      .onConflict((oc) => oc.column("email").doUpdateSet({ failures: (eb) => eb("sign_in_failures.failures", "+", 1) }))
+      .values({ email, ip, failures, first_at: now, locked_until: lock })
+      .onConflict((oc) => oc.columns(["email", "ip"]).doUpdateSet({ failures: (eb) => eb("sign_in_failures.failures", "+", 1) }))
       .execute();
   else
     await db.kysely
       .updateTable("sign_in_failures")
       .set({ failures, first_at: fresh ? now : Number(row.first_at), locked_until: lock })
-      .where("email", "=", key)
+      .where("email", "=", email)
+      .where("ip", "=", ip)
       .execute();
   return lock != null;
 }
 
-export async function clearFailures(db: Db, email: string): Promise<void> {
-  await db.kysely.deleteFrom("sign_in_failures").where("email", "=", email.toLowerCase()).execute();
+/** Counts a wrong password; returns true when this one locked sign-in (for this address, or for every address). */
+export async function recordFailure(db: Db, email: string, ip: string | null, now: number = Date.now()): Promise<boolean> {
+  const key = email.toLowerCase();
+  const here = await count(db, key, bucket(ip), LOCKOUT.failures, now);
+  const everywhere = await count(db, key, ANY_ADDRESS, LOCKOUT.anyAddress, now);
+  return here || everywhere;
+}
+
+/** A right password forgets the wrong ones from this address. Other addresses keep their own count. */
+export async function clearFailures(db: Db, email: string, ip: string | null): Promise<void> {
+  await db.kysely.deleteFrom("sign_in_failures").where("email", "=", email.toLowerCase()).where("ip", "=", bucket(ip)).execute();
 }

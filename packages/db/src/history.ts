@@ -104,6 +104,8 @@ export async function updateRow<T extends HistoryTable>(
 ): Promise<string | null> {
   const before = await currentRow(scope, table, id);
   if (!before) return null;
+  // Nothing to change (a request that named no field): not an error, and no history line.
+  if (!Object.values(patch).some((v) => v !== undefined)) return null;
   await loose(scope).updateTable(table).set(patch).where("id", "=", id).execute();
   const after = await currentRow(scope, table, id);
   if (JSON.stringify(before) === JSON.stringify(after)) return null;

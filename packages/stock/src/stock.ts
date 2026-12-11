@@ -201,6 +201,7 @@ function cleanPar(v: unknown, min: number | null): number | null {
 /** Starts keeping track of an ingredient at a site, in the given locations (starting at 0 until counted). */
 export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: TrackInput): Promise<string> {
   const site = await siteOf(scope, input.siteId);
+  if (typeof input.ingredientId !== "string") throw new InputError("Choose an ingredient from the price list.", "ingredientId");
   const ing = await scope.selectFrom("ingredients").select(["id", "name"]).where("id", "=", input.ingredientId).executeTakeFirst();
   if (!ing) throw new InputError("Choose an ingredient from the price list.", "ingredientId");
   const taken = await scope

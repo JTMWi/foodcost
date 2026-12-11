@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { routePath } from "hono/route";
 import { ApiTokenError, can, type Auth, type SecurityEvent } from "@foodcost/auth";
 import { UndoRefusedError, withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import { BackupOpenError, RemoteError } from "@foodcost/backup";
@@ -16,6 +17,7 @@ import { priceRoutes } from "./price-routes.ts";
 import { recipeRoutes } from "./recipe-routes.ts";
 import { reportRoutes } from "./report-routes.ts";
 import type { Env, Kit, Resource } from "./route-kit.ts";
+import { checkShape, shapeFor } from "./schemas.ts";
 import { needPassword, passwordConfirmations, securityLog, type PasswordConfirmations } from "./session.ts";
 import { stockRoutes } from "./stock-routes.ts";
 import { teamRoutes } from "./team-routes.ts";
@@ -75,12 +77,18 @@ export function kitchenRoutes(
     batchId: crypto.randomUUID(),
   });
   const run = <T>(c: Context<Env>, fn: (s: CompanyScope) => Promise<T>) => withCompany(db, c.get("member").companyId, fn);
+  /** Reads the JSON body and checks it against the route's shape in `schemas.ts` before anything uses it. */
   async function body<T>(c: Context<Env>): Promise<T> {
+    const shape = shapeFor(c.req.method, routePath(c));
+    // A programming mistake, caught by test/bodies.test.ts: every route that reads a body names its shape.
+    if (!shape) throw new Error(`No body shape for ${c.req.method} ${routePath(c)} in schemas.ts`);
+    let raw: unknown;
     try {
-      return (await c.req.json()) as T;
+      raw = await c.req.json();
     } catch {
       throw new InputError("The request was not valid JSON.");
     }
+    return checkShape<T>(shape, raw);
   }
 
   // Read the company before opening the company transaction: SQLite has one connection.
