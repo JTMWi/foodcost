@@ -12,22 +12,24 @@ services:
       BASE_URL: ${BASE_URL:?set BASE_URL in .env}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       FOODCOST_SEAL_KEY: ${FOODCOST_SEAL_KEY:-}
-      DEFAULT_TIME_ZONE: ${DEFAULT_TIME_ZONE:-Europe/Brussels}
       BREACHED_PASSWORD_CHECK: ${BREACHED_PASSWORD_CHECK:-false}
-      FOODCOST_OCR: ${FOODCOST_OCR:-}
-      USDA_API_KEY: ${USDA_API_KEY:-}
-      UPCITEMDB_KEY: ${UPCITEMDB_KEY:-}
-      GOUPC_KEY: ${GOUPC_KEY:-}
-      BARCODELOOKUP_KEY: ${BARCODELOOKUP_KEY:-}
       BACKUP_TIME: ${BACKUP_TIME:-02:30}
-      BACKUP_KEEP: ${BACKUP_KEEP:-14}
-      HISTORY_KEEP_MONTHS: ${HISTORY_KEEP_MONTHS:-12}
       # Only behind a reverse proxy: its address or network, e.g. 172.18.0.0/16.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-24}
       SESSION_MAX_DAYS: ${SESSION_MAX_DAYS:-14}
       # Server time for the nightly backup.
       TZ: ${TZ:-Europe/Brussels}
+      # Older settings: each business now chooses these in the app. Still passed on, so an .env that has them keeps
+      # working as the starting point for a business that has not chosen (README, "Older settings").
+      DEFAULT_TIME_ZONE: ${DEFAULT_TIME_ZONE:-Europe/Brussels}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      HISTORY_KEEP_MONTHS: ${HISTORY_KEEP_MONTHS:-12}
+      FOODCOST_OCR: ${FOODCOST_OCR:-}
+      USDA_API_KEY: ${USDA_API_KEY:-}
+      UPCITEMDB_KEY: ${UPCITEMDB_KEY:-}
+      GOUPC_KEY: ${GOUPC_KEY:-}
+      BARCODELOOKUP_KEY: ${BARCODELOOKUP_KEY:-}
     volumes:
       # Database file /data/foodcost.db and backups in /data/backups.
       - data:/data

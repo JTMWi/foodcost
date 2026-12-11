@@ -6,7 +6,9 @@ import {
   checkName,
   clearPassphrase,
   deleteBackupFile,
+  getBackupKeep,
   hasPassphrase,
+  setBackupKeep,
   listBackupFiles,
   LOCATION_TYPES,
   locationById,
@@ -110,14 +112,17 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
 
   app.get("/backups", async (c) => {
     if (!ok(c)) return h.refuse(c);
-    const [encrypted, locations] = await run(c, async (s) => [await hasPassphrase(s), await readLocations(s)] as const);
+    const [encrypted, locations, keep] = await run(
+      c,
+      async (s) => [await hasPassphrase(s), await readLocations(s), await getBackupKeep(s, settings.keep)] as const,
+    );
     return c.json({
       files: listBackupFiles(env.dir, cid(c)),
       encryption: encrypted,
       schedule: settings.time
         ? {
             time: `${String(settings.time.h).padStart(2, "0")}:${String(settings.time.m).padStart(2, "0")}`,
-            keep: settings.keep,
+            keep,
             next: nextBackupRun(settings.time),
           }
         : null,
@@ -197,6 +202,13 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
       await h.log(c, "backup.restored", { from: s.name, mode: input.mode ?? null, batchId: ctx.batchId });
       return c.json({ ...result, from: s.name });
     });
+  });
+
+  /** How many nightly backups this business keeps on the server. Fewer takes effect with the next backup. */
+  app.put("/backups/keep", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const input = await h.body<{ keep?: unknown }>(c);
+    return c.json({ keep: await run(c, (s) => setBackupKeep(s, input.keep)) });
   });
 
   app.put("/backups/encryption", async (c) => {

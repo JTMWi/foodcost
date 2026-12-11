@@ -268,6 +268,36 @@ test.describe("stock set-up", () => {
   });
 });
 
+test.describe("business options", () => {
+  test("the owner sets the time zone and how long changes are kept, and they stay after opening the app again", async () => {
+    await owner.goto("/#account");
+    await expect(owner.getByRole("heading", { name: "Business options" })).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Save options" })).toBeDisabled();
+    await owner.getByLabel("Time zone").selectOption("Europe/Amsterdam");
+    await owner.getByLabel("Keep changes for").selectOption({ label: "6 months" });
+    await expect(owner.getByText("Changes older than 6 months are removed within the hour and can't be brought back.")).toBeVisible();
+    await owner.getByRole("button", { name: "Save options" }).click();
+    await expect(owner.getByText("Saved.")).toBeVisible();
+    await owner.reload();
+    await expect(owner.getByLabel("Time zone")).toHaveValue("Europe/Amsterdam");
+    await expect(owner.getByLabel("Keep changes for")).toHaveValue("6");
+  });
+
+  test("the owner chooses how many nightly backups are kept", async () => {
+    await owner.goto("/#account/backups");
+    const keep = owner.getByLabel("Nightly backups to keep on this server");
+    await expect(keep).toHaveValue("14");
+    await keep.fill("many");
+    await owner.getByRole("button", { name: "Save the number" }).click();
+    await expect(owner.getByText("Enter how many nightly backups to keep, as a number.")).toBeVisible();
+    await keep.fill("7");
+    await owner.getByRole("button", { name: "Save the number" }).click();
+    await expect(owner.getByText("From the next backup, 7 nightly backups are kept.")).toBeVisible();
+    await owner.reload();
+    await expect(owner.getByLabel("Nightly backups to keep on this server")).toHaveValue("7");
+  });
+});
+
 test.describe("signing in", () => {
   test("the owner changes the password, and the new one works", async ({ browser }) => {
     await owner.goto("/#account");

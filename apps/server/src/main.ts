@@ -3,9 +3,9 @@ import { dirname, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createAuth, migrateAuth, pruneSecurityEvents, type AuthConfig } from "@foodcost/auth";
 import { parseBackupTime, startNightlyBackups } from "@foodcost/backup";
-import { configFromEnv, connect, isolationWarning, migrateToLatest, sealerFromKey, withCompany, pruneChanges } from "@foodcost/db";
+import { configFromEnv, connect, isolationWarning, migrateToLatest, sealerFromKey, withCompany } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
-import { sweepImages } from "@foodcost/kitchen";
+import { pruneOldChanges, sweepImages } from "@foodcost/kitchen";
 import { createApp } from "./app.ts";
 import { parseTrustedProxies } from "./client-ip.ts";
 
@@ -108,6 +108,7 @@ const app = createApp({
   backups,
   trustedProxies,
   sessionMaxDays,
+  historyKeepMonths,
   ...(hasWeb ? { webRoot } : {}),
   ...(hasInventory ? { inventoryRoot } : {}),
 });
@@ -123,13 +124,11 @@ async function sweepAllImages() {
   }
   // The security log keeps 180 days (addresses are personal data).
   await pruneSecurityEvents(db);
-  // Old change history goes after HISTORY_KEEP_MONTHS (price history is kept for good).
-  if (historyKeepMonths > 0) {
-    const before = Date.now() - historyKeepMonths * 30.44 * 86_400_000;
-    for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
-      const removed = await withCompany(db, id, (s) => pruneChanges(s, before));
-      if (removed) log("history", { company: id, removed, olderThanMonths: historyKeepMonths });
-    }
+  // Old change history goes after the months a business keeps it (price history is kept for good).
+  // Each business chooses the months under You, Changes; HISTORY_KEEP_MONTHS is for those that have not.
+  for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
+    const { removed, months } = await withCompany(db, id, (s) => pruneOldChanges(s, historyKeepMonths));
+    if (removed) log("history", { company: id, removed, olderThanMonths: months });
   }
 }
 setInterval(() => void sweepAllImages().catch((e: Error) => log("warning", `Picture clean-up failed: ${e.message}`)), 3600_000).unref();

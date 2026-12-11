@@ -1,0 +1,109 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Actions, Button, Notice, SelectField, textsOf } from "@foodcost/ui";
+import { api } from "../api.ts";
+import en from "../locales/en/businessOptions.json";
+
+const t = textsOf("web", en);
+
+/** What the business chooses for itself (GET/PUT /kitchen/options); these used to be settings in the server's .env. */
+export interface Options {
+  historyKeepMonths: number;
+  timeZone: string;
+}
+
+/** The choices offered; 0 keeps every save. A number chosen elsewhere (the server's setting) is added to the list. */
+const MONTHS = [3, 6, 12, 24, 60, 0];
+const monthsLabel = (months: number) =>
+  months === 0
+    ? t("businessOptions.always")
+    : months % 12 === 0
+      ? t("businessOptions.years", { count: months / 12 })
+      : t("businessOptions.months", { count: months });
+
+/** Every time zone this browser knows, with the business's own first in line if the browser doesn't list it. */
+export function timeZones(current: string): string[] {
+  let all: string[] = [];
+  try {
+    all = Intl.supportedValuesOf("timeZone");
+  } catch {
+    // An older browser: the zone in use is the only choice, which still shows what it is.
+  }
+  return all.includes(current) ? all : [current, ...all];
+}
+
+/** This device's time zone, or null when the browser doesn't say. */
+export function deviceTimeZone(): string | null {
+  try {
+    return new Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Owners and admins: the business's time zone and how long its saves are kept. Part of the You screen. */
+export function BusinessOptions() {
+  const [saved, setSaved] = useState<Options | null>(null);
+  const [zone, setZone] = useState("");
+  const [months, setMonths] = useState("12");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  const show = (o: Options) => {
+    setSaved(o);
+    setZone(o.timeZone);
+    setMonths(String(o.historyKeepMonths));
+  };
+  useEffect(() => {
+    api<Options>("/kitchen/options").then(show, () => {});
+  }, []);
+  if (!saved) return null;
+
+  const changed = zone !== saved.timeZone || Number(months) !== saved.historyKeepMonths;
+  // Fewer months than before (or an end to "always"): the older saves go for good.
+  const shorter = Number(months) !== 0 && (saved.historyKeepMonths === 0 || Number(months) < saved.historyKeepMonths);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      show(await api<Options>("/kitchen/options", { method: "PUT", body: { timeZone: zone, historyKeepMonths: Number(months) } }));
+      setStatus(t("businessOptions.saved"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("businessOptions.couldnTSaveTryAgain"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const monthChoices = MONTHS.includes(saved.historyKeepMonths) ? MONTHS : [saved.historyKeepMonths, ...MONTHS];
+  return (
+    <form onSubmit={save} noValidate>
+      <h2 className="fc-h2">{t("businessOptions.businessOptions")}</h2>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {status ? <Notice>{status}</Notice> : null}
+      <SelectField
+        label={t("businessOptions.timeZone")}
+        value={zone}
+        onChange={setZone}
+        options={timeZones(saved.timeZone).map((z) => ({ value: z, label: z.replaceAll("_", " ") }))}
+      />
+      <p className="fc-line__sub">{t("businessOptions.decidesWhichDayACountA")}</p>
+      <SelectField
+        label={t("businessOptions.keepChangesFor")}
+        value={months}
+        onChange={setMonths}
+        options={monthChoices.map((m) => ({ value: String(m), label: monthsLabel(m) }))}
+      />
+      <p className="fc-line__sub">{t("businessOptions.howLongSavesStayUnderYou")}</p>
+      {shorter ? <Notice>{t("businessOptions.olderChangesAreRemovedWithinThe", { keep: monthsLabel(Number(months)) })}</Notice> : null}
+      <Actions>
+        <Button type="submit" variant="secondary" disabled={busy || !changed}>
+          {busy ? t("businessOptions.saving") : t("businessOptions.saveOptions")}
+        </Button>
+      </Actions>
+    </form>
+  );
+}

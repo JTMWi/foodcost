@@ -1,0 +1,17 @@
+{
+  "businessOptions.businessOptions": "Business options",
+  "businessOptions.timeZone": "Time zone",
+  "businessOptions.decidesWhichDayACountA": "Decides which day a count, a delivery or a sale belongs to.",
+  "businessOptions.keepChangesFor": "Keep changes for",
+  "businessOptions.howLongSavesStayUnderYou": "How long saves stay under You, Changes, where they can be undone. Price history is always kept.",
+  "businessOptions.olderChangesAreRemovedWithinThe": "Changes older than {{keep}} are removed within the hour and can't be brought back.",
+  "businessOptions.always": "Always",
+  "businessOptions.months_one": "{{count}} month",
+  "businessOptions.months_other": "{{count}} months",
+  "businessOptions.years_one": "{{count}} year",
+  "businessOptions.years_other": "{{count}} years",
+  "businessOptions.saveOptions": "Save options",
+  "businessOptions.saving": "Saving…",
+  "businessOptions.saved": "Saved.",
+  "businessOptions.couldnTSaveTryAgain": "Couldn't save. Try again."
+}

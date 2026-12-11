@@ -134,7 +134,31 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
   const [typed, setTyped] = useState("");
   const [askPass, setAskPass] = useState<string | null>(null);
   const [cmp, setCmp] = useState<Comparison | null>(null);
-  const load = () => api<Overview>("/kitchen/backups").then(setO, (e) => setError(errorText(e)));
+  const [keep, setKeep] = useState("");
+  const load = () =>
+    api<Overview>("/kitchen/backups").then(
+      (overview) => {
+        setO(overview);
+        if (overview.schedule) setKeep(String(overview.schedule.keep));
+      },
+      (e) => setError(errorText(e)),
+    );
+  async function saveKeep(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setStatus(null);
+    if (!/^\d+$/.test(keep.trim())) return setError(t("backups.enterHowManyNightlyBackupsTo"));
+    setBusy("keep");
+    try {
+      const saved = await api<{ keep: number }>("/kitchen/backups/keep", { method: "PUT", body: { keep: Number(keep) } });
+      setStatus(t("backups.nightlyBackupsKept", { count: saved.keep }));
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(null);
+    }
+  }
   useEffect(() => {
     void load();
   }, []);
@@ -232,6 +256,22 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
                 {busy === "make" ? t("backups.makingTheBackup") : t("backups.makeABackupNow")}
               </Button>
             </Actions>
+            {o.schedule ? (
+              <form onSubmit={saveKeep} noValidate>
+                <TextField
+                  label={t("backups.nightlyBackupsToKeepOnThis")}
+                  value={keep}
+                  onChange={setKeep}
+                  inputMode="numeric"
+                  hint={t("backups.theOldestGoWhenANew")}
+                />
+                <Actions>
+                  <Button type="submit" variant="secondary" disabled={!!busy || keep.trim() === String(o.schedule.keep)}>
+                    {busy === "keep" ? t("backups.saving") : t("backups.saveTheNumber")}
+                  </Button>
+                </Actions>
+              </form>
+            ) : null}
 
             <h2 className="fc-h2">{t("backups.onThisServer")}</h2>
             {o.files.length ? (

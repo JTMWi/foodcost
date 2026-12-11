@@ -3,7 +3,7 @@ import { countRows, decodeBackup, encodeBackup, gatherBackup, type BackupMeta, t
 import { listBackupFiles, NAME_RE, pruneBackupFiles, writeBackupFile, type BackupFile, type BackupKind } from "./files.ts";
 import { applyBackup, type RestoreOptions, type RestoreResult } from "./restore.ts";
 import { listServerCopies, writeServerCopy } from "./server-copy.ts";
-import { getPassphrase, providerFor, readLocations, recordCopies, type LastCopy } from "./settings.ts";
+import { getBackupKeep, getPassphrase, providerFor, readLocations, recordCopies, type LastCopy } from "./settings.ts";
 
 /**
  * Making, copying and restoring backups. These run between company
@@ -15,7 +15,7 @@ export interface BackupEnv {
   /** BACKUP_DIR: one folder per company below it. */
   dir: string;
   sealer: Sealer | null;
-  /** Nightly backups kept on the server (BACKUP_KEEP). */
+  /** Nightly backups kept on the server when a business has not chosen its own number (BACKUP_KEEP); also for the whole-server copy. */
   keep: number;
 }
 export interface CopyResult {
@@ -40,13 +40,14 @@ async function companyOf(db: Db, companyId: string): Promise<BackupMeta["company
 
 export async function makeBackup(env: BackupEnv, companyId: string, kind: BackupKind, now = new Date()): Promise<MadeBackup> {
   const company = await companyOf(env.db, companyId);
-  const { bundle, pass } = await withCompany(env.db, companyId, async (s) => ({
+  const { bundle, pass, keep } = await withCompany(env.db, companyId, async (s) => ({
     bundle: await gatherBackup(s, company, now.getTime()),
     pass: await getPassphrase(s, env.sealer),
+    keep: await getBackupKeep(s, env.keep),
   }));
   const bytes = await encodeBackup(bundle, pass);
   const file = writeBackupFile(env.dir, companyId, kind, bytes, !!pass, now);
-  pruneBackupFiles(env.dir, companyId, env.keep);
+  pruneBackupFiles(env.dir, companyId, keep);
   const copies = kind === "pre-restore" ? [] : await copyToLocations(env, companyId, file.name, bytes, kind);
   return { ...file, counts: countRows(bundle), copies };
 }
