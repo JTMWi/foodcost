@@ -6,7 +6,7 @@ import { defineConfig } from "@playwright/test";
 // Browser tests. Run `pnpm build` first: the server hands out the built phone app.
 // Each run gets empty databases, so the first visitor is the first user. Each spec file that needs its own
 // first user gets its own server (and database): the smoke test on 3100, the team and editing walk on 3101,
-// plain http on 3102.
+// plain http on 3102, the inventory app on 3103.
 // The third is opened as http://foodcost.test:3102, the way a kitchen opens it on its own network
 // (plain http, not localhost), where browsers hold back randomUUID, the camera and service workers.
 export const PLAIN_HTTP = "http://foodcost.test:3102";
@@ -14,6 +14,7 @@ const SERVERS = [
   { port: 3100, db: process.env.FOODCOST_E2E_DB, base: "http://localhost:3100" },
   { port: 3101, db: process.env.FOODCOST_E2E_DB_BASICS, base: "http://localhost:3101" },
   { port: 3102, db: undefined, base: PLAIN_HTTP },
+  { port: 3103, db: undefined, base: "http://localhost:3103" },
 ];
 const dir = mkdtempSync(join(tmpdir(), "foodcost-e2e-"));
 

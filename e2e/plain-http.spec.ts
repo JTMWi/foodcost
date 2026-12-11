@@ -34,7 +34,7 @@ test("on plain http: stock use is recorded and the scanner says it needs https",
       },
       [path, data] as const,
     );
-  const flour = await post("/ingredients", { name: "Flour", packPriceCents: 1250, packQty: 25, packUnit: "kg" });
+  const flour = await post("/ingredients", { name: "Flour", pack: { priceCents: 1250, qty: 25, unit: "kg" } });
   const bread = await post("/recipes", { name: "Bread", servings: 10, lines: [{ ingredientId: flour.body.id, qty: 500, unit: "g" }] });
   expect(bread.status).toBe(201);
 
