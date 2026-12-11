@@ -53,7 +53,16 @@ for (const target of TARGETS) {
       for (const id of ["a", "b"]) {
         await admin.kysely
           .insertInto("companies")
-          .values({ id, name: id, slug: id, country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null })
+          .values({
+            id,
+            name: id,
+            slug: id,
+            country: "BE",
+            currency: "EUR",
+            prices_include_tax: 1,
+            enterprise_number: null,
+            employer_number: null,
+          })
           .execute();
         await admin.kysely
           .insertInto("sites")
@@ -103,7 +112,13 @@ for (const target of TARGETS) {
         const ana = await addPerson(
           s,
           ctx(),
-          { name: "  Ana  Peeters ", email: "ana@example.com", phone: "0470 12 34 56", birthDate: "2004-05-17", positionIds: [id("Cook"), id("Runner")] },
+          {
+            name: "  Ana  Peeters ",
+            email: "ana@example.com",
+            phone: "0470 12 34 56",
+            birthDate: "2004-05-17",
+            positionIds: [id("Cook"), id("Runner")],
+          },
           opts,
         );
         expect(await getPerson(s, ana, { withContracts: false, today: TODAY })).toEqual({
@@ -197,7 +212,12 @@ for (const target of TARGETS) {
         ]);
         expect(person.contract).toEqual(person.contracts![0]);
         const stored = await s.selectFrom("employment_contracts").selectAll().where("id", "=", student).executeTakeFirstOrThrow();
-        expect([stored.worker_type, stored.weekly_minutes, stored.hourly_wage_cents, stored.joint_committee]).toEqual(["STU", 750, null, null]);
+        expect([stored.worker_type, stored.weekly_minutes, stored.hourly_wage_cents, stored.joint_committee]).toEqual([
+          "STU",
+          750,
+          null,
+          null,
+        ]);
 
         // New terms from 1 February: the student contract ends on 31 January.
         const flexi = await addContract(s, ctx(), ana, { kind: "flexi", startsOn: "2027-02-01", written: false, viaAgency: true }, NOW);
@@ -215,13 +235,25 @@ for (const target of TARGETS) {
         await expect(addContract(s, ctx(), ana, { kind: "extra", startsOn: "2027-01-20" })).rejects.toThrow(
           /already has a contract from 2027-02-01/,
         );
-        await expect(correctContract(s, ctx(), ana, student, { kind: "student", startsOn: "2026-09-01", endsOn: "2027-02-01" })).rejects.toThrow(
-          /runs into the contract from 2027-02-01/,
-        );
+        await expect(
+          correctContract(s, ctx(), ana, student, { kind: "student", startsOn: "2026-09-01", endsOn: "2027-02-01" }),
+        ).rejects.toThrow(/runs into the contract from 2027-02-01/);
         // Only a flexi-job may be oral: "written: false" on another kind is kept as written.
-        await correctContract(s, ctx(), ana, student, { kind: "fixed", startsOn: "2026-09-01", endsOn: "2027-01-31", weeklyHours: 38, written: false });
+        await correctContract(s, ctx(), ana, student, {
+          kind: "fixed",
+          startsOn: "2026-09-01",
+          endsOn: "2027-01-31",
+          weeklyHours: 38,
+          written: false,
+        });
         const fixed = (await getPerson(s, ana, { withContracts: true, today: TODAY })).contract!;
-        expect([fixed.kind, fixed.weeklyHours, fixed.written, fixed.siteId, fixed.variableRoster]).toEqual(["fixed", 38, true, null, false]);
+        expect([fixed.kind, fixed.weeklyHours, fixed.written, fixed.siteId, fixed.variableRoster]).toEqual([
+          "fixed",
+          38,
+          true,
+          null,
+          false,
+        ]);
 
         await removeContract(s, ctx(), ana, flexi);
         expect((await getPerson(s, ana, { withContracts: true, today: TODAY })).contracts).toHaveLength(1);
@@ -238,7 +270,9 @@ for (const target of TARGETS) {
         await expect(bad({ kind: "fixed", startsOn: "2028-01-01", weeklyHours: "38" })).rejects.toThrow(/at most 60/);
         await expect(bad({ kind: "fixed", startsOn: "2028-01-01", siteId: "main-b" })).rejects.toThrow(/site isn't in the list/);
         await expect(bad({ kind: "fixed", startsOn: "2028-01-01", viaAgency: "yes" })).rejects.toThrow("Choose yes or no.");
-        await expect(addContract(s, ctx(), "nope", { kind: "extra", startsOn: "2028-01-01" })).rejects.toThrow(/isn't in the list any more/);
+        await expect(addContract(s, ctx(), "nope", { kind: "extra", startsOn: "2028-01-01" })).rejects.toThrow(
+          /isn't in the list any more/,
+        );
         await expect(removeContract(s, ctx(), ana, "nope")).rejects.toThrow(/isn't there any more/);
         // Without HR access the answer carries no contract at all.
         const plain = await getPerson(s, ana, { withContracts: false, today: TODAY });
@@ -249,7 +283,12 @@ for (const target of TARGETS) {
     it("adds, changes and archives sites, with opening hours", async () => {
       await inA(async (s) => {
         expect(await todayOf(s, Date.UTC(2027, 0, 15, 23, 30))).toBe("2027-01-16");
-        const bar = await addSite(s, ctx(), { name: "Bar", establishmentNumber: " 2.345.678.901 ", hours: { fri: "17-2", sat: "17-2" } }, NOW);
+        const bar = await addSite(
+          s,
+          ctx(),
+          { name: "Bar", establishmentNumber: " 2.345.678.901 ", hours: { fri: "17-2", sat: "17-2" } },
+          NOW,
+        );
         expect(bar).toMatchObject({
           name: "Bar",
           timeZone: "Europe/Brussels",
@@ -273,7 +312,9 @@ for (const target of TARGETS) {
         expect((await updateSite(s, ctx(), bar.id, { archived: true }, NOW)).archived).toBe(true);
         expect((await listSites(s)).map((x) => x.name)).toEqual(["Main"]);
         expect((await listSites(s, { archived: true })).map((x) => x.name)).toEqual(["Main", "Bar"]);
-        await expect(updateSite(s, ctx(), "main-a", { archived: true })).rejects.toThrow("This is the only site. A business keeps at least one.");
+        await expect(updateSite(s, ctx(), "main-a", { archived: true })).rejects.toThrow(
+          "This is the only site. A business keeps at least one.",
+        );
         expect((await updateSite(s, ctx(), bar.id, { archived: false })).archived).toBe(false);
         await expect(updateSite(s, ctx(), "main-b", { name: "Theirs" })).rejects.toThrow(/doesn't exist any more/);
       });
@@ -282,7 +323,17 @@ for (const target of TARGETS) {
     it("won't hide stock with a site", async () => {
       await inA(async (s) => {
         const [, bar] = await listSites(s);
-        await s.insertInto("stock_locations", { id: "loc1", site_id: bar!.id, name: "Cellar", name_key: "cellar", position: 0, archived_at: null, created_at: NOW }).execute();
+        await s
+          .insertInto("stock_locations", {
+            id: "loc1",
+            site_id: bar!.id,
+            name: "Cellar",
+            name_key: "cellar",
+            position: 0,
+            archived_at: null,
+            created_at: NOW,
+          })
+          .execute();
         await expect(updateSite(s, ctx(), bar!.id, { archived: true })).rejects.toThrow(
           "Bar still has 1 stock place. Remove them under Stock first, so no stock is hidden with the site.",
         );

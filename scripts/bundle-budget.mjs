@@ -11,6 +11,8 @@ const BUDGETS = [
   { app: "apps/web", kB: 132 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   { app: "apps/inventory", kB: 110 },
+  // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
+  { app: "apps/shifts", kB: 100 },
 ];
 
 let failed = false;

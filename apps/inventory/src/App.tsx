@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, ButtonLink, Notice, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Actions, Body, ButtonLink, Notice, productName, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Me } from "./api.ts";
 import { cached, keep, setCompany } from "./offline.ts";
 import { Home } from "./screens/Home.tsx";
@@ -94,12 +94,16 @@ export function App() {
     if (state.kind === "signin" || state.kind === "nocompany") {
       return (
         <>
-          <ScreenHeader kicker={t("app.foodcost")} title={t("app.inventory")} />
+          <ScreenHeader kicker={productName()} title={t("app.inventory")} />
           <Body>
-            <p>{state.kind === "signin" ? t("app.signInToFoodcostFirstInventory") : t("app.chooseOrSetUpYourBusiness")}</p>
+            <p>
+              {state.kind === "signin"
+                ? t("app.signInToFoodcostFirstInventory", { product: productName() })
+                : t("app.chooseOrSetUpYourBusiness", { product: productName() })}
+            </p>
             <Actions>
               <ButtonLink href="/" variant="primary">
-                {t("app.openFoodcost")}
+                {t("app.openFoodcost", { product: productName() })}
               </ButtonLink>
             </Actions>
           </Body>
@@ -111,10 +115,10 @@ export function App() {
         <>
           <ScreenHeader kicker={state.company.name} title={t("app.inventory")} />
           <Body>
-            <p>{t("app.inventoryIsTurnedOffForThis")}</p>
+            <p>{t("app.inventoryIsTurnedOffForThis", { product: productName() })}</p>
             <Actions>
               <ButtonLink href="/" variant="primary">
-                {t("app.openFoodcost")}
+                {t("app.openFoodcost", { product: productName() })}
               </ButtonLink>
             </Actions>
           </Body>

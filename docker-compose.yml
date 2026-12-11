@@ -18,6 +18,9 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-24}
       SESSION_MAX_DAYS: ${SESSION_MAX_DAYS:-14}
+      # What this server is: "kitchen" (Foodcost) or "shifts" (shift planning only), and the name on the screens.
+      START_APP: ${START_APP:-kitchen}
+      PRODUCT_NAME: ${PRODUCT_NAME:-}
       # Server time for the nightly backup.
       TZ: ${TZ:-Europe/Brussels}
       # Older settings: each business now chooses these in the app. Still passed on, so an .env that has them keeps

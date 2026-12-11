@@ -41,6 +41,15 @@ function numberSetting(name: string, fallback: number, min: number, max: number)
 const sessionIdleHours = numberSetting("SESSION_IDLE_HOURS", 24, 1, 720);
 const sessionMaxDays = numberSetting("SESSION_MAX_DAYS", 14, 1, 90);
 
+// What this install is for: food costing (the default) or shift planning alone. It decides which app the front
+// page opens and which apps a business uses until it chooses for itself; PRODUCT_NAME is what the screens call it.
+const startApp = (env.START_APP?.trim().toLowerCase() || "kitchen") as "kitchen" | "shifts";
+if (startApp !== "kitchen" && startApp !== "shifts") {
+  console.error(`START_APP must be "kitchen" or "shifts" (it is "${env.START_APP}").`);
+  process.exit(1);
+}
+const productName = env.PRODUCT_NAME?.trim().slice(0, 40) || (startApp === "shifts" ? "Shifty" : "Foodcost");
+
 const db = connect(configFromEnv(env));
 await migrateToLatest(db);
 const authConfig: AuthConfig = {
@@ -49,6 +58,7 @@ const authConfig: AuthConfig = {
   baseURL,
   breachedPasswordCheck: env.BREACHED_PASSWORD_CHECK === "true",
   sessionIdleHours,
+  productName,
   ...(env.DEFAULT_TIME_ZONE ? { defaultTimeZone: env.DEFAULT_TIME_ZONE } : {}),
 };
 await migrateAuth(authConfig);
@@ -68,15 +78,6 @@ if (!hasInventory) log("warning", `No inventory app found in ${inventoryRoot}; /
 const shiftsRoot = resolve(env.SHIFTS_ROOT ?? resolve(import.meta.dirname, "../../shifts/dist"));
 const hasShifts = existsSync(resolve(shiftsRoot, "index.html"));
 if (!hasShifts) log("warning", `No shift planning app found in ${shiftsRoot}; /shifts/ is not served. Run pnpm build first.`);
-// What this install is for: food costing (the default) or shift planning alone. It decides which app the front
-// page opens and which apps a business uses until it chooses for itself; PRODUCT_NAME is what the screens call it.
-const startApp = (env.START_APP?.trim().toLowerCase() || "kitchen") as "kitchen" | "shifts";
-if (startApp !== "kitchen" && startApp !== "shifts") {
-  console.error(`START_APP must be "kitchen" or "shifts" (it is "${env.START_APP}").`);
-  process.exit(1);
-}
-const productName = env.PRODUCT_NAME?.trim().slice(0, 40) || (startApp === "shifts" ? "Shifty" : "Foodcost");
-
 let sealer = null;
 try {
   sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;

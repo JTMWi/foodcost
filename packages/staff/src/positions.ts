@@ -32,7 +32,12 @@ export async function listPositions(scope: CompanyScope, opts: { archived?: bool
 const one = async (scope: CompanyScope, id: string) => (await listPositions(scope, { archived: true })).find((p) => p.id === id)!;
 
 /** Adds a position; one with the same name that was archived comes back instead of a second one. */
-export async function addPosition(scope: CompanyScope, ctx: ChangeContext, input: { name?: unknown }, now = Date.now()): Promise<PositionView> {
+export async function addPosition(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  input: { name?: unknown },
+  now = Date.now(),
+): Promise<PositionView> {
   const name = cleanName(input.name);
   const same = (await rows(scope)).filter((r) => sameName(r.name, name));
   if (same.some((r) => r.archived_at == null)) throw new ConflictError(`There is already a position called ${name}.`, "name");

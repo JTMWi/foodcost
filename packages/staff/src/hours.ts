@@ -94,5 +94,4 @@ export const storeHours = (hours: OpeningHours): string | null => {
   return days.length ? JSON.stringify(Object.fromEntries(days.map((d) => [d, hours[d]]))) : null;
 };
 
-export const hoursText = (hours: OpeningHours): HoursText =>
-  Object.fromEntries(DAYS.map((d) => [d, formatDay(hours[d])])) as HoursText;
+export const hoursText = (hours: OpeningHours): HoursText => Object.fromEntries(DAYS.map((d) => [d, formatDay(hours[d])])) as HoursText;

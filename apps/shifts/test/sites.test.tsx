@@ -1,0 +1,100 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Site } from "../src/api.ts";
+import { PositionList } from "../src/screens/Positions.tsx";
+import { SiteForm, SiteList } from "../src/screens/Sites.tsx";
+import { fakeServer } from "./server.ts";
+
+/* Sites with their opening hours, and the list of positions. */
+const closed = { mon: "", tue: "", wed: "", thu: "", fri: "", sat: "", sun: "" };
+const main: Site = {
+  id: "s1",
+  name: "Main",
+  timeZone: "Europe/Brussels",
+  establishmentNumber: "2.123.456.789",
+  hours: { ...closed, wed: "11:30-14:30, 18:00-23:00", thu: "18:00-23:00", fri: "18:00-01:00" },
+  archived: false,
+};
+const owner = { id: "co1", name: "Bistro", role: "owner", currency: "EUR" };
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("sites", () => {
+  it("lists each site with the days it is open", async () => {
+    fakeServer({ "GET /kitchen/sites": { body: [main, { ...main, id: "s2", name: "Terrace", hours: closed }] } });
+    render(<SiteList company={owner} go={vi.fn()} />);
+    // Wednesday, Thursday and Friday.
+    expect((await screen.findByRole("link", { name: /^Main/ })).textContent).toMatch(/Europe\/Brussels.*Open 3 days a week$/);
+    expect(screen.getByRole("link", { name: /^Terrace/ }).textContent).toMatch(/No hours yet$/);
+  });
+
+  it("sends the hours as typed, one text per day", async () => {
+    const server = fakeServer({ "GET /kitchen/sites": { body: [main] }, "PATCH /kitchen/sites/s1": { body: main } });
+    const go = vi.fn();
+    render(<SiteForm id="s1" go={go} />);
+    expect(((await screen.findByLabelText("Wednesday")) as HTMLInputElement).value).toBe("11:30-14:30, 18:00-23:00");
+    fireEvent.change(screen.getByLabelText("Saturday"), { target: { value: "12-23" } });
+    fireEvent.change(screen.getByLabelText("Thursday"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("sites"));
+    expect(server.calls.find((c) => c.method === "PATCH")?.body).toEqual({
+      name: "Main",
+      timeZone: "Europe/Brussels",
+      establishmentNumber: "2.123.456.789",
+      hours: { ...closed, wed: "11:30-14:30, 18:00-23:00", fri: "18:00-01:00", sat: "12-23" },
+    });
+  });
+
+  it("puts what is wrong with a day under that day", async () => {
+    fakeServer({
+      "GET /kitchen/sites": { body: [main] },
+      "PATCH /kitchen/sites/s1": { status: 400, body: { error: '"25-26" isn\'t a period.', field: "hours.tue" } },
+    });
+    const go = vi.fn();
+    render(<SiteForm id="s1" go={go} />);
+    fireEvent.change(await screen.findByLabelText("Tuesday"), { target: { value: "25-26" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByLabelText("Tuesday").getAttribute("aria-invalid")).toBe("true"));
+    expect(screen.getByLabelText("Monday").getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("archives a site with one tap on its own button, sending nothing else", async () => {
+    const server = fakeServer({ "GET /kitchen/sites": { body: [main] }, "PATCH /kitchen/sites/s1": { body: main } });
+    const go = vi.fn();
+    render(<SiteForm id="s1" go={go} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("sites"));
+    expect(server.calls.find((c) => c.method === "PATCH")?.body).toEqual({ archived: true });
+  });
+});
+
+describe("positions", () => {
+  it("offers the usual five to a business without positions, and counts people per position after", async () => {
+    let made = false;
+    const usual = ["Bartender", "Busser", "Cook", "Runner", "Server"].map((name, i) => ({
+      id: `p${i}`,
+      name,
+      archived: false,
+      people: i === 0 ? 1 : 0,
+    }));
+    const server = fakeServer({
+      "GET /kitchen/positions": () => ({ body: made ? usual : [] }),
+      "POST /kitchen/positions/usual": () => {
+        made = true;
+        return { status: 201, body: usual };
+      },
+    });
+    render(<PositionList company={owner} go={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add the usual five" }));
+    expect((await screen.findByRole("link", { name: /^Bartender/ })).textContent).toMatch(/1 person$/);
+    expect(screen.getByRole("link", { name: /^Cook/ }).textContent).toMatch(/0 people$/);
+    expect(server.sent("/kitchen/positions/usual")).toHaveLength(1);
+    // With positions in the list the shortcut is gone.
+    expect(screen.queryByRole("button", { name: "Add the usual five" })).toBeNull();
+  });
+});

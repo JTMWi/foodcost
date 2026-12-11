@@ -22,7 +22,19 @@ import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SEALED_STAFF_COLUMNS, type 
  * made before a restore holds them.
  */
 export type UnitKind =
-  "site" | "station" | "vendor" | "group" | "ingredient" | "recipe" | "department" | "menu" | "location" | "stock" | "position" | "staff" | "setting";
+  | "site"
+  | "station"
+  | "vendor"
+  | "group"
+  | "ingredient"
+  | "recipe"
+  | "department"
+  | "menu"
+  | "location"
+  | "stock"
+  | "position"
+  | "staff"
+  | "setting";
 export const KIND_LABELS: Record<UnitKind, string> = {
   site: "Sites",
   station: "Kitchen stations",

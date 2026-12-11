@@ -86,7 +86,7 @@ async function install(startApp?: StartApp, productName?: string): Promise<Insta
   };
   const manager = await join_("manager");
   const cook = await join_("cook");
-  const call = (path: string, cookie: string, method = "GET", body?: unknown) =>
+  const call = async (path: string, cookie: string, method = "GET", body?: unknown) =>
     app.request(`${BASE}/api/kitchen${path}`, {
       method,
       headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}) },
@@ -126,7 +126,11 @@ describe("which app a path belongs to", () => {
 describe("an install for food costing", () => {
   it("is called Foodcost, opens food costing, and has shift planning off until the business switches it on", async () => {
     const { app, call, owner, cook, manager } = both;
-    expect(await (await app.request(`${BASE}/api/setup`)).json()).toEqual({ needsFirstUser: false, productName: "Foodcost", startApp: "kitchen" });
+    expect(await (await app.request(`${BASE}/api/setup`)).json()).toEqual({
+      needsFirstUser: false,
+      productName: "Foodcost",
+      startApp: "kitchen",
+    });
     expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false });
     expect((await call("/recipes", owner)).status).toBe(200);
     const off = await call("/people", owner);
@@ -148,7 +152,11 @@ describe("an install for food costing", () => {
 
   it("closes food costing when it is switched off, and says the inventory app goes with it", async () => {
     const { call, owner, cook, db, companyId } = both;
-    expect(await (await call("/apps", owner, "PUT", { kitchen: false })).json()).toEqual({ kitchen: false, inventory: false, shifts: true });
+    expect(await (await call("/apps", owner, "PUT", { kitchen: false })).json()).toEqual({
+      kitchen: false,
+      inventory: false,
+      shifts: true,
+    });
     for (const path of ["/recipes", "/ingredients", "/menu", "/stock", "/stocktakes", "/vendors", "/price-changes", "/invoices"]) {
       const res = await call(path, owner);
       expect(res.status, path).toBe(403);
@@ -177,7 +185,11 @@ describe("an install for food costing", () => {
 describe("an install for shift planning alone", () => {
   it("is called Shifty, opens shift planning, and gives out no recipe, price or stock", async () => {
     const { app, call, owner, cook, manager } = alone;
-    expect(await (await app.request(`${BASE}/api/setup`)).json()).toEqual({ needsFirstUser: false, productName: "Shifty", startApp: "shifts" });
+    expect(await (await app.request(`${BASE}/api/setup`)).json()).toEqual({
+      needsFirstUser: false,
+      productName: "Shifty",
+      startApp: "shifts",
+    });
     expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: false, inventory: false, shifts: true });
     for (const who of [owner, manager, cook])
       for (const path of ["/recipes", "/ingredients", "/menu", "/stock", "/stocktakes", "/reports/costs", "/barcodes"])
@@ -243,7 +255,12 @@ describe("people, positions and sites", () => {
     const stranger = await call("/people", owner, "POST", { name: "Ana", userId: both.userIds.cook });
     expect(stranger.status).toBe(400);
     expect(await stranger.json()).toEqual({ error: "Choose a login from the list.", field: "userId" });
-    const made = await call("/people", owner, "POST", { name: "Ana Peeters", userId: userIds.cook, positionIds: [cookPos], birthDate: "2004-05-17" });
+    const made = await call("/people", owner, "POST", {
+      name: "Ana Peeters",
+      userId: userIds.cook,
+      positionIds: [cookPos],
+      birthDate: "2004-05-17",
+    });
     expect(made.status).toBe(201);
     const person = await made.json();
     ana = person.id;
@@ -267,18 +284,39 @@ describe("people, positions and sites", () => {
     const wrong = await call(`/people/${ana}/contracts`, owner, "POST", { kind: "student" });
     expect(wrong.status).toBe(400);
     expect(await wrong.json()).toEqual({ error: "Say from which date the contract runs.", field: "startsOn" });
-    const first = await call(`/people/${ana}/contracts`, owner, "POST", { kind: "student", startsOn: "2026-09-01", weeklyHours: 12, variableRoster: true });
+    const first = await call(`/people/${ana}/contracts`, owner, "POST", {
+      kind: "student",
+      startsOn: "2026-09-01",
+      weeklyHours: 12,
+      variableRoster: true,
+    });
     expect(first.status).toBe(201);
     const contract = (await first.json()).contracts[0];
-    expect(contract).toMatchObject({ kind: "student", startsOn: "2026-09-01", endsOn: null, weeklyHours: 12, variableRoster: true, written: true });
-    const flexi = await call(`/people/${ana}/contracts`, owner, "POST", { kind: "flexi", startsOn: "2030-01-01", written: false, viaAgency: true });
+    expect(contract).toMatchObject({
+      kind: "student",
+      startsOn: "2026-09-01",
+      endsOn: null,
+      weeklyHours: 12,
+      variableRoster: true,
+      written: true,
+    });
+    const flexi = await call(`/people/${ana}/contracts`, owner, "POST", {
+      kind: "flexi",
+      startsOn: "2030-01-01",
+      written: false,
+      viaAgency: true,
+    });
     const all = (await flexi.json()).contracts;
     expect(all.map((c: { kind: string; endsOn: string | null }) => [c.kind, c.endsOn])).toEqual([
       ["flexi", null],
       ["student", "2029-12-31"],
     ]);
     expect(all[0]).toMatchObject({ written: false, viaAgency: true });
-    const corrected = await call(`/people/${ana}/contracts/${contract.id}`, owner, "PUT", { kind: "student", startsOn: "2026-10-01", endsOn: "2029-12-31" });
+    const corrected = await call(`/people/${ana}/contracts/${contract.id}`, owner, "PUT", {
+      kind: "student",
+      startsOn: "2026-10-01",
+      endsOn: "2029-12-31",
+    });
     expect((await corrected.json()).contracts[1]).toMatchObject({ startsOn: "2026-10-01", weeklyHours: null });
     expect((await call(`/people/${ana}/contracts/${all[0].id}`, manager, "DELETE")).status).toBe(403);
     expect((await (await call(`/people/${ana}/contracts/${all[0].id}`, owner, "DELETE")).json()).contracts).toHaveLength(1);
@@ -292,7 +330,9 @@ describe("people, positions and sites", () => {
     expect((await call(`/people/${ana}`, cook)).status).toBe(403);
     expect((await call(`/people/${ana}`, manager, "PUT", { name: "A." })).status).toBe(403);
     // No wage was written anywhere.
-    const rows = await withCompany(alone.db, alone.companyId, (s) => s.selectFrom("employment_contracts").select("hourly_wage_cents").execute());
+    const rows = await withCompany(alone.db, alone.companyId, (s) =>
+      s.selectFrom("employment_contracts").select("hourly_wage_cents").execute(),
+    );
     expect(rows.map((r) => r.hourly_wage_cents)).toEqual([null]);
   });
 

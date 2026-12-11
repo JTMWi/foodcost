@@ -153,7 +153,11 @@ beforeAll(async () => {
   ids.site = await made("/sites", { name: "Second" });
   ids.position = await made("/positions", { name: "Cook" });
   ids.person = await made("/people", { name: "Bo" });
-  const withContract = await call("POST", `/people/${ids.person}/contracts`, { kind: "fixed", startsOn: "2026-01-01", endsOn: "2026-12-31" });
+  const withContract = await call("POST", `/people/${ids.person}/contracts`, {
+    kind: "fixed",
+    startsOn: "2026-01-01",
+    endsOn: "2026-12-31",
+  });
   ids.contract = ((await withContract.json()) as { contracts: { id: string }[] }).contracts[0]!.id;
 }, 30_000);
 afterAll(async () => {

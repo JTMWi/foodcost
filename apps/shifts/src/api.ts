@@ -1,0 +1,115 @@
+import { textsOf } from "@foodcost/ui";
+import en from "./locales/en/api.json";
+
+const t = textsOf("shifts", en);
+/** Talks to the server (the same one as the other apps, so the same sign-in). */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly field: string | null;
+  constructor(status: number, message: string, field: string | null = null) {
+    super(message);
+    this.status = status;
+    this.field = field;
+  }
+}
+
+/** status 0: the server couldn't be reached. */
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method: init.method ?? "GET",
+      credentials: "same-origin",
+      headers: init.body !== undefined ? { "content-type": "application/json" } : {},
+      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+    });
+  } catch {
+    throw new ApiError(0, t("api.noConnectionToTheServerRight"));
+  }
+  const text = await res.text();
+  let data: Record<string, unknown>;
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    throw new ApiError(res.status || 0, t("api.noConnectionToTheServerRight"));
+  }
+  if (!res.ok)
+    throw new ApiError(
+      res.status,
+      String(data.error ?? t("api.somethingWentWrongTryAgain")),
+      typeof data.field === "string" ? data.field : null,
+    );
+  return data as T;
+}
+
+/** What a failed save says, and the field it is about (shown under that field). */
+export const problemOf = (e: unknown): { message: string; field: string | null } =>
+  e instanceof ApiError ? { message: e.message, field: e.field } : { message: t("api.somethingWentWrongTryAgain"), field: null };
+
+export interface Me {
+  user: { id: string; name: string };
+  activeCompany: { id: string; name: string; role: string; currency: string } | null;
+}
+export interface Apps {
+  kitchen: boolean;
+  inventory: boolean;
+  shifts: boolean;
+}
+
+export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Day = (typeof DAYS)[number];
+export interface Site {
+  id: string;
+  name: string;
+  timeZone: string;
+  establishmentNumber: string | null;
+  /** One text per weekday, such as "11:30-14:30, 18:00-23:00"; "" when closed. */
+  hours: Record<Day, string>;
+  archived: boolean;
+}
+export interface Position {
+  id: string;
+  name: string;
+  archived: boolean;
+  people: number;
+}
+export type ContractKind = "fixed" | "student" | "flexi" | "extra";
+export interface Contract {
+  id: string;
+  kind: ContractKind;
+  startsOn: string;
+  endsOn: string | null;
+  weeklyHours: number | null;
+  siteId: string | null;
+  variableRoster: boolean;
+  written: boolean;
+  viaAgency: boolean;
+}
+export interface Person {
+  id: string;
+  name: string;
+  legalName: string | null;
+  email: string | null;
+  phone: string | null;
+  birthDate: string | null;
+  userId: string | null;
+  archived: boolean;
+  positionIds: string[];
+  /** Only for owners and admins. */
+  contract?: Contract | null;
+  contracts?: Contract[];
+}
+export interface Login {
+  userId: string;
+  name: string;
+  email: string;
+}
+export interface PeopleList {
+  people: Person[];
+  /** Only for those who may change people. */
+  logins?: Login[];
+}
+
+/** Mirror can() on the server, which is what really decides; these only hide what a role can't use. */
+export const seesPeople = (role: string) => role === "owner" || role === "admin" || role === "manager" || role === "viewer";
+export const changesPeople = (role: string) => role === "owner" || role === "admin";

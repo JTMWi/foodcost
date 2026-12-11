@@ -39,13 +39,26 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/kitchen` | Price list (ingredients, groups, vendors), recipes with photos, menu items, price history, cost reports: validation, history, costs per role |
 | `packages/stock` | Stock locations, tracked ingredients with minimums and pack sizes, counts and stocktakes (kept as events) |
 | `packages/importer` | Data from other servers: recipe import (web pages, Mealie) with pictures, nutrition lookups (USDA, Open Food Facts), barcode services |
-| `packages/staff` | Staff and Dimona rules; so far the per-quarter choice of who files Dimona |
+| `packages/staff` | What shift planning stands on: people and their contracts (kind and dates, no wages), positions, sites and opening hours |
 | `packages/till` | The contract every till connection implements (Unipos, Odoo, Lightspeed, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
 | `apps/inventory` | The inventory app at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |
+| `apps/shifts` | The shift planning app at `/shifts/` (React): people with their contracts, positions, sites and opening hours. The roster comes next |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `docs/adr` | Architecture decision records |
+
+## Shift planning on its own
+
+The same image runs two ways. As it comes, it is Foodcost: food costing and inventory, with shift planning an app a
+business can switch on under You, Apps. With `START_APP=shifts` in `.env` it is Shifty: the front page opens shift
+planning at `/shifts/`, a new business gets shift planning only, and nobody sees recipes, prices or stock (the server
+refuses those routes for a business that has food costing off, also for API tokens). `PRODUCT_NAME` changes the name
+on the screens. Either kind of business can switch the other app on later; switching one off keeps its data.
+
+Shift planning has people (with the kind of contract and its dates; wages are not kept), positions, and sites with
+their opening hours so far. People and positions are changed by owners and admins and read by managers; contracts are
+seen by owners and admins only. Signing in, the team and backups are under You, in the app at `/`.
 
 ## Plain http or https
 
@@ -78,6 +91,9 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `TRUSTED_PROXIES` | no | Reverse proxies in front of the app (IP addresses or ranges, comma-separated, e.g. `172.18.0.0/16`). Only from these is `X-Forwarded-For` believed, so sign-in throttling sees each person's real address; leave it empty when nothing sits in front |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 | `INVENTORY_ROOT` | no | Folder with the built inventory app (default `apps/inventory/dist`), served at `/inventory/` |
+| `SHIFTS_ROOT` | no | Folder with the built shift planning app (default `apps/shifts/dist`), served at `/shifts/` |
+| `START_APP` | no | `kitchen` (default) or `shifts`: the app the front page opens, and what a business uses until it chooses under You, Apps. See "Shift planning on its own" |
+| `PRODUCT_NAME` | no | What the screens and the sign-in call the app (default `Foodcost`, or `Shifty` with `START_APP=shifts`; at most 40 characters) |
 
 ### Older settings
 

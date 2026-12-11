@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, Notice, Screen, textsOf } from "@foodcost/ui";
-import { api, ApiError, type Me } from "./api.ts";
+import { Body, BottomNav, install, Notice, Screen, textsOf } from "@foodcost/ui";
+import { api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { NewCompany } from "./screens/NewCompany.tsx";
@@ -46,13 +46,21 @@ type State =
   | { kind: "offline"; message: string }
   | { kind: "signin"; firstRun: boolean }
   | { kind: "company"; me: Me }
-  | { kind: "ready"; me: Me & { activeCompany: NonNullable<Me["activeCompany"]> } };
+  | { kind: "ready"; me: Me & { activeCompany: NonNullable<Me["activeCompany"]> }; apps: Apps };
 
-const NAV = () => [
-  { id: "recipes", label: t("app.recipes"), href: "#recipes" },
-  { id: "prices", label: t("app.prices"), href: "#prices" },
-  { id: "menu", label: t("app.menu"), href: "#menu" },
-  { id: "stock", label: t("app.stock"), href: "#stock" },
+const SHIFTS = "/shifts/";
+/** The tabs of the apps the business uses: without food costing, only shift planning (its own app) and You. */
+const NAV = (apps: Apps) => [
+  ...(apps.kitchen
+    ? [
+        { id: "recipes", label: t("app.recipes"), href: "#recipes" },
+        { id: "prices", label: t("app.prices"), href: "#prices" },
+        { id: "menu", label: t("app.menu"), href: "#menu" },
+        { id: "stock", label: t("app.stock"), href: "#stock" },
+      ]
+    : apps.shifts
+      ? [{ id: "shifts", label: t("app.shifts"), href: SHIFTS }]
+      : []),
   { id: "account", label: t("app.you"), href: "#account" },
 ];
 
@@ -87,7 +95,11 @@ export function App() {
           /* private mode */
         }
       }
-      setState(me.activeCompany ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] } : { kind: "company", me });
+      if (!me.activeCompany) return setState({ kind: "company", me });
+      const apps = await api<Apps>("/kitchen/apps");
+      // An install for shift planning opens its own app; a link to a screen here (#account, #join/...) stays here.
+      if (install().startApp === "shifts" && apps.shifts && !window.location.hash) return window.location.replace(SHIFTS);
+      setState({ kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         const setup = await api<{ needsFirstUser: boolean }>("/setup").catch(() => ({ needsFirstUser: false }));
@@ -110,7 +122,8 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const go = useCallback((p: string) => {
-    window.location.hash = p;
+    if (p === "shifts") window.location.assign(SHIFTS);
+    else window.location.hash = p;
   }, []);
 
   return <div className="fc-app">{content()}</div>;
@@ -155,9 +168,11 @@ export function App() {
         </Screen>
       );
 
-    const { me } = state;
+    const { me, apps } = state;
     const { role, currency } = me.activeCompany;
-    const [section = "recipes", id, action] = path.split("/");
+    const [asked = "recipes", id, action] = path.split("/");
+    // Without food costing its screens don't exist here: every other address shows You.
+    const section = apps.kitchen ? asked : "account";
     const isNew = id === "new";
     let screen;
     if (section === "prices" && id === "vendors") {
@@ -224,6 +239,8 @@ export function App() {
       screen = (
         <Account
           me={me}
+          apps={apps}
+          onApps={() => void load()}
           onSignedOut={() => {
             go("recipes");
             void load();
@@ -251,7 +268,7 @@ export function App() {
         </div>
         <PasswordPrompt />
         <UndoBar />
-        <BottomNav items={NAV()} current={NAV().some((n) => n.id === section) ? section : t("app.recipes2")} onNavigate={go} />
+        <BottomNav items={NAV(apps)} current={NAV(apps).some((n) => n.id === section) ? section : t("app.recipes2")} onNavigate={go} />
       </Screen>
     );
   }

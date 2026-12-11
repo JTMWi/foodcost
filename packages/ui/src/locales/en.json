@@ -8,7 +8,7 @@
   "components.less": "Less {{label}}",
   "components.more": "More {{label}}",
   "components.main": "Main",
-  "scanner.theCameraOnlyWorksWhenFoodcost": "The camera only works when Foodcost is opened over https. Type the code instead, or ask whoever set up Foodcost to turn on https.",
+  "scanner.theCameraOnlyWorksWhenFoodcost": "The camera only works when {{product}} is opened over https. Type the code instead, or ask whoever set up {{product}} to turn on https.",
   "scanner.theCameraIsBlockedForThis": "The camera is blocked for this app. Allow it in the browser's site settings, or type the code.",
   "scanner.noCameraWasFoundTypeThe": "No camera was found. Type the code instead.",
   "scanner.theCameraCouldnTStartType": "The camera couldn't start. Type the code instead.",

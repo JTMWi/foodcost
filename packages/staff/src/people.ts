@@ -101,7 +101,18 @@ const contractView = (r: ContractRow): ContractView => ({
 const contractRows = (scope: CompanyScope): Promise<ContractRow[]> =>
   scope
     .selectFrom("employment_contracts")
-    .select(["id", "staff_id", "site_id", "worker_type", "starts_on", "ends_on", "weekly_minutes", "written", "via_agency", "variable_roster"])
+    .select([
+      "id",
+      "staff_id",
+      "site_id",
+      "worker_type",
+      "starts_on",
+      "ends_on",
+      "weekly_minutes",
+      "written",
+      "via_agency",
+      "variable_roster",
+    ])
     .orderBy("starts_on", "desc")
     .orderBy("id")
     .execute();
@@ -164,7 +175,8 @@ function email(raw: unknown): string | null {
 }
 function birthDate(raw: unknown, today: string): string | null {
   const date = optionalDate(raw, "birthDate");
-  if (date && (date > today || date < "1900-01-01")) throw new InputError("Check the date of birth: it should be in the past.", "birthDate");
+  if (date && (date > today || date < "1900-01-01"))
+    throw new InputError("Check the date of birth: it should be in the past.", "birthDate");
   return date;
 }
 
@@ -173,7 +185,8 @@ async function wantedPositions(scope: CompanyScope, raw: unknown): Promise<{ wan
   if (!Array.isArray(raw) || raw.some((x) => typeof x !== "string")) throw new InputError("Choose positions from the list.", "positionIds");
   const want = new Set(raw as string[]);
   const known = new Set((await scope.selectFrom("positions").select("id").where("archived_at", "is", null).execute()).map((p) => p.id));
-  for (const id of want) if (!known.has(id)) throw new InputError("One of the positions isn't in the list any more. Choose again.", "positionIds");
+  for (const id of want)
+    if (!known.has(id)) throw new InputError("One of the positions isn't in the list any more. Choose again.", "positionIds");
   return { want, known };
 }
 async function setPositions(
@@ -192,7 +205,8 @@ async function setPositions(
     else await deleteRow(scope, ctx, "staff_positions", row.id, label);
   }
   for (const id of want)
-    if (!kept.has(id)) await createRow(scope, ctx, "staff_positions", { id: crypto.randomUUID(), staff_id: staffId, position_id: id }, label);
+    if (!kept.has(id))
+      await createRow(scope, ctx, "staff_positions", { id: crypto.randomUUID(), staff_id: staffId, position_id: id }, label);
 }
 
 async function loginFree(scope: CompanyScope, userId: string, except?: string) {
@@ -314,7 +328,12 @@ async function terms(scope: CompanyScope, input: ContractInput): Promise<Terms> 
   }
   let siteId: string | null = null;
   if (input.siteId != null && input.siteId !== "") {
-    const site = await scope.selectFrom("sites").select("id").where("id", "=", String(input.siteId)).where("archived_at", "is", null).executeTakeFirst();
+    const site = await scope
+      .selectFrom("sites")
+      .select("id")
+      .where("id", "=", String(input.siteId))
+      .where("archived_at", "is", null)
+      .executeTakeFirst();
     if (!site) throw new InputError("That site isn't in the list any more. Choose again.", "siteId");
     siteId = site.id;
   }
@@ -370,14 +389,29 @@ export async function addContract(
     scope,
     ctx,
     "employment_contracts",
-    { id, staff_id: staffId, joint_committee: null, hourly_wage_cents: null, function_class: null, flexi_agreement_signed_on: null, created_at: now, ...t },
+    {
+      id,
+      staff_id: staffId,
+      joint_committee: null,
+      hourly_wage_cents: null,
+      function_class: null,
+      flexi_agreement_signed_on: null,
+      created_at: now,
+      ...t,
+    },
     label,
   );
   return id;
 }
 
 /** Fixes what was typed wrong on one contract; it may not run into another one. */
-export async function correctContract(scope: CompanyScope, ctx: ChangeContext, staffId: string, id: string, input: ContractInput): Promise<void> {
+export async function correctContract(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  staffId: string,
+  id: string,
+  input: ContractInput,
+): Promise<void> {
   const name = await personName(scope, staffId);
   const all = (await contractRows(scope)).filter((r) => r.staff_id === staffId);
   if (!all.some((r) => r.id === id)) throw new InputError("That contract isn't there any more.", "id");

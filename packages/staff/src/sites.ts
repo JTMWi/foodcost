@@ -33,7 +33,14 @@ export interface SiteInput {
 }
 
 const COLUMNS = ["id", "name", "time_zone", "establishment_number", "opening_hours", "archived_at"] as const;
-type Row = { id: string; name: string; time_zone: string; establishment_number: string | null; opening_hours: string | null; archived_at: number | null };
+type Row = {
+  id: string;
+  name: string;
+  time_zone: string;
+  establishment_number: string | null;
+  opening_hours: string | null;
+  archived_at: number | null;
+};
 const view = (r: Row): SiteView => ({
   id: r.id,
   name: r.name,
@@ -85,7 +92,8 @@ export async function addSite(scope: CompanyScope, ctx: ChangeContext, input: Si
       id,
       name,
       // A new site is where the others are, unless it says otherwise.
-      time_zone: input.timeZone != null ? timeZone(input.timeZone) : (all.find((r) => r.archived_at == null)?.time_zone ?? "Europe/Brussels"),
+      time_zone:
+        input.timeZone != null ? timeZone(input.timeZone) : (all.find((r) => r.archived_at == null)?.time_zone ?? "Europe/Brussels"),
       establishment_number: optionalText(input.establishmentNumber, "establishmentNumber", 40, "establishment number"),
       has_registered_till: 0,
       fiscal_mode: "none",
@@ -104,12 +112,23 @@ export async function addSite(scope: CompanyScope, ctx: ChangeContext, input: Si
 }
 
 /** Changes only what `input` names. */
-export async function updateSite(scope: CompanyScope, ctx: ChangeContext, id: string, input: SiteInput, now = Date.now()): Promise<SiteView> {
+export async function updateSite(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  id: string,
+  input: SiteInput,
+  now = Date.now(),
+): Promise<SiteView> {
   const all = await rows(scope);
   const site = all.find((r) => r.id === id);
   if (!site) throw new InputError("That site doesn't exist any more.", "id");
-  const patch: Partial<{ name: string; time_zone: string; establishment_number: string | null; opening_hours: string | null; archived_at: number | null }> =
-    {};
+  const patch: Partial<{
+    name: string;
+    time_zone: string;
+    establishment_number: string | null;
+    opening_hours: string | null;
+    archived_at: number | null;
+  }> = {};
   if (input.name != null) {
     patch.name = cleanName(input.name);
     nameFree(all, patch.name, id);

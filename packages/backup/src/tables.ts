@@ -245,7 +245,15 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
  * locations and passphrase) stay on the server: they are sealed with this
  * server's key and name this company, so they would not open elsewhere.
  */
-export const BACKED_UP_SETTINGS = ["prices.alertPercent", "menu.defaults", "dimona.mode", "apps.inventory", "apps.kitchen", "apps.shifts", "stock.wasteReasons"];
+export const BACKED_UP_SETTINGS = [
+  "prices.alertPercent",
+  "menu.defaults",
+  "dimona.mode",
+  "apps.inventory",
+  "apps.kitchen",
+  "apps.shifts",
+  "stock.wasteReasons",
+];
 
 /** Staff columns sealed with context "staff.<column>:<staff id>". */
 export const SEALED_STAFF_COLUMNS = ["national_number_sealed", "iban_sealed", "address_sealed"] as const;

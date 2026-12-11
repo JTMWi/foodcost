@@ -11,8 +11,10 @@ its code is in git history. Tests that compared against it now compare against r
   After editing tokens run `pnpm --filter @foodcost/ui tokens`; a test fails if `tokens.css` is stale.
 - `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). `seal.ts` encrypts personal data.
+  `errors.ts`: `InputError` (message shown to the person, `field` for the input) and `ConflictError`, for every package.
 - `packages/auth`: Better Auth wrapper (companies = organizations, roles, invitations, 2FA) and device tokens.
-  Apps import `@foodcost/auth`, never `better-auth`. `team.ts`: invitation details for the join page
+  Apps import `@foodcost/auth`, never `better-auth`. `apps.ts`: which apps a business uses (`apps.kitchen`,
+  `apps.inventory`, `apps.shifts` in `company_settings`; what it gets before it chooses follows `START_APP`). `team.ts`: invitation details for the join page
   (`#join/<id>`, public `GET /api/invitations/:id`), temporary passwords set by an owner/admin (refused for someone
   who also works in another company). Team routes are `apps/server/src/team-routes.ts`.
 - `packages/costing`: pure costing rules, money in cents as floats until display. Amounts cross between weight,
@@ -68,7 +70,11 @@ its code is in git history. Tests that compared against it now compare against r
   Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
   `server-copy.ts`: the nightly copy of the whole SQLite database (`VACUUM INTO`, accounts included) in
   `BACKUP_DIR/server`, owner-only, never downloadable in the app; PostgreSQL uses `pg_dump` instead.
-- `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
+- `packages/staff`: what shift planning stands on (ADR 0017), depending on `@foodcost/db` only: people (`people.ts`:
+  `staff` rows with positions and an optional login; contracts in `employment_contracts`, where new terms are a new
+  contract from a date that ends the running one the day before, and an edit is a correction; no wages are written
+  or shown), positions (`positions.ts`), sites and their opening hours (`sites.ts`, `hours.ts`: typed per weekday as
+  "11:30-14:30, 18:00-23:00"). `dimona-mode.ts` (who files Dimona, per quarter, ADR 0004) is parked.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
@@ -76,6 +82,10 @@ its code is in git history. Tests that compared against it now compare against r
   Kitchen routes are one file per area (`price-`, `recipe-`, `menu-`, `stock-`, `order-`, `trend-`, `report-`,
   `history-`, `account-routes.ts`); each takes the shared helpers (`Kit` in `route-kit.ts`) that `kitchen-routes.ts`
   builds once. A new group of routes is a new file registered there, not more lines in an existing one.
+  `app-routes.ts` closes the routes of an app the business has switched off (403 with `appOff`): a path counts as
+  food costing unless `appOfPath` names it as shared (`SHARED`) or as shift planning (`SHIFTS`), so a new shift
+  route is added there. `people-routes.ts` (people, contracts, positions) and `site-routes.ts` are the shift routes.
+  `START_APP` (`kitchen` or `shifts`) and `PRODUCT_NAME` say what the install is; `GET /api/setup` tells the browser.
 - `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
   You, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in
@@ -83,6 +93,9 @@ its code is in git history. Tests that compared against it now compare against r
 - `apps/inventory`: the inventory app (React + Vite, base `/inventory/`, served by `apps/server` from `INVENTORY_ROOT`,
   hidden when the company setting `apps.inventory` is "0"). Offline: `public/sw.js` keeps the files, `src/offline.ts`
   keeps the last answers and queues counts for `POST /stock/counts`. Barcode reading is `@foodcost/ui/scanner`.
+- `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): people
+  with their contracts, positions, sites. No sign-in of its own: "You" is `/#account` in the phone app, which shows
+  only that and a way here when food costing is off. No roster yet.
 - `apps/preview`: theme preview page with sample data.
 - `Dockerfile` keeps the workspace layout (pnpm symlinks to package `src/`), because Node won't strip types under
   `node_modules`. A new workspace package needs its `package.json` and `src` copied there (a front end: its `package.json` and `dist`). CI publishes
@@ -93,7 +106,11 @@ its code is in git history. Tests that compared against it now compare against r
   `company_id` column and, on PostgreSQL, `enableCompanyIsolation` in its migration (ADR 0001). Tables without
   company_id must be listed in `SHARED_TABLES` with a reason. Tests enforce both.
 - Permissions only through `can(role, resource, action)` (`packages/auth/src/roles.ts`). Cooks never receive
-  prices or costs; HR data needs the `hr` permission.
+  prices or costs; HR data (contracts) needs the `hr` permission, so a manager's list of people carries none.
+- Shift planning must run without food costing (ADR 0017): `apps/shifts`, `packages/staff`, a later `packages/shifts`
+  or `packages/tasks` and the shift routes never import `@foodcost/kitchen`, `costing`, `stock`, `importer` or `till`
+  (`apps/server/test/shifts-alone.test.ts`). What both sides need goes into `@foodcost/db`, `auth` or `ui`. A screen
+  never writes "Foodcost": the name is `productName()` (`@foodcost/ui`).
 - Foodcost holds no fiscal code or fiscal tables and never talks to an FDM: signing, VAT receipts and payments
   belong to a till (ADR 0010, 0011). Each site is fiscal one way (`sites.fiscal_mode`); sales from any till arrive
   through a `TillAdapter` and are management figures, checked against the till's Z report.
@@ -145,10 +162,12 @@ its code is in git history. Tests that compared against it now compare against r
 Built ahead of the features that need them, and parked on 2026-12-10 after a code review: they stay as they are and
 get no new code, columns or screens until that feature is actually being built. Starting one is a decision to take
 with John first, not a side effect of other work.
-- Tables `staff`, `employment_contracts`, `dimona_declarations`, `departments`, `menu_versions`: no feature reads or
+- Tables `dimona_declarations`, `departments`, `menu_versions`: no feature reads or
   writes them (backups carry them, and undo knows who may restore them; that is all). Nothing is lost by waiting.
-- `packages/staff` (who files Dimona, ADR 0004) and `packages/till` (the `TillAdapter` contract, ADR 0006): nothing
-  imports them.
+- `packages/staff/src/dimona-mode.ts` (who files Dimona, ADR 0004: `getDimonaSchedule`, `setDimonaMode`, `modeOn`,
+  `DimonaModePeriod`) and `packages/till` (the `TillAdapter` contract, ADR 0006): nothing uses them.
+- Columns of people that no screen asks for yet: the sealed national number, bank account and address on `staff`, and
+  `hourly_wage_cents` on `employment_contracts` (wages stay out of the app, ADR 0017).
 - Device tokens (`packages/auth/src/devices.ts`): `/api/device/whoami` checks one, but no screen or route makes one.
 - The till ADRs (0006, 0010, 0011, 0013) still describe where this is going; they are plans, not work in progress.
 `apps/server/test/reserved.test.ts` fails when a feature starts using one of these: take it off this list and that
@@ -169,14 +188,14 @@ test's list in the same change.
 - `pnpm budget` after `pnpm build`: fails when the first script of either app is over its size in
   `scripts/bundle-budget.mjs` (gzipped). Screens people open rarely are `later(...)` in `apps/web/src/App.tsx`, fetched on
   first use; `apps/server/src/static.ts` sends text files packed (brotli or gzip) and never packs an API answer.
-- Screen tests (`apps/web/test`, `apps/inventory/test`; Vitest with jsdom and Testing Library, part of `pnpm check`):
+- Screen tests (`apps/web/test`, `apps/inventory/test`, `apps/shifts/test`; Vitest with jsdom and Testing Library, part of `pnpm check`):
   a screen is drawn and used through its labels and buttons, the server is `fakeServer` (`test/server.ts`: answers per
   "METHOD /path", keeps what was sent). They check what a screen sends and shows, with amounts worked out by hand; a
   screen that works out or checks something before sending (recipe editor, invoice import, counting, the offline queue)
   gets one. Find things by what people read, never by class name where a label exists.
 - `pnpm e2e` after `pnpm build`: Playwright, one server and empty database per spec file (`smoke` on 3100, `basics`
   on 3101, a serial walk-through at phone size; `plain-http` on 3102, opened as `http://foodcost.test:3102`; `inventory`
-  on 3103, the inventory app with a count made without signal). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
+  on 3103, the inventory app with a count made without signal; `shifts` on 3104, a server started with `START_APP=shifts`). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
   `PLAYWRIGHT_CHROMIUM` points at an installed Chromium when the downloaded one is missing.
 - Database tests also run on PostgreSQL when `FOODCOST_TEST_PG_URL` is set to a superuser URL (they create a
   throwaway database and a normal role, so row-level security is really applied).

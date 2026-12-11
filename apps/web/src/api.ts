@@ -1,4 +1,4 @@
-import { textsOf } from "@foodcost/ui";
+import { productName, textsOf } from "@foodcost/ui";
 import en from "./locales/en/api.json";
 
 const t = textsOf("web", en);
@@ -73,7 +73,7 @@ export async function api<T>(
     data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
   } catch {
     // Not from foodcost (a proxy's error page, a captive portal): say so instead of a parser error.
-    throw new ApiError(res.status, t("api.theServerGaveAnAnswerFoodcost"));
+    throw new ApiError(res.status, t("api.theServerGaveAnAnswerFoodcost", { product: productName() }));
   }
   if (res.status === 403 && data.reauth === true && !init.retried) {
     // The server wants the password again: ask, then send the same request once more.
@@ -113,3 +113,10 @@ export function costReportHref(of: "recipes" | "menu"): string {
 }
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : t("api.somethingWentWrongTryAgain"));
+
+/** Which apps the business uses (ADR 0017): food costing (this app's four tabs), the inventory app, shift planning. */
+export interface Apps {
+  kitchen: boolean;
+  inventory: boolean;
+  shifts: boolean;
+}

@@ -27,8 +27,7 @@ import { type Env, type Kit } from "./route-kit.ts";
 export function peopleRoutes(app: Hono<Env>, k: Kit) {
   const { db, allowed, refuse, changeContext, run, body } = k;
   const hr = (c: Context<Env>) => allowed(c, "hr", "read");
-  const view = (c: Context<Env>, id: string) =>
-    run(c, async (s) => getPerson(s, id, { withContracts: hr(c), today: await todayOf(s) }));
+  const view = (c: Context<Env>, id: string) => run(c, async (s) => getPerson(s, id, { withContracts: hr(c), today: await todayOf(s) }));
   /** A login can be linked only when it belongs to this business. Read before the company transaction. */
   async function checkLogin(c: Context<Env>, input: PersonInput) {
     if (input.userId == null || input.userId === "") return;

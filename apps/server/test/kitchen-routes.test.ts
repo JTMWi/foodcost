@@ -718,7 +718,11 @@ describe("inventory app API", () => {
     expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false });
     expect((await call("/apps", cook, "PUT", { inventory: false })).status).toBe(403);
     expect((await call("/apps", owner, "PUT", { inventory: "no" })).status).toBe(400);
-    expect(await (await call("/apps", owner, "PUT", { inventory: false })).json()).toEqual({ kitchen: true, inventory: false, shifts: false });
+    expect(await (await call("/apps", owner, "PUT", { inventory: false })).json()).toEqual({
+      kitchen: true,
+      inventory: false,
+      shifts: false,
+    });
     expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: false, shifts: false });
     await call("/apps", owner, "PUT", { inventory: true });
   });

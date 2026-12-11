@@ -1,5 +1,17 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Figure, LinkLine, Notice, ScreenHeader, secureConnection, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  ButtonLink,
+  Figure,
+  LinkLine,
+  Notice,
+  productName,
+  ScreenHeader,
+  secureConnection,
+  textsOf,
+} from "@foodcost/ui";
 import { api, ApiError, countsStock, seesNumbers, type StockView, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, packsAndLoose, qty } from "../format.ts";
@@ -59,16 +71,16 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
       <ScreenHeader kicker={stock ? `${company.name}, ${stock.site.name}` : company.name} title={t("home.inventory")} />
       <Body>
         <SyncBar />
-        {!secureConnection() ? <Notice>{t("home.foodcostIsOpenedOverPlainHttp")}</Notice> : null}
+        {!secureConnection() ? <Notice>{t("home.foodcostIsOpenedOverPlainHttp", { product: productName() })}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
         {!stock ? (
           <p>{t("home.loading")}</p>
         ) : stock.locations.length === 0 ? (
           <>
-            <p>{t("home.nobodyHasSetUpWhereYou")}</p>
+            <p>{t("home.nobodyHasSetUpWhereYou", { product: productName() })}</p>
             <Actions>
               <ButtonLink href="/#stock" variant="primary">
-                {t("home.setUpStockInFoodcost")}
+                {t("home.setUpStockInFoodcost", { product: productName() })}
               </ButtonLink>
             </Actions>
           </>
@@ -181,7 +193,7 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
           </>
         )}
         <Actions>
-          <ButtonLink href="/">{t("home.backToFoodcost")}</ButtonLink>
+          <ButtonLink href="/">{t("home.backToFoodcost", { product: productName() })}</ButtonLink>
         </Actions>
       </Body>
     </>

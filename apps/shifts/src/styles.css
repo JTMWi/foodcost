@@ -1,0 +1,46 @@
+/* Shift planning app layout. Shared look lives in @foodcost/ui. */
+body {
+  margin: 0;
+}
+.fc-lead {
+  margin-top: 0;
+}
+.fc-h2 {
+  font: 700 15px var(--fc-font-display, inherit);
+  letter-spacing: 0.02em;
+  margin: 20px 0 8px;
+}
+.fc-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.fc-row > * {
+  min-width: 0;
+}
+.fc-muted {
+  opacity: 0.7;
+  font-size: 14px;
+}
+.fc-actions .fc-button + .fc-button,
+.fc-actions .fc-button--secondary {
+  margin-top: 10px;
+}
+/* A yes-or-no on a form: the whole row is the target. */
+.sh-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 4px 0;
+}
+.sh-check input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.sh-check__hint {
+  display: block;
+  opacity: 0.7;
+  font-size: 14px;
+}

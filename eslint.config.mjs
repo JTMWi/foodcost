@@ -26,7 +26,7 @@ export default tseslint.config(
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },
   {
-    files: ["apps/web/**", "apps/inventory/**", "apps/preview/**", "packages/ui/**"],
+    files: ["apps/web/**", "apps/inventory/**", "apps/shifts/**", "apps/preview/**", "packages/ui/**"],
     languageOptions: { globals: { ...globals.browser, ...globals.serviceworker } },
     plugins: { "react-hooks": reactHooks },
     rules: {
@@ -38,7 +38,7 @@ export default tseslint.config(
   },
   {
     // Words on a screen come from the catalogues (locales/<language>/*.json) through t(), so they can be translated.
-    files: ["apps/web/src/**", "apps/inventory/src/**", "packages/ui/src/**"],
+    files: ["apps/web/src/**", "apps/inventory/src/**", "apps/shifts/src/**", "packages/ui/src/**"],
     ignores: ["packages/ui/src/tokens.ts"],
     rules: {
       "no-restricted-syntax": [
