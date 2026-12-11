@@ -72,7 +72,11 @@ export function myRoutes(app: Hono<Env>, k: Kit) {
       await run(c, async (s) => {
         const person = await staffOfUser(s, c.get("member").userId);
         if (!person) return { me: null, availability: [], timeOff: [] };
-        return { me: person, availability: await listAvailability(s, { staffId: person.id }), timeOff: await listTimeOff(s, { staffId: person.id }) };
+        return {
+          me: person,
+          availability: await listAvailability(s, { staffId: person.id }),
+          timeOff: await listTimeOff(s, { staffId: person.id }),
+        };
       }),
     );
   });

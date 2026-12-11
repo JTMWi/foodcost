@@ -65,7 +65,13 @@ for (const target of TARGETS) {
         await add("openCook", { siteId: "main-a", positionId: "cook-a", day: "2027-01-06" });
         await add("openServer", { siteId: "main-a", positionId: "server-a", day: "2027-01-06", start: "14:00", end: "18:00" });
         await add("openAny", { siteId: "bar-a", day: "2027-01-04", start: "20:00", end: "23:00" });
-        expect(await myRoster(s, "ann-a", days)).toEqual({ shifts: [], colleagues: [], open: [], requests: [], names: { staff: {}, positions: {}, sites: {} } });
+        expect(await myRoster(s, "ann-a", days)).toEqual({
+          shifts: [],
+          colleagues: [],
+          open: [],
+          requests: [],
+          names: { staff: {}, positions: {}, sites: {} },
+        });
         first = (await publish(s, { siteId: "main-a", ...week }, by, NOW)).eventId!;
         await publish(s, { siteId: "bar-a", ...week }, by, NOW + 1);
         // A draft change after publishing: Ann still sees 09:00.
@@ -101,7 +107,9 @@ for (const target of TARGETS) {
       await withCompany(db, "a", async (s) => {
         let at = NOW;
         const ask = (staffId: string, key: string, today = "2027-01-04") => askForShift(s, ctx(), staffId, ids[key], { today, now: at++ });
-        await expect(ask("ann-a", "openServer")).rejects.toThrow("This shift is for the position server, which isn't one of yours. Ask your manager.");
+        await expect(ask("ann-a", "openServer")).rejects.toThrow(
+          "This shift is for the position server, which isn't one of yours. Ask your manager.",
+        );
         await expect(ask("ann-a", "bob")).rejects.toThrow("no longer open");
         await expect(ask("ann-a", "nothing")).rejects.toThrow("no longer open");
         await expect(ask("ann-a", "openAny", "2027-01-05")).rejects.toThrow("in the past");
@@ -153,7 +161,11 @@ for (const target of TARGETS) {
         await expect(answerRequest(s, ctx(), ann!.id, {}, NOW)).rejects.toThrow("yes or no");
         expect(await answerRequest(s, ctx(), cy!.id, { accept: true }, NOW + 9)).toEqual({ accepted: true, shiftId: ids.openCook });
         expect((await getShift(s, ids.openCook!)).staffId).toBe("cy-a");
-        const rows = await s.selectFrom("shift_requests").select(["staff_id", "status", "decided_at"]).where("shift_id", "=", ids.openCook!).execute();
+        const rows = await s
+          .selectFrom("shift_requests")
+          .select(["staff_id", "status", "decided_at"])
+          .where("shift_id", "=", ids.openCook!)
+          .execute();
         expect(rows.map((r) => [r.staff_id, r.status, Number(r.decided_at)]).sort()).toEqual([
           ["ann-a", "refused", NOW + 9],
           ["cy-a", "accepted", NOW + 9],
@@ -162,7 +174,9 @@ for (const target of TARGETS) {
         const mine = await myRoster(s, "ann-a", days);
         expect(mine.open.map((x) => x.id)).toContain(ids.openCook);
         expect(mine.requests).toEqual([{ id: ann!.id, shiftId: ids.openCook, status: "refused" }]);
-        expect((await pendingChanges(s, { siteId: "main-a", ...week })).map((c) => c.shift.id).sort()).toEqual([ids.ann, ids.openCook].sort());
+        expect((await pendingChanges(s, { siteId: "main-a", ...week })).map((c) => c.shift.id).sort()).toEqual(
+          [ids.ann, ids.openCook].sort(),
+        );
         await expect(answerRequest(s, ctx(), ann!.id, { accept: true }, NOW)).rejects.toThrow("already answered");
         await expect(withdrawRequest(s, ctx(), ann!.id, { staffId: "ann-a" })).rejects.toThrow("already answered");
         await expect(askForShift(s, ctx(), "ann-a", ids.openCook, { today: "2027-01-04" })).rejects.toThrow("no longer open");
@@ -182,18 +196,24 @@ for (const target of TARGETS) {
       await withCompany(db, "a", async (s) => {
         // The first publish gave Ann a shift, 09:00 to 13:00.
         const before = await myNotices(s, "ann-a");
-        expect(before.map((n) => [n.eventId, n.seenAt, n.changes.map((c) => [c.kind, c.after?.startMin])])).toEqual([[first, null, [["new", 540]]]]);
+        expect(before.map((n) => [n.eventId, n.seenAt, n.changes.map((c) => [c.kind, c.after?.startMin])])).toEqual([
+          [first, null, [["new", 540]]],
+        ]);
         expect(before[0]).toMatchObject({ at: NOW, siteId: "main-a", from: "2027-01-04", to: "2027-01-10" });
         // Cy was told nothing yet.
         expect(await myNotices(s, "cy-a")).toEqual([]);
         // The second publish at the main site: Ann's start moves to 10:00 and Cy gets the open cook shift.
         const second = (await publish(s, { siteId: "main-a", ...week }, by, NOW + 20)).eventId!;
-        expect((await myNotices(s, "ann-a")).map((n) => [n.eventId, n.changes.map((c) => [c.kind, c.before?.startMin, c.after?.startMin])])).toEqual([
+        expect(
+          (await myNotices(s, "ann-a")).map((n) => [n.eventId, n.changes.map((c) => [c.kind, c.before?.startMin, c.after?.startMin])]),
+        ).toEqual([
           [second, [["changed", 540, 600]]],
           [first, [["new", undefined, 540]]],
         ]);
         expect((await myNotices(s, "ann-a", { limit: 1 })).length).toBe(1);
-        expect((await myNotices(s, "cy-a")).map((n) => n.changes.map((c) => [c.kind, c.before?.staffId, c.after?.staffId]))).toEqual([[["changed", null, "cy-a"]]]);
+        expect((await myNotices(s, "cy-a")).map((n) => n.changes.map((c) => [c.kind, c.before?.staffId, c.after?.staffId]))).toEqual([
+          [["changed", null, "cy-a"]],
+        ]);
 
         expect(await markSeen(s, { eventId: second, staffId: "ann-a", userId: "u-ann" }, NOW + 30)).toEqual({ seenAt: NOW + 30 });
         // Twice is once, and a publish that told the person nothing writes nothing.

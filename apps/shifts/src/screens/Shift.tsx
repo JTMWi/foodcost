@@ -4,6 +4,7 @@ import { api, problemOf, type PeopleList, type Person, type Position, type Site 
 import { dayName, mondayOf } from "../days.ts";
 import { TwoTap } from "../form.tsx";
 import { loadSite, type Shift } from "../roster.ts";
+import { inTheWayOf, type Availability } from "../mine.ts";
 import en from "../locales/en/shift.json";
 
 const t = textsOf("shifts", en);
@@ -55,6 +56,7 @@ export function ShiftForm({ id, day, go }: { id: string | null; day: string; go:
   const [scope, setScope] = useState<Scope>("one");
   const [problem, setProblem] = useState<{ message: string; field: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<Availability[]>([]);
 
   useEffect(() => {
     Promise.all([
@@ -83,6 +85,23 @@ export function ShiftForm({ id, day, go }: { id: string | null; day: string; go:
       (e: unknown) => setProblem(problemOf(e)),
     );
   }, [id]);
+
+  // What the person chosen said about when they can work: shown as a warning, never a block.
+  useEffect(() => {
+    setSaid([]);
+    if (!staffId) return;
+    let stale = false;
+    api<{ availability: Availability[] }>(`/kitchen/availability?staffId=${encodeURIComponent(staffId)}`).then(
+      (r) => {
+        if (!stale) setSaid(r.availability ?? []);
+      },
+      // The shift can be saved without it.
+      () => undefined,
+    );
+    return () => {
+      stale = true;
+    };
+  }, [staffId]);
 
   const back = (to = on) => go(`roster/week/${mondayOf(to)}`);
   async function send(run: () => Promise<unknown>, to?: string) {
@@ -130,6 +149,7 @@ export function ShiftForm({ id, day, go }: { id: string | null; day: string; go:
   const title = id === null ? t("shift.newShift") : shift ? `${dayName(shift.day)}, ${shift.start}–${shift.end}` : t("shift.shift");
   const names = repeatNames();
   const removed = shift?.state === "removed";
+  const blocking = inTheWayOf(said, on, start, end);
 
   return (
     <>
@@ -214,6 +234,14 @@ export function ShiftForm({ id, day, go }: { id: string | null; day: string; go:
               options={[{ value: "", label: t("shift.openShift") }, ...base.people.map((p) => ({ value: p.id, label: p.name }))]}
               error={at("staffId")}
             />
+            {blocking.length > 0 ? (
+              <Notice>
+                {t("shift.saidCantWork", {
+                  name: base.people.find((p) => p.id === staffId)?.name ?? "",
+                  when: blocking.map((a) => (a.start && a.end ? `${a.start}–${a.end}` : t("shift.allDay"))).join(", "),
+                })}
+              </Notice>
+            ) : null}
             <TextField label={t("shift.note")} value={note} onChange={setNote} error={at("note")} />
             {id === null ? (
               <>

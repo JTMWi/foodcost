@@ -17,6 +17,9 @@ const PersonForm = later(() => import("./screens/People.tsx").then((m) => m.Pers
 const ContractForm = later(() => import("./screens/People.tsx").then((m) => m.ContractForm));
 const PositionList = later(() => import("./screens/Positions.tsx").then((m) => m.PositionList));
 const PositionForm = later(() => import("./screens/Positions.tsx").then((m) => m.PositionForm));
+const MyShifts = later(() => import("./screens/Mine.tsx").then((m) => m.MyShifts));
+const TimesForm = later(() => import("./screens/Times.tsx").then((m) => m.TimesForm));
+const Asks = later(() => import("./screens/Asks.tsx").then((m) => m.Asks));
 const NeedsForm = later(() => import("./screens/Needs.tsx").then((m) => m.NeedsForm));
 const SiteList = later(() => import("./screens/Sites.tsx").then((m) => m.SiteList));
 const SiteForm = later(() => import("./screens/Sites.tsx").then((m) => m.SiteForm));
@@ -128,10 +131,14 @@ export function App() {
     const company = state.me.activeCompany;
     const { role } = company;
     const [asked = "home", id, sub, subId] = path.split("/");
-    // Ordinary staff have nothing under People, Positions or Sites; every address shows them the first screen.
-    const section = seesPeople(role) ? asked : "home";
+    // Ordinary staff have their own shifts and nothing under Roster, People, Positions or Sites.
+    const section = seesPeople(role) || asked === "my" ? asked : "home";
     let screen;
-    if (section === "people" && id && sub === "contract" && subId)
+    if (section === "my")
+      screen = id === "times" ? <TimesForm key="mine" staffId={null} go={go} /> : <MyShifts company={company} go={go} />;
+    else if (section === "roster" && id === "asks" && plansRoster(role)) screen = <Asks go={go} />;
+    else if (section === "roster" && id === "times" && sub && plansRoster(role)) screen = <TimesForm key={sub} staffId={sub} go={go} />;
+    else if (section === "people" && id && sub === "contract" && subId)
       screen = <ContractForm key={`${id}/${subId}`} personId={id} id={subId === "new" ? null : subId} go={go} />;
     else if (section === "roster" && id === "shift" && sub && plansRoster(role))
       screen = <ShiftForm key={`${sub}/${subId ?? ""}`} id={sub === "new" ? null : sub} day={isDay(subId) ? subId : today()} go={go} />;
@@ -149,6 +156,7 @@ export function App() {
 
     const nav = [
       { id: "home", label: appName(), href: "#home" },
+      { id: "my", label: t("app.myShifts"), href: "#my" },
       ...(seesPeople(role)
         ? [
             { id: "roster", label: t("app.roster"), href: "#roster" },

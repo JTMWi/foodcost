@@ -1,4 +1,13 @@
 {
+  "roster.dayOff": "Off: {{names}}",
+  "roster.askedOff": "Asked to be off: {{names}}",
+  "roster.cantWork": "Can't work: {{names}}",
+  "roster.canWork": "Would like to work: {{names}}",
+  "roster.nameTimes": "{{name}} ({{times}})",
+  "roster.asking_one": "{{count}} person asks for it",
+  "roster.asking_other": "{{count}} people ask for it",
+  "roster.requests": "Requests and days off",
+  "roster.requestsWaiting": "Requests and days off ({{count}} waiting)",
   "roster.roster": "Roster",
   "roster.loading": "Loading…",
   "roster.addASiteFirst": "Add a site first: a roster is planned per site.",

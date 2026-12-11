@@ -1,4 +1,7 @@
 {
+  "sites.forStaff": "For staff",
+  "sites.staffSeeColleagues": "Staff see when their colleagues work",
+  "sites.staffSeeColleaguesHint": "Under My shifts, people who work at this site see each other's published shifts. Switch off to show everyone only their own.",
   "sites.sites": "Sites",
   "sites.site": "Site",
   "sites.newSite": "New site",

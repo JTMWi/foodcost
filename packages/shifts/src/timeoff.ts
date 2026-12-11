@@ -45,12 +45,17 @@ const view = (r: Row): TimeOffView => ({
 export const MAX_TIME_OFF_DAYS = 366;
 
 /** Requests, soonest first. `from`: only those that end on or after that day. */
-export async function listTimeOff(scope: CompanyScope, opts: { staffId?: string | null; from?: string | null; to?: string | null } = {}): Promise<TimeOffView[]> {
+export async function listTimeOff(
+  scope: CompanyScope,
+  opts: { staffId?: string | null; from?: string | null; to?: string | null } = {},
+): Promise<TimeOffView[]> {
   let q = scope.selectFrom("time_off").select(COLUMNS);
   if (opts.staffId) q = q.where("staff_id", "=", opts.staffId);
   if (opts.from) q = q.where("to_day", ">=", opts.from);
   if (opts.to) q = q.where("from_day", "<=", opts.to);
-  return ((await q.execute()) as Row[]).map(view).sort((a, b) => a.from.localeCompare(b.from) || a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+  return ((await q.execute()) as Row[])
+    .map(view)
+    .sort((a, b) => a.from.localeCompare(b.from) || a.createdAt - b.createdAt || a.id.localeCompare(b.id));
 }
 async function rowOf(scope: CompanyScope, id: string): Promise<Row> {
   const row = (await scope.selectFrom("time_off").select(COLUMNS).where("id", "=", id).executeTakeFirst()) as Row | undefined;
@@ -72,7 +77,12 @@ export async function askTimeOff(
   opts: { approved?: boolean; now?: number } = {},
 ): Promise<TimeOffView> {
   const now = opts.now ?? Date.now();
-  const person = await scope.selectFrom("staff").select(["id", "display_name"]).where("id", "=", staffId).where("archived_at", "is", null).executeTakeFirst();
+  const person = await scope
+    .selectFrom("staff")
+    .select(["id", "display_name"])
+    .where("id", "=", staffId)
+    .where("archived_at", "is", null)
+    .executeTakeFirst();
   if (!person) throw new InputError("That person isn't in the list any more. Choose again.", "staffId");
   const from = dayOf(input.from, "from");
   const to = dayOf(empty(input.to) ? input.from : input.to, "to");
@@ -80,7 +90,11 @@ export async function askTimeOff(
   if (daysBetween(from, to) >= MAX_TIME_OFF_DAYS) throw new InputError("Ask for at most a year at a time.", "to");
   const note = text(input.note, "note", "note");
   const clash = (await listTimeOff(scope, { staffId, from, to })).find((r) => r.status !== "refused");
-  if (clash) throw new InputError(`There is already a request from ${clash.from} to ${clash.to}. Take that one back first, or choose other days.`, "from");
+  if (clash)
+    throw new InputError(
+      `There is already a request from ${clash.from} to ${clash.to}. Take that one back first, or choose other days.`,
+      "from",
+    );
   const id = crypto.randomUUID();
   await createRow(
     scope,

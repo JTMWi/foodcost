@@ -1,4 +1,6 @@
 {
+  "shift.saidCantWork": "{{name}} said they can't work then ({{when}}). You can still plan the shift.",
+  "shift.allDay": "all day",
   "shift.roster": "Roster",
   "shift.newShift": "New shift",
   "shift.shift": "Shift",

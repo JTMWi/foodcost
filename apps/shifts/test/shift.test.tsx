@@ -80,6 +80,56 @@ describe("a new shift", () => {
     });
   });
 
+  it("warns when the person said they can't work then, and saves all the same", async () => {
+    const said = (patch: object) => ({
+      staffId: "p1",
+      kind: "unavailable",
+      day: null,
+      weekday: null,
+      startsOn: null,
+      endsOn: null,
+      start: null,
+      end: null,
+      startMin: null,
+      endMin: null,
+      ...patch,
+    });
+    const server = fakeServer({
+      ...base,
+      "POST /kitchen/shifts": { status: 201, body: {} },
+      // Tuesdays 08:00 to 10:00, and all of Wednesday the 6th.
+      "GET /kitchen/availability": {
+        body: {
+          availability: [said({ weekday: 1, start: "08:00", end: "10:00", startMin: 480, endMin: 600 }), said({ day: "2027-01-06" })],
+        },
+      },
+    });
+    const go = vi.fn();
+    render(<ShiftForm id={null} day="2027-01-05" go={go} />);
+    await screen.findByLabelText("Day");
+    type("Start", "09:00");
+    type("End", "13:00");
+    expect(screen.queryByRole("status")).toBeNull();
+    type("Person", "p1");
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Ann said they can't work then (08:00–10:00). You can still plan the shift.",
+    );
+    expect(server.sent("/kitchen/availability")[0]!.path).toBe("/kitchen/availability?staffId=p1");
+    // From 10:00 on the Tuesday is free; the Wednesday is off all day.
+    type("Start", "10:00");
+    expect(screen.queryByRole("status")).toBeNull();
+    type("Day", "2027-01-06");
+    expect(screen.getByRole("status").textContent).toBe("Ann said they can't work then (all day). You can still plan the shift.");
+    // An open shift has nobody to warn about.
+    type("Person", "");
+    expect(screen.queryByRole("status")).toBeNull();
+    type("Person", "p1");
+    await screen.findByRole("status");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(go).toHaveBeenCalled());
+    expect(server.sent("/kitchen/shifts")[0]!.body).toMatchObject({ staffId: "p1", day: "2027-01-06" });
+  });
+
   it("is an open shift without a position or break when those are left alone, at the site the roster showed", async () => {
     window.localStorage.setItem("shifts.roster.site", "s2");
     const server = fakeServer({ ...base, "POST /kitchen/shifts": { status: 201, body: {} } });

@@ -8,7 +8,12 @@ import { toldShifts } from "./publish.ts";
  * planner's draft. A person is the staff record their login is linked to.
  */
 export async function staffOfUser(scope: CompanyScope, userId: string): Promise<{ id: string; name: string } | null> {
-  const row = await scope.selectFrom("staff").select(["id", "display_name"]).where("user_id", "=", userId).where("archived_at", "is", null).executeTakeFirst();
+  const row = await scope
+    .selectFrom("staff")
+    .select(["id", "display_name"])
+    .where("user_id", "=", userId)
+    .where("archived_at", "is", null)
+    .executeTakeFirst();
   return row ? { id: row.id, name: row.display_name } : null;
 }
 
@@ -37,12 +42,15 @@ export async function myRoster(scope: CompanyScope, staffId: string, opts: { fro
   const sites = await scope.selectFrom("sites").select(["id", "name", "staff_see_colleagues", "archived_at"]).execute();
   // Where I work: the sites of my shifts in these days, and the site my contract names.
   const mine = new Set(shifts.map((s) => s.siteId));
-  for (const c of await scope.selectFrom("employment_contracts").select("site_id").where("staff_id", "=", staffId).execute()) if (c.site_id) mine.add(c.site_id);
+  for (const c of await scope.selectFrom("employment_contracts").select("site_id").where("staff_id", "=", staffId).execute())
+    if (c.site_id) mine.add(c.site_id);
   const shown = new Set(sites.filter((s) => mine.has(s.id) && s.staff_see_colleagues === 1).map((s) => s.id));
   const colleagues = all.filter((t) => t.staffId !== null && t.staffId !== staffId && shown.has(t.siteId));
   const active = new Set(sites.filter((s) => s.archived_at == null).map((s) => s.id));
   const open = all.filter((t) => t.staffId === null && t.day >= opts.today && active.has(t.siteId));
-  const requests = (await scope.selectFrom("shift_requests").select(["id", "shift_id", "status"]).where("staff_id", "=", staffId).execute()).map((r) => ({
+  const requests = (
+    await scope.selectFrom("shift_requests").select(["id", "shift_id", "status"]).where("staff_id", "=", staffId).execute()
+  ).map((r) => ({
     id: r.id,
     shiftId: r.shift_id,
     status: r.status,
@@ -50,8 +58,20 @@ export async function myRoster(scope: CompanyScope, staffId: string, opts: { fro
   const seen = [...shifts, ...colleagues, ...open];
   const staffIds = new Set(colleagues.map((c) => c.staffId!));
   const positionIds = new Set(seen.map((s) => s.positionId).filter((p): p is string => p !== null));
-  const people = staffIds.size ? await scope.selectFrom("staff").select(["id", "display_name"]).where("id", "in", [...staffIds]).execute() : [];
-  const positions = positionIds.size ? await scope.selectFrom("positions").select(["id", "name"]).where("id", "in", [...positionIds]).execute() : [];
+  const people = staffIds.size
+    ? await scope
+        .selectFrom("staff")
+        .select(["id", "display_name"])
+        .where("id", "in", [...staffIds])
+        .execute()
+    : [];
+  const positions = positionIds.size
+    ? await scope
+        .selectFrom("positions")
+        .select(["id", "name"])
+        .where("id", "in", [...positionIds])
+        .execute()
+    : [];
   return {
     shifts,
     colleagues,
@@ -65,25 +85,63 @@ export async function myRoster(scope: CompanyScope, staffId: string, opts: { fro
   };
 }
 
-const SHIFT = ["id", "site_id", "position_id", "staff_id", "day", "start_min", "end_min", "break_min", "note", "series_id", "told", "removed", "created_at"] as const;
+const SHIFT = [
+  "id",
+  "site_id",
+  "position_id",
+  "staff_id",
+  "day",
+  "start_min",
+  "end_min",
+  "break_min",
+  "note",
+  "series_id",
+  "told",
+  "removed",
+  "created_at",
+] as const;
 
 /**
  * A person asks for an open shift. It must be one staff were told is open, still open on the planners' roster,
  * not in the past, for a position the person has, and at a time they are free.
  */
-export async function askForShift(scope: CompanyScope, ctx: ChangeContext, staffId: string, shiftId: unknown, opts: { today: string; now?: number }): Promise<MyRequest> {
-  const row = (await scope.selectFrom("shifts").select(SHIFT).where("id", "=", String(shiftId ?? "")).executeTakeFirst()) as ShiftRow | undefined;
+export async function askForShift(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  staffId: string,
+  shiftId: unknown,
+  opts: { today: string; now?: number },
+): Promise<MyRequest> {
+  const row = (await scope
+    .selectFrom("shifts")
+    .select(SHIFT)
+    .where("id", "=", String(shiftId ?? ""))
+    .executeTakeFirst()) as ShiftRow | undefined;
   const told = row ? readTold(row.told) : null;
-  if (!row || !told || told.staffId !== null || row.staff_id !== null || row.removed) throw new InputError("That shift is no longer open.", "shiftId");
+  if (!row || !told || told.staffId !== null || row.staff_id !== null || row.removed)
+    throw new InputError("That shift is no longer open.", "shiftId");
   if (told.day < opts.today) throw new InputError("That shift is in the past.", "shiftId");
   if (row.position_id) {
-    const can = await scope.selectFrom("staff_positions").select("id").where("staff_id", "=", staffId).where("position_id", "=", row.position_id).executeTakeFirst();
+    const can = await scope
+      .selectFrom("staff_positions")
+      .select("id")
+      .where("staff_id", "=", staffId)
+      .where("position_id", "=", row.position_id)
+      .executeTakeFirst();
     if (!can) {
       const position = await scope.selectFrom("positions").select("name").where("id", "=", row.position_id).executeTakeFirst();
-      throw new InputError(`This shift is for the position ${position?.name ?? "it names"}, which isn't one of yours. Ask your manager.`, "shiftId");
+      throw new InputError(
+        `This shift is for the position ${position?.name ?? "it names"}, which isn't one of yours. Ask your manager.`,
+        "shiftId",
+      );
     }
   }
-  const before = await scope.selectFrom("shift_requests").select(["id", "status"]).where("shift_id", "=", row.id).where("staff_id", "=", staffId).executeTakeFirst();
+  const before = await scope
+    .selectFrom("shift_requests")
+    .select(["id", "status"])
+    .where("shift_id", "=", row.id)
+    .where("staff_id", "=", staffId)
+    .executeTakeFirst();
   if (before) {
     if (before.status === "refused") throw new InputError("Your manager already answered no for this shift.", "shiftId");
     return { id: before.id, shiftId: row.id, status: before.status };
@@ -124,7 +182,15 @@ export async function openRequests(scope: CompanyScope, shiftIds?: string[]): Pr
   if (rows.length === 0) return [];
   // A shift a planner gave to someone or took off in the meantime has nothing left to answer.
   const still = new Set(
-    (await scope.selectFrom("shifts").select("id").where("id", "in", [...new Set(rows.map((r) => r.shift_id))]).where("staff_id", "is", null).where("removed", "=", 0).execute()).map((r) => r.id),
+    (
+      await scope
+        .selectFrom("shifts")
+        .select("id")
+        .where("id", "in", [...new Set(rows.map((r) => r.shift_id))])
+        .where("staff_id", "is", null)
+        .where("removed", "=", 0)
+        .execute()
+    ).map((r) => r.id),
   );
   return rows
     .filter((r) => still.has(r.shift_id))
@@ -136,16 +202,38 @@ export async function openRequests(scope: CompanyScope, shiftIds?: string[]): Pr
  * A planner's answer. Yes gives the shift to that person on the working roster, as a change that still has to
  * be published, and answers no to everyone else who asked for it.
  */
-export async function answerRequest(scope: CompanyScope, ctx: ChangeContext, id: string, input: { accept?: unknown }, now = Date.now()): Promise<{ accepted: boolean; shiftId: string }> {
-  const row = await scope.selectFrom("shift_requests").select(["id", "shift_id", "staff_id", "status"]).where("id", "=", id).executeTakeFirst();
+export async function answerRequest(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  id: string,
+  input: { accept?: unknown },
+  now = Date.now(),
+): Promise<{ accepted: boolean; shiftId: string }> {
+  const row = await scope
+    .selectFrom("shift_requests")
+    .select(["id", "shift_id", "staff_id", "status"])
+    .where("id", "=", id)
+    .executeTakeFirst();
   if (!row) throw new InputError("That request was taken back.", "id");
   if (row.status !== "asked") throw new InputError("That request was already answered.", "id");
   if (typeof input.accept !== "boolean") throw new InputError("Choose yes or no.", "accept");
   if (input.accept) {
     await updateShift(scope, ctx, row.shift_id, { staffId: row.staff_id });
-    const others = await scope.selectFrom("shift_requests").select("id").where("shift_id", "=", row.shift_id).where("status", "=", "asked").execute();
+    const others = await scope
+      .selectFrom("shift_requests")
+      .select("id")
+      .where("shift_id", "=", row.shift_id)
+      .where("status", "=", "asked")
+      .execute();
     for (const o of others)
-      await updateRow(scope, ctx, "shift_requests", o.id, { status: o.id === id ? "accepted" : "refused", decided_at: now }, "Request for an open shift");
+      await updateRow(
+        scope,
+        ctx,
+        "shift_requests",
+        o.id,
+        { status: o.id === id ? "accepted" : "refused", decided_at: now },
+        "Request for an open shift",
+      );
   } else await updateRow(scope, ctx, "shift_requests", id, { status: "refused", decided_at: now }, "Request for an open shift");
   return { accepted: input.accept, shiftId: row.shift_id };
 }

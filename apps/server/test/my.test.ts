@@ -33,7 +33,9 @@ beforeAll(async () => {
   ids.cook = (await json<{ id: string }>(await call("/positions", owner, "POST", { name: "Cook" }))).id;
   ids.bar = (await json<{ id: string }>(await call("/positions", owner, "POST", { name: "Bar" }))).id;
   // Ann is the person behind the cook's login; Bob has no login.
-  ids.ann = (await json<{ id: string }>(await call("/people", owner, "POST", { name: "Ann", userId: userIds.cook, positionIds: [ids.cook] }))).id;
+  ids.ann = (
+    await json<{ id: string }>(await call("/people", owner, "POST", { name: "Ann", userId: userIds.cook, positionIds: [ids.cook] }))
+  ).id;
   ids.bob = (await json<{ id: string }>(await call("/people", owner, "POST", { name: "Bob" }))).id;
 }, 60_000);
 afterAll(async () => {
@@ -43,7 +45,16 @@ afterAll(async () => {
 
 describe("the routes for staff themselves and the planners' answers", () => {
   it("belong to shift planning and are closed where it is off", async () => {
-    for (const p of ["/my/roster", "/my/availability", "/my/time-off", "/my/shift-requests", "/availability", "/time-off/1/answer", "/shift-requests", "/roster/seen"])
+    for (const p of [
+      "/my/roster",
+      "/my/availability",
+      "/my/time-off",
+      "/my/shift-requests",
+      "/availability",
+      "/time-off/1/answer",
+      "/shift-requests",
+      "/roster/seen",
+    ])
       expect(appOfPath(p), p).toBe("shifts");
     expect((await both.call(`/my/roster?${span}`, both.cook)).status).toBe(403);
     expect((await both.call("/time-off", both.owner)).status).toBe(403);
@@ -51,7 +62,8 @@ describe("the routes for staff themselves and the planners' answers", () => {
 
   it("give ordinary staff none of the planners' lists", async () => {
     const { call, cook } = alone;
-    for (const path of ["/availability", "/time-off", "/shift-requests", `/roster/seen?siteId=${ids.site}`]) expect((await call(path, cook)).status, path).toBe(403);
+    for (const path of ["/availability", "/time-off", "/shift-requests", `/roster/seen?siteId=${ids.site}`])
+      expect((await call(path, cook)).status, path).toBe(403);
     expect((await call("/availability", cook, "POST", { staffId: ids.bob, kind: "unavailable", day: day(3) })).status).toBe(403);
     expect((await call("/availability/x", cook, "DELETE")).status).toBe(403);
     expect((await call("/time-off", cook, "POST", { staffId: ids.bob, from: day(3) })).status).toBe(403);
@@ -82,8 +94,15 @@ describe("the routes for staff themselves and the planners' answers", () => {
     await add("bobShift", { staffId: ids.bob, day: day(2), start: "14:00", end: "18:00" });
     await add("openCook", { positionId: ids.cook, day: day(3) });
     await add("openBar", { positionId: ids.bar, day: day(4) });
-    expect(await json<Mine>(await call(`/my/roster?${span}`, cook))).toMatchObject({ me: { id: ids.ann, name: "Ann" }, shifts: [], open: [], notices: [] });
-    const published = await json<{ eventId: string }>(await call("/roster/publish", manager, "POST", { siteId: ids.site, from: day(0), to: day(20) }));
+    expect(await json<Mine>(await call(`/my/roster?${span}`, cook))).toMatchObject({
+      me: { id: ids.ann, name: "Ann" },
+      shifts: [],
+      open: [],
+      notices: [],
+    });
+    const published = await json<{ eventId: string }>(
+      await call("/roster/publish", manager, "POST", { siteId: ids.site, from: day(0), to: day(20) }),
+    );
     ids.publish = published.eventId;
     await call(`/shifts/${ids.annShift}`, manager, "PUT", { start: "10:00" });
     const mine = await json<Mine>(await call(`/my/roster?${span}`, cook));
@@ -127,8 +146,11 @@ describe("the routes for staff themselves and the planners' answers", () => {
     const { request } = await json<{ request: { id: string } }>(asked);
     // Taken back and asked again.
     expect((await call(`/my/shift-requests/${request.id}`, cook, "DELETE")).status).toBe(200);
-    const again = (await json<{ request: { id: string } }>(await call("/my/shift-requests", cook, "POST", { shiftId: ids.openCook }))).request;
-    const waiting = await json<{ requests: { id: string; staffId: string }[]; shifts: { id: string }[] }>(await call("/shift-requests", manager));
+    const again = (await json<{ request: { id: string } }>(await call("/my/shift-requests", cook, "POST", { shiftId: ids.openCook })))
+      .request;
+    const waiting = await json<{ requests: { id: string; staffId: string }[]; shifts: { id: string }[] }>(
+      await call("/shift-requests", manager),
+    );
     expect(waiting.requests).toMatchObject([{ id: again.id, staffId: ids.ann, shiftId: ids.openCook }]);
     expect(waiting.shifts.map((x) => x.id)).toEqual([ids.openCook]);
     const roster = await json<{ requests: { id: string }[] }>(await call(`/roster?from=${day(0)}&to=${day(20)}`, manager));
@@ -140,20 +162,32 @@ describe("the routes for staff themselves and the planners' answers", () => {
     });
     expect(await json(await call(`/shifts/${ids.openCook}`, manager))).toMatchObject({ staffId: ids.ann, state: "changed" });
     expect((await json<{ requests: unknown[] }>(await call("/shift-requests", manager))).requests).toEqual([]);
-    expect((await json<Mine>(await call(`/my/roster?${span}`, cook))).requests).toMatchObject([{ shiftId: ids.openCook, status: "accepted" }]);
+    expect((await json<Mine>(await call(`/my/roster?${span}`, cook))).requests).toMatchObject([
+      { shiftId: ids.openCook, status: "accepted" },
+    ]);
   });
 
   it("keep what people say about when they can work, with notes for planners only", async () => {
     const { call, manager, cook, viewer } = alone;
-    const made = await call("/my/availability", cook, "POST", { kind: "unavailable", weekday: 2, start: "09:00", end: "12:00", note: "class" });
+    const made = await call("/my/availability", cook, "POST", {
+      kind: "unavailable",
+      weekday: 2,
+      start: "09:00",
+      end: "12:00",
+      note: "class",
+    });
     expect(made.status).toBe(201);
     const { entry } = await json<{ entry: { id: string; staffId: string } }>(made);
     expect(entry.staffId).toBe(ids.ann);
     // A staffId in the body is not looked at: it stays the person's own.
-    const other = await json<{ entry: { staffId: string } }>(await call("/my/availability", cook, "POST", { staffId: ids.bob, kind: "available", day: day(5) }));
+    const other = await json<{ entry: { staffId: string } }>(
+      await call("/my/availability", cook, "POST", { staffId: ids.bob, kind: "available", day: day(5) }),
+    );
     expect(other.entry.staffId).toBe(ids.ann);
     expect((await call("/my/availability", cook, "POST", { kind: "sometimes", day: day(5) })).status).toBe(400);
-    const forBob = await json<{ entry: { id: string } }>(await call("/availability", manager, "POST", { staffId: ids.bob, kind: "unavailable", day: day(6), note: "exam" }));
+    const forBob = await json<{ entry: { id: string } }>(
+      await call("/availability", manager, "POST", { staffId: ids.bob, kind: "unavailable", day: day(6), note: "exam" }),
+    );
     // Bob's entry isn't Ann's to delete.
     expect((await call(`/my/availability/${forBob.entry.id}`, cook, "DELETE")).status).toBe(400);
     const mine = await json<{ availability: { id: string }[] }>(await call("/my/availability", cook));
@@ -183,7 +217,9 @@ describe("the routes for staff themselves and the planners' answers", () => {
     const { request } = await json<{ request: { id: string; status: string } }>(asked);
     expect(request.status).toBe("asked");
     expect((await call("/my/time-off", cook, "POST", { from: "soon" })).status).toBe(400);
-    expect((await json<{ timeOff: { id: string }[] }>(await call("/my/availability", cook))).timeOff.map((r) => r.id)).toEqual([request.id]);
+    expect((await json<{ timeOff: { id: string }[] }>(await call("/my/availability", cook))).timeOff.map((r) => r.id)).toEqual([
+      request.id,
+    ]);
     const list = await json<{ timeOff: { id: string; note: string }[] }>(await call(`/time-off?from=${day(11)}&to=${day(11)}`, manager));
     expect(list.timeOff).toMatchObject([{ id: request.id, note: "trip", staffId: ids.ann }]);
     expect(await json(await call("/time-off", alone.viewer))).toMatchObject({ timeOff: [{ id: request.id, note: null, answer: null }] });
@@ -193,17 +229,27 @@ describe("the routes for staff themselves and the planners' answers", () => {
       await call(`/time-off/${request.id}/answer`, manager, "POST", { approve: true, answer: "Have fun" }),
     );
     expect(yes).toMatchObject({ planned: 0, request: { status: "approved", answer: "Have fun" } });
-    const refused = await call("/shifts", manager, "POST", { siteId: ids.site, staffId: ids.ann, day: day(11), start: "09:00", end: "12:00" });
+    const refused = await call("/shifts", manager, "POST", {
+      siteId: ids.site,
+      staffId: ids.ann,
+      day: day(11),
+      start: "09:00",
+      end: "12:00",
+    });
     expect(refused.status).toBe(400);
     expect(await json(refused)).toMatchObject({ field: "staffId", error: expect.stringContaining("approved time off") });
     const roster = await json<{ timeOff: { id: string }[] }>(await call(`/roster?from=${day(11)}&to=${day(11)}`, manager));
     expect(roster.timeOff.map((r) => r.id)).toEqual([request.id]);
     // Days a planner writes down are approved at once; taking them back frees the days.
-    const direct = await json<{ request: { id: string; status: string } }>(await call("/time-off", manager, "POST", { staffId: ids.bob, from: day(15) }));
+    const direct = await json<{ request: { id: string; status: string } }>(
+      await call("/time-off", manager, "POST", { staffId: ids.bob, from: day(15) }),
+    );
     expect(direct.request.status).toBe("approved");
     expect((await call(`/my/time-off/${direct.request.id}`, cook, "DELETE")).status).toBe(400);
     expect((await call(`/time-off/${direct.request.id}`, manager, "DELETE")).status).toBe(200);
     expect((await call(`/my/time-off/${request.id}`, cook, "DELETE")).status).toBe(200);
-    expect((await call("/shifts", manager, "POST", { siteId: ids.site, staffId: ids.ann, day: day(11), start: "09:00", end: "12:00" })).status).toBe(201);
+    expect(
+      (await call("/shifts", manager, "POST", { siteId: ids.site, staffId: ids.ann, day: day(11), start: "09:00", end: "12:00" })).status,
+    ).toBe(201);
   });
 });

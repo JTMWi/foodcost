@@ -25,9 +25,8 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
       <ScreenHeader kicker={company.name} title={appName()} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {!sees ? (
-          <p>{t("home.yourShiftsWillShowHereOnce")}</p>
-        ) : (
+        <LinkLine href="#my" label={t("home.myShifts")} sub={t("home.myShiftsSub")} value="" onOpen={() => go("my")} />
+        {!sees ? null : (
           <>
             <p className="fc-lead">
               {changesPeople(company.role) ? t("home.startWithYourSitesPositionsAnd") : t("home.thePeoplePositionsAndSitesOf")}

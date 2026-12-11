@@ -1,5 +1,6 @@
 {
-  "home.yourShiftsWillShowHereOnce": "Your shifts will show here once your manager plans them in this app. There is nothing for you to do yet.",
+  "home.myShifts": "My shifts",
+  "home.myShiftsSub": "Your shifts, open shifts, when you can work and days off",
   "home.startWithYourSitesPositionsAnd": "Start with your sites, positions and people. The roster is planned with them.",
   "home.thePeoplePositionsAndSitesOf": "The people, positions and sites of this business. An owner or admin can change them.",
   "home.people": "People",

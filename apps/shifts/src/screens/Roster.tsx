@@ -25,6 +25,7 @@ import {
   type View,
   type WeekHours,
 } from "../roster.ts";
+import { timesOf, type DayMark, type ShiftRequest, type TimeOff } from "../mine.ts";
 import en from "../locales/en/roster.json";
 
 const t = textsOf("shifts", en);
@@ -55,6 +56,10 @@ interface Loaded {
   shifts: Shift[];
   holidays: Holiday[];
   short: Short[];
+  /** What people said about these days, their days off (asked or approved) and requests for open shifts. */
+  marks: DayMark[];
+  timeOff: TimeOff[];
+  requests: ShiftRequest[];
 }
 
 /**
@@ -99,7 +104,14 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
         byDay ? api<{ people: WeekHours[] }>(`/kitchen/roster/hours?day=${from}`) : { people: [] },
         view === "week" && plans ? api<{ templates: Template[] }>(`/kitchen/roster/templates?siteId=${site}`) : { templates: [] },
       ]);
-      setLoaded({ shifts: roster.shifts, holidays: roster.holidays ?? [], short: roster.short ?? [] });
+      setLoaded({
+        shifts: roster.shifts,
+        holidays: roster.holidays ?? [],
+        short: roster.short ?? [],
+        marks: roster.marks ?? [],
+        timeOff: roster.timeOff ?? [],
+        requests: roster.requests ?? [],
+      });
       setHours(week.people);
       setTemplates(kept.templates);
       setError(null);
@@ -203,6 +215,31 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
   };
   const heading =
     view === "day" ? dateName(day) : view === "month" ? monthName(from) : t("roster.fromTo", { from: dateName(from), to: dateName(to) });
+  /** What people said about a day: who can't or would like to work, and who is off or asked to be. */
+  const dayNotes = (d: string): string[] => {
+    if (!loaded) return [];
+    const said = (kind: DayMark["kind"]) =>
+      loaded.marks
+        .filter((m) => m.day === d && m.kind === kind)
+        .map((m) =>
+          m.startMin === null || m.endMin === null
+            ? who(m.staffId)
+            : t("roster.nameTimes", { name: who(m.staffId), times: timesOf(m as { startMin: number; endMin: number }) }),
+        )
+        .join(", ");
+    const off = (status: TimeOff["status"]) =>
+      loaded.timeOff
+        .filter((r) => r.status === status && r.from <= d && d <= r.to)
+        .map((r) => who(r.staffId))
+        .join(", ");
+    return [
+      off("approved") && t("roster.dayOff", { names: off("approved") }),
+      off("asked") && t("roster.askedOff", { names: off("asked") }),
+      said("unavailable") && t("roster.cantWork", { names: said("unavailable") }),
+      said("available") && t("roster.canWork", { names: said("available") }),
+    ].filter((x): x is string => !!x);
+  };
+  const waitingCount = (loaded?.requests.length ?? 0) + (loaded?.timeOff.filter((r) => r.status === "asked").length ?? 0);
   const weekIsEmpty = view === "week" && shifts !== null && shifts.every((s) => s.state === "removed");
 
   return (
@@ -341,11 +378,19 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                             {t("roster.shortOf", { position: positionOf.get(x.positionId) ?? "", planned: x.planned, needed: x.needed })}
                           </p>
                         ))}
+                      {dayNotes(d).map((line) => (
+                        <p key={line} className="sh-mark sh-mark--said">
+                          {line}
+                        </p>
+                      ))}
                       {list.length === 0 ? <p className="fc-muted">{hidden ? t("roster.noShiftsFit") : t("roster.noShifts")}</p> : null}
                       {list.map((s) => {
                         const label = `${s.start}–${s.end}`;
                         const position = s.positionId ? positionOf.get(s.positionId) : null;
-                        const sub = [who(s.staffId), position, s.note].filter(Boolean).join(" · ");
+                        const asking = loaded.requests.filter((r) => r.shiftId === s.id).length;
+                        const sub = [who(s.staffId), position, s.note, asking > 0 ? t("roster.asking", { count: asking }) : null]
+                          .filter(Boolean)
+                          .join(" · ");
                         const status = s.state === "same" ? {} : { status: "attention" as const };
                         return plans ? (
                           <LinkLine
@@ -448,6 +493,11 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                 {plans && weekIsEmpty ? (
                   <Button variant="secondary" disabled={busy} onClick={() => void copyLastWeek()}>
                     {t("roster.copyLastWeek")}
+                  </Button>
+                ) : null}
+                {plans ? (
+                  <Button variant="secondary" onClick={() => go("roster/asks")}>
+                    {waitingCount > 0 ? t("roster.requestsWaiting", { count: waitingCount }) : t("roster.requests")}
                   </Button>
                 ) : null}
                 {plans ? (

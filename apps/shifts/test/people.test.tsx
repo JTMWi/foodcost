@@ -34,7 +34,15 @@ const person = (over: Partial<Person> = {}): Person => ({
   ...over,
 });
 const sites: Site[] = [
-  { id: "s1", name: "Main", timeZone: "Europe/Brussels", establishmentNumber: null, hours: {} as Site["hours"], archived: false },
+  {
+    id: "s1",
+    name: "Main",
+    timeZone: "Europe/Brussels",
+    establishmentNumber: null,
+    hours: {} as Site["hours"],
+    archived: false,
+    staffSeeColleagues: true,
+  },
 ];
 const owner = { id: "co1", name: "Bistro", role: "owner", currency: "EUR" };
 

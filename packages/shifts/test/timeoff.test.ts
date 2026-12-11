@@ -31,8 +31,10 @@ for (const target of TARGETS) {
 
     it("keeps a request as asked until someone answers", async () => {
       await withCompany(db, "a", async (s) => {
-        annShift = (await addShift(s, ctx(), { siteId: "main-a", staffId: "ann-a", day: "2027-01-12", start: "09:00", end: "13:00" }, NOW)).shift.id;
-        removed = (await addShift(s, ctx(), { siteId: "bar-a", staffId: "ann-a", day: "2027-01-13", start: "09:00", end: "13:00" }, NOW)).shift.id;
+        annShift = (await addShift(s, ctx(), { siteId: "main-a", staffId: "ann-a", day: "2027-01-12", start: "09:00", end: "13:00" }, NOW))
+          .shift.id;
+        removed = (await addShift(s, ctx(), { siteId: "bar-a", staffId: "ann-a", day: "2027-01-13", start: "09:00", end: "13:00" }, NOW))
+          .shift.id;
         // Published first: a shift staff were told about stays as "taken off" and can be put back.
         await publish(s, { siteId: "bar-a", from: "2027-01-11", to: "2027-01-17" }, { userId: "u1" }, NOW);
         await removeShift(s, ctx(), removed);
@@ -50,7 +52,10 @@ for (const target of TARGETS) {
           createdAt: NOW,
         });
         // One day when no last day is given.
-        expect(await askTimeOff(s, ctx(), "bob-a", { from: "2027-01-20" }, { now: NOW })).toMatchObject({ from: "2027-01-20", to: "2027-01-20" });
+        expect(await askTimeOff(s, ctx(), "bob-a", { from: "2027-01-20" }, { now: NOW })).toMatchObject({
+          from: "2027-01-20",
+          to: "2027-01-20",
+        });
         // Asked for is not a block yet.
         const more = await addShift(s, ctx(), { siteId: "main-a", staffId: "ann-a", day: "2027-01-11", start: "18:00", end: "22:00" }, NOW);
         await removeShift(s, ctx(), more.shift.id);
@@ -101,12 +106,20 @@ for (const target of TARGETS) {
     it("refuses to plan the person on approved days, on every way in", async () => {
       await withCompany(db, "a", async (s) => {
         const message = "Ann has approved time off from 2027-01-11 to 2027-01-13. Choose someone else or another day.";
-        await expect(addShift(s, ctx(), { siteId: "main-a", staffId: "ann-a", day: "2027-01-11", start: "09:00", end: "12:00" }, NOW)).rejects.toThrow(message);
+        await expect(
+          addShift(s, ctx(), { siteId: "main-a", staffId: "ann-a", day: "2027-01-11", start: "09:00", end: "12:00" }, NOW),
+        ).rejects.toThrow(message);
         // A repeat that runs into those days is refused whole.
         await expect(
-          addShift(s, ctx(), { siteId: "main-a", staffId: "ann-a", day: "2027-01-09", start: "09:00", end: "12:00", repeat: { every: "day", count: 3 } }, NOW),
+          addShift(
+            s,
+            ctx(),
+            { siteId: "main-a", staffId: "ann-a", day: "2027-01-09", start: "09:00", end: "12:00", repeat: { every: "day", count: 3 } },
+            NOW,
+          ),
         ).rejects.toThrow(message);
-        const bob = (await addShift(s, ctx(), { siteId: "main-a", staffId: "bob-a", day: "2027-01-13", start: "14:00", end: "18:00" }, NOW)).shift.id;
+        const bob = (await addShift(s, ctx(), { siteId: "main-a", staffId: "bob-a", day: "2027-01-13", start: "14:00", end: "18:00" }, NOW))
+          .shift.id;
         await expect(updateShift(s, ctx(), bob, { staffId: "ann-a" })).rejects.toMatchObject({ field: "staffId" });
         await expect(restoreShift(s, ctx(), removed)).rejects.toThrow(message);
         // The day after is free again, and so is an open shift on those days.
@@ -122,14 +135,9 @@ for (const target of TARGETS) {
       await withCompany(db, "a", async (s) => {
         // The week of 11 January at the bar is empty but for the shift taken off.
         const item = { position_id: null, start_min: 600, end_min: 840, break_min: 0, note: null };
-        const done = await placeWeek(
-          s,
-          ctx(),
-          "closed-a",
-          "2027-01-11",
-          [{ ...item, offset: 0, staff_id: "ann-a" }],
-          NOW,
-        ).catch((e: { field?: string }) => e.field);
+        const done = await placeWeek(s, ctx(), "closed-a", "2027-01-11", [{ ...item, offset: 0, staff_id: "ann-a" }], NOW).catch(
+          (e: { field?: string }) => e.field,
+        );
         expect(done).toBe("siteId");
         await withdrawTimeOff(s, ctx(), (await listTimeOff(s, { staffId: "bob-a" }))[0]!.id);
         const placed = await placeWeek(

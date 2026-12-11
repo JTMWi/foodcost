@@ -237,6 +237,7 @@ describe("the roster of a week", () => {
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy last week" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Staffing needs" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Requests and days off/ })).toBeNull();
     expect(screen.queryByText("Templates")).toBeNull();
     expect(screen.getByRole("status").textContent).toBe("Not published yet: 1 new, 1 changed, 1 taken off.");
     // No contracts in a reader's answers: no contract filter, and the hours stand alone.
@@ -357,6 +358,43 @@ describe("the roster of a week", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, delete Winter" }));
     expect(await screen.findByText("The template Winter is deleted.")).toBeTruthy();
     expect(empty.calls.find((c) => c.method === "DELETE")!.path).toBe("/kitchen/roster/templates/t1");
+  });
+
+  it("shows what people said about a day, who is off, and who asks for an open shift", async () => {
+    const go = vi.fn();
+    fakeServer({
+      ...routes(),
+      "GET /kitchen/roster": {
+        body: {
+          shifts: week,
+          marks: [
+            { staffId: "p1", day: "2027-01-05", kind: "unavailable", startMin: 540, endMin: 720, note: null },
+            { staffId: "p2", day: "2027-01-05", kind: "unavailable", startMin: null, endMin: null, note: null },
+            { staffId: "p2", day: "2027-01-06", kind: "available", startMin: null, endMin: null, note: null },
+          ],
+          timeOff: [
+            { id: "t1", staffId: "p1", from: "2027-01-07", to: "2027-01-08", status: "approved" },
+            { id: "t2", staffId: "p2", from: "2027-01-08", to: "2027-01-08", status: "asked" },
+          ],
+          requests: [
+            { id: "r1", shiftId: "b", staffId: "p1", status: "asked" },
+            { id: "r2", shiftId: "b", staffId: "p2", status: "asked" },
+          ],
+        },
+      },
+    });
+    render(<Roster company={owner} view="week" day="2027-01-04" go={go} />);
+    await screen.findByText("18:00–23:00");
+    expect(dayOf("2027-01-05").getByText("Can't work: Ann (09:00–12:00), Bob")).toBeTruthy();
+    expect(dayOf("2027-01-06").getByText("Would like to work: Bob")).toBeTruthy();
+    expect(dayOf("2027-01-07").getByText("Off: Ann")).toBeTruthy();
+    expect(dayOf("2027-01-08").getByText("Off: Ann")).toBeTruthy();
+    expect(dayOf("2027-01-08").getByText("Asked to be off: Bob")).toBeTruthy();
+    expect(dayOf("2027-01-04").queryByText(/^(Off|Can't work|Asked)/)).toBeNull();
+    expect(dayOf("2027-01-05").getByRole("link", { name: /^09:00–12:00/ }).textContent).toContain("2 people ask for it");
+    // Two requests and one day off to answer.
+    fireEvent.click(screen.getByRole("button", { name: "Requests and days off (3 waiting)" }));
+    expect(go).toHaveBeenCalledWith("roster/asks");
   });
 
   it("leads a planner to the staffing needs", async () => {

@@ -68,22 +68,31 @@ export const MAX_AVAILABILITY = 200;
 export async function listAvailability(scope: CompanyScope, opts: { staffId?: string | null } = {}): Promise<AvailabilityView[]> {
   let q = scope.selectFrom("availability").select(COLUMNS);
   if (opts.staffId) q = q.where("staff_id", "=", opts.staffId);
-  return ((await q.execute()) as Row[])
-    .map(view)
-    .sort(
-      (a, b) =>
-        a.staffId.localeCompare(b.staffId) ||
-        // Every week first, by weekday; then single days by date.
-        Number(a.day !== null) - Number(b.day !== null) ||
-        (a.weekday ?? 0) - (b.weekday ?? 0) ||
-        (a.day ?? "").localeCompare(b.day ?? "") ||
-        (a.startMin ?? -1) - (b.startMin ?? -1) ||
-        a.id.localeCompare(b.id),
-    );
+  return ((await q.execute()) as Row[]).map(view).sort(
+    (a, b) =>
+      a.staffId.localeCompare(b.staffId) ||
+      // Every week first, by weekday; then single days by date.
+      Number(a.day !== null) - Number(b.day !== null) ||
+      (a.weekday ?? 0) - (b.weekday ?? 0) ||
+      (a.day ?? "").localeCompare(b.day ?? "") ||
+      (a.startMin ?? -1) - (b.startMin ?? -1) ||
+      a.id.localeCompare(b.id),
+  );
 }
 
-export async function addAvailability(scope: CompanyScope, ctx: ChangeContext, staffId: string, input: AvailabilityInput, now = Date.now()): Promise<AvailabilityView> {
-  const person = await scope.selectFrom("staff").select(["id", "display_name"]).where("id", "=", staffId).where("archived_at", "is", null).executeTakeFirst();
+export async function addAvailability(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  staffId: string,
+  input: AvailabilityInput,
+  now = Date.now(),
+): Promise<AvailabilityView> {
+  const person = await scope
+    .selectFrom("staff")
+    .select(["id", "display_name"])
+    .where("id", "=", staffId)
+    .where("archived_at", "is", null)
+    .executeTakeFirst();
   if (!person) throw new InputError("That person isn't in the list any more. Choose again.", "staffId");
   if (!(AVAILABILITY_KINDS as readonly unknown[]).includes(input.kind)) throw new InputError("Choose: can't work, or can work.", "kind");
   const kind = input.kind as AvailabilityKind;
@@ -119,14 +128,31 @@ export async function addAvailability(scope: CompanyScope, ctx: ChangeContext, s
     scope,
     ctx,
     "availability",
-    { id, staff_id: staffId, kind, day, weekday, starts_on: startsOn, ends_on: endsOn, start_min: startMin, end_min: endMin, note, created_at: now },
+    {
+      id,
+      staff_id: staffId,
+      kind,
+      day,
+      weekday,
+      starts_on: startsOn,
+      ends_on: endsOn,
+      start_min: startMin,
+      end_min: endMin,
+      note,
+      created_at: now,
+    },
     `When ${person.display_name} can work`,
   );
   return (await listAvailability(scope, { staffId })).find((a) => a.id === id)!;
 }
 
 /** Deletes an entry. With `staffId` only when it is that person's: someone deleting their own. */
-export async function removeAvailability(scope: CompanyScope, ctx: ChangeContext, id: string, opts: { staffId?: string } = {}): Promise<void> {
+export async function removeAvailability(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  id: string,
+  opts: { staffId?: string } = {},
+): Promise<void> {
   const row = await scope.selectFrom("availability").select(["id", "staff_id"]).where("id", "=", id).executeTakeFirst();
   if (!row || (opts.staffId && row.staff_id !== opts.staffId)) throw new InputError("That entry was already deleted.", "id");
   await deleteRow(scope, ctx, "availability", id, "When someone can work");

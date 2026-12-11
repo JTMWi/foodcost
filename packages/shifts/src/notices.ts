@@ -32,7 +32,13 @@ const parse = <T>(json: string): T | null => {
 const LOOK_BACK = 300;
 
 async function events(scope: CompanyScope, type: string, limit: number) {
-  return scope.selectFrom("events").select(["id", "site_id", "payload", "at"]).where("type", "=", type).orderBy("seq", "desc").limit(limit).execute();
+  return scope
+    .selectFrom("events")
+    .select(["id", "site_id", "payload", "at"])
+    .where("type", "=", type)
+    .orderBy("seq", "desc")
+    .limit(limit)
+    .execute();
 }
 async function seenMap(scope: CompanyScope): Promise<Map<string, number>> {
   const seen = new Map<string, number>();
@@ -42,7 +48,8 @@ async function seenMap(scope: CompanyScope): Promise<Map<string, number>> {
   }
   return seen;
 }
-const about = (c: { before: Told | null; after: Told | null }, staffId: string) => c.before?.staffId === staffId || c.after?.staffId === staffId;
+const about = (c: { before: Told | null; after: Told | null }, staffId: string) =>
+  c.before?.staffId === staffId || c.after?.staffId === staffId;
 
 /** What the last publishes told this person, newest first. */
 export async function myNotices(scope: CompanyScope, staffId: string, opts: { limit?: number } = {}): Promise<Notice[]> {
@@ -52,14 +59,26 @@ export async function myNotices(scope: CompanyScope, staffId: string, opts: { li
     const p = parse<PublishedPayload>(e.payload);
     const changes = p?.changes.filter((c) => about(c, staffId)) ?? [];
     if (!p || changes.length === 0) continue;
-    out.push({ eventId: e.id, at: Number(e.at), siteId: p.siteId, from: p.from, to: p.to, changes, seenAt: seen.get(`${e.id}|${staffId}`) ?? null });
+    out.push({
+      eventId: e.id,
+      at: Number(e.at),
+      siteId: p.siteId,
+      from: p.from,
+      to: p.to,
+      changes,
+      seenAt: seen.get(`${e.id}|${staffId}`) ?? null,
+    });
     if (out.length >= (opts.limit ?? 20)) break;
   }
   return out;
 }
 
 /** The person confirms they saw what a publish told them. Saying it twice is once. */
-export async function markSeen(scope: CompanyScope, input: { eventId: string; staffId: string; userId: string | null }, now = Date.now()): Promise<{ seenAt: number }> {
+export async function markSeen(
+  scope: CompanyScope,
+  input: { eventId: string; staffId: string; userId: string | null },
+  now = Date.now(),
+): Promise<{ seenAt: number }> {
   const notice = (await myNotices(scope, input.staffId, { limit: LOOK_BACK })).find((n) => n.eventId === input.eventId);
   // A publish that told this person nothing has nothing to confirm.
   if (!notice) return { seenAt: now };

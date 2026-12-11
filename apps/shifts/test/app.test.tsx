@@ -38,7 +38,8 @@ describe("the shift planning app", () => {
     expect(main.getByRole("link", { name: /^Sites/ }).textContent).toMatch(/1$/);
     expect(screen.getByRole("link", { name: /^Food costing/ }).getAttribute("href")).toBe("/");
     const nav = within(screen.getByRole("navigation"));
-    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Shifts", "Roster", "People", "You"]);
+    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Shifts", "My shifts", "Roster", "People", "You"]);
+    expect(main.getByRole("link", { name: /^My shifts/ }).getAttribute("href")).toBe("#my");
     expect(main.getByRole("link", { name: /^Roster/ }).getAttribute("href")).toBe("#roster");
     expect(nav.getByRole("link", { name: "You" }).getAttribute("href")).toBe("/#account");
   });
@@ -57,20 +58,65 @@ describe("the shift planning app", () => {
     expect(screen.queryByText("Other apps")).toBeNull();
   });
 
-  it("asks ordinary staff for nothing and reads no list of people for them, whatever the address", async () => {
-    window.location.hash = "#people";
+  it("gives ordinary staff their own shifts and reads no list of people for them, whatever the address", async () => {
+    for (const hash of ["#people", "#roster", "#roster/asks", "#roster/times/p1", "#sites"]) {
+      window.location.hash = hash;
+      const server = fakeServer({
+        "GET /me": { body: me("cook") },
+        "GET /kitchen/apps": { body: { kitchen: false, inventory: false, shifts: true } },
+      });
+      render(<App />);
+      expect((await screen.findByRole("link", { name: /^My shifts.*Your shifts, open shifts/ })).getAttribute("href")).toBe("#my");
+      expect(
+        within(screen.getByRole("navigation"))
+          .getAllByRole("link")
+          .map((a) => a.textContent),
+      ).toEqual(["Shifts", "My shifts", "You"]);
+      expect(
+        server.calls.map((c) => c.path),
+        hash,
+      ).toEqual(["/me", "/kitchen/apps"]);
+      cleanup();
+    }
+  });
+
+  it("opens a person's own shifts and their times for any role", async () => {
+    window.location.hash = "#my";
     const server = fakeServer({
       "GET /me": { body: me("cook") },
       "GET /kitchen/apps": { body: { kitchen: false, inventory: false, shifts: true } },
+      "GET /kitchen/my/roster": { body: { me: null } },
+      "GET /kitchen/my/availability": { body: { me: { id: "p1", name: "Ana" }, availability: [], timeOff: [] } },
     });
     render(<App />);
-    expect(await screen.findByText(/Your shifts will show here once your manager plans them/)).toBeTruthy();
-    expect(
-      within(screen.getByRole("navigation"))
-        .getAllByRole("link")
-        .map((a) => a.textContent),
-    ).toEqual(["Shifts", "You"]);
-    expect(server.calls.map((c) => c.path)).toEqual(["/me", "/kitchen/apps"]);
+    expect(await screen.findByRole("heading", { name: "My shifts" })).toBeTruthy();
+    expect(await screen.findByText(/isn't linked to a person/)).toBeTruthy();
+    expect(within(screen.getByRole("navigation")).getByRole("link", { name: "My shifts" }).getAttribute("aria-current")).toBe("page");
+    cleanup();
+    window.location.hash = "#my/times";
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "When I can work" })).toBeTruthy();
+    expect(server.sent("/kitchen/my/availability")).toHaveLength(1);
+  });
+
+  it("opens the planners' answers and one person's times for a manager", async () => {
+    window.location.hash = "#roster/asks";
+    fakeServer({
+      "GET /me": { body: me("manager") },
+      "GET /kitchen/apps": { body: { kitchen: false, inventory: false, shifts: true } },
+      ...lists,
+      "GET /kitchen/people": { body: { people: [{ id: "p1", name: "Ann" }] } },
+      "GET /kitchen/time-off": { body: { timeOff: [] } },
+      "GET /kitchen/shift-requests": { body: { requests: [], shifts: [] } },
+      "GET /kitchen/roster/seen": { body: { publishes: [] } },
+      "GET /kitchen/availability": { body: { availability: [] } },
+    });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Requests and days off" })).toBeTruthy();
+    cleanup();
+    window.location.hash = "#roster/times/p1";
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "When Ann can work" })).toBeTruthy();
   });
 
   it("says who can switch it on where the business doesn't use shift planning", async () => {

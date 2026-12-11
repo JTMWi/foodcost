@@ -65,6 +65,8 @@ export interface Site {
   establishmentNumber: string | null;
   /** One text per weekday, such as "11:30-14:30, 18:00-23:00"; "" when closed. */
   hours: Record<Day, string>;
+  /** Whether staff see when their colleagues at this site work. */
+  staffSeeColleagues: boolean;
   archived: boolean;
 }
 export interface Position {

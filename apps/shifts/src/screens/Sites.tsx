@@ -85,6 +85,7 @@ export function SiteForm({ id, go }: { id: string | null; go: (path: string) => 
   const [timeZone, setTimeZone] = useState(ownZone);
   const [number, setNumber] = useState("");
   const [hours, setHours] = useState<Record<Day, string>>(NO_HOURS);
+  const [seeColleagues, setSeeColleagues] = useState(true);
   const [ready, setReady] = useState(id === null);
   const [problem, setProblem] = useState<{ message: string; field: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -100,6 +101,7 @@ export function SiteForm({ id, go }: { id: string | null; go: (path: string) => 
         setTimeZone(found.timeZone);
         setNumber(found.establishmentNumber ?? "");
         setHours(found.hours);
+        setSeeColleagues(found.staffSeeColleagues !== false);
         setReady(true);
       },
       (e: unknown) => setProblem(problemOf(e)),
@@ -132,7 +134,7 @@ export function SiteForm({ id, go }: { id: string | null; go: (path: string) => 
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void send({ name, timeZone, establishmentNumber: number, hours });
+              void send({ name, timeZone, establishmentNumber: number, hours, staffSeeColleagues: seeColleagues });
             }}
           >
             <TextField label={t("sites.name")} value={name} onChange={setName} error={at("name")} />
@@ -161,6 +163,13 @@ export function SiteForm({ id, go }: { id: string | null; go: (path: string) => 
                 error={at(`hours.${d}`)}
               />
             ))}
+            <h2 className="fc-h2">{t("sites.forStaff")}</h2>
+            <Check
+              label={t("sites.staffSeeColleagues")}
+              hint={t("sites.staffSeeColleaguesHint")}
+              checked={seeColleagues}
+              onChange={setSeeColleagues}
+            />
             <Actions>
               <Button type="submit" disabled={busy}>
                 {t("sites.save")}

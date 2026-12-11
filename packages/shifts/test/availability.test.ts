@@ -91,7 +91,15 @@ for (const target of TARGETS) {
           NOW,
         );
         mondays = weekly.id;
-        expect(weekly).toMatchObject({ staffId: "ann-a", day: null, weekday: 0, startsOn: "2027-01-01", endsOn: null, startMin: 1320, endMin: 1560 });
+        expect(weekly).toMatchObject({
+          staffId: "ann-a",
+          day: null,
+          weekday: 0,
+          startsOn: "2027-01-01",
+          endsOn: null,
+          startMin: 1320,
+          endMin: 1560,
+        });
         expect(weekly.start).toBe("22:00");
         expect(day).toMatchObject({ day: "2027-01-09", weekday: null, start: null, end: null, note: "can do a double" });
         await addAvailability(s, ctx(), "bob-a", { kind: "unavailable", day: "2027-01-05" }, NOW);

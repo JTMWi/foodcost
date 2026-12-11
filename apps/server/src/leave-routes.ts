@@ -55,7 +55,10 @@ export function leaveRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "roster", "write")) return refuse(c);
     const input = await body<{ staffId?: unknown; from?: unknown; to?: unknown; note?: unknown }>(c);
     const ctx = changeContext(c);
-    return c.json({ request: await run(c, (s) => askTimeOff(s, ctx, text(input.staffId), input, { approved: true })), batchId: ctx.batchId }, 201);
+    return c.json(
+      { request: await run(c, (s) => askTimeOff(s, ctx, text(input.staffId), input, { approved: true })), batchId: ctx.batchId },
+      201,
+    );
   });
   app.post("/time-off/:id/answer", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
@@ -78,7 +81,11 @@ export function leaveRoutes(app: Hono<Env>, k: Kit) {
         const requests = await openRequests(s);
         const ids = new Set(requests.map((r) => r.shiftId));
         const rows = ids.size
-          ? await s.selectFrom("shifts").select("day").where("id", "in", [...ids]).execute()
+          ? await s
+              .selectFrom("shifts")
+              .select("day")
+              .where("id", "in", [...ids])
+              .execute()
           : [];
         const days = rows.map((r) => r.day).sort();
         const shifts = days.length ? (await listShifts(s, { from: days[0]!, to: days.at(-1)! })).filter((x) => ids.has(x.id)) : [];

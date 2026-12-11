@@ -203,3 +203,20 @@ body {
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 0 10px;
 }
+
+/* What people said about a day, under its name. */
+.sh-mark--said {
+  font-weight: 400;
+  color: var(--fc-ink-soft, inherit);
+}
+/* What a publish changed for the person looking. */
+.sh-news {
+  margin: 0 0 20px;
+  padding: 12px;
+  border: 1px solid var(--fc-rule, currentColor);
+  border-radius: var(--fc-radius, 6px);
+}
+.sh-list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
