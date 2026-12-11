@@ -90,6 +90,21 @@ const contract = obj({
   viaAgency: any,
 });
 
+const repeat = obj({ every: any, interval: any, until: any, count: any }).nullish();
+const shift = obj({
+  siteId: any,
+  positionId: any,
+  staffId: any,
+  day: any,
+  start: any,
+  end: any,
+  breakMinutes: any,
+  note: any,
+  repeat,
+  scope: any,
+});
+const days = obj({ siteId: any, from: any, to: any });
+
 export const BODY = {
   "POST /confirm-password": obj({ password: any }),
   "POST /api-tokens": obj({ name: any, scope: any, expiresInDays: any }),
@@ -106,6 +121,10 @@ export const BODY = {
   "PUT /people/:id/contracts/:contractId": contract,
   "POST /positions": obj({ name: str }),
   "PATCH /positions/:id": obj({ name: str, archived: any }),
+  "POST /shifts": shift,
+  "PUT /shifts/:id": shift,
+  "POST /roster/publish": days,
+  "POST /roster/copy-week": days,
 
   "POST /ingredients": ingredient,
   "PATCH /ingredients/:id": ingredient,

@@ -426,5 +426,86 @@ for (const target of TARGETS) {
         expect(item).toEqual({ department_id: dep.id, product_code: "10006" });
       });
     });
+    it("carries the roster and puts back shifts that are gone, in the business they belong to", async () => {
+      const shift = (id: string, staff: string | null, series: string | null, told: string | null) => ({
+        id,
+        site_id: "site-a",
+        position_id: "pos-r",
+        staff_id: staff,
+        day: "2027-01-04",
+        start_min: 540,
+        end_min: 780,
+        break_min: 0,
+        note: null,
+        series_id: series,
+        told,
+        removed: 0,
+        created_at: 1,
+      });
+      const person = {
+        id: "staff-r",
+        user_id: null,
+        display_name: "Ann",
+        legal_name: null,
+        email: null,
+        phone: null,
+        birth_date: null,
+        nationality: null,
+        national_number_sealed: null,
+        iban_sealed: null,
+        address_sealed: null,
+        archived_at: null,
+        created_at: 1,
+      };
+      await withCompany(db, "a", async (s) => {
+        await s.insertInto("positions", { id: "pos-r", name: "Runner", archived_at: null, created_at: 1 }).execute();
+        await s.insertInto("staff", person).execute();
+        await s
+          .insertInto("shift_series", {
+            id: "ser-r",
+            every: "week",
+            interval: 1,
+            starts_on: "2027-01-04",
+            ends_on: null,
+            count: 2,
+            created_at: 1,
+          })
+          .execute();
+        await s.insertInto("shifts", shift("sh-1", "staff-r", "ser-r", '{"day":"2027-01-04"}')).execute();
+        await s.insertInto("shifts", shift("sh-2", null, null, null)).execute();
+      });
+      const b = await backupOf("a");
+      expect(b.tables.shifts.map((r) => [r.id, r.staff_id, r.series_id, r.told]).sort()).toEqual([
+        ["sh-1", "staff-r", "ser-r", '{"day":"2027-01-04"}'],
+        ["sh-2", null, null, null],
+      ]);
+      expect(b.tables.shift_series).toHaveLength(1);
+
+      // The repeating shift and its repeat are lost, and so is the person who had it.
+      await withCompany(db, "a", async (s) => {
+        await s.deleteFrom("shifts").where("id", "=", "sh-1").execute();
+        await s.deleteFrom("shift_series").execute();
+        await s.deleteFrom("staff").where("id", "=", "staff-r").execute();
+      });
+      // A backup that doesn't have the person either.
+      b.tables.staff = b.tables.staff.filter((p) => p.id !== "staff-r");
+      const r = await withCompany(db, "a", (s) => applyBackup(s, ctx(), b, { mode: "merge" }, sealer));
+      expect(r.shifts).toBe(1);
+      await withCompany(db, "a", async (s) => {
+        const rows = await s.selectFrom("shifts").select(["id", "staff_id", "position_id", "series_id", "told"]).orderBy("id").execute();
+        // Its person is nowhere, so the shift comes back open; what staff were told stays.
+        expect(rows).toEqual([
+          { id: "sh-1", staff_id: null, position_id: "pos-r", series_id: "ser-r", told: '{"day":"2027-01-04"}' },
+          { id: "sh-2", staff_id: null, position_id: "pos-r", series_id: null, told: null },
+        ]);
+        expect(await s.selectFrom("shift_series").select("id").execute()).toEqual([{ id: "ser-r" }]);
+      });
+      // Another business gets none of it: a roster is a record of the place it was made for.
+      await withCompany(db, "b", async (s) => {
+        await applyBackup(s, ctx(), b, { mode: "merge" }, sealer).catch(() => null);
+        expect(await s.selectFrom("shifts").select("id").execute()).toEqual([]);
+        expect(await s.selectFrom("shift_series").select("id").execute()).toEqual([]);
+      });
+    });
   });
 }

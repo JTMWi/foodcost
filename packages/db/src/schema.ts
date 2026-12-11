@@ -187,6 +187,40 @@ export interface StaffPositionsTable {
   position_id: string;
 }
 
+/** What a repeating shift repeats by (ADR 0019). Its shifts are rows of their own. */
+export interface ShiftSeriesTable {
+  id: string;
+  company_id: string;
+  every: "day" | "week" | "month";
+  /** Every 1, 2, 3 or 4 of them. */
+  interval: number;
+  starts_on: string;
+  ends_on: string | null;
+  count: number | null;
+  created_at: number;
+}
+
+/** One shift on the working roster. Times are minutes of `day` in the site's own time; `end_min` is past 1440 when it runs into the next day. */
+export interface ShiftsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  position_id: string | null;
+  /** Null: an open shift, for nobody yet. */
+  staff_id: string | null;
+  day: string;
+  start_min: number;
+  end_min: number;
+  break_min: Generated<number>;
+  note: string | null;
+  series_id: string | null;
+  /** What staff were last told about this shift, as JSON; null when it was never published. */
+  told: string | null;
+  /** 1: published once and now taken off the roster; it goes at the next publish. */
+  removed: Generated<number>;
+  created_at: number;
+}
+
 export type DimonaKind = "in" | "out" | "update" | "cancel" | "daily";
 /** Ours: pending (not sent yet), sent, error; RSZ answers: A accepted, W warnings, B rejected, S waiting for identification. */
 export type DimonaStatus = "pending" | "sent" | "A" | "W" | "B" | "S" | "error";
@@ -610,6 +644,8 @@ export interface Database {
   employment_contracts: EmploymentContractsTable;
   positions: PositionsTable;
   staff_positions: StaffPositionsTable;
+  shift_series: ShiftSeriesTable;
+  shifts: ShiftsTable;
   dimona_declarations: DimonaDeclarationsTable;
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;
