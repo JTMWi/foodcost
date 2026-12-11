@@ -18,3 +18,4 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0011](0011-own-till-private-repository.md) | Our till is a separate product in a private repository, joined by a public contract | Accepted |
 | 0012 | Fiscal records are an append-only journal | Kept in the till's repository (ADR 0011) |
 | [0013](0013-kitchen-screens-never-a-till.md) | Kitchen screens never act as a till | Accepted |
+| [0014](0014-pdf-and-excel-libraries.md) | Read PDFs and Excel files with maintained libraries | Accepted |

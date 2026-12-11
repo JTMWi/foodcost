@@ -41,8 +41,9 @@ its code is in git history. Tests that compared against it now compare against r
   lookups (USDA FoodData Central, Open Food Facts; USDA key sealed and
   sent as a header), barcode services (`barcode.ts`) and import pictures.
   Barcodes on ingredients (`barcodes` table, in-store EAN-13 codes starting with 2) live in `packages/kitchen`.
-  Invoice import: `invoice-read.ts` (dependency-free PDF/XLSX/CSV readers, checked against recorded results
-  in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
+  Invoice import: `invoice-read.ts` (CSV and the line reader; PDFs through `unpdf` in `pdf-read.ts`, on a thread
+  that is stopped after 30 s or 512 MB; Excel through `read-excel-file` in `xlsx-read.ts`; ADR 0014: no other file
+  imports either library; checked against recorded results in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
   `FOODCOST_OCR=tesseract`), `invoice-ai.ts` (company's own Anthropic or OpenAI key, sealed; Anthropic through the
   official SDK), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
   through history with source "import" in one batch). The effect on recipes and dishes is `priceChangeImpact` in
@@ -127,6 +128,8 @@ its code is in git history. Tests that compared against it now compare against r
   `pnpm format` rewrites files to the Prettier style (line width 140); `pnpm lint` runs ESLint (`eslint.config.mjs`).
   A lint rule is switched off only with a comment that says why. `.git-blame-ignore-revs` lists formatting-only commits.
 - Dependency updates come from Renovate (`renovate.json`): weekly, grouped, into `next`, a week after release.
+- Tests run with a 20 s limit per test (`--testTimeout` in each package's script): all packages test at once, and the
+  ones that hash passwords, encrypt or unpack timed out now and then at the default 5 s on a two-core machine.
 - `pnpm e2e` after `pnpm build`: Playwright, one server and empty database per spec file (`smoke` on 3100, `basics`
   on 3101, a serial walk-through at phone size; `plain-http` on 3102, opened as `http://foodcost.test:3102`). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
   `PLAYWRIGHT_CHROMIUM` points at an installed Chromium when the downloaded one is missing.

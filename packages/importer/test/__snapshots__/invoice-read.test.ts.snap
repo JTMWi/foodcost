@@ -348,7 +348,7 @@ exports[`invoice readers > reads the three PDFs (text, browser-made Type0 fonts,
 {
   "images": [],
   "lines": [
-    "Invoice no. INV-2026-0042   Date 2026-12-01",
+    "Invoice no. INV-2026-0042  Date 2026-12-01",
     "Article  Description  Qty  Unit price  Total",
     "FLR-25  Plain flour 25 kg  2  34.50  69.00",
     "BUT-250  Butter unsalted 250 g  10  1.89  18.90",
@@ -372,7 +372,7 @@ exports[`invoice readers > reads the three PDFs (text, browser-made Type0 fonts,
     "Datum: 03-12-2026",
     "Art.nr  Omschrijving  Aantal  Prijs  Totaal",
     "FL25  Bloem tarwe 25 kg  2  € 34,50 € 69,00",
-    "BO250  Boter ongezouten 250 g 10  € 1,89  € 18,90",
+    "BO250 Boter ongezouten 250 g 10  € 1,89  € 18,90",
     "Totaal 87,90",
   ],
   "read": [
@@ -385,7 +385,7 @@ exports[`invoice readers > reads the three PDFs (text, browser-made Type0 fonts,
 exports[`invoice readers > reads the three PDFs (text, browser-made Type0 fonts, a scan) 3`] = `
 {
   "images": [
-    32540,
+    "png 1100x330",
   ],
   "lines": [],
   "read": [],
