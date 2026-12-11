@@ -1,29 +1,42 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Body, BottomNav, Notice, Screen } from "@foodcost/ui";
 import { api, ApiError, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
-import { BackupLocationForm, BackupScreen } from "./screens/Backups.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
-import { Join } from "./screens/Join.tsx";
-import { TeamScreen } from "./screens/Team.tsx";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
 import { UndoBar } from "./undo.tsx";
-import { ChangesScreen } from "./screens/Changes.tsx";
-import { PasswordScreen, TwoStepScreen } from "./screens/SignInSettings.tsx";
-import { SecurityLog } from "./screens/SecurityLog.tsx";
-import { ApiTokens } from "./screens/ApiTokens.tsx";
 import { StockUse } from "./screens/StockUse.tsx";
-import { ImportScreen } from "./screens/Import.tsx";
-import { VendorForm, VendorList } from "./screens/Vendors.tsx";
-import { PriceChanges } from "./screens/PriceHistory.tsx";
-import { NutritionSettingsForm } from "./screens/Nutrition.tsx";
-import { BarcodeServicesForm, ScanScreen } from "./screens/Barcodes.tsx";
-import { InvoiceHistory, InvoiceImport, InvoiceReaderSettings, SupplierComparison } from "./screens/Invoices.tsx";
 import { LocationForm, StockCount, StockSetup, TrackForm } from "./screens/Stock.tsx";
+
+/*
+ * Screens most people open rarely are fetched when first opened, so the app starts with less to download.
+ * The four tabs, sign-in and the recipe and price forms stay in the first file.
+ */
+const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const BackupLocationForm = later(() => import("./screens/Backups.tsx").then((m) => m.BackupLocationForm));
+const BackupScreen = later(() => import("./screens/Backups.tsx").then((m) => m.BackupScreen));
+const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
+const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
+const ChangesScreen = later(() => import("./screens/Changes.tsx").then((m) => m.ChangesScreen));
+const PasswordScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.PasswordScreen));
+const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.TwoStepScreen));
+const SecurityLog = later(() => import("./screens/SecurityLog.tsx").then((m) => m.SecurityLog));
+const ApiTokens = later(() => import("./screens/ApiTokens.tsx").then((m) => m.ApiTokens));
+const ImportScreen = later(() => import("./screens/Import.tsx").then((m) => m.ImportScreen));
+const VendorForm = later(() => import("./screens/Vendors.tsx").then((m) => m.VendorForm));
+const VendorList = later(() => import("./screens/Vendors.tsx").then((m) => m.VendorList));
+const PriceChanges = later(() => import("./screens/PriceHistory.tsx").then((m) => m.PriceChanges));
+const NutritionSettingsForm = later(() => import("./screens/Nutrition.tsx").then((m) => m.NutritionSettingsForm));
+const BarcodeServicesForm = later(() => import("./screens/Barcodes.tsx").then((m) => m.BarcodeServicesForm));
+const ScanScreen = later(() => import("./screens/Barcodes.tsx").then((m) => m.ScanScreen));
+const InvoiceHistory = later(() => import("./screens/Invoices.tsx").then((m) => m.InvoiceHistory));
+const InvoiceImport = later(() => import("./screens/Invoices.tsx").then((m) => m.InvoiceImport));
+const InvoiceReaderSettings = later(() => import("./screens/Invoices.tsx").then((m) => m.InvoiceReaderSettings));
+const SupplierComparison = later(() => import("./screens/Invoices.tsx").then((m) => m.SupplierComparison));
 
 type State =
   | { kind: "loading" }
@@ -42,6 +55,13 @@ const NAV = [
 
 const LAST_COMPANY = "foodcost.company";
 const readHash = () => window.location.hash.replace(/^#\/?/, "") || "recipes";
+
+/** Shown for the moment it takes to fetch a screen that isn't in the first file. */
+const Loading = () => (
+  <Body>
+    <p>Loading…</p>
+  </Body>
+);
 
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -113,7 +133,9 @@ export function App() {
     if (path.startsWith("join/") && (state.kind === "signin" || state.kind === "company" || state.kind === "ready")) {
       return (
         <Screen>
-          <Join id={path.slice(5)} me={state.kind === "signin" ? null : state.me} onDone={() => void load()} />
+          <Suspense fallback={<Loading />}>
+            <Join id={path.slice(5)} me={state.kind === "signin" ? null : state.me} onDone={() => void load()} />
+          </Suspense>
         </Screen>
       );
     }
@@ -221,7 +243,9 @@ export function App() {
 
     return (
       <Screen>
-        <div className="app-main">{screen}</div>
+        <div className="app-main">
+          <Suspense fallback={<Loading />}>{screen}</Suspense>
+        </div>
         <PasswordPrompt />
         <UndoBar />
         <BottomNav items={NAV} current={NAV.some((n) => n.id === section) ? section : "recipes"} onNavigate={go} />

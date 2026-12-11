@@ -1,0 +1,30 @@
+// Fails when the script a phone downloads first has grown past its budget. Run after `pnpm build`.
+// The budget is the size after gzip (what goes over the air at worst; brotli is smaller still).
+// Raise a number here on purpose, in the same change that makes the app bigger, and say why.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
+
+const BUDGETS = [
+  { app: "apps/web", kB: 115 }, // 100 kB on 2026-12-10, with rarely used screens fetched on first use
+  { app: "apps/inventory", kB: 95 }, // 83 kB on 2026-12-10
+];
+
+let failed = false;
+for (const { app, kB } of BUDGETS) {
+  const dist = join(app, "dist");
+  const html = readFileSync(join(dist, "index.html"), "utf8");
+  const entry = /<script[^>]+type="module"[^>]+src="([^"]+)"/.exec(html)?.[1];
+  if (!entry) {
+    console.error(`${app}: no entry script found in index.html`);
+    failed = true;
+    continue;
+  }
+  // "/assets/x.js" for the phone app, "/inventory/assets/x.js" for the inventory app.
+  const file = join(dist, entry.slice(entry.indexOf("/assets/") + 1));
+  const size = gzipSync(readFileSync(file)).length / 1000;
+  const ok = size <= kB;
+  console.log(`${ok ? "ok  " : "OVER"} ${app}: first script ${size.toFixed(1)} kB gzipped (budget ${kB} kB)`);
+  if (!ok) failed = true;
+}
+process.exit(failed ? 1 : 0);

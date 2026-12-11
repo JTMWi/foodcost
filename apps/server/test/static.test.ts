@@ -4,9 +4,13 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type AuthConfig } from "@foodcost/auth";
 import { connect, migrateToLatest, type Db } from "@foodcost/db";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { createApp } from "../src/app.ts";
+import { packingFor } from "../src/static.ts";
 
 const BASE = "http://localhost:3000";
+/** A script the size that is worth packing: text that repeats, as code does. */
+const BIG = "export const greet = (name) => `Good evening, ${name}`;\n".repeat(400);
 let db: Db;
 let app: ReturnType<typeof createApp>;
 let dir: string;
@@ -17,6 +21,8 @@ beforeAll(async () => {
   mkdirSync(join(dir, "assets"), { recursive: true });
   writeFileSync(join(dir, "index.html"), "<!doctype html><title>Foodcost</title>");
   writeFileSync(join(dir, "assets", "app-abc123.js"), "console.log(1)");
+  writeFileSync(join(dir, "assets", "big-def456.js"), BIG);
+  writeFileSync(join(dir, "assets", "font-1.woff2"), Buffer.alloc(4096, 7));
   writeFileSync(join(dir, "notes.txt"), "not served");
   writeFileSync(join(outside, "secret.html"), "outside the web folder");
   mkdirSync(join(outside, "inventory", "assets"), { recursive: true });
@@ -45,6 +51,45 @@ describe("phone app files", () => {
     const js = await req("/assets/app-abc123.js");
     expect(js.headers.get("content-type")).toContain("text/javascript");
     expect(js.headers.get("cache-control")).toContain("immutable");
+  });
+
+  it("packs large text files the way the browser asks, and leaves fonts and small files alone", async () => {
+    const get = (path: string, accept?: string) => app.request(`${BASE}${path}`, { headers: accept ? { "accept-encoding": accept } : {} });
+    const br = await get("/assets/big-def456.js", "gzip, deflate, br");
+    expect(br.headers.get("content-encoding")).toBe("br");
+    expect(br.headers.get("vary")).toBe("Accept-Encoding");
+    expect(br.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const packedBytes = Buffer.from(await br.arrayBuffer());
+    expect(packedBytes.length).toBeLessThan(BIG.length / 10);
+    expect(brotliDecompressSync(packedBytes).toString()).toBe(BIG);
+
+    const gz = await get("/assets/big-def456.js", "gzip;q=0.8, br;q=0");
+    expect(gz.headers.get("content-encoding")).toBe("gzip");
+    expect(gunzipSync(Buffer.from(await gz.arrayBuffer())).toString()).toBe(BIG);
+
+    // Nothing asked for, or nothing we speak: the file as it is.
+    for (const accept of [undefined, "identity", "zstd", "gzip;q=0"]) {
+      const plain = await get("/assets/big-def456.js", accept);
+      expect(plain.headers.get("content-encoding"), String(accept)).toBeNull();
+      expect(await plain.text()).toBe(BIG);
+    }
+    // Too small to gain anything, and already packed.
+    expect((await get("/assets/app-abc123.js", "br")).headers.get("content-encoding")).toBeNull();
+    const font = await get("/assets/font-1.woff2", "br, gzip");
+    expect(font.headers.get("content-encoding")).toBeNull();
+    expect(font.headers.get("vary")).toBeNull();
+    // The API is never packed here.
+    expect((await get("/api/health", "br, gzip")).headers.get("content-encoding")).toBeNull();
+  });
+
+  it("reads what the browser accepts", () => {
+    expect(packingFor("br")).toBe("br");
+    expect(packingFor("gzip, deflate")).toBe("gzip");
+    expect(packingFor("GZIP ; q=0.5 , BR;q=1.0")).toBe("br");
+    expect(packingFor("br;q=0.0, gzip")).toBe("gzip");
+    expect(packingFor("deflate")).toBeNull();
+    expect(packingFor("")).toBeNull();
+    expect(packingFor(undefined)).toBeNull();
   });
 
   it("serves nothing outside the folder or of an unknown type", async () => {

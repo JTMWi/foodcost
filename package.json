@@ -14,7 +14,8 @@
     "e2e": "playwright test",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "budget": "node scripts/bundle-budget.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
