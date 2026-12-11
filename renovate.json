@@ -6,7 +6,10 @@
   "schedule": ["before 6am on monday"],
   "minimumReleaseAge": "7 days",
   "prConcurrentLimit": 5,
-  "lockFileMaintenance": { "enabled": true, "schedule": ["before 6am on the first day of the month"] },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on the first day of the month"]
+  },
   "packageRules": [
     {
       "description": "One pull request for all small updates",
@@ -33,10 +36,29 @@
       "enabled": false
     },
     {
-      "description": "Rewrites of core tooling come one at a time, when ticked on the Dependency Dashboard",
-      "matchDepNames": ["typescript", "pnpm"],
+      "description": "pnpm 12 keeps its own version in pnpm-lock.yaml and Renovate changes only package.json, so every pnpm update comes alone, when ticked on the Dependency Dashboard, and needs its lockfile refreshed by hand before merging",
+      "matchDepNames": ["pnpm"],
+      "groupName": null,
+      "dependencyDashboardApproval": true,
+      "prBodyNotes": [
+        "**Before merging:** check out this branch, run `corepack enable && pnpm install`, and commit `pnpm-lock.yaml`. Without that, every install in CI and Docker fails."
+      ]
+    },
+    {
+      "description": "The compiler (TypeScript 7, installed as typescript-7) is never part of the grouped pull request; a new major comes when ticked on the Dependency Dashboard",
+      "matchDepNames": ["typescript-7"],
+      "groupName": null
+    },
+    {
+      "matchDepNames": ["typescript-7"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "The name typescript is the TypeScript 6 API that typescript-eslint needs: it stays on 6 until typescript-eslint supports 7, then the alias is removed by hand",
+      "matchDepNames": ["typescript"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }
