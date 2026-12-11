@@ -54,16 +54,29 @@ export function gramsOf(qty: number, unit: string, n: Nutrition | null): { g: nu
   return n?.gramsPerPiece && n.gramsPerPiece > 0 ? { g: qty * n.gramsPerPiece } : { why: "piece" };
 }
 
-interface Acc { total: Partial<Record<Nutrient, number>>; partial: Set<Nutrient>; missing: NutritionTotals["missing"]; lines: number; used: number; grams: number }
+interface Acc {
+  total: Partial<Record<Nutrient, number>>;
+  partial: Set<Nutrient>;
+  missing: NutritionTotals["missing"];
+  lines: number;
+  used: number;
+  grams: number;
+}
 const blank = (): Acc => ({ total: {}, partial: new Set(), missing: [], lines: 0, used: 0, grams: 0 });
 const done = (a: Acc): NutritionTotals => ({ ...a, partial: NUTRIENTS.filter((k) => a.partial.has(k)) });
 
 function addLine(acc: Acc, book: NutritionBook, ref: string, qty: number, unit: string) {
   acc.lines++;
   const n = book.nutrition(ref);
-  if (!hasNutrition(n)) { acc.missing.push({ ref, why: "data" }); return; }
+  if (!hasNutrition(n)) {
+    acc.missing.push({ ref, why: "data" });
+    return;
+  }
   const g = gramsOf(qty, unit.toLowerCase(), n);
-  if ("why" in g) { acc.missing.push({ ref, why: g.why }); return; }
+  if ("why" in g) {
+    acc.missing.push({ ref, why: g.why });
+    return;
+  }
   acc.used++;
   acc.grams += g.g;
   for (const k of NUTRIENTS) {
@@ -74,7 +87,10 @@ function addLine(acc: Acc, book: NutritionBook, ref: string, qty: number, unit: 
 }
 
 function addSub(acc: Acc, sub: NutritionTotals, recipeId: string, scale: number, withGrams: boolean) {
-  if (sub.missing.length && !sub.used) { acc.missing.push({ ref: recipeId, why: "data" }); return; }
+  if (sub.missing.length && !sub.used) {
+    acc.missing.push({ ref: recipeId, why: "data" });
+    return;
+  }
   for (const m of sub.missing) acc.missing.push({ ...m, via: m.via ?? recipeId });
   acc.used++;
   if (withGrams) acc.grams += sub.grams * scale;
@@ -97,7 +113,10 @@ export function recipeNutrition(book: NutritionBook, recipeId: string, factor = 
       if (!(line.servings > 0)) continue;
       acc.lines++;
       const r = !here.includes(line.recipeId) ? book.recipe(line.recipeId) : null;
-      if (!r) { acc.missing.push({ ref: line.recipeId, why: "recipe_missing" }); continue; }
+      if (!r) {
+        acc.missing.push({ ref: line.recipeId, why: "recipe_missing" });
+        continue;
+      }
       const sub = recipeNutrition(book, line.recipeId, (line.servings * f) / (r.servings || 1), here);
       addSub(acc, sub, line.recipeId, 1, true);
       continue;
@@ -140,9 +159,16 @@ export function cleanNutrition(input: unknown): { nutrition: Nutrition | null } 
     out[k] = v;
   }
   if (!hasNutrition(out)) return { nutrition: null };
-  if (out.saturates != null && out.fat != null && out.saturates > out.fat + 0.05) return { error: "Saturates can't be more than fat.", field: "nutrition.saturates" };
-  if (out.sugars != null && out.carbohydrate != null && out.sugars > out.carbohydrate + 0.05) return { error: "Sugars can't be more than carbohydrate.", field: "nutrition.sugars" };
+  if (out.saturates != null && out.fat != null && out.saturates > out.fat + 0.05)
+    return { error: "Saturates can't be more than fat.", field: "nutrition.saturates" };
+  if (out.sugars != null && out.carbohydrate != null && out.sugars > out.carbohydrate + 0.05)
+    return { error: "Sugars can't be more than carbohydrate.", field: "nutrition.sugars" };
   const s = o.source as Record<string, unknown> | null | undefined;
-  if (s && typeof s === "object") out.source = { name: String(s.name ?? "").slice(0, 200), database: String(s.database ?? "").slice(0, 40), id: String(s.id ?? "").slice(0, 60) };
+  if (s && typeof s === "object")
+    out.source = {
+      name: String(s.name ?? "").slice(0, 200),
+      database: String(s.database ?? "").slice(0, 40),
+      id: String(s.id ?? "").slice(0, 60),
+    };
   return { nutrition: out };
 }

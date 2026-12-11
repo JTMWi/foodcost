@@ -23,16 +23,31 @@ export interface IngredientListItem {
 
 export async function listIngredients(scope: CompanyScope, opts: { withPrices: boolean }): Promise<IngredientListItem[]> {
   const rows = await scope.selectFrom("ingredients").selectAll().where("archived_at", "is", null).orderBy("name_key").execute();
-  const vendorNames = new Map(opts.withPrices ? (await scope.selectFrom("vendors").select(["id", "name"]).execute()).map((v) => [v.id, v.name]) : []);
+  const vendorNames = new Map(
+    opts.withPrices ? (await scope.selectFrom("vendors").select(["id", "name"]).execute()).map((v) => [v.id, v.name]) : [],
+  );
   return rows.map((r) => {
     const base: IngredientListItem = {
-      id: r.id, name: r.name, category: r.category, groupId: r.group_id, kind: r.kind, allergens: allergenInfoOf(r), nutrition: r.nutrition ? JSON.parse(r.nutrition) : null,
+      id: r.id,
+      name: r.name,
+      category: r.category,
+      groupId: r.group_id,
+      kind: r.kind,
+      allergens: allergenInfoOf(r),
+      nutrition: r.nutrition ? JSON.parse(r.nutrition) : null,
     };
     if (!opts.withPrices) return base;
     const pack = { priceCents: r.pack_price_cents, qty: r.pack_qty, unit: r.pack_unit };
     return {
-      ...base, vendorId: r.vendor_id, vendorName: r.vendor_id ? vendorNames.get(r.vendor_id) ?? null : null, sku: r.sku, pack,
-      unitPrice: r.pack_price_cents != null && r.pack_qty != null && r.pack_unit ? unitPrice({ priceCents: r.pack_price_cents, packQty: r.pack_qty, packUnit: r.pack_unit }) : null,
+      ...base,
+      vendorId: r.vendor_id,
+      vendorName: r.vendor_id ? (vendorNames.get(r.vendor_id) ?? null) : null,
+      sku: r.sku,
+      pack,
+      unitPrice:
+        r.pack_price_cents != null && r.pack_qty != null && r.pack_unit
+          ? unitPrice({ priceCents: r.pack_price_cents, packQty: r.pack_qty, packUnit: r.pack_unit })
+          : null,
     };
   });
 }
@@ -48,8 +63,14 @@ export interface RecipeListItem {
 }
 
 export async function listRecipes(scope: CompanyScope, opts: { withCosts: boolean }): Promise<RecipeListItem[]> {
-  const rows = (await scope.selectFrom("recipes").select(["id", "name", "servings", "photos"]).where("archived_at", "is", null).orderBy("name").execute())
-    .map(({ photos, ...r }) => ({ ...r, photo: photos ? ((JSON.parse(photos) as string[])[0] ?? null) : null }));
+  const rows = (
+    await scope
+      .selectFrom("recipes")
+      .select(["id", "name", "servings", "photos"])
+      .where("archived_at", "is", null)
+      .orderBy("name")
+      .execute()
+  ).map(({ photos, ...r }) => ({ ...r, photo: photos ? ((JSON.parse(photos) as string[])[0] ?? null) : null }));
   if (!opts.withCosts) return rows;
   const book = await loadPriceBook(scope);
   return rows.map((r) => {

@@ -1,10 +1,34 @@
 import type { Context, Hono } from "hono";
 import { withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import {
-  analyseBackup, BACKUP_UPLOAD_MAX, checkName, clearPassphrase, deleteBackupFile, hasPassphrase, listBackupFiles, LOCATION_TYPES, locationById,
-  locationFromInput, makeBackup, nextBackupRun, openBackup, providerFor, publicLocation, readBackupFile, readLocations, removeLocation, restoreBackup,
-  saveFetchedFile, saveLocation, setPassphrase, testProvider, NAME_RE,
-  type BackupEnv, type Bundle, type LocationInput, type RestoreOptions,
+  analyseBackup,
+  BACKUP_UPLOAD_MAX,
+  checkName,
+  clearPassphrase,
+  deleteBackupFile,
+  hasPassphrase,
+  listBackupFiles,
+  LOCATION_TYPES,
+  locationById,
+  locationFromInput,
+  makeBackup,
+  nextBackupRun,
+  openBackup,
+  providerFor,
+  publicLocation,
+  readBackupFile,
+  readLocations,
+  removeLocation,
+  restoreBackup,
+  saveFetchedFile,
+  saveLocation,
+  setPassphrase,
+  testProvider,
+  NAME_RE,
+  type BackupEnv,
+  type Bundle,
+  type LocationInput,
+  type RestoreOptions,
 } from "@foodcost/backup";
 import { InputError } from "@foodcost/kitchen";
 import type { SecurityEvent } from "@foodcost/auth";
@@ -32,7 +56,13 @@ export interface BackupSettings {
 }
 
 /** A backup opened for a restore: compared, waiting for the person's choices. Kept 30 minutes. */
-interface Staged { companyId: string; userId: string; name: string; bundle: Bundle; at: number }
+interface Staged {
+  companyId: string;
+  userId: string;
+  name: string;
+  bundle: Bundle;
+  at: number;
+}
 const STAGE_MS = 30 * 60_000;
 
 /**
@@ -48,7 +78,11 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
   async function oneAtATime(c: Context<Env>, fn: () => Promise<Response>): Promise<Response> {
     if (busy) return c.json({ error: "Another backup is being made or opened on this server. Try again in a minute." }, 429);
     busy = true;
-    try { return await fn(); } finally { busy = false; }
+    try {
+      return await fn();
+    } finally {
+      busy = false;
+    }
   }
   const run = <T>(c: Context<Env>, fn: (s: CompanyScope) => Promise<T>) => withCompany(db, c.get("member").companyId, fn);
   const ok = (c: Context<Env>) => h.allowed(c, "settings", "write") && h.allowed(c, "hr", "write");
@@ -80,7 +114,13 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     return c.json({
       files: listBackupFiles(env.dir, cid(c)),
       encryption: encrypted,
-      schedule: settings.time ? { time: `${String(settings.time.h).padStart(2, "0")}:${String(settings.time.m).padStart(2, "0")}`, keep: settings.keep, next: nextBackupRun(settings.time) } : null,
+      schedule: settings.time
+        ? {
+            time: `${String(settings.time.h).padStart(2, "0")}:${String(settings.time.m).padStart(2, "0")}`,
+            keep: settings.keep,
+            next: nextBackupRun(settings.time),
+          }
+        : null,
       locations: locations.map(publicLocation),
       types: LOCATION_TYPES,
       sealKey: !!sealer,
@@ -114,7 +154,9 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     if (!ok(c)) return h.refuse(c);
     const name = checkName(c.req.param("name"));
     const input = await h.body<{ passphrase?: unknown }>(c);
-    return oneAtATime(c, async () => compare(c, await openBackup(env, cid(c), readBackupFile(env.dir, cid(c), name), String(input.passphrase ?? "")), name));
+    return oneAtATime(c, async () =>
+      compare(c, await openBackup(env, cid(c), readBackupFile(env.dir, cid(c), name), String(input.passphrase ?? "")), name),
+    );
   });
 
   /** A backup file from the person's computer: raw body, passphrase (if any) in X-Passphrase, URL-encoded. */
@@ -125,7 +167,11 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
       if (!bytes.length) throw new InputError("Choose the backup file first.", "file");
       if (bytes.length > BACKUP_UPLOAD_MAX) throw new InputError("That file is too large.", "file");
       let typed = "";
-      try { typed = decodeURIComponent(c.req.header("x-passphrase") ?? ""); } catch { /* ignore a malformed header */ }
+      try {
+        typed = decodeURIComponent(c.req.header("x-passphrase") ?? "");
+      } catch {
+        /* ignore a malformed header */
+      }
       return compare(c, await openBackup(env, cid(c), bytes, typed), "uploaded file");
     });
   });
@@ -134,13 +180,20 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     if (!ok(c)) return h.refuse(c);
     const input = await h.body<RestoreOptions & { id?: unknown }>(c);
     const s = staged.get(String(input.id ?? ""));
-    if (!s || s.companyId !== cid(c) || Date.now() - s.at > STAGE_MS) return c.json({ error: "That comparison has expired. Open the backup again." }, 410);
+    if (!s || s.companyId !== cid(c) || Date.now() - s.at > STAGE_MS)
+      return c.json({ error: "That comparison has expired. Open the backup again." }, 410);
     const again = h.passwordAgain(c);
     if (again) return again;
     return oneAtATime(c, async () => {
       staged.delete(String(input.id));
       const ctx = h.changeContext(c);
-      const result = await restoreBackup(env, cid(c), s.bundle, { mode: input.mode, defaultChoice: input.defaultChoice, choices: input.choices }, ctx);
+      const result = await restoreBackup(
+        env,
+        cid(c),
+        s.bundle,
+        { mode: input.mode, defaultChoice: input.defaultChoice, choices: input.choices },
+        ctx,
+      );
       await h.log(c, "backup.restored", { from: s.name, mode: input.mode ?? null, batchId: ctx.batchId });
       return c.json({ ...result, from: s.name });
     });
@@ -200,7 +253,9 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     if (!ok(c)) return h.refuse(c);
     const input = await h.body<{ file?: unknown; passphrase?: unknown }>(c);
     const name = checkName(input.file);
-    return oneAtATime(c, async () => compare(c, await openBackup(env, cid(c), await (await provider(c)).get(name), String(input.passphrase ?? "")), name));
+    return oneAtATime(c, async () =>
+      compare(c, await openBackup(env, cid(c), await (await provider(c)).get(name), String(input.passphrase ?? "")), name),
+    );
   });
   /** Keeps a copy of a file from the location on this server. */
   app.post("/backups/locations/:id/fetch", async (c) => {

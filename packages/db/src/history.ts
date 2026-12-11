@@ -32,12 +32,14 @@ export class HistoryConflictError extends UndoRefusedError {
 type Row = Record<string, unknown>;
 // The scope's helpers are typed per table; history works on any history
 // table, so it goes through this one untyped view of them.
+/* eslint-disable @typescript-eslint/no-explicit-any -- see the comment above */
 type Loose = {
   selectFrom(t: string): any;
   insertInto(t: string, v: Row): any;
   updateTable(t: string): any;
   deleteFrom(t: string): any;
 };
+/* eslint-enable @typescript-eslint/no-explicit-any */
 const loose = (s: CompanyScope) => s as unknown as Loose;
 
 async function currentRow(scope: CompanyScope, table: string, id: string): Promise<Row | undefined> {
@@ -47,36 +49,58 @@ async function currentRow(scope: CompanyScope, table: string, id: string): Promi
 async function record(
   scope: CompanyScope,
   ctx: ChangeContext,
-  change: { entity: string; entityId: string; op: "create" | "update" | "delete"; label: string; before?: Row; after?: Row; reverts?: string; source?: "undo" },
+  change: {
+    entity: string;
+    entityId: string;
+    op: "create" | "update" | "delete";
+    label: string;
+    before?: Row;
+    after?: Row;
+    reverts?: string;
+    source?: "undo";
+  },
 ): Promise<string> {
   const id = crypto.randomUUID();
-  await scope.insertInto("changes", {
-    id,
-    batch_id: ctx.batchId,
-    user_id: ctx.userId,
-    source: change.source ?? ctx.source,
-    entity: change.entity,
-    entity_id: change.entityId,
-    op: change.op,
-    label: change.label,
-    before: change.before ? JSON.stringify(change.before) : null,
-    after: change.after ? JSON.stringify(change.after) : null,
-    reverts: change.reverts ?? null,
-    at: ctx.now ?? Date.now(),
-  }).execute();
+  await scope
+    .insertInto("changes", {
+      id,
+      batch_id: ctx.batchId,
+      user_id: ctx.userId,
+      source: change.source ?? ctx.source,
+      entity: change.entity,
+      entity_id: change.entityId,
+      op: change.op,
+      label: change.label,
+      before: change.before ? JSON.stringify(change.before) : null,
+      after: change.after ? JSON.stringify(change.after) : null,
+      reverts: change.reverts ?? null,
+      at: ctx.now ?? Date.now(),
+    })
+    .execute();
   return id;
 }
 
 export async function createRow<T extends HistoryTable>(
-  scope: CompanyScope, ctx: ChangeContext, table: T, row: Omit<Selectable<Database[T]>, "company_id">, label: string,
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  table: T,
+  row: Omit<Selectable<Database[T]>, "company_id">,
+  label: string,
 ): Promise<string> {
-  await loose(scope).insertInto(table, row as Row).execute();
+  await loose(scope)
+    .insertInto(table, row as Row)
+    .execute();
   const after = await currentRow(scope, table, (row as Row).id as string);
   return record(scope, ctx, { entity: table, entityId: (row as Row).id as string, op: "create", label, after: after! });
 }
 
 export async function updateRow<T extends HistoryTable>(
-  scope: CompanyScope, ctx: ChangeContext, table: T, id: string, patch: Partial<Omit<Selectable<Database[T]>, "id" | "company_id">>, label: string,
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  table: T,
+  id: string,
+  patch: Partial<Omit<Selectable<Database[T]>, "id" | "company_id">>,
+  label: string,
 ): Promise<string | null> {
   const before = await currentRow(scope, table, id);
   if (!before) return null;
@@ -87,7 +111,11 @@ export async function updateRow<T extends HistoryTable>(
 }
 
 export async function deleteRow<T extends HistoryTable>(
-  scope: CompanyScope, ctx: ChangeContext, table: T, id: string, label: string,
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  table: T,
+  id: string,
+  label: string,
 ): Promise<string | null> {
   const before = await currentRow(scope, table, id);
   if (!before) return null;
@@ -122,8 +150,14 @@ export async function undoChange(scope: CompanyScope, ctx: ChangeContext, change
   const restored = await currentRow(scope, table, change.entity_id);
   const op = !before ? "delete" : !now ? "create" : "update";
   return record(scope, ctx, {
-    entity: table, entityId: change.entity_id, op, label: change.label, source: "undo", reverts: changeId,
-    ...(now ? { before: now } : {}), ...(restored ? { after: restored } : {}),
+    entity: table,
+    entityId: change.entity_id,
+    op,
+    label: change.label,
+    source: "undo",
+    reverts: changeId,
+    ...(now ? { before: now } : {}),
+    ...(restored ? { after: restored } : {}),
   });
 }
 
@@ -133,7 +167,13 @@ export async function undoChange(scope: CompanyScope, ctx: ChangeContext, change
  * whose transaction rolls back if any change conflicts.
  */
 export async function undoBatch(scope: CompanyScope, ctx: ChangeContext, batchId: string): Promise<string[]> {
-  const changes = await scope.selectFrom("changes").select(["id", "seq"]).where("batch_id", "=", batchId).where("source", "!=", "undo").orderBy("seq", "desc").execute();
+  const changes = await scope
+    .selectFrom("changes")
+    .select(["id", "seq"])
+    .where("batch_id", "=", batchId)
+    .where("source", "!=", "undo")
+    .orderBy("seq", "desc")
+    .execute();
   if (changes.length === 0) throw new UndoRefusedError("Nothing to undo in that save.");
   const out: string[] = [];
   for (const c of changes) out.push(await undoChange(scope, ctx, c.id));
@@ -155,20 +195,34 @@ export interface ChangeView {
 }
 
 /** Newest first, with whether each change has been undone. */
-export async function listChanges(scope: CompanyScope, opts: { entity?: string; entityId?: string; limit?: number } = {}): Promise<ChangeView[]> {
-  let q = scope.selectFrom("changes").selectAll().orderBy("seq", "desc").limit(Math.min(opts.limit ?? 50, 500));
+export async function listChanges(
+  scope: CompanyScope,
+  opts: { entity?: string; entityId?: string; limit?: number } = {},
+): Promise<ChangeView[]> {
+  let q = scope
+    .selectFrom("changes")
+    .selectAll()
+    .orderBy("seq", "desc")
+    .limit(Math.min(opts.limit ?? 50, 500));
   if (opts.entity) q = q.where("entity", "=", opts.entity);
   if (opts.entityId) q = q.where("entity_id", "=", opts.entityId);
   const rows = await q.execute();
   const ids = rows.map((r) => r.id);
   const undone = new Set(
-    ids.length
-      ? (await scope.selectFrom("changes").select("reverts").where("reverts", "in", ids).execute()).map((r) => r.reverts)
-      : [],
+    ids.length ? (await scope.selectFrom("changes").select("reverts").where("reverts", "in", ids).execute()).map((r) => r.reverts) : [],
   );
   return rows.map((r) => ({
-    id: r.id, at: r.at, userId: r.user_id, source: r.source, entity: r.entity, entityId: r.entity_id,
-    op: r.op, label: r.label, batchId: r.batch_id, reverts: r.reverts, undone: undone.has(r.id),
+    id: r.id,
+    at: r.at,
+    userId: r.user_id,
+    source: r.source,
+    entity: r.entity,
+    entityId: r.entity_id,
+    op: r.op,
+    label: r.label,
+    batchId: r.batch_id,
+    reverts: r.reverts,
+    undone: undone.has(r.id),
   }));
 }
 
@@ -207,7 +261,10 @@ export async function listBatches(scope: CompanyScope, opts: { limit?: number } 
     const ops = new Set(list.map((r) => r.op));
     const isUndo = list.every((r) => r.source === "undo");
     out.push({
-      batchId, at: list[0]!.at, userId: list[0]!.userId, source: isUndo ? "undo" : oldestFirst[0]!.source,
+      batchId,
+      at: list[0]!.at,
+      userId: list[0]!.userId,
+      source: isUndo ? "undo" : oldestFirst[0]!.source,
       op: ops.size === 1 ? [...ops][0]! : "update",
       labels: [...new Set(oldestFirst.map((r) => r.label))],
       entities: [...new Set(oldestFirst.map((r) => r.entity))],

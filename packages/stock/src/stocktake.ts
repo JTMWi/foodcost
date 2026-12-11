@@ -36,10 +36,15 @@ export interface StocktakeView extends StocktakeHead {
   counts: { itemId: string; locationId: string; qty: number; packs: number | null; at: number; by: string | null }[];
   /** Items counted in this stocktake: what the app expected, what was found and the difference. */
   items: {
-    itemId: string; name: string; unit: string;
-    expected: number; found: number; difference: number;
+    itemId: string;
+    name: string;
+    unit: string;
+    expected: number;
+    found: number;
+    difference: number;
     /** Only with `withValue`; null without a usable price. */
-    foundCents?: number | null; differenceCents?: number | null;
+    foundCents?: number | null;
+    differenceCents?: number | null;
   }[];
   /** Places not counted yet. */
   notCounted: { itemId: string; name: string; locationId: string; location: string }[];
@@ -52,22 +57,37 @@ export interface StocktakeView extends StocktakeHead {
 type Row = { id: string; site_id: string | null; type: string; user_id: string | null; payload: string; at: number; recorded_at: number };
 
 async function heads(scope: CompanyScope, siteId: string, opts: { id?: string; limit?: number } = {}): Promise<StocktakeHead[]> {
-  let q = scope.selectFrom("events").select(["id", "site_id", "type", "user_id", "payload", "at", "recorded_at"])
-    .where("site_id", "=", siteId).where("type", "=", STOCKTAKE_EVENT.started).orderBy("recorded_at", "desc").orderBy("id");
+  let q = scope
+    .selectFrom("events")
+    .select(["id", "site_id", "type", "user_id", "payload", "at", "recorded_at"])
+    .where("site_id", "=", siteId)
+    .where("type", "=", STOCKTAKE_EVENT.started)
+    .orderBy("recorded_at", "desc")
+    .orderBy("id");
   if (opts.id) q = q.where("id", "=", opts.id);
   const started = (await q.limit(opts.limit ?? 20).execute()) as Row[];
   if (!started.length) return [];
   const since = Math.min(...started.map((r) => r.recorded_at));
-  const ends = (await scope.selectFrom("events").select(["id", "site_id", "type", "user_id", "payload", "at", "recorded_at"])
-    .where("site_id", "=", siteId).where("type", "in", [STOCKTAKE_EVENT.finished, STOCKTAKE_EVENT.cancelled]).where("recorded_at", ">=", since).execute()) as Row[];
+  const ends = (await scope
+    .selectFrom("events")
+    .select(["id", "site_id", "type", "user_id", "payload", "at", "recorded_at"])
+    .where("site_id", "=", siteId)
+    .where("type", "in", [STOCKTAKE_EVENT.finished, STOCKTAKE_EVENT.cancelled])
+    .where("recorded_at", ">=", since)
+    .execute()) as Row[];
   const endOf = new Map(ends.map((e) => [(JSON.parse(e.payload) as { stocktakeId: string }).stocktakeId, e]));
   return started.map((r) => {
     const end = endOf.get(r.id);
     const p = JSON.parse(r.payload) as { note?: string };
     return {
-      id: r.id, siteId: siteId, startedAt: r.at, startedBy: r.user_id, note: p.note ?? null,
+      id: r.id,
+      siteId: siteId,
+      startedAt: r.at,
+      startedBy: r.user_id,
+      note: p.note ?? null,
       status: !end ? "open" : end.type === STOCKTAKE_EVENT.finished ? "finished" : "cancelled",
-      endedAt: end?.at ?? null, endedBy: end?.user_id ?? null,
+      endedAt: end?.at ?? null,
+      endedBy: end?.user_id ?? null,
     };
   });
 }
@@ -85,13 +105,31 @@ export async function openStocktake(scope: CompanyScope, opts: { siteId?: string
   return latest?.status === "open" ? latest : null;
 }
 
-async function writeEvent(scope: CompanyScope, site: Awaited<ReturnType<typeof siteOf>>, type: string, userId: string | null, payload: object, deviceId: string | null, id = crypto.randomUUID()) {
+async function writeEvent(
+  scope: CompanyScope,
+  site: Awaited<ReturnType<typeof siteOf>>,
+  type: string,
+  userId: string | null,
+  payload: object,
+  deviceId: string | null,
+  id = crypto.randomUUID(),
+) {
   const at = Date.now();
-  await scope.insertInto("events", {
-    id, site_id: site.id, device_id: deviceId, device_seq: null, user_id: userId, type,
-    business_date: businessDate(at, site.time_zone, site.business_day_starts_minute), training: 0,
-    payload: JSON.stringify(payload), at, recorded_at: at,
-  }).execute();
+  await scope
+    .insertInto("events", {
+      id,
+      site_id: site.id,
+      device_id: deviceId,
+      device_seq: null,
+      user_id: userId,
+      type,
+      business_date: businessDate(at, site.time_zone, site.business_day_starts_minute),
+      training: 0,
+      payload: JSON.stringify(payload),
+      at,
+      recorded_at: at,
+    })
+    .execute();
   return id;
 }
 
@@ -105,7 +143,12 @@ export async function startStocktake(
   await scope.lock(`stocktake:${site.id}`);
   const running = await openStocktake(scope, { siteId: site.id });
   if (running) return { stocktake: running, alreadyOpen: true };
-  const locations = await scope.selectFrom("stock_locations").select("id").where("site_id", "=", site.id).where("archived_at", "is", null).executeTakeFirst();
+  const locations = await scope
+    .selectFrom("stock_locations")
+    .select("id")
+    .where("site_id", "=", site.id)
+    .where("archived_at", "is", null)
+    .executeTakeFirst();
   if (!locations) throw new InputError("Add a stock location first.");
   const note = input.note == null ? "" : String(input.note).trim().slice(0, 200);
   const id = await writeEvent(scope, site, STOCKTAKE_EVENT.started, input.userId, note ? { note } : {}, input.deviceId ?? null);
@@ -113,14 +156,24 @@ export async function startStocktake(
   return { stocktake: head!, alreadyOpen: false };
 }
 
-async function end(scope: CompanyScope, kind: "finished" | "cancelled", input: { id: string; userId: string | null; deviceId?: string | null }) {
-  const row = await scope.selectFrom("events").select("site_id").where("id", "=", input.id).where("type", "=", STOCKTAKE_EVENT.started).executeTakeFirst();
+async function end(
+  scope: CompanyScope,
+  kind: "finished" | "cancelled",
+  input: { id: string; userId: string | null; deviceId?: string | null },
+) {
+  const row = await scope
+    .selectFrom("events")
+    .select("site_id")
+    .where("id", "=", input.id)
+    .where("type", "=", STOCKTAKE_EVENT.started)
+    .executeTakeFirst();
   if (!row?.site_id) throw new InputError("That stocktake doesn't exist.");
   const site = await siteOf(scope, row.site_id);
   await scope.lock(`stocktake:${site.id}`);
   const [head] = await heads(scope, site.id, { id: input.id });
   if (!head) throw new InputError("That stocktake doesn't exist.");
-  if (head.status !== "open") throw new InputError(head.status === "finished" ? "This stocktake is already finished." : "This stocktake was cancelled.");
+  if (head.status !== "open")
+    throw new InputError(head.status === "finished" ? "This stocktake is already finished." : "This stocktake was cancelled.");
   await writeEvent(scope, site, STOCKTAKE_EVENT[kind], input.userId, { stocktakeId: head.id }, input.deviceId ?? null);
 }
 
@@ -136,15 +189,34 @@ export async function cancelStocktake(scope: CompanyScope, input: { id: string; 
 
 /** One stocktake: progress, the latest count of each place, and the differences per item. */
 export async function getStocktake(scope: CompanyScope, id: string, opts: { withValue?: boolean } = {}): Promise<StocktakeView> {
-  const row = await scope.selectFrom("events").select(["site_id", "recorded_at"]).where("id", "=", id).where("type", "=", STOCKTAKE_EVENT.started).executeTakeFirst();
+  const row = await scope
+    .selectFrom("events")
+    .select(["site_id", "recorded_at"])
+    .where("id", "=", id)
+    .where("type", "=", STOCKTAKE_EVENT.started)
+    .executeTakeFirst();
   if (!row?.site_id) throw new InputError("That stocktake doesn't exist.");
   const [head] = await heads(scope, row.site_id, { id });
   const stock = await getStock(scope, { siteId: row.site_id, withValue: opts.withValue });
   // Counts that name this stocktake are recorded after it started (also the ones sent late).
-  const events = (await scope.selectFrom("events").select(["id", "site_id", "type", "user_id", "payload", "at", "recorded_at"])
-    .where("site_id", "=", row.site_id).where("type", "=", "stock.counted").where("recorded_at", ">=", row.recorded_at)
-    .orderBy("at").orderBy("recorded_at").execute()) as Row[];
-  type Count = { itemId: string; locationId: string; before: number | null; counted?: number; after: number; packs?: number; stocktakeId?: string };
+  const events = (await scope
+    .selectFrom("events")
+    .select(["id", "site_id", "type", "user_id", "payload", "at", "recorded_at"])
+    .where("site_id", "=", row.site_id)
+    .where("type", "=", "stock.counted")
+    .where("recorded_at", ">=", row.recorded_at)
+    .orderBy("at")
+    .orderBy("recorded_at")
+    .execute()) as Row[];
+  type Count = {
+    itemId: string;
+    locationId: string;
+    before: number | null;
+    counted?: number;
+    after: number;
+    packs?: number;
+    stocktakeId?: string;
+  };
   const first = new Map<string, Count>();
   const latest = new Map<string, { c: Count; at: number; by: string | null }>();
   for (const e of events) {
@@ -156,7 +228,9 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
   }
 
   const prices = opts.withValue
-    ? new Map((await scope.selectFrom("ingredients").select(["id", "pack_price_cents", "pack_qty", "pack_unit"]).execute()).map((i) => [i.id, i]))
+    ? new Map(
+        (await scope.selectFrom("ingredients").select(["id", "pack_price_cents", "pack_qty", "pack_unit"]).execute()).map((i) => [i.id, i]),
+      )
     : null;
   const items: StocktakeView["items"] = [];
   const notCounted: StocktakeView["notCounted"] = [];
@@ -170,14 +244,24 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
       places++;
       const key = `${it.id}|${locationId}`;
       const last = latest.get(key);
-      if (!last) { notCounted.push({ itemId: it.id, name: it.name, locationId, location: locName.get(locationId) ?? "" }); continue; }
+      if (!last) {
+        notCounted.push({ itemId: it.id, name: it.name, locationId, location: locName.get(locationId) ?? "" });
+        continue;
+      }
       any = true;
       expected += first.get(key)!.before ?? 0;
       found += last.c.counted ?? last.c.after;
     }
     if (!any) continue;
     const r = (n: number) => Math.round(n * 10_000) / 10_000;
-    const line: StocktakeView["items"][number] = { itemId: it.id, name: it.name, unit: it.unit, expected: r(expected), found: r(found), difference: r(found - expected) };
+    const line: StocktakeView["items"][number] = {
+      itemId: it.id,
+      name: it.name,
+      unit: it.unit,
+      expected: r(expected),
+      found: r(found),
+      difference: r(found - expected),
+    };
     if (prices) {
       const p = prices.get(it.ingredientId);
       line.foundCents = p ? stockValue(line.found, it.unit, p) : null;
@@ -187,9 +271,20 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
     items.push(line);
   }
   const view: StocktakeView = {
-    ...head!, site: stock.site, places, counted: places - notCounted.length,
-    counts: [...latest.values()].map(({ c, at, by }) => ({ itemId: c.itemId, locationId: c.locationId, qty: c.counted ?? c.after, packs: c.packs ?? null, at, by })),
-    items, notCounted,
+    ...head!,
+    site: stock.site,
+    places,
+    counted: places - notCounted.length,
+    counts: [...latest.values()].map(({ c, at, by }) => ({
+      itemId: c.itemId,
+      locationId: c.locationId,
+      qty: c.counted ?? c.after,
+      packs: c.packs ?? null,
+      at,
+      by,
+    })),
+    items,
+    notCounted,
   };
   if (opts.withValue) {
     view.valueCents = stock.valueCents;

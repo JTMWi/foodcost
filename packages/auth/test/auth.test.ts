@@ -2,7 +2,19 @@ import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SHARED_TABLES, withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { addDevice, can, createAuth, listSecurityEvents, LOCKOUT, migrateAuth, revokeDevice, verifyDeviceToken, type Auth, type AuthConfig, type Invitation } from "../src/index.ts";
+import {
+  addDevice,
+  can,
+  createAuth,
+  listSecurityEvents,
+  LOCKOUT,
+  migrateAuth,
+  revokeDevice,
+  verifyDeviceToken,
+  type Auth,
+  type AuthConfig,
+  type Invitation,
+} from "../src/index.ts";
 
 const SECRET = "test-secret-that-is-at-least-32-characters-long";
 const PASSWORD = "correct horse battery staple";
@@ -22,7 +34,10 @@ function totp(uri: string, now = Date.now()): string {
 }
 
 function cookieFrom(headers: Headers): Headers {
-  const cookie = headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  const cookie = headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
   return new Headers({ cookie });
 }
 
@@ -62,7 +77,12 @@ for (const target of TARGETS) {
     let companyId: string;
     const sent: Invitation[] = [];
     const config = (d: Db): AuthConfig => ({
-      db: d, secret: SECRET, baseURL: "http://localhost:3000", sendInvitation: async (i) => { sent.push(i); },
+      db: d,
+      secret: SECRET,
+      baseURL: "http://localhost:3000",
+      sendInvitation: async (i) => {
+        sent.push(i);
+      },
     });
 
     beforeAll(async () => {
@@ -72,11 +92,14 @@ for (const target of TARGETS) {
     afterAll(async () => close?.());
 
     it("lets the first person sign up and refuses strangers after that", async () => {
-      const first = await auth.api.signUpEmail({ body: { email: "john@example.com", password: PASSWORD, name: "John" }, returnHeaders: true });
+      const first = await auth.api.signUpEmail({
+        body: { email: "john@example.com", password: PASSWORD, name: "John" },
+        returnHeaders: true,
+      });
       ownerHeaders = cookieFrom(first.headers);
-      await expect(
-        auth.api.signUpEmail({ body: { email: "stranger@example.com", password: PASSWORD, name: "Stranger" } }),
-      ).rejects.toThrow(/invite/i);
+      await expect(auth.api.signUpEmail({ body: { email: "stranger@example.com", password: PASSWORD, name: "Stranger" } })).rejects.toThrow(
+        /invite/i,
+      );
     });
 
     it("creates a company with its first site, owned by its creator", async () => {
@@ -94,20 +117,42 @@ for (const target of TARGETS) {
     });
 
     it("refuses short passwords", async () => {
-      await auth.api.createInvitation({ headers: ownerHeaders, body: { email: "short@example.com", role: "viewer", organizationId: companyId } });
+      await auth.api.createInvitation({
+        headers: ownerHeaders,
+        body: { email: "short@example.com", role: "viewer", organizationId: companyId },
+      });
       const id = sent.at(-1)!.url.split("/").at(-1)!;
-      await expect(auth.api.signUpEmail({ headers: new Headers({ "x-invitation-id": id }), body: { email: "short@example.com", password: "short", name: "X" } })).rejects.toThrow(/password/i);
+      await expect(
+        auth.api.signUpEmail({
+          headers: new Headers({ "x-invitation-id": id }),
+          body: { email: "short@example.com", password: "short", name: "X" },
+        }),
+      ).rejects.toThrow(/password/i);
     });
 
     it("lets an invited person sign up and join with the invited role", async () => {
-      await auth.api.createInvitation({ headers: ownerHeaders, body: { email: "chef@example.com", role: "cook", organizationId: companyId } });
+      await auth.api.createInvitation({
+        headers: ownerHeaders,
+        body: { email: "chef@example.com", role: "cook", organizationId: companyId },
+      });
       expect(sent.at(-1)).toMatchObject({ email: "chef@example.com", companyName: "Brasserie", role: "cook" });
       const invitationId = sent.at(-1)!.url.split("/").at(-1)!;
 
       // Knowing the address isn't enough: the sign-up must show the invitation's id.
-      await expect(auth.api.signUpEmail({ body: { email: "chef@example.com", password: PASSWORD, name: "Chef" } })).rejects.toThrow(/invite/i);
-      await expect(auth.api.signUpEmail({ headers: new Headers({ "x-invitation-id": crypto.randomUUID() }), body: { email: "chef@example.com", password: PASSWORD, name: "Chef" } })).rejects.toThrow(/invite/i);
-      const chef = await auth.api.signUpEmail({ headers: new Headers({ "x-invitation-id": invitationId }), body: { email: "chef@example.com", password: PASSWORD, name: "Chef" }, returnHeaders: true });
+      await expect(auth.api.signUpEmail({ body: { email: "chef@example.com", password: PASSWORD, name: "Chef" } })).rejects.toThrow(
+        /invite/i,
+      );
+      await expect(
+        auth.api.signUpEmail({
+          headers: new Headers({ "x-invitation-id": crypto.randomUUID() }),
+          body: { email: "chef@example.com", password: PASSWORD, name: "Chef" },
+        }),
+      ).rejects.toThrow(/invite/i);
+      const chef = await auth.api.signUpEmail({
+        headers: new Headers({ "x-invitation-id": invitationId }),
+        body: { email: "chef@example.com", password: PASSWORD, name: "Chef" },
+        returnHeaders: true,
+      });
       await auth.api.acceptInvitation({ headers: cookieFrom(chef.headers), body: { invitationId } });
       const members = await auth.api.listMembers({ headers: ownerHeaders, query: { organizationId: companyId } });
       expect(members.members.map((m) => m.role).sort()).toEqual(["cook", "owner"]);
@@ -132,11 +177,13 @@ for (const target of TARGETS) {
 
     it("slows down repeated wrong passwords", async () => {
       const attempt = () =>
-        auth.handler(new Request("http://localhost:3000/api/auth/sign-in/email", {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9", origin: "http://localhost:3000" },
-          body: JSON.stringify({ email: "john@example.com", password: "wrong password here" }),
-        }));
+        auth.handler(
+          new Request("http://localhost:3000/api/auth/sign-in/email", {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9", origin: "http://localhost:3000" },
+            body: JSON.stringify({ email: "john@example.com", password: "wrong password here" }),
+          }),
+        );
       const statuses: number[] = [];
       for (let i = 0; i < 7; i++) statuses.push((await attempt()).status);
       expect(statuses.slice(0, 5).every((s) => s === 401)).toBe(true);
@@ -146,11 +193,13 @@ for (const target of TARGETS) {
     it("locks an account after repeated wrong passwords, from any address", async () => {
       // A different address for every try, so the per-address limit never steps in.
       const attempt = (n: number, password: string) =>
-        auth.handler(new Request("http://localhost:3000/api/auth/sign-in/email", {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-foodcost-client-ip": `198.51.100.${n}`, origin: "http://localhost:3000" },
-          body: JSON.stringify({ email: "Chef@example.com", password }),
-        }));
+        auth.handler(
+          new Request("http://localhost:3000/api/auth/sign-in/email", {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-foodcost-client-ip": `198.51.100.${n}`, origin: "http://localhost:3000" },
+            body: JSON.stringify({ email: "Chef@example.com", password }),
+          }),
+        );
       for (let i = 0; i < LOCKOUT.failures; i++) expect((await attempt(10 + i, "wrong password here")).status).toBe(401);
       const locked = await attempt(50, PASSWORD);
       expect(locked.status).toBe(429);
@@ -166,20 +215,31 @@ for (const target of TARGETS) {
       expect(JSON.stringify(events)).not.toContain("wrong password");
 
       // The lock runs out on its own.
-      await admin.kysely.updateTable("sign_in_failures").set({ locked_until: Date.now() - 1 }).execute();
+      await admin.kysely
+        .updateTable("sign_in_failures")
+        .set({ locked_until: Date.now() - 1 })
+        .execute();
       expect((await attempt(51, PASSWORD)).status).toBe(200);
-      expect(await admin.kysely.selectFrom("sign_in_failures").selectAll().where("email", "=", "chef@example.com").executeTakeFirst()).toBeUndefined();
+      expect(
+        await admin.kysely.selectFrom("sign_in_failures").selectAll().where("email", "=", "chef@example.com").executeTakeFirst(),
+      ).toBeUndefined();
     }, 60_000);
 
     it("keeps one first account when two people set up a new server at once", async () => {
       const fresh = await target.open((a) => migrateAuth(config(a)));
       try {
         const freshAuth = createAuth(config(fresh.db));
-        const results = await Promise.allSettled(["a", "b", "c"].map((n) =>
-          freshAuth.api.signUpEmail({ body: { email: `${n}@example.com`, password: PASSWORD, name: n } })));
+        const results = await Promise.allSettled(
+          ["a", "b", "c"].map((n) => freshAuth.api.signUpEmail({ body: { email: `${n}@example.com`, password: PASSWORD, name: n } })),
+        );
         expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
         for (const r of results) if (r.status === "rejected") expect(String(r.reason)).toMatch(/invite/i);
-        expect(await fresh.admin.kysely.selectFrom("users" as never).select("id" as never).execute()).toHaveLength(1);
+        expect(
+          await fresh.admin.kysely
+            .selectFrom("users" as never)
+            .select("id" as never)
+            .execute(),
+        ).toHaveLength(1);
       } finally {
         await fresh.close();
       }
@@ -204,10 +264,33 @@ for (const target of TARGETS) {
       const other = { id: "other-company" };
       await admin.kysely
         .insertInto("companies")
-        .values({ id: other.id, name: "Other", slug: "other", country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null, createdAt: new Date().toISOString() } as never)
+        .values({
+          id: other.id,
+          name: "Other",
+          slug: "other",
+          country: "BE",
+          currency: "EUR",
+          prices_include_tax: 1,
+          enterprise_number: null,
+          employer_number: null,
+          createdAt: new Date().toISOString(),
+        } as never)
         .execute();
       const otherSite = "site-other";
-      await withCompany(db, other.id, (s) => s.insertInto("sites", { id: otherSite, name: "X", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0, business_day_starts_minute: 300, archived_at: null, created_at: 0 }).execute());
+      await withCompany(db, other.id, (s) =>
+        s
+          .insertInto("sites", {
+            id: otherSite,
+            name: "X",
+            time_zone: "Europe/Brussels",
+            establishment_number: null,
+            has_registered_till: 0,
+            business_day_starts_minute: 300,
+            archived_at: null,
+            created_at: 0,
+          })
+          .execute(),
+      );
       await expect(addDevice(db, companyId, { siteId: otherSite, kind: "pos", name: "Till" })).rejects.toThrow(/site/);
     });
 
@@ -216,7 +299,11 @@ for (const target of TARGETS) {
       for (const t of tables) {
         if (t.name.startsWith("kysely_")) continue;
         const shared = (SHARED_TABLES as readonly string[]).includes(t.name);
-        if (!shared) expect(t.columns.map((c) => c.name), t.name).toContain("company_id");
+        if (!shared)
+          expect(
+            t.columns.map((c) => c.name),
+            t.name,
+          ).toContain("company_id");
       }
     });
   });

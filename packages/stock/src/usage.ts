@@ -20,7 +20,12 @@ import { wasteReasons } from "./moves.ts";
 
 export type UsageKind = "made" | "sold" | "wasted" | "received";
 
-export const USAGE_EVENT: Record<UsageKind, string> = { made: "production.made", sold: "sale.recorded", wasted: "stock.wasted", received: "stock.received" };
+export const USAGE_EVENT: Record<UsageKind, string> = {
+  made: "production.made",
+  sold: "sale.recorded",
+  wasted: "stock.wasted",
+  received: "stock.received",
+};
 
 export interface UsageInput {
   kind: UsageKind;
@@ -93,7 +98,9 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   if (reason && !(await wasteReasons(scope)).includes(reason)) throw new InputError("Choose a reason from the list.", "reason");
 
   const siteQ = scope.selectFrom("sites").select(["id", "time_zone", "business_day_starts_minute"]).where("archived_at", "is", null);
-  const site = input.siteId ? await siteQ.where("id", "=", input.siteId).executeTakeFirst() : await siteQ.orderBy("created_at").executeTakeFirst();
+  const site = input.siteId
+    ? await siteQ.where("id", "=", input.siteId).executeTakeFirst()
+    : await siteQ.orderBy("created_at").executeTakeFirst();
   if (!site) throw new InputError(input.siteId ? "That site doesn't exist." : "Add a site first.", "siteId");
 
   // What the event uses, in ingredient (or group) amounts.
@@ -104,7 +111,8 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     const r = await scope.selectFrom("recipes").select("id").where("id", "=", input.recipeId).executeTakeFirst();
     if (!r) throw new InputError("That recipe doesn't exist any more.", "recipeId");
     const x = ingredientAmounts(book, r.id, qty);
-    amounts = x.amounts; problems.push(...x.problems);
+    amounts = x.amounts;
+    problems.push(...x.problems);
   } else if (input.menuItemId) {
     const m = await scope.selectFrom("menu_items").select("id").where("id", "=", input.menuItemId).executeTakeFirst();
     if (!m) throw new InputError("That dish isn't on the menu any more.", "menuItemId");
@@ -112,7 +120,8 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     for (const p of parts) {
       if (p.recipe_id) {
         const x = ingredientAmounts(book, p.recipe_id, p.qty * qty);
-        amounts.push(...x.amounts); problems.push(...x.problems);
+        amounts.push(...x.amounts);
+        problems.push(...x.problems);
       } else if (p.ingredient_id) amounts.push({ ref: p.ingredient_id, qty: p.qty * qty, unit: p.unit });
     }
   } else {
@@ -123,20 +132,30 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   }
 
   // Groups are taken from their default ingredient, like in costing.
-  const groups = new Map((await scope.selectFrom("ingredient_groups").select(["id", "name", "default_ingredient_id"]).execute()).map((g) => [g.id, g]));
+  const groups = new Map(
+    (await scope.selectFrom("ingredient_groups").select(["id", "name", "default_ingredient_id"]).execute()).map((g) => [g.id, g]),
+  );
   const names = new Map((await scope.selectFrom("ingredients").select(["id", "name"]).execute()).map((i) => [i.id, i.name]));
   const skipped: UsageResult["skipped"] = [];
   const perIngredient = new Map<string, IngredientAmount[]>();
   for (const a of amounts) {
     const g = groups.get(a.ref);
     const ingredientId = g ? g.default_ingredient_id : a.ref;
-    if (!ingredientId) { skipped.push({ ingredientId: a.ref, name: g!.name, reason: "group_without_default" }); continue; }
+    if (!ingredientId) {
+      skipped.push({ ingredientId: a.ref, name: g!.name, reason: "group_without_default" });
+      continue;
+    }
     perIngredient.set(ingredientId, [...(perIngredient.get(ingredientId) ?? []), a]);
   }
 
   const items = perIngredient.size
-    ? await scope.selectFrom("stock_items").select(["id", "ingredient_id", "unit"]).where("site_id", "=", site.id).where("archived_at", "is", null)
-        .where("ingredient_id", "in", [...perIngredient.keys()]).execute()
+    ? await scope
+        .selectFrom("stock_items")
+        .select(["id", "ingredient_id", "unit"])
+        .where("site_id", "=", site.id)
+        .where("archived_at", "is", null)
+        .where("ingredient_id", "in", [...perIngredient.keys()])
+        .execute()
     : [];
   const itemOf = new Map(items.map((i) => [i.ingredient_id, i]));
   // A place's first delivery adds its level row: one item at a time, so two at once can't both add it.
@@ -144,10 +163,18 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   // Two tills selling at the same moment must not both start from the same count: on PostgreSQL the
   // levels are locked until this transaction ends (SQLite writes one transaction at a time).
   let levelQuery = items.length
-    ? scope.selectFrom("stock_levels").innerJoin("stock_locations", "stock_locations.id", "stock_levels.location_id")
+    ? scope
+        .selectFrom("stock_levels")
+        .innerJoin("stock_locations", "stock_locations.id", "stock_levels.location_id")
         .select(["stock_levels.id", "stock_levels.stock_item_id", "stock_levels.location_id", "stock_levels.qty"])
-        .where("stock_levels.stock_item_id", "in", items.map((i) => i.id)).where("stock_locations.archived_at", "is", null)
-        .orderBy("stock_locations.position").orderBy("stock_locations.name_key")
+        .where(
+          "stock_levels.stock_item_id",
+          "in",
+          items.map((i) => i.id),
+        )
+        .where("stock_locations.archived_at", "is", null)
+        .orderBy("stock_locations.position")
+        .orderBy("stock_locations.name_key")
     : null;
   if (levelQuery && scope.kind === "postgres") levelQuery = levelQuery.forUpdate("stock_levels");
   const levels = levelQuery ? await levelQuery.execute() : [];
@@ -165,41 +192,57 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     if (!item) skipped.push({ ingredientId, name, reason: "not_tracked" });
     else if (c == null) skipped.push({ ingredientId, name, reason: "units_differ" });
     else {
-      const locs = await scope.selectFrom("stock_locations").select("id").where("site_id", "=", site.id).where("archived_at", "is", null).orderBy("position").orderBy("name_key").execute();
+      const locs = await scope
+        .selectFrom("stock_locations")
+        .select("id")
+        .where("site_id", "=", site.id)
+        .where("archived_at", "is", null)
+        .orderBy("position")
+        .orderBy("name_key")
+        .execute();
       const own = levels.filter((l) => l.stock_item_id === item.id);
       const locationId = input.locationId ?? own[0]?.location_id ?? locs[0]?.id;
-      if (!locationId || !locs.some((l) => l.id === locationId)) throw new InputError(locs.length ? "That location doesn't exist at this site." : "Add a stock location first.", "locationId");
+      if (!locationId || !locs.some((l) => l.id === locationId))
+        throw new InputError(locs.length ? "That location doesn't exist at this site." : "Add a stock location first.", "locationId");
       const level = own.find((l) => l.location_id === locationId);
       const add = round(c);
       if (level) updates.push({ id: level.id, qty: round(level.qty + add) });
       else inserts.push({ id: crypto.randomUUID(), stock_item_id: item.id, location_id: locationId, qty: add });
       moves.push({ itemId: item.id, ingredientId, name, locationId, qty: add, unit: item.unit });
     }
-  } else for (const [ingredientId, list] of perIngredient) {
-    // Thrown away from one place: that place first, then the others in their order.
-    const order = (l: { location_id: string }) => (input.kind === "wasted" && input.locationId && l.location_id === input.locationId ? 0 : 1);
-    const name = names.get(ingredientId) ?? "";
-    const item = itemOf.get(ingredientId);
-    if (!item) { skipped.push({ ingredientId, name, reason: "not_tracked" }); continue; }
-    let need = 0;
-    let convertible = true;
-    for (const a of list) {
-      const c = convertQty(a.qty, a.unit, item.unit);
-      if (c == null) convertible = false;
-      else need += c;
+  } else
+    for (const [ingredientId, list] of perIngredient) {
+      // Thrown away from one place: that place first, then the others in their order.
+      const order = (l: { location_id: string }) =>
+        input.kind === "wasted" && input.locationId && l.location_id === input.locationId ? 0 : 1;
+      const name = names.get(ingredientId) ?? "";
+      const item = itemOf.get(ingredientId);
+      if (!item) {
+        skipped.push({ ingredientId, name, reason: "not_tracked" });
+        continue;
+      }
+      let need = 0;
+      let convertible = true;
+      for (const a of list) {
+        const c = convertQty(a.qty, a.unit, item.unit);
+        if (c == null) convertible = false;
+        else need += c;
+      }
+      if (!convertible) {
+        skipped.push({ ingredientId, name, reason: "units_differ" });
+        continue;
+      }
+      need = round(need);
+      for (const l of levels.filter((x) => x.stock_item_id === item.id).sort((a, b) => order(a) - order(b))) {
+        if (need <= 0) break;
+        const take = round(Math.min(need, Math.max(l.qty, 0)));
+        if (take <= 0) continue;
+        need = round(need - take);
+        moves.push({ itemId: item.id, ingredientId, name, locationId: l.location_id, qty: take, unit: item.unit });
+        updates.push({ id: l.id, qty: round(l.qty - take) });
+      }
+      if (need > 0) short.push({ itemId: item.id, name, qty: need, unit: item.unit });
     }
-    if (!convertible) { skipped.push({ ingredientId, name, reason: "units_differ" }); continue; }
-    need = round(need);
-    for (const l of levels.filter((x) => x.stock_item_id === item.id).sort((a, b) => order(a) - order(b))) {
-      if (need <= 0) break;
-      const take = round(Math.min(need, Math.max(l.qty, 0)));
-      if (take <= 0) continue;
-      need = round(need - take);
-      moves.push({ itemId: item.id, ingredientId, name, locationId: l.location_id, qty: take, unit: item.unit });
-      updates.push({ id: l.id, qty: round(l.qty - take) });
-    }
-    if (need > 0) short.push({ itemId: item.id, name, qty: need, unit: item.unit });
-  }
 
   const training = input.training ? 1 : 0;
   if (!training) {
@@ -208,18 +251,38 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   }
 
   const at = input.at ?? Date.now();
-  await scope.insertInto("events", {
-    id: eventId, site_id: site.id, device_id: input.deviceId ?? null, device_seq: null, user_id: input.userId,
-    type: USAGE_EVENT[input.kind], business_date: businessDate(at, site.time_zone, site.business_day_starts_minute), training,
-    payload: JSON.stringify({
-      recipeId: input.recipeId ?? undefined, menuItemId: input.menuItemId ?? undefined, ingredientId: input.ingredientId ?? undefined,
-      qty, unit: input.ingredientId ? input.unit : undefined, channel: input.channel ?? undefined,
-      staffId: input.staffId ?? null, stationId: input.stationId ?? null, note: input.note?.slice(0, 500) || undefined, reason: reason ?? undefined,
-      moves: training ? [] : moves.map(({ name: _n, ...m }) => m), short: training ? [] : short.map(({ name: _n, ...s }) => s),
-      skipped: skipped.map(({ name: _n, ...s }) => s), problems,
-    }),
-    at, recorded_at: Date.now(),
-  }).execute();
+  await scope
+    .insertInto("events", {
+      id: eventId,
+      site_id: site.id,
+      device_id: input.deviceId ?? null,
+      device_seq: null,
+      user_id: input.userId,
+      type: USAGE_EVENT[input.kind],
+      business_date: businessDate(at, site.time_zone, site.business_day_starts_minute),
+      training,
+      payload: JSON.stringify({
+        recipeId: input.recipeId ?? undefined,
+        menuItemId: input.menuItemId ?? undefined,
+        ingredientId: input.ingredientId ?? undefined,
+        qty,
+        unit: input.ingredientId ? input.unit : undefined,
+        channel: input.channel ?? undefined,
+        staffId: input.staffId ?? null,
+        stationId: input.stationId ?? null,
+        note: input.note?.slice(0, 500) || undefined,
+        reason: reason ?? undefined,
+        moves: training ? [] : moves.map(({ name: _n, ...m }) => m),
+        short: training ? [] : short.map(({ name: _n, ...s }) => s),
+        skipped: skipped.map(({ name: _n, ...s }) => s),
+        problems,
+      }),
+      at,
+      recorded_at: Date.now(),
+    })
+    .execute();
 
-  return training ? { eventId, duplicate: false, moves: [], short: [], skipped, problems } : { eventId, duplicate: false, moves, short, skipped, problems };
+  return training
+    ? { eventId, duplicate: false, moves: [], short: [], skipped, problems }
+    : { eventId, duplicate: false, moves, short, skipped, problems };
 }

@@ -25,7 +25,12 @@ export const stock = (kind: DbKind): Migration => ({
       .addColumn("archived_at", "bigint")
       .addColumn("created_at", "bigint", (c) => c.notNull())
       .execute();
-    await db.schema.createIndex("stock_locations_name").on("stock_locations").columns(["company_id", "site_id", "name_key"]).unique().execute();
+    await db.schema
+      .createIndex("stock_locations_name")
+      .on("stock_locations")
+      .columns(["company_id", "site_id", "name_key"])
+      .unique()
+      .execute();
 
     await db.schema
       .createTable("stock_items")
@@ -39,7 +44,12 @@ export const stock = (kind: DbKind): Migration => ({
       .addColumn("archived_at", "bigint")
       .addColumn("created_at", "bigint", (c) => c.notNull())
       .execute();
-    await db.schema.createIndex("stock_items_ingredient").on("stock_items").columns(["company_id", "site_id", "ingredient_id"]).unique().execute();
+    await db.schema
+      .createIndex("stock_items_ingredient")
+      .on("stock_items")
+      .columns(["company_id", "site_id", "ingredient_id"])
+      .unique()
+      .execute();
 
     await db.schema
       .createTable("stock_levels")
@@ -51,7 +61,12 @@ export const stock = (kind: DbKind): Migration => ({
       .addColumn("counted_at", "bigint")
       .addColumn("counted_by", "text")
       .execute();
-    await db.schema.createIndex("stock_levels_place").on("stock_levels").columns(["company_id", "stock_item_id", "location_id"]).unique().execute();
+    await db.schema
+      .createIndex("stock_levels_place")
+      .on("stock_levels")
+      .columns(["company_id", "stock_item_id", "location_id"])
+      .unique()
+      .execute();
 
     if (kind === "postgres") {
       for (const t of ["stock_locations", "stock_items", "stock_levels"]) await enableCompanyIsolation(db, t);

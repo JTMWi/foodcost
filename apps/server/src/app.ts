@@ -43,7 +43,18 @@ type Env = { Variables: { device: DeviceIdentity } & SessionVars };
  * own scripts, styles, fonts and images (no inline code), which is why the
  * theme tokens are a generated CSS file.
  */
-export function createApp({ db, auth, baseURL, log = () => {}, webRoot, inventoryRoot, sealer = null, backups = null, trustedProxies = null, sessionMaxDays = 14 }: AppDeps) {
+export function createApp({
+  db,
+  auth,
+  baseURL,
+  log = () => {},
+  webRoot,
+  inventoryRoot,
+  sealer = null,
+  backups = null,
+  trustedProxies = null,
+  sessionMaxDays = 14,
+}: AppDeps) {
   const https = baseURL.startsWith("https://");
   const origin = new URL(baseURL).origin;
   const app = new Hono<Env>();
@@ -84,15 +95,26 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, inventor
   const tooLarge = (c: Context) => c.json({ error: "That upload is too large." }, 413);
   const jsonLimit = bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge });
   const imageLimit = bodyLimit({ maxSize: IMAGE_MAX_BYTES, onError: tooLarge });
-  const invoiceLimit = bodyLimit({ maxSize: INVOICE_MAX_BYTES, onError: (c) => c.json({ error: "That file is too large (12 MB at most)." }, 413) });
-  const backupLimit = bodyLimit({ maxSize: BACKUP_UPLOAD_MAX, onError: (c) => c.json({ error: "That file is too large (256 MB at most)." }, 413) });
+  const invoiceLimit = bodyLimit({
+    maxSize: INVOICE_MAX_BYTES,
+    onError: (c) => c.json({ error: "That file is too large (12 MB at most)." }, 413),
+  });
+  const backupLimit = bodyLimit({
+    maxSize: BACKUP_UPLOAD_MAX,
+    onError: (c) => c.json({ error: "That file is too large (256 MB at most)." }, 413),
+  });
   app.use("/api/*", (c, next) => {
     const { method } = c.req;
     // The same routes answer under /api/kitchen (the app) and /api/v1 (API tokens).
     const path = c.req.path.replace(/^\/api\/(kitchen|v1)(?=\/)/, "");
-    const raw = method === "POST" && path === "/images" ? imageLimit
-      : method === "POST" && path === "/invoices/preview" ? invoiceLimit
-      : method === "PUT" && path === "/backups/upload" ? backupLimit : jsonLimit;
+    const raw =
+      method === "POST" && path === "/images"
+        ? imageLimit
+        : method === "POST" && path === "/invoices/preview"
+          ? invoiceLimit
+          : method === "PUT" && path === "/backups/upload"
+            ? backupLimit
+            : jsonLimit;
     // Uploads must say their size up front, so the limit (and "one backup at a time") is checked
     // before the body is read; browsers always send it for a file. Without it the whole body would be
     // read into memory first.
@@ -123,7 +145,11 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, inventor
   app.on(["GET", "POST"], "/api/auth/*", async (c) => {
     const res = await auth.handler(withClientIp(c, trustedProxies));
     if (res.status === 429 && res.headers.has("x-retry-after")) {
-      await security({ kind: "sign_in.throttled", ip: clientIp(c, trustedProxies), detail: { path: c.req.path.replace(/^\/api\/auth/, "") } });
+      await security({
+        kind: "sign_in.throttled",
+        ip: clientIp(c, trustedProxies),
+        detail: { path: c.req.path.replace(/^\/api\/auth/, "") },
+      });
     }
     return res;
   });
@@ -136,7 +162,10 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, inventor
 
   // Tells the first screen whether to offer "set up Foodcost" (no accounts yet) or sign-in.
   app.get("/api/setup", async (c) => {
-    const row = await db.kysely.selectFrom("users" as never).select(db.kysely.fn.countAll().as("n")).executeTakeFirst() as { n: number | string } | undefined;
+    const row = (await db.kysely
+      .selectFrom("users" as never)
+      .select(db.kysely.fn.countAll().as("n"))
+      .executeTakeFirst()) as { n: number | string } | undefined;
     return c.json({ needsFirstUser: Number(row?.n ?? 0) === 0 });
   });
 
@@ -159,7 +188,10 @@ export function createApp({ db, auth, baseURL, log = () => {}, webRoot, inventor
     return c.json({
       user: { id: user.id, name: user.name, email: user.email, twoFactorEnabled: Boolean(user.twoFactorEnabled) },
       companies: companies.map((co) => ({ id: co.id, name: co.name })),
-      activeCompany: active && member ? { id: active.id, name: active.name, role: member.role, currency: (active as { currency?: string }).currency ?? "EUR" } : null,
+      activeCompany:
+        active && member
+          ? { id: active.id, name: active.name, role: member.role, currency: (active as { currency?: string }).currency ?? "EUR" }
+          : null,
     });
   });
 

@@ -34,7 +34,12 @@ function languages(): string {
 async function start(): Promise<Worker> {
   const { createWorker } = await import("tesseract.js");
   // cacheMethod "none": read the language files from our folder, never write a cache next to the app.
-  return (await createWorker([...LANGS], 1, { langPath: languages(), gzip: true, cacheMethod: "none", logger: () => {} })) as unknown as Worker;
+  return (await createWorker([...LANGS], 1, {
+    langPath: languages(),
+    gzip: true,
+    cacheMethod: "none",
+    logger: () => {},
+  })) as unknown as Worker;
 }
 
 export async function stopOcr() {
@@ -42,7 +47,11 @@ export async function stopOcr() {
   idle = null;
   const w = worker;
   worker = null;
-  if (w) await w.then((x) => x.terminate(), () => {});
+  if (w)
+    await w.then(
+      (x) => x.terminate(),
+      () => {},
+    );
 }
 
 /** The text in a picture (JPEG, PNG or WebP). One picture at a time, so a busy kitchen can't start ten workers. */
@@ -51,7 +60,12 @@ export function recognizeText(img: Buffer): Promise<string> {
     if (idle) clearTimeout(idle);
     worker ??= start();
     let w: Worker;
-    try { w = await worker; } catch (e) { worker = null; throw new Error(`Tesseract couldn't start: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+    try {
+      w = await worker;
+    } catch (e) {
+      worker = null;
+      throw new Error(`Tesseract couldn't start: ${String((e as Error)?.message ?? e).slice(0, 200)}`, { cause: e });
+    }
     try {
       const r = await w.recognize(img);
       return String(r?.data?.text ?? "");

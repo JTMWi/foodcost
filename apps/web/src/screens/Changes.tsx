@@ -3,11 +3,20 @@ import { Actions, Body, Button, Notice, ScreenHeader } from "@foodcost/ui";
 import { api, editsPrices, errorText } from "../api.ts";
 
 interface Save {
-  batchId: string; at: number; by: string | null; source: string; op: string;
-  labels: string[]; entities: string[]; changes: number; undone: boolean; isUndo: boolean;
+  batchId: string;
+  at: number;
+  by: string | null;
+  source: string;
+  op: string;
+  labels: string[];
+  entities: string[];
+  changes: number;
+  undone: boolean;
+  isUndo: boolean;
 }
 
-const when = (ms: number) => new Date(ms).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const when = (ms: number) =>
+  new Date(ms).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** "Recipe Bread", "Recipe Bread line" … : the labels say what kind of thing it is and its name. */
 function what(s: Save): string {
@@ -27,22 +36,34 @@ export function ChangesScreen({ role }: { role: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [limit, setLimit] = useState(50);
   const load = (n = limit) => api<Save[]>(`/kitchen/history/saves?limit=${n}`).then(setSaves, (e) => setError(errorText(e)));
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once when the screen opens
+  }, []);
 
   const undo = async (s: Save) => {
-    setBusy(s.batchId); setError(null); setStatus(null);
+    setBusy(s.batchId);
+    setError(null);
+    setStatus(null);
     try {
       await api(`/kitchen/history/${s.batchId}/undo`, { method: "POST" });
       setStatus(`Undone: ${what(s).replace(/^\w+ /, "")}.`);
       await load();
-    } catch (e) { setError(errorText(e)); } finally { setBusy(null); }
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (
     <>
       <ScreenHeader kicker="You" title="Changes" />
       <Body>
-        <p className="fc-lead">Every save to recipes, prices, dishes and stock set-up, newest first. Undo puts things back as they were before that save. If something was changed again since, undo the newer change first.</p>
+        <p className="fc-lead">
+          Every save to recipes, prices, dishes and stock set-up, newest first. Undo puts things back as they were before that save. If
+          something was changed again since, undo the newer change first.
+        </p>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {status ? <Notice>{status}</Notice> : null}
         {saves === null && !error ? <p>Loading…</p> : null}
@@ -57,13 +78,26 @@ export function ChangesScreen({ role }: { role: string }) {
                 </span>
               </div>
               {editsPrices(role) && !s.undone && !s.isUndo ? (
-                <Button variant="secondary" disabled={busy !== null} onClick={() => void undo(s)}>{busy === s.batchId ? "Undoing…" : "Undo"}</Button>
+                <Button variant="secondary" disabled={busy !== null} onClick={() => void undo(s)}>
+                  {busy === s.batchId ? "Undoing…" : "Undo"}
+                </Button>
               ) : null}
             </li>
           ))}
         </ul>
         {saves && saves.length >= limit && limit < 200 ? (
-          <Actions><Button variant="secondary" onClick={() => { const n = Math.min(limit + 50, 200); setLimit(n); void load(n); }}>Show older</Button></Actions>
+          <Actions>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const n = Math.min(limit + 50, 200);
+                setLimit(n);
+                void load(n);
+              }}
+            >
+              Show older
+            </Button>
+          </Actions>
         ) : null}
       </Body>
     </>

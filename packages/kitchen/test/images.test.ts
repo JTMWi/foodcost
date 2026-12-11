@@ -5,7 +5,15 @@ import { getImage, getRecipe, listRecipes, saveImage, saveRecipe, sniffImage, sw
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(20).fill(7)]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(20).fill(1)]);
-const WEBP = new Uint8Array([..."RIFF"].map((c) => c.charCodeAt(0)).concat([0, 0, 0, 0], [..."WEBP"].map((c) => c.charCodeAt(0)), [1, 2, 3]));
+const WEBP = new Uint8Array(
+  [..."RIFF"]
+    .map((c) => c.charCodeAt(0))
+    .concat(
+      [0, 0, 0, 0],
+      [..."WEBP"].map((c) => c.charCodeAt(0)),
+      [1, 2, 3],
+    ),
+);
 const T0 = 1_765_000_000_000;
 const DAY = 24 * 3600 * 1000;
 let n = 0;
@@ -26,7 +34,19 @@ for (const target of TARGETS) {
       let admin: Db;
       ({ db, admin, close } = await target.open());
       for (const id of ["a", "b"]) {
-        await admin.kysely.insertInto("companies").values({ id, name: id, slug: id, country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null }).execute();
+        await admin.kysely
+          .insertInto("companies")
+          .values({
+            id,
+            name: id,
+            slug: id,
+            country: "BE",
+            currency: "EUR",
+            prices_include_tax: 1,
+            enterprise_number: null,
+            employer_number: null,
+          })
+          .execute();
       }
     }, 30_000);
     afterAll(async () => close?.());
@@ -35,13 +55,21 @@ for (const target of TARGETS) {
       const id = await withCompany(db, "a", (s) => saveImage(s, JPEG, { userId: "u1", now: T0 }));
       expect(await withCompany(db, "a", (s) => getImage(s, id))).toEqual({ mime: "image/jpeg", data: JPEG });
       expect(await withCompany(db, "b", (s) => getImage(s, id))).toBeNull();
-      await expect(withCompany(db, "a", (s) => saveImage(s, new TextEncoder().encode("GIF89a, not allowed"), { userId: null }))).rejects.toThrow(/JPEG, PNG or WebP/);
-      await expect(withCompany(db, "b", (s) => saveRecipe(s, ctx(), { name: "Theft", servings: 1, lines: [], photos: [id] }))).rejects.toThrow(/picture is missing/);
+      await expect(
+        withCompany(db, "a", (s) => saveImage(s, new TextEncoder().encode("GIF89a, not allowed"), { userId: null })),
+      ).rejects.toThrow(/JPEG, PNG or WebP/);
+      await expect(
+        withCompany(db, "b", (s) => saveRecipe(s, ctx(), { name: "Theft", servings: 1, lines: [], photos: [id] })),
+      ).rejects.toThrow(/picture is missing/);
     });
 
     it("keeps photos in order, keeps them on an update without photos, and sweeps only unused old ones", async () => {
-      const [p1, p2, step, stray] = await withCompany(db, "a", async (s) => Promise.all([JPEG, PNG, WEBP, JPEG].map((b) => saveImage(s, b, { userId: "u1", now: T0 }))));
-      const id = await withCompany(db, "a", (s) => saveRecipe(s, ctx(), { name: "Soup", servings: 2, lines: [], photos: [p2!, p1!], steps: [{ text: "Stir", imageId: step! }] }));
+      const [p1, p2, step, stray] = await withCompany(db, "a", async (s) =>
+        Promise.all([JPEG, PNG, WEBP, JPEG].map((b) => saveImage(s, b, { userId: "u1", now: T0 }))),
+      );
+      const id = await withCompany(db, "a", (s) =>
+        saveRecipe(s, ctx(), { name: "Soup", servings: 2, lines: [], photos: [p2!, p1!], steps: [{ text: "Stir", imageId: step! }] }),
+      );
       await withCompany(db, "a", (s) => saveRecipe(s, ctx(), { name: "Soup", servings: 3, lines: [] }, id));
       const r = await withCompany(db, "a", (s) => getRecipe(s, id, { withCosts: false }));
       expect(r!.photos).toEqual([p2, p1]);

@@ -17,17 +17,32 @@ export interface BackupEnv {
   /** Nightly backups kept on the server (BACKUP_KEEP). */
   keep: number;
 }
-export interface CopyResult { id: string; name: string; ok: boolean; error: string }
-export interface MadeBackup extends BackupFile { counts: ReturnType<typeof countRows>; copies: CopyResult[] }
+export interface CopyResult {
+  id: string;
+  name: string;
+  ok: boolean;
+  error: string;
+}
+export interface MadeBackup extends BackupFile {
+  counts: ReturnType<typeof countRows>;
+  copies: CopyResult[];
+}
 
 async function companyOf(db: Db, companyId: string): Promise<BackupMeta["company"]> {
-  const c = await db.kysely.selectFrom("companies").select(["id", "name", "currency", "prices_include_tax"]).where("id", "=", companyId).executeTakeFirstOrThrow();
+  const c = await db.kysely
+    .selectFrom("companies")
+    .select(["id", "name", "currency", "prices_include_tax"])
+    .where("id", "=", companyId)
+    .executeTakeFirstOrThrow();
   return { id: c.id, name: c.name, currency: c.currency, pricesIncludeTax: !!c.prices_include_tax };
 }
 
 export async function makeBackup(env: BackupEnv, companyId: string, kind: BackupKind, now = new Date()): Promise<MadeBackup> {
   const company = await companyOf(env.db, companyId);
-  const { bundle, pass } = await withCompany(env.db, companyId, async (s) => ({ bundle: await gatherBackup(s, company, now.getTime()), pass: await getPassphrase(s, env.sealer) }));
+  const { bundle, pass } = await withCompany(env.db, companyId, async (s) => ({
+    bundle: await gatherBackup(s, company, now.getTime()),
+    pass: await getPassphrase(s, env.sealer),
+  }));
   const bytes = await encodeBackup(bundle, pass);
   const file = writeBackupFile(env.dir, companyId, kind, bytes, !!pass, now);
   pruneBackupFiles(env.dir, companyId, env.keep);
@@ -36,7 +51,13 @@ export async function makeBackup(env: BackupEnv, companyId: string, kind: Backup
 }
 
 /** Copies a backup to every location that takes copies, and thins out old nightly files there. */
-export async function copyToLocations(env: BackupEnv, companyId: string, name: string, bytes: Buffer, kind: BackupKind): Promise<CopyResult[]> {
+export async function copyToLocations(
+  env: BackupEnv,
+  companyId: string,
+  name: string,
+  bytes: Buffer,
+  kind: BackupKind,
+): Promise<CopyResult[]> {
   const locs = (await withCompany(env.db, companyId, readLocations)).filter((l) => l.auto);
   const out: CopyResult[] = [];
   const lasts: { id: string; last: LastCopy }[] = [];
@@ -46,7 +67,10 @@ export async function copyToLocations(env: BackupEnv, companyId: string, name: s
       const p = providerFor(env.sealer, companyId, l);
       await p.put(name, bytes);
       if (kind === "auto" && l.keep > 0) {
-        const old = (await p.list()).filter((f) => f.name.startsWith("foodcost-auto-") && NAME_RE.test(f.name)).sort((a, b) => b.name.localeCompare(a.name)).slice(l.keep);
+        const old = (await p.list())
+          .filter((f) => f.name.startsWith("foodcost-auto-") && NAME_RE.test(f.name))
+          .sort((a, b) => b.name.localeCompare(a.name))
+          .slice(l.keep);
         for (const f of old) await p.del(f.name);
       }
     } catch (e) {
@@ -67,7 +91,13 @@ export async function openBackup(env: BackupEnv, companyId: string, bytes: Uint8
 }
 
 /** Makes a safety copy, then restores in one transaction. */
-export async function restoreBackup(env: BackupEnv, companyId: string, bundle: Bundle, opts: RestoreOptions, ctx: ChangeContext): Promise<RestoreResult & { safetyCopy: string }> {
+export async function restoreBackup(
+  env: BackupEnv,
+  companyId: string,
+  bundle: Bundle,
+  opts: RestoreOptions,
+  ctx: ChangeContext,
+): Promise<RestoreResult & { safetyCopy: string }> {
   const safety = await makeBackup(env, companyId, "pre-restore");
   const result = await withCompany(env.db, companyId, (s) => applyBackup(s, ctx, bundle, opts, env.sealer));
   return { ...result, safetyCopy: safety.name };
@@ -92,7 +122,12 @@ export function nextBackupRun(time: { h: number; m: number } | null, now = new D
  * Once a day after `time`, a nightly backup for every company that has none
  * from today yet (so a restart doesn't make a second one). Returns a stop function.
  */
-export function startNightlyBackups(env: BackupEnv, time: { h: number; m: number } | null, log: (message: string, detail?: unknown) => void, tickMs = 60_000): () => void {
+export function startNightlyBackups(
+  env: BackupEnv,
+  time: { h: number; m: number } | null,
+  log: (message: string, detail?: unknown) => void,
+  tickMs = 60_000,
+): () => void {
   if (!time) return () => {};
   let lastDay = "";
   let running = false;
@@ -121,5 +156,8 @@ export function startNightlyBackups(env: BackupEnv, time: { h: number; m: number
   timer.unref();
   const first = setTimeout(() => void tick(), Math.min(5000, tickMs));
   first.unref();
-  return () => { clearInterval(timer); clearTimeout(first); };
+  return () => {
+    clearInterval(timer);
+    clearTimeout(first);
+  };
 }

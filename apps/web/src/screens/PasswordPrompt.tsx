@@ -12,12 +12,15 @@ export function PasswordPrompt() {
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    setPasswordAsker((why) => new Promise((resolve) => {
-      resolver.current = resolve;
-      setProblem(why);
-      setPassword("");
-      if (!dialog.current?.open) dialog.current?.showModal();
-    }));
+    setPasswordAsker(
+      (why) =>
+        new Promise((resolve) => {
+          resolver.current = resolve;
+          setProblem(why);
+          setPassword("");
+          if (!dialog.current?.open) dialog.current?.showModal();
+        }),
+    );
     return () => setPasswordAsker(null);
   }, []);
 
@@ -27,18 +30,35 @@ export function PasswordPrompt() {
     resolver.current = null;
     r?.(value);
   };
-  const submit = (e: FormEvent) => { e.preventDefault(); finish(password); };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    finish(password);
+  };
 
   return (
-    <dialog ref={dialog} className="fc-ask" aria-labelledby="fc-ask-title" onCancel={(e) => { e.preventDefault(); finish(null); }}>
+    <dialog
+      ref={dialog}
+      className="fc-ask"
+      aria-labelledby="fc-ask-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        finish(null);
+      }}
+    >
       <form onSubmit={submit}>
-        <h2 id="fc-ask-title" className="fc-h2">Type your password again</h2>
+        <h2 id="fc-ask-title" className="fc-h2">
+          Type your password again
+        </h2>
         <p className="fc-lead">This change matters for the whole business, so we check it's really you. It counts for 10 minutes.</p>
         {problem && <Notice tone="error">{problem}</Notice>}
         <TextField label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" required />
         <Actions>
-          <Button type="submit" disabled={!password}>Go on</Button>
-          <Button variant="secondary" onClick={() => finish(null)}>Cancel</Button>
+          <Button type="submit" disabled={!password}>
+            Go on
+          </Button>
+          <Button variant="secondary" onClick={() => finish(null)}>
+            Cancel
+          </Button>
         </Actions>
       </form>
     </dialog>

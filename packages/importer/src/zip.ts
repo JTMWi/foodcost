@@ -5,7 +5,10 @@ import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
  * and so are backups. Reading accepts ordinary zips (stored or deflated
  * entries, no encryption, no zip64). Ported from legacy/zipfile.js.
  */
-export interface ZipEntry { name: string; data: Buffer }
+export interface ZipEntry {
+  name: string;
+  data: Buffer;
+}
 
 const MAX_ENTRY = 64 * 1024 * 1024;
 const MAX_TOTAL = 128 * 1024 * 1024;
@@ -23,21 +26,41 @@ export function writeZip(entries: ZipEntry[], now = new Date()): Buffer {
     const crc = crc32(e.data) >>> 0;
     if (def.length >= 0xffffffff || e.data.length >= 0xffffffff) throw new Error("That file is too large for a zip.");
     const lh = Buffer.alloc(30);
-    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0800, 6); lh.writeUInt16LE(8, 8);
-    lh.writeUInt16LE(dosTime(now), 10); lh.writeUInt16LE(dosDate(now), 12); lh.writeUInt32LE(crc, 14);
-    lh.writeUInt32LE(def.length, 18); lh.writeUInt32LE(e.data.length, 22); lh.writeUInt16LE(name.length, 26); lh.writeUInt16LE(0, 28);
+    lh.writeUInt32LE(0x04034b50, 0);
+    lh.writeUInt16LE(20, 4);
+    lh.writeUInt16LE(0x0800, 6);
+    lh.writeUInt16LE(8, 8);
+    lh.writeUInt16LE(dosTime(now), 10);
+    lh.writeUInt16LE(dosDate(now), 12);
+    lh.writeUInt32LE(crc, 14);
+    lh.writeUInt32LE(def.length, 18);
+    lh.writeUInt32LE(e.data.length, 22);
+    lh.writeUInt16LE(name.length, 26);
+    lh.writeUInt16LE(0, 28);
     const ch = Buffer.alloc(46);
-    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0x0800, 8); ch.writeUInt16LE(8, 10);
-    ch.writeUInt16LE(dosTime(now), 12); ch.writeUInt16LE(dosDate(now), 14); ch.writeUInt32LE(crc, 16);
-    ch.writeUInt32LE(def.length, 20); ch.writeUInt32LE(e.data.length, 24); ch.writeUInt16LE(name.length, 28); ch.writeUInt32LE(off, 42);
+    ch.writeUInt32LE(0x02014b50, 0);
+    ch.writeUInt16LE(20, 4);
+    ch.writeUInt16LE(20, 6);
+    ch.writeUInt16LE(0x0800, 8);
+    ch.writeUInt16LE(8, 10);
+    ch.writeUInt16LE(dosTime(now), 12);
+    ch.writeUInt16LE(dosDate(now), 14);
+    ch.writeUInt32LE(crc, 16);
+    ch.writeUInt32LE(def.length, 20);
+    ch.writeUInt32LE(e.data.length, 24);
+    ch.writeUInt16LE(name.length, 28);
+    ch.writeUInt32LE(off, 42);
     parts.push(lh, name, def);
     central.push(ch, name);
     off += 30 + name.length + def.length;
   }
   const cd = Buffer.concat(central);
   const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10);
-  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(cd.length, 12);
+  end.writeUInt32LE(off, 16);
   return Buffer.concat([...parts, cd, end]);
 }
 
@@ -52,7 +75,11 @@ export function readZip(input: Uint8Array, opts: { maxEntry?: number; maxTotal?:
   const buf = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   if (buf.length < 22) throw new Error("not a zip file");
   let e = -1;
-  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--) if (buf.readUInt32LE(i) === 0x06054b50) { e = i; break; }
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--)
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      e = i;
+      break;
+    }
   if (e < 0) throw new Error("not a zip file");
   const n = buf.readUInt16LE(e + 10);
   if (n > MAX_ENTRIES) throw new Error("too many files inside the zip");
@@ -80,7 +107,7 @@ export function readZip(input: Uint8Array, opts: { maxEntry?: number; maxTotal?:
     const data = method === 0 ? Buffer.from(raw) : method === 8 ? inflateRawSync(raw, { maxOutputLength: Math.min(max, left) }) : null;
     if (!data) throw new Error("unsupported zip method");
     left -= data.length;
-    if ((crc32(data) >>> 0) !== crc) throw new Error("zip checksum mismatch");
+    if (crc32(data) >>> 0 !== crc) throw new Error("zip checksum mismatch");
     out.push({ name, data });
   }
   return out;

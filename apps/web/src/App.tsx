@@ -57,7 +57,13 @@ export function App() {
         await api("/auth/organization/set-active", { method: "POST", body: { organizationId: pick.id } });
         me = await api<Me>("/me");
       }
-      if (me.activeCompany) { try { localStorage.setItem(LAST_COMPANY, me.activeCompany.id); } catch { /* private mode */ } }
+      if (me.activeCompany) {
+        try {
+          localStorage.setItem(LAST_COMPANY, me.activeCompany.id);
+        } catch {
+          /* private mode */
+        }
+      }
       setState(me.activeCompany ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] } : { kind: "company", me });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
@@ -69,25 +75,60 @@ export function App() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    const onHash = () => { setPath(readHash()); window.scrollTo(0, 0); };
+    void load();
+  }, [load]);
+  useEffect(() => {
+    const onHash = () => {
+      setPath(readHash());
+      window.scrollTo(0, 0);
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
-  const go = useCallback((p: string) => { window.location.hash = p; }, []);
+  const go = useCallback((p: string) => {
+    window.location.hash = p;
+  }, []);
 
   return <div className="fc-app">{content()}</div>;
 
   function content() {
-    if (state.kind === "loading") return <Screen><Body><p>Loading…</p></Body></Screen>;
-    if (state.kind === "offline") return <Screen><Body><Notice tone="error">{state.message}</Notice></Body></Screen>;
+    if (state.kind === "loading")
+      return (
+        <Screen>
+          <Body>
+            <p>Loading…</p>
+          </Body>
+        </Screen>
+      );
+    if (state.kind === "offline")
+      return (
+        <Screen>
+          <Body>
+            <Notice tone="error">{state.message}</Notice>
+          </Body>
+        </Screen>
+      );
     // An invitation link works signed in or not: it makes the account or joins with the one signed in.
     if (path.startsWith("join/") && (state.kind === "signin" || state.kind === "company" || state.kind === "ready")) {
-      return <Screen><Join id={path.slice(5)} me={state.kind === "signin" ? null : state.me} onDone={() => void load()} /></Screen>;
+      return (
+        <Screen>
+          <Join id={path.slice(5)} me={state.kind === "signin" ? null : state.me} onDone={() => void load()} />
+        </Screen>
+      );
     }
-    if (state.kind === "signin") return <Screen><SignIn firstRun={state.firstRun} onDone={() => void load()} /></Screen>;
-    if (state.kind === "company") return <Screen><NewCompany onDone={() => void load()} /></Screen>;
+    if (state.kind === "signin")
+      return (
+        <Screen>
+          <SignIn firstRun={state.firstRun} onDone={() => void load()} />
+        </Screen>
+      );
+    if (state.kind === "company")
+      return (
+        <Screen>
+          <NewCompany onDone={() => void load()} />
+        </Screen>
+      );
 
     const { me } = state;
     const { role, currency } = me.activeCompany;
@@ -107,14 +148,39 @@ export function App() {
     } else if (section === "prices" && id === "changes") {
       screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {
-      screen = id ? <IngredientForm key={id} id={isNew ? null : id} currency={currency} role={role} go={go} /> : <PriceList currency={currency} role={role} go={go} />;
+      screen = id ? (
+        <IngredientForm key={id} id={isNew ? null : id} currency={currency} role={role} go={go} />
+      ) : (
+        <PriceList currency={currency} role={role} go={go} />
+      );
     } else if (section === "menu") {
-      screen = id === "settings" ? <MenuSettingsForm go={go} />
-        : id && (isNew || action === "edit") ? <MenuEditor key={id} id={isNew ? null : id} go={go} />
-        : id ? <MenuDetail key={id} id={id} currency={currency} role={role} go={go} />
-        : <MenuList currency={currency} role={role} go={go} />;
+      screen =
+        id === "settings" ? (
+          <MenuSettingsForm go={go} />
+        ) : id && (isNew || action === "edit") ? (
+          <MenuEditor key={id} id={isNew ? null : id} go={go} />
+        ) : id ? (
+          <MenuDetail key={id} id={id} currency={currency} role={role} go={go} />
+        ) : (
+          <MenuList currency={currency} role={role} go={go} />
+        );
     } else if (section === "stock") {
-      screen = id === "scan" ? <ScanScreen role={role} currency={currency} go={go} /> : id === "barcode-services" ? <BarcodeServicesForm go={go} /> : id === "setup" ? <StockSetup go={go} /> : id === "locations" ? <LocationForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} /> : id === "items" ? <TrackForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} /> : id === "used" ? <StockUse role={role} go={go} /> : <StockCount role={role} go={go} />;
+      screen =
+        id === "scan" ? (
+          <ScanScreen role={role} currency={currency} go={go} />
+        ) : id === "barcode-services" ? (
+          <BarcodeServicesForm go={go} />
+        ) : id === "setup" ? (
+          <StockSetup go={go} />
+        ) : id === "locations" ? (
+          <LocationForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} />
+        ) : id === "items" ? (
+          <TrackForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} />
+        ) : id === "used" ? (
+          <StockUse role={role} go={go} />
+        ) : (
+          <StockCount role={role} go={go} />
+        );
     } else if (section === "account" && id === "api-tokens") {
       screen = <ApiTokens />;
     } else if (section === "account" && id === "team") {
@@ -130,7 +196,19 @@ export function App() {
     } else if (section === "account" && id === "backups") {
       screen = action ? <BackupLocationForm key={action} id={action === "new" ? null : action} go={go} /> : <BackupScreen go={go} />;
     } else if (section === "account") {
-      screen = <Account me={me} onSignedOut={() => { go("recipes"); void load(); }} onSwitched={() => { go("recipes"); void load(); }} />;
+      screen = (
+        <Account
+          me={me}
+          onSignedOut={() => {
+            go("recipes");
+            void load();
+          }}
+          onSwitched={() => {
+            go("recipes");
+            void load();
+          }}
+        />
+      );
     } else if (id === "import") {
       screen = <ImportScreen go={go} />;
     } else if (id && (isNew || action === "edit")) {

@@ -9,13 +9,25 @@ import { App } from "./App.tsx";
 /* Same look as the phone app on this device: the choice is kept under the same name. */
 const STORE = "foodcost.appearance";
 function saved(): Appearance | undefined {
-  try { return parseAppearance(JSON.parse(localStorage.getItem(STORE) ?? "null")); } catch { return undefined; }
+  try {
+    return parseAppearance(JSON.parse(localStorage.getItem(STORE) ?? "null"));
+  } catch {
+    return undefined;
+  }
 }
-const remember = (a: Appearance) => { try { localStorage.setItem(STORE, JSON.stringify(a)); } catch { /* private mode */ } };
+const remember = (a: Appearance) => {
+  try {
+    localStorage.setItem(STORE, JSON.stringify(a));
+  } catch {
+    /* private mode */
+  }
+};
 
 // Keeps the app's own files on the phone so it opens without signal.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => { void navigator.serviceWorker.register("./sw.js").catch(() => {}); });
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
 }
 
 createRoot(document.getElementById("root")!).render(

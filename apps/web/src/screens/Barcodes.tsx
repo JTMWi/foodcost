@@ -6,16 +6,43 @@ import type { Ingredient } from "./Prices.tsx";
 import { BarcodeInput, Ean13 } from "./Scanner.tsx";
 
 /** Barcodes on ingredients, scanning in the stock room, and the barcode services (ported from the old app). */
-interface Barcode { id: string; code: string; ingredientId: string; ingredient: string; label: string | null; internal: boolean }
-interface Product { name: string; brand: string; category: string; packSize: number | null; unit: string | null; sizeText: string }
+interface Barcode {
+  id: string;
+  code: string;
+  ingredientId: string;
+  ingredient: string;
+  label: string | null;
+  internal: boolean;
+}
+interface Product {
+  name: string;
+  brand: string;
+  category: string;
+  packSize: number | null;
+  unit: string | null;
+  sizeText: string;
+}
 type Lookup =
   | { code: string; known: true; barcode: Barcode }
-  | { code: string; known: false; found: boolean; source: string | null; product: Product | null; tried: { service: string; result: string; error?: string }[] };
+  | {
+      code: string;
+      known: false;
+      found: boolean;
+      source: string | null;
+      product: Product | null;
+      tried: { service: string; result: string; error?: string }[];
+    };
 interface StockView {
   locations: { id: string; name: string }[];
   items: { id: string; ingredientId: string; name: string; unit: string; levels: Record<string, number>; total: number }[];
 }
-const SERVICE_NAMES: Record<string, string> = { off: "Open Food Facts", upcitemdb: "UPCitemdb", goupc: "Go-UPC", barcodelookup: "Barcode Lookup", custom: "your custom service" };
+const SERVICE_NAMES: Record<string, string> = {
+  off: "Open Food Facts",
+  upcitemdb: "UPCitemdb",
+  goupc: "Go-UPC",
+  barcodelookup: "Barcode Lookup",
+  custom: "your custom service",
+};
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 /** The codes on one ingredient, under its form. */
@@ -23,21 +50,43 @@ export function IngredientBarcodes({ ingredientId }: { ingredientId: string }) {
   const [codes, setCodes] = useState<Barcode[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const load = () => api<Barcode[]>(`/kitchen/barcodes?ingredientId=${encodeURIComponent(ingredientId)}`).then(setCodes, (e) => setError(errorText(e)));
-  useEffect(() => { void load(); }, [ingredientId]);
+  const load = () =>
+    api<Barcode[]>(`/kitchen/barcodes?ingredientId=${encodeURIComponent(ingredientId)}`).then(setCodes, (e) => setError(errorText(e)));
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the ingredient changes
+  }, [ingredientId]);
   async function add(code: string | null) {
-    setBusy(true); setError(null);
-    try { await api("/kitchen/barcodes", { method: "POST", body: { ingredientId, code } }); await load(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/kitchen/barcodes", { method: "POST", body: { ingredientId, code } });
+      await load();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   }
   async function remove(id: string) {
-    setBusy(true); setError(null);
-    try { await api(`/kitchen/barcodes/${id}`, { method: "DELETE" }); await load(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/kitchen/barcodes/${id}`, { method: "DELETE" });
+      await load();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <section className="fc-barcodes">
       <h2 className="fc-h2">Barcodes</h2>
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {codes?.length === 0 ? <p className="fc-muted">No barcodes yet. Add the one on the pack, or make an in-store code to print for boxes without one.</p> : null}
+      {codes?.length === 0 ? (
+        <p className="fc-muted">No barcodes yet. Add the one on the pack, or make an in-store code to print for boxes without one.</p>
+      ) : null}
       <ul className="fc-barcodes__list">
         {codes?.map((b) => (
           <li key={b.id}>
@@ -46,12 +95,22 @@ export function IngredientBarcodes({ ingredientId }: { ingredientId: string }) {
               <span className="fc-muted">{[b.internal ? "In-store code" : "", b.label ?? ""].filter(Boolean).join(" · ")}</span>
               {b.internal ? <Ean13 code={b.code} /> : null}
             </div>
-            <button type="button" className="fc-photos__btn" onClick={() => void remove(b.id)} disabled={busy} aria-label={`Remove barcode ${b.code}`}>Remove</button>
+            <button
+              type="button"
+              className="fc-photos__btn"
+              onClick={() => void remove(b.id)}
+              disabled={busy}
+              aria-label={`Remove barcode ${b.code}`}
+            >
+              Remove
+            </button>
           </li>
         ))}
       </ul>
       <BarcodeInput label="Add a barcode" onCode={(c) => void add(c)} busy={busy} />
-      <Button variant="secondary" onClick={() => void add(null)} disabled={busy}>Make an in-store code</Button>
+      <Button variant="secondary" onClick={() => void add(null)} disabled={busy}>
+        Make an in-store code
+      </Button>
     </section>
   );
 }
@@ -64,11 +123,22 @@ export function ScanScreen({ role, currency, go }: { role: string; currency: str
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   async function find(code: string) {
-    setBusy(true); setError(null); setResult(null); setDone(null);
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    setDone(null);
     try {
-      const [r, s] = await Promise.all([api<Lookup>(`/kitchen/barcodes/lookup?code=${encodeURIComponent(code)}`), api<StockView>("/kitchen/stock").catch(() => null)]);
-      setResult(r); setStock(s);
-    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+      const [r, s] = await Promise.all([
+        api<Lookup>(`/kitchen/barcodes/lookup?code=${encodeURIComponent(code)}`),
+        api<StockView>("/kitchen/stock").catch(() => null),
+      ]);
+      setResult(r);
+      setStock(s);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <>
@@ -77,18 +147,56 @@ export function ScanScreen({ role, currency, go }: { role: string; currency: str
         <BarcodeInput onCode={(c) => void find(c)} busy={busy} autoFocus />
         {error ? <Notice tone="error">{error}</Notice> : null}
         {done ? <Notice>{done}</Notice> : null}
-        {result?.known ? <KnownCode key={result.code} barcode={result.barcode} stock={stock} role={role} onDone={(msg) => { setDone(msg); setResult(null); }} go={go} /> : null}
-        {result && !result.known ? <UnknownCode key={result.code} lookup={result} role={role} currency={currency} onLinked={(b) => setResult({ code: b.code, known: true, barcode: b })} /> : null}
+        {result?.known ? (
+          <KnownCode
+            key={result.code}
+            barcode={result.barcode}
+            stock={stock}
+            role={role}
+            onDone={(msg) => {
+              setDone(msg);
+              setResult(null);
+            }}
+            go={go}
+          />
+        ) : null}
+        {result && !result.known ? (
+          <UnknownCode
+            key={result.code}
+            lookup={result}
+            role={role}
+            currency={currency}
+            onLinked={(b) => setResult({ code: b.code, known: true, barcode: b })}
+          />
+        ) : null}
         <Actions>
-          {setsUpStock(role) ? <Button variant="secondary" onClick={() => go("stock/barcode-services")}>Barcode services</Button> : null}
-          <Button variant="secondary" onClick={() => go("stock")}>Back to stock</Button>
+          {setsUpStock(role) ? (
+            <Button variant="secondary" onClick={() => go("stock/barcode-services")}>
+              Barcode services
+            </Button>
+          ) : null}
+          <Button variant="secondary" onClick={() => go("stock")}>
+            Back to stock
+          </Button>
         </Actions>
       </Body>
     </>
   );
 }
 
-function KnownCode({ barcode, stock, role, onDone, go }: { barcode: Barcode; stock: StockView | null; role: string; onDone: (msg: string) => void; go: (path: string) => void }) {
+function KnownCode({
+  barcode,
+  stock,
+  role,
+  onDone,
+  go,
+}: {
+  barcode: Barcode;
+  stock: StockView | null;
+  role: string;
+  onDone: (msg: string) => void;
+  go: (path: string) => void;
+}) {
   const item = stock?.items.find((i) => i.ingredientId === barcode.ingredientId);
   const [what, setWhat] = useState<"received" | "wasted" | "count">("received");
   const [amount, setAmount] = useState("");
@@ -101,22 +209,38 @@ function KnownCode({ barcode, stock, role, onDone, go }: { barcode: Barcode; sto
   async function save(e: FormEvent) {
     e.preventDefault();
     const n = parseNumber(amount);
-    if (n == null || n < 0 || (what !== "count" && n === 0)) return setError(what === "count" ? "Enter how much there is, 0 or more." : "Enter an amount above 0.");
-    setBusy(true); setError(null);
+    if (n == null || n < 0 || (what !== "count" && n === 0))
+      return setError(what === "count" ? "Enter how much there is, 0 or more." : "Enter an amount above 0.");
+    setBusy(true);
+    setError(null);
     try {
       if (what === "count") {
         await api("/kitchen/stock/count", { method: "PUT", body: { itemId: item!.id, locationId: location, qty: n } });
         onDone(`Counted ${fmtQty(n)} ${item!.unit} of ${barcode.ingredient} in ${where(location)}.`);
       } else {
         const r = await api<{ moves: { qty: number; unit: string }[]; short: { qty: number; unit: string }[] }>("/kitchen/stock/used", {
-          method: "POST", body: { kind: what, ingredientId: barcode.ingredientId, qty: n, unit, ...(what === "received" ? { locationId: location } : {}), eventId: crypto.randomUUID() },
+          method: "POST",
+          body: {
+            kind: what,
+            ingredientId: barcode.ingredientId,
+            qty: n,
+            unit,
+            ...(what === "received" ? { locationId: location } : {}),
+            eventId: crypto.randomUUID(),
+          },
         });
         const moved = r.moves.reduce((a, m) => a + m.qty, 0);
-        onDone(what === "received"
-          ? `Added ${fmtQty(moved)} ${item!.unit} of ${barcode.ingredient} to ${where(location)}.`
-          : `Took ${fmtQty(moved)} ${item!.unit} of ${barcode.ingredient} off stock as thrown away.${r.short.length ? ` ${fmtQty(r.short[0]!.qty)} ${r.short[0]!.unit} more than the stock said: count it soon.` : ""}`);
+        onDone(
+          what === "received"
+            ? `Added ${fmtQty(moved)} ${item!.unit} of ${barcode.ingredient} to ${where(location)}.`
+            : `Took ${fmtQty(moved)} ${item!.unit} of ${barcode.ingredient} off stock as thrown away.${r.short.length ? ` ${fmtQty(r.short[0]!.qty)} ${r.short[0]!.unit} more than the stock said: count it soon.` : ""}`,
+        );
       }
-    } catch (err) { setError(errorText(err)); } finally { setBusy(false); }
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -126,21 +250,56 @@ function KnownCode({ barcode, stock, role, onDone, go }: { barcode: Barcode; sto
       {!item ? (
         <>
           <Notice>This ingredient isn't kept track of in stock here.</Notice>
-          {setsUpStock(role) ? <Button variant="secondary" onClick={() => go("stock/items")}>Keep track of it</Button> : null}
+          {setsUpStock(role) ? (
+            <Button variant="secondary" onClick={() => go("stock/items")}>
+              Keep track of it
+            </Button>
+          ) : null}
         </>
       ) : (
         <>
-          {stock!.locations.filter((l) => item.levels[l.id] != null).map((l) => <Line key={l.id} label={l.name} value={`${fmtQty(item.levels[l.id]!)} ${item.unit}`} />)}
+          {stock!.locations
+            .filter((l) => item.levels[l.id] != null)
+            .map((l) => (
+              <Line key={l.id} label={l.name} value={`${fmtQty(item.levels[l.id]!)} ${item.unit}`} />
+            ))}
           {countsStock(role) ? (
             <form onSubmit={save} noValidate>
               {error ? <Notice tone="error">{error}</Notice> : null}
-              <SelectField label="What happened" value={what} onChange={setWhat} options={[{ value: "received", label: "It came in" }, { value: "wasted", label: "It was thrown away" }, { value: "count", label: "I counted it" }]} />
+              <SelectField
+                label="What happened"
+                value={what}
+                onChange={setWhat}
+                options={[
+                  { value: "received", label: "It came in" },
+                  { value: "wasted", label: "It was thrown away" },
+                  { value: "count", label: "I counted it" },
+                ]}
+              />
               <div className="fc-row">
-                <TextField label={what === "count" ? `How much is there (${item.unit})` : "Amount"} value={amount} onChange={setAmount} inputMode="decimal" />
-                {what === "count" ? null : <SelectField label="Unit" value={unit} onChange={setUnit} options={UNITS.map((u) => ({ value: u, label: u }))} />}
+                <TextField
+                  label={what === "count" ? `How much is there (${item.unit})` : "Amount"}
+                  value={amount}
+                  onChange={setAmount}
+                  inputMode="decimal"
+                />
+                {what === "count" ? null : (
+                  <SelectField label="Unit" value={unit} onChange={setUnit} options={UNITS.map((u) => ({ value: u, label: u }))} />
+                )}
               </div>
-              {what === "wasted" ? null : <SelectField label="Where" value={location} onChange={setLocation} options={stock!.locations.map((l) => ({ value: l.id, label: l.name }))} />}
-              <Actions><Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button></Actions>
+              {what === "wasted" ? null : (
+                <SelectField
+                  label="Where"
+                  value={location}
+                  onChange={setLocation}
+                  options={stock!.locations.map((l) => ({ value: l.id, label: l.name }))}
+                />
+              )}
+              <Actions>
+                <Button type="submit" disabled={busy}>
+                  {busy ? "Saving…" : "Save"}
+                </Button>
+              </Actions>
             </form>
           ) : null}
         </>
@@ -149,10 +308,22 @@ function KnownCode({ barcode, stock, role, onDone, go }: { barcode: Barcode; sto
   );
 }
 
-function UnknownCode({ lookup, role, currency, onLinked }: { lookup: Extract<Lookup, { known: false }>; role: string; currency: string; onLinked: (b: Barcode) => void }) {
+function UnknownCode({
+  lookup,
+  role,
+  currency,
+  onLinked,
+}: {
+  lookup: Extract<Lookup, { known: false }>;
+  role: string;
+  currency: string;
+  onLinked: (b: Barcode) => void;
+}) {
   const p = lookup.product;
   const [mode, setMode] = useState<"new" | "link">("new");
-  const [name, setName] = useState(p ? [p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? p.brand : "", p.name].filter(Boolean).join(" ") : "");
+  const [name, setName] = useState(
+    p ? [p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? p.brand : "", p.name].filter(Boolean).join(" ") : "",
+  );
   const [price, setPrice] = useState("");
   const [packQty, setPackQty] = useState(p?.packSize ? String(p.packSize) : "");
   const [unit, setUnit] = useState(p?.unit ?? "each");
@@ -160,62 +331,130 @@ function UnknownCode({ lookup, role, currency, onLinked }: { lookup: Extract<Loo
   const [pick, setPick] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {}); }, []);
+  useEffect(() => {
+    api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {});
+  }, []);
   const failed = lookup.tried.filter((t) => t.result === "error");
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    setBusy(true); setErrors({});
+    setBusy(true);
+    setErrors({});
     try {
       let body: unknown;
       if (mode === "link") {
-        if (!pick) { setErrors({ pick: "Choose an ingredient." }); return; }
+        if (!pick) {
+          setErrors({ pick: "Choose an ingredient." });
+          return;
+        }
         body = { ingredientId: pick, code: lookup.code };
       } else {
         const cents = price.trim() ? Math.round((parseNumber(price) ?? NaN) * 100) : null;
         const q = parseNumber(packQty);
-        if (cents != null && !(cents >= 0)) { setErrors({ price: "Enter the price as a number, like 3.49." }); return; }
-        body = { code: lookup.code, create: { name, category: p?.category || null, ...(cents != null && q ? { pack: { priceCents: cents, qty: q, unit } } : {}) } };
+        if (cents != null && !(cents >= 0)) {
+          setErrors({ price: "Enter the price as a number, like 3.49." });
+          return;
+        }
+        body = {
+          code: lookup.code,
+          create: { name, category: p?.category || null, ...(cents != null && q ? { pack: { priceCents: cents, qty: q, unit } } : {}) },
+        };
       }
       onLinked(await api<Barcode>("/kitchen/barcodes", { method: "POST", body }));
     } catch (err) {
       setErrors({ [err instanceof ApiError && err.field === "name" ? "name" : "form"]: errorText(err) });
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <section className="fc-scanresult">
       <h2 className="fc-h2">{p ? p.name : "Unknown barcode"}</h2>
-      {p ? <p className="fc-muted">{[p.brand, p.sizeText, `found in ${SERVICE_NAMES[lookup.source ?? ""] ?? lookup.source}`].filter(Boolean).join(" · ")}</p>
-        : <p className="fc-lead">{lookup.code} isn't on any ingredient{lookup.tried.length ? ", and the barcode services don't know it" : ""}.</p>}
+      {p ? (
+        <p className="fc-muted">
+          {[p.brand, p.sizeText, `found in ${SERVICE_NAMES[lookup.source ?? ""] ?? lookup.source}`].filter(Boolean).join(" · ")}
+        </p>
+      ) : (
+        <p className="fc-lead">
+          {lookup.code} isn't on any ingredient{lookup.tried.length ? ", and the barcode services don't know it" : ""}.
+        </p>
+      )}
       {failed.length ? <Notice>{failed.map((t) => `${SERVICE_NAMES[t.service] ?? t.service}: ${t.error}`).join(" ")}</Notice> : null}
       {editsPrices(role) ? (
         <form onSubmit={save} noValidate>
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
-          <SelectField label="Add this barcode to" value={mode} onChange={setMode} options={[{ value: "new", label: "A new ingredient" }, { value: "link", label: "An ingredient in the price list" }]} />
+          <SelectField
+            label="Add this barcode to"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "new", label: "A new ingredient" },
+              { value: "link", label: "An ingredient in the price list" },
+            ]}
+          />
           {mode === "link" ? (
-            <SelectField label="Ingredient" value={pick} onChange={setPick} error={errors.pick} options={[{ value: "", label: "Choose…" }, ...ingredients.map((i) => ({ value: i.id, label: i.name }))]} />
+            <SelectField
+              label="Ingredient"
+              value={pick}
+              onChange={setPick}
+              error={errors.pick}
+              options={[{ value: "", label: "Choose…" }, ...ingredients.map((i) => ({ value: i.id, label: i.name }))]}
+            />
           ) : (
             <>
               <TextField label="Name" value={name} onChange={setName} error={errors.name} />
-              <TextField label={`Price of one pack (${currency}, optional)`} value={price} onChange={setPrice} inputMode="decimal" error={errors.price} />
+              <TextField
+                label={`Price of one pack (${currency}, optional)`}
+                value={price}
+                onChange={setPrice}
+                inputMode="decimal"
+                error={errors.price}
+              />
               <div className="fc-row">
                 <TextField label="How much is in the pack" value={packQty} onChange={setPackQty} inputMode="decimal" />
                 <SelectField label="Unit" value={unit} onChange={setUnit} options={UNITS.map((u) => ({ value: u, label: u }))} />
               </div>
             </>
           )}
-          <Actions><Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button></Actions>
+          <Actions>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Saving…" : "Save"}
+            </Button>
+          </Actions>
         </form>
-      ) : <p className="fc-muted">Ask a manager to add this barcode to an ingredient.</p>}
+      ) : (
+        <p className="fc-muted">Ask a manager to add this barcode to an ingredient.</p>
+      )}
     </section>
   );
 }
 
 /** Which barcode services to ask, in which order, with their keys (stored sealed; never shown again). */
-interface ServiceView { id: string; name: string; needsKey: boolean; site: string; note: string; enabled: boolean; keySet?: boolean; url?: string; headerName?: string; headerValueSet?: boolean; map?: Record<string, string> }
-interface Draft extends ServiceView { key: string; headerValue: string }
-const MAP_LABELS: [string, string][] = [["name", "Path of the product name"], ["brand", "Path of the brand"], ["size", "Path of the pack size"], ["category", "Path of the category"], ["image", "Path of the picture address"]];
+interface ServiceView {
+  id: string;
+  name: string;
+  needsKey: boolean;
+  site: string;
+  note: string;
+  enabled: boolean;
+  keySet?: boolean;
+  url?: string;
+  headerName?: string;
+  headerValueSet?: boolean;
+  map?: Record<string, string>;
+}
+interface Draft extends ServiceView {
+  key: string;
+  headerValue: string;
+}
+const MAP_LABELS: [string, string][] = [
+  ["name", "Path of the product name"],
+  ["brand", "Path of the brand"],
+  ["size", "Path of the pack size"],
+  ["category", "Path of the category"],
+  ["image", "Path of the picture address"],
+];
 
 export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
   const [list, setList] = useState<Draft[] | null>(null);
@@ -223,35 +462,79 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const show = (r: { services: ServiceView[]; editable: boolean }) => { setList(r.services.map((s) => ({ ...s, key: "", headerValue: "" }))); setEditable(r.editable); };
-  useEffect(() => { api<{ services: ServiceView[]; editable: boolean }>("/kitchen/barcodes/services").then(show, (e) => setErrors({ form: errorText(e) })); }, []);
+  const show = (r: { services: ServiceView[]; editable: boolean }) => {
+    setList(r.services.map((s) => ({ ...s, key: "", headerValue: "" })));
+    setEditable(r.editable);
+  };
+  useEffect(() => {
+    api<{ services: ServiceView[]; editable: boolean }>("/kitchen/barcodes/services").then(show, (e) => setErrors({ form: errorText(e) }));
+  }, []);
   const set = (id: string, patch: Partial<Draft>) => setList((l) => l!.map((s) => (s.id === id ? { ...s, ...patch } : s)));
-  const move = (i: number, by: number) => setList((l) => { const n = [...l!]; [n[i], n[i + by]] = [n[i + by]!, n[i]!]; return n; });
+  const move = (i: number, by: number) =>
+    setList((l) => {
+      const n = [...l!];
+      [n[i], n[i + by]] = [n[i + by]!, n[i]!];
+      return n;
+    });
   const payload = (s: Draft) => ({
-    id: s.id, enabled: s.enabled, ...(s.key ? { key: s.key } : {}),
-    ...(s.id === "custom" ? { url: s.url ?? "", headerName: s.headerName ?? "", ...(s.headerValue ? { headerValue: s.headerValue } : {}), map: s.map } : {}),
+    id: s.id,
+    enabled: s.enabled,
+    ...(s.key ? { key: s.key } : {}),
+    ...(s.id === "custom"
+      ? { url: s.url ?? "", headerName: s.headerName ?? "", ...(s.headerValue ? { headerValue: s.headerValue } : {}), map: s.map }
+      : {}),
   });
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    setBusy(true); setErrors({}); setStatus(null);
-    try { show(await api("/kitchen/barcodes/services", { method: "PUT", body: { services: list!.map(payload) } })); setStatus("Saved."); }
-    catch (err) { setErrors({ form: errorText(err) }); } finally { setBusy(false); }
+    setBusy(true);
+    setErrors({});
+    setStatus(null);
+    try {
+      show(await api("/kitchen/barcodes/services", { method: "PUT", body: { services: list!.map(payload) } }));
+      setStatus("Saved.");
+    } catch (err) {
+      setErrors({ form: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
   }
   async function test(s: Draft) {
-    setBusy(true); setStatus(null); setErrors({});
+    setBusy(true);
+    setStatus(null);
+    setErrors({});
     try {
-      const t = await api<{ ok: boolean; ms: number; found?: boolean; product?: string; error?: string }>(`/kitchen/barcodes/services/${s.id}/test`, { method: "POST", body: payload(s) });
-      setStatus(t.ok ? `${s.name} answered in ${t.ms} ms${t.found ? ` and knows the test code (${t.product}).` : ", but doesn't know the test code."}` : `${s.name} didn't work: ${t.error}`);
-    } catch (err) { setErrors({ form: errorText(err) }); } finally { setBusy(false); }
+      const t = await api<{ ok: boolean; ms: number; found?: boolean; product?: string; error?: string }>(
+        `/kitchen/barcodes/services/${s.id}/test`,
+        { method: "POST", body: payload(s) },
+      );
+      setStatus(
+        t.ok
+          ? `${s.name} answered in ${t.ms} ms${t.found ? ` and knows the test code (${t.product}).` : ", but doesn't know the test code."}`
+          : `${s.name} didn't work: ${t.error}`,
+      );
+    } catch (err) {
+      setErrors({ form: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <>
       <ScreenHeader kicker="Stock" title="Barcode services" />
       <Body>
-        <p className="fc-lead">When a scanned barcode isn't on any ingredient, these services are asked in this order for the product's name and pack size. The first that knows it wins.</p>
-        {!list ? (errors.form ? <Notice tone="error">{errors.form}</Notice> : <p>Loading…</p>) : !editable ? (
+        <p className="fc-lead">
+          When a scanned barcode isn't on any ingredient, these services are asked in this order for the product's name and pack size. The
+          first that knows it wins.
+        </p>
+        {!list ? (
+          errors.form ? (
+            <Notice tone="error">{errors.form}</Notice>
+          ) : (
+            <p>Loading…</p>
+          )
+        ) : !editable ? (
           <>
             {list.length ? list.map((s) => <Line key={s.id} label={s.name} value="Used" />) : <p>No services are switched on.</p>}
             <p className="fc-muted">Only owners and admins can change these.</p>
@@ -262,29 +545,98 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
             {status ? <Notice>{status}</Notice> : null}
             {list.map((s, i) => (
               <fieldset key={s.id} className="fc-lineedit">
-                <legend>{i + 1}. {s.name}</legend>
+                <legend>
+                  {i + 1}. {s.name}
+                </legend>
                 <p className="fc-muted">{s.note}</p>
-                <SelectField label="Use it" value={s.enabled ? "yes" : "no"} onChange={(v) => set(s.id, { enabled: v === "yes" })} options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} />
-                {"keySet" in s ? <TextField label={`API key${s.needsKey ? "" : " (optional)"}`} type="password" value={s.key} onChange={(v) => set(s.id, { key: v })} hint={s.keySet ? "A key is saved. Type a new one only to replace it." : s.needsKey ? "Needed for this service" : "Raises the daily limit"} /> : null}
+                <SelectField
+                  label="Use it"
+                  value={s.enabled ? "yes" : "no"}
+                  onChange={(v) => set(s.id, { enabled: v === "yes" })}
+                  options={[
+                    { value: "yes", label: "Yes" },
+                    { value: "no", label: "No" },
+                  ]}
+                />
+                {"keySet" in s ? (
+                  <TextField
+                    label={`API key${s.needsKey ? "" : " (optional)"}`}
+                    type="password"
+                    value={s.key}
+                    onChange={(v) => set(s.id, { key: v })}
+                    hint={
+                      s.keySet
+                        ? "A key is saved. Type a new one only to replace it."
+                        : s.needsKey
+                          ? "Needed for this service"
+                          : "Raises the daily limit"
+                    }
+                  />
+                ) : null}
                 {s.id === "custom" ? (
                   <>
-                    <TextField label="Address with {code}" value={s.url ?? ""} onChange={(v) => set(s.id, { url: v })} hint="For example https://products.example.com/api/{code}" />
+                    <TextField
+                      label="Address with {code}"
+                      value={s.url ?? ""}
+                      onChange={(v) => set(s.id, { url: v })}
+                      hint="For example https://products.example.com/api/{code}"
+                    />
                     <TextField label="Header name (optional)" value={s.headerName ?? ""} onChange={(v) => set(s.id, { headerName: v })} />
-                    <TextField label="Header value (optional)" type="password" value={s.headerValue} onChange={(v) => set(s.id, { headerValue: v })} hint={s.headerValueSet ? "Saved. Type a new one only to replace it." : "Often an API key"} />
-                    {MAP_LABELS.map(([k, label]) => <TextField key={k} label={label} value={s.map?.[k] ?? ""} onChange={(v) => set(s.id, { map: { ...s.map, [k]: v } })} {...(k === "name" ? { hint: "Dots between names, like data.product.title" } : {})} />)}
+                    <TextField
+                      label="Header value (optional)"
+                      type="password"
+                      value={s.headerValue}
+                      onChange={(v) => set(s.id, { headerValue: v })}
+                      hint={s.headerValueSet ? "Saved. Type a new one only to replace it." : "Often an API key"}
+                    />
+                    {MAP_LABELS.map(([k, label]) => (
+                      <TextField
+                        key={k}
+                        label={label}
+                        value={s.map?.[k] ?? ""}
+                        onChange={(v) => set(s.id, { map: { ...s.map, [k]: v } })}
+                        {...(k === "name" ? { hint: "Dots between names, like data.product.title" } : {})}
+                      />
+                    ))}
                   </>
                 ) : null}
                 <div className="fc-steps__tools">
-                  <button type="button" className="fc-photos__btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Ask ${s.name} earlier`}>Up</button>
-                  <button type="button" className="fc-photos__btn" onClick={() => move(i, 1)} disabled={i === list.length - 1} aria-label={`Ask ${s.name} later`}>Down</button>
-                  <button type="button" className="fc-photos__btn" onClick={() => void test(s)} disabled={busy}>Test</button>
+                  <button
+                    type="button"
+                    className="fc-photos__btn"
+                    onClick={() => move(i, -1)}
+                    disabled={i === 0}
+                    aria-label={`Ask ${s.name} earlier`}
+                  >
+                    Up
+                  </button>
+                  <button
+                    type="button"
+                    className="fc-photos__btn"
+                    onClick={() => move(i, 1)}
+                    disabled={i === list.length - 1}
+                    aria-label={`Ask ${s.name} later`}
+                  >
+                    Down
+                  </button>
+                  <button type="button" className="fc-photos__btn" onClick={() => void test(s)} disabled={busy}>
+                    Test
+                  </button>
                 </div>
               </fieldset>
             ))}
-            <Actions><Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button></Actions>
+            <Actions>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Saving…" : "Save"}
+              </Button>
+            </Actions>
           </form>
         )}
-        <Actions><Button variant="secondary" onClick={() => go("stock/scan")}>Back to scanning</Button></Actions>
+        <Actions>
+          <Button variant="secondary" onClick={() => go("stock/scan")}>
+            Back to scanning
+          </Button>
+        </Actions>
       </Body>
     </>
   );

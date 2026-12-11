@@ -1,6 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  Actions, Body, Button, ButtonLink, FilterChips, Line, LinkLine, Meter, Missing, Notice, ScreenHeader, SelectField, TextField,
+  Actions,
+  Body,
+  Button,
+  ButtonLink,
+  FilterChips,
+  Line,
+  LinkLine,
+  Meter,
+  Missing,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  TextField,
 } from "@foodcost/ui";
 import { api, ApiError, costReportHref, editsMenu, seesCosts } from "../api.ts";
 import { Labels, type LabelView } from "./Labels.tsx";
@@ -14,22 +26,59 @@ const CHANNELS: Channel[] = ["dine_in", "takeaway", "delivery"];
 const CHANNEL_NAME: Record<Channel, string> = { dine_in: "Dine in", takeaway: "Takeaway", delivery: "Delivery" };
 
 interface Figures {
-  channel: Channel; priceCents: number; vatPercent: number; netCents: number; grossCents: number;
-  foodCostPercent: number | null; marginCents: number | null; suggestedNetCents: number | null; suggestedGrossCents: number | null; meetsTarget: boolean | null;
+  channel: Channel;
+  priceCents: number;
+  vatPercent: number;
+  netCents: number;
+  grossCents: number;
+  foodCostPercent: number | null;
+  marginCents: number | null;
+  suggestedNetCents: number | null;
+  suggestedGrossCents: number | null;
+  meetsTarget: boolean | null;
 }
-interface MenuListItem { id: string; name: string; category: string | null; targetPercent: number; costCents?: number; incompleteComponents?: number; main?: Figures | null }
+interface MenuListItem {
+  id: string;
+  name: string;
+  category: string | null;
+  targetPercent: number;
+  costCents?: number;
+  incompleteComponents?: number;
+  main?: Figures | null;
+}
 interface MenuItemView {
-  id: string; name: string; category: string | null; ownTargetPercent: number | null; targetPercent: number;
-  components: { id: string; recipeId: string | null; ingredientId: string | null; name: string; qty: number; unit: string; costCents?: number | null; problem?: string; incomplete?: boolean }[];
+  id: string;
+  name: string;
+  category: string | null;
+  ownTargetPercent: number | null;
+  targetPercent: number;
+  components: {
+    id: string;
+    recipeId: string | null;
+    ingredientId: string | null;
+    name: string;
+    qty: number;
+    unit: string;
+    costCents?: number | null;
+    problem?: string;
+    incomplete?: boolean;
+  }[];
   prices?: { channel: Channel; priceCents: number; vatPercent: number }[];
   labels: LabelView;
   cost?: { cents: number; incompleteComponents: number };
   channels?: Figures[];
 }
-interface MenuSettings { targetPercent: number; vat: Record<Channel, number>; pricesIncludeTax: boolean }
+interface MenuSettings {
+  targetPercent: number;
+  vat: Record<Channel, number>;
+  pricesIncludeTax: boolean;
+}
 
 const pct = (n: number) => `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(n)}%`;
-const centsFrom = (s: string) => { const n = parseNumber(s); return n == null ? null : Math.round(n * 100); };
+const centsFrom = (s: string) => {
+  const n = parseNumber(s);
+  return n == null ? null : Math.round(n * 100);
+};
 const decimal = (cents: number) => (cents / 100).toFixed(2);
 
 export function MenuList({ currency, role, go }: { currency: string; role: string; go: (path: string) => void }) {
@@ -37,18 +86,39 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "over">("all");
-  useEffect(() => { api<MenuListItem[]>("/kitchen/menu").then(setItems, (e: Error) => setError(e.message)); }, []);
+  useEffect(() => {
+    api<MenuListItem[]>("/kitchen/menu").then(setItems, (e: Error) => setError(e.message));
+  }, []);
   const over = (m: MenuListItem) => m.main?.meetsTarget === false;
   const overCount = items?.filter(over).length ?? 0;
-  const shown = (items ?? []).filter((m) => m.name.toLowerCase().includes(q.trim().toLowerCase())).filter((m) => filter === "all" || over(m));
+  const shown = (items ?? [])
+    .filter((m) => m.name.toLowerCase().includes(q.trim().toLowerCase()))
+    .filter((m) => filter === "all" || over(m));
   const costs = seesCosts(role);
   return (
     <>
-      <ScreenHeader kicker={items ? `${items.length} ${items.length === 1 ? "dish" : "dishes"}${costs && overCount ? `, ${overCount} over target` : ""}` : "Loading…"} title="Menu" />
+      <ScreenHeader
+        kicker={
+          items
+            ? `${items.length} ${items.length === 1 ? "dish" : "dishes"}${costs && overCount ? `, ${overCount} over target` : ""}`
+            : "Loading…"
+        }
+        title="Menu"
+      />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         <TextField label="Find a dish" type="search" value={q} onChange={setQ} />
-        {costs && overCount ? <FilterChips label="Show" value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "over", label: `Over target (${overCount})` }]} /> : null}
+        {costs && overCount ? (
+          <FilterChips
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "All" },
+              { value: "over", label: `Over target (${overCount})` },
+            ]}
+          />
+        ) : null}
         {shown.map((m) => (
           <LinkLine
             key={m.id}
@@ -56,25 +126,41 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
             onOpen={() => go(`menu/${m.id}`)}
             label={<strong>{m.name}</strong>}
             sub={m.category ?? ""}
-            {...(costs ? { status: over(m) ? "bad" as const : !m.main || m.incompleteComponents ? "attention" as const : "good" as const } : {})}
-            value={!costs ? "" : !m.main ? <Missing>No price yet</Missing> : (
-              <>
-                {money(m.main.priceCents, currency)}
-                <span className={over(m) ? "fc-delta--bad fc-block" : "fc-line__sub"}>
-                  {m.main.foodCostPercent == null ? "No cost yet" : `${pct(m.main.foodCostPercent)} food cost`}
-                </span>
-              </>
-            )}
+            {...(costs
+              ? { status: over(m) ? ("bad" as const) : !m.main || m.incompleteComponents ? ("attention" as const) : ("good" as const) }
+              : {})}
+            value={
+              !costs ? (
+                ""
+              ) : !m.main ? (
+                <Missing>No price yet</Missing>
+              ) : (
+                <>
+                  {money(m.main.priceCents, currency)}
+                  <span className={over(m) ? "fc-delta--bad fc-block" : "fc-line__sub"}>
+                    {m.main.foodCostPercent == null ? "No cost yet" : `${pct(m.main.foodCostPercent)} food cost`}
+                  </span>
+                </>
+              )
+            }
           />
         ))}
         {items && shown.length === 0 ? <p>{items.length === 0 ? "No dishes yet." : `Nothing matches "${q}".`}</p> : null}
         {editsMenu(role) ? (
           <Actions>
             <Button onClick={() => go("menu/new")}>Add a dish</Button>
-            <Button variant="secondary" onClick={() => go("menu/settings")}>Target and VAT</Button>
+            <Button variant="secondary" onClick={() => go("menu/settings")}>
+              Target and VAT
+            </Button>
           </Actions>
         ) : null}
-        {costs && items?.length ? <Actions><ButtonLink href={costReportHref("menu")} download>Download menu costs (CSV)</ButtonLink></Actions> : null}
+        {costs && items?.length ? (
+          <Actions>
+            <ButtonLink href={costReportHref("menu")} download>
+              Download menu costs (CSV)
+            </ButtonLink>
+          </Actions>
+        ) : null}
       </Body>
     </>
   );
@@ -84,9 +170,21 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
   const [m, setM] = useState<MenuItemView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [channel, setChannel] = useState<Channel | null>(null);
-  useEffect(() => { api<MenuItemView>(`/kitchen/menu/${id}`).then(setM, (e: Error) => setError(e.message)); }, [id]);
-  if (error) return <Body><Notice tone="error">{error}</Notice></Body>;
-  if (!m) return <Body><p>Loading…</p></Body>;
+  useEffect(() => {
+    api<MenuItemView>(`/kitchen/menu/${id}`).then(setM, (e: Error) => setError(e.message));
+  }, [id]);
+  if (error)
+    return (
+      <Body>
+        <Notice tone="error">{error}</Notice>
+      </Body>
+    );
+  if (!m)
+    return (
+      <Body>
+        <p>Loading…</p>
+      </Body>
+    );
   const f = m.channels?.find((c) => c.channel === channel) ?? m.channels?.[0];
   const cost = m.cost;
   return (
@@ -94,20 +192,32 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
       <ScreenHeader kicker={m.category ? `Menu, ${m.category}` : "Menu"} title={m.name} />
       <Body>
         {m.channels && m.channels.length > 1 ? (
-          <FilterChips label="Sales channel" value={f!.channel} onChange={setChannel} options={m.channels.map((c) => ({ value: c.channel, label: CHANNEL_NAME[c.channel] }))} />
+          <FilterChips
+            label="Sales channel"
+            value={f!.channel}
+            onChange={setChannel}
+            options={m.channels.map((c) => ({ value: c.channel, label: CHANNEL_NAME[c.channel] }))}
+          />
         ) : null}
         {cost && f && f.foodCostPercent != null ? <Meter label="Food cost" value={f.foodCostPercent} target={m.targetPercent} /> : null}
         {cost && !f ? <Notice>This dish has no price yet, so there's no food cost to show. Add a price to see it.</Notice> : null}
-        {cost?.incompleteComponents ? <Notice>Some parts have no usable price, so the cost is too low. Fix the parts marked below.</Notice> : null}
+        {cost?.incompleteComponents ? (
+          <Notice>Some parts have no usable price, so the cost is too low. Fix the parts marked below.</Notice>
+        ) : null}
         {f && cost ? (
           <>
-            <Line label={`Price on the menu${m.channels!.length === 1 ? `, ${CHANNEL_NAME[f.channel].toLowerCase()}` : ""}`} value={money(f.grossCents, currency)} />
+            <Line
+              label={`Price on the menu${m.channels!.length === 1 ? `, ${CHANNEL_NAME[f.channel].toLowerCase()}` : ""}`}
+              value={money(f.grossCents, currency)}
+            />
             <Line label={`VAT ${pct(f.vatPercent)}`} value={money(f.grossCents - f.netCents, currency)} />
             <Line label="Net price" value={money(f.netCents, currency)} />
             <Line label="Cost of one plate" value={money(cost.cents, currency)} />
             <Line total label="You keep" value={money(f.marginCents ?? f.netCents, currency)} />
             {f.meetsTarget === false && f.suggestedGrossCents != null ? (
-              <p className="fc-line__sub">At {pct(m.targetPercent)} food cost the menu price would be {money(f.suggestedGrossCents, currency)}.</p>
+              <p className="fc-line__sub">
+                At {pct(m.targetPercent)} food cost the menu price would be {money(f.suggestedGrossCents, currency)}.
+              </p>
             ) : null}
           </>
         ) : null}
@@ -115,22 +225,29 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
         {m.components.map((c) => (
           <Line
             key={c.id}
-            {...(cost ? { status: c.costCents == null || c.incomplete ? "attention" as const : "good" as const } : {})}
+            {...(cost ? { status: c.costCents == null || c.incomplete ? ("attention" as const) : ("good" as const) } : {})}
             label={`${qty(c.qty)} ${c.recipeId ? (c.qty === 1 ? "serving" : "servings") : c.unit} ${c.name}`}
             {...(cost && c.incomplete ? { sub: "Some of this recipe's lines have no price" } : {})}
-            value={cost ? (c.costCents == null ? <Missing>No price</Missing> : money(c.costCents, currency)) : ""}
+            value={cost ? c.costCents == null ? <Missing>No price</Missing> : money(c.costCents, currency) : ""}
           />
         ))}
-        {m.components.length === 0 ? <p>Nothing on the plate yet.</p> : (
+        {m.components.length === 0 ? (
+          <p>Nothing on the plate yet.</p>
+        ) : (
           <>
             {cost ? <CostTrend path={`/kitchen/menu/${id}/cost-trend`} currency={currency} per="per portion" /> : null}
             <Labels labels={m.labels} per="portion" />
           </>
         )}
-        {editsMenu(role) ? <Actions><Button onClick={() => go(`menu/${id}/edit`)}>Edit dish</Button></Actions> : null}
+        {editsMenu(role) ? (
+          <Actions>
+            <Button onClick={() => go(`menu/${id}/edit`)}>Edit dish</Button>
+          </Actions>
+        ) : null}
         {editsMenu(role) ? (
           <DeleteButton
-            label="Delete this dish" confirm={`Yes, delete ${m.name}`}
+            label="Delete this dish"
+            confirm={`Yes, delete ${m.name}`}
             onDelete={async () => {
               const out = await api<{ batchId: string }>(`/kitchen/menu/${id}`, { method: "DELETE" });
               offerUndo(`Deleted ${m.name} from the menu.`, out.batchId, `menu/${id}`);
@@ -174,9 +291,16 @@ export function MenuEditor({ id, go }: { id: string | null; go: (path: string) =
           setCategory(m.category ?? "");
           setTarget(m.ownTargetPercent == null ? "" : String(m.ownTargetPercent));
           for (const p of m.prices ?? []) draft[p.channel] = { price: decimal(p.priceCents), vat: String(p.vatPercent) };
-          setParts(m.components.length ? m.components.map((c) => ({
-            key: String(++partKey), target: c.recipeId ? `r:${c.recipeId}` : `i:${c.ingredientId}`, qty: String(c.qty), unit: c.recipeId ? "g" : c.unit,
-          })) : [blankPart()]);
+          setParts(
+            m.components.length
+              ? m.components.map((c) => ({
+                  key: String(++partKey),
+                  target: c.recipeId ? `r:${c.recipeId}` : `i:${c.ingredientId}`,
+                  qty: String(c.qty),
+                  unit: c.recipeId ? "g" : c.unit,
+                }))
+              : [blankPart()],
+          );
         }
         setPrices(draft);
       } catch (e) {
@@ -191,7 +315,8 @@ export function MenuEditor({ id, go }: { id: string | null; go: (path: string) =
     ...ingredients.map((i) => ({ value: `i:${i.id}`, label: i.name })),
   ];
   const setPart = (key: string, patch: Partial<Part>) => setParts((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p)));
-  const setPrice = (c: Channel, patch: Partial<PriceDraft[Channel]>) => setPrices((ps) => (ps ? { ...ps, [c]: { ...ps[c], ...patch } } : ps));
+  const setPrice = (c: Channel, patch: Partial<PriceDraft[Channel]>) =>
+    setPrices((ps) => (ps ? { ...ps, [c]: { ...ps[c], ...patch } } : ps));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -223,10 +348,21 @@ export function MenuEditor({ id, go }: { id: string | null; go: (path: string) =
     setBusy(true);
     const body = { name, category: category || null, targetPercent: t, prices: priceList, components };
     try {
-      if (id) { await api(`/kitchen/menu/${id}`, { method: "PUT", body }); go(`menu/${id}`); }
-      else { const r = await api<{ id: string }>("/kitchen/menu", { method: "POST", body }); go(`menu/${r.id}`); }
+      if (id) {
+        await api(`/kitchen/menu/${id}`, { method: "PUT", body });
+        go(`menu/${id}`);
+      } else {
+        const r = await api<{ id: string }>("/kitchen/menu", { method: "POST", body });
+        go(`menu/${r.id}`);
+      }
     } catch (err) {
-      const field = err instanceof ApiError && err.field ? err.field.replace(/^prices\.(\d)\..*/, (_, i: string) => `price.${priceList[Number(i)]?.channel}`).replace(/\.(qty|unit)$/, "").replace(/^components\.(\d+)$/, (_, i: string) => `components.${shownAt(Number(i))}`) : "form";
+      const field =
+        err instanceof ApiError && err.field
+          ? err.field
+              .replace(/^prices\.(\d)\..*/, (_, i: string) => `price.${priceList[Number(i)]?.channel}`)
+              .replace(/\.(qty|unit)$/, "")
+              .replace(/^components\.(\d+)$/, (_, i: string) => `components.${shownAt(Number(i))}`)
+          : "form";
       setErrors({ [field]: err instanceof Error ? err.message : "Something went wrong." });
     } finally {
       setBusy(false);
@@ -243,33 +379,75 @@ export function MenuEditor({ id, go }: { id: string | null; go: (path: string) =
           <TextField label="Name" value={name} onChange={setName} error={errors.name} required />
           <TextField label="Category (optional)" value={category} onChange={setCategory} hint="For example Starters or Brunch" />
           <TextField
-            label="Food cost target, % (optional)" value={target} onChange={setTarget} inputMode="decimal" error={errors.targetPercent}
+            label="Food cost target, % (optional)"
+            value={target}
+            onChange={setTarget}
+            inputMode="decimal"
+            error={errors.targetPercent}
             hint={settings ? `Leave empty to use your usual ${settings.targetPercent}%` : ""}
           />
           <h2 className="fc-h2">Prices</h2>
-          <p className="fc-line__sub">{tax ? "Prices as on the menu, VAT included." : "Prices before tax."} Leave a channel empty if you don't sell the dish there.</p>
-          {prices ? CHANNELS.map((c) => (
-            <div key={c} className="fc-row">
-              <TextField label={CHANNEL_NAME[c]} value={prices[c].price} onChange={(v) => setPrice(c, { price: v })} inputMode="decimal" error={errors[`price.${c}`]} />
-              <TextField label="VAT %" value={prices[c].vat} onChange={(v) => setPrice(c, { vat: v })} inputMode="decimal" />
-            </div>
-          )) : <p>Loading…</p>}
+          <p className="fc-line__sub">
+            {tax ? "Prices as on the menu, VAT included." : "Prices before tax."} Leave a channel empty if you don't sell the dish there.
+          </p>
+          {prices ? (
+            CHANNELS.map((c) => (
+              <div key={c} className="fc-row">
+                <TextField
+                  label={CHANNEL_NAME[c]}
+                  value={prices[c].price}
+                  onChange={(v) => setPrice(c, { price: v })}
+                  inputMode="decimal"
+                  error={errors[`price.${c}`]}
+                />
+                <TextField label="VAT %" value={prices[c].vat} onChange={(v) => setPrice(c, { vat: v })} inputMode="decimal" />
+              </div>
+            ))
+          ) : (
+            <p>Loading…</p>
+          )}
           <h2 className="fc-h2">On the plate</h2>
           {parts.map((p, i) => (
             <fieldset key={p.key} className="fc-lineedit">
               <legend>Part {i + 1}</legend>
-              <SelectField label="Recipe or ingredient" value={p.target} onChange={(v) => setPart(p.key, { target: v })} options={options} error={errors[`components.${i}`]} />
+              <SelectField
+                label="Recipe or ingredient"
+                value={p.target}
+                onChange={(v) => setPart(p.key, { target: v })}
+                options={options}
+                error={errors[`components.${i}`]}
+              />
               <div className="fc-row">
-                <TextField label={p.target.startsWith("r:") ? "Servings" : "Amount"} value={p.qty} onChange={(v) => setPart(p.key, { qty: v })} inputMode="decimal" />
-                {p.target.startsWith("r:") ? null : <SelectField label="Unit" value={p.unit} onChange={(v) => setPart(p.key, { unit: v })} options={UNITS.map((u) => ({ value: u, label: u }))} />}
+                <TextField
+                  label={p.target.startsWith("r:") ? "Servings" : "Amount"}
+                  value={p.qty}
+                  onChange={(v) => setPart(p.key, { qty: v })}
+                  inputMode="decimal"
+                />
+                {p.target.startsWith("r:") ? null : (
+                  <SelectField
+                    label="Unit"
+                    value={p.unit}
+                    onChange={(v) => setPart(p.key, { unit: v })}
+                    options={UNITS.map((u) => ({ value: u, label: u }))}
+                  />
+                )}
               </div>
-              <Button variant="secondary" onClick={() => setParts((ps) => ps.filter((x) => x.key !== p.key))}>Remove part {i + 1}</Button>
+              <Button variant="secondary" onClick={() => setParts((ps) => ps.filter((x) => x.key !== p.key))}>
+                Remove part {i + 1}
+              </Button>
             </fieldset>
           ))}
-          <Button variant="secondary" onClick={() => setParts((ps) => [...ps, blankPart()])}>Add a part</Button>
+          <Button variant="secondary" onClick={() => setParts((ps) => [...ps, blankPart()])}>
+            Add a part
+          </Button>
           <Actions>
-            <Button type="submit" disabled={busy || !prices}>{busy ? "Saving…" : "Save dish"}</Button>
-            <Button variant="secondary" onClick={() => go(id ? `menu/${id}` : "menu")}>Cancel</Button>
+            <Button type="submit" disabled={busy || !prices}>
+              {busy ? "Saving…" : "Save dish"}
+            </Button>
+            <Button variant="secondary" onClick={() => go(id ? `menu/${id}` : "menu")}>
+              Cancel
+            </Button>
           </Actions>
         </form>
       </Body>
@@ -283,10 +461,13 @@ export function MenuSettingsForm({ go }: { go: (path: string) => void }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    api<MenuSettings>("/kitchen/menu-settings").then((s) => {
-      setTarget(String(s.targetPercent));
-      setVat(Object.fromEntries(CHANNELS.map((c) => [c, String(s.vat[c])])) as Record<Channel, string>);
-    }, (e: Error) => setErrors({ form: e.message }));
+    api<MenuSettings>("/kitchen/menu-settings").then(
+      (s) => {
+        setTarget(String(s.targetPercent));
+        setVat(Object.fromEntries(CHANNELS.map((c) => [c, String(s.vat[c])])) as Record<Channel, string>);
+      },
+      (e: Error) => setErrors({ form: e.message }),
+    );
   }, []);
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -299,7 +480,9 @@ export function MenuSettingsForm({ go }: { go: (path: string) => void }) {
       });
       go("menu");
     } catch (err) {
-      setErrors({ [err instanceof ApiError && err.field ? err.field : "form"]: err instanceof Error ? err.message : "Something went wrong." });
+      setErrors({
+        [err instanceof ApiError && err.field ? err.field : "form"]: err instanceof Error ? err.message : "Something went wrong.",
+      });
     } finally {
       setBusy(false);
     }
@@ -310,15 +493,37 @@ export function MenuSettingsForm({ go }: { go: (path: string) => void }) {
       <Body>
         <form onSubmit={submit} noValidate>
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
-          <TextField label="Usual food cost target, %" value={target} onChange={setTarget} inputMode="decimal" error={errors.targetPercent} hint="Dishes use this unless they have their own target" />
+          <TextField
+            label="Usual food cost target, %"
+            value={target}
+            onChange={setTarget}
+            inputMode="decimal"
+            error={errors.targetPercent}
+            hint="Dishes use this unless they have their own target"
+          />
           <h2 className="fc-h2">VAT for new dishes</h2>
-          {vat ? CHANNELS.map((c) => (
-            <TextField key={c} label={`${CHANNEL_NAME[c]}, %`} value={vat[c]} onChange={(v) => setVat({ ...vat, [c]: v })} inputMode="decimal" error={errors[`vat.${c}`]} />
-          )) : <p>Loading…</p>}
+          {vat ? (
+            CHANNELS.map((c) => (
+              <TextField
+                key={c}
+                label={`${CHANNEL_NAME[c]}, %`}
+                value={vat[c]}
+                onChange={(v) => setVat({ ...vat, [c]: v })}
+                inputMode="decimal"
+                error={errors[`vat.${c}`]}
+              />
+            ))
+          ) : (
+            <p>Loading…</p>
+          )}
           <p className="fc-line__sub">Changing these doesn't change dishes you already saved.</p>
           <Actions>
-            <Button type="submit" disabled={busy || !vat}>{busy ? "Saving…" : "Save"}</Button>
-            <Button variant="secondary" onClick={() => go("menu")}>Cancel</Button>
+            <Button type="submit" disabled={busy || !vat}>
+              {busy ? "Saving…" : "Save"}
+            </Button>
+            <Button variant="secondary" onClick={() => go("menu")}>
+              Cancel
+            </Button>
           </Actions>
         </form>
       </Body>

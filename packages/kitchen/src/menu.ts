@@ -1,5 +1,14 @@
 import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope, type SalesChannel, type VatCode } from "@foodcost/db";
-import { ingredientLineCost, isUnit, menuFigures, netFromGross, grossFromNet, subRecipeCost, type CostProblem, type MenuFigures } from "@foodcost/costing";
+import {
+  ingredientLineCost,
+  isUnit,
+  menuFigures,
+  netFromGross,
+  grossFromNet,
+  subRecipeCost,
+  type CostProblem,
+  type MenuFigures,
+} from "@foodcost/costing";
 import { cleanName, InputError, nameKey } from "./errors.ts";
 import { loadPriceBook } from "./pricebook.ts";
 import { dishLabels, type LabelView } from "./labels.ts";
@@ -23,7 +32,8 @@ function countryVat(country: string): Record<SalesChannel, number> {
 
 const percent = (v: unknown, field: string, what: string, { min = 0, max = 100, allowZero = true } = {}) => {
   const n = Number(v);
-  if (!Number.isFinite(n) || n < min || n > max || (!allowZero && n === 0)) throw new InputError(`${what} is a percentage from ${allowZero ? min : ">" + min} to ${max}.`, field);
+  if (!Number.isFinite(n) || n < min || n > max || (!allowZero && n === 0))
+    throw new InputError(`${what} is a percentage from ${allowZero ? min : ">" + min} to ${max}.`, field);
   return n;
 };
 
@@ -94,7 +104,8 @@ function cleanPrices(list: MenuItemInput["prices"]) {
     if (seen.has(p.channel)) throw new InputError("Each channel has one price.", `prices.${i}.channel`);
     seen.add(p.channel);
     const cents = Number(p.priceCents);
-    if (!Number.isInteger(cents) || cents < 0 || cents > 100_000_000) throw new InputError("Enter a price like 14.50.", `prices.${i}.priceCents`);
+    if (!Number.isInteger(cents) || cents < 0 || cents > 100_000_000)
+      throw new InputError("Enter a price like 14.50.", `prices.${i}.priceCents`);
     return { channel: p.channel, price_cents: cents, vat_percent: percent(p.vatPercent, `prices.${i}.vatPercent`, "VAT") };
   });
 }
@@ -106,7 +117,10 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
   const clash = await scope.selectFrom("menu_items").select("id").where("name_key", "=", key).executeTakeFirst();
   if (clash && clash.id !== id) throw new InputError("There is already a menu item with that name.", "name");
   const category = input.category ? String(input.category).trim().slice(0, 60) || null : null;
-  const target = input.targetPercent == null || (input.targetPercent as unknown) === "" ? null : percent(input.targetPercent, "targetPercent", "The target", { min: 1, max: 99 });
+  const target =
+    input.targetPercent == null || (input.targetPercent as unknown) === ""
+      ? null
+      : percent(input.targetPercent, "targetPercent", "The target", { min: 1, max: 99 });
   let stationId: string | null = null;
   if (input.stationId) {
     const st = await scope.selectFrom("stations").select("id").where("id", "=", input.stationId).executeTakeFirst();
@@ -124,16 +138,39 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
   // every save, so what was set on them is carried over where the row still means the same.
   const vatCodes = new Map<string, VatCode | null>();
   const shares = new Map<string, number | null>();
-  const partKey = (c: { position: number; recipe_id: string | null; ingredient_id: string | null }) => `${c.position}|${c.recipe_id ?? ""}|${c.ingredient_id ?? ""}`;
+  const partKey = (c: { position: number; recipe_id: string | null; ingredient_id: string | null }) =>
+    `${c.position}|${c.recipe_id ?? ""}|${c.ingredient_id ?? ""}`;
   if (!id) {
-    await createRow(scope, ctx, "menu_items", {
-      id: itemId, ...fields, product_code: null, department_id: null, quantity_type: "piece", open_price: 0, kind: "dish", archived_at: null, created_at: now,
-    }, label);
+    await createRow(
+      scope,
+      ctx,
+      "menu_items",
+      {
+        id: itemId,
+        ...fields,
+        product_code: null,
+        department_id: null,
+        quantity_type: "piece",
+        open_price: 0,
+        kind: "dish",
+        archived_at: null,
+        created_at: now,
+      },
+      label,
+    );
   } else {
     const exists = await scope.selectFrom("menu_items").select("id").where("id", "=", id).executeTakeFirst();
     if (!exists) throw new InputError("That menu item no longer exists.");
-    const oldPrices = await scope.selectFrom("menu_item_prices").select(["id", "channel", "vat_percent", "vat_code"]).where("menu_item_id", "=", id).execute();
-    const oldParts = await scope.selectFrom("menu_item_components").select(["id", "position", "recipe_id", "ingredient_id", "price_share_cents"]).where("menu_item_id", "=", id).execute();
+    const oldPrices = await scope
+      .selectFrom("menu_item_prices")
+      .select(["id", "channel", "vat_percent", "vat_code"])
+      .where("menu_item_id", "=", id)
+      .execute();
+    const oldParts = await scope
+      .selectFrom("menu_item_components")
+      .select(["id", "position", "recipe_id", "ingredient_id", "price_share_cents"])
+      .where("menu_item_id", "=", id)
+      .execute();
     for (const r of oldPrices) vatCodes.set(`${r.channel}|${r.vat_percent}`, r.vat_code);
     for (const r of oldParts) shares.set(partKey(r), r.price_share_cents);
     for (const r of oldPrices) await deleteRow(scope, ctx, "menu_item_prices", r.id, label);
@@ -141,10 +178,22 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
     await updateRow(scope, ctx, "menu_items", id, fields, label);
   }
   for (const p of prices) {
-    await createRow(scope, ctx, "menu_item_prices", { id: crypto.randomUUID(), menu_item_id: itemId, ...p, vat_code: vatCodes.get(`${p.channel}|${p.vat_percent}`) ?? null }, label);
+    await createRow(
+      scope,
+      ctx,
+      "menu_item_prices",
+      { id: crypto.randomUUID(), menu_item_id: itemId, ...p, vat_code: vatCodes.get(`${p.channel}|${p.vat_percent}`) ?? null },
+      label,
+    );
   }
   for (const c of components) {
-    await createRow(scope, ctx, "menu_item_components", { id: crypto.randomUUID(), menu_item_id: itemId, ...c, price_share_cents: shares.get(partKey(c)) ?? null }, label);
+    await createRow(
+      scope,
+      ctx,
+      "menu_item_components",
+      { id: crypto.randomUUID(), menu_item_id: itemId, ...c, price_share_cents: shares.get(partKey(c)) ?? null },
+      label,
+    );
   }
   return itemId;
 }
@@ -176,7 +225,17 @@ export interface MenuItemView {
   /** The item's own target; null means the company default (`targetPercent`). */
   ownTargetPercent: number | null;
   targetPercent: number;
-  components: { id: string; recipeId: string | null; ingredientId: string | null; name: string; qty: number; unit: string; costCents?: number | null; problem?: CostProblem; incomplete?: boolean }[];
+  components: {
+    id: string;
+    recipeId: string | null;
+    ingredientId: string | null;
+    name: string;
+    qty: number;
+    unit: string;
+    costCents?: number | null;
+    problem?: CostProblem;
+    incomplete?: boolean;
+  }[];
   /** Left out for roles that may not see prices. */
   prices?: { channel: SalesChannel; priceCents: number; vatPercent: number }[];
   /** Left out for roles that may not see costs. */
@@ -186,21 +245,38 @@ export interface MenuItemView {
   labels: LabelView;
 }
 
-interface Ctx { pricesIncludeTax: boolean; settings: MenuSettings }
+interface Ctx {
+  pricesIncludeTax: boolean;
+  settings: MenuSettings;
+}
 
-function channelFigures(costCents: number, target: number, p: { channel: SalesChannel; price_cents: number; vat_percent: number }, c: Ctx): ChannelFigures {
+function channelFigures(
+  costCents: number,
+  target: number,
+  p: { channel: SalesChannel; price_cents: number; vat_percent: number },
+  c: Ctx,
+): ChannelFigures {
   const netCents = c.pricesIncludeTax ? netFromGross(p.price_cents, p.vat_percent) : p.price_cents;
   const grossCents = c.pricesIncludeTax ? p.price_cents : grossFromNet(p.price_cents, p.vat_percent);
   return {
-    channel: p.channel, priceCents: p.price_cents, vatPercent: p.vat_percent, netCents, grossCents,
+    channel: p.channel,
+    priceCents: p.price_cents,
+    vatPercent: p.vat_percent,
+    netCents,
+    grossCents,
     ...menuFigures({ costCents, netPriceCents: netCents, targetPercent: target, vatPercent: p.vat_percent }),
   };
 }
 
 async function costAll(scope: CompanyScope, ids: string[]) {
   const book = await loadPriceBook(scope);
-  const rows = ids.length ? await scope.selectFrom("menu_item_components").selectAll().where("menu_item_id", "in", ids).orderBy("position").execute() : [];
-  const per = new Map<string, { total: number; incomplete: number; lines: Map<string, { cents: number | null; problem?: CostProblem; incomplete?: boolean }> }>();
+  const rows = ids.length
+    ? await scope.selectFrom("menu_item_components").selectAll().where("menu_item_id", "in", ids).orderBy("position").execute()
+    : [];
+  const per = new Map<
+    string,
+    { total: number; incomplete: number; lines: Map<string, { cents: number | null; problem?: CostProblem; incomplete?: boolean }> }
+  >();
   for (const r of rows) {
     const c = r.recipe_id
       ? subRecipeCost(book, { kind: "recipe", recipeId: r.recipe_id, servings: r.qty }, {}, [])
@@ -208,14 +284,21 @@ async function costAll(scope: CompanyScope, ids: string[]) {
     const acc = per.get(r.menu_item_id) ?? { total: 0, incomplete: 0, lines: new Map() };
     if (c.cents != null) acc.total += c.cents;
     if (c.cents == null || ("incomplete" in c && c.incomplete)) acc.incomplete += 1;
-    acc.lines.set(r.id, c.cents == null ? { cents: null, problem: c.problem } : { cents: c.cents, ...("incomplete" in c && c.incomplete ? { incomplete: true } : {}) });
+    acc.lines.set(
+      r.id,
+      c.cents == null
+        ? { cents: null, problem: c.problem }
+        : { cents: c.cents, ...("incomplete" in c && c.incomplete ? { incomplete: true } : {}) },
+    );
     per.set(r.menu_item_id, acc);
   }
   return { rows, per };
 }
 
 export async function getMenuItem(
-  scope: CompanyScope, id: string, opts: { withCosts: boolean; withPrices: boolean; pricesIncludeTax: boolean; settings: MenuSettings },
+  scope: CompanyScope,
+  id: string,
+  opts: { withCosts: boolean; withPrices: boolean; pricesIncludeTax: boolean; settings: MenuSettings },
 ): Promise<MenuItemView | null> {
   const m = await scope.selectFrom("menu_items").selectAll().where("id", "=", id).executeTakeFirst();
   if (!m) return null;
@@ -223,13 +306,29 @@ export async function getMenuItem(
   const names = new Map<string, string>();
   for (const t of ["recipes", "ingredients"] as const) {
     const ids = comps.map((c) => (t === "recipes" ? c.recipe_id : c.ingredient_id)).filter((x): x is string => !!x);
-    if (ids.length) for (const r of await scope.selectFrom(t).select(["id", "name"]).where("id", "in", ids).execute()) names.set(r.id, r.name);
+    if (ids.length)
+      for (const r of await scope.selectFrom(t).select(["id", "name"]).where("id", "in", ids).execute()) names.set(r.id, r.name);
   }
   const target = m.target_food_cost_percent ?? opts.settings.targetPercent;
   const view: MenuItemView = {
-    id: m.id, name: m.name, category: m.category, stationId: m.station_id, ownTargetPercent: m.target_food_cost_percent, targetPercent: target,
-    components: comps.map((c) => ({ id: c.id, recipeId: c.recipe_id, ingredientId: c.ingredient_id, name: names.get((c.recipe_id ?? c.ingredient_id)!) ?? "", qty: c.qty, unit: c.unit })),
-    labels: dishLabels(await loadPriceBook(scope), comps.map((c) => (c.recipe_id ? { recipeId: c.recipe_id, qty: c.qty } : { ref: c.ingredient_id!, qty: c.qty, unit: c.unit }))),
+    id: m.id,
+    name: m.name,
+    category: m.category,
+    stationId: m.station_id,
+    ownTargetPercent: m.target_food_cost_percent,
+    targetPercent: target,
+    components: comps.map((c) => ({
+      id: c.id,
+      recipeId: c.recipe_id,
+      ingredientId: c.ingredient_id,
+      name: names.get((c.recipe_id ?? c.ingredient_id)!) ?? "",
+      qty: c.qty,
+      unit: c.unit,
+    })),
+    labels: dishLabels(
+      await loadPriceBook(scope),
+      comps.map((c) => (c.recipe_id ? { recipeId: c.recipe_id, qty: c.qty } : { ref: c.ingredient_id!, qty: c.qty, unit: c.unit })),
+    ),
   };
   const prices = await scope.selectFrom("menu_item_prices").selectAll().where("menu_item_id", "=", id).execute();
   prices.sort((a, b) => CHANNELS.indexOf(a.channel) - CHANNELS.indexOf(b.channel));
@@ -260,9 +359,22 @@ export interface MenuListItem {
   main?: ChannelFigures | null;
 }
 
-export async function listMenuItems(scope: CompanyScope, opts: { withCosts: boolean; pricesIncludeTax: boolean; settings: MenuSettings }): Promise<MenuListItem[]> {
-  const items = await scope.selectFrom("menu_items").select(["id", "name", "category", "target_food_cost_percent"]).where("archived_at", "is", null).orderBy("name_key").execute();
-  const base = items.map((m) => ({ id: m.id, name: m.name, category: m.category, targetPercent: m.target_food_cost_percent ?? opts.settings.targetPercent }));
+export async function listMenuItems(
+  scope: CompanyScope,
+  opts: { withCosts: boolean; pricesIncludeTax: boolean; settings: MenuSettings },
+): Promise<MenuListItem[]> {
+  const items = await scope
+    .selectFrom("menu_items")
+    .select(["id", "name", "category", "target_food_cost_percent"])
+    .where("archived_at", "is", null)
+    .orderBy("name_key")
+    .execute();
+  const base = items.map((m) => ({
+    id: m.id,
+    name: m.name,
+    category: m.category,
+    targetPercent: m.target_food_cost_percent ?? opts.settings.targetPercent,
+  }));
   if (!opts.withCosts) return base;
   const ids = items.map((m) => m.id);
   const { per } = await costAll(scope, ids);
@@ -270,6 +382,11 @@ export async function listMenuItems(scope: CompanyScope, opts: { withCosts: bool
   return base.map((m) => {
     const acc = per.get(m.id) ?? { total: 0, incomplete: 0 };
     const mine = prices.filter((p) => p.menu_item_id === m.id).sort((a, b) => CHANNELS.indexOf(a.channel) - CHANNELS.indexOf(b.channel));
-    return { ...m, costCents: acc.total, incompleteComponents: acc.incomplete, main: mine[0] ? channelFigures(acc.total, m.targetPercent, mine[0], opts) : null };
+    return {
+      ...m,
+      costCents: acc.total,
+      incompleteComponents: acc.incomplete,
+      main: mine[0] ? channelFigures(acc.total, m.targetPercent, mine[0], opts) : null,
+    };
   });
 }

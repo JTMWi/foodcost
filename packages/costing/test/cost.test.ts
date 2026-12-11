@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { grossFromNet, menuFigures, netFromGross, packCost, vatCode, recipeTotals, wouldLoop, type PriceBook, type Recipe } from "../src/index.ts";
+import {
+  grossFromNet,
+  menuFigures,
+  netFromGross,
+  packCost,
+  vatCode,
+  recipeTotals,
+  wouldLoop,
+  type PriceBook,
+  type Recipe,
+} from "../src/index.ts";
 
 describe("costing rules (hand-checked)", () => {
   it("costs 500 g from a 25 kg sack at €30 as 60 cents", () => {
@@ -24,9 +34,10 @@ describe("costing rules (hand-checked)", () => {
   });
 
   it("round-trips a gross menu price through net and back", () => {
-    for (const vat of [6, 12, 21]) for (const gross of [100, 1450, 1999, 2350]) {
-      expect(grossFromNet(netFromGross(gross, vat), vat)).toBe(gross);
-    }
+    for (const vat of [6, 12, 21])
+      for (const gross of [100, 1450, 1999, 2350]) {
+        expect(grossFromNet(netFromGross(gross, vat), vat)).toBe(gross);
+      }
   });
 
   it("says when a net price is below the target", () => {

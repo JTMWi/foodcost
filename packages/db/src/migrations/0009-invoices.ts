@@ -44,7 +44,12 @@ export const invoices = (kind: DbKind): Migration => ({
       .addColumn("ingredient_id", "text", (c) => c.notNull().references("ingredients.id").onDelete("cascade"))
       .addColumn("updated_at", "bigint", (c) => c.notNull())
       .execute();
-    await db.schema.createIndex("invoice_matches_key").on("invoice_matches").columns(["company_id", "vendor_key", "description_key"]).unique().execute();
+    await db.schema
+      .createIndex("invoice_matches_key")
+      .on("invoice_matches")
+      .columns(["company_id", "vendor_key", "description_key"])
+      .unique()
+      .execute();
     if (kind === "postgres") {
       await enableCompanyIsolation(db, "invoices");
       await enableCompanyIsolation(db, "invoice_matches");

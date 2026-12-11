@@ -65,22 +65,50 @@ const hasInventory = existsSync(resolve(inventoryRoot, "index.html"));
 if (!hasInventory) log("warning", `No inventory app found in ${inventoryRoot}; /inventory/ is not served. Run pnpm build first.`);
 
 let sealer = null;
-try { sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null; } catch (e) { console.error((e as Error).message); process.exit(1); }
+try {
+  sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
 if (!sealer) {
-  log("warning", "FOODCOST_SEAL_KEY is not set. Backups are written unencrypted (no passphrase can be kept) and backup locations "
-    + "can't store a password. Staff details and API keys (Mealie, USDA, barcode services, the invoice AI reader) can't be saved. "
-    + "Set it once (openssl rand -base64 32) and keep a copy apart from the server.");
+  log(
+    "warning",
+    "FOODCOST_SEAL_KEY is not set. Backups are written unencrypted (no passphrase can be kept) and backup locations " +
+      "can't store a password. Staff details and API keys (Mealie, USDA, barcode services, the invoice AI reader) can't be saved. " +
+      "Set it once (openssl rand -base64 32) and keep a copy apart from the server.",
+  );
 }
 // Backups: one folder per company; a nightly one at BACKUP_TIME (server time, "off" to stop it).
 const backups = {
-  dir: resolve(env.BACKUP_DIR?.trim() || (env.DATABASE_URL ? "data/backups" : resolve(dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "backups"))),
+  dir: resolve(
+    env.BACKUP_DIR?.trim() ||
+      (env.DATABASE_URL ? "data/backups" : resolve(dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "backups")),
+  ),
   keep: Math.max(1, Number.parseInt(env.BACKUP_KEEP ?? "", 10) || 14),
   time: parseBackupTime(env.BACKUP_TIME),
 };
-if (env.BACKUP_TIME && !backups.time && env.BACKUP_TIME.trim().toLowerCase() !== "off") log("warning", `BACKUP_TIME "${env.BACKUP_TIME}" isn't HH:MM; nightly backups are off.`);
+if (env.BACKUP_TIME && !backups.time && env.BACKUP_TIME.trim().toLowerCase() !== "off")
+  log("warning", `BACKUP_TIME "${env.BACKUP_TIME}" isn't HH:MM; nightly backups are off.`);
 let trustedProxies;
-try { trustedProxies = parseTrustedProxies(env.TRUSTED_PROXIES); } catch (e) { console.error((e as Error).message); process.exit(1); }
-const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, sealer, backups, trustedProxies, sessionMaxDays, ...(hasWeb ? { webRoot } : {}), ...(hasInventory ? { inventoryRoot } : {}) });
+try {
+  trustedProxies = parseTrustedProxies(env.TRUSTED_PROXIES);
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
+const app = createApp({
+  db,
+  auth: createAuth(authConfig),
+  baseURL,
+  log,
+  sealer,
+  backups,
+  trustedProxies,
+  sessionMaxDays,
+  ...(hasWeb ? { webRoot } : {}),
+  ...(hasInventory ? { inventoryRoot } : {}),
+});
 startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
 // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
 async function sweepAllImages() {

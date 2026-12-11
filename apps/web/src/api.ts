@@ -18,7 +18,9 @@ export class ApiError extends Error {
  */
 export type PasswordAsker = (problem: string | null) => Promise<string | null>;
 let askPassword: PasswordAsker | null = null;
-export function setPasswordAsker(asker: PasswordAsker | null) { askPassword = asker; }
+export function setPasswordAsker(asker: PasswordAsker | null) {
+  askPassword = asker;
+}
 
 /** Has the person type their password again (some actions need it within the last 10 minutes). False if they cancel. */
 export async function confirmPassword(): Promise<boolean> {
@@ -30,7 +32,10 @@ export async function confirmPassword(): Promise<boolean> {
       await api("/kitchen/confirm-password", { method: "POST", body: { password } });
       return true;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 400) { problem = e.message; continue; }
+      if (e instanceof ApiError && e.status === 400) {
+        problem = e.message;
+        continue;
+      }
       throw e;
     }
   }
@@ -43,7 +48,10 @@ export async function downloadWithPassword(href: string): Promise<void> {
   window.location.assign(href);
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; retried?: boolean; headers?: Record<string, string> } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; retried?: boolean; headers?: Record<string, string> } = {},
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -64,7 +72,12 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   }
   if (!res.ok) {
     const message = String(data.error ?? data.message ?? "Something went wrong. Try again.");
-    throw new ApiError(res.status, message, typeof data.field === "string" ? data.field : null, typeof data.code === "string" ? data.code : null);
+    throw new ApiError(
+      res.status,
+      message,
+      typeof data.field === "string" ? data.field : null,
+      typeof data.code === "string" ? data.code : null,
+    );
   }
   return data as T;
 }

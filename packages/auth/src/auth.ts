@@ -73,7 +73,13 @@ export function authOptions(cfg: AuthConfig) {
   if (!(idleHours >= 1 && idleHours <= 24 * 30)) throw new Error("The idle time must be from 1 hour to 30 days.");
   const idleSeconds = Math.round(idleHours * HOUR);
   // The log must never stop someone signing in: a failed write is only reported.
-  const log = async (ev: SecurityEvent) => { try { await logSecurity(db, ev, now()); } catch (e) { console.error("security log failed", (e as Error).message); } };
+  const log = async (ev: SecurityEvent) => {
+    try {
+      await logSecurity(db, ev, now());
+    } catch (e) {
+      console.error("security log failed", (e as Error).message);
+    }
+  };
 
   return {
     appName: "Foodcost",
@@ -127,14 +133,18 @@ export function authOptions(cfg: AuthConfig) {
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         const ip = ctx.headers?.get(CLIENT_IP_HEADER) ?? null;
-        const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? "").trim().toLowerCase();
+        const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? "")
+          .trim()
+          .toLowerCase();
         // A locked account gets no further password checks until the lock runs out. Any address can be
         // locked, existing or not, so the answer doesn't reveal which addresses have an account.
         if (ctx.path === "/sign-in/email" && email) {
           const minutes = await lockedFor(db, email, now());
           if (minutes > 0) {
             await log({ kind: "sign_in.refused_locked", email, ip });
-            throw new APIError("TOO_MANY_REQUESTS", { message: `Too many wrong passwords for this account. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` });
+            throw new APIError("TOO_MANY_REQUESTS", {
+              message: `Too many wrong passwords for this account. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+            });
           }
         }
         // Only the very first person may sign up freely (they set the place up).
@@ -146,7 +156,9 @@ export function authOptions(cfg: AuthConfig) {
         const invitationId = ctx.headers?.get(INVITATION_HEADER)?.trim() ?? "";
         const { rows } = await sql<{ n: number }>`
           select count(*) as n from invitations
-          where id = ${invitationId} and lower(email) = ${email} and status = 'pending' and "expiresAt" > ${new Date(now()).toISOString()}`.execute(db.kysely);
+          where id = ${invitationId} and lower(email) = ${email} and status = 'pending' and "expiresAt" > ${new Date(now()).toISOString()}`.execute(
+          db.kysely,
+        );
         if (Number(rows[0]?.n ?? 0) === 0) {
           await log({ kind: "sign_up.refused", email, ip });
           throw new APIError("FORBIDDEN", { message: "Ask an admin to invite you first, then open the link in the invitation." });
@@ -158,23 +170,38 @@ export function authOptions(cfg: AuthConfig) {
         const failed = returned instanceof APIError;
         const ip = ctx.headers?.get(CLIENT_IP_HEADER) ?? null;
         const body = (ctx.body ?? {}) as Record<string, unknown>;
-        const email = String(body.email ?? "").trim().toLowerCase() || null;
+        const email =
+          String(body.email ?? "")
+            .trim()
+            .toLowerCase() || null;
         const userId = (ctx.context.newSession?.user.id ?? ctx.context.session?.user.id ?? null) as string | null;
 
         if (ctx.path === "/sign-in/email") {
           if (failed && (returned as APIError).statusCode === 401 && email) {
             const locked = await recordFailure(db, email, now());
             await log({ kind: "sign_in.failed", email, ip });
-            if (locked) await log({ kind: "account.locked", email, ip, detail: { minutes: LOCKOUT.lockMs / 60_000, failures: LOCKOUT.failures } });
+            if (locked)
+              await log({ kind: "account.locked", email, ip, detail: { minutes: LOCKOUT.lockMs / 60_000, failures: LOCKOUT.failures } });
           } else if (!failed && email) {
             await clearFailures(db, email);
             const twoFactor = (returned as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect === true;
-            await log({ kind: twoFactor ? "sign_in.password_ok" : "sign_in.ok", email, ip, userId, detail: twoFactor ? { next: "two-factor code" } : null });
+            await log({
+              kind: twoFactor ? "sign_in.password_ok" : "sign_in.ok",
+              email,
+              ip,
+              userId,
+              detail: twoFactor ? { next: "two-factor code" } : null,
+            });
           }
           return;
         }
         if (ctx.path === "/two-factor/verify-totp" || ctx.path === "/two-factor/verify-backup-code") {
-          await log({ kind: failed ? "two_factor.failed" : "sign_in.ok", ip, userId, detail: { with: ctx.path.endsWith("totp") ? "authenticator code" : "backup code" } });
+          await log({
+            kind: failed ? "two_factor.failed" : "sign_in.ok",
+            ip,
+            userId,
+            detail: { with: ctx.path.endsWith("totp") ? "authenticator code" : "backup code" },
+          });
           return;
         }
         if (ctx.path === "/sign-up/email" && !failed) {
@@ -194,7 +221,10 @@ export function authOptions(cfg: AuthConfig) {
         const kind = LOGGED[ctx.path];
         if (!kind) return;
         const detail = Object.fromEntries(SAFE_FIELDS.filter((k) => body[k] != null).map((k) => [k, body[k]]));
-        const companyId = (body.organizationId as string | undefined) ?? (ctx.context.session?.session as { activeOrganizationId?: string } | undefined)?.activeOrganizationId ?? null;
+        const companyId =
+          (body.organizationId as string | undefined) ??
+          (ctx.context.session?.session as { activeOrganizationId?: string } | undefined)?.activeOrganizationId ??
+          null;
         await log({ kind: failed ? `${kind}.failed` : kind, ip, userId, companyId, detail: Object.keys(detail).length ? detail : null });
       }),
     },
@@ -221,16 +251,18 @@ export function authOptions(cfg: AuthConfig) {
           // Every company starts with one site, so stock and devices have a home.
           afterCreateOrganization: async ({ organization: company }) => {
             await withCompany(db, company.id, (s) =>
-              s.insertInto("sites", {
-                id: crypto.randomUUID(),
-                name: "Main",
-                time_zone: cfg.defaultTimeZone ?? "Europe/Brussels",
-                establishment_number: null,
-                has_registered_till: 0,
-                business_day_starts_minute: 300,
-                archived_at: null,
-                created_at: now(),
-              }).execute(),
+              s
+                .insertInto("sites", {
+                  id: crypto.randomUUID(),
+                  name: "Main",
+                  time_zone: cfg.defaultTimeZone ?? "Europe/Brussels",
+                  establishment_number: null,
+                  has_registered_till: 0,
+                  business_day_starts_minute: 300,
+                  archived_at: null,
+                  created_at: now(),
+                })
+                .execute(),
             );
           },
         },

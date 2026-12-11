@@ -25,7 +25,11 @@ export function staticFiles(root: string, prefix = "") {
   const base = normalize(root.endsWith(sep) ? root : root + sep);
   return async (c: Context) => {
     let rel: string;
-    try { rel = decodeURIComponent(c.req.path.slice(prefix.length)); } catch { return null; }
+    try {
+      rel = decodeURIComponent(c.req.path.slice(prefix.length));
+    } catch {
+      return null;
+    }
     if (rel.includes("\0")) return null;
     if (rel === "/" || rel === "") rel = "/index.html";
     const file = normalize(join(base, rel));

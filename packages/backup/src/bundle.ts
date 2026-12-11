@@ -38,9 +38,16 @@ export async function gatherBackup(scope: CompanyScope, company: BackupMeta["com
   const tables = {} as Record<BackupTable, Row[]>;
   const pictures = new Map<string, Buffer>();
   for (const t of BACKUP_TABLES) {
-    let rows = await q.selectFrom(t).select([...COLUMNS[t]]).execute();
+    let rows = await q
+      .selectFrom(t)
+      .select([...COLUMNS[t]])
+      .execute();
     if (t === "company_settings") rows = rows.filter((r) => BACKED_UP_SETTINGS.includes(String(r.key)));
-    if (t === "images") rows = rows.map(({ data, ...r }) => { pictures.set(String(r.id), Buffer.from(data as Uint8Array)); return r; });
+    if (t === "images")
+      rows = rows.map(({ data, ...r }) => {
+        pictures.set(String(r.id), Buffer.from(data as Uint8Array));
+        return r;
+      });
     tables[t] = rows;
   }
   return { meta: { format: FORMAT, version: 2, schema: SCHEMA, createdAt: now, company }, tables, pictures };
@@ -49,13 +56,20 @@ export async function gatherBackup(scope: CompanyScope, company: BackupMeta["com
 export function countRows(b: Bundle) {
   const t = b.tables;
   return {
-    ingredients: t.ingredients.length, recipes: t.recipes.length, menuItems: t.menu_items.length, vendors: t.vendors.length,
-    pictures: b.pictures.size, staff: t.staff.length, events: t.events.length,
+    ingredients: t.ingredients.length,
+    recipes: t.recipes.length,
+    menuItems: t.menu_items.length,
+    vendors: t.vendors.length,
+    pictures: b.pictures.size,
+    staff: t.staff.length,
+    events: t.events.length,
   };
 }
 
 export async function encodeBackup(b: Bundle, passphrase: string): Promise<Buffer> {
-  const entries: { name: string; data: Buffer }[] = [{ name: "backup.json", data: Buffer.from(JSON.stringify({ ...b.meta, tables: b.tables })) }];
+  const entries: { name: string; data: Buffer }[] = [
+    { name: "backup.json", data: Buffer.from(JSON.stringify({ ...b.meta, tables: b.tables })) },
+  ];
   for (const [id, data] of b.pictures) entries.push({ name: `images/${id}`, data });
   const zip = writeZip(entries, new Date(b.meta.createdAt));
   return passphrase ? encryptBackup(zip, passphrase) : zip;
@@ -77,24 +91,41 @@ export async function decodeBackup(input: Uint8Array, passphrases: string[]): Pr
     const tries = passphrases.filter(Boolean);
     if (!tries.length) throw new BackupOpenError("This backup is encrypted. Enter its passphrase.", true);
     let opened: Buffer | null = null;
-    for (const p of tries) { try { opened = await decryptBackup(buf, p); break; } catch { /* next */ } }
+    for (const p of tries) {
+      try {
+        opened = await decryptBackup(buf, p);
+        break;
+      } catch {
+        /* next */
+      }
+    }
     if (!opened) throw new BackupOpenError("That passphrase doesn't open this backup.", true);
     buf = opened;
   }
   if (buf[0] === 0x1f && buf[1] === 0x8b) throw new BackupOpenError(OLD_APP);
   let entries;
-  try { entries = readZip(buf, { maxEntry: MAX_JSON, maxTotal: MAX_JSON + BACKUP_UPLOAD_MAX }); } catch { throw new BackupOpenError("That isn't a foodcost backup file (it can't be unpacked)."); }
+  try {
+    entries = readZip(buf, { maxEntry: MAX_JSON, maxTotal: MAX_JSON + BACKUP_UPLOAD_MAX });
+  } catch {
+    throw new BackupOpenError("That isn't a foodcost backup file (it can't be unpacked).");
+  }
   const json = entries.find((e) => e.name === "backup.json");
   let raw: Row;
-  try { raw = JSON.parse(json!.data.toString("utf8")) as Row; } catch { throw new BackupOpenError("That isn't a foodcost backup file."); }
+  try {
+    raw = JSON.parse(json!.data.toString("utf8")) as Row;
+  } catch {
+    throw new BackupOpenError("That isn't a foodcost backup file.");
+  }
   if (raw.format !== FORMAT) throw new BackupOpenError("That isn't a foodcost backup file.");
   if (raw.version === 1) throw new BackupOpenError(OLD_APP);
-  if (raw.version !== 2 || typeof raw.schema !== "number" || raw.schema > SCHEMA) throw new BackupOpenError("That backup comes from a newer version of foodcost. Update this server first, then restore it.");
+  if (raw.version !== 2 || typeof raw.schema !== "number" || raw.schema > SCHEMA)
+    throw new BackupOpenError("That backup comes from a newer version of foodcost. Update this server first, then restore it.");
   const tables = (raw.tables ?? {}) as Record<string, unknown>;
   const out = {} as Record<BackupTable, Row[]>;
   for (const t of BACKUP_TABLES) {
     const rows = tables[t] ?? [];
-    if (!Array.isArray(rows) || rows.some((r) => !r || typeof r !== "object" || Array.isArray(r))) throw new BackupOpenError("That backup file is damaged.");
+    if (!Array.isArray(rows) || rows.some((r) => !r || typeof r !== "object" || Array.isArray(r)))
+      throw new BackupOpenError("That backup file is damaged.");
     // Only the columns this version knows; a column added since the backup takes its default.
     out[t] = (rows as Row[]).map((r) => Object.fromEntries(COLUMNS[t].filter((k) => k in r && k !== "data").map((k) => [k, r[k]])));
   }
@@ -104,12 +135,21 @@ export async function decodeBackup(input: Uint8Array, passphrases: string[]): Pr
   const company = (raw.company ?? {}) as Row;
   return {
     meta: {
-      format: FORMAT, version: 2, schema: raw.schema, createdAt: Number(raw.createdAt) || 0,
-      company: { id: String(company.id ?? ""), name: String(company.name ?? ""), currency: String(company.currency ?? ""), pricesIncludeTax: !!company.pricesIncludeTax },
+      format: FORMAT,
+      version: 2,
+      schema: raw.schema,
+      createdAt: Number(raw.createdAt) || 0,
+      company: {
+        id: String(company.id ?? ""),
+        name: String(company.name ?? ""),
+        currency: String(company.currency ?? ""),
+        pricesIncludeTax: !!company.pricesIncludeTax,
+      },
     },
     tables: out,
     pictures,
   };
 }
 
-const OLD_APP = "This backup was made by the old foodcost app. Its data comes over when the app switches to the new version; it can't be restored here.";
+const OLD_APP =
+  "This backup was made by the old foodcost app. Its data comes over when the app switches to the new version; it can't be restored here.";

@@ -1,8 +1,24 @@
 import type { Context, Hono } from "hono";
 import { withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import {
-  commitImport, forgetLearned, guessNutrition, nutritionConfig, getImportSettings, importContext, mealieAbout, mealieConfig, mealieList, mealiePicture, mealieRecipe, pagePictures, pageRecipe, setMealieSettings, toDraft,
-  type CommitDraft, type Draft, type MealieConfig,
+  commitImport,
+  forgetLearned,
+  guessNutrition,
+  nutritionConfig,
+  getImportSettings,
+  importContext,
+  mealieAbout,
+  mealieConfig,
+  mealieList,
+  mealiePicture,
+  mealieRecipe,
+  pagePictures,
+  pageRecipe,
+  setMealieSettings,
+  toDraft,
+  type CommitDraft,
+  type Draft,
+  type MealieConfig,
 } from "@foodcost/importer";
 import { InputError, saveImage, updateIngredient } from "@foodcost/kitchen";
 
@@ -26,7 +42,14 @@ export function importRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: H
   const pool = async <T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> => {
     const out = new Array<R>(items.length);
     let i = 0;
-    await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]!); } }));
+    await Promise.all(
+      Array.from({ length: Math.min(n, items.length) }, async () => {
+        while (i < items.length) {
+          const k = i++;
+          out[k] = await fn(items[k]!);
+        }
+      }),
+    );
     return out;
   };
 
@@ -62,7 +85,11 @@ export function importRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: H
     if (!imports(c)) return h.refuse(c);
     const cfg = await savedMealie(c);
     let list;
-    try { list = await mealieList(cfg); } catch (e) { return c.json({ error: (e as Error).message }, 502); }
+    try {
+      list = await mealieList(cfg);
+    } catch (e) {
+      return c.json({ error: (e as Error).message }, 502);
+    }
     const { imported } = await run(c, importContext);
     return c.json(list.map((x) => ({ ...x, imported: imported.has(x.id) })));
   });
@@ -82,7 +109,10 @@ export function importRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: H
         const got = j.kind === "mealie" ? await mealieRecipe(cfg!, j.x) : await pageRecipe(j.x);
         const pictures = j.kind === "mealie" ? await mealiePicture(cfg!, got.ref.ref) : await pagePictures(got.source.images, got.ref.url);
         return { ...got, pictures };
-      } catch (e) { errors.push({ ref: j.x, error: (e as Error).message.slice(0, 300) }); return null; }
+      } catch (e) {
+        errors.push({ ref: j.x, error: (e as Error).message.slice(0, 300) });
+        return null;
+      }
     });
     // Pictures are stored now so the preview can show them; the ones not picked are swept away after a day.
     const userId = c.get("member").userId;
@@ -93,7 +123,11 @@ export function importRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: H
         if (!x) continue;
         const images = [];
         for (const p of x.pictures) images.push({ id: await saveImage(s, p.bytes, { userId }), from: p.from });
-        drafts.push({ ...toDraft(x.source, x.ref, ctx.names, ctx.learned, ctx.imported.get(x.ref.ref) ?? null), images, image: images.length === 1 ? images[0]!.id : null });
+        drafts.push({
+          ...toDraft(x.source, x.ref, ctx.names, ctx.learned, ctx.imported.get(x.ref.ref) ?? null),
+          images,
+          image: images.length === 1 ? images[0]!.id : null,
+        });
       }
       return drafts;
     });
@@ -115,7 +149,10 @@ export function importRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: H
       await run(c, async (s) => {
         for (const [k, g] of guesses.entries()) {
           const ing = targets[k]!;
-          if (!g) { nutritionMissing.push(ing.name); continue; }
+          if (!g) {
+            nutritionMissing.push(ing.name);
+            continue;
+          }
           const now = await s.selectFrom("ingredients").select("nutrition").where("id", "=", ing.id).executeTakeFirst();
           if (!now || now.nutrition) continue;
           await updateIngredient(s, ctx, ing.id, { nutrition: g.nutrition });

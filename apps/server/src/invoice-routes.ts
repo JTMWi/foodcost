@@ -1,8 +1,19 @@
 import type { Context, Hono } from "hono";
 import { withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import {
-  applyInvoice, cleanFilename, getInvoice, getInvoiceSettings, invoiceFile, listInvoices, readerTools, readInvoice, saveInvoicePreview, setInvoiceSettings, supplierPrices,
-  type ApplyInput, type ReaderId,
+  applyInvoice,
+  cleanFilename,
+  getInvoice,
+  getInvoiceSettings,
+  invoiceFile,
+  listInvoices,
+  readerTools,
+  readInvoice,
+  saveInvoicePreview,
+  setInvoiceSettings,
+  supplierPrices,
+  type ApplyInput,
+  type ReaderId,
 } from "@foodcost/importer";
 import { InputError } from "@foodcost/kitchen";
 
@@ -40,16 +51,27 @@ export function invoiceRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: 
   app.post("/invoices/preview", async (c) => {
     if (!imports(c)) return h.refuse(c);
     const reader = (c.req.query("reader") || "builtin") as ReaderId;
-    if (!["builtin", "tesseract", "ai"].includes(reader)) throw new InputError("Choose the built-in reader, Tesseract or the AI reader.", "reader");
+    if (!["builtin", "tesseract", "ai"].includes(reader))
+      throw new InputError("Choose the built-in reader, Tesseract or the AI reader.", "reader");
     const bytes = Buffer.from(await c.req.arrayBuffer());
     if (!bytes.length) throw new InputError("Choose the invoice file first.", "file");
     const tools = await run(c, (s) => readerTools(s, sealer, reader));
     let read;
-    try { read = await readInvoice(bytes, reader, tools); }
-    catch (e) { return c.json({ error: String((e as Error)?.message ?? e).slice(0, 400), field: "file" }, reader === "ai" ? 502 : 422); }
-    const preview = await run(c, (s) => saveInvoicePreview(s, {
-      bytes, read, filename: cleanFilename(c.req.query("filename")), vendorId: c.req.query("vendorId") || null, vendorName: c.req.query("vendorName") || "", userId: c.get("member").userId,
-    }));
+    try {
+      read = await readInvoice(bytes, reader, tools);
+    } catch (e) {
+      return c.json({ error: String((e as Error)?.message ?? e).slice(0, 400), field: "file" }, reader === "ai" ? 502 : 422);
+    }
+    const preview = await run(c, (s) =>
+      saveInvoicePreview(s, {
+        bytes,
+        read,
+        filename: cleanFilename(c.req.query("filename")),
+        vendorId: c.req.query("vendorId") || null,
+        vendorName: c.req.query("vendorName") || "",
+        userId: c.get("member").userId,
+      }),
+    );
     return c.json(preview, 201);
   });
 
