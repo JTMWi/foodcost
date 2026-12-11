@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, StatusMark, Stepper } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, StatusMark, Stepper, textsOf } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockItem, type StockView, type StocktakeView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { packsAndLoose, plural, qty, time } from "../format.ts";
 import { addCount, cached, keep, useOffline, type PendingCount } from "../offline.ts";
 import { SyncBar } from "./SyncBar.tsx";
+import en from "../locales/en/stocktake.json";
+
+const t = textsOf("inventory", en);
 
 type Counted = { qty: number; packs: number | null };
 const key = (itemId: string, locationId: string) => `${itemId}|${locationId}`;
@@ -38,9 +41,9 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
       () => {},
     );
     api<StocktakeView>(`/kitchen/stocktakes/${id}`).then(
-      (t) => {
-        setTake(t);
-        keep(company.id, `take.${id}`, t);
+      (got) => {
+        setTake(got);
+        keep(company.id, `take.${id}`, got);
       },
       (e: Error) => {
         if (!(e instanceof ApiError && e.status === 0)) setMessage({ tone: "error", text: e.message });
@@ -59,9 +62,9 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
   useEffect(() => {
     if (lastSent == null) return;
     api<StocktakeView>(`/kitchen/stocktakes/${id}`).then(
-      (t) => {
-        setTake(t);
-        keep(company.id, `take.${id}`, t);
+      (got) => {
+        setTake(got);
+        keep(company.id, `take.${id}`, got);
       },
       () => {},
     );
@@ -91,17 +94,25 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
 
   if (!stock || !take) {
     return (
-      <Body>{message ? <Notice tone="error">{message.text}</Notice> : <p>{take || stock ? "Loading…" : "Opening the stocktake…"}</p>}</Body>
+      <Body>
+        {message ? (
+          <Notice tone="error">{message.text}</Notice>
+        ) : (
+          <p>{take || stock ? t("stocktake.loading") : t("stocktake.openingTheStocktake")}</p>
+        )}
+      </Body>
     );
   }
   if (take.status !== "open") {
     return (
       <Body>
-        <Notice>This stocktake is {take.status === "finished" ? "finished" : "cancelled"}.</Notice>
+        <Notice>
+          {t("stocktake.thisStocktakeIs")} {take.status === "finished" ? t("stocktake.finished") : t("stocktake.cancelled")}.
+        </Notice>
         <Actions>
-          <Button onClick={() => go(`take/${id}/review`)}>See what changed</Button>
+          <Button onClick={() => go(`take/${id}/review`)}>{t("stocktake.seeWhatChanged")}</Button>
           <Button variant="secondary" onClick={() => go("home")}>
-            Back
+            {t("stocktake.back")}
           </Button>
         </Actions>
       </Body>
@@ -112,8 +123,8 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
   const here = loc && locations.some((l) => l.id === loc) ? loc : (locations[0]?.id ?? null);
   const itemsAt = (l: string) => stock.items.filter((i) => l in i.levels);
   const done = (l: string) => itemsAt(l).filter((i) => counted.has(key(i.id, l))).length;
-  const places = locations.reduce((t, l) => t + itemsAt(l.id).length, 0);
-  const countedPlaces = locations.reduce((t, l) => t + done(l.id), 0);
+  const places = locations.reduce((sum, l) => sum + itemsAt(l.id).length, 0);
+  const countedPlaces = locations.reduce((sum, l) => sum + done(l.id), 0);
   const index = locations.findIndex((l) => l.id === here);
   const next = locations[index + 1];
   const items = here ? itemsAt(here) : [];
@@ -130,28 +141,30 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
     const c = core(code);
     const hit = barcodes.find((b) => core(b.code) === c);
     const item = hit ? stock!.items.find((i) => i.ingredientId === hit.ingredientId) : undefined;
-    if (!hit)
-      return setMessage({ tone: "error", text: `No item has barcode ${code}. Link it to an ingredient in Foodcost, under Stock > Scan.` });
-    if (!item) return setMessage({ tone: "error", text: `${hit.ingredient} isn't counted at this site. Add it in Foodcost, under Stock.` });
+    if (!hit) return setMessage({ tone: "error", text: t("stocktake.noItemHasBarcodeLinkIt", { code }) });
+    if (!item) return setMessage({ tone: "error", text: t("stocktake.isnTCountedAtThisSite", { ingredient: hit.ingredient }) });
     const where = here && here in item.levels ? here : (Object.keys(item.levels).find((l) => locations.some((x) => x.id === l)) ?? here);
     setLoc(where);
     setOpen(item.id);
     setScanning(false);
-    setMessage({ tone: "info", text: `${item.name}${where !== here ? `, in ${locations.find((l) => l.id === where)?.name}` : ""}` });
+    setMessage({
+      tone: "info",
+      text: `${item.name}${where !== here ? t("stocktake.in", { name: locations.find((l) => l.id === where)?.name }) : ""}`,
+    });
   }
 
   return (
     <>
       <ScreenHeader
-        kicker={`Stocktake since ${time(take.startedAt)}, ${countedPlaces} of ${places} counted`}
-        title={location?.name ?? "Stocktake"}
+        kicker={t("stocktake.stocktakeSinceOfCounted", { startedAt: time(take.startedAt), countedPlaces, places })}
+        title={location?.name ?? t("stocktake.stocktake")}
       />
       <Body>
         <SyncBar />
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
         {locations.length > 1 ? (
           <FilterChips
-            label="Location"
+            label={t("stocktake.location")}
             value={here ?? ""}
             onChange={(v) => {
               setLoc(v);
@@ -163,14 +176,14 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
         ) : null}
         <div className="inv-scan">
           {scanning ? (
-            <BarcodeInput label="Barcode on the pack" onCode={scanned} autoFocus />
+            <BarcodeInput label={t("stocktake.barcodeOnThePack")} onCode={scanned} autoFocus />
           ) : (
             <Button variant="secondary" onClick={() => setScanning(true)}>
-              Find by barcode
+              {t("stocktake.findByBarcode")}
             </Button>
           )}
         </div>
-        {items.length === 0 ? <p className="fc-muted">Nothing is counted in this location.</p> : null}
+        {items.length === 0 ? <p className="fc-muted">{t("stocktake.nothingIsCountedInThisLocation")}</p> : null}
         <ul className="inv-items">
           {items.map((item) => {
             const c = here ? counted.get(key(item.id, here)) : undefined;
@@ -187,10 +200,12 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
                   <StatusMark status={c ? "good" : "attention"} />
                   <span className="fc-line__label">
                     <strong>{item.name}</strong>
-                    <span className="fc-line__sub">{c ? "counted" : "not counted yet"}</span>
+                    <span className="fc-line__sub">{c ? t("stocktake.counted") : t("stocktake.notCountedYet")}</span>
                   </span>
                   <span className="fc-line__leader" aria-hidden="true" />
-                  <span className="fc-line__value">{c ? packsAndLoose(c.qty, item.unit, item.packName, item.packSize) : "Count"}</span>
+                  <span className="fc-line__value">
+                    {c ? packsAndLoose(c.qty, item.unit, item.packName, item.packSize) : t("stocktake.count")}
+                  </span>
                 </button>
                 {isOpen && here ? (
                   <CountPanel
@@ -204,7 +219,7 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
                         packs,
                         qty: loose,
                         stocktakeId: id,
-                        label: `${item.name} in ${location?.name ?? ""}`,
+                        label: t("stocktake.in2", { name: item.name, value: location?.name ?? "" }),
                       });
                       setSent((all) => [...all, made]);
                       saved(item, here);
@@ -225,14 +240,14 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
                 window.scrollTo(0, 0);
               }}
             >
-              Next: {next.name}
+              {t("stocktake.next", { name: next.name })}
             </Button>
           ) : null}
           <Button variant={next ? "secondary" : "primary"} onClick={() => go(`take/${id}/review`)}>
-            Review and finish
+            {t("stocktake.reviewAndFinish")}
           </Button>
           <Button variant="secondary" onClick={() => go("home")}>
-            Pause, carry on later
+            {t("stocktake.pauseCarryOnLater")}
           </Button>
         </Actions>
       </Body>
@@ -261,9 +276,7 @@ function CountPanel({
         <div className="inv-panel__row">
           <span>
             {plural(item.packName!)}{" "}
-            <span className="fc-muted">
-              of {qty(item.packSize!)} {item.unit}
-            </span>
+            <span className="fc-muted">{t("stocktake.of", { packSize: qty(item.packSize!), unit: item.unit })}</span>
           </span>
           <Stepper
             label={`${item.name}, ${plural(item.packName!)}`}
@@ -275,21 +288,17 @@ function CountPanel({
         </div>
       ) : null}
       <div className="inv-panel__row">
-        <span>{hasPacks ? `loose ${item.unit}` : item.unit}</span>
+        <span>{hasPacks ? t("stocktake.loose", { unit: item.unit }) : item.unit}</span>
         <Stepper
-          label={`${item.name}, ${hasPacks ? "loose " : ""}${item.unit}`}
+          label={`${item.name}, ${hasPacks ? t("stocktake.loose2") : ""}${item.unit}`}
           value={loose}
           step={item.step}
           onChange={setLoose}
           format={qty}
         />
       </div>
-      {hasPacks ? (
-        <p className="fc-muted">
-          {qty(total)} {item.unit} in all
-        </p>
-      ) : null}
-      <Button onClick={() => onSave(hasPacks ? packs : null, loose)}>Save count</Button>
+      {hasPacks ? <p className="fc-muted">{t("stocktake.inAll", { total: qty(total), unit: item.unit })}</p> : null}
+      <Button onClick={() => onSave(hasPacks ? packs : null, loose)}>{t("stocktake.saveCount")}</Button>
     </div>
   );
 }

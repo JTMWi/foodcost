@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { Button } from "@foodcost/ui";
+import { Button, textsOf } from "@foodcost/ui";
 import { api, errorText } from "./api.ts";
+import en from "./locales/en/undo.json";
+
+const t = textsOf("web", en);
 
 /**
  * "Deleted X. Undo": one bar above the bottom navigation, shown after a delete (or any save worth undoing).
@@ -30,14 +33,14 @@ export function UndoBar() {
   // The offer stays for 20 seconds; after that, undo is still under You, Changes.
   useEffect(() => {
     if (!offer && !done) return;
-    const t = window.setTimeout(
+    const timer = window.setTimeout(
       () => {
         setOffer(null);
         setDone(null);
       },
       offer ? 20000 : 6000,
     );
-    return () => window.clearTimeout(t);
+    return () => window.clearTimeout(timer);
   }, [offer, done]);
 
   if (!offer && !done) return null;
@@ -47,14 +50,14 @@ export function UndoBar() {
     try {
       await api(`/kitchen/history/${offer.batchId}/undo`, { method: "POST" });
       setOffer(null);
-      setDone("Undone. It's back as it was.");
+      setDone(t("undo.undoneItSBackAsIt"));
       if (offer.href) {
         if (location.hash === `#${offer.href}`) window.dispatchEvent(new HashChangeEvent("hashchange"));
         else location.hash = offer.href;
       }
     } catch (err) {
       setOffer(null);
-      setDone(`Couldn't undo: ${errorText(err)}`);
+      setDone(t("undo.couldnTUndo", { err: errorText(err) }));
     } finally {
       setBusy(false);
     }
@@ -64,13 +67,13 @@ export function UndoBar() {
       <span>{offer ? offer.text : done}</span>
       {offer ? (
         <Button variant="secondary" onClick={undo} disabled={busy}>
-          {busy ? "Undoing…" : "Undo"}
+          {busy ? t("undo.undoing") : t("undo.undo")}
         </Button>
       ) : null}
       <button
         type="button"
         className="fc-undo__close"
-        aria-label="Close"
+        aria-label={t("undo.close")}
         onClick={() => {
           setOffer(null);
           setDone(null);
@@ -134,10 +137,10 @@ export function DeleteButton({
           }
         }}
       >
-        {busy ? "Deleting…" : confirm}
+        {busy ? t("undo.deleting") : confirm}
       </Button>
       <Button variant="secondary" onClick={() => setAsking(false)}>
-        Keep it
+        {t("undo.keepIt")}
       </Button>
     </div>
   );

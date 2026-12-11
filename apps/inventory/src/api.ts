@@ -1,3 +1,7 @@
+import { textsOf } from "@foodcost/ui";
+import en from "./locales/en/api.json";
+
+const t = textsOf("inventory", en);
 /** Talks to the server (the same one as the phone app, so the same sign-in). */
 export class ApiError extends Error {
   readonly status: number;
@@ -20,19 +24,19 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
     });
   } catch {
-    throw new ApiError(0, "No connection to the server right now.");
+    throw new ApiError(0, t("api.noConnectionToTheServerRight"));
   }
   const text = await res.text();
   let data: Record<string, unknown>;
   try {
     data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
   } catch {
-    throw new ApiError(res.status || 0, "No connection to the server right now.");
+    throw new ApiError(res.status || 0, t("api.noConnectionToTheServerRight"));
   }
   if (!res.ok)
     throw new ApiError(
       res.status,
-      String(data.error ?? "Something went wrong. Try again."),
+      String(data.error ?? t("api.somethingWentWrongTryAgain")),
       typeof data.field === "string" ? data.field : null,
     );
   return data as T;

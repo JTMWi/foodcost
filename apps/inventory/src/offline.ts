@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
-import { newId } from "@foodcost/ui";
+import { newId, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "./api.ts";
+import en from "./locales/en/offline.json";
+
+const t = textsOf("inventory", en);
 
 /**
  * What the app keeps on the phone so counting works without signal:
@@ -84,7 +87,7 @@ export function setCompany(id: string) {
 
 /** Keeps a count on the phone and tries to send it straight away. */
 export function addCount(c: Omit<PendingCount, "eventId" | "companyId" | "at">): PendingCount {
-  if (!company) throw new Error("No company chosen.");
+  if (!company) throw new Error(t("offline.noCompanyChosen"));
   const count: PendingCount = { ...c, eventId: newId(), companyId: company, at: Date.now() };
   set({ queue: [...state.queue, count] });
   void send();
@@ -118,7 +121,7 @@ export async function send(): Promise<void> {
           })),
         },
       });
-      const failed = new Map(results.filter((r) => !r.ok).map((r) => [r.eventId, r.error ?? "It couldn't be saved."]));
+      const failed = new Map(results.filter((r) => !r.ok).map((r) => [r.eventId, r.error ?? t("offline.itCouldnTBeSaved")]));
       const done = new Set(batch.map((c) => c.eventId));
       set({
         queue: state.queue.filter((c) => !done.has(c.eventId)),

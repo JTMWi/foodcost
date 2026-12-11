@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Actions, Button, Notice, TextField } from "@foodcost/ui";
+import { Actions, Button, Notice, TextField, textsOf } from "@foodcost/ui";
 import { setPasswordAsker } from "../api.ts";
+import en from "../locales/en/passwordPrompt.json";
+
+const t = textsOf("web", en);
 
 /**
  * "Type your password again": shown when an action needs it (backups, team changes, temporary passwords). One per app; api.ts opens it.
@@ -47,17 +50,24 @@ export function PasswordPrompt() {
     >
       <form onSubmit={submit}>
         <h2 id="fc-ask-title" className="fc-h2">
-          Type your password again
+          {t("passwordPrompt.typeYourPasswordAgain")}
         </h2>
-        <p className="fc-lead">This change matters for the whole business, so we check it's really you. It counts for 10 minutes.</p>
+        <p className="fc-lead">{t("passwordPrompt.thisChangeMattersForTheWhole")}</p>
         {problem && <Notice tone="error">{problem}</Notice>}
-        <TextField label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" required />
+        <TextField
+          label={t("passwordPrompt.password")}
+          type="password"
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+          required
+        />
         <Actions>
           <Button type="submit" disabled={!password}>
-            Go on
+            {t("passwordPrompt.goOn")}
           </Button>
           <Button variant="secondary" onClick={() => finish(null)}>
-            Cancel
+            {t("passwordPrompt.cancel")}
           </Button>
         </Actions>
       </form>

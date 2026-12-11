@@ -1,0 +1,23 @@
+{
+  "labels.noNutritionData": "no nutrition data",
+  "labels.needsGramsPerMl": "needs grams per ml",
+  "labels.needsGramsPerPiece": "needs grams per piece",
+  "labels.recipeNotFound": "recipe not found",
+  "labels.canTTellYet": "Can't tell yet",
+  "labels.yes": "Yes",
+  "labels.no": "No",
+  "labels.allergens": "Allergens",
+  "labels.notCheckedYet": "Not checked yet:",
+  "labels.untilAManagerChecksThemOn_one": ". Until a manager checks it on the price list, don't tell guests this is free of any allergen.",
+  "labels.untilAManagerChecksThemOn_other": ". Until a manager checks them on the price list, don't tell guests this is free of any allergen.",
+  "labels.contains": "Contains",
+  "labels.mayContain": "May contain",
+  "labels.vegetarian": "Vegetarian",
+  "labels.vegan": "Vegan",
+  "labels.nutritionPer": "Nutrition per {{per}}",
+  "labels.leftOut": "Left out:",
+  "labels.noneFoundSoFar": "None found so far",
+  "labels.noneOfThe14": "None of the 14",
+  "labels.atLeast": "at least ",
+  "labels.unknownUnit": "unknown unit"
+}

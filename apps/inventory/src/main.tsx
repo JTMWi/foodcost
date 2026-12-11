@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import "@foodcost/ui/tokens.css";
 import "@foodcost/ui/styles.css";
 import "./styles.css";
-import { AppearanceProvider, parseAppearance, type Appearance } from "@foodcost/ui";
+import { AppearanceProvider, parseAppearance, startLanguage, type Appearance } from "@foodcost/ui";
 import { App } from "./App.tsx";
 
 /* Same look as the phone app on this device: the choice is kept under the same name. */
@@ -30,10 +30,15 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   });
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <AppearanceProvider initial={saved()} onChange={remember}>
-      <App />
-    </AppearanceProvider>
-  </StrictMode>,
+// The words: English is in the app itself; another language (a folder next to locales/en) is fetched before the
+// first screen is drawn, so nothing is shown in the wrong language first.
+const otherLanguages = import.meta.glob(["./locales/*/*.json", "!./locales/en/*.json"], { import: "default" });
+void startLanguage("inventory", otherLanguages).then(() =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <AppearanceProvider initial={saved()} onChange={remember}>
+        <App />
+      </AppearanceProvider>
+    </StrictMode>,
+  ),
 );

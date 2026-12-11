@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, ButtonLink, Notice, Screen, ScreenHeader } from "@foodcost/ui";
+import { Actions, Body, ButtonLink, Notice, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Me } from "./api.ts";
 import { cached, keep, setCompany } from "./offline.ts";
 import { Home } from "./screens/Home.tsx";
@@ -9,6 +9,9 @@ import { Movement, type MoveKind } from "./screens/Movement.tsx";
 import { ItemDetail, Items } from "./screens/Items.tsx";
 import { Numbers } from "./screens/Numbers.tsx";
 import { OrderDetail, Orders } from "./screens/Orders.tsx";
+import en from "./locales/en/app.json";
+
+const t = textsOf("inventory", en);
 
 export type Company = NonNullable<Me["activeCompany"]>;
 type State =
@@ -50,7 +53,7 @@ export function App() {
             : { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] },
         );
       }
-      setState({ kind: "error", message: e instanceof Error ? e.message : "Something went wrong." });
+      setState({ kind: "error", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
     }
   }, []);
 
@@ -79,7 +82,7 @@ export function App() {
     if (state.kind === "loading")
       return (
         <Body>
-          <p>Loading…</p>
+          <p>{t("app.loading")}</p>
         </Body>
       );
     if (state.kind === "error")
@@ -91,16 +94,12 @@ export function App() {
     if (state.kind === "signin" || state.kind === "nocompany") {
       return (
         <>
-          <ScreenHeader kicker="Foodcost" title="Inventory" />
+          <ScreenHeader kicker={t("app.foodcost")} title={t("app.inventory")} />
           <Body>
-            <p>
-              {state.kind === "signin"
-                ? "Sign in to Foodcost first. Inventory uses the same account."
-                : "Choose or set up your business in Foodcost first."}
-            </p>
+            <p>{state.kind === "signin" ? t("app.signInToFoodcostFirstInventory") : t("app.chooseOrSetUpYourBusiness")}</p>
             <Actions>
               <ButtonLink href="/" variant="primary">
-                Open Foodcost
+                {t("app.openFoodcost")}
               </ButtonLink>
             </Actions>
           </Body>
@@ -110,12 +109,12 @@ export function App() {
     if (state.kind === "off") {
       return (
         <>
-          <ScreenHeader kicker={state.company.name} title="Inventory" />
+          <ScreenHeader kicker={state.company.name} title={t("app.inventory")} />
           <Body>
-            <p>Inventory is turned off for this business. An owner or admin can turn it on in Foodcost, under You.</p>
+            <p>{t("app.inventoryIsTurnedOffForThis")}</p>
             <Actions>
               <ButtonLink href="/" variant="primary">
-                Open Foodcost
+                {t("app.openFoodcost")}
               </ButtonLink>
             </Actions>
           </Body>

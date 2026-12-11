@@ -1,12 +1,32 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, FilterChips, Figure, Line, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  ButtonLink,
+  FilterChips,
+  Figure,
+  Line,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  textsOf,
+} from "@foodcost/ui";
 import { api, ApiError, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { money, qty, signedMoney, signedQty } from "../format.ts";
+import en from "../locales/en/numbers.json";
+
+const t = textsOf("inventory", en);
 
 type Tab = "value" | "usage" | "waste";
 const errorText = (e: unknown) =>
-  e instanceof ApiError && e.status === 0 ? "The numbers need signal." : e instanceof Error ? e.message : "Something went wrong.";
+  e instanceof ApiError && e.status === 0
+    ? t("numbers.theNumbersNeedSignal")
+    : e instanceof Error
+      ? e.message
+      : t("numbers.somethingWentWrong");
 /** Spreadsheets set to a decimal comma (as in Belgium) want semicolons. */
 const csv = (path: string) =>
   `/api/kitchen/stock/reports/${path}${path.includes("?") ? "&" : "?"}format=csv${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`;
@@ -19,16 +39,16 @@ export function Numbers({ company, go }: { company: Company; go: (path: string) 
   const [tab, setTab] = useState<Tab>("value");
   return (
     <>
-      <ScreenHeader kicker="Inventory" title="Numbers" />
+      <ScreenHeader kicker={t("numbers.inventory")} title={t("numbers.numbers")} />
       <Body>
         <FilterChips
-          label="Show"
+          label={t("numbers.show")}
           value={tab}
           onChange={setTab}
           options={[
-            { value: "value", label: "Worth" },
-            { value: "usage", label: "Usage" },
-            { value: "waste", label: "Thrown away" },
+            { value: "value", label: t("numbers.worth") },
+            { value: "usage", label: t("numbers.usage") },
+            { value: "waste", label: t("numbers.thrownAway") },
           ]}
         />
         {tab === "value" ? (
@@ -40,7 +60,7 @@ export function Numbers({ company, go }: { company: Company; go: (path: string) 
         )}
         <Actions>
           <Button variant="secondary" onClick={() => go("home")}>
-            Back
+            {t("numbers.back")}
           </Button>
         </Actions>
       </Body>
@@ -72,19 +92,15 @@ function Worth({ currency }: { currency: string }) {
     api<ValueReport>("/kitchen/stock/reports/value").then(setV, (e) => setError(errorText(e)));
   }, []);
   if (error) return <Notice tone="error">{error}</Notice>;
-  if (!v) return <p>Loading…</p>;
+  if (!v) return <p>{t("numbers.loading")}</p>;
   return (
     <>
       <Figure
         value={money(v.valueCents, currency)}
         caption={
           <>
-            stock on hand at today's prices
-            {v.unpriced ? (
-              <span className="fc-block fc-muted">
-                {v.unpriced} {v.unpriced === 1 ? "item has" : "items have"} no price and {v.unpriced === 1 ? "is" : "are"} left out
-              </span>
-            ) : null}
+            {t("numbers.stockOnHandAtTodayS")}
+            {v.unpriced ? <span className="fc-block fc-muted">{t("numbers.itemsWithoutPriceLeftOut", { count: v.unpriced })}</span> : null}
           </>
         }
       />
@@ -103,17 +119,17 @@ function Worth({ currency }: { currency: string }) {
                   key={i.itemId}
                   label={i.name}
                   sub={`${qty(i.qty)} ${i.unit}`}
-                  value={i.valueCents == null ? "no price" : money(i.valueCents, currency)}
+                  value={i.valueCents == null ? t("numbers.noPrice") : money(i.valueCents, currency)}
                 />
               ))}
-              {l.items.length === 0 ? <p className="fc-muted">Nothing kept here.</p> : null}
+              {l.items.length === 0 ? <p className="fc-muted">{t("numbers.nothingKeptHere")}</p> : null}
             </div>
           ))}
         </section>
       ))}
       <Actions>
         <ButtonLink href={csv("value")} download>
-          Download as a spreadsheet (CSV)
+          {t("numbers.downloadAsASpreadsheetCsv")}
         </ButtonLink>
       </Actions>
     </>
@@ -156,7 +172,7 @@ function Usage({ currency }: { currency: string }) {
   useEffect(() => {
     api<{ recent: StocktakeHead[] }>("/kitchen/stocktakes").then(
       (r) => {
-        const done = r.recent.filter((t) => t.status === "finished");
+        const done = r.recent.filter((take) => take.status === "finished");
         setTakes(done);
         if (done.length >= 2) {
           setFrom(done[1]!.id);
@@ -172,19 +188,16 @@ function Usage({ currency }: { currency: string }) {
     setError(null);
     api<UsageReport>(`/kitchen/stock/reports/usage?from=${from}&to=${to}`).then(setU, (e) => setError(errorText(e)));
   }, [from, to]);
-  if (!takes) return error ? <Notice tone="error">{error}</Notice> : <p>Loading…</p>;
-  if (takes.length < 2)
-    return (
-      <p className="fc-lead">
-        Usage is worked out between two stocktakes. Finish {takes.length ? "one more" : "two"} to see what was used and what the records
-        can't explain.
-      </p>
-    );
-  const options = takes.map((t) => ({ value: t.id, label: `${shortDay(t.endedAt ?? t.startedAt)}${t.note ? `, ${t.note}` : ""}` }));
+  if (!takes) return error ? <Notice tone="error">{error}</Notice> : <p>{t("numbers.loading")}</p>;
+  if (takes.length < 2) return <p className="fc-lead">{takes.length ? t("numbers.usageNeedsOneMore") : t("numbers.usageNeedsTwo")}</p>;
+  const options = takes.map((take) => ({
+    value: take.id,
+    label: `${shortDay(take.endedAt ?? take.startedAt)}${take.note ? `, ${take.note}` : ""}`,
+  }));
   return (
     <>
-      <SelectField label="From the stocktake of" value={from} onChange={setFrom} options={options} />
-      <SelectField label="To the stocktake of" value={to} onChange={setTo} options={options} />
+      <SelectField label={t("numbers.fromTheStocktakeOf")} value={from} onChange={setFrom} options={options} />
+      <SelectField label={t("numbers.toTheStocktakeOf")} value={to} onChange={setTo} options={options} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {u ? (
         <>
@@ -192,24 +205,31 @@ function Usage({ currency }: { currency: string }) {
             value={money(Math.abs(u.gapCents), currency)}
             caption={
               <>
-                {u.gapCents < 0 ? "more left than the records say" : "gone without a record"}, at today's prices
+                {u.gapCents < 0 ? t("numbers.moreLeftThanTheRecordsSay") : t("numbers.goneWithoutARecord")}
+                {t("numbers.atTodaySPrices")}
                 <span className="fc-block fc-muted">
-                  used {money(u.usedCents, currency)}; recipes and sales account for {money(u.expectedCents, currency)}, thrown away{" "}
-                  {money(u.wastedCents, currency)}
+                  {t("numbers.usedRecipesAndSalesAccountFor", {
+                    usedCents: money(u.usedCents, currency),
+                    expectedCents: money(u.expectedCents, currency),
+                    wastedCents: money(u.wastedCents, currency),
+                  })}
                 </span>
               </>
             }
           />
-          <p className="fc-muted">
-            Used is the first count plus deliveries minus the second count. Sales only count when they are recorded; until a till sends
-            them, only what was made counts.
-          </p>
+          <p className="fc-muted">{t("numbers.usedIsTheFirstCountPlus")}</p>
           {u.items.map((l) => (
             <Line
               key={l.itemId}
               status={l.gap > 0 ? "bad" : "good"}
               label={<strong>{l.name}</strong>}
-              sub={`Used ${qty(l.used)} ${l.unit}: recipes and sales ${qty(l.expected)}, thrown away ${qty(l.wasted)}${l.placesLeftOut ? `. ${l.placesLeftOut} ${l.placesLeftOut === 1 ? "place" : "places"} counted only once, left out` : ""}`}
+              sub={t("numbers.usedRecipesAndSalesThrownAway", {
+                used: qty(l.used),
+                unit: l.unit,
+                expected: qty(l.expected),
+                wasted: qty(l.wasted),
+                value: l.placesLeftOut ? t("numbers.placesCountedOnce", { count: l.placesLeftOut }) : "",
+              })}
               value={
                 <>
                   {signedQty(-l.gap)} {l.unit}
@@ -218,18 +238,20 @@ function Usage({ currency }: { currency: string }) {
               }
             />
           ))}
-          {u.items.length === 0 ? <p className="fc-muted">No item was counted in both stocktakes.</p> : null}
+          {u.items.length === 0 ? <p className="fc-muted">{t("numbers.noItemWasCountedInBoth")}</p> : null}
           {u.notInBoth.length ? (
-            <p className="fc-muted">Counted in only one of the two, so left out: {u.notInBoth.map((x) => x.name).join(", ")}.</p>
+            <p className="fc-muted">
+              {t("numbers.countedInOnlyOneOfThe")} {u.notInBoth.map((x) => x.name).join(", ")}.
+            </p>
           ) : null}
           <Actions>
-            <ButtonLink href={csv(`usage?from=${from}&to=${to}`)} download>
-              Download as a spreadsheet (CSV)
+            <ButtonLink href={csv(t("numbers.usageFromTo", { from, to }))} download>
+              {t("numbers.downloadAsASpreadsheetCsv")}
             </ButtonLink>
           </Actions>
         </>
       ) : error ? null : (
-        <p>Working it out…</p>
+        <p>{t("numbers.workingItOut")}</p>
       )}
     </>
   );
@@ -262,8 +284,8 @@ function Waste({ currency }: { currency: string }) {
   return (
     <>
       <div className="fc-row">
-        <TextField label="From" type="date" value={from} onChange={setFrom} />
-        <TextField label="To" type="date" value={to} onChange={setTo} />
+        <TextField label={t("numbers.from")} type="date" value={from} onChange={setFrom} />
+        <TextField label={t("numbers.to")} type="date" value={to} onChange={setTo} />
       </div>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {w ? (
@@ -272,28 +294,30 @@ function Waste({ currency }: { currency: string }) {
             value={money(w.valueCents, currency)}
             caption={
               <>
-                thrown away, at today's prices
-                {w.unpriced ? <span className="fc-block fc-muted">{w.unpriced} without a price left out</span> : null}
+                {t("numbers.thrownAwayAtTodaySPrices")}
+                {w.unpriced ? (
+                  <span className="fc-block fc-muted">{t("numbers.withoutAPriceLeftOut", { unpriced: w.unpriced })}</span>
+                ) : null}
               </>
             }
           />
           {w.reasons.map((r) => (
             <div key={r.reason} className="inv-group">
-              <Line total label={r.reason} sub={`${r.times} ${r.times === 1 ? "time" : "times"}`} value={money(r.valueCents, currency)} />
+              <Line total label={r.reason} sub={t("numbers.nTimes", { count: r.times })} value={money(r.valueCents, currency)} />
               {r.items.map((i) => (
                 <Line
                   key={i.itemId}
                   label={i.name}
                   sub={`${qty(i.qty)} ${i.unit}`}
-                  value={i.valueCents == null ? "no price" : money(i.valueCents, currency)}
+                  value={i.valueCents == null ? t("numbers.noPrice") : money(i.valueCents, currency)}
                 />
               ))}
             </div>
           ))}
-          {w.reasons.length === 0 ? <p className="fc-muted">Nothing was thrown away in these days.</p> : null}
+          {w.reasons.length === 0 ? <p className="fc-muted">{t("numbers.nothingWasThrownAwayInThese")}</p> : null}
           <Actions>
-            <ButtonLink href={csv(`waste?from=${from}&to=${to}`)} download>
-              Download as a spreadsheet (CSV)
+            <ButtonLink href={csv(t("numbers.wasteFromTo", { from, to }))} download>
+              {t("numbers.downloadAsASpreadsheetCsv")}
             </ButtonLink>
           </Actions>
         </>

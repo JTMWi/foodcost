@@ -1,16 +1,20 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
+import en from "../locales/en/newCompany.json";
 
-const COUNTRIES = [
-  { value: "BE", label: "Belgium", currency: "EUR" },
-  { value: "NL", label: "Netherlands", currency: "EUR" },
-  { value: "FR", label: "France", currency: "EUR" },
-  { value: "DE", label: "Germany", currency: "EUR" },
-  { value: "CA", label: "Canada", currency: "CAD" },
-  { value: "US", label: "United States", currency: "USD" },
-] as const;
-type Country = (typeof COUNTRIES)[number]["value"];
+const t = textsOf("web", en);
+
+const COUNTRIES = () =>
+  [
+    { value: "BE", label: t("newCompany.belgium"), currency: "EUR" },
+    { value: "NL", label: t("newCompany.netherlands"), currency: "EUR" },
+    { value: "FR", label: t("newCompany.france"), currency: "EUR" },
+    { value: "DE", label: t("newCompany.germany"), currency: "EUR" },
+    { value: "CA", label: t("newCompany.canada"), currency: "CAD" },
+    { value: "US", label: t("newCompany.unitedStates"), currency: "USD" },
+  ] as const;
+type Country = ReturnType<typeof COUNTRIES>[number]["value"];
 
 const slugify = (s: string) =>
   s
@@ -28,11 +32,11 @@ export function NewCompany({ onDone }: { onDone: () => void }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return setError("Give your business a name.");
+    if (!name.trim()) return setError(t("newCompany.giveYourBusinessAName"));
     setBusy(true);
     setError(null);
     try {
-      const c = COUNTRIES.find((x) => x.value === country)!;
+      const c = COUNTRIES().find((x) => x.value === country)!;
       const slug = `${slugify(name)}-${Math.random().toString(36).slice(2, 6)}`;
       const created = await api<{ id: string }>("/auth/organization/create", {
         method: "POST",
@@ -41,7 +45,7 @@ export function NewCompany({ onDone }: { onDone: () => void }) {
       await api("/auth/organization/set-active", { method: "POST", body: { organizationId: created.id } });
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong. Try again.");
+      setError(err instanceof ApiError ? err.message : t("newCompany.somethingWentWrongTryAgain"));
     } finally {
       setBusy(false);
     }
@@ -49,21 +53,21 @@ export function NewCompany({ onDone }: { onDone: () => void }) {
 
   return (
     <>
-      <ScreenHeader kicker="Almost there" title="Your business" />
+      <ScreenHeader kicker={t("newCompany.almostThere")} title={t("newCompany.yourBusiness")} />
       <Body>
         <form onSubmit={submit} noValidate>
-          <p className="fc-lead">Prices, recipes and staff belong to a business. You can add a second one later.</p>
+          <p className="fc-lead">{t("newCompany.pricesRecipesAndStaffBelongTo")}</p>
           {error ? <Notice tone="error">{error}</Notice> : null}
-          <TextField label="Business name" value={name} onChange={setName} autoComplete="organization" required />
+          <TextField label={t("newCompany.businessName")} value={name} onChange={setName} autoComplete="organization" required />
           <SelectField
-            label="Country"
+            label={t("newCompany.country")}
             value={country}
             onChange={setCountry}
-            options={COUNTRIES.map(({ value, label }) => ({ value, label }))}
+            options={COUNTRIES().map(({ value, label }) => ({ value, label }))}
           />
           <Actions>
             <Button type="submit" disabled={busy}>
-              {busy ? "One moment…" : "Start"}
+              {busy ? t("newCompany.oneMoment") : t("newCompany.start")}
             </Button>
           </Actions>
         </form>

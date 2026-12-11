@@ -1,3 +1,4 @@
+import { t } from "../texts";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /* Small, theme-agnostic building blocks. They only use fc-* classes; the look comes from tokens. */
@@ -280,7 +281,7 @@ export function MultiFilterChips<T extends string>({
   options,
   value,
   onChange,
-  allLabel = "All",
+  allLabel = t("components.all"),
 }: {
   label: string;
   options: ChipOption<T>[];
@@ -346,7 +347,12 @@ export function Meter({ label, value, target }: { label: string; value: number; 
   const over = value > target;
   const pct = (n: number) => `${Math.max(0, Math.min(100, n))}%`;
   const gap = Math.round(Math.abs(target - value) * 10) / 10;
-  const verdict = gap === 0 ? "On target" : over ? `${formatPercent(gap)} too much` : `${formatPercent(gap)} better`;
+  const verdict =
+    gap === 0
+      ? t("components.onTarget")
+      : over
+        ? t("components.tooMuch", { gap: formatPercent(gap) })
+        : t("components.better", { gap: formatPercent(gap) });
   return (
     <div className="fc-meter">
       <div className="fc-meter__head">
@@ -355,7 +361,7 @@ export function Meter({ label, value, target }: { label: string; value: number; 
           <div className="fc-figure__value">{value.toFixed(1)}%</div>
         </div>
         <div className="fc-meter__side">
-          Target {target}%
+          {t("components.target", { target })}
           <br />
           <strong className={over ? "fc-delta--bad" : undefined}>{verdict}</strong>
         </div>
@@ -367,12 +373,12 @@ export function Meter({ label, value, target }: { label: string; value: number; 
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={value}
-        aria-valuetext={`${value.toFixed(1)}%, target ${target}%, ${verdict.toLowerCase()}`}
+        aria-valuetext={t("components.target2", { value: value.toFixed(1), target, verdict: verdict.toLowerCase() })}
       >
         <div className={over ? "fc-meter__fill fc-meter__fill--over" : "fc-meter__fill"} style={{ width: pct(value) }} />
         <div className="fc-meter__target" style={{ left: pct(target) }} />
       </div>
-      <div className="fc-meter__note">The red line is your target.</div>
+      <div className="fc-meter__note">{t("components.theRedLineIsYourTarget")}</div>
     </div>
   );
 }
@@ -422,7 +428,7 @@ export function Stepper({
   };
   return (
     <div className="fc-stepper">
-      <button type="button" aria-label={`Less ${label}`} onClick={() => onChange(Math.max(0, round(value - step)))}>
+      <button type="button" aria-label={t("components.less", { label })} onClick={() => onChange(Math.max(0, round(value - step)))}>
         −
       </button>
       <input
@@ -450,7 +456,7 @@ export function Stepper({
           }
         }}
       />
-      <button type="button" aria-label={`More ${label}`} onClick={() => onChange(round(value + step))}>
+      <button type="button" aria-label={t("components.more", { label })} onClick={() => onChange(round(value + step))}>
         +
       </button>
     </div>
@@ -465,7 +471,7 @@ export interface NavItem {
 
 export function BottomNav({ items, current, onNavigate }: { items: NavItem[]; current: string; onNavigate?: (id: string) => void }) {
   return (
-    <nav className="fc-nav" aria-label="Main">
+    <nav className="fc-nav" aria-label={t("components.main")}>
       {items.map((i) => (
         <a
           key={i.id}

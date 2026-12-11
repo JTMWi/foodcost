@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, Notice, Screen } from "@foodcost/ui";
+import { Body, BottomNav, Notice, Screen, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
@@ -11,6 +11,9 @@ import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
 import { UndoBar } from "./undo.tsx";
 import { StockUse } from "./screens/StockUse.tsx";
 import { LocationForm, StockCount, StockSetup, TrackForm } from "./screens/Stock.tsx";
+import en from "./locales/en/app.json";
+
+const t = textsOf("web", en);
 
 /*
  * Screens most people open rarely are fetched when first opened, so the app starts with less to download.
@@ -45,12 +48,12 @@ type State =
   | { kind: "company"; me: Me }
   | { kind: "ready"; me: Me & { activeCompany: NonNullable<Me["activeCompany"]> } };
 
-const NAV = [
-  { id: "recipes", label: "Recipes", href: "#recipes" },
-  { id: "prices", label: "Prices", href: "#prices" },
-  { id: "menu", label: "Menu", href: "#menu" },
-  { id: "stock", label: "Stock", href: "#stock" },
-  { id: "account", label: "You", href: "#account" },
+const NAV = () => [
+  { id: "recipes", label: t("app.recipes"), href: "#recipes" },
+  { id: "prices", label: t("app.prices"), href: "#prices" },
+  { id: "menu", label: t("app.menu"), href: "#menu" },
+  { id: "stock", label: t("app.stock"), href: "#stock" },
+  { id: "account", label: t("app.you"), href: "#account" },
 ];
 
 const LAST_COMPANY = "foodcost.company";
@@ -59,7 +62,7 @@ const readHash = () => window.location.hash.replace(/^#\/?/, "") || "recipes";
 /** Shown for the moment it takes to fetch a screen that isn't in the first file. */
 const Loading = () => (
   <Body>
-    <p>Loading…</p>
+    <p>{t("app.loading")}</p>
   </Body>
 );
 
@@ -90,7 +93,7 @@ export function App() {
         const setup = await api<{ needsFirstUser: boolean }>("/setup").catch(() => ({ needsFirstUser: false }));
         setState({ kind: "signin", firstRun: setup.needsFirstUser });
       } else {
-        setState({ kind: "offline", message: e instanceof Error ? e.message : "Something went wrong." });
+        setState({ kind: "offline", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
       }
     }
   }, []);
@@ -117,7 +120,7 @@ export function App() {
       return (
         <Screen>
           <Body>
-            <p>Loading…</p>
+            <p>{t("app.loading")}</p>
           </Body>
         </Screen>
       );
@@ -248,7 +251,7 @@ export function App() {
         </div>
         <PasswordPrompt />
         <UndoBar />
-        <BottomNav items={NAV} current={NAV.some((n) => n.id === section) ? section : "recipes"} onNavigate={go} />
+        <BottomNav items={NAV()} current={NAV().some((n) => n.id === section) ? section : t("app.recipes2")} onNavigate={go} />
       </Screen>
     );
   }

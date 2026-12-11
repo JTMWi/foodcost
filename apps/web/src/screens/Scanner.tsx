@@ -1,3 +1,8 @@
+import { textsOf } from "@foodcost/ui";
+import en from "../locales/en/scanner.json";
+
+const t = textsOf("web", en);
+
 /** Barcode reading lives in @foodcost/ui/scanner (shared with the inventory app); in-store codes are drawn here. */
 export { BarcodeInput } from "@foodcost/ui/scanner";
 
@@ -29,7 +34,13 @@ export function Ean13({ code }: { code: string }) {
   const w = 2;
   const width = (bits.length + 18) * w;
   return (
-    <svg className="fc-ean" viewBox={`0 0 ${width} 80`} role="img" aria-label={`Barcode ${code}`} xmlns="http://www.w3.org/2000/svg">
+    <svg
+      className="fc-ean"
+      viewBox={`0 0 ${width} 80`}
+      role="img"
+      aria-label={t("scanner.barcode", { code })}
+      xmlns="http://www.w3.org/2000/svg"
+    >
       <rect width={width} height="80" fill="#fff" />
       {[...bits].map((b, i) =>
         b === "1" ? (

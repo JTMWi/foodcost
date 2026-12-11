@@ -1,0 +1,9 @@
+{
+  "undo.undoneItSBackAsIt": "Undone. It's back as it was.",
+  "undo.couldnTUndo": "Couldn't undo: {{err}}",
+  "undo.undoing": "Undoing…",
+  "undo.undo": "Undo",
+  "undo.close": "Close",
+  "undo.deleting": "Deleting…",
+  "undo.keepIt": "Keep it"
+}
