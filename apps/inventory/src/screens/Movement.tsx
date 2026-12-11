@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, Stepper, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, Stepper, TextField, newId } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -106,7 +106,7 @@ export function Movement({
       if (kind === "moved") {
         await api("/kitchen/stock/moved", {
           method: "POST",
-          body: { itemId: it.id, fromLocationId: from, toLocationId: to, qty: amount, note: note || null, eventId: crypto.randomUUID() },
+          body: { itemId: it.id, fromLocationId: from, toLocationId: to, qty: amount, note: note || null, eventId: newId() },
         });
       } else {
         await api("/kitchen/stock/used", {
@@ -119,7 +119,7 @@ export function Movement({
             locationId: kind === "received" ? to : from,
             reason: kind === "wasted" ? reason : null,
             note: note || null,
-            eventId: crypto.randomUUID(),
+            eventId: newId(),
           },
         });
       }

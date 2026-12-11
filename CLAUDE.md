@@ -105,6 +105,9 @@ its code is in git history. Tests that compared against it now compare against r
 - Anything unpacked from an upload (zip, PDF streams, backups) has a total size limit, not only a per-entry one.
 - Outbound requests go through `safeGet` or backup `remote.ts`; both check every resolved address with `isPrivateIp`.
 - No inline scripts or styles: the CSP is `'self'` only (`apps/server/src/app.ts`).
+- The apps must work on plain http at a network address (not a secure context): ids in the browser come from
+  `newId()` (`packages/ui/src/ids.ts`), never `crypto.randomUUID` (ESLint refuses it). What browsers only give on
+  https (camera, service worker) checks `secureConnection()` and says so. `e2e/plain-http.spec.ts` runs on such an address.
 - Use `.ts` extensions in relative imports in server-side packages (Node runs them with type stripping); only
   erasable TypeScript syntax (no enums, namespaces or constructor parameter properties).
 - Exact dependency versions (`.npmrc` save-exact); commit `pnpm-lock.yaml`.
@@ -115,7 +118,7 @@ its code is in git history. Tests that compared against it now compare against r
   A lint rule is switched off only with a comment that says why. `.git-blame-ignore-revs` lists formatting-only commits.
 - Dependency updates come from Renovate (`renovate.json`): weekly, grouped, into `next`, a week after release.
 - `pnpm e2e` after `pnpm build`: Playwright, one server and empty database per spec file (`smoke` on 3100, `basics`
-  on 3101, a serial walk-through at phone size). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
+  on 3101, a serial walk-through at phone size; `plain-http` on 3102, opened as `http://foodcost.test:3102`). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
   `PLAYWRIGHT_CHROMIUM` points at an installed Chromium when the downloaded one is missing.
 - Database tests also run on PostgreSQL when `FOODCOST_TEST_PG_URL` is set to a superuser URL (they create a
   throwaway database and a normal role, so row-level security is really applied).
