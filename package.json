@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "@types/node": "24.19.4",
+    "@types/node": "24.19.5",
     "turbo": "2.11.14",
     "typescript": "5.9.3"
   },
