@@ -684,7 +684,7 @@ describe("inventory app API", () => {
 
   it("lets owners choose how long saves are kept and the time zone; everyone may read them", async () => {
     // Nothing chosen: what the server was started with (12 months unless HISTORY_KEEP_MONTHS says otherwise).
-    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 12, timeZone: "Europe/Brussels" });
+    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 12, timeZone: "Europe/Brussels", vatNumber: "" });
     expect((await call("/options", cook, "PUT", { historyKeepMonths: 1 })).status).toBe(403);
     expect((await call("/options", owner, "PUT", { historyKeepMonths: "1" })).status).toBe(400);
     const bad = await call("/options", owner, "PUT", { timeZone: "Brussels" });
@@ -693,17 +693,40 @@ describe("inventory app API", () => {
     expect(await (await call("/options", owner, "PUT", { historyKeepMonths: 24 })).json()).toEqual({
       historyKeepMonths: 24,
       timeZone: "Europe/Brussels",
+      vatNumber: "",
     });
     // Only what is named changes.
     expect(await (await call("/options", owner, "PUT", { timeZone: "Europe/Amsterdam" })).json()).toEqual({
       historyKeepMonths: 24,
       timeZone: "Europe/Amsterdam",
+      vatNumber: "",
     });
-    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 24, timeZone: "Europe/Amsterdam" });
+    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 24, timeZone: "Europe/Amsterdam", vatNumber: "" });
     // Shortening or lengthening the history is written to the security log.
     const logged = await db.kysely.selectFrom("security_events").select("detail").where("kind", "=", "options.history_keep").execute();
     expect(logged.map((l) => (typeof l.detail === "string" ? JSON.parse(l.detail) : l.detail))).toEqual([{ from: 12, to: 24 }]);
     await call("/options", owner, "PUT", { historyKeepMonths: 12, timeZone: "Europe/Brussels" });
+  });
+
+  it("keeps the VAT number of the business, checked, and changes nothing for a wrong one", async () => {
+    expect((await call("/options", cook, "PUT", { vatNumber: "BE 0123.456.749" })).status).toBe(403);
+    // A typing mistake (the check digits don't fit), next to a good value for something else: nothing is saved.
+    const wrong = await call("/options", owner, "PUT", { vatNumber: "BE 0123.456.789", historyKeepMonths: 6 });
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toMatchObject({ field: "vatNumber" });
+    expect((await call("/options", owner, "PUT", { vatNumber: 123456749 })).status).toBe(400);
+    expect(await (await call("/options", owner)).json()).toMatchObject({ historyKeepMonths: 12, vatNumber: "" });
+    // Typed loosely, kept tight, shown as people write it; everyone may read it.
+    const saved = await (await call("/options", owner, "PUT", { vatNumber: "be0123 456 749" })).json();
+    expect(saved).toMatchObject({ vatNumber: "BE 0123.456.749", historyKeepMonths: 12 });
+    const kept = await db.kysely.selectFrom("companies").select("vat_number").where("vat_number", "is not", null).execute();
+    expect(kept).toEqual([{ vat_number: "BE0123456749" }]);
+    expect((await (await call("/options", cook)).json()).vatNumber).toBe("BE 0123.456.749");
+    // Another option saved leaves it alone; nothing typed takes it away.
+    expect((await (await call("/options", owner, "PUT", { historyKeepMonths: 12 })).json()).vatNumber).toBe("BE 0123.456.749");
+    expect((await (await call("/options", owner, "PUT", { vatNumber: "" })).json()).vatNumber).toBe("");
+    const logged = await db.kysely.selectFrom("security_events").select("detail").where("kind", "=", "options.vat_number").execute();
+    expect(logged.map((l) => (typeof l.detail === "string" ? JSON.parse(l.detail) : l.detail))).toEqual([{ set: true }, { set: false }]);
   });
 
   it("lets owners choose how many nightly backups stay on the server", async () => {

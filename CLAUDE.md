@@ -182,7 +182,8 @@ its code is in git history. Tests that compared against it now compare against r
   erasable TypeScript syntax (no enums, namespaces or constructor parameter properties).
 - Exact dependency versions (`.npmrc` save-exact); commit `pnpm-lock.yaml`.
 - A choice a business can make for itself is an option in the app (`company_settings`), not a line in `.env`:
-  `packages/kitchen/src/options.ts` (months of history, time zone; `GET`/`PUT /options`, kept out of `/api/v1`) and
+  `packages/kitchen/src/options.ts` (months of history, time zone, and the business's VAT number in
+  `companies.vat_number`, checked by `cleanVatNumber`; `GET`/`PUT /options`, kept out of `/api/v1`) and
   `getBackupKeep` in `packages/backup/src/settings.ts`. `.env` is for what the server needs before it can start, for
   secrets, and for what holds for every business at once (sign-in rules, backup time, proxies). An older `.env`
   setting that became an option stays as the value for a business that has not chosen (README, "Older settings").

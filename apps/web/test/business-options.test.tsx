@@ -70,6 +70,37 @@ describe("business options", () => {
     expect(saveButton().disabled).toBe(false);
   });
 
+  it("sends the VAT number only when it was changed, and puts what is wrong with it under its field", async () => {
+    let refuse = true;
+    const server = fakeServer({
+      "GET /kitchen/options": { body: { historyKeepMonths: 12, timeZone: "Europe/Brussels", vatNumber: "" } },
+      "PUT /kitchen/options": () =>
+        refuse
+          ? { status: 400, body: { error: "That is not a Belgian VAT number.", field: "vatNumber" } }
+          : { body: { historyKeepMonths: 12, timeZone: "Europe/Brussels", vatNumber: "BE 0123.456.749" } },
+    });
+    render(<BusinessOptions />);
+    const field = (await screen.findByLabelText("VAT number")) as HTMLInputElement;
+    expect(field.value).toBe("");
+    expect(screen.getByText(/A place's own establishment unit number is set on the site/)).toBeTruthy();
+    fireEvent.change(field, { target: { value: " BE 0123.456.789 " } });
+    fireEvent.click(saveButton());
+    expect(await screen.findByText("That is not a Belgian VAT number.")).toBeTruthy();
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(server.sent("/kitchen/options").at(-1)!.body).toEqual({
+      timeZone: "Europe/Brussels",
+      historyKeepMonths: 12,
+      vatNumber: "BE 0123.456.789",
+    });
+    refuse = false;
+    fireEvent.change(field, { target: { value: "0123456749" } });
+    fireEvent.click(saveButton());
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    // Shown as the server keeps it, and nothing left to save.
+    expect(field.value).toBe("BE 0123.456.749");
+    expect(saveButton().disabled).toBe(true);
+  });
+
   it("shows nothing when the options can't be read", async () => {
     fakeServer({ "GET /kitchen/options": "no signal" });
     const { container } = render(<BusinessOptions />);

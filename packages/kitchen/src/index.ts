@@ -67,4 +67,6 @@ export {
   isTimeZone,
   HISTORY_KEEP_MAX,
   type BusinessOptions,
+  cleanVatNumber,
+  showVatNumber,
 } from "./options.ts";
