@@ -17,5 +17,6 @@
   "changes.undo": "Undo",
   "changes.showOlder": "Show older",
   "changes.by": "by {{name}}",
-  "changes.undone": "undone"
+  "changes.undone": "undone",
+  "changes.undoneWhat": "Undone: {{what}}."
 }

@@ -24,7 +24,9 @@ import {
   encodeBackup,
   gatherBackup,
   listBackupFiles,
+  getBackupKeep,
   makeBackup,
+  setBackupKeep,
   NOT_BACKED_UP,
   openBackup,
   restoreBackup,
@@ -283,6 +285,31 @@ for (const target of TARGETS) {
       const a2 = await withCompany(db, "b", (s) => analyseBackup(s, b, otherSealer, { pricesIncludeTax: true }));
       expect(a2.onlyBackup).toEqual({ staff: 1 });
       expect(a2.conflicts).toEqual([]);
+    });
+
+    it("keeps as many nightly backups as the business chose, or the server's number when it chose none", async () => {
+      const mine = mkdtempSync(join(tmpdir(), "foodcost-keep-"));
+      const env: BackupEnv = { db, dir: mine, sealer, keep: 2 };
+      const nightly = () => readdirSync(join(mine, "a")).filter((f) => f.startsWith("foodcost-auto-")).length;
+      const night = (day: number) => makeBackup(env, "a", "auto", new Date(2026, 10, day, 2, 30));
+      expect(await withCompany(db, "a", (s) => getBackupKeep(s, env.keep))).toBe(2);
+      for (let day = 1; day <= 4; day++) await night(day);
+      expect(nightly()).toBe(2); // the server's number
+
+      expect(await withCompany(db, "a", (s) => setBackupKeep(s, 5))).toBe(5);
+      for (let day = 5; day <= 10; day++) await night(day);
+      expect(nightly()).toBe(5);
+      // Fewer takes effect with the next backup.
+      await withCompany(db, "a", (s) => setBackupKeep(s, 1));
+      await night(11);
+      expect(readdirSync(join(mine, "a")).filter((f) => f.startsWith("foodcost-auto-"))).toEqual(["foodcost-auto-20261111-023000.zip"]);
+
+      for (const bad of [0, 2.5, 366, "many", null])
+        await expect(withCompany(db, "a", (s) => setBackupKeep(s, bad))).rejects.toMatchObject({ field: "keep" });
+      expect(await withCompany(db, "a", (s) => getBackupKeep(s, env.keep))).toBe(1);
+      // Another business still follows the server.
+      expect(await withCompany(db, "b", (s) => getBackupKeep(s, env.keep))).toBe(2);
+      await withCompany(db, "a", (s) => s.deleteFrom("company_settings").where("key", "=", "backup.keep").execute());
     });
 
     it("keeps encrypted files on the server, opens them with the stored passphrase, and restores after a safety copy", async () => {

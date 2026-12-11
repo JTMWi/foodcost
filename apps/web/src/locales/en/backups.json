@@ -124,5 +124,11 @@
   "backups.lastCopyFailed": "Last copy failed",
   "backups.notUsedYet": "Not used yet",
   "backups.anotherBusiness": "another business",
-  "backups.fromTheBackup": " ({{fromBackup}} from the backup)"
+  "backups.fromTheBackup": " ({{fromBackup}} from the backup)",
+  "backups.nightlyBackupsToKeepOnThis": "Nightly backups to keep on this server",
+  "backups.theOldestGoWhenANew": "The oldest go when a new one is made. Backups you make yourself stay until you delete them.",
+  "backups.saveTheNumber": "Save the number",
+  "backups.enterHowManyNightlyBackupsTo": "Enter how many nightly backups to keep, as a number.",
+  "backups.nightlyBackupsKept_one": "From the next backup, {{count}} nightly backup is kept.",
+  "backups.nightlyBackupsKept_other": "From the next backup, {{count}} nightly backups are kept."
 }

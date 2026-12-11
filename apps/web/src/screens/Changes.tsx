@@ -90,7 +90,7 @@ export function ChangesScreen({ role }: { role: string }) {
     setStatus(null);
     try {
       await api(`/kitchen/history/${s.batchId}/undo`, { method: "POST" });
-      setStatus(`Undone: ${what(s).replace(/^\w+ /, "")}.`);
+      setStatus(t("changes.undoneWhat", { what: what(s).replace(/^\w+ /, "") }));
       await load();
     } catch (e) {
       setError(errorText(e));

@@ -71,19 +71,27 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `SQLITE_PATH` | no | SQLite file when `DATABASE_URL` is unset (default `data/foodcost.db`) |
 | `PORT` | no | Default 3000 |
 | `BREACHED_PASSWORD_CHECK` | no | `true` to refuse passwords found in known breaches (needs internet) |
-| `DEFAULT_TIME_ZONE` | no | Time zone of a new company's first site (default `Europe/Brussels`) |
-| `UPCITEMDB_KEY`, `GOUPC_KEY`, `BARCODELOOKUP_KEY` | no | Barcode service keys used when a company saved none |
-| `USDA_API_KEY` | no | USDA FoodData Central key for nutrition lookups when a company saved none (free at api.data.gov; without one the shared demo key allows about 30 searches an hour) |
-| `FOODCOST_OCR` | no | `tesseract` switches on reading invoice photos and scans on this server for every company (otherwise an admin switches it on per company) |
 | `BACKUP_DIR` | no | Where backups are kept, one folder per company (default `backups` next to the SQLite file, or `data/backups` with PostgreSQL) |
 | `BACKUP_TIME` | no | Time of the nightly backup of every company, server time (default `02:30`; `off` turns it off) |
-| `BACKUP_KEEP` | no | Nightly backups kept on the server per company (default 14; safety copies: the last 5; manual ones stay until deleted) |
-| `HISTORY_KEEP_MONTHS` | no | How long saves stay under You, Changes and can be undone (default `12`; `0` keeps everything). Price history and cost trends are kept for good, whatever this says |
 | `SESSION_IDLE_HOURS` | no | Signed out after this many hours without using the app (default 24, 1 to 720) |
 | `SESSION_MAX_DAYS` | no | Everyone signs in again this many days after their last sign-in, however busy (default 14, 1 to 90) |
 | `TRUSTED_PROXIES` | no | Reverse proxies in front of the app (IP addresses or ranges, comma-separated, e.g. `172.18.0.0/16`). Only from these is `X-Forwarded-For` believed, so sign-in throttling sees each person's real address; leave it empty when nothing sits in front |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 | `INVENTORY_ROOT` | no | Folder with the built inventory app (default `apps/inventory/dist`), served at `/inventory/` |
+
+### Older settings
+
+Each business now chooses these in the app, so they are no longer in `.env.example`. The server still reads them:
+they are what a business gets until it has chosen for itself, so an existing `.env` keeps working unchanged.
+
+| Setting | In the app | Still does |
+| --- | --- | --- |
+| `DEFAULT_TIME_ZONE` | You, Business options, Time zone. A new business starts in the time zone of the device it is made on | Time zone of a new business when the device doesn't say (default `Europe/Brussels`) |
+| `HISTORY_KEEP_MONTHS` | You, Business options, Keep changes for | Months for a business that has not chosen (default `12`; `0` keeps everything). Price history and cost trends are kept for good, whatever this says |
+| `BACKUP_KEEP` | You, Backups, Nightly backups to keep on this server | Number for a business that has not chosen, and for the copy of the whole server (default 14; safety copies: the last 5; manual ones stay until deleted) |
+| `USDA_API_KEY` | Prices, Nutrition lookups | Key used when a business saved none (free at api.data.gov; without one the shared demo key allows about 30 searches an hour) |
+| `UPCITEMDB_KEY`, `GOUPC_KEY`, `BARCODELOOKUP_KEY` | Stock, Barcode services | Keys used when a business saved none |
+| `FOODCOST_OCR` | Prices, Import an invoice, Reader settings | `tesseract` switches on reading invoice photos and scans for every business, whatever each chose |
 
 ## Backups
 

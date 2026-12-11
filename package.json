@@ -1,7 +1,7 @@
 {
   "name": "foodcost-suite",
   "private": true,
-  "packageManager": "pnpm@10.28.0",
+  "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": ">=24"
   },
@@ -27,7 +27,7 @@
     "globals": "17.15.0",
     "prettier": "3.10.2",
     "turbo": "2.11.14",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "typescript-eslint": "8.75.0"
   },
   "pnpm": {

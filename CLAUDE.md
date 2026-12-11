@@ -101,7 +101,8 @@ its code is in git history. Tests that compared against it now compare against r
 - Edits users may want to undo go through `createRow`/`updateRow`/`deleteRow` (ADR 0005), not raw writes.
   Saving something with many child rows writes only the rows that changed (`matchLines` in `recipes.ts`), never
   "delete all, make again". The history is listed by save (`listBatches`, paged with `before`) and trimmed after
-  `HISTORY_KEEP_MONTHS` (`pruneChanges`), except the tables in `HISTORY_KEPT_FOREVER`: price history is read from them.
+  the months each business chose (`pruneOldChanges`; `HISTORY_KEEP_MONTHS` for one that has not), except the tables in
+  `HISTORY_KEPT_FOREVER`: price history is read from them.
 - `events` is append-only (triggers refuse UPDATE/DELETE). Corrections are new events.
 - National numbers, IBANs and addresses are stored only sealed (`sealerFromKey`), with context
   `"<table>.<column>:<row id>"`.
@@ -128,6 +129,11 @@ its code is in git history. Tests that compared against it now compare against r
 - Use `.ts` extensions in relative imports in server-side packages (Node runs them with type stripping); only
   erasable TypeScript syntax (no enums, namespaces or constructor parameter properties).
 - Exact dependency versions (`.npmrc` save-exact); commit `pnpm-lock.yaml`.
+- A choice a business can make for itself is an option in the app (`company_settings`), not a line in `.env`:
+  `packages/kitchen/src/options.ts` (months of history, time zone; `GET`/`PUT /options`, kept out of `/api/v1`) and
+  `getBackupKeep` in `packages/backup/src/settings.ts`. `.env` is for what the server needs before it can start, for
+  secrets, and for what holds for every business at once (sign-in rules, backup time, proxies). An older `.env`
+  setting that became an option stays as the value for a business that has not chosen (README, "Older settings").
 
 ## Reserved, not in use yet
 Built ahead of the features that need them, and parked on 2026-12-10 after a code review: they stay as they are and

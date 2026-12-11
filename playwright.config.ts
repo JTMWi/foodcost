@@ -43,7 +43,9 @@ export default defineConfig({
       PORT: String(port),
       BETTER_AUTH_SECRET: "e2e-only-secret-e2e-only-secret-0123456789",
       SQLITE_PATH: db ?? join(dir, `e2e-${port}.db`),
-      BACKUP_TIME: "off",
+      // No nightly backup in the middle of a walk-through: off, except where the walk-through sets how many are kept
+      // (3101), and there it is due only in the last minute of the day.
+      BACKUP_TIME: port === 3101 ? "23:59" : "off",
     },
   })),
 });
