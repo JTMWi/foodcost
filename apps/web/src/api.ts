@@ -120,3 +120,6 @@ export interface Apps {
   inventory: boolean;
   shifts: boolean;
 }
+
+/** Owners and admins run the business: their last tab is called "Admin", everyone else's "You". */
+export const runsBusiness = (role: string) => role === "owner" || role === "admin";

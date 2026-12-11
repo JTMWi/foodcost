@@ -1,5 +1,6 @@
 {
   "app.recipes": "Recipes",
+  "app.admin": "Admin",
   "app.prices": "Prices",
   "app.menu": "Menu",
   "app.stock": "Stock",

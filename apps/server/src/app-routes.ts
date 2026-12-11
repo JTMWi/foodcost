@@ -17,9 +17,9 @@ export function appOfPath(path: string): keyof CompanyApps | null {
 }
 
 const OFF: Record<keyof CompanyApps, string> = {
-  kitchen: "Food costing is switched off for this business. An owner or admin can switch it on under You.",
-  inventory: "The inventory app is switched off for this business. An owner or admin can switch it on under You.",
-  shifts: "Shift planning is switched off for this business. An owner or admin can switch it on under You.",
+  kitchen: "Food costing is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
+  inventory: "The inventory app is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
+  shifts: "Shift planning is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
 };
 
 export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {

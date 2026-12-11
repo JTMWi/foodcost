@@ -111,13 +111,13 @@ export async function resetMemberPassword(
     where m.id = ${input.memberId} and m."organizationId" = ${input.companyId}`.execute(db.kysely);
   const target = rows[0];
   if (!target) throw new TeamError("That person isn't in this business any more.", 404);
-  if (target.userId === input.actorUserId) throw new TeamError("Change your own password under You, Password.", 400);
+  if (target.userId === input.actorUserId) throw new TeamError("Change your own password under Admin, Password.", 400);
   if (target.role === "owner" && input.actorRole !== "owner") throw new TeamError("Only an owner can reset an owner's password.", 403);
   const { rows: others } = await sql<{ n: number | string }>`
     select count(*) as n from memberships where "userId" = ${target.userId} and "organizationId" <> ${input.companyId}`.execute(db.kysely);
   if (Number(others[0]?.n ?? 0) > 0) {
     throw new TeamError(
-      "This person also works in another business, so only they can change their password. They can sign in and change it under You.",
+      "This person also works in another business, so only they can change their password. They can sign in and change it under Password, on the last tab of the app.",
       409,
     );
   }

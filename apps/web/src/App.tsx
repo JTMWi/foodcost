@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Body, BottomNav, install, Notice, Screen, textsOf } from "@foodcost/ui";
-import { api, ApiError, type Apps, type Me } from "./api.ts";
+import { runsBusiness, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { NewCompany } from "./screens/NewCompany.tsx";
@@ -54,7 +54,7 @@ type State =
 
 const SHIFTS = "/shifts/";
 /** The tabs of the apps the business uses: without food costing, only shift planning (its own app) and You. */
-const NAV = (apps: Apps) => [
+const NAV = (apps: Apps, role: string) => [
   ...(apps.kitchen
     ? [
         { id: "recipes", label: t("app.recipes"), href: "#recipes" },
@@ -65,7 +65,9 @@ const NAV = (apps: Apps) => [
     : apps.shifts
       ? [{ id: "shifts", label: t("app.shifts"), href: SHIFTS }]
       : []),
-  { id: "account", label: t("app.you"), href: "#account" },
+  // The last tab is where a business is run (team, apps, backups) and where everyone has their own account:
+  // "Admin" for owners and admins, "You" for everyone else. The screen is the same.
+  { id: "account", label: runsBusiness(role) ? t("app.admin") : t("app.you"), href: "#account" },
 ];
 
 const LAST_COMPANY = "foodcost.company";
@@ -291,7 +293,11 @@ export function App() {
         </div>
         <PasswordPrompt />
         <UndoBar />
-        <BottomNav items={NAV(apps)} current={NAV(apps).some((n) => n.id === section) ? section : t("app.recipes2")} onNavigate={go} />
+        <BottomNav
+          items={NAV(apps, role)}
+          current={NAV(apps, role).some((n) => n.id === section) ? section : t("app.recipes2")}
+          onNavigate={go}
+        />
       </Screen>
     );
   }

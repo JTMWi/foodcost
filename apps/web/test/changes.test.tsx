@@ -34,7 +34,7 @@ describe("the list of changes", () => {
     fakeServer({ "GET /kitchen/history/saves": { body: saves } });
     render(<ChangesScreen role="owner" />);
     expect(await screen.findByText("Added Person Bo and 1 more")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Back to You" }).getAttribute("href")).toBe("#account");
+    expect(screen.getByRole("link", { name: "Back to your account" }).getAttribute("href")).toBe("#account");
   });
 
   it("offers undo only for a save that isn't undone and isn't an undo itself, and sends it", async () => {

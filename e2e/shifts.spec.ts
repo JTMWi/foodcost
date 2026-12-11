@@ -25,7 +25,7 @@ test("the first owner signs up under the product's name and lands in shift plann
   // The front door hands a new business straight on to shift planning, and does so again on a later visit.
   await expect(page).toHaveURL(/\/shifts\/$/);
   await expect(page.getByRole("heading", { name: "Shifty" })).toBeVisible();
-  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifty", "My shifts", "Roster", "People", "You"]);
+  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifty", "My shifts", "Roster", "People", "Admin"]);
   await page.goto("/");
   await expect(page).toHaveURL(/\/shifts\/$/);
   await expect(page.getByText("Food costing")).toHaveCount(0);
@@ -236,8 +236,8 @@ test("someone sees their published shifts, confirms them, asks for an open shift
 });
 
 test("You is the account screen at the front door, where staff are called Staff", async () => {
-  await page.getByRole("navigation").getByRole("link", { name: "You" }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "Admin" }).click();
   await expect(page).toHaveURL(/\/#account$/);
   await expect(page.getByRole("heading", { name: "Apps" })).toBeVisible();
-  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifts", "You"]);
+  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifts", "Admin"]);
 });

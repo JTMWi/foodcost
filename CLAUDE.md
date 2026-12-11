@@ -104,12 +104,12 @@ its code is in git history. Tests that compared against it now compare against r
   set), from the settings file in the data folder (`settings-file.ts`; `foodcost.env`, mode 600). Without an address
   or sign-in secret it starts `setup-mode.ts` instead: the set-up wizard (`apps/web/src/screens/ServerSetup.tsx`), a
   one-time code from the log, nothing else answered; then the real server starts in the same process.
-  `server-routes.ts` is You, Server settings: for the owner of the oldest business, password again to change or
+  `server-routes.ts` is Admin, Server settings: for the owner of the oldest business, password again to change or
   download, only the names in `CHANGEABLE` and never one the environment sets, secrets never sent, used from the
   next restart. A new server-wide setting goes into `CHANGEABLE`, `READ_ONLY` or `SECRETS` there.
 - `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
-  You, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in
+  Admin, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in
   `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).
 - `apps/inventory`: the inventory app (React + Vite, base `/inventory/`, served by `apps/server` from `INVENTORY_ROOT`,
   hidden when the company setting `apps.inventory` is "0"). Offline: `public/sw.js` keeps the files, `src/offline.ts`
@@ -119,7 +119,7 @@ its code is in git history. Tests that compared against it now compare against r
   `Asks.tsx` for the planners' answers), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their
   contracts, positions, sites. `src/roster.ts` and `src/mine.ts` hold what the screens share. Only Home, the roster
   and the shift form are in the first script; every other screen is `later(...)` in `App.tsx`. No sign-in of its
-  own: "You" is `/#account` in the phone app, which shows only that and a way here when food costing is off.
+  own: the last tab is `/#account` in the phone app, which shows only that and a way here when food costing is off.
 - `apps/preview`: theme preview page with sample data.
 - `Dockerfile` keeps the workspace layout (pnpm symlinks to package `src/`), because Node won't strip types under
   `node_modules`. A new workspace package needs its `package.json` and `src` copied there (a front end: its `package.json` and `dist`). CI publishes
@@ -224,6 +224,9 @@ test's list in the same change.
 - Database tests also run on PostgreSQL when `FOODCOST_TEST_PG_URL` is set to a superuser URL (they create a
   throwaway database and a normal role, so row-level security is really applied).
 - UI copy: plain, specific, no jargon; say what happened and what to do next.
+- The last tab (`#account`) is called "Admin" for owners and admins and "You" for everyone else (`runsBusiness` in
+  `apps/web/src/api.ts`): a text only they read says "under Admin, Team"; one that anyone may read names the
+  screen without the tab ("under Password, on the last tab of the app").
 - Words on a screen are never written in the screen (ADR 0015): they are in `src/locales/en/<screen>.json` (shared
   components: `packages/ui/src/locales/en.json`) and read with `t("screen.name", { values })`, where
   `const t = textsOf("<app>", en)` (`@foodcost/ui`; only `packages/ui/src/i18n.ts` imports i18next). One and many are

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Actions, Body, BottomNav, ButtonLink, install, Notice, productName, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
-import { api, ApiError, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
+import { api, ApiError, changesPeople, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
 import { isDay, today } from "./days.ts";
 import { VIEWS } from "./roster.ts";
 import { Home } from "./screens/Home.tsx";
@@ -121,7 +121,7 @@ export function App() {
             <p>{t("app.shiftPlanningIsSwitchedOffFor")}</p>
             <Actions>
               <ButtonLink href={ACCOUNT} variant="primary">
-                {t("app.openYou")}
+                {changesPeople(state.company.role) ? t("app.openAdmin") : t("app.openYou")}
               </ButtonLink>
             </Actions>
           </Body>
@@ -163,7 +163,8 @@ export function App() {
             { id: "people", label: t("app.people"), href: "#people" },
           ]
         : []),
-      { id: "account", label: t("app.you"), href: ACCOUNT },
+      // "Admin" for those who run the business, "You" for everyone else: the same screen at the front door.
+      { id: "account", label: changesPeople(role) ? t("app.admin") : t("app.you"), href: ACCOUNT },
     ];
     return (
       <Screen>

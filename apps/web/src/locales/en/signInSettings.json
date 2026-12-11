@@ -9,7 +9,7 @@
   "signInSettings.typeThePasswordYouUseNow": "Type the password you use now.",
   "signInSettings.chooseAPasswordThatSDifferent": "Choose a password that's different from the current one.",
   "signInSettings.thisDoesnTMatchTheNew": "This doesn't match the new password. Type it again.",
-  "signInSettings.you": "You",
+  "signInSettings.you": "Your account",
   "signInSettings.changePassword": "Change password",
   "signInSettings.yourPasswordIsChangedOtherPhones": "Your password is changed. Other phones and computers signed in to your account are signed out; sign in there with the new password.",
   "signInSettings.done": "Done",

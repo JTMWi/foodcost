@@ -81,7 +81,7 @@ async function assertNameFree(scope: CompanyScope, name: string, except?: string
   const b = await scope.selectFrom("ingredient_groups").select("id").where("name_key", "=", key).executeTakeFirst();
   if (a && a.id !== except && a.archived_at != null) {
     throw new InputError(
-      `An ingredient called "${name}" was removed from the price list earlier. Undo that under You, Changes, or choose another name.`,
+      `An ingredient called "${name}" was removed from the price list earlier. Undo that under Changes, on the last tab of the app, or choose another name.`,
       "name",
     );
   }
