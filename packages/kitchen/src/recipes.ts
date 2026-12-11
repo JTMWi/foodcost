@@ -8,20 +8,24 @@ import {
   type CostProblem,
   type Nutrition,
   type RecipeTotals,
+  convertQty,
 } from "@foodcost/costing";
 import { cleanName, InputError } from "./errors.ts";
-import { loadPriceBook } from "./pricebook.ts";
+import { loadPriceBook, SERVING } from "./pricebook.ts";
 import { recipeLabels, type LabelView } from "./labels.ts";
 import { checkImages, MAX_PHOTOS } from "./images.ts";
 
 export type LineInput =
   | { ingredientId: string; qty: number; unit: string; yieldPercent?: number | null; note?: string | null }
   | { groupId: string; qty: number; unit: string; yieldPercent?: number | null; note?: string | null }
-  | { subRecipeId: string; qty: number; note?: string | null };
+  /** Servings of another recipe, or with a `unit` (g, ml, ...) that amount of what it makes (it must say how much it makes). */
+  | { subRecipeId: string; qty: number; unit?: string | null; note?: string | null };
 
 export interface RecipeInput {
   name: string;
   servings: number;
+  /** How much the whole recipe makes ("2.5 l"), so other recipes can use part of it by amount. Null or left out: not said. */
+  yield?: { qty: number; unit: string } | null;
   steps?: { text: string; imageId?: string }[];
   /** Image ids, the main photo first. Left out on an update: the photos stay as they are. */
   photos?: string[];
@@ -36,6 +40,14 @@ function cleanServings(n: unknown): number {
   const v = Number(n);
   if (!(v > 0 && v <= 10_000)) throw new InputError("Enter how many servings the recipe makes, more than 0.", "servings");
   return v;
+}
+
+function cleanYield(y: RecipeInput["yield"]): { yield_qty: number | null; yield_unit: string | null } {
+  if (y == null || (y.qty == null && !y.unit)) return { yield_qty: null, yield_unit: null };
+  const qty = Number(y.qty);
+  if (!(qty > 0 && qty < 1_000_000)) throw new InputError("Enter how much the recipe makes, more than 0.", "yield.qty");
+  if (!isUnit(y.unit)) throw new InputError("Choose a unit from the list.", "yield.unit");
+  return { yield_qty: qty, yield_unit: y.unit };
 }
 
 async function cleanSteps(scope: CompanyScope, steps: RecipeInput["steps"]): Promise<string | null> {
@@ -71,7 +83,21 @@ async function cleanLines(scope: CompanyScope, recipeId: string, lines: LineInpu
       if (!book.recipe(l.subRecipeId)) throw new InputError("That recipe no longer exists.", field);
       if (wouldLoop(book, recipeId, l.subRecipeId))
         throw new InputError("A recipe can't contain itself, directly or through another recipe.", field);
-      out.push({ ...base, ingredient_id: null, group_id: null, sub_recipe_id: l.subRecipeId, unit: "serving", yield_percent: null });
+      let unit = SERVING;
+      if (l.unit != null && l.unit !== SERVING) {
+        // By amount: only of a recipe that says how much it makes, in a unit of the same kind.
+        if (!isUnit(l.unit)) throw new InputError("Choose a unit from the list.", `${field}.unit`);
+        const made = book.recipe(l.subRecipeId)!.yield;
+        if (!made)
+          throw new InputError(
+            `${book.name(l.subRecipeId)} doesn't say how much it makes. Add that to it first, or use it by servings.`,
+            `${field}.unit`,
+          );
+        if (convertQty(1, l.unit, made.unit) == null)
+          throw new InputError(`${book.name(l.subRecipeId)} makes ${made.qty} ${made.unit}: choose a unit of that kind.`, `${field}.unit`);
+        unit = l.unit;
+      }
+      out.push({ ...base, ingredient_id: null, group_id: null, sub_recipe_id: l.subRecipeId, unit, yield_percent: null });
       continue;
     }
     if (!isUnit(l.unit)) throw new InputError("Choose a unit from the list.", `${field}.unit`);
@@ -95,6 +121,7 @@ async function cleanLines(scope: CompanyScope, recipeId: string, lines: LineInpu
 export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input: RecipeInput, id?: string): Promise<string> {
   const name = cleanName(input.name);
   const servings = cleanServings(input.servings);
+  const made = cleanYield(input.yield);
   const steps = await cleanSteps(scope, input.steps);
   const photos = await cleanPhotos(scope, input.photos);
   const now = ctx.now ?? Date.now();
@@ -110,6 +137,7 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
         id: recipeId,
         name,
         servings,
+        ...made,
         steps,
         photos: photos ?? null,
         archived_at: null,
@@ -130,6 +158,23 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
   } else {
     const exists = await scope.selectFrom("recipes").select("id").where("id", "=", id).executeTakeFirst();
     if (!exists) throw new InputError("That recipe no longer exists.");
+    // Recipes that take part of this one by amount need it to keep saying how much it makes, in that kind of unit.
+    if (input.yield !== undefined) {
+      const byAmount = await scope
+        .selectFrom("recipe_lines")
+        .select(["recipe_id", "unit"])
+        .where("sub_recipe_id", "=", id)
+        .where("unit", "<>", SERVING)
+        .execute();
+      const stuck = byAmount.find((l) => !made.yield_unit || convertQty(1, l.unit, made.yield_unit) == null);
+      if (stuck) {
+        const user = await scope.selectFrom("recipes").select("name").where("id", "=", stuck.recipe_id).executeTakeFirst();
+        throw new InputError(
+          `${user?.name ?? "Another recipe"} uses this recipe by amount (${stuck.unit}). Keep how much it makes in that kind of unit, or change it there first.`,
+          "yield.unit",
+        );
+      }
+    }
   }
   const lines = await cleanLines(scope, recipeId, input.lines);
   if (!id) {
@@ -141,7 +186,7 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
     ctx,
     "recipes",
     id,
-    { name, servings, steps, ...(photos === undefined ? {} : { photos }), updated_at: now },
+    { name, servings, ...(input.yield === undefined ? {} : made), steps, ...(photos === undefined ? {} : { photos }), updated_at: now },
     label,
   );
   // Only what changed is written (and recorded): a line that stays keeps its row, so saving a long recipe
@@ -214,6 +259,8 @@ export interface RecipeView {
   id: string;
   name: string;
   servings: number;
+  /** How much the whole recipe makes, when it says. */
+  yield: { qty: number; unit: string } | null;
   steps: { text: string; imageId?: string }[];
   /** Image ids, the main photo first. */
   photos: string[];
@@ -256,6 +303,7 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
     id: r.id,
     name: r.name,
     servings: r.servings,
+    yield: r.yield_qty != null && r.yield_unit ? { qty: r.yield_qty, unit: r.yield_unit } : null,
     steps: r.steps ? JSON.parse(r.steps) : [],
     photos: r.photos ? JSON.parse(r.photos) : [],
     lines: lines.map((l) => ({

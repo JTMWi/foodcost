@@ -14,7 +14,12 @@ its code is in git history. Tests that compared against it now compare against r
   Apps import `@foodcost/auth`, never `better-auth`. `team.ts`: invitation details for the join page
   (`#join/<id>`, public `GET /api/invitations/:id`), temporary passwords set by an owner/admin (refused for someone
   who also works in another company). Team routes are `apps/server/src/team-routes.ts`.
-- `packages/costing`: pure costing rules, money in cents as floats until display. `test/worlds.test.ts`
+- `packages/costing`: pure costing rules, money in cents as floats until display. Amounts cross between weight,
+  volume and pieces only through what the ingredient weighs (`convertVia`; `gramsPerMl` and `gramsPerPiece`, kept in the
+  ingredient's `nutrition` JSON and put on its `Pack`): costing, stock use and nutrition all use that one rule. A recipe
+  may say how much it makes (`yield`); a line can then take part of it by amount (`amount` on the line, stored as the
+  line's unit; `"serving"` means servings). `subServings` turns an amount into servings for every caller.
+  `test/worlds.test.ts`
   runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
   nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.
 - `packages/kitchen`: ingredients, groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;

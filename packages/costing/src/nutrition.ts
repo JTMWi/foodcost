@@ -1,4 +1,4 @@
-import type { Recipe } from "./cost.ts";
+import { emptySubLine, subServings, type Recipe } from "./cost.ts";
 import type { Part } from "./allergens.ts";
 import { isUnit, UNITS } from "./units.ts";
 
@@ -110,14 +110,20 @@ export function recipeNutrition(book: NutritionBook, recipeId: string, factor = 
   const here = [...path, recipeId];
   for (const line of recipe.lines) {
     if (line.kind === "recipe") {
-      if (!(line.servings > 0)) continue;
+      if (emptySubLine(line)) continue;
       acc.lines++;
       const r = !here.includes(line.recipeId) ? book.recipe(line.recipeId) : null;
       if (!r) {
         acc.missing.push({ ref: line.recipeId, why: "recipe_missing" });
         continue;
       }
-      const sub = recipeNutrition(book, line.recipeId, (line.servings * f) / (r.servings || 1), here);
+      const taken = subServings(book, line);
+      if (taken.problem || !(taken.servings > 0)) {
+        // By amount, of a recipe that doesn't say how much it makes (or in another kind of unit).
+        acc.missing.push({ ref: line.recipeId, why: "recipe_missing" });
+        continue;
+      }
+      const sub = recipeNutrition(book, line.recipeId, (taken.servings * f) / (r.servings || 1), here);
       addSub(acc, sub, line.recipeId, 1, true);
       continue;
     }
@@ -158,7 +164,9 @@ export function cleanNutrition(input: unknown): { nutrition: Nutrition | null } 
     if ((k === "gramsPerMl" || k === "gramsPerPiece") && v === 0) return { error: "Enter a number above 0.", field };
     out[k] = v;
   }
-  if (!hasNutrition(out)) return { nutrition: null };
+  // What the thing weighs is kept on its own too: costing uses it (spoons or pieces of something bought by the kilo).
+  const weighs = out.gramsPerMl != null || out.gramsPerPiece != null;
+  if (!hasNutrition(out) && !weighs) return { nutrition: null };
   if (out.saturates != null && out.fat != null && out.saturates > out.fat + 0.05)
     return { error: "Saturates can't be more than fat.", field: "nutrition.saturates" };
   if (out.sugars != null && out.carbohydrate != null && out.sugars > out.carbohydrate + 0.05)

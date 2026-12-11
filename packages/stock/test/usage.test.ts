@@ -217,5 +217,19 @@ for (const target of TARGETS) {
       );
       expect(await level("eggItem", "pantry")).toBe(12);
     });
+
+    it("takes spoons and pieces off stock kept in kilos, through what the ingredient weighs", async () => {
+      await withCompany(db, "a", async (s) => {
+        ids.sugar = await createIngredient(s, ctx(), { name: "Sugar", nutrition: { gramsPerMl: 0.85 } });
+        ids.sugarItem = await trackItem(s, ctx(), { ingredientId: ids.sugar!, unit: "kg", locationIds: [ids.dry!] });
+        await recordCount(s, { itemId: ids.sugarItem!, locationId: ids.dry!, qty: 2, userId: "u1" });
+        ids.syrup = await saveRecipe(s, ctx(), { name: "Syrup", servings: 1, lines: [{ ingredientId: ids.sugar!, qty: 1, unit: "cup" }] });
+      });
+      const r = await withCompany(db, "a", (s) => recordUsage(s, { kind: "made", recipeId: ids.syrup!, qty: 2, userId: "u1" }));
+      expect(r.skipped).toEqual([]);
+      // 2 x 1 cup = 473.176 ml x 0.85 g/ml = 402.1996 g = 0.4022 kg (stock is kept to four decimals)
+      expect(r.moves.map((m) => [m.name, m.qty, m.unit])).toEqual([["Sugar", 0.4022, "kg"]]);
+      expect(await level("sugarItem", "dry")).toBe(1.5978);
+    });
   });
 }

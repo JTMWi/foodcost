@@ -15,6 +15,7 @@ import {
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
 import { api, ApiError, costReportHref, editsPrices, editsRecipes, seesCosts } from "../api.ts";
+import { isUnit, UNITS as UNIT_SIZES } from "@foodcost/costing";
 import { money, parseNumber, qty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { Labels, type LabelView } from "./Labels.tsx";
@@ -25,6 +26,7 @@ interface RecipeSummary {
   id: string;
   name: string;
   servings: number;
+  yield: { qty: number; unit: string } | null;
   perServingCents?: number | null;
   incompleteLines?: number;
 }
@@ -45,6 +47,7 @@ interface RecipeView {
   id: string;
   name: string;
   servings: number;
+  yield: { qty: number; unit: string } | null;
   steps: { text: string; imageId?: string }[];
   photos?: string[];
   lines: RecipeLineView[];
@@ -59,6 +62,7 @@ const PROBLEM: Record<string, string> = {
   recipe_missing: "Recipe missing",
   recipe_uses_itself: "Recipe uses itself",
   no_servings: "Recipe has no servings",
+  no_yield: "That recipe doesn't say how much it makes",
   no_quantity: "No amount",
 };
 
@@ -144,7 +148,10 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
   const t = r.totals;
   return (
     <>
-      <ScreenHeader kicker={`Recipe, ${qty(r.servings)} servings`} title={r.name} />
+      <ScreenHeader
+        kicker={`Recipe, ${qty(r.servings)} servings${r.yield ? `, makes ${qty(r.yield.qty)} ${r.yield.unit}` : ""}`}
+        title={r.name}
+      />
       <Body>
         <PhotoGallery ids={r.photos ?? []} />
         {t ? (
@@ -164,7 +171,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           <Line
             key={l.id}
             {...(t ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
-            label={`${qty(l.qty)} ${l.subRecipeId ? (l.qty === 1 ? "serving" : "servings") : l.unit} ${l.name}`}
+            label={`${qty(l.qty)} ${l.unit === SERVING ? (l.qty === 1 ? "serving" : "servings") : l.unit} ${l.name}`}
             {...(l.yieldPercent ? { sub: `${qty(l.yieldPercent)}% usable after prep` } : {})}
             value={
               t ? l.costCents == null ? <Missing>{PROBLEM[l.problem ?? ""] ?? "No price"}</Missing> : money(l.costCents, currency) : ""
@@ -207,6 +214,11 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
   );
 }
 
+/** The unit of a line that takes servings of another recipe; any other unit there is an amount of what it makes. */
+const SERVING = "serving";
+/** Units that measure the same kind of thing (weight, volume, pieces) as `unit`. */
+const sameKind = (unit: string) => (isUnit(unit) ? UNITS.filter((u) => UNIT_SIZES[u].kind === UNIT_SIZES[unit].kind) : []);
+
 type Draft = { key: string; target: string; qty: string; unit: string; yieldPercent: string };
 let draftKey = 0;
 const blankLine = (): Draft => ({ key: String(++draftKey), target: "", qty: "", unit: "g", yieldPercent: "" });
@@ -214,6 +226,8 @@ const blankLine = (): Draft => ({ key: String(++draftKey), target: "", qty: "", 
 export function RecipeEditor({ id, go }: { id: string | null; go: (path: string) => void }) {
   const [name, setName] = useState("");
   const [servings, setServings] = useState("4");
+  // How much the whole recipe makes; "" for the unit: not said.
+  const [makes, setMakes] = useState({ qty: "", unit: "" });
   const [steps, setSteps] = useState<StepDraft[]>([]);
   const [photos, setPhotos] = useState<string[]>([]);
   const [lines, setLines] = useState<Draft[]>([blankLine()]);
@@ -234,6 +248,7 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
       (r) => {
         setName(r.name);
         setServings(String(r.servings));
+        setMakes(r.yield ? { qty: String(r.yield.qty), unit: r.yield.unit } : { qty: "", unit: "" });
         setSteps(r.steps.map((s) => newStep(s.text, s.imageId)));
         setPhotos(r.photos ?? []);
         setGroups(r.lines.filter((l) => l.groupId).map((l) => ({ value: `g:${l.groupId}`, label: `Any ${l.name}` })));
@@ -242,7 +257,7 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
             key: String(++draftKey),
             target: l.ingredientId ? `i:${l.ingredientId}` : l.groupId ? `g:${l.groupId}` : `r:${l.subRecipeId}`,
             qty: String(l.qty),
-            unit: l.subRecipeId ? "g" : l.unit,
+            unit: l.unit,
             yieldPercent: l.yieldPercent ? String(l.yieldPercent) : "",
           })),
         );
@@ -259,6 +274,18 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
     ...recipes.map((r) => ({ value: `r:${r.id}`, label: `Recipe: ${r.name}` })),
   ];
   const set = (key: string, patch: Partial<Draft>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  /** Choosing a recipe starts the line in servings; choosing an ingredient after a recipe goes back to grams. */
+  const pick = (l: Draft, target: string) =>
+    set(l.key, { target, unit: target.startsWith("r:") ? SERVING : l.unit === SERVING || l.target.startsWith("r:") ? "g" : l.unit });
+  /** A recipe can be used by servings, and by amount in the kind of unit it says it makes. */
+  const unitsFor = (l: Draft) => {
+    if (!l.target.startsWith("r:")) return UNITS.map((u) => ({ value: u as string, label: u as string }));
+    const made = recipes.find((r) => `r:${r.id}` === l.target)?.yield;
+    return [
+      { value: SERVING, label: "servings" },
+      ...(made ? sameKind(made.unit).map((u) => ({ value: u as string, label: u as string })) : []),
+    ];
+  };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -266,6 +293,11 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
     if (!name.trim()) errs.name = "Give the recipe a name.";
     const s = parseNumber(servings);
     if (s == null || s <= 0) errs.servings = "Enter how many servings it makes.";
+    const made = parseNumber(makes.qty);
+    if (makes.qty.trim() || makes.unit) {
+      if (made == null || made <= 0) errs.yield = "Enter how much it makes, or clear both to leave it out.";
+      else if (!makes.unit) errs.yield = "Choose the unit for how much it makes.";
+    }
     const used = lines.filter((l) => l.target || l.qty.trim());
     // Errors go on the line as shown: blank lines are left out of what is sent, so count them here.
     const shownAt = (i: number) => lines.indexOf(used[i]!);
@@ -276,7 +308,7 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
       const [kind, ref] = l.target.split(":") as ["i" | "g" | "r", string];
       const y = parseNumber(l.yieldPercent);
       return kind === "r"
-        ? { subRecipeId: ref, qty: n ?? 0 }
+        ? { subRecipeId: ref, qty: n ?? 0, ...(l.unit !== SERVING ? { unit: l.unit } : {}) }
         : kind === "g"
           ? { groupId: ref, qty: n ?? 0, unit: l.unit, yieldPercent: y }
           : { ingredientId: ref, qty: n ?? 0, unit: l.unit, yieldPercent: y };
@@ -287,6 +319,7 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
     const payload = {
       name,
       servings: s,
+      yield: makes.unit && made ? { qty: made, unit: makes.unit } : null,
       lines: body,
       photos,
       steps: steps
@@ -304,7 +337,10 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
     } catch (err) {
       const field =
         err instanceof ApiError && err.field
-          ? err.field.replace(/\.(qty|unit|yieldPercent)$/, "").replace(/^lines\.(\d+)$/, (_, i: string) => `lines.${shownAt(Number(i))}`)
+          ? err.field
+              .replace(/^yield\..*$/, "yield")
+              .replace(/\.(qty|unit|yieldPercent)$/, "")
+              .replace(/^lines\.(\d+)$/, (_, i: string) => `lines.${shownAt(Number(i))}`)
           : "form";
       setErrors({ [field]: err instanceof Error ? err.message : "Something went wrong." });
     } finally {
@@ -320,6 +356,22 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
           <TextField label="Name" value={name} onChange={setName} error={errors.name} required />
           <TextField label="Servings" value={servings} onChange={setServings} inputMode="decimal" error={errors.servings} />
+          <div className="fc-row">
+            <TextField
+              label="Makes in all (optional)"
+              value={makes.qty}
+              onChange={(v) => setMakes((m) => ({ ...m, qty: v }))}
+              inputMode="decimal"
+              error={errors.yield}
+              hint="For example 2.5 l of stock. Other recipes can then use part of it by weight or volume"
+            />
+            <SelectField
+              label="Unit of what it makes"
+              value={makes.unit}
+              onChange={(v) => setMakes((m) => ({ ...m, unit: v }))}
+              options={[{ value: "", label: "Not said" }, ...UNITS.map((u) => ({ value: u, label: u }))]}
+            />
+          </div>
           <h2 className="fc-h2">Ingredients</h2>
           {lines.map((l, i) => (
             <fieldset key={l.key} className="fc-lineedit">
@@ -327,25 +379,20 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
               <SelectField
                 label="Ingredient or recipe"
                 value={l.target}
-                onChange={(v) => set(l.key, { target: v })}
+                onChange={(v) => pick(l, v)}
                 options={targets}
                 error={errors[`lines.${i}`]}
               />
               <div className="fc-row">
                 <TextField
-                  label={l.target.startsWith("r:") ? "Servings" : "Amount"}
+                  label={l.unit === SERVING ? "Servings" : "Amount"}
                   value={l.qty}
                   onChange={(v) => set(l.key, { qty: v })}
                   inputMode="decimal"
                 />
-                {l.target.startsWith("r:") ? null : (
-                  <SelectField
-                    label="Unit"
-                    value={l.unit}
-                    onChange={(v) => set(l.key, { unit: v })}
-                    options={UNITS.map((u) => ({ value: u, label: u }))}
-                  />
-                )}
+                {unitsFor(l).length > 1 ? (
+                  <SelectField label="Unit" value={l.unit} onChange={(v) => set(l.key, { unit: v })} options={unitsFor(l)} />
+                ) : null}
               </div>
               {l.target.startsWith("r:") ? null : (
                 <TextField

@@ -134,7 +134,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
               .map((s) => ` ${s.name} was left out: ${SKIPPED[s.reason]}.`)
               .join("")}
             {result.r.problems.length
-              ? " Part of the recipe couldn't be followed (a sub-recipe is missing, uses itself or has no servings), so check it."
+              ? " Part of the recipe couldn't be followed (a recipe inside it is missing, uses itself, has no servings or doesn't say how much it makes), so check it."
               : ""}
           </Notice>
         ) : null}

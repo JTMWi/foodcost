@@ -1,4 +1,4 @@
-import { isUnit, UNITS, type Unit } from "./units.ts";
+import { convertQty, convertVia, isUnit, UNITS, type Unit } from "./units.ts";
 
 /**
  * Costing rules. Pure functions: no database, no framework, no rounding.
@@ -12,10 +12,21 @@ export interface Pack {
   priceCents: number;
   packQty: number;
   packUnit: Unit | string;
+  /** What the ingredient weighs, when known: lets a line in spoons or pieces be costed from a pack in kilos. */
+  gramsPerMl?: number | null;
+  gramsPerPiece?: number | null;
 }
 
 export type CostProblem =
-  "no_price" | "unknown_unit" | "units_differ" | "no_quantity" | "recipe_missing" | "recipe_uses_itself" | "no_servings";
+  | "no_price"
+  | "unknown_unit"
+  | "units_differ"
+  | "no_quantity"
+  | "recipe_missing"
+  | "recipe_uses_itself"
+  | "no_servings"
+  /** A recipe used by weight or volume that doesn't say how much it makes. */
+  | "no_yield";
 
 export type CostResult = { cents: number; problem?: undefined } | { cents: null; problem: CostProblem };
 
@@ -33,8 +44,11 @@ export function packCost(qty: number, unit: Unit | string, pack: Pack): CostResu
   if (!isUnit(unit)) return { cents: null, problem: "unknown_unit" };
   const a = UNITS[unit];
   const b = UNITS[pack.packUnit];
-  if (a.kind !== b.kind) return { cents: null, problem: "units_differ" };
-  return { cents: ((qty * a.factor) / (pack.packQty * b.factor)) * pack.priceCents };
+  if (a.kind === b.kind) return { cents: ((qty * a.factor) / (pack.packQty * b.factor)) * pack.priceCents };
+  // Another kind of unit than the pack's: through the ingredient's own weight, when the price list has it.
+  const inPackUnit = convertVia(qty, unit, pack.packUnit, pack);
+  if (inPackUnit == null) return { cents: null, problem: "units_differ" };
+  return { cents: (inPackUnit / pack.packQty) * pack.priceCents };
 }
 
 /**
@@ -57,11 +71,20 @@ export type RecipeLine =
       /** A price saved on the line itself, used when the price list has none. */
       fallback?: Pack | null;
     }
-  | { kind: "recipe"; recipeId: string; servings: number };
+  | {
+      kind: "recipe";
+      recipeId: string;
+      /** How many servings of it. Not used when `amount` is given. */
+      servings: number;
+      /** Part of what the recipe makes instead: "200 ml of the stock". Needs the recipe's `yield`. */
+      amount?: { qty: number; unit: Unit | string } | null;
+    };
 
 export interface Recipe {
   id: string;
   servings: number;
+  /** How much the whole recipe makes, by weight, volume or pieces ("2.5 l"). Optional. */
+  yield?: { qty: number; unit: Unit | string } | null;
   lines: RecipeLine[];
 }
 
@@ -93,7 +116,27 @@ export interface RecipeTotals {
   perServingCents: number | null;
 }
 
-/** A recipe used as a line of another: `servings` servings of it. */
+/**
+ * How many servings of the recipe a line takes. A line by servings says so itself; a line by amount is
+ * that share of what the recipe makes: 200 ml of a recipe that makes 2.5 l in 10 servings is 0.8 servings.
+ */
+export function subServings(
+  book: Pick<PriceBook, "recipe">,
+  line: Extract<RecipeLine, { kind: "recipe" }>,
+): { servings: number; problem?: undefined } | { servings: null; problem: "recipe_missing" | "no_yield" | "units_differ" } {
+  if (!line.amount) return { servings: line.servings };
+  const sub = line.recipeId ? book.recipe(line.recipeId) : null;
+  if (!sub) return { servings: null, problem: "recipe_missing" };
+  if (!sub.yield || !(sub.yield.qty > 0)) return { servings: null, problem: "no_yield" };
+  const inYieldUnit = convertQty(line.amount.qty, line.amount.unit, sub.yield.unit);
+  if (inYieldUnit == null) return { servings: null, problem: "units_differ" };
+  return { servings: (inYieldUnit / sub.yield.qty) * sub.servings };
+}
+
+/** True for a line that takes nothing (no servings and no amount): left out of totals. */
+export const emptySubLine = (line: Extract<RecipeLine, { kind: "recipe" }>) => (line.amount ? !line.amount.qty : !line.servings);
+
+/** A recipe used as a line of another: `servings` servings of it, or an amount of what it makes. */
 export function subRecipeCost(
   book: PriceBook,
   line: Extract<RecipeLine, { kind: "recipe" }>,
@@ -104,6 +147,13 @@ export function subRecipeCost(
   if (!sub) return { cents: null, problem: "recipe_missing", incomplete: true };
   if (path.includes(line.recipeId)) return { cents: null, problem: "recipe_uses_itself", incomplete: true };
   const t = recipeTotals(book, sub, opts, path);
+  if (line.amount) {
+    // A share of the whole batch: no need for the recipe to have servings at all.
+    if (!sub.yield || !(sub.yield.qty > 0)) return { cents: null, problem: "no_yield", incomplete: true };
+    const inYieldUnit = convertQty(line.amount.qty, line.amount.unit, sub.yield.unit);
+    if (inYieldUnit == null) return { cents: null, problem: "units_differ", incomplete: true };
+    return { cents: (t.totalCents * inYieldUnit) / sub.yield.qty, incomplete: t.incompleteLines > 0 };
+  }
   if (t.perServingCents == null) return { cents: null, problem: "no_servings", incomplete: true };
   return { cents: t.perServingCents * line.servings, incomplete: t.incompleteLines > 0 };
 }
@@ -114,7 +164,7 @@ export function recipeTotals(book: PriceBook, recipe: Recipe, opts: CostOptions 
   const here = [...path, recipe.id];
   for (const line of recipe.lines) {
     if (line.kind === "recipe") {
-      if (!line.servings) continue;
+      if (emptySubLine(line)) continue;
       const r = subRecipeCost(book, line, opts, here);
       if (r.cents == null) incompleteLines++;
       else {

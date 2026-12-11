@@ -50,8 +50,16 @@ const NUTRITION_FIELDS: { key: keyof Nutrition & string; label: string; hint?: s
     key: k,
     label: `${NUTRIENT_LABELS[k].label[0]!.toUpperCase()}${NUTRIENT_LABELS[k].label.slice(1)} (${NUTRIENT_LABELS[k].unit})`,
   })),
-  { key: "gramsPerMl", label: "Grams per ml", hint: "Only for liquids and things measured in spoons or cups" },
-  { key: "gramsPerPiece", label: "Grams per piece", hint: "Only for things counted, like eggs" },
+  {
+    key: "gramsPerMl",
+    label: "Grams per ml",
+    hint: "For liquids and things measured in spoons or cups. Recipes also need it to cost spoons of something you buy by weight (water is 1, oil about 0.92, flour about 0.53)",
+  },
+  {
+    key: "gramsPerPiece",
+    label: "Grams per piece",
+    hint: "For things counted, like eggs. Recipes also need it to cost pieces of something you buy by the kilo (an onion is about 150)",
+  },
 ];
 
 export function PriceList({ currency, role, go }: { currency: string; role: string; go: (path: string) => void }) {

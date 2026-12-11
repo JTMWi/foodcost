@@ -105,7 +105,9 @@ describe("allergens and nutrition on generated recipes", () => {
     expect(cleanAllergenInfo({ contains: ["shellfish"] })).toMatchObject({ field: "allergens.contains" });
     expect(cleanNutrition({ fat: 10, saturates: 12 })).toMatchObject({ field: "nutrition.saturates" });
     expect(cleanNutrition({ energyKcal: 1200 })).toMatchObject({ field: "nutrition.energyKcal" });
-    expect(cleanNutrition({ gramsPerMl: 1 })).toEqual({ nutrition: null });
+    // A weight with no nutrition values is kept: costing uses it (it was dropped before recipes could be costed across units).
+    expect(cleanNutrition({ gramsPerMl: 1 })).toEqual({ nutrition: { gramsPerMl: 1 } });
+    expect(cleanNutrition({})).toEqual({ nutrition: null });
     expect(cleanNutrition({ energyKcal: 52, salt: 0.01, source: { name: "Apple", database: "usda", id: "1" } })).toEqual({
       nutrition: { energyKcal: 52, salt: 0.01, source: { name: "Apple", database: "usda", id: "1" } },
     });
