@@ -53,6 +53,8 @@ its code is in git history. Tests that compared against it now compare against r
   copies (`remote.ts`, SigV4 checked against AWS's example), item-by-item compare and restore (`restore.ts`: matched by
   id then name, new ids for another company's backup, one undoable batch) and the nightly job (`service.ts`).
   Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
+  `server-copy.ts`: the nightly copy of the whole SQLite database (`VACUUM INTO`, accounts included) in
+  `BACKUP_DIR/server`, owner-only, never downloadable in the app; PostgreSQL uses `pg_dump` instead.
 - `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);

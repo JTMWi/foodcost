@@ -2,6 +2,7 @@ import { withCompany, type ChangeContext, type Db, type Sealer } from "@foodcost
 import { countRows, decodeBackup, encodeBackup, gatherBackup, type BackupMeta, type Bundle } from "./bundle.ts";
 import { listBackupFiles, NAME_RE, pruneBackupFiles, writeBackupFile, type BackupFile, type BackupKind } from "./files.ts";
 import { applyBackup, type RestoreOptions, type RestoreResult } from "./restore.ts";
+import { listServerCopies, writeServerCopy } from "./server-copy.ts";
 import { getPassphrase, providerFor, readLocations, recordCopies, type LastCopy } from "./settings.ts";
 
 /**
@@ -138,6 +139,15 @@ export function startNightlyBackups(
     running = true;
     lastDay = day;
     try {
+      // First the whole database (accounts included), then each company's own backup.
+      if (!listServerCopies(env.dir).some((f) => new Date(f.at).toDateString() === day)) {
+        try {
+          const copy = await writeServerCopy(env.db, env.dir, env.keep, now);
+          if (copy) log("backup", { server: copy.name, bytes: copy.size });
+        } catch (e) {
+          log("warning", `The nightly copy of the whole database failed: ${(e as Error).message}`);
+        }
+      }
       for (const { id } of await env.db.kysely.selectFrom("companies").select("id").execute()) {
         if (listBackupFiles(env.dir, id).some((f) => f.kind === "auto" && new Date(f.at).toDateString() === day)) continue;
         try {
