@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { copyDatabaseTo, type Db } from "@foodcost/db";
@@ -99,4 +99,29 @@ export async function writeUpgradeCopy(db: Db, root: string, now = new Date()): 
   const copy = await writeCheckedCopy(db, root, `foodcost-before-upgrade-${stamp(now)}.db`);
   for (const old of listUpgradeCopies(root).slice(UPGRADE_COPIES_KEPT)) unlinkSync(old.path);
   return copy;
+}
+
+/** How the last nightly copy of the whole database went: BACKUP_DIR/server/status.json, for the app's user only. */
+export interface ServerCopyStatus {
+  at: number;
+  ok: boolean;
+}
+const statusFile = (root: string) => join(folder(root), "status.json");
+
+export function recordServerCopy(root: string, status: ServerCopyStatus): void {
+  mkdirSync(folder(root), { recursive: true, mode: 0o700 });
+  const tmp = `${statusFile(root)}.tmp`;
+  writeFileSync(tmp, JSON.stringify({ at: status.at, ok: status.ok }), { mode: 0o600 });
+  chmodSync(tmp, 0o600);
+  renameSync(tmp, statusFile(root));
+}
+
+/** Null when no copy was tried yet (or on PostgreSQL, where the app makes none). */
+export function readServerCopyStatus(root: string): ServerCopyStatus | null {
+  try {
+    const s = JSON.parse(readFileSync(statusFile(root), "utf8")) as ServerCopyStatus;
+    return typeof s.at === "number" && typeof s.ok === "boolean" ? { at: s.at, ok: s.ok } : null;
+  } catch {
+    return null;
+  }
 }

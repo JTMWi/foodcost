@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
+import { recordLastRun } from "@foodcost/backup";
 import { connect, createRow, migrateToLatest, withCompany, type Db } from "@foodcost/db";
 import { vi } from "vitest";
 import { createApp } from "../src/app.ts";
@@ -362,7 +363,17 @@ describe("kitchen API", () => {
   it("makes, downloads, compares and restores backups for owners and admins only", async () => {
     expect((await call("/backups", cook)).status).toBe(403);
     const info = await (await call("/backups", owner)).json();
-    expect(info).toMatchObject({ files: [], encryption: false, schedule: { time: "02:30", keep: 3 }, locations: [], sealKey: false });
+    expect(info).toMatchObject({
+      files: [],
+      encryption: "off",
+      schedule: { time: "02:30", keep: 3 },
+      lastRun: null,
+      overdue: false,
+      notice: null,
+      serverCopy: null,
+      locations: [],
+      sealKey: false,
+    });
     const made = await call("/backups", owner, "POST");
     expect(made.status).toBe(201);
     const file = await made.json();
@@ -413,6 +424,64 @@ describe("kitchen API", () => {
     expect((await test.json()).error).toMatch(/private network/);
     expect((await call(`/backups/locations/${l.id}`, owner, "DELETE")).status).toBe(200);
     expect((await call(`/backups/files/${file.name}`, owner, "DELETE")).status).toBe(200);
+  });
+
+  it("tells owners and admins, and nobody else, when the nightly backup failed or the passphrase can't be opened", async () => {
+    const HOUR = 3600_000;
+    const health = async (cookie: string) => (await call("/backups/health", cookie)).json();
+    expect(await health(owner)).toEqual({ notice: null });
+    // A cook gets nothing about backups: not from this route, and not in what the You screen loads.
+    expect((await call("/backups/health", cook)).status).toBe(403);
+    expect((await call("/backups/health", manager)).status).toBe(403);
+    const me = await app.request(`${BASE}/api/me`, { headers: { cookie: cook } });
+    expect(me.status).toBe(200);
+    expect((await me.text()).toLowerCase()).not.toContain("backup");
+
+    // Last night's backup failed.
+    const failed = { at: Date.now() - HOUR, ok: false, file: "", error: "ENOSPC: no space left on device", copies: [] };
+    await withCompany(db, companyId, (s) => recordLastRun(s, failed));
+    expect(await health(owner)).toEqual({ notice: "failed" });
+    expect(await (await call("/backups", owner)).json()).toMatchObject({ lastRun: failed, notice: "failed", overdue: false });
+
+    // It went well, but the copy to the NAS did not arrive.
+    const copy = {
+      at: Date.now() - HOUR,
+      ok: true,
+      file: "foodcost-auto-20261211-023000.zip",
+      error: "",
+      copies: [{ id: "l1", name: "NAS", ok: false }],
+    };
+    await withCompany(db, companyId, (s) => recordLastRun(s, copy));
+    expect(await health(owner)).toEqual({ notice: "copyFailed" });
+
+    // The last attempt is 37 hours old and there is no nightly file: overdue.
+    await withCompany(db, companyId, (s) => recordLastRun(s, { ...copy, at: Date.now() - 37 * HOUR, copies: [] }));
+    expect(await (await call("/backups", owner)).json()).toMatchObject({ notice: "overdue", overdue: true });
+    await withCompany(db, companyId, (s) => recordLastRun(s, { ...copy, copies: [] }));
+    expect(await health(owner)).toEqual({ notice: null });
+
+    // A passphrase was set, and this server (which has no seal key) can't open it: no backup is made, and the screen is told.
+    await withCompany(db, companyId, (s) =>
+      s
+        .insertInto("company_settings", { key: "backup.passphrase", value: "sealed-with-a-key-that-is-gone", updated_at: Date.now() })
+        .execute(),
+    );
+    expect(await (await call("/backups", owner)).json()).toMatchObject({ encryption: "broken", notice: "broken", sealKey: false });
+    expect(await health(owner)).toEqual({ notice: "broken" });
+    const before = (await (await call("/backups", owner)).json()).files.length;
+    const refused = await call("/backups", owner, "POST");
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toBe(
+      "This business chose encrypted backups, but the passphrase can't be opened with this server's key. No backup was made. " +
+        "Put the earlier FOODCOST_SEAL_KEY back, or set the passphrase again.",
+    );
+    expect((await (await call("/backups", owner)).json()).files).toHaveLength(before);
+    // The other way out: stop encrypting (the password was typed again earlier in this session).
+    const off = await call("/backups/encryption", owner, "DELETE");
+    expect(off.status).toBe(200);
+    expect(await off.json()).toEqual({ encryption: "off" });
+    expect(await (await call("/backups", owner)).json()).toMatchObject({ encryption: "off", notice: null });
+    expect((await call("/backups", owner, "POST")).status).toBe(201);
   });
 });
 

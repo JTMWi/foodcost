@@ -71,6 +71,12 @@ its code is in git history. Tests that compared against it now compare against r
   copies (`remote.ts`, SigV4 checked against AWS's example), item-by-item compare and restore (`restore.ts`: matched by
   id then name, new ids for another company's backup, one undoable batch) and the nightly job (`service.ts`).
   Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
+  The passphrase has three states (`readPassphrase`: none, open, broken): a business that chose encryption whose
+  passphrase can't be opened gets no backup (`PassphraseBrokenError`), never a plain one. `makeBackup` reads the
+  file back and counts its rows before pruning. The nightly job (`nightlyBackups`, driven by `tick` in tests)
+  writes each outcome to the company setting `backup.lastRun` (never backed up; errors through `safeError`: no
+  password, key or signed address, 300 characters), tries a failure again after 15 minutes three times, and
+  `backupNotice` decides what owners are told (`GET /backups`, and `GET /backups/health` for the account screen).
   `server-copy.ts`: the nightly copy of the whole SQLite database (`VACUUM INTO`, accounts included) in
   `BACKUP_DIR/server`, owner-only, never downloadable in the app; PostgreSQL uses `pg_dump` instead.
   The same file writes the copy kept before an update changes the database (`writeUpgradeCopy`,

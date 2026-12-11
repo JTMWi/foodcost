@@ -165,6 +165,21 @@ backups themselves:
 Without `FOODCOST_SEAL_KEY` at all, a company can't set a passphrase, so its backups stay unencrypted zips, and
 backup locations that need a password can't be used.
 
+A business that set a passphrase never gets an unencrypted backup. When the server can't open the passphrase
+(`FOODCOST_SEAL_KEY` was lost or changed), it makes **no** backup for that business, says so in the log at every
+start, and shows it on the Backups screen with the two ways out: put the earlier key back, or set the passphrase
+again there.
+
+### When a backup fails
+
+- Every backup file is read back from the disk and its rows are counted before it counts as a backup. A file
+  that does not match is removed, and older backups are only thinned out after a new one passed.
+- A nightly backup that failed is tried again after 15 minutes, three times at most, then the next night.
+- Owners and admins see it without looking for it: a line at the top of their account screen, and on Backups
+  the reason and what to do, when the last nightly backup failed, when there has been none for 36 hours, or when
+  a copy did not reach another place. Backups also says when the copy of the whole server was last made, or that
+  it failed (`BACKUP_DIR/server/status.json` holds the same).
+
 ### The whole server
 
 Company backups leave sign-in accounts out. For the whole server, accounts and every company included:
