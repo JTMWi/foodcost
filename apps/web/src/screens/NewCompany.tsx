@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
+import { deviceTimeZone } from "./BusinessOptions.tsx";
 import en from "../locales/en/newCompany.json";
 
 const t = textsOf("web", en);
@@ -43,6 +44,9 @@ export function NewCompany({ onDone }: { onDone: () => void }) {
         body: { name: name.trim(), slug, country, currency: c.currency, pricesIncludeTax: country === "US" || country === "CA" ? 0 : 1 },
       });
       await api("/auth/organization/set-active", { method: "POST", body: { organizationId: created.id } });
+      // The business starts in this device's time zone; it can be changed under You. If this fails it keeps the server's.
+      const timeZone = deviceTimeZone();
+      if (timeZone) await api("/kitchen/options", { method: "PUT", body: { timeZone } }).catch(() => {});
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("newCompany.somethingWentWrongTryAgain"));

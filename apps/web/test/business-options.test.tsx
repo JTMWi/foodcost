@@ -1,0 +1,89 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BusinessOptions, deviceTimeZone, timeZones } from "../src/screens/BusinessOptions.tsx";
+import { fakeServer } from "./server.ts";
+
+/* The business's own options on the You screen: time zone and how long saves are kept. */
+const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const choices = (label: string) =>
+  within(screen.getByLabelText(label))
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+const saveButton = () => screen.getByRole("button", { name: "Save options" }) as HTMLButtonElement;
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("business options", () => {
+  it("shows what the business has now, and saves only when something changed", async () => {
+    const server = fakeServer({
+      "GET /kitchen/options": { body: { historyKeepMonths: 12, timeZone: "Europe/Brussels" } },
+      "PUT /kitchen/options": (call) => ({ body: call.body }),
+    });
+    render(<BusinessOptions />);
+    expect(((await screen.findByLabelText("Time zone")) as HTMLSelectElement).value).toBe("Europe/Brussels");
+    expect((screen.getByLabelText("Keep changes for") as HTMLSelectElement).selectedOptions[0]!.textContent).toBe("1 year");
+    expect(choices("Keep changes for")).toEqual(["3 months", "6 months", "1 year", "2 years", "5 years", "Always"]);
+    expect(saveButton().disabled).toBe(true);
+
+    choose("Time zone", "America/Toronto");
+    // A longer time removes nothing: no warning.
+    choose("Keep changes for", "24");
+    expect(screen.queryByText(/can't be brought back/)).toBeNull();
+    fireEvent.click(saveButton());
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(server.sent("/kitchen/options").at(-1)!.body).toEqual({ timeZone: "America/Toronto", historyKeepMonths: 24 });
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it("warns before older changes are removed for good", async () => {
+    fakeServer({ "GET /kitchen/options": { body: { historyKeepMonths: 0, timeZone: "Europe/Brussels" } } });
+    render(<BusinessOptions />);
+    await screen.findByLabelText("Time zone");
+    expect((screen.getByLabelText("Keep changes for") as HTMLSelectElement).selectedOptions[0]!.textContent).toBe("Always");
+    choose("Keep changes for", "6");
+    expect(screen.getByText("Changes older than 6 months are removed within the hour and can't be brought back.")).toBeTruthy();
+    choose("Keep changes for", "0");
+    expect(screen.queryByText(/can't be brought back/)).toBeNull();
+  });
+
+  it("offers a number of months set on the server that is not in the list", async () => {
+    fakeServer({ "GET /kitchen/options": { body: { historyKeepMonths: 18, timeZone: "Europe/Brussels" } } });
+    render(<BusinessOptions />);
+    await screen.findByLabelText("Time zone");
+    expect(choices("Keep changes for")[0]).toBe("18 months");
+  });
+
+  it("says what the server says when it refuses, and keeps what was chosen", async () => {
+    fakeServer({
+      "GET /kitchen/options": { body: { historyKeepMonths: 12, timeZone: "Europe/Brussels" } },
+      "PUT /kitchen/options": { status: 403, body: { error: "Your role can't change this." } },
+    });
+    render(<BusinessOptions />);
+    await screen.findByLabelText("Time zone");
+    choose("Keep changes for", "3");
+    fireEvent.click(saveButton());
+    expect((await screen.findByRole("alert")).textContent).toContain("Your role can't change this.");
+    expect((screen.getByLabelText("Keep changes for") as HTMLSelectElement).value).toBe("3");
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it("shows nothing when the options can't be read", async () => {
+    fakeServer({ "GET /kitchen/options": "no signal" });
+    const { container } = render(<BusinessOptions />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("time zones", () => {
+  it("lists the business's zone even when this browser doesn't know it", () => {
+    expect(timeZones("Europe/Brussels")).toContain("Europe/Brussels");
+    expect(timeZones("Mars/Olympus")[0]).toBe("Mars/Olympus");
+  });
+  it("reads this device's zone", () => {
+    expect(deviceTimeZone()).toBe(new Intl.DateTimeFormat().resolvedOptions().timeZone);
+  });
+});

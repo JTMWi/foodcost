@@ -682,6 +682,38 @@ describe("inventory app API", () => {
     expect((await call(`/stocktakes/${id}/finish`, cook, "POST")).status).toBe(400);
   });
 
+  it("lets owners choose how long saves are kept and the time zone; everyone may read them", async () => {
+    // Nothing chosen: what the server was started with (12 months unless HISTORY_KEEP_MONTHS says otherwise).
+    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 12, timeZone: "Europe/Brussels" });
+    expect((await call("/options", cook, "PUT", { historyKeepMonths: 1 })).status).toBe(403);
+    expect((await call("/options", owner, "PUT", { historyKeepMonths: "1" })).status).toBe(400);
+    const bad = await call("/options", owner, "PUT", { timeZone: "Brussels" });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ field: "timeZone" });
+    expect(await (await call("/options", owner, "PUT", { historyKeepMonths: 24 })).json()).toEqual({
+      historyKeepMonths: 24,
+      timeZone: "Europe/Brussels",
+    });
+    // Only what is named changes.
+    expect(await (await call("/options", owner, "PUT", { timeZone: "Europe/Amsterdam" })).json()).toEqual({
+      historyKeepMonths: 24,
+      timeZone: "Europe/Amsterdam",
+    });
+    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 24, timeZone: "Europe/Amsterdam" });
+    // Shortening or lengthening the history is written to the security log.
+    const logged = await db.kysely.selectFrom("security_events").select("detail").where("kind", "=", "options.history_keep").execute();
+    expect(logged.map((l) => (typeof l.detail === "string" ? JSON.parse(l.detail) : l.detail))).toEqual([{ from: 12, to: 24 }]);
+    await call("/options", owner, "PUT", { historyKeepMonths: 12, timeZone: "Europe/Brussels" });
+  });
+
+  it("lets owners choose how many nightly backups stay on the server", async () => {
+    expect((await (await call("/backups", owner)).json()).schedule.keep).toBe(3); // the server's BACKUP_KEEP in this test
+    expect((await call("/backups/keep", cook, "PUT", { keep: 7 })).status).toBe(403);
+    expect((await call("/backups/keep", owner, "PUT", { keep: 0 })).status).toBe(400);
+    expect(await (await call("/backups/keep", owner, "PUT", { keep: 7 })).json()).toEqual({ keep: 7 });
+    expect((await (await call("/backups", owner)).json()).schedule.keep).toBe(7);
+  });
+
   it("lets the owner turn the inventory app off", async () => {
     expect(await (await call("/apps", cook)).json()).toEqual({ inventory: true });
     expect((await call("/apps", cook, "PUT", { inventory: false })).status).toBe(403);

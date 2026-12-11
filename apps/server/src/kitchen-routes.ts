@@ -18,6 +18,7 @@ import { recipeRoutes } from "./recipe-routes.ts";
 import { reportRoutes } from "./report-routes.ts";
 import type { Env, Kit, Resource } from "./route-kit.ts";
 import { checkShape, shapeFor } from "./schemas.ts";
+import { optionRoutes } from "./option-routes.ts";
 import { needPassword, passwordConfirmations, securityLog, type PasswordConfirmations } from "./session.ts";
 import { stockRoutes } from "./stock-routes.ts";
 import { teamRoutes } from "./team-routes.ts";
@@ -32,7 +33,14 @@ import { trendRoutes } from "./trend-routes.ts";
 export function kitchenRoutes(
   db: Db,
   auth: Auth,
-  opts: { sealer?: Sealer | null; backups?: BackupSettings | null; confirmations?: PasswordConfirmations; baseURL?: string } = {},
+  opts: {
+    sealer?: Sealer | null;
+    backups?: BackupSettings | null;
+    confirmations?: PasswordConfirmations;
+    baseURL?: string;
+    /** Months a business keeps its saves when it has not chosen (HISTORY_KEEP_MONTHS); 0 keeps everything. */
+    historyKeepMonths?: number;
+  } = {},
 ) {
   const app = new Hono<Env>();
   const confirmations = opts.confirmations ?? passwordConfirmations(db, auth);
@@ -133,6 +141,8 @@ export function kitchenRoutes(
   reportRoutes(app, kit);
 
   historyRoutes(app, kit);
+
+  optionRoutes(app, kit, { historyKeepMonths: opts.historyKeepMonths ?? 12 });
 
   app.onError((err, c) => {
     if (err instanceof BackupOpenError)

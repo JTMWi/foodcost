@@ -17,6 +17,7 @@ import {
   textsOf,
 } from "@foodcost/ui";
 import { api, type Me } from "../api.ts";
+import { BusinessOptions } from "./BusinessOptions.tsx";
 import en from "../locales/en/account.json";
 
 const t = textsOf("web", en);
@@ -125,6 +126,7 @@ export function Account({ me, onSignedOut, onSwitched }: { me: Me; onSignedOut: 
             <Actions>
               <ButtonLink href="#account/security">{t("account.securityLog")}</ButtonLink>
             </Actions>
+            <BusinessOptions />
             {inventory !== null ? (
               <>
                 <h2 className="fc-h2">{t("account.inventoryApp")}</h2>

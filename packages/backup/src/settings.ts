@@ -48,6 +48,21 @@ async function write(scope: CompanyScope, key: string, value: string) {
     .execute();
 }
 
+const KEEP = "backup.keep";
+export const BACKUP_KEEP_MAX = 365;
+/** Nightly backups this business keeps on the server: its own choice, or `fallback` (BACKUP_KEEP) when it made none. */
+export async function getBackupKeep(scope: CompanyScope, fallback: number): Promise<number> {
+  const n = Number((await read(scope, KEEP)) ?? NaN);
+  return Number.isInteger(n) && n >= 1 && n <= BACKUP_KEEP_MAX ? n : fallback;
+}
+export async function setBackupKeep(scope: CompanyScope, keep: unknown): Promise<number> {
+  const n = Number(keep);
+  if (keep == null || !Number.isInteger(n) || n < 1 || n > BACKUP_KEEP_MAX)
+    throw new InputError(`Enter how many nightly backups to keep: a whole number from 1 to ${BACKUP_KEEP_MAX}.`, "keep");
+  await write(scope, KEEP, String(n));
+  return n;
+}
+
 export const hasPassphrase = async (scope: CompanyScope) => !!(await read(scope, PASS));
 
 /** "" when none is set or it can't be opened (another seal key). */

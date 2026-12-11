@@ -18,7 +18,8 @@ async function setAmount(name: string, value: string) {
 }
 
 test.beforeAll(async ({ browser }) => {
-  page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  // A phone set to another time zone than the server's: the new business takes the phone's.
+  page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Toronto" })).newPage();
   await page.goto("/");
   await page.getByLabel("Your name").fill("Ines Inventory");
   await page.getByLabel("Email").fill("ines@example.com");
@@ -34,6 +35,7 @@ test.beforeAll(async ({ browser }) => {
     expect(res.status(), `${path}: ${await res.text()}`).toBe(201);
     return (await res.json()) as { id: string };
   };
+  expect(await (await page.request.get("/api/kitchen/options")).json()).toEqual({ historyKeepMonths: 12, timeZone: "America/Toronto" });
   const flour = await post("/ingredients", { name: "Flour", pack: { priceCents: 1250, qty: 25, unit: "kg" } });
   const dry = await post("/stock/locations", { name: "Dry store" });
   const cellar = await post("/stock/locations", { name: "Cellar" });

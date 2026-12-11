@@ -33,6 +33,8 @@ export interface AppDeps {
   trustedProxies?: BlockList | null;
   /** SESSION_MAX_DAYS: everyone signs in again this long after their last sign-in (default 14). */
   sessionMaxDays?: number;
+  /** Months a business keeps its saves when it has not chosen (HISTORY_KEEP_MONTHS). */
+  historyKeepMonths?: number;
 }
 
 type Env = { Variables: { device: DeviceIdentity } & SessionVars };
@@ -54,6 +56,7 @@ export function createApp({
   backups = null,
   trustedProxies = null,
   sessionMaxDays = 14,
+  historyKeepMonths = 12,
 }: AppDeps) {
   const https = baseURL.startsWith("https://");
   const origin = new URL(baseURL).origin;
@@ -195,7 +198,7 @@ export function createApp({
     });
   });
 
-  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer, backups, confirmations, baseURL }));
+  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer, backups, confirmations, baseURL, historyKeepMonths }));
   // The same API for scripts and other apps, with a personal API token (Authorization: Bearer fct_...).
   app.route("/api/v1", apiV1(db, auth, { sealer, baseURL, ip: (c) => clientIp(c, trustedProxies) }));
 
