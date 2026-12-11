@@ -3,8 +3,19 @@ import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import { createIngredient, saveMenuItem, saveRecipe, toCsv } from "@foodcost/kitchen";
 import {
-  createLocation, finishStocktake, lastTwoStocktakes, recordCount, recordUsage, startStocktake, stockValueReport, trackItem,
-  usageReport, usageTable, valueTable, wasteReport, wasteTable,
+  createLocation,
+  finishStocktake,
+  lastTwoStocktakes,
+  recordCount,
+  recordUsage,
+  startStocktake,
+  stockValueReport,
+  trackItem,
+  usageReport,
+  usageTable,
+  valueTable,
+  wasteReport,
+  wasteTable,
 } from "../src/index.ts";
 
 let n = 0;
@@ -24,20 +35,51 @@ for (const target of TARGETS) {
     beforeAll(async () => {
       ({ db, admin, close } = await target.open());
       for (const c of ["a", "b"]) {
-        await admin.kysely.insertInto("companies").values({
-          id: c, name: c, slug: c, country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null,
-        }).execute();
-        await admin.kysely.insertInto("sites").values({
-          id: `site-${c}`, company_id: c, name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 0,
-          business_day_starts_minute: 300, archived_at: null, created_at: 1,
-        }).execute();
+        await admin.kysely
+          .insertInto("companies")
+          .values({
+            id: c,
+            name: c,
+            slug: c,
+            country: "BE",
+            currency: "EUR",
+            prices_include_tax: 1,
+            enterprise_number: null,
+            employer_number: null,
+          })
+          .execute();
+        await admin.kysely
+          .insertInto("sites")
+          .values({
+            id: `site-${c}`,
+            company_id: c,
+            name: "Main",
+            time_zone: "Europe/Brussels",
+            establishment_number: null,
+            has_registered_till: 0,
+            business_day_starts_minute: 300,
+            archived_at: null,
+            created_at: 1,
+          })
+          .execute();
       }
       await a(async (s) => {
         // Flour 2 €/kg, butter 10 €/kg. A loaf takes 500 g flour and 100 g butter; toast is one loaf's worth.
         ids.flour = await createIngredient(s, ctx(), { name: "Flour", pack: { priceCents: 200, qty: 1, unit: "kg" } });
         ids.butter = await createIngredient(s, ctx(), { name: "Butter", pack: { priceCents: 1000, qty: 1, unit: "kg" } });
-        ids.bread = await saveRecipe(s, ctx(), { name: "Bread", servings: 1, lines: [{ ingredientId: ids.flour!, qty: 500, unit: "g" }, { ingredientId: ids.butter!, qty: 100, unit: "g" }] });
-        ids.toast = await saveMenuItem(s, ctx(), { name: "Toast", prices: [{ channel: "dine_in", priceCents: 500, vatPercent: 12 }], components: [{ recipeId: ids.bread!, qty: 1 }] });
+        ids.bread = await saveRecipe(s, ctx(), {
+          name: "Bread",
+          servings: 1,
+          lines: [
+            { ingredientId: ids.flour!, qty: 500, unit: "g" },
+            { ingredientId: ids.butter!, qty: 100, unit: "g" },
+          ],
+        });
+        ids.toast = await saveMenuItem(s, ctx(), {
+          name: "Toast",
+          prices: [{ channel: "dine_in", priceCents: 500, vatPercent: 12 }],
+          components: [{ recipeId: ids.bread!, qty: 1 }],
+        });
         ids.dry = await createLocation(s, ctx(), { name: "Dry store" });
         ids.kitchen = await createLocation(s, ctx(), { name: "Kitchen" });
         ids.fridge = await createLocation(s, ctx(), { name: "Fridge" });
@@ -56,13 +98,46 @@ for (const target of TARGETS) {
 
       await a(async (s) => {
         // Before the kitchen was counted: not part of the period.
-        await recordUsage(s, { kind: "received", ingredientId: ids.flour!, qty: 1, unit: "kg", locationId: ids.kitchen!, userId: "u1", at: base + 15 });
-        await recordUsage(s, { kind: "received", ingredientId: ids.flour!, qty: 25, unit: "kg", locationId: ids.dry!, userId: "u1", at: base + 100 });
+        await recordUsage(s, {
+          kind: "received",
+          ingredientId: ids.flour!,
+          qty: 1,
+          unit: "kg",
+          locationId: ids.kitchen!,
+          userId: "u1",
+          at: base + 15,
+        });
+        await recordUsage(s, {
+          kind: "received",
+          ingredientId: ids.flour!,
+          qty: 25,
+          unit: "kg",
+          locationId: ids.dry!,
+          userId: "u1",
+          at: base + 100,
+        });
         await recordUsage(s, { kind: "made", recipeId: ids.bread!, qty: 10, userId: "u1", at: base + 300 });
         await recordUsage(s, { kind: "sold", menuItemId: ids.toast!, qty: 2, userId: "u1", at: base + 350 });
-        await recordUsage(s, { kind: "wasted", ingredientId: ids.flour!, qty: 1, unit: "kg", reason: "Spoiled", locationId: ids.kitchen!, userId: "u1", at: base + 400 });
+        await recordUsage(s, {
+          kind: "wasted",
+          ingredientId: ids.flour!,
+          qty: 1,
+          unit: "kg",
+          reason: "Spoiled",
+          locationId: ids.kitchen!,
+          userId: "u1",
+          at: base + 400,
+        });
         await recordUsage(s, { kind: "sold", menuItemId: ids.toast!, qty: 100, userId: "u1", at: base + 450, training: true });
-        await recordUsage(s, { kind: "wasted", ingredientId: ids.butter!, qty: 300, unit: "g", reason: "Past its date", userId: "u1", at: base + 500 });
+        await recordUsage(s, {
+          kind: "wasted",
+          ingredientId: ids.butter!,
+          qty: 300,
+          unit: "g",
+          reason: "Past its date",
+          userId: "u1",
+          at: base + 500,
+        });
       });
 
       await pause();
@@ -91,7 +166,9 @@ for (const target of TARGETS) {
       await expect(withCompany(db, "b", (s) => usageReport(s, { fromId: ids.first!, toId: ids.second! }))).rejects.toThrow(/doesn't exist/);
 
       const csv = toCsv(usageTable(u));
-      expect(csv.split("\r\n")[0]).toBe("﻿Item,Unit,First count,Came in,Second count,Used,Recipes and sales say,Thrown away,Not accounted for,Used value,Not accounted for value");
+      expect(csv.split("\r\n")[0]).toBe(
+        "﻿Item,Unit,First count,Came in,Second count,Used,Recipes and sales say,Thrown away,Not accounted for,Used value,Not accounted for value",
+      );
       expect(csv.split("\r\n")[1]).toBe("Flour,kg,12,25,27.5,9.5,6,1,2.5,19,5");
     });
 
@@ -107,7 +184,11 @@ for (const target of TARGETS) {
       expect((await a((s) => wasteReport(s, { from: "2001-01-01", to: "2001-01-31" }))).reasons).toEqual([]);
 
       const v = await a((s) => stockValueReport(s));
-      expect(v.sites[0]!.locations.map((l) => [l.name, l.valueCents])).toEqual([["Dry store", 5000], ["Kitchen", 500], ["Fridge", 1500]]);
+      expect(v.sites[0]!.locations.map((l) => [l.name, l.valueCents])).toEqual([
+        ["Dry store", 5000],
+        ["Kitchen", 500],
+        ["Fridge", 1500],
+      ]);
       expect(v.valueCents).toBe(7000);
       expect(toCsv(valueTable(v)).split("\r\n")[1]).toBe("Main,Dry store,Flour,25,kg,50");
       expect((await withCompany(db, "b", (s) => stockValueReport(s))).valueCents).toBe(0);

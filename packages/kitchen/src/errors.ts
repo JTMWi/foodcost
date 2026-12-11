@@ -10,7 +10,9 @@ export class InputError extends Error {
 export const nameKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
 export function cleanName(raw: unknown, field = "name", what = "name"): string {
-  const name = String(raw ?? "").trim().replace(/\s+/g, " ");
+  const name = String(raw ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
   if (!name) throw new InputError(`Give it a ${what}.`, field);
   if (name.length > 120) throw new InputError(`Keep the ${what} under 120 characters.`, field);
   return name;

@@ -99,6 +99,7 @@ export const catalogAndRecipes = (kind: DbKind): Migration => ({
   },
 
   async down(db: Kysely<any>) {
-    for (const t of ["recipe_lines", "recipes", "ingredients", "ingredient_groups", "vendors"]) await db.schema.dropTable(t).ifExists().execute();
+    for (const t of ["recipe_lines", "recipes", "ingredients", "ingredient_groups", "vendors"])
+      await db.schema.dropTable(t).ifExists().execute();
   },
 });

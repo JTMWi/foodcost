@@ -1,0 +1,232 @@
+import { z } from "zod";
+import { InputError } from "@foodcost/kitchen";
+
+/**
+ * The shape of every JSON body the kitchen API reads, by route. A request is
+ * checked against its shape before any code touches it, so a body of the wrong
+ * shape (not an object, a word where a list belongs) gets a plain 400, never a
+ * server error. What the values must be (a price above zero, a unit we know) stays
+ * with the code that owns the rule, in the packages, with its own messages.
+ *
+ * Objects are loose: a field not named here is passed on untouched, not dropped,
+ * so adding a field to a package can never silently lose it here. Name every field
+ * the code reads all the same: `test/bodies.test.ts` sends wrong values for each
+ * named field, and fails for a route that reads a body without a shape.
+ */
+const obj = <T extends z.ZodRawShape>(shape: T) => z.looseObject(shape);
+const str = z.string().nullish();
+const num = z.number().nullish();
+const flag = z.boolean().nullish();
+/** Checked by the code that owns the rule (it accepts anything and says what is wrong). */
+const any = z.unknown().optional();
+const list = <T extends z.ZodType>(of: T, max = 2000) => z.array(of).max(max);
+const strings = list(z.string()).nullish();
+
+const pack = obj({ priceCents: num, qty: num, unit: str }).nullish();
+const allergens = obj({ contains: strings, mayContain: strings, diet: strings }).nullish();
+const nutrition = z.record(z.string(), any).nullish();
+const ingredient = obj({
+  name: str,
+  category: str,
+  groupId: str,
+  vendorId: str,
+  sku: str,
+  pack,
+  allergens,
+  nutrition,
+  kind: str,
+});
+const recipeLine = obj({ ingredientId: str, groupId: str, subRecipeId: str, qty: num, unit: str, yieldPercent: num, note: str });
+const recipe = obj({
+  name: str,
+  servings: num,
+  yield: obj({ qty: num, unit: str }).nullish(),
+  steps: list(obj({ text: str, imageId: str })).nullish(),
+  photos: strings,
+  lines: list(recipeLine),
+  source: obj({ type: str, ref: str, url: str, at: num }).nullish(),
+  referenceNutrition: nutrition,
+});
+const menuItem = obj({
+  name: str,
+  category: str,
+  stationId: str,
+  targetPercent: num,
+  prices: list(obj({ channel: str, priceCents: num, vatPercent: num })),
+  components: list(obj({ recipeId: str, ingredientId: str, qty: num, unit: str })),
+});
+const count = obj({ itemId: str, locationId: str, qty: num, packs: num, at: num, stocktakeId: str, eventId: str });
+const orderLines = list(obj({ ingredientId: str, packs: num, packQty: num, packUnit: str }));
+const barcodeService = obj({
+  id: str,
+  enabled: flag,
+  key: str,
+  url: str,
+  headerName: str,
+  headerValue: str,
+  map: z.record(z.string(), any).nullish(),
+});
+const backupLocation = obj({
+  id: any,
+  name: any,
+  type: any,
+  cfg: z.record(z.string(), any).nullish(),
+  secret: any,
+  auto: any,
+  keep: any,
+  allowPrivate: any,
+});
+
+export const BODY = {
+  "POST /confirm-password": obj({ password: any }),
+  "POST /api-tokens": obj({ name: any, scope: any, expiresInDays: any }),
+  "POST /team/invitations": obj({ email: any, role: any }),
+  "PATCH /team/members/:id": obj({ role: any }),
+
+  "POST /ingredients": ingredient,
+  "PATCH /ingredients/:id": ingredient,
+  "POST /vendors": obj({ name: str, contact: str, notes: str }),
+  "PATCH /vendors/:id": obj({ name: str, contact: str, notes: str, archived: flag }),
+  "PUT /price-alerts/threshold": obj({ percent: num }),
+
+  "POST /recipes": recipe,
+  "PUT /recipes/:id": recipe,
+
+  "POST /menu": menuItem,
+  "PUT /menu/:id": menuItem,
+  "PUT /menu-settings": obj({ targetPercent: num, vat: z.record(z.string(), num).nullish() }),
+
+  "POST /stock/locations": obj({ name: str, siteId: str }),
+  "PATCH /stock/locations/:id": obj({ name: str }),
+  "POST /stock/items": obj({
+    ingredientId: str,
+    unit: str,
+    minQty: num,
+    step: num,
+    locationIds: strings,
+    siteId: str,
+    parQty: num,
+    packName: str,
+    packSize: num,
+  }),
+  "PATCH /stock/items/:id": obj({ minQty: num, parQty: num, step: num, packName: str, packSize: num, locationIds: strings }),
+  "PUT /stock/count": count,
+  "POST /stock/counts": obj({ counts: list(count, 200) }),
+  "POST /stocktakes": obj({ siteId: str, note: str }),
+  "PUT /apps": obj({}),
+  "POST /stock/used": obj({
+    kind: str,
+    recipeId: str,
+    menuItemId: str,
+    ingredientId: str,
+    locationId: str,
+    qty: num,
+    unit: str,
+    siteId: str,
+    channel: str,
+    note: str,
+    reason: str,
+    eventId: str,
+  }),
+  "POST /stock/moved": obj({ itemId: str, fromLocationId: str, toLocationId: str, qty: num, unit: str, note: str, eventId: str }),
+  "PUT /stock/waste-reasons": obj({ reasons: any }),
+
+  "POST /stock/orders": obj({ siteId: str, vendorId: str, note: str, lines: orderLines }),
+  "PUT /stock/orders/:id": obj({ note: str, lines: orderLines.optional() }),
+  "POST /stock/orders/:id/receive": obj({ lines: list(obj({ lineId: str, packs: num })).nullish(), close: flag, receiptId: str }),
+
+  "POST /barcodes": obj({ ingredientId: str, code: str, label: str, create: ingredient.nullish() }),
+  "PUT /barcodes/services": obj({ services: list(barcodeService, 50) }),
+  "POST /barcodes/services/:id/test": barcodeService,
+
+  "PUT /import/settings": obj({ mealie: obj({ url: str, token: str }).nullish() }),
+  "POST /import/preview": obj({ urls: strings, mealie: strings }),
+  "POST /import/commit": obj({
+    drafts: list(
+      obj({
+        source: obj({ type: str, ref: str, url: str }),
+        name: str,
+        servings: num,
+        lines: list(obj({ text: str, qty: num, unit: str, use: obj({ id: str, kind: str }).nullish(), newName: str, from: str })),
+        steps: strings,
+        nutrition: any,
+        imageId: str,
+      }),
+      200,
+    ),
+    autoNutrition: flag,
+  }),
+
+  "PUT /invoices/settings": obj({ ocr: any, ai: obj({ provider: any, model: any, key: any, clear: any }).nullish() }),
+  "POST /invoices/apply": obj({
+    id: str,
+    vendorId: str,
+    vendorName: str,
+    lines: list(
+      obj({
+        skip: flag,
+        ingredientId: str,
+        name: str,
+        create: flag,
+        priceCents: num,
+        packQty: num,
+        packUnit: str,
+        sku: str,
+        description: str,
+        received: obj({ qty: num, unit: str }).nullish(),
+      }),
+    ),
+    dryRun: flag,
+    toStock: flag,
+    siteId: str,
+  }),
+
+  "PUT /nutrition/settings": obj({ usda: obj({ enabled: flag, key: str }).nullish(), off: obj({ enabled: flag }).nullish() }),
+  "POST /nutrition/test": obj({ source: str, key: str }),
+
+  "POST /backups/files/:name/compare": obj({ passphrase: any }),
+  "POST /backups/restore": obj({ id: any, mode: str, defaultChoice: str, choices: z.record(z.string(), z.string()).nullish() }),
+  "PUT /backups/encryption": obj({ passphrase: any, again: any }),
+  "POST /backups/locations": backupLocation,
+  "POST /backups/locations/test": backupLocation,
+  "POST /backups/locations/:id/copy": obj({ file: any }),
+  "POST /backups/locations/:id/compare": obj({ file: any, passphrase: any }),
+  "POST /backups/locations/:id/fetch": obj({ file: any }),
+} satisfies Record<string, z.ZodType>;
+
+export type BodyRoute = keyof typeof BODY;
+
+const WHAT: Record<string, string> = {
+  array: "a list",
+  object: "a group of fields",
+  string: "text",
+  number: "a number",
+  boolean: "true or false",
+  record: "a group of fields",
+};
+
+/** The shape for a matched route. `routePath` carries the mount point (/api/kitchen, /api/v1), which is cut off. */
+export function shapeFor(method: string, routePath: string): z.ZodType | null {
+  let path = routePath;
+  for (let i = 0; i < 4 && path; i++) {
+    const hit = (BODY as Record<string, z.ZodType>)[`${method} ${path}`];
+    if (hit) return hit;
+    const next = path.indexOf("/", 1);
+    if (next < 0) break;
+    path = path.slice(next);
+  }
+  return null;
+}
+
+/** Checks a parsed body against its shape; an `InputError` (400) names the first field that is wrong. */
+export function checkShape<T>(shape: z.ZodType, value: unknown): T {
+  const r = shape.safeParse(value);
+  if (r.success) return r.data as T;
+  const issue = r.error.issues[0]!;
+  const field = issue.path.length ? String(issue.path[0]) : null;
+  if (!field) throw new InputError("The request must be a JSON object with named fields.");
+  const where = issue.path.map((p) => (typeof p === "number" ? `item ${p + 1}` : String(p))).join(", ");
+  if (issue.code === "too_big") throw new InputError(`"${where}" has too many items.`, field);
+  const expected = issue.code === "invalid_type" ? WHAT[String((issue as { expected?: unknown }).expected)] : undefined;
+  throw new InputError(expected ? `"${where}" must be ${expected}.` : `"${where}" is not valid.`, field);
+}

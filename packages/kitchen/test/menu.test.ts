@@ -2,7 +2,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { undoBatch, withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import {
-  createIngredient, deleteIngredient, deleteRecipe, getMenuItem, getMenuSettings, InputError, listMenuItems, saveMenuItem, saveRecipe, setMenuSettings,
+  createIngredient,
+  deleteIngredient,
+  deleteRecipe,
+  getMenuItem,
+  getMenuSettings,
+  InputError,
+  listMenuItems,
+  saveMenuItem,
+  saveRecipe,
+  setMenuSettings,
   type MenuSettings,
 } from "../src/index.ts";
 
@@ -20,28 +29,53 @@ for (const target of TARGETS) {
       let admin: Db;
       ({ db, admin, close } = await target.open());
       for (const c of ["a", "b"]) {
-        await admin.kysely.insertInto("companies").values({
-          id: c, name: c, slug: c, country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null,
-        }).execute();
+        await admin.kysely
+          .insertInto("companies")
+          .values({
+            id: c,
+            name: c,
+            slug: c,
+            country: "BE",
+            currency: "EUR",
+            prices_include_tax: 1,
+            enterprise_number: null,
+            employer_number: null,
+          })
+          .execute();
       }
       await withCompany(db, "a", async (s) => {
         ids.flour = await createIngredient(s, ctx(), { name: "Flour", pack: { priceCents: 3000, qty: 25, unit: "kg" } });
         ids.cheese = await createIngredient(s, ctx(), { name: "Cheese", pack: { priceCents: 1600, qty: 1, unit: "kg" } });
         ids.basil = await createIngredient(s, ctx(), { name: "Basil" });
         // 1000 g flour = 120 cents, 4 servings: 30 cents each.
-        ids.base = await saveRecipe(s, ctx(), { name: "Pizza base", servings: 4, lines: [{ ingredientId: ids.flour!, qty: 1000, unit: "g" }] });
+        ids.base = await saveRecipe(s, ctx(), {
+          name: "Pizza base",
+          servings: 4,
+          lines: [{ ingredientId: ids.flour!, qty: 1000, unit: "g" }],
+        });
       });
     }, 30_000);
     afterAll(async () => close?.());
 
     it("works out cost, food cost and the suggested price per channel", async () => {
-      ids.pizza = await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), {
-        name: "Pizza margherita", category: "Mains",
-        prices: [{ channel: "takeaway", priceCents: 1060, vatPercent: 6 }, { channel: "dine_in", priceCents: 1120, vatPercent: 12 }],
-        // 1 base (30) + 125 g cheese (200) = 230 cents.
-        components: [{ recipeId: ids.base!, qty: 1 }, { ingredientId: ids.cheese!, qty: 125, unit: "g" }],
-      }));
-      const v = (await withCompany(db, "a", (s) => getMenuItem(s, ids.pizza!, { withCosts: true, withPrices: true, pricesIncludeTax: true, settings: BE })))!;
+      ids.pizza = await withCompany(db, "a", (s) =>
+        saveMenuItem(s, ctx(), {
+          name: "Pizza margherita",
+          category: "Mains",
+          prices: [
+            { channel: "takeaway", priceCents: 1060, vatPercent: 6 },
+            { channel: "dine_in", priceCents: 1120, vatPercent: 12 },
+          ],
+          // 1 base (30) + 125 g cheese (200) = 230 cents.
+          components: [
+            { recipeId: ids.base!, qty: 1 },
+            { ingredientId: ids.cheese!, qty: 125, unit: "g" },
+          ],
+        }),
+      );
+      const v = (await withCompany(db, "a", (s) =>
+        getMenuItem(s, ids.pizza!, { withCosts: true, withPrices: true, pricesIncludeTax: true, settings: BE }),
+      ))!;
       expect(v.cost).toEqual({ cents: 230, incompleteComponents: 0 });
       expect(v.channels!.map((c) => c.channel)).toEqual(["dine_in", "takeaway"]);
       const [dine, take] = v.channels!;
@@ -58,12 +92,20 @@ for (const target of TARGETS) {
     });
 
     it("flags components without a price and uses the item's own target", async () => {
-      ids.salad = await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), {
-        name: "Caprese", targetPercent: 20,
-        prices: [{ channel: "dine_in", priceCents: 1120, vatPercent: 12 }],
-        components: [{ ingredientId: ids.cheese!, qty: 150, unit: "g" }, { ingredientId: ids.basil!, qty: 5, unit: "g" }],
-      }));
-      const v = (await withCompany(db, "a", (s) => getMenuItem(s, ids.salad!, { withCosts: true, withPrices: true, pricesIncludeTax: true, settings: BE })))!;
+      ids.salad = await withCompany(db, "a", (s) =>
+        saveMenuItem(s, ctx(), {
+          name: "Caprese",
+          targetPercent: 20,
+          prices: [{ channel: "dine_in", priceCents: 1120, vatPercent: 12 }],
+          components: [
+            { ingredientId: ids.cheese!, qty: 150, unit: "g" },
+            { ingredientId: ids.basil!, qty: 5, unit: "g" },
+          ],
+        }),
+      );
+      const v = (await withCompany(db, "a", (s) =>
+        getMenuItem(s, ids.salad!, { withCosts: true, withPrices: true, pricesIncludeTax: true, settings: BE }),
+      ))!;
       expect(v.cost).toEqual({ cents: 240, incompleteComponents: 1 });
       expect(v.components[1]!.problem).toBe("no_price");
       expect(v.components[0]!.incomplete).toBeUndefined();
@@ -72,19 +114,40 @@ for (const target of TARGETS) {
     });
 
     it("gives a cook the dish without any money, and other companies nothing", async () => {
-      const v = await withCompany(db, "a", (s) => getMenuItem(s, ids.pizza!, { withCosts: false, withPrices: false, pricesIncludeTax: true, settings: BE }));
+      const v = await withCompany(db, "a", (s) =>
+        getMenuItem(s, ids.pizza!, { withCosts: false, withPrices: false, pricesIncludeTax: true, settings: BE }),
+      );
       expect(JSON.stringify(v)).not.toMatch(/cents|channels|"prices"|cost/i);
       const list = await withCompany(db, "a", (s) => listMenuItems(s, { withCosts: false, pricesIncludeTax: true, settings: BE }));
       expect(JSON.stringify(list)).not.toMatch(/cents|"main"/i);
-      expect(await withCompany(db, "b", (s) => getMenuItem(s, ids.pizza!, { withCosts: true, withPrices: true, pricesIncludeTax: true, settings: BE }))).toBeNull();
+      expect(
+        await withCompany(db, "b", (s) =>
+          getMenuItem(s, ids.pizza!, { withCosts: true, withPrices: true, pricesIncludeTax: true, settings: BE }),
+        ),
+      ).toBeNull();
     });
 
     it("refuses bad input and deleting what a menu item uses", async () => {
       await withCompany(db, "a", async (s) => {
-        await expect(saveMenuItem(s, ctx(), { name: "pizza  Margherita", prices: [], components: [] })).rejects.toThrow(/already a menu item/);
-        await expect(saveMenuItem(s, ctx(), { name: "X", prices: [{ channel: "dine_in", priceCents: 100, vatPercent: 12 }, { channel: "dine_in", priceCents: 200, vatPercent: 12 }], components: [] })).rejects.toThrow(/one price/);
-        await expect(saveMenuItem(s, ctx(), { name: "X", prices: [{ channel: "dine_in", priceCents: 10.5, vatPercent: 12 }], components: [] })).rejects.toBeInstanceOf(InputError);
-        await expect(saveMenuItem(s, ctx(), { name: "X", prices: [], components: [{ ingredientId: ids.cheese!, qty: 1, unit: "scoop" }] })).rejects.toThrow(/unit/);
+        await expect(saveMenuItem(s, ctx(), { name: "pizza  Margherita", prices: [], components: [] })).rejects.toThrow(
+          /already a menu item/,
+        );
+        await expect(
+          saveMenuItem(s, ctx(), {
+            name: "X",
+            prices: [
+              { channel: "dine_in", priceCents: 100, vatPercent: 12 },
+              { channel: "dine_in", priceCents: 200, vatPercent: 12 },
+            ],
+            components: [],
+          }),
+        ).rejects.toThrow(/one price/);
+        await expect(
+          saveMenuItem(s, ctx(), { name: "X", prices: [{ channel: "dine_in", priceCents: 10.5, vatPercent: 12 }], components: [] }),
+        ).rejects.toBeInstanceOf(InputError);
+        await expect(
+          saveMenuItem(s, ctx(), { name: "X", prices: [], components: [{ ingredientId: ids.cheese!, qty: 1, unit: "scoop" }] }),
+        ).rejects.toThrow(/unit/);
         await expect(deleteRecipe(s, ctx(), ids.base!)).rejects.toThrow(/menu item/);
         await expect(deleteIngredient(s, ctx(), ids.cheese!)).rejects.toThrow(/The dish "Pizza margherita" still uses this ingredient/);
       });
@@ -92,11 +155,22 @@ for (const target of TARGETS) {
 
     it("undoes a whole save in one step", async () => {
       const c = ctx();
-      await withCompany(db, "a", (s) => saveMenuItem(s, c, {
-        name: "Pizza margherita", prices: [{ channel: "dine_in", priceCents: 1500, vatPercent: 12 }], components: [{ recipeId: ids.base!, qty: 2 }],
-      }, ids.pizza));
+      await withCompany(db, "a", (s) =>
+        saveMenuItem(
+          s,
+          c,
+          {
+            name: "Pizza margherita",
+            prices: [{ channel: "dine_in", priceCents: 1500, vatPercent: 12 }],
+            components: [{ recipeId: ids.base!, qty: 2 }],
+          },
+          ids.pizza,
+        ),
+      );
       await withCompany(db, "a", (s) => undoBatch(s, ctx(), c.batchId));
-      const v = (await withCompany(db, "a", (s) => getMenuItem(s, ids.pizza!, { withCosts: true, withPrices: true, pricesIncludeTax: true, settings: BE })))!;
+      const v = (await withCompany(db, "a", (s) =>
+        getMenuItem(s, ids.pizza!, { withCosts: true, withPrices: true, pricesIncludeTax: true, settings: BE }),
+      ))!;
       expect(v.prices!.map((p) => p.priceCents)).toEqual([1120, 1060]);
       expect(v.cost!.cents).toBe(230);
     });
@@ -113,40 +187,82 @@ for (const target of TARGETS) {
 
     it("keeps what was set for a till when a menu item is saved again", async () => {
       const input = {
-        name: "Gift card", prices: [{ channel: "dine_in" as const, priceCents: 2500, vatPercent: 0 }],
+        name: "Gift card",
+        prices: [{ channel: "dine_in" as const, priceCents: 2500, vatPercent: 0 }],
         components: [{ ingredientId: ids.cheese!, qty: 10, unit: "g" }],
       };
       const id = await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), input));
       await withCompany(db, "a", async (s) => {
-        expect(await s.selectFrom("menu_items").select(["product_code", "department_id", "quantity_type", "open_price", "kind"]).where("id", "=", id).executeTakeFirstOrThrow())
-          .toEqual({ product_code: null, department_id: null, quantity_type: "piece", open_price: 0, kind: "dish" });
+        expect(
+          await s
+            .selectFrom("menu_items")
+            .select(["product_code", "department_id", "quantity_type", "open_price", "kind"])
+            .where("id", "=", id)
+            .executeTakeFirstOrThrow(),
+        ).toEqual({ product_code: null, department_id: null, quantity_type: "piece", open_price: 0, kind: "dish" });
         await s.insertInto("departments", { id: "dep-1", code: "9", name: "Vouchers", archived_at: null, created_at: 1 }).execute();
-        await s.updateTable("menu_items").set({ product_code: "30001", department_id: "dep-1", kind: "voucher_multi" }).where("id", "=", id).execute();
+        await s
+          .updateTable("menu_items")
+          .set({ product_code: "30001", department_id: "dep-1", kind: "voucher_multi" })
+          .where("id", "=", id)
+          .execute();
         await s.updateTable("menu_item_prices").set({ vat_code: "X" }).where("menu_item_id", "=", id).execute();
         await s.updateTable("menu_item_components").set({ price_share_cents: 2500 }).where("menu_item_id", "=", id).execute();
       });
 
       await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), { ...input, name: "Gift card 25" }, id));
       await withCompany(db, "a", async (s) => {
-        expect(await s.selectFrom("menu_items").select(["product_code", "department_id", "kind"]).where("id", "=", id).executeTakeFirstOrThrow())
-          .toEqual({ product_code: "30001", department_id: "dep-1", kind: "voucher_multi" });
-        expect((await s.selectFrom("menu_item_prices").select("vat_code").where("menu_item_id", "=", id).executeTakeFirstOrThrow()).vat_code).toBe("X");
-        expect((await s.selectFrom("menu_item_components").select("price_share_cents").where("menu_item_id", "=", id).executeTakeFirstOrThrow()).price_share_cents).toBe(2500);
+        expect(
+          await s.selectFrom("menu_items").select(["product_code", "department_id", "kind"]).where("id", "=", id).executeTakeFirstOrThrow(),
+        ).toEqual({ product_code: "30001", department_id: "dep-1", kind: "voucher_multi" });
+        expect(
+          (await s.selectFrom("menu_item_prices").select("vat_code").where("menu_item_id", "=", id).executeTakeFirstOrThrow()).vat_code,
+        ).toBe("X");
+        expect(
+          (await s.selectFrom("menu_item_components").select("price_share_cents").where("menu_item_id", "=", id).executeTakeFirstOrThrow())
+            .price_share_cents,
+        ).toBe(2500);
       });
 
       // A new VAT rate or a different part no longer means the same, so the old value is dropped.
-      await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), {
-        name: "Gift card 25", prices: [{ channel: "dine_in", priceCents: 2500, vatPercent: 21 }], components: [{ ingredientId: ids.flour!, qty: 10, unit: "g" }],
-      }, id));
+      await withCompany(db, "a", (s) =>
+        saveMenuItem(
+          s,
+          ctx(),
+          {
+            name: "Gift card 25",
+            prices: [{ channel: "dine_in", priceCents: 2500, vatPercent: 21 }],
+            components: [{ ingredientId: ids.flour!, qty: 10, unit: "g" }],
+          },
+          id,
+        ),
+      );
       await withCompany(db, "a", async (s) => {
-        expect((await s.selectFrom("menu_item_prices").select("vat_code").where("menu_item_id", "=", id).executeTakeFirstOrThrow()).vat_code).toBeNull();
-        expect((await s.selectFrom("menu_item_components").select("price_share_cents").where("menu_item_id", "=", id).executeTakeFirstOrThrow()).price_share_cents).toBeNull();
+        expect(
+          (await s.selectFrom("menu_item_prices").select("vat_code").where("menu_item_id", "=", id).executeTakeFirstOrThrow()).vat_code,
+        ).toBeNull();
+        expect(
+          (await s.selectFrom("menu_item_components").select("price_share_cents").where("menu_item_id", "=", id).executeTakeFirstOrThrow())
+            .price_share_cents,
+        ).toBeNull();
       });
 
       // Two products never share a code; another company may use the same one.
-      const other = await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), { name: "Gift card 50", prices: [], components: [{ ingredientId: ids.cheese!, qty: 10, unit: "g" }] }));
-      await expect(withCompany(db, "a", (s) => s.updateTable("menu_items").set({ product_code: "30001" }).where("id", "=", other).execute())).rejects.toThrow();
-      await expect(withCompany(db, "a", (s) => s.updateTable("menu_item_prices").set({ vat_code: "Z" as never }).where("menu_item_id", "=", id).execute())).rejects.toThrow();
+      const other = await withCompany(db, "a", (s) =>
+        saveMenuItem(s, ctx(), { name: "Gift card 50", prices: [], components: [{ ingredientId: ids.cheese!, qty: 10, unit: "g" }] }),
+      );
+      await expect(
+        withCompany(db, "a", (s) => s.updateTable("menu_items").set({ product_code: "30001" }).where("id", "=", other).execute()),
+      ).rejects.toThrow();
+      await expect(
+        withCompany(db, "a", (s) =>
+          s
+            .updateTable("menu_item_prices")
+            .set({ vat_code: "Z" as never })
+            .where("menu_item_id", "=", id)
+            .execute(),
+        ),
+      ).rejects.toThrow();
     });
   });
 }

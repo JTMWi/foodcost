@@ -41,15 +41,22 @@ jobs:
         run: corepack enable
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Lint and format
+        run: |
+          pnpm lint --max-warnings 0
+          pnpm format:check
       - name: Type check
         run: pnpm typecheck
       - name: Tests
         run: pnpm test
       - name: Build
         run: pnpm build
+      - name: Size of the first download
+        run: pnpm budget
       - name: Browser test (sign up, add an ingredient)
         run: |
-          pnpm exec playwright install --with-deps chromium
+          # The package mirrors sometimes fail for a moment: try once more before giving up.
+          pnpm exec playwright install --with-deps chromium || (sleep 20 && pnpm exec playwright install --with-deps chromium)
           pnpm e2e
 
   docker:

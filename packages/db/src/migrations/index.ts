@@ -14,6 +14,9 @@ import { apiTokens } from "./0011-api-tokens.ts";
 import { inventory } from "./0012-inventory.ts";
 import { ordering } from "./0013-ordering.ts";
 import { tillReady } from "./0014-till-ready.ts";
+import { lockoutPerAddress } from "./0015-lockout-per-address.ts";
+import { historyPaging } from "./0016-history-paging.ts";
+import { recipeYield } from "./0017-recipe-yield.ts";
 
 /** Migrations in order. Names sort, so keep the number prefix. Never edit one that has shipped: add a new one. */
 export function migrations(kind: DbKind): Record<string, Migration> {
@@ -32,6 +35,9 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0012-inventory": inventory(kind),
     "0013-ordering": ordering(kind),
     "0014-till-ready": tillReady(kind),
+    "0015-lockout-per-address": lockoutPerAddress(kind),
+    "0016-history-paging": historyPaging(kind),
+    "0017-recipe-yield": recipeYield(kind),
   };
 }
 

@@ -37,7 +37,12 @@ export const menu = (kind: DbKind): Migration => ({
       .addColumn("price_cents", "integer", (c) => c.notNull())
       .addColumn("vat_percent", real, (c) => c.notNull())
       .execute();
-    await db.schema.createIndex("menu_item_prices_channel").on("menu_item_prices").columns(["company_id", "menu_item_id", "channel"]).unique().execute();
+    await db.schema
+      .createIndex("menu_item_prices_channel")
+      .on("menu_item_prices")
+      .columns(["company_id", "menu_item_id", "channel"])
+      .unique()
+      .execute();
 
     await db.schema
       .createTable("menu_item_components")
@@ -49,11 +54,22 @@ export const menu = (kind: DbKind): Migration => ({
       .addColumn("ingredient_id", "text", (c) => c.references("ingredients.id"))
       .addColumn("qty", real, (c) => c.notNull())
       .addColumn("unit", "text", (c) => c.notNull())
-      .addCheckConstraint("menu_component_one_target", sql`(case when recipe_id is null then 0 else 1 end) + (case when ingredient_id is null then 0 else 1 end) = 1`)
+      .addCheckConstraint(
+        "menu_component_one_target",
+        sql`(case when recipe_id is null then 0 else 1 end) + (case when ingredient_id is null then 0 else 1 end) = 1`,
+      )
       .execute();
-    await db.schema.createIndex("menu_item_components_item").on("menu_item_components").columns(["company_id", "menu_item_id", "position"]).execute();
+    await db.schema
+      .createIndex("menu_item_components_item")
+      .on("menu_item_components")
+      .columns(["company_id", "menu_item_id", "position"])
+      .execute();
     await db.schema.createIndex("menu_item_components_recipe").on("menu_item_components").columns(["company_id", "recipe_id"]).execute();
-    await db.schema.createIndex("menu_item_components_ingredient").on("menu_item_components").columns(["company_id", "ingredient_id"]).execute();
+    await db.schema
+      .createIndex("menu_item_components_ingredient")
+      .on("menu_item_components")
+      .columns(["company_id", "ingredient_id"])
+      .execute();
 
     if (kind === "postgres") {
       for (const t of ["menu_items", "menu_item_prices", "menu_item_components"]) await enableCompanyIsolation(db, t);

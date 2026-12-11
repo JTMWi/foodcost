@@ -34,13 +34,28 @@ export async function addDevice(
     // The site must belong to this company; withCompany limits the lookup to it.
     const site = await s.selectFrom("sites").select("id").where("id", "=", input.siteId).executeTakeFirst();
     if (!site) throw new Error("That site does not exist in this company.");
-    await s.insertInto("devices", {
-      id: deviceId, site_id: input.siteId, kind: input.kind, name, created_at: now, last_seen_at: null, revoked_at: null,
-    }).execute();
+    await s
+      .insertInto("devices", {
+        id: deviceId,
+        site_id: input.siteId,
+        kind: input.kind,
+        name,
+        created_at: now,
+        last_seen_at: null,
+        revoked_at: null,
+      })
+      .execute();
   });
   await db.kysely
     .insertInto("device_tokens")
-    .values({ token_hash: hash(token), prefix: token.slice(0, PREFIX.length + 6), company_id: companyId, device_id: deviceId, created_at: now, revoked_at: null })
+    .values({
+      token_hash: hash(token),
+      prefix: token.slice(0, PREFIX.length + 6),
+      company_id: companyId,
+      device_id: deviceId,
+      created_at: now,
+      revoked_at: null,
+    })
     .execute();
   return { deviceId, token };
 }

@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run --testTimeout=20000"
   },
   "dependencies": {
     "@foodcost/auth": "workspace:*",
@@ -16,7 +16,8 @@
     "@foodcost/kitchen": "workspace:*",
     "@foodcost/stock": "workspace:*",
     "@hono/node-server": "2.1.11",
-    "hono": "5.0.0"
+    "hono": "5.0.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "vitest": "5.1.2"

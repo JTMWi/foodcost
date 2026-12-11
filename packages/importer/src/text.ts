@@ -3,8 +3,29 @@
 export const clean = (v: unknown, max = 4000) => (v == null ? "" : String(v).replace(/\s+/g, " ").trim().slice(0, max));
 
 const ENT: Record<string, string> = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", deg: "°", frac12: "½", frac14: "¼", frac34: "¾", eacute: "é", egrave: "è",
-  ouml: "ö", uuml: "ü", auml: "ä", ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”", hellip: "…", times: "×",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  deg: "°",
+  frac12: "½",
+  frac14: "¼",
+  frac34: "¾",
+  eacute: "é",
+  egrave: "è",
+  ouml: "ö",
+  uuml: "ü",
+  auml: "ä",
+  ndash: "–",
+  mdash: "—",
+  rsquo: "’",
+  lsquo: "‘",
+  ldquo: "“",
+  rdquo: "”",
+  hellip: "…",
+  times: "×",
 };
 
 export function decode(s: unknown): string {
@@ -18,9 +39,18 @@ export function decode(s: unknown): string {
 }
 
 export const stripTags = (s: unknown) =>
-  decode(String(s == null ? "" : s).replace(/<\s*br\s*\/?>/gi, "\n").replace(/<\/(p|li|div|h\d)>/gi, "\n").replace(/<[^>]*>/g, ""));
+  decode(
+    String(s == null ? "" : s)
+      .replace(/<\s*br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|li|div|h\d)>/gi, "\n")
+      .replace(/<[^>]*>/g, ""),
+  );
 
-export const fold = (s: unknown) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+export const fold = (s: unknown) =>
+  String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
 
 export const asList = <T = unknown>(v: T | T[] | null | undefined): T[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
 

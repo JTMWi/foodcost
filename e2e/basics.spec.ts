@@ -149,8 +149,18 @@ test.describe("delete with undo", () => {
   });
 
   test("a recipe is deleted and brought back; an ingredient a recipe uses is kept", async () => {
-    flour = (await (await owner.request.post("/api/kitchen/ingredients", { data: { name: "Flour", pack: { priceCents: 1200, qty: 25, unit: "kg" } } })).json()).id;
-    focaccia = (await (await owner.request.post("/api/kitchen/recipes", { data: { name: "Focaccia", servings: 8, lines: [{ ingredientId: flour, qty: 1000, unit: "g" }] } })).json()).id;
+    flour = (
+      await (
+        await owner.request.post("/api/kitchen/ingredients", { data: { name: "Flour", pack: { priceCents: 1200, qty: 25, unit: "kg" } } })
+      ).json()
+    ).id;
+    focaccia = (
+      await (
+        await owner.request.post("/api/kitchen/recipes", {
+          data: { name: "Focaccia", servings: 8, lines: [{ ingredientId: flour, qty: 1000, unit: "g" }] },
+        })
+      ).json()
+    ).id;
     await owner.goto(`/#recipes/${focaccia}`);
     await owner.getByRole("button", { name: "Delete this recipe" }).click();
     await owner.getByRole("button", { name: "Keep it" }).click();
@@ -168,9 +178,41 @@ test.describe("delete with undo", () => {
   });
 });
 
+test.describe("a recipe used by amount", () => {
+  test("a recipe says how much it makes, and another takes part of it in millilitres", async () => {
+    await owner.goto("/#recipes/new");
+    await owner.getByLabel("Name", { exact: true }).fill("Stock");
+    await owner.getByLabel("Servings", { exact: true }).fill("10");
+    await owner.getByLabel("Makes in all (optional)").fill("2.5");
+    await owner.getByLabel("Unit of what it makes").selectOption("l");
+    const first = owner.getByRole("group", { name: "Line 1" });
+    await first.getByLabel("Ingredient or recipe").selectOption({ label: "Flour" });
+    await first.getByLabel("Amount").fill("1000");
+    await owner.getByRole("button", { name: "Save recipe" }).click();
+    await expect(owner.getByRole("heading", { name: "Stock" })).toBeVisible();
+    await expect(owner.getByText("Recipe, 10 servings, makes 2.5 l")).toBeVisible();
+
+    await owner.goto("/#recipes/new");
+    await owner.getByLabel("Name", { exact: true }).fill("Soup");
+    const line = owner.getByRole("group", { name: "Line 1" });
+    await line.getByLabel("Ingredient or recipe").selectOption({ label: "Recipe: Stock" });
+    // A recipe starts in servings; because Stock says it makes litres, volume units are offered too.
+    await expect(line.getByLabel("Servings")).toBeVisible();
+    await line.getByLabel("Unit").selectOption("ml");
+    await line.getByLabel("Amount").fill("250");
+    await owner.getByRole("button", { name: "Save recipe" }).click();
+    await expect(owner.getByRole("heading", { name: "Soup" })).toBeVisible();
+    // 1 kg of flour at 12.00 for 25 kg is 0.48; 250 ml of the 2.5 l is a tenth of it.
+    await expect(owner.getByText("250 ml Stock")).toBeVisible();
+    await expect(owner.getByText("0.05").first()).toBeVisible();
+  });
+});
+
 test.describe("change history", () => {
   test("shows each save with who made it, and undoes one", async () => {
-    const saffron = (await (await owner.request.get("/api/kitchen/ingredients")).json()).find((i: { name: string }) => i.name === "Saffron");
+    const saffron = (await (await owner.request.get("/api/kitchen/ingredients")).json()).find(
+      (i: { name: string }) => i.name === "Saffron",
+    );
     await owner.request.patch(`/api/kitchen/ingredients/${saffron.id}`, { data: { name: "Saffron threads" } });
     await owner.goto("/#account");
     await owner.getByRole("link", { name: "Changes", exact: true }).click();

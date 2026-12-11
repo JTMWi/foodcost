@@ -1,3 +1,4 @@
+import { t } from "../texts";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /* Small, theme-agnostic building blocks. They only use fc-* classes; the look comes from tokens. */
@@ -78,14 +79,29 @@ export function Button({
   disabled?: boolean;
 }) {
   return (
-    <button type={type} disabled={disabled} className={variant === "primary" ? "fc-button" : "fc-button fc-button--secondary"} onClick={onClick}>
+    <button
+      type={type}
+      disabled={disabled}
+      className={variant === "primary" ? "fc-button" : "fc-button fc-button--secondary"}
+      onClick={onClick}
+    >
       {children}
     </button>
   );
 }
 
 /** A link styled as a button, for downloads and pages outside the app. */
-export function ButtonLink({ children, href, variant = "secondary", download }: { children: ReactNode; href: string; variant?: "primary" | "secondary"; download?: boolean }) {
+export function ButtonLink({
+  children,
+  href,
+  variant = "secondary",
+  download,
+}: {
+  children: ReactNode;
+  href: string;
+  variant?: "primary" | "secondary";
+  download?: boolean;
+}) {
   return (
     <a href={href} download={download || undefined} className={variant === "primary" ? "fc-button" : "fc-button fc-button--secondary"}>
       {children}
@@ -135,7 +151,15 @@ export function TextField({
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? noteId : undefined}
       />
-      {error ? <span id={noteId} className="fc-field__error">{error}</span> : hint ? <span id={noteId} className="fc-field__hint">{hint}</span> : null}
+      {error ? (
+        <span id={noteId} className="fc-field__error">
+          {error}
+        </span>
+      ) : hint ? (
+        <span id={noteId} className="fc-field__hint">
+          {hint}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -157,10 +181,24 @@ export function SelectField<T extends string>({
   return (
     <div className="fc-field">
       <label htmlFor={id}>{label}</label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-note` : undefined}>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-note` : undefined}
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
       </select>
-      {error ? <span id={`${id}-note`} className="fc-field__error">{error}</span> : null}
+      {error ? (
+        <span id={`${id}-note`} className="fc-field__error">
+          {error}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -175,9 +213,32 @@ export function Notice({ children, tone = "info" }: { children: ReactNode; tone?
 }
 
 /** A list row that opens something: the whole row is the link. */
-export function LinkLine({ href, label, sub, value, status, onOpen }: { href: string; label: ReactNode; sub?: ReactNode; value: ReactNode; status?: Status; onOpen?: () => void }) {
+export function LinkLine({
+  href,
+  label,
+  sub,
+  value,
+  status,
+  onOpen,
+}: {
+  href: string;
+  label: ReactNode;
+  sub?: ReactNode;
+  value: ReactNode;
+  status?: Status;
+  onOpen?: () => void;
+}) {
   return (
-    <a className="fc-linkline" href={href} onClick={(e) => { if (onOpen) { e.preventDefault(); onOpen(); } }}>
+    <a
+      className="fc-linkline"
+      href={href}
+      onClick={(e) => {
+        if (onOpen) {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+    >
       <Line label={label} sub={sub} value={value} {...(status ? { status } : {})} />
     </a>
   );
@@ -220,7 +281,7 @@ export function MultiFilterChips<T extends string>({
   options,
   value,
   onChange,
-  allLabel = "All",
+  allLabel = t("components.all"),
 }: {
   label: string;
   options: ChipOption<T>[];
@@ -240,7 +301,13 @@ export function MultiFilterChips<T extends string>({
         {allLabel}
       </button>
       {options.map((o) => (
-        <button key={o.value} type="button" className="fc-chip" aria-pressed={!all && value.includes(o.value)} onClick={() => toggle(o.value)}>
+        <button
+          key={o.value}
+          type="button"
+          className="fc-chip"
+          aria-pressed={!all && value.includes(o.value)}
+          onClick={() => toggle(o.value)}
+        >
           {o.label}
         </button>
       ))}
@@ -280,7 +347,12 @@ export function Meter({ label, value, target }: { label: string; value: number; 
   const over = value > target;
   const pct = (n: number) => `${Math.max(0, Math.min(100, n))}%`;
   const gap = Math.round(Math.abs(target - value) * 10) / 10;
-  const verdict = gap === 0 ? "On target" : over ? `${formatPercent(gap)} too much` : `${formatPercent(gap)} better`;
+  const verdict =
+    gap === 0
+      ? t("components.onTarget")
+      : over
+        ? t("components.tooMuch", { gap: formatPercent(gap) })
+        : t("components.better", { gap: formatPercent(gap) });
   return (
     <div className="fc-meter">
       <div className="fc-meter__head">
@@ -289,7 +361,7 @@ export function Meter({ label, value, target }: { label: string; value: number; 
           <div className="fc-figure__value">{value.toFixed(1)}%</div>
         </div>
         <div className="fc-meter__side">
-          Target {target}%
+          {t("components.target", { target })}
           <br />
           <strong className={over ? "fc-delta--bad" : undefined}>{verdict}</strong>
         </div>
@@ -301,12 +373,12 @@ export function Meter({ label, value, target }: { label: string; value: number; 
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={value}
-        aria-valuetext={`${value.toFixed(1)}%, target ${target}%, ${verdict.toLowerCase()}`}
+        aria-valuetext={t("components.target2", { value: value.toFixed(1), target, verdict: verdict.toLowerCase() })}
       >
         <div className={over ? "fc-meter__fill fc-meter__fill--over" : "fc-meter__fill"} style={{ width: pct(value) }} />
         <div className="fc-meter__target" style={{ left: pct(target) }} />
       </div>
-      <div className="fc-meter__note">The red line is your target.</div>
+      <div className="fc-meter__note">{t("components.theRedLineIsYourTarget")}</div>
     </div>
   );
 }
@@ -345,7 +417,9 @@ export function Stepper({
   const justFocused = useRef(false);
   const editing = draft !== null;
   // Select the whole number once the field shows the raw value, so typing replaces it.
-  useEffect(() => { if (editing) field.current?.select(); }, [editing]);
+  useEffect(() => {
+    if (editing) field.current?.select();
+  }, [editing]);
   const commit = () => {
     if (draft === null) return;
     const n = parseDecimal(draft);
@@ -354,7 +428,7 @@ export function Stepper({
   };
   return (
     <div className="fc-stepper">
-      <button type="button" aria-label={`Less ${label}`} onClick={() => onChange(Math.max(0, round(value - step)))}>
+      <button type="button" aria-label={t("components.less", { label })} onClick={() => onChange(Math.max(0, round(value - step)))}>
         −
       </button>
       <input
@@ -364,16 +438,25 @@ export function Stepper({
         value={draft ?? format(value)}
         size={Math.max(3, (draft ?? format(value)).length)}
         ref={field}
-        onFocus={() => { justFocused.current = true; setDraft(String(value)); }}
-        onMouseUp={(e) => { if (justFocused.current) e.preventDefault(); justFocused.current = false; }}
+        onFocus={() => {
+          justFocused.current = true;
+          setDraft(String(value));
+        }}
+        onMouseUp={(e) => {
+          if (justFocused.current) e.preventDefault();
+          justFocused.current = false;
+        }}
         onChange={(e) => setDraft(e.currentTarget.value)}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
-          if (e.key === "Escape") { setDraft(null); e.currentTarget.blur(); }
+          if (e.key === "Escape") {
+            setDraft(null);
+            e.currentTarget.blur();
+          }
         }}
       />
-      <button type="button" aria-label={`More ${label}`} onClick={() => onChange(round(value + step))}>
+      <button type="button" aria-label={t("components.more", { label })} onClick={() => onChange(round(value + step))}>
         +
       </button>
     </div>
@@ -386,17 +469,9 @@ export interface NavItem {
   href: string;
 }
 
-export function BottomNav({
-  items,
-  current,
-  onNavigate,
-}: {
-  items: NavItem[];
-  current: string;
-  onNavigate?: (id: string) => void;
-}) {
+export function BottomNav({ items, current, onNavigate }: { items: NavItem[]; current: string; onNavigate?: (id: string) => void }) {
   return (
-    <nav className="fc-nav" aria-label="Main">
+    <nav className="fc-nav" aria-label={t("components.main")}>
       {items.map((i) => (
         <a
           key={i.id}

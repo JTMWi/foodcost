@@ -1,0 +1,23 @@
+{
+  "components.all": "All",
+  "components.onTarget": "On target",
+  "components.tooMuch": "{{gap}} too much",
+  "components.target": "Target {{target}}%",
+  "components.target2": "{{value}}%, target {{target}}%, {{verdict}}",
+  "components.theRedLineIsYourTarget": "The red line is your target.",
+  "components.less": "Less {{label}}",
+  "components.more": "More {{label}}",
+  "components.main": "Main",
+  "scanner.theCameraOnlyWorksWhenFoodcost": "The camera only works when Foodcost is opened over https. Type the code instead, or ask whoever set up Foodcost to turn on https.",
+  "scanner.theCameraIsBlockedForThis": "The camera is blocked for this app. Allow it in the browser's site settings, or type the code.",
+  "scanner.noCameraWasFoundTypeThe": "No camera was found. Type the code instead.",
+  "scanner.theCameraCouldnTStartType": "The camera couldn't start. Type the code instead.",
+  "scanner.cameraViewPointItAtThe": "Camera view: point it at the barcode",
+  "scanner.stopTheCamera": "Stop the camera",
+  "scanner.barcode": "Barcode",
+  "scanner.typeItUseAHandScanner": "Type it, use a hand scanner, or scan it with the camera.",
+  "scanner.looking": "Looking…",
+  "scanner.find": "Find",
+  "scanner.scanWithCamera": "Scan with camera",
+  "components.better": "{{gap}} better"
+}

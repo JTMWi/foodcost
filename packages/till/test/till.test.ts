@@ -15,8 +15,16 @@ describe("till contract helpers", () => {
 
   it("never counts training tickets", () => {
     const sale = (training: boolean): Sale => ({
-      tillSaleId: training ? "t" : "s", tillId: "till-1", siteId: "s1", channel: "dine_in", at: 0, businessDate: "2026-12-08",
-      lines: [], totalCents: 0, training, staffId: null,
+      tillSaleId: training ? "t" : "s",
+      tillId: "till-1",
+      siteId: "s1",
+      channel: "dine_in",
+      at: 0,
+      businessDate: "2026-12-08",
+      lines: [],
+      totalCents: 0,
+      training,
+      staffId: null,
     });
     expect(countableSales([sale(false), sale(true)]).map((s) => s.tillSaleId)).toEqual(["s"]);
   });

@@ -1,0 +1,40 @@
+import type { Context } from "hono";
+import type { can, SecurityEvent } from "@foodcost/auth";
+import type { ChangeContext, CompanyScope, Db } from "@foodcost/db";
+import { toCsv } from "@foodcost/kitchen";
+import type { PasswordConfirmations, SessionVars } from "./session.ts";
+
+export type Member = { userId: string; companyId: string; role: string };
+export type Env = { Variables: { member: Member; apiToken?: { id: string; name: string } } & SessionVars };
+export type Resource = Parameters<typeof can>[1];
+
+/**
+ * What every group of kitchen routes needs: the role check, the refusal, the
+ * company transaction and the body reader. Built once in `kitchen-routes.ts`
+ * and handed to each `*-routes.ts` file.
+ */
+export interface Kit {
+  db: Db;
+  confirmations: PasswordConfirmations;
+  allowed(c: Context<Env>, resource: Resource, action: string): boolean;
+  /** Logs the refusal and answers 403. */
+  refuse(c: Context<Env>): Response;
+  /** Null when the person typed their password in the last 10 minutes; otherwise the answer that asks for it. */
+  passwordAgain(c: Context<Env>): Response | null;
+  changeContext(c: Context<Env>): ChangeContext;
+  /** Runs `fn` inside the signed-in person's company. */
+  run<T>(c: Context<Env>, fn: (s: CompanyScope) => Promise<T>): Promise<T>;
+  body<T>(c: Context<Env>): Promise<T>;
+  /** Logs a security event for the signed-in person and their company. */
+  log(c: Context<Env>, kind: string, detail?: SecurityEvent["detail"]): Promise<void>;
+  /** Read before opening the company transaction: SQLite has one connection. */
+  company(c: Context<Env>): Promise<{ pricesIncludeTax: boolean; country: string }>;
+}
+
+/** JSON, or a CSV download with ?format=csv (&sep=semicolon for a decimal comma). */
+export function csvOr(c: Context<Env>, data: object, table: Parameters<typeof toCsv>[0], name: string) {
+  if (c.req.query("format") !== "csv") return c.json(data);
+  c.header("Content-Type", "text/csv; charset=utf-8");
+  c.header("Content-Disposition", `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"`);
+  return c.body(toCsv(table, c.req.query("sep") === "semicolon"));
+}

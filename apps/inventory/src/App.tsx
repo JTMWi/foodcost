@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, ButtonLink, Notice, Screen, ScreenHeader } from "@foodcost/ui";
+import { Actions, Body, ButtonLink, Notice, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Me } from "./api.ts";
 import { cached, keep, setCompany } from "./offline.ts";
 import { Home } from "./screens/Home.tsx";
@@ -9,6 +9,9 @@ import { Movement, type MoveKind } from "./screens/Movement.tsx";
 import { ItemDetail, Items } from "./screens/Items.tsx";
 import { Numbers } from "./screens/Numbers.tsx";
 import { OrderDetail, Orders } from "./screens/Orders.tsx";
+import en from "./locales/en/app.json";
+
+const t = textsOf("inventory", en);
 
 export type Company = NonNullable<Me["activeCompany"]>;
 type State =
@@ -34,7 +37,9 @@ export function App() {
       keep("all", LAST, me);
       const apps = await api<{ inventory: boolean }>("/kitchen/apps");
       keep(me.activeCompany.id, "apps", apps);
-      setState(apps.inventory ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] } : { kind: "off", company: me.activeCompany });
+      setState(
+        apps.inventory ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] } : { kind: "off", company: me.activeCompany },
+      );
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return setState({ kind: "signin" });
       // No signal: carry on with what this phone knew last time.
@@ -42,32 +47,61 @@ export function App() {
       if (e instanceof ApiError && e.status === 0 && me?.activeCompany) {
         setCompany(me.activeCompany.id);
         const apps = cached<{ inventory: boolean }>(me.activeCompany.id, "apps");
-        return setState(apps?.inventory === false ? { kind: "off", company: me.activeCompany } : { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] });
+        return setState(
+          apps?.inventory === false
+            ? { kind: "off", company: me.activeCompany }
+            : { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] },
+        );
       }
-      setState({ kind: "error", message: e instanceof Error ? e.message : "Something went wrong." });
+      setState({ kind: "error", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    const onHash = () => { setPath(readHash()); window.scrollTo(0, 0); };
+    void load();
+  }, [load]);
+  useEffect(() => {
+    const onHash = () => {
+      setPath(readHash());
+      window.scrollTo(0, 0);
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
-  const go = useCallback((p: string) => { window.location.hash = p; }, []);
+  const go = useCallback((p: string) => {
+    window.location.hash = p;
+  }, []);
 
-  return <div className="fc-app"><Screen>{content()}</Screen></div>;
+  return (
+    <div className="fc-app">
+      <Screen>{content()}</Screen>
+    </div>
+  );
 
   function content() {
-    if (state.kind === "loading") return <Body><p>Loading…</p></Body>;
-    if (state.kind === "error") return <Body><Notice tone="error">{state.message}</Notice></Body>;
+    if (state.kind === "loading")
+      return (
+        <Body>
+          <p>{t("app.loading")}</p>
+        </Body>
+      );
+    if (state.kind === "error")
+      return (
+        <Body>
+          <Notice tone="error">{state.message}</Notice>
+        </Body>
+      );
     if (state.kind === "signin" || state.kind === "nocompany") {
       return (
         <>
-          <ScreenHeader kicker="Foodcost" title="Inventory" />
+          <ScreenHeader kicker={t("app.foodcost")} title={t("app.inventory")} />
           <Body>
-            <p>{state.kind === "signin" ? "Sign in to Foodcost first. Inventory uses the same account." : "Choose or set up your business in Foodcost first."}</p>
-            <Actions><ButtonLink href="/" variant="primary">Open Foodcost</ButtonLink></Actions>
+            <p>{state.kind === "signin" ? t("app.signInToFoodcostFirstInventory") : t("app.chooseOrSetUpYourBusiness")}</p>
+            <Actions>
+              <ButtonLink href="/" variant="primary">
+                {t("app.openFoodcost")}
+              </ButtonLink>
+            </Actions>
           </Body>
         </>
       );
@@ -75,10 +109,14 @@ export function App() {
     if (state.kind === "off") {
       return (
         <>
-          <ScreenHeader kicker={state.company.name} title="Inventory" />
+          <ScreenHeader kicker={state.company.name} title={t("app.inventory")} />
           <Body>
-            <p>Inventory is turned off for this business. An owner or admin can turn it on in Foodcost, under You.</p>
-            <Actions><ButtonLink href="/" variant="primary">Open Foodcost</ButtonLink></Actions>
+            <p>{t("app.inventoryIsTurnedOffForThis")}</p>
+            <Actions>
+              <ButtonLink href="/" variant="primary">
+                {t("app.openFoodcost")}
+              </ButtonLink>
+            </Actions>
           </Body>
         </>
       );
@@ -87,7 +125,8 @@ export function App() {
     const [section = "home", id, action] = path.split("/");
     if (section === "take" && id && action === "review") return <Review key={id} id={id} company={company} go={go} />;
     if (section === "take" && id) return <Stocktake key={id} id={id} company={company} go={go} />;
-    if (section === "move" && (id === "received" || id === "moved" || id === "wasted")) return <Movement key={path} kind={id as MoveKind} itemId={action} company={company} go={go} />;
+    if (section === "move" && (id === "received" || id === "moved" || id === "wasted"))
+      return <Movement key={path} kind={id as MoveKind} itemId={action} company={company} go={go} />;
     if (section === "orders") return <Orders company={company} go={go} />;
     if (section === "order" && id) return <OrderDetail key={id} id={id} company={company} go={go} />;
     if (section === "numbers") return <Numbers company={company} go={go} />;

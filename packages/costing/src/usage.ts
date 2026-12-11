@@ -1,9 +1,13 @@
-import { yieldShare, type PriceBook, type RecipeLine } from "./cost.ts";
+import { emptySubLine, subServings, yieldShare, type PriceBook, type RecipeLine } from "./cost.ts";
 
 /** An amount of one ingredient (or group) as bought: yield already added back. */
-export interface IngredientAmount { ref: string; qty: number; unit: string }
+export interface IngredientAmount {
+  ref: string;
+  qty: number;
+  unit: string;
+}
 
-export type UsageProblem = "recipe_missing" | "recipe_uses_itself" | "no_servings";
+export type UsageProblem = "recipe_missing" | "recipe_uses_itself" | "no_servings" | "no_yield" | "units_differ";
 
 /**
  * What making `servings` servings of a recipe takes from stock: every
@@ -27,8 +31,13 @@ export function ingredientAmounts(
   const here = [...path, recipeId];
   for (const line of recipe.lines as RecipeLine[]) {
     if (line.kind === "recipe") {
-      if (!line.servings) continue;
-      const sub = ingredientAmounts(book, line.recipeId, line.servings * scale, here);
+      if (emptySubLine(line)) continue;
+      const taken = subServings(book, line);
+      if (taken.problem) {
+        problems.push({ recipeId: line.recipeId, problem: taken.problem });
+        continue;
+      }
+      const sub = ingredientAmounts(book, line.recipeId, taken.servings * scale, here);
       amounts.push(...sub.amounts);
       problems.push(...sub.problems);
     } else if (line.ref.trim() && line.qty) {

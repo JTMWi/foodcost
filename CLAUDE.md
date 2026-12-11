@@ -6,7 +6,8 @@ its code is in git history. Tests that compared against it now compare against r
 (`test/__snapshots__`): update a snapshot (`vitest run -u`) only when a result is meant to change.
 
 ## Layout
-- `packages/ui`: design tokens (`src/tokens.ts`, 3 themes x light/dark/contrast) and shared React components.
+- `packages/ui`: design tokens (`src/tokens.ts`, 3 themes x light/dark/contrast), shared React components and the
+  screens' words (`src/i18n.ts`: `textsOf`, `startLanguage`, `chooseLanguage`).
   After editing tokens run `pnpm --filter @foodcost/ui tokens`; a test fails if `tokens.css` is stale.
 - `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). `seal.ts` encrypts personal data.
@@ -14,7 +15,12 @@ its code is in git history. Tests that compared against it now compare against r
   Apps import `@foodcost/auth`, never `better-auth`. `team.ts`: invitation details for the join page
   (`#join/<id>`, public `GET /api/invitations/:id`), temporary passwords set by an owner/admin (refused for someone
   who also works in another company). Team routes are `apps/server/src/team-routes.ts`.
-- `packages/costing`: pure costing rules, money in cents as floats until display. `test/worlds.test.ts`
+- `packages/costing`: pure costing rules, money in cents as floats until display. Amounts cross between weight,
+  volume and pieces only through what the ingredient weighs (`convertVia`; `gramsPerMl` and `gramsPerPiece`, kept in the
+  ingredient's `nutrition` JSON and put on its `Pack`): costing, stock use and nutrition all use that one rule. A recipe
+  may say how much it makes (`yield`); a line can then take part of it by amount (`amount` on the line, stored as the
+  line's unit; `"serving"` means servings). `subServings` turns an amount into servings for every caller.
+  `test/worlds.test.ts`
   runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
   nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.
 - `packages/kitchen`: ingredients, groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
@@ -41,8 +47,9 @@ its code is in git history. Tests that compared against it now compare against r
   lookups (USDA FoodData Central, Open Food Facts; USDA key sealed and
   sent as a header), barcode services (`barcode.ts`) and import pictures.
   Barcodes on ingredients (`barcodes` table, in-store EAN-13 codes starting with 2) live in `packages/kitchen`.
-  Invoice import: `invoice-read.ts` (dependency-free PDF/XLSX/CSV readers, checked against recorded results
-  in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
+  Invoice import: `invoice-read.ts` (CSV and the line reader; PDFs through `unpdf` in `pdf-read.ts`, on a thread
+  that is stopped after 30 s or 512 MB; Excel through `read-excel-file` in `xlsx-read.ts`; ADR 0014: no other file
+  imports either library; checked against recorded results in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
   `FOODCOST_OCR=tesseract`), `invoice-ai.ts` (company's own Anthropic or OpenAI key, sealed; Anthropic through the
   official SDK), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
   through history with source "import" in one batch). The effect on recipes and dishes is `priceChangeImpact` in
@@ -53,11 +60,16 @@ its code is in git history. Tests that compared against it now compare against r
   copies (`remote.ts`, SigV4 checked against AWS's example), item-by-item compare and restore (`restore.ts`: matched by
   id then name, new ids for another company's backup, one undoable batch) and the nightly job (`service.ts`).
   Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
+  `server-copy.ts`: the nightly copy of the whole SQLite database (`VACUUM INTO`, accounts included) in
+  `BACKUP_DIR/server`, owner-only, never downloadable in the app; PostgreSQL uses `pg_dump` instead.
 - `packages/staff`: staff and Dimona rules (ADR 0004); so far who files Dimona, per quarter.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
+  Kitchen routes are one file per area (`price-`, `recipe-`, `menu-`, `stock-`, `order-`, `trend-`, `report-`,
+  `history-`, `account-routes.ts`); each takes the shared helpers (`Kit` in `route-kit.ts`) that `kitchen-routes.ts`
+  builds once. A new group of routes is a new file registered there, not more lines in an existing one.
 - `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
   You, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in
@@ -87,30 +99,75 @@ its code is in git history. Tests that compared against it now compare against r
   that rule lives in the till.
 - Money is integer cents; timestamps are epoch ms (bigint); dates are ISO strings; flags are 0/1.
 - Edits users may want to undo go through `createRow`/`updateRow`/`deleteRow` (ADR 0005), not raw writes.
+  Saving something with many child rows writes only the rows that changed (`matchLines` in `recipes.ts`), never
+  "delete all, make again". The history is listed by save (`listBatches`, paged with `before`) and trimmed after
+  `HISTORY_KEEP_MONTHS` (`pruneChanges`), except the tables in `HISTORY_KEPT_FOREVER`: price history is read from them.
 - `events` is append-only (triggers refuse UPDATE/DELETE). Corrections are new events.
 - National numbers, IBANs and addresses are stored only sealed (`sealerFromKey`), with context
   `"<table>.<column>:<row id>"`.
-- Accounts lock for 15 minutes after 10 wrong passwords in 15 minutes (`packages/auth/src/security.ts`), on top of
-  the per-address limit. Security-relevant actions are written with `logSecurity` (never a password, code or
+- Sign-in locks for 15 minutes after 10 wrong passwords in 15 minutes for one account from one address, and for
+  everyone after 50 from all addresses together (`packages/auth/src/security.ts`), on top of the per-address limit:
+  whoever guesses locks their own address, not the account's owner. Security-relevant actions are written with `logSecurity` (never a password, code or
   token; kept 180 days). Restoring, downloading or deleting backups needs the password typed again
   (`apps/server/src/session.ts`, 10 minutes per session); add new destructive actions there too.
 - `/api/v1` serves the same `kitchenRoutes` with a personal API token (ADR 0008): the token owner's current role,
   `read` tokens GET only. Routes that must stay in the app go into `APP_ONLY` (`apps/server/src/api-v1.ts`).
 - Upload routes need Content-Length (411 otherwise), so limits and guards run before the body is read.
+- Every kitchen route that reads a JSON body has its shape in `apps/server/src/schemas.ts` (Zod, by method and path);
+  `body()` checks it first, so a body of the wrong shape is a 400, never a 500. Shapes check kinds (text, number,
+  list), the packages check values and keep their own messages. `test/bodies.test.ts` sends wrong values for every
+  named field and fails for a route without a shape: name each field the code reads.
 - Sign-in throttling keys on the connection's address (`apps/server/src/client-ip.ts`, `TRUSTED_PROXIES`), never on a
   header the client writes. Every account after the first signs up with `X-Invitation-Id`.
 - Anything unpacked from an upload (zip, PDF streams, backups) has a total size limit, not only a per-entry one.
 - Outbound requests go through `safeGet` or backup `remote.ts`; both check every resolved address with `isPrivateIp`.
 - No inline scripts or styles: the CSP is `'self'` only (`apps/server/src/app.ts`).
+- The apps must work on plain http at a network address (not a secure context): ids in the browser come from
+  `newId()` (`packages/ui/src/ids.ts`), never `crypto.randomUUID` (ESLint refuses it). What browsers only give on
+  https (camera, service worker) checks `secureConnection()` and says so. `e2e/plain-http.spec.ts` runs on such an address.
 - Use `.ts` extensions in relative imports in server-side packages (Node runs them with type stripping); only
   erasable TypeScript syntax (no enums, namespaces or constructor parameter properties).
 - Exact dependency versions (`.npmrc` save-exact); commit `pnpm-lock.yaml`.
 
+## Reserved, not in use yet
+Built ahead of the features that need them, and parked on 2026-12-10 after a code review: they stay as they are and
+get no new code, columns or screens until that feature is actually being built. Starting one is a decision to take
+with John first, not a side effect of other work.
+- Tables `staff`, `employment_contracts`, `dimona_declarations`, `departments`, `menu_versions`: no feature reads or
+  writes them (backups carry them, and undo knows who may restore them; that is all). Nothing is lost by waiting.
+- `packages/staff` (who files Dimona, ADR 0004) and `packages/till` (the `TillAdapter` contract, ADR 0006): nothing
+  imports them.
+- Device tokens (`packages/auth/src/devices.ts`): `/api/device/whoami` checks one, but no screen or route makes one.
+- The till ADRs (0006, 0010, 0011, 0013) still describe where this is going; they are plans, not work in progress.
+`apps/server/test/reserved.test.ts` fails when a feature starts using one of these: take it off this list and that
+test's list in the same change.
+
 ## Checks
-- `pnpm check` (type check + tests), `pnpm build`. CI runs both on Node 24 with a PostgreSQL service.
+- `pnpm check` (type check, tests, ESLint, Prettier), `pnpm build`. CI runs them on Node 24 with a PostgreSQL service.
+  `pnpm format` rewrites files to the Prettier style (line width 140); `pnpm lint` runs ESLint (`eslint.config.mjs`).
+  A lint rule is switched off only with a comment that says why. `.git-blame-ignore-revs` lists formatting-only commits.
+- Dependency updates come from Renovate (`renovate.json`): weekly, grouped, into `next`, a week after release.
+- Tests run with a 20 s limit per test (`--testTimeout` in each package's script): all packages test at once, and the
+  ones that hash passwords, encrypt or unpack timed out now and then at the default 5 s on a two-core machine.
+- `pnpm budget` after `pnpm build`: fails when the first script of either app is over its size in
+  `scripts/bundle-budget.mjs` (gzipped). Screens people open rarely are `later(...)` in `apps/web/src/App.tsx`, fetched on
+  first use; `apps/server/src/static.ts` sends text files packed (brotli or gzip) and never packs an API answer.
+- Screen tests (`apps/web/test`, `apps/inventory/test`; Vitest with jsdom and Testing Library, part of `pnpm check`):
+  a screen is drawn and used through its labels and buttons, the server is `fakeServer` (`test/server.ts`: answers per
+  "METHOD /path", keeps what was sent). They check what a screen sends and shows, with amounts worked out by hand; a
+  screen that works out or checks something before sending (recipe editor, invoice import, counting, the offline queue)
+  gets one. Find things by what people read, never by class name where a label exists.
 - `pnpm e2e` after `pnpm build`: Playwright, one server and empty database per spec file (`smoke` on 3100, `basics`
-  on 3101, a serial walk-through at phone size). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
+  on 3101, a serial walk-through at phone size; `plain-http` on 3102, opened as `http://foodcost.test:3102`; `inventory`
+  on 3103, the inventory app with a count made without signal). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
   `PLAYWRIGHT_CHROMIUM` points at an installed Chromium when the downloaded one is missing.
 - Database tests also run on PostgreSQL when `FOODCOST_TEST_PG_URL` is set to a superuser URL (they create a
   throwaway database and a normal role, so row-level security is really applied).
 - UI copy: plain, specific, no jargon; say what happened and what to do next.
+- Words on a screen are never written in the screen (ADR 0015): they are in `src/locales/en/<screen>.json` (shared
+  components: `packages/ui/src/locales/en.json`) and read with `t("screen.name", { values })`, where
+  `const t = textsOf("<app>", en)` (`@foodcost/ui`; only `packages/ui/src/i18n.ts` imports i18next). One and many are
+  `name_one` / `name_other` with `count`; write whole sentences, not pieces to join. Call `t` when the screen is drawn,
+  not when the file loads (a list of labels is a function). ESLint refuses words in JSX and text props; `pnpm texts`
+  (in `pnpm check`) fails for a text nobody uses. Another language is a folder next to `en`; server messages are
+  still English only.

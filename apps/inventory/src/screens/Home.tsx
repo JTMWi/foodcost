@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Figure, LinkLine, Notice, ScreenHeader } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, Figure, LinkLine, Notice, ScreenHeader, secureConnection, textsOf } from "@foodcost/ui";
 import { api, ApiError, countsStock, seesNumbers, type StockView, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, packsAndLoose, qty } from "../format.ts";
 import { cached, keep } from "../offline.ts";
 import { SyncBar } from "./SyncBar.tsx";
+import en from "../locales/en/home.json";
 
-interface Takes { open: StocktakeHead | null; recent: StocktakeHead[] }
+const t = textsOf("inventory", en);
+
+interface Takes {
+  open: StocktakeHead | null;
+  recent: StocktakeHead[];
+}
 
 export function Home({ company, go }: { company: Company; go: (path: string) => void }) {
   const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
@@ -15,8 +21,22 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<StockView>("/kitchen/stock").then((v) => { setStock(v); keep(company.id, "stock", v); }, (e: Error) => { if (!(e instanceof ApiError && e.status === 0)) setError(e.message); });
-    api<Takes>("/kitchen/stocktakes").then((t) => { setTakes(t); keep(company.id, "stocktakes", t); }, () => {});
+    api<StockView>("/kitchen/stock").then(
+      (v) => {
+        setStock(v);
+        keep(company.id, "stock", v);
+      },
+      (e: Error) => {
+        if (!(e instanceof ApiError && e.status === 0)) setError(e.message);
+      },
+    );
+    api<Takes>("/kitchen/stocktakes").then(
+      (got) => {
+        setTakes(got);
+        keep(company.id, "stocktakes", got);
+      },
+      () => {},
+    );
   }, [company.id]);
 
   async function start() {
@@ -26,72 +46,143 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
       const r = await api<{ stocktake: StocktakeHead }>("/kitchen/stocktakes", { method: "POST", body: {} });
       go(`take/${r.stocktake.id}`);
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 0 ? "Starting a stocktake needs signal, once. After that you can count without it." : (e as Error).message);
+      setError(e instanceof ApiError && e.status === 0 ? t("home.startingAStocktakeNeedsSignalOnce") : (e as Error).message);
     } finally {
       setBusy(false);
     }
   }
 
   const low = stock?.items.filter((i) => i.low) ?? [];
-  const finished = takes?.recent.filter((t) => t.status === "finished") ?? [];
+  const finished = takes?.recent.filter((take) => take.status === "finished") ?? [];
   return (
     <>
-      <ScreenHeader kicker={stock ? `${company.name}, ${stock.site.name}` : company.name} title="Inventory" />
+      <ScreenHeader kicker={stock ? `${company.name}, ${stock.site.name}` : company.name} title={t("home.inventory")} />
       <Body>
         <SyncBar />
+        {!secureConnection() ? <Notice>{t("home.foodcostIsOpenedOverPlainHttp")}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {!stock ? <p>Loading…</p> : stock.locations.length === 0 ? (
+        {!stock ? (
+          <p>{t("home.loading")}</p>
+        ) : stock.locations.length === 0 ? (
           <>
-            <p>Nobody has set up where you keep stock yet. Add locations (Walk-in cooler, Dry store) and the items you count in Foodcost, under Stock.</p>
-            <Actions><ButtonLink href="/#stock" variant="primary">Set up stock in Foodcost</ButtonLink></Actions>
+            <p>{t("home.nobodyHasSetUpWhereYou")}</p>
+            <Actions>
+              <ButtonLink href="/#stock" variant="primary">
+                {t("home.setUpStockInFoodcost")}
+              </ButtonLink>
+            </Actions>
           </>
         ) : (
           <>
             {takes?.open ? (
               <div className="inv-card">
-                <p className="inv-card__title">A stocktake is running</p>
-                <p className="fc-muted">Started {dayAndTime(takes.open.startedAt)}{takes.open.note ? `: ${takes.open.note}` : ""}</p>
-                <Button onClick={() => go(`take/${takes.open!.id}`)}>Carry on counting</Button>
+                <p className="inv-card__title">{t("home.aStocktakeIsRunning")}</p>
+                <p className="fc-muted">
+                  {t("home.started", { startedAt: dayAndTime(takes.open.startedAt) })}
+                  {takes.open.note ? `: ${takes.open.note}` : ""}
+                </p>
+                <Button onClick={() => go(`take/${takes.open!.id}`)}>{t("home.carryOnCounting")}</Button>
               </div>
             ) : countsStock(company.role) ? (
               <div className="inv-card">
-                <p className="inv-card__title">Count everything</p>
-                <p className="fc-muted">Walk the locations in order and count what you see. The app compares it with what it expected afterwards.</p>
-                <Button onClick={() => void start()} disabled={busy}>{busy ? "Starting…" : "Start a stocktake"}</Button>
+                <p className="inv-card__title">{t("home.countEverything")}</p>
+                <p className="fc-muted">{t("home.walkTheLocationsInOrderAnd")}</p>
+                <Button onClick={() => void start()} disabled={busy}>
+                  {busy ? t("home.starting") : t("home.startAStocktake")}
+                </Button>
               </div>
             ) : null}
 
             {stock.valueCents != null ? (
-              <Figure value={money(stock.valueCents, company.currency)} caption={<>stock on hand at today's prices{stock.unpriced ? <span className="fc-block fc-muted">{stock.unpriced === 1 ? "1 item has" : `${stock.unpriced} items have`} no price and isn't counted in</span> : null}</>} />
+              <Figure
+                value={money(stock.valueCents, company.currency)}
+                caption={
+                  <>
+                    {t("home.stockOnHandAtTodayS")}
+                    {stock.unpriced ? (
+                      <span className="fc-block fc-muted">{t("home.itemsHaveNoPriceAndIsn", { count: stock.unpriced })}</span>
+                    ) : null}
+                  </>
+                }
+              />
             ) : null}
-            <LinkLine href="#orders" onOpen={() => go("orders")} label={<strong>Orders</strong>} sub="What to order per supplier, and deliveries to tick off" value="" />
-            {seesNumbers(company.role) ? <LinkLine href="#numbers" onOpen={() => go("numbers")} label={<strong>Numbers</strong>} sub="Worth per place, usage between stocktakes, what was thrown away" value="" /> : null}
+            <LinkLine
+              href="#orders"
+              onOpen={() => go("orders")}
+              label={<strong>{t("home.orders")}</strong>}
+              sub={t("home.whatToOrderPerSupplierAnd")}
+              value=""
+            />
+            {seesNumbers(company.role) ? (
+              <LinkLine
+                href="#numbers"
+                onOpen={() => go("numbers")}
+                label={<strong>{t("home.numbers")}</strong>}
+                sub={t("home.worthPerPlaceUsageBetweenStocktakes")}
+                value=""
+              />
+            ) : null}
 
             {countsStock(company.role) ? (
               <div className="inv-quick">
-                <Button variant="secondary" onClick={() => go("move/received")}>A delivery came in</Button>
-                <Button variant="secondary" onClick={() => go("move/moved")}>Move stock</Button>
-                <Button variant="secondary" onClick={() => go("move/wasted")}>Throw away</Button>
-                <Button variant="secondary" onClick={() => go("items")}>Everything in stock</Button>
+                <Button variant="secondary" onClick={() => go("move/received")}>
+                  {t("home.aDeliveryCameIn")}
+                </Button>
+                <Button variant="secondary" onClick={() => go("move/moved")}>
+                  {t("home.moveStock")}
+                </Button>
+                <Button variant="secondary" onClick={() => go("move/wasted")}>
+                  {t("home.throwAway")}
+                </Button>
+                <Button variant="secondary" onClick={() => go("items")}>
+                  {t("home.everythingInStock")}
+                </Button>
               </div>
-            ) : <Actions><Button variant="secondary" onClick={() => go("items")}>Everything in stock</Button></Actions>}
+            ) : (
+              <Actions>
+                <Button variant="secondary" onClick={() => go("items")}>
+                  {t("home.everythingInStock")}
+                </Button>
+              </Actions>
+            )}
 
-            <h2 className="fc-h2">Below the minimum</h2>
-            {low.length === 0 ? <p className="fc-muted">Nothing. Everything is at or above its minimum.</p> : low.map((i) => (
-              <LinkLine key={i.id} href={`#item/${i.id}`} onOpen={() => go(`item/${i.id}`)} status="bad" label={<strong>{i.name}</strong>} sub={`keep ${qty(i.minQty!)} ${i.unit}`} value={packsAndLoose(i.total, i.unit, i.packName, i.packSize)} />
-            ))}
+            <h2 className="fc-h2">{t("home.belowTheMinimum")}</h2>
+            {low.length === 0 ? (
+              <p className="fc-muted">{t("home.nothingEverythingIsAtOrAbove")}</p>
+            ) : (
+              low.map((i) => (
+                <LinkLine
+                  key={i.id}
+                  href={`#item/${i.id}`}
+                  onOpen={() => go(`item/${i.id}`)}
+                  status="bad"
+                  label={<strong>{i.name}</strong>}
+                  sub={t("home.keep", { minQty: qty(i.minQty!), unit: i.unit })}
+                  value={packsAndLoose(i.total, i.unit, i.packName, i.packSize)}
+                />
+              ))
+            )}
 
             {finished.length ? (
               <>
-                <h2 className="fc-h2">Earlier stocktakes</h2>
-                {finished.slice(0, 8).map((t) => (
-                  <LinkLine key={t.id} href={`#take/${t.id}/review`} label={dayAndTime(t.endedAt ?? t.startedAt)} sub={t.note ?? undefined} value="See what changed" onOpen={() => go(`take/${t.id}/review`)} />
+                <h2 className="fc-h2">{t("home.earlierStocktakes")}</h2>
+                {finished.slice(0, 8).map((take) => (
+                  <LinkLine
+                    key={take.id}
+                    href={`#take/${take.id}/review`}
+                    label={dayAndTime(take.endedAt ?? take.startedAt)}
+                    sub={take.note ?? undefined}
+                    value={t("home.seeWhatChanged")}
+                    onOpen={() => go(`take/${take.id}/review`)}
+                  />
                 ))}
               </>
             ) : null}
           </>
         )}
-        <Actions><ButtonLink href="/">Back to Foodcost</ButtonLink></Actions>
+        <Actions>
+          <ButtonLink href="/">{t("home.backToFoodcost")}</ButtonLink>
+        </Actions>
       </Body>
     </>
   );

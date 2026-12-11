@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { Button } from "@foodcost/ui";
+import { Button, textsOf } from "@foodcost/ui";
 import { api, errorText } from "./api.ts";
+import en from "./locales/en/undo.json";
+
+const t = textsOf("web", en);
 
 /**
  * "Deleted X. Undo": one bar above the bottom navigation, shown after a delete (or any save worth undoing).
@@ -19,14 +22,25 @@ export function UndoBar() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    listener = (o) => { setOffer(o); setDone(null); };
-    return () => { listener = null; };
+    listener = (o) => {
+      setOffer(o);
+      setDone(null);
+    };
+    return () => {
+      listener = null;
+    };
   }, []);
   // The offer stays for 20 seconds; after that, undo is still under You, Changes.
   useEffect(() => {
     if (!offer && !done) return;
-    const t = window.setTimeout(() => { setOffer(null); setDone(null); }, offer ? 20000 : 6000);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(
+      () => {
+        setOffer(null);
+        setDone(null);
+      },
+      offer ? 20000 : 6000,
+    );
+    return () => window.clearTimeout(timer);
   }, [offer, done]);
 
   if (!offer && !done) return null;
@@ -36,14 +50,14 @@ export function UndoBar() {
     try {
       await api(`/kitchen/history/${offer.batchId}/undo`, { method: "POST" });
       setOffer(null);
-      setDone("Undone. It's back as it was.");
+      setDone(t("undo.undoneItSBackAsIt"));
       if (offer.href) {
         if (location.hash === `#${offer.href}`) window.dispatchEvent(new HashChangeEvent("hashchange"));
         else location.hash = offer.href;
       }
     } catch (err) {
       setOffer(null);
-      setDone(`Couldn't undo: ${errorText(err)}`);
+      setDone(t("undo.couldnTUndo", { err: errorText(err) }));
     } finally {
       setBusy(false);
     }
@@ -51,22 +65,59 @@ export function UndoBar() {
   return (
     <div className="fc-undo" role="status">
       <span>{offer ? offer.text : done}</span>
-      {offer ? <Button variant="secondary" onClick={undo} disabled={busy}>{busy ? "Undoing…" : "Undo"}</Button> : null}
-      <button type="button" className="fc-undo__close" aria-label="Close" onClick={() => { setOffer(null); setDone(null); }}>×</button>
+      {offer ? (
+        <Button variant="secondary" onClick={undo} disabled={busy}>
+          {busy ? t("undo.undoing") : t("undo.undo")}
+        </Button>
+      ) : null}
+      <button
+        type="button"
+        className="fc-undo__close"
+        aria-label={t("undo.close")}
+        onClick={() => {
+          setOffer(null);
+          setDone(null);
+        }}
+      >
+        ×
+      </button>
     </div>
   );
 }
 
 /** Two taps to delete: "Delete …", then "Yes, delete …" with a way back. */
-export function DeleteButton({ label, confirm, onDelete, disabled }: { label: string; confirm: string; onDelete: () => Promise<void>; disabled?: boolean }) {
+export function DeleteButton({
+  label,
+  confirm,
+  onDelete,
+  disabled,
+}: {
+  label: string;
+  confirm: string;
+  onDelete: () => Promise<void>;
+  disabled?: boolean;
+}) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!asking) {
     return (
       <div className="fc-delete">
-        <Button variant="secondary" disabled={disabled} onClick={() => { setError(null); setAsking(true); }}>{label}</Button>
-        {error ? <p className="fc-field__error" role="alert">{error}</p> : null}
+        <Button
+          variant="secondary"
+          disabled={disabled}
+          onClick={() => {
+            setError(null);
+            setAsking(true);
+          }}
+        >
+          {label}
+        </Button>
+        {error ? (
+          <p className="fc-field__error" role="alert">
+            {error}
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -76,10 +127,21 @@ export function DeleteButton({ label, confirm, onDelete, disabled }: { label: st
         disabled={busy}
         onClick={async () => {
           setBusy(true);
-          try { await onDelete(); } catch (err) { setError(errorText(err)); setAsking(false); } finally { setBusy(false); }
+          try {
+            await onDelete();
+          } catch (err) {
+            setError(errorText(err));
+            setAsking(false);
+          } finally {
+            setBusy(false);
+          }
         }}
-      >{busy ? "Deleting…" : confirm}</Button>
-      <Button variant="secondary" onClick={() => setAsking(false)}>Keep it</Button>
+      >
+        {busy ? t("undo.deleting") : confirm}
+      </Button>
+      <Button variant="secondary" onClick={() => setAsking(false)}>
+        {t("undo.keepIt")}
+      </Button>
     </div>
   );
 }

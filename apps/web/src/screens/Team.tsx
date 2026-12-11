@@ -1,32 +1,69 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { shortDate } from "../format.ts";
+import en from "../locales/en/team.json";
 
-export const ROLE_NAMES: Record<string, string> = {
-  owner: "Owner", admin: "Admin", manager: "Manager", cook: "Cook (no prices)", viewer: "Viewer (read only)",
-};
-const ROLE_HINT: Record<string, string> = {
-  owner: "Everything, including other owners and closing the business.",
-  admin: "Everything except owners: team, backups, settings.",
-  manager: "Prices, recipes, menu, stock and orders. No team or backups.",
-  cook: "Recipes and stock counts. Never sees prices or costs.",
-  viewer: "Can look at everything except staff data, changes nothing.",
-};
+const t = textsOf("web", en);
 
-interface Person { id: string; userId: string; name: string; email: string; role: string; joinedAt: number; you: boolean }
-interface Invitation { id: string; email: string; role: string; expiresAt: number; link: string }
-interface Team { members: Person[]; invitations: Invitation[]; roles: string[] }
+export const ROLE_NAMES = (): Record<string, string> => ({
+  owner: t("team.owner"),
+  admin: t("team.admin"),
+  manager: t("team.manager"),
+  cook: t("team.cookNoPrices"),
+  viewer: t("team.viewerReadOnly"),
+});
+const ROLE_HINT = (): Record<string, string> => ({
+  owner: t("team.everythingIncludingOtherOwnersAndClosing"),
+  admin: t("team.everythingExceptOwnersTeamBackupsSettings"),
+  manager: t("team.pricesRecipesMenuStockAndOrders"),
+  cook: t("team.recipesAndStockCountsNeverSees"),
+  viewer: t("team.canLookAtEverythingExceptStaff"),
+});
+
+interface Person {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  joinedAt: number;
+  you: boolean;
+}
+interface Invitation {
+  id: string;
+  email: string;
+  role: string;
+  expiresAt: number;
+  link: string;
+}
+interface Team {
+  members: Person[];
+  invitations: Invitation[];
+  roles: string[];
+}
 
 /** Copies the link, or opens the phone's share sheet where there is one. */
 async function shareLink(link: string, company: string): Promise<string> {
   const nav = navigator as Navigator & { share?: (d: { title: string; text: string; url: string }) => Promise<void> };
   if (nav.share) {
-    try { await nav.share({ title: `Join ${company} on Foodcost`, text: `You're invited to ${company} on Foodcost. Open this link to make your account:`, url: link }); return "Shared."; }
-    catch (e) { if ((e as Error).name === "AbortError") return ""; }
+    try {
+      await nav.share({
+        title: t("team.joinOnFoodcost", { company }),
+        text: t("team.youReInvitedToOnFoodcost", { company }),
+        url: link,
+      });
+      return t("team.shared");
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return "";
+    }
   }
-  try { await navigator.clipboard.writeText(link); return "Link copied. Paste it in a message to them."; }
-  catch { return "Couldn't copy it here. Press and hold the link to copy it."; }
+  try {
+    await navigator.clipboard.writeText(link);
+    return t("team.linkCopiedPasteItInA");
+  } catch {
+    return t("team.couldnTCopyItHerePress");
+  }
 }
 
 /** Owners and admins: who works here, inviting people, roles, temporary passwords and removing people. */
@@ -45,13 +82,21 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
   const [temp, setTemp] = useState<{ name: string; password: string } | null>(null);
 
   const load = useCallback(() => api<Team>("/kitchen/team").then(setTeam, (e: Error) => setError(e.message)), []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   async function act(key: string, fn: () => Promise<void>) {
     setBusy(key);
     setError(null);
     setNote(null);
-    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : "That didn't work. Try again."); } finally { setBusy(null); }
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("team.thatDidnTWorkTryAgain"));
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function invite(e: FormEvent) {
@@ -66,114 +111,214 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
       await load();
     } catch (err) {
       if (err instanceof ApiError && err.field) setFieldErrors({ [err.field]: err.message });
-      else setError(err instanceof Error ? err.message : "Couldn't invite them. Try again.");
+      else setError(err instanceof Error ? err.message : t("team.couldnTInviteThemTryAgain"));
     } finally {
       setBusy(null);
     }
   }
 
-  if (!team) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>Loading…</p>}</Body>;
+  if (!team) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("team.loading")}</p>}</Body>;
   return (
     <>
-      <ScreenHeader kicker={company} title="Team" />
+      <ScreenHeader kicker={company} title={t("team.team")} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {note ? <Notice>{note}</Notice> : null}
         {temp ? (
           <div className="fc-callout" role="status">
-            <p><strong>Temporary password for {temp.name}</strong></p>
+            <p>
+              <strong>{t("team.temporaryPasswordFor", { name: temp.name })}</strong>
+            </p>
             <p className="fc-code">{temp.password}</p>
-            <p className="fc-line__sub">Give it to them in person or by phone, not in a group chat. They're signed out everywhere and sign in with it; ask them to change it under You, Password. It isn't shown again.</p>
-            <Actions><Button variant="secondary" onClick={() => setTemp(null)}>Done</Button></Actions>
+            <p className="fc-line__sub">{t("team.giveItToThemInPerson")}</p>
+            <Actions>
+              <Button variant="secondary" onClick={() => setTemp(null)}>
+                {t("team.done")}
+              </Button>
+            </Actions>
           </div>
         ) : null}
 
-        <h2 className="fc-h2">People ({team.members.length})</h2>
+        <h2 className="fc-h2">{t("team.people", { length: team.members.length })}</h2>
         {team.members.map((p) => (
           <div key={p.id} className="team-person">
             <Line
-              label={<strong>{p.name}{p.you ? " (you)" : ""}</strong>}
-              sub={`${p.email}, since ${shortDate(p.joinedAt)}`}
-              value={ROLE_NAMES[p.role] ?? p.role}
+              label={
+                <strong>
+                  {p.name}
+                  {p.you ? t("team.you") : ""}
+                </strong>
+              }
+              sub={t("team.since", { email: p.email, joinedAt: shortDate(p.joinedAt) })}
+              value={ROLE_NAMES()[p.role] ?? p.role}
             />
             {p.you ? null : open === p.id ? (
               <div className="team-panel">
                 <SelectField
-                  label={`Role for ${p.name}`} value={newRole} onChange={setNewRole}
-                  options={(team.roles.includes(p.role) ? team.roles : [p.role, ...team.roles]).map((r) => ({ value: r, label: ROLE_NAMES[r] ?? r }))}
+                  label={t("team.roleFor", { name: p.name })}
+                  value={newRole}
+                  onChange={setNewRole}
+                  options={(team.roles.includes(p.role) ? team.roles : [p.role, ...team.roles]).map((r) => ({
+                    value: r,
+                    label: ROLE_NAMES()[r] ?? r,
+                  }))}
                 />
-                <p className="fc-line__sub">{ROLE_HINT[newRole] ?? ""}</p>
+                <p className="fc-line__sub">{ROLE_HINT()[newRole] ?? ""}</p>
                 <Actions>
-                  <Button disabled={busy != null || newRole === p.role} onClick={() => act(`role-${p.id}`, async () => {
-                    await api(`/kitchen/team/members/${p.id}`, { method: "PATCH", body: { role: newRole } });
-                    setNote(`${p.name} is now ${(ROLE_NAMES[newRole] ?? newRole).toLowerCase()}.`);
-                    setOpen(null);
-                    await load();
-                  })}>{busy === `role-${p.id}` ? "Saving…" : "Change role"}</Button>
-                  <Button variant="secondary" disabled={busy != null} onClick={() => act(`pw-${p.id}`, async () => {
-                    const { password } = await api<{ password: string }>(`/kitchen/team/members/${p.id}/reset-password`, { method: "POST" });
-                    setTemp({ name: p.name, password });
-                    setOpen(null);
-                  })}>Forgot their password? Make a temporary one</Button>
+                  <Button
+                    disabled={busy != null || newRole === p.role}
+                    onClick={() =>
+                      act(`role-${p.id}`, async () => {
+                        await api(`/kitchen/team/members/${p.id}`, { method: "PATCH", body: { role: newRole } });
+                        setNote(t("team.isNow", { name: p.name, toLowerCase: (ROLE_NAMES()[newRole] ?? newRole).toLowerCase() }));
+                        setOpen(null);
+                        await load();
+                      })
+                    }
+                  >
+                    {busy === `role-${p.id}` ? t("team.saving") : t("team.changeRole")}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={busy != null}
+                    onClick={() =>
+                      act(`pw-${p.id}`, async () => {
+                        const { password } = await api<{ password: string }>(`/kitchen/team/members/${p.id}/reset-password`, {
+                          method: "POST",
+                        });
+                        setTemp({ name: p.name, password });
+                        setOpen(null);
+                      })
+                    }
+                  >
+                    {t("team.forgotTheirPasswordMakeATemporary")}
+                  </Button>
                   {sure === p.id ? (
-                    <Button disabled={busy != null} onClick={() => act(`rm-${p.id}`, async () => {
-                      await api(`/kitchen/team/members/${p.id}`, { method: "DELETE" });
-                      setNote(`${p.name} was removed and can't open ${company} any more. Their past work stays. Invite them again if that was a mistake.`);
+                    <Button
+                      disabled={busy != null}
+                      onClick={() =>
+                        act(`rm-${p.id}`, async () => {
+                          await api(`/kitchen/team/members/${p.id}`, { method: "DELETE" });
+                          setNote(t("team.wasRemovedAndCanTOpen", { name: p.name, company }));
+                          setOpen(null);
+                          setSure(null);
+                          await load();
+                        })
+                      }
+                    >
+                      {busy === `rm-${p.id}` ? t("team.removing") : t("team.yesRemove", { name: p.name })}
+                    </Button>
+                  ) : (
+                    <Button variant="secondary" disabled={busy != null} onClick={() => setSure(p.id)}>
+                      {t("team.removeFromTheTeam")}
+                    </Button>
+                  )}
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
                       setOpen(null);
                       setSure(null);
-                      await load();
-                    })}>{busy === `rm-${p.id}` ? "Removing…" : `Yes, remove ${p.name}`}</Button>
-                  ) : (
-                    <Button variant="secondary" disabled={busy != null} onClick={() => setSure(p.id)}>Remove from the team</Button>
-                  )}
-                  <Button variant="secondary" onClick={() => { setOpen(null); setSure(null); }}>Close</Button>
+                    }}
+                  >
+                    {t("team.close")}
+                  </Button>
                 </Actions>
               </div>
             ) : (
-              <Button variant="secondary" onClick={() => { setOpen(p.id); setNewRole(p.role); setSure(null); }}>Change {p.name}</Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setOpen(p.id);
+                  setNewRole(p.role);
+                  setSure(null);
+                }}
+              >
+                {t("team.change", { name: p.name })}
+              </Button>
             )}
           </div>
         ))}
 
-        <h2 className="fc-h2">Invite someone</h2>
+        <h2 className="fc-h2">{t("team.inviteSomeone")}</h2>
         {made ? (
           <div className="fc-callout" role="status">
-            <p><strong>Invitation ready for {made.email}</strong></p>
-            <p className="fc-line__sub">Send them this link. It works once, for this address, until {shortDate(made.expiresAt)}.</p>
+            <p>
+              <strong>{t("team.invitationReadyFor", { email: made.email })}</strong>
+            </p>
+            <p className="fc-line__sub">{t("team.sendThemThisLinkItWorks", { expiresAt: shortDate(made.expiresAt) })}</p>
             <p className="fc-code fc-code--wrap">{made.link}</p>
             <Actions>
-              <Button onClick={async () => setNote(await shareLink(made.link, company))}>Send the link</Button>
-              <Button variant="secondary" onClick={() => setMade(null)}>Done</Button>
+              <Button onClick={async () => setNote(await shareLink(made.link, company))}>{t("team.sendTheLink")}</Button>
+              <Button variant="secondary" onClick={() => setMade(null)}>
+                {t("team.done")}
+              </Button>
             </Actions>
           </div>
         ) : (
           <form onSubmit={invite} noValidate>
-            <TextField label="Their email" type="email" value={email} onChange={setEmail} inputMode="email" autoComplete="off" error={fieldErrors.email} required />
-            <SelectField label="Role" value={role} onChange={setRole} error={fieldErrors.role} options={team.roles.map((r) => ({ value: r, label: ROLE_NAMES[r] ?? r }))} />
-            <p className="fc-line__sub">{ROLE_HINT[role]}</p>
-            <Actions><Button type="submit" disabled={busy != null}>{busy === "invite" ? "Making the link…" : "Make an invitation link"}</Button></Actions>
+            <TextField
+              label={t("team.theirEmail")}
+              type="email"
+              value={email}
+              onChange={setEmail}
+              inputMode="email"
+              autoComplete="off"
+              error={fieldErrors.email}
+              required
+            />
+            <SelectField
+              label={t("team.role")}
+              value={role}
+              onChange={setRole}
+              error={fieldErrors.role}
+              options={team.roles.map((r) => ({ value: r, label: ROLE_NAMES()[r] ?? r }))}
+            />
+            <p className="fc-line__sub">{ROLE_HINT()[role]}</p>
+            <Actions>
+              <Button type="submit" disabled={busy != null}>
+                {busy === "invite" ? t("team.makingTheLink") : t("team.makeAnInvitationLink")}
+              </Button>
+            </Actions>
           </form>
         )}
 
         {team.invitations.length ? (
           <>
-            <h2 className="fc-h2">Waiting to join</h2>
+            <h2 className="fc-h2">{t("team.waitingToJoin")}</h2>
             {team.invitations.map((i) => (
               <div key={i.id} className="team-person">
-                <Line label={<strong>{i.email}</strong>} sub={`Link works until ${shortDate(i.expiresAt)}`} value={ROLE_NAMES[i.role] ?? i.role} />
+                <Line
+                  label={<strong>{i.email}</strong>}
+                  sub={t("team.linkWorksUntil", { expiresAt: shortDate(i.expiresAt) })}
+                  value={ROLE_NAMES()[i.role] ?? i.role}
+                />
                 <Actions>
-                  <Button variant="secondary" onClick={async () => setNote(await shareLink(i.link, company))}>Send the link again</Button>
-                  <Button variant="secondary" disabled={busy != null} onClick={() => act(`cancel-${i.id}`, async () => {
-                    await api(`/kitchen/team/invitations/${i.id}`, { method: "DELETE" });
-                    setNote(`The invitation for ${i.email} is cancelled; its link no longer works.`);
-                    await load();
-                  })}>Cancel invitation</Button>
+                  <Button variant="secondary" onClick={async () => setNote(await shareLink(i.link, company))}>
+                    {t("team.sendTheLinkAgain")}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={busy != null}
+                    onClick={() =>
+                      act(`cancel-${i.id}`, async () => {
+                        await api(`/kitchen/team/invitations/${i.id}`, { method: "DELETE" });
+                        setNote(t("team.theInvitationForIsCancelledIts", { email: i.email }));
+                        await load();
+                      })
+                    }
+                  >
+                    {t("team.cancelInvitation")}
+                  </Button>
                 </Actions>
               </div>
             ))}
           </>
         ) : null}
-        <Actions><Button variant="secondary" onClick={() => go("account")}>Back to your account</Button></Actions>
+        <Actions>
+          <Button variant="secondary" onClick={() => go("account")}>
+            {t("team.backToYourAccount")}
+          </Button>
+        </Actions>
       </Body>
     </>
   );

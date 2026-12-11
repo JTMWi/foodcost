@@ -4,9 +4,7 @@ import { openSqlite } from "./sqlite.ts";
 import type { Database } from "./schema.ts";
 
 export type DbKind = "sqlite" | "postgres";
-export type DbConfig =
-  | { kind: "sqlite"; path: string }
-  | { kind: "postgres"; url: string; maxConnections?: number };
+export type DbConfig = { kind: "sqlite"; path: string } | { kind: "postgres"; url: string; maxConnections?: number };
 
 export interface Db {
   kind: DbKind;

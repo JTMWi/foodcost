@@ -41,9 +41,10 @@ describe("stylesheet", () => {
 
   it("gives every palette the same keys, so no theme can miss a colour", () => {
     const keys = Object.keys(TOKENS.ticket.palettes.light).sort();
-    for (const theme of THEMES) for (const mode of MODES) {
-      expect(Object.keys(TOKENS[theme].palettes[mode]).sort()).toEqual(keys);
-    }
+    for (const theme of THEMES)
+      for (const mode of MODES) {
+        expect(Object.keys(TOKENS[theme].palettes[mode]).sort()).toEqual(keys);
+      }
   });
 });
 

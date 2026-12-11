@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createAuth, migrateAuth, pruneSecurityEvents, type AuthConfig } from "@foodcost/auth";
 import { parseBackupTime, startNightlyBackups } from "@foodcost/backup";
-import { configFromEnv, connect, isolationWarning, migrateToLatest, sealerFromKey, withCompany } from "@foodcost/db";
+import { configFromEnv, connect, isolationWarning, migrateToLatest, sealerFromKey, withCompany, pruneChanges } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
 import { sweepImages } from "@foodcost/kitchen";
 import { createApp } from "./app.ts";
@@ -65,22 +65,52 @@ const hasInventory = existsSync(resolve(inventoryRoot, "index.html"));
 if (!hasInventory) log("warning", `No inventory app found in ${inventoryRoot}; /inventory/ is not served. Run pnpm build first.`);
 
 let sealer = null;
-try { sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null; } catch (e) { console.error((e as Error).message); process.exit(1); }
+try {
+  sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
 if (!sealer) {
-  log("warning", "FOODCOST_SEAL_KEY is not set. Backups are written unencrypted (no passphrase can be kept) and backup locations "
-    + "can't store a password. Staff details and API keys (Mealie, USDA, barcode services, the invoice AI reader) can't be saved. "
-    + "Set it once (openssl rand -base64 32) and keep a copy apart from the server.");
+  log(
+    "warning",
+    "FOODCOST_SEAL_KEY is not set. Backups are written unencrypted (no passphrase can be kept) and backup locations " +
+      "can't store a password. Staff details and API keys (Mealie, USDA, barcode services, the invoice AI reader) can't be saved. " +
+      "Set it once (openssl rand -base64 32) and keep a copy apart from the server.",
+  );
 }
 // Backups: one folder per company; a nightly one at BACKUP_TIME (server time, "off" to stop it).
 const backups = {
-  dir: resolve(env.BACKUP_DIR?.trim() || (env.DATABASE_URL ? "data/backups" : resolve(dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "backups"))),
+  dir: resolve(
+    env.BACKUP_DIR?.trim() ||
+      (env.DATABASE_URL ? "data/backups" : resolve(dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "backups")),
+  ),
   keep: Math.max(1, Number.parseInt(env.BACKUP_KEEP ?? "", 10) || 14),
   time: parseBackupTime(env.BACKUP_TIME),
 };
-if (env.BACKUP_TIME && !backups.time && env.BACKUP_TIME.trim().toLowerCase() !== "off") log("warning", `BACKUP_TIME "${env.BACKUP_TIME}" isn't HH:MM; nightly backups are off.`);
+if (env.BACKUP_TIME && !backups.time && env.BACKUP_TIME.trim().toLowerCase() !== "off")
+  log("warning", `BACKUP_TIME "${env.BACKUP_TIME}" isn't HH:MM; nightly backups are off.`);
+// How long saves stay in the change history (and can be undone). 0 keeps everything.
+const historyKeepMonths = env.HISTORY_KEEP_MONTHS?.trim() ? Math.max(0, Number.parseInt(env.HISTORY_KEEP_MONTHS, 10) || 0) : 12;
 let trustedProxies;
-try { trustedProxies = parseTrustedProxies(env.TRUSTED_PROXIES); } catch (e) { console.error((e as Error).message); process.exit(1); }
-const app = createApp({ db, auth: createAuth(authConfig), baseURL, log, sealer, backups, trustedProxies, sessionMaxDays, ...(hasWeb ? { webRoot } : {}), ...(hasInventory ? { inventoryRoot } : {}) });
+try {
+  trustedProxies = parseTrustedProxies(env.TRUSTED_PROXIES);
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
+const app = createApp({
+  db,
+  auth: createAuth(authConfig),
+  baseURL,
+  log,
+  sealer,
+  backups,
+  trustedProxies,
+  sessionMaxDays,
+  ...(hasWeb ? { webRoot } : {}),
+  ...(hasInventory ? { inventoryRoot } : {}),
+});
 startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
 // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
 async function sweepAllImages() {
@@ -93,6 +123,14 @@ async function sweepAllImages() {
   }
   // The security log keeps 180 days (addresses are personal data).
   await pruneSecurityEvents(db);
+  // Old change history goes after HISTORY_KEEP_MONTHS (price history is kept for good).
+  if (historyKeepMonths > 0) {
+    const before = Date.now() - historyKeepMonths * 30.44 * 86_400_000;
+    for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
+      const removed = await withCompany(db, id, (s) => pruneChanges(s, before));
+      if (removed) log("history", { company: id, removed, olderThanMonths: historyKeepMonths });
+    }
+  }
 }
 setInterval(() => void sweepAllImages().catch((e: Error) => log("warning", `Picture clean-up failed: ${e.message}`)), 3600_000).unref();
 

@@ -1,9 +1,19 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Me } from "../api.ts";
 import { ROLE_NAMES } from "./Team.tsx";
+import en from "../locales/en/join.json";
 
-interface InvitationInfo { email: string; role: string; companyName: string; inviterName: string; expiresAt: number; hasAccount: boolean }
+const t = textsOf("web", en);
+
+interface InvitationInfo {
+  email: string;
+  role: string;
+  companyName: string;
+  inviterName: string;
+  expiresAt: number;
+  hasAccount: boolean;
+}
 
 /**
  * Opened from an invitation link (#join/<id>): makes the account (or signs in to an existing one)
@@ -19,10 +29,15 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { api<InvitationInfo>(`/invitations/${encodeURIComponent(id)}`).then(setInfo, (e: Error) => setProblem(e.message)); }, [id]);
+  useEffect(() => {
+    api<InvitationInfo>(`/invitations/${encodeURIComponent(id)}`).then(setInfo, (e: Error) => setProblem(e.message));
+  }, [id]);
 
   async function accept() {
-    const res = await api<{ invitation?: { organizationId?: string } }>("/auth/organization/accept-invitation", { method: "POST", body: { invitationId: id } });
+    const res = await api<{ invitation?: { organizationId?: string } }>("/auth/organization/accept-invitation", {
+      method: "POST",
+      body: { invitationId: id },
+    });
     const companyId = res.invitation?.organizationId;
     if (companyId) await api("/auth/organization/set-active", { method: "POST", body: { organizationId: companyId } });
     window.location.hash = "recipes";
@@ -40,17 +55,33 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
       } else if (me) {
         // Already signed in with the invited address: only the joining is left.
       } else if (info.hasAccount) {
-        const res = await api<{ twoFactorRedirect?: boolean }>("/auth/sign-in/email", { method: "POST", body: { email: info.email, password } });
-        if (res.twoFactorRedirect) { setNeedsCode(true); return; }
+        const res = await api<{ twoFactorRedirect?: boolean }>("/auth/sign-in/email", {
+          method: "POST",
+          body: { email: info.email, password },
+        });
+        if (res.twoFactorRedirect) {
+          setNeedsCode(true);
+          return;
+        }
       } else {
-        if (!name.trim()) { setError("Enter your name, as your team knows you."); return; }
-        await api("/auth/sign-up/email", { method: "POST", body: { name: name.trim(), email: info.email, password }, headers: { "x-invitation-id": id } });
+        if (!name.trim()) {
+          setError(t("join.enterYourNameAsYourTeam"));
+          return;
+        }
+        await api("/auth/sign-up/email", {
+          method: "POST",
+          body: { name: name.trim(), email: info.email, password },
+          headers: { "x-invitation-id": id },
+        });
       }
       await accept();
     } catch (err) {
       setError(
-        err instanceof ApiError && err.status === 401 ? "That password isn't right for this account. Try again, or ask an admin for a temporary one."
-        : err instanceof Error ? err.message : "Something went wrong. Try again.",
+        err instanceof ApiError && err.status === 401
+          ? t("join.thatPasswordIsnTRightFor")
+          : err instanceof Error
+            ? err.message
+            : t("join.somethingWentWrongTryAgain"),
       );
     } finally {
       setBusy(false);
@@ -60,51 +91,113 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
   if (problem) {
     return (
       <>
-        <ScreenHeader kicker="Foodcost" title="Invitation" />
+        <ScreenHeader kicker={t("join.foodcost")} title={t("join.invitation")} />
         <Body>
           <Notice tone="error">{problem}</Notice>
-          <Actions><Button variant="secondary" onClick={() => { window.location.hash = "recipes"; onDone(); }}>Go to sign-in</Button></Actions>
+          <Actions>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                window.location.hash = "recipes";
+                onDone();
+              }}
+            >
+              {t("join.goToSignIn")}
+            </Button>
+          </Actions>
         </Body>
       </>
     );
   }
-  if (!info) return <Body><p>Opening your invitation…</p></Body>;
+  if (!info)
+    return (
+      <Body>
+        <p>{t("join.openingYourInvitation")}</p>
+      </Body>
+    );
 
-  const role = ROLE_NAMES[info.role] ?? info.role;
+  const role = ROLE_NAMES()[info.role] ?? info.role;
   const otherAccount = me && me.user.email.toLowerCase() !== info.email.toLowerCase();
   return (
     <>
-      <ScreenHeader kicker={info.inviterName ? `${info.inviterName} invited you` : "You're invited"} title={`Join ${info.companyName}`} />
+      <ScreenHeader
+        kicker={info.inviterName ? t("join.invitedYou", { inviterName: info.inviterName }) : t("join.youReInvited")}
+        title={t("join.join", { companyName: info.companyName })}
+      />
       <Body>
-        <Line label="Your email" value={info.email} />
-        <Line label="Your role" value={role} />
+        <Line label={t("join.yourEmail")} value={info.email} />
+        <Line label={t("join.yourRole")} value={role} />
         {otherAccount ? (
           <>
-            <Notice>You're signed in as {me.user.email}. This invitation is for {info.email}: sign out first, then open the link again.</Notice>
+            <Notice>{t("join.youReSignedInAsThis", { email: me.user.email, email2: info.email })}</Notice>
             <Actions>
-              <Button onClick={async () => { await api("/auth/sign-out", { method: "POST", body: {} }).catch(() => {}); onDone(); }}>Sign out</Button>
+              <Button
+                onClick={async () => {
+                  await api("/auth/sign-out", { method: "POST", body: {} }).catch(() => {});
+                  onDone();
+                }}
+              >
+                {t("join.signOut")}
+              </Button>
             </Actions>
           </>
         ) : (
           <form onSubmit={submit} noValidate>
             {error ? <Notice tone="error">{error}</Notice> : null}
             {needsCode ? (
-              <TextField label="6-digit code from your authenticator app" value={code} onChange={setCode} inputMode="numeric" autoComplete="one-time-code" required />
+              <TextField
+                label={t("join.6DigitCodeFromYourAuthenticator")}
+                value={code}
+                onChange={setCode}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+              />
             ) : me ? (
-              <p className="fc-lead">You're signed in with this address. Join to see {info.companyName} next to your other businesses.</p>
+              <p className="fc-lead">{t("join.youReSignedInWithThis", { companyName: info.companyName })}</p>
             ) : info.hasAccount ? (
               <>
-                <p className="fc-lead">You already have a Foodcost account with this address. Sign in to join.</p>
-                <TextField label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" required />
+                <p className="fc-lead">{t("join.youAlreadyHaveAFoodcostAccount")}</p>
+                <TextField
+                  label={t("join.password")}
+                  type="password"
+                  value={password}
+                  onChange={setPassword}
+                  autoComplete="current-password"
+                  required
+                />
               </>
             ) : (
               <>
-                <TextField label="Your name" value={name} onChange={setName} autoComplete="name" required hint="As your team knows you, for example Sam or Sam Peeters" />
-                <TextField label="Choose a password" type="password" value={password} onChange={setPassword} autoComplete="new-password" required hint="At least 12 characters. A few random words work well." />
+                <TextField
+                  label={t("join.yourName")}
+                  value={name}
+                  onChange={setName}
+                  autoComplete="name"
+                  required
+                  hint={t("join.asYourTeamKnowsYouFor")}
+                />
+                <TextField
+                  label={t("join.chooseAPassword")}
+                  type="password"
+                  value={password}
+                  onChange={setPassword}
+                  autoComplete="new-password"
+                  required
+                  hint={t("join.atLeast12CharactersAFew")}
+                />
               </>
             )}
             <Actions>
-              <Button type="submit" disabled={busy}>{busy ? "One moment…" : needsCode ? "Check code" : me || info.hasAccount ? `Join ${info.companyName}` : "Create my account and join"}</Button>
+              <Button type="submit" disabled={busy}>
+                {busy
+                  ? t("join.oneMoment")
+                  : needsCode
+                    ? t("join.checkCode")
+                    : me || info.hasAccount
+                      ? t("join.join", { companyName: info.companyName })
+                      : t("join.createMyAccountAndJoin")}
+              </Button>
             </Actions>
           </form>
         )}

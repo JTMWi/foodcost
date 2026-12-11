@@ -6,3 +6,4 @@ export * from "./remote.ts";
 export * from "./restore.ts";
 export * from "./settings.ts";
 export * from "./service.ts";
+export * from "./server-copy.ts";

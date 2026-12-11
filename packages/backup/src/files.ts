@@ -9,10 +9,17 @@ import { InputError } from "@foodcost/kitchen";
  */
 export const NAME_RE = /^foodcost-(auto|manual|pre-restore)-\d{8}-\d{6}\.(zip|zip\.enc)$/;
 export type BackupKind = "auto" | "manual" | "pre-restore";
-export interface BackupFile { name: string; kind: BackupKind; encrypted: boolean; size: number; at: number }
+export interface BackupFile {
+  name: string;
+  kind: BackupKind;
+  encrypted: boolean;
+  size: number;
+  at: number;
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
-export const stamp = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+export const stamp = (d: Date) =>
+  `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 
 function folder(root: string, companyId: string): string {
   if (!/^[\w-]{1,64}$/.test(companyId)) throw new Error("Bad company id for a backup folder.");
@@ -36,17 +43,28 @@ export function listBackupFiles(root: string, companyId: string): BackupFile[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((f) => NAME_RE.test(f))
-    .map((f) => { const st = statSync(join(dir, f)); return fileInfo(f, st.size, st.mtimeMs); })
+    .map((f) => {
+      const st = statSync(join(dir, f));
+      return fileInfo(f, st.size, st.mtimeMs);
+    })
     .sort((a, b) => b.at - a.at || b.name.localeCompare(a.name));
 }
 
 /** Writes through a temporary file, so a half-written backup never has a backup's name. */
-export function writeBackupFile(root: string, companyId: string, kind: BackupKind, bytes: Buffer, encrypted: boolean, now = new Date()): BackupFile {
+export function writeBackupFile(
+  root: string,
+  companyId: string,
+  kind: BackupKind,
+  bytes: Buffer,
+  encrypted: boolean,
+  now = new Date(),
+): BackupFile {
   const dir = folder(root, companyId);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   let name = "";
   // Two backups in one second: use the next second's name.
-  for (let n = 0; !name || existsSync(join(dir, name)); n++) name = `foodcost-${kind}-${stamp(new Date(now.getTime() + n * 1000))}${encrypted ? ".zip.enc" : ".zip"}`;
+  for (let n = 0; !name || existsSync(join(dir, name)); n++)
+    name = `foodcost-${kind}-${stamp(new Date(now.getTime() + n * 1000))}${encrypted ? ".zip.enc" : ".zip"}`;
   const p = join(dir, name);
   writeFileSync(`${p}.tmp`, bytes, { mode: 0o600 });
   renameSync(`${p}.tmp`, p);
@@ -79,7 +97,16 @@ export function deleteBackupFile(root: string, companyId: string, name: unknown)
 /** Keeps the newest `keep` nightly backups and the newest 5 safety copies; manual backups stay until deleted. */
 export function pruneBackupFiles(root: string, companyId: string, keep: number): string[] {
   const files = listBackupFiles(root, companyId);
-  const drop = [...files.filter((f) => f.kind === "auto").slice(Math.max(1, keep)), ...files.filter((f) => f.kind === "pre-restore").slice(5)];
-  for (const f of drop) { try { unlinkSync(join(folder(root, companyId), f.name)); } catch { /* already gone */ } }
+  const drop = [
+    ...files.filter((f) => f.kind === "auto").slice(Math.max(1, keep)),
+    ...files.filter((f) => f.kind === "pre-restore").slice(5),
+  ];
+  for (const f of drop) {
+    try {
+      unlinkSync(join(folder(root, companyId), f.name));
+    } catch {
+      /* already gone */
+    }
+  }
   return drop.map((f) => f.name);
 }

@@ -47,6 +47,19 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `docs/adr` | Architecture decision records |
 
+## Plain http or https
+
+Foodcost works at a plain address on your own network, such as `http://192.168.1.10:8081`: prices, recipes,
+menu, stock counts, deliveries and orders. Two things do not, because browsers only allow them on https (or on
+`localhost`):
+
+- **The camera for barcodes.** Type the code or use a hand scanner instead; the app says so.
+- **Opening the inventory app without signal.** Counts made while the app is open are still kept on the phone
+  and sent when the signal is back, but the app cannot be opened fresh in a cellar with no signal.
+
+For both, put Foodcost behind a reverse proxy with a certificate, set `BASE_URL` to the `https://` address and
+set `TRUSTED_PROXIES` to the proxy's address.
+
 ## Settings (environment variables)
 
 | Name | Needed | What it is |
@@ -65,6 +78,7 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `BACKUP_DIR` | no | Where backups are kept, one folder per company (default `backups` next to the SQLite file, or `data/backups` with PostgreSQL) |
 | `BACKUP_TIME` | no | Time of the nightly backup of every company, server time (default `02:30`; `off` turns it off) |
 | `BACKUP_KEEP` | no | Nightly backups kept on the server per company (default 14; safety copies: the last 5; manual ones stay until deleted) |
+| `HISTORY_KEEP_MONTHS` | no | How long saves stay under You, Changes and can be undone (default `12`; `0` keeps everything). Price history and cost trends are kept for good, whatever this says |
 | `SESSION_IDLE_HOURS` | no | Signed out after this many hours without using the app (default 24, 1 to 720) |
 | `SESSION_MAX_DAYS` | no | Everyone signs in again this many days after their last sign-in, however busy (default 14, 1 to 90) |
 | `TRUSTED_PROXIES` | no | Reverse proxies in front of the app (IP addresses or ranges, comma-separated, e.g. `172.18.0.0/16`). Only from these is `X-Forwarded-For` believed, so sign-in throttling sees each person's real address; leave it empty when nothing sits in front |
@@ -92,8 +106,21 @@ backups themselves:
 Without `FOODCOST_SEAL_KEY` at all, a company can't set a passphrase, so its backups stay unencrypted zips, and
 backup locations that need a password can't be used.
 
-These are company backups. To back up the whole server (accounts included), also copy the database (the
-SQLite file, or `pg_dump`), kept apart from `FOODCOST_SEAL_KEY`.
+### The whole server
+
+Company backups leave sign-in accounts out. For the whole server, accounts and every company included:
+
+- **SQLite (the default).** Each night, with the company backups, Foodcost writes a complete copy of the database
+  to `BACKUP_DIR/server/foodcost-server-<date>-<time>.db` and keeps the newest `BACKUP_KEEP`. The copy is made
+  with SQLite's own `VACUUM INTO`, so it is consistent while the app runs. Do not copy the live `foodcost.db`
+  file by hand instead: the newest changes sit in `foodcost.db-wal` beside it, and a copy can catch it half-written.
+  Copy the files in `BACKUP_DIR/server` somewhere off the server; they are readable only by the app's user and
+  cannot be downloaded in the app, because they hold every company's data.
+- **PostgreSQL.** Use `pg_dump` on the database; the app does not make this copy.
+
+To bring a server back from a SQLite copy: stop the container, put the copy in place of `foodcost.db`, remove any
+`foodcost.db-wal` and `foodcost.db-shm` next to it, and start the container with the same `BETTER_AUTH_SECRET`
+and `FOODCOST_SEAL_KEY` as before (keep both apart from the backups). Everyone signs in with the password they had.
 
 ## API
 
@@ -133,6 +160,18 @@ After changing `packages/ui/src/tokens.ts`, run `pnpm --filter @foodcost/ui toke
 `tokens.css`; a test fails if you forget.
 
 Licensed under GPL-3.0, see [LICENSE](LICENSE).
+
+## Translating
+
+The words on the screens are in files, one per screen: `apps/web/src/locales/en/`, `apps/inventory/src/locales/en/`
+and `packages/ui/src/locales/en.json`. Each line is a name and a text; `{{name}}` is a value the app fills in, and
+`..._one` / `..._other` are the wording for one and for many.
+
+To add a language, copy an `en` folder to a folder named after the language (`nl`, `fr`), keep the file names and the
+names on the left, and translate the texts on the right. Build the app again. Someone whose browser is set to that
+language then gets it; a text that is not translated yet is shown in English. `pnpm texts` lists how many are left
+and fails for a name English doesn't have. There is no language picker yet, and the messages the server sends
+(mostly what was wrong with something you typed) are still English only.
 
 ## Tills
 

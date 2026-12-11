@@ -86,10 +86,12 @@ export const peopleAndDevices = (kind: DbKind): Migration => ({
       .addColumn("revoked_at", "bigint")
       .execute();
 
-    if (kind === "postgres") for (const t of ["staff", "employment_contracts", "dimona_declarations", "devices"]) await enableCompanyIsolation(db, t);
+    if (kind === "postgres")
+      for (const t of ["staff", "employment_contracts", "dimona_declarations", "devices"]) await enableCompanyIsolation(db, t);
   },
 
   async down(db: Kysely<any>) {
-    for (const t of ["device_tokens", "devices", "dimona_declarations", "employment_contracts", "staff"]) await db.schema.dropTable(t).ifExists().execute();
+    for (const t of ["device_tokens", "devices", "dimona_declarations", "employment_contracts", "staff"])
+      await db.schema.dropTable(t).ifExists().execute();
   },
 });

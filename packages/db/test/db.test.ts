@@ -1,8 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "kysely";
 import {
-  configFromEnv, createRow, deleteRow, HistoryConflictError, isolationWarning, listChanges, migrateToLatest, businessDate, sealerFromKey, SHARED_TABLES,
-  undoChange, updateRow, withCompany, type ChangeContext, type Db,
+  configFromEnv,
+  createRow,
+  deleteRow,
+  HistoryConflictError,
+  isolationWarning,
+  listChanges,
+  migrateToLatest,
+  businessDate,
+  sealerFromKey,
+  SHARED_TABLES,
+  undoChange,
+  updateRow,
+  withCompany,
+  type ChangeContext,
+  type Db,
 } from "../src/index.ts";
 import { TARGETS } from "../src/testing.ts";
 
@@ -11,7 +24,16 @@ const now = 1_765_000_000_000;
 async function addCompany(admin: Db, id: string) {
   await admin.kysely
     .insertInto("companies")
-    .values({ id, name: `Company ${id}`, slug: id, country: "BE", currency: "EUR", prices_include_tax: 1, enterprise_number: null, employer_number: null })
+    .values({
+      id,
+      name: `Company ${id}`,
+      slug: id,
+      country: "BE",
+      currency: "EUR",
+      prices_include_tax: 1,
+      enterprise_number: null,
+      employer_number: null,
+    })
     .execute();
 }
 
@@ -22,7 +44,9 @@ describe("configFromEnv", () => {
   });
   it("uses PostgreSQL when DATABASE_URL is set", () => {
     expect(configFromEnv({ DATABASE_URL: "postgres://u:p@h/db", DATABASE_POOL_MAX: "5" })).toEqual({
-      kind: "postgres", url: "postgres://u:p@h/db", maxConnections: 5,
+      kind: "postgres",
+      url: "postgres://u:p@h/db",
+      maxConnections: 5,
     });
   });
   it("refuses a DATABASE_URL that is not PostgreSQL", () => {
@@ -42,7 +66,18 @@ for (const target of TARGETS) {
       await addCompany(admin, "b");
       for (const c of ["a", "b"]) {
         await withCompany(db, c, (s) =>
-          s.insertInto("sites", { id: `site-${c}`, name: "Main", time_zone: "Europe/Brussels", establishment_number: null, has_registered_till: 1, business_day_starts_minute: 300, archived_at: null, created_at: now }).execute(),
+          s
+            .insertInto("sites", {
+              id: `site-${c}`,
+              name: "Main",
+              time_zone: "Europe/Brussels",
+              establishment_number: null,
+              has_registered_till: 1,
+              business_day_starts_minute: 300,
+              archived_at: null,
+              created_at: now,
+            })
+            .execute(),
         );
       }
     }, 30_000);
@@ -57,13 +92,20 @@ for (const target of TARGETS) {
       const tables = await admin.kysely.introspection.getTables();
       for (const t of tables) {
         if (t.name.startsWith("kysely_") || (SHARED_TABLES as readonly string[]).includes(t.name)) continue;
-        expect(t.columns.map((c) => c.name), t.name).toContain("company_id");
+        expect(
+          t.columns.map((c) => c.name),
+          t.name,
+        ).toContain("company_id");
       }
     });
 
     it("keeps settings apart per company", async () => {
-      await withCompany(db, "a", (s) => s.insertInto("company_settings", { key: "food_cost_target", value: "28", updated_at: now }).execute());
-      await withCompany(db, "b", (s) => s.insertInto("company_settings", { key: "food_cost_target", value: "32", updated_at: now }).execute());
+      await withCompany(db, "a", (s) =>
+        s.insertInto("company_settings", { key: "food_cost_target", value: "28", updated_at: now }).execute(),
+      );
+      await withCompany(db, "b", (s) =>
+        s.insertInto("company_settings", { key: "food_cost_target", value: "32", updated_at: now }).execute(),
+      );
 
       const a = await withCompany(db, "a", (s) => s.selectFrom("company_settings").selectAll().execute());
       expect(a.map((r) => [r.company_id, r.value])).toEqual([["a", "28"]]);
@@ -79,23 +121,65 @@ for (const target of TARGETS) {
 
     it("keeps a dated contract and its Dimona record per company", async () => {
       await withCompany(db, "a", async (s) => {
-        await s.insertInto("staff", {
-          id: "staff-a", user_id: null, display_name: "Sam", legal_name: "Sam Peeters", email: null, phone: null, birth_date: "2005-03-01",
-          nationality: "BE", national_number_sealed: null, iban_sealed: null, address_sealed: null, archived_at: null, created_at: now,
-        }).execute();
-        await s.insertInto("employment_contracts", {
-          id: "ctr-a", staff_id: "staff-a", site_id: "site-a", joint_committee: "302", worker_type: "STU", starts_on: "2026-12-01", ends_on: null,
-          weekly_minutes: 600, hourly_wage_cents: 1350, function_class: "1", written: 1, flexi_agreement_signed_on: null, created_at: now,
-        }).execute();
-        await s.insertInto("dimona_declarations", {
-          id: "dim-a", contract_id: "ctr-a", kind: "in", payload: "{}", status: "pending", rsz_declaration_id: null, period_id: null,
-          answer: null, created_at: now, sent_at: null, answered_at: null,
-        }).execute();
+        await s
+          .insertInto("staff", {
+            id: "staff-a",
+            user_id: null,
+            display_name: "Sam",
+            legal_name: "Sam Peeters",
+            email: null,
+            phone: null,
+            birth_date: "2005-03-01",
+            nationality: "BE",
+            national_number_sealed: null,
+            iban_sealed: null,
+            address_sealed: null,
+            archived_at: null,
+            created_at: now,
+          })
+          .execute();
+        await s
+          .insertInto("employment_contracts", {
+            id: "ctr-a",
+            staff_id: "staff-a",
+            site_id: "site-a",
+            joint_committee: "302",
+            worker_type: "STU",
+            starts_on: "2026-12-01",
+            ends_on: null,
+            weekly_minutes: 600,
+            hourly_wage_cents: 1350,
+            function_class: "1",
+            written: 1,
+            flexi_agreement_signed_on: null,
+            created_at: now,
+          })
+          .execute();
+        await s
+          .insertInto("dimona_declarations", {
+            id: "dim-a",
+            contract_id: "ctr-a",
+            kind: "in",
+            payload: "{}",
+            status: "pending",
+            rsz_declaration_id: null,
+            period_id: null,
+            answer: null,
+            created_at: now,
+            sent_at: null,
+            answered_at: null,
+          })
+          .execute();
       });
       const seenByB = await withCompany(db, "b", (s) => s.selectFrom("dimona_declarations").select("id").execute());
       expect(seenByB).toEqual([]);
       await expect(
-        withCompany(db, "a", (s) => s.updateTable("employment_contracts").set({ worker_type: "XXX" as never }).execute()),
+        withCompany(db, "a", (s) =>
+          s
+            .updateTable("employment_contracts")
+            .set({ worker_type: "XXX" as never })
+            .execute(),
+        ),
       ).rejects.toThrow();
       await expect(
         withCompany(db, "a", (s) => s.updateTable("employment_contracts").set({ ends_on: "2026-01-01" }).execute()),
@@ -106,8 +190,12 @@ for (const target of TARGETS) {
       const ctx: ChangeContext = { userId: "u1", source: "app", batchId: "b1", now };
       const station = { id: "st-1", site_id: "site-a", name: "Grill", sort_order: 1, archived_at: null };
       const created = await withCompany(db, "a", (s) => createRow(s, ctx, "stations", station, "Station Grill"));
-      const renamed = await withCompany(db, "a", (s) => updateRow(s, ctx, "stations", "st-1", { name: "Grill & plancha" }, "Station Grill"));
-      expect(await withCompany(db, "a", (s) => updateRow(s, ctx, "stations", "st-1", { name: "Grill & plancha" }, "Station Grill"))).toBeNull();
+      const renamed = await withCompany(db, "a", (s) =>
+        updateRow(s, ctx, "stations", "st-1", { name: "Grill & plancha" }, "Station Grill"),
+      );
+      expect(
+        await withCompany(db, "a", (s) => updateRow(s, ctx, "stations", "st-1", { name: "Grill & plancha" }, "Station Grill")),
+      ).toBeNull();
 
       const name = () => withCompany(db, "a", (s) => s.selectFrom("stations").select("name").where("id", "=", "st-1").executeTakeFirst());
       // Undoing the creation while a later rename stands would lose the rename.
@@ -126,7 +214,12 @@ for (const target of TARGETS) {
 
       const list = await withCompany(db, "a", (s) => listChanges(s, { entity: "stations" }));
       expect(list.map((c) => [c.op, c.undone])).toEqual([
-        ["create", false], ["delete", true], ["update", false], ["update", true], ["update", true], ["create", false],
+        ["create", false],
+        ["delete", true],
+        ["update", false],
+        ["update", true],
+        ["update", true],
+        ["create", false],
       ]);
       expect(await withCompany(db, "b", (s) => listChanges(s))).toEqual([]);
       await expect(withCompany(db, "a", (s) => s.updateTable("changes").set({ label: "x" }).execute())).rejects.toThrow(/append-only/);
@@ -140,9 +233,21 @@ for (const target of TARGETS) {
     it("records events in order and refuses to change them", async () => {
       await withCompany(db, "a", async (s) => {
         for (const [i, type] of ["order.opened", "line.added", "order.fired"].entries()) {
-          await s.insertInto("events", {
-            id: `ev-${i}`, site_id: "site-a", device_id: "kds-1", device_seq: i, user_id: null, type, business_date: "2026-12-08", training: 0, payload: "{}", at: now + i, recorded_at: now,
-          }).execute();
+          await s
+            .insertInto("events", {
+              id: `ev-${i}`,
+              site_id: "site-a",
+              device_id: "kds-1",
+              device_seq: i,
+              user_id: null,
+              type,
+              business_date: "2026-12-08",
+              training: 0,
+              payload: "{}",
+              at: now + i,
+              recorded_at: now,
+            })
+            .execute();
         }
       });
       const rows = await withCompany(db, "a", (s) => s.selectFrom("events").select(["seq", "type"]).orderBy("seq").execute());
@@ -154,29 +259,76 @@ for (const target of TARGETS) {
     });
 
     it("refuses an event id that was already recorded", async () => {
-      const add = () => withCompany(db, "a", (s) =>
-        s.insertInto("events", { id: "dup", site_id: null, device_id: null, device_seq: null, user_id: null, type: "t", business_date: null, training: 0, payload: "{}", at: now, recorded_at: now }).execute());
+      const add = () =>
+        withCompany(db, "a", (s) =>
+          s
+            .insertInto("events", {
+              id: "dup",
+              site_id: null,
+              device_id: null,
+              device_seq: null,
+              user_id: null,
+              type: "t",
+              business_date: null,
+              training: 0,
+              payload: "{}",
+              at: now,
+              recorded_at: now,
+            })
+            .execute(),
+        );
       await add();
       await expect(add()).rejects.toThrow();
     });
 
     it("gives a site a fiscal mode and a till its numbered menus", async () => {
       await withCompany(db, "a", async (s) => {
-        expect(await s.selectFrom("sites").select(["fiscal_mode", "till_cash", "receipt_language"]).executeTakeFirstOrThrow()).toEqual({ fiscal_mode: "none", till_cash: 1, receipt_language: null });
+        expect(await s.selectFrom("sites").select(["fiscal_mode", "till_cash", "receipt_language"]).executeTakeFirstOrThrow()).toEqual({
+          fiscal_mode: "none",
+          till_cash: 1,
+          receipt_language: null,
+        });
         await s.updateTable("sites").set({ fiscal_mode: "own_till", receipt_language: "nl" }).execute();
       });
-      await expect(withCompany(db, "a", (s) => s.updateTable("sites").set({ fiscal_mode: "both" as never }).execute())).rejects.toThrow();
-      await expect(withCompany(db, "a", (s) => s.updateTable("sites").set({ receipt_language: "en" as never }).execute())).rejects.toThrow();
+      await expect(
+        withCompany(db, "a", (s) =>
+          s
+            .updateTable("sites")
+            .set({ fiscal_mode: "both" as never })
+            .execute(),
+        ),
+      ).rejects.toThrow();
+      await expect(
+        withCompany(db, "a", (s) =>
+          s
+            .updateTable("sites")
+            .set({ receipt_language: "en" as never })
+            .execute(),
+        ),
+      ).rejects.toThrow();
 
-      const version = (company: string, id: string, number: number) => withCompany(db, company, (s) =>
-        s.insertInto("menu_versions", { id, site_id: `site-${company}`, number, snapshot: "{}", sha256: "0".repeat(64), published_at: now, published_by: null }).execute());
+      const version = (company: string, id: string, number: number) =>
+        withCompany(db, company, (s) =>
+          s
+            .insertInto("menu_versions", {
+              id,
+              site_id: `site-${company}`,
+              number,
+              snapshot: "{}",
+              sha256: "0".repeat(64),
+              published_at: now,
+              published_by: null,
+            })
+            .execute(),
+        );
       await version("a", "mv-1", 1);
       await version("a", "mv-2", 2);
       await version("b", "mv-b1", 1);
       await expect(version("a", "mv-3", 2)).rejects.toThrow();
       expect((await withCompany(db, "b", (s) => s.selectFrom("menu_versions").select("id").execute())).map((r) => r.id)).toEqual(["mv-b1"]);
 
-      const department = (id: string, code: string) => withCompany(db, "a", (s) => s.insertInto("departments", { id, code, name: "Food", archived_at: null, created_at: now }).execute());
+      const department = (id: string, code: string) =>
+        withCompany(db, "a", (s) => s.insertInto("departments", { id, code, name: "Food", archived_at: null, created_at: now }).execute());
       await department("d1", "1");
       await expect(department("d2", "1")).rejects.toThrow();
     });

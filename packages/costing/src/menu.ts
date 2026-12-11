@@ -13,7 +13,12 @@ export interface MenuFigures {
   meetsTarget: boolean | null;
 }
 
-export function menuFigures(input: { costCents: number; netPriceCents: number; targetPercent: number | null; vatPercent: number }): MenuFigures {
+export function menuFigures(input: {
+  costCents: number;
+  netPriceCents: number;
+  targetPercent: number | null;
+  vatPercent: number;
+}): MenuFigures {
   const { costCents: cost, netPriceCents: net, targetPercent: target, vatPercent: vat } = input;
   const validTarget = target != null && target > 0 && target < 100;
   const suggestedNetCents = cost && validTarget ? cost / (target / 100) : null;

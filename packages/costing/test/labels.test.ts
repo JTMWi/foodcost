@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALLERGENS, cleanAllergenInfo, cleanNutrition, DIETS, NUTRIENTS, partsAllergens, recipeAllergens, recipeNutrition,
-  type AllergenInfo, type Nutrition, type Recipe, type RecipeLine,
+  ALLERGENS,
+  cleanAllergenInfo,
+  cleanNutrition,
+  DIETS,
+  NUTRIENTS,
+  partsAllergens,
+  recipeAllergens,
+  recipeNutrition,
+  type AllergenInfo,
+  type Nutrition,
+  type Recipe,
+  type RecipeLine,
 } from "../src/index.ts";
 
 /**
@@ -10,7 +20,7 @@ import {
  * while these rules still agreed with the app this one replaced.
  */
 function rng(seed: number) {
-  return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+  return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 }
 const UNITS = ["g", "kg", "oz", "lb", "ml", "l", "tsp", "tbsp", "cup", "each", "pinch"];
 
@@ -27,7 +37,14 @@ function world(seed: number) {
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)]!;
   const some = <T>(xs: readonly T[], p: number) => xs.filter(() => r() < p);
   const ingredients = Array.from({ length: 10 }, (_, i) => {
-    const allergens: AllergenInfo | null = r() < 0.8 ? { contains: some(ALLERGENS, 0.15), mayContain: some(ALLERGENS, 0.1), diet: r() < 0.3 ? ["vegetarian", "vegan"] : r() < 0.6 ? ["vegetarian"] : [] } : null;
+    const allergens: AllergenInfo | null =
+      r() < 0.8
+        ? {
+            contains: some(ALLERGENS, 0.15),
+            mayContain: some(ALLERGENS, 0.1),
+            diet: r() < 0.3 ? ["vegetarian", "vegan"] : r() < 0.6 ? ["vegetarian"] : [],
+          }
+        : null;
     let nutrition: Nutrition | null = null;
     if (r() < 0.8) {
       nutrition = {};
@@ -43,7 +60,8 @@ function world(seed: number) {
     lines: Array.from({ length: 1 + Math.floor(r() * 5) }, (): RecipeLine =>
       r() < 0.2
         ? { kind: "recipe", recipeId: r() < 0.1 ? "missing" : `rec${Math.floor(r() * 7)}`, servings: Math.ceil(r() * 3) }
-        : { kind: "ingredient", ref: `ing${Math.floor(r() * 10)}`, qty: Math.round(r() * 5000) / 10 + 0.1, unit: pick(UNITS) }),
+        : { kind: "ingredient", ref: `ing${Math.floor(r() * 10)}`, qty: Math.round(r() * 5000) / 10 + 0.1, unit: pick(UNITS) },
+    ),
   }));
   const byId = new Map(ingredients.map((g) => [g.id, g]));
   const book = {
@@ -64,7 +82,14 @@ describe("allergens and nutrition on generated recipes", () => {
         return {
           id: rec.id,
           allergens: { contains: a.contains, mayContain: a.mayContain, unknown: [...a.unknown].sort(), diet: a.diet },
-          nutrition: { total: n.total, partial: [...n.partial].sort(), lines: n.lines, used: n.used, missing: n.missing.length, grams: n.grams },
+          nutrition: {
+            total: n.total,
+            partial: [...n.partial].sort(),
+            lines: n.lines,
+            used: n.used,
+            missing: n.missing.length,
+            grams: n.grams,
+          },
         };
       });
       const p = partsAllergens(w.book, [{ recipeId: "rec1" }, { ref: "ing3" }, { ref: "ing7" }]);
@@ -74,13 +99,17 @@ describe("allergens and nutrition on generated recipes", () => {
 
   it("checks what a person enters", () => {
     expect(cleanAllergenInfo(null)).toEqual({ info: null });
-    expect(cleanAllergenInfo({ contains: ["milk", "eggs"], mayContain: ["milk", "nuts"], diet: ["vegan"] }))
-      .toEqual({ info: { contains: ["eggs", "milk"], mayContain: ["nuts"], diet: [...DIETS] } });
+    expect(cleanAllergenInfo({ contains: ["milk", "eggs"], mayContain: ["milk", "nuts"], diet: ["vegan"] })).toEqual({
+      info: { contains: ["eggs", "milk"], mayContain: ["nuts"], diet: [...DIETS] },
+    });
     expect(cleanAllergenInfo({ contains: ["shellfish"] })).toMatchObject({ field: "allergens.contains" });
     expect(cleanNutrition({ fat: 10, saturates: 12 })).toMatchObject({ field: "nutrition.saturates" });
     expect(cleanNutrition({ energyKcal: 1200 })).toMatchObject({ field: "nutrition.energyKcal" });
-    expect(cleanNutrition({ gramsPerMl: 1 })).toEqual({ nutrition: null });
-    expect(cleanNutrition({ energyKcal: 52, salt: 0.01, source: { name: "Apple", database: "usda", id: "1" } }))
-      .toEqual({ nutrition: { energyKcal: 52, salt: 0.01, source: { name: "Apple", database: "usda", id: "1" } } });
+    // A weight with no nutrition values is kept: costing uses it (it was dropped before recipes could be costed across units).
+    expect(cleanNutrition({ gramsPerMl: 1 })).toEqual({ nutrition: { gramsPerMl: 1 } });
+    expect(cleanNutrition({})).toEqual({ nutrition: null });
+    expect(cleanNutrition({ energyKcal: 52, salt: 0.01, source: { name: "Apple", database: "usda", id: "1" } })).toEqual({
+      nutrition: { energyKcal: 52, salt: 0.01, source: { name: "Apple", database: "usda", id: "1" } },
+    });
   });
 });

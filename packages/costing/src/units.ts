@@ -30,3 +30,32 @@ export function convertQty(qty: number, from: string, to: string): number | null
   const b = UNITS[to];
   return a.kind === b.kind ? (qty * a.factor) / b.factor : null;
 }
+
+/**
+ * What one thing weighs, so amounts can cross between weight, volume and pieces:
+ * grams per millilitre (flour about 0.53, water 1, oil about 0.92) and grams per piece (an egg about 60).
+ */
+export interface Bridge {
+  gramsPerMl?: number | null;
+  gramsPerPiece?: number | null;
+}
+
+function grams(qty: number, unit: Unit, bridge: Bridge): number | null {
+  const u = UNITS[unit];
+  if (u.kind === "weight") return qty * u.factor;
+  if (u.kind === "volume") return bridge.gramsPerMl && bridge.gramsPerMl > 0 ? qty * u.factor * bridge.gramsPerMl : null;
+  return bridge.gramsPerPiece && bridge.gramsPerPiece > 0 ? qty * bridge.gramsPerPiece : null;
+}
+
+/**
+ * `qty` `from` expressed in `to`. Units of one kind convert as in `convertQty`. Units of different kinds
+ * (2 tbsp of something bought by the kilo, 3 onions bought by the kilo) convert through the thing's own
+ * weight when the bridge has it; null when it doesn't.
+ */
+export function convertVia(qty: number, from: string, to: string, bridge?: Bridge | null): number | null {
+  const direct = convertQty(qty, from, to);
+  if (direct != null || !bridge || !isUnit(from) || !isUnit(to)) return direct;
+  const g = grams(qty, from, bridge);
+  const one = grams(1, to, bridge);
+  return g != null && one != null && one > 0 ? g / one : null;
+}

@@ -1,3 +1,7 @@
+import { textsOf } from "@foodcost/ui";
+import en from "./locales/en/api.json";
+
+const t = textsOf("web", en);
 /** Talks to the server. Errors carry the server's plain message and, for form errors, the field. */
 export class ApiError extends Error {
   readonly status: number;
@@ -18,7 +22,9 @@ export class ApiError extends Error {
  */
 export type PasswordAsker = (problem: string | null) => Promise<string | null>;
 let askPassword: PasswordAsker | null = null;
-export function setPasswordAsker(asker: PasswordAsker | null) { askPassword = asker; }
+export function setPasswordAsker(asker: PasswordAsker | null) {
+  askPassword = asker;
+}
 
 /** Has the person type their password again (some actions need it within the last 10 minutes). False if they cancel. */
 export async function confirmPassword(): Promise<boolean> {
@@ -30,7 +36,10 @@ export async function confirmPassword(): Promise<boolean> {
       await api("/kitchen/confirm-password", { method: "POST", body: { password } });
       return true;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 400) { problem = e.message; continue; }
+      if (e instanceof ApiError && e.status === 400) {
+        problem = e.message;
+        continue;
+      }
       throw e;
     }
   }
@@ -43,7 +52,10 @@ export async function downloadWithPassword(href: string): Promise<void> {
   window.location.assign(href);
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; retried?: boolean; headers?: Record<string, string> } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; retried?: boolean; headers?: Record<string, string> } = {},
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -53,18 +65,29 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
     });
   } catch {
-    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    throw new ApiError(0, t("api.canTReachTheServerCheck"));
   }
   const text = await res.text();
-  const data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  let data: Record<string, unknown>;
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    // Not from foodcost (a proxy's error page, a captive portal): say so instead of a parser error.
+    throw new ApiError(res.status, t("api.theServerGaveAnAnswerFoodcost"));
+  }
   if (res.status === 403 && data.reauth === true && !init.retried) {
     // The server wants the password again: ask, then send the same request once more.
     if (await confirmPassword()) return api<T>(path, { ...init, retried: true });
-    throw new ApiError(403, "Not done: this needs your password.");
+    throw new ApiError(403, t("api.notDoneThisNeedsYourPassword"));
   }
   if (!res.ok) {
-    const message = String(data.error ?? data.message ?? "Something went wrong. Try again.");
-    throw new ApiError(res.status, message, typeof data.field === "string" ? data.field : null, typeof data.code === "string" ? data.code : null);
+    const message = String(data.error ?? data.message ?? t("api.somethingWentWrongTryAgain"));
+    throw new ApiError(
+      res.status,
+      message,
+      typeof data.field === "string" ? data.field : null,
+      typeof data.code === "string" ? data.code : null,
+    );
   }
   return data as T;
 }
@@ -89,4 +112,4 @@ export function costReportHref(of: "recipes" | "menu"): string {
   return `/api/kitchen/reports/costs?of=${of}&format=csv${comma ? "&sep=semicolon" : ""}`;
 }
 
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
+export const errorText = (e: unknown) => (e instanceof Error ? e.message : t("api.somethingWentWrongTryAgain"));

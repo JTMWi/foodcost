@@ -306,6 +306,9 @@ export interface RecipesTable {
   company_id: string;
   name: string;
   servings: number;
+  /** How much the whole recipe makes ("2.5", "l"); both null when not said. */
+  yield_qty: number | null;
+  yield_unit: string | null;
   /** JSON array of steps: { text, imageId? }. */
   steps: string | null;
   /** JSON array of image ids; the first is the main photo. */
@@ -618,6 +621,8 @@ export interface SecurityEventsTable {
 /** Wrong passwords per account address (lower case); `locked_until` set once there were too many. */
 export interface SignInFailuresTable {
   email: string;
+  /** The address the wrong passwords came from; "" when unknown, "*" for all addresses together. */
+  ip: string;
   failures: number;
   first_at: number;
   locked_until: number | null;

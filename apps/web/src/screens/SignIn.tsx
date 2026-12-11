@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, TextField } from "@foodcost/ui";
+import { Actions, Body, Button, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
+import en from "../locales/en/signIn.json";
+
+const t = textsOf("web", en);
 
 /** First run (create the first account), sign-in, and the two-factor code step. */
 export function SignIn({ firstRun, onDone }: { firstRun: boolean; onDone: () => void }) {
@@ -27,16 +30,29 @@ export function SignIn({ firstRun, onDone }: { firstRun: boolean; onDone: () => 
         await api("/auth/sign-up/email", { method: "POST", body: { name: name.trim(), email: email.trim(), password } });
         return onDone();
       }
-      const res = await api<{ twoFactorRedirect?: boolean }>("/auth/sign-in/email", { method: "POST", body: { email: email.trim(), password } });
+      const res = await api<{ twoFactorRedirect?: boolean }>("/auth/sign-in/email", {
+        method: "POST",
+        body: { email: email.trim(), password },
+      });
       if (res.twoFactorRedirect) setNeedsCode(true);
       else onDone();
     } catch (err) {
       setError(
-        needsCode && err instanceof ApiError && err.status === 401 && err.code !== "INVALID_TWO_FACTOR_COOKIE" ? (backup ? "That backup code didn't work. Each code works once; try another." : "That code didn't match. Type the 6 numbers the app shows now.")
-        : needsCode && err instanceof ApiError && err.code === "INVALID_TWO_FACTOR_COOKIE" ? "This sign-in took too long. Reload the page and sign in again."
-        : err instanceof ApiError && err.status === 401 ? "That email and password don't match. Check them and try again."
-        : err instanceof ApiError && err.status === 429 ? (/this account/.test(err.message) ? err.message : "Too many tries. Wait a minute, then try again.")
-        : err instanceof Error ? err.message : "Something went wrong. Try again.",
+        needsCode && err instanceof ApiError && err.status === 401 && err.code !== "INVALID_TWO_FACTOR_COOKIE"
+          ? backup
+            ? t("signIn.thatBackupCodeDidnTWork")
+            : t("signIn.thatCodeDidnTMatchType")
+          : needsCode && err instanceof ApiError && err.code === "INVALID_TWO_FACTOR_COOKIE"
+            ? t("signIn.thisSignInTookTooLong")
+            : err instanceof ApiError && err.status === 401
+              ? t("signIn.thatEmailAndPasswordDonT")
+              : err instanceof ApiError && err.status === 429
+                ? /this account/.test(err.message)
+                  ? err.message
+                  : t("signIn.tooManyTriesWaitAMinute")
+                : err instanceof Error
+                  ? err.message
+                  : t("signIn.somethingWentWrongTryAgain"),
       );
     } finally {
       setBusy(false);
@@ -45,29 +61,72 @@ export function SignIn({ firstRun, onDone }: { firstRun: boolean; onDone: () => 
 
   return (
     <>
-      <ScreenHeader kicker="Foodcost" title={needsCode ? "Enter your code" : firstRun ? "Set up Foodcost" : "Sign in"} />
+      <ScreenHeader
+        kicker={t("signIn.foodcost")}
+        title={needsCode ? t("signIn.enterYourCode") : firstRun ? t("signIn.setUpFoodcost") : t("signIn.signIn")}
+      />
       <Body>
         <form onSubmit={submit} noValidate>
-          {firstRun && !needsCode ? <p className="fc-lead">You're the first person here, so this account will own the place. You can invite your team afterwards.</p> : null}
+          {firstRun && !needsCode ? <p className="fc-lead">{t("signIn.youReTheFirstPersonHere")}</p> : null}
           {error ? <Notice tone="error">{error}</Notice> : null}
           {needsCode ? (
-            backup
-              ? <TextField label="One of your backup codes" value={code} onChange={setCode} autoComplete="one-time-code" required />
-              : <TextField label="6-digit code from your authenticator app" value={code} onChange={setCode} inputMode="numeric" autoComplete="one-time-code" required />
+            backup ? (
+              <TextField label={t("signIn.oneOfYourBackupCodes")} value={code} onChange={setCode} autoComplete="one-time-code" required />
+            ) : (
+              <TextField
+                label={t("signIn.6DigitCodeFromYourAuthenticator")}
+                value={code}
+                onChange={setCode}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+              />
+            )
           ) : (
             <>
-              {firstRun ? <TextField label="Your name" value={name} onChange={setName} autoComplete="name" required /> : null}
-              <TextField label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" inputMode="email" required />
+              {firstRun ? <TextField label={t("signIn.yourName")} value={name} onChange={setName} autoComplete="name" required /> : null}
               <TextField
-                label="Password" type="password" value={password} onChange={setPassword} required
+                label={t("signIn.email")}
+                type="email"
+                value={email}
+                onChange={setEmail}
+                autoComplete="email"
+                inputMode="email"
+                required
+              />
+              <TextField
+                label={t("signIn.password")}
+                type="password"
+                value={password}
+                onChange={setPassword}
+                required
                 autoComplete={firstRun ? "new-password" : "current-password"}
-                {...(firstRun ? { hint: "At least 12 characters. A few random words work well." } : {})}
+                {...(firstRun ? { hint: t("signIn.atLeast12CharactersAFew") } : {})}
               />
             </>
           )}
           <Actions>
-            <Button type="submit" disabled={busy}>{busy ? "One moment…" : needsCode ? "Check code" : firstRun ? "Create my account" : "Sign in"}</Button>
-            {needsCode ? <Button variant="secondary" onClick={() => { setBackup(!backup); setCode(""); setError(null); }}>{backup ? "Use the app instead" : "Lost your phone? Use a backup code"}</Button> : null}
+            <Button type="submit" disabled={busy}>
+              {busy
+                ? t("signIn.oneMoment")
+                : needsCode
+                  ? t("signIn.checkCode")
+                  : firstRun
+                    ? t("signIn.createMyAccount")
+                    : t("signIn.signIn")}
+            </Button>
+            {needsCode ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setBackup(!backup);
+                  setCode("");
+                  setError(null);
+                }}
+              >
+                {backup ? t("signIn.useTheAppInstead") : t("signIn.lostYourPhoneUseABackup")}
+              </Button>
+            ) : null}
           </Actions>
         </form>
       </Body>

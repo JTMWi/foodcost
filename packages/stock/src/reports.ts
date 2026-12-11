@@ -20,14 +20,30 @@ const signedValue = (qty: number, unit: string, p: Price | undefined) => {
 };
 
 async function prices(scope: CompanyScope) {
-  return new Map((await scope.selectFrom("ingredients").select(["id", "pack_price_cents", "pack_qty", "pack_unit"]).execute()).map((i) => [i.id, i as Price]));
+  return new Map(
+    (await scope.selectFrom("ingredients").select(["id", "pack_price_cents", "pack_qty", "pack_unit"]).execute()).map((i) => [
+      i.id,
+      i as Price,
+    ]),
+  );
 }
 
 /** Every item of a site, archived ones too (old events still name them). */
 async function itemsOf(scope: CompanyScope, siteId: string) {
-  const rows = await scope.selectFrom("stock_items").innerJoin("ingredients", "ingredients.id", "stock_items.ingredient_id")
-    .select(["stock_items.id", "stock_items.ingredient_id", "stock_items.unit", "stock_items.archived_at", "ingredients.name", "ingredients.name_key"])
-    .where("stock_items.site_id", "=", siteId).orderBy("ingredients.name_key").execute();
+  const rows = await scope
+    .selectFrom("stock_items")
+    .innerJoin("ingredients", "ingredients.id", "stock_items.ingredient_id")
+    .select([
+      "stock_items.id",
+      "stock_items.ingredient_id",
+      "stock_items.unit",
+      "stock_items.archived_at",
+      "ingredients.name",
+      "ingredients.name_key",
+    ])
+    .where("stock_items.site_id", "=", siteId)
+    .orderBy("ingredients.name_key")
+    .execute();
   return new Map(rows.map((r) => [r.id, r]));
 }
 
@@ -35,8 +51,16 @@ async function itemsOf(scope: CompanyScope, siteId: string) {
 
 export interface ValueReport {
   sites: {
-    id: string; name: string; valueCents: number; unpriced: number;
-    locations: { id: string; name: string; valueCents: number; items: { itemId: string; name: string; qty: number; unit: string; valueCents: number | null }[] }[];
+    id: string;
+    name: string;
+    valueCents: number;
+    unpriced: number;
+    locations: {
+      id: string;
+      name: string;
+      valueCents: number;
+      items: { itemId: string; name: string; qty: number; unit: string; valueCents: number | null }[];
+    }[];
   }[];
   valueCents: number;
   unpriced: number;
@@ -48,9 +72,26 @@ export async function stockValueReport(scope: CompanyScope): Promise<ValueReport
   const price = await prices(scope);
   const out: ValueReport = { sites: [], valueCents: 0, unpriced: 0 };
   for (const site of sites) {
-    const locations = await scope.selectFrom("stock_locations").select(["id", "name"]).where("site_id", "=", site.id).where("archived_at", "is", null).orderBy("position").orderBy("name_key").execute();
+    const locations = await scope
+      .selectFrom("stock_locations")
+      .select(["id", "name"])
+      .where("site_id", "=", site.id)
+      .where("archived_at", "is", null)
+      .orderBy("position")
+      .orderBy("name_key")
+      .execute();
     const items = [...(await itemsOf(scope, site.id)).values()].filter((i) => i.archived_at == null);
-    const levels = items.length ? await scope.selectFrom("stock_levels").select(["stock_item_id", "location_id", "qty"]).where("stock_item_id", "in", items.map((i) => i.id)).execute() : [];
+    const levels = items.length
+      ? await scope
+          .selectFrom("stock_levels")
+          .select(["stock_item_id", "location_id", "qty"])
+          .where(
+            "stock_item_id",
+            "in",
+            items.map((i) => i.id),
+          )
+          .execute()
+      : [];
     const s: ValueReport["sites"][number] = { id: site.id, name: site.name, valueCents: 0, unpriced: 0, locations: [] };
     const unpricedItems = new Set<string>();
     for (const loc of locations) {
@@ -75,15 +116,28 @@ export async function stockValueReport(scope: CompanyScope): Promise<ValueReport
 
 export function valueTable(v: ValueReport): Report {
   return {
-    columns: [["site", "Site"], ["location", "Location"], ["item", "Item"], ["qty", "Amount"], ["unit", "Unit"], ["value", "Value"]],
-    rows: v.sites.flatMap((s) => s.locations.flatMap((l) => l.items.map((i) => ({ site: s.name, location: l.name, item: i.name, qty: i.qty, unit: i.unit, value: euros(i.valueCents) })))),
+    columns: [
+      ["site", "Site"],
+      ["location", "Location"],
+      ["item", "Item"],
+      ["qty", "Amount"],
+      ["unit", "Unit"],
+      ["value", "Value"],
+    ],
+    rows: v.sites.flatMap((s) =>
+      s.locations.flatMap((l) =>
+        l.items.map((i) => ({ site: s.name, location: l.name, item: i.name, qty: i.qty, unit: i.unit, value: euros(i.valueCents) })),
+      ),
+    ),
   };
 }
 
 // ---------------------------------------------------------------- usage and variance
 
 export interface UsageLine {
-  itemId: string; name: string; unit: string;
+  itemId: string;
+  name: string;
+  unit: string;
   /** Found in the first stocktake. */
   opening: number;
   /** Deliveries in between (and stock moved in from a place not counted in both). */
@@ -98,18 +152,25 @@ export interface UsageLine {
   wasted: number;
   /** used - expected - wasted: gone without a record (more than 0) or more left than the records say (less than 0). */
   gap: number;
-  usedCents: number | null; expectedCents: number | null; wastedCents: number | null; gapCents: number | null;
+  usedCents: number | null;
+  expectedCents: number | null;
+  wastedCents: number | null;
+  gapCents: number | null;
   /** Places of this item counted in only one of the two stocktakes; they are left out. */
   placesLeftOut: number;
 }
 
 export interface UsageReport {
   site: { id: string; name: string };
-  from: StocktakeHead; to: StocktakeHead;
+  from: StocktakeHead;
+  to: StocktakeHead;
   items: UsageLine[];
   /** Items counted in only one of the two stocktakes. */
   notInBoth: { itemId: string; name: string }[];
-  usedCents: number; expectedCents: number; wastedCents: number; gapCents: number;
+  usedCents: number;
+  expectedCents: number;
+  wastedCents: number;
+  gapCents: number;
   unpriced: number;
 }
 
@@ -129,7 +190,8 @@ export async function lastTwoStocktakes(scope: CompanyScope, opts: { siteId?: st
 export async function usageReport(scope: CompanyScope, input: { fromId: string; toId: string }): Promise<UsageReport> {
   const [a, b] = [await getStocktake(scope, input.fromId), await getStocktake(scope, input.toId)];
   if (a.siteId !== b.siteId) throw new InputError("Choose two stocktakes of the same site.", "to");
-  if (a.status !== "finished" || b.status !== "finished") throw new InputError("Choose two finished stocktakes.", a.status !== "finished" ? "from" : "to");
+  if (a.status !== "finished" || b.status !== "finished")
+    throw new InputError("Choose two finished stocktakes.", a.status !== "finished" ? "from" : "to");
   if (a.startedAt >= b.startedAt) throw new InputError("The first stocktake must come before the second.", "from");
   const site = await siteOf(scope, a.siteId);
   const items = await itemsOf(scope, site.id);
@@ -138,44 +200,73 @@ export async function usageReport(scope: CompanyScope, input: { fromId: string; 
   const key = (itemId: string, locationId: string) => `${itemId}|${locationId}`;
   const open = new Map(a.counts.map((c) => [key(c.itemId, c.locationId), c]));
   const close = new Map(b.counts.map((c) => [key(c.itemId, c.locationId), c]));
-  type Acc = { opening: number; received: number; closing: number; expected: number; wasted: number; left: number; start: number; end: number };
+  type Acc = {
+    opening: number;
+    received: number;
+    closing: number;
+    expected: number;
+    wasted: number;
+    left: number;
+    start: number;
+    end: number;
+  };
   const acc = new Map<string, Acc>();
   const get = (itemId: string) => {
     let x = acc.get(itemId);
-    if (!x) acc.set(itemId, (x = { opening: 0, received: 0, closing: 0, expected: 0, wasted: 0, left: 0, start: Infinity, end: -Infinity }));
+    if (!x)
+      acc.set(itemId, (x = { opening: 0, received: 0, closing: 0, expected: 0, wasted: 0, left: 0, start: Infinity, end: -Infinity }));
     return x;
   };
   const seen = new Set<string>();
   for (const [k, o] of open) {
     const c = close.get(k);
     const x = get(o.itemId);
-    if (!c) { x.left++; continue; }
+    if (!c) {
+      x.left++;
+      continue;
+    }
     seen.add(o.itemId);
-    x.opening += o.qty; x.closing += c.qty;
-    x.start = Math.min(x.start, o.at); x.end = Math.max(x.end, c.at);
+    x.opening += o.qty;
+    x.closing += c.qty;
+    x.start = Math.min(x.start, o.at);
+    x.end = Math.max(x.end, c.at);
   }
   for (const [k, c] of close) if (!open.has(k)) get(c.itemId).left++;
 
   const first = Math.min(...a.counts.map((c) => c.at));
   const last = Math.max(...b.counts.map((c) => c.at));
-  const events = !seen.size ? [] : await scope.selectFrom("events").select(["type", "payload", "at"]).where("site_id", "=", site.id)
-    .where("type", "in", ["production.made", "sale.recorded", "stock.wasted", "stock.received", "stock.moved"]).where("training", "=", 0)
-    .where("at", ">", first).where("at", "<=", last).execute();
+  const events = !seen.size
+    ? []
+    : await scope
+        .selectFrom("events")
+        .select(["type", "payload", "at"])
+        .where("site_id", "=", site.id)
+        .where("type", "in", ["production.made", "sale.recorded", "stock.wasted", "stock.received", "stock.moved"])
+        .where("training", "=", 0)
+        .where("at", ">", first)
+        .where("at", "<=", last)
+        .execute();
   for (const e of events) {
-    const p = JSON.parse(e.payload) as { moves?: { itemId: string; locationId: string; qty: number }[]; short?: { itemId: string; qty: number }[] };
+    const p = JSON.parse(e.payload) as {
+      moves?: { itemId: string; locationId: string; qty: number }[];
+      short?: { itemId: string; qty: number }[];
+    };
     for (const m of p.moves ?? []) {
       const k = key(m.itemId, m.locationId);
-      const o = open.get(k); const c = close.get(k);
+      const o = open.get(k);
+      const c = close.get(k);
       if (!o || !c || e.at <= o.at || e.at > c.at) continue;
       const x = get(m.itemId);
-      if (e.type === "stock.received" || e.type === "stock.moved") x.received += m.qty; // moved: signed
+      if (e.type === "stock.received" || e.type === "stock.moved")
+        x.received += m.qty; // moved: signed
       else if (e.type === "stock.wasted") x.wasted += m.qty;
       else x.expected += m.qty;
     }
     for (const s of p.short ?? []) {
       const x = acc.get(s.itemId);
       if (!x || !seen.has(s.itemId) || e.at <= x.start || e.at > x.end) continue;
-      if (e.type === "stock.wasted") x.wasted += s.qty; else if (e.type !== "stock.received") x.expected += s.qty;
+      if (e.type === "stock.wasted") x.wasted += s.qty;
+      else if (e.type !== "stock.received") x.expected += s.qty;
     }
   }
 
@@ -184,14 +275,28 @@ export async function usageReport(scope: CompanyScope, input: { fromId: string; 
   for (const [itemId, x] of acc) {
     const it = items.get(itemId);
     if (!it) continue;
-    if (!seen.has(itemId)) { notInBoth.push({ itemId, name: it.name }); continue; }
+    if (!seen.has(itemId)) {
+      notInBoth.push({ itemId, name: it.name });
+      continue;
+    }
     const used = r4(x.opening + x.received - x.closing);
     const gap = r4(used - x.expected - x.wasted);
     const p = price.get(it.ingredient_id);
     lines.push({
-      itemId, name: it.name, unit: it.unit, opening: r4(x.opening), received: r4(x.received), closing: r4(x.closing), used,
-      expected: r4(x.expected), wasted: r4(x.wasted), gap,
-      usedCents: signedValue(used, it.unit, p), expectedCents: signedValue(x.expected, it.unit, p), wastedCents: signedValue(x.wasted, it.unit, p), gapCents: signedValue(gap, it.unit, p),
+      itemId,
+      name: it.name,
+      unit: it.unit,
+      opening: r4(x.opening),
+      received: r4(x.received),
+      closing: r4(x.closing),
+      used,
+      expected: r4(x.expected),
+      wasted: r4(x.wasted),
+      gap,
+      usedCents: signedValue(used, it.unit, p),
+      expectedCents: signedValue(x.expected, it.unit, p),
+      wastedCents: signedValue(x.wasted, it.unit, p),
+      gapCents: signedValue(gap, it.unit, p),
       placesLeftOut: x.left,
     });
   }
@@ -200,8 +305,15 @@ export async function usageReport(scope: CompanyScope, input: { fromId: string; 
   const { counts: _a, items: _ai, notCounted: _an, site: _as, ...fromHead } = a;
   const { counts: _b, items: _bi, notCounted: _bn, site: _bs, ...toHead } = b;
   return {
-    site: { id: site.id, name: site.name }, from: fromHead, to: toHead, items: lines, notInBoth: notInBoth.sort((m, n) => m.name.localeCompare(n.name)),
-    usedCents: sum((l) => l.usedCents), expectedCents: sum((l) => l.expectedCents), wastedCents: sum((l) => l.wastedCents), gapCents: sum((l) => l.gapCents),
+    site: { id: site.id, name: site.name },
+    from: fromHead,
+    to: toHead,
+    items: lines,
+    notInBoth: notInBoth.sort((m, n) => m.name.localeCompare(n.name)),
+    usedCents: sum((l) => l.usedCents),
+    expectedCents: sum((l) => l.expectedCents),
+    wastedCents: sum((l) => l.wastedCents),
+    gapCents: sum((l) => l.gapCents),
     unpriced: lines.filter((l) => l.usedCents == null && l.used !== 0).length,
   };
 }
@@ -209,12 +321,30 @@ export async function usageReport(scope: CompanyScope, input: { fromId: string; 
 export function usageTable(u: UsageReport): Report {
   return {
     columns: [
-      ["item", "Item"], ["unit", "Unit"], ["opening", "First count"], ["received", "Came in"], ["closing", "Second count"], ["used", "Used"],
-      ["expected", "Recipes and sales say"], ["wasted", "Thrown away"], ["gap", "Not accounted for"], ["usedValue", "Used value"], ["gapValue", "Not accounted for value"],
+      ["item", "Item"],
+      ["unit", "Unit"],
+      ["opening", "First count"],
+      ["received", "Came in"],
+      ["closing", "Second count"],
+      ["used", "Used"],
+      ["expected", "Recipes and sales say"],
+      ["wasted", "Thrown away"],
+      ["gap", "Not accounted for"],
+      ["usedValue", "Used value"],
+      ["gapValue", "Not accounted for value"],
     ],
     rows: u.items.map((l) => ({
-      item: l.name, unit: l.unit, opening: l.opening, received: l.received, closing: l.closing, used: l.used, expected: l.expected, wasted: l.wasted, gap: l.gap,
-      usedValue: euros(l.usedCents), gapValue: euros(l.gapCents),
+      item: l.name,
+      unit: l.unit,
+      opening: l.opening,
+      received: l.received,
+      closing: l.closing,
+      used: l.used,
+      expected: l.expected,
+      wasted: l.wasted,
+      gap: l.gap,
+      usedValue: euros(l.usedCents),
+      gapValue: euros(l.gapCents),
     })),
   };
 }
@@ -223,8 +353,14 @@ export function usageTable(u: UsageReport): Report {
 
 export interface WasteReport {
   site: { id: string; name: string };
-  from: string; to: string;
-  reasons: { reason: string; times: number; valueCents: number; items: { itemId: string; name: string; qty: number; unit: string; valueCents: number | null }[] }[];
+  from: string;
+  to: string;
+  reasons: {
+    reason: string;
+    times: number;
+    valueCents: number;
+    items: { itemId: string; name: string; qty: number; unit: string; valueCents: number | null }[];
+  }[];
   valueCents: number;
   unpriced: number;
 }
@@ -240,11 +376,22 @@ export async function wasteReport(scope: CompanyScope, input: { siteId?: string 
   const site = await siteOf(scope, input.siteId);
   const items = await itemsOf(scope, site.id);
   const price = await prices(scope);
-  const events = await scope.selectFrom("events").select(["payload"]).where("site_id", "=", site.id).where("type", "=", "stock.wasted").where("training", "=", 0)
-    .where("business_date", ">=", input.from).where("business_date", "<=", input.to).execute();
+  const events = await scope
+    .selectFrom("events")
+    .select(["payload"])
+    .where("site_id", "=", site.id)
+    .where("type", "=", "stock.wasted")
+    .where("training", "=", 0)
+    .where("business_date", ">=", input.from)
+    .where("business_date", "<=", input.to)
+    .execute();
   const byReason = new Map<string, { times: number; qty: Map<string, number> }>();
   for (const e of events) {
-    const p = JSON.parse(e.payload) as { reason?: string; moves?: { itemId: string; qty: number }[]; short?: { itemId: string; qty: number }[] };
+    const p = JSON.parse(e.payload) as {
+      reason?: string;
+      moves?: { itemId: string; qty: number }[];
+      short?: { itemId: string; qty: number }[];
+    };
     const reason = p.reason || NO_REASON;
     let r = byReason.get(reason);
     if (!r) byReason.set(reason, (r = { times: 0, qty: new Map() }));
@@ -252,22 +399,41 @@ export async function wasteReport(scope: CompanyScope, input: { siteId?: string 
     for (const m of [...(p.moves ?? []), ...(p.short ?? [])]) r.qty.set(m.itemId, (r.qty.get(m.itemId) ?? 0) + m.qty);
   }
   const unpriced = new Set<string>();
-  const reasons: WasteReport["reasons"] = [...byReason].map(([reason, r]) => {
-    const lines = [...r.qty].flatMap(([itemId, qty]) => {
-      const it = items.get(itemId);
-      if (!it) return [];
-      const v = signedValue(qty, it.unit, price.get(it.ingredient_id));
-      if (v == null) unpriced.add(itemId);
-      return [{ itemId, name: it.name, qty: r4(qty), unit: it.unit, valueCents: v }];
-    }).sort((m, n) => (n.valueCents ?? 0) - (m.valueCents ?? 0) || m.name.localeCompare(n.name));
-    return { reason, times: r.times, valueCents: lines.reduce((t, l) => t + (l.valueCents ?? 0), 0), items: lines };
-  }).sort((m, n) => n.valueCents - m.valueCents || m.reason.localeCompare(n.reason));
-  return { site: { id: site.id, name: site.name }, from: input.from, to: input.to, reasons, valueCents: reasons.reduce((t, r) => t + r.valueCents, 0), unpriced: unpriced.size };
+  const reasons: WasteReport["reasons"] = [...byReason]
+    .map(([reason, r]) => {
+      const lines = [...r.qty]
+        .flatMap(([itemId, qty]) => {
+          const it = items.get(itemId);
+          if (!it) return [];
+          const v = signedValue(qty, it.unit, price.get(it.ingredient_id));
+          if (v == null) unpriced.add(itemId);
+          return [{ itemId, name: it.name, qty: r4(qty), unit: it.unit, valueCents: v }];
+        })
+        .sort((m, n) => (n.valueCents ?? 0) - (m.valueCents ?? 0) || m.name.localeCompare(n.name));
+      return { reason, times: r.times, valueCents: lines.reduce((t, l) => t + (l.valueCents ?? 0), 0), items: lines };
+    })
+    .sort((m, n) => n.valueCents - m.valueCents || m.reason.localeCompare(n.reason));
+  return {
+    site: { id: site.id, name: site.name },
+    from: input.from,
+    to: input.to,
+    reasons,
+    valueCents: reasons.reduce((t, r) => t + r.valueCents, 0),
+    unpriced: unpriced.size,
+  };
 }
 
 export function wasteTable(w: WasteReport): Report {
   return {
-    columns: [["reason", "Reason"], ["item", "Item"], ["qty", "Amount"], ["unit", "Unit"], ["value", "Value"]],
-    rows: w.reasons.flatMap((r) => r.items.map((i) => ({ reason: r.reason, item: i.name, qty: i.qty, unit: i.unit, value: euros(i.valueCents) }))),
+    columns: [
+      ["reason", "Reason"],
+      ["item", "Item"],
+      ["qty", "Amount"],
+      ["unit", "Unit"],
+      ["value", "Value"],
+    ],
+    rows: w.reasons.flatMap((r) =>
+      r.items.map((i) => ({ reason: r.reason, item: i.name, qty: i.qty, unit: i.unit, value: euros(i.valueCents) })),
+    ),
   };
 }
