@@ -100,6 +100,7 @@ export const BODY = {
   "PATCH /stock/locations/:id": obj({ name: str }),
   "POST /stock/items": obj({
     ingredientId: str,
+    recipeId: str,
     unit: str,
     minQty: num,
     step: num,

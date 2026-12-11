@@ -61,6 +61,7 @@ export const COLUMNS = {
     photos: true,
     source: true,
     reference_nutrition: true,
+    prep_ingredient_id: true,
     archived_at: true,
     created_at: true,
     updated_at: true,

@@ -1,31 +1,43 @@
 import type { CompanyScope } from "@foodcost/db";
 import { InputError, type Report } from "@foodcost/kitchen";
-import { siteOf, stockValue } from "./stock.ts";
+import type { Pack } from "@foodcost/costing";
+import { loadPacks, siteOf, stockValue, valueThen } from "./stock.ts";
 import { getStocktake, listStocktakes, type StocktakeHead } from "./stocktake.ts";
 
 /**
  * Stock numbers (ADR 0009, Phase 4): what the stock is worth, where food went
  * between two stocktakes, and what was thrown away and why. Read only, from
- * levels, counts and movement events; money at today's prices. Only for roles
- * that see costs and reports: the server checks.
+ * levels, counts and movement events. What is in stock now is worth today's
+ * prices; what happened in a past period is worth the prices of that moment,
+ * which each movement and count carries (`unitCents`; events from before that
+ * was kept fall back to today's price). Only for roles that see costs and
+ * reports: the server checks.
  */
 
 const r4 = (n: number) => Math.round(n * 10_000) / 10_000;
-const euros = (cents: number | null | undefined) => (cents == null ? null : Math.round(cents) / 100);
-type Price = { pack_price_cents: number | null; pack_qty: number | null; pack_unit: string | null };
-/** Signed value of a signed amount, or null without a usable price. */
-const signedValue = (qty: number, unit: string, p: Price | undefined) => {
-  const v = p ? stockValue(Math.abs(qty), unit, p) : null;
+/** Cents as the company's money with two decimals, for a CSV. */
+const inMoney = (cents: number | null | undefined) => (cents == null ? null : Math.round(cents) / 100);
+/** Signed value of a signed amount at the price of its moment (else today's), or null without a usable price. */
+const signedValue = (qty: number, unit: string, p: Pack | null, unitCents?: number | null) => {
+  const v = valueThen(Math.abs(qty), unit, unitCents, p);
   return v == null ? null : Math.sign(qty) * Math.round(v);
 };
 
-async function prices(scope: CompanyScope) {
-  return new Map(
-    (await scope.selectFrom("ingredients").select(["id", "pack_price_cents", "pack_qty", "pack_unit"]).execute()).map((i) => [
-      i.id,
-      i as Price,
-    ]),
-  );
+/** A sum of money that may have parts without a price: null only when nothing in it could be priced. */
+class Money {
+  cents = 0;
+  priced = false;
+  missing = false;
+  add(v: number | null) {
+    if (v == null) this.missing = true;
+    else {
+      this.cents += v;
+      this.priced = true;
+    }
+  }
+  get value(): number | null {
+    return this.missing && !this.priced ? null : Math.round(this.cents);
+  }
 }
 
 /** Every item of a site, archived ones too (old events still name them). */
@@ -69,7 +81,7 @@ export interface ValueReport {
 /** What the stock in every place is worth at today's prices, per site and location. */
 export async function stockValueReport(scope: CompanyScope): Promise<ValueReport> {
   const sites = await scope.selectFrom("sites").select(["id", "name"]).where("archived_at", "is", null).orderBy("created_at").execute();
-  const price = await prices(scope);
+  const price = await loadPacks(scope);
   const out: ValueReport = { sites: [], valueCents: 0, unpriced: 0 };
   for (const site of sites) {
     const locations = await scope
@@ -98,7 +110,7 @@ export async function stockValueReport(scope: CompanyScope): Promise<ValueReport
       const lines = items.flatMap((i) => {
         const l = levels.find((x) => x.stock_item_id === i.id && x.location_id === loc.id);
         if (!l) return [];
-        const v = stockValue(l.qty, i.unit, price.get(i.ingredient_id) ?? { pack_price_cents: null, pack_qty: null, pack_unit: null });
+        const v = stockValue(l.qty, i.unit, price(i.ingredient_id));
         if (v == null) unpricedItems.add(i.id);
         return [{ itemId: i.id, name: i.name, qty: r4(l.qty), unit: i.unit, valueCents: v == null ? null : Math.round(v) }];
       });
@@ -126,7 +138,7 @@ export function valueTable(v: ValueReport): Report {
     ],
     rows: v.sites.flatMap((s) =>
       s.locations.flatMap((l) =>
-        l.items.map((i) => ({ site: s.name, location: l.name, item: i.name, qty: i.qty, unit: i.unit, value: euros(i.valueCents) })),
+        l.items.map((i) => ({ site: s.name, location: l.name, item: i.name, qty: i.qty, unit: i.unit, value: inMoney(i.valueCents) })),
       ),
     ),
   };
@@ -188,14 +200,16 @@ export async function lastTwoStocktakes(scope: CompanyScope, opts: { siteId?: st
  * short at the time (stock already at 0 in the app).
  */
 export async function usageReport(scope: CompanyScope, input: { fromId: string; toId: string }): Promise<UsageReport> {
-  const [a, b] = [await getStocktake(scope, input.fromId), await getStocktake(scope, input.toId)];
+  const [a, b] = [await getStocktake(scope, input.fromId), await getStocktake(scope, input.toId, { withValue: true })];
   if (a.siteId !== b.siteId) throw new InputError("Choose two stocktakes of the same site.", "to");
   if (a.status !== "finished" || b.status !== "finished")
     throw new InputError("Choose two finished stocktakes.", a.status !== "finished" ? "from" : "to");
   if (a.startedAt >= b.startedAt) throw new InputError("The first stocktake must come before the second.", "from");
   const site = await siteOf(scope, a.siteId);
   const items = await itemsOf(scope, site.id);
-  const price = await prices(scope);
+  const price = await loadPacks(scope);
+  // What was used and what is unaccounted for is worth the price at the second count.
+  const closingCents = new Map(b.items.map((i) => [i.itemId, i.unitCents ?? null]));
 
   const key = (itemId: string, locationId: string) => `${itemId}|${locationId}`;
   const open = new Map(a.counts.map((c) => [key(c.itemId, c.locationId), c]));
@@ -206,6 +220,8 @@ export async function usageReport(scope: CompanyScope, input: { fromId: string; 
     closing: number;
     expected: number;
     wasted: number;
+    expectedMoney: Money;
+    wastedMoney: Money;
     left: number;
     start: number;
     end: number;
@@ -214,7 +230,21 @@ export async function usageReport(scope: CompanyScope, input: { fromId: string; 
   const get = (itemId: string) => {
     let x = acc.get(itemId);
     if (!x)
-      acc.set(itemId, (x = { opening: 0, received: 0, closing: 0, expected: 0, wasted: 0, left: 0, start: Infinity, end: -Infinity }));
+      acc.set(
+        itemId,
+        (x = {
+          opening: 0,
+          received: 0,
+          closing: 0,
+          expected: 0,
+          wasted: 0,
+          expectedMoney: new Money(),
+          wastedMoney: new Money(),
+          left: 0,
+          start: Infinity,
+          end: -Infinity,
+        }),
+      );
     return x;
   };
   const seen = new Set<string>();
@@ -248,8 +278,12 @@ export async function usageReport(scope: CompanyScope, input: { fromId: string; 
         .execute();
   for (const e of events) {
     const p = JSON.parse(e.payload) as {
-      moves?: { itemId: string; locationId: string; qty: number }[];
-      short?: { itemId: string; qty: number }[];
+      moves?: { itemId: string; locationId: string; qty: number; unitCents?: number }[];
+      short?: { itemId: string; qty: number; unitCents?: number }[];
+    };
+    const then = (itemId: string, qty: number, unitCents?: number) => {
+      const it = items.get(itemId);
+      return it ? valueThen(qty, it.unit, unitCents, price(it.ingredient_id)) : null;
     };
     for (const m of p.moves ?? []) {
       const k = key(m.itemId, m.locationId);
@@ -259,14 +293,26 @@ export async function usageReport(scope: CompanyScope, input: { fromId: string; 
       const x = get(m.itemId);
       if (e.type === "stock.received" || e.type === "stock.moved")
         x.received += m.qty; // moved: signed
-      else if (e.type === "stock.wasted") x.wasted += m.qty;
-      else x.expected += m.qty;
+      else if (e.type === "stock.wasted") {
+        x.wasted += m.qty;
+        x.wastedMoney.add(then(m.itemId, m.qty, m.unitCents));
+      } else if (m.qty < 0)
+        x.received -= m.qty; // a recipe made for stock: what it put into its own stock came in
+      else {
+        x.expected += m.qty;
+        x.expectedMoney.add(then(m.itemId, m.qty, m.unitCents));
+      }
     }
     for (const s of p.short ?? []) {
       const x = acc.get(s.itemId);
       if (!x || !seen.has(s.itemId) || e.at <= x.start || e.at > x.end) continue;
-      if (e.type === "stock.wasted") x.wasted += s.qty;
-      else if (e.type !== "stock.received") x.expected += s.qty;
+      if (e.type === "stock.wasted") {
+        x.wasted += s.qty;
+        x.wastedMoney.add(then(s.itemId, s.qty, s.unitCents));
+      } else if (e.type !== "stock.received") {
+        x.expected += s.qty;
+        x.expectedMoney.add(then(s.itemId, s.qty, s.unitCents));
+      }
     }
   }
 
@@ -281,7 +327,8 @@ export async function usageReport(scope: CompanyScope, input: { fromId: string; 
     }
     const used = r4(x.opening + x.received - x.closing);
     const gap = r4(used - x.expected - x.wasted);
-    const p = price.get(it.ingredient_id);
+    const p = price(it.ingredient_id);
+    const atClose = closingCents.get(itemId);
     lines.push({
       itemId,
       name: it.name,
@@ -293,10 +340,10 @@ export async function usageReport(scope: CompanyScope, input: { fromId: string; 
       expected: r4(x.expected),
       wasted: r4(x.wasted),
       gap,
-      usedCents: signedValue(used, it.unit, p),
-      expectedCents: signedValue(x.expected, it.unit, p),
-      wastedCents: signedValue(x.wasted, it.unit, p),
-      gapCents: signedValue(gap, it.unit, p),
+      usedCents: signedValue(used, it.unit, p, atClose),
+      expectedCents: x.expected === 0 ? 0 : x.expectedMoney.value,
+      wastedCents: x.wasted === 0 ? 0 : x.wastedMoney.value,
+      gapCents: signedValue(gap, it.unit, p, atClose),
       placesLeftOut: x.left,
     });
   }
@@ -343,8 +390,8 @@ export function usageTable(u: UsageReport): Report {
       expected: l.expected,
       wasted: l.wasted,
       gap: l.gap,
-      usedValue: euros(l.usedCents),
-      gapValue: euros(l.gapCents),
+      usedValue: inMoney(l.usedCents),
+      gapValue: inMoney(l.gapCents),
     })),
   };
 }
@@ -375,7 +422,7 @@ export async function wasteReport(scope: CompanyScope, input: { siteId?: string 
   if (input.from > input.to) throw new InputError("The first day must come before the last day.", "from");
   const site = await siteOf(scope, input.siteId);
   const items = await itemsOf(scope, site.id);
-  const price = await prices(scope);
+  const price = await loadPacks(scope);
   const events = await scope
     .selectFrom("events")
     .select(["payload"])
@@ -385,18 +432,26 @@ export async function wasteReport(scope: CompanyScope, input: { siteId?: string 
     .where("business_date", ">=", input.from)
     .where("business_date", "<=", input.to)
     .execute();
-  const byReason = new Map<string, { times: number; qty: Map<string, number> }>();
+  const byReason = new Map<string, { times: number; qty: Map<string, number>; money: Map<string, Money> }>();
   for (const e of events) {
     const p = JSON.parse(e.payload) as {
       reason?: string;
-      moves?: { itemId: string; qty: number }[];
-      short?: { itemId: string; qty: number }[];
+      moves?: { itemId: string; qty: number; unitCents?: number }[];
+      short?: { itemId: string; qty: number; unitCents?: number }[];
     };
     const reason = p.reason || NO_REASON;
     let r = byReason.get(reason);
-    if (!r) byReason.set(reason, (r = { times: 0, qty: new Map() }));
+    if (!r) byReason.set(reason, (r = { times: 0, qty: new Map(), money: new Map() }));
     r.times++;
-    for (const m of [...(p.moves ?? []), ...(p.short ?? [])]) r.qty.set(m.itemId, (r.qty.get(m.itemId) ?? 0) + m.qty);
+    for (const m of [...(p.moves ?? []), ...(p.short ?? [])]) {
+      r.qty.set(m.itemId, (r.qty.get(m.itemId) ?? 0) + m.qty);
+      const it = items.get(m.itemId);
+      if (!it) continue;
+      let money = r.money.get(m.itemId);
+      if (!money) r.money.set(m.itemId, (money = new Money()));
+      // Worth what it cost on the day it was thrown away.
+      money.add(valueThen(m.qty, it.unit, m.unitCents, price(it.ingredient_id)));
+    }
   }
   const unpriced = new Set<string>();
   const reasons: WasteReport["reasons"] = [...byReason]
@@ -405,7 +460,7 @@ export async function wasteReport(scope: CompanyScope, input: { siteId?: string 
         .flatMap(([itemId, qty]) => {
           const it = items.get(itemId);
           if (!it) return [];
-          const v = signedValue(qty, it.unit, price.get(it.ingredient_id));
+          const v = r.money.get(itemId)?.value ?? null;
           if (v == null) unpriced.add(itemId);
           return [{ itemId, name: it.name, qty: r4(qty), unit: it.unit, valueCents: v }];
         })
@@ -433,7 +488,7 @@ export function wasteTable(w: WasteReport): Report {
       ["value", "Value"],
     ],
     rows: w.reasons.flatMap((r) =>
-      r.items.map((i) => ({ reason: r.reason, item: i.name, qty: i.qty, unit: i.unit, value: euros(i.valueCents) })),
+      r.items.map((i) => ({ reason: r.reason, item: i.name, qty: i.qty, unit: i.unit, value: inMoney(i.valueCents) })),
     ),
   };
 }

@@ -1,6 +1,6 @@
 import { businessDate, createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
-import { isUnit, packCost, UNITS } from "@foodcost/costing";
-import { cleanName, InputError, nameKey } from "@foodcost/kitchen";
+import { convertQty, isUnit, packCost, UNITS, type Pack } from "@foodcost/costing";
+import { cleanName, InputError, loadPriceBook, nameKey, packOfRow, prepIngredientFor } from "@foodcost/kitchen";
 
 /**
  * Stock per site: locations, the ingredients kept track of, and counts.
@@ -164,7 +164,10 @@ async function setPlaces(
 }
 
 export interface TrackInput {
-  ingredientId: string;
+  /** Something from the price list, or (instead) `recipeId`: something the kitchen makes itself. */
+  ingredientId?: string | null;
+  /** A recipe that says how much it makes: its stock is counted in a unit of that kind and filled when it is made. */
+  recipeId?: string | null;
   unit: string;
   minQty?: number | null;
   step?: number | null;
@@ -201,8 +204,24 @@ function cleanPar(v: unknown, min: number | null): number | null {
 /** Starts keeping track of an ingredient at a site, in the given locations (starting at 0 until counted). */
 export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: TrackInput): Promise<string> {
   const site = await siteOf(scope, input.siteId);
-  if (typeof input.ingredientId !== "string") throw new InputError("Choose an ingredient from the price list.", "ingredientId");
-  const ing = await scope.selectFrom("ingredients").select(["id", "name"]).where("id", "=", input.ingredientId).executeTakeFirst();
+  if (input.recipeId != null && input.ingredientId != null) throw new InputError("Choose an ingredient or a recipe, not both.", "recipeId");
+  if (!isUnit(input.unit)) throw new InputError("Choose a unit from the list.", "unit");
+  let ing: { id: string; name: string } | undefined;
+  if (input.recipeId != null) {
+    if (typeof input.recipeId !== "string") throw new InputError("Choose a recipe.", "recipeId");
+    const prep = await prepIngredientFor(scope, ctx, input.recipeId);
+    if (convertQty(1, input.unit, prep.yieldUnit) == null)
+      throw new InputError(`The recipe says how much it makes in ${prep.yieldUnit}: choose a unit of that kind.`, "unit");
+    ing = { id: prep.ingredientId, name: prep.name };
+  } else {
+    if (typeof input.ingredientId !== "string") throw new InputError("Choose an ingredient from the price list.", "ingredientId");
+    ing = await scope
+      .selectFrom("ingredients")
+      .select(["id", "name"])
+      .where("id", "=", input.ingredientId)
+      .where("kind", "!=", "prep")
+      .executeTakeFirst();
+  }
   if (!ing) throw new InputError("Choose an ingredient from the price list.", "ingredientId");
   const taken = await scope
     .selectFrom("stock_items")
@@ -210,8 +229,11 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
     .where("site_id", "=", site.id)
     .where("ingredient_id", "=", ing.id)
     .executeTakeFirst();
-  if (taken && taken.archived_at == null) throw new InputError("This ingredient is already kept track of here.", "ingredientId");
-  if (!isUnit(input.unit)) throw new InputError("Choose a unit from the list.", "unit");
+  if (taken && taken.archived_at == null)
+    throw new InputError(
+      input.recipeId != null ? "This recipe is already kept track of here." : "This ingredient is already kept track of here.",
+      input.recipeId != null ? "recipeId" : "ingredientId",
+    );
   const minQty = input.minQty == null ? null : quantity(input.minQty, "minQty", "The minimum");
   const parQty = cleanPar(input.parQty, minQty);
   const step = input.step == null ? 1 : quantity(input.step, "step", "The step");
@@ -342,7 +364,11 @@ export interface CountResult {
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Stock movements that change levels, and which way (usage.ts, moves.ts). stock.moved carries signed amounts. */
+/**
+ * Stock movements that change levels, and which way (usage.ts, moves.ts). stock.moved carries signed amounts.
+ * A recipe made for stock puts what it makes into its own stock in the same production.made event:
+ * that move has a negative amount, so "taken off" times -1 adds it.
+ */
 const MOVES: Record<string, 1 | -1> = {
   "production.made": -1,
   "sale.recorded": -1,
@@ -372,7 +398,7 @@ export async function recordCount(scope: CompanyScope, input: CountInput): Promi
   }
   const item = await scope
     .selectFrom("stock_items")
-    .select(["id", "site_id", "unit", "pack_size"])
+    .select(["id", "site_id", "ingredient_id", "unit", "pack_size"])
     .where("id", "=", input.itemId)
     .where("archived_at", "is", null)
     .executeTakeFirst();
@@ -473,6 +499,7 @@ export async function recordCount(scope: CompanyScope, input: CountInput): Promi
         after,
         counted,
         ...(packs ? { packs, packSize: item.pack_size } : {}),
+        ...unitCentsNow(await packOf(scope, item.ingredient_id), item.unit),
         ...(stocktakeId ? { stocktakeId } : {}),
         ...(superseded ? { superseded: true } : {}),
       }),
@@ -523,6 +550,10 @@ export interface StockView {
     packSize: number | null;
     /** A supply (cleaning products, packaging) rather than food. */
     supply: boolean;
+    /** Made here from a recipe, not bought: filled when the recipe is made. */
+    made: boolean;
+    /** The recipe it is made from, when `made`. */
+    recipeId: string | null;
     /** Quantity per location id, only for locations where the item is kept. */
     levels: Record<string, number>;
     total: number;
@@ -537,16 +568,48 @@ export interface StockView {
   unpriced?: number;
 }
 
-/** What `qty` `unit` of an ingredient is worth at its current pack price; null when that can't be worked out. */
-export function stockValue(
-  qty: number,
-  unit: string,
-  ing: { pack_price_cents: number | null; pack_qty: number | null; pack_unit: string | null },
-): number | null {
+/**
+ * What `qty` `unit` of an ingredient is worth at a pack price; null when that can't be worked out.
+ * The pack comes from the price book (`loadPacks`), so it knows what the ingredient weighs: stock
+ * counted in litres of something bought by the kilo has a value too.
+ */
+export function stockValue(qty: number, unit: string, pack: Pack | null | undefined): number | null {
   if (qty === 0) return 0;
-  if (ing.pack_price_cents == null || ing.pack_qty == null || !ing.pack_unit) return null;
-  const c = packCost(qty, unit, { priceCents: ing.pack_price_cents, packQty: ing.pack_qty, packUnit: ing.pack_unit });
+  if (!pack) return null;
+  const c = packCost(qty, unit, pack);
   return c.cents == null ? null : c.cents;
+}
+
+/** Today's pack per ingredient id; what the kitchen makes itself is worth what its recipe costs. */
+export async function loadPacks(scope: CompanyScope): Promise<(ingredientId: string) => Pack | null> {
+  const book = await loadPriceBook(scope);
+  return (id) => book.pack(id);
+}
+
+/** One ingredient's pack today, without loading the whole price list (a count is one item). */
+async function packOf(scope: CompanyScope, ingredientId: string): Promise<Pack | null> {
+  const i = await scope
+    .selectFrom("ingredients")
+    .select(["kind", "pack_price_cents", "pack_qty", "pack_unit", "nutrition"])
+    .where("id", "=", ingredientId)
+    .executeTakeFirst();
+  if (!i) return null;
+  return i.kind === "prep" ? (await loadPacks(scope))(ingredientId) : packOfRow(i);
+}
+
+/**
+ * The price of one `unit` at this moment, as it is written on a stock event (`unitCents`): reports
+ * about a past period use it, so a later price change doesn't change what that period cost.
+ * Nothing when there is no usable price: the event then has no `unitCents`.
+ */
+export function unitCentsNow(pack: Pack | null | undefined, unit: string): { unitCents?: number } {
+  const c = pack ? packCost(1, unit, pack).cents : null;
+  return c == null ? {} : { unitCents: Math.round(c * 10_000) / 10_000 };
+}
+
+/** What an amount on a stock event was worth: at the price written on it, else (older events) at today's. */
+export function valueThen(qty: number, unit: string, unitCents: number | null | undefined, pack: Pack | null | undefined): number | null {
+  return unitCents != null ? qty * unitCents : stockValue(qty, unit, pack);
 }
 
 export async function getStock(scope: CompanyScope, opts: { siteId?: string | null; withValue?: boolean } = {}): Promise<StockView> {
@@ -574,9 +637,6 @@ export async function getStock(scope: CompanyScope, opts: { siteId?: string | nu
       "stock_items.step",
       "stock_items.pack_name",
       "stock_items.pack_size",
-      "ingredients.pack_price_cents",
-      "ingredients.pack_qty",
-      "ingredients.pack_unit",
     ])
     .where("stock_items.site_id", "=", site.id)
     .where("stock_items.archived_at", "is", null)
@@ -585,6 +645,14 @@ export async function getStock(scope: CompanyScope, opts: { siteId?: string | nu
   const ids = items.map((i) => i.id);
   const levels = ids.length ? await scope.selectFrom("stock_levels").selectAll().where("stock_item_id", "in", ids).execute() : [];
   const open = new Set(locations.map((l) => l.id));
+  const packs = opts.withValue ? await loadPacks(scope) : null;
+  const madeFrom = new Map(
+    items.some((i) => i.kind === "prep")
+      ? (await scope.selectFrom("recipes").select(["id", "prep_ingredient_id"]).where("prep_ingredient_id", "is not", null).execute()).map(
+          (r) => [r.prep_ingredient_id!, r.id],
+        )
+      : [],
+  );
   const view: StockView = {
     site: { id: site.id, name: site.name },
     locations,
@@ -603,11 +671,13 @@ export async function getStock(scope: CompanyScope, opts: { siteId?: string | nu
         packName: i.pack_name,
         packSize: i.pack_size,
         supply: i.kind === "supply",
+        made: i.kind === "prep",
+        recipeId: madeFrom.get(i.ingredient_id) ?? null,
         levels: Object.fromEntries(mine.map((l) => [l.location_id, l.qty])),
         total,
         low: i.min_qty != null && total < i.min_qty,
         countedAt: counted.length ? Math.max(...counted) : null,
-        ...(opts.withValue ? { valueCents: stockValue(total, i.unit, i) } : {}),
+        ...(packs ? { valueCents: stockValue(total, i.unit, packs(i.ingredient_id)) } : {}),
       };
     }),
   };

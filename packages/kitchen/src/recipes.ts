@@ -14,6 +14,8 @@ import { cleanName, InputError } from "./errors.ts";
 import { loadPriceBook, SERVING } from "./pricebook.ts";
 import { recipeLabels, type LabelView } from "./labels.ts";
 import { checkImages, MAX_PHOTOS } from "./images.ts";
+import { deleteIngredient } from "./catalog.ts";
+import { prepStockUnits, renamePrep } from "./prep.ts";
 
 export type LineInput =
   | { ingredientId: string; qty: number; unit: string; yieldPercent?: number | null; note?: string | null }
@@ -107,6 +109,7 @@ async function cleanLines(scope: CompanyScope, recipeId: string, lines: LineInpu
       const ok = await scope.selectFrom("ingredients").select(["id", "name", "kind"]).where("id", "=", l.ingredientId).executeTakeFirst();
       if (!ok) throw new InputError("That ingredient no longer exists.", field);
       if (ok.kind === "supply") throw new InputError(`${ok.name} is a supply, not food, so it can't go into a recipe.`, field);
+      if (ok.kind === "prep") throw new InputError(`${ok.name} is made here: add its recipe to this one instead.`, field);
       out.push({ ...base, ingredient_id: l.ingredientId, group_id: null, sub_recipe_id: null, unit: l.unit, yield_percent: y });
     } else {
       const ok = await scope.selectFrom("ingredient_groups").select("id").where("id", "=", l.groupId).executeTakeFirst();
@@ -152,12 +155,27 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
             })
           : null,
         reference_nutrition: input.referenceNutrition ? JSON.stringify(input.referenceNutrition) : null,
+        prep_ingredient_id: null,
       },
       label,
     );
   } else {
-    const exists = await scope.selectFrom("recipes").select("id").where("id", "=", id).executeTakeFirst();
+    const exists = await scope.selectFrom("recipes").select(["id", "name", "prep_ingredient_id"]).where("id", "=", id).executeTakeFirst();
     if (!exists) throw new InputError("That recipe no longer exists.");
+    if (exists.prep_ingredient_id) {
+      // Kept in stock ready-made: its stock is counted in a unit of what it makes, so that has to stay that kind of unit.
+      if (input.yield !== undefined) {
+        const unit = (await prepStockUnits(scope, exists.prep_ingredient_id)).find(
+          (u) => !made.yield_unit || convertQty(1, u, made.yield_unit) == null,
+        );
+        if (unit)
+          throw new InputError(
+            `This recipe is kept in stock in ${unit}. Keep how much it makes in that kind of unit, or stop keeping track of it first.`,
+            "yield.unit",
+          );
+      }
+      if (exists.name !== name) await renamePrep(scope, ctx, exists.prep_ingredient_id, name, label);
+    }
     // Recipes that take part of this one by amount need it to keep saying how much it makes, in that kind of unit.
     if (input.yield !== undefined) {
       const byAmount = await scope
@@ -247,9 +265,15 @@ export async function deleteRecipe(scope: CompanyScope, ctx: ChangeContext, id: 
   if (usedBy) throw new InputError("Another recipe uses this one. Remove it there first.");
   const onMenu = await scope.selectFrom("menu_item_components").select("menu_item_id").where("recipe_id", "=", id).executeTakeFirst();
   if (onMenu) throw new InputError("A menu item uses this recipe. Remove it from that menu item first.");
-  const r = await scope.selectFrom("recipes").select("name").where("id", "=", id).executeTakeFirst();
+  const r = await scope.selectFrom("recipes").select(["name", "prep_ingredient_id"]).where("id", "=", id).executeTakeFirst();
   if (!r) return;
   const label = `Recipe ${r.name}`;
+  if (r.prep_ingredient_id) {
+    if ((await prepStockUnits(scope, r.prep_ingredient_id)).length)
+      throw new InputError("This recipe is kept track of in stock. Stop keeping track of it there first.");
+    // Its stock history stays: the row it went by is put away with it (and comes back on undo).
+    await deleteIngredient(scope, ctx, r.prep_ingredient_id);
+  }
   const lines = await scope.selectFrom("recipe_lines").select("id").where("recipe_id", "=", id).execute();
   for (const l of lines) await deleteRow(scope, ctx, "recipe_lines", l.id, label);
   await deleteRow(scope, ctx, "recipes", id, label);

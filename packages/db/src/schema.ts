@@ -292,14 +292,17 @@ export interface IngredientsTable {
   diet: string | null;
   /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
   nutrition: string | null;
-  /** "food", or "supply" for things that are bought and counted but never go into a recipe (cleaning products, packaging). */
+  /**
+   * "food"; "supply" for things that are bought and counted but never go into a recipe (cleaning products, packaging);
+   * "prep" for the row that stands for a recipe in stock (recipes.prep_ingredient_id): not bought, not on the price list.
+   */
   kind: IngredientKind;
   archived_at: number | null;
   created_at: number;
   updated_at: number;
 }
 
-export type IngredientKind = "food" | "supply";
+export type IngredientKind = "food" | "supply" | "prep";
 
 export interface RecipesTable {
   id: string;
@@ -316,6 +319,8 @@ export interface RecipesTable {
   /** JSON: where an imported recipe came from. */
   source: string | null;
   reference_nutrition: string | null;
+  /** The ingredient row (kind "prep") that stands for this recipe in stock, once it has been kept track of. */
+  prep_ingredient_id: string | null;
   archived_at: number | null;
   created_at: number;
   updated_at: number;
