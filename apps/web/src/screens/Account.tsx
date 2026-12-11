@@ -18,6 +18,7 @@ import {
   textsOf,
 } from "@foodcost/ui";
 import { api, type Apps, type Me } from "../api.ts";
+import { BackupNotice } from "./BackupNotice.tsx";
 import { BusinessOptions } from "./BusinessOptions.tsx";
 import en from "../locales/en/account.json";
 
@@ -97,6 +98,7 @@ export function Account({
       <ScreenHeader kicker={me.user.email} title={me.user.name || t("account.yourAccount")} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
+        {admin ? <BackupNotice /> : null}
         {me.activeCompany ? (
           <Line
             label={me.activeCompany.name}
