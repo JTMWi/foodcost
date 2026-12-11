@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, confirmPassword } from "../api.ts";
 import en from "../locales/en/serverSettings.json";
@@ -12,6 +12,8 @@ export interface ServerSetting {
   source: "env" | "file" | "default";
   secret: boolean;
   changeable: boolean;
+  /** What the server's own .env says for a setting that can be changed here; with source "file" that value is not used. */
+  envValue?: string | null;
 }
 export interface ServerSettingsAnswer {
   file: string;
@@ -19,12 +21,12 @@ export interface ServerSettingsAnswer {
   restartNeeded: boolean;
 }
 
-/** What each setting is, in people's words. A list made when the screen is drawn. */
 /** What a setting does, where its name alone leaves that open. */
 const hints = (): Record<string, string> => ({
   SESSION_IDLE_HOURS: t("serverSettings.idleHoursHint"),
   SESSION_MAX_DAYS: t("serverSettings.maxDaysHint"),
 });
+/** What each setting is, in people's words. A list made when the screen is drawn. */
 const labels = (): Record<string, string> => ({
   BASE_URL: t("serverSettings.addressPeopleOpen"),
   PRODUCT_NAME: t("serverSettings.nameOnTheScreens"),
@@ -99,6 +101,24 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
   const names = labels();
   const set = (name: string) => (v: string) => setDraft((d) => ({ ...d, [name]: v }));
   const at = (name: string) => (problem?.field === name ? problem.message : null);
+  /** Under a field whose setting the server's own .env sets too: which of the two is used, and the way back. */
+  const fromEnv = (s: ServerSetting) => {
+    if (s.envValue == null) return null;
+    const label = names[s.name] ?? s.name;
+    if (s.source !== "file") return <p className="fc-line__sub">{t("serverSettings.envSetsThis", { name: s.name })}</p>;
+    return (
+      <>
+        <p className="fc-line__sub">{t("serverSettings.usedInsteadOfEnv", { name: s.name, value: s.envValue })}</p>
+        {(draft[s.name] ?? "").trim() === s.envValue ? null : (
+          <Actions>
+            <Button variant="secondary" onClick={() => set(s.name)(s.envValue!)}>
+              {t("serverSettings.backToEnv", { label })}
+            </Button>
+          </Actions>
+        )}
+      </>
+    );
+  };
   const field = (s: ServerSetting) => {
     const label = names[s.name] ?? s.name;
     const value = draft[s.name] ?? "";
@@ -166,7 +186,14 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
                 void save();
               }}
             >
-              {answer.settings.filter((s) => s.changeable).map(field)}
+              {answer.settings
+                .filter((s) => s.changeable)
+                .map((s) => (
+                  <Fragment key={s.name}>
+                    {field(s)}
+                    {fromEnv(s)}
+                  </Fragment>
+                ))}
               <Actions>
                 <Button type="submit" disabled={busy}>
                   {t("serverSettings.save")}

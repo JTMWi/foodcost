@@ -27,8 +27,13 @@ for `FOODCOST_SEAL_KEY`). A server that has its address and sign-in secret never
 part of it is asked only for the rest.
 
 The wizard writes its answers to `/data/foodcost.env`, a file in the format of an `.env`. What your own `.env` sets
-always wins over that file. The owner of the first business sees every setting and where it comes from under Admin,
-Server settings, can change what is in the file (used from the next restart) and can download it.
+wins over that file, unless you change that setting in the app. The owner of the first business sees every setting
+and where it comes from under Admin, Server settings, and can change the address, the name, the app the front page
+opens, the backup time, the time zone and the sign-in rules there, also when your `.env` sets them: the app can't
+rewrite your `.env`, so it keeps the new value in the file, lists the setting in the file's `SET_ON_SCREEN` line and
+uses the file's value from the next restart (the screen and the start log say so; one button goes back to the
+`.env`'s value). The secrets, the database, the folders, the port and the proxies are only changed in `.env`: a wrong
+one would sign everyone out, make sealed data unreadable or start the server empty. The file can be downloaded there.
 
 If you keep the data in a folder of the host instead of the volume (`./data:/data`), that folder must belong to the
 user the server runs as (1000 in the image): `sudo chown -R 1000:1000 ./data`. A server that can't write there stops
@@ -125,7 +130,7 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `TRUSTED_PROXIES` | no | Reverse proxies in front of the app (IP addresses or ranges, comma-separated, e.g. `172.18.0.0/16`). Only from these is `X-Forwarded-For` believed, so sign-in throttling sees each person's real address; leave it empty when nothing sits in front |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 | `INVENTORY_ROOT` | no | Folder with the built inventory app (default `apps/inventory/dist`), served at `/inventory/` |
-| `SETTINGS_FILE` | no | Where the set-up wizard and the server settings screen keep their settings (default `foodcost.env` next to the SQLite file, `/data/foodcost.env` in Docker). Same format as `.env`; the environment wins over it |
+| `SETTINGS_FILE` | no | Where the set-up wizard and the server settings screen keep their settings (default `foodcost.env` next to the SQLite file, `/data/foodcost.env` in Docker). Same format as `.env`; the environment wins over it, except for settings changed under Admin, Server settings |
 | `SHIFTS_ROOT` | no | Folder with the built shift planning app (default `apps/shifts/dist`), served at `/shifts/` |
 | `START_APP` | no | `kitchen` (default) or `shifts`: the app the front page opens, and what a business uses until it chooses under Admin, Apps. See "Shift planning on its own" |
 | `PRODUCT_NAME` | no | What the screens and the sign-in call the app (default `Foodcost`, or `Shifty` with `START_APP=shifts`; at most 40 characters) |

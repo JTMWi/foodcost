@@ -23,7 +23,7 @@ the other way: a server whose own `.env` is in place must be recognised and keep
   (tested; a superuser account is refused, because row-level security would not apply), food costing or shift
   planning (`START_APP`), and the name on the screens. It makes the sign-in secret and the seal key itself and
   shows the seal key once. The account and the business are still made on the existing first screen.
-- **Server settings screen** (You, Server settings; `apps/server/src/server-routes.ts`): every setting with where
+- **Server settings screen** (Admin, Server settings; `apps/server/src/server-routes.ts`): every setting with where
   it comes from. What is in the settings file can be changed there (`CHANGEABLE` in `settings-file.ts`); what the
   environment sets is shown and not changeable; secrets are shown as set or not set, never sent. The file can be
   downloaded. It is for the owner of the first business made on the server, and a change or a download needs the
@@ -40,3 +40,15 @@ the other way: a server whose own `.env` is in place must be recognised and keep
 - "Server owner" is a new idea with a deliberately narrow meaning (owner of the oldest business). One business per
   server is the normal case; a hosting set-up with many would want its own operator role later.
 - `docker-compose.yml` no longer refuses to start without `BASE_URL` and `BETTER_AUTH_SECRET`.
+
+## Changed 2026-12-11: a setting changed on the screen wins over the environment
+John runs the server from a compose stack whose `.env` passes every setting, so the screen showed all of them as
+"set in .env" and none could be changed; he asked to change them in the app. The app can't rewrite the environment
+it was started with, so the order now has one exception: a setting in `CHANGEABLE` (address, name, start app, backup
+time, time zone, sign-in rules) that the owner saves on the screen with another value than the environment's is
+written to the settings file and named in its `SET_ON_SCREEN` line, and `mergeSettings` uses the file's value for
+the names on that line. The screen shows both values and has a button back to the environment's; the start log names
+what was taken from the file. Saving the environment's own value, or nothing, takes the name off the line.
+Still only in the environment or by hand: the sign-in secret (a new one signs everyone out), the seal key (a new one
+makes sealed data unreadable), the database and the folders (the server would start empty), the port and the
+proxies. `SET_ON_SCREEN` is ignored for those, whatever the file says.

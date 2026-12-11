@@ -19,7 +19,7 @@ async function passwordAgain(page: Page, password = OWNER.password) {
   const dialog = page.getByRole("dialog", { name: "Type your password again" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Password").fill(password);
-  await dialog.getByRole("button", { name: "Go on" }).click();
+  await dialog.getByRole("button", { name: "Continue" }).click();
   await expect(dialog).toBeHidden();
 }
 

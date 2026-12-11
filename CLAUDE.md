@@ -105,8 +105,10 @@ its code is in git history. Tests that compared against it now compare against r
   or sign-in secret it starts `setup-mode.ts` instead: the set-up wizard (`apps/web/src/screens/ServerSetup.tsx`), a
   one-time code from the log, nothing else answered; then the real server starts in the same process.
   `server-routes.ts` is Admin, Server settings: for the owner of the oldest business, password again to change or
-  download, only the names in `CHANGEABLE` and never one the environment sets, secrets never sent, used from the
-  next restart. A new server-wide setting goes into `CHANGEABLE`, `READ_ONLY` or `SECRETS` there.
+  download, only the names in `CHANGEABLE`, secrets never sent, used from the next restart. A `CHANGEABLE` setting
+  the environment sets can be changed there too: the file then holds the value and names it in `SET_ON_SCREEN`,
+  and `mergeSettings` takes the file's value for those names only (never a secret, the database, a folder, the port
+  or the proxies). A new server-wide setting goes into `CHANGEABLE`, `READ_ONLY` or `SECRETS` there.
 - `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
   Admin, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in

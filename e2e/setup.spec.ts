@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 // A server started with nothing set (no address, no secrets; port 3105): it shows the set-up wizard, takes the
 // code it printed, writes its settings file and becomes the real server, where the first account is made. Then
-// the owner finds the server settings under You. One walk, in order.
+// the owner finds the server settings under Admin. One walk, in order.
 const BASE = "http://localhost:3105";
 const DIR = process.env.FOODCOST_E2E_SETUP_DIR!;
 test.use({ baseURL: BASE, viewport: { width: 390, height: 844 } });
@@ -48,7 +48,7 @@ test("an empty server is set up in the browser and opens as Shifty", async ({ pa
   await expect(page).toHaveURL(/\/shifts\/$/);
 });
 
-test("the wizard is gone for good, and the owner finds the server settings under You", async ({ page }) => {
+test("the wizard is gone for good, and the owner finds the server settings under Admin", async ({ page }) => {
   const again = await page.request.post("/api/setup/server", { data: { code: "AAAA-AAAA" } });
   expect(again.status()).toBe(404);
   await page.goto("/");
@@ -66,7 +66,7 @@ test("the wizard is gone for good, and the owner finds the server settings under
   // A change needs the password again.
   const ask = page.getByRole("dialog", { name: "Type your password again" });
   await ask.getByLabel("Password", { exact: true }).fill("wizard walk password 51");
-  await ask.getByRole("button", { name: "Go on" }).click();
+  await ask.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText(/The settings file has changed since the server started/)).toBeVisible();
   expect(readFileSync(join(DIR, "foodcost.env"), "utf8")).toMatch(/^PRODUCT_NAME=Corner Shifts$/m);
 });

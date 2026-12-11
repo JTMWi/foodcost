@@ -27,7 +27,7 @@ const hasWeb = existsSync(resolve(webRoot, "index.html"));
 
 const first = mergeSettings(process.env, readSettingsFile(file));
 if (needsSetup(first.values)) setUp(first.values);
-else await start(first.values, first.source);
+else await start(first.values, first.source, first.replaced);
 
 /** Set-up mode: the wizard and nothing else, until its answers are in the settings file. */
 function setUp(known: Env) {
@@ -87,7 +87,7 @@ function setUp(known: Env) {
       rmSync(codeFile, { force: true });
       waiting.close(() => {
         const now = mergeSettings(process.env, readSettingsFile(file));
-        void start(now.values, now.source).catch((e: Error) => {
+        void start(now.values, now.source, now.replaced).catch((e: Error) => {
           console.error(e.message);
           process.exit(1);
         });
@@ -105,7 +105,12 @@ function setUp(known: Env) {
 }
 
 /** The real server: migrates, listens. */
-async function start(env: Env, source: Record<string, Source>) {
+async function start(env: Env, source: Record<string, Source>, replaced: Record<string, string>) {
+  // Changed on the settings screen although the server's own .env sets them: say so, or the .env looks ignored.
+  if (Object.keys(replaced).length > 0)
+    console.log(`Used from ${file} instead of the environment (changed under Admin, Server settings): ${Object.keys(replaced).join(", ")}`);
+  // The time zone is the one setting Node reads from its own environment.
+  if (source.TZ === "file" && env.TZ) process.env.TZ = env.TZ;
   function required(name: string): string {
     const v = env[name]?.trim();
     if (!v) {
@@ -225,7 +230,7 @@ async function start(env: Env, source: Record<string, Source>) {
     ...(hasShifts ? { shiftsRoot } : {}),
     startApp,
     productName,
-    serverSettings: { file, env, source },
+    serverSettings: { file, env, source, replaced },
   });
   startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
   // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.

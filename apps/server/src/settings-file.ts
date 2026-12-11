@@ -4,8 +4,10 @@ import { dirname, resolve } from "node:path";
 /*
  * The server's own settings file (plan: "Set-up wizard"). The set-up wizard and the server settings screen write
  * it, in the format of an .env file, into the data folder; the server reads it at every start. What the
- * environment sets (someone's own .env, through compose) always wins, so a server set up by hand never notices
- * this file.
+ * environment sets (someone's own .env, through compose) wins, so a server set up by hand never notices this
+ * file, with one exception: a setting the owner changed on the settings screen on purpose. The app can't rewrite
+ * the environment it was started with, so those names are listed in the file (`SET_ON_SCREEN`) and the file's
+ * value is used for them.
  */
 export type Env = Record<string, string | undefined>;
 export type Source = "env" | "file";
@@ -42,7 +44,8 @@ export function readSettingsFile(path: string): Record<string, string> {
 export function formatSettings(values: Record<string, string>): string {
   const lines = [
     "# Written by the set-up wizard and the server settings screen. Same format as .env.",
-    "# A value set in your own .env (the environment) wins over the one here.",
+    "# A value set in your own .env (the environment) wins over the one here, except for the settings named in",
+    "# SET_ON_SCREEN: those were changed on the server settings screen, and the value here is used.",
     "# This file holds secrets: keep it as private as the database.",
   ];
   for (const [name, value] of Object.entries(values)) {
@@ -61,18 +64,41 @@ export function writeSettingsFile(path: string, values: Record<string, string>):
   renameSync(tmp, path);
 }
 
-/** What the server runs with: the environment where it says something, the file for the rest. */
-export function mergeSettings(env: Env, file: Record<string, string>): { values: Env; source: Record<string, Source> } {
+/** The line of the file that names the settings whose value here is used although the environment sets one. */
+export const SET_ON_SCREEN = "SET_ON_SCREEN";
+
+/** Those names. Only what the settings screen may change counts: a secret or the database is never taken from here. */
+export function setOnScreen(file: Record<string, string>): string[] {
+  const names = (file[SET_ON_SCREEN] ?? "").split(",").map((n) => n.trim());
+  return CHANGEABLE.map((r) => r.name).filter((name) => names.includes(name) && Boolean(file[name]?.trim()));
+}
+
+/**
+ * What the server runs with: the environment where it says something, the file for the rest, and the file as well
+ * for what the owner changed on the settings screen. `replaced` holds what the environment says for those.
+ */
+export function mergeSettings(
+  env: Env,
+  file: Record<string, string>,
+): { values: Env; source: Record<string, Source>; replaced: Record<string, string> } {
   const values: Env = { ...env };
   const source: Record<string, Source> = {};
+  const replaced: Record<string, string> = {};
+  const chosen = setOnScreen(file);
   for (const name of new Set([...Object.keys(env), ...Object.keys(file)])) {
-    if (env[name]?.trim()) source[name] = "env";
+    if (name === SET_ON_SCREEN) continue;
+    const fromEnv = env[name]?.trim();
+    if (fromEnv && chosen.includes(name)) {
+      values[name] = file[name];
+      source[name] = "file";
+      replaced[name] = fromEnv;
+    } else if (fromEnv) source[name] = "env";
     else if (file[name]?.trim()) {
       values[name] = file[name];
       source[name] = "file";
     }
   }
-  return { values, source };
+  return { values, source, replaced };
 }
 
 /* The settings people choose in the wizard or change on the settings screen, with the check each one gets. */
@@ -102,7 +128,11 @@ const whole = (name: string, min: number, max: number) => (raw: string) => {
   return String(n);
 };
 
-/** What the settings screen may change. Secrets, the database and proxies are not here on purpose. */
+/**
+ * What the settings screen may change. Not here on purpose: the secrets (a new sign-in secret signs everyone out,
+ * a new seal key makes what is sealed unreadable), the database and the folders (the app would start empty), the
+ * port (compose maps it) and the proxies (a wrong value locks everyone out).
+ */
 export const CHANGEABLE: SettingRule[] = [
   {
     name: "BASE_URL",
@@ -143,8 +173,19 @@ export const CHANGEABLE: SettingRule[] = [
       return raw;
     },
   },
+  {
+    name: "TZ",
+    clean(raw) {
+      if (raw === "") return "";
+      try {
+        return new Intl.DateTimeFormat("en", { timeZone: raw }).resolvedOptions().timeZone;
+      } catch {
+        throw new Error('Give a time zone by its name, such as "Europe/Brussels".');
+      }
+    },
+  },
 ];
 /** Shown as set or not set, never in full. */
 export const SECRETS = ["BETTER_AUTH_SECRET", "FOODCOST_SEAL_KEY", "DATABASE_URL", "POSTGRES_APP_PASSWORD", "POSTGRES_ADMIN_PASSWORD"];
 /** Shown, with where they come from, but only changed in .env or the compose file. */
-export const READ_ONLY = ["TRUSTED_PROXIES", "PORT", "SQLITE_PATH", "BACKUP_DIR", "TZ"];
+export const READ_ONLY = ["TRUSTED_PROXIES", "PORT", "SQLITE_PATH", "BACKUP_DIR"];
