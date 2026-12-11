@@ -189,6 +189,7 @@ describe("people, positions and sites", () => {
       ["Cook", "cook@example.com"],
       ["Manager", "manager@example.com"],
       ["Owner", "owner@example.com"],
+      ["Viewer", "viewer@example.com"],
     ]);
   });
 

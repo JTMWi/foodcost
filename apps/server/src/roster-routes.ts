@@ -12,6 +12,9 @@ import {
   shortDays,
   useTemplate,
   listShifts,
+  listTimeOff,
+  marksBetween,
+  openRequests,
   pendingChanges,
   publish,
   rangeOf,
@@ -45,6 +48,18 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
       holidays: holidaysBetween(country, from, to),
       // Needs are per site, so days are short only when one site is asked for.
       short: siteId ? await run(c, (s) => shortDays(s, { siteId, from, to })) : [],
+      // What people said and asked about these days. Their notes are for planners only.
+      ...(await run(c, async (s) => {
+        const notes = allowed(c, "roster", "write");
+        const marks = await marksBetween(s, from, to);
+        const timeOff = (await listTimeOff(s, { from, to })).filter((r) => r.status !== "refused");
+        const ids = (await listShifts(s, { from, to, siteId })).filter((x) => x.staffId === null).map((x) => x.id);
+        return {
+          requests: await openRequests(s, ids),
+          marks: notes ? marks : marks.map((m) => ({ ...m, note: null })),
+          timeOff: notes ? timeOff : timeOff.map((r) => ({ ...r, note: null, answer: null })),
+        };
+      })),
     });
   });
   /** Planned hours of the week a day is in, per person, against their contract hours. */

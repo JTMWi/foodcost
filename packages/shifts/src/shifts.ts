@@ -251,6 +251,35 @@ async function refuseOverlap(scope: CompanyScope, wanted: Slot[]) {
   }
 }
 
+/** Approved time off can't be planned: the person is not there. */
+async function refuseTimeOff(scope: CompanyScope, wanted: Slot[]) {
+  const mine = wanted.filter((w) => w.staff_id);
+  if (mine.length === 0) return;
+  const days = mine.map((w) => w.day).sort();
+  const off = await scope
+    .selectFrom("time_off")
+    .select(["staff_id", "from_day", "to_day"])
+    .where("status", "=", "approved")
+    .where("staff_id", "in", [...new Set(mine.map((w) => w.staff_id!))])
+    .where("to_day", ">=", days[0]!)
+    .where("from_day", "<=", days.at(-1)!)
+    .execute();
+  for (const w of mine) {
+    const hit = off.find((o) => o.staff_id === w.staff_id && o.from_day <= w.day && w.day <= o.to_day);
+    if (!hit) continue;
+    const person = await scope.selectFrom("staff").select("display_name").where("id", "=", w.staff_id!).executeTakeFirst();
+    throw new InputError(
+      `${person?.display_name ?? "This person"} has approved time off from ${hit.from_day} to ${hit.to_day}. Choose someone else or another day.`,
+      "staffId",
+    );
+  }
+}
+/** What stops a person from being planned: another shift at that time, or approved time off. */
+export async function refuseBusy(scope: CompanyScope, wanted: Slot[]) {
+  await refuseOverlap(scope, wanted);
+  await refuseTimeOff(scope, wanted);
+}
+
 const label = (t: { day: string; start_min: number; end_min: number }) =>
   `Shift on ${t.day}, ${formatTime(t.start_min)} to ${formatTime(t.end_min)}`;
 
@@ -267,7 +296,7 @@ export async function addShift(
   const days = series ? occurrences(series) : [t.day];
   if (days.length === 0) throw new InputError("That repeats on no day at all. Check the last day.", "repeat.until");
   const rows = days.map((day) => ({ ...t, day, id: crypto.randomUUID() }));
-  await refuseOverlap(scope, rows);
+  await refuseBusy(scope, rows);
   let seriesId: string | null = null;
   if (series && rows.length > 1) {
     seriesId = crypto.randomUUID();
@@ -318,7 +347,7 @@ export async function updateShift(
   const shift = daysBetween(row.day, t.day);
   const rows = await targets(scope, row, which);
   const next = rows.map((r) => ({ ...t, id: r.id, day: r.id === row.id ? t.day : addDays(r.day, shift) }));
-  await refuseOverlap(scope, next);
+  await refuseBusy(scope, next);
   let changed = 0;
   for (const n of next) {
     const { id: rowId, ...patch } = n;
@@ -356,7 +385,7 @@ export async function removeShift(scope: CompanyScope, ctx: ChangeContext, id: s
 export async function restoreShift(scope: CompanyScope, ctx: ChangeContext, id: string): Promise<ShiftView> {
   const row = await rowOf(scope, id);
   if (!row.removed) return viewOf(row);
-  await refuseOverlap(scope, [row]);
+  await refuseBusy(scope, [row]);
   await updateRow(scope, ctx, "shifts", id, { removed: 0 }, label(row));
   return getShift(scope, id);
 }
@@ -402,7 +431,7 @@ export async function placeWeek(
       let free = people.has(row.staff_id);
       if (free)
         try {
-          await refuseOverlap(scope, [row]);
+          await refuseBusy(scope, [row]);
         } catch (e) {
           if (!(e instanceof InputError)) throw e;
           free = false;

@@ -22,6 +22,8 @@ export interface Install {
   owner: string;
   manager: string;
   cook: string;
+  /** May read the roster and nothing more. */
+  viewer: string;
   userIds: Record<string, string>;
   call(path: string, cookie: string, method?: string, body?: unknown): Promise<Response>;
 }
@@ -62,7 +64,7 @@ export async function install(startApp?: StartApp, productName?: string): Promis
     headers: new Headers({ cookie: owner }),
     body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" },
   });
-  const join_ = async (role: "manager" | "cook") => {
+  const join_ = async (role: "manager" | "cook" | "viewer") => {
     await auth.api.createInvitation({
       headers: new Headers({ cookie: owner }),
       body: { email: `${role}@example.com`, role, organizationId: company!.id },
@@ -70,7 +72,7 @@ export async function install(startApp?: StartApp, productName?: string): Promis
     const invite = sent.at(-1)!.split("/").at(-1)!;
     const u = await auth.api.signUpEmail({
       headers: new Headers({ "x-invitation-id": invite }),
-      body: { email: `${role}@example.com`, password: PASSWORD, name: role === "cook" ? "Cook" : "Manager" },
+      body: { email: `${role}@example.com`, password: PASSWORD, name: role[0]!.toUpperCase() + role.slice(1) },
       returnHeaders: true,
     });
     userIds[role] = u.response.user.id;
@@ -81,13 +83,14 @@ export async function install(startApp?: StartApp, productName?: string): Promis
   };
   const manager = await join_("manager");
   const cook = await join_("cook");
+  const viewer = await join_("viewer");
   const call = async (path: string, cookie: string, method = "GET", body?: unknown) =>
     app.request(`${BASE}/api/kitchen${path}`, {
       method,
       headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-  return { db, auth, app, companyId: company!.id, owner, manager, cook, userIds, call };
+  return { db, auth, app, companyId: company!.id, owner, manager, cook, viewer, userIds, call };
 }
 
 export const cleanUp = () => rmSync(dir, { recursive: true, force: true });

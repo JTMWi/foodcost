@@ -111,6 +111,7 @@ const shift = obj({
   scope: any,
 });
 const days = obj({ siteId: any, from: any, to: any });
+const availability = obj({ staffId: any, kind: any, day: any, weekday: any, startsOn: any, endsOn: any, start: any, end: any, note: any });
 
 export const BODY = {
   "POST /confirm-password": obj({ password: any }),
@@ -135,6 +136,13 @@ export const BODY = {
   "PUT /roster/needs": obj({ siteId: any, needs: any }),
   "POST /roster/templates": obj({ siteId: any, name: any, from: any }),
   "POST /roster/templates/:id/use": obj({ to: any }),
+  "POST /availability": availability,
+  "POST /my/availability": availability,
+  "POST /time-off": obj({ staffId: any, from: any, to: any, note: any }),
+  "POST /my/time-off": obj({ from: any, to: any, note: any }),
+  "POST /time-off/:id/answer": obj({ approve: any, answer: any }),
+  "POST /shift-requests/:id/answer": obj({ accept: any }),
+  "POST /my/shift-requests": obj({ shiftId: any }),
 
   "POST /ingredients": ingredient,
   "PATCH /ingredients/:id": ingredient,
