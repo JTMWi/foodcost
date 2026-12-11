@@ -152,6 +152,11 @@ test's list in the same change.
 - `pnpm check` (type check, tests, ESLint, Prettier), `pnpm build`. CI runs them on Node 24 with a PostgreSQL service.
   `pnpm format` rewrites files to the Prettier style (line width 140); `pnpm lint` runs ESLint (`eslint.config.mjs`).
   A lint rule is switched off only with a comment that says why. `.git-blame-ignore-revs` lists formatting-only commits.
+- pnpm 12 and TypeScript 7: the compiler (`tsc`, the type check) is TypeScript 7, installed as `typescript-7`; the name
+  `typescript` is the TypeScript 6 API (`@typescript/typescript6`), which typescript-eslint needs until it supports 7.
+  pnpm 12 keeps its own version in `pnpm-lock.yaml` (a `packageManager` change needs `pnpm install` and the lockfile
+  committed), refuses packages published less than a day ago, and reads build-script choices from `allowBuilds` in
+  `pnpm-workspace.yaml`.
 - Dependency updates come from Renovate (`renovate.json`): weekly, grouped, into `next`, a week after release.
 - Tests run with a 20 s limit per test (`--testTimeout` in each package's script): all packages test at once, and the
   ones that hash passwords, encrypt or unpack timed out now and then at the default 5 s on a two-core machine.

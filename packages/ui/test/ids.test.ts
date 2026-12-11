@@ -18,7 +18,7 @@ describe("newId", () => {
   });
 
   it("gives a different id each time with a real random source", () => {
-    const real = { getRandomValues: (a: Uint8Array) => globalThis.crypto.getRandomValues(a) };
+    const real = { getRandomValues: (a: Uint8Array<ArrayBuffer>) => globalThis.crypto.getRandomValues(a) };
     const ids = new Set(Array.from({ length: 200 }, () => newId(real)));
     expect(ids.size).toBe(200);
     for (const id of ids) expect(id).toMatch(UUID_V4);
