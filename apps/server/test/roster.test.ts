@@ -160,6 +160,59 @@ describe("the roster routes", () => {
     ).toEqual(["same", "removed", "removed"]);
   });
 
+  it("mark public holidays and the days that are short of people", async () => {
+    const { call, manager, cook } = alone;
+    // One cook every Friday at this site; nobody is planned on Friday the 1st of January 2027, a holiday.
+    const set = await call("/roster/needs", manager, "PUT", { siteId: ids.site, needs: [{ positionId: ids.cook, weekday: 4, count: 1 }] });
+    expect(set.status).toBe(200);
+    expect(await json(await call(`/roster/needs?siteId=${ids.site}`, manager))).toEqual({
+      needs: [{ positionId: ids.cook, weekday: 4, count: 1 }],
+    });
+    const roster = await json<{ holidays: unknown[]; short: unknown[] }>(
+      await call(`/roster?from=2026-12-28&to=2027-01-03&siteId=${ids.site}`, manager),
+    );
+    expect(roster.holidays).toEqual([{ day: "2027-01-01", name: "New Year's Day" }]);
+    expect(roster.short).toEqual([{ day: "2027-01-01", positionId: ids.cook, needed: 1, planned: 0 }]);
+    // Without a site there are holidays but no needs to be short of.
+    expect((await json<{ short: unknown[] }>(await call("/roster?from=2026-12-28&to=2027-01-03", manager))).short).toEqual([]);
+    expect(
+      (await call("/roster/needs", manager, "PUT", { siteId: ids.site, needs: [{ positionId: ids.cook, weekday: 9, count: 1 }] })).status,
+    ).toBe(400);
+    expect((await call("/roster/needs", cook, "PUT", { siteId: ids.site, needs: [] })).status).toBe(403);
+    expect((await call(`/roster/needs?siteId=${ids.site}`, cook)).status).toBe(403);
+  });
+
+  it("keep a week as a template and lay it over another", async () => {
+    const { call, manager, cook } = alone;
+    const made = await call("/roster/templates", manager, "POST", { siteId: ids.site, name: "First week", from: "2027-01-04" });
+    expect(made.status).toBe(201);
+    // Ann's evening and Bob's one morning that is still on the roster.
+    const template = await json<{ id: string; name: string; shifts: number }>(made);
+    expect(template).toMatchObject({ name: "First week", shifts: 2 });
+    expect((await json<{ templates: unknown[] }>(await call(`/roster/templates?siteId=${ids.site}`, manager))).templates).toHaveLength(1);
+    expect((await call("/roster/templates", manager, "POST", { siteId: ids.site, name: "First week", from: "2027-01-04" })).status).toBe(
+      400,
+    );
+    const used = await call(`/roster/templates/${template.id}/use`, manager, "POST", { to: "2027-02-01" });
+    expect(used.status).toBe(201);
+    expect(await json(used)).toMatchObject({ copied: 2, open: 0 });
+    expect(
+      (await json<{ shifts: Shift[] }>(await call("/roster?from=2027-02-01&to=2027-02-07", manager))).shifts.map((s) => [s.day, s.staffId]),
+    ).toEqual([
+      ["2027-02-01", ids.ann],
+      ["2027-02-02", ids.bob],
+    ]);
+    for (const [path, method, body] of [
+      ["/roster/templates", "POST", { siteId: ids.site, name: "X", from: "2027-01-04" }],
+      [`/roster/templates/${template.id}/use`, "POST", { to: "2027-03-01" }],
+      [`/roster/templates/${template.id}`, "DELETE", undefined],
+      ["/roster/templates", "GET", undefined],
+    ] as const)
+      expect((await call(path, cook, method, body)).status, path).toBe(403);
+    expect((await call(`/roster/templates/${template.id}`, manager, "DELETE")).status).toBe(200);
+    expect((await json<{ templates: unknown[] }>(await call("/roster/templates", manager))).templates).toEqual([]);
+  });
+
   it("copy a week and undo it from the change history", async () => {
     const { call, manager, cook } = alone;
     const copy = await call("/roster/copy-week", manager, "POST", { siteId: ids.site, from: "2027-01-04", to: "2027-01-11" });

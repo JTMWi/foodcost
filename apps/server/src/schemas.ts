@@ -77,7 +77,14 @@ const backupLocation = obj({
   allowPrivate: any,
 });
 
-const site = obj({ name: str, timeZone: str, establishmentNumber: str, hours: z.record(z.string(), any).nullish(), archived: any });
+const site = obj({
+  name: str,
+  timeZone: str,
+  establishmentNumber: str,
+  hours: z.record(z.string(), any).nullish(),
+  staffSeeColleagues: any,
+  archived: any,
+});
 const person = obj({ name: str, legalName: str, email: str, phone: str, birthDate: str, userId: any, positionIds: any, archived: any });
 const contract = obj({
   kind: any,
@@ -125,6 +132,9 @@ export const BODY = {
   "PUT /shifts/:id": shift,
   "POST /roster/publish": days,
   "POST /roster/copy-week": days,
+  "PUT /roster/needs": obj({ siteId: any, needs: any }),
+  "POST /roster/templates": obj({ siteId: any, name: any, from: any }),
+  "POST /roster/templates/:id/use": obj({ to: any }),
 
   "POST /ingredients": ingredient,
   "PATCH /ingredients/:id": ingredient,

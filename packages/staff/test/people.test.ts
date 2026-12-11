@@ -308,10 +308,18 @@ for (const target of TARGETS) {
         expect(changed.hours).toMatchObject({ fri: "", sat: "17:00-02:00", sun: "12:00-18:00" });
         expect(changed.timeZone).toBe("Europe/Amsterdam");
         expect((await updateSite(s, ctx(), bar.id, { establishmentNumber: "" })).establishmentNumber).toBeNull();
+        // Staff see each other's shifts at a site unless it is switched off there.
+        expect(bar.staffSeeColleagues).toBe(true);
+        expect((await updateSite(s, ctx(), bar.id, { staffSeeColleagues: false })).staffSeeColleagues).toBe(false);
+        expect((await updateSite(s, ctx(), bar.id, { name: "Bar" })).staffSeeColleagues).toBe(false);
+        expect((await updateSite(s, ctx(), bar.id, { staffSeeColleagues: true })).staffSeeColleagues).toBe(true);
+        await expect(updateSite(s, ctx(), bar.id, { staffSeeColleagues: "no" })).rejects.toThrow("Choose yes or no.");
+        expect((await addSite(s, ctx(), { name: "Quiet room", staffSeeColleagues: false }, NOW)).staffSeeColleagues).toBe(false);
+        await updateSite(s, ctx(), (await listSites(s)).find((x) => x.name === "Quiet room")!.id, { archived: true }, NOW);
 
         expect((await updateSite(s, ctx(), bar.id, { archived: true }, NOW)).archived).toBe(true);
         expect((await listSites(s)).map((x) => x.name)).toEqual(["Main"]);
-        expect((await listSites(s, { archived: true })).map((x) => x.name)).toEqual(["Main", "Bar"]);
+        expect((await listSites(s, { archived: true })).map((x) => x.name).sort()).toEqual(["Bar", "Main", "Quiet room"]);
         await expect(updateSite(s, ctx(), "main-a", { archived: true })).rejects.toThrow(
           "This is the only site. A business keeps at least one.",
         );

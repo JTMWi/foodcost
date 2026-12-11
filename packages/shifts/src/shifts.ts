@@ -361,10 +361,64 @@ export async function restoreShift(scope: CompanyScope, ctx: ChangeContext, id: 
   return getShift(scope, id);
 }
 
+/** A shift without its week: `offset` days from the week's first day. */
+export interface Placed {
+  offset: number;
+  position_id: string | null;
+  staff_id: string | null;
+  start_min: number;
+  end_min: number;
+  break_min: number;
+  note: string | null;
+}
 /**
- * Copies a week of one site's roster to another week, as new shifts nobody was told about. A shift whose
- * person already works then is copied as an open shift, so nothing is lost and nobody is double-booked.
+ * Lays shifts over the week that starts on `to`, as new shifts nobody was told about. The week must be empty
+ * at that site. A person who already works then, or who left, makes an open shift, so nothing is lost and
+ * nobody is double-booked; a position that is gone is left out of the shift.
  */
+export async function placeWeek(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  siteId: string,
+  to: string,
+  items: Placed[],
+  now = Date.now(),
+): Promise<{ copied: number; open: number }> {
+  const site = await scope.selectFrom("sites").select("id").where("id", "=", siteId).where("archived_at", "is", null).executeTakeFirst();
+  if (!site) throw new InputError("That site isn't in the list any more. Choose again.", "siteId");
+  const there = (await shiftRows(scope, { from: to, to: addDays(to, 6), siteId })).filter((r) => !r.removed);
+  if (there.length > 0) throw new InputError("That week already has shifts at this site. Choose an empty week.", "to");
+  const active = async (table: "staff" | "positions") =>
+    new Set((await scope.selectFrom(table).select("id").where("archived_at", "is", null).execute()).map((r) => r.id));
+  const people = await active("staff");
+  const positions = await active("positions");
+  let open = 0;
+  let copied = 0;
+  for (const item of [...items].sort((a, b) => a.offset - b.offset || a.start_min - b.start_min)) {
+    const { offset, ...rest } = item;
+    const row = { ...rest, site_id: siteId, id: crypto.randomUUID(), day: addDays(to, offset) };
+    if (row.position_id && !positions.has(row.position_id)) row.position_id = null;
+    if (row.staff_id) {
+      let free = people.has(row.staff_id);
+      if (free)
+        try {
+          await refuseOverlap(scope, [row]);
+        } catch (e) {
+          if (!(e instanceof InputError)) throw e;
+          free = false;
+        }
+      if (!free) {
+        row.staff_id = null;
+        open++;
+      }
+    }
+    await createRow(scope, ctx, "shifts", { ...row, series_id: null, told: null, removed: 0, created_at: now }, label(row));
+    copied++;
+  }
+  return { copied, open };
+}
+
+/** Copies a week of one site's roster to another week (see `placeWeek`). */
 export async function copyWeek(
   scope: CompanyScope,
   ctx: ChangeContext,
@@ -376,33 +430,19 @@ export async function copyWeek(
   const from = dayOf(input.from, "from");
   const to = dayOf(input.to, "to");
   if (from === to) throw new InputError("Choose another week to copy to.", "to");
-  const source = (await shiftRows(scope, { from, to: addDays(from, 6), siteId })).filter((r) => !r.removed);
-  const there = (await shiftRows(scope, { from: to, to: addDays(to, 6), siteId })).filter((r) => !r.removed);
-  if (there.length > 0) throw new InputError("That week already has shifts at this site. Copy into an empty week.", "to");
-  const shift = daysBetween(from, to);
-  let open = 0;
-  let copied = 0;
-  for (const r of source) {
-    const row = { ...toRow(r), id: crypto.randomUUID(), day: addDays(r.day, shift) };
-    try {
-      await refuseOverlap(scope, [row]);
-    } catch (e) {
-      if (!(e instanceof InputError)) throw e;
-      row.staff_id = null;
-      open++;
-    }
-    await createRow(scope, ctx, "shifts", { ...row, series_id: null, told: null, removed: 0, created_at: now }, label(row));
-    copied++;
-  }
-  return { copied, open };
+  return placeWeek(scope, ctx, siteId, to, await weekOf(scope, siteId, from), now);
 }
-const toRow = (r: ShiftRow): Terms => ({
-  site_id: r.site_id,
-  position_id: r.position_id,
-  staff_id: r.staff_id,
-  day: r.day,
-  start_min: r.start_min,
-  end_min: r.end_min,
-  break_min: r.break_min,
-  note: r.note,
-});
+/** The shifts of a site's week from `from`, as they can be laid over another week. */
+export async function weekOf(scope: CompanyScope, siteId: string, from: string): Promise<Placed[]> {
+  return (await shiftRows(scope, { from, to: addDays(from, 6), siteId }))
+    .filter((r) => !r.removed)
+    .map((r) => ({
+      offset: daysBetween(from, r.day),
+      position_id: r.position_id,
+      staff_id: r.staff_id,
+      start_min: r.start_min,
+      end_min: r.end_min,
+      break_min: r.break_min,
+      note: r.note,
+    }));
+}

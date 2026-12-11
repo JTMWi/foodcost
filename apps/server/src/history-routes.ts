@@ -31,6 +31,11 @@ export function historyRoutes(app: Hono<Env>, k: Kit) {
     sites: ["settings", "write"],
     shifts: ["roster", "write"],
     shift_series: ["roster", "write"],
+    staffing_needs: ["roster", "write"],
+    roster_templates: ["roster", "write"],
+    availability: ["roster", "write"],
+    time_off: ["roster", "write"],
+    shift_requests: ["roster", "write"],
     stations: ["settings", "write"],
     devices: ["device", "write"],
   };

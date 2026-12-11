@@ -293,7 +293,7 @@ for (const target of TARGETS) {
           ["2027-01-13", "12:00", "15:00", null, null, 0, null, "never", null],
           ["2027-01-17", "22:00", "03:00", "bob-b", null, 0, null, "never", null],
         ]);
-        await expect(copyWeek(s, ctx(), week, NOW)).rejects.toThrow("That week already has shifts at this site. Copy into an empty week.");
+        await expect(copyWeek(s, ctx(), week, NOW)).rejects.toThrow("That week already has shifts at this site. Choose an empty week.");
         await expect(copyWeek(s, ctx(), { ...week, to: "2027-01-04" }, NOW)).rejects.toThrow("Choose another week to copy to.");
         await expect(copyWeek(s, ctx(), { ...week, siteId: null }, NOW)).rejects.toThrow("Choose the site.");
         await expect(copyWeek(s, ctx(), { ...week, to: "next" }, NOW)).rejects.toThrow("Use a date like 2027-01-31.");

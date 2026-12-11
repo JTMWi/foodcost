@@ -3,6 +3,14 @@ import {
   addShift,
   copyWeek,
   getShift,
+  holidaysBetween,
+  listNeeds,
+  listTemplates,
+  removeTemplate,
+  saveTemplate,
+  setNeeds,
+  shortDays,
+  useTemplate,
   listShifts,
   pendingChanges,
   publish,
@@ -23,13 +31,21 @@ import { type Env, type Kit } from "./route-kit.ts";
  * planners' answers, drafts included; what a person sees of their own shifts is another route.
  */
 export function rosterRoutes(app: Hono<Env>, k: Kit) {
-  const { allowed, refuse, changeContext, run, body } = k;
+  const { allowed, refuse, changeContext, run, body, company } = k;
 
   app.get("/roster", async (c) => {
     if (!allowed(c, "roster", "read")) return refuse(c);
     const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
     const siteId = c.req.query("siteId") || null;
-    return c.json({ from, to, shifts: await run(c, (s) => listShifts(s, { from, to, siteId })) });
+    const { country } = await company(c);
+    return c.json({
+      from,
+      to,
+      shifts: await run(c, (s) => listShifts(s, { from, to, siteId })),
+      holidays: holidaysBetween(country, from, to),
+      // Needs are per site, so days are short only when one site is asked for.
+      short: siteId ? await run(c, (s) => shortDays(s, { siteId, from, to })) : [],
+    });
   });
   /** Planned hours of the week a day is in, per person, against their contract hours. */
   app.get("/roster/hours", async (c) => {
@@ -62,6 +78,40 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "roster", "read")) return refuse(c);
     return c.json(await run(c, (s) => getShift(s, c.req.param("id"))));
   });
+  app.get("/roster/needs", async (c) => {
+    if (!allowed(c, "roster", "read")) return refuse(c);
+    return c.json({ needs: await run(c, (s) => listNeeds(s, c.req.query("siteId") ?? "")) });
+  });
+  app.put("/roster/needs", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown; needs?: unknown }>(c);
+    const ctx = changeContext(c);
+    return c.json({ needs: await run(c, (s) => setNeeds(s, ctx, input)), batchId: ctx.batchId });
+  });
+
+  app.get("/roster/templates", async (c) => {
+    if (!allowed(c, "roster", "read")) return refuse(c);
+    return c.json({ templates: await run(c, (s) => listTemplates(s, c.req.query("siteId") || null)) });
+  });
+  app.post("/roster/templates", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown; name?: unknown; from?: unknown }>(c);
+    const ctx = changeContext(c);
+    return c.json(await run(c, (s) => saveTemplate(s, ctx, input)), 201);
+  });
+  app.post("/roster/templates/:id/use", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const input = await body<{ to?: unknown }>(c);
+    const ctx = changeContext(c);
+    return c.json({ ...(await run(c, (s) => useTemplate(s, ctx, c.req.param("id"), input))), batchId: ctx.batchId }, 201);
+  });
+  app.delete("/roster/templates/:id", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => removeTemplate(s, ctx, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId });
+  });
+
   app.post("/shifts", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
     const input = await body<ShiftInput>(c);
