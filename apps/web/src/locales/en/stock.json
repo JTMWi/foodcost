@@ -63,5 +63,7 @@
   "stock.stoppedCountingItsCountsAreKept": "Stopped counting {{name}}. Its counts are kept if you start again.",
   "stock.couldnTSaveTheCount": "Couldn't save the count.",
   "stock.items": "{{length}} items",
-  "stock.of": "{{packName}} of {{packSize}} {{unit}}"
+  "stock.of": "{{packName}} of {{packSize}} {{unit}}",
+  "stock.madeHere": "{{name}} (made here)",
+  "stock.recipesThatSayHowMuch": "Recipes that say how much they make are listed too: their stock fills up when the recipe is made."
 }

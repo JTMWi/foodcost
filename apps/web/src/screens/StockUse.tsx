@@ -15,6 +15,8 @@ interface Named {
 interface Result {
   moves: { name: string; locationId: string; qty: number; unit: string }[];
   short: { name: string; qty: number; unit: string }[];
+  /** What a made recipe put into its own stock, when it is kept there ready-made. */
+  made?: { name: string; locationId: string; qty: number; unit: string };
   skipped: { name: string; reason: "not_tracked" | "units_differ" | "group_without_default" }[];
   problems: { recipeId: string; problem: string }[];
 }
@@ -131,6 +133,13 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
                   join: result.r.moves.map((m) => `${qty(m.qty)} ${m.unit} ${m.name} (${where(m.locationId)})`).join(", "),
                 })
               : t("stockUse.nothingCameOffStockNoneOf")}
+            {result.r.made
+              ? t("stockUse.putInStock", {
+                  amount: `${qty(result.r.made.qty)} ${result.r.made.unit}`,
+                  name: result.r.made.name,
+                  where: where(result.r.made.locationId),
+                })
+              : ""}
             {result.r.short.length
               ? t("stockUse.notEnoughInStockForCount", { join: result.r.short.map((s) => `${qty(s.qty)} ${s.unit} ${s.name}`).join(", ") })
               : ""}

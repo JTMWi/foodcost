@@ -22,5 +22,6 @@
   "items.whatHappened": "What happened",
   "items.nothingYet": "Nothing yet.",
   "items.to": "{{locationId}} to",
-  "items.allItems": "All items"
+  "items.allItems": "All items",
+  "items.madeHere": "Made"
 }

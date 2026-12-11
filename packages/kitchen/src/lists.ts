@@ -22,7 +22,16 @@ export interface IngredientListItem {
 }
 
 export async function listIngredients(scope: CompanyScope, opts: { withPrices: boolean }): Promise<IngredientListItem[]> {
-  const rows = await scope.selectFrom("ingredients").selectAll().where("archived_at", "is", null).orderBy("name_key").execute();
+  // What the kitchen makes itself and keeps in stock (kind "prep") is not on the price list: it is listed with the stock.
+  const rows = (
+    await scope
+      .selectFrom("ingredients")
+      .selectAll()
+      .where("archived_at", "is", null)
+      .where("kind", "!=", "prep")
+      .orderBy("name_key")
+      .execute()
+  ).map((r) => ({ ...r, kind: r.kind as "food" | "supply" }));
   const vendorNames = new Map(
     opts.withPrices ? (await scope.selectFrom("vendors").select(["id", "name"]).execute()).map((v) => [v.id, v.name]) : [],
   );

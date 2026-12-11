@@ -41,6 +41,12 @@ its code is in git history. Tests that compared against it now compare against r
   orders draft → ordered → received/cancelled, receiving through `recordUsage` (a delivery id makes a resend a no-op).
   Orders go out by hand (`sent_via` "manual"); a sender such as email is a new `ORDER_SENDERS` value, nothing else.
   A new movement event type must be added to `MOVES` in `stock.ts`. Ingredients of kind `supply` never go into recipes.
+  ADR 0016: a recipe is kept in stock through an ingredient row of kind `prep` (`recipes.prep_ingredient_id`, `trackItem`
+  with `recipeId`), worth what its recipe costs, filled by "made" (a negative move in `production.made`) and used
+  instead of its ingredients where the site keeps it; a new list of ingredients for people leaves `prep` rows out.
+  Every move, short amount and count on an event carries `unitCents` (the price of one unit then): money about the
+  past is `valueThen`, money about stock now is `stockValue` with a pack from `loadPacks`, never a pack built by hand
+  (`packOfRow` is the one place that builds one).
 - `packages/importer`: recipe import from web pages (schema.org JSON-LD) and Mealie; line parser and price-list
   matcher checked against recorded results (`test/lines.test.ts`). Other hosts only through `safeGet` (private addresses refused, except
   the configured Mealie host), never inside a `withCompany` transaction. The Mealie token is sealed. Also nutrition

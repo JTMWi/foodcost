@@ -39,7 +39,16 @@ interface StockView {
     levels: Record<string, number>;
     total: number;
     low: boolean;
+    /** The recipe it is made from, for what the kitchen makes itself. */
+    recipeId?: string | null;
   }[];
+}
+
+/** A recipe that can be kept in stock: it says how much it makes. */
+interface MadeHere {
+  id: string;
+  name: string;
+  yield: { qty: number; unit: string } | null;
 }
 
 /* Which locations this device last looked at; a per-device choice like the theme. */
@@ -352,6 +361,9 @@ export function LocationForm({ id, go }: { id: string | null; go: (path: string)
 export function TrackForm({ id, go }: { id: string | null; go: (path: string) => void }) {
   const [view, setView] = useState<StockView | null>(null);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  // Recipes that say how much they make can be kept in stock too: what the kitchen makes itself.
+  const [recipes, setRecipes] = useState<MadeHere[]>([]);
+  // An ingredient id, or "r:" and a recipe id.
   const [ingredientId, setIngredientId] = useState("");
   const [unit, setUnit] = useState("each");
   const [min, setMin] = useState("");
@@ -383,9 +395,21 @@ export function TrackForm({ id, go }: { id: string | null; go: (path: string) =>
       },
       (e: Error) => setErrors({ form: e.message }),
     );
-    if (!id) api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {});
+    if (!id) {
+      api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {});
+      api<MadeHere[]>("/kitchen/recipes").then(
+        (list) => setRecipes(list.filter((r) => r.yield)),
+        () => {},
+      );
+    }
   }, [id]);
-  const tracked = new Set(view?.items.map((i) => i.ingredientId));
+  const tracked = new Set(view?.items.flatMap((i) => [i.ingredientId, ...(i.recipeId ? [`r:${i.recipeId}`] : [])]));
+  function choose(value: string) {
+    setIngredientId(value);
+    // Its stock is counted in what the recipe says it makes.
+    const made = value.startsWith("r:") ? recipes.find((r) => r.id === value.slice(2))?.yield : null;
+    if (made) setUnit(made.unit);
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
     const minQty = min.trim() ? parseNumber(min) : null;
@@ -408,13 +432,13 @@ export function TrackForm({ id, go }: { id: string | null; go: (path: string) =>
         await api(`/kitchen/stock/items/${id}`, { method: "PATCH", body: settings });
         go("stock/setup");
       } else {
-        await api("/kitchen/stock/items", { method: "POST", body: { ingredientId, unit, ...settings } });
+        const what = ingredientId.startsWith("r:") ? { recipeId: ingredientId.slice(2) } : { ingredientId };
+        await api("/kitchen/stock/items", { method: "POST", body: { ...what, unit, ...settings } });
         go("stock");
       }
     } catch (err) {
-      setErrors({
-        [err instanceof ApiError && err.field ? err.field : "form"]: err instanceof Error ? err.message : t("stock.somethingWentWrong"),
-      });
+      const field = err instanceof ApiError && err.field ? err.field : "form";
+      setErrors({ [field === "recipeId" ? "ingredientId" : field]: err instanceof Error ? err.message : t("stock.somethingWentWrong") });
     } finally {
       setBusy(false);
     }
@@ -429,14 +453,18 @@ export function TrackForm({ id, go }: { id: string | null; go: (path: string) =>
             <SelectField
               label={t("stock.ingredient")}
               value={ingredientId}
-              onChange={setIngredientId}
+              onChange={choose}
               error={errors.ingredientId}
               options={[
                 { value: "", label: t("stock.choose") },
                 ...ingredients.filter((i) => !tracked.has(i.id)).map((i) => ({ value: i.id, label: i.name })),
+                ...recipes
+                  .filter((r) => !tracked.has(`r:${r.id}`))
+                  .map((r) => ({ value: `r:${r.id}`, label: t("stock.madeHere", { name: r.name }) })),
               ]}
             />
           )}
+          {id ? null : <p className="fc-muted">{t("stock.recipesThatSayHowMuch")}</p>}
           <div className="fc-row">
             {id ? (
               <div className="fc-field">

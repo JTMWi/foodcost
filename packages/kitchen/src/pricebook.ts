@@ -1,11 +1,48 @@
 import type { CompanyScope } from "@foodcost/db";
-import type { AllergenBook, AllergenInfo, Nutrition, NutritionBook, Pack, PriceBook, Recipe, RecipeLine } from "@foodcost/costing";
+import {
+  recipeTotals,
+  type AllergenBook,
+  type AllergenInfo,
+  type Nutrition,
+  type NutritionBook,
+  type Pack,
+  type PriceBook,
+  type Recipe,
+  type RecipeLine,
+} from "@foodcost/costing";
 import { allergenInfoOf } from "./catalog.ts";
 
 /** The unit of a line that takes servings of another recipe; any other unit on such a line is an amount of what it makes. */
 export const SERVING = "serving";
 
-export type KitchenBook = PriceBook & AllergenBook & NutritionBook & { name(ref: string): string };
+export type KitchenBook = PriceBook &
+  AllergenBook &
+  NutritionBook & {
+    name(ref: string): string;
+    /** The ingredient that stands for a recipe in stock (kind "prep"), when it has one. */
+    prepOf(recipeId: string): string | null;
+  };
+
+/**
+ * An ingredient's pack as the costing rules take it, with what the ingredient weighs (kept with its
+ * nutrition). Every pack is built here, so a line in spoons or pieces is costed the same everywhere.
+ */
+export function packOfRow(i: {
+  pack_price_cents: number | null;
+  pack_qty: number | null;
+  pack_unit: string | null;
+  nutrition: string | null;
+}): Pack | null {
+  if (i.pack_price_cents == null || i.pack_qty == null || !i.pack_unit) return null;
+  const n = i.nutrition ? (JSON.parse(i.nutrition) as Nutrition) : null;
+  return {
+    priceCents: i.pack_price_cents,
+    packQty: i.pack_qty,
+    packUnit: i.pack_unit,
+    gramsPerMl: n?.gramsPerMl ?? null,
+    gramsPerPiece: n?.gramsPerPiece ?? null,
+  };
+}
 
 /**
  * Loads a company's prices, allergens, nutrition and recipes into the shape
@@ -17,7 +54,10 @@ export async function loadPriceBook(scope: CompanyScope): Promise<KitchenBook> {
     .select(["id", "name", "pack_price_cents", "pack_qty", "pack_unit", "allergens", "may_contain", "diet", "nutrition"])
     .execute();
   const groups = await scope.selectFrom("ingredient_groups").select(["id", "name", "default_ingredient_id"]).execute();
-  const recipes = await scope.selectFrom("recipes").select(["id", "name", "servings", "yield_qty", "yield_unit"]).execute();
+  const recipes = await scope
+    .selectFrom("recipes")
+    .select(["id", "name", "servings", "yield_qty", "yield_unit", "prep_ingredient_id"])
+    .execute();
   const names = new Map<string, string>([...ingredients, ...groups, ...recipes].map((x) => [x.id, x.name]));
   const allergens = new Map<string, AllergenInfo>();
   const nutrition = new Map<string, Nutrition>();
@@ -30,15 +70,8 @@ export async function loadPriceBook(scope: CompanyScope): Promise<KitchenBook> {
 
   const packs = new Map<string, Pack>();
   for (const i of ingredients) {
-    if (i.pack_price_cents != null && i.pack_qty != null && i.pack_unit)
-      packs.set(i.id, {
-        priceCents: i.pack_price_cents,
-        packQty: i.pack_qty,
-        packUnit: i.pack_unit,
-        // What the ingredient weighs (entered with its nutrition): lets spoons and pieces be costed from a pack in kilos.
-        gramsPerMl: nutrition.get(i.id)?.gramsPerMl ?? null,
-        gramsPerPiece: nutrition.get(i.id)?.gramsPerPiece ?? null,
-      });
+    const p = packOfRow(i);
+    if (p) packs.set(i.id, p);
   }
   for (const g of groups) {
     if (!g.default_ingredient_id) continue;
@@ -69,11 +102,34 @@ export async function loadPriceBook(scope: CompanyScope): Promise<KitchenBook> {
       },
     ]),
   );
-  return {
-    pack: (ref) => packs.get(ref) ?? null,
+  const prepOf = new Map<string, string>();
+  const madeBy = new Map<string, string>();
+  for (const r of recipes) {
+    if (!r.prep_ingredient_id) continue;
+    prepOf.set(r.id, r.prep_ingredient_id);
+    madeBy.set(r.prep_ingredient_id, r.id);
+  }
+  const book: KitchenBook = {
+    pack: (ref) => packs.get(ref) ?? prepPack(ref),
     recipe: (id) => recipeMap.get(id) ?? null,
     allergens: (ref) => allergens.get(ref) ?? null,
     nutrition: (ref) => nutrition.get(ref) ?? null,
     name: (ref) => names.get(ref) ?? "",
+    prepOf: (recipeId) => prepOf.get(recipeId) ?? null,
   };
+  /**
+   * What the kitchen makes itself is worth what its recipe costs: the whole batch is the "pack".
+   * Null while the recipe doesn't say how much it makes or a line of it can't be costed, so stock
+   * shows it as without a price instead of too cheap.
+   */
+  function prepPack(ref: string): Pack | null {
+    const recipe = recipeMap.get(madeBy.get(ref) ?? "");
+    if (!recipe?.yield || !(recipe.yield.qty > 0)) return null;
+    const t = recipeTotals(book, recipe);
+    const pack =
+      t.incompleteLines || !t.totalCents ? null : { priceCents: t.totalCents, packQty: recipe.yield.qty, packUnit: recipe.yield.unit };
+    if (pack) packs.set(ref, pack);
+    return pack;
+  }
+  return book;
 }

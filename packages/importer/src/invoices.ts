@@ -256,6 +256,7 @@ export async function matchInvoiceLines(scope: CompanyScope, lines: InvoiceLine[
     .selectFrom("ingredients")
     .select(["id", "name", "sku", "pack_price_cents", "pack_qty", "pack_unit"])
     .where("archived_at", "is", null)
+    .where("kind", "!=", "prep")
     .execute();
   const byId = new Map(ings.map((i) => [i.id, i]));
   const bySku = new Map<string, IngredientRow>();

@@ -129,6 +129,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   ingredient_groups: { default_ingredient_id: "ingredients" },
   ingredients: { group_id: "ingredient_groups", vendor_id: "vendors" },
   barcodes: { ingredient_id: "ingredients" },
+  recipes: { prep_ingredient_id: "ingredients" },
   recipe_lines: { recipe_id: "recipes", ingredient_id: "ingredients", group_id: "ingredient_groups", sub_recipe_id: "recipes" },
   menu_items: { station_id: "stations", department_id: "departments" },
   menu_item_prices: { menu_item_id: "menu_items" },

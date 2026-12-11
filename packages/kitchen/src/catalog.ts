@@ -233,8 +233,9 @@ export async function createIngredient(scope: CompanyScope, ctx: ChangeContext, 
 }
 
 export async function updateIngredient(scope: CompanyScope, ctx: ChangeContext, id: string, input: Partial<IngredientInput>) {
-  const current = await scope.selectFrom("ingredients").select(["name"]).where("id", "=", id).executeTakeFirst();
+  const current = await scope.selectFrom("ingredients").select(["name", "kind"]).where("id", "=", id).executeTakeFirst();
   if (!current) throw new InputError("That ingredient no longer exists.");
+  if (current.kind === "prep") throw new InputError("This is made here and follows its recipe: change the recipe instead.");
   const patch: Record<string, unknown> = { updated_at: ctx.now ?? Date.now() };
   if (input.name !== undefined) {
     const name = cleanName(input.name);

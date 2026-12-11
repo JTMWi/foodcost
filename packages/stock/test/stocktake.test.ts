@@ -166,6 +166,7 @@ for (const target of TARGETS) {
           difference: -7,
           foundCents: 2600,
           differenceCents: -1400,
+          unitCents: 200,
         },
         {
           itemId: ids.riceItem,
@@ -176,6 +177,7 @@ for (const target of TARGETS) {
           difference: 0.5,
           foundCents: 2300,
           differenceCents: 100,
+          unitCents: 200,
         },
       ]);
       // The whole site at today's prices: 13 l milk (€26) + 11.5 kg rice (€23); cups have no price.

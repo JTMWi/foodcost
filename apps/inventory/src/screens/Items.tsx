@@ -146,7 +146,8 @@ export function ItemDetail({ id, company, go }: { id: string; company: Company; 
             key={e.eventId}
             label={
               <strong>
-                {WHAT()[e.kind]}
+                {/* A recipe made for stock adds to it; the same event takes its ingredients off theirs. */}
+                {e.kind === "made" && e.changes.reduce((sum, c) => sum + c.qty, 0) > 0 ? t("items.madeHere") : WHAT()[e.kind]}
                 {e.reason ? `: ${e.reason.toLowerCase()}` : ""}
               </strong>
             }
