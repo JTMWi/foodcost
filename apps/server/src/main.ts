@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createAuth, migrateAuth, pruneSecurityEvents, type AuthConfig } from "@foodcost/auth";
@@ -9,6 +9,7 @@ import { sweepInvoices } from "@foodcost/importer";
 import { pruneOldChanges, sweepImages } from "@foodcost/kitchen";
 import { createApp } from "./app.ts";
 import { parseTrustedProxies } from "./client-ip.ts";
+import { dataFolderProblem } from "./data-folder.ts";
 import { mergeSettings, readSettingsFile, settingsPath, writeSettingsFile, type Env, type Source } from "./settings-file.ts";
 import { createSetupApp, needsSetup, newSetupCode } from "./setup-mode.ts";
 
@@ -40,13 +41,12 @@ function setUp(known: Env) {
   const code = newSetupCode();
   // Also in a file beside the settings file, for whoever can't reach the log (docker compose exec app cat ...).
   const codeFile = resolve(dirname(file), "setup-code.txt");
-  try {
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(codeFile, `${code}\n`, { mode: 0o600 });
-  } catch (e) {
-    console.error(`The data folder can't be written (${(e as Error).message}). The set-up wizard needs it for the settings file.`);
+  const problem = dataFolderProblem(dirname(file));
+  if (problem) {
+    console.error(problem);
     process.exit(1);
   }
+  writeFileSync(codeFile, `${code}\n`, { mode: 0o600 });
   const app = createSetupApp({
     known,
     code,
@@ -142,6 +142,14 @@ async function start(env: Env, source: Record<string, Source>) {
   }
   const productName = env.PRODUCT_NAME?.trim().slice(0, 40) || (startApp === "shifts" ? "Shifty" : "Foodcost");
 
+  // With SQLite the data folder must be writable; say so plainly before SQLite fails with "error 14".
+  if (!env.DATABASE_URL?.trim()) {
+    const problem = dataFolderProblem(dirname(resolve(env.SQLITE_PATH?.trim() || "data/foodcost.db")));
+    if (problem) {
+      console.error(problem);
+      process.exit(1);
+    }
+  }
   const db = connect(configFromEnv(env));
   await migrateToLatest(db);
   const authConfig: AuthConfig = {

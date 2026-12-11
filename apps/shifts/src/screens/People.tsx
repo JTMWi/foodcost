@@ -3,6 +3,7 @@ import {
   Actions,
   Body,
   Button,
+  ButtonLink,
   Line,
   LinkLine,
   Notice,
@@ -232,6 +233,10 @@ export function PersonForm({ id, go }: { id: string | null; go: (path: string) =
                 error={at("userId")}
               />
               <p className="fc-muted">{t("people.aLoginLetsThisPersonSee")}</p>
+              <p className="fc-muted">{t("people.loginNotInList")}</p>
+              <ButtonLink href="/#account/team" variant="secondary">
+                {t("people.inviteUnderTeam")}
+              </ButtonLink>
               <Actions>
                 <Button type="submit" disabled={busy}>
                   {id === null ? t("people.addThisPerson") : t("people.save")}

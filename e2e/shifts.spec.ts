@@ -186,7 +186,7 @@ test("someone sees their published shifts, confirms them, asks for an open shift
   // Sam's own login is the person Bo.
   await page.getByRole("navigation").getByRole("link", { name: "People" }).click();
   await page.getByRole("link", { name: /^Bo/ }).click();
-  await page.getByLabel("Login").selectOption({ label: "Sam Shifts (sam@example.com)" });
+  await page.getByLabel("Login of this person").selectOption({ label: "Sam Shifts (sam@example.com)" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
   await page.getByRole("navigation").getByRole("link", { name: "My shifts" }).click();

@@ -30,6 +30,10 @@ The wizard writes its answers to `/data/foodcost.env`, a file in the format of a
 always wins over that file. The owner of the first business sees every setting and where it comes from under You,
 Server settings, can change what is in the file (used from the next restart) and can download it.
 
+If you keep the data in a folder of the host instead of the volume (`./data:/data`), that folder must belong to the
+user the server runs as (1000 in the image): `sudo chown -R 1000:1000 ./data`. A server that can't write there stops
+at start and says so in the log.
+
 The app listens on port 8081 by default. Its data is `/data/foodcost.db` in the `data` volume and backups go
 to `/data/backups`.
 
