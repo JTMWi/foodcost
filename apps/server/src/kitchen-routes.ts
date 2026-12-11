@@ -30,6 +30,7 @@ import { checkShape, shapeFor } from "./schemas.ts";
 import { optionRoutes } from "./option-routes.ts";
 import { peopleRoutes } from "./people-routes.ts";
 import { needPassword, passwordConfirmations, securityLog, type PasswordConfirmations } from "./session.ts";
+import { serverRoutes, type ServerSettings } from "./server-routes.ts";
 import { siteRoutes } from "./site-routes.ts";
 import { stockRoutes } from "./stock-routes.ts";
 import { teamRoutes } from "./team-routes.ts";
@@ -54,6 +55,8 @@ export function kitchenRoutes(
     historyKeepMonths?: number;
     /** What the install is for (START_APP): the apps a business uses when it has not chosen. */
     startApp?: StartApp;
+    /** The server's own settings, for the settings screen; without it that screen's routes don't exist. */
+    serverSettings?: ServerSettings;
   } = {},
 ) {
   const app = new Hono<Env>();
@@ -129,6 +132,7 @@ export function kitchenRoutes(
   accountRoutes(app, kit);
   siteRoutes(app, kit);
   peopleRoutes(app, kit);
+  serverRoutes(app, kit, opts.serverSettings);
   teamRoutes(app, db, auth, opts.baseURL ?? "", {
     allowed,
     refuse,

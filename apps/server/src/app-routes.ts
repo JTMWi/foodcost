@@ -7,7 +7,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  * that is switched off answers 403, so an install that only plans shifts gives out no recipe, price or stock,
  * whatever the screens show. What every app shares (account, team, sites, backups, history, options) is always open.
  */
-const SHARED = /^\/(apps|options|team|confirm-password|security-log|api-tokens|history|backups|sites)(\/|$)/;
+const SHARED = /^\/(apps|options|team|confirm-password|security-log|api-tokens|history|backups|sites|server-settings)(\/|$)/;
 const SHIFTS = /^\/(people|positions)(\/|$)/;
 
 /** The app a path belongs to; null for what every app shares. Anything not named is food costing. */

@@ -95,6 +95,7 @@ export const BODY = {
   "POST /api-tokens": obj({ name: any, scope: any, expiresInDays: any }),
   "POST /team/invitations": obj({ email: any, role: any }),
   "PATCH /team/members/:id": obj({ role: any }),
+  "PUT /server-settings": obj({ values: z.record(z.string(), any).nullish() }),
   "PUT /apps": obj({ kitchen: any, inventory: any, shifts: any }),
 
   "POST /sites": site,

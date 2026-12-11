@@ -7,6 +7,7 @@ import type { Db, Sealer } from "@foodcost/db";
 import { INVOICE_MAX_BYTES } from "@foodcost/importer";
 import { IMAGE_MAX_BYTES } from "@foodcost/kitchen";
 import { kitchenRoutes } from "./kitchen-routes.ts";
+import type { ServerSettings } from "./server-routes.ts";
 import { apiV1 } from "./api-v1.ts";
 import type { BackupSettings } from "./backup-routes.ts";
 import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
@@ -31,6 +32,8 @@ export interface AppDeps {
   productName?: string;
   /** What the install is for (START_APP): the app the front page opens, and the apps a business uses when it has not chosen. */
   startApp?: StartApp;
+  /** The server's own settings and where its settings file is (the server settings screen). */
+  serverSettings?: ServerSettings;
   /** Seals secrets kept in the database (FOODCOST_SEAL_KEY); without it, an import token can't be saved. */
   sealer?: Sealer | null;
   /** Where backups are kept and when the nightly one runs; left out, backups are off. */
@@ -59,6 +62,7 @@ export function createApp({
   webRoot,
   inventoryRoot,
   shiftsRoot,
+  serverSettings,
   startApp = "kitchen",
   productName = startApp === "shifts" ? "Shifty" : "Foodcost",
   sealer = null,
@@ -208,7 +212,18 @@ export function createApp({
     });
   });
 
-  app.route("/api/kitchen", kitchenRoutes(db, auth, { sealer, backups, confirmations, baseURL, historyKeepMonths, startApp }));
+  app.route(
+    "/api/kitchen",
+    kitchenRoutes(db, auth, {
+      sealer,
+      backups,
+      confirmations,
+      baseURL,
+      historyKeepMonths,
+      startApp,
+      ...(serverSettings ? { serverSettings } : {}),
+    }),
+  );
   // The same API for scripts and other apps, with a personal API token (Authorization: Bearer fct_...).
   app.route("/api/v1", apiV1(db, auth, { sealer, baseURL, startApp, ip: (c) => clientIp(c, trustedProxies) }));
 

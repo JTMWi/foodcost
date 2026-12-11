@@ -86,6 +86,13 @@ its code is in git history. Tests that compared against it now compare against r
   food costing unless `appOfPath` names it as shared (`SHARED`) or as shift planning (`SHIFTS`), so a new shift
   route is added there. `people-routes.ts` (people, contracts, positions) and `site-routes.ts` are the shift routes.
   `START_APP` (`kitchen` or `shifts`) and `PRODUCT_NAME` say what the install is; `GET /api/setup` tells the browser.
+  ADR 0018: `main.ts` reads settings from the environment first and, for what that leaves open (empty counts as not
+  set), from the settings file in the data folder (`settings-file.ts`; `foodcost.env`, mode 600). Without an address
+  or sign-in secret it starts `setup-mode.ts` instead: the set-up wizard (`apps/web/src/screens/ServerSetup.tsx`), a
+  one-time code from the log, nothing else answered; then the real server starts in the same process.
+  `server-routes.ts` is You, Server settings: for the owner of the oldest business, password again to change or
+  download, only the names in `CHANGEABLE` and never one the environment sets, secrets never sent, used from the
+  next restart. A new server-wide setting goes into `CHANGEABLE`, `READ_ONLY` or `SECRETS` there.
 - `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
   You, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in
@@ -195,7 +202,7 @@ test's list in the same change.
   gets one. Find things by what people read, never by class name where a label exists.
 - `pnpm e2e` after `pnpm build`: Playwright, one server and empty database per spec file (`smoke` on 3100, `basics`
   on 3101, a serial walk-through at phone size; `plain-http` on 3102, opened as `http://foodcost.test:3102`; `inventory`
-  on 3103, the inventory app with a count made without signal; `shifts` on 3104, a server started with `START_APP=shifts`). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
+  on 3103, the inventory app with a count made without signal; `shifts` on 3104, a server started with `START_APP=shifts`; `setup` on 3105, a server with nothing set, through the wizard). A new screen of the basics gets a step in `e2e/basics.spec.ts`.
   `PLAYWRIGHT_CHROMIUM` points at an installed Chromium when the downloaded one is missing.
 - Database tests also run on PostgreSQL when `FOODCOST_TEST_PG_URL` is set to a superuser URL (they create a
   throwaway database and a normal role, so row-level security is really applied).

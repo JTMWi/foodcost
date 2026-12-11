@@ -1,4 +1,6 @@
 {
+  "account.serverSettings": "Server settings",
+  "account.theAddressTheNameOnThe": "The address, the name on the screens, the nightly backup time and sign-in rules, for every business on this server.",
   "account.owner": "Owner",
   "account.admin": "Admin",
   "account.manager": "Manager",

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Actions,
   Body,
@@ -55,6 +55,16 @@ export function Account({
   const set = (patch: Partial<Appearance>) => setAppearance({ ...appearance, ...patch });
   const [error, setError] = useState<string | null>(null);
   const admin = !!me.activeCompany && (me.activeCompany.role === "owner" || me.activeCompany.role === "admin");
+  // The server's own settings are for the owner of the first business on it; the server says who that is.
+  const [keeper, setKeeper] = useState(false);
+  const owner = me.activeCompany?.role === "owner";
+  useEffect(() => {
+    if (!owner) return;
+    api<{ keeper: boolean }>("/kitchen/server-settings/mine").then(
+      (r) => setKeeper(r.keeper),
+      () => setKeeper(false),
+    );
+  }, [owner]);
   async function setApp(name: keyof Apps, on: boolean) {
     setError(null);
     try {
@@ -147,6 +157,15 @@ export function Account({
             <Actions>
               <ButtonLink href="#account/security">{t("account.securityLog")}</ButtonLink>
             </Actions>
+            {keeper ? (
+              <>
+                <h2 className="fc-h2">{t("account.serverSettings")}</h2>
+                <p className="fc-line__sub">{t("account.theAddressTheNameOnThe")}</p>
+                <Actions>
+                  <ButtonLink href="#account/server">{t("account.serverSettings")}</ButtonLink>
+                </Actions>
+              </>
+            ) : null}
             <BusinessOptions />
             <h2 className="fc-h2">{t("account.apps")}</h2>
             <p className="fc-line__sub">{t("account.whatThisBusinessUsesSwitchingOne", { product: productName() })}</p>

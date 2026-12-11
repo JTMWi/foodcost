@@ -6,6 +6,7 @@ import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Me
 import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
+import type { SetupNeeds } from "./screens/ServerSetup.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
 import { UndoBar } from "./undo.tsx";
@@ -24,6 +25,8 @@ const BackupLocationForm = later(() => import("./screens/Backups.tsx").then((m) 
 const BackupScreen = later(() => import("./screens/Backups.tsx").then((m) => m.BackupScreen));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
+const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
+const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").then((m) => m.ServerSettingsScreen));
 const ChangesScreen = later(() => import("./screens/Changes.tsx").then((m) => m.ChangesScreen));
 const PasswordScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.PasswordScreen));
 const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.TwoStepScreen));
@@ -44,6 +47,7 @@ const SupplierComparison = later(() => import("./screens/Invoices.tsx").then((m)
 type State =
   | { kind: "loading" }
   | { kind: "offline"; message: string }
+  | { kind: "serverSetup"; needs: SetupNeeds }
   | { kind: "signin"; firstRun: boolean }
   | { kind: "company"; me: Me }
   | { kind: "ready"; me: Me & { activeCompany: NonNullable<Me["activeCompany"]> }; apps: Apps };
@@ -101,8 +105,17 @@ export function App() {
       if (install().startApp === "shifts" && apps.shifts && !window.location.hash) return window.location.replace(SHIFTS);
       setState({ kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps });
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        const setup = await api<{ needsFirstUser: boolean }>("/setup").catch(() => ({ needsFirstUser: false }));
+      // A server that is not set up yet answers 503 to everything but its wizard.
+      const setup =
+        e instanceof ApiError && (e.status === 401 || e.status === 503)
+          ? await api<{ needsFirstUser: boolean; serverSetup?: SetupNeeds }>("/setup").catch(() => ({
+              needsFirstUser: false,
+              serverSetup: undefined,
+            }))
+          : null;
+      if (setup?.serverSetup) {
+        setState({ kind: "serverSetup", needs: setup.serverSetup });
+      } else if (setup && e instanceof ApiError && e.status === 401) {
         setState({ kind: "signin", firstRun: setup.needsFirstUser });
       } else {
         setState({ kind: "offline", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
@@ -155,6 +168,14 @@ export function App() {
         </Screen>
       );
     }
+    if (state.kind === "serverSetup")
+      return (
+        <Screen>
+          <Suspense fallback={<Loading />}>
+            <ServerSetup needs={state.needs} onDone={() => void load()} />
+          </Suspense>
+        </Screen>
+      );
     if (state.kind === "signin")
       return (
         <Screen>
@@ -233,6 +254,8 @@ export function App() {
       screen = <ChangesScreen role={role} />;
     } else if (section === "account" && id === "security") {
       screen = <SecurityLog />;
+    } else if (section === "account" && id === "server") {
+      screen = <ServerSettingsScreen go={go} />;
     } else if (section === "account" && id === "backups") {
       screen = action ? <BackupLocationForm key={action} id={action === "new" ? null : action} go={go} /> : <BackupScreen go={go} />;
     } else if (section === "account") {

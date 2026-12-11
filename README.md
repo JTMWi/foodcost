@@ -12,13 +12,23 @@ Write the image name in lower case: Docker refuses capitals.
 With Dockge (or any `docker compose`):
 
 1. Make a new stack and paste [`docker-compose.yml`](docker-compose.yml) as its compose file.
-2. Fill in the environment from [`.env.example`](.env.example). At least `BASE_URL` (the address people
-   open, such as `http://192.168.1.10:8081`) and the two secrets:
-   `openssl rand -hex 32` for `BETTER_AUTH_SECRET`, `openssl rand -base64 32` for `FOODCOST_SEAL_KEY`.
-   Keep a copy of `FOODCOST_SEAL_KEY` apart from the server.
-3. Start it, open `BASE_URL` and sign up straight away: the first account sets the place up, and after
-   that only people with an invitation can make one. Invite them under You, Team: the app makes a link to send
-   (by message or email, the server sends no mail), and opening it lets them make an account and join.
+2. Start it and open its address (port 8081, such as `http://192.168.1.10:8081`). A new server shows the
+   **set-up wizard**. It asks for the set-up code the server printed in its log (`docker compose logs`, the line
+   "Set-up code"; also in `/data/setup-code.txt`), the address people will open, SQLite or PostgreSQL, whether the
+   server is for food costing or shift planning, and the name on the screens. It makes the two secrets itself and
+   shows the seal key once: keep a copy apart from the server.
+3. Make the first account straight away: it sets the place up, and after that only people with an invitation can
+   make one. Invite them under You, Team: the app makes a link to send (by message or email, the server sends no
+   mail), and opening it lets them make an account and join.
+
+**Or set it up by hand**, as before: fill in the environment from [`.env.example`](.env.example) before starting,
+at least `BASE_URL` and the two secrets (`openssl rand -hex 32` for `BETTER_AUTH_SECRET`, `openssl rand -base64 32`
+for `FOODCOST_SEAL_KEY`). A server that has its address and sign-in secret never shows the wizard; one that has
+part of it is asked only for the rest.
+
+The wizard writes its answers to `/data/foodcost.env`, a file in the format of an `.env`. What your own `.env` sets
+always wins over that file. The owner of the first business sees every setting and where it comes from under You,
+Server settings, can change what is in the file (used from the next restart) and can download it.
 
 The app listens on port 8081 by default. Its data is `/data/foodcost.db` in the `data` volume and backups go
 to `/data/backups`.
@@ -77,8 +87,8 @@ set `TRUSTED_PROXIES` to the proxy's address.
 
 | Name | Needed | What it is |
 | --- | --- | --- |
-| `BASE_URL` | yes | Public address, e.g. `https://foodcost.example.com` (HSTS and secure cookies switch on for https) |
-| `BETTER_AUTH_SECRET` | yes | At least 32 random characters (`openssl rand -hex 32`) |
+| `BASE_URL` | yes, or asked by the set-up wizard | Public address, e.g. `https://foodcost.example.com` (HSTS and secure cookies switch on for https) |
+| `BETTER_AUTH_SECRET` | yes, or made by the set-up wizard | At least 32 random characters (`openssl rand -hex 32`) |
 | `FOODCOST_SEAL_KEY` | yes, for backups, staff data and saved API keys (Mealie, USDA, barcode services, invoice AI reader) | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database. Without it, backups are never encrypted: a passphrase can't be kept and backup locations can't store their password |
 | `DATABASE_URL` | no | `postgres://...` to use PostgreSQL; connect as a normal user, not a superuser |
 | `SQLITE_PATH` | no | SQLite file when `DATABASE_URL` is unset (default `data/foodcost.db`) |
@@ -91,6 +101,7 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `TRUSTED_PROXIES` | no | Reverse proxies in front of the app (IP addresses or ranges, comma-separated, e.g. `172.18.0.0/16`). Only from these is `X-Forwarded-For` believed, so sign-in throttling sees each person's real address; leave it empty when nothing sits in front |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 | `INVENTORY_ROOT` | no | Folder with the built inventory app (default `apps/inventory/dist`), served at `/inventory/` |
+| `SETTINGS_FILE` | no | Where the set-up wizard and the server settings screen keep their settings (default `foodcost.env` next to the SQLite file, `/data/foodcost.env` in Docker). Same format as `.env`; the environment wins over it |
 | `SHIFTS_ROOT` | no | Folder with the built shift planning app (default `apps/shifts/dist`), served at `/shifts/` |
 | `START_APP` | no | `kitchen` (default) or `shifts`: the app the front page opens, and what a business uses until it chooses under You, Apps. See "Shift planning on its own" |
 | `PRODUCT_NAME` | no | What the screens and the sign-in call the app (default `Foodcost`, or `Shifty` with `START_APP=shifts`; at most 40 characters) |

@@ -82,6 +82,7 @@ const good = (): Record<string, unknown> => ({
   "POST /import/commit": { drafts: [] },
   "POST /invoices/apply": { id: randomUUID(), lines: [] },
   "PUT /apps": { shifts: true },
+  "PUT /server-settings": { values: { PRODUCT_NAME: "Bistro" } },
   "POST /sites": { name: "Terrace", hours: { mon: "9-17" } },
   "PATCH /sites/:id": { name: "Bar", hours: { fri: "17-2" } },
   "POST /people": { name: "Ana", positionIds: [ids.position] },
@@ -120,6 +121,7 @@ beforeAll(async () => {
     sealer: sealerFromKey(randomBytes(32).toString("base64")),
     backups: { dir: backupDir, keep: 3, time: { h: 2, m: 30 } },
     log: (message, detail) => errors.push([message, detail]),
+    serverSettings: { file: join(backupDir, "foodcost.env"), env: {}, source: {} },
   });
   const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Owner" }, returnHeaders: true });
   owner = cookies(o.headers);
