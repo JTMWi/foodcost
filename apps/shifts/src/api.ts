@@ -65,6 +65,8 @@ export interface Site {
   establishmentNumber: string | null;
   /** One text per weekday, such as "11:30-14:30, 18:00-23:00"; "" when closed. */
   hours: Record<Day, string>;
+  /** Whether staff see when their colleagues at this site work. */
+  staffSeeColleagues: boolean;
   archived: boolean;
 }
 export interface Position {
@@ -112,4 +114,6 @@ export interface PeopleList {
 
 /** Mirror can() on the server, which is what really decides; these only hide what a role can't use. */
 export const seesPeople = (role: string) => role === "owner" || role === "admin" || role === "manager" || role === "viewer";
+/** Planning and publishing the roster: owners, admins and managers. Viewers read it. */
+export const plansRoster = (role: string) => role === "owner" || role === "admin" || role === "manager";
 export const changesPeople = (role: string) => role === "owner" || role === "admin";

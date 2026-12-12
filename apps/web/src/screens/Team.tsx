@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, productName, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, copyText, productName, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { shortDate } from "../format.ts";
 import en from "../locales/en/team.json";
@@ -11,6 +11,7 @@ export const ROLE_NAMES = (): Record<string, string> => ({
   admin: t("team.admin"),
   manager: t("team.manager"),
   cook: t("team.cookNoPrices"),
+  kitchen_help: t("team.kitchenHelpNoPrices"),
   viewer: t("team.viewerReadOnly"),
 });
 const ROLE_HINT = (): Record<string, string> => ({
@@ -18,6 +19,7 @@ const ROLE_HINT = (): Record<string, string> => ({
   admin: t("team.everythingExceptOwnersTeamBackupsSettings"),
   manager: t("team.pricesRecipesMenuStockAndOrders"),
   cook: t("team.recipesAndStockCountsNeverSees"),
+  kitchen_help: t("team.theSameAsACook"),
   viewer: t("team.canLookAtEverythingExceptStaff"),
 });
 
@@ -58,12 +60,7 @@ async function shareLink(link: string, company: string): Promise<string> {
       if ((e as Error).name === "AbortError") return "";
     }
   }
-  try {
-    await navigator.clipboard.writeText(link);
-    return t("team.linkCopiedPasteItInA");
-  } catch {
-    return t("team.couldnTCopyItHerePress");
-  }
+  return (await copyText(link)) ? t("team.linkCopiedPasteItInA") : t("team.couldnTCopyItHerePress");
 }
 
 /** Owners and admins: who works here, inviting people, roles, temporary passwords and removing people. */

@@ -6,6 +6,7 @@ import {
   addPerson,
   addPosition,
   addUsualPositions,
+  removePositions,
   correctContract,
   getPerson,
   listPeople,
@@ -105,6 +106,13 @@ export function peopleRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "staff", "write")) return refuse(c);
     const ctx = changeContext(c);
     return c.json(await run(c, (s) => addUsualPositions(s, ctx)), 201);
+  });
+  /** Deletes the positions chosen; one that is still used is archived instead. */
+  app.post("/positions/delete", async (c) => {
+    if (!allowed(c, "staff", "write")) return refuse(c);
+    const input = await body<{ ids?: unknown }>(c);
+    const ctx = changeContext(c);
+    return c.json({ ...(await run(c, (s) => removePositions(s, ctx, input))), batchId: ctx.batchId });
   });
   app.patch("/positions/:id", async (c) => {
     if (!allowed(c, "staff", "write")) return refuse(c);

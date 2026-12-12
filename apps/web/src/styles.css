@@ -565,7 +565,9 @@ body {
   min-width: 0;
 }
 .fc-changes li .fc-button {
+  /* A button is as wide as its row unless told otherwise: here it sits beside the words. */
   flex: none;
+  width: auto;
   min-height: 40px;
 }
 .fc-changes__undone .fc-line__label {

@@ -1,6 +1,18 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import qrcode from "qrcode-generator";
-import { Actions, Body, Button, Notice, ScreenHeader, TextField, productName, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  Notice,
+  ScreenHeader,
+  TextField,
+  copyText,
+  downloadText,
+  productName,
+  selectContents,
+  textsOf,
+} from "@foodcost/ui";
 import { api, ApiError, type Me } from "../api.ts";
 import en from "../locales/en/signInSettings.json";
 
@@ -134,22 +146,41 @@ function QrCode({ text }: { text: string }) {
   );
 }
 
-function BackupCodes({ codes }: { codes: string[] }) {
+/** The backup codes, once: to copy (also on plain http, where browsers have no clipboard) or to save as a file. */
+export function BackupCodes({ codes }: { codes: string[] }) {
+  const list = useRef<HTMLUListElement>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  async function copy() {
+    if (await copyText(codes.join("\n"))) return setSaid(t("signInSettings.theCodesAreCopied"));
+    // This browser won't copy here: the codes are selected, so the usual copy shortcut or a long press takes them.
+    selectContents(list.current);
+    setSaid(t("signInSettings.couldntCopySelected"));
+  }
   return (
     <div className="fc-callout">
       <p>
         <strong>{t("signInSettings.backupCodes")}</strong> {t("signInSettings.ifYouLoseYourPhoneEach")}
       </p>
-      <ul className="fc-backup-codes">
+      <ul className="fc-backup-codes" ref={list}>
         {codes.map((c) => (
           <li key={c} className="fc-code">
             {c}
           </li>
         ))}
       </ul>
+      {said ? <Notice>{said}</Notice> : null}
       <Actions>
-        <Button variant="secondary" onClick={() => void navigator.clipboard?.writeText(codes.join("\n"))}>
+        <Button variant="secondary" onClick={() => void copy()}>
           {t("signInSettings.copyTheCodes")}
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            downloadText(t("signInSettings.codesFileName", { product: productName() }), `${codes.join("\n")}\n`);
+            setSaid(t("signInSettings.theCodesAreDownloaded"));
+          }}
+        >
+          {t("signInSettings.downloadTheCodes")}
         </Button>
       </Actions>
     </div>

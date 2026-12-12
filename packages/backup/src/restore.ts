@@ -160,6 +160,11 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   employment_contracts: { staff_id: "staff", site_id: "sites" },
   staff_positions: { staff_id: "staff", position_id: "positions" },
   dimona_declarations: { contract_id: "employment_contracts" },
+  shifts: { site_id: "sites", position_id: "positions", staff_id: "staff", series_id: "shift_series" },
+  staffing_needs: { site_id: "sites", position_id: "positions" },
+  roster_templates: { site_id: "sites" },
+  availability: { staff_id: "staff" },
+  time_off: { staff_id: "staff" },
   events: { site_id: "sites" },
 };
 /** References a row can't do without; a row whose reference is missing is left out. */
@@ -178,6 +183,11 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   employment_contracts: ["staff_id"],
   staff_positions: ["staff_id", "position_id"],
   dimona_declarations: ["contract_id"],
+  shifts: ["site_id"],
+  staffing_needs: ["site_id", "position_id"],
+  roster_templates: ["site_id"],
+  availability: ["staff_id"],
+  time_off: ["staff_id"],
 };
 /** At least one of these must remain (a database check says so). */
 const ONE_OF: Partial<Record<BackupTable, string[]>> = {
@@ -185,7 +195,18 @@ const ONE_OF: Partial<Record<BackupTable, string[]>> = {
   menu_item_components: ["recipe_id", "ingredient_id"],
 };
 /** Only restored into the business the backup came from: they record what happened there. */
-const SAME_BUSINESS_ONLY: BackupTable[] = ["events", "dimona_declarations", "purchase_orders", "purchase_order_lines"];
+const SAME_BUSINESS_ONLY: BackupTable[] = [
+  "events",
+  "dimona_declarations",
+  "purchase_orders",
+  "purchase_order_lines",
+  "shift_series",
+  "shifts",
+  "staffing_needs",
+  "roster_templates",
+  "availability",
+  "time_off",
+];
 
 interface Unit {
   id: string;
@@ -538,6 +559,8 @@ export interface RestoreResult {
   kept: number;
   pictures: number;
   events: number;
+  /** Rows of the roster (shifts, needs, templates, availability, time off) that were gone and are back. */
+  shifts: number;
   skipped: string[];
   batchId: string;
 }
@@ -563,6 +586,7 @@ export async function applyBackup(
     kept: 0,
     pictures: 0,
     events: 0,
+    shifts: 0,
     skipped: [],
     batchId: ctx.batchId,
   };
@@ -778,6 +802,49 @@ export async function applyBackup(
     if (!ordersBack.has(String(r.order_id)) || !present.get("ingredients")!.has(String(r.ingredient_id))) continue;
     await q.insertInto("purchase_order_lines", r).execute();
   }
+  // The roster is a record of this business too: shifts that are gone come back as they were, told or not.
+  // One whose person or position is gone comes back open or without a position.
+  const seriesHere = present.get("shift_series")!;
+  const has = (t: BackupTable, id: unknown) => (id != null && present.get(t)!.has(String(id)) ? id : null);
+  for (const r of p.bak.shifts) {
+    if (present.get("shifts")!.has(String(r.id)) || !present.get("sites")!.has(String(r.site_id))) continue;
+    if (r.series_id != null && !seriesHere.has(String(r.series_id))) {
+      const series = p.bak.shift_series.find((x) => String(x.id) === String(r.series_id));
+      if (series) {
+        await q.insertInto("shift_series", series).execute();
+        seriesHere.add(String(series.id));
+      }
+    }
+    await q
+      .insertInto("shifts", {
+        ...r,
+        position_id: has("positions", r.position_id),
+        staff_id: has("staff", r.staff_id),
+        series_id: has("shift_series", r.series_id),
+      })
+      .execute();
+    result.shifts++;
+  }
+  // What goes with the roster comes back the same way, where what it is about still exists.
+  const needKey = (r: Row) => `${r.site_id}|${r.position_id}|${r.weekday}`;
+  const needsHere = new Set(p.cur.staffing_needs.map(needKey));
+  for (const r of p.bak.staffing_needs) {
+    if (present.get("staffing_needs")!.has(String(r.id)) || needsHere.has(needKey(r))) continue;
+    if (!has("sites", r.site_id) || !has("positions", r.position_id)) continue;
+    await q.insertInto("staffing_needs", r).execute();
+    result.shifts++;
+  }
+  for (const [t, col, target] of [
+    ["roster_templates", "site_id", "sites"],
+    ["availability", "staff_id", "staff"],
+    ["time_off", "staff_id", "staff"],
+  ] as const) {
+    for (const r of p.bak[t]) {
+      if (present.get(t)!.has(String(r.id)) || !has(target, r[col])) continue;
+      await q.insertInto(t, r).execute();
+      result.shifts++;
+    }
+  }
   for (const r of p.bak.events) {
     if (present.get("events")!.has(String(r.id))) continue;
     await q
@@ -785,7 +852,7 @@ export async function applyBackup(
       .execute();
     result.events++;
   }
-  if (!write.length && !remove.length && !result.pictures && !result.events && !result.kept)
+  if (!write.length && !remove.length && !result.pictures && !result.events && !result.shifts && !result.kept)
     throw new InputError("Everything in this backup is already here. Nothing was changed.");
   return result;
 }

@@ -25,13 +25,13 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
       <ScreenHeader kicker={company.name} title={appName()} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {!sees ? (
-          <p>{t("home.yourShiftsWillShowHereOnce")}</p>
-        ) : (
+        <LinkLine href="#my" label={t("home.myShifts")} sub={t("home.myShiftsSub")} value="" onOpen={() => go("my")} />
+        {!sees ? null : (
           <>
             <p className="fc-lead">
               {changesPeople(company.role) ? t("home.startWithYourSitesPositionsAnd") : t("home.thePeoplePositionsAndSitesOf")}
             </p>
+            <LinkLine href="#roster" label={t("home.roster")} sub={t("home.whoWorksWhenPerSite")} value="" onOpen={() => go("roster")} />
             <LinkLine
               href="#people"
               label={t("home.people")}
@@ -53,7 +53,6 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
               value={counts ? String(counts.sites) : ""}
               onOpen={() => go("sites")}
             />
-            <p className="fc-muted">{t("home.theRosterComesNext")}</p>
           </>
         )}
         {apps.kitchen ? (

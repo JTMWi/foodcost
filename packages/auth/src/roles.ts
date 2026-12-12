@@ -8,6 +8,7 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * - admin: everything else, including people, devices and settings
  * - manager: recipes, prices, vendors, menu, stock set-up and counts
  * - cook: recipes and stock counts; never sees prices, costs or vendors
+ * - kitchen_help: the same rights as a cook under its own name (John, 2026-12-11); one definition, so they can't drift
  * - viewer: reads everything except HR data, changes nothing
  * HR data (national numbers, bank accounts, contracts, wages, Dimona) is its
  * own permission, held only by owners and admins.
@@ -52,6 +53,13 @@ const everything = {
   clock: ["use", "correct"],
 } as const;
 
+const kitchenStaff = {
+  recipe: ["read", "write"],
+  menu: ["read"],
+  stock: ["read", "count"],
+  clock: ["use"],
+} as const;
+
 export const roles = {
   owner: ac.newRole({
     ...everything,
@@ -80,12 +88,8 @@ export const roles = {
     task: ["read", "write"],
     clock: ["use", "correct"],
   }),
-  cook: ac.newRole({
-    recipe: ["read", "write"],
-    menu: ["read"],
-    stock: ["read", "count"],
-    clock: ["use"],
-  }),
+  cook: ac.newRole(kitchenStaff),
+  kitchen_help: ac.newRole(kitchenStaff),
   viewer: ac.newRole({
     recipe: ["read"],
     cost: ["read"],

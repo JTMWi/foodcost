@@ -48,7 +48,11 @@ describe("pendingMigrations", () => {
   it("lists what an older database still needs", async () => {
     const db = connect({ kind: "sqlite", path: ":memory:" });
     await migrateTo(db, "0017-recipe-yield");
-    expect(await pendingMigrations(db)).toEqual({ pending: ["0018-prep-stock", "0019-shifts-base"], isNew: false, unknown: [] });
+    expect(await pendingMigrations(db)).toEqual({
+      pending: ["0018-prep-stock", "0019-shifts-base", "0020-roster"],
+      isNew: false,
+      unknown: [],
+    });
     await migrateToLatest(db);
     expect(await pendingMigrations(db)).toEqual({ pending: [], isNew: false, unknown: [] });
     await db.close();
@@ -221,6 +225,12 @@ for (const target of TARGETS) {
       expect(await db.selectFrom("staff").select(["id", "display_name"]).where("company_id", "=", "up").execute()).toEqual([
         { id: "p1", display_name: "Ann" },
       ]);
+      // 0020: a site shows colleagues' shifts to staff until a manager switches that off; the roster tables start empty.
+      expect(await db.selectFrom("sites").select(["id", "staff_see_colleagues"]).where("company_id", "=", "up").execute()).toEqual([
+        { id: "s1", staff_see_colleagues: 1 },
+      ]);
+      for (const table of ["shifts", "shift_series", "staffing_needs", "availability", "time_off", "shift_requests"])
+        expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
       // 0015 makes the table again, empty, on purpose: a lock in force at the upgrade is lifted.
       expect(await db.selectFrom("sign_in_failures").selectAll().execute()).toEqual([]);
     });

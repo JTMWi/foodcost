@@ -26,7 +26,7 @@
   "serverSetup.thisIsChosenOnce": "The database is chosen once. A server can't be moved to the other kind later.",
   "serverSetup.thisIsTheKeyThatEncrypts": "This is the key that encrypts backups, staff details and saved API keys. Save it somewhere apart from the server now: without it a backup can't be read on another server.",
   "serverSetup.sealKey": "Seal key",
-  "serverSetup.itIsAlsoInTheSettings": "It is also in the server's settings file, which an owner can download later under You, Server settings.",
+  "serverSetup.itIsAlsoInTheSettings": "It is also in the server's settings file, which an owner can download later under Admin, Server settings.",
   "serverSetup.openTheAddressYouGaveTo": "Open the address you gave to go on: {{address}}",
   "serverSetup.openAddress": "Open {{address}}",
   "serverSetup.startingTheServer": "Starting the server…",

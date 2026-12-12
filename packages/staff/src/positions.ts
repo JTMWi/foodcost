@@ -1,9 +1,10 @@
-import { ConflictError, createRow, InputError, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
+import { ConflictError, createRow, deleteRow, InputError, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { cleanName, sameName } from "./text.ts";
 
 /**
- * Positions: what a shift needs and a person can do. Each business keeps its own list. A position is
- * archived, not deleted, so people keep what they were able to do if it comes back.
+ * Positions: what a shift needs and a person can do. Each business keeps its own list. A position that
+ * people, shifts or staffing needs name is archived, not deleted, so they keep it if it comes back; one that
+ * nothing names can be deleted (`removePositions`).
  */
 export interface PositionView {
   id: string;
@@ -84,4 +85,43 @@ export async function updatePosition(
     throw new ConflictError(`There is already a position called ${name}.`, "name");
   await updateRow(scope, ctx, "positions", id, patch, `Position ${name}`);
   return one(scope, id);
+}
+
+/** The most positions deleted in one go. */
+export const MAX_REMOVED = 200;
+/**
+ * Deletes the positions chosen. One that a person has, a shift is for or a site's staffing needs name is
+ * archived instead: deleting it would take it off them for good, and an undo would not bring that back.
+ * Returns the names of both kinds.
+ */
+export async function removePositions(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  input: { ids?: unknown },
+  now = Date.now(),
+): Promise<{ deleted: string[]; archived: string[] }> {
+  if (!Array.isArray(input.ids) || input.ids.length === 0 || input.ids.some((id) => typeof id !== "string"))
+    throw new InputError("Choose the positions to delete.", "ids");
+  if (input.ids.length > MAX_REMOVED) throw new InputError(`Choose at most ${MAX_REMOVED} positions at a time.`, "ids");
+  const ids = [...new Set(input.ids as string[])];
+  const chosen = (await rows(scope)).filter((r) => ids.includes(r.id)).sort((a, b) => a.name.localeCompare(b.name));
+  if (chosen.length === 0) throw new InputError("Those positions aren't in the list any more.", "ids");
+  const used = new Set<string>();
+  for (const table of ["staff_positions", "shifts", "staffing_needs"] as const)
+    for (const r of await scope.selectFrom(table).select("position_id").where("position_id", "in", ids).execute())
+      if (r.position_id) used.add(r.position_id);
+  // What staff were told is kept on the shift as it was, position included.
+  for (const r of await scope.selectFrom("shifts").select("told").where("told", "is not", null).execute())
+    for (const id of ids) if (r.told?.includes(`"${id}"`)) used.add(id);
+  const done = { deleted: [] as string[], archived: [] as string[] };
+  for (const p of chosen) {
+    if (!used.has(p.id)) {
+      await deleteRow(scope, ctx, "positions", p.id, `Position ${p.name}`);
+      done.deleted.push(p.name);
+    } else {
+      if (p.archived_at == null) await updateRow(scope, ctx, "positions", p.id, { archived_at: now }, `Position ${p.name}`);
+      done.archived.push(p.name);
+    }
+  }
+  return done;
 }

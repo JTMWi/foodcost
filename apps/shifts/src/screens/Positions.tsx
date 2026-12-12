@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, changesPeople, problemOf, type Position } from "../api.ts";
 import type { Company } from "../App.tsx";
-import { Check } from "../form.tsx";
+import { Check, TwoTap } from "../form.tsx";
 import en from "../locales/en/positions.json";
 
 const t = textsOf("shifts", en);
@@ -14,6 +14,9 @@ export function PositionList({ company, go }: { company: Company; go: (path: str
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<{ message: string; field: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Null while the list is for opening a position; a set of ids while positions are being chosen for deletion.
+  const [chosen, setChosen] = useState<Set<string> | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
   const edits = changesPeople(company.role);
 
   const load = useCallback(
@@ -39,12 +42,49 @@ export function PositionList({ company, go }: { company: Company; go: (path: str
     }
   }
 
+  async function deleteChosen() {
+    if (!chosen || chosen.size === 0) return;
+    setBusy(true);
+    setProblem(null);
+    setSaid(null);
+    try {
+      const done = await api<{ deleted: string[]; archived: string[] }>("/kitchen/positions/delete", {
+        method: "POST",
+        body: { ids: [...chosen] },
+      });
+      setSaid(
+        [
+          done.deleted.length > 0 ? t("positions.deleted", { count: done.deleted.length }) : null,
+          done.archived.length > 0
+            ? t("positions.archivedInstead", { count: done.archived.length, names: done.archived.join(", ") })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+      setChosen(null);
+      await load();
+    } catch (e) {
+      setProblem(problemOf(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const choose = (id: string, on: boolean) =>
+    setChosen((now) => {
+      const next = new Set(now);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
   const active = positions?.filter((p) => !p.archived) ?? [];
   return (
     <>
       <ScreenHeader kicker={company.name} title={t("positions.positions")} />
       <Body>
         {problem && problem.field !== "name" ? <Notice tone="error">{problem.message}</Notice> : null}
+        {said ? <Notice>{said}</Notice> : null}
         {!positions ? (
           <p>{t("positions.loading")}</p>
         ) : (
@@ -53,6 +93,16 @@ export function PositionList({ company, go }: { company: Company; go: (path: str
             {positions.map((p) => {
               const sub = p.archived ? t("positions.archived") : undefined;
               const value = t("positions.people", { count: p.people });
+              if (chosen)
+                return (
+                  <Check
+                    key={p.id}
+                    label={p.name}
+                    hint={[sub, value].filter(Boolean).join(" · ")}
+                    checked={chosen.has(p.id)}
+                    onChange={(on) => choose(p.id, on)}
+                  />
+                );
               return edits ? (
                 <LinkLine
                   key={p.id}
@@ -66,7 +116,39 @@ export function PositionList({ company, go }: { company: Company; go: (path: str
                 <Line key={p.id} label={p.name} sub={sub} value={value} />
               );
             })}
-            {edits ? (
+            {edits && chosen ? (
+              <>
+                <p className="fc-muted">{t("positions.deleteHint")}</p>
+                <Actions>
+                  {chosen.size > 0 ? (
+                    <TwoTap
+                      key={chosen.size}
+                      again={t("positions.yesDelete", { count: chosen.size })}
+                      onConfirm={() => void deleteChosen()}
+                    >
+                      {t("positions.deleteChosen", { count: chosen.size })}
+                    </TwoTap>
+                  ) : null}
+                  <Button variant="secondary" disabled={busy} onClick={() => setChosen(null)}>
+                    {t("positions.cancel")}
+                  </Button>
+                </Actions>
+              </>
+            ) : null}
+            {edits && !chosen && positions.length > 0 ? (
+              <Actions>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setChosen(new Set());
+                    setSaid(null);
+                  }}
+                >
+                  {t("positions.selectToDelete")}
+                </Button>
+              </Actions>
+            ) : null}
+            {edits && !chosen ? (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

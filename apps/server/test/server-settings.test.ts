@@ -9,8 +9,8 @@ import { mergeSettings, readSettingsFile, writeSettingsFile } from "../src/setti
 
 /*
  * The server settings screen's routes: for the owner of the first business on the server only, with the
- * password typed again for a change or a download. What the server's own .env sets can't be changed here,
- * and a secret is never sent as a setting.
+ * password typed again for a change or a download. What the server's own .env sets can be changed too: the
+ * file then holds the value and names the setting as set on the screen. A secret is never sent or changed.
  */
 const BASE = "http://localhost:3000";
 const PASSWORD = "correct horse battery staple";
@@ -32,7 +32,11 @@ let db: ReturnType<typeof connect>;
 beforeAll(async () => {
   // Set up by the wizard (the file) on a server whose own .env sets the nightly backup time.
   writeSettingsFile(file, { BASE_URL: BASE, BETTER_AUTH_SECRET: SECRET, FOODCOST_SEAL_KEY: "k".repeat(44), PRODUCT_NAME: "Corner Bar" });
-  const { values: env, source } = mergeSettings({ BACKUP_TIME: "03:15", PORT: "3000" }, readSettingsFile(file));
+  const {
+    values: env,
+    source,
+    replaced,
+  } = mergeSettings({ BACKUP_TIME: "03:15", PORT: "3000", TZ: "Europe/Brussels" }, readSettingsFile(file));
   db = connect({ kind: "sqlite", path: ":memory:" });
   await migrateToLatest(db);
   const sent: string[] = [];
@@ -46,7 +50,7 @@ beforeAll(async () => {
   };
   await migrateAuth(cfg);
   const auth = createAuth(cfg);
-  const app = createApp({ db, auth, baseURL: BASE, serverSettings: { file, env, source } });
+  const app = createApp({ db, auth, baseURL: BASE, serverSettings: { file, env, source, replaced } });
   call = async (path, cookie, method = "GET", body) =>
     app.request(`${BASE}/api/kitchen${path}`, {
       method,
@@ -85,7 +89,15 @@ beforeAll(async () => {
   await auth.api.setActiveOrganization({ headers: new Headers({ cookie: other }), body: { organizationId: second!.id } });
 });
 
-type Row = { name: string; value: string | null; set: boolean; source: string; secret: boolean; changeable: boolean };
+type Row = {
+  name: string;
+  value: string | null;
+  set: boolean;
+  source: string;
+  secret: boolean;
+  changeable: boolean;
+  envValue: string | null;
+};
 const rows = async (res: Response) => {
   const body = (await res.json()) as { settings: Row[]; restartNeeded: boolean; file: string };
   return { ...body, of: (name: string) => body.settings.find((s) => s.name === name)! };
@@ -118,10 +130,12 @@ describe("server settings", () => {
       source: "file",
       secret: false,
       changeable: true,
+      envValue: null,
     });
-    // From the server's own .env: shown, not changeable here.
-    expect(s.of("BACKUP_TIME")).toMatchObject({ value: "03:15", source: "env", changeable: false });
-    expect(s.of("START_APP")).toMatchObject({ value: null, set: false, source: "default", changeable: true });
+    // From the server's own .env: shown with what it says there, and changeable here.
+    expect(s.of("BACKUP_TIME")).toMatchObject({ value: "03:15", source: "env", changeable: true, envValue: "03:15" });
+    expect(s.of("TZ")).toMatchObject({ value: "Europe/Brussels", source: "env", changeable: true });
+    expect(s.of("START_APP")).toMatchObject({ value: null, set: false, source: "default", changeable: true, envValue: null });
     expect(s.of("BETTER_AUTH_SECRET")).toEqual({
       name: "BETTER_AUTH_SECRET",
       value: null,
@@ -129,6 +143,7 @@ describe("server settings", () => {
       source: "file",
       secret: true,
       changeable: false,
+      envValue: null,
     });
     expect(s.of("DATABASE_URL")).toMatchObject({ value: null, set: false, secret: true });
     expect(s.of("TRUSTED_PROXIES")).toMatchObject({ changeable: false });
@@ -167,14 +182,40 @@ describe("server settings", () => {
     expect(readSettingsFile(file).SESSION_IDLE_HOURS).toBeUndefined();
   });
 
-  it("refuse what is set in .env, what isn't changeable, and a wrong value, and write nothing then", async () => {
+  it("take a change to what the .env sets: the file holds it and names it, and the way back takes both out", async () => {
+    const before = readSettingsFile(file);
+    let s = await rows(await call("/server-settings", owner, "PUT", { values: { BACKUP_TIME: "04:00", TZ: "Europe/Amsterdam" } }));
+    expect(s.of("BACKUP_TIME")).toMatchObject({ value: "04:00", source: "file", changeable: true, envValue: "03:15" });
+    expect(readSettingsFile(file)).toEqual({ ...before, BACKUP_TIME: "04:00", TZ: "Europe/Amsterdam", SET_ON_SCREEN: "BACKUP_TIME,TZ" });
+    // The next start uses the file's value for these, and still the environment's for the rest.
+    const next = mergeSettings({ BACKUP_TIME: "03:15", PORT: "3000", TZ: "Europe/Brussels" }, readSettingsFile(file));
+    expect(next.values).toMatchObject({ BACKUP_TIME: "04:00", TZ: "Europe/Amsterdam", PORT: "3000" });
+    expect(next.replaced).toEqual({ BACKUP_TIME: "03:15", TZ: "Europe/Brussels" });
+    // The same value again changes nothing.
+    await call("/server-settings", owner, "PUT", { values: { BACKUP_TIME: "04:00" } });
+    expect(readSettingsFile(file).SET_ON_SCREEN).toBe("BACKUP_TIME,TZ");
+    // Back to the .env: its own value typed again, or nothing at all.
+    s = await rows(await call("/server-settings", owner, "PUT", { values: { BACKUP_TIME: "03:15" } }));
+    expect(s.of("BACKUP_TIME")).toMatchObject({ value: "03:15", source: "env", envValue: "03:15" });
+    expect(readSettingsFile(file).SET_ON_SCREEN).toBe("TZ");
+    s = await rows(await call("/server-settings", owner, "PUT", { values: { TZ: "" } }));
+    expect(s.of("TZ")).toMatchObject({ value: "Europe/Brussels", source: "env" });
+    expect(readSettingsFile(file)).toEqual(before);
+    // A wrong value for what the .env sets is refused like any other.
+    expect((await call("/server-settings", owner, "PUT", { values: { BACKUP_TIME: "25:00" } })).status).toBe(400);
+    expect(readSettingsFile(file)).toEqual(before);
+  });
+
+  it("refuse what isn't changeable and a wrong value, and write nothing then", async () => {
     const before = readFileSync(file, "utf8");
     const refused = async (values: Record<string, unknown>, field: string) => {
       const res = await call("/server-settings", owner, "PUT", { values });
       expect(res.status, JSON.stringify(values)).toBe(400);
       expect(((await res.json()) as { field: string }).field).toBe(field);
     };
-    await refused({ BACKUP_TIME: "04:00" }, "BACKUP_TIME");
+    await refused({ FOODCOST_SEAL_KEY: "s".repeat(44) }, "FOODCOST_SEAL_KEY");
+    await refused({ SET_ON_SCREEN: "BETTER_AUTH_SECRET" }, "SET_ON_SCREEN");
+    await refused({ PORT: "80" }, "PORT");
     await refused({ BETTER_AUTH_SECRET: "x".repeat(40) }, "BETTER_AUTH_SECRET");
     await refused({ DATABASE_URL: "postgres://elsewhere" }, "DATABASE_URL");
     await refused({ TRUSTED_PROXIES: "0.0.0.0/0" }, "TRUSTED_PROXIES");

@@ -14,6 +14,7 @@ import {
   listPositions,
   listSites,
   removeContract,
+  removePositions,
   todayOf,
   updatePerson,
   updatePosition,
@@ -308,10 +309,18 @@ for (const target of TARGETS) {
         expect(changed.hours).toMatchObject({ fri: "", sat: "17:00-02:00", sun: "12:00-18:00" });
         expect(changed.timeZone).toBe("Europe/Amsterdam");
         expect((await updateSite(s, ctx(), bar.id, { establishmentNumber: "" })).establishmentNumber).toBeNull();
+        // Staff see each other's shifts at a site unless it is switched off there.
+        expect(bar.staffSeeColleagues).toBe(true);
+        expect((await updateSite(s, ctx(), bar.id, { staffSeeColleagues: false })).staffSeeColleagues).toBe(false);
+        expect((await updateSite(s, ctx(), bar.id, { name: "Bar" })).staffSeeColleagues).toBe(false);
+        expect((await updateSite(s, ctx(), bar.id, { staffSeeColleagues: true })).staffSeeColleagues).toBe(true);
+        await expect(updateSite(s, ctx(), bar.id, { staffSeeColleagues: "no" })).rejects.toThrow("Choose yes or no.");
+        expect((await addSite(s, ctx(), { name: "Quiet room", staffSeeColleagues: false }, NOW)).staffSeeColleagues).toBe(false);
+        await updateSite(s, ctx(), (await listSites(s)).find((x) => x.name === "Quiet room")!.id, { archived: true }, NOW);
 
         expect((await updateSite(s, ctx(), bar.id, { archived: true }, NOW)).archived).toBe(true);
         expect((await listSites(s)).map((x) => x.name)).toEqual(["Main"]);
-        expect((await listSites(s, { archived: true })).map((x) => x.name)).toEqual(["Main", "Bar"]);
+        expect((await listSites(s, { archived: true })).map((x) => x.name).sort()).toEqual(["Bar", "Main", "Quiet room"]);
         await expect(updateSite(s, ctx(), "main-a", { archived: true })).rejects.toThrow(
           "This is the only site. A business keeps at least one.",
         );
@@ -338,6 +347,86 @@ for (const target of TARGETS) {
           "Bar still has 1 stock place. Remove them under Stock first, so no stock is hidden with the site.",
         );
       });
+    });
+
+    it("deletes the positions chosen, and archives the ones still in use instead", async () => {
+      await inA(async (s) => {
+        const add = async (name: string) => (await addPosition(s, ctx(), { name }, NOW)).id;
+        const [unused, alsoUnused, onAPerson, onAShift, onceTold, wasArchived] = [
+          await add("Dishwasher"),
+          await add("Barista"),
+          await add("Sommelier"),
+          await add("Porter"),
+          await add("Greeter"),
+          await add("Valet"),
+        ];
+        await updatePosition(s, ctx(), wasArchived!, { archived: true }, NOW);
+        await addPerson(s, ctx(), { name: "Zed", positionIds: [onAPerson] }, { now: NOW, today: "2027-01-15" });
+        const shift = {
+          site_id: "main-a",
+          staff_id: null,
+          day: "2027-01-04",
+          start_min: 540,
+          end_min: 720,
+          break_min: 0,
+          note: null,
+          series_id: null,
+          removed: 0,
+          created_at: NOW,
+        };
+        await s.insertInto("shifts", { ...shift, id: "sh1", position_id: onAShift!, told: null }).execute();
+        // Staff were told this shift was for a Greeter; the planners have since taken the position off it.
+        await s
+          .insertInto("shifts", {
+            ...shift,
+            id: "sh2",
+            position_id: null,
+            told: JSON.stringify({ positionId: onceTold, day: "2027-01-04" }),
+          })
+          .execute();
+
+        await expect(removePositions(s, ctx(), {})).rejects.toThrow("Choose the positions to delete.");
+        await expect(removePositions(s, ctx(), { ids: [] })).rejects.toThrow("Choose the positions to delete.");
+        await expect(removePositions(s, ctx(), { ids: [7] })).rejects.toThrow("Choose the positions to delete.");
+        await expect(removePositions(s, ctx(), { ids: ["nope"] })).rejects.toThrow("aren't in the list any more");
+        await expect(removePositions(s, ctx(), { ids: Array.from({ length: 201 }, (_, i) => `p${i}`) })).rejects.toThrow("at most 200");
+
+        const how = ctx();
+        const done = await removePositions(
+          s,
+          how,
+          { ids: [unused, alsoUnused, onAPerson, onAShift, onceTold, wasArchived, unused, "nope"] },
+          NOW + 1,
+        );
+        // Valet was archived and nothing names it, so it goes too. Names come back in order.
+        expect(done).toEqual({ deleted: ["Barista", "Dishwasher", "Valet"], archived: ["Greeter", "Porter", "Sommelier"] });
+        const left = await listPositions(s, { archived: true });
+        const state = (name: string) => left.find((p) => p.name === name)?.archived;
+        expect(["Barista", "Dishwasher", "Valet"].map(state)).toEqual([undefined, undefined, undefined]);
+        expect(["Greeter", "Porter", "Sommelier"].map(state)).toEqual([true, true, true]);
+        // Zed keeps the position, and the shift keeps it.
+        expect(left.find((p) => p.name === "Sommelier")!.people).toBe(1);
+        expect((await s.selectFrom("shifts").select("position_id").where("id", "=", "sh1").executeTakeFirstOrThrow()).position_id).toBe(
+          onAShift,
+        );
+
+        // One save, one undo: everything is as it was.
+        await undoBatch(s, ctx(), how.batchId);
+        const back = await listPositions(s, { archived: true });
+        expect(["Barista", "Dishwasher", "Greeter", "Porter", "Sommelier"].map((n) => back.find((p) => p.name === n)?.archived)).toEqual([
+          false,
+          false,
+          false,
+          false,
+          false,
+        ]);
+        expect(back.find((p) => p.name === "Valet")?.archived).toBe(true);
+        await s.deleteFrom("shifts").where("id", "in", ["sh1", "sh2"]).execute();
+      });
+      // Another business's positions can't be named.
+      await expect(withCompany(db, "b", (s) => removePositions(s, ctx(), { ids: ["nope"] }))).rejects.toThrow(
+        "aren't in the list any more",
+      );
     });
   });
 }

@@ -10,6 +10,8 @@ import {
   LOCKOUT,
   lockedFor,
   recordFailure,
+  ROLE_NAMES,
+  statements,
   migrateAuth,
   revokeDevice,
   verifyDeviceToken,
@@ -44,6 +46,18 @@ function cookieFrom(headers: Headers): Headers {
 }
 
 describe("roles", () => {
+  it("gives kitchen help exactly what a cook has, for every permission there is", () => {
+    expect(ROLE_NAMES).toContain("kitchen_help");
+    for (const [resource, actions] of Object.entries(statements))
+      for (const action of actions)
+        expect(can("kitchen_help", resource as never, action as never), `${resource} ${action}`).toBe(
+          can("cook", resource as never, action as never),
+        );
+    expect(can("kitchen_help", "recipe", "write")).toBe(true);
+    expect(can("kitchen_help", "price", "read")).toBe(false);
+    expect(can("kitchen_help", "cost", "read")).toBe(false);
+  });
+
   it("never lets a cook see prices or costs", () => {
     expect(can("cook", "recipe", "write")).toBe(true);
     expect(can("cook", "stock", "count")).toBe(true);

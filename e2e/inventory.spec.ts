@@ -35,7 +35,11 @@ test.beforeAll(async ({ browser }) => {
     expect(res.status(), `${path}: ${await res.text()}`).toBe(201);
     return (await res.json()) as { id: string };
   };
-  expect(await (await page.request.get("/api/kitchen/options")).json()).toEqual({ historyKeepMonths: 12, timeZone: "America/Toronto" });
+  expect(await (await page.request.get("/api/kitchen/options")).json()).toEqual({
+    historyKeepMonths: 12,
+    timeZone: "America/Toronto",
+    vatNumber: "",
+  });
   const flour = await post("/ingredients", { name: "Flour", pack: { priceCents: 1250, qty: 25, unit: "kg" } });
   const dry = await post("/stock/locations", { name: "Dry store" });
   const cellar = await post("/stock/locations", { name: "Cellar" });

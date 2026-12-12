@@ -1,13 +1,28 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Actions, Body, BottomNav, ButtonLink, install, Notice, productName, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
-import { api, ApiError, seesPeople, type Apps, type Me } from "./api.ts";
+import { api, ApiError, changesPeople, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
+import { isDay, today } from "./days.ts";
+import { VIEWS } from "./roster.ts";
 import { Home } from "./screens/Home.tsx";
-import { ContractForm, PeopleList, PersonForm } from "./screens/People.tsx";
-import { PositionForm, PositionList } from "./screens/Positions.tsx";
-import { SiteForm, SiteList } from "./screens/Sites.tsx";
+import { Roster } from "./screens/Roster.tsx";
+import { ShiftForm } from "./screens/Shift.tsx";
 import en from "./locales/en/app.json";
 
 const t = textsOf("shifts", en);
+
+// The roster is what this app is opened for; the screens that set it up are fetched when first used.
+const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const PeopleList = later(() => import("./screens/People.tsx").then((m) => m.PeopleList));
+const PersonForm = later(() => import("./screens/People.tsx").then((m) => m.PersonForm));
+const ContractForm = later(() => import("./screens/People.tsx").then((m) => m.ContractForm));
+const PositionList = later(() => import("./screens/Positions.tsx").then((m) => m.PositionList));
+const PositionForm = later(() => import("./screens/Positions.tsx").then((m) => m.PositionForm));
+const MyShifts = later(() => import("./screens/Mine.tsx").then((m) => m.MyShifts));
+const TimesForm = later(() => import("./screens/Times.tsx").then((m) => m.TimesForm));
+const Asks = later(() => import("./screens/Asks.tsx").then((m) => m.Asks));
+const NeedsForm = later(() => import("./screens/Needs.tsx").then((m) => m.NeedsForm));
+const SiteList = later(() => import("./screens/Sites.tsx").then((m) => m.SiteList));
+const SiteForm = later(() => import("./screens/Sites.tsx").then((m) => m.SiteForm));
 
 export type Company = NonNullable<Me["activeCompany"]>;
 type State =
@@ -106,7 +121,7 @@ export function App() {
             <p>{t("app.shiftPlanningIsSwitchedOffFor")}</p>
             <Actions>
               <ButtonLink href={ACCOUNT} variant="primary">
-                {t("app.openYou")}
+                {changesPeople(state.company.role) ? t("app.openAdmin") : t("app.openYou")}
               </ButtonLink>
             </Actions>
           </Body>
@@ -116,12 +131,22 @@ export function App() {
     const company = state.me.activeCompany;
     const { role } = company;
     const [asked = "home", id, sub, subId] = path.split("/");
-    // Ordinary staff have nothing under People, Positions or Sites; every address shows them the first screen.
-    const section = seesPeople(role) ? asked : "home";
+    // Ordinary staff have their own shifts and nothing under Roster, People, Positions or Sites.
+    const section = seesPeople(role) || asked === "my" ? asked : "home";
     let screen;
-    if (section === "people" && id && sub === "contract" && subId)
+    if (section === "my")
+      screen = id === "times" ? <TimesForm key="mine" staffId={null} go={go} /> : <MyShifts company={company} go={go} />;
+    else if (section === "roster" && id === "asks" && plansRoster(role)) screen = <Asks go={go} />;
+    else if (section === "roster" && id === "times" && sub && plansRoster(role)) screen = <TimesForm key={sub} staffId={sub} go={go} />;
+    else if (section === "people" && id && sub === "contract" && subId)
       screen = <ContractForm key={`${id}/${subId}`} personId={id} id={subId === "new" ? null : subId} go={go} />;
-    else if (section === "people" && id) screen = <PersonForm key={id} id={id === "new" ? null : id} go={go} />;
+    else if (section === "roster" && id === "shift" && sub && plansRoster(role))
+      screen = <ShiftForm key={`${sub}/${subId ?? ""}`} id={sub === "new" ? null : sub} day={isDay(subId) ? subId : today()} go={go} />;
+    else if (section === "roster" && id === "needs" && plansRoster(role)) screen = <NeedsForm go={go} />;
+    else if (section === "roster") {
+      const view = VIEWS.find((v) => v === id) ?? "week";
+      screen = <Roster company={company} view={view} day={isDay(sub) ? sub : today()} go={go} />;
+    } else if (section === "people" && id) screen = <PersonForm key={id} id={id === "new" ? null : id} go={go} />;
     else if (section === "people") screen = <PeopleList company={company} go={go} />;
     else if (section === "positions" && id) screen = <PositionForm key={id} id={id} go={go} />;
     else if (section === "positions") screen = <PositionList company={company} go={go} />;
@@ -131,18 +156,29 @@ export function App() {
 
     const nav = [
       { id: "home", label: appName(), href: "#home" },
+      { id: "my", label: t("app.myShifts"), href: "#my" },
       ...(seesPeople(role)
         ? [
+            { id: "roster", label: t("app.roster"), href: "#roster" },
             { id: "people", label: t("app.people"), href: "#people" },
-            { id: "positions", label: t("app.positions"), href: "#positions" },
-            { id: "sites", label: t("app.sites"), href: "#sites" },
           ]
         : []),
-      { id: "account", label: t("app.you"), href: ACCOUNT },
+      // "Admin" for those who run the business, "You" for everyone else: the same screen at the front door.
+      { id: "account", label: changesPeople(role) ? t("app.admin") : t("app.you"), href: ACCOUNT },
     ];
     return (
       <Screen>
-        <div className="app-main">{screen}</div>
+        <div className="app-main">
+          <Suspense
+            fallback={
+              <Body>
+                <p>{t("app.loading")}</p>
+              </Body>
+            }
+          >
+            {screen}
+          </Suspense>
+        </div>
         <BottomNav items={nav} current={nav.some((n) => n.id === section) ? section : "home"} onNavigate={go} />
       </Screen>
     );

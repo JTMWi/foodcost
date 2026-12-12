@@ -14,7 +14,15 @@ export {
   type Period,
 } from "./hours.ts";
 export { addSite, listSites, todayOf, updateSite, type SiteInput, type SiteView } from "./sites.ts";
-export { addPosition, addUsualPositions, listPositions, updatePosition, USUAL_POSITIONS, type PositionView } from "./positions.ts";
+export {
+  addPosition,
+  addUsualPositions,
+  listPositions,
+  removePositions,
+  updatePosition,
+  USUAL_POSITIONS,
+  type PositionView,
+} from "./positions.ts";
 export {
   addContract,
   addPerson,

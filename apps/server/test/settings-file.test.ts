@@ -7,6 +7,9 @@ import {
   cleanBaseURL,
   formatSettings,
   mergeSettings,
+  READ_ONLY,
+  SECRETS,
+  setOnScreen,
   parseSettings,
   readSettingsFile,
   settingsPath,
@@ -78,6 +81,29 @@ describe("the settings file", () => {
     expect(values).toMatchObject({ BASE_URL: "http://from-env", PRODUCT_NAME: "From file", START_APP: "shifts", PORT: "3000" });
     expect(source).toEqual({ BASE_URL: "env", PRODUCT_NAME: "file", START_APP: "file", PORT: "env" });
   });
+
+  it("comes first for a setting changed on the settings screen, and says what the environment had", () => {
+    const env = { BASE_URL: "http://from-env", PRODUCT_NAME: "From env", BACKUP_TIME: "03:15", BETTER_AUTH_SECRET: "from-env" };
+    const file = {
+      BASE_URL: "http://from-file",
+      PRODUCT_NAME: "From file",
+      BETTER_AUTH_SECRET: "from-file",
+      SET_ON_SCREEN: "PRODUCT_NAME, BETTER_AUTH_SECRET,BACKUP_TIME,NOT_A_SETTING",
+    };
+    const { values, source, replaced } = mergeSettings(env, file);
+    // Named and in the file: the file's value. Not named: the environment's, as before.
+    expect(values.PRODUCT_NAME).toBe("From file");
+    expect(values.BASE_URL).toBe("http://from-env");
+    // Named without a value in the file: nothing to use instead.
+    expect(values.BACKUP_TIME).toBe("03:15");
+    // A secret is never taken from the file over the environment, whatever the file says.
+    expect(values.BETTER_AUTH_SECRET).toBe("from-env");
+    expect(source).toEqual({ BASE_URL: "env", PRODUCT_NAME: "file", BACKUP_TIME: "env", BETTER_AUTH_SECRET: "env" });
+    expect(replaced).toEqual({ PRODUCT_NAME: "From env" });
+    expect(values.SET_ON_SCREEN).toBeUndefined();
+    expect(setOnScreen(file)).toEqual(["PRODUCT_NAME"]);
+    expect(mergeSettings(env, {}).replaced).toEqual({});
+  });
 });
 
 describe("what may be typed for a setting", () => {
@@ -102,11 +128,23 @@ describe("what may be typed for a setting", () => {
     for (const name of ["PRODUCT_NAME", "START_APP", "BACKUP_TIME", "SESSION_IDLE_HOURS", "BREACHED_PASSWORD_CHECK"])
       expect(rule(name).clean("")).toBe("");
     expect(() => rule("BASE_URL").clean("")).toThrow();
+    expect(rule("TZ").clean("Europe/Brussels")).toBe("Europe/Brussels");
+    expect(rule("TZ").clean("")).toBe("");
+    expect(() => rule("TZ").clean("Brussels time")).toThrow(/Europe\/Brussels/);
   });
 
   it("never offers secrets, the database or proxies for change", () => {
     const names = CHANGEABLE.map((r) => r.name);
-    for (const name of ["BETTER_AUTH_SECRET", "FOODCOST_SEAL_KEY", "DATABASE_URL", "TRUSTED_PROXIES", "SQLITE_PATH"])
+    for (const name of [
+      ...SECRETS,
+      ...READ_ONLY,
+      "BETTER_AUTH_SECRET",
+      "FOODCOST_SEAL_KEY",
+      "DATABASE_URL",
+      "TRUSTED_PROXIES",
+      "SQLITE_PATH",
+      "PORT",
+    ])
       expect(names).not.toContain(name);
   });
 });

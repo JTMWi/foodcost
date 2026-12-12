@@ -22,6 +22,8 @@ export interface SiteView {
   establishmentNumber: string | null;
   /** One text per weekday, "" when closed or not filled in. */
   hours: HoursText;
+  /** Whether staff see each other's published shifts here, or only their own. */
+  staffSeeColleagues: boolean;
   archived: boolean;
 }
 export interface SiteInput {
@@ -29,16 +31,18 @@ export interface SiteInput {
   timeZone?: unknown;
   establishmentNumber?: unknown;
   hours?: unknown;
+  staffSeeColleagues?: unknown;
   archived?: unknown;
 }
 
-const COLUMNS = ["id", "name", "time_zone", "establishment_number", "opening_hours", "archived_at"] as const;
+const COLUMNS = ["id", "name", "time_zone", "establishment_number", "opening_hours", "staff_see_colleagues", "archived_at"] as const;
 type Row = {
   id: string;
   name: string;
   time_zone: string;
   establishment_number: string | null;
   opening_hours: string | null;
+  staff_see_colleagues: number;
   archived_at: number | null;
 };
 const view = (r: Row): SiteView => ({
@@ -47,6 +51,7 @@ const view = (r: Row): SiteView => ({
   timeZone: r.time_zone,
   establishmentNumber: r.establishment_number,
   hours: hoursText(readHours(r.opening_hours)),
+  staffSeeColleagues: r.staff_see_colleagues === 1,
   archived: r.archived_at != null,
 });
 
@@ -103,6 +108,7 @@ export async function addSite(scope: CompanyScope, ctx: ChangeContext, input: Si
       till_cash: 1,
       business_day_starts_minute: 300,
       opening_hours: storeHours(parseHours(input.hours)),
+      staff_see_colleagues: input.staffSeeColleagues === false ? 0 : 1,
       archived_at: null,
       created_at: now,
     },
@@ -127,6 +133,7 @@ export async function updateSite(
     time_zone: string;
     establishment_number: string | null;
     opening_hours: string | null;
+    staff_see_colleagues: number;
     archived_at: number | null;
   }> = {};
   if (input.name != null) {
@@ -137,6 +144,10 @@ export async function updateSite(
   if (input.establishmentNumber !== undefined)
     patch.establishment_number = optionalText(input.establishmentNumber, "establishmentNumber", 40, "establishment number");
   if (input.hours != null) patch.opening_hours = storeHours(parseHours(input.hours, readHours(site.opening_hours)));
+  if (input.staffSeeColleagues != null) {
+    if (typeof input.staffSeeColleagues !== "boolean") throw new InputError("Choose yes or no.", "staffSeeColleagues");
+    patch.staff_see_colleagues = input.staffSeeColleagues ? 1 : 0;
+  }
   if (input.archived != null) {
     if (typeof input.archived !== "boolean") throw new InputError("Choose archived or not.", "archived");
     if (input.archived && site.archived_at == null) {

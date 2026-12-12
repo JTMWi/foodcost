@@ -1,4 +1,6 @@
 {
+  "changes.backToYou": "Back to your account",
+  "changes.admin": "Admin",
   "changes.something": "Something",
   "changes.undidAChangeTo": "Undid a change to",
   "changes.added": "Added",
@@ -10,7 +12,7 @@
   "changes.byTheApp": "by the app",
   "changes.you": "You",
   "changes.changes": "Changes",
-  "changes.everySaveToRecipesPricesDishes": "Every save to recipes, prices, dishes and stock set-up, newest first. Undo puts things back as they were before that save. If something was changed again since, undo the newer change first.",
+  "changes.everySaveToRecipesPricesDishes": "Every save in this business, newest first. Undo puts things back as they were before that save. If something was changed again since, undo the newer change first.",
   "changes.loading": "Loading…",
   "changes.nothingSavedYet": "Nothing saved yet.",
   "changes.undoing": "Undoing…",

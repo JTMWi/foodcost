@@ -33,7 +33,7 @@
   "backups.backupFileZipOrZipEnc": "Backup file (.zip or .zip.enc)",
   "backups.passphraseOfThatBackup": "Passphrase of that backup",
   "backups.onlyNeededWhenItWasEncrypted": "Only needed when it was encrypted with another passphrase than the one set here.",
-  "backups.compareWithWhatIsHere": "Compare with what is here",
+  "backups.compareWithWhatIsHere": "Compare to existing data",
   "backups.encryption": "Encryption",
   "backups.newBackupsAreEncryptedWithYour": "New backups are encrypted with your passphrase (AES-256). It is kept sealed on this server, so backups made here open here without typing it.",
   "backups.stopEncryptingNewBackups": "Stop encrypting new backups",

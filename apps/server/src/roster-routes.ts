@@ -1,0 +1,158 @@
+import type { Hono } from "hono";
+import {
+  addShift,
+  copyWeek,
+  getShift,
+  holidaysBetween,
+  listNeeds,
+  listTemplates,
+  removeTemplate,
+  saveTemplate,
+  setNeeds,
+  shortDays,
+  useTemplate,
+  listShifts,
+  listTimeOff,
+  marksBetween,
+  openRequests,
+  pendingChanges,
+  publish,
+  rangeOf,
+  removeShift,
+  restoreShift,
+  scopeOf,
+  updateShift,
+  weekHours,
+  dayOf,
+  type ShiftInput,
+} from "@foodcost/roster";
+import { type Env, type Kit } from "./route-kit.ts";
+
+/**
+ * The working roster (ADR 0019): the shifts planners make, move and take off, and the publish that tells
+ * staff. Reading needs `roster read`, planning `roster write`, publishing `roster publish`. These are the
+ * planners' answers, drafts included; what a person sees of their own shifts is another route.
+ */
+export function rosterRoutes(app: Hono<Env>, k: Kit) {
+  const { allowed, refuse, changeContext, run, body, company } = k;
+
+  app.get("/roster", async (c) => {
+    if (!allowed(c, "roster", "read")) return refuse(c);
+    const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
+    const siteId = c.req.query("siteId") || null;
+    const { country } = await company(c);
+    return c.json({
+      from,
+      to,
+      shifts: await run(c, (s) => listShifts(s, { from, to, siteId })),
+      holidays: holidaysBetween(country, from, to),
+      // Needs are per site, so days are short only when one site is asked for.
+      short: siteId ? await run(c, (s) => shortDays(s, { siteId, from, to })) : [],
+      // What people said and asked about these days. Their notes are for planners only.
+      ...(await run(c, async (s) => {
+        const notes = allowed(c, "roster", "write");
+        const marks = await marksBetween(s, from, to);
+        const timeOff = (await listTimeOff(s, { from, to })).filter((r) => r.status !== "refused");
+        const ids = (await listShifts(s, { from, to, siteId })).filter((x) => x.staffId === null).map((x) => x.id);
+        // Everything that waits for a planner's answer, whatever days are on the screen.
+        const today = new Date().toISOString().slice(0, 10);
+        const waiting = (await openRequests(s)).length + (await listTimeOff(s, { from: today })).filter((r) => r.status === "asked").length;
+        return {
+          waiting,
+          requests: await openRequests(s, ids),
+          marks: notes ? marks : marks.map((m) => ({ ...m, note: null })),
+          timeOff: notes ? timeOff : timeOff.map((r) => ({ ...r, note: null, answer: null })),
+        };
+      })),
+    });
+  });
+  /** Planned hours of the week a day is in, per person, against their contract hours. */
+  app.get("/roster/hours", async (c) => {
+    if (!allowed(c, "roster", "read")) return refuse(c);
+    const day = dayOf(c.req.query("day"), "day");
+    const withContract = allowed(c, "roster", "write");
+    return c.json(await run(c, (s) => weekHours(s, day, { withContract })));
+  });
+  /** What a publish of these days would tell staff. */
+  app.get("/roster/pending", async (c) => {
+    if (!allowed(c, "roster", "read")) return refuse(c);
+    const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
+    const siteId = c.req.query("siteId") ?? "";
+    return c.json({ changes: await run(c, (s) => pendingChanges(s, { siteId, from, to })) });
+  });
+  app.post("/roster/publish", async (c) => {
+    if (!allowed(c, "roster", "publish")) return refuse(c);
+    const input = await body<{ siteId?: unknown; from?: unknown; to?: unknown }>(c);
+    const userId = c.get("member").userId;
+    return c.json(await run(c, (s) => publish(s, input, { userId })));
+  });
+  app.post("/roster/copy-week", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown; from?: unknown; to?: unknown }>(c);
+    const ctx = changeContext(c);
+    return c.json({ ...(await run(c, (s) => copyWeek(s, ctx, input))), batchId: ctx.batchId }, 201);
+  });
+
+  app.get("/shifts/:id", async (c) => {
+    if (!allowed(c, "roster", "read")) return refuse(c);
+    return c.json(await run(c, (s) => getShift(s, c.req.param("id"))));
+  });
+  app.get("/roster/needs", async (c) => {
+    if (!allowed(c, "roster", "read")) return refuse(c);
+    return c.json({ needs: await run(c, (s) => listNeeds(s, c.req.query("siteId") ?? "")) });
+  });
+  app.put("/roster/needs", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown; needs?: unknown }>(c);
+    const ctx = changeContext(c);
+    return c.json({ needs: await run(c, (s) => setNeeds(s, ctx, input)), batchId: ctx.batchId });
+  });
+
+  app.get("/roster/templates", async (c) => {
+    if (!allowed(c, "roster", "read")) return refuse(c);
+    return c.json({ templates: await run(c, (s) => listTemplates(s, c.req.query("siteId") || null)) });
+  });
+  app.post("/roster/templates", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown; name?: unknown; from?: unknown }>(c);
+    const ctx = changeContext(c);
+    return c.json(await run(c, (s) => saveTemplate(s, ctx, input)), 201);
+  });
+  app.post("/roster/templates/:id/use", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const input = await body<{ to?: unknown }>(c);
+    const ctx = changeContext(c);
+    return c.json({ ...(await run(c, (s) => useTemplate(s, ctx, c.req.param("id"), input))), batchId: ctx.batchId }, 201);
+  });
+  app.delete("/roster/templates/:id", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => removeTemplate(s, ctx, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId });
+  });
+
+  app.post("/shifts", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const input = await body<ShiftInput>(c);
+    const ctx = changeContext(c);
+    return c.json({ ...(await run(c, (s) => addShift(s, ctx, input))), batchId: ctx.batchId }, 201);
+  });
+  app.put("/shifts/:id", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const input = await body<ShiftInput & { scope?: unknown }>(c);
+    const which = scopeOf(input.scope);
+    const ctx = changeContext(c);
+    return c.json({ ...(await run(c, (s) => updateShift(s, ctx, c.req.param("id"), input, which))), batchId: ctx.batchId });
+  });
+  app.delete("/shifts/:id", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const which = scopeOf(c.req.query("scope"));
+    const ctx = changeContext(c);
+    return c.json({ ...(await run(c, (s) => removeShift(s, ctx, c.req.param("id"), which))), batchId: ctx.batchId });
+  });
+  app.post("/shifts/:id/restore", async (c) => {
+    if (!allowed(c, "roster", "write")) return refuse(c);
+    const ctx = changeContext(c);
+    return c.json({ shift: await run(c, (s) => restoreShift(s, ctx, c.req.param("id"))), batchId: ctx.batchId });
+  });
+}

@@ -11,10 +11,10 @@
   "account.couldnTSwitchTryAgain": "Couldn't switch. Try again.",
   "account.yourAccount": "Your account",
   "account.businessYouReWorkingIn": "Business you're working in",
-  "account.twoStepSignInIsOff": "Two-step sign-in is off. Turn it on below: it protects prices and staff data if your password leaks.",
+  "account.twoStepSignInIsOff": "2FA is off. Turn it on below: it protects prices and staff data if your password leaks.",
   "account.signingIn": "Signing in",
-  "account.twoStepSignIn": "Two-step sign-in",
-  "account.turnOnTwoStepSignIn": "Turn on two-step sign-in",
+  "account.twoStepSignIn": "2FA",
+  "account.turnOnTwoStepSignIn": "Turn on 2FA",
   "account.changePassword": "Change password",
   "account.switchBusiness": "Switch business",
   "account.business": "Business",
@@ -23,7 +23,7 @@
   "account.team": "Team",
   "account.invitePeopleWithALinkChange": "Invite people with a link, change what they can do, or make a temporary password.",
   "account.backups": "Backups",
-  "account.makeDownloadAndRestoreBackupsOf": "Make, download and restore backups of this business, and copy them to cloud storage.",
+  "account.makeDownloadAndRestoreBackupsOf": "Make, download and restore backups of this business, and copy them to local or cloud storage.",
   "account.securityLog": "Security log",
   "account.whoSignedInWrongPasswordsLock": "Who signed in, wrong passwords, lock-outs, role changes and restores.",
   "account.inventoryApp": "Inventory app",
@@ -49,5 +49,7 @@
   "account.recipesPricesMenuAndStock": "Recipes, prices, menu and stock: the Recipes, Prices, Menu and Stock tabs.",
   "account.shiftPlanning": "Shift planning",
   "account.peoplePositionsAndSitesAtShifts": "People, positions and sites, in an app of its own at /shifts/.",
-  "account.openShiftPlanning": "Open shift planning"
+  "account.openShiftPlanning": "Open shift planning",
+  "account.kitchenHelpNoPrices": "Kitchen help (no prices)",
+  "account.kitchenHelp": "Kitchen help"
 }

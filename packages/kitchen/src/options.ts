@@ -39,6 +39,43 @@ export async function pruneOldChanges(
 
 export { isTimeZone };
 
+/**
+ * The VAT number of the business as it is kept: country letters and the rest without spaces or dots
+ * ("BE0123456789"); null for nothing typed. A Belgian number is the enterprise number (10 digits, the last two
+ * being 97 minus the first eight modulo 97) and may be typed without "BE" in a Belgian business; another
+ * country's is only checked for its shape. This is the company's number: a place's own establishment unit number
+ * (10 digits starting with 2) is on the site.
+ */
+export function cleanVatNumber(raw: unknown, country: string): string | null {
+  if (raw == null) return null;
+  if (typeof raw !== "string") throw new InputError("Give the VAT number as text.", "vatNumber");
+  let text = raw.replace(/[\s.-]/g, "").toUpperCase();
+  if (text === "") return null;
+  if (/^\d{9,10}$/.test(text) && country.toUpperCase() === "BE") text = `BE${text}`;
+  if (text.startsWith("BE")) {
+    let digits = text.slice(2);
+    if (/^\d{9}$/.test(digits)) digits = `0${digits}`;
+    const ok = /^[01]\d{9}$/.test(digits) && 97 - (Number(digits.slice(0, 8)) % 97) === Number(digits.slice(8));
+    if (!ok)
+      throw new InputError(
+        digits.startsWith("2") && digits.length === 10
+          ? "That looks like the establishment unit number of one place. Give the VAT number of the business, such as BE 0123.456.749; the other one goes on the site."
+          : "That is not a Belgian VAT number. It is BE and 10 digits, such as BE 0123.456.749: check for a typing mistake.",
+        "vatNumber",
+      );
+    return `BE${digits}`;
+  }
+  if (!/^[A-Z]{2}(?=[A-Z0-9]*\d)[A-Z0-9]{2,12}$/.test(text))
+    throw new InputError("Start the VAT number with the two letters of its country, such as BE 0123.456.749.", "vatNumber");
+  return text;
+}
+
+/** As people write it: "BE 0123.456.749" for a Belgian number, anything else as kept. */
+export function showVatNumber(kept: string | null): string {
+  const m = kept?.match(/^BE(\d{4})(\d{3})(\d{3})$/);
+  return m ? `BE ${m[1]}.${m[2]}.${m[3]}` : (kept ?? "");
+}
+
 const sitesOf = (scope: CompanyScope) =>
   scope
     .selectFrom("sites")

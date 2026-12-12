@@ -1,4 +1,7 @@
 {
+  "sites.forStaff": "For staff",
+  "sites.staffSeeColleagues": "Staff see when their colleagues work",
+  "sites.staffSeeColleaguesHint": "Under My shifts, people who work at this site see each other's published shifts. Switch off to show everyone only their own.",
   "sites.sites": "Sites",
   "sites.site": "Site",
   "sites.newSite": "New site",
@@ -12,8 +15,8 @@
   "sites.thatSiteIsntInTheList": "That site isn't in the list any more.",
   "sites.name": "Name",
   "sites.timeZone": "Time zone",
-  "sites.establishmentNumber": "Establishment number (optional)",
-  "sites.theNumberOfThisPlaceIn": "The number of this place in the Crossroads Bank for Enterprises, for businesses in Belgium.",
+  "sites.establishmentNumber": "Establishment unit number (optional)",
+  "sites.theNumberOfThisPlaceIn": "The number of this one place in the Crossroads Bank for Enterprises (Belgium): 10 digits starting with 2, such as 2.123.456.789. Not the VAT number of the business: that one is under Admin, Business options.",
   "sites.openingHours": "Opening hours",
   "sites.typeThePeriodsOfEachDay": "Type the periods of each day, such as 11:30-14:30, 18:00-23:00. Leave a day empty when the site is closed.",
   "sites.monday": "Monday",

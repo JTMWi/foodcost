@@ -1,99 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApiToken, createAuth, listSecurityEvents, migrateAuth, type Auth, type AuthConfig, type StartApp } from "@foodcost/auth";
-import { connect, migrateToLatest, withCompany, type Db } from "@foodcost/db";
-import { createApp } from "../src/app.ts";
+import { createApiToken, listSecurityEvents } from "@foodcost/auth";
+import { withCompany } from "@foodcost/db";
 import { appOfPath } from "../src/app-routes.ts";
 
 /*
  * Shift planning's base (ADR 0017): the switches that let an install run shift planning alone, and people,
  * positions and sites. A switch is tested like a permission: what is off must not answer, whatever asks.
  */
-const BASE = "http://localhost:3000";
-const PASSWORD = "correct horse battery staple";
-const cookies = (h: Headers) =>
-  h
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
-
-interface Install {
-  db: Db;
-  auth: Auth;
-  app: ReturnType<typeof createApp>;
-  companyId: string;
-  owner: string;
-  manager: string;
-  cook: string;
-  userIds: Record<string, string>;
-  call(path: string, cookie: string, method?: string, body?: unknown): Promise<Response>;
-}
-const dir = mkdtempSync(join(tmpdir(), "fc-shifts-"));
-mkdirSync(join(dir, "shifts", "assets"), { recursive: true });
-writeFileSync(join(dir, "shifts", "index.html"), "<!doctype html><title>Shifts</title>");
-mkdirSync(join(dir, "web"), { recursive: true });
-writeFileSync(join(dir, "web", "index.html"), "<!doctype html><title>Foodcost</title>");
-
-async function install(startApp?: StartApp, productName?: string): Promise<Install> {
-  const db = connect({ kind: "sqlite", path: ":memory:" });
-  await migrateToLatest(db);
-  const sent: string[] = [];
-  const cfg: AuthConfig = {
-    db,
-    secret: "y".repeat(40),
-    baseURL: BASE,
-    sendInvitation: async (i) => {
-      sent.push(i.url);
-    },
-  };
-  await migrateAuth(cfg);
-  const auth = createAuth(cfg);
-  const app = createApp({
-    db,
-    auth,
-    baseURL: BASE,
-    webRoot: join(dir, "web"),
-    shiftsRoot: join(dir, "shifts"),
-    ...(startApp ? { startApp } : {}),
-    ...(productName ? { productName } : {}),
-  });
-  const userIds: Record<string, string> = {};
-  const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Owner" }, returnHeaders: true });
-  userIds.owner = o.response.user.id;
-  const owner = cookies(o.headers);
-  const company = await auth.api.createOrganization({
-    headers: new Headers({ cookie: owner }),
-    body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" },
-  });
-  const join_ = async (role: "manager" | "cook") => {
-    await auth.api.createInvitation({
-      headers: new Headers({ cookie: owner }),
-      body: { email: `${role}@example.com`, role, organizationId: company!.id },
-    });
-    const invite = sent.at(-1)!.split("/").at(-1)!;
-    const u = await auth.api.signUpEmail({
-      headers: new Headers({ "x-invitation-id": invite }),
-      body: { email: `${role}@example.com`, password: PASSWORD, name: role === "cook" ? "Cook" : "Manager" },
-      returnHeaders: true,
-    });
-    userIds[role] = u.response.user.id;
-    const cookie = cookies(u.headers);
-    await auth.api.acceptInvitation({ headers: new Headers({ cookie }), body: { invitationId: invite } });
-    await auth.api.setActiveOrganization({ headers: new Headers({ cookie }), body: { organizationId: company!.id } });
-    return cookie;
-  };
-  const manager = await join_("manager");
-  const cook = await join_("cook");
-  const call = async (path: string, cookie: string, method = "GET", body?: unknown) =>
-    app.request(`${BASE}/api/kitchen${path}`, {
-      method,
-      headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-  return { db, auth, app, companyId: company!.id, owner, manager, cook, userIds, call };
-}
+import { BASE, cleanUp, install, type Install } from "./shift-install.ts";
 
 let both: Install;
 let alone: Install;
@@ -104,7 +18,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await both.db.close();
   await alone.db.close();
-  rmSync(dir, { recursive: true, force: true });
+  cleanUp();
 });
 
 describe("which app a path belongs to", () => {
@@ -136,7 +50,7 @@ describe("an install for food costing", () => {
     const off = await call("/people", owner);
     expect(off.status).toBe(403);
     expect(await off.json()).toEqual({
-      error: "Shift planning is switched off for this business. An owner or admin can switch it on under You.",
+      error: "Shift planning is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
       appOff: "shifts",
     });
     expect((await call("/positions", owner, "POST", { name: "Cook" })).status).toBe(403);
@@ -275,6 +189,7 @@ describe("people, positions and sites", () => {
       ["Cook", "cook@example.com"],
       ["Manager", "manager@example.com"],
       ["Owner", "owner@example.com"],
+      ["Viewer", "viewer@example.com"],
     ]);
   });
 
@@ -347,6 +262,29 @@ describe("people, positions and sites", () => {
     expect((await call(`/history/${saves[0].batchId}/undo`, manager, "POST")).status).toBe(403);
     expect((await call(`/history/${saves[0].batchId}/undo`, owner, "POST")).status).toBe(200);
     expect((await (await call("/people", owner)).json()).people).toHaveLength(1);
+  });
+
+  it("lets owners delete positions: an unused one goes, one a person has is archived, and one undo brings both back", async () => {
+    const { call, owner, manager } = alone;
+    const temp = (await (await call("/positions", owner, "POST", { name: "Temp" })).json()).id as string;
+    const kept = (await (await call("/positions", owner, "POST", { name: "Keeper" })).json()).id as string;
+    const person = (await (await call("/people", owner, "POST", { name: "Kim", positionIds: [kept] })).json()).id as string;
+    expect((await call("/positions/delete", manager, "POST", { ids: [temp] })).status).toBe(403);
+    expect((await call("/positions/delete", owner, "POST", { ids: "all" })).status).toBe(400);
+    expect((await call("/positions/delete", owner, "POST", {})).status).toBe(400);
+    const done = await (await call("/positions/delete", owner, "POST", { ids: [temp, kept] })).json();
+    expect(done).toMatchObject({ deleted: ["Temp"], archived: ["Keeper"] });
+    const names = async (q = "") => ((await (await call(`/positions${q}`, owner)).json()) as { name: string }[]).map((p) => p.name);
+    expect(await names()).not.toEqual(expect.arrayContaining(["Temp", "Keeper"]));
+    expect(await names("?archived=1")).toContain("Keeper");
+    expect(await names("?archived=1")).not.toContain("Temp");
+    // Kim still has the archived position.
+    const all = (await (await call("/positions?archived=1", owner)).json()) as { id: string; people: number; archived: boolean }[];
+    expect(all.find((p) => p.id === kept)).toMatchObject({ archived: true, people: 1 });
+    expect((await call(`/history/${done.batchId}/undo`, owner, "POST")).status).toBe(200);
+    expect(await names()).toEqual(expect.arrayContaining(["Temp", "Keeper"]));
+    await call(`/people/${person}`, owner, "PUT", { archived: true });
+    await call("/positions/delete", owner, "POST", { ids: [temp] });
   });
 
   it("lets owners add sites with opening hours; everyone reads them", async () => {

@@ -23,6 +23,7 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0016](0016-prep-stock-and-cost-on-movements.md) | Stock of what the kitchen makes; the price of the moment on stock events | Accepted |
 | [0017](0017-shift-planning-app.md) | Shift planning as a third app that can run alone | Accepted |
 | [0018](0018-set-up-wizard-and-settings-file.md) | A set-up wizard, and a settings file second to the environment | Accepted |
+| [0019](0019-roster-and-publish.md) | The roster: shifts as rows, a publish as an event | Accepted |
 
 ## Parked
 

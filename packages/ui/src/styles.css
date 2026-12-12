@@ -575,3 +575,13 @@ label.fc-button {
   text-decoration: underline;
   text-underline-offset: 5px;
 }
+
+/* For the text box copy.ts selects to copy on plain http: on the page, out of sight. */
+.fc-offscreen {
+  position: fixed;
+  top: 0;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}

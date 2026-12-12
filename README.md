@@ -18,7 +18,7 @@ With Dockge (or any `docker compose`):
    server is for food costing or shift planning, and the name on the screens. It makes the two secrets itself and
    shows the seal key once: keep a copy apart from the server.
 3. Make the first account straight away: it sets the place up, and after that only people with an invitation can
-   make one. Invite them under You, Team: the app makes a link to send (by message or email, the server sends no
+   make one. Invite them under Admin, Team: the app makes a link to send (by message or email, the server sends no
    mail), and opening it lets them make an account and join.
 
 **Or set it up by hand**, as before: fill in the environment from [`.env.example`](.env.example) before starting,
@@ -27,8 +27,17 @@ for `FOODCOST_SEAL_KEY`). A server that has its address and sign-in secret never
 part of it is asked only for the rest.
 
 The wizard writes its answers to `/data/foodcost.env`, a file in the format of an `.env`. What your own `.env` sets
-always wins over that file. The owner of the first business sees every setting and where it comes from under You,
-Server settings, can change what is in the file (used from the next restart) and can download it.
+wins over that file, unless you change that setting in the app. The owner of the first business sees every setting
+and where it comes from under Admin, Server settings, and can change the address, the name, the app the front page
+opens, the backup time, the time zone and the sign-in rules there, also when your `.env` sets them: the app can't
+rewrite your `.env`, so it keeps the new value in the file, lists the setting in the file's `SET_ON_SCREEN` line and
+uses the file's value from the next restart (the screen and the start log say so; one button goes back to the
+`.env`'s value). The secrets, the database, the folders, the port and the proxies are only changed in `.env`: a wrong
+one would sign everyone out, make sealed data unreadable or start the server empty. The file can be downloaded there.
+
+If you keep the data in a folder of the host instead of the volume (`./data:/data`), that folder must belong to the
+user the server runs as (1000 in the image): `sudo chown -R 1000:1000 ./data`. A server that can't write there stops
+at start and says so in the log.
 
 The app listens on port 8081 by default. Its data is `/data/foodcost.db` in the `data` volume and backups go
 to `/data/backups`.
@@ -50,25 +59,45 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/stock` | Stock locations, tracked ingredients with minimums and pack sizes, counts and stocktakes (kept as events) |
 | `packages/importer` | Data from other servers: recipe import (web pages, Mealie) with pictures, nutrition lookups (USDA, Open Food Facts), barcode services |
 | `packages/staff` | What shift planning stands on: people and their contracts (kind and dates, no wages), positions, sites and opening hours |
+| `packages/shifts` | The roster (package `@foodcost/roster`): shifts and repeats, draft and publish, hours, public holidays, staffing needs, templates, availability, time off, requests for open shifts and notices |
 | `packages/till` | The contract every till connection implements (Unipos, Odoo, Lightspeed, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
 | `apps/inventory` | The inventory app at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |
-| `apps/shifts` | The shift planning app at `/shifts/` (React): people with their contracts, positions, sites and opening hours. The roster comes next |
+| `apps/shifts` | The shift planning app at `/shifts/` (React): the roster by day, week, month or quarter with filters, publish, copy and templates; My shifts for everyone (published shifts, open shifts to ask for, when they can work, days off); people with their contracts, positions, sites and opening hours |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `docs/adr` | Architecture decision records |
 
 ## Shift planning on its own
 
 The same image runs two ways. As it comes, it is Foodcost: food costing and inventory, with shift planning an app a
-business can switch on under You, Apps. With `START_APP=shifts` in `.env` it is Shifty: the front page opens shift
+business can switch on under Admin, Apps. With `START_APP=shifts` in `.env` it is Shifty: the front page opens shift
 planning at `/shifts/`, a new business gets shift planning only, and nobody sees recipes, prices or stock (the server
 refuses those routes for a business that has food costing off, also for API tokens). `PRODUCT_NAME` changes the name
 on the screens. Either kind of business can switch the other app on later; switching one off keeps its data.
 
 Shift planning has people (with the kind of contract and its dates; wages are not kept), positions, and sites with
-their opening hours so far. People and positions are changed by owners and admins and read by managers; contracts are
-seen by owners and admins only. Signing in, the team and backups are under You, in the app at `/`.
+their opening hours. People and positions are changed by owners and admins and read by managers (a position can be
+deleted, several at once; one that people, shifts or staffing needs still name is archived instead); contracts are
+seen by owners and admins only. Signing in, the team and backups are under Admin, in the app at `/`. That last tab is
+called Admin for owners and admins and You for everyone else, who find their own password and sign-in there.
+
+**The roster** (Roster, for owners, admins and managers; a viewer reads it) is planned per site by day or week and
+read by month or quarter. A shift has a day, two times, a break, and optionally a position and a person; one without
+a person is an open shift. A shift can repeat (every day, every 1 to 4 weeks, every month, until a day or a number of
+times). Filters for position, person, contract type and repeating combine and are remembered on the device. The week
+shows planned hours against contract hours, public holidays (Belgium), and the days that have fewer people than the
+site's staffing needs. A week can be copied from the week before or laid from a template, and printed.
+
+Nothing reaches staff until you **publish**: until then changes are drafts and can be undone under Admin, Changes.
+Publishing tells staff, keeps a record of what they were told and when, and can't be undone; a later change is a new
+publish. The same person can't be planned twice at once or on approved days off.
+
+**My shifts** is for everyone with a login that is linked to a person (People, on the person's page): what the last
+publish changed for them with an "I've seen this" button, their shifts of the next six weeks, who else works (a
+switch per site, under Sites), and open shifts they can ask for. Under "When I can work and days off" they say when
+they can't or would like to work, and ask for days off. Planners answer under Roster, Requests and days off, where
+they also see who has seen a publish. Notices are in the app only for now: no push message or email is sent.
 
 ## Plain http or https
 
@@ -97,14 +126,14 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `BACKUP_DIR` | no | Where backups are kept, one folder per company (default `backups` next to the SQLite file, or `data/backups` with PostgreSQL) |
 | `BACKUP_TIME` | no | Time of the nightly backup of every company, server time (default `02:30`; `off` turns it off) |
 | `SESSION_IDLE_HOURS` | no | Signed out after this many hours without using the app (default 24, 1 to 720) |
-| `SESSION_MAX_DAYS` | no | Everyone signs in again this many days after their last sign-in, however busy (default 14, 1 to 90) |
+| `SESSION_MAX_DAYS` | no | How long a sign-in lasts at most: after this many days a person types their password again, however busy (default 14, 1 to 90) |
 | `TRUSTED_PROXIES` | no | Reverse proxies in front of the app (IP addresses or ranges, comma-separated, e.g. `172.18.0.0/16`). Only from these is `X-Forwarded-For` believed, so sign-in throttling sees each person's real address; leave it empty when nothing sits in front |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 | `INVENTORY_ROOT` | no | Folder with the built inventory app (default `apps/inventory/dist`), served at `/inventory/` |
-| `SETTINGS_FILE` | no | Where the set-up wizard and the server settings screen keep their settings (default `foodcost.env` next to the SQLite file, `/data/foodcost.env` in Docker). Same format as `.env`; the environment wins over it |
+| `SETTINGS_FILE` | no | Where the set-up wizard and the server settings screen keep their settings (default `foodcost.env` next to the SQLite file, `/data/foodcost.env` in Docker). Same format as `.env`; the environment wins over it, except for settings changed under Admin, Server settings |
 | `UPGRADE_WITHOUT_COPY` | no | `1` lets an update go on when the copy of the database that is kept first can't be written (see "Updating"). Set it for one start, then take it away |
 | `SHIFTS_ROOT` | no | Folder with the built shift planning app (default `apps/shifts/dist`), served at `/shifts/` |
-| `START_APP` | no | `kitchen` (default) or `shifts`: the app the front page opens, and what a business uses until it chooses under You, Apps. See "Shift planning on its own" |
+| `START_APP` | no | `kitchen` (default) or `shifts`: the app the front page opens, and what a business uses until it chooses under Admin, Apps. See "Shift planning on its own" |
 | `PRODUCT_NAME` | no | What the screens and the sign-in call the app (default `Foodcost`, or `Shifty` with `START_APP=shifts`; at most 40 characters) |
 
 ### Older settings
@@ -114,9 +143,9 @@ they are what a business gets until it has chosen for itself, so an existing `.e
 
 | Setting | In the app | Still does |
 | --- | --- | --- |
-| `DEFAULT_TIME_ZONE` | You, Business options, Time zone. A new business starts in the time zone of the device it is made on | Time zone of a new business when the device doesn't say (default `Europe/Brussels`) |
-| `HISTORY_KEEP_MONTHS` | You, Business options, Keep changes for | Months for a business that has not chosen (default `12`; `0` keeps everything). Price history and cost trends are kept for good, whatever this says |
-| `BACKUP_KEEP` | You, Backups, Nightly backups to keep on this server | Number for a business that has not chosen, and for the copy of the whole server (default 14; safety copies: the last 5; manual ones stay until deleted) |
+| `DEFAULT_TIME_ZONE` | Admin, Business options, Time zone. A new business starts in the time zone of the device it is made on | Time zone of a new business when the device doesn't say (default `Europe/Brussels`) |
+| `HISTORY_KEEP_MONTHS` | Admin, Business options, Keep changes for | Months for a business that has not chosen (default `12`; `0` keeps everything). Price history and cost trends are kept for good, whatever this says |
+| `BACKUP_KEEP` | Admin, Backups, Nightly backups to keep on this server | Number for a business that has not chosen, and for the copy of the whole server (default 14; safety copies: the last 5; manual ones stay until deleted) |
 | `USDA_API_KEY` | Prices, Nutrition lookups | Key used when a business saved none (free at api.data.gov; without one the shared demo key allows about 30 searches an hour) |
 | `UPCITEMDB_KEY`, `GOUPC_KEY`, `BARCODELOOKUP_KEY` | Stock, Barcode services | Keys used when a business saved none |
 | `FOODCOST_OCR` | Prices, Import an invoice, Reader settings | `tesseract` switches on reading invoice photos and scans for every business, whatever each chose |
@@ -152,7 +181,7 @@ their pictures, menu, stock, staff (sealed details stay sealed) and settings. Ke
 services and sign-in accounts are not in it: after restoring on a new server, set those up again and invite
 people back. Backups can also be copied to S3-compatible storage, WebDAV (Nextcloud, a NAS) or Azure Blob
 Storage after each backup. A restore compares the backup with what is there item by item, makes a safety
-copy first, and can be undone in one step under You, Changes (settings stay as restored).
+copy first, and can be undone in one step under Admin, Changes (settings stay as restored).
 
 `FOODCOST_SEAL_KEY` is part of backups in two ways, so keep a copy of it apart from the server and from the
 backups themselves:

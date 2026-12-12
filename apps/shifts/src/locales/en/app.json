@@ -1,8 +1,10 @@
 {
   "app.shifts": "Shifts",
+  "app.admin": "Admin",
+  "app.openAdmin": "Open Admin",
   "app.people": "People",
-  "app.positions": "Positions",
-  "app.sites": "Sites",
+  "app.roster": "Roster",
+  "app.myShifts": "My shifts",
   "app.you": "You",
   "app.loading": "Loading…",
   "app.somethingWentWrong": "Something went wrong.",
@@ -10,6 +12,6 @@
   "app.chooseOrSetUpYourBusiness": "Choose or set up your business in {{product}} first.",
   "app.signIn": "Sign in",
   "app.setUpYourBusiness": "Set up your business",
-  "app.shiftPlanningIsSwitchedOffFor": "Shift planning is switched off for this business. An owner or admin can switch it on under You, Apps.",
+  "app.shiftPlanningIsSwitchedOffFor": "Shift planning is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
   "app.openYou": "Open You"
 }

@@ -8,7 +8,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  * whatever the screens show. What every app shares (account, team, sites, backups, history, options) is always open.
  */
 const SHARED = /^\/(apps|options|team|confirm-password|security-log|api-tokens|history|backups|sites|server-settings)(\/|$)/;
-const SHIFTS = /^\/(people|positions)(\/|$)/;
+const SHIFTS = /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my)(\/|$)/;
 
 /** The app a path belongs to; null for what every app shares. Anything not named is food costing. */
 export function appOfPath(path: string): keyof CompanyApps | null {
@@ -17,9 +17,9 @@ export function appOfPath(path: string): keyof CompanyApps | null {
 }
 
 const OFF: Record<keyof CompanyApps, string> = {
-  kitchen: "Food costing is switched off for this business. An owner or admin can switch it on under You.",
-  inventory: "The inventory app is switched off for this business. An owner or admin can switch it on under You.",
-  shifts: "Shift planning is switched off for this business. An owner or admin can switch it on under You.",
+  kitchen: "Food costing is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
+  inventory: "The inventory app is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
+  shifts: "Shift planning is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
 };
 
 export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {

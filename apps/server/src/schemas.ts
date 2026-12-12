@@ -77,7 +77,14 @@ const backupLocation = obj({
   allowPrivate: any,
 });
 
-const site = obj({ name: str, timeZone: str, establishmentNumber: str, hours: z.record(z.string(), any).nullish(), archived: any });
+const site = obj({
+  name: str,
+  timeZone: str,
+  establishmentNumber: str,
+  hours: z.record(z.string(), any).nullish(),
+  staffSeeColleagues: any,
+  archived: any,
+});
 const person = obj({ name: str, legalName: str, email: str, phone: str, birthDate: str, userId: any, positionIds: any, archived: any });
 const contract = obj({
   kind: any,
@@ -89,6 +96,22 @@ const contract = obj({
   written: any,
   viaAgency: any,
 });
+
+const repeat = obj({ every: any, interval: any, until: any, count: any }).nullish();
+const shift = obj({
+  siteId: any,
+  positionId: any,
+  staffId: any,
+  day: any,
+  start: any,
+  end: any,
+  breakMinutes: any,
+  note: any,
+  repeat,
+  scope: any,
+});
+const days = obj({ siteId: any, from: any, to: any });
+const availability = obj({ staffId: any, kind: any, day: any, weekday: any, startsOn: any, endsOn: any, start: any, end: any, note: any });
 
 export const BODY = {
   "POST /confirm-password": obj({ password: any }),
@@ -105,7 +128,22 @@ export const BODY = {
   "POST /people/:id/contracts": contract,
   "PUT /people/:id/contracts/:contractId": contract,
   "POST /positions": obj({ name: str }),
+  "POST /positions/delete": obj({ ids: any }),
   "PATCH /positions/:id": obj({ name: str, archived: any }),
+  "POST /shifts": shift,
+  "PUT /shifts/:id": shift,
+  "POST /roster/publish": days,
+  "POST /roster/copy-week": days,
+  "PUT /roster/needs": obj({ siteId: any, needs: any }),
+  "POST /roster/templates": obj({ siteId: any, name: any, from: any }),
+  "POST /roster/templates/:id/use": obj({ to: any }),
+  "POST /availability": availability,
+  "POST /my/availability": availability,
+  "POST /time-off": obj({ staffId: any, from: any, to: any, note: any }),
+  "POST /my/time-off": obj({ from: any, to: any, note: any }),
+  "POST /time-off/:id/answer": obj({ approve: any, answer: any }),
+  "POST /shift-requests/:id/answer": obj({ accept: any }),
+  "POST /my/shift-requests": obj({ shiftId: any }),
 
   "POST /ingredients": ingredient,
   "PATCH /ingredients/:id": ingredient,
@@ -212,7 +250,7 @@ export const BODY = {
   "POST /backups/restore": obj({ id: any, mode: str, defaultChoice: str, choices: z.record(z.string(), z.string()).nullish() }),
   "PUT /backups/encryption": obj({ passphrase: any, again: any }),
   "PUT /backups/keep": obj({ keep: num }),
-  "PUT /options": obj({ historyKeepMonths: num, timeZone: str }),
+  "PUT /options": obj({ historyKeepMonths: num, timeZone: str, vatNumber: str }),
   "POST /backups/locations": backupLocation,
   "POST /backups/locations/test": backupLocation,
   "POST /backups/locations/:id/copy": obj({ file: any }),

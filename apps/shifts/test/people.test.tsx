@@ -34,7 +34,15 @@ const person = (over: Partial<Person> = {}): Person => ({
   ...over,
 });
 const sites: Site[] = [
-  { id: "s1", name: "Main", timeZone: "Europe/Brussels", establishmentNumber: null, hours: {} as Site["hours"], archived: false },
+  {
+    id: "s1",
+    name: "Main",
+    timeZone: "Europe/Brussels",
+    establishmentNumber: null,
+    hours: {} as Site["hours"],
+    archived: false,
+    staffSeeColleagues: true,
+  },
 ];
 const owner = { id: "co1", name: "Bistro", role: "owner", currency: "EUR" };
 
@@ -92,7 +100,10 @@ describe("a person", () => {
     expect(screen.queryByRole("button", { name: "Dishwasher" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cook" }));
     // Dee's login already belongs to Dee.
-    const login = screen.getByLabelText("Login") as HTMLSelectElement;
+    const login = screen.getByLabelText("Login of this person") as HTMLSelectElement;
+    // Someone without an account is invited under You, Team, in the app at the front door.
+    expect(screen.getByText(/Your own account is in the list too/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Invite someone under Team" }).getAttribute("href")).toBe("/#account/team");
     expect([...login.options].map((o) => o.textContent)).toEqual(["No login", "Eli (eli@example.com)"]);
     fireEvent.change(login, { target: { value: "u-eli" } });
     fireEvent.click(screen.getByRole("button", { name: "Add this person" }));

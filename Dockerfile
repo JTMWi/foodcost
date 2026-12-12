@@ -18,6 +18,7 @@ COPY packages/db/package.json packages/db/
 COPY packages/importer/package.json packages/importer/
 COPY packages/kitchen/package.json packages/kitchen/
 COPY packages/staff/package.json packages/staff/
+COPY packages/shifts/package.json packages/shifts/
 COPY packages/stock/package.json packages/stock/
 COPY packages/till/package.json packages/till/
 COPY packages/ui/package.json packages/ui/
@@ -40,6 +41,7 @@ COPY --from=build /src/packages/db/package.json packages/db/
 COPY --from=build /src/packages/importer/package.json packages/importer/
 COPY --from=build /src/packages/kitchen/package.json packages/kitchen/
 COPY --from=build /src/packages/staff/package.json packages/staff/
+COPY --from=build /src/packages/shifts/package.json packages/shifts/
 COPY --from=build /src/packages/stock/package.json packages/stock/
 COPY --from=build /src/packages/till/package.json packages/till/
 COPY --from=build /src/packages/ui/package.json packages/ui/
@@ -60,6 +62,7 @@ COPY --from=build /src/packages/db/src packages/db/src
 COPY --from=build /src/packages/importer/src packages/importer/src
 COPY --from=build /src/packages/kitchen/src packages/kitchen/src
 COPY --from=build /src/packages/staff/src packages/staff/src
+COPY --from=build /src/packages/shifts/src packages/shifts/src
 COPY --from=build /src/packages/stock/src packages/stock/src
 COPY --from=build /src/packages/till/src packages/till/src
 COPY --from=build /src/packages/ui/src packages/ui/src

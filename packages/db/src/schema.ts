@@ -59,6 +59,8 @@ export interface SitesTable {
   receipt_language: "nl" | "fr" | "de" | null;
   /** 0 switches cash off on the foodcost till (no cash payment, no money in or out). */
   till_cash: Generated<number>;
+  /** 1: staff see each other's published shifts at this site; 0: only their own (ADR 0019). */
+  staff_see_colleagues: Generated<number>;
   /**
    * When the business day starts, in minutes after local midnight (300 = 05:00).
    * Sales after midnight count for the previous day, as tills book them.
@@ -185,6 +187,107 @@ export interface StaffPositionsTable {
   company_id: string;
   staff_id: string;
   position_id: string;
+}
+
+/** What a repeating shift repeats by (ADR 0019). Its shifts are rows of their own. */
+export interface ShiftSeriesTable {
+  id: string;
+  company_id: string;
+  every: "day" | "week" | "month";
+  /** Every 1, 2, 3 or 4 of them. */
+  interval: number;
+  starts_on: string;
+  ends_on: string | null;
+  count: number | null;
+  created_at: number;
+}
+
+/** One shift on the working roster. Times are minutes of `day` in the site's own time; `end_min` is past 1440 when it runs into the next day. */
+export interface ShiftsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  position_id: string | null;
+  /** Null: an open shift, for nobody yet. */
+  staff_id: string | null;
+  day: string;
+  start_min: number;
+  end_min: number;
+  break_min: Generated<number>;
+  note: string | null;
+  series_id: string | null;
+  /** What staff were last told about this shift, as JSON; null when it was never published. */
+  told: string | null;
+  /** 1: published once and now taken off the roster; it goes at the next publish. */
+  removed: Generated<number>;
+  created_at: number;
+}
+
+/** How many people a site needs in a position on a weekday (0 Monday … 6 Sunday). */
+export interface StaffingNeedsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  position_id: string;
+  weekday: number;
+  count: number;
+  created_at: number;
+}
+
+/** A week of shifts kept under a name. `shifts` is JSON: one entry per shift, with its day as 0 to 6 from the week's first day. */
+export interface RosterTemplatesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  name: string;
+  shifts: string;
+  created_at: number;
+}
+
+/**
+ * When a person can or can't work: on one `day`, or every week on a `weekday` (0 Monday) from `starts_on`
+ * until `ends_on` (either may be open). Without times it is the whole day.
+ */
+export interface AvailabilityTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  kind: "available" | "unavailable";
+  day: string | null;
+  weekday: number | null;
+  starts_on: string | null;
+  ends_on: string | null;
+  start_min: number | null;
+  end_min: number | null;
+  note: string | null;
+  created_at: number;
+}
+
+/** Days off a person asked for. Approved days can't be planned. */
+export interface TimeOffTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  from_day: string;
+  to_day: string;
+  note: string | null;
+  status: "asked" | "approved" | "refused";
+  /** What the planner wrote back, if anything. */
+  answer: string | null;
+  decided_by: string | null;
+  decided_at: number | null;
+  created_at: number;
+}
+
+/** A person asking for an open shift. */
+export interface ShiftRequestsTable {
+  id: string;
+  company_id: string;
+  shift_id: string;
+  staff_id: string;
+  status: "asked" | "accepted" | "refused";
+  created_at: number;
+  decided_at: number | null;
 }
 
 export type DimonaKind = "in" | "out" | "update" | "cancel" | "daily";
@@ -610,6 +713,13 @@ export interface Database {
   employment_contracts: EmploymentContractsTable;
   positions: PositionsTable;
   staff_positions: StaffPositionsTable;
+  shift_series: ShiftSeriesTable;
+  shifts: ShiftsTable;
+  staffing_needs: StaffingNeedsTable;
+  roster_templates: RosterTemplatesTable;
+  availability: AvailabilityTable;
+  time_off: TimeOffTable;
+  shift_requests: ShiftRequestsTable;
   dimona_declarations: DimonaDeclarationsTable;
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;

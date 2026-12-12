@@ -4,14 +4,15 @@ import { setPasswordAsker } from "../src/api.ts";
 import { ServerSettingsScreen, type ServerSetting, type ServerSettingsAnswer } from "../src/screens/ServerSettings.tsx";
 import { fakeServer } from "./server.ts";
 
-/* You, Server settings: what can be changed is a field, what can't is a line that says where it is set. */
+/* Admin, Server settings: what can be changed is a field (also when the .env sets it), the rest is a line. */
 const s = (name: string, value: string | null, source: ServerSetting["source"], over: Partial<ServerSetting> = {}): ServerSetting => ({
   name,
   value,
   set: value != null,
   source,
   secret: false,
-  changeable: source !== "env",
+  changeable: true,
+  envValue: source === "env" ? value : null,
   ...over,
 });
 const answer = (over: Partial<ServerSettingsAnswer> = {}): ServerSettingsAnswer => ({
@@ -23,6 +24,7 @@ const answer = (over: Partial<ServerSettingsAnswer> = {}): ServerSettingsAnswer 
     s("START_APP", null, "default"),
     s("BACKUP_TIME", "03:15", "env"),
     s("SESSION_IDLE_HOURS", null, "default"),
+    s("SESSION_MAX_DAYS", null, "default"),
     s("TRUSTED_PROXIES", null, "default", { changeable: false }),
     s("BETTER_AUTH_SECRET", null, "file", { secret: true, set: true, changeable: false }),
     s("DATABASE_URL", null, "default", { secret: true, changeable: false }),
@@ -42,10 +44,11 @@ describe("server settings", () => {
     render(<ServerSettingsScreen go={vi.fn()} />);
     expect(((await screen.findByLabelText("Name on the screens")) as HTMLInputElement).value).toBe("Corner Bar");
     expect((screen.getByLabelText("App the front page opens") as HTMLSelectElement).value).toBe("");
-    // Set in the server's own .env: no field, a line that says so.
-    expect(screen.queryByLabelText("Time of the nightly backup (HH:MM or off)")).toBeNull();
-    expect(screen.getByText("BACKUP_TIME, set in .env")).toBeTruthy();
-    expect(screen.getByText("03:15")).toBeTruthy();
+    // Set in the server's own .env: a field with that value, and a line that says what saving another one does.
+    expect((screen.getByLabelText("Time of the nightly backup (HH:MM or off)") as HTMLInputElement).value).toBe("03:15");
+    expect(screen.getByText(/The server's own \.env sets this \(BACKUP_TIME\)\. Save another value here/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /use the value from \.env again/ })).toBeNull();
+    expect(screen.getByText("TRUSTED_PROXIES, not set")).toBeTruthy();
     expect(screen.getByText("BETTER_AUTH_SECRET, in the settings file").closest(".fc-line")!.textContent).toMatch(/Set$/);
     expect(screen.getByText("DATABASE_URL, not set").closest(".fc-line")!.textContent).toMatch(/Not set$/);
     expect(screen.getByText(/\/data\/foodcost\.env/)).toBeTruthy();
@@ -61,6 +64,10 @@ describe("server settings", () => {
     });
     render(<ServerSettingsScreen go={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText("Name on the screens"), { target: { value: " Shifty Bar " } });
+    // The two sign-in settings say what they do under the field.
+    expect(screen.getByLabelText("Stay signed in for at most (days)")).toBeTruthy();
+    expect(screen.getByText(/types their password again, even when they use the app every day/)).toBeTruthy();
+    expect(screen.getByText(/hasn't opened the app for this many hours is signed out/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Hours until someone idle is signed out"), { target: { value: "48" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("status")).textContent).toMatch(/Restart the server to use it/);
@@ -68,6 +75,24 @@ describe("server settings", () => {
       values: { PRODUCT_NAME: "Shifty Bar", SESSION_IDLE_HOURS: "48" },
     });
     expect((screen.getByLabelText("Name on the screens") as HTMLInputElement).value).toBe("Shifty Bar");
+  });
+
+  it("says when a value here is used instead of the .env's, and goes back to the .env's with one button", async () => {
+    const used = s("BACKUP_TIME", "04:00", "file", { envValue: "03:15" });
+    const server = fakeServer({
+      "GET /kitchen/server-settings": { body: answer({ settings: [s("PRODUCT_NAME", "Corner Bar", "file"), used] }) },
+      "PUT /kitchen/server-settings": { body: answer({ restartNeeded: true, settings: [s("BACKUP_TIME", "03:15", "env")] }) },
+    });
+    render(<ServerSettingsScreen go={vi.fn()} />);
+    const field = (await screen.findByLabelText("Time of the nightly backup (HH:MM or off)")) as HTMLInputElement;
+    expect(field.value).toBe("04:00");
+    expect(screen.getByText(/used instead of what the server's own \.env says \(BACKUP_TIME=03:15\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Time of the nightly backup (HH:MM or off): use the value from .env again" }));
+    expect(field.value).toBe("03:15");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("status");
+    expect(server.calls.find((c) => c.method === "PUT")?.body).toEqual({ values: { BACKUP_TIME: "03:15" } });
+    expect(screen.getByText(/The server's own \.env sets this \(BACKUP_TIME\)/)).toBeTruthy();
   });
 
   it("puts what is wrong with a value under its field", async () => {

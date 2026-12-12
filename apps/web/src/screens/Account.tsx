@@ -17,7 +17,7 @@ import {
   type Appearance,
   textsOf,
 } from "@foodcost/ui";
-import { api, type Apps, type Me } from "../api.ts";
+import { api, seesCosts, type Apps, type Me } from "../api.ts";
 import { BackupNotice } from "./BackupNotice.tsx";
 import { BusinessOptions } from "./BusinessOptions.tsx";
 import en from "../locales/en/account.json";
@@ -30,6 +30,7 @@ const ROLE = (apps: Apps): Record<string, string> => ({
   manager: t("account.manager"),
   // Where only shifts are planned, the role of ordinary staff has nothing to do with cooking or prices.
   cook: apps.kitchen ? t("account.cookNoPrices") : t("account.staff"),
+  kitchen_help: apps.kitchen ? t("account.kitchenHelpNoPrices") : t("account.kitchenHelp"),
   viewer: t("account.viewerReadOnly"),
 });
 
@@ -133,7 +134,7 @@ export function Account({
             />
           </>
         ) : null}
-        {me.activeCompany && me.activeCompany.role !== "cook" ? (
+        {me.activeCompany && seesCosts(me.activeCompany.role) ? (
           <>
             <h2 className="fc-h2">{t("account.changes")}</h2>
             <p className="fc-line__sub">{t("account.everySaveToRecipesPricesAnd")}</p>
