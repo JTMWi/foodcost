@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import {
-  addShift,
+  addShifts,
   copyWeek,
   getShift,
   holidaysBetween,
@@ -26,6 +26,7 @@ import {
   dayOf,
   type ShiftInput,
 } from "@foodcost/roster";
+import { ConflictError } from "@foodcost/db";
 import { todayOf } from "@foodcost/staff";
 import { type Env, type Kit } from "./route-kit.ts";
 
@@ -136,9 +137,33 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
 
   app.post("/shifts", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
-    const input = await body<ShiftInput>(c);
+    const input = await body<ShiftInput & { publish?: unknown }>(c);
+    // "Publish on save" tells staff at once, so it needs the right to publish, not only to plan.
+    const publishNow = input.publish === true;
+    if (publishNow && !allowed(c, "roster", "publish")) return refuse(c);
     const ctx = changeContext(c);
-    return c.json({ ...(await run(c, (s) => addShift(s, ctx, input))), batchId: ctx.batchId }, 201);
+    const userId = c.get("member").userId;
+    const { country } = await company(c);
+    const answer = await run(c, async (s) => {
+      const made = await addShifts(s, ctx, input);
+      if (!publishNow) return { ...made, published: null as null | { blocked: number; told: number }, why: null as string | null };
+      const rows = made.shifts;
+      const days = rows.map((r) => r.day).sort();
+      // One site for the whole form; a published shift is told exactly like a published week.
+      try {
+        const told = await publishChecked(
+          s,
+          { siteId: rows[0]!.siteId, from: days[0], to: days.at(-1), only: made.ids },
+          { userId, country, today: await todayOf(s) },
+        );
+        return { ...made, published: { blocked: 0, told: told.new }, why: null };
+      } catch (e) {
+        // A block leaves the shifts saved as drafts, with the reason, so they can be changed or let through.
+        if (e instanceof ConflictError) return { ...made, published: { blocked: 1, told: 0 }, why: e.message };
+        throw e;
+      }
+    });
+    return c.json({ ...answer, batchId: ctx.batchId }, 201);
   });
   app.put("/shifts/:id", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);

@@ -97,16 +97,20 @@ const contract = obj({
   viaAgency: any,
 });
 
-const repeat = obj({ every: any, interval: any, until: any, count: any }).nullish();
+const repeat = obj({ every: any, interval: any, until: any, count: any, weekdays: any }).nullish();
 const shift = obj({
   siteId: any,
   positionId: any,
   staffId: any,
+  staffIds: any,
   day: any,
   start: any,
   end: any,
   breakMinutes: any,
   note: any,
+  hideEnd: any,
+  available: any,
+  publish: any,
   repeat,
   scope: any,
 });

@@ -56,7 +56,7 @@ export async function saveTemplate(
     scope,
     ctx,
     "roster_templates",
-    { id, site_id: siteId, name, shifts: JSON.stringify(shifts), created_at: now },
+    { id, site_id: siteId, name, kind: "week", shifts: JSON.stringify(shifts), created_at: now },
     `Roster template ${name}`,
   );
   return { id, siteId, name, shifts: shifts.length, createdAt: now };

@@ -22,6 +22,15 @@ export interface RepeatInput {
   interval?: unknown;
   until?: unknown;
   count?: unknown;
+  /** Weeks only: the weekdays it falls on (0 Monday … 6 Sunday); none means the shift's own weekday. */
+  weekdays?: unknown;
+}
+/** The weekdays asked for, sorted and without repeats. */
+export function weekdaysOf(raw: unknown): number[] {
+  if (raw == null) return [];
+  if (!Array.isArray(raw) || raw.some((d) => typeof d !== "number" || !Number.isInteger(d) || d < 0 || d > 6))
+    throw new InputError("Choose weekdays from Monday to Sunday.", "repeat.weekdays");
+  return [...new Set(raw as number[])].sort((a, b) => a - b);
 }
 /** What was asked, checked. `startsOn` is the shift's own day. */
 export function repeatOf(input: RepeatInput, startsOn: string): Repeat {
@@ -31,7 +40,8 @@ export function repeatOf(input: RepeatInput, startsOn: string): Repeat {
   const interval = input.interval == null || input.interval === "" ? 1 : input.interval;
   if (typeof interval !== "number" || !Number.isInteger(interval) || interval < 1 || interval > 4)
     throw new InputError("Repeat every 1, 2, 3 or 4.", "repeat.interval");
-  if (every !== "week" && interval !== 1) throw new InputError("Only weeks can be skipped: every 2, 3 or 4 weeks.", "repeat.interval");
+  if (every === "day" && interval !== 1) throw new InputError("Days can't be skipped: repeat every day, or by the week.", "repeat.interval");
+  if (every === "month" && interval > 2) throw new InputError("A month repeat is every month or every 2 months.", "repeat.interval");
   const endsOn = input.until == null || input.until === "" ? null : dayOf(input.until, "repeat.until");
   if (endsOn && endsOn < startsOn) throw new InputError("The last day can't be before the first shift.", "repeat.until");
   let count: number | null = null;
@@ -55,7 +65,7 @@ export function occurrences(r: Repeat, limit = MAX_OCCURRENCES): string[] {
   for (let i = 0; days.length < max; i++) {
     let day: string | null;
     if (r.every === "month") {
-      const at = new Date(Date.UTC(y, m - 1 + i, d));
+      const at = new Date(Date.UTC(y, m - 1 + i * r.interval, d));
       // Day 31 in a month of 30 lands in the next month: not that month's shift.
       day = at.getUTCDate() === d ? at.toISOString().slice(0, 10) : null;
       if (i > limit * 2) break;
@@ -65,7 +75,7 @@ export function occurrences(r: Repeat, limit = MAX_OCCURRENCES): string[] {
     if (day && r.endsOn && day > r.endsOn) break;
     if (!day) {
       // A skipped month still has to stop at the last day.
-      if (r.endsOn && new Date(Date.UTC(y, m - 1 + i, 1)).toISOString().slice(0, 10) > r.endsOn) break;
+      if (r.endsOn && new Date(Date.UTC(y, m - 1 + i * r.interval, 1)).toISOString().slice(0, 10) > r.endsOn) break;
       continue;
     }
     days.push(day);

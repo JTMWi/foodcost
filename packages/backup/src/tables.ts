@@ -232,10 +232,12 @@ export const COLUMNS = {
     told: true,
     removed: true,
     override: true,
+    hide_end: true,
+    available: true,
     created_at: true,
   }),
   staffing_needs: c<"staffing_needs">({ id: true, site_id: true, position_id: true, weekday: true, count: true, created_at: true }),
-  roster_templates: c<"roster_templates">({ id: true, site_id: true, name: true, shifts: true, created_at: true }),
+  roster_templates: c<"roster_templates">({ id: true, site_id: true, name: true, kind: true, shifts: true, created_at: true }),
   availability: c<"availability">({
     id: true,
     staff_id: true,

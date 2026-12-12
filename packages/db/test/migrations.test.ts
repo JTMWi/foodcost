@@ -49,7 +49,7 @@ describe("pendingMigrations", () => {
     const db = connect({ kind: "sqlite", path: ":memory:" });
     await migrateTo(db, "0017-recipe-yield");
     expect(await pendingMigrations(db)).toEqual({
-      pending: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks"],
+      pending: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks", "0022-shift-form"],
       isNew: false,
       unknown: [],
     });
