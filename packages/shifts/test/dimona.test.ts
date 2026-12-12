@@ -177,8 +177,8 @@ for (const target of TARGETS) {
 
     it("asks for a change when the roster moved after the declaration", async () => {
       await a(async (s) => {
-        await updateShift(s, ctx(), ann, { start: "19:00", end: "23:30" }, "one", NOW);
-        await updateShift(s, ctx(), bob1, { end: "15:00" }, "one", NOW); // 6 hours now: 14
+        await updateShift(s, ctx(), ann, { start: "19:00", end: "23:30" }, "one");
+        await updateShift(s, ctx(), bob1, { end: "15:00" }, "one"); // 6 hours now: 14
         const lines = await dimonaLines(s, jan);
         const day = lines.find((l) => l.key === `day:${ann}`)!;
         expect([day.status, day.fields.startingTime, day.filed!.fields.startingTime, day.due]).toEqual([

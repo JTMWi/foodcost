@@ -109,7 +109,7 @@ for (const target of TARGETS) {
         ]);
         // Tuesday morning: Wednesday's shift moves and is then taken off.
         const tuesday = Date.UTC(2027, 0, 5, 8);
-        await updateShift(s, ctx(), wed, { start: "12:00", end: "16:00" }, "one", tuesday);
+        await updateShift(s, ctx(), wed, { start: "12:00", end: "16:00" }, "one");
         await publish(s, { siteId: "main-b", from: "2027-01-04", to: "2027-01-10" }, { userId: "u1" }, tuesday);
         await removeShift(s, ctx(), wed);
         await publish(s, { siteId: "main-b", from: "2027-01-04", to: "2027-01-10" }, { userId: "u1" }, tuesday + 60_000);
