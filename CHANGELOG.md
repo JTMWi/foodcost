@@ -19,3 +19,6 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
   1.25 kg (phase 6).
 - The server says once in its log when requests come through a proxy and `TRUSTED_PROXIES` is not set; the version and
   build are shown in the app (phase 7).
+- The phone app has an icon and a manifest (no more missing-file errors on load, and it can be put on a home screen);
+  a count or a move can say at most 10,000,000; saving a dish writes only the prices and parts that changed; each screen
+  names the page; a closed or reloaded page asks first when a price, recipe or dish form has unsaved changes (phase 8).
