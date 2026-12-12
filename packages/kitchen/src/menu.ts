@@ -1,4 +1,4 @@
-import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope, type SalesChannel, type VatCode } from "@foodcost/db";
+import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope, type SalesChannel } from "@foodcost/db";
 import {
   ingredientLineCost,
   isUnit,
@@ -135,10 +135,8 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
   const itemId = id ?? crypto.randomUUID();
   const fields = { name, name_key: key, category, station_id: stationId, target_food_cost_percent: target, updated_at: now };
 
-  // Till details (ADR 0010) have no input here yet. Prices and components are written again on
-  // every save, so what was set on them is carried over where the row still means the same.
-  const vatCodes = new Map<string, VatCode | null>();
-  const shares = new Map<string, number | null>();
+  // Till details (ADR 0010) have no input here yet: a price or component that stays is updated in place, so they stay.
+  const kept = { prices: new Set<string>(), parts: new Set<string>() };
   const partKey = (c: { position: number; recipe_id: string | null; ingredient_id: string | null }) =>
     `${c.position}|${c.recipe_id ?? ""}|${c.ingredient_id ?? ""}`;
   if (!id) {
@@ -162,37 +160,49 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
   } else {
     const exists = await scope.selectFrom("menu_items").select("id").where("id", "=", id).executeTakeFirst();
     if (!exists) throw new InputError("That menu item no longer exists.");
-    const oldPrices = await scope
-      .selectFrom("menu_item_prices")
-      .select(["id", "channel", "vat_percent", "vat_code"])
-      .where("menu_item_id", "=", id)
-      .execute();
-    const oldParts = await scope
-      .selectFrom("menu_item_components")
-      .select(["id", "position", "recipe_id", "ingredient_id", "price_share_cents"])
-      .where("menu_item_id", "=", id)
-      .execute();
-    for (const r of oldPrices) vatCodes.set(`${r.channel}|${r.vat_percent}`, r.vat_code);
-    for (const r of oldParts) shares.set(partKey(r), r.price_share_cents);
-    for (const r of oldPrices) await deleteRow(scope, ctx, "menu_item_prices", r.id, label);
-    for (const r of oldParts) await deleteRow(scope, ctx, "menu_item_components", r.id, label);
+    const oldPrices = await scope.selectFrom("menu_item_prices").selectAll().where("menu_item_id", "=", id).execute();
+    const oldParts = await scope.selectFrom("menu_item_components").selectAll().where("menu_item_id", "=", id).execute();
     await updateRow(scope, ctx, "menu_items", id, fields, label);
+    // Only what changed is written (a save of the same prices writes nothing), and a row that stays keeps its id and
+    // the till details on it. A price keeps its VAT code only while its VAT percent is the same.
+    const priceHere = new Map(oldPrices.map((r) => [r.channel, r]));
+    for (const p of prices) {
+      const was = priceHere.get(p.channel);
+      priceHere.delete(p.channel);
+      if (!was) continue;
+      await updateRow(
+        scope,
+        ctx,
+        "menu_item_prices",
+        was.id,
+        { price_cents: p.price_cents, vat_percent: p.vat_percent, vat_code: was.vat_percent === p.vat_percent ? was.vat_code : null },
+        label,
+      );
+    }
+    for (const r of priceHere.values()) await deleteRow(scope, ctx, "menu_item_prices", r.id, label);
+    const partHere = new Map(oldParts.map((r) => [partKey(r), r]));
+    for (const c of components) {
+      const was = partHere.get(partKey(c));
+      partHere.delete(partKey(c));
+      if (!was) continue;
+      const { position: _p, recipe_id: _r, ingredient_id: _i, ...rest } = c;
+      await updateRow(scope, ctx, "menu_item_components", was.id, rest as never, label);
+    }
+    for (const r of partHere.values()) await deleteRow(scope, ctx, "menu_item_components", r.id, label);
+    kept.prices = new Set(oldPrices.map((r) => r.channel));
+    kept.parts = new Set(oldParts.map((r) => partKey(r)));
   }
   for (const p of prices) {
-    await createRow(
-      scope,
-      ctx,
-      "menu_item_prices",
-      { id: crypto.randomUUID(), menu_item_id: itemId, ...p, vat_code: vatCodes.get(`${p.channel}|${p.vat_percent}`) ?? null },
-      label,
-    );
+    if (kept.prices.has(p.channel)) continue;
+    await createRow(scope, ctx, "menu_item_prices", { id: crypto.randomUUID(), menu_item_id: itemId, ...p, vat_code: null }, label);
   }
   for (const c of components) {
+    if (kept.parts.has(partKey(c))) continue;
     await createRow(
       scope,
       ctx,
       "menu_item_components",
-      { id: crypto.randomUUID(), menu_item_id: itemId, ...c, price_share_cents: shares.get(partKey(c)) ?? null },
+      { id: crypto.randomUUID(), menu_item_id: itemId, ...c, price_share_cents: null },
       label,
     );
   }

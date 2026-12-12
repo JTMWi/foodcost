@@ -10,7 +10,7 @@ its code is in git history. Tests that compared against it now compare against r
   screens' words (`src/i18n.ts`: `textsOf`, `startLanguage`, `chooseLanguage`).
   After editing tokens run `pnpm --filter @foodcost/ui tokens`; a test fails if `tokens.css` is stale.
   `TextField` with `type="password"` gets its Show/Hide button by itself (e2e: `getByLabel("Password", { exact: true })`);
-  `focusFirstInvalid` (called in each app's `main.tsx`) focuses the first `aria-invalid` field after a submit; `Screen` has the skip link.
+  `ScreenHeader` sets the page title; `useLeaveWarning` (spread on a `<form>`) asks before a reload or close once the form was changed; `focusFirstInvalid` (called in each app's `main.tsx`) focuses the first `aria-invalid` field after a submit; `Screen` has the skip link.
 - `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). On SQLite each migration runs in a
   transaction of its own (`allOrNothing`), so none may switch `PRAGMA foreign_keys`; `pendingMigrations` says what a
@@ -31,7 +31,7 @@ its code is in git history. Tests that compared against it now compare against r
   runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
   nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.
 - `packages/kitchen`: ingredients (only the name is required: price, pack, vendor, allergens and nutrition are optional everywhere, and a cook may add one by name), groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
-  unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel; till fields such as `product_code`, department and `vat_code` are kept on save, ADR 0010), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
+  unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel, saved in place: only the prices and parts that changed are written; till fields such as `product_code`, department and `vat_code` are kept on save, ADR 0010), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
   `deleteIngredient` archives instead of deleting when stock items, barcodes, invoice wording or order lines name it
   (their cascade would not come back on undo).
@@ -47,7 +47,7 @@ its code is in git history. Tests that compared against it now compare against r
   `orders.ts`: what to order (below the minimum counting what is on order, up to `par_qty`, whole supplier packs), purchase
   orders draft → ordered → received/cancelled, receiving through `recordUsage` (a delivery id makes a resend a no-op).
   Orders go out by hand (`sent_via` "manual"); a sender such as email is a new `ORDER_SENDERS` value, nothing else.
-  A new movement event type must be added to `MOVES` in `stock.ts`. Ingredients of kind `supply` never go into recipes.
+  A new movement event type must be added to `MOVES` in `stock.ts`; one amount is at most `QUANTITY_MAX` (10,000,000). Ingredients of kind `supply` never go into recipes.
   ADR 0016: a recipe is kept in stock through an ingredient row of kind `prep` (`recipes.prep_ingredient_id`, `trackItem`
   with `recipeId`), worth what its recipe costs, filled by "made" (a negative move in `production.made`) and used
   instead of its ingredients where the site keeps it; a new list of ingredients for people leaves `prep` rows out.

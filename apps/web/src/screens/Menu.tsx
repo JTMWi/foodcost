@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  useLeaveWarning,
   Actions,
   Body,
   Button,
@@ -387,11 +388,12 @@ function MenuEditorForm({
   }
 
   const tax = settings.pricesIncludeTax;
+  const leave = useLeaveWarning();
   return (
     <>
       <ScreenHeader kicker={t("menu.menu")} title={id ? t("menu.editDish") : t("menu.newDish")} />
       <Body>
-        <form onSubmit={submit} noValidate>
+        <form onSubmit={submit} noValidate {...leave}>
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
           <TextField label={t("menu.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField
