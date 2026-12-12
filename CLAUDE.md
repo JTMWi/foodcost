@@ -73,7 +73,8 @@ its code is in git history. Tests that compared against it now compare against r
   (`crypt.ts`), files per company in `BACKUP_DIR` (`files.ts`), S3/WebDAV/Azure
   copies (`remote.ts`, SigV4 checked against AWS's example), item-by-item compare and restore (`restore.ts`: matched by
   id then name, new ids for another company's backup, one undoable batch) and the nightly job (`service.ts`).
-  Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
+  Price history (the change rows of ingredients) is a separate optional list in the file (`priceHistory`) and is written back before the
+  ingredients, skipping rows already here; the rest of `changes` stays with the server. Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
   The passphrase has three states (`readPassphrase`: none, open, broken): a business that chose encryption whose
   passphrase can't be opened gets no backup (`PassphraseBrokenError`), never a plain one. `makeBackup` reads the
   file back and counts its rows before pruning. The nightly job (`nightlyBackups`, driven by `tick` in tests)
