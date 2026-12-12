@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, SelectField, textsOf } from "@foodcost/ui";
 import { api, plansRoster, problemOf, type ContractKind, type PeopleList, type Person, type Position, type Site } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { addDays, dateName, dayName, hoursOf, monthName, today } from "../days.ts";
@@ -26,10 +26,13 @@ import {
   type WeekHours,
 } from "../roster.ts";
 import { inTheWay, timesOf, type DayMark, type ShiftRequest, type TimeOff } from "../mine.ts";
+import type { TemplateSaved } from "./Templates.tsx";
 import en from "../locales/en/roster.json";
 
 const t = textsOf("shifts", en);
 // The checks have a screen of their own; this is only the line that leads there.
+// Keeping and laying templates is for planners and is opened now and then.
+const TemplatesPanel = lazy(() => import("./Templates.tsx").then((m) => ({ default: m.TemplatesPanel })));
 const ChecksLine = lazy(() => import("./Checks.tsx").then((m) => ({ default: m.ChecksLine })));
 // The month and the quarter are looked at now and then; they are fetched when first opened.
 const RosterOverview = lazy(async () => ({ default: (await import("./RosterOverview.tsx")).RosterOverview }));
@@ -66,36 +69,8 @@ interface Loaded {
   waiting: number;
 }
 
-type TemplateView = "day" | "week" | "month";
 /** Only a day, a week or a month can be kept as a template. */
-const keptKind = (view: View): view is TemplateView => view === "day" || view === "week" || view === "month";
-/** The words of each kind, as whole sentences (a text is never put together from pieces). */
-const KEPT = {
-  day: {
-    summary: "roster.templatesDay",
-    none: "roster.noTemplatesYetDay",
-    planFirst: "roster.planADayFirst",
-    name: "roster.templateNameDay",
-    save: "roster.saveAsTemplateDay",
-    saved: "roster.templateSavedDay",
-  },
-  week: {
-    summary: "roster.templates",
-    none: "roster.noTemplatesYet",
-    planFirst: "roster.planAWeekFirst",
-    name: "roster.templateName",
-    save: "roster.saveAsTemplate",
-    saved: "roster.templateSaved",
-  },
-  month: {
-    summary: "roster.templatesMonth",
-    none: "roster.noTemplatesYetMonth",
-    planFirst: "roster.planAMonthFirst",
-    name: "roster.templateNameMonth",
-    save: "roster.saveAsTemplateMonth",
-    saved: "roster.templateSavedMonth",
-  },
-} as const;
+const keptKind = (view: View): view is "day" | "week" | "month" => view === "day" || view === "week" || view === "month";
 
 /**
  * The working roster of one site: a day, a week, a month or a quarter of shifts as the planners have them,
@@ -108,7 +83,6 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [hours, setHours] = useState<WeekHours[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
-  const [templateName, setTemplateName] = useState("");
   const [filters, setFilters] = useState<Filters>(loadFilters);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -170,15 +144,18 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
     setFilters(next);
     saveFilters(next);
   }
-  async function act(run: () => Promise<string>) {
+  /** Does it, shows what it says or what went wrong, and answers whether it worked. */
+  async function act(run: () => Promise<string>): Promise<boolean> {
     setBusy(true);
     setSaid(null);
     setError(null);
     try {
       setSaid(await run());
       await load();
+      return true;
     } catch (e) {
       setError(problemOf(e).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -207,14 +184,13 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       });
       return done.copied === 0 ? t("roster.nothingToCopy") : copiedText(done);
     });
-  const saveTemplate = () =>
+  const saveTemplate = (name: string, saved: TemplateSaved) =>
     act(async () => {
       const made = await api<Template>("/kitchen/roster/templates", {
         method: "POST",
-        body: { siteId, name: templateName, from, kind: view },
+        body: { siteId, name, from, kind: view },
       });
-      setTemplateName("");
-      return t(KEPT[view as TemplateView].saved, { name: made.name });
+      return t(saved, { name: made.name });
     });
   const layTemplate = (id: string) =>
     act(async () =>
@@ -529,37 +505,17 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
             ) : null}
 
             {plans && keptKind(view) && shifts ? (
-              <details className="sh-filters sh-noprint">
-                <summary>{t(KEPT[view].summary)}</summary>
-                {templates.length === 0 ? <p className="fc-muted">{t(KEPT[view].none)}</p> : null}
-                {templates.map((tpl) => (
-                  <div key={tpl.id} className="sh-template">
-                    <Line label={tpl.name} value={t("roster.shifts", { count: tpl.shifts })} />
-                    <div className="fc-row">
-                      {spanIsEmpty ? (
-                        <Button variant="secondary" disabled={busy} onClick={() => void layTemplate(tpl.id)}>
-                          {t("roster.useTemplate", { name: tpl.name })}
-                        </Button>
-                      ) : null}
-                      <TwoTap again={t("roster.yesDeleteTemplate", { name: tpl.name })} onConfirm={() => void deleteTemplate(tpl)}>
-                        {t("roster.deleteTemplate", { name: tpl.name })}
-                      </TwoTap>
-                    </div>
-                  </div>
-                ))}
-                {spanIsEmpty ? (
-                  templates.length > 0 ? null : (
-                    <p className="fc-muted">{t(KEPT[view].planFirst)}</p>
-                  )
-                ) : (
-                  <>
-                    <TextField label={t(KEPT[view].name)} value={templateName} onChange={setTemplateName} />
-                    <Button variant="secondary" disabled={busy} onClick={() => void saveTemplate()}>
-                      {t(KEPT[view].save)}
-                    </Button>
-                  </>
-                )}
-              </details>
+              <Suspense fallback={null}>
+                <TemplatesPanel
+                  view={view}
+                  templates={templates}
+                  spanIsEmpty={spanIsEmpty}
+                  busy={busy}
+                  onLay={(id) => void layTemplate(id)}
+                  onDelete={(tpl) => void deleteTemplate(tpl)}
+                  onSave={saveTemplate}
+                />
+              </Suspense>
             ) : null}
 
             <div className="sh-noprint">
