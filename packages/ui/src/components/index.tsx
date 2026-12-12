@@ -170,12 +170,17 @@ export function SelectField<T extends string>({
   onChange,
   options,
   error,
+  hint,
+  disabled,
 }: {
   label: string;
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: string }[];
   error?: string | null | undefined;
+  hint?: string;
+  /** Shown but not changeable: a value that is set for this person. */
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -186,7 +191,8 @@ export function SelectField<T extends string>({
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-note` : undefined}
+        aria-describedby={error || hint ? `${id}-note` : undefined}
+        disabled={disabled}
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -197,6 +203,10 @@ export function SelectField<T extends string>({
       {error ? (
         <span id={`${id}-note`} className="fc-field__error">
           {error}
+        </span>
+      ) : hint ? (
+        <span id={`${id}-note`} className="fc-field__hint">
+          {hint}
         </span>
       ) : null}
     </div>

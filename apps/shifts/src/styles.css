@@ -238,3 +238,10 @@ body {
   gap: 4px;
   margin: 8px 0;
 }
+/* A line between the groups of a long form. */
+.sh-divider {
+  border: 0;
+  border-top: 1px solid currentColor;
+  opacity: 0.2;
+  margin: 18px 0;
+}

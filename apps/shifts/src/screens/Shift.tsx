@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
-import { api, problemOf, type PeopleList, type Person, type Position, type Site } from "../api.ts";
-import { dayName, mondayOf } from "../days.ts";
-import { TwoTap } from "../form.tsx";
+import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf } from "@foodcost/ui";
+import { api, plansRoster, problemOf, type PeopleList, type Person, type Position, type Site } from "../api.ts";
+import { addDays, dayName, mondayOf, weekdayName, yearAfter } from "../days.ts";
+import { Check, TwoTap } from "../form.tsx";
 import { loadSite, type Shift } from "../roster.ts";
 import { inTheWayOf, type Availability } from "../mine.ts";
 import en from "../locales/en/shift.json";
@@ -10,16 +10,16 @@ import en from "../locales/en/shift.json";
 const t = textsOf("shifts", en);
 
 /** How a new shift repeats, as one choice: "" not at all, else every-interval. */
-const REPEATS = ["", "day-1", "week-1", "week-2", "week-3", "week-4", "month-1"] as const;
+const REPEATS = ["", "week-1", "week-2", "week-3", "week-4", "month-1", "month-2"] as const;
 type RepeatChoice = (typeof REPEATS)[number];
 const repeatNames = (): Record<RepeatChoice, string> => ({
   "": t("shift.doesntRepeat"),
-  "day-1": t("shift.everyDay"),
   "week-1": t("shift.everyWeek"),
   "week-2": t("shift.everyWeeks", { count: 2 }),
   "week-3": t("shift.everyWeeks", { count: 3 }),
   "week-4": t("shift.everyWeeks", { count: 4 }),
   "month-1": t("shift.everyMonth"),
+  "month-2": t("shift.everyMonths", { count: 2 }),
 });
 type Scope = "one" | "following" | "all";
 const FIELDS = [
@@ -30,33 +30,64 @@ const FIELDS = [
   "breakMinutes",
   "positionId",
   "staffId",
+  "staffIds",
   "note",
+  "hideEnd",
+  "available",
   "repeat.every",
   "repeat.interval",
   "repeat.until",
   "repeat.count",
+  "repeat.weekdays",
   "scope",
 ];
+/** A shift from a saved day: what picking it fills in. */
+interface Pick {
+  key: string;
+  label: string;
+  start: string;
+  end: string;
+  positionId: string | null;
+  breakMin: number;
+  hideEnd: boolean;
+  available: boolean;
+}
+interface Item {
+  offset: number;
+  position_id: string | null;
+  start_min: number;
+  end_min: number;
+  break_min: number;
+  hide_end?: number;
+  available?: number;
+}
 
 /** One shift: a new one on a day, or a planned one to change, copy, take off or put back. */
-export function ShiftForm({ id, day, go }: { id: string | null; day: string; go: (path: string) => void }) {
+export function ShiftForm({ id, day, go, role = "owner" }: { id: string | null; day: string; go: (path: string) => void; role?: string }) {
   const [base, setBase] = useState<{ sites: Site[]; positions: Position[]; people: Person[] } | null>(null);
   const [shift, setShift] = useState<Shift | null>(null);
   const [siteId, setSiteId] = useState("");
   const [on, setOn] = useState(day);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  const [hideEnd, setHideEnd] = useState(false);
   const [breakMinutes, setBreakMinutes] = useState("");
   const [positionId, setPositionId] = useState("");
   const [staffId, setStaffId] = useState("");
+  const [staffIds, setStaffIds] = useState<string[]>([]);
+  const [available, setAvailable] = useState(true);
   const [note, setNote] = useState("");
   const [repeat, setRepeat] = useState<RepeatChoice>("");
+  const [weekdays, setWeekdays] = useState<string[]>([]);
   const [until, setUntil] = useState("");
-  const [times, setTimes] = useState("");
   const [scope, setScope] = useState<Scope>("one");
+  const [picks, setPicks] = useState<Pick[]>([]);
+  const [pick, setPick] = useState("");
   const [problem, setProblem] = useState<{ message: string; field: string | null } | null>(null);
+  const [kept, setKept] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<Availability[]>([]);
+  const [said, setSaid] = useState<Record<string, Availability[]>>({});
+  const mayChoosePosition = plansRoster(role);
 
   useEffect(() => {
     Promise.all([
@@ -73,35 +104,86 @@ export function ShiftForm({ id, day, go }: { id: string | null; day: string; go:
           setOn(found.day);
           setStart(found.start);
           setEnd(found.end);
+          setHideEnd(found.hideEnd === true);
+          setAvailable(found.available !== false);
           setBreakMinutes(found.breakMin ? String(found.breakMin) : "");
           setPositionId(found.positionId ?? "");
           setStaffId(found.staffId ?? "");
           setNote(found.note ?? "");
         } else {
-          const kept = loadSite();
-          setSiteId(sites.some((s) => s.id === kept) ? kept : (sites[0]?.id ?? ""));
+          const remembered = loadSite();
+          setSiteId(sites.some((s) => s.id === remembered) ? remembered : (sites[0]?.id ?? ""));
         }
       },
       (e: unknown) => setProblem(problemOf(e)),
     );
   }, [id]);
 
-  // What the person chosen said about when they can work: shown as a warning, never a block.
+  // The shifts of the saved days at this site, to start a new shift from.
   useEffect(() => {
-    setSaid([]);
-    if (!staffId) return;
+    setPicks([]);
+    setPick("");
+    if (id !== null || !siteId) return;
     let stale = false;
-    api<{ availability: Availability[] }>(`/kitchen/availability?staffId=${encodeURIComponent(staffId)}`).then(
+    api<{ templates: { id: string; name: string; items?: Item[] }[] }>(
+      `/kitchen/roster/templates?siteId=${encodeURIComponent(siteId)}&kind=day&items=1`,
+    ).then(
       (r) => {
-        if (!stale) setSaid(r.availability ?? []);
+        if (stale) return;
+        const clock = (min: number) => `${String(Math.floor((min % 1440) / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+        setPicks(
+          r.templates.flatMap((tpl) =>
+            (tpl.items ?? []).map((i, n) => ({
+              key: `${tpl.id}/${n}`,
+              label: t("shift.pickLabel", { name: tpl.name, start: clock(i.start_min), end: clock(i.end_min) }),
+              start: clock(i.start_min),
+              end: clock(i.end_min),
+              positionId: i.position_id,
+              breakMin: i.break_min,
+              hideEnd: i.hide_end === 1,
+              available: i.available !== 0,
+            })),
+          ),
+        );
       },
-      // The shift can be saved without it.
+      // A shift can be made without a template.
       () => undefined,
     );
     return () => {
       stale = true;
     };
-  }, [staffId]);
+  }, [id, siteId]);
+
+  // What the people chosen said about when they can work: shown as a warning, never a block.
+  const chosen = id === null ? staffIds : staffId ? [staffId] : [];
+  const chosenKey = chosen.join(",");
+  useEffect(() => {
+    setSaid({});
+    let stale = false;
+    for (const person of chosenKey ? chosenKey.split(",") : [])
+      api<{ availability: Availability[] }>(`/kitchen/availability?staffId=${encodeURIComponent(person)}`).then(
+        (r) => {
+          if (!stale) setSaid((was) => ({ ...was, [person]: r.availability ?? [] }));
+        },
+        // The shift can be saved without it.
+        () => undefined,
+      );
+    return () => {
+      stale = true;
+    };
+  }, [chosenKey]);
+
+  function choose(key: string) {
+    setPick(key);
+    const found = picks.find((p) => p.key === key);
+    if (!found) return;
+    setStart(found.start);
+    setEnd(found.end);
+    setPositionId(found.positionId ?? "");
+    setBreakMinutes(found.breakMin ? String(found.breakMin) : "");
+    setHideEnd(found.hideEnd);
+    setAvailable(found.available);
+  }
 
   const back = (to = on) => go(`roster/week/${mondayOf(to)}`);
   async function send(run: () => Promise<unknown>, to?: string) {
@@ -127,14 +209,45 @@ export function ShiftForm({ id, day, go }: { id: string | null; day: string; go:
     positionId: positionId || null,
     staffId: staffId || null,
     note,
+    hideEnd,
+    available,
   });
+  async function create(publish: boolean) {
+    setBusy(true);
+    setProblem(null);
+    setKept(null);
+    try {
+      const [every, interval] = repeat.split("-");
+      const { staffId: _one, ...common } = terms();
+      const body = {
+        ...common,
+        staffIds,
+        ...(publish ? { publish: true } : {}),
+        ...(repeat === ""
+          ? {}
+          : {
+              repeat: {
+                every,
+                interval: Number(interval),
+                until: until || null,
+                ...(every === "week" && weekdays.length > 0 ? { weekdays: weekdays.map(Number) } : {}),
+              },
+            }),
+      };
+      const answer = await api<{ published: { blocked: number } | null; why: string | null }>("/kitchen/shifts", { method: "POST", body });
+      // A check that blocks leaves the shifts saved as drafts: stay, and say why.
+      if (answer.published && answer.published.blocked > 0) setKept(answer.why ?? t("shift.keptDrafts"));
+      else back();
+    } catch (e) {
+      setProblem(problemOf(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   function save() {
     if (id !== null)
       return send(() => api(`/kitchen/shifts/${id}`, { method: "PUT", body: { ...terms(), ...(shift?.seriesId ? { scope } : {}) } }));
-    const [every, interval] = repeat.split("-");
-    const body =
-      repeat === "" ? terms() : { ...terms(), repeat: { every, interval: Number(interval), until: until || null, count: number(times) } };
-    return send(() => api("/kitchen/shifts", { method: "POST", body }));
+    return create(false);
   }
   const saveCopy = () => send(() => api("/kitchen/shifts", { method: "POST", body: terms() }));
   const takeOff = () =>
@@ -149,7 +262,19 @@ export function ShiftForm({ id, day, go }: { id: string | null; day: string; go:
   const title = id === null ? t("shift.newShift") : shift ? `${dayName(shift.day)}, ${shift.start}–${shift.end}` : t("shift.shift");
   const names = repeatNames();
   const removed = shift?.state === "removed";
-  const blocking = inTheWayOf(said, on, start, end);
+  const people = base?.people ?? [];
+  const warnings = chosen.flatMap((person) => {
+    const blocking = inTheWayOf(said[person] ?? [], on, start, end);
+    return blocking.length === 0
+      ? []
+      : [
+          t("shift.saidCantWork", {
+            name: people.find((p) => p.id === person)?.name ?? "",
+            when: blocking.map((a) => (a.start && a.end ? `${a.start}–${a.end}` : t("shift.allDay"))).join(", "),
+          }),
+        ];
+  });
+  const [every] = repeat.split("-");
 
   return (
     <>
@@ -199,20 +324,20 @@ export function ShiftForm({ id, day, go }: { id: string | null; day: string; go:
                 })}
               </Notice>
             ) : null}
-            {base.sites.length > 1 ? (
+            {kept ? <Notice tone="error">{kept}</Notice> : null}
+            <TextField label={t("shift.day")} type="date" value={on} onChange={setOn} error={at("day")} />
+            {id === null ? (
               <SelectField
-                label={t("shift.site")}
-                value={siteId}
-                onChange={setSiteId}
-                options={base.sites.map((s) => ({ value: s.id, label: s.name }))}
-                error={at("siteId")}
+                label={t("shift.pick")}
+                value={pick}
+                onChange={choose}
+                options={[{ value: "", label: t("shift.pickNone") }, ...picks.map((p) => ({ value: p.key, label: p.label }))]}
+                hint={picks.length === 0 ? t("shift.pickHint") : undefined}
               />
             ) : null}
-            <TextField label={t("shift.day")} type="date" value={on} onChange={setOn} error={at("day")} />
-            <div className="fc-row">
-              <TextField label={t("shift.start")} type="time" value={start} onChange={setStart} error={at("start")} />
-              <TextField label={t("shift.end")} type="time" value={end} onChange={setEnd} error={at("end")} hint={t("shift.endHint")} />
-            </div>
+            <TextField label={t("shift.start")} type="time" value={start} onChange={setStart} error={at("start")} />
+            <TextField label={t("shift.end")} type="time" value={end} onChange={setEnd} error={at("end")} hint={t("shift.endHint")} />
+            <Check label={t("shift.openEnded")} hint={t("shift.openEndedHint")} checked={hideEnd} onChange={setHideEnd} />
             <TextField
               label={t("shift.break")}
               value={breakMinutes}
@@ -220,29 +345,6 @@ export function ShiftForm({ id, day, go }: { id: string | null; day: string; go:
               inputMode="numeric"
               error={at("breakMinutes")}
             />
-            <SelectField
-              label={t("shift.position")}
-              value={positionId}
-              onChange={setPositionId}
-              options={[{ value: "", label: t("shift.noPosition") }, ...base.positions.map((p) => ({ value: p.id, label: p.name }))]}
-              error={at("positionId")}
-            />
-            <SelectField
-              label={t("shift.person")}
-              value={staffId}
-              onChange={setStaffId}
-              options={[{ value: "", label: t("shift.openShift") }, ...base.people.map((p) => ({ value: p.id, label: p.name }))]}
-              error={at("staffId")}
-            />
-            {blocking.length > 0 ? (
-              <Notice>
-                {t("shift.saidCantWork", {
-                  name: base.people.find((p) => p.id === staffId)?.name ?? "",
-                  when: blocking.map((a) => (a.start && a.end ? `${a.start}–${a.end}` : t("shift.allDay"))).join(", "),
-                })}
-              </Notice>
-            ) : null}
-            <TextField label={t("shift.note")} value={note} onChange={setNote} error={at("note")} />
             {id === null ? (
               <>
                 <SelectField<RepeatChoice>
@@ -254,15 +356,26 @@ export function ShiftForm({ id, day, go }: { id: string | null; day: string; go:
                 />
                 {repeat !== "" ? (
                   <>
+                    {every === "week" ? (
+                      <ToggleChips
+                        label={t("shift.weekdays")}
+                        value={weekdays}
+                        onChange={setWeekdays}
+                        options={[0, 1, 2, 3, 4, 5, 6].map((d) => ({ value: String(d), label: weekdayName(d, true) }))}
+                      />
+                    ) : null}
+                    {at("repeat.weekdays") ? <Notice tone="error">{at("repeat.weekdays")}</Notice> : null}
                     <TextField
                       label={t("shift.until")}
                       type="date"
                       value={until}
                       onChange={setUntil}
                       hint={t("shift.untilHint")}
-                      error={at("repeat.until")}
+                      error={at("repeat.until") ?? at("repeat.count")}
                     />
-                    <TextField label={t("shift.times")} value={times} onChange={setTimes} inputMode="numeric" error={at("repeat.count")} />
+                    <Button type="button" variant="secondary" onClick={() => setUntil(addDays(yearAfter(on), -1))}>
+                      {t("shift.oneYear")}
+                    </Button>
                   </>
                 ) : null}
               </>
@@ -282,10 +395,66 @@ export function ShiftForm({ id, day, go }: { id: string | null; day: string; go:
                 />
               </>
             ) : null}
+            <hr className="sh-divider" />
+            <SelectField
+              label={t("shift.site")}
+              value={siteId}
+              onChange={setSiteId}
+              options={base.sites.map((s) => ({ value: s.id, label: s.name }))}
+              error={at("siteId")}
+            />
+            <SelectField
+              label={t("shift.position")}
+              value={positionId}
+              onChange={setPositionId}
+              disabled={!mayChoosePosition}
+              options={[{ value: "", label: t("shift.noPosition") }, ...base.positions.map((p) => ({ value: p.id, label: p.name }))]}
+              error={at("positionId")}
+            />
+            <hr className="sh-divider" />
+            <SelectField<"yes" | "no">
+              label={t("shift.available")}
+              value={available ? "yes" : "no"}
+              onChange={(v) => setAvailable(v === "yes")}
+              options={[
+                { value: "yes", label: t("shift.availableYes") },
+                { value: "no", label: t("shift.availableNo") },
+              ]}
+              hint={t("shift.availableHint")}
+              error={at("available")}
+            />
+            {id === null ? (
+              <ToggleChips
+                label={t("shift.employees")}
+                value={staffIds}
+                onChange={setStaffIds}
+                options={base.people.map((p) => ({ value: p.id, label: p.name }))}
+              />
+            ) : (
+              <SelectField
+                label={t("shift.person")}
+                value={staffId}
+                onChange={setStaffId}
+                options={[{ value: "", label: t("shift.openShift") }, ...base.people.map((p) => ({ value: p.id, label: p.name }))]}
+                error={at("staffId")}
+              />
+            )}
+            {id === null && staffIds.length === 0 ? <p className="fc-muted">{t("shift.nobodyChosen")}</p> : null}
+            {id === null && (at("staffId") ?? at("staffIds")) ? <Notice tone="error">{at("staffId") ?? at("staffIds")}</Notice> : null}
+            {warnings.map((w) => (
+              <Notice key={w}>{w}</Notice>
+            ))}
+            <hr className="sh-divider" />
+            <TextField label={t("shift.note")} value={note} onChange={setNote} error={at("note")} />
             <Actions>
               <Button type="submit" disabled={busy}>
-                {t("shift.save")}
+                {id === null ? t("shift.saveDraft") : t("shift.save")}
               </Button>
+              {id === null ? (
+                <Button variant="secondary" disabled={busy} onClick={() => void create(true)}>
+                  {t("shift.saveAndPublish")}
+                </Button>
+              ) : null}
               {id !== null ? (
                 <>
                   <Button variant="secondary" disabled={busy} onClick={() => void saveCopy()}>

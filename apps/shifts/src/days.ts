@@ -42,3 +42,8 @@ export const shortDate = (day: string): string =>
 /** "Monday" for 0 … "Sunday" for 6; `short` gives "Mon". 4 January 2027 is a Monday. */
 export const weekdayName = (weekday: number, short = false): string =>
   new Intl.DateTimeFormat(undefined, { weekday: short ? "short" : "long", timeZone: "UTC" }).format(ms(addDays("2027-01-04", weekday)));
+/** The same day a year later (29 February becomes 1 March). */
+export function yearAfter(day: string): string {
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y + 1, m - 1, d)).toISOString().slice(0, 10);
+}

@@ -146,7 +146,9 @@ export function App() {
     else if (section === "people" && id && sub === "contract" && subId)
       screen = <ContractForm key={`${id}/${subId}`} personId={id} id={subId === "new" ? null : subId} go={go} />;
     else if (section === "roster" && id === "shift" && sub && plansRoster(role))
-      screen = <ShiftForm key={`${sub}/${subId ?? ""}`} id={sub === "new" ? null : sub} day={isDay(subId) ? subId : today()} go={go} />;
+      screen = (
+        <ShiftForm key={`${sub}/${subId ?? ""}`} id={sub === "new" ? null : sub} day={isDay(subId) ? subId : today()} go={go} role={role} />
+      );
     else if (section === "roster" && id === "needs" && plansRoster(role)) screen = <NeedsForm go={go} />;
     else if (section === "roster" && id === "checks") screen = <Checks role={role} day={isDay(sub) ? sub : today()} go={go} />;
     else if (section === "roster" && id === "rules") screen = <Rules role={role} go={go} />;
