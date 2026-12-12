@@ -282,6 +282,7 @@ export function Papers({ personId, go }: { personId: string; go: (path: string) 
                   hint={t("papers.nationalNumberHint")}
                   value={number}
                   onChange={setNumber}
+                  inputMode="numeric"
                   error={at("nationalNumber")}
                 />
                 <Actions>

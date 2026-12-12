@@ -157,6 +157,7 @@ describe("a person's papers", () => {
     expect(await screen.findByText("A national number is on file.")).toBeTruthy();
     expect(server.sent("/kitchen/people/p1/national-number").at(-1)!.body).toEqual({ nationalNumber: "85.07.30-033.28" });
     expect(field("National number").value).toBe("");
+    expect(field("National number").getAttribute("inputmode")).toBe("numeric");
     // Not fetched until someone asks to see it.
     expect(server.calls.some((c) => c.method === "GET" && c.path.endsWith("/national-number"))).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Show the number" }));

@@ -125,18 +125,18 @@ describe("the Dimona list", () => {
       "POST /kitchen/dimona/unfiled": { body: { ok: true } },
     });
     render(<DimonaList day="2027-01-04" go={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Mark as filed: Bob, Jan 5, 2027" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mark as filed: Bob" }));
     await screen.findByText("Bob, extra");
     expect(server.sent("/kitchen/dimona/filed")[0]!.body).toEqual({ key: "day:s1", from: "2027-01-04", to: "2027-01-17" });
-    fireEvent.click(await screen.findByRole("button", { name: "Mark as changed: Ann, Jan 1, 2027" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mark as changed: Ann" }));
     await screen.findByText("Bob, extra");
     expect(server.sent("/kitchen/dimona/filed")[1]!.body).toMatchObject({ key: "quarter:c1:2027-Q1" });
-    fireEvent.click(await screen.findByRole("button", { name: "Take the mark off: Dan, Jan 11, 2027" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Take the mark off: Dan" }));
     await screen.findByText("Bob, extra");
     expect(server.sent("/kitchen/dimona/unfiled")[0]!.body).toEqual({ key: "hire:c9" });
     // The list is read again after each mark.
     expect(server.sent("/kitchen/dimona").length).toBe(4);
-    fireEvent.click(await screen.findByRole("button", { name: "Mark as cancelled: Eve, Jan 7, 2027" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mark as cancelled: Eve" }));
     expect(await screen.findByText("That line isn't on the list any more. Open the list again.")).toBeTruthy();
   });
 

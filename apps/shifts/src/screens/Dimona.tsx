@@ -102,6 +102,12 @@ export function DimonaLines({
           {missing.length > 0 ? <Notice>{t("dimona.missingNumbers", { names: missing.join(", ") })}</Notice> : null}
           {data.lines.length === 0 ? <p>{t(staffId ? "dimona.nothingForPerson" : "dimona.nothing")}</p> : null}
           {data.lines.map((l) => {
+            const shortKey = {
+              filed: "dimona.unmarkShort",
+              todo: "dimona.markFiledShort",
+              change: "dimona.markChangedShort",
+              cancel: "dimona.markCancelledShort",
+            } as const;
             const names = { name: l.name, day: plainDay(l.fields.startingDate) };
             return (
               <section key={l.key} className="sh-finding">
@@ -123,7 +129,7 @@ export function DimonaLines({
                 ) : null}
                 {l.draft ? <p className="fc-muted">{t("dimona.draft")}</p> : null}
                 <Actions>
-                  <Button variant="secondary" disabled={busy} onClick={() => void mark(l)}>
+                  <Button variant="secondary" disabled={busy} onClick={() => void mark(l)} label={t(shortKey[l.status], { name: l.name })}>
                     {l.status === "filed"
                       ? t("dimona.unmark", names)
                       : l.status === "todo"

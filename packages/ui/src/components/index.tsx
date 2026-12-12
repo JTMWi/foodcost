@@ -71,16 +71,20 @@ export function Button({
   onClick,
   type = "button",
   disabled,
+  label,
 }: {
   children: ReactNode;
   variant?: "primary" | "secondary";
   onClick?: () => void;
   type?: "button" | "submit";
   disabled?: boolean;
+  /** A shorter name for screen readers, when the words on the button are long. */
+  label?: string;
 }) {
   return (
     <button
       type={type}
+      aria-label={label}
       disabled={disabled}
       className={variant === "primary" ? "fc-button" : "fc-button fc-button--secondary"}
       onClick={onClick}
