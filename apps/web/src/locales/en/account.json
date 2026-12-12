@@ -41,6 +41,8 @@
   "account.spacing": "Spacing",
   "account.compact": "Compact",
   "account.comfortable": "Comfortable",
+  "account.version": "Version {{version}}",
+  "account.versionBuild": "Version {{version}}, build {{build}}",
   "account.signOut": "Sign out",
   "account.on2": "On",
   "account.off2": "Off",

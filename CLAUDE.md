@@ -139,7 +139,7 @@ its code is in git history. Tests that compared against it now compare against r
   through needs `roster override`), `document-routes.ts` (papers, uploads, student year, national number: `hr`
   only, downloads and looks logged, files and numbers in `APP_ONLY`) and `my-routes.ts` (`/my/*`: the signed-in person's own, any role, the person found
   from the login and never from an id in the request) are the shift routes.
-  `START_APP` (`kitchen` or `shifts`) and `PRODUCT_NAME` say what the install is; `GET /api/setup` tells the browser.
+  `START_APP` (`kitchen` or `shifts`) and `PRODUCT_NAME` say what the install is; `GET /api/setup` tells the browser (also the version from `apps/server/package.json` and the build from `BUILD_SHA`, set by the image build; `CHANGELOG.md` says what each version changed: add a line with every release). `proxyWatcher` (`client-ip.ts`) logs once when proxy headers arrive and `TRUSTED_PROXIES` is empty.
   ADR 0018: `main.ts` reads settings from the environment first and, for what that leaves open (empty counts as not
   set), from the settings file in the data folder (`settings-file.ts`; `foodcost.env`, mode 600). Without an address
   or sign-in secret it starts `setup-mode.ts` instead: the set-up wizard (`apps/web/src/screens/ServerSetup.tsx`), a
