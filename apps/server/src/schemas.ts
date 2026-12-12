@@ -260,6 +260,7 @@ export const BODY = {
     ),
     dryRun: flag,
     toStock: flag,
+    again: flag,
     siteId: str,
   }),
 
