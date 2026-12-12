@@ -27,6 +27,8 @@ export interface InvoiceLine {
   qtyUnit: string | null;
   unitPrice: number;
   total: number | null;
+  /** The printed price before the line's discount, only when the invoice gives a discount (then `unitPrice` is the price after it). */
+  listPrice?: number;
 }
 
 const clean = (s: unknown, max = 300) =>
@@ -144,7 +146,13 @@ function columnLayout(toks: string[]) {
     const price = amounts[0]!;
     if (!(qty > 0 && price > 0)) continue;
     const sub = amounts.slice(1).find((v) => Math.abs(qty * price - v) <= Math.max(0.02, v * 0.012));
-    return { idx: k, qty, price, total: sub ?? r4(qty * price) };
+    /* `..., subtotal, discount %, total`: the discount counts only when subtotal less that percentage gives the total */
+    const net = amounts[amounts.length - 1]!;
+    const pct = amounts[amounts.length - 2]!;
+    const base = sub ?? qty * price;
+    if (amounts.length >= 3 && pct > 0 && pct < 100 && net < base && Math.abs(base * (1 - pct / 100) - net) <= 0.02)
+      return { idx: k, qty, price: r4(price * (1 - pct / 100)), total: net, list: price };
+    return { idx: k, qty, price, total: sub ?? r4(qty * price), list: 0 };
   }
   return null;
 }
@@ -158,7 +166,10 @@ export function parseTextLine(line: string): InvoiceLine | null {
   const col = columnLayout(toks);
   if (col) {
     const l = describe(toks.slice(0, col.idx), line, col.qty, "each", col.price, col.total);
-    if (l) COLUMN_LINES.add(l);
+    if (l) {
+      if (col.list) l.listPrice = col.list;
+      COLUMN_LINES.add(l);
+    }
     return l;
   }
   const tail: string[] = [];

@@ -43,11 +43,13 @@ describe("order confirmation with a unit code and wrapped descriptions", () => {
   it("reads the product lines and nothing from the page header or footer", () => {
     const lines = linesFromText([...page1, ...page3]);
     expect(lines.map((l) => [l.sku, l.description, l.qty, l.unitPrice, l.total])).toEqual([
-      ["47869", "CHIPS CROKY NATUREL ZOUT 20X40G", 1, 10.41, 10.41],
-      ["7315", "HEINZ TOMATENKETCHUP PLASTIEK TUBE 875ML", 8, 5.06, 40.5],
-      ["10206", "BOTER VLOEIBAAR BAKKEN & BRADEN GEKLAARD 1L DEBIC", 6, 7.78, 46.67],
-      ["5658", "GARNEERSPUIT-MONDJE PLAST GLAD 7 ST 4 16MM HENDI", 2, 6.95, 13.9],
+      ["47869", "CHIPS CROKY NATUREL ZOUT 20X40G", 1, 9.8895, 9.89],
+      ["7315", "HEINZ TOMATENKETCHUP PLASTIEK TUBE 875ML", 8, 4.807, 38.48],
+      ["10206", "BOTER VLOEIBAAR BAKKEN & BRADEN GEKLAARD 1L DEBIC", 6, 7.391, 44.34],
+      ["5658", "GARNEERSPUIT-MONDJE PLAST GLAD 7 ST 4 16MM HENDI", 2, 6.6025, 13.21],
     ]);
+    /* the printed price before the 5% discount is kept next to the price after it */
+    expect(lines.map((l) => l.listPrice)).toEqual([10.41, 5.06, 7.78, 6.95]);
     expect(lines.every((l) => l.qtyUnit === "each")).toBe(true);
   });
 
