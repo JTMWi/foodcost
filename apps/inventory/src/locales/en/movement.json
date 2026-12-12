@@ -11,7 +11,6 @@
   "movement.putIn": "{{what}} {{name}} put in {{to}}.",
   "movement.movedFromTo": "{{what}} {{name}} moved from {{from}} to {{to}}.",
   "movement.thrownAway": "{{what}} {{name}} thrown away ({{reason}}).",
-  "movement.thisNeedsSignalNothingWasSaved": "This needs signal. Nothing was saved; try again when you have it.",
   "movement.stock": "Stock",
   "movement.item": "Item",
   "movement.choose": "Choose…",

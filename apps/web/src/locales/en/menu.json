@@ -41,7 +41,6 @@
   "menu.deleteThisDish": "Delete this dish",
   "menu.yesDelete": "Yes, delete {{name}}",
   "menu.deletedFromTheMenu": "Deleted {{name}} from the menu.",
-  "menu.couldnTLoadTheDish": "Couldn't load the dish.",
   "menu.choose": "Choose…",
   "menu.recipe": "Recipe: {{name}}",
   "menu.giveTheDishAName": "Give the dish a name.",

@@ -221,4 +221,36 @@ describe("recipe form", () => {
     save();
     expect((await screen.findByRole("alert")).textContent).toContain("You can't change recipes.");
   });
+
+  it("adds an ingredient by name from a line, with no price, and saves the recipe with it", async () => {
+    const server = fakeServer({
+      ...lists,
+      "POST /kitchen/ingredients": { status: 201, body: { id: "saffron", batchId: "b1" } },
+      "POST /kitchen/recipes": { status: 201, body: { id: "new2" } },
+    });
+    await openEditor(null);
+    fill(screen.getByLabelText("Name"), "Paella");
+    fireEvent.click(line(1).getByRole("button", { name: "Add a new ingredient" }));
+    fill(line(1).getByLabelText("Name of the new ingredient"), "Saffron");
+    fireEvent.click(line(1).getByRole("button", { name: "Add ingredient" }));
+    await waitFor(() => expect((line(1).getByLabelText("Ingredient or recipe") as HTMLSelectElement).value).toBe("i:saffron"));
+    expect(server.sent("/kitchen/ingredients").find((c) => c.method === "POST")!.body).toEqual({ name: "Saffron", kind: "food" });
+    fill(line(1).getByLabelText("Amount"), "1");
+    save();
+    await waitFor(() => expect(server.sent("/kitchen/recipes").filter((c) => c.method === "POST")).toHaveLength(1));
+    const lines = (server.sent("/kitchen/recipes").find((c) => c.method === "POST")!.body as { lines: { ingredientId: string }[] }).lines;
+    expect(lines[0]!.ingredientId).toBe("saffron");
+  });
+
+  it("shows no form and no Save button when the recipe could not be loaded, then loads on Try again", async () => {
+    let attempt = 0;
+    fakeServer({ ...lists, "GET /kitchen/recipes/soup": () => (attempt++ === 0 ? "no signal" : { body: soup }) });
+    render(<RecipeEditor id="soup" go={vi.fn()} />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/could not be loaded/);
+    expect(screen.queryByRole("button", { name: "Save recipe" })).toBeNull();
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(((await screen.findByLabelText("Name")) as HTMLInputElement).value).toBe("Soup");
+    expect(screen.getByRole("button", { name: "Save recipe" })).toBeTruthy();
+  });
 });

@@ -39,6 +39,7 @@
   "prices.whatIsIt": "What is it?",
   "prices.foodOrDrinkUsedInRecipes": "Food or drink: used in recipes",
   "prices.supplyCountedInStockNotIn": "Supply: counted in stock, not in recipes",
+  "prices.onlyTheNameIsNeededPrice": "Only the name is needed. Add the price, pack size, allergens and nutrition when you have them; recipes say what is still missing.",
   "prices.allergens": "Allergens",
   "prices.haveYouCheckedTheLabelOr": "Have you checked the label or the supplier's sheet?",
   "prices.notCheckedYet": "Not checked yet",

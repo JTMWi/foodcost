@@ -129,6 +129,39 @@ for (const target of TARGETS) {
       expect(JSON.stringify(cook)).not.toMatch(/cents/i);
     });
 
+    it("rounds up to whole packs even for a pack of 1, and keeps the exact amount only where no pack is known", async () => {
+      // Hand-worked: up to 10 kg, 6.6 kg on the shelf, so 3.4 kg are needed.
+      await a(async (s) => {
+        ids.bag1 = await createIngredient(s, ctx(), { name: "Flour 1kg", pack: { priceCents: 120, qty: 1, unit: "kg" } });
+        ids.bag5 = await createIngredient(s, ctx(), { name: "Sugar 5kg", pack: { priceCents: 500, qty: 5, unit: "kg" } });
+        ids.noPack = await createIngredient(s, ctx(), { name: "Saffron-free salt" });
+        for (const [key, ing] of [
+          ["bag1Item", ids.bag1],
+          ["bag5Item", ids.bag5],
+          ["noPackItem", ids.noPack],
+        ] as const) {
+          ids[key] = await trackItem(s, ctx(), { ingredientId: ing!, unit: "kg", minQty: 10, parQty: 10, locationIds: [ids.cooler!] });
+          await recordCount(s, { itemId: ids[key]!, locationId: ids.cooler!, qty: 6.6, userId: "u1" });
+        }
+      });
+      const lines = async () => (await a((sc) => orderSuggestions(sc, { withPrices: true }))).flatMap((g) => g.lines);
+      const of = async (name: string) => (await lines()).find((l) => l.name === name)!;
+      expect(await of("Flour 1kg")).toMatchObject({ need: 3.4, packs: 4, packPriceCents: 120 }); // 4 bags, 480 c
+      expect(await of("Sugar 5kg")).toMatchObject({ need: 3.4, packs: 1 });
+      expect(await of("Saffron-free salt")).toMatchObject({ need: 3.4, packs: 3.4, packLabel: "kg" }); // loose
+      const total = (await a((sc) => orderSuggestions(sc, { withPrices: true }))).find((g) => g.lines.some((l) => l.name === "Flour 1kg"))!;
+      expect(total.totalCents).toBe(480 + 500 + 1000); // flour 4 x 120, sugar 1 x 500, and the rice already in this group
+      // 2 kg of the flour already on its way: 1.4 kg still needed, so 2 bags.
+      const order = await a((sc) => createOrder(sc, { userId: "u1", lines: [{ ingredientId: ids.bag1!, packs: 2 }] }));
+      await a((sc) => markOrdered(sc, order, { userId: "u1" }));
+      expect(await of("Flour 1kg")).toMatchObject({ onOrder: 2, need: 1.4, packs: 2 });
+      // Taken back out so the orders of the next test start empty.
+      await a(async (sc) => {
+        await sc.deleteFrom("purchase_order_lines").where("order_id", "=", order).execute();
+        await sc.deleteFrom("purchase_orders").where("id", "=", order).execute();
+      });
+    });
+
     it("takes an order from draft to sent to received, also in parts, and never receives a delivery twice", async () => {
       const milk = (await a((s) => orderSuggestions(s)))[0]!.lines.find((l) => l.name === "Oat milk")!;
       const id = await a((s) =>

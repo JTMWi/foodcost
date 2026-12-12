@@ -30,7 +30,7 @@ its code is in git history. Tests that compared against it now compare against r
   `test/worlds.test.ts`
   runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
   nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.
-- `packages/kitchen`: ingredients, groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
+- `packages/kitchen`: ingredients (only the name is required: price, pack, vendor, allergens and nutrition are optional everywhere, and a cook may add one by name), groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
   unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel; till fields such as `product_code`, department and `vat_code` are kept on save, ADR 0010), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
   `deleteIngredient` archives instead of deleting when stock items, barcodes, invoice wording or order lines name it
@@ -188,6 +188,7 @@ its code is in git history. Tests that compared against it now compare against r
 - Staff may use their own phones for every foodcost app; only our registered till needs company handhelds, and
   that rule lives in the till.
 - Money is integer cents; timestamps are epoch ms (bigint); dates are ISO strings; flags are 0/1.
+- A screen that edits a record loads it first with `useRecord`/`RecordGate` (`@foodcost/ui`), so no form is live before its data is there; a stock movement sent from a screen takes its `eventId` from `useAttemptId`, so a try again is recorded once.
 - Edits users may want to undo go through `createRow`/`updateRow`/`deleteRow` (ADR 0005), not raw writes.
   Saving something with many child rows writes only the rows that changed (`matchLines` in `recipes.ts`), never
   "delete all, make again". The history is listed by save (`listBatches`, paged with `before`) and trimmed after

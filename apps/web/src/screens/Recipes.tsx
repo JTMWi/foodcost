@@ -9,10 +9,12 @@ import {
   LinkLine,
   Missing,
   Notice,
+  RecordGate,
   ScreenHeader,
   SelectField,
   TextField,
   textsOf,
+  useRecord,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
 import { api, ApiError, costReportHref, editsPrices, editsRecipes, seesCosts } from "../api.ts";
@@ -241,46 +243,48 @@ type Draft = { key: string; target: string; qty: string; unit: string; yieldPerc
 let draftKey = 0;
 const blankLine = (): Draft => ({ key: String(++draftKey), target: "", qty: "", unit: "g", yieldPercent: "" });
 
+/** Waits for the recipe before drawing the form (hardening plan 2.2): a form shown blank could be saved over the real recipe. */
 export function RecipeEditor({ id, go }: { id: string | null; go: (path: string) => void }) {
-  const [name, setName] = useState("");
-  const [servings, setServings] = useState("4");
+  const record = useRecord(id ? () => api<RecipeView>(`/kitchen/recipes/${id}`) : null, id ?? "new");
+  return <RecordGate record={record}>{(initial) => <RecipeEditorForm id={id} initial={initial} go={go} />}</RecordGate>;
+}
+
+function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: RecipeView | null; go: (path: string) => void }) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [servings, setServings] = useState(initial ? String(initial.servings) : "4");
   // How much the whole recipe makes; "" for the unit: not said.
-  const [makes, setMakes] = useState({ qty: "", unit: "" });
-  const [steps, setSteps] = useState<StepDraft[]>([]);
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [lines, setLines] = useState<Draft[]>([blankLine()]);
+  const [makes, setMakes] = useState(initial?.yield ? { qty: String(initial.yield.qty), unit: initial.yield.unit } : { qty: "", unit: "" });
+  const [steps, setSteps] = useState<StepDraft[]>(() =>
+    (initial?.steps ?? []).map((s) => newStep(s.text, s.imageId, s.handsOnMin, s.restMin)),
+  );
+  const [photos, setPhotos] = useState<string[]>(initial?.photos ?? []);
+  const [lines, setLines] = useState<Draft[]>(() =>
+    initial
+      ? initial.lines.map((l) => ({
+          key: String(++draftKey),
+          target: l.ingredientId ? `i:${l.ingredientId}` : l.groupId ? `g:${l.groupId}` : `r:${l.subRecipeId}`,
+          qty: String(l.qty),
+          unit: l.unit,
+          yieldPercent: l.yieldPercent ? String(l.yieldPercent) : "",
+        }))
+      : [blankLine()],
+  );
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
-  const [groups, setGroups] = useState<{ value: string; label: string }[]>([]);
+  const [groups] = useState<{ value: string; label: string }[]>(() =>
+    (initial?.lines ?? []).filter((l) => l.groupId).map((l) => ({ value: `g:${l.groupId}`, label: t("recipes.any", { name: l.name }) })),
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // The line that is adding a new ingredient by name, and what was typed.
+  const [adding, setAdding] = useState<{ key: string; name: string; error?: string; busy?: boolean } | null>(null);
 
+  // Only the pick lists are fetched here; the recipe itself is already in hand.
   useEffect(() => {
     api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {});
     api<RecipeSummary[]>("/kitchen/recipes").then(
       (rs) => setRecipes(rs.filter((x) => x.id !== id)),
       () => {},
-    );
-    if (!id) return;
-    api<RecipeView>(`/kitchen/recipes/${id}`).then(
-      (r) => {
-        setName(r.name);
-        setServings(String(r.servings));
-        setMakes(r.yield ? { qty: String(r.yield.qty), unit: r.yield.unit } : { qty: "", unit: "" });
-        setSteps(r.steps.map((s) => newStep(s.text, s.imageId, s.handsOnMin, s.restMin)));
-        setPhotos(r.photos ?? []);
-        setGroups(r.lines.filter((l) => l.groupId).map((l) => ({ value: `g:${l.groupId}`, label: t("recipes.any", { name: l.name }) })));
-        setLines(
-          r.lines.map((l) => ({
-            key: String(++draftKey),
-            target: l.ingredientId ? `i:${l.ingredientId}` : l.groupId ? `g:${l.groupId}` : `r:${l.subRecipeId}`,
-            qty: String(l.qty),
-            unit: l.unit,
-            yieldPercent: l.yieldPercent ? String(l.yieldPercent) : "",
-          })),
-        );
-      },
-      (e: Error) => setErrors({ form: e.message }),
     );
   }, [id]);
 
@@ -295,6 +299,20 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
   /** Choosing a recipe starts the line in servings; choosing an ingredient after a recipe goes back to grams. */
   const pick = (l: Draft, target: string) =>
     set(l.key, { target, unit: target.startsWith("r:") ? SERVING : l.unit === SERVING || l.target.startsWith("r:") ? "g" : l.unit });
+  /** Makes an ingredient from just its name (no price needed, and a cook may do it) and puts it on the line. */
+  async function addIngredient(l: Draft) {
+    const name = adding?.name.trim() ?? "";
+    if (!name) return setAdding({ key: l.key, name: "", error: t("recipes.giveTheIngredientAName") });
+    setAdding({ key: l.key, name, busy: true });
+    try {
+      const made = await api<{ id: string }>("/kitchen/ingredients", { method: "POST", body: { name, kind: "food" } });
+      setIngredients((all) => [...all, { id: made.id, name, category: null, kind: "food", archived: false } as unknown as Ingredient]);
+      pick(l, `i:${made.id}`);
+      setAdding(null);
+    } catch (err) {
+      setAdding({ key: l.key, name, error: err instanceof Error ? err.message : t("recipes.somethingWentWrong") });
+    }
+  }
   /** A recipe can be used by servings, and by amount in the kind of unit it says it makes. */
   const unitsFor = (l: Draft) => {
     if (!l.target.startsWith("r:")) return UNITS.map((u) => ({ value: u as string, label: u as string }));
@@ -406,6 +424,29 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
                 options={targets}
                 error={errors[`lines.${i}`]}
               />
+              {adding?.key === l.key ? (
+                <>
+                  <TextField
+                    label={t("recipes.nameOfTheNewIngredient")}
+                    value={adding.name}
+                    onChange={(v) => setAdding({ key: l.key, name: v })}
+                    error={adding.error}
+                    hint={t("recipes.noPriceNeededYouCanAddIt")}
+                  />
+                  <Actions>
+                    <Button disabled={adding.busy} onClick={() => addIngredient(l)}>
+                      {t("recipes.addIngredient")}
+                    </Button>
+                    <Button variant="secondary" onClick={() => setAdding(null)}>
+                      {t("recipes.cancel")}
+                    </Button>
+                  </Actions>
+                </>
+              ) : l.target.startsWith("r:") ? null : (
+                <Button variant="secondary" onClick={() => setAdding({ key: l.key, name: "" })}>
+                  {t("recipes.addANewIngredient")}
+                </Button>
+              )}
               <div className="fc-row">
                 <TextField
                   label={l.unit === SERVING ? t("recipes.servings3") : t("recipes.amount")}

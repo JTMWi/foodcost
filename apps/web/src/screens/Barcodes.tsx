@@ -1,5 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, newId, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  Line,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  couldNotTellIfSaved,
+  textsOf,
+  useAttemptId,
+} from "@foodcost/ui";
 import { api, ApiError, countsStock, editsPrices, setsUpStock } from "../api.ts";
 import { parseNumber, qty as fmtQty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
@@ -205,6 +217,7 @@ function KnownCode({
   const [location, setLocation] = useState(stock?.locations.find((l) => item?.levels[l.id] != null)?.id ?? stock?.locations[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const attempt = useAttemptId();
   const where = (id: string) => stock?.locations.find((l) => l.id === id)?.name ?? "";
 
   async function save(e: FormEvent) {
@@ -219,17 +232,18 @@ function KnownCode({
         await api("/kitchen/stock/count", { method: "PUT", body: { itemId: item!.id, locationId: location, qty: n } });
         onDone(t("barcodes.countedOfIn", { n: fmtQty(n), unit: item!.unit, ingredient: barcode.ingredient, location: where(location) }));
       } else {
+        const sent = {
+          kind: what,
+          ingredientId: barcode.ingredientId,
+          qty: n,
+          unit,
+          ...(what === "received" ? { locationId: location } : {}),
+        };
         const r = await api<{ moves: { qty: number; unit: string }[]; short: { qty: number; unit: string }[] }>("/kitchen/stock/used", {
           method: "POST",
-          body: {
-            kind: what,
-            ingredientId: barcode.ingredientId,
-            qty: n,
-            unit,
-            ...(what === "received" ? { locationId: location } : {}),
-            eventId: newId(),
-          },
+          body: { ...sent, eventId: attempt.idFor(sent) },
         });
+        attempt.settled();
         const moved = r.moves.reduce((a, m) => a + m.qty, 0);
         onDone(
           what === "received"
@@ -245,7 +259,12 @@ function KnownCode({
         );
       }
     } catch (err) {
-      setError(errorText(err));
+      // No answer: it may have been saved, and trying again is safe. Any answer ends this attempt's id.
+      if (err instanceof ApiError && err.status === 0) setError(couldNotTellIfSaved());
+      else {
+        attempt.settled();
+        setError(errorText(err));
+      }
     } finally {
       setBusy(false);
     }
