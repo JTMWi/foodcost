@@ -94,5 +94,17 @@
   "roster.yesDeleteTemplate": "Yes, delete {{name}}",
   "roster.templateDeleted": "The template {{name}} is deleted.",
   "roster.staffingNeeds": "Staffing needs",
-  "roster.saidCantWork": "Said they can't work"
+  "roster.saidCantWork": "Said they can't work",
+  "roster.templatesDay": "Day templates",
+  "roster.noTemplatesYetDay": "No day templates yet. A day template is a day's shifts kept under a name, to use again on an empty day and to start a new shift from.",
+  "roster.planADayFirst": "Plan a day first, then keep it as a template here.",
+  "roster.templateNameDay": "Name for this day as a template",
+  "roster.saveAsTemplateDay": "Save this day as a template",
+  "roster.templateSavedDay": "This day is kept as the template {{name}}.",
+  "roster.templatesMonth": "Month templates",
+  "roster.noTemplatesYetMonth": "No month templates yet. A month template is a month of shifts kept under a name, by day of the month, to use again in an empty month.",
+  "roster.planAMonthFirst": "Plan a month first, then keep it as a template here.",
+  "roster.templateNameMonth": "Name for this month as a template",
+  "roster.saveAsTemplateMonth": "Save this month as a template",
+  "roster.templateSavedMonth": "This month is kept as the template {{name}}."
 }

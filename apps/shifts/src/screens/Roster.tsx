@@ -66,6 +66,37 @@ interface Loaded {
   waiting: number;
 }
 
+type TemplateView = "day" | "week" | "month";
+/** Only a day, a week or a month can be kept as a template. */
+const keptKind = (view: View): view is TemplateView => view === "day" || view === "week" || view === "month";
+/** The words of each kind, as whole sentences (a text is never put together from pieces). */
+const KEPT = {
+  day: {
+    summary: "roster.templatesDay",
+    none: "roster.noTemplatesYetDay",
+    planFirst: "roster.planADayFirst",
+    name: "roster.templateNameDay",
+    save: "roster.saveAsTemplateDay",
+    saved: "roster.templateSavedDay",
+  },
+  week: {
+    summary: "roster.templates",
+    none: "roster.noTemplatesYet",
+    planFirst: "roster.planAWeekFirst",
+    name: "roster.templateName",
+    save: "roster.saveAsTemplate",
+    saved: "roster.templateSaved",
+  },
+  month: {
+    summary: "roster.templatesMonth",
+    none: "roster.noTemplatesYetMonth",
+    planFirst: "roster.planAMonthFirst",
+    name: "roster.templateNameMonth",
+    save: "roster.saveAsTemplateMonth",
+    saved: "roster.templateSavedMonth",
+  },
+} as const;
+
 /**
  * The working roster of one site: a day, a week, a month or a quarter of shifts as the planners have them,
  * with what is waiting to be published. Planners add, change and publish here; someone who only reads gets
@@ -107,7 +138,9 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       const [roster, week, kept] = await Promise.all([
         api<Loaded>(`/kitchen/roster?from=${grid.from}&to=${grid.to}&siteId=${site}`),
         byDay ? api<{ people: WeekHours[] }>(`/kitchen/roster/hours?day=${from}`) : { people: [] },
-        view === "week" && plans ? api<{ templates: Template[] }>(`/kitchen/roster/templates?siteId=${site}`) : { templates: [] },
+        keptKind(view) && plans
+          ? api<{ templates: Template[] }>(`/kitchen/roster/templates?siteId=${site}&kind=${view}`)
+          : { templates: [] },
       ]);
       setLoaded({
         shifts: roster.shifts,
@@ -167,9 +200,12 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
     });
   const saveTemplate = () =>
     act(async () => {
-      const made = await api<Template>("/kitchen/roster/templates", { method: "POST", body: { siteId, name: templateName, from } });
+      const made = await api<Template>("/kitchen/roster/templates", {
+        method: "POST",
+        body: { siteId, name: templateName, from, kind: view },
+      });
       setTemplateName("");
-      return t("roster.templateSaved", { name: made.name });
+      return t(KEPT[view as TemplateView].saved, { name: made.name });
     });
   const layTemplate = (id: string) =>
     act(async () =>
@@ -255,6 +291,9 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
     );
   const waitingCount = loaded?.waiting ?? 0;
   const weekIsEmpty = view === "week" && shifts !== null && shifts.every((s) => s.state === "removed");
+  // A day, a week or a month can be kept as a template and laid over an empty one of the same kind.
+  const spanIsEmpty =
+    keptKind(view) && shifts !== null && shifts.filter((s) => s.day >= from && s.day <= to).every((s) => s.state === "removed");
 
   return (
     <>
@@ -470,15 +509,15 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
               </>
             ) : null}
 
-            {plans && view === "week" && shifts ? (
+            {plans && keptKind(view) && shifts ? (
               <details className="sh-filters sh-noprint">
-                <summary>{t("roster.templates")}</summary>
-                {templates.length === 0 ? <p className="fc-muted">{t("roster.noTemplatesYet")}</p> : null}
+                <summary>{t(KEPT[view].summary)}</summary>
+                {templates.length === 0 ? <p className="fc-muted">{t(KEPT[view].none)}</p> : null}
                 {templates.map((tpl) => (
                   <div key={tpl.id} className="sh-template">
                     <Line label={tpl.name} value={t("roster.shifts", { count: tpl.shifts })} />
                     <div className="fc-row">
-                      {weekIsEmpty ? (
+                      {spanIsEmpty ? (
                         <Button variant="secondary" disabled={busy} onClick={() => void layTemplate(tpl.id)}>
                           {t("roster.useTemplate", { name: tpl.name })}
                         </Button>
@@ -489,15 +528,15 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                     </div>
                   </div>
                 ))}
-                {weekIsEmpty ? (
+                {spanIsEmpty ? (
                   templates.length > 0 ? null : (
-                    <p className="fc-muted">{t("roster.planAWeekFirst")}</p>
+                    <p className="fc-muted">{t(KEPT[view].planFirst)}</p>
                   )
                 ) : (
                   <>
-                    <TextField label={t("roster.templateName")} value={templateName} onChange={setTemplateName} />
+                    <TextField label={t(KEPT[view].name)} value={templateName} onChange={setTemplateName} />
                     <Button variant="secondary" disabled={busy} onClick={() => void saveTemplate()}>
-                      {t("roster.saveAsTemplate")}
+                      {t(KEPT[view].save)}
                     </Button>
                   </>
                 )}

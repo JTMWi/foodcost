@@ -326,8 +326,55 @@ describe("the roster of a week", () => {
     expect(go).toHaveBeenCalledWith("roster/week/2027-01-04");
   });
 
+  it("keeps a day as a template, and lays it over an empty day", async () => {
+    const busy = { id: "t2", siteId: "s1", name: "Busy day", kind: "day", shifts: 2 };
+    const server = fakeServer({ ...routes(), "POST /kitchen/roster/templates": { status: 201, body: busy } });
+    const first = render(<Roster company={owner} view="day" day="2027-01-04" go={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText("Name for this day as a template"), { target: { value: "Busy day" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save this day as a template" }));
+    expect(await screen.findByText("This day is kept as the template Busy day.")).toBeTruthy();
+    expect(server.sent("/kitchen/roster/templates").find((c) => c.method === "POST")!.body).toEqual({
+      siteId: "s1",
+      name: "Busy day",
+      from: "2027-01-04",
+      kind: "day",
+    });
+    first.unmount();
+    const empty = fakeServer({
+      ...routes([]),
+      "GET /kitchen/roster/templates": { body: { templates: [busy] } },
+      "POST /kitchen/roster/templates/t2/use": { status: 201, body: { copied: 2, open: 0 } },
+    });
+    render(<Roster company={owner} view="day" day="2027-01-13" go={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Use Busy day" }));
+    expect(await screen.findByText("2 shifts copied. They are not published yet.")).toBeTruthy();
+    expect(empty.sent("/kitchen/roster/templates")[0]!.path).toBe("/kitchen/roster/templates?siteId=s1&kind=day");
+    expect(empty.sent("/kitchen/roster/templates/t2/use")[0]!.body).toEqual({ to: "2027-01-13" });
+  });
+
+  it("keeps a month as a template, and offers templates only for a day, a week or a month", async () => {
+    const server = fakeServer({
+      ...routes(),
+      "POST /kitchen/roster/templates": { status: 201, body: { id: "t3", siteId: "s1", name: "March", kind: "month", shifts: 3 } },
+    });
+    const first = render(<Roster company={owner} view="month" day="2027-01-13" go={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText("Name for this month as a template"), { target: { value: "March" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save this month as a template" }));
+    expect(await screen.findByText("This month is kept as the template March.")).toBeTruthy();
+    expect(server.sent("/kitchen/roster/templates").find((c) => c.method === "POST")!.body).toMatchObject({
+      kind: "month",
+      from: "2027-01-01",
+    });
+    first.unmount();
+    const q = fakeServer(routes());
+    render(<Roster company={owner} view="quarter" day="2027-01-13" go={vi.fn()} />);
+    await screen.findByRole("heading", { name: /2027|Jan/ });
+    expect(q.sent("/kitchen/roster/templates")).toHaveLength(0);
+    expect(screen.queryByText(/templates$/i)).toBeNull();
+  });
+
   it("keeps a week as a template, and lays a template over an empty week", async () => {
-    const winter = { id: "t1", siteId: "s1", name: "Winter", shifts: 3 };
+    const winter = { id: "t1", siteId: "s1", name: "Winter", kind: "week", shifts: 3 };
     const server = fakeServer({ ...routes(), "POST /kitchen/roster/templates": { status: 201, body: winter } });
     const first = render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText("Name for this week as a template"), { target: { value: "Winter" } });
@@ -339,6 +386,7 @@ describe("the roster of a week", () => {
       siteId: "s1",
       name: "Winter",
       from: "2027-01-04",
+      kind: "week",
     });
     first.unmount();
 
@@ -352,7 +400,7 @@ describe("the roster of a week", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Use Winter" }));
     expect(await screen.findByText("3 shifts copied. They are not published yet.")).toBeTruthy();
     expect(empty.sent("/kitchen/roster/templates/t1/use")[0]!.body).toEqual({ to: "2027-01-11" });
-    expect(empty.sent("/kitchen/roster/templates")[0]!.path).toBe("/kitchen/roster/templates?siteId=s1");
+    expect(empty.sent("/kitchen/roster/templates")[0]!.path).toBe("/kitchen/roster/templates?siteId=s1&kind=week");
     fireEvent.click(screen.getByRole("button", { name: "Delete Winter" }));
     expect(empty.calls.some((c) => c.method === "DELETE")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Yes, delete Winter" }));

@@ -96,4 +96,19 @@ describe("saving the new shift form", () => {
     });
     expect(r.status).toBe(400);
   });
+
+  it("keeps a day as a template and lists day templates with what is in them", async () => {
+    const { call, manager } = alone;
+    const made = await call("/roster/templates", manager, "POST", { siteId: ids.site, name: "Morning", kind: "day", from: "2027-03-02" });
+    expect(made.status).toBe(201);
+    expect(await json(made)).toMatchObject({ name: "Morning", kind: "day", shifts: 1 });
+    const list = await json<{ templates: { name: string; kind: string; items?: { start_min: number }[] }[] }>(
+      await call(`/roster/templates?siteId=${ids.site}&kind=day&items=1`, manager),
+    );
+    expect(list.templates.map((x) => [x.name, x.kind, x.items?.map((i) => i.start_min)])).toEqual([["Morning", "day", [540]]]);
+    const none = await json<{ templates: unknown[] }>(await call(`/roster/templates?siteId=${ids.site}&kind=month`, manager));
+    expect(none.templates).toEqual([]);
+    const bad = await call("/roster/templates", manager, "POST", { siteId: ids.site, name: "Odd", kind: "year", from: "2027-03-02" });
+    expect(bad.status).toBe(400);
+  });
 });
