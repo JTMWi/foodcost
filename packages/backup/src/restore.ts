@@ -167,6 +167,8 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   time_off: { staff_id: "staff" },
   staff_documents: { staff_id: "staff" },
   student_years: { staff_id: "staff" },
+  task_steps: { task_id: "tasks" },
+  task_assignments: { task_id: "tasks", site_id: "sites", shift_id: "shifts", staff_id: "staff" },
   events: { site_id: "sites" },
 };
 /** References a row can't do without; a row whose reference is missing is left out. */
@@ -192,6 +194,8 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   time_off: ["staff_id"],
   staff_documents: ["staff_id"],
   student_years: ["staff_id"],
+  task_steps: ["task_id"],
+  task_assignments: ["task_id", "site_id"],
 };
 /** At least one of these must remain (a database check says so). */
 const ONE_OF: Partial<Record<BackupTable, string[]>> = {
@@ -212,6 +216,9 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "time_off",
   "staff_documents",
   "student_years",
+  "tasks",
+  "task_steps",
+  "task_assignments",
 ];
 
 interface Unit {
@@ -436,6 +443,7 @@ const SETTING_NAMES: Record<string, string> = {
   "apps.kitchen": "Food costing app on or off",
   "apps.inventory": "Inventory app on or off",
   "apps.shifts": "Shift planning app on or off",
+  "apps.tasks": "Tasks add-on on or off",
 };
 
 function valueOf(u: Unit): string {
@@ -840,15 +848,30 @@ export async function applyBackup(
     await q.insertInto("staffing_needs", r).execute();
     result.shifts++;
   }
+  // Tasks come back before what hangs on them: a task, then its steps, then where it was given out.
+  for (const r of p.bak.tasks) {
+    if (present.get("tasks")!.has(String(r.id))) continue;
+    await q.insertInto("tasks", r).execute();
+    present.get("tasks")!.add(String(r.id));
+    result.shifts++;
+  }
   for (const [t, col, target] of [
     ["roster_templates", "site_id", "sites"],
     ["availability", "staff_id", "staff"],
     ["time_off", "staff_id", "staff"],
     ["staff_documents", "staff_id", "staff"],
     ["student_years", "staff_id", "staff"],
+    ["task_steps", "task_id", "tasks"],
+    ["task_assignments", "task_id", "tasks"],
   ] as const) {
     for (const r of p.bak[t]) {
       if (present.get(t)!.has(String(r.id)) || !has(target, r[col])) continue;
+      // Given out for a site, a shift or a person that is gone: it comes back for the day, open.
+      if (t === "task_assignments") {
+        if (!has("sites", r.site_id)) continue;
+        await q.insertInto(t, { ...r, shift_id: has("shifts", r.shift_id), staff_id: has("staff", r.staff_id) }).execute();
+        continue;
+      }
       await q.insertInto(t, r).execute();
       result.shifts++;
     }

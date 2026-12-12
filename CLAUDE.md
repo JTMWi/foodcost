@@ -19,7 +19,7 @@ its code is in git history. Tests that compared against it now compare against r
   `errors.ts`: `InputError` (message shown to the person, `field` for the input) and `ConflictError`, for every package.
 - `packages/auth`: Better Auth wrapper (companies = organizations, roles, invitations, 2FA) and device tokens.
   Apps import `@foodcost/auth`, never `better-auth`. `apps.ts`: which apps a business uses (`apps.kitchen`,
-  `apps.inventory`, `apps.shifts` in `company_settings`; what it gets before it chooses follows `START_APP`). `team.ts`: invitation details for the join page
+  `apps.inventory`, `apps.shifts`, `apps.tasks` (an add-on, true only while shifts is on) in `company_settings`; what it gets before it chooses follows `START_APP`). `team.ts`: invitation details for the join page
   (`#join/<id>`, public `GET /api/invitations/:id`), temporary passwords set by an owner/admin (refused for someone
   who also works in another company). Team routes are `apps/server/src/team-routes.ts`.
 - `packages/costing`: pure costing rules, money in cents as floats until display. Amounts cross between weight,
@@ -112,6 +112,12 @@ its code is in git history. Tests that compared against it now compare against r
   (`dimonaLines` worked out from the roster, hand-filed records in `dimona_declarations` by `line_key`, sealed
   national numbers, CSV), `reminders.ts` (what is due; `lateChanges` from the publish events). Check messages are
   English sentences from the server.
+- `packages/tasks` (`@foodcost/tasks`, ADR 0022), on `@foodcost/db` and `@foodcost/roster` only: the add-on `apps.tasks`. `tasks.ts`
+  (library: task, steps saved by id, level), `assign.ts` (`giveTask`, `listGiven`: planners read the live shift, staff
+  `told`; `tickStep`, `completeTask` writes a `task.completed` event, `clock_out_confirmed_at` waits for Phase 4),
+  `media.ts` (pictures and videos in `task_media`, type from the bytes, never in the change history or the backup file),
+  `levels.ts`. Levels staff < cook < chef < manager < owner come from `taskLevel(role)` in `@foodcost/auth`; the role
+  `chef` is a cook for permissions. Routes: `apps/server/src/task-routes.ts`, closed by the `TASKS` pattern in `app-routes.ts`.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
@@ -149,8 +155,8 @@ its code is in git history. Tests that compared against it now compare against r
 - `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
   roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,
   `Asks.tsx` for the planners' answers, `Checks.tsx`, `Dimona.tsx`, `Papers.tsx`), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their
-  contracts, positions, sites. `src/roster.ts` and `src/mine.ts` hold what the screens share. Only Home, the roster
-  and the shift form are in the first script; every other screen is `later(...)` in `App.tsx`. No sign-in of its
+  contracts, positions, sites. `src/roster.ts` and `src/mine.ts` hold what the screens share. Only Home and the roster
+  are in the first script; every other screen, the shift form included, is `later(...)` in `App.tsx`. No sign-in of its
   own: the last tab is `/#account` in the phone app, which shows only that and a way here when food costing is off.
 - `apps/preview`: theme preview page with sample data.
 - `Dockerfile` keeps the workspace layout (pnpm symlinks to package `src/`), because Node won't strip types under

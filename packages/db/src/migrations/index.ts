@@ -23,6 +23,7 @@ import { shiftsBase } from "./0019-shifts-base.ts";
 import { roster } from "./0020-roster.ts";
 import { checks } from "./0021-checks.ts";
 import { shiftForm } from "./0022-shift-form.ts";
+import { tasks } from "./0023-tasks.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -67,6 +68,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0020-roster": roster(kind),
     "0021-checks": checks(kind),
     "0022-shift-form": shiftForm(kind),
+    "0023-tasks": tasks(kind),
   });
 }
 

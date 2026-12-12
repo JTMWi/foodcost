@@ -204,7 +204,8 @@ label.fc-button {
   font-size: 13px;
   font-weight: 600;
 }
-.fc-field input {
+.fc-field input,
+.fc-field textarea {
   font: 500 17px var(--fc-font-body);
   color: var(--fc-ink);
   min-height: 48px;
@@ -255,6 +256,7 @@ label.fc-button {
   color: var(--fc-ink-muted);
 }
 .fc-field input[aria-invalid="true"],
+.fc-field textarea[aria-invalid="true"],
 .fc-field select[aria-invalid="true"] {
   border-color: var(--fc-bad);
 }

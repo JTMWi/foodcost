@@ -26,7 +26,7 @@ describe("the shift planning app", () => {
   it("shows an owner what is set up, and the way back to food costing", async () => {
     fakeServer({
       "GET /me": { body: me("owner") },
-      "GET /kitchen/apps": { body: { kitchen: true, inventory: true, shifts: true } },
+      "GET /kitchen/apps": { body: { kitchen: true, inventory: true, shifts: true, tasks: true } },
       ...lists,
     });
     render(<App />);
@@ -38,7 +38,7 @@ describe("the shift planning app", () => {
     expect(main.getByRole("link", { name: /^Sites/ }).textContent).toMatch(/1$/);
     expect(screen.getByRole("link", { name: /^Food costing/ }).getAttribute("href")).toBe("/");
     const nav = within(screen.getByRole("navigation"));
-    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Shifts", "My shifts", "Roster", "People", "Admin"]);
+    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Shifts", "My shifts", "Roster", "Tasks", "People", "Admin"]);
     expect(main.getByRole("link", { name: /^My shifts/ }).getAttribute("href")).toBe("#my");
     expect(main.getByRole("link", { name: /^Roster/ }).getAttribute("href")).toBe("#roster");
     expect(nav.getByRole("link", { name: "Admin" }).getAttribute("href")).toBe("/#account");
@@ -152,7 +152,7 @@ describe("the shift planning app", () => {
   it("says who can switch it on where the business doesn't use shift planning", async () => {
     const server = fakeServer({
       "GET /me": { body: me("manager") },
-      "GET /kitchen/apps": { body: { kitchen: true, inventory: true, shifts: false } },
+      "GET /kitchen/apps": { body: { kitchen: true, inventory: true, shifts: false, tasks: false } },
     });
     render(<App />);
     expect(await screen.findByText(/Shift planning is switched off for this business/)).toBeTruthy();

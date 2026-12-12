@@ -237,6 +237,23 @@ export const COLUMNS = {
     created_at: true,
   }),
   staffing_needs: c<"staffing_needs">({ id: true, site_id: true, position_id: true, weekday: true, count: true, created_at: true }),
+  tasks: c<"tasks">({ id: true, title: true, instructions: true, level: true, minutes: true, archived_at: true, created_at: true }),
+  task_steps: c<"task_steps">({ id: true, task_id: true, position: true, text: true }),
+  task_assignments: c<"task_assignments">({
+    id: true,
+    task_id: true,
+    site_id: true,
+    shift_id: true,
+    staff_id: true,
+    day: true,
+    start_min: true,
+    note: true,
+    done_steps: true,
+    completed_at: true,
+    completed_by: true,
+    clock_out_confirmed_at: true,
+    created_at: true,
+  }),
   roster_templates: c<"roster_templates">({ id: true, site_id: true, name: true, kind: true, shifts: true, created_at: true }),
   availability: c<"availability">({
     id: true,
@@ -298,6 +315,8 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   devices: "screens and tills are paired again after a restore, so a copied backup can't act as one",
   staff_files:
     "an uploaded paper is sealed with this server's key and would not open elsewhere; the nightly copy of the whole database keeps it, and the document's kind and dates are in the backup",
+  task_media:
+    "pictures and videos can be large; the nightly copy of the whole database keeps them, and the task with its steps is in the backup",
   shift_requests: "a question about one open shift, answered within days; the shift it led to is in the backup",
   menu_versions: "a published menu is a copy made for a till, which keeps what it imported; publishing makes the next one",
 };
@@ -315,6 +334,7 @@ export const BACKED_UP_SETTINGS = [
   "apps.inventory",
   "apps.kitchen",
   "apps.shifts",
+  "apps.tasks",
   "stock.wasteReasons",
   "roster.checksOff",
 ];

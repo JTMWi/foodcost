@@ -45,7 +45,7 @@ describe("an install for food costing", () => {
       productName: "Foodcost",
       startApp: "kitchen",
     });
-    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false });
+    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false, tasks: false });
     expect((await call("/recipes", owner)).status).toBe(200);
     const off = await call("/people", owner);
     expect(off.status).toBe(403);
@@ -59,8 +59,13 @@ describe("an install for food costing", () => {
 
     expect((await call("/apps", manager, "PUT", { shifts: true })).status).toBe(403);
     expect((await call("/apps", owner, "PUT", { shifts: "yes" })).status).toBe(400);
-    expect((await call("/apps", owner, "PUT", { tasks: true })).status).toBe(400);
-    expect(await (await call("/apps", owner, "PUT", { shifts: true })).json()).toEqual({ kitchen: true, inventory: true, shifts: true });
+    expect((await call("/apps", owner, "PUT", { payroll: true })).status).toBe(400);
+    expect(await (await call("/apps", owner, "PUT", { shifts: true })).json()).toEqual({
+      kitchen: true,
+      inventory: true,
+      shifts: true,
+      tasks: false,
+    });
     expect((await call("/people", owner)).status).toBe(200);
   });
 
@@ -70,6 +75,7 @@ describe("an install for food costing", () => {
       kitchen: false,
       inventory: false,
       shifts: true,
+      tasks: false,
     });
     for (const path of ["/recipes", "/ingredients", "/menu", "/stock", "/stocktakes", "/vendors", "/price-changes", "/invoices"]) {
       const res = await call(path, owner);
@@ -86,7 +92,12 @@ describe("an install for food costing", () => {
     expect(none.status).toBe(400);
     expect((await none.json()).error).toMatch(/Keep food costing or shift planning on/);
     // Back on: the inventory app is as it was chosen, which was on.
-    expect(await (await call("/apps", owner, "PUT", { kitchen: true })).json()).toEqual({ kitchen: true, inventory: true, shifts: true });
+    expect(await (await call("/apps", owner, "PUT", { kitchen: true })).json()).toEqual({
+      kitchen: true,
+      inventory: true,
+      shifts: true,
+      tasks: false,
+    });
     expect((await call("/recipes", owner)).status).toBe(200);
     // Each switch is in the security log.
     const log = await listSecurityEvents(db, companyId, { limit: 50 });
@@ -104,7 +115,7 @@ describe("an install for shift planning alone", () => {
       productName: "Shifty",
       startApp: "shifts",
     });
-    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: false, inventory: false, shifts: true });
+    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: false, inventory: false, shifts: true, tasks: false });
     for (const who of [owner, manager, cook])
       for (const path of ["/recipes", "/ingredients", "/menu", "/stock", "/stocktakes", "/reports/costs", "/barcodes"])
         expect((await call(path, who)).status, path).toBe(403);
@@ -186,7 +197,9 @@ describe("people, positions and sites", () => {
     const list = await (await call("/people", owner)).json();
     expect(list.people.map((p: { name: string }) => p.name)).toEqual(["Ana Peeters"]);
     expect(list.logins.map((l: { name: string; email: string }) => [l.name, l.email])).toEqual([
+      ["Chef", "chef@example.com"],
       ["Cook", "cook@example.com"],
+      ["Kitchen_help", "kitchen_help@example.com"],
       ["Manager", "manager@example.com"],
       ["Owner", "owner@example.com"],
       ["Viewer", "viewer@example.com"],

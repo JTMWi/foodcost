@@ -90,6 +90,10 @@ const good = (): Record<string, unknown> => ({
   "POST /people/:id/contracts": { kind: "student", startsOn: "2031-01-01" },
   "PUT /people/:id/contracts/:contractId": { kind: "fixed", startsOn: "2026-01-01", endsOn: "2026-12-31", weeklyHours: 38 },
   "POST /positions": { name: "Host" },
+  "POST /tasks/library": { title: "Wipe down", level: "staff", minutes: 10, steps: ["Spray", "Wipe"] },
+  "PUT /tasks/library/:id": { title: "Wipe down well", steps: ["Spray", "Wipe", "Dry"] },
+  "POST /tasks/assignments": { taskId: ids.task, siteId: ids.site, day: "2027-01-05" },
+  "PUT /tasks/assignments/:id/steps/:stepId": { done: true },
   "PATCH /positions/:id": { name: "Chef" },
 });
 /** The row a route with an id in its path works on. */
@@ -103,6 +107,7 @@ const fill = (route: string) =>
     .replace("/stock/items/:id", `/stock/items/${ids.item}`)
     .replace("/stock/orders/:id", `/stock/orders/${ids.order}`)
     .replace("/sites/:id", `/sites/${ids.site}`)
+    .replace("/tasks/library/:id", `/tasks/library/${ids.task}`)
     .replace("/people/:id", `/people/${ids.person}`)
     .replace("/contracts/:contractId", `/contracts/${ids.contract}`)
     .replace("/positions/:id", `/positions/${ids.position}`)
@@ -151,10 +156,11 @@ beforeAll(async () => {
   ids.item = await made("/stock/items", { ingredientId: ids.ingredient, unit: "kg", locationIds: [ids.location, ids.location2] });
   ids.order = await made("/stock/orders", { lines: [{ ingredientId: ids.ingredient, packs: 1, packQty: 25, packUnit: "kg" }] });
   // Shift planning is off in an install for food costing until the business switches it on.
-  expect((await call("PUT", "/apps", { shifts: true })).status).toBe(200);
+  expect((await call("PUT", "/apps", { shifts: true, tasks: true })).status).toBe(200);
   ids.site = await made("/sites", { name: "Second" });
   ids.position = await made("/positions", { name: "Cook" });
   ids.person = await made("/people", { name: "Bo" });
+  ids.task = ((await (await call("POST", "/tasks/library", { title: "Sweep" })).json()) as { task: { id: string } }).task.id;
   const withContract = await call("POST", `/people/${ids.person}/contracts`, {
     kind: "fixed",
     startsOn: "2026-01-01",
