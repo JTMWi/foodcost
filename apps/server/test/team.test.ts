@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
+import { createAuth, migrateAuth, resetLinkForEmail, type Auth, type AuthConfig } from "@foodcost/auth";
 import { connect, migrateToLatest, type Db } from "@foodcost/db";
 import { createApp } from "../src/app.ts";
+import { resetPasswordCommand } from "../src/cli.ts";
 
 const BASE = "http://localhost:3000";
 const PASSWORD = "correct horse battery staple";
@@ -160,6 +161,59 @@ describe("team", () => {
     const log = await (await call("/kitchen/security-log", owner)).json();
     expect(JSON.stringify(log)).toContain("password.reset_by_admin");
     expect(JSON.stringify(log)).not.toContain(password);
+  });
+
+  it("makes a one-time reset link that lets the person choose their own password, once", async () => {
+    // Like the temporary password, it needs the password typed again.
+    const refused = await call(`/kitchen/team/members/${cookMember}/reset-link`, "", "POST");
+    expect(refused.status).toBe(401);
+    expect((await confirm(admin)).status).toBe(200);
+    const res = await call(`/kitchen/team/members/${cookMember}/reset-link`, admin, "POST");
+    expect(res.status).toBe(200);
+    const { link, expiresAt } = await res.json();
+    expect(link).toMatch(new RegExp(`^${BASE}/#reset/[A-Za-z0-9_-]{40,}$`));
+    expect(expiresAt - Date.now()).toBeGreaterThan(55 * 60_000);
+    expect(expiresAt - Date.now()).toBeLessThanOrEqual(60 * 60_000);
+    const token = link.split("/").at(-1)!;
+
+    // The page sends the token and the new password to Better Auth.
+    const NEW = "a brand new long password";
+    expect((await call("/auth/reset-password", "", "POST", { token, newPassword: "short" })).status).toBe(400);
+    expect((await call("/auth/reset-password", "", "POST", { token: "not-a-token", newPassword: NEW })).status).toBe(400);
+    expect((await call("/auth/reset-password", "", "POST", { token, newPassword: NEW })).status).toBe(200);
+    expect((await call("/auth/sign-in/email", "", "POST", { email: "sam@example.com", password: NEW })).status).toBe(200);
+    // Used once.
+    expect((await call("/auth/reset-password", "", "POST", { token, newPassword: "another long password" })).status).toBe(400);
+
+    const log = JSON.stringify(await (await call("/kitchen/security-log", owner)).json());
+    expect(log).toContain("password.reset_link_made");
+    expect(log).toContain("password.reset_with_link");
+    expect(log).not.toContain(token);
+    expect(log).not.toContain(NEW);
+  });
+
+  it("keeps the same limits on reset links as on temporary passwords", async () => {
+    expect((await confirm(admin)).status).toBe(200);
+    expect((await call(`/kitchen/team/members/${adminMember}/reset-link`, admin, "POST")).status).toBe(400);
+    const team = await (await call("/kitchen/team", owner)).json();
+    const ownerMember = team.members.find((m: { role: string }) => m.role === "owner").id;
+    expect((await call(`/kitchen/team/members/${ownerMember}/reset-link`, admin, "POST")).status).toBe(403);
+    expect((await call(`/kitchen/team/members/nobody/reset-link`, admin, "POST")).status).toBe(404);
+  });
+
+  it("gives whoever runs the server a link for any account, and refuses a link that has run out", async () => {
+    const text = await resetPasswordCommand({ auth, db, baseURL: BASE, email: " Sam@Example.com " });
+    const token = text.match(/#reset\/([A-Za-z0-9_-]+)/)![1]!;
+    expect(text).toContain("works once");
+    const NEW = "sam new long password again";
+    expect((await call("/auth/reset-password", "", "POST", { token, newPassword: NEW })).status).toBe(200);
+    expect((await call("/auth/sign-in/email", "", "POST", { email: "sam@example.com", password: NEW })).status).toBe(200);
+    await expect(resetPasswordCommand({ auth, db, baseURL: BASE, email: "nobody@example.com" })).rejects.toThrow(
+      /No account has the address/,
+    );
+    // An hour and a minute later it no longer works.
+    const old = await resetLinkForEmail(auth, db, "sam@example.com", Date.now() - 61 * 60_000);
+    expect((await call("/auth/reset-password", "", "POST", { token: old.token, newPassword: "yet another long one" })).status).toBe(400);
   });
 
   it("refuses a temporary password for someone who also works elsewhere", async () => {

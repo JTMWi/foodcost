@@ -41,7 +41,7 @@ export interface PublishedPayload {
 
 export async function publish(
   scope: CompanyScope,
-  input: { siteId?: unknown; from?: unknown; to?: unknown },
+  input: { siteId?: unknown; from?: unknown; to?: unknown; only?: readonly string[] },
   by: { userId: string | null },
   now = Date.now(),
 ): Promise<Published> {
@@ -50,7 +50,8 @@ export async function publish(
   const site = await scope.selectFrom("sites").select(["id", "time_zone"]).where("id", "=", siteId).executeTakeFirst();
   if (!site) throw new InputError("That site isn't in the list any more. Choose again.", "siteId");
   const { from, to } = rangeOf(input.from, input.to);
-  const rows = await shiftRows(scope, { siteId, from, to });
+  const only = input.only ? new Set(input.only) : null;
+  const rows = (await shiftRows(scope, { siteId, from, to })).filter((r) => !only || only.has(r.id));
   const changes: PublishedPayload["changes"] = [];
   const staff = new Set<string>();
   const count = { new: 0, changed: 0, removed: 0 };

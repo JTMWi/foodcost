@@ -45,11 +45,42 @@ describe("pendingMigrations", () => {
     await db.close();
   });
 
+  it("keeps shifts and templates through 0022: the end is shown, the shift is open to requests, the template is a week", async () => {
+    const db = connect({ kind: "sqlite", path: ":memory:" });
+    await migrateTo(db, "0021-checks");
+    const raw = any(db);
+    const at = 1_765_000_000_000;
+    await raw
+      .insertInto("companies")
+      .values({ id: "up", name: "Upgrade", slug: "up", country: "BE", currency: "EUR", prices_include_tax: 1 })
+      .execute();
+    await raw
+      .insertInto("sites")
+      .values({ id: "s1", company_id: "up", name: "Main", time_zone: "Europe/Brussels", created_at: at })
+      .execute();
+    await raw
+      .insertInto("shifts")
+      .values({ id: "x1", company_id: "up", site_id: "s1", day: "2027-01-04", start_min: 540, end_min: 780, created_at: at })
+      .execute();
+    await raw
+      .insertInto("roster_templates")
+      .values({ id: "t1", company_id: "up", site_id: "s1", name: "Winter", shifts: "[]", created_at: at })
+      .execute();
+    await migrateToLatest(db);
+    expect(await db.kysely.selectFrom("shifts").select(["id", "start_min", "end_min", "hide_end", "available"]).execute()).toEqual([
+      { id: "x1", start_min: 540, end_min: 780, hide_end: 0, available: 1 },
+    ]);
+    expect(await db.kysely.selectFrom("roster_templates").select(["id", "name", "kind"]).execute()).toEqual([
+      { id: "t1", name: "Winter", kind: "week" },
+    ]);
+    await db.close();
+  });
+
   it("lists what an older database still needs", async () => {
     const db = connect({ kind: "sqlite", path: ":memory:" });
     await migrateTo(db, "0017-recipe-yield");
     expect(await pendingMigrations(db)).toEqual({
-      pending: ["0018-prep-stock", "0019-shifts-base", "0020-roster"],
+      pending: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks", "0022-shift-form"],
       isNew: false,
       unknown: [],
     });
@@ -189,6 +220,10 @@ for (const target of TARGETS) {
         })
         .execute();
       await db.insertInto("sign_in_failures").values({ email: "ann@example.com", failures: 3, first_at: at }).execute();
+      await db
+        .insertInto("dimona_declarations")
+        .values({ id: "d1", company_id: "up", contract_id: "e1", kind: "in", payload: "{}", status: "pending", created_at: at })
+        .execute();
 
       await migrateToLatest(admin);
 
@@ -230,6 +265,15 @@ for (const target of TARGETS) {
         { id: "s1", staff_see_colleagues: 1 },
       ]);
       for (const table of ["shifts", "shift_series", "staffing_needs", "availability", "time_off", "shift_requests"])
+        expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
+      // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
+      expect(
+        await db
+          .selectFrom("dimona_declarations")
+          .select(["id", "contract_id", "kind", "status", "line_key", "staff_id", "filed_by"])
+          .execute(),
+      ).toEqual([{ id: "d1", contract_id: "e1", kind: "in", status: "pending", line_key: null, staff_id: null, filed_by: null }]);
+      for (const table of ["staff_documents", "staff_files", "student_years"])
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
       // 0015 makes the table again, empty, on purpose: a lock in force at the upgrade is lifted.
       expect(await db.selectFrom("sign_in_failures").selectAll().execute()).toEqual([]);

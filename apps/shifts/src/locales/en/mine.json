@@ -20,5 +20,6 @@
   "mine.anyPosition": "Any position",
   "mine.timesAndDaysOff": "When I can work and days off",
   "mine.askedDone": "Asked. Your manager answers; you see the answer here.",
-  "mine.takenBack": "Request taken back."
+  "mine.takenBack": "Request taken back.",
+  "mine.from": "from {{start}}"
 }

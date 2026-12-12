@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { sql } from "kysely";
 import type { Db } from "@foodcost/db";
 import type { Auth } from "./auth.ts";
@@ -106,6 +106,22 @@ export async function resetMemberPassword(
   db: Db,
   input: { companyId: string; actorRole: string; actorUserId: string; memberId: string },
 ): Promise<{ password: string; userId: string; email: string }> {
+  const target = await resetTarget(db, input);
+  const ctx = await auth.$context;
+  const password = temporaryPassword();
+  const hash = await ctx.password.hash(password);
+  if (await ctx.internalAdapter.findCredentialAccount(target.userId)) await ctx.internalAdapter.updatePassword(target.userId, hash);
+  else
+    await ctx.internalAdapter.createAccount({ userId: target.userId, providerId: "credential", accountId: target.userId, password: hash });
+  await ctx.internalAdapter.deleteUserSessions(target.userId);
+  return { password, userId: target.userId, email: target.email };
+}
+
+/** Who may have their password reset by whom: the same rules for a temporary password and for a reset link. */
+async function resetTarget(
+  db: Db,
+  input: { companyId: string; actorRole: string; actorUserId: string; memberId: string },
+): Promise<{ userId: string; role: string; email: string }> {
   const { rows } = await sql<{ userId: string; role: string; email: string }>`
     select m."userId", m.role, u.email from memberships m join users u on u.id = m."userId"
     where m.id = ${input.memberId} and m."organizationId" = ${input.companyId}`.execute(db.kysely);
@@ -121,14 +137,57 @@ export async function resetMemberPassword(
       409,
     );
   }
+  return target;
+}
+
+/** How long a reset link works. */
+export const RESET_LINK_MINUTES = 60;
+
+/**
+ * A one-time token for choosing a new password, in Better Auth's own table for it: the person opens the link,
+ * types a new password, and Better Auth's `/reset-password` checks the token, sets the password, uses the token up
+ * and signs them out everywhere. Nothing is sent: whoever made the link passes it on.
+ */
+async function makeResetToken(auth: Auth, userId: string, now: number): Promise<{ token: string; expiresAt: number }> {
   const ctx = await auth.$context;
-  const password = temporaryPassword();
-  const hash = await ctx.password.hash(password);
-  if (await ctx.internalAdapter.findCredentialAccount(target.userId)) await ctx.internalAdapter.updatePassword(target.userId, hash);
-  else
-    await ctx.internalAdapter.createAccount({ userId: target.userId, providerId: "credential", accountId: target.userId, password: hash });
-  await ctx.internalAdapter.deleteUserSessions(target.userId);
-  return { password, userId: target.userId, email: target.email };
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = now + RESET_LINK_MINUTES * 60_000;
+  await ctx.internalAdapter.createVerificationValue({
+    identifier: `reset-password:${token}`,
+    value: userId,
+    expiresAt: new Date(expiresAt),
+  });
+  return { token, expiresAt };
+}
+
+/** An owner or admin makes a reset link for someone in their business (same rules as a temporary password). */
+export async function resetLinkForMember(
+  auth: Auth,
+  db: Db,
+  input: { companyId: string; actorRole: string; actorUserId: string; memberId: string },
+  now: number = Date.now(),
+): Promise<{ token: string; expiresAt: number; userId: string; email: string }> {
+  const target = await resetTarget(db, input);
+  return { ...(await makeResetToken(auth, target.userId, now)), userId: target.userId, email: target.email };
+}
+
+/**
+ * For whoever runs the server (the command in the container): a reset link for any account by its address.
+ * Having the server's own data is the proof, so an owner who is locked out gets back in without anyone to ask.
+ */
+export async function resetLinkForEmail(
+  auth: Auth,
+  db: Db,
+  email: string,
+  now: number = Date.now(),
+): Promise<{ token: string; expiresAt: number; userId: string; email: string }> {
+  const { rows } = await sql<{
+    id: string;
+    email: string;
+  }>`select id, email from users where lower(email) = ${email.trim().toLowerCase()}`.execute(db.kysely);
+  const user = rows[0];
+  if (!user) throw new TeamError(`No account has the address ${email.trim()}.`, 404);
+  return { ...(await makeResetToken(auth, user.id, now)), userId: user.id, email: user.email };
 }
 
 /** Turns a Better Auth refusal into a message for the person (its own messages are written for developers). */

@@ -18,7 +18,7 @@ test("the first owner signs up under the product's name and lands in shift plann
   await expect(page).toHaveTitle("Shifty");
   await page.getByLabel("Your name").fill("Sam Shifts");
   await page.getByLabel("Email").fill("sam@example.com");
-  await page.getByLabel("Password").fill("shift walk password 41");
+  await page.getByLabel("Password", { exact: true }).fill("shift walk password 41");
   await page.getByRole("button", { name: "Create my account" }).click();
   await page.getByLabel("Business name").fill("Corner Bar");
   await page.getByRole("button", { name: "Start" }).click();
@@ -76,7 +76,7 @@ test("a person is added with a position and a flexi-job contract", async () => {
   await expect(page.getByText("No contract yet.")).toBeVisible();
   await page.getByRole("button", { name: "Add a contract" }).click();
   await page.getByLabel("Kind of contract").selectOption("flexi");
-  await page.getByLabel("First day").fill("2026-10-01");
+  await page.getByLabel("Start date").fill("2026-10-01");
   await page.getByLabel(/^Each job is agreed in writing/).uncheck();
   await page.getByRole("button", { name: "Add this contract" }).click();
   await expect(page.getByRole("link", { name: /^Flexi-job, from/ })).toContainText("Running now");
@@ -103,10 +103,10 @@ test("a shift is planned, published, changed and copied to the next week", async
     .first()
     .click();
   await page.getByLabel("Start").fill("18:00");
-  await page.getByLabel("End").fill("23:00");
+  await page.getByLabel("End", { exact: true }).fill("23:00");
   await page.getByLabel("Position").selectOption({ label: "Bartender" });
-  await page.getByLabel("Person").selectOption({ label: "Bo" });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Bo" }).click();
+  await page.getByRole("button", { name: "Save as draft" }).click();
   const shift = page.getByRole("link", { name: /18:00–23:00/ });
   await expect(shift).toContainText("Bo · Bartender");
   await expect(shift).toContainText("Not published");
@@ -114,10 +114,68 @@ test("a shift is planned, published, changed and copied to the next week", async
   // Five hours planned; the flexi-job contract names no hours a week.
   await expect(page.getByText("5 h", { exact: true })).toBeVisible();
 
+  // A flexi-job without its papers on record is blocked: the publish is refused and says why.
+  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "Yes, tell staff now" }).click();
+  await expect(page.getByText(/^1 shift is blocked by a check\./)).toBeVisible();
+  await page.getByRole("button", { name: "Checks: 1 shift is blocked" }).click();
+  await expect(page.getByText(/Bo has no signed flexi-job framework agreement on record/)).toBeVisible();
+  await expect(page.getByText(/No OK from the RSZ is on record for Bo's flexi-job/)).toBeVisible();
+
+  // The owner puts the papers on record, with the signed agreement itself.
+  await page.getByRole("navigation").getByRole("link", { name: "People" }).click();
+  await page.getByRole("link", { name: /^Bo/ }).click();
+  await page.getByRole("button", { name: "Papers, student hours and national number" }).click();
+  await expect(page.getByText("No documents yet.")).toBeVisible();
+  await page.getByLabel("Kind of document").selectOption("flexi_framework");
+  await page.getByLabel("First day it covers").fill("2026-10-01");
+  await page.getByRole("button", { name: "Add this document" }).click();
+  await expect(page.getByText(/^Flexi-job framework agreement, From /)).toBeVisible();
+  await page.getByLabel(/^Upload the paper: Flexi-job framework agreement/).setInputFiles({
+    name: "Bo framework agreement.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.7\nA framework agreement, signed.\n%%EOF"),
+  });
+  const paper = page.getByRole("link", { name: "Download Bo framework agreement.pdf" });
+  await expect(paper).toBeVisible();
+  const back = await page.request.get((await paper.getAttribute("href"))!);
+  expect(back.headers()["content-disposition"]).toContain("attachment");
+  expect((await back.body()).toString()).toContain("A framework agreement, signed.");
+  // The RSZ's OK for the quarters this walk plans in: this week's, and next week's when that is another one.
+  const quarterOf = (day: string) => `${day.slice(0, 4)}-Q${Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1}`;
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date());
+  const ahead = new Date(Date.parse(`${day}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
+  const back7 = new Date(Date.parse(`${day}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+  for (const quarter of [...new Set([quarterOf(back7), quarterOf(day), quarterOf(ahead)])]) {
+    await page.getByLabel("Kind of document").selectOption("flexi_ok");
+    await page.getByLabel("Quarter").fill(quarter);
+    await page.getByRole("button", { name: "Add this document" }).click();
+    await expect(page.getByText(new RegExp(`^RSZ's OK for a flexi-job, .*${quarter.slice(0, 4)}`)).first()).toBeVisible();
+    await expect(page.getByLabel("Quarter")).toHaveValue("");
+  }
+  await page.getByLabel("National number").fill("85.07.30-033.28");
+  await page.getByRole("button", { name: "Save the national number" }).click();
+  await expect(page.getByText("A national number is on file.")).toBeVisible();
+
+  await page.getByRole("navigation").getByRole("link", { name: "Roster" }).click();
+  // Nothing blocks any more. (On a Monday the shift is still to come, and its Dimona warns.)
+  await expect(page.getByRole("button", { name: /^Checks($|: 1 warning)/ })).toBeVisible();
   await page.getByRole("button", { name: "Publish" }).click();
   await page.getByRole("button", { name: "Yes, tell staff now" }).click();
   await expect(page.getByText("Published. 1 person has something new to see.")).toBeVisible();
   await expect(shift).not.toContainText("Not published");
+
+  // The declaration this shift needs is on the Dimona list, and is marked once it is filed.
+  await page.getByRole("button", { name: /^Checks/ }).click();
+  await page.getByRole("button", { name: "Dimona list" }).click();
+  await expect(page.getByText("Bo, flexi-job")).toBeVisible();
+  await page.getByRole("button", { name: /^Mark as filed: Bo/ }).click();
+  await expect(page.getByText("Filed", { exact: true })).toBeVisible();
+  const csv = await (await page.request.get(`/api/kitchen/dimona?from=${back7}&to=${ahead}&format=csv`)).text();
+  expect(csv).toContain("filed,");
+  expect(csv).toContain(",Bo,85073003328,,FLX,");
+  await page.getByRole("button", { name: "Back to the roster" }).click();
+  await expect(page.getByRole("button", { name: "Checks", exact: true })).toBeVisible();
 
   // The same person can't be planned twice at once.
   await page
@@ -125,11 +183,10 @@ test("a shift is planned, published, changed and copied to the next week", async
     .first()
     .click();
   await page.getByLabel("Start").fill("22:00");
-  await page.getByLabel("End").fill("02:00");
-  await page.getByLabel("Person").selectOption({ label: "Bo" });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByLabel("Person")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText(/^Bo already works on/)).toBeVisible();
+  await page.getByLabel("End", { exact: true }).fill("02:00");
+  await page.getByRole("button", { name: "Bo" }).click();
+  await page.getByRole("button", { name: "Save as draft" }).click();
+  await expect(page.getByRole("alert")).toContainText("Bo already works on");
   await page.getByRole("button", { name: "Back" }).click();
 
   await shift.click();
@@ -177,8 +234,8 @@ test("someone sees their published shifts, confirms them, asks for an open shift
     .nth(1)
     .click();
   await page.getByLabel("Start").fill("10:00");
-  await page.getByLabel("End").fill("14:00");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByLabel("End", { exact: true }).fill("14:00");
+  await page.getByRole("button", { name: "Save as draft" }).click();
   await page.getByRole("button", { name: "Publish" }).click();
   await page.getByRole("button", { name: "Yes, tell staff now" }).click();
   await expect(page.getByText("Published. 1 person has something new to see.")).toBeVisible();
@@ -240,4 +297,32 @@ test("You is the account screen at the front door, where staff are called Staff"
   await expect(page).toHaveURL(/\/#account$/);
   await expect(page.getByRole("heading", { name: "Apps" })).toBeVisible();
   await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifts", "Admin"]);
+});
+
+test("the new shift form fits a 375 px phone: no sideways scroll, targets of 40 px, every select named, keys work", async () => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/shifts/#roster/shift/new/2027-03-01");
+  await expect(page.getByLabel("Date")).toBeVisible();
+  await page.getByLabel("Repeat").selectOption("week-2");
+  await expect(page.getByRole("group", { name: "Days" })).toBeVisible();
+  await page.getByRole("button", { name: "1 year" }).click();
+  await expect(page.getByLabel("Until")).toHaveValue("2028-02-29");
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sideways).toBeLessThanOrEqual(0);
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll("form button, form input:not([type=checkbox]), form select")]
+      .map((el) => ({ what: el.outerHTML.slice(0, 60), height: el.getBoundingClientRect().height }))
+      .filter((x) => x.height < 40),
+  );
+  expect(small).toEqual([]);
+  const unnamed = await page.evaluate(
+    () => [...document.querySelectorAll("form select")].filter((s) => !(s as HTMLSelectElement).labels?.length).length,
+  );
+  expect(unnamed).toBe(0);
+  // A chip is a button: Tab reaches it and Space presses it.
+  const monday = page.getByRole("button", { name: "Mon" });
+  await monday.focus();
+  await page.keyboard.press("Space");
+  await expect(monday).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize({ width: 390, height: 844 });
 });

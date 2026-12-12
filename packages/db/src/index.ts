@@ -11,8 +11,10 @@ export {
 } from "./migrations/index.ts";
 export { withCompany, CompanyScope } from "./scope.ts";
 export {
+  DOCUMENT_KINDS,
   SHARED_TABLES,
   type CompanyTable,
+  type DocumentKind,
   type Database,
   type DimonaKind,
   type DimonaStatus,

@@ -108,13 +108,13 @@ describe("recipe form", () => {
     choose(line(1).getByLabelText("Ingredient or recipe"), "Onion");
     fill(line(1).getByLabelText("Amount"), "3");
     choose(line(1).getByLabelText("Unit"), "each");
-    fill(line(1).getByLabelText("Usable after prep, % (optional)"), "90");
+    fill(line(1).getByLabelText("Yield, % (optional)"), "90");
 
     fireEvent.click(screen.getByRole("button", { name: "Add a line" }));
     choose(line(2).getByLabelText("Ingredient or recipe"), "Recipe: Stock");
     // Stock says it makes litres: servings, or any unit of volume. Never grams.
     expect(options(line(2).getByLabelText("Unit"))).toEqual(["servings", "ml", "l", "tsp", "tbsp", "cup", "fl oz", "pt", "qt", "gal"]);
-    expect(line(2).queryByLabelText("Usable after prep, % (optional)")).toBeNull();
+    expect(line(2).queryByLabelText("Yield, % (optional)")).toBeNull();
     choose(line(2).getByLabelText("Unit"), "ml");
     fill(line(2).getByLabelText("Amount"), "200");
 
@@ -150,7 +150,7 @@ describe("recipe form", () => {
     expect((screen.getByLabelText("Unit of what it makes") as HTMLSelectElement).value).toBe("l");
     expect((line(1).getByLabelText("Unit") as HTMLSelectElement).value).toBe("ml");
     expect((line(1).getByLabelText("Amount") as HTMLInputElement).value).toBe("200");
-    expect((line(2).getByLabelText("Usable after prep, % (optional)") as HTMLInputElement).value).toBe("90");
+    expect((line(2).getByLabelText("Yield, % (optional)") as HTMLInputElement).value).toBe("90");
     // A recipe can't be put inside itself.
     expect(options(line(1).getByLabelText("Ingredient or recipe"))).not.toContain("Recipe: Soup");
 

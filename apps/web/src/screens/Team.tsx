@@ -46,7 +46,7 @@ interface Team {
 }
 
 /** Copies the link, or opens the phone's share sheet where there is one. */
-async function shareLink(link: string, company: string): Promise<string> {
+async function shareLink(link: string, company: string, show: () => void): Promise<string> {
   const nav = navigator as Navigator & { share?: (d: { title: string; text: string; url: string }) => Promise<void> };
   if (nav.share) {
     try {
@@ -60,7 +60,21 @@ async function shareLink(link: string, company: string): Promise<string> {
       if ((e as Error).name === "AbortError") return "";
     }
   }
-  return (await copyText(link)) ? t("team.linkCopiedPasteItInA") : t("team.couldnTCopyItHerePress");
+  if (await copyText(link)) return t("team.linkCopiedPasteItInA");
+  // Nothing copied (plain http): show the link, selected, and say how to copy it on this kind of screen.
+  show();
+  const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  return touch ? t("team.couldnTCopyItHerePress") : t("team.couldnTCopyItHereCopy");
+}
+
+/** Selects the text of an element, so Ctrl+C or Cmd+C copies it. */
+function selectText(el: HTMLElement | null) {
+  const sel = window.getSelection();
+  if (!el || !sel) return;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  sel.removeAllRanges();
+  sel.addRange(range);
 }
 
 /** Owners and admins: who works here, inviting people, roles, temporary passwords and removing people. */
@@ -73,6 +87,12 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [made, setMade] = useState<Invitation | null>(null);
+  const [reset, setReset] = useState<{ name: string; link: string; expiresAt: number } | null>(null);
+  // A new link is shown selected, so it can be copied by hand where the browser won't copy for us.
+  useEffect(() => {
+    if (made) selectText(document.getElementById("invite-link"));
+    else if (reset) selectText(document.getElementById("reset-link"));
+  }, [made, reset, note]);
   const [open, setOpen] = useState<string | null>(null);
   const [newRole, setNewRole] = useState("");
   const [sure, setSure] = useState<string | null>(null);
@@ -121,6 +141,37 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {note ? <Notice>{note}</Notice> : null}
+        {reset ? (
+          <div className="fc-callout" role="status">
+            <p>
+              <strong>{t("team.resetLinkFor", { name: reset.name })}</strong>
+            </p>
+            <p id="reset-link" className="fc-code fc-code--wrap">
+              {reset.link}
+            </p>
+            <p className="fc-line__sub">
+              {t("team.resetLinkWorksOnce", {
+                expiresAt: new Date(reset.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+              })}
+            </p>
+            <Actions>
+              <Button
+                onClick={async () =>
+                  setNote(
+                    (await copyText(reset.link))
+                      ? t("team.linkCopiedPasteItInA")
+                      : t(window.matchMedia?.("(pointer: coarse)").matches ? "team.couldnTCopyItHerePress" : "team.couldnTCopyItHereCopy"),
+                  )
+                }
+              >
+                {t("team.copyTheLink")}
+              </Button>
+              <Button variant="secondary" onClick={() => setReset(null)}>
+                {t("team.done")}
+              </Button>
+            </Actions>
+          </div>
+        ) : null}
         {temp ? (
           <div className="fc-callout" role="status">
             <p>
@@ -190,6 +241,21 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
                   >
                     {t("team.forgotTheirPasswordMakeATemporary")}
                   </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={busy != null}
+                    onClick={() =>
+                      act(`link-${p.id}`, async () => {
+                        const out = await api<{ link: string; expiresAt: number }>(`/kitchen/team/members/${p.id}/reset-link`, {
+                          method: "POST",
+                        });
+                        setReset({ name: p.name, ...out });
+                        setOpen(null);
+                      })
+                    }
+                  >
+                    {t("team.makeAResetLink")}
+                  </Button>
                   {sure === p.id ? (
                     <Button
                       disabled={busy != null}
@@ -243,9 +309,13 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
               <strong>{t("team.invitationReadyFor", { email: made.email })}</strong>
             </p>
             <p className="fc-line__sub">{t("team.sendThemThisLinkItWorks", { expiresAt: shortDate(made.expiresAt) })}</p>
-            <p className="fc-code fc-code--wrap">{made.link}</p>
+            <p id="invite-link" className="fc-code fc-code--wrap">
+              {made.link}
+            </p>
             <Actions>
-              <Button onClick={async () => setNote(await shareLink(made.link, company))}>{t("team.sendTheLink")}</Button>
+              <Button onClick={async () => setNote(await shareLink(made.link, company, () => setMade(made)))}>
+                {t("team.sendTheLink")}
+              </Button>
               <Button variant="secondary" onClick={() => setMade(null)}>
                 {t("team.done")}
               </Button>
@@ -290,7 +360,7 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
                   value={ROLE_NAMES()[i.role] ?? i.role}
                 />
                 <Actions>
-                  <Button variant="secondary" onClick={async () => setNote(await shareLink(i.link, company))}>
+                  <Button variant="secondary" onClick={async () => setNote(await shareLink(i.link, company, () => setMade(i)))}>
                     {t("team.sendTheLinkAgain")}
                   </Button>
                   <Button

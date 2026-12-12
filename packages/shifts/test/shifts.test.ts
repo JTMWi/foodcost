@@ -53,6 +53,8 @@ for (const target of TARGETS) {
           endMin: 1380,
           breakMin: 30,
           note: "Bring knives",
+          hideEnd: false,
+          available: true,
           start: "18:00",
           end: "23:00",
           // 5 hours less half an hour.

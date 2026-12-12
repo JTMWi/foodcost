@@ -60,8 +60,8 @@
   "invoices.readASupplierSInvoiceOr": "Read a supplier's invoice or delivery note, check the lines, and update your prices in one go. You see what it does to your recipes and dishes before anything changes.",
   "invoices.loading": "Loading…",
   "invoices.file": "File: {{name}}",
-  "invoices.chooseAFileOrTakeA": "Choose a file or take a photo",
-  "invoices.pdfExcelXlsxCsvOrA": "PDF, Excel (.xlsx), CSV, or a photo (JPG, PNG, WebP). Up to 12 MB.",
+  "invoices.chooseAFileOrTakeA": "Choose a file or take a picture",
+  "invoices.pdfExcelXlsxCsvOrA": "PDF, Excel (.xlsx), CSV, or a picture (JPG, PNG, WebP). Up to 12 MB.",
   "invoices.readItWith": "Read it with",
   "invoices.reading": "Reading…",
   "invoices.readingThisCanTakeAMinute": "Reading, this can take a minute…",
@@ -141,5 +141,15 @@
   "invoices.nRecipes_one": "{{count}} recipe",
   "invoices.nRecipes_other": "{{count}} recipes",
   "invoices.nDishes_one": "{{count}} dish",
-  "invoices.nDishes_other": "{{count}} dishes"
+  "invoices.nDishes_other": "{{count}} dishes",
+  "invoices.rowSize": "Row size",
+  "invoices.comfortable": "Comfortable",
+  "invoices.compact": "Compact",
+  "invoices.skipAll": "Skip all",
+  "invoices.includeAll": "Include all",
+  "invoices.lineSummary": "{{ingredient}} · {{price}} per {{size}}",
+  "invoices.editLine": "Edit {{description}}",
+  "invoices.closeLine": "Close {{description}}",
+  "invoices.edit": "Edit",
+  "invoices.done": "Done"
 }

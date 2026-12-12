@@ -13,6 +13,7 @@ import {
   ScreenHeader,
   SelectField,
   TextField,
+  numberFormatter,
   textsOf,
 } from "@foodcost/ui";
 import { api, ApiError, costReportHref, editsMenu, seesCosts } from "../api.ts";
@@ -82,7 +83,7 @@ interface MenuSettings {
   pricesIncludeTax: boolean;
 }
 
-const pct = (n: number) => `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(n)}%`;
+const pct = (n: number) => `${numberFormatter({ maximumFractionDigits: 1 }).format(n)}%`;
 const centsFrom = (s: string) => {
   const n = parseNumber(s);
   return n == null ? null : Math.round(n * 100);

@@ -6,6 +6,7 @@ import {
   firstOfQuarter,
   hoursOf,
   isDay,
+  yearAfter,
   lastOfMonth,
   mondayOf,
   today,
@@ -183,5 +184,12 @@ describe("the days a view is about", () => {
     // a, b and d are 4 hours each and c is open; e was taken off.
     expect(sumOf(all)).toEqual({ shifts: 4, open: 1, minutes: 960, pending: 3 });
     expect(sumOf([])).toEqual({ shifts: 0, open: 0, minutes: 0, pending: 0 });
+  });
+});
+
+describe("a year after", () => {
+  it("keeps the day, and moves a leap day on", () => {
+    expect(yearAfter("2027-01-05")).toBe("2028-01-05");
+    expect(yearAfter("2028-02-29")).toBe("2029-03-01");
   });
 });

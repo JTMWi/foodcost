@@ -1,6 +1,6 @@
 import { createRow, deleteRow, InputError, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
-import { occurrences, repeatOf, type Repeat, type RepeatInput } from "./repeat.ts";
-import { addDays, dayOf, daysBetween, formatTime, parseTime } from "./time.ts";
+import { occurrences, repeatOf, weekdaysOf, type Repeat, type RepeatInput } from "./repeat.ts";
+import { addDays, dayOf, daysBetween, formatTime, parseTime, weekdayOf } from "./time.ts";
 
 /*
  * The working roster (ADR 0019): shifts people plan, move and take away, with undo. Nothing here reaches
@@ -16,6 +16,10 @@ export interface Told {
   endMin: number;
   breakMin: number;
   note: string | null;
+  /** Staff are not shown when it ends. */
+  hideEnd: boolean;
+  /** Staff may ask for it while nobody has it. */
+  available: boolean;
 }
 export interface ShiftView extends Told {
   id: string;
@@ -38,6 +42,10 @@ export interface ShiftInput {
   end?: unknown;
   breakMinutes?: unknown;
   note?: unknown;
+  hideEnd?: unknown;
+  available?: unknown;
+  /** Several people at once (one shift each); `staffId` is the same for one. */
+  staffIds?: unknown;
   repeat?: RepeatInput | null;
 }
 /** Which shifts of a repeating shift a change is for. */
@@ -63,6 +71,8 @@ const COLUMNS = [
   "series_id",
   "told",
   "removed",
+  "hide_end",
+  "available",
   "created_at",
 ] as const;
 export interface ShiftRow {
@@ -78,6 +88,8 @@ export interface ShiftRow {
   series_id: string | null;
   told: string | null;
   removed: number;
+  hide_end: number;
+  available: number;
   created_at: number;
 }
 export const toldOf = (r: ShiftRow): Told => ({
@@ -89,11 +101,20 @@ export const toldOf = (r: ShiftRow): Told => ({
   endMin: r.end_min,
   breakMin: r.break_min,
   note: r.note,
+  hideEnd: r.hide_end === 1,
+  available: r.available === 1,
 });
+/**
+ * A told shift as staff get it: an open-ended shift has no end for them, so its end is set to its start and
+ * `hideEnd` says why. The real end stays with the planners.
+ */
+export const forStaff = <T extends Told>(t: T): T => (t.hideEnd ? { ...t, endMin: t.startMin } : t);
 export function readTold(json: string | null): Told | null {
   if (!json) return null;
   try {
-    return JSON.parse(json) as Told;
+    // What was told before these two existed: the end was shown and the shift could be asked for.
+    const told = JSON.parse(json) as Told;
+    return { ...told, hideEnd: told.hideEnd ?? false, available: told.available ?? true };
   } catch {
     return null;
   }
@@ -151,6 +172,8 @@ interface Terms {
   end_min: number;
   break_min: number;
   note: string | null;
+  hide_end: number;
+  available: number;
 }
 const idOrNull = (raw: unknown) => (raw == null || raw === "" ? null : String(raw));
 
@@ -205,7 +228,24 @@ async function terms(scope: CompanyScope, input: ShiftInput, base?: ShiftRow): P
     note = String(input.note ?? "").trim() || null;
     if (note && note.length > 500) throw new InputError("Keep the note under 500 characters.", "note");
   }
-  return { site_id: siteId, position_id: positionId, staff_id: staffId, day, start_min: start, end_min: end, break_min: breakMin, note };
+  const flag = (raw: unknown, was: number | undefined, field: string, fallback: number) => {
+    if (raw === undefined) return was ?? fallback;
+    if (raw === true || raw === 1) return 1;
+    if (raw === false || raw === 0) return 0;
+    throw new InputError("Choose yes or no.", field);
+  };
+  return {
+    site_id: siteId,
+    position_id: positionId,
+    staff_id: staffId,
+    day,
+    start_min: start,
+    end_min: end,
+    break_min: breakMin,
+    note,
+    hide_end: flag(input.hideEnd, base?.hide_end, "hideEnd", 0),
+    available: flag(input.available, base?.available, "available", 1),
+  };
 }
 
 interface Slot {
@@ -289,7 +329,7 @@ export async function addShift(
   ctx: ChangeContext,
   input: ShiftInput,
   now = Date.now(),
-): Promise<{ shift: ShiftView; made: number }> {
+): Promise<{ shift: ShiftView; made: number; ids: string[] }> {
   const t = await terms(scope, input);
   let series: Repeat | null = null;
   if (input.repeat) series = repeatOf(input.repeat, t.day);
@@ -317,8 +357,47 @@ export async function addShift(
     );
   }
   for (const r of rows)
-    await createRow(scope, ctx, "shifts", { ...r, series_id: seriesId, told: null, removed: 0, created_at: now }, label(r));
-  return { shift: await getShift(scope, rows[0]!.id), made: rows.length };
+    await createRow(scope, ctx, "shifts", { ...r, series_id: seriesId, told: null, removed: 0, override: null, created_at: now }, label(r));
+  return { shift: await getShift(scope, rows[0]!.id), made: rows.length, ids: rows.map((r) => r.id) };
+}
+
+/** The people a form names: `staffIds`, or the one `staffId`; none is an open shift. */
+function peopleOf(input: ShiftInput): (string | null)[] {
+  if (input.staffIds === undefined || input.staffIds === null) return [idOrNull(input.staffId)];
+  if (!Array.isArray(input.staffIds) || input.staffIds.some((p) => typeof p !== "string"))
+    throw new InputError("Choose the people from the list.", "staffIds");
+  const people = [...new Set(input.staffIds as string[])];
+  return people.length > 0 ? people : [null];
+}
+
+/**
+ * What the new shift form sends: one shift for each person chosen (none: one open shift) and, when the repeat
+ * names weekdays, one repeat for each of those weekdays, starting on the first such weekday from the first day.
+ * All of it is refused or none of it is written (the caller runs it in one transaction).
+ */
+export async function addShifts(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  input: ShiftInput,
+  now = Date.now(),
+): Promise<{ shifts: ShiftView[]; made: number; ids: string[] }> {
+  const people = peopleOf(input);
+  const weekdays = input.repeat ? weekdaysOf(input.repeat.weekdays) : [];
+  if (weekdays.length > 0 && input.repeat?.every !== "week")
+    throw new InputError("Weekdays can only be chosen when the shift repeats every week.", "repeat.weekdays");
+  const first = dayOf(input.day, "day");
+  const starts = weekdays.length === 0 ? [first] : weekdays.map((w) => addDays(first, (w - weekdayOf(first) + 7) % 7));
+  const shifts: ShiftView[] = [];
+  const ids: string[] = [];
+  let made = 0;
+  for (const person of people)
+    for (const day of starts.sort()) {
+      const one = await addShift(scope, ctx, { ...input, staffId: person, staffIds: undefined, day, repeat: input.repeat }, now);
+      shifts.push(one.shift);
+      ids.push(...one.ids);
+      made += one.made;
+    }
+  return { shifts, made, ids };
 }
 
 /** The shifts a change is for: this one, this and the later ones of its repeat, or all of its repeat. */
@@ -399,6 +478,8 @@ export interface Placed {
   end_min: number;
   break_min: number;
   note: string | null;
+  hide_end?: number;
+  available?: number;
 }
 /**
  * Lays shifts over the week that starts on `to`, as new shifts nobody was told about. The week must be empty
@@ -412,11 +493,14 @@ export async function placeWeek(
   to: string,
   items: Placed[],
   now = Date.now(),
+  /** How many days it is laid over: 1 for a day, 7 for a week, the days of a month. */
+  span = 7,
+  what: "day" | "week" | "month" = "week",
 ): Promise<{ copied: number; open: number }> {
   const site = await scope.selectFrom("sites").select("id").where("id", "=", siteId).where("archived_at", "is", null).executeTakeFirst();
   if (!site) throw new InputError("That site isn't in the list any more. Choose again.", "siteId");
-  const there = (await shiftRows(scope, { from: to, to: addDays(to, 6), siteId })).filter((r) => !r.removed);
-  if (there.length > 0) throw new InputError("That week already has shifts at this site. Choose an empty week.", "to");
+  const there = (await shiftRows(scope, { from: to, to: addDays(to, span - 1), siteId })).filter((r) => !r.removed);
+  if (there.length > 0) throw new InputError(`That ${what} already has shifts at this site. Choose an empty ${what}.`, "to");
   const active = async (table: "staff" | "positions") =>
     new Set((await scope.selectFrom(table).select("id").where("archived_at", "is", null).execute()).map((r) => r.id));
   const people = await active("staff");
@@ -441,7 +525,22 @@ export async function placeWeek(
         open++;
       }
     }
-    await createRow(scope, ctx, "shifts", { ...row, series_id: null, told: null, removed: 0, created_at: now }, label(row));
+    await createRow(
+      scope,
+      ctx,
+      "shifts",
+      {
+        ...row,
+        hide_end: row.hide_end ?? 0,
+        available: row.available ?? 1,
+        series_id: null,
+        told: null,
+        removed: 0,
+        override: null,
+        created_at: now,
+      },
+      label(row),
+    );
     copied++;
   }
   return { copied, open };
@@ -462,8 +561,10 @@ export async function copyWeek(
   return placeWeek(scope, ctx, siteId, to, await weekOf(scope, siteId, from), now);
 }
 /** The shifts of a site's week from `from`, as they can be laid over another week. */
-export async function weekOf(scope: CompanyScope, siteId: string, from: string): Promise<Placed[]> {
-  return (await shiftRows(scope, { from, to: addDays(from, 6), siteId }))
+export const weekOf = (scope: CompanyScope, siteId: string, from: string): Promise<Placed[]> => spanOf(scope, siteId, from, 7);
+/** The shifts of a site from `from` for `days` days, each as an offset from `from`. */
+export async function spanOf(scope: CompanyScope, siteId: string, from: string, days: number): Promise<Placed[]> {
+  return (await shiftRows(scope, { from, to: addDays(from, days - 1), siteId }))
     .filter((r) => !r.removed)
     .map((r) => ({
       offset: daysBetween(from, r.day),
@@ -473,5 +574,7 @@ export async function weekOf(scope: CompanyScope, siteId: string, from: string):
       end_min: r.end_min,
       break_min: r.break_min,
       note: r.note,
+      hide_end: r.hide_end,
+      available: r.available,
     }));
 }

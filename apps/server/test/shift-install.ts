@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAuth, migrateAuth, type Auth, type AuthConfig, type StartApp } from "@foodcost/auth";
-import { connect, migrateToLatest, type Db } from "@foodcost/db";
+import { connect, migrateToLatest, type Db, type Sealer } from "@foodcost/db";
 import { createApp } from "../src/app.ts";
 
 /* A server with one business (owner, manager, cook) for the shift planning tests. */
@@ -33,7 +33,7 @@ writeFileSync(join(dir, "shifts", "index.html"), "<!doctype html><title>Shifts</
 mkdirSync(join(dir, "web"), { recursive: true });
 writeFileSync(join(dir, "web", "index.html"), "<!doctype html><title>Foodcost</title>");
 
-export async function install(startApp?: StartApp, productName?: string): Promise<Install> {
+export async function install(startApp?: StartApp, productName?: string, sealer?: Sealer): Promise<Install> {
   const db = connect({ kind: "sqlite", path: ":memory:" });
   await migrateToLatest(db);
   const sent: string[] = [];
@@ -55,6 +55,7 @@ export async function install(startApp?: StartApp, productName?: string): Promis
     shiftsRoot: join(dir, "shifts"),
     ...(startApp ? { startApp } : {}),
     ...(productName ? { productName } : {}),
+    ...(sealer ? { sealer } : {}),
   });
   const userIds: Record<string, string> = {};
   const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Owner" }, returnHeaders: true });

@@ -1,0 +1,17 @@
+{
+  "reset.typeANewPassword": "Type a new password.",
+  "reset.atLeast12Characters": "Use at least 12 characters. You have {{value}} so far.",
+  "reset.thePasswordsDifferType": "The two passwords differ. Type the same one twice.",
+  "reset.tooManyTriesWaitAMinute": "Too many tries. Wait a minute, then try again.",
+  "reset.thisLinkHasBeenUsedOr": "This link has been used already or has run out. Ask for a new one.",
+  "reset.somethingWentWrongTryAgain": "Something went wrong. Try again.",
+  "reset.passwordChanged": "Password changed",
+  "reset.chooseANewPassword": "Choose a new password",
+  "reset.signInWithTheNewPassword": "Sign in with your new password. Anywhere you were signed in before, you are signed out.",
+  "reset.goToSignIn": "Go to sign in",
+  "reset.newPassword": "New password",
+  "reset.atLeast12CharactersAFew": "At least 12 characters. A few random words work well.",
+  "reset.newPasswordAgain": "New password again",
+  "reset.oneMoment": "One moment\u2026",
+  "reset.saveNewPassword": "Save new password"
+}

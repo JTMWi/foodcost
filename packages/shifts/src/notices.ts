@@ -1,6 +1,6 @@
 import type { CompanyScope } from "@foodcost/db";
 import type { ChangeKind, PublishedPayload } from "./publish.ts";
-import type { Told } from "./shifts.ts";
+import { forStaff, type Told } from "./shifts.ts";
 
 /*
  * Notices: what a publish told one person, and their "seen". Both are read from the events: a publish is a
@@ -65,7 +65,7 @@ export async function myNotices(scope: CompanyScope, staffId: string, opts: { li
       siteId: p.siteId,
       from: p.from,
       to: p.to,
-      changes,
+      changes: changes.map((c) => ({ ...c, before: c.before && forStaff(c.before), after: c.after && forStaff(c.after) })),
       seenAt: seen.get(`${e.id}|${staffId}`) ?? null,
     });
     if (out.length >= (opts.limit ?? 20)) break;

@@ -22,5 +22,9 @@
   "join.atLeast12CharactersAFew": "At least 12 characters. A few random words work well.",
   "join.oneMoment": "One moment…",
   "join.checkCode": "Check code",
-  "join.createMyAccountAndJoin": "Create my account and join"
+  "join.createMyAccountAndJoin": "Create my account and join",
+  "join.typeTheCode": "Type the 6 numbers your authenticator app shows.",
+  "join.typeYourName": "Type your name.",
+  "join.typeYourPassword": "Type your password.",
+  "join.atLeast12CharactersFew": "Use at least 12 characters. You have {{value}} so far."
 }

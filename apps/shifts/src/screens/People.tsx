@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   Actions,
   Body,
@@ -17,6 +17,7 @@ import {
 import {
   api,
   changesPeople,
+  plansRoster,
   problemOf,
   type Contract,
   type ContractKind,
@@ -27,8 +28,12 @@ import {
   type Site,
 } from "../api.ts";
 import type { Company } from "../App.tsx";
+import { addDays, today } from "../days.ts";
 import { Check, day, dayBefore, TwoTap } from "../form.tsx";
 import en from "../locales/en/people.json";
+
+// What is to be declared for a person is fetched with the profile, not with the list.
+const DimonaLines = lazy(() => import("./Dimona.tsx").then((m) => ({ default: m.DimonaLines })));
 
 const t = textsOf("shifts", en);
 type Problem = { message: string; field: string | null };
@@ -109,7 +114,7 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
 
 const PERSON_FIELDS = ["name", "legalName", "email", "phone", "birthDate", "userId", "positionIds"];
 
-export function PersonForm({ id, go }: { id: string | null; go: (path: string) => void }) {
+export function PersonForm({ id, go, role = "owner" }: { id: string | null; go: (path: string) => void; role?: string }) {
   const [person, setPerson] = useState<Person | null>(null);
   const [positions, setPositions] = useState<Position[]>([]);
   const [logins, setLogins] = useState<Login[]>([]);
@@ -204,7 +209,15 @@ export function PersonForm({ id, go }: { id: string | null; go: (path: string) =
                 error={at("legalName")}
               />
               <TextField label={t("people.emailOptional")} type="email" value={email} onChange={setEmail} error={at("email")} />
-              <TextField label={t("people.phoneOptional")} value={phone} onChange={setPhone} error={at("phone")} />
+              <TextField
+                label={t("people.phoneOptional")}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={setPhone}
+                error={at("phone")}
+              />
               <TextField
                 label={t("people.dateOfBirthOptional")}
                 type="date"
@@ -268,6 +281,23 @@ export function PersonForm({ id, go }: { id: string | null; go: (path: string) =
                 <Actions>
                   <Button variant="secondary" onClick={() => go(`people/${person.id}/contract/new`)}>
                     {person.contracts.length === 0 ? t("people.addAContract") : t("people.newContractFromADate")}
+                  </Button>
+                  <Button variant="secondary" onClick={() => go(`people/${person.id}/papers`)}>
+                    {t("people.papers")}
+                  </Button>
+                </Actions>
+              </>
+            ) : null}
+            {person && plansRoster(role) ? (
+              <>
+                <h2 className="fc-h2">{t("people.dimona")}</h2>
+                <p className="fc-muted">{t("people.dimonaLead")}</p>
+                <Suspense fallback={null}>
+                  <DimonaLines from={addDays(today(), -14)} to={addDays(today(), 90)} staffId={person.id} />
+                </Suspense>
+                <Actions>
+                  <Button variant="secondary" onClick={() => go(`dimona/${today()}`)}>
+                    {t("people.dimonaAll")}
                   </Button>
                 </Actions>
               </>
@@ -378,8 +408,8 @@ export function ContractForm({ personId, id, go }: { personId: string; id: strin
               error={at("kind")}
             />
             <div className="fc-row">
-              <TextField label={t("people.firstDay")} type="date" value={startsOn} onChange={setStartsOn} error={at("startsOn")} />
-              <TextField label={t("people.lastDayOptional")} type="date" value={endsOn} onChange={setEndsOn} error={at("endsOn")} />
+              <TextField label={t("people.startDate")} type="date" value={startsOn} onChange={setStartsOn} error={at("startsOn")} />
+              <TextField label={t("people.endDateOptional")} type="date" value={endsOn} onChange={setEndsOn} error={at("endsOn")} />
             </div>
             {running ? (
               <Notice>{t("people.theContractThatRunsNowWill", { kind: kindNames()[running.kind], day: day(dayBefore(startsOn)) })}</Notice>

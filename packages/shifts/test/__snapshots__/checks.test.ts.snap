@@ -1,0 +1,57 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a generated roster > gives the recorded findings 1`] = `
+{
+  "count": {
+    "break_missing": 54,
+    "extra_days_person": 9,
+    "extra_third_day": 8,
+    "flexi_ok": 47,
+    "minor_late": 4,
+    "minor_sundays": 3,
+    "no_contract": 32,
+    "rest_daily": 17,
+    "rest_weekly": 2,
+    "short_shift": 6,
+    "student_contract": 53,
+    "student_enrolment": 53,
+    "student_hours": 29,
+    "student_hours_near": 21,
+  },
+  "findings": 338,
+  "shifts": 312,
+}
+`;
+
+exports[`a generated roster > gives the recorded findings 2`] = `
+[
+  "2027-02-08 g124 bob warn break_missing: This shift is longer than 6 hours and has no break.",
+  "2027-02-08 g124 bob warn rest_daily: Bob has 7 hours of rest before this shift, after the one that ends 2027-02-08 00:00. The least is 11 hours.",
+  "2027-02-08 g125 cy block student_contract: Cy has no signed student contract on record for 2027-02-08. Add it under People, Documents.",
+  "2027-02-08 g125 cy warn break_missing: This shift is longer than 4.5 hours and has no break.",
+  "2027-02-08 g125 cy warn student_enrolment: Cy has no enrolment certificate on record for 2027-02-08.",
+  "2027-02-08 g125 cy warn student_hours_near: With this shift Cy is at 606 of 650 student hours in 2027.",
+  "2027-02-09 g128 cy block student_contract: Cy has no signed student contract on record for 2027-02-09. Add it under People, Documents.",
+  "2027-02-09 g128 cy warn break_missing: This shift is longer than 4.5 hours and has no break.",
+  "2027-02-09 g128 cy warn student_enrolment: Cy has no enrolment certificate on record for 2027-02-09.",
+  "2027-02-09 g128 cy warn student_hours_near: With this shift Cy is at 611 of 650 student hours in 2027.",
+  "2027-02-09 g129 dee block flexi_ok: No OK from the RSZ is on record for Dee's flexi-job in 2027-Q1. Declare the quarter and note the answer under People, Documents.",
+  "2027-02-10 g132 cy block student_contract: Cy has no signed student contract on record for 2027-02-10. Add it under People, Documents.",
+  "2027-02-10 g132 cy warn student_enrolment: Cy has no enrolment certificate on record for 2027-02-10.",
+  "2027-02-10 g132 cy warn student_hours_near: With this shift Cy is at 615 of 650 student hours in 2027.",
+  "2027-02-11 g136 cy block student_contract: Cy has no signed student contract on record for 2027-02-11. Add it under People, Documents.",
+  "2027-02-11 g136 cy warn student_enrolment: Cy has no enrolment certificate on record for 2027-02-11.",
+  "2027-02-11 g136 cy warn student_hours_near: With this shift Cy is at 622 of 650 student hours in 2027.",
+  "2027-02-12 g138 cy block student_contract: Cy has no signed student contract on record for 2027-02-12. Add it under People, Documents.",
+  "2027-02-12 g138 cy warn student_enrolment: Cy has no enrolment certificate on record for 2027-02-12.",
+  "2027-02-12 g138 cy warn student_hours_near: With this shift Cy is at 630 of 650 student hours in 2027.",
+  "2027-02-12 g139 dee block flexi_ok: No OK from the RSZ is on record for Dee's flexi-job in 2027-Q1. Declare the quarter and note the answer under People, Documents.",
+  "2027-02-13 g141 cy block student_contract: Cy has no signed student contract on record for 2027-02-13. Add it under People, Documents.",
+  "2027-02-13 g141 cy warn student_enrolment: Cy has no enrolment certificate on record for 2027-02-13.",
+  "2027-02-13 g141 cy warn student_hours_near: With this shift Cy is at 639 of 650 student hours in 2027.",
+  "2027-02-13 g142 dee block flexi_ok: No OK from the RSZ is on record for Dee's flexi-job in 2027-Q1. Declare the quarter and note the answer under People, Documents.",
+  "2027-02-14 g145 cy block student_contract: Cy has no signed student contract on record for 2027-02-14. Add it under People, Documents.",
+  "2027-02-14 g145 cy warn student_enrolment: Cy has no enrolment certificate on record for 2027-02-14.",
+  "2027-02-14 g145 cy warn student_hours_near: With this shift Cy is at 648 of 650 student hours in 2027.",
+]
+`;

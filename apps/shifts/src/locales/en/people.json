@@ -46,8 +46,8 @@
   "people.contract": "Contract",
   "people.changeThisOnlyToCorrectA": "Change this only to correct a mistake. When the terms really change, go back and add a new contract from that date.",
   "people.kindOfContract": "Kind of contract",
-  "people.firstDay": "First day",
-  "people.lastDayOptional": "Last day (optional)",
+  "people.startDate": "Start date",
+  "people.endDateOptional": "End date (optional)",
   "people.theContractThatRunsNowWill": "The contract that runs now ({{kind}}) will end on {{day}}.",
   "people.hoursAWeekOptional": "Hours a week (optional)",
   "people.leaveEmptyForSomeoneWhoWorks": "Leave empty for someone who works when called, such as a flexi-job or an extra.",
@@ -62,5 +62,9 @@
   "people.addThisContract": "Add this contract",
   "people.saveTheCorrection": "Save the correction",
   "people.removeThisContract": "Remove this contract",
-  "people.tapAgainToRemoveIt": "Tap again to remove it"
+  "people.tapAgainToRemoveIt": "Tap again to remove it",
+  "people.papers": "Papers, student hours and national number",
+  "people.dimona": "Dimona",
+  "people.dimonaLead": "What is to be declared for this person from two weeks ago to three months ahead, and what you have marked as filed.",
+  "people.dimonaAll": "Dimona list for everyone"
 }

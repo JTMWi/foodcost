@@ -1,5 +1,9 @@
 {
   "components.all": "All",
+  "components.show": "Show",
+  "components.hide": "Hide",
+  "components.showField": "Show {{label}}",
+  "components.hideField": "Hide {{label}}",
   "components.onTarget": "On target",
   "components.tooMuch": "{{gap}} too much",
   "components.target": "Target {{target}}%",
@@ -23,5 +27,6 @@
   "components.stockGroupLabel": "Kind of items",
   "components.stockGroupAll": "Everything",
   "components.stockGroupFood": "Stock (food)",
-  "components.stockGroupNonfood": "Inventory (non-food)"
+  "components.stockGroupNonfood": "Inventory (non-food)",
+  "components.skipToContent": "Skip to content"
 }

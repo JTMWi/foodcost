@@ -18,7 +18,7 @@ let owner: Page;
 async function passwordAgain(page: Page, password = OWNER.password) {
   const dialog = page.getByRole("dialog", { name: "Type your password again" });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Password").fill(password);
+  await dialog.getByLabel("Password", { exact: true }).fill(password);
   await dialog.getByRole("button", { name: "Continue" }).click();
   await expect(dialog).toBeHidden();
 }
@@ -40,7 +40,7 @@ async function signIn(browser: Browser, email: string, password: string): Promis
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await page.goto("/");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   return page;
 }
@@ -50,7 +50,7 @@ test.beforeAll(async ({ browser }) => {
   await owner.goto("/");
   await owner.getByLabel("Your name").fill(OWNER.name);
   await owner.getByLabel("Email").fill(OWNER.email);
-  await owner.getByLabel("Password").fill(OWNER.password);
+  await owner.getByLabel("Password", { exact: true }).fill(OWNER.password);
   await owner.getByRole("button", { name: "Create my account" }).click();
   await owner.getByLabel("Business name").fill("Basics Bistro");
   await owner.getByRole("button", { name: "Start" }).click();
@@ -83,7 +83,7 @@ test.describe("team", () => {
     await expect(cook.getByText(COOK.email)).toBeVisible();
     await expect(cook.getByText("Cook (no prices)")).toBeVisible();
     await cook.getByLabel("Your name").fill(COOK.name);
-    await cook.getByLabel("Choose a password").fill(COOK.password);
+    await cook.getByLabel("Choose a password", { exact: true }).fill(COOK.password);
     await cook.getByRole("button", { name: "Create my account and join" }).click();
     await expect(cook.getByRole("heading", { name: "Recipes" })).toBeVisible();
     await cook.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "You" }).click();
@@ -118,6 +118,34 @@ test.describe("team", () => {
     const cook = await signIn(browser, COOK.email, temporary);
     await expect(cook.getByRole("heading", { name: "Recipes" })).toBeVisible();
     await cook.context().close();
+  });
+
+  test("a reset link lets someone choose their own password", async ({ browser }) => {
+    await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
+    await owner.getByRole("button", { name: "Or make a link to choose a new password" }).click();
+    await expect(owner.getByText(`Reset link for ${COOK.name}`)).toBeVisible();
+    const link = (await owner.locator("#reset-link").innerText()).trim();
+    await owner.getByRole("button", { name: "Done" }).click();
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(link);
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page.getByText("Type a new password.")).toBeVisible();
+    await page.getByLabel("New password", { exact: true }).fill("my own new long password");
+    await page.getByLabel("New password again", { exact: true }).fill("my own new long password");
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible();
+    await page.getByRole("button", { name: "Go to sign in" }).click();
+    await page.getByLabel("Email").fill(COOK.email);
+    await page.getByLabel("Password", { exact: true }).fill("my own new long password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    // The link works once.
+    await page.goto(link);
+    await page.getByLabel("New password", { exact: true }).fill("a second long password");
+    await page.getByLabel("New password again", { exact: true }).fill("a second long password");
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page.getByText(/has been used already or has run out/)).toBeVisible();
+    await page.context().close();
   });
 
   test("the owner removes them in two taps", async () => {
@@ -302,12 +330,12 @@ test.describe("signing in", () => {
   test("the owner changes the password, and the new one works", async ({ browser }) => {
     await owner.goto("/#account");
     await owner.getByRole("link", { name: "Change password" }).click();
-    await owner.getByLabel("Current password").fill("not my password at all");
+    await owner.getByLabel("Current password", { exact: true }).fill("not my password at all");
     await owner.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
-    await owner.getByLabel("New password again").fill(NEW_PASSWORD);
+    await owner.getByLabel("New password again", { exact: true }).fill(NEW_PASSWORD);
     await owner.getByRole("button", { name: "Change password" }).click();
     await expect(owner.getByText("That isn't your current password. Try again.")).toBeVisible();
-    await owner.getByLabel("Current password").fill(OWNER.password);
+    await owner.getByLabel("Current password", { exact: true }).fill(OWNER.password);
     await owner.getByRole("button", { name: "Change password" }).click();
     await expect(owner.getByText("Your password is changed.")).toBeVisible();
     OWNER.password = NEW_PASSWORD;

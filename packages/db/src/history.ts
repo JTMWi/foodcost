@@ -9,7 +9,7 @@ import type { CompanyTable, Database } from "./schema.ts";
  */
 export type HistoryTable = Exclude<
   { [K in CompanyTable]: Database[K] extends { id: string } ? K : never }[CompanyTable],
-  "events" | "changes" | "dimona_declarations"
+  "events" | "changes" | "dimona_declarations" | "staff_files"
 >;
 
 export interface ChangeContext {

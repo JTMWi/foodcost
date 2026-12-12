@@ -44,7 +44,9 @@ describe("a repeating shift", () => {
     expect(() => repeatOf({ every: "year", count: 2 }, from)).toThrow("Choose how it repeats: every day, week or month.");
     expect(() => repeatOf({ every: "week", interval: 5, count: 2 }, from)).toThrow("Repeat every 1, 2, 3 or 4.");
     expect(() => repeatOf({ every: "week", interval: 1.5, count: 2 }, from)).toThrow("Repeat every 1, 2, 3 or 4.");
-    expect(() => repeatOf({ every: "day", interval: 2, count: 2 }, from)).toThrow("Only weeks can be skipped: every 2, 3 or 4 weeks.");
+    expect(() => repeatOf({ every: "day", interval: 2, count: 2 }, from)).toThrow(
+      "Days can't be skipped: repeat every day, or by the week.",
+    );
     expect(() => repeatOf({ every: "day", until: "2027-01-03" }, from)).toThrow("The last day can't be before the first shift.");
     expect(() => repeatOf({ every: "day", until: "soon" }, from)).toThrow("Use a date like 2027-01-31.");
     expect(() => repeatOf({ every: "day", count: 1 }, from)).toThrow(/whole number from 2 to 366/);

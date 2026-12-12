@@ -4,7 +4,22 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 /* Small, theme-agnostic building blocks. They only use fc-* classes; the look comes from tokens. */
 
 export function Screen({ children }: { children: ReactNode }) {
-  return <div className="fc-screen">{children}</div>;
+  // First stop for the keyboard: jumps past the header to the content. A button, not a link: the apps use the
+  // address's # part for their screens, so a link to "#content" would change the screen.
+  const skip = (e: { currentTarget: HTMLElement }) => {
+    const main = e.currentTarget.closest(".fc-screen")?.querySelector<HTMLElement>("main");
+    if (!main) return;
+    main.tabIndex = -1;
+    main.focus();
+  };
+  return (
+    <div className="fc-screen">
+      <button type="button" className="fc-skip" onClick={skip}>
+        {t("components.skipToContent")}
+      </button>
+      {children}
+    </div>
+  );
 }
 
 export function ScreenHeader({ kicker, title }: { kicker?: string; title: string }) {
@@ -71,16 +86,20 @@ export function Button({
   onClick,
   type = "button",
   disabled,
+  label,
 }: {
   children: ReactNode;
   variant?: "primary" | "secondary";
   onClick?: () => void;
   type?: "button" | "submit";
   disabled?: boolean;
+  /** A shorter name for screen readers, when the words on the button are long. */
+  label?: string;
 }) {
   return (
     <button
       type={type}
+      aria-label={label}
       disabled={disabled}
       className={variant === "primary" ? "fc-button" : "fc-button fc-button--secondary"}
       onClick={onClick}
@@ -123,34 +142,57 @@ export function TextField({
   autoComplete,
   inputMode,
   required,
+  name,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
-  type?: "text" | "search" | "number" | "email" | "password" | "date" | "time";
+  type?: "text" | "search" | "number" | "email" | "password" | "date" | "time" | "tel";
   /** Shown under the field and announced; marks the field invalid. */
   error?: string | null | undefined;
   hint?: string;
   autoComplete?: string;
-  inputMode?: "text" | "decimal" | "numeric" | "email" | "search";
+  inputMode?: "text" | "decimal" | "numeric" | "email" | "search" | "tel";
   required?: boolean;
+  name?: string;
 }) {
   const id = useId();
   const noteId = `${id}-note`;
+  const [shown, setShown] = useState(false);
+  const secret = type === "password";
+  const input = (
+    <input
+      id={id}
+      name={name}
+      type={secret && shown ? "text" : type}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      autoComplete={autoComplete}
+      inputMode={inputMode}
+      required={required}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error || hint ? noteId : undefined}
+      {...(secret && shown ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})}
+    />
+  );
   return (
     <div className="fc-field">
       <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        autoComplete={autoComplete}
-        inputMode={inputMode}
-        required={required}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error || hint ? noteId : undefined}
-      />
+      {secret ? (
+        <div className="fc-field__secret">
+          {input}
+          <button
+            type="button"
+            className="fc-field__reveal"
+            aria-label={shown ? t("components.hideField", { label }) : t("components.showField", { label })}
+            onClick={() => setShown(!shown)}
+          >
+            {shown ? t("components.hide") : t("components.show")}
+          </button>
+        </div>
+      ) : (
+        input
+      )}
       {error ? (
         <span id={noteId} className="fc-field__error">
           {error}
@@ -170,12 +212,17 @@ export function SelectField<T extends string>({
   onChange,
   options,
   error,
+  hint,
+  disabled,
 }: {
   label: string;
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: string }[];
   error?: string | null | undefined;
+  hint?: string;
+  /** Shown but not changeable: a value that is set for this person. */
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -186,7 +233,8 @@ export function SelectField<T extends string>({
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-note` : undefined}
+        aria-describedby={error || hint ? `${id}-note` : undefined}
+        disabled={disabled}
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -197,6 +245,10 @@ export function SelectField<T extends string>({
       {error ? (
         <span id={`${id}-note`} className="fc-field__error">
           {error}
+        </span>
+      ) : hint ? (
+        <span id={`${id}-note`} className="fc-field__hint">
+          {hint}
         </span>
       ) : null}
     </div>

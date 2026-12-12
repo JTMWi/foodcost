@@ -97,20 +97,25 @@ const contract = obj({
   viaAgency: any,
 });
 
-const repeat = obj({ every: any, interval: any, until: any, count: any }).nullish();
+const repeat = obj({ every: any, interval: any, until: any, count: any, weekdays: any }).nullish();
 const shift = obj({
   siteId: any,
   positionId: any,
   staffId: any,
+  staffIds: any,
   day: any,
   start: any,
   end: any,
   breakMinutes: any,
   note: any,
+  hideEnd: any,
+  available: any,
+  publish: any,
   repeat,
   scope: any,
 });
 const days = obj({ siteId: any, from: any, to: any });
+const document = obj({ kind: any, from: any, to: any, quarter: any, note: any });
 const availability = obj({ staffId: any, kind: any, day: any, weekday: any, startsOn: any, endsOn: any, start: any, end: any, note: any });
 
 export const BODY = {
@@ -133,9 +138,17 @@ export const BODY = {
   "POST /shifts": shift,
   "PUT /shifts/:id": shift,
   "POST /roster/publish": days,
+  "POST /shifts/:id/override": obj({ reason: any }),
+  "PUT /roster/checks": obj({ off: any }),
+  "POST /dimona/filed": obj({ key: any, number: any, from: any, to: any }),
+  "POST /dimona/unfiled": obj({ key: any }),
+  "POST /people/:id/documents": document,
+  "PUT /people/:id/documents/:documentId": document,
+  "PUT /people/:id/student-year": obj({ year: any, hoursElsewhere: any, ordinary: any }),
+  "PUT /people/:id/national-number": obj({ nationalNumber: any }),
   "POST /roster/copy-week": days,
   "PUT /roster/needs": obj({ siteId: any, needs: any }),
-  "POST /roster/templates": obj({ siteId: any, name: any, from: any }),
+  "POST /roster/templates": obj({ siteId: any, name: any, from: any, kind: any }),
   "POST /roster/templates/:id/use": obj({ to: any }),
   "POST /availability": availability,
   "POST /my/availability": availability,
@@ -250,7 +263,7 @@ export const BODY = {
   "POST /backups/restore": obj({ id: any, mode: str, defaultChoice: str, choices: z.record(z.string(), z.string()).nullish() }),
   "PUT /backups/encryption": obj({ passphrase: any, again: any }),
   "PUT /backups/keep": obj({ keep: num }),
-  "PUT /options": obj({ historyKeepMonths: num, timeZone: str, vatNumber: str }),
+  "PUT /options": obj({ historyKeepMonths: num, timeZone: str, vatNumber: str, numberFormat: str }),
   "POST /backups/locations": backupLocation,
   "POST /backups/locations/test": backupLocation,
   "POST /backups/locations/:id/copy": obj({ file: any }),
