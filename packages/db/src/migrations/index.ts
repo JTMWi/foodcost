@@ -1,3 +1,4 @@
+import type { Kysely } from "kysely";
 import { Migrator, type Migration, type MigrationResultSet } from "kysely/migration";
 import type { Db, DbKind } from "../connect.ts";
 import { foundation } from "./0001-foundation.ts";
@@ -21,9 +22,27 @@ import { prepStock } from "./0018-prep-stock.ts";
 import { shiftsBase } from "./0019-shifts-base.ts";
 import { roster } from "./0020-roster.ts";
 
+/**
+ * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
+ * leaves its first statements behind, is not recorded, and every later start then fails on "duplicate column".
+ * So each SQLite migration runs inside a transaction of its own: it applies whole or not at all. (PostgreSQL
+ * needs nothing here: Kysely runs a whole upgrade in one transaction there.) A migration must therefore never
+ * switch `PRAGMA foreign_keys`, which SQLite ignores inside a transaction.
+ */
+export function allOrNothing(kind: DbKind, set: Record<string, Migration>): Record<string, Migration> {
+  if (kind !== "sqlite") return set;
+  const whole = (run: (db: Kysely<any>) => Promise<void>) => (db: Kysely<any>) => db.transaction().execute((trx) => run(trx));
+  return Object.fromEntries(
+    Object.entries(set).map(([name, m]) => [
+      name,
+      { up: whole((db) => m.up(db)), ...(m.down ? { down: whole((db) => m.down!(db)) } : {}) },
+    ]),
+  );
+}
+
 /** Migrations in order. Names sort, so keep the number prefix. Never edit one that has shipped: add a new one. */
 export function migrations(kind: DbKind): Record<string, Migration> {
-  return {
+  return allOrNothing(kind, {
     "0001-foundation": foundation(kind),
     "0002-people-devices": peopleAndDevices(kind),
     "0003-history": history(kind),
@@ -44,15 +63,70 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0018-prep-stock": prepStock(kind),
     "0019-shifts-base": shiftsBase(kind),
     "0020-roster": roster(kind),
+  });
+}
+
+/** A migration that failed. Nothing of it was kept (on PostgreSQL: nothing of the whole upgrade). */
+export class MigrationFailedError extends Error {
+  readonly migration: string;
+  constructor(migration: string, cause: unknown) {
+    super(`The database update stopped at step "${migration}": ${cause instanceof Error ? cause.message : String(cause)}`);
+    this.name = "MigrationFailedError";
+    this.migration = migration;
+  }
+}
+
+/** The database holds migrations this code does not know: it was last used by a newer version. */
+export class NewerDatabaseError extends Error {
+  readonly unknown: string[];
+  constructor(unknown: string[]) {
+    super(
+      `This database was last used by a newer version (it has the update step "${unknown[0]}", which this version does not know). ` +
+        "Start the newer version again, or put back a copy of the database from before that update.",
+    );
+    this.name = "NewerDatabaseError";
+    this.unknown = unknown;
+  }
+}
+
+export interface MigrationState {
+  /** Names not applied yet, in order. */
+  pending: string[];
+  /** No migration was ever applied: an empty database. */
+  isNew: boolean;
+  /** Applied here, unknown to this code: the database is newer than the code. */
+  unknown: string[];
+}
+
+/** What `migrateToLatest` would do, without changing anything (it does not even make the migration table). */
+export async function pendingMigrations(db: Db, set: Record<string, Migration> = migrations(db.kind)): Promise<MigrationState> {
+  const names = Object.keys(set).sort();
+  const tables = await db.kysely.introspection.getTables({ withInternalKyselyTables: true });
+  if (!tables.some((t) => t.name === "kysely_migration")) return { pending: names, isNew: true, unknown: [] };
+  const rows = await (db.kysely as Kysely<any>).selectFrom("kysely_migration").select("name").execute();
+  const applied = new Set(rows.map((r) => String(r.name)));
+  return {
+    pending: names.filter((n) => !applied.has(n)),
+    isNew: applied.size === 0,
+    unknown: [...applied].filter((n) => !(n in set)).sort(),
   };
 }
 
-export async function migrateToLatest(db: Db): Promise<MigrationResultSet> {
-  const migrator = new Migrator({
-    db: db.kysely,
-    provider: { getMigrations: async () => migrations(db.kind) },
-  });
-  const result = await migrator.migrateToLatest();
-  if (result.error) throw result.error instanceof Error ? result.error : new Error(String(result.error));
+async function run(db: Db, set: Record<string, Migration>, target?: string): Promise<MigrationResultSet> {
+  const { unknown } = await pendingMigrations(db, set);
+  if (unknown.length) throw new NewerDatabaseError(unknown);
+  const migrator = new Migrator({ db: db.kysely, provider: { getMigrations: async () => set } });
+  const result = target ? await migrator.migrateTo(target) : await migrator.migrateToLatest();
+  if (result.error) {
+    const failed = result.results?.find((r) => r.status === "Error");
+    if (failed) throw new MigrationFailedError(failed.migrationName, result.error);
+    throw result.error instanceof Error ? result.error : new Error(String(result.error));
+  }
   return result;
 }
+
+/** Applies every migration not applied yet. `set` is for tests; the app always runs its own list. */
+export const migrateToLatest = (db: Db, set: Record<string, Migration> = migrations(db.kind)) => run(db, set);
+
+/** Migrates up (or down) to one named migration: for tests that upgrade a database with data in it. */
+export const migrateTo = (db: Db, name: string, set: Record<string, Migration> = migrations(db.kind)) => run(db, set, name);

@@ -39,10 +39,23 @@ interface Location {
   };
   last: { at: number; ok: boolean; error: string; file: string } | null;
 }
+interface LastRun {
+  at: number;
+  ok: boolean;
+  file: string;
+  error: string;
+  copies: { id: string; name: string; ok: boolean }[];
+}
 interface Overview {
   files: BackupFile[];
-  encryption: boolean;
+  /** "broken": a passphrase was set, and this server can't open it, so no backups are made. */
+  encryption: "on" | "off" | "broken";
   schedule: { time: string; keep: number; next: number } | null;
+  lastRun: LastRun | null;
+  overdue: boolean;
+  notice: "broken" | "failed" | "overdue" | "copyFailed" | null;
+  /** The nightly copy of the whole server: when, and whether it was made. */
+  serverCopy: { at: number; ok: boolean } | null;
   locations: Location[];
   types: Record<LocationType, string>;
   sealKey: boolean;
@@ -245,6 +258,7 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
           )
         ) : (
           <>
+            <Trouble o={o} />
             <p className="fc-lead">{t("backups.aBackupHoldsThisBusinessS")}</p>
             <p className="fc-muted">
               {o.schedule
@@ -256,6 +270,13 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
                 {busy === "make" ? t("backups.makingTheBackup") : t("backups.makeABackupNow")}
               </Button>
             </Actions>
+            {o.serverCopy ? (
+              <p className="fc-muted">
+                {o.serverCopy.ok
+                  ? t("backups.wholeServerCopyMade", { when: when(o.serverCopy.at) })
+                  : t("backups.wholeServerCopyFailed", { when: when(o.serverCopy.at) })}
+              </p>
+            ) : null}
             {o.schedule ? (
               <form onSubmit={saveKeep} noValidate>
                 <TextField
@@ -327,7 +348,7 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
                 onChange={(e: ChangeEvent<HTMLInputElement>) => setFile(e.target.files?.[0] ?? null)}
               />
             </div>
-            {askPass || o.encryption ? (
+            {askPass || o.encryption !== "off" ? (
               <TextField
                 label={t("backups.passphraseOfThatBackup")}
                 type="password"
@@ -343,9 +364,43 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
             </Actions>
 
             <h2 className="fc-h2">{t("backups.encryption")}</h2>
-            {o.encryption ? (
+            {o.encryption === "on" ? (
               <>
                 <p>{t("backups.newBackupsAreEncryptedWithYour")}</p>
+                <Actions>
+                  <Button variant="secondary" onClick={() => void decrypt()} disabled={!!busy}>
+                    {t("backups.stopEncryptingNewBackups")}
+                  </Button>
+                </Actions>
+              </>
+            ) : o.encryption === "broken" ? (
+              <>
+                <p>{t("backups.aPassphraseWasSetButThis")}</p>
+                <p>{o.sealKey ? t("backups.twoWaysOut") : t("backups.twoWaysOutWithoutAKey")}</p>
+                {o.sealKey ? (
+                  <form onSubmit={encrypt} noValidate>
+                    <p>{t("backups.setThePassphraseAgainHere")}</p>
+                    <TextField
+                      label={t("backups.passphrase8CharactersOrMore")}
+                      type="password"
+                      value={pass}
+                      onChange={setPass}
+                      autoComplete="new-password"
+                    />
+                    <TextField
+                      label={t("backups.passphraseAgain")}
+                      type="password"
+                      value={again}
+                      onChange={setAgain}
+                      autoComplete="new-password"
+                    />
+                    <Actions>
+                      <Button type="submit" variant="secondary" disabled={!!busy}>
+                        {t("backups.setThePassphraseAgain")}
+                      </Button>
+                    </Actions>
+                  </form>
+                ) : null}
                 <Actions>
                   <Button variant="secondary" onClick={() => void decrypt()} disabled={!!busy}>
                     {t("backups.stopEncryptingNewBackups")}
@@ -410,6 +465,28 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
       </Body>
     </>
   );
+}
+
+/** What needs looking at, at the top of the screen: said plainly, with what to do. Nothing when all is well. */
+function Trouble({ o }: { o: Overview }) {
+  if (!o.notice) return null;
+  const newest = o.files.find((f) => f.kind === "auto");
+  const text =
+    o.notice === "broken"
+      ? t("backups.noBackupsAreBeingMade")
+      : o.notice === "failed"
+        ? t("backups.theLastNightlyBackupFailed", { when: when(o.lastRun!.at), error: o.lastRun!.error })
+        : o.notice === "overdue"
+          ? newest
+            ? t("backups.noNightlyBackupFor36Hours", { when: when(newest.at) })
+            : t("backups.noNightlyBackupFor36HoursNoneHere")
+          : t("backups.theLastBackupDidNotReach", {
+              places: o
+                .lastRun!.copies.filter((c) => !c.ok)
+                .map((c) => c.name)
+                .join(", "),
+            });
+  return <Notice tone="error">{text}</Notice>;
 }
 
 function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => void; go: (path: string) => void }) {

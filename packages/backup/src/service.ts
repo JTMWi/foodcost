@@ -1,9 +1,29 @@
 import { withCompany, type ChangeContext, type Db, type Sealer } from "@foodcost/db";
 import { countRows, decodeBackup, encodeBackup, gatherBackup, type BackupMeta, type Bundle } from "./bundle.ts";
-import { listBackupFiles, NAME_RE, pruneBackupFiles, writeBackupFile, type BackupFile, type BackupKind } from "./files.ts";
+import {
+  discardBackupFile,
+  listBackupFiles,
+  NAME_RE,
+  pruneBackupFiles,
+  readBackupFile,
+  writeBackupFile,
+  type BackupFile,
+  type BackupKind,
+} from "./files.ts";
 import { applyBackup, type RestoreOptions, type RestoreResult } from "./restore.ts";
-import { listServerCopies, writeServerCopy } from "./server-copy.ts";
-import { getBackupKeep, getPassphrase, providerFor, readLocations, recordCopies, type LastCopy } from "./settings.ts";
+import { listServerCopies, recordServerCopy, writeServerCopy } from "./server-copy.ts";
+import {
+  getBackupKeep,
+  PassphraseBrokenError,
+  providerFor,
+  readLocations,
+  readPassphrase,
+  recordCopies,
+  recordLastRun,
+  safeError,
+  type LastCopy,
+} from "./settings.ts";
+import { BACKUP_TABLES } from "./tables.ts";
 
 /**
  * Making, copying and restoring backups. These run between company
@@ -17,6 +37,8 @@ export interface BackupEnv {
   sealer: Sealer | null;
   /** Nightly backups kept on the server when a business has not chosen its own number (BACKUP_KEEP); also for the whole-server copy. */
   keep: number;
+  /** For tests: a disk that does not keep what it was given. The app always writes with `writeBackupFile`. */
+  writeFile?: typeof writeBackupFile;
 }
 export interface CopyResult {
   id: string;
@@ -38,15 +60,46 @@ async function companyOf(db: Db, companyId: string): Promise<BackupMeta["company
   return { id: c.id, name: c.name, currency: c.currency, pricesIncludeTax: !!c.prices_include_tax };
 }
 
+/**
+ * Reads a backup file back from the disk, opens it with the passphrase and counts its rows per table and its
+ * pictures against what was gathered. Throws when it is not the backup that was meant to be written.
+ */
+export async function checkBackupFile(env: BackupEnv, companyId: string, name: string, passphrase: string, bundle: Bundle): Promise<void> {
+  const back = await decodeBackup(readBackupFile(env.dir, companyId, name), [passphrase]);
+  for (const t of BACKUP_TABLES) {
+    const wrote = bundle.tables[t].length;
+    const read = back.tables[t]?.length ?? 0;
+    if (read !== wrote) throw new Error(`${t} has ${read} rows in the file and ${wrote} in the database`);
+  }
+  if (back.pictures.size !== bundle.pictures.size)
+    throw new Error(`the file has ${back.pictures.size} pictures and the database ${bundle.pictures.size}`);
+}
+
+/**
+ * Makes a backup file, reads it back, and only then removes older ones and copies it elsewhere. A business that
+ * chose encryption whose passphrase can't be opened gets no backup at all (PassphraseBrokenError), never a plain one.
+ */
 export async function makeBackup(env: BackupEnv, companyId: string, kind: BackupKind, now = new Date()): Promise<MadeBackup> {
   const company = await companyOf(env.db, companyId);
   const { bundle, pass, keep } = await withCompany(env.db, companyId, async (s) => ({
+    // First, so nothing is gathered for a backup that won't be made.
+    pass: await readPassphrase(s, env.sealer),
     bundle: await gatherBackup(s, company, now.getTime()),
-    pass: await getPassphrase(s, env.sealer),
     keep: await getBackupKeep(s, env.keep),
   }));
-  const bytes = await encodeBackup(bundle, pass);
-  const file = writeBackupFile(env.dir, companyId, kind, bytes, !!pass, now);
+  if (pass.state === "broken") throw new PassphraseBrokenError();
+  const passphrase = pass.state === "open" ? pass.passphrase : "";
+  const bytes = await encodeBackup(bundle, passphrase);
+  const file = (env.writeFile ?? writeBackupFile)(env.dir, companyId, kind, bytes, !!passphrase, now);
+  try {
+    await checkBackupFile(env, companyId, file.name, passphrase, bundle);
+  } catch (e) {
+    discardBackupFile(env.dir, companyId, file.name);
+    throw new Error(
+      `The backup file did not read back as it was written (${(e as Error).message}), so it was removed. Older backups were left as they are.`,
+      { cause: e },
+    );
+  }
   pruneBackupFiles(env.dir, companyId, keep);
   const copies = kind === "pre-restore" ? [] : await copyToLocations(env, companyId, file.name, bytes, kind);
   return { ...file, counts: countRows(bundle), copies };
@@ -77,7 +130,8 @@ export async function copyToLocations(
       }
     } catch (e) {
       r.ok = false;
-      r.error = (e as Error).message;
+      // Kept in settings and shown: never with a password or a signed address in it.
+      r.error = safeError(e);
     }
     out.push(r);
     lasts.push({ id: l.id, last: { at: Date.now(), ok: r.ok, error: r.error, file: name } });
@@ -88,8 +142,9 @@ export async function copyToLocations(
 
 /** Opens backup bytes with the typed passphrase, then the stored one. */
 export async function openBackup(env: BackupEnv, companyId: string, bytes: Uint8Array, typed = ""): Promise<Bundle> {
-  const stored = await withCompany(env.db, companyId, (s) => getPassphrase(s, env.sealer));
-  return decodeBackup(bytes, [typed, stored]);
+  // A stored passphrase that can't be opened here is no help: the typed one is what there is.
+  const stored = await withCompany(env.db, companyId, (s) => readPassphrase(s, env.sealer));
+  return decodeBackup(bytes, [typed, stored.state === "open" ? stored.passphrase : ""]);
 }
 
 /** Makes a safety copy, then restores in one transaction. */
@@ -120,49 +175,134 @@ export function nextBackupRun(time: { h: number; m: number } | null, now = new D
   return n.getTime();
 }
 
+/** A failed nightly backup is tried again after this long, at most `RETRIES` times that night. */
+export const RETRY_MS = 15 * 60_000;
+export const RETRIES = 3;
+
+/** Businesses that chose encryption whose passphrase this server can't open: they get no backups until someone acts. */
+export async function brokenPassphrases(env: BackupEnv): Promise<string[]> {
+  const out: string[] = [];
+  for (const { id } of await env.db.kysely.selectFrom("companies").select("id").execute())
+    if ((await withCompany(env.db, id, (s) => readPassphrase(s, env.sealer))).state === "broken") out.push(id);
+  return out;
+}
+
 /**
- * Once a day after `time`, a nightly backup for every company that has none
- * from today yet (so a restart doesn't make a second one). Returns a stop function.
+ * The nightly job, one step at a time (`tick`), so tests can drive it with their own clock.
+ *
+ * Once a day after `time`: the whole database first, then a backup for every business that has none from today
+ * yet (so a restart doesn't make a second one). How it went is written down for each business (`backup.lastRun`)
+ * and for the whole-database copy (status.json). A business whose backup failed is tried again 15 minutes
+ * later, three times at most; then it waits for the next night, and the Backups screen says it failed.
  */
+export function nightlyBackups(
+  env: BackupEnv,
+  time: { h: number; m: number },
+  log: (message: string, detail?: unknown) => void,
+  clock: () => Date = () => new Date(),
+): { tick(): Promise<void> } {
+  let lastDay = "";
+  let running = false;
+  /** Businesses to try again: how many tries they had, and when the next one is due. */
+  const again = new Map<string, { tries: number; at: number }>();
+
+  const madeToday = (id: string, day: string) =>
+    listBackupFiles(env.dir, id).some((f) => f.kind === "auto" && new Date(f.at).toDateString() === day);
+
+  /** One attempt for one business; true when it need not be tried again. */
+  async function attempt(id: string, now: Date): Promise<boolean> {
+    if (madeToday(id, now.toDateString())) return true;
+    try {
+      const r = await makeBackup(env, id, "auto", now);
+      log("backup", { company: id, file: r.name, copies: r.copies.map((c) => ({ name: c.name, ok: c.ok })) });
+      for (const c of r.copies.filter((x) => !x.ok)) log("warning", `Backup copy to ${c.name} failed: ${c.error}`);
+      await withCompany(env.db, id, (s) =>
+        recordLastRun(s, {
+          at: now.getTime(),
+          ok: true,
+          file: r.name,
+          error: "",
+          copies: r.copies.map((c) => ({ id: c.id, name: c.name, ok: c.ok })),
+        }),
+      );
+      return true;
+    } catch (e) {
+      log("warning", `Nightly backup failed for company ${id}: ${safeError(e)}`);
+      await withCompany(env.db, id, (s) =>
+        recordLastRun(s, { at: now.getTime(), ok: false, file: "", error: safeError(e), copies: [] }),
+      ).catch((x: Error) => log("warning", `The failed backup of company ${id} could not be written down: ${safeError(x)}`));
+      return false;
+    }
+  }
+
+  async function tick() {
+    if (running) return;
+    const now = clock();
+    const day = now.toDateString();
+    const due = day !== lastDay && now.getHours() * 60 + now.getMinutes() >= time.h * 60 + time.m;
+    const retry = [...again].filter(([, r]) => r.at <= now.getTime()).map(([id]) => id);
+    if (!due && !retry.length) return;
+    running = true;
+    try {
+      if (due) {
+        lastDay = day;
+        again.clear();
+        // First the whole database (accounts included), then each company's own backup.
+        if (!listServerCopies(env.dir).some((f) => new Date(f.at).toDateString() === day)) {
+          try {
+            const copy = await writeServerCopy(env.db, env.dir, env.keep, now);
+            if (copy) {
+              log("backup", { server: copy.name, bytes: copy.size });
+              recordServerCopy(env.dir, { at: now.getTime(), ok: true });
+            }
+          } catch (e) {
+            log("warning", `The nightly copy of the whole database failed: ${safeError(e)}`);
+            try {
+              recordServerCopy(env.dir, { at: now.getTime(), ok: false });
+            } catch {
+              /* the folder itself can't be written; the log has it */
+            }
+          }
+        }
+        for (const { id } of await env.db.kysely.selectFrom("companies").select("id").execute())
+          if (!(await attempt(id, now))) again.set(id, { tries: 0, at: now.getTime() + RETRY_MS });
+      } else {
+        for (const id of retry) {
+          const r = again.get(id)!;
+          if (await attempt(id, now)) again.delete(id);
+          else if (r.tries + 1 >= RETRIES) again.delete(id);
+          else again.set(id, { tries: r.tries + 1, at: now.getTime() + RETRY_MS });
+        }
+      }
+    } finally {
+      running = false;
+    }
+  }
+  return { tick };
+}
+
+/** Starts the nightly job on a timer. Returns a stop function. BACKUP_TIME "off" (null) starts nothing. */
 export function startNightlyBackups(
   env: BackupEnv,
   time: { h: number; m: number } | null,
   log: (message: string, detail?: unknown) => void,
   tickMs = 60_000,
 ): () => void {
+  // Said once at every start, nightly backups or not: these businesses get no backup until someone acts.
+  void brokenPassphrases(env).then(
+    (ids) => {
+      for (const id of ids)
+        log(
+          "warning",
+          `Company ${id} chose encrypted backups, but its passphrase can't be opened with this server's key (FOODCOST_SEAL_KEY). ` +
+            "No backups are made for it until the earlier key is put back or the passphrase is set again under Backups.",
+        );
+    },
+    () => {},
+  );
   if (!time) return () => {};
-  let lastDay = "";
-  let running = false;
-  const tick = async () => {
-    const now = new Date();
-    const day = now.toDateString();
-    if (running || day === lastDay || now.getHours() * 60 + now.getMinutes() < time.h * 60 + time.m) return;
-    running = true;
-    lastDay = day;
-    try {
-      // First the whole database (accounts included), then each company's own backup.
-      if (!listServerCopies(env.dir).some((f) => new Date(f.at).toDateString() === day)) {
-        try {
-          const copy = await writeServerCopy(env.db, env.dir, env.keep, now);
-          if (copy) log("backup", { server: copy.name, bytes: copy.size });
-        } catch (e) {
-          log("warning", `The nightly copy of the whole database failed: ${(e as Error).message}`);
-        }
-      }
-      for (const { id } of await env.db.kysely.selectFrom("companies").select("id").execute()) {
-        if (listBackupFiles(env.dir, id).some((f) => f.kind === "auto" && new Date(f.at).toDateString() === day)) continue;
-        try {
-          const r = await makeBackup(env, id, "auto");
-          log("backup", { company: id, file: r.name, copies: r.copies.map((c) => ({ name: c.name, ok: c.ok })) });
-          for (const c of r.copies.filter((x) => !x.ok)) log("warning", `Backup copy to ${c.name} failed: ${c.error}`);
-        } catch (e) {
-          log("warning", `Nightly backup failed for company ${id}: ${(e as Error).message}`);
-        }
-      }
-    } finally {
-      running = false;
-    }
-  };
+  const job = nightlyBackups(env, time, log);
+  const tick = () => job.tick().catch((e: Error) => log("warning", `The nightly backups stopped early: ${safeError(e)}`));
   const timer = setInterval(() => void tick(), tickMs);
   timer.unref();
   const first = setTimeout(() => void tick(), Math.min(5000, tickMs));

@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createAuth, migrateAuth, pruneSecurityEvents, type AuthConfig } from "@foodcost/auth";
 import { parseBackupTime, startNightlyBackups } from "@foodcost/backup";
-import { configFromEnv, connect, isolationWarning, migrateToLatest, sealerFromKey, withCompany } from "@foodcost/db";
+import { configFromEnv, connect, isolationWarning, sealerFromKey, withCompany } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
 import { pruneOldChanges, sweepImages } from "@foodcost/kitchen";
 import { createApp } from "./app.ts";
@@ -12,6 +12,7 @@ import { parseTrustedProxies } from "./client-ip.ts";
 import { dataFolderProblem } from "./data-folder.ts";
 import { mergeSettings, readSettingsFile, settingsPath, writeSettingsFile, type Env, type Source } from "./settings-file.ts";
 import { createSetupApp, needsSetup, newSetupCode } from "./setup-mode.ts";
+import { UpgradeError, upgradeDatabase } from "./upgrade.ts";
 
 /**
  * Starts the server. Settings come from the environment (someone's own .env) and, for what that leaves open,
@@ -155,8 +156,19 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
       process.exit(1);
     }
   }
+  // Where backups go; also where the copy made before an update is kept.
+  const backupDir = resolve(
+    env.BACKUP_DIR?.trim() ||
+      (env.DATABASE_URL ? "data/backups" : resolve(dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "backups")),
+  );
   const db = connect(configFromEnv(env));
-  await migrateToLatest(db);
+  try {
+    await upgradeDatabase(db, { backupDir, withoutCopy: env.UPGRADE_WITHOUT_COPY?.trim() === "1", log });
+  } catch (e) {
+    if (!(e instanceof UpgradeError)) throw e;
+    console.error(e.message);
+    process.exit(1);
+  }
   const authConfig: AuthConfig = {
     db,
     secret,
@@ -197,10 +209,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   }
   // Backups: one folder per company; a nightly one at BACKUP_TIME (server time, "off" to stop it).
   const backups = {
-    dir: resolve(
-      env.BACKUP_DIR?.trim() ||
-        (env.DATABASE_URL ? "data/backups" : resolve(dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "backups")),
-    ),
+    dir: backupDir,
     keep: Math.max(1, Number.parseInt(env.BACKUP_KEEP ?? "", 10) || 14),
     time: parseBackupTime(env.BACKUP_TIME),
   };

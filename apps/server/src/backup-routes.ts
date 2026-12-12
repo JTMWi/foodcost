@@ -2,12 +2,15 @@ import type { Context, Hono } from "hono";
 import { withCompany, type ChangeContext, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import {
   analyseBackup,
+  backupNotice,
+  encryptionState,
+  readLastRun,
+  readServerCopyStatus,
   BACKUP_UPLOAD_MAX,
   checkName,
   clearPassphrase,
   deleteBackupFile,
   getBackupKeep,
-  hasPassphrase,
   setBackupKeep,
   listBackupFiles,
   LOCATION_TYPES,
@@ -110,15 +113,22 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     return c.body(new Uint8Array(bytes));
   };
 
+  /** What an owner or admin must be told about this business's backups (see `backupNotice`). */
+  async function health(c: Context<Env>) {
+    const [encryption, lastRun] = await run(c, async (s) => [await encryptionState(s, sealer), await readLastRun(s)] as const);
+    const files = listBackupFiles(env.dir, cid(c));
+    const newestNightly = files.find((f) => f.kind === "auto")?.at ?? null;
+    return { files, encryption, lastRun, ...backupNotice({ encryption, nightly: !!settings.time, lastRun, newestNightly }) };
+  }
+
   app.get("/backups", async (c) => {
     if (!ok(c)) return h.refuse(c);
-    const [encrypted, locations, keep] = await run(
-      c,
-      async (s) => [await hasPassphrase(s), await readLocations(s), await getBackupKeep(s, settings.keep)] as const,
-    );
+    const [locations, keep] = await run(c, async (s) => [await readLocations(s), await getBackupKeep(s, settings.keep)] as const);
+    const { files, encryption, lastRun, notice, overdue } = await health(c);
     return c.json({
-      files: listBackupFiles(env.dir, cid(c)),
-      encryption: encrypted,
+      files,
+      // "on", "off", or "broken": a passphrase was set, and this server can't open it (no backups are made).
+      encryption,
       schedule: settings.time
         ? {
             time: `${String(settings.time.h).padStart(2, "0")}:${String(settings.time.m).padStart(2, "0")}`,
@@ -126,10 +136,22 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
             next: nextBackupRun(settings.time),
           }
         : null,
+      // How the last nightly backup went, and whether the newest one is older than 36 hours.
+      lastRun,
+      overdue,
+      notice,
+      // The nightly copy of the whole server: when, and made or not. No names or paths (it holds every business).
+      serverCopy: readServerCopyStatus(env.dir),
       locations: locations.map(publicLocation),
       types: LOCATION_TYPES,
       sealKey: !!sealer,
     });
+  });
+
+  /** The one line the You screen shows: whether anything about backups needs looking at. Owners and admins only. */
+  app.get("/backups/health", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    return c.json({ notice: (await health(c)).notice });
   });
 
   app.post("/backups", async (c) => {
@@ -215,7 +237,7 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     if (!ok(c)) return h.refuse(c);
     const input = await h.body<{ passphrase?: unknown; again?: unknown }>(c);
     await run(c, (s) => setPassphrase(s, sealer, input));
-    return c.json({ encryption: true });
+    return c.json({ encryption: "on" });
   });
   app.delete("/backups/encryption", async (c) => {
     if (!ok(c)) return h.refuse(c);
@@ -223,7 +245,7 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     if (again) return again;
     await h.log(c, "backup.encryption_removed");
     await run(c, clearPassphrase);
-    return c.json({ encryption: false });
+    return c.json({ encryption: "off" });
   });
 
   app.post("/backups/locations", async (c) => {

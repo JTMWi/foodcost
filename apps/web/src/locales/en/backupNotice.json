@@ -1,0 +1,7 @@
+{
+  "backupNotice.broken": "No backups are being made: this server can't open the backup passphrase any more.",
+  "backupNotice.failed": "The last nightly backup failed.",
+  "backupNotice.overdue": "There has been no nightly backup for more than 36 hours.",
+  "backupNotice.copyFailed": "The last nightly backup did not reach every place it is copied to.",
+  "backupNotice.seeBackups": "See what to do under Backups"
+}
