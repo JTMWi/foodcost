@@ -148,7 +148,7 @@ export const BODY = {
   "PUT /people/:id/national-number": obj({ nationalNumber: any }),
   "POST /roster/copy-week": days,
   "PUT /roster/needs": obj({ siteId: any, needs: any }),
-  "POST /roster/templates": obj({ siteId: any, name: any, from: any }),
+  "POST /roster/templates": obj({ siteId: any, name: any, from: any, kind: any }),
   "POST /roster/templates/:id/use": obj({ to: any }),
   "POST /availability": availability,
   "POST /my/availability": availability,

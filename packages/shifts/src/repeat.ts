@@ -40,7 +40,8 @@ export function repeatOf(input: RepeatInput, startsOn: string): Repeat {
   const interval = input.interval == null || input.interval === "" ? 1 : input.interval;
   if (typeof interval !== "number" || !Number.isInteger(interval) || interval < 1 || interval > 4)
     throw new InputError("Repeat every 1, 2, 3 or 4.", "repeat.interval");
-  if (every === "day" && interval !== 1) throw new InputError("Days can't be skipped: repeat every day, or by the week.", "repeat.interval");
+  if (every === "day" && interval !== 1)
+    throw new InputError("Days can't be skipped: repeat every day, or by the week.", "repeat.interval");
   if (every === "month" && interval > 2) throw new InputError("A month repeat is every month or every 2 months.", "repeat.interval");
   const endsOn = input.until == null || input.until === "" ? null : dayOf(input.until, "repeat.until");
   if (endsOn && endsOn < startsOn) throw new InputError("The last day can't be before the first shift.", "repeat.until");

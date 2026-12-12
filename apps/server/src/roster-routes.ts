@@ -114,11 +114,15 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
 
   app.get("/roster/templates", async (c) => {
     if (!allowed(c, "roster", "read")) return refuse(c);
-    return c.json({ templates: await run(c, (s) => listTemplates(s, c.req.query("siteId") || null)) });
+    return c.json({
+      templates: await run(c, (s) =>
+        listTemplates(s, c.req.query("siteId") || null, { kind: c.req.query("kind"), items: c.req.query("items") === "1" }),
+      ),
+    });
   });
   app.post("/roster/templates", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
-    const input = await body<{ siteId?: unknown; name?: unknown; from?: unknown }>(c);
+    const input = await body<{ siteId?: unknown; name?: unknown; from?: unknown; kind?: unknown }>(c);
     const ctx = changeContext(c);
     return c.json(await run(c, (s) => saveTemplate(s, ctx, input)), 201);
   });

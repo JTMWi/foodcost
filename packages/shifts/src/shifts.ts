@@ -488,11 +488,14 @@ export async function placeWeek(
   to: string,
   items: Placed[],
   now = Date.now(),
+  /** How many days it is laid over: 1 for a day, 7 for a week, the days of a month. */
+  span = 7,
+  what: "day" | "week" | "month" = "week",
 ): Promise<{ copied: number; open: number }> {
   const site = await scope.selectFrom("sites").select("id").where("id", "=", siteId).where("archived_at", "is", null).executeTakeFirst();
   if (!site) throw new InputError("That site isn't in the list any more. Choose again.", "siteId");
-  const there = (await shiftRows(scope, { from: to, to: addDays(to, 6), siteId })).filter((r) => !r.removed);
-  if (there.length > 0) throw new InputError("That week already has shifts at this site. Choose an empty week.", "to");
+  const there = (await shiftRows(scope, { from: to, to: addDays(to, span - 1), siteId })).filter((r) => !r.removed);
+  if (there.length > 0) throw new InputError(`That ${what} already has shifts at this site. Choose an empty ${what}.`, "to");
   const active = async (table: "staff" | "positions") =>
     new Set((await scope.selectFrom(table).select("id").where("archived_at", "is", null).execute()).map((r) => r.id));
   const people = await active("staff");
@@ -521,7 +524,16 @@ export async function placeWeek(
       scope,
       ctx,
       "shifts",
-      { ...row, hide_end: row.hide_end ?? 0, available: row.available ?? 1, series_id: null, told: null, removed: 0, override: null, created_at: now },
+      {
+        ...row,
+        hide_end: row.hide_end ?? 0,
+        available: row.available ?? 1,
+        series_id: null,
+        told: null,
+        removed: 0,
+        override: null,
+        created_at: now,
+      },
       label(row),
     );
     copied++;
@@ -544,8 +556,10 @@ export async function copyWeek(
   return placeWeek(scope, ctx, siteId, to, await weekOf(scope, siteId, from), now);
 }
 /** The shifts of a site's week from `from`, as they can be laid over another week. */
-export async function weekOf(scope: CompanyScope, siteId: string, from: string): Promise<Placed[]> {
-  return (await shiftRows(scope, { from, to: addDays(from, 6), siteId }))
+export const weekOf = (scope: CompanyScope, siteId: string, from: string): Promise<Placed[]> => spanOf(scope, siteId, from, 7);
+/** The shifts of a site from `from` for `days` days, each as an offset from `from`. */
+export async function spanOf(scope: CompanyScope, siteId: string, from: string, days: number): Promise<Placed[]> {
+  return (await shiftRows(scope, { from, to: addDays(from, days - 1), siteId }))
     .filter((r) => !r.removed)
     .map((r) => ({
       offset: daysBetween(from, r.day),
