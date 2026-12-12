@@ -39,6 +39,7 @@ test.beforeAll(async ({ browser }) => {
     historyKeepMonths: 12,
     timeZone: "America/Toronto",
     vatNumber: "",
+    numberFormat: "",
   });
   const flour = await post("/ingredients", { name: "Flour", pack: { priceCents: 1250, qty: 25, unit: "kg" } });
   const dry = await post("/stock/locations", { name: "Dry store" });

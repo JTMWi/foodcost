@@ -1,14 +1,11 @@
-const cache = new Map<string, Intl.NumberFormat>();
+import { numberFormatter } from "@foodcost/ui";
+
+/** Prices and amounts are written the way the business chose (setNumberFormat), else by the app's language, else the browser. */
 export function money(cents: number | null | undefined, currency: string): string {
   if (cents == null) return "–";
-  let f = cache.get(currency);
-  if (!f) {
-    f = new Intl.NumberFormat(undefined, { style: "currency", currency });
-    cache.set(currency, f);
-  }
-  return f.format(cents / 100);
+  return numberFormatter({ style: "currency", currency }).format(cents / 100);
 }
-export const qty = (n: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(n);
+export const qty = (n: number) => numberFormatter({ maximumFractionDigits: 3 }).format(n);
 /** Reads "1,5" and "1.5" alike. */
 export const parseNumber = (s: string) => {
   const n = Number(s.replace(",", ".").trim());
@@ -21,5 +18,4 @@ export function shortDate(ms: number): string {
   const sameYear = d.getFullYear() === new Date().getFullYear();
   return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(d);
 }
-export const signedPercent = (p: number) =>
-  `${p > 0 ? "+" : ""}${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(p)}%`;
+export const signedPercent = (p: number) => `${p > 0 ? "+" : ""}${numberFormatter({ maximumFractionDigits: 1 }).format(p)}%`;

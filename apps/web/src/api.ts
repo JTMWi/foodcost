@@ -95,7 +95,7 @@ export async function api<T>(
 export interface Me {
   user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
   companies: { id: string; name: string }[];
-  activeCompany: { id: string; name: string; role: string; currency: string } | null;
+  activeCompany: { id: string; name: string; role: string; currency: string; numberFormat?: string } | null;
 }
 
 /** Roles that may see prices and costs; mirrors can(role, "cost", "read") on the server, which is what really decides. */

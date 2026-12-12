@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, install, Notice, Screen, textsOf } from "@foodcost/ui";
+import { Body, BottomNav, install, Notice, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
 import { runsBusiness, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
@@ -103,6 +103,7 @@ export function App() {
         }
       }
       if (!me.activeCompany) return setState({ kind: "company", me });
+      setNumberFormat(me.activeCompany.numberFormat);
       const apps = await api<Apps>("/kitchen/apps");
       // An install for shift planning opens its own app; a link to a screen here (#account, #join/...) stays here.
       if (install().startApp === "shifts" && apps.shifts && !window.location.hash) return window.location.replace(SHIFTS);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, numberFormatter, textsOf } from "@foodcost/ui";
 import { api, ApiError, countsStock } from "../api.ts";
 import { money, parseNumber, qty, shortDate, signedPercent, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
@@ -127,7 +127,7 @@ interface Choice {
 const NEW = "__new__";
 const errorText = (e: unknown) => (e instanceof Error ? e.message : t("invoices.somethingWentWrong"));
 const decimal = (cents: number) =>
-  new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }).format(cents / 100);
+  numberFormatter({ minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }).format(cents / 100);
 const VIA = (): Record<Line["match"]["via"], string> => ({
   sku: t("invoices.matchedByArticleNumber"),
   memory: t("invoices.matchedLikeLastTime"),

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Button, Notice, SelectField, TextField, setNumberFormat, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/businessOptions.json";
 
@@ -11,7 +11,19 @@ export interface Options {
   timeZone: string;
   /** The VAT number of the business, as people write it; empty when none was given. */
   vatNumber?: string;
+  /** "" follows the app's language; "nl", "fr" or "en" is the business's own choice. */
+  numberFormat?: string;
 }
+
+/** The choices for how numbers are written, each with an example in its own style. */
+const FORMATS = ["", "nl", "fr", "en"] as const;
+const formatLabel = (f: (typeof FORMATS)[number]) =>
+  f === ""
+    ? t("businessOptions.likeTheAppSLanguage")
+    : t("businessOptions.formatExample", {
+        language: { nl: t("businessOptions.format_nl"), fr: t("businessOptions.format_fr"), en: t("businessOptions.format_en") }[f],
+        example: new Intl.NumberFormat(f, { style: "currency", currency: "EUR" }).format(1234.5),
+      });
 
 /** The choices offered; 0 keeps every save. A number chosen elsewhere (the server's setting) is added to the list. */
 const MONTHS = [3, 6, 12, 24, 60, 0];
@@ -48,6 +60,7 @@ export function BusinessOptions() {
   const [zone, setZone] = useState("");
   const [months, setMonths] = useState("12");
   const [vat, setVat] = useState("");
+  const [format, setFormat] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [vatError, setVatError] = useState<string | null>(null);
@@ -58,6 +71,8 @@ export function BusinessOptions() {
     setZone(o.timeZone);
     setMonths(String(o.historyKeepMonths));
     setVat(o.vatNumber ?? "");
+    setFormat(o.numberFormat ?? "");
+    setNumberFormat(o.numberFormat);
   };
   useEffect(() => {
     api<Options>("/kitchen/options").then(show, () => {});
@@ -65,7 +80,8 @@ export function BusinessOptions() {
   if (!saved) return null;
 
   const vatChanged = vat.trim() !== (saved.vatNumber ?? "");
-  const changed = zone !== saved.timeZone || Number(months) !== saved.historyKeepMonths || vatChanged;
+  const changed =
+    zone !== saved.timeZone || Number(months) !== saved.historyKeepMonths || vatChanged || format !== (saved.numberFormat ?? "");
   // Fewer months than before (or an end to "always"): the older saves go for good.
   const shorter = Number(months) !== 0 && (saved.historyKeepMonths === 0 || Number(months) < saved.historyKeepMonths);
 
@@ -76,7 +92,12 @@ export function BusinessOptions() {
     setStatus(null);
     setVatError(null);
     try {
-      const body = { timeZone: zone, historyKeepMonths: Number(months), ...(vatChanged ? { vatNumber: vat.trim() } : {}) };
+      const body = {
+        timeZone: zone,
+        historyKeepMonths: Number(months),
+        ...(format !== (saved?.numberFormat ?? "") ? { numberFormat: format } : {}),
+        ...(vatChanged ? { vatNumber: vat.trim() } : {}),
+      };
       show(await api<Options>("/kitchen/options", { method: "PUT", body }));
       setStatus(t("businessOptions.saved"));
     } catch (err) {
@@ -99,6 +120,13 @@ export function BusinessOptions() {
         hint={t("businessOptions.vatNumberHint")}
         error={vatError}
       />
+      <SelectField
+        label={t("businessOptions.numberFormat")}
+        value={format}
+        onChange={setFormat}
+        options={FORMATS.map((f) => ({ value: f, label: formatLabel(f) }))}
+      />
+      <p className="fc-line__sub">{t("businessOptions.howPricesAndAmountsAreWritten")}</p>
       <SelectField
         label={t("businessOptions.timeZone")}
         value={zone}
