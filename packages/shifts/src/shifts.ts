@@ -104,6 +104,11 @@ export const toldOf = (r: ShiftRow): Told => ({
   hideEnd: r.hide_end === 1,
   available: r.available === 1,
 });
+/**
+ * A told shift as staff get it: an open-ended shift has no end for them, so its end is set to its start and
+ * `hideEnd` says why. The real end stays with the planners.
+ */
+export const forStaff = <T extends Told>(t: T): T => (t.hideEnd ? { ...t, endMin: t.startMin } : t);
 export function readTold(json: string | null): Told | null {
   if (!json) return null;
   try {

@@ -3,10 +3,13 @@ import { Actions, Body, Button, Line, Notice, ScreenHeader, textsOf } from "@foo
 import { api, problemOf } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dateName, dayName, today } from "../days.ts";
-import { lookAhead, tellOf, timesOf, type MyRoster, type ToldShift } from "../mine.ts";
+import { clock, lookAhead, tellOf, timesOf, type MyRoster, type ToldShift } from "../mine.ts";
 import en from "../locales/en/mine.json";
 
 const t = textsOf("shifts", en);
+/** What staff are told of a shift's times: an open-ended shift has only its start. */
+const timesFor = (s: { startMin: number; endMin: number; hideEnd?: boolean }) =>
+  s.hideEnd ? t("mine.from", { start: clock(s.startMin) }) : timesOf(s);
 
 /**
  * A person's own screen: what the last publish changed for them, their shifts of the next six weeks, who
@@ -100,14 +103,14 @@ export function MyShifts({ company, go }: { company: Company; go: (path: string)
               {n.changes.map((c) => {
                 const tell = tellOf(c, me);
                 if (!tell) return null;
-                const values = { day: dayName(tell.shift.day), times: timesOf(tell.shift) };
+                const values = { day: dayName(tell.shift.day), times: timesFor(tell.shift) };
                 return (
                   <li key={c.shiftId}>
                     {tell.kind === "new"
                       ? t("mine.new", values)
                       : tell.kind === "gone"
                         ? t("mine.gone", values)
-                        : t("mine.changed", { ...values, wasDay: dayName(tell.was!.day), wasTimes: timesOf(tell.was!) })}
+                        : t("mine.changed", { ...values, wasDay: dayName(tell.was!.day), wasTimes: timesFor(tell.was!) })}
                   </li>
                 );
               })}
@@ -121,13 +124,13 @@ export function MyShifts({ company, go }: { company: Company; go: (path: string)
         <h2 className="fc-h2">{t("mine.comingUp")}</h2>
         {data.shifts.length === 0 ? <p className="fc-muted">{t("mine.noShifts")}</p> : null}
         {[...data.shifts].sort(byDay).map((s) => (
-          <Line key={s.id} label={dayName(s.day)} sub={about(s)} value={timesOf(s)} />
+          <Line key={s.id} label={dayName(s.day)} sub={about(s)} value={timesFor(s)} />
         ))}
         {data.colleagues.length > 0 ? (
           <details className="sh-filters">
             <summary>{t("mine.whoElse")}</summary>
             {[...data.colleagues].sort(byDay).map((s) => (
-              <Line key={s.id} label={dayName(s.day)} sub={about(s, true)} value={timesOf(s)} />
+              <Line key={s.id} label={dayName(s.day)} sub={about(s, true)} value={timesFor(s)} />
             ))}
           </details>
         ) : null}
@@ -138,7 +141,7 @@ export function MyShifts({ company, go }: { company: Company; go: (path: string)
             <p className="fc-muted">{t("mine.openShiftsHint")}</p>
             {[...data.open].sort(byDay).map((s) => {
               const request = requestOf.get(s.id);
-              const values = { day: dayName(s.day), times: timesOf(s) };
+              const values = { day: dayName(s.day), times: timesFor(s) };
               const state =
                 request?.status === "asked"
                   ? t("mine.asked")
