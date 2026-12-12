@@ -10,7 +10,7 @@ test("on plain http: stock use is recorded and the scanner says it needs https",
   await page.goto("/");
   await page.getByLabel("Your name").fill("Plain Http");
   await page.getByLabel("Email").fill("plain@example.com");
-  await page.getByLabel("Password").fill("plain http only password 42");
+  await page.getByLabel("Password", { exact: true }).fill("plain http only password 42");
   await page.getByRole("button", { name: "Create my account" }).click();
   await page.getByLabel("Business name").fill("Cellar Kitchen");
   await page.getByRole("button", { name: "Start" }).click();

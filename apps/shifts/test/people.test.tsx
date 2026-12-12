@@ -213,7 +213,7 @@ describe("a contract", () => {
     const go = vi.fn();
     render(<ContractForm personId="p1" id={null} go={go} />);
     fireEvent.change(await screen.findByLabelText("Kind of contract"), { target: { value: "flexi" } });
-    fireEvent.change(screen.getByLabelText("First day"), { target: { value: "2027-02-01" } });
+    fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2027-02-01" } });
     // The fixed contract from 5 Jan 2026 is still running on 1 Feb 2027: it ends the day before.
     expect(screen.getByRole("status").textContent).toBe("The contract that runs now (Fixed staff) will end on Jan 31, 2027.");
     fireEvent.change(screen.getByLabelText("Hours a week (optional)"), { target: { value: "19,5" } });

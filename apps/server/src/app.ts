@@ -3,9 +3,9 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { accountExists, invitationInfo, verifyDeviceToken, type Auth, type DeviceIdentity, type StartApp } from "@foodcost/auth";
-import type { Db, Sealer } from "@foodcost/db";
+import { withCompany, type Db, type Sealer } from "@foodcost/db";
 import { INVOICE_MAX_BYTES } from "@foodcost/importer";
-import { IMAGE_MAX_BYTES } from "@foodcost/kitchen";
+import { getNumberFormat, IMAGE_MAX_BYTES } from "@foodcost/kitchen";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 import type { ServerSettings } from "./server-routes.ts";
 import { apiV1 } from "./api-v1.ts";
@@ -211,7 +211,14 @@ export function createApp({
       companies: companies.map((co) => ({ id: co.id, name: co.name })),
       activeCompany:
         active && member
-          ? { id: active.id, name: active.name, role: member.role, currency: (active as { currency?: string }).currency ?? "EUR" }
+          ? {
+              id: active.id,
+              name: active.name,
+              role: member.role,
+              currency: (active as { currency?: string }).currency ?? "EUR",
+              // How prices are written, as the business chose ("" = follow the app's language).
+              numberFormat: await withCompany(db, active.id, (s) => getNumberFormat(s)),
+            }
           : null,
     });
   });

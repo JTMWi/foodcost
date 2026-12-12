@@ -50,5 +50,10 @@
   "team.theInvitationForIsCancelledIts": "The invitation for {{email}} is cancelled; its link no longer works.",
   "team.backToYourAccount": "Back to your account",
   "team.kitchenHelpNoPrices": "Kitchen help (no prices)",
-  "team.theSameAsACook": "The same as a cook: recipes and stock counts. Never sees prices or costs."
+  "team.theSameAsACook": "The same as a cook: recipes and stock counts. Never sees prices or costs.",
+  "team.couldnTCopyItHereCopy": "Couldn't copy it here. The link is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.",
+  "team.resetLinkFor": "Reset link for {{name}}",
+  "team.resetLinkWorksOnce": "It works once, until {{expiresAt}}. Send it to them yourself, not in a group chat. They open it and choose their own password, and are signed out everywhere.",
+  "team.copyTheLink": "Copy the link",
+  "team.makeAResetLink": "Or make a link to choose a new password"
 }

@@ -753,7 +753,12 @@ describe("inventory app API", () => {
 
   it("lets owners choose how long saves are kept and the time zone; everyone may read them", async () => {
     // Nothing chosen: what the server was started with (12 months unless HISTORY_KEEP_MONTHS says otherwise).
-    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 12, timeZone: "Europe/Brussels", vatNumber: "" });
+    expect(await (await call("/options", cook)).json()).toEqual({
+      historyKeepMonths: 12,
+      timeZone: "Europe/Brussels",
+      vatNumber: "",
+      numberFormat: "",
+    });
     expect((await call("/options", cook, "PUT", { historyKeepMonths: 1 })).status).toBe(403);
     expect((await call("/options", owner, "PUT", { historyKeepMonths: "1" })).status).toBe(400);
     const bad = await call("/options", owner, "PUT", { timeZone: "Brussels" });
@@ -763,14 +768,30 @@ describe("inventory app API", () => {
       historyKeepMonths: 24,
       timeZone: "Europe/Brussels",
       vatNumber: "",
+      numberFormat: "",
     });
     // Only what is named changes.
     expect(await (await call("/options", owner, "PUT", { timeZone: "Europe/Amsterdam" })).json()).toEqual({
       historyKeepMonths: 24,
       timeZone: "Europe/Amsterdam",
       vatNumber: "",
+      numberFormat: "",
     });
-    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 24, timeZone: "Europe/Amsterdam", vatNumber: "" });
+    expect(await (await call("/options", cook)).json()).toEqual({
+      historyKeepMonths: 24,
+      timeZone: "Europe/Amsterdam",
+      vatNumber: "",
+      numberFormat: "",
+    });
+    // How prices are written: a choice from the list, kept per business, handed to every app with the person's details.
+    const wrong = await call("/options", owner, "PUT", { numberFormat: "de" });
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toMatchObject({ field: "numberFormat" });
+    expect((await call("/options", cook, "PUT", { numberFormat: "nl" })).status).toBe(403);
+    expect((await (await call("/options", owner, "PUT", { numberFormat: "nl" })).json()).numberFormat).toBe("nl");
+    expect((await (await app.request(`${BASE}/api/me`, { headers: { cookie: cook } })).json()).activeCompany.numberFormat).toBe("nl");
+    expect((await (await call("/options", owner, "PUT", { numberFormat: "" })).json()).numberFormat).toBe("");
+    expect((await (await app.request(`${BASE}/api/me`, { headers: { cookie: cook } })).json()).activeCompany.numberFormat).toBe("");
     // Shortening or lengthening the history is written to the security log.
     const logged = await db.kysely.selectFrom("security_events").select("detail").where("kind", "=", "options.history_keep").execute();
     expect(logged.map((l) => (typeof l.detail === "string" ? JSON.parse(l.detail) : l.detail))).toEqual([{ from: 12, to: 24 }]);

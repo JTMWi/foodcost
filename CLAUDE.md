@@ -9,6 +9,8 @@ its code is in git history. Tests that compared against it now compare against r
 - `packages/ui`: design tokens (`src/tokens.ts`, 3 themes x light/dark/contrast), shared React components and the
   screens' words (`src/i18n.ts`: `textsOf`, `startLanguage`, `chooseLanguage`).
   After editing tokens run `pnpm --filter @foodcost/ui tokens`; a test fails if `tokens.css` is stale.
+  `TextField` with `type="password"` gets its Show/Hide button by itself (e2e: `getByLabel("Password", { exact: true })`);
+  `focusFirstInvalid` (called in each app's `main.tsx`) focuses the first `aria-invalid` field after a submit; `Screen` has the skip link.
 - `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). On SQLite each migration runs in a
   transaction of its own (`allOrNothing`), so none may switch `PRAGMA foreign_keys`; `pendingMigrations` says what a

@@ -209,7 +209,15 @@ export function PersonForm({ id, go, role = "owner" }: { id: string | null; go: 
                 error={at("legalName")}
               />
               <TextField label={t("people.emailOptional")} type="email" value={email} onChange={setEmail} error={at("email")} />
-              <TextField label={t("people.phoneOptional")} value={phone} onChange={setPhone} error={at("phone")} />
+              <TextField
+                label={t("people.phoneOptional")}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={setPhone}
+                error={at("phone")}
+              />
               <TextField
                 label={t("people.dateOfBirthOptional")}
                 type="date"
@@ -400,8 +408,8 @@ export function ContractForm({ personId, id, go }: { personId: string; id: strin
               error={at("kind")}
             />
             <div className="fc-row">
-              <TextField label={t("people.firstDay")} type="date" value={startsOn} onChange={setStartsOn} error={at("startsOn")} />
-              <TextField label={t("people.lastDayOptional")} type="date" value={endsOn} onChange={setEndsOn} error={at("endsOn")} />
+              <TextField label={t("people.startDate")} type="date" value={startsOn} onChange={setStartsOn} error={at("startsOn")} />
+              <TextField label={t("people.endDateOptional")} type="date" value={endsOn} onChange={setEndsOn} error={at("endsOn")} />
             </div>
             {running ? (
               <Notice>{t("people.theContractThatRunsNowWill", { kind: kindNames()[running.kind], day: day(dayBefore(startsOn)) })}</Notice>

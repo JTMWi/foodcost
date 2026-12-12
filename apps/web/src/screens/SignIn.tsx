@@ -15,9 +15,22 @@ export function SignIn({ firstRun, onDone }: { firstRun: boolean; onDone: () => 
   const [backup, setBackup] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fields, setFields] = useState<{ name?: string; email?: string; password?: string; code?: string }>({});
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const found: typeof fields = {};
+    if (needsCode) {
+      if (!code.trim()) found.code = backup ? t("signIn.typeABackupCode") : t("signIn.typeTheCode");
+    } else {
+      if (firstRun && !name.trim()) found.name = t("signIn.typeYourName");
+      if (!email.trim()) found.email = t("signIn.typeYourEmail");
+      else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) found.email = t("signIn.thatEmailLooksWrong");
+      if (!password) found.password = t("signIn.typeYourPassword");
+      else if (firstRun && password.length < 12) found.password = t("signIn.atLeast12CharactersFew", { value: password.length });
+    }
+    setFields(found);
+    if (Object.keys(found).length > 0) return;
     setBusy(true);
     setError(null);
     try {
@@ -73,7 +86,14 @@ export function SignIn({ firstRun, onDone }: { firstRun: boolean; onDone: () => 
           {error ? <Notice tone="error">{error}</Notice> : null}
           {needsCode ? (
             backup ? (
-              <TextField label={t("signIn.oneOfYourBackupCodes")} value={code} onChange={setCode} autoComplete="one-time-code" required />
+              <TextField
+                label={t("signIn.oneOfYourBackupCodes")}
+                value={code}
+                onChange={setCode}
+                autoComplete="one-time-code"
+                error={fields.code}
+                required
+              />
             ) : (
               <TextField
                 label={t("signIn.6DigitCodeFromYourAuthenticator")}
@@ -81,17 +101,21 @@ export function SignIn({ firstRun, onDone }: { firstRun: boolean; onDone: () => 
                 onChange={setCode}
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                error={fields.code}
                 required
               />
             )
           ) : (
             <>
-              {firstRun ? <TextField label={t("signIn.yourName")} value={name} onChange={setName} autoComplete="name" required /> : null}
+              {firstRun ? (
+                <TextField label={t("signIn.yourName")} value={name} onChange={setName} autoComplete="name" error={fields.name} required />
+              ) : null}
               <TextField
                 label={t("signIn.email")}
                 type="email"
                 value={email}
                 onChange={setEmail}
+                error={fields.email}
                 autoComplete="email"
                 inputMode="email"
                 required
@@ -101,9 +125,10 @@ export function SignIn({ firstRun, onDone }: { firstRun: boolean; onDone: () => 
                 type="password"
                 value={password}
                 onChange={setPassword}
+                error={fields.password}
                 required
                 autoComplete={firstRun ? "new-password" : "current-password"}
-                {...(firstRun ? { hint: t("signIn.atLeast12CharactersAFew") } : {})}
+                {...(firstRun && !fields.password ? { hint: t("signIn.atLeast12CharactersAFew") } : {})}
               />
             </>
           )}

@@ -198,7 +198,7 @@ describe("people, positions and sites", () => {
     expect((await call(`/people/${ana}/contracts`, manager, "POST", { kind: "student", startsOn: "2026-09-01" })).status).toBe(403);
     const wrong = await call(`/people/${ana}/contracts`, owner, "POST", { kind: "student" });
     expect(wrong.status).toBe(400);
-    expect(await wrong.json()).toEqual({ error: "Say from which date the contract runs.", field: "startsOn" });
+    expect(await wrong.json()).toEqual({ error: "Enter the contract start date.", field: "startsOn" });
     const first = await call(`/people/${ana}/contracts`, owner, "POST", {
       kind: "student",
       startsOn: "2026-09-01",

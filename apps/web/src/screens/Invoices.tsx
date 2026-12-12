@@ -1,11 +1,21 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, numberFormatter, textsOf } from "@foodcost/ui";
 import { api, ApiError, countsStock } from "../api.ts";
 import { money, parseNumber, qty, shortDate, signedPercent, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import en from "../locales/en/invoices.json";
 
 const t = textsOf("web", en);
+
+type RowSize = "comfortable" | "compact";
+const ROW_SIZE_KEY = "foodcost.invoiceRows";
+function readRowSize(): RowSize {
+  try {
+    return localStorage.getItem(ROW_SIZE_KEY) === "compact" ? "compact" : "comfortable";
+  } catch {
+    return "comfortable";
+  }
+}
 
 /**
  * Invoice and delivery-note import: read a supplier's file, check each line
@@ -117,7 +127,7 @@ interface Choice {
 const NEW = "__new__";
 const errorText = (e: unknown) => (e instanceof Error ? e.message : t("invoices.somethingWentWrong"));
 const decimal = (cents: number) =>
-  new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }).format(cents / 100);
+  numberFormatter({ minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }).format(cents / 100);
 const VIA = (): Record<Line["match"]["via"], string> => ({
   sku: t("invoices.matchedByArticleNumber"),
   memory: t("invoices.matchedLikeLastTime"),
@@ -191,6 +201,25 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
   const [undone, setUndone] = useState(false);
   const [toStock, setToStock] = useState(false);
   const [showList, setShowList] = useState(false);
+  // How much of each line is drawn: kept on this device, so a long invoice stays compact next time too.
+  const [rowSize, setRowSizeNow] = useState<RowSize>(readRowSize);
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
+  const [navHeight, setNavHeight] = useState(0);
+  const setRowSize = (v: RowSize) => {
+    setRowSizeNow(v);
+    try {
+      localStorage.setItem(ROW_SIZE_KEY, v);
+    } catch {
+      /* private mode: it just isn't remembered */
+    }
+  };
+  // The bar with the main button sticks above the bottom navigation, whatever height that has (it is slimmer on a phone on its side).
+  useEffect(() => {
+    const measure = () => setNavHeight(document.querySelector<HTMLElement>(".fc-nav")?.offsetHeight ?? 0);
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
 
   useEffect(() => {
     api<Settings>("/kitchen/invoices/settings").then(setSettings, (e) => setError(errorText(e)));
@@ -409,9 +438,29 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
               <input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} /> {t("invoices.showListPrices")}
             </label>
           ) : null}
-          <ol className="fc-invoice">
+          <div className="fc-invoice__tools">
+            <div role="group" aria-label={t("invoices.rowSize")} className="fc-segment">
+              {(["comfortable", "compact"] as const).map((size) => (
+                <button key={size} type="button" aria-pressed={rowSize === size} onClick={() => setRowSize(size)}>
+                  {size === "compact" ? t("invoices.compact") : t("invoices.comfortable")}
+                </button>
+              ))}
+            </div>
+            <Button variant="secondary" onClick={() => setChoices((cs) => cs.map((c) => ({ ...c, skip: true })))} disabled={active === 0}>
+              {t("invoices.skipAll")}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => setChoices((cs) => cs.map((c) => ({ ...c, skip: false })))}
+              disabled={active === choices.length}
+            >
+              {t("invoices.includeAll")}
+            </Button>
+          </div>
+          <ol className={`fc-invoice${rowSize === "compact" ? " fc-invoice--compact" : ""}`}>
             {preview.lines.map((l, i) => {
               const c = choices[i]!;
+              const expanded = rowSize === "comfortable" || open.has(i);
               const options = [
                 ...l.match.candidates.map((x) => ({ value: x.id, label: x.name })),
                 ...byName.filter((x) => !l.match.candidates.some((y) => y.id === x.id)).map((x) => ({ value: x.id, label: x.name })),
@@ -440,7 +489,37 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                     <input type="checkbox" checked={c.skip} onChange={(e) => setChoice(i, { skip: e.target.checked })} />{" "}
                     {t("invoices.skipThisLine")}
                   </label>
-                  {c.skip ? null : (
+                  {c.skip ? null : rowSize === "compact" ? (
+                    <div className="fc-invoice__summary">
+                      <span>
+                        {t("invoices.lineSummary", {
+                          ingredient:
+                            c.target === NEW
+                              ? c.name || t("invoices.newIngredient")
+                              : (options.find((o) => o.value === c.target)?.label ?? ""),
+                          price: c.price,
+                          size: `${c.packQty} ${c.packUnit}`,
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        className="fc-invoice__edit"
+                        aria-expanded={expanded}
+                        aria-label={t(expanded ? "invoices.closeLine" : "invoices.editLine", { description: l.description })}
+                        onClick={() =>
+                          setOpen((o) => {
+                            const next = new Set(o);
+                            if (next.has(i)) next.delete(i);
+                            else next.add(i);
+                            return next;
+                          })
+                        }
+                      >
+                        {expanded ? t("invoices.done") : t("invoices.edit")}
+                      </button>
+                    </div>
+                  ) : null}
+                  {c.skip || !expanded ? null : (
                     <>
                       <SelectField
                         label={t("invoices.ingredient")}
@@ -533,10 +612,12 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
               <ImpactView impact={impact} currency={currency} />
             </>
           ) : null}
-          <Actions>
+          <div className="fc-invoice__bar" style={{ bottom: navHeight }}>
             <Button onClick={() => void apply(false)} disabled={busy != null || !active}>
               {busy === "apply" ? t("invoices.updating") : t("invoices.updatePrices", { count: active })}
             </Button>
+          </div>
+          <Actions>
             <Button variant="secondary" onClick={() => void apply(true)} disabled={busy != null || !active}>
               {busy === "check" ? t("invoices.workingItOut") : t("invoices.showTheEffectFirst")}
             </Button>
