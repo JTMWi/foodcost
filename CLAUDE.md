@@ -51,6 +51,8 @@ its code is in git history. Tests that compared against it now compare against r
   ADR 0016: a recipe is kept in stock through an ingredient row of kind `prep` (`recipes.prep_ingredient_id`, `trackItem`
   with `recipeId`), worth what its recipe costs, filled by "made" (a negative move in `production.made`) and used
   instead of its ingredients where the site keeps it; a new list of ingredients for people leaves `prep` rows out.
+  Stock is shown in two groups, "Stock (food)" and "Inventory (non-food)" (ADR 0009): `group=food|nonfood` on `getStock`,
+  the stock reports and order suggestions (`cleanGroup`, `inGroup`), a view of `ingredients.kind` (`prep` is food), nothing stored.
   Every move, short amount and count on an event carries `unitCents` (the price of one unit then): money about the
   past is `valueThen`, money about stock now is `stockValue` with a pack from `loadPacks`, never a pack built by hand
   (`packOfRow` is the one place that builds one).

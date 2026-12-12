@@ -212,6 +212,10 @@ describe("kitchen API", () => {
     expect(wasted.status).toBe(201);
     expect((await wasted.json()).moves[0]).toMatchObject({ qty: 0.5, unit: "kg" });
     expect((await (await call("/stock", cook)).json()).items[0].total).toBe(12);
+    // Stock can be asked for per group: flour is food, so the non-food side is empty.
+    expect((await (await call("/stock?group=food", cook)).json()).items).toHaveLength(1);
+    expect((await (await call("/stock?group=nonfood", cook)).json()).items).toEqual([]);
+    expect((await call("/stock?group=everything", cook)).status).toBe(400);
     expect((await call("/stock/used", cook, "POST", { kind: "sold", menuItemId: "x", qty: 1 })).status).toBe(403);
   });
 
@@ -905,6 +909,13 @@ describe("inventory app API", () => {
     const waste = await (await call("/stock/reports/waste?from=2000-01-01&to=2100-01-01", manager)).json();
     expect(waste.reasons.map((r: { reason: string }) => r.reason)).toContain("Mouldy");
     expect((await call("/stock/reports/waste?from=yesterday&to=2100-01-01", manager)).status).toBe(400);
+    // Per group: lemons are food, so the non-food side of each report has none of them.
+    const food = await (await call("/stock/reports/usage?group=food", manager)).json();
+    expect(food.items.find((l: { name: string }) => l.name === "Lemons")).toBeTruthy();
+    expect((await (await call("/stock/reports/usage?group=nonfood", manager)).json()).items).toEqual([]);
+    expect((await (await call("/stock/reports/waste?from=2000-01-01&to=2100-01-01&group=nonfood", manager)).json()).reasons).toEqual([]);
+    for (const path of ["reports/value", "reports/usage", "reports/waste?from=2000-01-01&to=2100-01-01", "orders/suggestions"])
+      expect((await call(`/stock/${path}${path.includes("?") ? "&" : "?"}group=nope`, manager)).status).toBe(400);
     const csv = await call("/stock/reports/value?format=csv&sep=semicolon", manager);
     expect(csv.headers.get("content-disposition")).toMatch(/stock-value-\d{4}-\d{2}-\d{2}\.csv/);
     expect((await csv.text()).replace(/^\uFEFF/, "").split("\r\n")[0]).toBe("Site;Location;Item;Amount;Unit;Value");

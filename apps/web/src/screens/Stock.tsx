@@ -12,8 +12,11 @@ import {
   ScreenHeader,
   SelectField,
   Stepper,
+  StockGroupChips,
   TextField,
+  inStockGroup,
   textsOf,
+  useStockGroup,
 } from "@foodcost/ui";
 import { api, ApiError, countsStock, setsUpStock } from "../api.ts";
 import { parseNumber, qty, UNITS } from "../format.ts";
@@ -41,6 +44,8 @@ interface StockView {
     low: boolean;
     /** The recipe it is made from, for what the kitchen makes itself. */
     recipeId?: string | null;
+    /** Cleaning products, packaging and the like rather than food. */
+    supply?: boolean;
   }[];
 }
 
@@ -74,6 +79,7 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
   const [error, setError] = useState<string | null>(null);
   const [where, setWhere] = useState<string[]>(savedLocations);
   const [filter, setFilter] = useState<"all" | "low">("all");
+  const [group, setGroup] = useStockGroup("stock");
   const [inventory, setInventory] = useState(false);
   useEffect(() => {
     api<{ inventory: boolean }>("/kitchen/apps").then(
@@ -123,7 +129,9 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
   const one = shownLocations.length === 1 && view.locations.length > 1 ? shownLocations[0]! : null;
   const lowCount = view.items.filter((i) => i.low).length;
   const rows = shownLocations.flatMap((l) =>
-    view.items.filter((i) => l.id in i.levels && (filter === "all" || i.low)).map((i) => ({ item: i, location: l })),
+    view.items
+      .filter((i) => l.id in i.levels && inStockGroup(!!i.supply, group) && (filter === "all" || i.low))
+      .map((i) => ({ item: i, location: l })),
   );
   rows.sort((a, b) => a.item.name.localeCompare(b.item.name) || a.location.name.localeCompare(b.location.name));
 
@@ -145,6 +153,17 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
                 options={view.locations.map((l) => ({ value: l.id, label: l.name }))}
               />
             ) : null}
+            <StockGroupChips
+              words={{
+                label: t("stock.kindOfItems"),
+                all: t("stock.everything"),
+                food: t("stock.stockFood"),
+                nonfood: t("stock.inventoryNonFood"),
+              }}
+              value={group}
+              onChange={setGroup}
+              both={view.items.some((i) => i.supply) && view.items.some((i) => !i.supply)}
+            />
             {lowCount ? (
               <FilterChips
                 label={t("stock.show")}

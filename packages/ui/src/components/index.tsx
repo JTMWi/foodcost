@@ -324,6 +324,70 @@ export function FilterChips<T extends string>({
 }
 
 /**
+ * Stock is shown in two groups: food ("Stock (food)": bought food and what the kitchen makes) and non-food
+ * ("Inventory (non-food)": cleaning products, packaging, small equipment). It is only a view of an item's kind.
+ */
+export type StockGroupChoice = "all" | "food" | "nonfood";
+/** Does an item belong in the chosen group? `supply` is the item's flag from the stock list. */
+export const inStockGroup = (supply: boolean, group: StockGroupChoice) => group === "all" || (group === "nonfood") === supply;
+/** The choice for this device, kept like the theme. Not an API: the server takes `?group=food|nonfood`. */
+export function useStockGroup(app: string): [StockGroupChoice, (g: StockGroupChoice) => void] {
+  const key = `foodcost.${app}.stockGroup`;
+  const [group, set] = useState<StockGroupChoice>(() => {
+    try {
+      const v = localStorage.getItem(key);
+      return v === "food" || v === "nonfood" ? v : "all";
+    } catch {
+      return "all";
+    }
+  });
+  return [
+    group,
+    (g) => {
+      set(g);
+      try {
+        localStorage.setItem(key, g);
+      } catch {
+        /* private mode */
+      }
+    },
+  ];
+}
+/** Chips for the two groups; nothing at all when only one kind of item exists (`both` false). */
+/** The words on the chips: each app keeps them in its own catalogue, so an app that has no stock carries none. */
+export interface StockGroupWords {
+  label: string;
+  all: string;
+  food: string;
+  nonfood: string;
+}
+export function StockGroupChips({
+  value,
+  onChange,
+  words,
+  both = true,
+}: {
+  value: StockGroupChoice;
+  onChange: (g: StockGroupChoice) => void;
+  words: StockGroupWords;
+  both?: boolean;
+}) {
+  if (!both) return null;
+  return (
+    <FilterChips
+      label={words.label}
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: "all", label: words.all },
+        { value: "food", label: words.food },
+        { value: "nonfood", label: words.nonfood },
+      ]}
+    />
+  );
+}
+
+/**
  * Chips that pick one, several or all options, for example stock locations.
  * An empty list means all. Tapping an option while all are shown picks just
  * that one; tapping more adds them; "All" goes back to everything.

@@ -1,5 +1,6 @@
 {
   "items.loading": "Loading…",
+  "items.nonFood": "non-food",
   "items.everythingInStock": "Everything in stock",
   "items.findAnItem": "Find an item",
   "items.nothingMatches": "Nothing matches \"{{q}}\".",

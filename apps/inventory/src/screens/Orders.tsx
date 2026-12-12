@@ -10,10 +10,12 @@ import {
   ScreenHeader,
   Stepper,
   TextField,
+  useStockGroup,
   copyText,
   newId,
   textsOf,
 } from "@foodcost/ui";
+import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, setsUpStock, type Order, type Suggestion } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, qty } from "../format.ts";
@@ -45,10 +47,16 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const manager = setsUpStock(company.role);
+  const [group, setGroup] = useStockGroup("inventory");
   useEffect(() => {
-    api<Suggestion[]>("/kitchen/stock/orders/suggestions").then(setSuggestions, (e) => setError(errorText(e)));
     api<Order[]>("/kitchen/stock/orders").then(setOrders, (e) => setError(errorText(e)));
   }, []);
+  useEffect(() => {
+    setSuggestions(null);
+    api<Suggestion[]>(`/kitchen/stock/orders/suggestions${group === "all" ? "" : `?group=${group}`}`).then(setSuggestions, (e) =>
+      setError(errorText(e)),
+    );
+  }, [group]);
 
   async function make(g: Suggestion) {
     setBusy(g.vendorId ?? "");
@@ -89,6 +97,7 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
         ))}
 
         <h2 className="fc-h2">{t("orders.whatToOrderNow")}</h2>
+        <GroupChips value={group} onChange={setGroup} />
         {!suggestions ? (
           <p>{t("orders.loading")}</p>
         ) : suggestions.length === 0 ? (
