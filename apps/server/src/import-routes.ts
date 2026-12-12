@@ -28,6 +28,7 @@ interface Helpers {
   allowed: (c: Context<Env>, resource: "recipe" | "price" | "settings", action: string) => boolean;
   refuse: (c: Context<Env>) => Response;
   body: <T>(c: Context<Env>) => Promise<T>;
+  log: (c: Context<Env>, kind: string, detail?: Record<string, unknown>) => Promise<void>;
 }
 
 /**
@@ -60,7 +61,11 @@ export function importRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: H
   app.put("/import/settings", async (c) => {
     if (!h.allowed(c, "settings", "write")) return h.refuse(c);
     const input = await h.body<{ mealie?: { url?: string | null; token?: string | null } }>(c);
-    return c.json({ ...(await run(c, (s) => setMealieSettings(s, sealer, input.mealie ?? {}))), editable: true });
+    const saved = await run(c, (s) => setMealieSettings(s, sealer, input.mealie ?? {}));
+    // Where the token goes is a security matter: say which address (never the token).
+    if (input.mealie?.url !== undefined || input.mealie?.token !== undefined)
+      await h.log(c, "mealie.settings_changed", { url: saved.mealie.url, tokenChanged: input.mealie?.token !== undefined });
+    return c.json({ ...saved, editable: true });
   });
   app.delete("/import/learned", async (c) => {
     if (!imports(c)) return h.refuse(c);

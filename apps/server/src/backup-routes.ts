@@ -235,8 +235,12 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
 
   app.put("/backups/encryption", async (c) => {
     if (!ok(c)) return h.refuse(c);
+    // Backups readable with a passphrase of one's choosing: the password again, as for downloading one.
+    const again = h.passwordAgain(c);
+    if (again) return again;
     const input = await h.body<{ passphrase?: unknown; again?: unknown }>(c);
     await run(c, (s) => setPassphrase(s, sealer, input));
+    await h.log(c, "backup.encryption_changed");
     return c.json({ encryption: "on" });
   });
   app.delete("/backups/encryption", async (c) => {
@@ -250,8 +254,13 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
 
   app.post("/backups/locations", async (c) => {
     if (!ok(c)) return h.refuse(c);
+    // A place to send backups to: the password again. Never the address's password or key in the log.
+    const again = h.passwordAgain(c);
+    if (again) return again;
     const input = await h.body<LocationInput>(c);
-    return c.json(await run(c, (s) => saveLocation(s, sealer, input)));
+    const saved = await run(c, (s) => saveLocation(s, sealer, input));
+    await h.log(c, "backup.location_saved", { location: saved.id, type: saved.type, privateAddressAllowed: !!input.allowPrivate });
+    return c.json(saved);
   });
   /** Tries the form's settings (with the stored password when it is left blank) without saving them. */
   app.post("/backups/locations/test", async (c) => {
@@ -277,9 +286,12 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
   /** Copies a backup that is on this server to the location now. */
   app.post("/backups/locations/:id/copy", async (c) => {
     if (!ok(c)) return h.refuse(c);
+    const again = h.passwordAgain(c);
+    if (again) return again;
     const input = await h.body<{ file?: unknown }>(c);
     const name = checkName(input.file);
     await (await provider(c)).put(name, readBackupFile(env.dir, cid(c), name));
+    await h.log(c, "backup.copied_out", { file: name, location: c.req.param("id") });
     return c.json({ ok: true });
   });
   /** Opens a backup kept at the location and compares it with what is here. */

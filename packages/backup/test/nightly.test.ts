@@ -151,6 +151,39 @@ for (const target of TARGETS) {
       for (const d of dirs) rmSync(d, { recursive: true, force: true });
     });
 
+    it("keeps a location's saved password from following a changed address, bucket or account", async () => {
+      const made = await withCompany(db, "b", (s) =>
+        saveLocation(s, keyA, {
+          name: "Cloud",
+          type: "s3",
+          cfg: { endpoint: "https://s3.example.com", bucket: "mine", accessKey: "AK" },
+          secret: "sekret",
+        }),
+      );
+      const edit = (cfg: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+        withCompany(db, "b", (s) =>
+          saveLocation(s, keyA, {
+            id: made.id,
+            type: "s3",
+            cfg: { endpoint: "https://s3.example.com", bucket: "mine", accessKey: "AK", ...cfg },
+            ...extra,
+          }),
+        );
+      // Another address, bucket or account with no new secret: refused, and what was stored is untouched.
+      for (const cfg of [{ endpoint: "https://evil.example.org" }, { bucket: "theirs" }, { accessKey: "OTHER" }])
+        await expect(edit(cfg), JSON.stringify(cfg)).rejects.toMatchObject({
+          field: "secret",
+          message: "Enter the password or key for the new address.",
+        });
+      const kept = (await withCompany(db, "b", readLocations)).find((l) => l.id === made.id)!;
+      expect(kept.cfg).toMatchObject({ endpoint: "https://s3.example.com", bucket: "mine", accessKey: "AK" });
+      expect(kept.secret).not.toBe("");
+      // The same place (a new name, a different prefix) keeps the secret without asking; a new secret saves a new place.
+      await expect(edit({ prefix: "weekly" }, { name: "Cloud 2" })).resolves.toMatchObject({ name: "Cloud 2" });
+      await expect(edit({ endpoint: "https://other.example.net" }, { secret: "new-secret" })).resolves.toBeTruthy();
+      await withCompany(db, "b", (s) => removeLocation(s, made.id));
+    });
+
     it("makes no backup, plain or otherwise, when the passphrase was sealed with another key, until it is set again", async () => {
       const dir = folder();
       remote.puts = [];
