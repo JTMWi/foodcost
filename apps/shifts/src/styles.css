@@ -35,8 +35,8 @@ body {
   margin: 4px 0;
 }
 .sh-check input {
-  width: 22px;
-  height: 22px;
+  width: 40px;
+  height: 40px;
   flex: none;
 }
 .sh-check__hint {
@@ -237,4 +237,17 @@ body {
   display: grid;
   gap: 4px;
   margin: 8px 0;
+}
+/* A line between the groups of a long form. */
+.sh-divider {
+  border: 0;
+  border-top: 1px solid currentColor;
+  opacity: 0.2;
+  margin: 18px 0;
+}
+/* Someone who is away: a hatched band, so it reads at a glance and not by colour alone. */
+.sh-mark--away {
+  padding: 6px 8px;
+  border-left: 4px solid currentColor;
+  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, currentColor 14%, transparent) 6px 8px);
 }

@@ -25,6 +25,7 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0018](0018-set-up-wizard-and-settings-file.md) | A set-up wizard, and a settings file second to the environment | Accepted |
 | [0019](0019-roster-and-publish.md) | The roster: shifts as rows, a publish as an event | Accepted |
 | [0020](0020-checks-papers-and-the-dimona-list.md) | Checks on the roster, a person's papers and the Dimona list | Accepted |
+| [0021](0021-the-shift-form-templates-and-dimona-views.md) | The shift form, day and month templates, and the Dimona list in more places | Accepted |
 
 ## Parked
 

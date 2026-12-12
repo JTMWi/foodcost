@@ -304,10 +304,15 @@ export function cleanNationalNumber(raw: unknown): string {
   const digits = typeof raw === "string" ? raw.replace(/[\s.-]/g, "") : "";
   const wrong = () => new InputError("A national number has 11 digits, as on the identity card: 85.07.30-033.28.", "nationalNumber");
   if (!/^\d{11}$/.test(digits)) throw wrong();
+  const badCheck = () =>
+    new InputError(
+      "These 11 digits are not a valid national number: the last two digits do not match the first nine. Check each digit.",
+      "nationalNumber",
+    );
   const check = Number(digits.slice(9));
   const ok = (n: number) => 97 - (n % 97) === check;
   // Born from 2000 on: a 2 goes in front before the sum.
-  if (!ok(Number(digits.slice(0, 9))) && !ok(Number(`2${digits.slice(0, 9)}`))) throw wrong();
+  if (!ok(Number(digits.slice(0, 9))) && !ok(Number(`2${digits.slice(0, 9)}`))) throw badCheck();
   return digits;
 }
 const context = (staffId: string) => `staff.national_number_sealed:${staffId}`;

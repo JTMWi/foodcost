@@ -39,6 +39,15 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
               {changesPeople(company.role) ? t("home.startWithYourSitesPositionsAnd") : t("home.thePeoplePositionsAndSitesOf")}
             </p>
             <LinkLine href="#roster" label={t("home.roster")} sub={t("home.whoWorksWhenPerSite")} value="" onOpen={() => go("roster")} />
+            {plansRoster(company.role) ? (
+              <LinkLine
+                href="#dimona"
+                label={t("home.dimona")}
+                sub={t("home.whatToDeclareToTheRsz")}
+                value=""
+                onOpen={() => go("dimona")}
+              />
+            ) : null}
             <LinkLine
               href="#people"
               label={t("home.people")}

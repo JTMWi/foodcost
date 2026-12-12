@@ -1,5 +1,4 @@
 {
-  "dimona.roster": "Roster",
   "dimona.title": "Dimona list",
   "dimona.loading": "Loading…",
   "dimona.lead": "What has to be declared to the RSZ for the roster of these two weeks. {{product}} files nothing itself: file each line on the RSZ's site or with your social secretariat, then mark it here. When the roster changes afterwards, the line asks for the change.",
@@ -26,11 +25,16 @@
   "dimona.markChanged": "Mark as changed: {{name}}, {{day}}",
   "dimona.markCancelled": "Mark as cancelled: {{name}}, {{day}}",
   "dimona.unmark": "Take the mark off: {{name}}, {{day}}",
+  "dimona.markFiledShort": "Mark as filed: {{name}}",
+  "dimona.markChangedShort": "Mark as changed: {{name}}",
+  "dimona.markCancelledShort": "Mark as cancelled: {{name}}",
+  "dimona.unmarkShort": "Take the mark off: {{name}}",
   "dimona.when": "{{day}}, {{time}}",
   "dimona.endOfDay": "the end of {{day}}",
   "dimona.download": "Download as a file (CSV)",
   "dimona.downloadHint": "The file has the Dimona's own field names. National numbers are in it only for owners and admins.",
   "dimona.earlier": "Two weeks earlier",
   "dimona.later": "Two weeks later",
-  "dimona.back": "Back to the roster"
+  "dimona.back": "Back to the roster",
+  "dimona.nothingForPerson": "Nothing to declare for this person in this time."
 }

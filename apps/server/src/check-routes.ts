@@ -118,7 +118,9 @@ export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
       .where("id", "=", c.get("member").companyId)
       .executeTakeFirstOrThrow();
     const answer = await run(c, async (s) => {
-      const lines = await dimonaLines(s, { from, to });
+      // One person's lines, for their profile.
+      const only = c.req.query("staffId") || null;
+      const lines = (await dimonaLines(s, { from, to })).filter((l) => !only || l.staffId === only);
       const have = await hasNationalNumber(s);
       return {
         lines,

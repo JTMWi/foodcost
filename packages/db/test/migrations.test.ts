@@ -45,11 +45,42 @@ describe("pendingMigrations", () => {
     await db.close();
   });
 
+  it("keeps shifts and templates through 0022: the end is shown, the shift is open to requests, the template is a week", async () => {
+    const db = connect({ kind: "sqlite", path: ":memory:" });
+    await migrateTo(db, "0021-checks");
+    const raw = any(db);
+    const at = 1_765_000_000_000;
+    await raw
+      .insertInto("companies")
+      .values({ id: "up", name: "Upgrade", slug: "up", country: "BE", currency: "EUR", prices_include_tax: 1 })
+      .execute();
+    await raw
+      .insertInto("sites")
+      .values({ id: "s1", company_id: "up", name: "Main", time_zone: "Europe/Brussels", created_at: at })
+      .execute();
+    await raw
+      .insertInto("shifts")
+      .values({ id: "x1", company_id: "up", site_id: "s1", day: "2027-01-04", start_min: 540, end_min: 780, created_at: at })
+      .execute();
+    await raw
+      .insertInto("roster_templates")
+      .values({ id: "t1", company_id: "up", site_id: "s1", name: "Winter", shifts: "[]", created_at: at })
+      .execute();
+    await migrateToLatest(db);
+    expect(await db.kysely.selectFrom("shifts").select(["id", "start_min", "end_min", "hide_end", "available"]).execute()).toEqual([
+      { id: "x1", start_min: 540, end_min: 780, hide_end: 0, available: 1 },
+    ]);
+    expect(await db.kysely.selectFrom("roster_templates").select(["id", "name", "kind"]).execute()).toEqual([
+      { id: "t1", name: "Winter", kind: "week" },
+    ]);
+    await db.close();
+  });
+
   it("lists what an older database still needs", async () => {
     const db = connect({ kind: "sqlite", path: ":memory:" });
     await migrateTo(db, "0017-recipe-yield");
     expect(await pendingMigrations(db)).toEqual({
-      pending: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks"],
+      pending: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks", "0022-shift-form"],
       isNew: false,
       unknown: [],
     });

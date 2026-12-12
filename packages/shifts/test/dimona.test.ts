@@ -28,6 +28,11 @@ describe("a national number", () => {
     // Born in 2000 or later: the check counts a 2 in front.
     expect(cleanNationalNumber("00.01.01-001.05")).toBe("00010100105");
   });
+  it("says a wrong check digit differently from a wrong shape", () => {
+    expect(() => cleanNationalNumber("85.07.30-033.29")).toThrow(/do not match the first nine/);
+    expect(() => cleanNationalNumber("85.07.30-O33.28")).toThrow(/has 11 digits/);
+    expect(() => cleanNationalNumber("8507300332")).toThrow(/has 11 digits/);
+  });
   it("refuses a wrong check, letters and other lengths", () => {
     for (const wrong of ["85.07.30-033.29", "8507300332", "850730033288", "85.07.30-O33.28", "", null, 85073003328])
       expect(() => cleanNationalNumber(wrong), String(wrong)).toThrow(InputError);

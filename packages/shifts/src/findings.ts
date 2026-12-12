@@ -235,14 +235,19 @@ export async function overridesBetween(scope: CompanyScope, from: string, to: st
 /** Publishes, unless a shift of these days at this site is blocked and nobody let it through. */
 export async function publishChecked(
   scope: CompanyScope,
-  input: { siteId?: unknown; from?: unknown; to?: unknown },
+  input: { siteId?: unknown; from?: unknown; to?: unknown; only?: readonly string[] },
   by: { userId: string | null; country: string; today: string },
   now = Date.now(),
 ): Promise<Published> {
   const siteId = input.siteId == null || input.siteId === "" ? null : String(input.siteId);
   if (siteId) {
     const { from, to } = rangeOf(input.from, input.to);
-    const { blocked } = await findingsFor(scope, { country: by.country, from, to, siteId, today: by.today });
+    const checked = await findingsFor(scope, { country: by.country, from, to, siteId, today: by.today });
+    // Publishing only some shifts: what blocks other shifts of those days is not in the way.
+    const only = input.only ? new Set(input.only) : null;
+    const blocked = only
+      ? new Set(checked.findings.filter((f) => f.level === "block" && !f.overridden && only.has(f.shiftId)).map((f) => f.shiftId)).size
+      : checked.blocked;
     if (blocked > 0)
       throw new ConflictError(
         blocked === 1

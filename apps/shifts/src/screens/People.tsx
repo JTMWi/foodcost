@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   Actions,
   Body,
@@ -17,6 +17,7 @@ import {
 import {
   api,
   changesPeople,
+  plansRoster,
   problemOf,
   type Contract,
   type ContractKind,
@@ -27,8 +28,12 @@ import {
   type Site,
 } from "../api.ts";
 import type { Company } from "../App.tsx";
+import { addDays, today } from "../days.ts";
 import { Check, day, dayBefore, TwoTap } from "../form.tsx";
 import en from "../locales/en/people.json";
+
+// What is to be declared for a person is fetched with the profile, not with the list.
+const DimonaLines = lazy(() => import("./Dimona.tsx").then((m) => ({ default: m.DimonaLines })));
 
 const t = textsOf("shifts", en);
 type Problem = { message: string; field: string | null };
@@ -109,7 +114,7 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
 
 const PERSON_FIELDS = ["name", "legalName", "email", "phone", "birthDate", "userId", "positionIds"];
 
-export function PersonForm({ id, go }: { id: string | null; go: (path: string) => void }) {
+export function PersonForm({ id, go, role = "owner" }: { id: string | null; go: (path: string) => void; role?: string }) {
   const [person, setPerson] = useState<Person | null>(null);
   const [positions, setPositions] = useState<Position[]>([]);
   const [logins, setLogins] = useState<Login[]>([]);
@@ -279,6 +284,20 @@ export function PersonForm({ id, go }: { id: string | null; go: (path: string) =
                   </Button>
                   <Button variant="secondary" onClick={() => go(`people/${person.id}/papers`)}>
                     {t("people.papers")}
+                  </Button>
+                </Actions>
+              </>
+            ) : null}
+            {person && plansRoster(role) ? (
+              <>
+                <h2 className="fc-h2">{t("people.dimona")}</h2>
+                <p className="fc-muted">{t("people.dimonaLead")}</p>
+                <Suspense fallback={null}>
+                  <DimonaLines from={addDays(today(), -14)} to={addDays(today(), 90)} staffId={person.id} />
+                </Suspense>
+                <Actions>
+                  <Button variant="secondary" onClick={() => go(`dimona/${today()}`)}>
+                    {t("people.dimonaAll")}
                   </Button>
                 </Actions>
               </>

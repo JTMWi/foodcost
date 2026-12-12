@@ -222,6 +222,10 @@ export interface ShiftsTable {
   removed: Generated<number>;
   /** Who let this shift through a check that blocks, when, why and which checks, as JSON; null when nobody had to. */
   override: string | null;
+  /** 1: staff are not shown when it ends. */
+  hide_end: Generated<number>;
+  /** 1: staff may ask for it while nobody has it. */
+  available: Generated<number>;
   created_at: number;
 }
 
@@ -242,6 +246,8 @@ export interface RosterTemplatesTable {
   company_id: string;
   site_id: string;
   name: string;
+  /** What it covers: "day", "week" or "month". */
+  kind: Generated<string>;
   shifts: string;
   created_at: number;
 }

@@ -1,5 +1,5 @@
 import { createRow, deleteRow, InputError, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
-import { readTold, refuseBusy, updateShift, type ShiftRow, type Told } from "./shifts.ts";
+import { forStaff, readTold, refuseBusy, updateShift, type ShiftRow, type Told } from "./shifts.ts";
 import { toldShifts } from "./publish.ts";
 
 /*
@@ -37,7 +37,7 @@ export interface MyRoster {
 }
 
 export async function myRoster(scope: CompanyScope, staffId: string, opts: { from: string; to: string; today: string }): Promise<MyRoster> {
-  const all = await toldShifts(scope, { from: opts.from, to: opts.to });
+  const all = (await toldShifts(scope, { from: opts.from, to: opts.to })).map(forStaff);
   const shifts = all.filter((t) => t.staffId === staffId);
   const sites = await scope.selectFrom("sites").select(["id", "name", "staff_see_colleagues", "archived_at"]).execute();
   // Where I work: the sites of my shifts in these days, and the site my contract names.
@@ -47,7 +47,7 @@ export async function myRoster(scope: CompanyScope, staffId: string, opts: { fro
   const shown = new Set(sites.filter((s) => mine.has(s.id) && s.staff_see_colleagues === 1).map((s) => s.id));
   const colleagues = all.filter((t) => t.staffId !== null && t.staffId !== staffId && shown.has(t.siteId));
   const active = new Set(sites.filter((s) => s.archived_at == null).map((s) => s.id));
-  const open = all.filter((t) => t.staffId === null && t.day >= opts.today && active.has(t.siteId));
+  const open = all.filter((t) => t.staffId === null && t.available !== false && t.day >= opts.today && active.has(t.siteId));
   const requests = (
     await scope.selectFrom("shift_requests").select(["id", "shift_id", "status"]).where("staff_id", "=", staffId).execute()
   ).map((r) => ({
@@ -121,6 +121,7 @@ export async function askForShift(
   if (!row || !told || told.staffId !== null || row.staff_id !== null || row.removed)
     throw new InputError("That shift is no longer open.", "shiftId");
   if (told.day < opts.today) throw new InputError("That shift is in the past.", "shiftId");
+  if (!told.available) throw new InputError("That shift isn't open for requests. Ask your manager.", "shiftId");
   if (row.position_id) {
     const can = await scope
       .selectFrom("staff_positions")

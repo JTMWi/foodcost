@@ -151,6 +151,57 @@ describe("a person", () => {
   });
 });
 
+describe("a person's Dimona lines", () => {
+  const dimona = {
+    "GET /kitchen/dimona": {
+      body: {
+        lines: [
+          {
+            key: "day:x",
+            kind: "day",
+            staffId: "p1",
+            name: "Bo",
+            fields: {
+              workerType: "EXT",
+              startingDate: "2027-01-05",
+              endingDate: "2027-01-05",
+              startingTime: "18:00",
+              endingTime: "22:00",
+              plannedHoursNumber: null,
+            },
+            due: { day: "2027-01-05", min: 1080 },
+            status: "filed",
+            draft: false,
+            filed: null,
+          },
+        ],
+        missingNumbers: [],
+      },
+    },
+  };
+  const base = {
+    "GET /kitchen/people/p1": { body: person({ contract: fixed, contracts: [fixed] }) },
+    "GET /kitchen/positions": { body: positions },
+    "GET /kitchen/people": { body: { people: [], logins: [] } },
+  };
+
+  it("shows a planner the lines and marks of this person, asked for by their id", async () => {
+    const server = fakeServer({ ...base, ...dimona });
+    render(<PersonForm id="p1" go={vi.fn()} role="manager" />);
+    expect(await screen.findByRole("heading", { name: "Dimona" })).toBeTruthy();
+    expect(await screen.findByText("Filed")).toBeTruthy();
+    expect(server.sent("/kitchen/dimona")[0]!.path).toMatch(/^\/kitchen\/dimona\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}&staffId=p1$/);
+  });
+
+  it("is left out for a role that doesn't plan the roster", async () => {
+    const server = fakeServer({ ...base, ...dimona });
+    render(<PersonForm id="p1" go={vi.fn()} role="viewer" />);
+    await screen.findByRole("heading", { name: "Contracts" });
+    expect(screen.queryByRole("heading", { name: "Dimona" })).toBeNull();
+    expect(server.sent("/kitchen/dimona")).toHaveLength(0);
+  });
+});
+
 describe("a contract", () => {
   const routes = {
     "GET /kitchen/people/p1": { body: person({ contract: fixed, contracts: [fixed] }) },

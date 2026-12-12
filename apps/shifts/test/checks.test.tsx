@@ -105,7 +105,7 @@ describe("the checks of a week", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next week" }));
     expect(go).toHaveBeenCalledWith("roster/checks/2027-01-11");
     fireEvent.click(screen.getByRole("button", { name: "Dimona list" }));
-    expect(go).toHaveBeenCalledWith("roster/dimona/2027-01-04");
+    expect(go).toHaveBeenCalledWith("dimona/2027-01-04");
   });
 
   it("lets an owner let a blocked shift through with a reason, and block it again", async () => {

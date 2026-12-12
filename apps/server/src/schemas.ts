@@ -97,16 +97,20 @@ const contract = obj({
   viaAgency: any,
 });
 
-const repeat = obj({ every: any, interval: any, until: any, count: any }).nullish();
+const repeat = obj({ every: any, interval: any, until: any, count: any, weekdays: any }).nullish();
 const shift = obj({
   siteId: any,
   positionId: any,
   staffId: any,
+  staffIds: any,
   day: any,
   start: any,
   end: any,
   breakMinutes: any,
   note: any,
+  hideEnd: any,
+  available: any,
+  publish: any,
   repeat,
   scope: any,
 });
@@ -144,7 +148,7 @@ export const BODY = {
   "PUT /people/:id/national-number": obj({ nationalNumber: any }),
   "POST /roster/copy-week": days,
   "PUT /roster/needs": obj({ siteId: any, needs: any }),
-  "POST /roster/templates": obj({ siteId: any, name: any, from: any }),
+  "POST /roster/templates": obj({ siteId: any, name: any, from: any, kind: any }),
   "POST /roster/templates/:id/use": obj({ to: any }),
   "POST /availability": availability,
   "POST /my/availability": availability,
