@@ -4,6 +4,7 @@ import { addDays, dayName, today } from "../src/days.ts";
 import { MyShifts } from "../src/screens/Mine.tsx";
 import { ShiftForm } from "../src/screens/Shift.tsx";
 import { TaskDetail, TasksDay } from "../src/screens/Tasks.tsx";
+import { RecipePlan } from "../src/screens/RecipePlan.tsx";
 import { GiveForm, TaskForm, TaskLibrary } from "../src/screens/TaskLibrary.tsx";
 import type { DayAnswer, Given, TaskView } from "../src/tasks.ts";
 import { fakeServer } from "./server.ts";
@@ -527,5 +528,119 @@ describe("my shifts with tasks", () => {
     render(<MyShifts company={staffCo} go={vi.fn()} />);
     await screen.findByText("Coming up");
     expect(server.calls.some((c) => c.path.includes("/tasks"))).toBe(false);
+  });
+});
+
+describe("planning a recipe over time", () => {
+  const parts = (n: number) =>
+    n === 1
+      ? [
+          {
+            from: 0,
+            to: 2,
+            title: "Stew",
+            steps: ["Brown", "Simmer", "Season"],
+            handsOnMin: 25,
+            minutes: 28,
+            restAfter: 0,
+            day: "2027-01-04",
+            start: "08:00",
+          },
+        ]
+      : [
+          {
+            from: 0,
+            to: 0,
+            title: "Stew: part 1 of 2",
+            steps: ["Brown"],
+            handsOnMin: 15,
+            minutes: 17,
+            restAfter: 0,
+            day: "2027-01-04",
+            start: "08:00",
+          },
+          {
+            from: 1,
+            to: 2,
+            title: "Stew: part 2 of 2",
+            steps: ["Simmer", "Season"],
+            handsOnMin: 10,
+            minutes: 11,
+            restAfter: 0,
+            day: "2027-01-04",
+            start: "08:17",
+          },
+        ];
+
+  it("shows one task for a recipe that says nothing about resting, splits where chosen, and sends who and the notes", async () => {
+    const server = fakeServer({
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/people": { body: { people: [{ id: "p1", name: "Ann" }] } },
+      "GET /kitchen/tasks/recipes/r1/plan": (call) => ({
+        body: { name: "Stew", steps: ["Brown", "Simmer", "Season"], parts: parts(call.path.includes("split=1") ? 2 : 1) },
+      }),
+      "POST /kitchen/tasks/recipes/r1/plan": { status: 201, body: { given: [] } },
+    });
+    const go = vi.fn();
+    render(<RecipePlan recipeId="r1" day="2027-01-04" company={managerCo} go={go} />);
+    expect(await screen.findByText(/says nothing about resting, so it is one task/)).toBeTruthy();
+    expect(screen.getByText("1 task")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Split after step 1: Brown"));
+    expect(await screen.findByText("2 tasks")).toBeTruthy();
+    expect(screen.getByText(/at 08:17, 11 min, 2 steps/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Who does task 2"), { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("Note for task 1"), { target: { value: "Leave the pot covered" } });
+    fireEvent.click(screen.getByRole("button", { name: "Plan these tasks" }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("tasks/2027-01-04"));
+    expect(server.sent("/kitchen/tasks/recipes/r1/plan").find((c) => c.method === "POST")?.body).toEqual({
+      siteId: "s1",
+      day: "2027-01-04",
+      start: "08:00",
+      split: [1],
+      staff: [null, "p1"],
+      notes: ["Leave the pot covered", ""],
+    });
+  });
+
+  it("does not offer a split after a step that already rests", async () => {
+    fakeServer({
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/people": { body: { people: [] } },
+      "GET /kitchen/tasks/recipes/r2/plan": {
+        body: {
+          name: "Dough",
+          steps: ["Mix", "Shape", "Bake"],
+          parts: [
+            {
+              from: 0,
+              to: 0,
+              title: "Dough: part 1 of 2",
+              steps: ["Mix"],
+              handsOnMin: 10,
+              minutes: 11,
+              restAfter: 60,
+              day: "2027-01-04",
+              start: "08:00",
+            },
+            {
+              from: 1,
+              to: 2,
+              title: "Dough: part 2 of 2",
+              steps: ["Shape", "Bake"],
+              handsOnMin: 5,
+              minutes: 6,
+              restAfter: 0,
+              day: "2027-01-04",
+              start: "09:11",
+            },
+          ],
+        },
+      },
+    });
+    render(<RecipePlan recipeId="r2" day="2027-01-04" company={managerCo} go={vi.fn()} />);
+    expect(await screen.findByText(/It is split after every step that rests/)).toBeTruthy();
+    expect(screen.queryByLabelText("Split after step 1: Mix")).toBeNull();
+    expect(screen.getByLabelText("Split after step 2: Shape")).toBeTruthy();
+    expect(screen.getByText(/Then it rests 60 min/)).toBeTruthy();
   });
 });

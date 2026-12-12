@@ -29,6 +29,7 @@ const TasksDay = later(() => import("./screens/Tasks.tsx").then((m) => m.TasksDa
 const TaskDetail = later(() => import("./screens/Tasks.tsx").then((m) => m.TaskDetail));
 const TaskLibrary = later(() => import("./screens/TaskLibrary.tsx").then((m) => m.TaskLibrary));
 const TaskForm = later(() => import("./screens/TaskLibrary.tsx").then((m) => m.TaskForm));
+const RecipePlan = later(() => import("./screens/RecipePlan.tsx").then((m) => m.RecipePlan));
 const GiveForm = later(() => import("./screens/TaskLibrary.tsx").then((m) => m.GiveForm));
 const Papers = later(() => import("./screens/Papers.tsx").then((m) => m.Papers));
 const SiteList = later(() => import("./screens/Sites.tsx").then((m) => m.SiteList));
@@ -152,6 +153,8 @@ export function App() {
       screen = <TaskForm key={sub} id={sub === "new" ? null : sub} company={company} go={go} />;
     else if (section === "tasks" && id === "library" && plansRoster(role))
       screen = <TaskLibrary company={company} go={go} kitchenOn={state.apps.kitchen} />;
+    else if (section === "tasks" && id === "plan" && sub && plansRoster(role) && state.apps.kitchen)
+      screen = <RecipePlan key={sub} recipeId={sub} day={today()} company={company} go={go} />;
     else if (section === "tasks" && id === "give" && plansRoster(role))
       screen = <GiveForm day={isDay(sub) ? sub : today()} company={company} go={go} />;
     else if (section === "tasks")

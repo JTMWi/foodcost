@@ -362,6 +362,9 @@ export interface TasksTable {
   minutes: number | null;
   /** The recipe this task was made from (plain id, no foreign key), or null. */
   recipe_id: string | null;
+  /** With `recipe_to_step`: the steps of the recipe this task covers (from 0, inclusive); both null for the whole recipe. */
+  recipe_from_step: number | null;
+  recipe_to_step: number | null;
   archived_at: number | null;
   created_at: number;
 }

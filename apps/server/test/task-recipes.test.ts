@@ -6,6 +6,7 @@ let both: Install;
 let alone: Install;
 const json = async <T = Record<string, any>>(r: Response) => (await r.json()) as T; // eslint-disable-line @typescript-eslint/no-explicit-any
 const ids: Record<string, string> = {};
+type Row = Record<string, unknown>;
 
 beforeAll(async () => {
   both = await install();
@@ -95,5 +96,98 @@ describe("tasks from recipes", () => {
     expect(off.status).toBe(400);
     expect(await json(off)).toMatchObject({ error: expect.stringContaining("Food costing is switched off") });
     expect((await json(await alone.call("/tasks/recipes", alone.owner))).recipes).toEqual([]);
+  });
+});
+
+describe("a recipe planned over time", () => {
+  let site: string;
+  let cora: string;
+  it("splits after every step that rests, and starts each part after the one before and its rest", async () => {
+    const { call, owner, cook, userIds } = both;
+    site = (await json<{ id: string }[]>(await call("/sites", owner)))[0]!.id;
+    cora = (await json<{ id: string }>(await call("/people", owner, "POST", { name: "Cora", userId: userIds.cook }))).id;
+    const made = await call("/recipes", owner, "POST", {
+      name: "Ciabatta",
+      servings: 4,
+      lines: [],
+      steps: [
+        { text: "Make the poolish", handsOnMin: 10, restMin: 600 },
+        { text: "Mix the dough", handsOnMin: 20, restMin: 90 },
+        { text: "Shape", handsOnMin: 10 },
+        { text: "Bake", restMin: 25 },
+      ],
+    });
+    ids.ciabatta = (await json<{ id: string }>(made)).id;
+    expect((await call(`/tasks/recipes/${ids.ciabatta}/plan?day=2027-01-04&start=17:00`, cook)).status).toBe(403);
+    const plan = await json(await call(`/tasks/recipes/${ids.ciabatta}/plan?day=2027-01-04&start=17:00`, owner));
+    expect(plan.parts.map((p: Row) => [p.title, p.from, p.to, p.handsOnMin, p.minutes, p.restAfter, p.day, p.start])).toEqual([
+      // 11 min from 17:00; 10 h rest; the second part at 17:00 + 11 min + 600 min = 03:11 on the 5th
+      ["Ciabatta: part 1 of 3", 0, 0, 10, 11, 600, "2027-01-04", "17:00"],
+      ["Ciabatta: part 2 of 3", 1, 1, 20, 22, 90, "2027-01-05", "03:11"],
+      // 03:11 + 22 min + 90 min = 05:03; shape and bake belong together, the bake step itself has no hands-on time
+      ["Ciabatta: part 3 of 3", 2, 3, 10, 11, 0, "2027-01-05", "05:03"],
+    ]);
+  });
+
+  it("lets the person split a recipe that says nothing about resting, after the step they choose", async () => {
+    const { call, owner } = both;
+    const plain = (
+      await json<{ id: string }>(
+        await call("/recipes", owner, "POST", {
+          name: "Stew",
+          servings: 4,
+          lines: [],
+          steps: [
+            { text: "Brown", handsOnMin: 15 },
+            { text: "Simmer", handsOnMin: 5 },
+            { text: "Season", handsOnMin: 5 },
+          ],
+        }),
+      )
+    ).id;
+    const whole = await json(await call(`/tasks/recipes/${plain}/plan`, owner));
+    expect(whole.parts).toHaveLength(1);
+    const split = await json(await call(`/tasks/recipes/${plain}/plan?split=1`, owner));
+    expect(split.parts.map((p: Row) => [p.from, p.to, p.restAfter])).toEqual([
+      [0, 0, 0],
+      [1, 2, 0],
+    ]);
+    expect((await call(`/tasks/recipes/${plain}/plan?split=3`, owner)).status).toBe(400);
+    expect((await call(`/tasks/recipes/${plain}/plan?split=0`, owner)).status).toBe(400);
+  });
+
+  it("makes one task per part and gives each to its person at its start, with the note, and reuses the part tasks next time", async () => {
+    const { call, owner } = both;
+    const send = () =>
+      call(`/tasks/recipes/${ids.ciabatta}/plan`, owner, "POST", {
+        siteId: site,
+        day: "2027-01-04",
+        start: "17:00",
+        staff: [cora, null, cora],
+        notes: ["Cover it and leave it in the cool room", "", "Oven at 250"],
+      });
+    const r = await send();
+    expect(r.status).toBe(201);
+    const { given } = await json(r);
+    expect(given.map((g: Row) => [g.day, g.start])).toEqual([
+      ["2027-01-04", "17:00"],
+      ["2027-01-05", "03:11"],
+      ["2027-01-05", "05:03"],
+    ]);
+    const day5 = await json(await call("/tasks/day?from=2027-01-04&to=2027-01-05", owner));
+    expect(day5.tasks.map((t: Row) => [t.day, t.startMin, t.staffId === cora, t.note])).toEqual([
+      ["2027-01-04", 1020, true, "Cover it and leave it in the cool room"],
+      ["2027-01-05", 191, false, null],
+      ["2027-01-05", 303, true, "Oven at 250"],
+    ]);
+    const before = (await json(await call("/tasks/library", owner))).tasks.length;
+    await send();
+    expect((await json(await call("/tasks/library", owner))).tasks).toHaveLength(before);
+    expect((await call(`/tasks/recipes/${ids.ciabatta}/plan`, owner, "POST", { siteId: site, day: "nope", start: "17:00" })).status).toBe(
+      400,
+    );
+    expect(
+      (await call(`/tasks/recipes/${ids.ciabatta}/plan`, owner, "POST", { siteId: site, day: "2027-01-04", start: "5pm" })).status,
+    ).toBe(400);
   });
 });

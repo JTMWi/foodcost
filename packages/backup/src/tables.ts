@@ -244,6 +244,8 @@ export const COLUMNS = {
     level: true,
     minutes: true,
     recipe_id: true,
+    recipe_from_step: true,
+    recipe_to_step: true,
     archived_at: true,
     created_at: true,
   }),
