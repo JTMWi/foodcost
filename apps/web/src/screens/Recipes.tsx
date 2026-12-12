@@ -52,7 +52,7 @@ interface RecipeView {
   name: string;
   servings: number;
   yield: { qty: number; unit: string } | null;
-  steps: { text: string; imageId?: string }[];
+  steps: { text: string; imageId?: string; handsOnMin?: number; restMin?: number }[];
   photos?: string[];
   lines: RecipeLineView[];
   totals?: { totalCents: number; incompleteLines: number; perServingCents: number | null };
@@ -267,7 +267,7 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
         setName(r.name);
         setServings(String(r.servings));
         setMakes(r.yield ? { qty: String(r.yield.qty), unit: r.yield.unit } : { qty: "", unit: "" });
-        setSteps(r.steps.map((s) => newStep(s.text, s.imageId)));
+        setSteps(r.steps.map((s) => newStep(s.text, s.imageId, s.handsOnMin, s.restMin)));
         setPhotos(r.photos ?? []);
         setGroups(r.lines.filter((l) => l.groupId).map((l) => ({ value: `g:${l.groupId}`, label: t("recipes.any", { name: l.name }) })));
         setLines(
@@ -342,7 +342,12 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
       photos,
       steps: steps
         .filter((st) => st.text.trim() || st.imageId)
-        .map((st) => ({ text: st.text.trim(), ...(st.imageId ? { imageId: st.imageId } : {}) })),
+        .map((st) => ({
+          text: st.text.trim(),
+          ...(st.imageId ? { imageId: st.imageId } : {}),
+          ...(Number(st.handsOn) > 0 ? { handsOnMin: Number(st.handsOn) } : {}),
+          ...(Number(st.rest) > 0 ? { restMin: Number(st.rest) } : {}),
+        })),
     };
     try {
       if (id) {

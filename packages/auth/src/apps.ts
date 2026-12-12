@@ -5,7 +5,8 @@ import { InputError, type CompanyScope } from "@foodcost/db";
  * the inventory app and shift planning. Kept in company_settings as "apps.<name>" = "1" or "0". A business that
  * has not chosen gets what the install is for (`START_APP`): food costing and inventory, or shift planning alone.
  *
- * Inventory hides only; food costing off also closes its routes (`apps/server/src/app-routes.ts`), so an
+ * Tasks is an add-on to shift planning that an owner or admin switches on; it starts off everywhere, and closes its
+ * routes when off (like food costing). Inventory hides only; food costing off also closes its routes (`apps/server/src/app-routes.ts`), so an
  * install that only plans shifts gives out no recipes, prices or stock. Data stays either way. Later this is
  * where a licence would switch an app on.
  */
@@ -13,13 +14,17 @@ export interface CompanyApps {
   kitchen: boolean;
   inventory: boolean;
   shifts: boolean;
+  /** An add-on of shift planning (ADR 0022): standard tasks, assigned to people and shifts. Off until chosen. */
+  tasks: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
 export type StartApp = "kitchen" | "shifts";
 
-export const APP_NAMES = ["kitchen", "inventory", "shifts"] as const;
+export const APP_NAMES = ["kitchen", "inventory", "shifts", "tasks"] as const;
 export const appDefaults = (start: StartApp): CompanyApps =>
-  start === "shifts" ? { kitchen: false, inventory: false, shifts: true } : { kitchen: true, inventory: true, shifts: false };
+  start === "shifts"
+    ? { kitchen: false, inventory: false, shifts: true, tasks: false }
+    : { kitchen: true, inventory: true, shifts: false, tasks: false };
 
 async function chosen(scope: CompanyScope, start: StartApp): Promise<CompanyApps> {
   const rows = await scope
@@ -39,7 +44,8 @@ async function chosen(scope: CompanyScope, start: StartApp): Promise<CompanyApps
 export async function getCompanyApps(scope: CompanyScope, start: StartApp = "kitchen"): Promise<CompanyApps> {
   const apps = await chosen(scope, start);
   // The inventory app counts what food costing keeps: without food costing there is nothing to count.
-  return { ...apps, inventory: apps.inventory && apps.kitchen };
+  // Tasks hang on the roster: without shift planning there is nothing to hang them on.
+  return { ...apps, inventory: apps.inventory && apps.kitchen, tasks: apps.tasks && apps.shifts };
 }
 
 export async function setCompanyApps(

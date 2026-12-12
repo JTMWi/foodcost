@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf } from "@foodcost/ui";
 import { api, plansRoster, problemOf, type PeopleList, type Person, type Position, type Site } from "../api.ts";
 import { addDays, dayName, mondayOf, weekdayName, yearAfter } from "../days.ts";
@@ -8,6 +8,8 @@ import { inTheWayOf, type Availability } from "../mine.ts";
 import en from "../locales/en/shift.json";
 
 const t = textsOf("shifts", en);
+// The tasks add-on: its field is fetched only when the add-on is on and the form is opened.
+const ShiftTasks = lazy(() => import("./ShiftTasks.tsx").then((m) => ({ default: m.ShiftTasks })));
 
 /** How a new shift repeats, as one choice: "" not at all, else every-interval. */
 const REPEATS = ["", "week-1", "week-2", "week-3", "week-4", "month-1", "month-2"] as const;
@@ -63,7 +65,19 @@ interface Item {
 }
 
 /** One shift: a new one on a day, or a planned one to change, copy, take off or put back. */
-export function ShiftForm({ id, day, go, role = "owner" }: { id: string | null; day: string; go: (path: string) => void; role?: string }) {
+export function ShiftForm({
+  id,
+  day,
+  go,
+  role = "owner",
+  tasksOn = false,
+}: {
+  id: string | null;
+  day: string;
+  go: (path: string) => void;
+  role?: string;
+  tasksOn?: boolean;
+}) {
   const [base, setBase] = useState<{ sites: Site[]; positions: Position[]; people: Person[] } | null>(null);
   const [shift, setShift] = useState<Shift | null>(null);
   const [siteId, setSiteId] = useState("");
@@ -77,6 +91,8 @@ export function ShiftForm({ id, day, go, role = "owner" }: { id: string | null; 
   const [staffIds, setStaffIds] = useState<string[]>([]);
   const [available, setAvailable] = useState(true);
   const [note, setNote] = useState("");
+  /** Standard tasks to give each new shift (the tasks add-on). */
+  const [taskIds, setTaskIds] = useState<string[]>([]);
   const [repeat, setRepeat] = useState<RepeatChoice>("");
   const [weekdays, setWeekdays] = useState<string[]>([]);
   const [until, setUntil] = useState("");
@@ -234,7 +250,13 @@ export function ShiftForm({ id, day, go, role = "owner" }: { id: string | null; 
               },
             }),
       };
-      const answer = await api<{ published: { blocked: number } | null; why: string | null }>("/kitchen/shifts", { method: "POST", body });
+      const answer = await api<{ shifts: { id: string }[]; published: { blocked: number } | null; why: string | null }>("/kitchen/shifts", {
+        method: "POST",
+        body,
+      });
+      if (tasksOn)
+        for (const shift of answer.shifts)
+          for (const taskId of taskIds) await api("/kitchen/tasks/assignments", { method: "POST", body: { taskId, shiftId: shift.id } });
       // A check that blocks leaves the shifts saved as drafts: stay, and say why.
       if (answer.published && answer.published.blocked > 0) setKept(answer.why ?? t("shift.keptDrafts"));
       else back();
@@ -446,6 +468,11 @@ export function ShiftForm({ id, day, go, role = "owner" }: { id: string | null; 
             ))}
             <hr className="sh-divider" />
             <TextField label={t("shift.note")} value={note} onChange={setNote} error={at("note")} />
+            {tasksOn ? (
+              <Suspense fallback={null}>
+                <ShiftTasks shiftId={id} day={shift?.day ?? on} value={taskIds} onChange={setTaskIds} />
+              </Suspense>
+            ) : null}
             <Actions>
               <Button type="submit" disabled={busy}>
                 {id === null ? t("shift.saveDraft") : t("shift.save")}

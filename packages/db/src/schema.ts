@@ -352,6 +352,56 @@ export interface StaffFilesTable {
   created_by: string | null;
   created_at: number;
 }
+/** A standard task (ADR 0022). `level` is the lowest level that sees it: staff, cook, chef, manager or owner. */
+export interface TasksTable {
+  id: string;
+  company_id: string;
+  title: string;
+  instructions: string | null;
+  level: Generated<string>;
+  minutes: number | null;
+  /** The recipe this task was made from (plain id, no foreign key), or null. */
+  recipe_id: string | null;
+  archived_at: number | null;
+  created_at: number;
+}
+export interface TaskStepsTable {
+  id: string;
+  company_id: string;
+  task_id: string;
+  position: number;
+  text: string;
+}
+/** A picture or short video of a task; the type is read from the bytes. */
+export interface TaskMediaTable {
+  id: string;
+  company_id: string;
+  task_id: string;
+  name: string;
+  mime: string;
+  size: number;
+  data: Uint8Array;
+  created_at: number;
+}
+/** A task given for a day: to a person, to a shift or to whoever of the level is there. */
+export interface TaskAssignmentsTable {
+  id: string;
+  company_id: string;
+  task_id: string;
+  site_id: string;
+  shift_id: string | null;
+  staff_id: string | null;
+  day: string;
+  start_min: number | null;
+  note: string | null;
+  /** JSON list of the step ids that are ticked. */
+  done_steps: Generated<string>;
+  completed_at: number | null;
+  completed_by: string | null;
+  /** Kept for clock-in: when the person said, at clock-out, that it was carried out. */
+  clock_out_confirmed_at: number | null;
+  created_at: number;
+}
 /** A student's year: hours used with other employers, and whether hours past the limit are accepted. */
 export interface StudentYearsTable {
   id: string;
@@ -773,6 +823,10 @@ export interface Database {
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;
   student_years: StudentYearsTable;
+  tasks: TasksTable;
+  task_steps: TaskStepsTable;
+  task_media: TaskMediaTable;
+  task_assignments: TaskAssignmentsTable;
   dimona_declarations: DimonaDeclarationsTable;
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;

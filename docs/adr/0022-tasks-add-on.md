@@ -1,0 +1,41 @@
+# 0022 Tasks: an add-on of shift planning
+
+Date: 2026-12-12 · Status: accepted
+
+## Context
+John asked for tasks in Shifty: standard tasks with steps that are ticked, given to people or shifts, seen by
+level, completed with a log. A separate plan (doc "Tasks module") has four stages; this ADR is stage 1. His answers:
+tasks are an optional add-on an owner or admin switches on, like the other apps; there is a Chef role; clock-out asks
+for confirmation of an open task (Phase 4, clock-in, not built yet).
+
+## Decision
+- **An add-on.** Company setting `apps.tasks`, true only while `apps.shifts` is. Off: no Tasks tab, no shift-form field,
+  and the routes `/tasks/*` and `/my/tasks` answer 403 with `appOff: "tasks"` (`appOfPath`). The switch is under
+  Admin, Apps and needs an owner or admin.
+- **A package on `@foodcost/db` and `@foodcost/roster` only** (`packages/tasks`, `@foodcost/tasks`), so it runs without
+  food costing (ADR 0017); `shifts-alone.test.ts` checks it. Recipes enter in stage 2 as a plain id and minutes.
+- **Tables:** `tasks` (the library; archived when it was given out, deleted otherwise), `task_steps`, `task_media`
+  (pictures up to 5 MB and videos up to 20 MB, ten per task, type from the bytes, not in the change history and not
+  in the backup file: the nightly copy of the whole database holds them) and `task_assignments` (a task on a day for a
+  site, optionally a shift, a person and a start; the ticked steps; `completed_at`; `clock_out_confirmed_at`).
+- **Levels.** staff, cook, chef, manager, owner. Roles map to a level (`taskLevel`): `kitchen_help` staff, `cook` cook,
+  new role `chef`, `manager`, and `owner`, `admin` and `viewer` owner. A person sees tasks of their level and
+  below, plus any given to them; a planner can give a task only at or below their own level. "Hide lower tasks"
+  is kept on the device.
+- **The Chef role** is a cook (`kitchenStaff`) in permissions: no prices or costs.
+- **Shift-linked tasks follow the publish rule:** staff see them only once the shift is published, read from `told`.
+- **Completing.** Every step is ticked, then Complete opens. Completion writes a `task.completed` event with site,
+  business date and the steps; a second press changes nothing.
+
+## Stage 2: tasks from recipes
+- A recipe's steps carry `handsOnMin` (work by a person) and `restMin` (the wait that follows: proving, chilling,
+  baking); both are optional whole minutes in the step's JSON, set in the recipe editor.
+- `tasks.recipe_id` (migration 0024) is the plain id of the recipe a task was made from, with no foreign key: shift
+  planning runs without food costing and a recipe can go. `@foodcost/tasks` knows only that id and the minutes.
+- `apps/server/src/task-recipe-routes.ts` is the one place that reads a recipe: `GET /tasks/recipes` and `POST
+  /tasks/library/from-recipe`, for `task write` plus `recipe read`, and only where food costing is on. The task takes
+  the recipe's name and step texts; its minutes are the hands-on minutes plus 10 %, rounded up. Waiting is not counted.
+  Making it again for the same recipe updates the task, keeping the steps' ids (and ticks) by place.
+
+## Not decided here
+Follow-on tasks (3), import of resting times (4), the clock-out question (Phase 4).

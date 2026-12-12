@@ -154,9 +154,16 @@ export function PhotoEditor({ photos, onChange }: { photos: string[]; onChange: 
   );
 }
 
-export type StepDraft = { key: string; text: string; imageId?: string };
+/** `handsOn` and `rest` are minutes as typed (text), empty when not said. */
+export type StepDraft = { key: string; text: string; imageId?: string; handsOn: string; rest: string };
 let stepKey = 0;
-export const newStep = (text = "", imageId?: string): StepDraft => ({ key: String(++stepKey), text, ...(imageId ? { imageId } : {}) });
+export const newStep = (text = "", imageId?: string, handsOn?: number, rest?: number): StepDraft => ({
+  key: String(++stepKey),
+  text,
+  ...(imageId ? { imageId } : {}),
+  handsOn: handsOn ? String(handsOn) : "",
+  rest: rest ? String(rest) : "",
+});
 
 /** The method: one box per step, each with an optional photo. */
 export function StepsEditor({ steps, onChange }: { steps: StepDraft[]; onChange: (steps: StepDraft[]) => void }) {
@@ -194,6 +201,24 @@ export function StepsEditor({ steps, onChange }: { steps: StepDraft[]; onChange:
             <div className="fc-field">
               <label htmlFor={`step-${s.key}`}>{t("photos.step", { value: i + 1 })}</label>
               <textarea id={`step-${s.key}`} rows={2} value={s.text} onChange={(e) => set(s.key, { text: e.target.value })} />
+            </div>
+            <div className="fc-field">
+              <label htmlFor={`step-hands-${s.key}`}>{t("photos.handsOnMinutes", { value: i + 1 })}</label>
+              <input
+                id={`step-hands-${s.key}`}
+                inputMode="numeric"
+                value={s.handsOn}
+                onChange={(e) => set(s.key, { handsOn: e.target.value.replace(/\D/g, "") })}
+              />
+            </div>
+            <div className="fc-field">
+              <label htmlFor={`step-rest-${s.key}`}>{t("photos.restMinutes", { value: i + 1 })}</label>
+              <input
+                id={`step-rest-${s.key}`}
+                inputMode="numeric"
+                value={s.rest}
+                onChange={(e) => set(s.key, { rest: e.target.value.replace(/\D/g, "") })}
+              />
             </div>
             {s.imageId ? (
               <div className="fc-steps__photo">

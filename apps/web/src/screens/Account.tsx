@@ -31,6 +31,7 @@ const ROLE = (apps: Apps): Record<string, string> => ({
   // Where only shifts are planned, the role of ordinary staff has nothing to do with cooking or prices.
   cook: apps.kitchen ? t("account.cookNoPrices") : t("account.staff"),
   kitchen_help: apps.kitchen ? t("account.kitchenHelpNoPrices") : t("account.kitchenHelp"),
+  chef: apps.kitchen ? t("account.chefNoPrices") : t("account.chef"),
   viewer: t("account.viewerReadOnly"),
 });
 
@@ -200,6 +201,18 @@ export function Account({
               options={onOff()}
             />
             <p className="fc-line__sub">{t("account.peoplePositionsAndSitesAtShifts")}</p>
+            {apps.shifts ? (
+              <>
+                <p className="fc-line__label">{t("account.tasksAddOn")}</p>
+                <FilterChips
+                  label={t("account.tasksAddOn")}
+                  value={apps.tasks ? "on" : "off"}
+                  onChange={(v) => void setApp("tasks", v === "on")}
+                  options={onOff()}
+                />
+                <p className="fc-line__sub">{t("account.tasksAddOnHint")}</p>
+              </>
+            ) : null}
           </>
         ) : null}
         {me.activeCompany ? (

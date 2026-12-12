@@ -206,6 +206,48 @@ export function TextField({
   );
 }
 
+/** Several lines of text, for instructions and notes. */
+export function TextAreaField({
+  label,
+  value,
+  onChange,
+  error,
+  hint,
+  rows = 4,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string | null | undefined;
+  hint?: string;
+  rows?: number;
+}) {
+  const id = useId();
+  const noteId = `${id}-note`;
+  return (
+    <div className="fc-field">
+      <label htmlFor={id}>{label}</label>
+      <textarea
+        id={id}
+        rows={rows}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? noteId : undefined}
+      />
+      {error ? (
+        <span id={noteId} className="fc-field__error">
+          {error}
+        </span>
+      ) : hint ? (
+        <span id={noteId} className="fc-field__hint">
+          {hint}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 export function SelectField<T extends string>({
   label,
   value,

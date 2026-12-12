@@ -60,6 +60,7 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/importer` | Data from other servers: recipe import (web pages, Mealie) with pictures, nutrition lookups (USDA, Open Food Facts), barcode services |
 | `packages/staff` | What shift planning stands on: people and their contracts (kind and dates, no wages), positions, sites and opening hours |
 | `packages/shifts` | The roster (package `@foodcost/roster`): shifts and repeats, draft and publish, hours, public holidays, staffing needs, templates, availability, time off, requests for open shifts and notices; the checks, rule values, a person's papers, the Dimona list and reminders |
+| `packages/tasks` | The Tasks add-on (ADR 0022): standard tasks with steps, shown by level (staff, cook, chef, manager, owner), given to people, days or shifts, completed with a log, pictures and videos |
 | `packages/till` | The contract every till connection implements (Unipos, Odoo, Lightspeed, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |

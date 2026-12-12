@@ -54,6 +54,7 @@ export interface Apps {
   kitchen: boolean;
   inventory: boolean;
   shifts: boolean;
+  tasks: boolean;
 }
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
