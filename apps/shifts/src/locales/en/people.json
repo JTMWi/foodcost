@@ -63,5 +63,8 @@
   "people.saveTheCorrection": "Save the correction",
   "people.removeThisContract": "Remove this contract",
   "people.tapAgainToRemoveIt": "Tap again to remove it",
-  "people.papers": "Papers, student hours and national number"
+  "people.papers": "Papers, student hours and national number",
+  "people.dimona": "Dimona",
+  "people.dimonaLead": "What is to be declared for this person from two weeks ago to three months ahead, and what you have marked as filed.",
+  "people.dimonaAll": "Dimona list for everyone"
 }

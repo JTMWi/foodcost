@@ -112,3 +112,19 @@ describe("saving the new shift form", () => {
     expect(bad.status).toBe(400);
   });
 });
+
+describe("the Dimona list for one person", () => {
+  it("lists only the lines of the person asked for", async () => {
+    const { call, owner } = alone;
+    // Extras are declared per day: each of their shifts is a line.
+    for (const who of [ids.ann, ids.bob]) await call(`/people/${who}/contracts`, owner, "POST", { kind: "extra", startsOn: "2026-01-01" });
+    const all = await json<{ lines: { staffId: string }[] }>(await call("/dimona?from=2027-01-01&to=2027-01-31", owner));
+    expect(new Set(all.lines.map((l) => l.staffId))).toEqual(new Set([ids.ann, ids.bob]));
+    const one = await json<{ lines: { staffId: string }[] }>(await call(`/dimona?from=2027-01-01&to=2027-01-31&staffId=${ids.bob}`, owner));
+    expect(one.lines.length).toBeGreaterThan(0);
+    expect(one.lines.every((l) => l.staffId === ids.bob)).toBe(true);
+    expect(one.lines.length).toBeLessThan(all.lines.length);
+    const nobody = await json<{ lines: unknown[] }>(await call("/dimona?from=2027-01-01&to=2027-01-31&staffId=nobody", owner));
+    expect(nobody.lines).toEqual([]);
+  });
+});

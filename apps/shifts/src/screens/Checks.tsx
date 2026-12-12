@@ -239,7 +239,7 @@ export function Checks({ role, day, go }: { role: string; day: string; go: (path
         )}
         <Actions>
           {plans ? (
-            <Button variant="secondary" onClick={() => go(`roster/dimona/${from}`)}>
+            <Button variant="secondary" onClick={() => go(`dimona/${from}`)}>
               {t("checks.dimona")}
             </Button>
           ) : null}
@@ -448,11 +448,11 @@ export function RemindersList({ role, go }: { role: string; go: (path: string) =
     <>
       {r.dimona.length > 0 ? (
         <LinkLine
-          href="#roster/dimona"
+          href="#dimona"
           label={t("checks.remindDimona", { count: r.dimona.length })}
           sub={t("checks.remindDimonaSub")}
           value=""
-          onOpen={() => go("roster/dimona")}
+          onOpen={() => go("dimona")}
         />
       ) : null}
       {r.blocked > 0 ? (

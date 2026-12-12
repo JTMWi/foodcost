@@ -112,6 +112,8 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
   const [filters, setFilters] = useState<Filters>(loadFilters);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  /** After a publish: how many Dimona lines are to file or change for the days just published. */
+  const [dimonaTodo, setDimonaTodo] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const plans = plansRoster(company.role);
   const span = spanOf(view, day);
@@ -187,7 +189,14 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
   };
   const publish = () =>
     act(async () => {
+      setDimonaTodo(null);
       const done = await api<{ staffIds: string[] }>("/kitchen/roster/publish", { method: "POST", body: { siteId, from, to } });
+      // What has to be declared now: a failure here changes nothing about the publish, so it is left out.
+      if (done.staffIds.length > 0)
+        await api<{ lines: { status: string; draft: boolean }[] }>(`/kitchen/dimona?from=${from}&to=${to}`).then(
+          (r) => setDimonaTodo(r.lines.filter((l) => l.status !== "filed" && !l.draft).length),
+          () => undefined,
+        );
       return done.staffIds.length === 0 ? t("roster.publishedNobody") : t("roster.published", { count: done.staffIds.length });
     });
   const copyLastWeek = () =>
@@ -301,6 +310,16 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {said ? <Notice>{said}</Notice> : null}
+        {dimonaTodo ? (
+          <>
+            <Notice>{t("roster.dimonaAfterPublish", { count: dimonaTodo })}</Notice>
+            <Actions>
+              <Button variant="secondary" onClick={() => go(`dimona/${from}`)}>
+                {t("roster.openDimona")}
+              </Button>
+            </Actions>
+          </>
+        ) : null}
         {base.sites.length === 0 ? (
           <p>{t("roster.addASiteFirst")}</p>
         ) : (

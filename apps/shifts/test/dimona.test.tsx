@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DimonaList, whatOf } from "../src/screens/Dimona.tsx";
+import { DimonaLines, DimonaList, whatOf } from "../src/screens/Dimona.tsx";
 import { fakeServer } from "./server.ts";
 
 /* The Dimona list: two weeks of lines, what each asks for, and what marking one sends. 4 January 2027 is a Monday. */
@@ -112,7 +112,7 @@ describe("the Dimona list", () => {
     const file = screen.getByRole("link", { name: "Download as a file (CSV)" });
     expect(file.getAttribute("href")).toBe("/api/kitchen/dimona?from=2027-01-04&to=2027-01-17&format=csv&sep=semicolon");
     fireEvent.click(screen.getByRole("button", { name: "Two weeks later" }));
-    expect(go).toHaveBeenCalledWith("roster/dimona/2027-01-18");
+    expect(go).toHaveBeenCalledWith("dimona/2027-01-18");
   });
 
   it("marks a line with the days on the screen, takes a mark off again, and shows what the server refuses", async () => {
@@ -145,5 +145,25 @@ describe("the Dimona list", () => {
     render(<DimonaList day="2027-01-04" go={vi.fn()} />);
     expect(await screen.findByText("Nothing to declare for these two weeks.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Download as a file (CSV)" })).toBeNull();
+  });
+});
+
+describe("one person's Dimona lines", () => {
+  it("asks for that person only and marks a line as filed", async () => {
+    const server = fakeServer({
+      "GET /kitchen/dimona": { body: { lines: [line({ key: "day:bob", staffId: "bob" })], missingNumbers: [] } },
+      "POST /kitchen/dimona/filed": { body: {} },
+    });
+    render(<DimonaLines from="2026-12-21" to="2027-04-04" staffId="bob" />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Mark as filed: Bob/ }));
+    await screen.findByRole("button", { name: /^Mark as filed: Bob/ });
+    expect(server.sent("/kitchen/dimona")[0]!.path).toBe("/kitchen/dimona?from=2026-12-21&to=2027-04-04&staffId=bob");
+    expect(server.sent("/kitchen/dimona/filed")[0]!.body).toEqual({ key: "day:bob", from: "2026-12-21", to: "2027-04-04" });
+  });
+
+  it("says when there is nothing for the person", async () => {
+    fakeServer({ "GET /kitchen/dimona": { body: { lines: [], missingNumbers: [] } } });
+    render(<DimonaLines from="2026-12-21" to="2027-04-04" staffId="bob" />);
+    expect(await screen.findByText("Nothing to declare for this person in this time.")).toBeTruthy();
   });
 });

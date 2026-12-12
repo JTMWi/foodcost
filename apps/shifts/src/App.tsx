@@ -152,11 +152,13 @@ export function App() {
     else if (section === "roster" && id === "needs" && plansRoster(role)) screen = <NeedsForm go={go} />;
     else if (section === "roster" && id === "checks") screen = <Checks role={role} day={isDay(sub) ? sub : today()} go={go} />;
     else if (section === "roster" && id === "rules") screen = <Rules role={role} go={go} />;
+    // The Dimona list is a page of its own; the old address under the roster opens the same page.
+    else if (section === "dimona" && plansRoster(role)) screen = <DimonaList day={isDay(id) ? id : today()} go={go} />;
     else if (section === "roster" && id === "dimona" && plansRoster(role)) screen = <DimonaList day={isDay(sub) ? sub : today()} go={go} />;
     else if (section === "roster") {
       const view = VIEWS.find((v) => v === id) ?? "week";
       screen = <Roster company={company} view={view} day={isDay(sub) ? sub : today()} go={go} />;
-    } else if (section === "people" && id) screen = <PersonForm key={id} id={id === "new" ? null : id} go={go} />;
+    } else if (section === "people" && id) screen = <PersonForm key={id} id={id === "new" ? null : id} go={go} role={role} />;
     else if (section === "people") screen = <PeopleList company={company} go={go} />;
     else if (section === "positions" && id) screen = <PositionForm key={id} id={id} go={go} />;
     else if (section === "positions") screen = <PositionList company={company} go={go} />;

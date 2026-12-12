@@ -106,5 +106,8 @@
   "roster.planAMonthFirst": "Plan a month first, then keep it as a template here.",
   "roster.templateNameMonth": "Name for this month as a template",
   "roster.saveAsTemplateMonth": "Save this month as a template",
-  "roster.templateSavedMonth": "This month is kept as the template {{name}}."
+  "roster.templateSavedMonth": "This month is kept as the template {{name}}.",
+  "roster.dimonaAfterPublish_one": "{{count}} Dimona line to file or change for what you just published.",
+  "roster.dimonaAfterPublish_other": "{{count}} Dimona lines to file or change for what you just published.",
+  "roster.openDimona": "Open the Dimona list"
 }

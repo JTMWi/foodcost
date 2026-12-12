@@ -40,21 +40,35 @@ export function whatOf(kind: Line["kind"], f: Fields): string {
 const whenOf = (due: Line["due"]) =>
   due.min >= 1440 ? t("dimona.endOfDay", { day: plainDay(due.day) }) : t("dimona.when", { day: plainDay(due.day), time: clock(due.min) });
 
-/** Two weeks of declarations: what to file, change or cancel at the RSZ, and what is on record as filed. */
-export function DimonaList({ day, go }: { day: string; go: (path: string) => void }) {
-  const from = mondayOf(day);
-  const to = addDays(from, 13);
+/**
+ * The lines of a range, each with what to do and a button to mark it. Used by the Dimona page and by a
+ * person's profile (`staffId`); `onLoaded` tells the page whether there is anything to download.
+ */
+export function DimonaLines({
+  from,
+  to,
+  staffId,
+  onLoaded,
+}: {
+  from: string;
+  to: string;
+  staffId?: string;
+  onLoaded?: (n: number) => void;
+}) {
   const [data, setData] = useState<{ lines: Line[]; missingNumbers: string[] } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const query = `from=${from}&to=${to}${staffId ? `&staffId=${encodeURIComponent(staffId)}` : ""}`;
 
   const load = useCallback(async () => {
     try {
-      setData(await api<{ lines: Line[]; missingNumbers: string[] }>(`/kitchen/dimona?from=${from}&to=${to}`));
+      const got = await api<{ lines: Line[]; missingNumbers: string[] }>(`/kitchen/dimona?${query}`);
+      setData(got);
+      onLoaded?.(got.lines.length);
     } catch (e) {
       setProblem(problemOf(e).message);
     }
-  }, [from, to]);
+  }, [query, onLoaded]);
   useEffect(() => {
     setData(null);
     void load();
@@ -78,74 +92,87 @@ export function DimonaList({ day, go }: { day: string; go: (path: string) => voi
 
   return (
     <>
-      <ScreenHeader kicker={t("dimona.roster")} title={t("dimona.title")} />
+      {problem ? <Notice tone="error">{problem}</Notice> : null}
+      {!data ? (
+        problem ? null : (
+          <p>{t("dimona.loading")}</p>
+        )
+      ) : (
+        <>
+          {missing.length > 0 ? <Notice>{t("dimona.missingNumbers", { names: missing.join(", ") })}</Notice> : null}
+          {data.lines.length === 0 ? <p>{t(staffId ? "dimona.nothingForPerson" : "dimona.nothing")}</p> : null}
+          {data.lines.map((l) => {
+            const names = { name: l.name, day: plainDay(l.fields.startingDate) };
+            return (
+              <section key={l.key} className="sh-finding">
+                <p>
+                  <strong>{t("dimona.who", { name: l.name, type: types[l.fields.workerType] })}</strong>
+                </p>
+                <p>{whatOf(l.kind, l.fields)}</p>
+                <p>
+                  {l.status === "filed"
+                    ? t("dimona.filed")
+                    : l.status === "todo"
+                      ? t("dimona.todo", { when: whenOf(l.due) })
+                      : l.status === "change"
+                        ? t("dimona.change", { when: whenOf(l.due) })
+                        : t("dimona.cancel", { when: whenOf(l.due) })}
+                </p>
+                {l.status === "change" && l.filed ? (
+                  <p className="fc-muted">{t("dimona.wasFiled", { what: whatOf(l.kind, l.filed.fields) })}</p>
+                ) : null}
+                {l.draft ? <p className="fc-muted">{t("dimona.draft")}</p> : null}
+                <Actions>
+                  <Button variant="secondary" disabled={busy} onClick={() => void mark(l)}>
+                    {l.status === "filed"
+                      ? t("dimona.unmark", names)
+                      : l.status === "todo"
+                        ? t("dimona.markFiled", names)
+                        : l.status === "change"
+                          ? t("dimona.markChanged", names)
+                          : t("dimona.markCancelled", names)}
+                  </Button>
+                </Actions>
+              </section>
+            );
+          })}
+        </>
+      )}
+    </>
+  );
+}
+
+/** Two weeks of declarations: what to file, change or cancel at the RSZ, and what is on record as filed. */
+export function DimonaList({ day, go }: { day: string; go: (path: string) => void }) {
+  const from = mondayOf(day);
+  const to = addDays(from, 13);
+  const [lines, setLines] = useState(0);
+
+  return (
+    <>
+      <ScreenHeader kicker={productName()} title={t("dimona.title")} />
       <Body>
-        {problem ? <Notice tone="error">{problem}</Notice> : null}
         <p className="fc-lead">{t("dimona.lead", { product: productName() })}</p>
         <h2 className="fc-h2">{t("dimona.range", { from: plainDay(from), to: plainDay(to) })}</h2>
         <Actions>
-          <Button variant="secondary" onClick={() => go(`roster/dimona/${addDays(from, -14)}`)}>
+          <Button variant="secondary" onClick={() => go(`dimona/${addDays(from, -14)}`)}>
             {t("dimona.earlier")}
           </Button>
-          <Button variant="secondary" onClick={() => go(`roster/dimona/${addDays(from, 14)}`)}>
+          <Button variant="secondary" onClick={() => go(`dimona/${addDays(from, 14)}`)}>
             {t("dimona.later")}
           </Button>
         </Actions>
-        {!data ? (
-          problem ? null : (
-            <p>{t("dimona.loading")}</p>
-          )
-        ) : (
+        <DimonaLines from={from} to={to} onLoaded={setLines} />
+        {lines > 0 ? (
           <>
-            {missing.length > 0 ? <Notice>{t("dimona.missingNumbers", { names: missing.join(", ") })}</Notice> : null}
-            {data.lines.length === 0 ? <p>{t("dimona.nothing")}</p> : null}
-            {data.lines.map((l) => {
-              const names = { name: l.name, day: plainDay(l.fields.startingDate) };
-              return (
-                <section key={l.key} className="sh-finding">
-                  <p>
-                    <strong>{t("dimona.who", { name: l.name, type: types[l.fields.workerType] })}</strong>
-                  </p>
-                  <p>{whatOf(l.kind, l.fields)}</p>
-                  <p>
-                    {l.status === "filed"
-                      ? t("dimona.filed")
-                      : l.status === "todo"
-                        ? t("dimona.todo", { when: whenOf(l.due) })
-                        : l.status === "change"
-                          ? t("dimona.change", { when: whenOf(l.due) })
-                          : t("dimona.cancel", { when: whenOf(l.due) })}
-                  </p>
-                  {l.status === "change" && l.filed ? (
-                    <p className="fc-muted">{t("dimona.wasFiled", { what: whatOf(l.kind, l.filed.fields) })}</p>
-                  ) : null}
-                  {l.draft ? <p className="fc-muted">{t("dimona.draft")}</p> : null}
-                  <Actions>
-                    <Button variant="secondary" disabled={busy} onClick={() => void mark(l)}>
-                      {l.status === "filed"
-                        ? t("dimona.unmark", names)
-                        : l.status === "todo"
-                          ? t("dimona.markFiled", names)
-                          : l.status === "change"
-                            ? t("dimona.markChanged", names)
-                            : t("dimona.markCancelled", names)}
-                    </Button>
-                  </Actions>
-                </section>
-              );
-            })}
-            {data.lines.length > 0 ? (
-              <>
-                <Actions>
-                  <ButtonLink href={`/api/kitchen/dimona?from=${from}&to=${to}&format=csv&sep=semicolon`} download>
-                    {t("dimona.download")}
-                  </ButtonLink>
-                </Actions>
-                <p className="fc-muted">{t("dimona.downloadHint")}</p>
-              </>
-            ) : null}
+            <Actions>
+              <ButtonLink href={`/api/kitchen/dimona?from=${from}&to=${to}&format=csv&sep=semicolon`} download>
+                {t("dimona.download")}
+              </ButtonLink>
+            </Actions>
+            <p className="fc-muted">{t("dimona.downloadHint")}</p>
           </>
-        )}
+        ) : null}
         <Actions>
           <Button variant="secondary" onClick={() => go(`roster/week/${from}`)}>
             {t("dimona.back")}

@@ -120,6 +120,56 @@ describe("the roster of a week", () => {
     await waitFor(() => expect(server.sent("/kitchen/roster")).toHaveLength(2));
   });
 
+  it("tells what to declare to the RSZ right after a publish, with the way to the list", async () => {
+    const go = vi.fn();
+    const server = fakeServer({
+      ...routes(),
+      "POST /kitchen/roster/publish": { body: { new: 2, changed: 0, removed: 0, staffIds: ["p1"] } },
+      "GET /kitchen/dimona": {
+        body: {
+          lines: [
+            { status: "todo", draft: false },
+            { status: "change", draft: false },
+            { status: "filed", draft: false },
+            { status: "todo", draft: true },
+          ],
+          missingNumbers: [],
+        },
+      },
+    });
+    render(<Roster company={owner} view="week" day="2027-01-04" go={go} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, tell staff now" }));
+    expect(await screen.findByText("2 Dimona lines to file or change for what you just published.")).toBeTruthy();
+    expect(server.sent("/kitchen/dimona")[0]!.path).toBe("/kitchen/dimona?from=2027-01-04&to=2027-01-10");
+    fireEvent.click(screen.getByRole("button", { name: "Open the Dimona list" }));
+    expect(go).toHaveBeenCalledWith("dimona/2027-01-04");
+  });
+
+  it("says nothing of Dimona when nothing is to be declared, or nobody was told", async () => {
+    const quiet = fakeServer({
+      ...routes(),
+      "POST /kitchen/roster/publish": { body: { new: 1, changed: 0, removed: 0, staffIds: ["p1"] } },
+      "GET /kitchen/dimona": { body: { lines: [{ status: "filed", draft: false }], missingNumbers: [] } },
+    });
+    const first = render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, tell staff now" }));
+    await screen.findByText("Published. 1 person has something new to see.");
+    await waitFor(() => expect(quiet.sent("/kitchen/dimona")).toHaveLength(1));
+    expect(screen.queryByRole("button", { name: "Open the Dimona list" })).toBeNull();
+    first.unmount();
+    const nobody = fakeServer({
+      ...routes(),
+      "POST /kitchen/roster/publish": { body: { new: 0, changed: 0, removed: 0, staffIds: [] } },
+    });
+    render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, tell staff now" }));
+    await screen.findByText(/^Published\./);
+    expect(nobody.sent("/kitchen/dimona")).toHaveLength(0);
+  });
+
   it("combines the filters and remembers them", async () => {
     fakeServer(routes());
     const first = render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);

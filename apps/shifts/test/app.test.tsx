@@ -119,6 +119,36 @@ describe("the shift planning app", () => {
     expect(await screen.findByRole("heading", { name: "When Ann can work" })).toBeTruthy();
   });
 
+  it("opens the Dimona list as a page of its own for a planner, and the old address too", async () => {
+    const routes = {
+      "GET /me": { body: me("manager") },
+      "GET /kitchen/apps": { body: { kitchen: false, inventory: false, shifts: true } },
+      "GET /kitchen/dimona": { body: { lines: [], missingNumbers: [] } },
+    };
+    window.location.hash = "#dimona/2027-01-13";
+    const server = fakeServer(routes);
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Dimona list" })).toBeTruthy();
+    expect(server.sent("/kitchen/dimona")[0]!.path).toBe("/kitchen/dimona?from=2027-01-11&to=2027-01-24");
+    cleanup();
+    window.location.hash = "#roster/dimona/2027-01-13";
+    fakeServer(routes);
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Dimona list" })).toBeTruthy();
+  });
+
+  it("gives ordinary staff no Dimona page", async () => {
+    window.location.hash = "#dimona";
+    const server = fakeServer({
+      "GET /me": { body: me("cook") },
+      "GET /kitchen/apps": { body: { kitchen: false, inventory: false, shifts: true } },
+    });
+    render(<App />);
+    await screen.findByRole("link", { name: /^My shifts.*Your shifts, open shifts/ });
+    expect(screen.queryByRole("heading", { name: "Dimona list" })).toBeNull();
+    expect(server.sent("/kitchen/dimona")).toHaveLength(0);
+  });
+
   it("says who can switch it on where the business doesn't use shift planning", async () => {
     const server = fakeServer({
       "GET /me": { body: me("manager") },
