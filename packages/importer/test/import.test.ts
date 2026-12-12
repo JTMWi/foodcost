@@ -167,6 +167,23 @@ for (const target of TARGETS) {
       await expect(withCompany(db, "a", (sc) => setMealieSettings(sc, sealer, { url: "ftp://x" }))).rejects.toMatchObject({ field: "url" });
     });
 
+    it("keeps the saved token from following a changed address", async () => {
+      // Resaving the same address without a token is fine; another address without a new token is refused.
+      await withCompany(db, "a", (sc) => setMealieSettings(sc, sealer, { url: base }));
+      await expect(withCompany(db, "a", (sc) => setMealieSettings(sc, sealer, { url: "http://evil.example.org" }))).rejects.toMatchObject({
+        field: "token",
+        message: "Enter the password or key for the new address.",
+      });
+      await expect(
+        withCompany(db, "a", (sc) => setMealieSettings(sc, sealer, { url: "http://evil.example.org", token: "" })),
+      ).rejects.toMatchObject({ field: "token" });
+      expect(await withCompany(db, "a", (sc) => mealieConfig(sc, sealer))).toEqual({ url: base, token: TOKEN });
+      // With a new token it is saved, and the old one is gone; put the stand-in back for the tests after this one.
+      await withCompany(db, "a", (sc) => setMealieSettings(sc, sealer, { url: "http://other.example.net", token: "new-token" }));
+      expect(await withCompany(db, "a", (sc) => mealieConfig(sc, sealer))).toEqual({ url: "http://other.example.net", token: "new-token" });
+      await withCompany(db, "a", (sc) => setMealieSettings(sc, sealer, { url: base, token: TOKEN }));
+    });
+
     it("drafts, commits in one undoable batch and learns matches", async () => {
       const page = {
         name: "Pancakes",

@@ -114,6 +114,7 @@ for (const target of TARGETS) {
     let auth: Auth;
     let ownerHeaders: Headers;
     let companyId: string;
+    let cookHeaders: Headers;
     const sent: Invitation[] = [];
     const config = (d: Db): AuthConfig => ({
       db: d,
@@ -192,9 +193,49 @@ for (const target of TARGETS) {
         body: { email: "chef@example.com", password: PASSWORD, name: "Chef" },
         returnHeaders: true,
       });
-      await auth.api.acceptInvitation({ headers: cookieFrom(chef.headers), body: { invitationId } });
+      cookHeaders = cookieFrom(chef.headers);
+      await auth.api.acceptInvitation({ headers: cookHeaders, body: { invitationId } });
       const members = await auth.api.listMembers({ headers: ownerHeaders, query: { organizationId: companyId } });
       expect(members.members.map((m) => m.role).sort()).toEqual(["cook", "owner"]);
+    });
+
+    it("lets only an owner make another business: a cook, a manager and an admin are refused", async () => {
+      const mine = { name: "Side hustle", slug: "side-hustle", country: "BE", currency: "EUR" };
+      await expect(auth.api.createOrganization({ headers: cookHeaders, body: mine })).rejects.toThrow(/not allowed/i);
+      for (const role of ["manager", "admin"] as const) {
+        await auth.api.createInvitation({ headers: ownerHeaders, body: { email: `${role}@example.com`, role, organizationId: companyId } });
+        const id = sent.at(-1)!.url.split("/").at(-1)!;
+        const up = await auth.api.signUpEmail({
+          headers: new Headers({ "x-invitation-id": id }),
+          body: { email: `${role}@example.com`, password: PASSWORD, name: role },
+          returnHeaders: true,
+        });
+        const headers = cookieFrom(up.headers);
+        await auth.api.acceptInvitation({ headers, body: { invitationId: id } });
+        await expect(auth.api.createOrganization({ headers, body: { ...mine, slug: `${role}-side` } })).rejects.toThrow(/not allowed/i);
+      }
+      // An owner may, and it is written to the security log with the new business.
+      const second = await auth.api.createOrganization({
+        headers: ownerHeaders,
+        body: { name: "Second place", slug: "second-place", country: "BE", currency: "EUR" },
+      });
+      const logged = await admin.kysely.selectFrom("security_events").selectAll().where("kind", "=", "company.created").execute();
+      expect(logged.map((e) => e.company_id)).toContain(second!.id);
+      // Someone with no business at all (nothing accepted yet) may make their first.
+      await auth.api.createInvitation({
+        headers: ownerHeaders,
+        body: { email: "nobody@example.com", role: "cook", organizationId: companyId },
+      });
+      const nobody = await auth.api.signUpEmail({
+        headers: new Headers({ "x-invitation-id": sent.at(-1)!.url.split("/").at(-1)! }),
+        body: { email: "nobody@example.com", password: PASSWORD, name: "Nobody" },
+        returnHeaders: true,
+      });
+      const first = await auth.api.createOrganization({
+        headers: cookieFrom(nobody.headers),
+        body: { name: "Their own", slug: "their-own", country: "BE", currency: "EUR" },
+      });
+      expect(first!.id).toBeTruthy();
     });
 
     it("logs role changes in the company's security log", async () => {

@@ -202,6 +202,10 @@ its code is in git history. Tests that compared against it now compare against r
   whoever guesses locks their own address, not the account's owner. Security-relevant actions are written with `logSecurity` (never a password, code or
   token; kept 180 days). Restoring, downloading or deleting backups needs the password typed again
   (`apps/server/src/session.ts`, 10 minutes per session); add new destructive actions there too.
+- Only an owner (or someone with no business yet) creates a business (`allowUserToCreateOrganization`, ADR 0003). The sign-in library's
+  organization routes are closed unless listed in `ALLOWED_ORGANIZATION_ROUTES` (`app.ts`); team changes go through `team-routes.ts`.
+  Sending a backup out (new place, copy to it, new passphrase) needs the password again, and a saved password, key or token never
+  follows a changed address.
 - `/api/v1` serves the same `kitchenRoutes` with a personal API token (ADR 0008): the token owner's current role,
   `read` tokens GET only. Routes that must stay in the app go into `APP_ONLY` (`apps/server/src/api-v1.ts`).
 - Upload routes need Content-Length (411 otherwise), so limits and guards run before the body is read.

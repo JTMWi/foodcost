@@ -51,6 +51,7 @@ const LOGGED: Record<string, string> = {
   "/reset-password": "password.reset_with_link",
   "/two-factor/enable": "two_factor.enabled",
   "/two-factor/disable": "two_factor.disabled",
+  "/organization/create": "company.created",
   "/organization/update-member-role": "member.role_changed",
   "/organization/remove-member": "member.removed",
   "/organization/invite-member": "invitation.created",
@@ -103,7 +104,9 @@ export function authOptions(cfg: AuthConfig) {
       // once an hour). The absolute limit (SESSION_MAX_DAYS) is checked by the server (apps/server session.ts).
       expiresIn: idleSeconds,
       updateAge: Math.min(HOUR, Math.floor(idleSeconds / 4)),
-      // Changing a password, 2FA or people needs a sign-in from the last 15 minutes.
+      // Changing a password or 2FA needs a sign-in from the last 15 minutes. People are changed only through the
+      // server's team routes (they ask for the password again); the library's own organization routes for that are
+      // closed in apps/server/src/app.ts, so this age does not guard them.
       freshAge: 15 * MINUTE,
     },
 
@@ -243,7 +246,10 @@ export function authOptions(cfg: AuthConfig) {
           return;
         }
         const detail = Object.fromEntries(SAFE_FIELDS.filter((k) => body[k] != null).map((k) => [k, body[k]]));
+        // A business just made is the company of its own log line.
+        const madeId = ctx.path === "/organization/create" ? (returned as { id?: string } | null)?.id : undefined;
         const companyId =
+          madeId ??
           (body.organizationId as string | undefined) ??
           (ctx.context.session?.session as { activeOrganizationId?: string } | undefined)?.activeOrganizationId ??
           null;
@@ -255,6 +261,13 @@ export function authOptions(cfg: AuthConfig) {
       organization({
         ac,
         roles,
+        // Hardening 3.1: the library lets every signed-in person make a business and become its owner. Here only
+        // someone who owns one already may make another, and someone who has no business at all may make their first
+        // (the very first account, or a person who set up and was then removed). A cook, manager or admin may not.
+        allowUserToCreateOrganization: async (user: { id: string }) => {
+          const { rows } = await sql<{ role: string }>`select role from memberships where "userId" = ${user.id}`.execute(db.kysely);
+          return rows.length === 0 || rows.some((r) => r.role.split(",").includes("owner"));
+        },
         creatorRole: "owner",
         invitationExpiresIn: 7 * DAY,
         schema: {

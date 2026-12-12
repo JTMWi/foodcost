@@ -4,7 +4,8 @@ import { AppearanceProvider } from "@foodcost/ui";
 import type { Apps, Me } from "../src/api.ts";
 import { Account } from "../src/screens/Account.tsx";
 import { BackupNotice } from "../src/screens/BackupNotice.tsx";
-import { BackupScreen } from "../src/screens/Backups.tsx";
+import { setPasswordAsker } from "../src/api.ts";
+import { BackupLocationForm, BackupScreen } from "../src/screens/Backups.tsx";
 import { fakeServer } from "./server.ts";
 
 /* Backups that failed, are overdue or can't be encrypted are said on the Backups screen, and in one line on the account screen. */
@@ -195,5 +196,33 @@ describe("the line on the account screen", () => {
       expect(screen.queryByText(/backup/i)).toBeNull();
       cleanup();
     }
+  });
+});
+
+describe("a new place to send backups to", () => {
+  it("asks for the password before it is saved, saves nothing when that is cancelled, and saves after it is typed", async () => {
+    let asked = 0;
+    const server = fakeServer({
+      "GET /kitchen/backups": { body: overview() },
+      "POST /kitchen/confirm-password": { body: { ok: true } },
+      "POST /kitchen/backups/locations": () =>
+        asked++ === 0 || asked === 2
+          ? { status: 403, body: { error: "Type your password again.", reauth: true } }
+          : { body: { id: "l1", name: "NAS", type: "s3", cfg: {}, auto: true, keep: 14, allowPrivate: false, hasSecret: false } },
+    });
+    render(<BackupLocationForm id={null} go={vi.fn()} />);
+    const save = async () => fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+    // Cancelled: the request went once, was refused, and nothing is saved.
+    setPasswordAsker(async () => null);
+    await save();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/password/i));
+    expect(server.sent("/kitchen/backups/locations")).toHaveLength(1);
+    expect(server.sent("/kitchen/confirm-password")).toHaveLength(0);
+    // Typed: the password is checked, then the same save is sent again and goes through.
+    setPasswordAsker(async () => "my password");
+    await save();
+    await waitFor(() => expect(server.sent("/kitchen/backups/locations")).toHaveLength(3));
+    expect(server.sent("/kitchen/confirm-password")[0]!.body).toEqual({ password: "my password" });
+    setPasswordAsker(null);
   });
 });
