@@ -54,7 +54,8 @@ export default defineConfig({
       // No nightly backup in the middle of a walk-through: off, except where the walk-through sets how many are kept
       // (3101), and there it is due only in the last minute of the day.
       BACKUP_TIME: port === 3101 ? "23:59" : "off",
-      ...(shiftsOnly ? { START_APP: "shifts" } : {}),
+      // The shift walk-through uploads a contract, which is only kept sealed: a key for this run only.
+      ...(shiftsOnly ? { START_APP: "shifts", FOODCOST_SEAL_KEY: Buffer.alloc(32, 7).toString("base64") } : {}),
     },
   })),
 });

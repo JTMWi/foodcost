@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Body, LinkLine, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
-import { api, changesPeople, seesPeople, type Apps, type PeopleList, type Position, type Site } from "../api.ts";
+import { api, changesPeople, plansRoster, seesPeople, type Apps, type PeopleList, type Position, type Site } from "../api.ts";
 import { appName, type Company } from "../App.tsx";
 import en from "../locales/en/home.json";
 
 const t = textsOf("shifts", en);
+// What a planner should not forget is fetched after the first screen is up.
+const RemindersList = lazy(() => import("./Checks.tsx").then((m) => ({ default: m.RemindersList })));
 
 /** The first screen: what is set up so far, and the way to the other apps. */
 export function Home({ company, apps, go }: { company: Company; apps: Apps; go: (path: string) => void }) {
@@ -28,6 +30,11 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
         <LinkLine href="#my" label={t("home.myShifts")} sub={t("home.myShiftsSub")} value="" onOpen={() => go("my")} />
         {!sees ? null : (
           <>
+            {plansRoster(company.role) ? (
+              <Suspense fallback={null}>
+                <RemindersList role={company.role} go={go} />
+              </Suspense>
+            ) : null}
             <p className="fc-lead">
               {changesPeople(company.role) ? t("home.startWithYourSitesPositionsAnd") : t("home.thePeoplePositionsAndSitesOf")}
             </p>

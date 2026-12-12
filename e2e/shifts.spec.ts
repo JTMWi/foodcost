@@ -114,10 +114,68 @@ test("a shift is planned, published, changed and copied to the next week", async
   // Five hours planned; the flexi-job contract names no hours a week.
   await expect(page.getByText("5 h", { exact: true })).toBeVisible();
 
+  // A flexi-job without its papers on record is blocked: the publish is refused and says why.
+  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "Yes, tell staff now" }).click();
+  await expect(page.getByText(/^1 shift is blocked by a check\./)).toBeVisible();
+  await page.getByRole("button", { name: "Checks: 1 shift is blocked" }).click();
+  await expect(page.getByText(/Bo has no signed flexi-job framework agreement on record/)).toBeVisible();
+  await expect(page.getByText(/No OK from the RSZ is on record for Bo's flexi-job/)).toBeVisible();
+
+  // The owner puts the papers on record, with the signed agreement itself.
+  await page.getByRole("navigation").getByRole("link", { name: "People" }).click();
+  await page.getByRole("link", { name: /^Bo/ }).click();
+  await page.getByRole("button", { name: "Papers, student hours and national number" }).click();
+  await expect(page.getByText("No documents yet.")).toBeVisible();
+  await page.getByLabel("Kind of document").selectOption("flexi_framework");
+  await page.getByLabel("First day it covers").fill("2026-10-01");
+  await page.getByRole("button", { name: "Add this document" }).click();
+  await expect(page.getByText(/^Flexi-job framework agreement, From /)).toBeVisible();
+  await page.getByLabel(/^Upload the paper: Flexi-job framework agreement/).setInputFiles({
+    name: "Bo framework agreement.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.7\nA framework agreement, signed.\n%%EOF"),
+  });
+  const paper = page.getByRole("link", { name: "Download Bo framework agreement.pdf" });
+  await expect(paper).toBeVisible();
+  const back = await page.request.get((await paper.getAttribute("href"))!);
+  expect(back.headers()["content-disposition"]).toContain("attachment");
+  expect((await back.body()).toString()).toContain("A framework agreement, signed.");
+  // The RSZ's OK for the quarters this walk plans in: this week's, and next week's when that is another one.
+  const quarterOf = (day: string) => `${day.slice(0, 4)}-Q${Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1}`;
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date());
+  const ahead = new Date(Date.parse(`${day}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
+  const back7 = new Date(Date.parse(`${day}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+  for (const quarter of [...new Set([quarterOf(back7), quarterOf(day), quarterOf(ahead)])]) {
+    await page.getByLabel("Kind of document").selectOption("flexi_ok");
+    await page.getByLabel("Quarter").fill(quarter);
+    await page.getByRole("button", { name: "Add this document" }).click();
+    await expect(page.getByText(new RegExp(`^RSZ's OK for a flexi-job, .*${quarter.slice(0, 4)}`)).first()).toBeVisible();
+    await expect(page.getByLabel("Quarter")).toHaveValue("");
+  }
+  await page.getByLabel("National number").fill("85.07.30-033.28");
+  await page.getByRole("button", { name: "Save the national number" }).click();
+  await expect(page.getByText("A national number is on file.")).toBeVisible();
+
+  await page.getByRole("navigation").getByRole("link", { name: "Roster" }).click();
+  // Nothing blocks any more. (On a Monday the shift is still to come, and its Dimona warns.)
+  await expect(page.getByRole("button", { name: /^Checks($|: 1 warning)/ })).toBeVisible();
   await page.getByRole("button", { name: "Publish" }).click();
   await page.getByRole("button", { name: "Yes, tell staff now" }).click();
   await expect(page.getByText("Published. 1 person has something new to see.")).toBeVisible();
   await expect(shift).not.toContainText("Not published");
+
+  // The declaration this shift needs is on the Dimona list, and is marked once it is filed.
+  await page.getByRole("button", { name: /^Checks/ }).click();
+  await page.getByRole("button", { name: "Dimona list" }).click();
+  await expect(page.getByText("Bo, flexi-job")).toBeVisible();
+  await page.getByRole("button", { name: /^Mark as filed: Bo/ }).click();
+  await expect(page.getByText("Filed", { exact: true })).toBeVisible();
+  const csv = await (await page.request.get(`/api/kitchen/dimona?from=${back7}&to=${ahead}&format=csv`)).text();
+  expect(csv).toContain("filed,");
+  expect(csv).toContain(",Bo,85073003328,,FLX,");
+  await page.getByRole("button", { name: "Back to the roster" }).click();
+  await expect(page.getByRole("button", { name: "Checks", exact: true })).toBeVisible();
 
   // The same person can't be planned twice at once.
   await page

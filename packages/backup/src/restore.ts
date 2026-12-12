@@ -165,6 +165,8 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   roster_templates: { site_id: "sites" },
   availability: { staff_id: "staff" },
   time_off: { staff_id: "staff" },
+  staff_documents: { staff_id: "staff" },
+  student_years: { staff_id: "staff" },
   events: { site_id: "sites" },
 };
 /** References a row can't do without; a row whose reference is missing is left out. */
@@ -188,6 +190,8 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   roster_templates: ["site_id"],
   availability: ["staff_id"],
   time_off: ["staff_id"],
+  staff_documents: ["staff_id"],
+  student_years: ["staff_id"],
 };
 /** At least one of these must remain (a database check says so). */
 const ONE_OF: Partial<Record<BackupTable, string[]>> = {
@@ -206,6 +210,8 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "roster_templates",
   "availability",
   "time_off",
+  "staff_documents",
+  "student_years",
 ];
 
 interface Unit {
@@ -838,6 +844,8 @@ export async function applyBackup(
     ["roster_templates", "site_id", "sites"],
     ["availability", "staff_id", "staff"],
     ["time_off", "staff_id", "staff"],
+    ["staff_documents", "staff_id", "staff"],
+    ["student_years", "staff_id", "staff"],
   ] as const) {
     for (const r of p.bak[t]) {
       if (present.get(t)!.has(String(r.id)) || !has(target, r[col])) continue;

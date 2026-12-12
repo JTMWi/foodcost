@@ -220,3 +220,21 @@ body {
   margin: 0 0 12px;
   padding-left: 18px;
 }
+.sh-finding {
+  border: 1px solid var(--fc-rule, currentColor);
+  border-radius: var(--fc-radius, 6px);
+  padding: 8px 12px;
+  margin: 0 0 10px;
+}
+.sh-finding ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.sh-finding p {
+  margin: 4px 0;
+}
+.sh-upload {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+}

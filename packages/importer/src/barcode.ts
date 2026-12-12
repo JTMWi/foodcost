@@ -499,6 +499,6 @@ export async function barcodeServices(scope: CompanyScope, sealer: Sealer | null
     return { ...s, ...(key !== undefined ? { key } : {}), ...(s.id === "custom" ? { headerValue: open(s.headerValue) } : {}) };
   });
   if (!override) return opened;
-  const plain: Sealer = { seal: (v) => v, open: (v) => v };
+  const plain: Sealer = { seal: (v) => v, open: (v) => v, sealBytes: (v) => v, openBytes: (v) => v };
   return merge(opened, [{ ...override, enabled: true }], plain, scope.companyId);
 }

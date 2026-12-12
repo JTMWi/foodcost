@@ -317,7 +317,7 @@ export async function addShift(
     );
   }
   for (const r of rows)
-    await createRow(scope, ctx, "shifts", { ...r, series_id: seriesId, told: null, removed: 0, created_at: now }, label(r));
+    await createRow(scope, ctx, "shifts", { ...r, series_id: seriesId, told: null, removed: 0, override: null, created_at: now }, label(r));
   return { shift: await getShift(scope, rows[0]!.id), made: rows.length };
 }
 
@@ -441,7 +441,7 @@ export async function placeWeek(
         open++;
       }
     }
-    await createRow(scope, ctx, "shifts", { ...row, series_id: null, told: null, removed: 0, created_at: now }, label(row));
+    await createRow(scope, ctx, "shifts", { ...row, series_id: null, told: null, removed: 0, override: null, created_at: now }, label(row));
     copied++;
   }
   return { copied, open };

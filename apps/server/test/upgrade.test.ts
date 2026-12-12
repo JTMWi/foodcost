@@ -59,12 +59,15 @@ describe("updating the database at start", () => {
     const { db, home, said, opts } = fresh();
     await older(db);
     const done = await upgradeDatabase(db, { ...opts, now: new Date(2026, 11, 11, 22, 5, 9) });
-    expect(done.applied).toEqual(["0018-prep-stock", "0019-shifts-base", "0020-roster"]);
+    expect(done.applied).toEqual(["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks"]);
     expect(done.copy).toBe(join(home, "server", "foodcost-before-upgrade-20261211-220509.db"));
     expect(serverFiles(home)).toEqual(["foodcost-before-upgrade-20261211-220509.db"]);
     expect(statSync(done.copy!).mode & 0o777).toBe(0o600);
     expect(statSync(join(home, "server")).mode & 0o077).toBe(0);
-    expect(said).toContainEqual(["upgrade copy", { file: done.copy, steps: ["0018-prep-stock", "0019-shifts-base", "0020-roster"] }]);
+    expect(said).toContainEqual([
+      "upgrade copy",
+      { file: done.copy, steps: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks"] },
+    ]);
 
     const copy = new DatabaseSync(done.copy!, { readOnly: true });
     try {
@@ -116,17 +119,17 @@ describe("updating the database at start", () => {
     const refused = await upgradeDatabase(db, opts).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(UpgradeError);
     const message = (refused as Error).message;
-    expect(message).toContain("3 steps");
+    expect(message).toContain("4 steps");
     expect(message).toContain(join(home, "server"));
     expect(message).toMatch(/ENOTDIR|EEXIST|not a directory/);
     expect(message).toContain("Nothing was changed");
     expect(message).toContain("UPGRADE_WITHOUT_COPY=1");
     // No migration ran.
-    expect((await pendingMigrations(db)).pending).toEqual(["0018-prep-stock", "0019-shifts-base", "0020-roster"]);
+    expect((await pendingMigrations(db)).pending).toEqual(["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks"]);
 
     // With the override it goes on, and says in the log that there is no copy.
     const done = await upgradeDatabase(db, { ...opts, withoutCopy: true });
-    expect(done).toEqual({ applied: ["0018-prep-stock", "0019-shifts-base", "0020-roster"], copy: null });
+    expect(done).toEqual({ applied: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks"], copy: null });
     expect(said.find(([m]) => m === "warning")?.[1]).toContain("UPGRADE_WITHOUT_COPY");
     await db.close();
   });

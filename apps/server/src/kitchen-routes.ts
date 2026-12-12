@@ -32,6 +32,8 @@ import { peopleRoutes } from "./people-routes.ts";
 import { rosterRoutes } from "./roster-routes.ts";
 import { leaveRoutes } from "./leave-routes.ts";
 import { myRoutes } from "./my-routes.ts";
+import { checkRoutes } from "./check-routes.ts";
+import { documentRoutes } from "./document-routes.ts";
 import { needPassword, passwordConfirmations, securityLog, type PasswordConfirmations } from "./session.ts";
 import { serverRoutes, type ServerSettings } from "./server-routes.ts";
 import { siteRoutes } from "./site-routes.ts";
@@ -138,6 +140,8 @@ export function kitchenRoutes(
   rosterRoutes(app, kit);
   leaveRoutes(app, kit);
   myRoutes(app, kit);
+  checkRoutes(app, kit, opts.sealer ?? null);
+  documentRoutes(app, kit, opts.sealer ?? null);
   serverRoutes(app, kit, opts.serverSettings);
   teamRoutes(app, db, auth, opts.baseURL ?? "", {
     allowed,
