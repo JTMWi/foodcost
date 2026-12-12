@@ -181,11 +181,59 @@ describe("the numbers the checks use", () => {
         },
       },
     });
-    render(<Rules go={vi.fn()} />);
+    render(<Rules role="viewer" go={vi.fn()} />);
     expect(await screen.findByText("Hours a student may work in a year at the lower contributions")).toBeTruthy();
     expect(screen.getByText("650, from Jan 1, 2025")).toBeTruthy();
     expect(screen.getByText("Source: RSZ. Read on Dec 12, 2026.")).toBeTruthy();
     expect(screen.getByText("Not certain: The law says 7.")).toBeTruthy();
+  });
+});
+
+describe("which checks are on", () => {
+  const rule = {
+    id: "student.hoursPerYear",
+    value: 650,
+    from: "2025-01-01",
+    what: "Hours a student may work",
+    source: "RSZ",
+    checked: "2026-12-12",
+  };
+  const checks = [
+    { id: "student_contract", level: "block", on: true },
+    { id: "rest_daily", level: "warn", on: false },
+    { id: "break_missing", level: "warn", on: true },
+  ];
+  it("lets an owner switch a check off and on, sending the whole list of what is off", async () => {
+    const server = fakeServer({
+      "GET /kitchen/roster/rules": { body: { rules: [rule], checks } },
+      "PUT /kitchen/roster/checks": (call) =>
+        (call.body as { off: string[] }).off.includes("break_missing")
+          ? { status: 400, body: { error: "Choose the checks from the list." } }
+          : { body: {} },
+    });
+    render(<Rules role="owner" go={vi.fn()} />);
+    const contract = (await screen.findByLabelText(/^Student without a student contract on record/)) as HTMLInputElement;
+    const rest = screen.getByLabelText(/^Too little rest between two days/) as HTMLInputElement;
+    expect([contract.checked, rest.checked]).toEqual([true, false]);
+    fireEvent.click(contract);
+    await waitFor(() => expect(contract.checked).toBe(false));
+    expect(server.sent("/kitchen/roster/checks")[0]!.body).toEqual({ off: ["student_contract", "rest_daily"] });
+    fireEvent.click(rest);
+    await waitFor(() => expect(rest.checked).toBe(true));
+    expect(server.sent("/kitchen/roster/checks")[1]!.body).toEqual({ off: ["student_contract"] });
+    // What the server refuses stays as it was, and says why.
+    const pause = screen.getByLabelText(/^Long shift without a break/) as HTMLInputElement;
+    fireEvent.click(pause);
+    expect(await screen.findByText("Choose the checks from the list.")).toBeTruthy();
+    expect(pause.checked).toBe(true);
+  });
+  it("only tells a manager which are off", async () => {
+    fakeServer({ "GET /kitchen/roster/rules": { body: { rules: [rule], checks } } });
+    render(<Rules role="manager" go={vi.fn()} />);
+    expect(
+      await screen.findByText("An owner or admin can switch a check off for this business. Off: Too little rest between two days."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
 

@@ -146,6 +146,30 @@ describe("the check routes", () => {
     expect(await json(published)).toMatchObject({ new: 2 });
   });
 
+  it("let an owner switch a check off for the business, and on again", async () => {
+    const { call, manager, owner, viewer } = alone;
+    interface Rules {
+      checks: { id: string; level: string; on: boolean }[];
+    }
+    const before = await json<Rules>(await call("/roster/rules", viewer));
+    expect(before.checks.length).toBe(20);
+    expect(before.checks.every((x) => x.on)).toBe(true);
+    expect(before.checks.find((x) => x.id === "student_contract")).toEqual({ id: "student_contract", level: "block", on: true });
+    expect((await call("/roster/checks", manager, "PUT", { off: ["student_enrolment"] })).status).toBe(403);
+    expect((await call("/roster/checks", owner, "PUT", { off: ["made_up"] })).status).toBe(400);
+    expect((await call("/roster/checks", owner, "PUT", { off: "all" })).status).toBe(400);
+    const put = await call("/roster/checks", owner, "PUT", { off: ["student_enrolment", "dimona_unfiled"] });
+    expect(put.status).toBe(200);
+    expect(await json(put)).toEqual({ off: ["dimona_unfiled", "student_enrolment"] });
+    expect(await logged(alone, "roster.checks_off")).toEqual([{ off: "dimona_unfiled student_enrolment" }]);
+    const after = await json<Rules>(await call("/roster/rules", viewer));
+    expect(after.checks.filter((x) => !x.on).map((x) => x.id)).toEqual(["student_enrolment", "dimona_unfiled"]);
+    const found = await json<{ findings: { check: string; shiftId: string }[] }>(await call(`/roster/checks?${week}`, manager));
+    expect(found.findings.filter((f) => f.shiftId === ids.shift).map((f) => f.check)).toEqual(["student_contract"]);
+    expect((await call("/roster/checks", owner, "PUT", { off: [] })).status).toBe(200);
+    expect((await json<Rules>(await call("/roster/rules", viewer))).checks.every((x) => x.on)).toBe(true);
+  });
+
   it("keep a person's papers for owners and admins: dates, the file, a student's year", async () => {
     const { call, owner } = alone;
     const base = `/people/${ids.ann}/documents`;

@@ -100,7 +100,8 @@ its code is in git history. Tests that compared against it now compare against r
   ADR 0020: `checks.ts` (`runChecks`, pure: block or warn per `CHECKS`; a new check goes there with its level and a
   hand-worked case in `test/checks.test.ts`), `rules.ts` (rule values per country in code, each with source, date
   read and `doubt`; never a number in a check), `findings.ts` (loads the world, `overrideShift`, `publishChecked`:
-  the route publishes through it, never `publish`; counters), `documents.ts` (papers with dates in
+  the route publishes through it, never `publish`; counters; `checksOff`: the company setting `roster.checksOff`
+  lists checks a business switched off, which then say nothing), `documents.ts` (papers with dates in
   `staff_documents`, the file sealed in `staff_files`, type from the bytes, 10 MB; student years), `dimona.ts`
   (`dimonaLines` worked out from the roster, hand-filed records in `dimona_declarations` by `line_key`, sealed
   national numbers, CSV), `reminders.ts` (what is due; `lateChanges` from the publish events). Check messages are

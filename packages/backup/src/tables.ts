@@ -314,6 +314,7 @@ export const BACKED_UP_SETTINGS = [
   "apps.kitchen",
   "apps.shifts",
   "stock.wasteReasons",
+  "roster.checksOff",
 ];
 
 /** Staff columns sealed with context "staff.<column>:<staff id>". */

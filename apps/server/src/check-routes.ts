@@ -1,6 +1,10 @@
 import type { Hono } from "hono";
 import type { Sealer } from "@foodcost/db";
 import {
+  CHECKS,
+  checksOff,
+  setChecksOff,
+  type CheckId,
   clearOverride,
   counters,
   csvOf,
@@ -45,7 +49,21 @@ export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
   app.get("/roster/rules", async (c) => {
     if (!allowed(c, "roster", "read")) return refuse(c);
     const { country } = await company(c);
-    return c.json({ country, rules: ruleValues(country) });
+    const off = await run(c, (s) => checksOff(s));
+    return c.json({
+      country,
+      rules: ruleValues(country),
+      // Every check with its level, and whether this business has it on.
+      checks: Object.entries(CHECKS).map(([id, level]) => ({ id, level, on: !off.includes(id as CheckId) })),
+    });
+  });
+  /** Which checks are off for this business: the whole list. A check that is off neither blocks nor warns. */
+  app.put("/roster/checks", async (c) => {
+    if (!allowed(c, "roster", "override")) return refuse(c);
+    const input = await body<{ off?: unknown }>(c);
+    const off = await run(c, (s) => setChecksOff(s, input.off));
+    await log(c, "roster.checks_off", { off: off.join(" ") });
+    return c.json({ off });
   });
   app.get("/roster/counters", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);

@@ -104,7 +104,8 @@ flexi-job without its papers on record, a student past 650 hours, someone under 
 a third day in a row block the publish; rest, breaks, short shifts, late notice, the extras' days and overtime
 warn. Roster, Checks shows what a week runs into, who was told late, and where everyone stands in the year; an
 owner or admin can let a blocked shift through with a reason that is kept. "The numbers the checks use" lists every
-limit with its source. Under People, a person's Papers hold contracts and certificates with the days they cover
+limit with its source, and has a switch per check: an owner or admin can switch any of them off for the business,
+after which it neither blocks nor warns. Under People, a person's Papers hold contracts and certificates with the days they cover
 (the paper itself can be uploaded: PDF, Word, OpenDocument, JPG or PNG, 10 MB at most), a student's hours with
 other employers, and the national number. These are for owners and admins only, are stored encrypted, and need
 `FOODCOST_SEAL_KEY` on the server. Roster, Dimona list shows what to declare to the RSZ (per shift, per quarter or

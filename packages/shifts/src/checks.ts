@@ -87,6 +87,8 @@ export interface CheckWorld {
   today: string;
   /** A registered till at every site: raises the overtime ceiling in horeca. */
   registeredTill: boolean;
+  /** Checks the business switched off: they say nothing, so they neither block nor warn. */
+  off?: readonly string[];
 }
 export interface Finding {
   check: CheckId;
@@ -146,7 +148,7 @@ export function runChecks(w: CheckWorld): Finding[] {
   }
   const people = new Map(w.people.map((p) => [p.id, p]));
   const say = (check: CheckId, s: CheckShift, message: string) => {
-    if (!inFocus(s)) return;
+    if (!inFocus(s) || w.off?.includes(check)) return;
     const overridden = CHECKS[check] === "block" && s.overridden.includes(check);
     out.push({ check, level: CHECKS[check], overridden, shiftId: s.id, staffId: s.staffId!, day: s.day, message });
   };

@@ -21,6 +21,10 @@ be uploaded to a person's profile as PDF, Word or other usual formats.
   there, and a `doubt` where the reading is not certain (`rules.ts`). There is no table and no screen to change
   them: a change in the law is an update of the app, and the screen "The numbers the checks use" shows every value
   with its source. A country without a rule set is not checked and publishes as before.
+- **Every check can be switched off per business.** John asked (2026-12-12) that the limits are optional. The
+  company setting `roster.checksOff` lists the checks an owner or admin switched off on "The numbers the checks
+  use"; a check that is off says nothing, so it neither blocks nor warns. All are on to begin with, the change is
+  written to the security log, and the setting is part of a backup. The values themselves stay in code.
 - **Papers are rows with dates** (`staff_documents`): a kind and the days it covers; the checks need nothing more.
   The paper itself is optional (`staff_files`): its type is read from its bytes (PDF, Word, OpenDocument, JPG, PNG),
   it is at most 10 MB, it is stored sealed with the server's key (context `staff_files.data:<id>`) and is refused

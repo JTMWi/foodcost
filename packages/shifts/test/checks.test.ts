@@ -337,6 +337,13 @@ describe("what is asked for", () => {
     expect(found).toEqual(["2027-01-05 dimona_unfiled"]);
   });
 
+  it("says nothing for a check the business switched off, block or warning", () => {
+    const one = [shift("sam", "2027-01-05", 10, 14)];
+    expect(ids([sam], one)).toEqual(["2027-01-05 student_contract", "2027-01-05 student_enrolment"]);
+    expect(ids([sam], one, { off: ["student_contract"] })).toEqual(["2027-01-05 student_enrolment"]);
+    expect(ids([sam], one, { off: ["student_enrolment", "student_contract", "nothing"] })).toEqual([]);
+  });
+
   it("has a level for every check and a sentence for every finding", () => {
     for (const level of Object.values(CHECKS)) expect(["block", "warn"]).toContain(level);
     const sam2 = person("sam", { contracts: [terms("student")] });

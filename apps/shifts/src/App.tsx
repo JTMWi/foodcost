@@ -149,7 +149,7 @@ export function App() {
       screen = <ShiftForm key={`${sub}/${subId ?? ""}`} id={sub === "new" ? null : sub} day={isDay(subId) ? subId : today()} go={go} />;
     else if (section === "roster" && id === "needs" && plansRoster(role)) screen = <NeedsForm go={go} />;
     else if (section === "roster" && id === "checks") screen = <Checks role={role} day={isDay(sub) ? sub : today()} go={go} />;
-    else if (section === "roster" && id === "rules") screen = <Rules go={go} />;
+    else if (section === "roster" && id === "rules") screen = <Rules role={role} go={go} />;
     else if (section === "roster" && id === "dimona" && plansRoster(role)) screen = <DimonaList day={isDay(sub) ? sub : today()} go={go} />;
     else if (section === "roster") {
       const view = VIEWS.find((v) => v === id) ?? "week";

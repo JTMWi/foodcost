@@ -4,6 +4,7 @@ import { TARGETS } from "@foodcost/db/testing";
 import {
   addDocument,
   addShift,
+  checksOff,
   clearOverride,
   counters,
   findingsFor,
@@ -12,6 +13,7 @@ import {
   overrideShift,
   publishChecked,
   readOverride,
+  setChecksOff,
   setStudentYear,
 } from "../src/index.ts";
 import { contract, ctx, NOW, world } from "./setup.ts";
@@ -130,6 +132,31 @@ for (const target of TARGETS) {
         await overrideShift(s, { shiftId: ann, reason: "Contract is signed", ...be, userId: "u1" }, 78);
         expect((await publishChecked(s, { siteId: "main-a", ...week }, { userId: "u1", ...be }, NOW)).new).toBe(5);
       });
+    });
+
+    it("lets a business switch a check off: it no longer blocks or warns, until it is switched on again", async () => {
+      await withCompany(db, "b", async (s) => {
+        const w = await s.selectFrom("staff").select("id").where("id", "=", "bob-b").executeTakeFirstOrThrow();
+        expect(w.id).toBe("bob-b");
+        expect(await checksOff(s)).toEqual([]);
+        await expect(setChecksOff(s, ["made_up"])).rejects.toMatchObject({ field: "off" });
+        await expect(setChecksOff(s, "student_contract")).rejects.toMatchObject({ field: "off" });
+      });
+      await a(async (s) => {
+        await clearOverride(s, ann);
+        expect((await findingsFor(s, { ...be, ...week })).blocked).toBe(1);
+        expect(await setChecksOff(s, ["student_contract", "dimona_unfiled", "student_contract"], 9)).toEqual([
+          "dimona_unfiled",
+          "student_contract",
+        ]);
+        expect(await checksOff(s)).toEqual(["dimona_unfiled", "student_contract"]);
+        const now = await findingsFor(s, { ...be, ...week });
+        expect([now.blocked, now.findings.map((f) => f.check)]).toEqual([0, ["student_enrolment"]]);
+        expect(await setChecksOff(s, [], 10)).toEqual([]);
+        expect((await findingsFor(s, { ...be, ...week })).blocked).toBe(1);
+      });
+      // Another business keeps its own choice.
+      await withCompany(db, "b", async (other) => expect(await checksOff(other)).toEqual([]));
     });
 
     it("stops warning about the Dimona once the line is marked, and about papers once they are on record", async () => {

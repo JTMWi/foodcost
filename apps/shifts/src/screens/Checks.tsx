@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Actions, Body, Button, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, changesPeople, plansRoster, problemOf } from "../api.ts";
 import { addDays, dateName, dayName, mondayOf } from "../days.ts";
-import { day as plainDay } from "../form.tsx";
+import { Check, day as plainDay } from "../form.tsx";
 import { loadSite } from "../roster.ts";
 import en from "../locales/en/checks.json";
 
@@ -264,16 +264,68 @@ interface Rule {
   checked: string;
   doubt?: string;
 }
-/** Every limit the checks use, with where it comes from: so nobody has to take a number on trust. */
-export function Rules({ go }: { go: (path: string) => void }) {
+interface Switch {
+  id: string;
+  level: "block" | "warn";
+  on: boolean;
+}
+const checkNames = (): Record<string, string> => ({
+  no_contract: t("checks.name.no_contract"),
+  student_contract: t("checks.name.student_contract"),
+  student_enrolment: t("checks.name.student_enrolment"),
+  student_hours: t("checks.name.student_hours"),
+  student_hours_near: t("checks.name.student_hours_near"),
+  flexi_framework: t("checks.name.flexi_framework"),
+  flexi_ok: t("checks.name.flexi_ok"),
+  minor_late: t("checks.name.minor_late"),
+  minor_sundays: t("checks.name.minor_sundays"),
+  extra_third_day: t("checks.name.extra_third_day"),
+  extra_days_person: t("checks.name.extra_days_person"),
+  extra_days_business: t("checks.name.extra_days_business"),
+  extra_short: t("checks.name.extra_short"),
+  rest_daily: t("checks.name.rest_daily"),
+  rest_weekly: t("checks.name.rest_weekly"),
+  break_missing: t("checks.name.break_missing"),
+  short_shift: t("checks.name.short_shift"),
+  late_notice: t("checks.name.late_notice"),
+  overtime: t("checks.name.overtime"),
+  dimona_unfiled: t("checks.name.dimona_unfiled"),
+});
+/**
+ * Every limit the checks use, with where it comes from: so nobody has to take a number on trust. And which
+ * checks are on: an owner or admin can switch each off for the business.
+ */
+export function Rules({ role, go }: { role: string; go: (path: string) => void }) {
   const [rules, setRules] = useState<Rule[] | null>(null);
+  const [switches, setSwitches] = useState<Switch[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const owner = changesPeople(role);
   useEffect(() => {
-    api<{ rules: Rule[] }>("/kitchen/roster/rules").then(
-      (r) => setRules(r.rules),
+    api<{ rules: Rule[]; checks?: Switch[] }>("/kitchen/roster/rules").then(
+      (r) => {
+        setRules(r.rules);
+        setSwitches(r.checks ?? []);
+      },
       (e: unknown) => setProblem(problemOf(e).message),
     );
   }, []);
+  /** The whole list of what is off goes at once; the screen shows the change only when the server kept it. */
+  async function flip(id: string, on: boolean) {
+    const next = switches.map((x) => (x.id === id ? { ...x, on } : x));
+    setBusy(true);
+    setProblem(null);
+    try {
+      await api("/kitchen/roster/checks", { method: "PUT", body: { off: next.filter((x) => !x.on).map((x) => x.id) } });
+      setSwitches(next);
+    } catch (e) {
+      setProblem(problemOf(e).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const names = checkNames();
+  const off = switches.filter((x) => !x.on).map((x) => names[x.id] ?? x.id);
   return (
     <>
       <ScreenHeader kicker={t("checks.roster")} title={t("checks.rulesTitle")} />
@@ -287,6 +339,27 @@ export function Rules({ go }: { go: (path: string) => void }) {
           <p>{t("checks.noRules")}</p>
         ) : (
           <>
+            <h2 className="fc-h2">{t("checks.switches")}</h2>
+            {owner ? (
+              <>
+                <p className="fc-muted">{t("checks.switchesLead")}</p>
+                {switches.map((x) => (
+                  <Check
+                    key={x.id}
+                    label={names[x.id] ?? x.id}
+                    hint={x.level === "block" ? t("checks.switchBlock") : t("checks.switchWarn")}
+                    checked={x.on}
+                    disabled={busy}
+                    onChange={(on) => void flip(x.id, on)}
+                  />
+                ))}
+              </>
+            ) : (
+              <p className="fc-muted">
+                {off.length === 0 ? t("checks.switchesAllOn") : t("checks.switchesReadOnly", { names: off.join(", ") })}
+              </p>
+            )}
+            <h2 className="fc-h2">{t("checks.rulesTitle")}</h2>
             <p className="fc-lead">{t("checks.rulesLead")}</p>
             {rules.map((r) => (
               <section key={`${r.id}|${r.from}`} className="sh-finding">

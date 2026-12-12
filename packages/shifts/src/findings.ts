@@ -6,6 +6,7 @@ import {
   studentHours,
   workedMinutes,
   type CheckContract,
+  type CheckId,
   type CheckPerson,
   type CheckShift,
   type Finding,
@@ -115,6 +116,30 @@ export async function checkShifts(scope: CompanyScope, from: string, to: string)
   });
 }
 
+/** The checks a business switched off (company setting `roster.checksOff`, a JSON list of check ids). */
+const OFF_KEY = "roster.checksOff";
+const isCheck = (id: unknown): id is CheckId => typeof id === "string" && Object.hasOwn(CHECKS, id);
+export async function checksOff(scope: CompanyScope): Promise<CheckId[]> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", OFF_KEY).executeTakeFirst();
+  try {
+    const list = JSON.parse(row?.value ?? "[]") as unknown;
+    return Array.isArray(list) ? list.filter(isCheck) : [];
+  } catch {
+    return [];
+  }
+}
+/** Switches checks off for the business: the whole list at once; an empty list switches every check on again. */
+export async function setChecksOff(scope: CompanyScope, raw: unknown, now = Date.now()): Promise<CheckId[]> {
+  if (!Array.isArray(raw) || !raw.every(isCheck)) throw new InputError("Choose the checks from the list.", "off");
+  const off = [...new Set(raw)].sort();
+  const value = JSON.stringify(off);
+  await scope
+    .insertInto("company_settings", { key: OFF_KEY, value, updated_at: now })
+    .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value, updated_at: now }))
+    .execute();
+  return off;
+}
+
 export interface Checked {
   /** False for a country without a rule set: nothing was checked. */
   checked: boolean;
@@ -139,6 +164,7 @@ export async function findingsFor(
     siteId: opts.siteId ?? null,
     today: opts.today,
     registeredTill: sites.length > 0 && sites.every((s) => s.has_registered_till === 1),
+    off: await checksOff(scope),
   });
   const blocked = new Set(findings.filter((f) => f.level === "block" && !f.overridden).map((f) => f.shiftId)).size;
   return { checked: true, findings, blocked };
