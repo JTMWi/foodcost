@@ -79,6 +79,7 @@ interface Preview {
   lines: Line[];
   warnings: string[];
   duplicates: string[];
+  earlier: { id: string; appliedAt: number } | null;
 }
 interface Delta {
   old: number | null;
@@ -200,6 +201,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
   const [busy, setBusy] = useState<string | null>(null);
   const [undone, setUndone] = useState(false);
   const [toStock, setToStock] = useState(false);
+  const [again, setAgain] = useState(false);
   const [showList, setShowList] = useState(false);
   // How much of each line is drawn: kept on this device, so a long invoice stays compact next time too.
   const [rowSize, setRowSizeNow] = useState<RowSize>(readRowSize);
@@ -255,6 +257,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
         ...(vendorId === NEW && vendorName.trim() ? { vendorName: vendorName.trim() } : {}),
       });
       const p = await sendFile(`/kitchen/invoices/preview?${q}`, file);
+      setAgain(false);
       setPreview(p);
       setChoices(
         p.lines.map((l) => ({
@@ -322,7 +325,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
       setImpact(
         await api<Impact>("/kitchen/invoices/apply", {
           method: "POST",
-          body: { id: preview!.id, ...vendor, lines: out.lines, dryRun, toStock: toStock && !dryRun },
+          body: { id: preview!.id, ...vendor, lines: out.lines, dryRun, toStock: toStock && !dryRun, again },
         }),
       );
     } catch (err) {
@@ -425,6 +428,14 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
               {w}
             </Notice>
           ))}
+          {preview.earlier ? (
+            <Notice tone="error">
+              {t("invoices.alreadyApplied", { date: new Date(preview.earlier.appliedAt).toLocaleDateString() })}{" "}
+              <label className="fc-check">
+                <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} /> {t("invoices.differentDelivery")}
+              </label>
+            </Notice>
+          ) : null}
           {preview.duplicates.length ? (
             <Notice>
               {t("invoices.moreThanOneLineMatched")} {preview.duplicates.join(", ")}
