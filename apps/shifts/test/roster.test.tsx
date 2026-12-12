@@ -360,6 +360,37 @@ describe("the roster of a week", () => {
     expect(empty.calls.find((c) => c.method === "DELETE")!.path).toBe("/kitchen/roster/templates/t1");
   });
 
+  it("draws who is away apart from what people would like, and flags a shift planned over a can't-work", async () => {
+    fakeServer({
+      ...routes([
+        shift("a", { day: "2027-01-05", staffId: "p1", start: "10:00", end: "14:00" }),
+        shift("b", { day: "2027-01-05", staffId: "p1", start: "15:00", end: "20:00" }),
+      ]),
+      "GET /kitchen/roster": {
+        body: {
+          shifts: [
+            shift("a", { day: "2027-01-05", staffId: "p1", start: "10:00", end: "14:00", startMin: 600, endMin: 840 }),
+            shift("b", { day: "2027-01-05", staffId: "p1", start: "15:00", end: "20:00", startMin: 900, endMin: 1200 }),
+          ],
+          marks: [
+            { staffId: "p1", day: "2027-01-05", kind: "unavailable", startMin: 540, endMin: 720, note: null },
+            { staffId: "p2", day: "2027-01-06", kind: "available", startMin: null, endMin: null, note: null },
+          ],
+          timeOff: [{ id: "t1", staffId: "p2", from: "2027-01-07", to: "2027-01-07", status: "approved" }],
+        },
+      },
+    });
+    render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
+    await screen.findByText("10:00–14:00");
+    // Said they can't work 09:00 to 12:00, and off all day, are hatched; "would like to work" is not.
+    expect(dayOf("2027-01-05").getByText("Can't work: Ann (09:00–12:00)").className).toContain("sh-mark--away");
+    expect(dayOf("2027-01-07").getByText("Off: Bob").className).toContain("sh-mark--away");
+    expect(dayOf("2027-01-06").getByText("Would like to work: Bob").className).not.toContain("sh-mark--away");
+    // Only the shift that overlaps 09:00 to 12:00 is flagged.
+    expect(dayOf("2027-01-05").getByRole("link", { name: /^10:00–14:00/ }).textContent).toContain("Said they can't work");
+    expect(dayOf("2027-01-05").getByRole("link", { name: /^15:00–20:00/ }).textContent).not.toContain("Said they can't work");
+  });
+
   it("shows what people said about a day, who is off, and who asks for an open shift", async () => {
     const go = vi.fn();
     fakeServer({

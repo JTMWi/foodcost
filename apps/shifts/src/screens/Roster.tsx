@@ -25,7 +25,7 @@ import {
   type View,
   type WeekHours,
 } from "../roster.ts";
-import { timesOf, type DayMark, type ShiftRequest, type TimeOff } from "../mine.ts";
+import { inTheWay, timesOf, type DayMark, type ShiftRequest, type TimeOff } from "../mine.ts";
 import en from "../locales/en/roster.json";
 
 const t = textsOf("shifts", en);
@@ -223,7 +223,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
   const heading =
     view === "day" ? dateName(day) : view === "month" ? monthName(from) : t("roster.fromTo", { from: dateName(from), to: dateName(to) });
   /** What people said about a day: who can't or would like to work, and who is off or asked to be. */
-  const dayNotes = (d: string): string[] => {
+  const dayNotes = (d: string): { text: string; away: boolean }[] => {
     if (!loaded) return [];
     const said = (kind: DayMark["kind"]) =>
       loaded.marks
@@ -239,13 +239,20 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
         .filter((r) => r.status === status && r.from <= d && d <= r.to)
         .map((r) => who(r.staffId))
         .join(", ");
+    // Who is away (approved time off, or said they can't work) is drawn apart from what people would like.
     return [
-      off("approved") && t("roster.dayOff", { names: off("approved") }),
-      off("asked") && t("roster.askedOff", { names: off("asked") }),
-      said("unavailable") && t("roster.cantWork", { names: said("unavailable") }),
-      said("available") && t("roster.canWork", { names: said("available") }),
-    ].filter((x): x is string => !!x);
+      { text: off("approved") && t("roster.dayOff", { names: off("approved") }), away: true },
+      { text: said("unavailable") && t("roster.cantWork", { names: said("unavailable") }), away: true },
+      { text: off("asked") && t("roster.askedOff", { names: off("asked") }), away: false },
+      { text: said("available") && t("roster.canWork", { names: said("available") }), away: false },
+    ].filter((x) => !!x.text);
   };
+  /** A planned shift for someone who said they can't work then: the planner knows, and the shift says so. */
+  const clashes = (s: Shift) =>
+    s.staffId !== null &&
+    (loaded?.marks ?? []).some(
+      (m) => m.staffId === s.staffId && m.day === s.day && inTheWay(m, { startMin: s.startMin, endMin: s.endMin }),
+    );
   const waitingCount = loaded?.waiting ?? 0;
   const weekIsEmpty = view === "week" && shifts !== null && shifts.every((s) => s.state === "removed");
 
@@ -386,8 +393,8 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                           </p>
                         ))}
                       {dayNotes(d).map((line) => (
-                        <p key={line} className="sh-mark sh-mark--said">
-                          {line}
+                        <p key={line.text} className={line.away ? "sh-mark sh-mark--away" : "sh-mark sh-mark--said"}>
+                          {line.text}
                         </p>
                       ))}
                       {list.length === 0 ? <p className="fc-muted">{hidden ? t("roster.noShiftsFit") : t("roster.noShifts")}</p> : null}
@@ -398,19 +405,21 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                         const sub = [who(s.staffId), position, s.note, asking > 0 ? t("roster.asking", { count: asking }) : null]
                           .filter(Boolean)
                           .join(" · ");
-                        const status = s.state === "same" ? {} : { status: "attention" as const };
+                        const clash = clashes(s);
+                        const status = s.state === "same" && !clash ? {} : { status: "attention" as const };
+                        const note = [states[s.state], clash ? t("roster.saidCantWork") : ""].filter(Boolean).join(" · ");
                         return plans ? (
                           <LinkLine
                             key={s.id}
                             href={`#roster/shift/${s.id}`}
                             label={label}
                             sub={sub}
-                            value={states[s.state]}
+                            value={note}
                             {...status}
                             onOpen={() => go(`roster/shift/${s.id}`)}
                           />
                         ) : (
-                          <Line key={s.id} label={label} sub={sub} value={states[s.state]} {...status} />
+                          <Line key={s.id} label={label} sub={sub} value={note} {...status} />
                         );
                       })}
                       {plans ? (

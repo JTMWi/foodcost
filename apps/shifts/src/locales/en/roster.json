@@ -93,5 +93,6 @@
   "roster.deleteTemplate": "Delete {{name}}",
   "roster.yesDeleteTemplate": "Yes, delete {{name}}",
   "roster.templateDeleted": "The template {{name}} is deleted.",
-  "roster.staffingNeeds": "Staffing needs"
+  "roster.staffingNeeds": "Staffing needs",
+  "roster.saidCantWork": "Said they can't work"
 }
