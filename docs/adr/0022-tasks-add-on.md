@@ -27,5 +27,15 @@ for confirmation of an open task (Phase 4, clock-in, not built yet).
 - **Completing.** Every step is ticked, then Complete opens. Completion writes a `task.completed` event with site,
   business date and the steps; a second press changes nothing.
 
+## Stage 2: tasks from recipes
+- A recipe's steps carry `handsOnMin` (work by a person) and `restMin` (the wait that follows: proving, chilling,
+  baking); both are optional whole minutes in the step's JSON, set in the recipe editor.
+- `tasks.recipe_id` (migration 0024) is the plain id of the recipe a task was made from, with no foreign key: shift
+  planning runs without food costing and a recipe can go. `@foodcost/tasks` knows only that id and the minutes.
+- `apps/server/src/task-recipe-routes.ts` is the one place that reads a recipe: `GET /tasks/recipes` and `POST
+  /tasks/library/from-recipe`, for `task write` plus `recipe read`, and only where food costing is on. The task takes
+  the recipe's name and step texts; its minutes are the hands-on minutes plus 10 %, rounded up. Waiting is not counted.
+  Making it again for the same recipe updates the task, keeping the steps' ids (and ticks) by place.
+
 ## Not decided here
-Recipe tasks and times (stage 2), follow-on tasks (3), import of resting times (4), the clock-out question (Phase 4).
+Follow-on tasks (3), import of resting times (4), the clock-out question (Phase 4).

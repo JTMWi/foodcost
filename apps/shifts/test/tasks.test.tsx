@@ -221,6 +221,39 @@ describe("the library", () => {
     expect(go).toHaveBeenCalledWith("tasks/library/new");
   });
 
+  it("makes a task from a recipe, saying the minutes first, and only where food costing is on", async () => {
+    const recipes = [
+      { id: "r1", name: "Focaccia", steps: 3, handsOnMin: 15, restMin: 85, taskId: null },
+      { id: "r2", name: "Stock", steps: 2, handsOnMin: 0, restMin: 0, taskId: "t9" },
+    ];
+    const server = fakeServer({
+      "GET /kitchen/tasks/library": { body: { level: "manager", tasks: library } },
+      "GET /kitchen/tasks/recipes": { body: { level: "manager", recipes } },
+      "POST /kitchen/tasks/library/from-recipe": { status: 201, body: { task: { ...library[0], id: "fromr" } } },
+    });
+    const go = vi.fn();
+    render(<TaskLibrary company={managerCo} go={go} kitchenOn />);
+    const pick = (await screen.findByLabelText("Recipe")) as HTMLSelectElement;
+    const make = screen.getByRole("button", { name: "Make the task" }) as HTMLButtonElement;
+    expect(make.disabled).toBe(true);
+    fireEvent.change(pick, { target: { value: "r2" } });
+    expect(screen.getByText(/does not say how long its steps take by hand/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Update the task from the recipe" })).toBeTruthy();
+    fireEvent.change(pick, { target: { value: "r1" } });
+    expect(screen.getByText("15 min by hand, then 85 min of waiting")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Make the task" }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("tasks/library/fromr"));
+    expect(server.sent("/kitchen/tasks/library/from-recipe")[0]?.body).toEqual({ recipeId: "r1" });
+  });
+
+  it("does not ask for recipes when food costing is off", async () => {
+    const server = fakeServer({ "GET /kitchen/tasks/library": { body: { level: "manager", tasks: library } } });
+    render(<TaskLibrary company={managerCo} go={vi.fn()} />);
+    await screen.findByText("1 steps, Staff");
+    expect(server.sent("/kitchen/tasks/recipes")).toHaveLength(0);
+    expect(screen.queryByLabelText("Recipe")).toBeNull();
+  });
+
   it("makes a task with steps, offering only the levels up to the planner's own", async () => {
     const server = fakeServer({
       "GET /kitchen/tasks/library": { body: { level: "manager", tasks: library } },

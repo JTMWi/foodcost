@@ -118,6 +118,8 @@ its code is in git history. Tests that compared against it now compare against r
   `media.ts` (pictures and videos in `task_media`, type from the bytes, never in the change history or the backup file),
   `levels.ts`. Levels staff < cook < chef < manager < owner come from `taskLevel(role)` in `@foodcost/auth`; the role
   `chef` is a cook for permissions. Routes: `apps/server/src/task-routes.ts`, closed by the `TASKS` pattern in `app-routes.ts`.
+  Recipe steps carry `handsOnMin`/`restMin`; `tasks.recipe_id` is a plain id, and `task-recipe-routes.ts` is the one place that reads a
+  recipe for a task (hands-on minutes + 10 %), outside the shift files on purpose.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.

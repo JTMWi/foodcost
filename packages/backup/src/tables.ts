@@ -237,7 +237,16 @@ export const COLUMNS = {
     created_at: true,
   }),
   staffing_needs: c<"staffing_needs">({ id: true, site_id: true, position_id: true, weekday: true, count: true, created_at: true }),
-  tasks: c<"tasks">({ id: true, title: true, instructions: true, level: true, minutes: true, archived_at: true, created_at: true }),
+  tasks: c<"tasks">({
+    id: true,
+    title: true,
+    instructions: true,
+    level: true,
+    minutes: true,
+    recipe_id: true,
+    archived_at: true,
+    created_at: true,
+  }),
   task_steps: c<"task_steps">({ id: true, task_id: true, position: true, text: true }),
   task_assignments: c<"task_assignments">({
     id: true,

@@ -28,7 +28,7 @@ export interface RecipeInput {
   servings: number;
   /** How much the whole recipe makes ("2.5 l"), so other recipes can use part of it by amount. Null or left out: not said. */
   yield?: { qty: number; unit: string } | null;
-  steps?: { text: string; imageId?: string }[];
+  steps?: { text: string; imageId?: string; handsOnMin?: number | null; restMin?: number | null }[];
   /** Image ids, the main photo first. Left out on an update: the photos stay as they are. */
   photos?: string[];
   lines: LineInput[];
@@ -52,6 +52,14 @@ function cleanYield(y: RecipeInput["yield"]): { yield_qty: number | null; yield_
   return { yield_qty: qty, yield_unit: y.unit };
 }
 
+/** Minutes of a step: a whole number from 1 to 2880 (two days), or nothing. */
+function stepMinutes(raw: unknown, key: "handsOnMin" | "restMin"): Record<string, number> {
+  if (raw == null || raw === "" || raw === 0) return {};
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1 || raw > 2880)
+    throw new InputError("Minutes of a step is a whole number from 1 to 2880.", "steps");
+  return { [key]: raw };
+}
+
 async function cleanSteps(scope: CompanyScope, steps: RecipeInput["steps"]): Promise<string | null> {
   if (!steps?.length) return null;
   if (steps.length > 200) throw new InputError("Keep it to 200 steps or fewer.", "steps");
@@ -61,7 +69,12 @@ async function cleanSteps(scope: CompanyScope, steps: RecipeInput["steps"]): Pro
     "steps",
   );
   return JSON.stringify(
-    steps.map((s) => ({ text: String(s.text ?? "").slice(0, 4000), ...(s.imageId ? { imageId: String(s.imageId) } : {}) })),
+    steps.map((s) => ({
+      text: String(s.text ?? "").slice(0, 4000),
+      ...(s.imageId ? { imageId: String(s.imageId) } : {}),
+      ...stepMinutes(s.handsOnMin, "handsOnMin"),
+      ...stepMinutes(s.restMin, "restMin"),
+    })),
   );
 }
 
@@ -285,7 +298,8 @@ export interface RecipeView {
   servings: number;
   /** How much the whole recipe makes, when it says. */
   yield: { qty: number; unit: string } | null;
-  steps: { text: string; imageId?: string }[];
+  /** `handsOnMin`: minutes of work by a person; `restMin`: minutes it then waits (proving, chilling, in the oven). */
+  steps: { text: string; imageId?: string; handsOnMin?: number; restMin?: number }[];
   /** Image ids, the main photo first. */
   photos: string[];
   lines: {

@@ -150,7 +150,8 @@ export function App() {
     else if (section === "tasks" && id === "task" && sub) screen = <TaskDetail key={sub} id={sub} company={company} go={go} />;
     else if (section === "tasks" && id === "library" && sub && plansRoster(role))
       screen = <TaskForm key={sub} id={sub === "new" ? null : sub} company={company} go={go} />;
-    else if (section === "tasks" && id === "library" && plansRoster(role)) screen = <TaskLibrary company={company} go={go} />;
+    else if (section === "tasks" && id === "library" && plansRoster(role))
+      screen = <TaskLibrary company={company} go={go} kitchenOn={state.apps.kitchen} />;
     else if (section === "tasks" && id === "give" && plansRoster(role))
       screen = <GiveForm day={isDay(sub) ? sub : today()} company={company} go={go} />;
     else if (section === "tasks")

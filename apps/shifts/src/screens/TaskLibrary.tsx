@@ -9,16 +9,50 @@ import en from "../locales/en/tasks.json";
 
 const t = textsOf("shifts", en);
 
+/** A recipe a task can be made from: its steps, the minutes they say, and the task already made from it. */
+interface RecipeOption {
+  id: string;
+  name: string;
+  steps: number;
+  handsOnMin: number;
+  restMin: number;
+  taskId: string | null;
+}
+
 /** The standard tasks of the business: made once, given out many times. For managers, admins and owners. */
-export function TaskLibrary({ company, go }: { company: Company; go: (path: string) => void }) {
+export function TaskLibrary({ company, go, kitchenOn = false }: { company: Company; go: (path: string) => void; kitchenOn?: boolean }) {
   const [tasks, setTasks] = useState<TaskView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [recipes, setRecipes] = useState<RecipeOption[]>([]);
+  const [recipeId, setRecipeId] = useState("");
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     api<{ tasks: TaskView[] }>("/kitchen/tasks/library").then(
       (r) => setTasks(r.tasks),
       (e: unknown) => setError(problemOf(e).message),
     );
   }, []);
+  // Recipes are offered only where food costing is on too; a failure here leaves the rest of the screen alone.
+  useEffect(() => {
+    if (!kitchenOn) return;
+    api<{ recipes: RecipeOption[] }>("/kitchen/tasks/recipes").then(
+      (r) => setRecipes(r.recipes),
+      () => setRecipes([]),
+    );
+  }, [kitchenOn]);
+  async function fromRecipe() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ task: TaskView }>("/kitchen/tasks/library/from-recipe", { method: "POST", body: { recipeId } });
+      go(`tasks/library/${r.task.id}`);
+    } catch (e) {
+      setError(problemOf(e).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const picked = recipes.find((r) => r.id === recipeId);
   return (
     <>
       <ScreenHeader kicker={company.name} title={t("tasks.library")} />
@@ -36,6 +70,28 @@ export function TaskLibrary({ company, go }: { company: Company; go: (path: stri
             value={x.minutes ? t("tasks.minutes", { count: x.minutes }) : ""}
           />
         ))}
+        {kitchenOn && recipes.length ? (
+          <>
+            <h2 className="fc-h2">{t("tasks.fromRecipe")}</h2>
+            <p className="fc-muted">{t("tasks.fromRecipeHint")}</p>
+            <SelectField
+              label={t("tasks.recipeField")}
+              value={recipeId}
+              onChange={setRecipeId}
+              options={[{ value: "", label: t("tasks.recipeNone") }, ...recipes.map((r) => ({ value: r.id, label: r.name }))]}
+            />
+            {picked ? (
+              <p className="fc-muted">
+                {picked.handsOnMin ? t("tasks.recipeTimes", { hands: picked.handsOnMin, rest: picked.restMin }) : t("tasks.recipeNoTimes")}
+              </p>
+            ) : null}
+            <Actions>
+              <Button variant="secondary" disabled={!picked || busy} onClick={() => void fromRecipe()}>
+                {picked?.taskId ? t("tasks.refreshFromRecipe") : t("tasks.makeFromRecipe")}
+              </Button>
+            </Actions>
+          </>
+        ) : null}
         <Actions>
           <Button onClick={() => go("tasks/library/new")}>{t("tasks.newTask")}</Button>
           <Button variant="secondary" onClick={() => go("tasks")}>

@@ -91,6 +91,7 @@ const good = (): Record<string, unknown> => ({
   "PUT /people/:id/contracts/:contractId": { kind: "fixed", startsOn: "2026-01-01", endsOn: "2026-12-31", weeklyHours: 38 },
   "POST /positions": { name: "Host" },
   "POST /tasks/library": { title: "Wipe down", level: "staff", minutes: 10, steps: ["Spray", "Wipe"] },
+  "POST /tasks/library/from-recipe": { recipeId: "r", level: "cook" },
   "PUT /tasks/library/:id": { title: "Wipe down well", steps: ["Spray", "Wipe", "Dry"] },
   "POST /tasks/assignments": { taskId: ids.task, siteId: ids.site, day: "2027-01-05" },
   "PUT /tasks/assignments/:id/steps/:stepId": { done: true },

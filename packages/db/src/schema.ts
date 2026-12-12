@@ -360,6 +360,8 @@ export interface TasksTable {
   instructions: string | null;
   level: Generated<string>;
   minutes: number | null;
+  /** The recipe this task was made from (plain id, no foreign key), or null. */
+  recipe_id: string | null;
   archived_at: number | null;
   created_at: number;
 }

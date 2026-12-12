@@ -171,6 +171,26 @@ describe("recipe form", () => {
     });
   });
 
+  it("keeps the hands-on and resting minutes of a step, and sends nothing for a step that has none", async () => {
+    const server = fakeServer({ ...lists, "POST /kitchen/recipes": { status: 201, body: { id: "bread" } } });
+    const go = await openEditor(null);
+    fill(screen.getByLabelText("Name"), "Bread");
+    choose(line(1).getByLabelText("Ingredient or recipe"), "Flour");
+    fill(line(1).getByLabelText("Amount"), "500");
+    fireEvent.click(screen.getByRole("button", { name: "Add a step" }));
+    fill(screen.getByLabelText("Step 1"), "Knead.");
+    fill(screen.getByLabelText("Hands-on minutes, step 1"), "12");
+    fill(screen.getByLabelText("Then rests (minutes), step 1"), "90");
+    fireEvent.click(screen.getByRole("button", { name: "Add a step" }));
+    fill(screen.getByLabelText("Step 2"), "Bake.");
+    save();
+    await waitFor(() => expect(go).toHaveBeenCalledWith("recipes/bread"));
+    expect((server.sent("/kitchen/recipes").find((c) => c.method === "POST")!.body as { steps: unknown[] }).steps).toEqual([
+      { text: "Knead.", handsOnMin: 12, restMin: 90 },
+      { text: "Bake." },
+    ]);
+  });
+
   it("puts what the server refuses on the line or field it is about, counting the blank lines on screen", async () => {
     let refusal = { error: "Stock makes 2.5 l: choose a unit of that kind.", field: "lines.1.unit" };
     fakeServer({ ...lists, "POST /kitchen/recipes": () => ({ status: 400, body: refusal }) });

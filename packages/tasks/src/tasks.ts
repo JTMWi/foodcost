@@ -17,6 +17,8 @@ export interface TaskView {
   instructions: string | null;
   level: Level;
   minutes: number | null;
+  /** The recipe this task was made from, when it was (stage 2). Just an id: this package knows no recipes. */
+  recipeId: string | null;
   archived: boolean;
   steps: Step[];
   media: MediaView[];
@@ -26,6 +28,7 @@ export interface TaskInput {
   instructions?: unknown;
   level?: unknown;
   minutes?: unknown;
+  recipeId?: unknown;
   /** The steps in order; one with an id of this task keeps it (and its ticks), one without is new. */
   steps?: unknown;
 }
@@ -48,6 +51,12 @@ function minutesOf(raw: unknown): number | null {
   return n;
 }
 
+function recipeIdOf(raw: unknown): string | null {
+  if (raw == null || raw === "") return null;
+  if (typeof raw !== "string" || raw.length > 100) throw new InputError("The recipe isn't valid.", "recipeId");
+  return raw;
+}
+
 function stepsOf(raw: unknown): { id: string | null; text: string }[] | null {
   if (raw == null) return null;
   if (!Array.isArray(raw)) throw new InputError("The steps must be a list.", "steps");
@@ -64,7 +73,15 @@ function stepsOf(raw: unknown): { id: string | null; text: string }[] | null {
 
 async function viewsOf(
   scope: CompanyScope,
-  rows: { id: string; title: string; instructions: string | null; level: string; minutes: number | null; archived_at: number | null }[],
+  rows: {
+    id: string;
+    title: string;
+    instructions: string | null;
+    level: string;
+    minutes: number | null;
+    recipe_id: string | null;
+    archived_at: number | null;
+  }[],
 ) {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
@@ -81,6 +98,7 @@ async function viewsOf(
     instructions: r.instructions,
     level: levelOf(r.level),
     minutes: r.minutes,
+    recipeId: r.recipe_id,
     archived: r.archived_at != null,
     steps: steps.filter((s) => s.task_id === r.id).map((s) => ({ id: s.id, text: s.text })),
     media: media.get(r.id) ?? [],
@@ -128,6 +146,7 @@ export async function createTask(
       instructions: clean(input.instructions, "instructions", 4000, "The instructions"),
       level,
       minutes: minutesOf(input.minutes),
+      recipe_id: recipeIdOf(input.recipeId),
       archived_at: null,
       created_at: now,
     },
@@ -140,7 +159,7 @@ export async function createTask(
 
 export async function updateTask(scope: CompanyScope, ctx: ChangeContext, viewer: string, id: string, input: TaskInput): Promise<TaskView> {
   const before = await getTask(scope, id, viewer);
-  const patch: { title?: string; instructions?: string | null; level?: string; minutes?: number | null } = {};
+  const patch: { title?: string; instructions?: string | null; level?: string; minutes?: number | null; recipe_id?: string | null } = {};
   if (input.title !== undefined) {
     const title = clean(input.title, "title", 120, "The title");
     if (!title) throw new InputError("Give the task a title.", "title");
@@ -153,6 +172,7 @@ export async function updateTask(scope: CompanyScope, ctx: ChangeContext, viewer
     patch.level = level;
   }
   if (input.minutes !== undefined) patch.minutes = minutesOf(input.minutes);
+  if (input.recipeId !== undefined) patch.recipe_id = recipeIdOf(input.recipeId);
   await updateRow(scope, ctx, "tasks", id, patch, `Task ${patch.title ?? before.title}`);
 
   const steps = stepsOf(input.steps);
@@ -199,4 +219,26 @@ export async function removeTask(
   for (const s of task.steps) await deleteRow(scope, ctx, "task_steps", s.id, `Step of ${task.title}`);
   await deleteRow(scope, ctx, "tasks", id, `Task ${task.title}`);
   return { archived: false };
+}
+
+/** The task made from a recipe, when there is one that is not archived. */
+export async function taskOfRecipe(scope: CompanyScope, recipeId: string, viewer: string): Promise<TaskView | null> {
+  const row = await scope
+    .selectFrom("tasks")
+    .selectAll()
+    .where("recipe_id", "=", recipeId)
+    .where("archived_at", "is", null)
+    .orderBy("created_at")
+    .executeTakeFirst();
+  if (!row || !seesLevel(viewer, row.level)) return null;
+  return (await viewsOf(scope, [row]))[0]!;
+}
+
+/**
+ * The minutes a task made from a recipe takes: its hands-on minutes plus 10 %, rounded up. Waiting (resting) time is
+ * not work, so it is not counted. Null when no step says how long it takes by hand.
+ */
+export function minutesFromHandsOn(handsOn: number): number | null {
+  if (!(handsOn > 0)) return null;
+  return Math.min(1440, Math.ceil(handsOn * 1.1 - 1e-9));
 }
