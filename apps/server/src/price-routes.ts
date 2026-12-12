@@ -19,8 +19,12 @@ export function priceRoutes(app: Hono<Env>, k: Kit) {
     return c.json(await run(c, (s) => listIngredients(s, { withPrices: allowed(c, "price", "read") })));
   });
   app.post("/ingredients", async (c) => {
-    if (!allowed(c, "price", "write")) return refuse(c);
-    const input = await body<IngredientInput>(c);
+    // Whoever may write recipes may add an ingredient by name (a cook who finds one missing). Without the right to
+    // change prices only the name, category, kind and allergens are taken; price, pack, vendor and the rest are dropped.
+    const prices = allowed(c, "price", "write");
+    if (!prices && !allowed(c, "recipe", "write")) return refuse(c);
+    const sent = await body<IngredientInput>(c);
+    const input: IngredientInput = prices ? sent : { name: sent.name, category: sent.category, kind: sent.kind, allergens: sent.allergens };
     const ctx = changeContext(c);
     const id = await run(c, (s) => createIngredient(s, ctx, input));
     return c.json({ id, batchId: ctx.batchId }, 201);

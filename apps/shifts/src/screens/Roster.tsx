@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, SelectField, textsOf } from "@foodcost/ui";
 import { api, plansRoster, problemOf, type ContractKind, type PeopleList, type Person, type Position, type Site } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { addDays, dateName, dayName, hoursOf, monthName, today } from "../days.ts";
@@ -25,10 +25,15 @@ import {
   type View,
   type WeekHours,
 } from "../roster.ts";
-import { timesOf, type DayMark, type ShiftRequest, type TimeOff } from "../mine.ts";
+import { inTheWay, timesOf, type DayMark, type ShiftRequest, type TimeOff } from "../mine.ts";
+import type { TemplateSaved } from "./Templates.tsx";
 import en from "../locales/en/roster.json";
 
 const t = textsOf("shifts", en);
+// The checks have a screen of their own; this is only the line that leads there.
+// Keeping and laying templates is for planners and is opened now and then.
+const TemplatesPanel = lazy(() => import("./Templates.tsx").then((m) => ({ default: m.TemplatesPanel })));
+const ChecksLine = lazy(() => import("./Checks.tsx").then((m) => ({ default: m.ChecksLine })));
 // The month and the quarter are looked at now and then; they are fetched when first opened.
 const RosterOverview = lazy(async () => ({ default: (await import("./RosterOverview.tsx")).RosterOverview }));
 
@@ -64,6 +69,9 @@ interface Loaded {
   waiting: number;
 }
 
+/** Only a day, a week or a month can be kept as a template. */
+const keptKind = (view: View): view is "day" | "week" | "month" => view === "day" || view === "week" || view === "month";
+
 /**
  * The working roster of one site: a day, a week, a month or a quarter of shifts as the planners have them,
  * with what is waiting to be published. Planners add, change and publish here; someone who only reads gets
@@ -75,10 +83,11 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [hours, setHours] = useState<WeekHours[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
-  const [templateName, setTemplateName] = useState("");
   const [filters, setFilters] = useState<Filters>(loadFilters);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  /** After a publish: how many Dimona lines are to file or change for the days just published. */
+  const [dimonaTodo, setDimonaTodo] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const plans = plansRoster(company.role);
   const span = spanOf(view, day);
@@ -97,6 +106,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
     );
   }, []);
 
+  const [version, setVersion] = useState(0);
   const load = useCallback(async () => {
     if (!base || !siteId) return;
     const site = encodeURIComponent(siteId);
@@ -104,7 +114,9 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       const [roster, week, kept] = await Promise.all([
         api<Loaded>(`/kitchen/roster?from=${grid.from}&to=${grid.to}&siteId=${site}`),
         byDay ? api<{ people: WeekHours[] }>(`/kitchen/roster/hours?day=${from}`) : { people: [] },
-        view === "week" && plans ? api<{ templates: Template[] }>(`/kitchen/roster/templates?siteId=${site}`) : { templates: [] },
+        keptKind(view) && plans
+          ? api<{ templates: Template[] }>(`/kitchen/roster/templates?siteId=${site}&kind=${view}`)
+          : { templates: [] },
       ]);
       setLoaded({
         shifts: roster.shifts,
@@ -118,6 +130,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       setHours(week.people);
       setTemplates(kept.templates);
       setError(null);
+      setVersion((v) => v + 1);
     } catch (e) {
       setError(problemOf(e).message);
     }
@@ -131,15 +144,18 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
     setFilters(next);
     saveFilters(next);
   }
-  async function act(run: () => Promise<string>) {
+  /** Does it, shows what it says or what went wrong, and answers whether it worked. */
+  async function act(run: () => Promise<string>): Promise<boolean> {
     setBusy(true);
     setSaid(null);
     setError(null);
     try {
       setSaid(await run());
       await load();
+      return true;
     } catch (e) {
       setError(problemOf(e).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -150,7 +166,14 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
   };
   const publish = () =>
     act(async () => {
+      setDimonaTodo(null);
       const done = await api<{ staffIds: string[] }>("/kitchen/roster/publish", { method: "POST", body: { siteId, from, to } });
+      // What has to be declared now: a failure here changes nothing about the publish, so it is left out.
+      if (done.staffIds.length > 0)
+        await api<{ lines: { status: string; draft: boolean }[] }>(`/kitchen/dimona?from=${from}&to=${to}`).then(
+          (r) => setDimonaTodo(r.lines.filter((l) => l.status !== "filed" && !l.draft).length),
+          () => undefined,
+        );
       return done.staffIds.length === 0 ? t("roster.publishedNobody") : t("roster.published", { count: done.staffIds.length });
     });
   const copyLastWeek = () =>
@@ -161,11 +184,13 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       });
       return done.copied === 0 ? t("roster.nothingToCopy") : copiedText(done);
     });
-  const saveTemplate = () =>
+  const saveTemplate = (name: string, saved: TemplateSaved) =>
     act(async () => {
-      const made = await api<Template>("/kitchen/roster/templates", { method: "POST", body: { siteId, name: templateName, from } });
-      setTemplateName("");
-      return t("roster.templateSaved", { name: made.name });
+      const made = await api<Template>("/kitchen/roster/templates", {
+        method: "POST",
+        body: { siteId, name, from, kind: view },
+      });
+      return t(saved, { name: made.name });
     });
   const layTemplate = (id: string) =>
     act(async () =>
@@ -219,7 +244,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
   const heading =
     view === "day" ? dateName(day) : view === "month" ? monthName(from) : t("roster.fromTo", { from: dateName(from), to: dateName(to) });
   /** What people said about a day: who can't or would like to work, and who is off or asked to be. */
-  const dayNotes = (d: string): string[] => {
+  const dayNotes = (d: string): { text: string; away: boolean }[] => {
     if (!loaded) return [];
     const said = (kind: DayMark["kind"]) =>
       loaded.marks
@@ -235,15 +260,25 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
         .filter((r) => r.status === status && r.from <= d && d <= r.to)
         .map((r) => who(r.staffId))
         .join(", ");
+    // Who is away (approved time off, or said they can't work) is drawn apart from what people would like.
     return [
-      off("approved") && t("roster.dayOff", { names: off("approved") }),
-      off("asked") && t("roster.askedOff", { names: off("asked") }),
-      said("unavailable") && t("roster.cantWork", { names: said("unavailable") }),
-      said("available") && t("roster.canWork", { names: said("available") }),
-    ].filter((x): x is string => !!x);
+      { text: off("approved") && t("roster.dayOff", { names: off("approved") }), away: true },
+      { text: said("unavailable") && t("roster.cantWork", { names: said("unavailable") }), away: true },
+      { text: off("asked") && t("roster.askedOff", { names: off("asked") }), away: false },
+      { text: said("available") && t("roster.canWork", { names: said("available") }), away: false },
+    ].filter((x) => !!x.text);
   };
+  /** A planned shift for someone who said they can't work then: the planner knows, and the shift says so. */
+  const clashes = (s: Shift) =>
+    s.staffId !== null &&
+    (loaded?.marks ?? []).some(
+      (m) => m.staffId === s.staffId && m.day === s.day && inTheWay(m, { startMin: s.startMin, endMin: s.endMin }),
+    );
   const waitingCount = loaded?.waiting ?? 0;
   const weekIsEmpty = view === "week" && shifts !== null && shifts.every((s) => s.state === "removed");
+  // A day, a week or a month can be kept as a template and laid over an empty one of the same kind.
+  const spanIsEmpty =
+    keptKind(view) && shifts !== null && shifts.filter((s) => s.day >= from && s.day <= to).every((s) => s.state === "removed");
 
   return (
     <>
@@ -251,6 +286,16 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {said ? <Notice>{said}</Notice> : null}
+        {dimonaTodo ? (
+          <>
+            <Notice>{t("roster.dimonaAfterPublish", { count: dimonaTodo })}</Notice>
+            <Actions>
+              <Button variant="secondary" onClick={() => go(`dimona/${from}`)}>
+                {t("roster.openDimona")}
+              </Button>
+            </Actions>
+          </>
+        ) : null}
         {base.sites.length === 0 ? (
           <p>{t("roster.addASiteFirst")}</p>
         ) : (
@@ -382,8 +427,8 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                           </p>
                         ))}
                       {dayNotes(d).map((line) => (
-                        <p key={line} className="sh-mark sh-mark--said">
-                          {line}
+                        <p key={line.text} className={line.away ? "sh-mark sh-mark--away" : "sh-mark sh-mark--said"}>
+                          {line.text}
                         </p>
                       ))}
                       {list.length === 0 ? <p className="fc-muted">{hidden ? t("roster.noShiftsFit") : t("roster.noShifts")}</p> : null}
@@ -394,19 +439,21 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                         const sub = [who(s.staffId), position, s.note, asking > 0 ? t("roster.asking", { count: asking }) : null]
                           .filter(Boolean)
                           .join(" · ");
-                        const status = s.state === "same" ? {} : { status: "attention" as const };
+                        const clash = clashes(s);
+                        const status = s.state === "same" && !clash ? {} : { status: "attention" as const };
+                        const note = [states[s.state], clash ? t("roster.saidCantWork") : ""].filter(Boolean).join(" · ");
                         return plans ? (
                           <LinkLine
                             key={s.id}
                             href={`#roster/shift/${s.id}`}
                             label={label}
                             sub={sub}
-                            value={states[s.state]}
+                            value={note}
                             {...status}
                             onOpen={() => go(`roster/shift/${s.id}`)}
                           />
                         ) : (
-                          <Line key={s.id} label={label} sub={sub} value={states[s.state]} {...status} />
+                          <Line key={s.id} label={label} sub={sub} value={note} {...status} />
                         );
                       })}
                       {plans ? (
@@ -457,38 +504,18 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
               </>
             ) : null}
 
-            {plans && view === "week" && shifts ? (
-              <details className="sh-filters sh-noprint">
-                <summary>{t("roster.templates")}</summary>
-                {templates.length === 0 ? <p className="fc-muted">{t("roster.noTemplatesYet")}</p> : null}
-                {templates.map((tpl) => (
-                  <div key={tpl.id} className="sh-template">
-                    <Line label={tpl.name} value={t("roster.shifts", { count: tpl.shifts })} />
-                    <div className="fc-row">
-                      {weekIsEmpty ? (
-                        <Button variant="secondary" disabled={busy} onClick={() => void layTemplate(tpl.id)}>
-                          {t("roster.useTemplate", { name: tpl.name })}
-                        </Button>
-                      ) : null}
-                      <TwoTap again={t("roster.yesDeleteTemplate", { name: tpl.name })} onConfirm={() => void deleteTemplate(tpl)}>
-                        {t("roster.deleteTemplate", { name: tpl.name })}
-                      </TwoTap>
-                    </div>
-                  </div>
-                ))}
-                {weekIsEmpty ? (
-                  templates.length > 0 ? null : (
-                    <p className="fc-muted">{t("roster.planAWeekFirst")}</p>
-                  )
-                ) : (
-                  <>
-                    <TextField label={t("roster.templateName")} value={templateName} onChange={setTemplateName} />
-                    <Button variant="secondary" disabled={busy} onClick={() => void saveTemplate()}>
-                      {t("roster.saveAsTemplate")}
-                    </Button>
-                  </>
-                )}
-              </details>
+            {plans && keptKind(view) && shifts ? (
+              <Suspense fallback={null}>
+                <TemplatesPanel
+                  view={view}
+                  templates={templates}
+                  spanIsEmpty={spanIsEmpty}
+                  busy={busy}
+                  onLay={(id) => void layTemplate(id)}
+                  onDelete={(tpl) => void deleteTemplate(tpl)}
+                  onSave={saveTemplate}
+                />
+              </Suspense>
             ) : null}
 
             <div className="sh-noprint">
@@ -502,6 +529,11 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                   <Button variant="secondary" onClick={() => go("roster/asks")}>
                     {waitingCount > 0 ? t("roster.requestsWaiting", { count: waitingCount }) : t("roster.requests")}
                   </Button>
+                ) : null}
+                {siteId ? (
+                  <Suspense fallback={null}>
+                    <ChecksLine from={from} to={to} siteId={siteId} version={version} go={go} />
+                  </Suspense>
                 ) : null}
                 {plans ? (
                   <Button variant="secondary" onClick={() => go("roster/needs")}>

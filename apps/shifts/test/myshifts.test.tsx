@@ -51,6 +51,17 @@ describe("my shifts", () => {
     expect(lines[2]).toBe(`${dayName(day(1))}Bob · Main14:00–18:00`);
   });
 
+  it("shows only the start of an open-ended shift", async () => {
+    fakeServer({
+      "GET /kitchen/my/roster": {
+        body: roster({ shifts: [told("long", { startMin: 1020, endMin: 1020, hideEnd: true })], colleagues: [], open: [] }),
+      },
+    });
+    render(<MyShifts company={cook} go={vi.fn()} />);
+    await screen.findByText("Coming up");
+    expect([...document.querySelectorAll(".fc-line")].map((l) => l.textContent)).toEqual([`${dayName(day(1))}Mainfrom 17:00`]);
+  });
+
   it("tells a login that is nobody in the staff list what to do", async () => {
     fakeServer({ "GET /kitchen/my/roster": { body: { me: null } } });
     render(<MyShifts company={cook} go={vi.fn()} />);

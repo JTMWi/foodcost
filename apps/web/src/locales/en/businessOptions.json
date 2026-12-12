@@ -15,5 +15,12 @@
   "businessOptions.saved": "Saved.",
   "businessOptions.couldnTSaveTryAgain": "Couldn't save. Try again.",
   "businessOptions.vatNumber": "VAT number",
-  "businessOptions.vatNumberHint": "Of the business, such as BE 0123.456.749. A place's own establishment unit number is set on the site, in the shift planning app."
+  "businessOptions.vatNumberHint": "Of the business, such as BE 0123.456.749. A place's own establishment unit number is set on the site, in the shift planning app.",
+  "businessOptions.numberFormat": "Number format",
+  "businessOptions.likeTheAppSLanguage": "Like the app's language",
+  "businessOptions.formatExample": "{{language}}: {{example}}",
+  "businessOptions.format_nl": "Dutch",
+  "businessOptions.format_fr": "French",
+  "businessOptions.format_en": "English",
+  "businessOptions.howPricesAndAmountsAreWritten": "How prices and amounts are written for everyone in this business. Without a choice, the app's language decides, and the phone's setting when the app is in English."
 }

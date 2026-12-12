@@ -19,5 +19,12 @@
   "signIn.checkCode": "Check code",
   "signIn.createMyAccount": "Create my account",
   "signIn.useTheAppInstead": "Use the app instead",
-  "signIn.lostYourPhoneUseABackup": "Lost your phone? Use a backup code"
+  "signIn.lostYourPhoneUseABackup": "Lost your phone? Use a backup code",
+  "signIn.typeABackupCode": "Type one of your backup codes.",
+  "signIn.typeTheCode": "Type the 6 numbers your authenticator app shows.",
+  "signIn.typeYourName": "Type your name.",
+  "signIn.typeYourEmail": "Type your email address.",
+  "signIn.thatEmailLooksWrong": "That email address looks wrong. It should look like name@example.com.",
+  "signIn.typeYourPassword": "Type your password.",
+  "signIn.atLeast12CharactersFew": "Use at least 12 characters. You have {{value}} so far."
 }

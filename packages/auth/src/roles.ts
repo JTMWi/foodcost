@@ -9,6 +9,7 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * - manager: recipes, prices, vendors, menu, stock set-up and counts
  * - cook: recipes and stock counts; never sees prices, costs or vendors
  * - kitchen_help: the same rights as a cook under its own name (John, 2026-12-11); one definition, so they can't drift
+ * - chef: the rights of a cook, one level above them for tasks (John, 2026-12-12); one definition (`kitchenStaff`)
  * - viewer: reads everything except HR data, changes nothing
  * HR data (national numbers, bank accounts, contracts, wages, Dimona) is its
  * own permission, held only by owners and admins.
@@ -90,6 +91,7 @@ export const roles = {
   }),
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),
+  chef: ac.newRole(kitchenStaff),
   viewer: ac.newRole({
     recipe: ["read"],
     cost: ["read"],
@@ -115,4 +117,24 @@ export function can<R extends Resource>(role: string, resource: R, action: Actio
   if (!Object.hasOwn(roles, role)) return false;
   const r = roles[role as RoleName];
   return r.authorize({ [resource]: [action] } as never).success;
+}
+
+/**
+ * The level of a role for tasks (ADR 0022), lowest first: a task made for a level is seen by that level and the
+ * ones above it, never by the ones below. Kitchen help is the lowest ("staff"); a viewer reads everything, so they
+ * read at the top.
+ */
+export const TASK_LEVELS = ["staff", "cook", "chef", "manager", "owner"] as const;
+export type TaskLevel = (typeof TASK_LEVELS)[number];
+const LEVEL_OF: Record<RoleName, TaskLevel> = {
+  kitchen_help: "staff",
+  cook: "cook",
+  chef: "chef",
+  manager: "manager",
+  viewer: "owner",
+  admin: "owner",
+  owner: "owner",
+};
+export function taskLevel(role: string): TaskLevel {
+  return Object.hasOwn(LEVEL_OF, role) ? LEVEL_OF[role as RoleName] : "staff";
 }

@@ -23,7 +23,7 @@ test.beforeAll(async ({ browser }) => {
   await page.goto("/");
   await page.getByLabel("Your name").fill("Ines Inventory");
   await page.getByLabel("Email").fill("ines@example.com");
-  await page.getByLabel("Password").fill("inventory walk password 31");
+  await page.getByLabel("Password", { exact: true }).fill("inventory walk password 31");
   await page.getByRole("button", { name: "Create my account" }).click();
   await page.getByLabel("Business name").fill("Cellar Bar");
   await page.getByRole("button", { name: "Start" }).click();
@@ -39,6 +39,7 @@ test.beforeAll(async ({ browser }) => {
     historyKeepMonths: 12,
     timeZone: "America/Toronto",
     vatNumber: "",
+    numberFormat: "",
   });
   const flour = await post("/ingredients", { name: "Flour", pack: { priceCents: 1250, qty: 25, unit: "kg" } });
   const dry = await post("/stock/locations", { name: "Dry store" });

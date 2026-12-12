@@ -3,14 +3,15 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { accountExists, invitationInfo, verifyDeviceToken, type Auth, type DeviceIdentity, type StartApp } from "@foodcost/auth";
-import type { Db, Sealer } from "@foodcost/db";
+import { withCompany, type Db, type Sealer } from "@foodcost/db";
 import { INVOICE_MAX_BYTES } from "@foodcost/importer";
-import { IMAGE_MAX_BYTES } from "@foodcost/kitchen";
+import { getNumberFormat, IMAGE_MAX_BYTES } from "@foodcost/kitchen";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 import type { ServerSettings } from "./server-routes.ts";
 import { apiV1 } from "./api-v1.ts";
 import type { BackupSettings } from "./backup-routes.ts";
 import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
+import { MAX_FILE_BYTES } from "@foodcost/roster";
 import { staticFiles } from "./static.ts";
 import { clientIp, withClientIp } from "./client-ip.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
@@ -111,6 +112,7 @@ export function createApp({
   const tooLarge = (c: Context) => c.json({ error: "That upload is too large." }, 413);
   const jsonLimit = bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge });
   const imageLimit = bodyLimit({ maxSize: IMAGE_MAX_BYTES, onError: tooLarge });
+  const documentLimit = bodyLimit({ maxSize: MAX_FILE_BYTES, onError: tooLarge });
   const invoiceLimit = bodyLimit({
     maxSize: INVOICE_MAX_BYTES,
     onError: (c) => c.json({ error: "That file is too large (12 MB at most)." }, 413),
@@ -130,7 +132,9 @@ export function createApp({
           ? invoiceLimit
           : method === "PUT" && path === "/backups/upload"
             ? backupLimit
-            : jsonLimit;
+            : method === "PUT" && /^\/people\/[^/]+\/documents\/[^/]+\/file$/.test(path)
+              ? documentLimit
+              : jsonLimit;
     // Uploads must say their size up front, so the limit (and "one backup at a time") is checked
     // before the body is read; browsers always send it for a file. Without it the whole body would be
     // read into memory first.
@@ -207,7 +211,14 @@ export function createApp({
       companies: companies.map((co) => ({ id: co.id, name: co.name })),
       activeCompany:
         active && member
-          ? { id: active.id, name: active.name, role: member.role, currency: (active as { currency?: string }).currency ?? "EUR" }
+          ? {
+              id: active.id,
+              name: active.name,
+              role: member.role,
+              currency: (active as { currency?: string }).currency ?? "EUR",
+              // How prices are written, as the business chose ("" = follow the app's language).
+              numberFormat: await withCompany(db, active.id, (s) => getNumberFormat(s)),
+            }
           : null,
     });
   });

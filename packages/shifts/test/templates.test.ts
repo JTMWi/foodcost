@@ -39,7 +39,7 @@ for (const target of TARGETS) {
 
         const made = await saveTemplate(s, ctx(), { siteId: "main-a", name: "  Winter   week ", from: "2027-01-04" }, NOW);
         id = made.id;
-        expect(made).toEqual({ id, siteId: "main-a", name: "Winter week", shifts: 3, createdAt: NOW });
+        expect(made).toEqual({ id, siteId: "main-a", name: "Winter week", kind: "week", shifts: 3, createdAt: NOW });
         expect(await listTemplates(s, "main-a")).toEqual([made]);
         expect(await listTemplates(s, "bar-a")).toEqual([]);
         expect(await listTemplates(s)).toEqual([made]);

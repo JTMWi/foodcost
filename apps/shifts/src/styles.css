@@ -35,8 +35,8 @@ body {
   margin: 4px 0;
 }
 .sh-check input {
-  width: 22px;
-  height: 22px;
+  width: 40px;
+  height: 40px;
   flex: none;
 }
 .sh-check__hint {
@@ -219,4 +219,67 @@ body {
 .sh-list {
   margin: 0 0 12px;
   padding-left: 18px;
+}
+.sh-finding {
+  border: 1px solid var(--fc-rule, currentColor);
+  border-radius: var(--fc-radius, 6px);
+  padding: 8px 12px;
+  margin: 0 0 10px;
+}
+.sh-finding ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.sh-finding p {
+  margin: 4px 0;
+}
+.sh-upload {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+}
+/* A line between the groups of a long form. */
+.sh-divider {
+  border: 0;
+  border-top: 1px solid currentColor;
+  opacity: 0.2;
+  margin: 18px 0;
+}
+/* Someone who is away: a hatched band, so it reads at a glance and not by colour alone. */
+.sh-mark--away {
+  padding: 6px 8px;
+  border-left: 4px solid currentColor;
+  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, currentColor 14%, transparent) 6px 8px);
+}
+
+/* Tasks (ADR 0022): a step with its remove button, pictures and videos at the width of the screen, a marker on a shift. */
+.sh-steprow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.sh-media {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 8px 0;
+  border-radius: var(--fc-radius-control);
+}
+.sh-pre {
+  white-space: pre-wrap;
+}
+.sh-taskmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 8px 8px 0;
+  padding: 0 14px;
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  color: var(--fc-ink);
+  font-weight: 600;
+  text-decoration: none;
 }

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, install, Notice, Screen, textsOf } from "@foodcost/ui";
+import { Body, BottomNav, install, Notice, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
 import { runsBusiness, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
@@ -23,6 +23,7 @@ const t = textsOf("web", en);
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
 const BackupLocationForm = later(() => import("./screens/Backups.tsx").then((m) => m.BackupLocationForm));
 const BackupScreen = later(() => import("./screens/Backups.tsx").then((m) => m.BackupScreen));
+const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
@@ -102,6 +103,7 @@ export function App() {
         }
       }
       if (!me.activeCompany) return setState({ kind: "company", me });
+      setNumberFormat(me.activeCompany.numberFormat);
       const apps = await api<Apps>("/kitchen/apps");
       // An install for shift planning opens its own app; a link to a screen here (#account, #join/...) stays here.
       if (install().startApp === "shifts" && apps.shifts && !window.location.hash) return window.location.replace(SHIFTS);
@@ -161,6 +163,16 @@ export function App() {
         </Screen>
       );
     // An invitation link works signed in or not: it makes the account or joins with the one signed in.
+    // A reset link is for someone who can't sign in, so it opens whoever is (not) signed in.
+    if (path.startsWith("reset/") && (state.kind === "signin" || state.kind === "company" || state.kind === "ready")) {
+      return (
+        <Screen>
+          <Suspense fallback={<Loading />}>
+            <Reset token={path.slice(6)} />
+          </Suspense>
+        </Screen>
+      );
+    }
     if (path.startsWith("join/") && (state.kind === "signin" || state.kind === "company" || state.kind === "ready")) {
       return (
         <Screen>

@@ -9,7 +9,7 @@ test("sign up, create a business, add an ingredient", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Set up Foodcost" })).toBeVisible();
   await page.getByLabel("Your name").fill("Smoke Tester");
   await page.getByLabel("Email").fill("smoke@example.com");
-  await page.getByLabel("Password").fill("smoke test only password 42");
+  await page.getByLabel("Password", { exact: true }).fill("smoke test only password 42");
   await page.getByRole("button", { name: "Create my account" }).click();
 
   await expect(page.getByRole("heading", { name: "Your business" })).toBeVisible();
@@ -41,4 +41,17 @@ test("sign up, create a business, add an ingredient", async ({ page }) => {
   // It is really saved: still there after a reload.
   await page.reload();
   await expect(page.getByRole("link", { name: /Flour/ })).toBeVisible();
+
+  // A phone on its side is short: the navigation takes less than before (it was 72px) and nothing overflows.
+  await page.setViewportSize({ width: 667, height: 375 });
+  const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  expect(nav!.height).toBeLessThan(56);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // The keyboard's first stop is "Skip to content", which moves focus into the page.
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toBeFocused();
 });

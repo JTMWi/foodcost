@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, LinkLine, Missing, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, LinkLine, Missing, Notice, RecordGate, ScreenHeader, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api, ApiError, editsPrices } from "../api.ts";
 import en from "../locales/en/vendors.json";
 
@@ -55,24 +55,26 @@ export function VendorList({ role, go }: { role: string; go: (path: string) => v
 }
 
 export function VendorForm({ id, go }: { id: string | null; go: (path: string) => void }) {
-  const [name, setName] = useState("");
-  const [contact, setContact] = useState("");
-  const [notes, setNotes] = useState("");
+  // The vendor is loaded before the form is drawn, so it can't be saved empty over the real one (hardening plan 2.2).
+  const record = useRecord(
+    id
+      ? async () => {
+          const v = (await api<Vendor[]>("/kitchen/vendors")).find((x) => x.id === id);
+          if (!v) throw new Error(t("vendors.thatVendorDoesnTExistAny"));
+          return v;
+        }
+      : null,
+    id ?? "new",
+  );
+  return <RecordGate record={record}>{(v) => <VendorFormBody id={id} go={go} initial={v} />}</RecordGate>;
+}
+
+function VendorFormBody({ id, go, initial: v }: { id: string | null; go: (path: string) => void; initial: Vendor | null }) {
+  const [name, setName] = useState(v?.name ?? "");
+  const [contact, setContact] = useState(v?.contact ?? "");
+  const [notes, setNotes] = useState(v?.notes ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!id) return;
-    api<Vendor[]>("/kitchen/vendors").then(
-      (all) => {
-        const v = all.find((x) => x.id === id);
-        if (!v) return setErrors({ form: t("vendors.thatVendorDoesnTExistAny") });
-        setName(v.name);
-        setContact(v.contact ?? "");
-        setNotes(v.notes ?? "");
-      },
-      (e: Error) => setErrors({ form: e.message }),
-    );
-  }, [id]);
   async function save(body: Record<string, unknown>) {
     setBusy(true);
     try {

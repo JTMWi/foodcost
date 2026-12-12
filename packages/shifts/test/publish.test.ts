@@ -67,6 +67,8 @@ for (const target of TARGETS) {
         endMin: 1380,
         breakMin: 0,
         note: null,
+        hideEnd: false,
+        available: true,
       };
       const done = await withCompany(db, "a", async (s) => {
         const result = await publish(s, week, by, NOW + 1000);

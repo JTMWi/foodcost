@@ -27,6 +27,8 @@
   "account.securityLog": "Security log",
   "account.whoSignedInWrongPasswordsLock": "Who signed in, wrong passwords, lock-outs, role changes and restores.",
   "account.inventoryApp": "Inventory app",
+  "account.tasksAddOn": "Tasks (add-on for shift planning)",
+  "account.tasksAddOnHint": "Standard tasks with steps, given to people and shifts, with a Tasks tab in the shift planning app.",
   "account.stocktakesAndCountingWithoutSignalAt": "Stocktakes and counting without signal, at /inventory/ on this server. Turning it off hides it; counts and stock stay.",
   "account.on": "On",
   "account.off": "Off",
@@ -51,5 +53,7 @@
   "account.peoplePositionsAndSitesAtShifts": "People, positions and sites, in an app of its own at /shifts/.",
   "account.openShiftPlanning": "Open shift planning",
   "account.kitchenHelpNoPrices": "Kitchen help (no prices)",
+  "account.chefNoPrices": "Chef (no prices)",
+  "account.chef": "Chef",
   "account.kitchenHelp": "Kitchen help"
 }

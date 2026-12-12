@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, ButtonLink, Notice, productName, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Actions, Body, ButtonLink, Notice, productName, Screen, ScreenHeader, setNumberFormat, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Me } from "./api.ts";
 import { cached, keep, setCompany } from "./offline.ts";
 import { Home } from "./screens/Home.tsx";
@@ -34,6 +34,7 @@ export function App() {
       const me = await api<Me>("/me");
       if (!me.activeCompany) return setState({ kind: "nocompany" });
       setCompany(me.activeCompany.id);
+      setNumberFormat(me.activeCompany.numberFormat);
       keep("all", LAST, me);
       const apps = await api<{ inventory: boolean }>("/kitchen/apps");
       keep(me.activeCompany.id, "apps", apps);
@@ -46,6 +47,7 @@ export function App() {
       const me = cached<Me>("all", LAST);
       if (e instanceof ApiError && e.status === 0 && me?.activeCompany) {
         setCompany(me.activeCompany.id);
+        setNumberFormat(me.activeCompany.numberFormat);
         const apps = cached<{ inventory: boolean }>(me.activeCompany.id, "apps");
         return setState(
           apps?.inventory === false

@@ -108,13 +108,13 @@ describe("recipe form", () => {
     choose(line(1).getByLabelText("Ingredient or recipe"), "Onion");
     fill(line(1).getByLabelText("Amount"), "3");
     choose(line(1).getByLabelText("Unit"), "each");
-    fill(line(1).getByLabelText("Usable after prep, % (optional)"), "90");
+    fill(line(1).getByLabelText("Yield, % (optional)"), "90");
 
     fireEvent.click(screen.getByRole("button", { name: "Add a line" }));
     choose(line(2).getByLabelText("Ingredient or recipe"), "Recipe: Stock");
     // Stock says it makes litres: servings, or any unit of volume. Never grams.
     expect(options(line(2).getByLabelText("Unit"))).toEqual(["servings", "ml", "l", "tsp", "tbsp", "cup", "fl oz", "pt", "qt", "gal"]);
-    expect(line(2).queryByLabelText("Usable after prep, % (optional)")).toBeNull();
+    expect(line(2).queryByLabelText("Yield, % (optional)")).toBeNull();
     choose(line(2).getByLabelText("Unit"), "ml");
     fill(line(2).getByLabelText("Amount"), "200");
 
@@ -150,7 +150,7 @@ describe("recipe form", () => {
     expect((screen.getByLabelText("Unit of what it makes") as HTMLSelectElement).value).toBe("l");
     expect((line(1).getByLabelText("Unit") as HTMLSelectElement).value).toBe("ml");
     expect((line(1).getByLabelText("Amount") as HTMLInputElement).value).toBe("200");
-    expect((line(2).getByLabelText("Usable after prep, % (optional)") as HTMLInputElement).value).toBe("90");
+    expect((line(2).getByLabelText("Yield, % (optional)") as HTMLInputElement).value).toBe("90");
     // A recipe can't be put inside itself.
     expect(options(line(1).getByLabelText("Ingredient or recipe"))).not.toContain("Recipe: Soup");
 
@@ -169,6 +169,26 @@ describe("recipe form", () => {
       ],
       steps: [{ text: "Simmer." }],
     });
+  });
+
+  it("keeps the hands-on and resting minutes of a step, and sends nothing for a step that has none", async () => {
+    const server = fakeServer({ ...lists, "POST /kitchen/recipes": { status: 201, body: { id: "bread" } } });
+    const go = await openEditor(null);
+    fill(screen.getByLabelText("Name"), "Bread");
+    choose(line(1).getByLabelText("Ingredient or recipe"), "Flour");
+    fill(line(1).getByLabelText("Amount"), "500");
+    fireEvent.click(screen.getByRole("button", { name: "Add a step" }));
+    fill(screen.getByLabelText("Step 1"), "Knead.");
+    fill(screen.getByLabelText("Hands-on minutes, step 1"), "12");
+    fill(screen.getByLabelText("Then rests (minutes), step 1"), "90");
+    fireEvent.click(screen.getByRole("button", { name: "Add a step" }));
+    fill(screen.getByLabelText("Step 2"), "Bake.");
+    save();
+    await waitFor(() => expect(go).toHaveBeenCalledWith("recipes/bread"));
+    expect((server.sent("/kitchen/recipes").find((c) => c.method === "POST")!.body as { steps: unknown[] }).steps).toEqual([
+      { text: "Knead.", handsOnMin: 12, restMin: 90 },
+      { text: "Bake." },
+    ]);
   });
 
   it("puts what the server refuses on the line or field it is about, counting the blank lines on screen", async () => {
@@ -200,5 +220,37 @@ describe("recipe form", () => {
     refusal = { error: "You can't change recipes.", field: null as unknown as string };
     save();
     expect((await screen.findByRole("alert")).textContent).toContain("You can't change recipes.");
+  });
+
+  it("adds an ingredient by name from a line, with no price, and saves the recipe with it", async () => {
+    const server = fakeServer({
+      ...lists,
+      "POST /kitchen/ingredients": { status: 201, body: { id: "saffron", batchId: "b1" } },
+      "POST /kitchen/recipes": { status: 201, body: { id: "new2" } },
+    });
+    await openEditor(null);
+    fill(screen.getByLabelText("Name"), "Paella");
+    fireEvent.click(line(1).getByRole("button", { name: "Add a new ingredient" }));
+    fill(line(1).getByLabelText("Name of the new ingredient"), "Saffron");
+    fireEvent.click(line(1).getByRole("button", { name: "Add ingredient" }));
+    await waitFor(() => expect((line(1).getByLabelText("Ingredient or recipe") as HTMLSelectElement).value).toBe("i:saffron"));
+    expect(server.sent("/kitchen/ingredients").find((c) => c.method === "POST")!.body).toEqual({ name: "Saffron", kind: "food" });
+    fill(line(1).getByLabelText("Amount"), "1");
+    save();
+    await waitFor(() => expect(server.sent("/kitchen/recipes").filter((c) => c.method === "POST")).toHaveLength(1));
+    const lines = (server.sent("/kitchen/recipes").find((c) => c.method === "POST")!.body as { lines: { ingredientId: string }[] }).lines;
+    expect(lines[0]!.ingredientId).toBe("saffron");
+  });
+
+  it("shows no form and no Save button when the recipe could not be loaded, then loads on Try again", async () => {
+    let attempt = 0;
+    fakeServer({ ...lists, "GET /kitchen/recipes/soup": () => (attempt++ === 0 ? "no signal" : { body: soup }) });
+    render(<RecipeEditor id="soup" go={vi.fn()} />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/could not be loaded/);
+    expect(screen.queryByRole("button", { name: "Save recipe" })).toBeNull();
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(((await screen.findByLabelText("Name")) as HTMLInputElement).value).toBe("Soup");
+    expect(screen.getByRole("button", { name: "Save recipe" })).toBeTruthy();
   });
 });

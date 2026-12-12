@@ -147,6 +147,43 @@ describe("invoice import", () => {
     expect(screen.getByRole("button", { name: "Update 2 prices" })).toBeTruthy();
   });
 
+  it("shows one row per line in compact size, opens a line to edit it and remembers the size", async () => {
+    localStorage.clear();
+    fakeServer(routes);
+    await readInvoice();
+    expect(lineItem(1).getByLabelText("Pack size")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Compact" }));
+    expect(localStorage.getItem("foodcost.invoiceRows")).toBe("compact");
+    // The fields are folded away; what is chosen stays readable, and skipping stays one tap.
+    expect(lineItem(1).queryByLabelText("Pack size")).toBeNull();
+    expect(lineItem(1).getByText(/Flour · .*34[.,]50.* per 25 kg/)).toBeTruthy();
+    expect(lineItem(2).getByText(/Sea salt · .*1[.,]20.* per 1 kg/)).toBeTruthy();
+    expect(lineItem(1).getByLabelText("Skip this line")).toBeTruthy();
+    const edit = screen.getByRole("button", { name: "Edit Plain flour 25 kg" });
+    expect(edit.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(edit);
+    expect(lineItem(1).getByLabelText("Pack size")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close Plain flour 25 kg" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Update 2 prices" })).toBeTruthy();
+    cleanup();
+    // Next time the size is the one chosen.
+    await readInvoice();
+    expect(lineItem(1).queryByLabelText("Pack size")).toBeNull();
+    expect(screen.getByRole("button", { name: "Compact" }).getAttribute("aria-pressed")).toBe("true");
+    localStorage.clear();
+  });
+
+  it("skips or includes every line at once", async () => {
+    localStorage.clear();
+    fakeServer(routes);
+    await readInvoice();
+    fireEvent.click(screen.getByRole("button", { name: "Skip all" }));
+    expect(screen.getByRole("button", { name: "Update 0 prices" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Update 0 prices" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Include all" }));
+    expect(screen.getByRole("button", { name: "Update 2 prices" })).toBeTruthy();
+  });
+
   it("hides the price before discount until it is asked for", async () => {
     fakeServer(routes);
     await readInvoice();

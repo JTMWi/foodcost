@@ -28,6 +28,8 @@
   "photos.moveStepDown": "Move step {{value}} down",
   "photos.removeStep": "Remove step {{value}}",
   "photos.addAStep": "Add a step",
+  "photos.handsOnMinutes": "Hands-on minutes, step {{value}}",
+  "photos.restMinutes": "Then rests (minutes), step {{value}}",
   "photos.photo2": "Photo",
   "photos.photoOf": "Photo {{value}} of {{length}}",
   "photos.previous": "Previous",

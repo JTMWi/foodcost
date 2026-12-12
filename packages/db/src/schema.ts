@@ -220,6 +220,12 @@ export interface ShiftsTable {
   told: string | null;
   /** 1: published once and now taken off the roster; it goes at the next publish. */
   removed: Generated<number>;
+  /** Who let this shift through a check that blocks, when, why and which checks, as JSON; null when nobody had to. */
+  override: string | null;
+  /** 1: staff are not shown when it ends. */
+  hide_end: Generated<number>;
+  /** 1: staff may ask for it while nobody has it. */
+  available: Generated<number>;
   created_at: number;
 }
 
@@ -240,6 +246,8 @@ export interface RosterTemplatesTable {
   company_id: string;
   site_id: string;
   name: string;
+  /** What it covers: "day", "week" or "month". */
+  kind: Generated<string>;
   shifts: string;
   created_at: number;
 }
@@ -311,6 +319,101 @@ export interface DimonaDeclarationsTable {
   created_at: number;
   sent_at: number | null;
   answered_at: number | null;
+  /** The line of the Dimona list this declaration answers (who, what kind, which day or quarter). */
+  line_key: string | null;
+  staff_id: string | null;
+  /** The login that marked it as filed. */
+  filed_by: string | null;
+}
+
+export const DOCUMENT_KINDS = ["student_contract", "enrolment", "flexi_framework", "flexi_ok", "contract", "other"] as const;
+export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
+/** A paper about a person that covers dates; the checks read the kind and the dates. */
+export interface StaffDocumentsTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  kind: DocumentKind;
+  valid_from: string;
+  valid_to: string | null;
+  note: string | null;
+  created_at: number;
+}
+/** The uploaded paper of a document. `data` is sealed with the server's key (context "staff_files.data:<id>"). */
+export interface StaffFilesTable {
+  id: string;
+  company_id: string;
+  document_id: string;
+  name: string;
+  /** Read from the bytes, never from what the browser said. */
+  mime: string;
+  size: number;
+  data: Uint8Array;
+  created_by: string | null;
+  created_at: number;
+}
+/** A standard task (ADR 0022). `level` is the lowest level that sees it: staff, cook, chef, manager or owner. */
+export interface TasksTable {
+  id: string;
+  company_id: string;
+  title: string;
+  instructions: string | null;
+  level: Generated<string>;
+  minutes: number | null;
+  /** The recipe this task was made from (plain id, no foreign key), or null. */
+  recipe_id: string | null;
+  /** With `recipe_to_step`: the steps of the recipe this task covers (from 0, inclusive); both null for the whole recipe. */
+  recipe_from_step: number | null;
+  recipe_to_step: number | null;
+  archived_at: number | null;
+  created_at: number;
+}
+export interface TaskStepsTable {
+  id: string;
+  company_id: string;
+  task_id: string;
+  position: number;
+  text: string;
+}
+/** A picture or short video of a task; the type is read from the bytes. */
+export interface TaskMediaTable {
+  id: string;
+  company_id: string;
+  task_id: string;
+  name: string;
+  mime: string;
+  size: number;
+  data: Uint8Array;
+  created_at: number;
+}
+/** A task given for a day: to a person, to a shift or to whoever of the level is there. */
+export interface TaskAssignmentsTable {
+  id: string;
+  company_id: string;
+  task_id: string;
+  site_id: string;
+  shift_id: string | null;
+  staff_id: string | null;
+  day: string;
+  start_min: number | null;
+  note: string | null;
+  /** JSON list of the step ids that are ticked. */
+  done_steps: Generated<string>;
+  completed_at: number | null;
+  completed_by: string | null;
+  /** Kept for clock-in: when the person said, at clock-out, that it was carried out. */
+  clock_out_confirmed_at: number | null;
+  created_at: number;
+}
+/** A student's year: hours used with other employers, and whether hours past the limit are accepted. */
+export interface StudentYearsTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  year: number;
+  hours_elsewhere: Generated<number>;
+  ordinary: Generated<number>;
+  updated_at: number;
 }
 
 /** A screen or terminal at a site: kitchen display, till tablet, card terminal. */
@@ -720,6 +823,13 @@ export interface Database {
   availability: AvailabilityTable;
   time_off: TimeOffTable;
   shift_requests: ShiftRequestsTable;
+  staff_documents: StaffDocumentsTable;
+  staff_files: StaffFilesTable;
+  student_years: StudentYearsTable;
+  tasks: TasksTable;
+  task_steps: TaskStepsTable;
+  task_media: TaskMediaTable;
+  task_assignments: TaskAssignmentsTable;
   dimona_declarations: DimonaDeclarationsTable;
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;

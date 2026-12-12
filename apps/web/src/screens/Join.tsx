@@ -28,6 +28,7 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
   const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fields, setFields] = useState<{ name?: string; password?: string; code?: string }>({});
 
   useEffect(() => {
     api<InvitationInfo>(`/invitations/${encodeURIComponent(id)}`).then(setInfo, (e: Error) => setProblem(e.message));
@@ -47,6 +48,16 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!info) return;
+    const found: typeof fields = {};
+    if (needsCode) {
+      if (!code.trim()) found.code = t("join.typeTheCode");
+    } else if (!me) {
+      if (!info.hasAccount && !name.trim()) found.name = t("join.typeYourName");
+      if (!password) found.password = t("join.typeYourPassword");
+      else if (!info.hasAccount && password.length < 12) found.password = t("join.atLeast12CharactersFew", { value: password.length });
+    }
+    setFields(found);
+    if (Object.keys(found).length > 0) return;
     setBusy(true);
     setError(null);
     try {
@@ -151,6 +162,7 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
                 onChange={setCode}
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                error={fields.code}
                 required
               />
             ) : me ? (
@@ -164,6 +176,7 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
                   value={password}
                   onChange={setPassword}
                   autoComplete="current-password"
+                  error={fields.password}
                   required
                 />
               </>
@@ -174,6 +187,7 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
                   value={name}
                   onChange={setName}
                   autoComplete="name"
+                  error={fields.name}
                   required
                   hint={t("join.asYourTeamKnowsYouFor")}
                 />
@@ -183,6 +197,7 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
                   value={password}
                   onChange={setPassword}
                   autoComplete="new-password"
+                  error={fields.password}
                   required
                   hint={t("join.atLeast12CharactersAFew")}
                 />

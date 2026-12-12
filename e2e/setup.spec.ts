@@ -41,7 +41,7 @@ test("an empty server is set up in the browser and opens as Shifty", async ({ pa
   await expect(page.getByRole("heading", { name: "Set up Shifty" })).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Your name").fill("Wil Wizard");
   await page.getByLabel("Email").fill("wil@example.com");
-  await page.getByLabel("Password").fill("wizard walk password 51");
+  await page.getByLabel("Password", { exact: true }).fill("wizard walk password 51");
   await page.getByRole("button", { name: "Create my account" }).click();
   await page.getByLabel("Business name").fill("Corner Bar");
   await page.getByRole("button", { name: "Start" }).click();
@@ -53,7 +53,7 @@ test("the wizard is gone for good, and the owner finds the server settings under
   expect(again.status()).toBe(404);
   await page.goto("/");
   await page.getByLabel("Email").fill("wil@example.com");
-  await page.getByLabel("Password").fill("wizard walk password 51");
+  await page.getByLabel("Password", { exact: true }).fill("wizard walk password 51");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/shifts\/$/);
   await page.goto("/#account");

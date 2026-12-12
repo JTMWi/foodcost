@@ -11,9 +11,12 @@ import { describe, expect, it } from "vitest";
  *
  * Taken off on 2026-12-11, when John started shift planning (ADR 0017): the tables `staff` and
  * `employment_contracts`, and `packages/staff` for people, positions and sites. What that package
- * knows about who files Dimona stays parked with the Dimona table.
+ * knows about who files Dimona stays parked.
+ *
+ * Taken off on 2026-12-12, with the Dimona list (ADR 0020): the table `dimona_declarations`, which now keeps
+ * the declarations people file by hand, and the sealed national number on `staff`, which the list's file needs.
  */
-const RESERVED_TABLES = ["dimona_declarations", "departments", "menu_versions"];
+const RESERVED_TABLES = ["departments", "menu_versions"];
 const RESERVED_PACKAGES = ["@foodcost/till"];
 /** Parked parts of a package that is otherwise in use: nothing outside the package names them. */
 const RESERVED_NAMES = ["getDimonaSchedule", "setDimonaMode", "modeOn", "DimonaModePeriod"];

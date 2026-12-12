@@ -30,6 +30,6 @@
   "apiTokens.noTokensYet": "No tokens yet.",
   "apiTokens.revoking": "Revoking…",
   "apiTokens.revoke": "Revoke",
-  "apiTokens.forDevelopersTheApiIsDescribed": "For developers: the API is described at",
+  "apiTokens.forDevelopersTheApiIsDescribed": "For developers: the API is described at:",
   "apiTokens.apiV1OpenapiJson": "/api/v1/openapi.json"
 }

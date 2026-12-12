@@ -1,5 +1,14 @@
 {
+  "record.loading": "Loading…",
+  "record.couldNotLoad": "It could not be loaded.",
+  "record.couldNotLoadBecause": "This could not be loaded: {{reason}} Nothing has been changed.",
+  "record.couldNotTellIfSaved": "We could not tell whether this was saved. Try again: it will not be counted twice.",
+  "record.tryAgain": "Try again",
   "components.all": "All",
+  "components.show": "Show",
+  "components.hide": "Hide",
+  "components.showField": "Show {{label}}",
+  "components.hideField": "Hide {{label}}",
   "components.onTarget": "On target",
   "components.tooMuch": "{{gap}} too much",
   "components.target": "Target {{target}}%",
@@ -19,5 +28,6 @@
   "scanner.looking": "Looking…",
   "scanner.find": "Find",
   "scanner.scanWithCamera": "Scan with camera",
-  "components.better": "{{gap}} better"
+  "components.better": "{{gap}} better",
+  "components.skipToContent": "Skip to content"
 }

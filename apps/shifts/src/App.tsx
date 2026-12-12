@@ -5,13 +5,14 @@ import { isDay, today } from "./days.ts";
 import { VIEWS } from "./roster.ts";
 import { Home } from "./screens/Home.tsx";
 import { Roster } from "./screens/Roster.tsx";
-import { ShiftForm } from "./screens/Shift.tsx";
 import en from "./locales/en/app.json";
 
 const t = textsOf("shifts", en);
 
 // The roster is what this app is opened for; the screens that set it up are fetched when first used.
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+// The shift form is opened from the roster by a tap: fetched then, so the first script stays small.
+const ShiftForm = later(() => import("./screens/Shift.tsx").then((m) => m.ShiftForm));
 const PeopleList = later(() => import("./screens/People.tsx").then((m) => m.PeopleList));
 const PersonForm = later(() => import("./screens/People.tsx").then((m) => m.PersonForm));
 const ContractForm = later(() => import("./screens/People.tsx").then((m) => m.ContractForm));
@@ -21,6 +22,16 @@ const MyShifts = later(() => import("./screens/Mine.tsx").then((m) => m.MyShifts
 const TimesForm = later(() => import("./screens/Times.tsx").then((m) => m.TimesForm));
 const Asks = later(() => import("./screens/Asks.tsx").then((m) => m.Asks));
 const NeedsForm = later(() => import("./screens/Needs.tsx").then((m) => m.NeedsForm));
+const Checks = later(() => import("./screens/Checks.tsx").then((m) => m.Checks));
+const Rules = later(() => import("./screens/Checks.tsx").then((m) => m.Rules));
+const DimonaList = later(() => import("./screens/Dimona.tsx").then((m) => m.DimonaList));
+const TasksDay = later(() => import("./screens/Tasks.tsx").then((m) => m.TasksDay));
+const TaskDetail = later(() => import("./screens/Tasks.tsx").then((m) => m.TaskDetail));
+const TaskLibrary = later(() => import("./screens/TaskLibrary.tsx").then((m) => m.TaskLibrary));
+const TaskForm = later(() => import("./screens/TaskLibrary.tsx").then((m) => m.TaskForm));
+const RecipePlan = later(() => import("./screens/RecipePlan.tsx").then((m) => m.RecipePlan));
+const GiveForm = later(() => import("./screens/TaskLibrary.tsx").then((m) => m.GiveForm));
+const Papers = later(() => import("./screens/Papers.tsx").then((m) => m.Papers));
 const SiteList = later(() => import("./screens/Sites.tsx").then((m) => m.SiteList));
 const SiteForm = later(() => import("./screens/Sites.tsx").then((m) => m.SiteForm));
 
@@ -132,21 +143,48 @@ export function App() {
     const { role } = company;
     const [asked = "home", id, sub, subId] = path.split("/");
     // Ordinary staff have their own shifts and nothing under Roster, People, Positions or Sites.
-    const section = seesPeople(role) || asked === "my" ? asked : "home";
+    const tasksOn = state.apps.tasks;
+    const section = seesPeople(role) || asked === "my" || (asked === "tasks" && tasksOn) ? asked : "home";
     let screen;
     if (section === "my")
-      screen = id === "times" ? <TimesForm key="mine" staffId={null} go={go} /> : <MyShifts company={company} go={go} />;
+      screen = id === "times" ? <TimesForm key="mine" staffId={null} go={go} /> : <MyShifts company={company} go={go} tasksOn={tasksOn} />;
+    else if (section === "tasks" && id === "task" && sub) screen = <TaskDetail key={sub} id={sub} company={company} go={go} />;
+    else if (section === "tasks" && id === "library" && sub && plansRoster(role))
+      screen = <TaskForm key={sub} id={sub === "new" ? null : sub} company={company} go={go} />;
+    else if (section === "tasks" && id === "library" && plansRoster(role))
+      screen = <TaskLibrary company={company} go={go} kitchenOn={state.apps.kitchen} />;
+    else if (section === "tasks" && id === "plan" && sub && plansRoster(role) && state.apps.kitchen)
+      screen = <RecipePlan key={sub} recipeId={sub} day={today()} company={company} go={go} />;
+    else if (section === "tasks" && id === "give" && plansRoster(role))
+      screen = <GiveForm day={isDay(sub) ? sub : today()} company={company} go={go} />;
+    else if (section === "tasks")
+      screen = <TasksDay key={isDay(id) ? id : "today"} company={company} day={isDay(id) ? id : today()} go={go} />;
     else if (section === "roster" && id === "asks" && plansRoster(role)) screen = <Asks go={go} />;
     else if (section === "roster" && id === "times" && sub && plansRoster(role)) screen = <TimesForm key={sub} staffId={sub} go={go} />;
+    else if (section === "people" && id && sub === "papers" && changesPeople(role)) screen = <Papers key={id} personId={id} go={go} />;
     else if (section === "people" && id && sub === "contract" && subId)
       screen = <ContractForm key={`${id}/${subId}`} personId={id} id={subId === "new" ? null : subId} go={go} />;
     else if (section === "roster" && id === "shift" && sub && plansRoster(role))
-      screen = <ShiftForm key={`${sub}/${subId ?? ""}`} id={sub === "new" ? null : sub} day={isDay(subId) ? subId : today()} go={go} />;
+      screen = (
+        <ShiftForm
+          key={`${sub}/${subId ?? ""}`}
+          id={sub === "new" ? null : sub}
+          day={isDay(subId) ? subId : today()}
+          go={go}
+          role={role}
+          tasksOn={tasksOn}
+        />
+      );
     else if (section === "roster" && id === "needs" && plansRoster(role)) screen = <NeedsForm go={go} />;
+    else if (section === "roster" && id === "checks") screen = <Checks role={role} day={isDay(sub) ? sub : today()} go={go} />;
+    else if (section === "roster" && id === "rules") screen = <Rules role={role} go={go} />;
+    // The Dimona list is a page of its own; the old address under the roster opens the same page.
+    else if (section === "dimona" && plansRoster(role)) screen = <DimonaList day={isDay(id) ? id : today()} go={go} />;
+    else if (section === "roster" && id === "dimona" && plansRoster(role)) screen = <DimonaList day={isDay(sub) ? sub : today()} go={go} />;
     else if (section === "roster") {
       const view = VIEWS.find((v) => v === id) ?? "week";
       screen = <Roster company={company} view={view} day={isDay(sub) ? sub : today()} go={go} />;
-    } else if (section === "people" && id) screen = <PersonForm key={id} id={id === "new" ? null : id} go={go} />;
+    } else if (section === "people" && id) screen = <PersonForm key={id} id={id === "new" ? null : id} go={go} role={role} />;
     else if (section === "people") screen = <PeopleList company={company} go={go} />;
     else if (section === "positions" && id) screen = <PositionForm key={id} id={id} go={go} />;
     else if (section === "positions") screen = <PositionList company={company} go={go} />;
@@ -157,12 +195,9 @@ export function App() {
     const nav = [
       { id: "home", label: appName(), href: "#home" },
       { id: "my", label: t("app.myShifts"), href: "#my" },
-      ...(seesPeople(role)
-        ? [
-            { id: "roster", label: t("app.roster"), href: "#roster" },
-            { id: "people", label: t("app.people"), href: "#people" },
-          ]
-        : []),
+      ...(seesPeople(role) ? [{ id: "roster", label: t("app.roster"), href: "#roster" }] : []),
+      ...(tasksOn ? [{ id: "tasks", label: t("app.tasks"), href: "#tasks" }] : []),
+      ...(seesPeople(role) ? [{ id: "people", label: t("app.people"), href: "#people" }] : []),
       // "Admin" for those who run the business, "You" for everyone else: the same screen at the front door.
       { id: "account", label: changesPeople(role) ? t("app.admin") : t("app.you"), href: ACCOUNT },
     ];

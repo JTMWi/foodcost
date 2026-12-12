@@ -10,9 +10,12 @@ import {
   Meter,
   Missing,
   Notice,
+  RecordGate,
   ScreenHeader,
   SelectField,
   TextField,
+  numberFormatter,
+  useRecord,
   textsOf,
 } from "@foodcost/ui";
 import { api, ApiError, costReportHref, editsMenu, seesCosts } from "../api.ts";
@@ -82,7 +85,7 @@ interface MenuSettings {
   pricesIncludeTax: boolean;
 }
 
-const pct = (n: number) => `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(n)}%`;
+const pct = (n: number) => `${numberFormatter({ maximumFractionDigits: 1 }).format(n)}%`;
 const centsFrom = (s: string) => {
   const n = parseNumber(s);
   return n == null ? null : Math.round(n * 100);
@@ -279,12 +282,42 @@ let partKey = 0;
 const blankPart = (): Part => ({ key: String(++partKey), target: "", qty: "1", unit: "g" });
 
 export function MenuEditor({ id, go }: { id: string | null; go: (path: string) => void }) {
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState("");
-  const [target, setTarget] = useState("");
-  const [prices, setPrices] = useState<PriceDraft | null>(null);
-  const [parts, setParts] = useState<Part[]>([blankPart()]);
-  const [settings, setSettings] = useState<MenuSettings | null>(null);
+  // The dish and the settings are loaded before the form is drawn (hardening plan 2.2).
+  const record = useRecord(async () => {
+    const settings = await api<MenuSettings>("/kitchen/menu-settings");
+    const item = id ? await api<MenuItemView>(`/kitchen/menu/${id}`) : null;
+    return { settings, item };
+  }, id ?? "new");
+  return <RecordGate record={record}>{(initial) => <MenuEditorForm id={id} go={go} initial={initial!} />}</RecordGate>;
+}
+
+function MenuEditorForm({
+  id,
+  go,
+  initial: { settings, item: m },
+}: {
+  id: string | null;
+  go: (path: string) => void;
+  initial: { settings: MenuSettings; item: MenuItemView | null };
+}) {
+  const [name, setName] = useState(m?.name ?? "");
+  const [category, setCategory] = useState(m?.category ?? "");
+  const [target, setTarget] = useState(m?.ownTargetPercent == null ? "" : String(m.ownTargetPercent));
+  const [prices, setPrices] = useState<PriceDraft>(() => {
+    const draft = Object.fromEntries(CHANNELS.map((c) => [c, { price: "", vat: String(settings.vat[c]) }])) as PriceDraft;
+    for (const p of m?.prices ?? []) draft[p.channel] = { price: decimal(p.priceCents), vat: String(p.vatPercent) };
+    return draft;
+  });
+  const [parts, setParts] = useState<Part[]>(() =>
+    m?.components.length
+      ? m.components.map((c) => ({
+          key: String(++partKey),
+          target: c.recipeId ? `r:${c.recipeId}` : `i:${c.ingredientId}`,
+          qty: String(c.qty),
+          unit: c.recipeId ? "g" : c.unit,
+        }))
+      : [blankPart()],
+  );
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [recipes, setRecipes] = useState<{ id: string; name: string }[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -293,34 +326,7 @@ export function MenuEditor({ id, go }: { id: string | null; go: (path: string) =
   useEffect(() => {
     api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {});
     api<{ id: string; name: string }[]>("/kitchen/recipes").then(setRecipes, () => {});
-    void (async () => {
-      try {
-        const s = await api<MenuSettings>("/kitchen/menu-settings");
-        setSettings(s);
-        const draft = Object.fromEntries(CHANNELS.map((c) => [c, { price: "", vat: String(s.vat[c]) }])) as PriceDraft;
-        if (id) {
-          const m = await api<MenuItemView>(`/kitchen/menu/${id}`);
-          setName(m.name);
-          setCategory(m.category ?? "");
-          setTarget(m.ownTargetPercent == null ? "" : String(m.ownTargetPercent));
-          for (const p of m.prices ?? []) draft[p.channel] = { price: decimal(p.priceCents), vat: String(p.vatPercent) };
-          setParts(
-            m.components.length
-              ? m.components.map((c) => ({
-                  key: String(++partKey),
-                  target: c.recipeId ? `r:${c.recipeId}` : `i:${c.ingredientId}`,
-                  qty: String(c.qty),
-                  unit: c.recipeId ? "g" : c.unit,
-                }))
-              : [blankPart()],
-          );
-        }
-        setPrices(draft);
-      } catch (e) {
-        setErrors({ form: e instanceof Error ? e.message : t("menu.couldnTLoadTheDish") });
-      }
-    })();
-  }, [id]);
+  }, []);
 
   const options = [
     { value: "", label: t("menu.choose") },
@@ -328,12 +334,10 @@ export function MenuEditor({ id, go }: { id: string | null; go: (path: string) =
     ...ingredients.map((i) => ({ value: `i:${i.id}`, label: i.name })),
   ];
   const setPart = (key: string, patch: Partial<Part>) => setParts((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p)));
-  const setPrice = (c: Channel, patch: Partial<PriceDraft[Channel]>) =>
-    setPrices((ps) => (ps ? { ...ps, [c]: { ...ps[c], ...patch } } : ps));
+  const setPrice = (c: Channel, patch: Partial<PriceDraft[Channel]>) => setPrices((ps) => ({ ...ps, [c]: { ...ps[c], ...patch } }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!prices) return;
     const errs: Record<string, string> = {};
     if (!name.trim()) errs.name = t("menu.giveTheDishAName");
     const wanted = target.trim() ? parseNumber(target) : null;
@@ -382,7 +386,7 @@ export function MenuEditor({ id, go }: { id: string | null; go: (path: string) =
     }
   }
 
-  const tax = settings?.pricesIncludeTax ?? true;
+  const tax = settings.pricesIncludeTax;
   return (
     <>
       <ScreenHeader kicker={t("menu.menu")} title={id ? t("menu.editDish") : t("menu.newDish")} />
@@ -402,28 +406,24 @@ export function MenuEditor({ id, go }: { id: string | null; go: (path: string) =
             onChange={setTarget}
             inputMode="decimal"
             error={errors.targetPercent}
-            hint={settings ? t("menu.leaveEmptyToUseYourUsual", { targetPercent: settings.targetPercent }) : ""}
+            hint={t("menu.leaveEmptyToUseYourUsual", { targetPercent: settings.targetPercent })}
           />
           <h2 className="fc-h2">{t("menu.prices")}</h2>
           <p className="fc-line__sub">
             {tax ? t("menu.pricesAsOnTheMenuVat") : t("menu.pricesBeforeTax")} {t("menu.leaveAChannelEmptyIfYou")}
           </p>
-          {prices ? (
-            CHANNELS.map((c) => (
-              <div key={c} className="fc-row">
-                <TextField
-                  label={CHANNEL_NAME()[c]}
-                  value={prices[c].price}
-                  onChange={(v) => setPrice(c, { price: v })}
-                  inputMode="decimal"
-                  error={errors[`price.${c}`]}
-                />
-                <TextField label={t("menu.vat2")} value={prices[c].vat} onChange={(v) => setPrice(c, { vat: v })} inputMode="decimal" />
-              </div>
-            ))
-          ) : (
-            <p>{t("menu.loading")}</p>
-          )}
+          {CHANNELS.map((c) => (
+            <div key={c} className="fc-row">
+              <TextField
+                label={CHANNEL_NAME()[c]}
+                value={prices[c].price}
+                onChange={(v) => setPrice(c, { price: v })}
+                inputMode="decimal"
+                error={errors[`price.${c}`]}
+              />
+              <TextField label={t("menu.vat2")} value={prices[c].vat} onChange={(v) => setPrice(c, { vat: v })} inputMode="decimal" />
+            </div>
+          ))}
           <h2 className="fc-h2">{t("menu.onThePlate")}</h2>
           {parts.map((p, i) => (
             <fieldset key={p.key} className="fc-lineedit">
@@ -460,7 +460,7 @@ export function MenuEditor({ id, go }: { id: string | null; go: (path: string) =
             {t("menu.addAPart")}
           </Button>
           <Actions>
-            <Button type="submit" disabled={busy || !prices}>
+            <Button type="submit" disabled={busy}>
               {busy ? t("menu.saving") : t("menu.saveDish")}
             </Button>
             <Button variant="secondary" onClick={() => go(id ? `menu/${id}` : "menu")}>

@@ -11,7 +11,9 @@ import {
   SelectField,
   TextField,
   ToggleChips,
+  RecordGate,
   textsOf,
+  useRecord,
 } from "@foodcost/ui";
 import { api, ApiError, editsPrices, seesCosts } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
@@ -162,31 +164,55 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
   );
 }
 
-export function IngredientForm({
+/** Waits for the ingredient before drawing the form (hardening plan 2.2): saved blank, it would wipe the real price and labels. */
+export function IngredientForm(props: { id: string | null; currency: string; role: string; go: (path: string) => void }) {
+  const { id } = props;
+  const record = useRecord(
+    id
+      ? async () => {
+          const found = (await api<Ingredient[]>("/kitchen/ingredients")).find((x) => x.id === id);
+          if (!found) throw new Error(t("prices.thatIngredientDoesnTExistAny"));
+          return found;
+        }
+      : null,
+    id ?? "new",
+  );
+  return <RecordGate record={record}>{(initial) => <IngredientFormBody {...props} initial={initial} />}</RecordGate>;
+}
+
+function IngredientFormBody({
   id,
+  initial: i,
   currency,
   role,
   go,
 }: {
   id: string | null;
+  initial: Ingredient | null;
   currency: string;
   role: string;
   go: (path: string) => void;
 }) {
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [packQty, setPackQty] = useState("");
-  const [unit, setUnit] = useState<string>("kg");
-  const [category, setCategory] = useState("");
-  const [kind, setKind] = useState<"food" | "supply">("food");
-  const [vendorId, setVendorId] = useState("");
+  const [name, setName] = useState(i?.name ?? "");
+  const [price, setPrice] = useState(i?.pack?.priceCents != null ? (i.pack.priceCents / 100).toFixed(2) : "");
+  const [packQty, setPackQty] = useState(i?.pack?.qty != null ? String(i.pack.qty) : "");
+  const [unit, setUnit] = useState<string>(i?.pack?.unit ?? "kg");
+  const [category, setCategory] = useState(i?.category ?? "");
+  const [kind, setKind] = useState<"food" | "supply">(i?.kind ?? "food");
+  const [vendorId, setVendorId] = useState(i?.vendorId ?? "");
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
-  const [checked, setChecked] = useState<"no" | "yes">("no");
-  const [contains, setContains] = useState<Allergen[]>([]);
-  const [mayContain, setMayContain] = useState<Allergen[]>([]);
-  const [diet, setDiet] = useState<Diet[]>([]);
-  const [nutri, setNutri] = useState<Record<string, string>>({});
-  const [source, setSource] = useState<Nutrition["source"]>(null);
+  const [checked, setChecked] = useState<"no" | "yes">(i?.allergens ? "yes" : "no");
+  const [contains, setContains] = useState<Allergen[]>(i?.allergens?.contains ?? []);
+  const [mayContain, setMayContain] = useState<Allergen[]>(i?.allergens?.mayContain ?? []);
+  const [diet, setDiet] = useState<Diet[]>(i?.allergens?.diet ?? []);
+  const [nutri, setNutri] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      NUTRITION_FIELDS()
+        .filter((f) => i?.nutrition?.[f.key] != null)
+        .map((f) => [f.key, String(i!.nutrition![f.key])]),
+    ),
+  );
+  const [source, setSource] = useState<Nutrition["source"]>(i?.nutrition?.source ?? null);
   const [filled, setFilled] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -194,32 +220,6 @@ export function IngredientForm({
   useEffect(() => {
     api<{ id: string; name: string }[]>("/kitchen/vendors").then(setVendors, () => {});
   }, []);
-  useEffect(() => {
-    if (!id) return;
-    api<Ingredient[]>("/kitchen/ingredients").then((all) => {
-      const i = all.find((x) => x.id === id);
-      if (!i) return setErrors({ form: t("prices.thatIngredientDoesnTExistAny") });
-      setName(i.name);
-      setCategory(i.category ?? "");
-      setKind(i.kind ?? "food");
-      setVendorId(i.vendorId ?? "");
-      setPrice(i.pack?.priceCents != null ? (i.pack.priceCents / 100).toFixed(2) : "");
-      setPackQty(i.pack?.qty != null ? String(i.pack.qty) : "");
-      setUnit(i.pack?.unit ?? "kg");
-      setChecked(i.allergens ? "yes" : "no");
-      setContains(i.allergens?.contains ?? []);
-      setMayContain(i.allergens?.mayContain ?? []);
-      setDiet(i.allergens?.diet ?? []);
-      setNutri(
-        Object.fromEntries(
-          NUTRITION_FIELDS()
-            .filter((f) => i.nutrition?.[f.key] != null)
-            .map((f) => [f.key, String(i.nutrition![f.key])]),
-        ),
-      );
-      setSource(i.nutrition?.source ?? null);
-    });
-  }, [id]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -276,6 +276,7 @@ export function IngredientForm({
       <Body>
         <form onSubmit={submit} noValidate>
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {id ? null : <p>{t("prices.onlyTheNameIsNeededPrice")}</p>}
           <TextField label={t("prices.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField
             label={t("prices.priceOfOnePack")}

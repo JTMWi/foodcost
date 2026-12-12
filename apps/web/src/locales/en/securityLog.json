@@ -36,5 +36,9 @@
   "securityLog.keptFor180DaysWrongPasswords": "Kept for 180 days. Wrong passwords and lock-outs show the address they came from: if you don't recognise one, change your password and turn on 2FA.",
   "securityLog.loading": "Loading…",
   "securityLog.nothingLoggedYet": "Nothing logged yet.",
-  "securityLog.showOlder": "Show older"
+  "securityLog.showOlder": "Show older",
+  "securityLog.temporaryPasswordGiven": "Temporary password given by an admin",
+  "securityLog.resetLinkMade": "Password reset link made",
+  "securityLog.passwordChosenWithLink": "New password chosen with a reset link",
+  "securityLog.resetLinkRefused": "Reset link refused (used, expired or wrong)"
 }

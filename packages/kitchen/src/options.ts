@@ -11,7 +11,12 @@ export interface BusinessOptions {
   historyKeepMonths: number;
   /** IANA name, e.g. "Europe/Brussels": decides which day a count, a delivery or a sale belongs to. */
   timeZone: string;
+  /** How prices and amounts are written: "" follows the app's language, else "nl" (€ 1,50), "fr" (1,50 €) or "en" (€1.50). */
+  numberFormat: NumberFormat;
 }
+export const NUMBER_FORMATS = ["", "nl", "fr", "en"] as const;
+export type NumberFormat = (typeof NUMBER_FORMATS)[number];
+const NUMBER_KEY = "format.numbers";
 const HISTORY_KEY = "history.keepMonths";
 export const HISTORY_KEEP_MAX = 120;
 
@@ -85,16 +90,26 @@ const sitesOf = (scope: CompanyScope) =>
     .orderBy("id")
     .execute();
 
+/** The business's choice of number format; "" when it made none. */
+export async function getNumberFormat(scope: CompanyScope): Promise<NumberFormat> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", NUMBER_KEY).executeTakeFirst();
+  return NUMBER_FORMATS.find((f) => f === row?.value) ?? "";
+}
+
 export async function getOptions(scope: CompanyScope, defaults: { historyKeepMonths: number }): Promise<BusinessOptions> {
   const [first] = await sitesOf(scope);
-  return { historyKeepMonths: await historyKeepMonths(scope, defaults.historyKeepMonths), timeZone: first?.time_zone ?? "Europe/Brussels" };
+  return {
+    historyKeepMonths: await historyKeepMonths(scope, defaults.historyKeepMonths),
+    timeZone: first?.time_zone ?? "Europe/Brussels",
+    numberFormat: await getNumberFormat(scope),
+  };
 }
 
 /** Changes only what `input` names. The time zone goes on every site of the business and can be undone. */
 export async function setOptions(
   scope: CompanyScope,
   ctx: ChangeContext,
-  input: { historyKeepMonths?: unknown; timeZone?: unknown },
+  input: { historyKeepMonths?: unknown; timeZone?: unknown; numberFormat?: unknown },
   defaults: { historyKeepMonths: number },
   now = Date.now(),
 ): Promise<BusinessOptions> {
@@ -106,6 +121,16 @@ export async function setOptions(
       .insertInto("company_settings", { key: HISTORY_KEY, value: String(n), updated_at: now })
       .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: String(n), updated_at: now }))
       .execute();
+  }
+  if (input.numberFormat != null) {
+    const choice = NUMBER_FORMATS.find((f) => f === input.numberFormat);
+    if (choice === undefined) throw new InputError("Choose one of the number formats in the list.", "numberFormat");
+    if (choice === "") await scope.deleteFrom("company_settings").where("key", "=", NUMBER_KEY).execute();
+    else
+      await scope
+        .insertInto("company_settings", { key: NUMBER_KEY, value: choice, updated_at: now })
+        .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: choice, updated_at: now }))
+        .execute();
   }
   if (input.timeZone != null) {
     const zone = String(input.timeZone).trim();

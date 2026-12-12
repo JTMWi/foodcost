@@ -414,6 +414,59 @@ body {
 .fc-invoice .fc-row {
   grid-template-columns: 1.2fr 1fr 0.9fr;
 }
+.fc-invoice__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.fc-segment {
+  display: inline-flex;
+}
+.fc-segment button {
+  font: 600 14px var(--fc-font-body);
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--fc-ink);
+  background: transparent;
+  border: var(--fc-border) solid var(--fc-ink);
+}
+.fc-segment button + button {
+  margin-left: -1px;
+}
+.fc-segment button[aria-pressed="true"] {
+  color: var(--fc-paper);
+  background: var(--fc-ink);
+}
+.fc-invoice__bar {
+  position: sticky;
+  z-index: 5;
+  padding: 8px 0;
+  background: var(--fc-paper);
+  border-top: 1px solid var(--fc-rule, currentColor);
+}
+.fc-invoice--compact .fc-invoice__line {
+  padding: 6px 0;
+}
+.fc-invoice--compact .fc-check {
+  min-height: 36px;
+}
+.fc-invoice__summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.fc-invoice__edit {
+  font: 600 14px var(--fc-font-body);
+  min-height: 44px;
+  min-width: 56px;
+  color: var(--fc-ink);
+  background: transparent;
+  border: var(--fc-border) solid var(--fc-ink);
+}
 .fc-check {
   display: flex;
   gap: 10px;

@@ -11,6 +11,10 @@ export interface Told {
   endMin: number;
   breakMin: number;
   note: string | null;
+  /** Staff are not shown when it ends. */
+  hideEnd?: boolean;
+  /** Staff may ask for it while nobody has it. */
+  available?: boolean;
 }
 export interface Shift extends Told {
   id: string;
@@ -46,6 +50,7 @@ export interface Template {
   id: string;
   siteId: string;
   name: string;
+  kind: "day" | "week" | "month";
   shifts: number;
 }
 

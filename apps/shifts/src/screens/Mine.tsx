@@ -1,19 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
 import { api, problemOf } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dateName, dayName, today } from "../days.ts";
-import { lookAhead, tellOf, timesOf, type MyRoster, type ToldShift } from "../mine.ts";
+import { clock, lookAhead, tellOf, timesOf, type MyRoster, type ToldShift } from "../mine.ts";
+import type { Given as MyTask } from "../tasks.ts";
 import en from "../locales/en/mine.json";
 
 const t = textsOf("shifts", en);
+/** What staff are told of a shift's times: an open-ended shift has only its start. */
+const timesFor = (s: { startMin: number; endMin: number; hideEnd?: boolean }) =>
+  s.hideEnd ? t("mine.from", { start: clock(s.startMin) }) : timesOf(s);
 
 /**
  * A person's own screen: what the last publish changed for them, their shifts of the next six weeks, who
  * else works then, and the open shifts they can ask for. Only what was published is here.
  */
-export function MyShifts({ company, go }: { company: Company; go: (path: string) => void }) {
+export function MyShifts({ company, go, tasksOn = false }: { company: Company; go: (path: string) => void; tasksOn?: boolean }) {
   const [data, setData] = useState<MyRoster | null>(null);
+  /** My tasks (the add-on): by shift, so each shift can show them, and as a marker that opens the task. */
+  const [tasks, setTasks] = useState<MyTask[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,10 +29,11 @@ export function MyShifts({ company, go }: { company: Company; go: (path: string)
     const { from, to } = lookAhead(now);
     try {
       setData(await api<MyRoster>(`/kitchen/my/roster?from=${from}&to=${to}&today=${now}`));
+      if (tasksOn) setTasks((await api<{ tasks: MyTask[] }>(`/kitchen/my/tasks?from=${from}&to=${to}`)).tasks);
     } catch (e) {
       setError(problemOf(e).message);
     }
-  }, [now]);
+  }, [now, tasksOn]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -100,14 +107,14 @@ export function MyShifts({ company, go }: { company: Company; go: (path: string)
               {n.changes.map((c) => {
                 const tell = tellOf(c, me);
                 if (!tell) return null;
-                const values = { day: dayName(tell.shift.day), times: timesOf(tell.shift) };
+                const values = { day: dayName(tell.shift.day), times: timesFor(tell.shift) };
                 return (
                   <li key={c.shiftId}>
                     {tell.kind === "new"
                       ? t("mine.new", values)
                       : tell.kind === "gone"
                         ? t("mine.gone", values)
-                        : t("mine.changed", { ...values, wasDay: dayName(tell.was!.day), wasTimes: timesOf(tell.was!) })}
+                        : t("mine.changed", { ...values, wasDay: dayName(tell.was!.day), wasTimes: timesFor(tell.was!) })}
                   </li>
                 );
               })}
@@ -121,13 +128,39 @@ export function MyShifts({ company, go }: { company: Company; go: (path: string)
         <h2 className="fc-h2">{t("mine.comingUp")}</h2>
         {data.shifts.length === 0 ? <p className="fc-muted">{t("mine.noShifts")}</p> : null}
         {[...data.shifts].sort(byDay).map((s) => (
-          <Line key={s.id} label={dayName(s.day)} sub={about(s)} value={timesOf(s)} />
+          <div key={s.id}>
+            <Line label={dayName(s.day)} sub={about(s)} value={timesFor(s)} />
+            {tasks
+              .filter((g) => g.shiftId === s.id)
+              .map((g) => (
+                <a key={g.id} className="sh-taskmark" href={`#tasks/task/${g.id}`} aria-label={t("mine.taskOpen", { title: g.title })}>
+                  {g.title}
+                  {g.completedAt != null ? ` · ${t("mine.taskDone")}` : ""}
+                </a>
+              ))}
+          </div>
         ))}
+        {tasks.filter((g) => g.shiftId === null).length > 0 ? (
+          <>
+            <h2 className="fc-h2">{t("mine.taskOther")}</h2>
+            {tasks
+              .filter((g) => g.shiftId === null)
+              .map((g) => (
+                <LinkLine
+                  key={g.id}
+                  href={`#tasks/task/${g.id}`}
+                  label={g.title}
+                  sub={dayName(g.day)}
+                  value={g.completedAt != null ? t("mine.taskDone") : ""}
+                />
+              ))}
+          </>
+        ) : null}
         {data.colleagues.length > 0 ? (
           <details className="sh-filters">
             <summary>{t("mine.whoElse")}</summary>
             {[...data.colleagues].sort(byDay).map((s) => (
-              <Line key={s.id} label={dayName(s.day)} sub={about(s, true)} value={timesOf(s)} />
+              <Line key={s.id} label={dayName(s.day)} sub={about(s, true)} value={timesFor(s)} />
             ))}
           </details>
         ) : null}
@@ -138,7 +171,7 @@ export function MyShifts({ company, go }: { company: Company; go: (path: string)
             <p className="fc-muted">{t("mine.openShiftsHint")}</p>
             {[...data.open].sort(byDay).map((s) => {
               const request = requestOf.get(s.id);
-              const values = { day: dayName(s.day), times: timesOf(s) };
+              const values = { day: dayName(s.day), times: timesFor(s) };
               const state =
                 request?.status === "asked"
                   ? t("mine.asked")

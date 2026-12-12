@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAuth, migrateAuth, type Auth, type AuthConfig, type StartApp } from "@foodcost/auth";
-import { connect, migrateToLatest, type Db } from "@foodcost/db";
+import { connect, migrateToLatest, type Db, type Sealer } from "@foodcost/db";
 import { createApp } from "../src/app.ts";
 
 /* A server with one business (owner, manager, cook) for the shift planning tests. */
@@ -24,6 +24,9 @@ export interface Install {
   cook: string;
   /** May read the roster and nothing more. */
   viewer: string;
+  /** A chef (the rights of a cook) and kitchen help (the lowest level for tasks). */
+  chef: string;
+  help: string;
   userIds: Record<string, string>;
   call(path: string, cookie: string, method?: string, body?: unknown): Promise<Response>;
 }
@@ -33,7 +36,7 @@ writeFileSync(join(dir, "shifts", "index.html"), "<!doctype html><title>Shifts</
 mkdirSync(join(dir, "web"), { recursive: true });
 writeFileSync(join(dir, "web", "index.html"), "<!doctype html><title>Foodcost</title>");
 
-export async function install(startApp?: StartApp, productName?: string): Promise<Install> {
+export async function install(startApp?: StartApp, productName?: string, sealer?: Sealer): Promise<Install> {
   const db = connect({ kind: "sqlite", path: ":memory:" });
   await migrateToLatest(db);
   const sent: string[] = [];
@@ -55,6 +58,7 @@ export async function install(startApp?: StartApp, productName?: string): Promis
     shiftsRoot: join(dir, "shifts"),
     ...(startApp ? { startApp } : {}),
     ...(productName ? { productName } : {}),
+    ...(sealer ? { sealer } : {}),
   });
   const userIds: Record<string, string> = {};
   const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Owner" }, returnHeaders: true });
@@ -64,7 +68,7 @@ export async function install(startApp?: StartApp, productName?: string): Promis
     headers: new Headers({ cookie: owner }),
     body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" },
   });
-  const join_ = async (role: "manager" | "cook" | "viewer") => {
+  const join_ = async (role: "manager" | "cook" | "viewer" | "chef" | "kitchen_help") => {
     await auth.api.createInvitation({
       headers: new Headers({ cookie: owner }),
       body: { email: `${role}@example.com`, role, organizationId: company!.id },
@@ -84,13 +88,15 @@ export async function install(startApp?: StartApp, productName?: string): Promis
   const manager = await join_("manager");
   const cook = await join_("cook");
   const viewer = await join_("viewer");
+  const chef = await join_("chef");
+  const help = await join_("kitchen_help");
   const call = async (path: string, cookie: string, method = "GET", body?: unknown) =>
     app.request(`${BASE}/api/kitchen${path}`, {
       method,
       headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-  return { db, auth, app, companyId: company!.id, owner, manager, cook, viewer, userIds, call };
+  return { db, auth, app, companyId: company!.id, owner, manager, cook, viewer, chef, help, userIds, call };
 }
 
 export const cleanUp = () => rmSync(dir, { recursive: true, force: true });

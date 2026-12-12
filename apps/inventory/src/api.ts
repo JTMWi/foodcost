@@ -44,7 +44,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 
 export interface Me {
   user: { id: string; name: string };
-  activeCompany: { id: string; name: string; role: string; currency: string } | null;
+  activeCompany: { id: string; name: string; role: string; currency: string; numberFormat?: string } | null;
 }
 
 export interface StockItem {

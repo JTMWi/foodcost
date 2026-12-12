@@ -9,11 +9,13 @@ import {
   LinkLine,
   MultiFilterChips,
   Notice,
+  RecordGate,
   ScreenHeader,
   SelectField,
   Stepper,
   TextField,
   textsOf,
+  useRecord,
 } from "@foodcost/ui";
 import { api, ApiError, countsStock, setsUpStock } from "../api.ts";
 import { parseNumber, qty, UNITS } from "../format.ts";
@@ -287,22 +289,24 @@ export function StockSetup({ go }: { go: (path: string) => void }) {
 }
 
 export function LocationForm({ id, go }: { id: string | null; go: (path: string) => void }) {
-  const [name, setName] = useState("");
-  const [was, setWas] = useState("");
+  // The place is loaded before the form is drawn, so it can't be saved empty over the real one (hardening plan 2.2).
+  const record = useRecord(
+    id
+      ? async () => {
+          const l = (await api<StockView>("/kitchen/stock")).locations.find((x) => x.id === id);
+          if (!l) throw new Error(t("stock.thatLocationDoesnTExistAny"));
+          return l;
+        }
+      : null,
+    id ?? "new",
+  );
+  return <RecordGate record={record}>{(l) => <LocationFormBody id={id} go={go} was={l?.name ?? ""} />}</RecordGate>;
+}
+
+function LocationFormBody({ id, go, was }: { id: string | null; go: (path: string) => void; was: string }) {
+  const [name, setName] = useState(was);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!id) return;
-    api<StockView>("/kitchen/stock").then(
-      (v) => {
-        const l = v.locations.find((x) => x.id === id);
-        if (!l) return setError(t("stock.thatLocationDoesnTExistAny"));
-        setName(l.name);
-        setWas(l.name);
-      },
-      (e: Error) => setError(e.message),
-    );
-  }, [id]);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -359,42 +363,37 @@ export function LocationForm({ id, go }: { id: string | null; go: (path: string)
 }
 
 export function TrackForm({ id, go }: { id: string | null; go: (path: string) => void }) {
-  const [view, setView] = useState<StockView | null>(null);
+  // The stock is loaded before the form is drawn, so an item can't be saved empty over the real one (hardening plan 2.2).
+  const record = useRecord(async () => {
+    const view = await api<StockView>("/kitchen/stock");
+    if (id && !view.items.some((i) => i.id === id)) throw new Error(t("stock.thisItemIsnTKeptTrack"));
+    return view;
+  }, id ?? "new");
+  return <RecordGate record={record}>{(view) => <TrackFormBody id={id} go={go} view={view!} />}</RecordGate>;
+}
+
+function TrackFormBody({ id, go, view }: { id: string | null; go: (path: string) => void; view: StockView }) {
+  const item = id ? (view.items.find((i) => i.id === id) ?? null) : null;
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   // Recipes that say how much they make can be kept in stock too: what the kitchen makes itself.
   const [recipes, setRecipes] = useState<MadeHere[]>([]);
   // An ingredient id, or "r:" and a recipe id.
-  const [ingredientId, setIngredientId] = useState("");
-  const [unit, setUnit] = useState("each");
-  const [min, setMin] = useState("");
-  const [par, setPar] = useState("");
-  const [step, setStep] = useState("1");
-  const [packName, setPackName] = useState("");
-  const [packSize, setPackSize] = useState("");
-  const [where, setWhere] = useState<string[]>([]);
+  const [ingredientId, setIngredientId] = useState(item?.ingredientId ?? "");
+  const [unit, setUnit] = useState(item?.unit ?? "each");
+  const [min, setMin] = useState(item?.minQty != null ? String(item.minQty) : "");
+  const [par, setPar] = useState(item?.parQty != null ? String(item.parQty) : "");
+  const [step, setStep] = useState(item ? String(item.step) : "1");
+  const [packName, setPackName] = useState(item?.packName ?? "");
+  const [packSize, setPackSize] = useState(item?.packSize != null ? String(item.packSize) : "");
+  const [where, setWhere] = useState<string[]>(() => {
+    if (!item) return view.locations[0] ? [view.locations[0].id] : [];
+    const at = view.locations.filter((l) => l.id in item.levels).map((l) => l.id);
+    return at.length === view.locations.length ? [] : at;
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [name, setName] = useState("");
+  const [name] = useState(item?.name ?? "");
   useEffect(() => {
-    api<StockView>("/kitchen/stock").then(
-      (v) => {
-        setView(v);
-        const item = id ? v.items.find((i) => i.id === id) : null;
-        if (id && !item) return setErrors({ form: t("stock.thisItemIsnTKeptTrack") });
-        if (!item) return setWhere(v.locations[0] ? [v.locations[0].id] : []);
-        setName(item.name);
-        setIngredientId(item.ingredientId);
-        setUnit(item.unit);
-        setMin(item.minQty != null ? String(item.minQty) : "");
-        setPar(item.parQty != null ? String(item.parQty) : "");
-        setStep(String(item.step));
-        setPackName(item.packName ?? "");
-        setPackSize(item.packSize != null ? String(item.packSize) : "");
-        const at = v.locations.filter((l) => l.id in item.levels).map((l) => l.id);
-        setWhere(at.length === v.locations.length ? [] : at);
-      },
-      (e: Error) => setErrors({ form: e.message }),
-    );
     if (!id) {
       api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {});
       api<MadeHere[]>("/kitchen/recipes").then(
@@ -403,7 +402,7 @@ export function TrackForm({ id, go }: { id: string | null; go: (path: string) =>
       );
     }
   }, [id]);
-  const tracked = new Set(view?.items.flatMap((i) => [i.ingredientId, ...(i.recipeId ? [`r:${i.recipeId}`] : [])]));
+  const tracked = new Set(view.items.flatMap((i) => [i.ingredientId, ...(i.recipeId ? [`r:${i.recipeId}`] : [])]));
   function choose(value: string) {
     setIngredientId(value);
     // Its stock is counted in what the recipe says it makes.

@@ -5,6 +5,8 @@ import { TARGETS } from "@foodcost/db/testing";
 import {
   addDevice,
   can,
+  TASK_LEVELS,
+  taskLevel,
   createAuth,
   listSecurityEvents,
   LOCKOUT,
@@ -56,6 +58,27 @@ describe("roles", () => {
     expect(can("kitchen_help", "recipe", "write")).toBe(true);
     expect(can("kitchen_help", "price", "read")).toBe(false);
     expect(can("kitchen_help", "cost", "read")).toBe(false);
+  });
+
+  it("gives a chef exactly what a cook has, and puts the roles in order for tasks", () => {
+    for (const [resource, actions] of Object.entries(statements))
+      for (const action of actions)
+        expect(can("chef", resource as never, action as never), `${resource} ${action}`).toBe(
+          can("cook", resource as never, action as never),
+        );
+    expect(["kitchen_help", "cook", "chef", "manager", "admin", "owner", "viewer", "nonsense"].map(taskLevel)).toEqual([
+      "staff",
+      "cook",
+      "chef",
+      "manager",
+      "owner",
+      "owner",
+      "owner",
+      "staff",
+    ]);
+    // The levels a person can have, lowest first, and every role has one.
+    expect(TASK_LEVELS).toEqual(["staff", "cook", "chef", "manager", "owner"]);
+    for (const r of ROLE_NAMES) expect(TASK_LEVELS).toContain(taskLevel(r));
   });
 
   it("never lets a cook see prices or costs", () => {
