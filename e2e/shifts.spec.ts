@@ -103,10 +103,10 @@ test("a shift is planned, published, changed and copied to the next week", async
     .first()
     .click();
   await page.getByLabel("Start").fill("18:00");
-  await page.getByLabel("End").fill("23:00");
+  await page.getByLabel("End", { exact: true }).fill("23:00");
   await page.getByLabel("Position").selectOption({ label: "Bartender" });
-  await page.getByLabel("Person").selectOption({ label: "Bo" });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Bo" }).click();
+  await page.getByRole("button", { name: "Save as draft" }).click();
   const shift = page.getByRole("link", { name: /18:00–23:00/ });
   await expect(shift).toContainText("Bo · Bartender");
   await expect(shift).toContainText("Not published");
@@ -183,11 +183,10 @@ test("a shift is planned, published, changed and copied to the next week", async
     .first()
     .click();
   await page.getByLabel("Start").fill("22:00");
-  await page.getByLabel("End").fill("02:00");
-  await page.getByLabel("Person").selectOption({ label: "Bo" });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByLabel("Person")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText(/^Bo already works on/)).toBeVisible();
+  await page.getByLabel("End", { exact: true }).fill("02:00");
+  await page.getByRole("button", { name: "Bo" }).click();
+  await page.getByRole("button", { name: "Save as draft" }).click();
+  await expect(page.getByRole("alert")).toContainText("Bo already works on");
   await page.getByRole("button", { name: "Back" }).click();
 
   await shift.click();
@@ -235,8 +234,8 @@ test("someone sees their published shifts, confirms them, asks for an open shift
     .nth(1)
     .click();
   await page.getByLabel("Start").fill("10:00");
-  await page.getByLabel("End").fill("14:00");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByLabel("End", { exact: true }).fill("14:00");
+  await page.getByRole("button", { name: "Save as draft" }).click();
   await page.getByRole("button", { name: "Publish" }).click();
   await page.getByRole("button", { name: "Yes, tell staff now" }).click();
   await expect(page.getByText("Published. 1 person has something new to see.")).toBeVisible();
@@ -298,4 +297,32 @@ test("You is the account screen at the front door, where staff are called Staff"
   await expect(page).toHaveURL(/\/#account$/);
   await expect(page.getByRole("heading", { name: "Apps" })).toBeVisible();
   await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifts", "Admin"]);
+});
+
+test("the new shift form fits a 375 px phone: no sideways scroll, targets of 40 px, every select named, keys work", async () => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/shifts/#roster/shift/new/2027-03-01");
+  await expect(page.getByLabel("Date")).toBeVisible();
+  await page.getByLabel("Repeat").selectOption("week-2");
+  await expect(page.getByRole("group", { name: "Days" })).toBeVisible();
+  await page.getByRole("button", { name: "1 year" }).click();
+  await expect(page.getByLabel("Until")).toHaveValue("2028-02-29");
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sideways).toBeLessThanOrEqual(0);
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll("form button, form input:not([type=checkbox]), form select")]
+      .map((el) => ({ what: el.outerHTML.slice(0, 60), height: el.getBoundingClientRect().height }))
+      .filter((x) => x.height < 40),
+  );
+  expect(small).toEqual([]);
+  const unnamed = await page.evaluate(
+    () => [...document.querySelectorAll("form select")].filter((s) => !(s as HTMLSelectElement).labels?.length).length,
+  );
+  expect(unnamed).toBe(0);
+  // A chip is a button: Tab reaches it and Space presses it.
+  const monday = page.getByRole("button", { name: "Mon" });
+  await monday.focus();
+  await page.keyboard.press("Space");
+  await expect(monday).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize({ width: 390, height: 844 });
 });
