@@ -185,6 +185,44 @@ for (const target of TARGETS) {
       expect((await withCompany(db, "b", (s) => getMenuSettings(s, "BE"))).targetPercent).toBe(30);
     });
 
+    it("writes only what changed when a menu item is saved again", async () => {
+      const input = {
+        name: "Cheese plate",
+        prices: [
+          { channel: "dine_in" as const, priceCents: 900, vatPercent: 12 },
+          { channel: "takeaway" as const, priceCents: 800, vatPercent: 6 },
+        ],
+        components: [{ ingredientId: ids.cheese!, qty: 50, unit: "g" }],
+      };
+      const id = await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), input));
+      const rowIds = () =>
+        withCompany(db, "a", async (s) =>
+          (
+            await s.selectFrom("menu_item_prices").select(["id", "channel"]).where("menu_item_id", "=", id).orderBy("channel").execute()
+          ).map((r) => r.id),
+        );
+      const before = await rowIds();
+      const same = ctx();
+      await withCompany(db, "a", (s) => saveMenuItem(s, same, input, id));
+      // The same save writes nothing, and the rows keep their ids.
+      await withCompany(db, "a", async (s) =>
+        expect(await s.selectFrom("changes").select("id").where("batch_id", "=", same.batchId).execute()).toEqual([]),
+      );
+      expect(await rowIds()).toEqual(before);
+      // One price changed, one removed: exactly those two rows are written.
+      const edit = ctx();
+      await withCompany(db, "a", (s) =>
+        saveMenuItem(s, edit, { ...input, prices: [{ channel: "dine_in", priceCents: 950, vatPercent: 12 }] }, id),
+      );
+      await withCompany(db, "a", async (s) => {
+        const rows = await s.selectFrom("changes").select(["entity", "op"]).where("batch_id", "=", edit.batchId).orderBy("seq").execute();
+        expect(rows).toEqual([
+          { entity: "menu_item_prices", op: "update" },
+          { entity: "menu_item_prices", op: "delete" },
+        ]);
+      });
+    });
+
     it("keeps what was set for a till when a menu item is saved again", async () => {
       const input = {
         name: "Gift card",

@@ -444,6 +444,38 @@ describe("kitchen API", () => {
     expect((await call(`/backups/files/${file.name}`, owner, "DELETE")).status).toBe(200);
   });
 
+  it("asks for the password again before a backup is sent out: a new place, a copy to it, a new passphrase", async () => {
+    // A session that has not typed the password lately (a new sign-in), for the owner.
+    const o = await auth.api.signInEmail({ body: { email: "owner@example.com", password: PASSWORD }, returnHeaders: true });
+    const fresh = cookies(o.headers);
+    await auth.api.setActiveOrganization({ headers: new Headers({ cookie: fresh }), body: { organizationId: companyId } });
+    const place = { type: "webdav", cfg: { url: "http://127.0.0.1:9/dav" } };
+    const asked = [
+      await call("/backups/locations", fresh, "POST", place),
+      await call("/backups/locations/someplace/copy", fresh, "POST", { file: "x.zip" }),
+      await call("/backups/encryption", fresh, "PUT", { passphrase: "long enough", again: "long enough" }),
+    ];
+    for (const r of asked) {
+      expect(r.status).toBe(403);
+      expect(await r.json()).toMatchObject({ reauth: true });
+    }
+    expect((await call("/backups/locations", owner, "GET")).status).not.toBe(403);
+    // After typing it, the same calls go through.
+    expect((await call("/confirm-password", fresh, "POST", { password: PASSWORD })).status).toBe(200);
+    const saved = await call("/backups/locations", fresh, "POST", { ...place, allowPrivate: true });
+    expect(saved.status).toBe(200);
+    const id = (await saved.json()).id;
+    const copy = await call(`/backups/locations/${id}/copy`, fresh, "POST", { file: "nothing-here.zip" });
+    expect(copy.status).toBe(400);
+    expect((await call("/backups/encryption", fresh, "PUT", { passphrase: "short", again: "short" })).status).toBe(400);
+    expect((await call(`/backups/locations/${id}`, fresh, "DELETE")).status).toBe(200);
+    // Each is in the security log, without the address's password.
+    const log = await (await call("/security-log", owner)).json();
+    const kinds = log.map((e: { kind: string }) => e.kind);
+    expect(kinds).toContain("backup.location_saved");
+    expect(JSON.stringify(log)).not.toMatch(/secret|passphrase/i);
+  });
+
   it("tells owners and admins, and nobody else, when the nightly backup failed or the passphrase can't be opened", async () => {
     const HOUR = 3600_000;
     const health = async (cookie: string) => (await call("/backups/health", cookie)).json();
@@ -957,6 +989,55 @@ describe("inventory app API", () => {
     const again = await (await call(`/stock/orders/${order.id}/receive`, cook, "POST", receipt)).json();
     expect([first.duplicate, again.duplicate]).toEqual([false, true]);
     expect(Object.values(await levels(beansItem)).reduce((a, b) => a + b, 0)).toBe(2);
+  });
+
+  it("refuses a count with no amount, and a use in a unit that can't be converted", async () => {
+    const make = async (name: string) => (await (await call("/ingredients", owner, "POST", { name })).json()).id as string;
+    const place = (await (await call("/stock/locations", owner, "POST", { name: "Count shelf" })).json()).id as string;
+    const salt = await make("Count salt");
+    const item = (await (await call("/stock/items", owner, "POST", { ingredientId: salt, unit: "kg", locationIds: [place] })).json())
+      .id as string;
+    const level = async () =>
+      (await (await call("/stock", cook)).json()).items.find((i: { id: string }) => i.id === item).levels[place] as number;
+    expect((await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, qty: 8 })).status).toBe(200);
+    // Nothing, empty, blank and false are not counts of 0: refused, and the 8 stays.
+    for (const qty of [null, "", "  ", false]) {
+      const r = await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, qty });
+      expect([r.status, (await r.json()).field], JSON.stringify(qty)).toEqual([400, "qty"]);
+    }
+    const queued = await (
+      await call("/stock/counts", cook, "POST", { counts: [{ itemId: item, locationId: place, qty: null, eventId: crypto.randomUUID() }] })
+    ).json();
+    expect(queued.results[0]).toMatchObject({ ok: false });
+    expect(await level()).toBe(8);
+    // A real 0 still counts.
+    expect((await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, qty: 0 })).status).toBe(200);
+    expect(await level()).toBe(0);
+
+    // Salt is kept in kg and weighs nothing in ml: taking 2 ml off is refused in words, and records nothing.
+    await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, qty: 5 });
+    const ml = await call("/stock/used", cook, "POST", {
+      kind: "wasted",
+      ingredientId: salt,
+      qty: 2,
+      unit: "ml",
+      locationId: place,
+      reason: "Mouldy",
+    });
+    const answer = await ml.json();
+    expect([ml.status, answer.field]).toEqual([400, "unit"]);
+    expect(answer.error).toMatch(/Count salt is kept in a unit that ml can't be converted to, so nothing was taken off/);
+    expect(await level()).toBe(5);
+    const kg = await call("/stock/used", cook, "POST", {
+      kind: "wasted",
+      ingredientId: salt,
+      qty: 2,
+      unit: "kg",
+      locationId: place,
+      reason: "Mouldy",
+    });
+    expect(kg.status).toBe(201);
+    expect(await level()).toBe(3);
   });
 
   it("shows stock numbers to managers only, as JSON or CSV", async () => {

@@ -23,7 +23,15 @@ export interface Bundle {
   tables: Record<BackupTable, Row[]>;
   /** Picture bytes by image id; the images rows carry everything else. */
   pictures: Map<string, Buffer>;
+  /**
+   * What the change history says about ingredients (their prices over time). Optional: older files have none.
+   * The rest of the change history stays with the server.
+   */
+  priceHistory?: Row[];
 }
+
+/** The columns of one history row that go into a backup. */
+export const HISTORY_COLUMNS = ["id", "user_id", "source", "entity_id", "op", "label", "before", "after", "reverts", "at"] as const;
 
 export const FORMAT = "foodcost-backup";
 /** Largest backup file that can be uploaded for a restore. */
@@ -50,7 +58,14 @@ export async function gatherBackup(scope: CompanyScope, company: BackupMeta["com
       });
     tables[t] = rows;
   }
-  return { meta: { format: FORMAT, version: 2, schema: SCHEMA, createdAt: now, company }, tables, pictures };
+  const history = await scope
+    .selectFrom("changes")
+    .select([...HISTORY_COLUMNS])
+    .where("entity", "=", "ingredients")
+    .orderBy("seq")
+    .execute();
+  const priceHistory = history.map((r) => ({ ...r, at: Number(r.at) }));
+  return { meta: { format: FORMAT, version: 2, schema: SCHEMA, createdAt: now, company }, tables, pictures, priceHistory };
 }
 
 export function countRows(b: Bundle) {
@@ -63,12 +78,13 @@ export function countRows(b: Bundle) {
     pictures: b.pictures.size,
     staff: t.staff.length,
     events: t.events.length,
+    priceChanges: b.priceHistory?.length ?? 0,
   };
 }
 
 export async function encodeBackup(b: Bundle, passphrase: string): Promise<Buffer> {
   const entries: { name: string; data: Buffer }[] = [
-    { name: "backup.json", data: Buffer.from(JSON.stringify({ ...b.meta, tables: b.tables })) },
+    { name: "backup.json", data: Buffer.from(JSON.stringify({ ...b.meta, tables: b.tables, priceHistory: b.priceHistory ?? [] })) },
   ];
   for (const [id, data] of b.pictures) entries.push({ name: `images/${id}`, data });
   const zip = writeZip(entries, new Date(b.meta.createdAt));
@@ -129,6 +145,10 @@ export async function decodeBackup(input: Uint8Array, passphrases: string[]): Pr
     // Only the columns this version knows; a column added since the backup takes its default.
     out[t] = (rows as Row[]).map((r) => Object.fromEntries(COLUMNS[t].filter((k) => k in r && k !== "data").map((k) => [k, r[k]])));
   }
+  const history = raw.priceHistory ?? [];
+  if (!Array.isArray(history) || history.some((r) => !r || typeof r !== "object" || Array.isArray(r)))
+    throw new BackupOpenError("That backup file is damaged.");
+  const priceHistory = (history as Row[]).map((r) => Object.fromEntries(HISTORY_COLUMNS.filter((k) => k in r).map((k) => [k, r[k]])));
   const pictures = new Map<string, Buffer>();
   for (const e of entries) if (e.name.startsWith("images/")) pictures.set(e.name.slice(7), e.data);
   out.images = out.images.filter((r) => pictures.has(String(r.id)));
@@ -148,6 +168,7 @@ export async function decodeBackup(input: Uint8Array, passphrases: string[]): Pr
     },
     tables: out,
     pictures,
+    priceHistory,
   };
 }
 

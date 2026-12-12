@@ -33,7 +33,7 @@ export function App() {
     try {
       const me = await api<Me>("/me");
       if (!me.activeCompany) return setState({ kind: "nocompany" });
-      setCompany(me.activeCompany.id);
+      setCompany(me.activeCompany.id, me.user.id);
       setNumberFormat(me.activeCompany.numberFormat);
       keep("all", LAST, me);
       const apps = await api<{ inventory: boolean }>("/kitchen/apps");
@@ -46,7 +46,7 @@ export function App() {
       // No signal: carry on with what this phone knew last time.
       const me = cached<Me>("all", LAST);
       if (e instanceof ApiError && e.status === 0 && me?.activeCompany) {
-        setCompany(me.activeCompany.id);
+        setCompany(me.activeCompany.id, me.user.id);
         setNumberFormat(me.activeCompany.numberFormat);
         const apps = cached<{ inventory: boolean }>(me.activeCompany.id, "apps");
         return setState(

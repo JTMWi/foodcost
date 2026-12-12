@@ -1,4 +1,5 @@
 import { t } from "../texts";
+import { productName } from "../install";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /* Small, theme-agnostic building blocks. They only use fc-* classes; the look comes from tokens. */
@@ -23,6 +24,14 @@ export function Screen({ children }: { children: ReactNode }) {
 }
 
 export function ScreenHeader({ kicker, title }: { kicker?: string; title: string }) {
+  // The tab, the history and a screen reader name the page after what it shows: "Recipes · Foodcost".
+  useEffect(() => {
+    const was = document.title;
+    document.title = title ? `${title} · ${productName()}` : productName();
+    return () => {
+      document.title = was;
+    };
+  }, [title]);
   return (
     <header className="fc-header">
       {kicker ? <div className="fc-header__kicker">{kicker}</div> : null}

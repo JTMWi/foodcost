@@ -30,3 +30,15 @@ Level 2. Several future apps (scheduling, inventory, KDS, POS) must share one si
   SQLite and PostgreSQL.
 - Email for invitations is not wired yet: `sendInvitation` is a hook the server will connect to SMTP, with
   the invitation link shown to the admin as a fallback.
+
+## Note, 2026-12-12 (hardening phase 3)
+- Who may make a business: `allowUserToCreateOrganization` in `packages/auth/src/auth.ts` says yes only to an owner of at
+  least one business, or to someone who has no business at all (the first account, or a person with nothing yet). A cook,
+  manager or admin is refused. The library's default was yes for everyone. John chose to keep "no business" open so nobody is
+  left without a way in; the cost is that an invited person may make a business of their own before accepting. Each creation
+  is a `company.created` line in the security log.
+- One door for team changes: of the library's organization routes only `create`, `set-active` and `accept-invitation` are
+  reachable (`ALLOWED_ORGANIZATION_ROUTES` in `apps/server/src/app.ts`); the rest answer 404, because team changes have their
+  own routes that ask for the password again. A test reads the library's route list and fails for a route nobody decided on.
+- Sending a backup out (a new place, a copy to it, a new passphrase) asks for the password again like downloading one, and a
+  saved password, key or token never follows a changed address (backup places and Mealie).

@@ -13,7 +13,8 @@ import type { BackupSettings } from "./backup-routes.ts";
 import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
 import { MAX_FILE_BYTES } from "@foodcost/roster";
 import { staticFiles } from "./static.ts";
-import { clientIp, withClientIp } from "./client-ip.ts";
+import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
+import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
 import type { BlockList } from "node:net";
 
@@ -41,6 +42,10 @@ export interface AppDeps {
   backups?: BackupSettings | null;
   /** Reverse proxies whose X-Forwarded-For is believed (TRUSTED_PROXIES); left out, only the connection's address counts. */
   trustedProxies?: BlockList | null;
+  /** Which update this is, told to the account screen. */
+  version?: AppVersion;
+  /** Where a warning about the set-up goes (the log); the proxy warning is said once. */
+  warn?: (message: string) => void;
   /** SESSION_MAX_DAYS: everyone signs in again this long after their last sign-in (default 14). */
   sessionMaxDays?: number;
   /** Months a business keeps its saves when it has not chosen (HISTORY_KEEP_MONTHS). */
@@ -55,6 +60,28 @@ type Env = { Variables: { device: DeviceIdentity } & SessionVars };
  * own scripts, styles, fonts and images (no inline code), which is why the
  * theme tokens are a generated CSS file.
  */
+/**
+ * The sign-in library's organization routes the apps use. Everything else under /api/auth/organization/ answers 404:
+ * changing a role, removing a member and inviting have their own routes in team-routes.ts, which ask for the password
+ * again, and the library's own routes for the same actions ask for nothing (hardening 3.2). A new organization route
+ * the apps need is added here on purpose; test/organization-routes.test.ts reads the library's list and fails for
+ * a route that is neither here nor in BLOCKED_ORGANIZATION_ROUTES.
+ */
+export const ALLOWED_ORGANIZATION_ROUTES = ["/organization/create", "/organization/set-active", "/organization/accept-invitation"];
+
+/** True for a path that is not an organization route at all, or one of the allowed ones. */
+export function organizationRouteOpen(path: string): boolean {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return false;
+  }
+  const rest = decoded.replace(/^\/api\/auth/i, "").replace(/\/+$/, "");
+  if (!/organization/i.test(rest)) return true;
+  return ALLOWED_ORGANIZATION_ROUTES.includes(rest);
+}
+
 export function createApp({
   db,
   auth,
@@ -69,12 +96,19 @@ export function createApp({
   sealer = null,
   backups = null,
   trustedProxies = null,
+  version = { version: "0.0.0", build: null },
+  warn = (m: string) => console.warn(m),
   sessionMaxDays = 14,
   historyKeepMonths = 12,
 }: AppDeps) {
   const https = baseURL.startsWith("https://");
   const origin = new URL(baseURL).origin;
   const app = new Hono<Env>();
+  const watchProxy = proxyWatcher(trustedProxies, warn);
+  app.use("*", async (c, next) => {
+    watchProxy(c);
+    await next();
+  });
 
   app.use(
     secureHeaders({
@@ -163,6 +197,7 @@ export function createApp({
   // Refusals by the per-address limit happen before Better Auth's hooks, so they are logged here.
   const security = securityLog(db);
   app.on(["GET", "POST"], "/api/auth/*", async (c) => {
+    if (!organizationRouteOpen(c.req.path)) return c.json({ error: "There is nothing here." }, 404);
     const res = await auth.handler(withClientIp(c, trustedProxies));
     if (res.status === 429 && res.headers.has("x-retry-after")) {
       await security({
@@ -187,7 +222,7 @@ export function createApp({
       .selectFrom("users" as never)
       .select(db.kysely.fn.countAll().as("n"))
       .executeTakeFirst()) as { n: number | string } | undefined;
-    return c.json({ needsFirstUser: Number(row?.n ?? 0) === 0, productName, startApp });
+    return c.json({ needsFirstUser: Number(row?.n ?? 0) === 0, productName, startApp, version });
   });
 
   // What an invitation link is for (the join screen shows it before anyone has an account). The id in the

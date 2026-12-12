@@ -39,6 +39,46 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("counts the server refuses, and phones shared by two people", () => {
+  it("moves counts to the problems list when the server refuses the whole request, instead of trying forever", async () => {
+    const server = fakeServer({ "POST /kitchen/stock/counts": { status: 413, body: { error: "That is too much to send at once." } } });
+    const offline = await open();
+    const made = offline.addCount(count());
+    await settled();
+    expect(stored("queue")).toEqual([]);
+    expect(stored("problems")).toEqual([{ count: made, error: "That is too much to send at once." }]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(server.sent("/kitchen/stock/counts")).toHaveLength(1);
+  });
+
+  it("keeps counts when the server is down or the session ended, to send after signing in again", async () => {
+    fakeServer({ "POST /kitchen/stock/counts": { status: 401, body: { error: "Sign in" } } });
+    const offline = await open();
+    offline.addCount(count());
+    await settled();
+    expect(stored("queue")).toHaveLength(1);
+    expect(stored("problems") ?? []).toEqual([]);
+  });
+
+  it("sends a count only under the sign-in of the person who made it", async () => {
+    fakeServer({ "POST /kitchen/stock/counts": "no signal" });
+    let offline = await open(null);
+    offline.setCompany("co1", "ana");
+    const anas = offline.addCount(count("milk"));
+    await settled();
+    const server = fakeServer({ "POST /kitchen/stock/counts": accepts });
+    offline = await open(null);
+    offline.setCompany("co1", "ben");
+    offline.addCount(count("eggs"));
+    await settled();
+    const sent = server
+      .sent("/kitchen/stock/counts")
+      .flatMap((c) => (c.body as { counts: { itemId: string }[] }).counts.map((x) => x.itemId));
+    expect(sent).toEqual(["eggs"]);
+    expect(stored("queue").map((c: { eventId: string }) => c.eventId)).toEqual([anas.eventId]);
+  });
+});
+
 describe("counts kept on the phone", () => {
   it("sends a count straight away, with its own id and the time it was made", async () => {
     const server = fakeServer({ "POST /kitchen/stock/counts": accepts });

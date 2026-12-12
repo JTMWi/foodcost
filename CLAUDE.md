@@ -10,7 +10,7 @@ its code is in git history. Tests that compared against it now compare against r
   screens' words (`src/i18n.ts`: `textsOf`, `startLanguage`, `chooseLanguage`).
   After editing tokens run `pnpm --filter @foodcost/ui tokens`; a test fails if `tokens.css` is stale.
   `TextField` with `type="password"` gets its Show/Hide button by itself (e2e: `getByLabel("Password", { exact: true })`);
-  `focusFirstInvalid` (called in each app's `main.tsx`) focuses the first `aria-invalid` field after a submit; `Screen` has the skip link.
+  `ScreenHeader` sets the page title; `useLeaveWarning` (spread on a `<form>`) asks before a reload or close once the form was changed; `focusFirstInvalid` (called in each app's `main.tsx`) focuses the first `aria-invalid` field after a submit; `Screen` has the skip link.
 - `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). On SQLite each migration runs in a
   transaction of its own (`allOrNothing`), so none may switch `PRAGMA foreign_keys`; `pendingMigrations` says what a
@@ -31,7 +31,7 @@ its code is in git history. Tests that compared against it now compare against r
   runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
   nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.
 - `packages/kitchen`: ingredients (only the name is required: price, pack, vendor, allergens and nutrition are optional everywhere, and a cook may add one by name), groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
-  unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel; till fields such as `product_code`, department and `vat_code` are kept on save, ADR 0010), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
+  unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel, saved in place: only the prices and parts that changed are written; till fields such as `product_code`, department and `vat_code` are kept on save, ADR 0010), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
   `deleteIngredient` archives instead of deleting when stock items, barcodes, invoice wording or order lines name it
   (their cascade would not come back on undo).
@@ -47,7 +47,7 @@ its code is in git history. Tests that compared against it now compare against r
   `orders.ts`: what to order (below the minimum counting what is on order, up to `par_qty`, whole supplier packs), purchase
   orders draft → ordered → received/cancelled, receiving through `recordUsage` (a delivery id makes a resend a no-op).
   Orders go out by hand (`sent_via` "manual"); a sender such as email is a new `ORDER_SENDERS` value, nothing else.
-  A new movement event type must be added to `MOVES` in `stock.ts`. Ingredients of kind `supply` never go into recipes.
+  A new movement event type must be added to `MOVES` in `stock.ts`; one amount is at most `QUANTITY_MAX` (10,000,000). Ingredients of kind `supply` never go into recipes.
   ADR 0016: a recipe is kept in stock through an ingredient row of kind `prep` (`recipes.prep_ingredient_id`, `trackItem`
   with `recipeId`), worth what its recipe costs, filled by "made" (a negative move in `production.made`) and used
   instead of its ingredients where the site keeps it; a new list of ingredients for people leaves `prep` rows out.
@@ -67,7 +67,7 @@ its code is in git history. Tests that compared against it now compare against r
   imports either library; checked against recorded results in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
   `FOODCOST_OCR=tesseract`), `invoice-ai.ts` (company's own Anthropic or OpenAI key, sealed; Anthropic through the
   official SDK), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
-  through history with source "import" in one batch). `times.ts`: durations and the waiting a step's words ask for, shown
+  through history with source "import" in one batch; an invoice that repeats an applied one — same supplier and number, or same file — is refused unless `again` is sent; `readInvoice` leaves out deposits, transport and credit lines and says so in `warnings`). `times.ts`: durations and the waiting a step's words ask for, shown
   as guesses on the import screen and saved only as the person sends them back (`stepTimes`, ADR 0022). The effect on recipes and dishes is `priceChangeImpact` in
   `packages/kitchen/src/impact.ts`. Files are read between two company transactions, never inside one.
 - `packages/backup`: company backups (`bundle.ts`: every company table in `tables.ts`, which must list every column;
@@ -75,7 +75,8 @@ its code is in git history. Tests that compared against it now compare against r
   (`crypt.ts`), files per company in `BACKUP_DIR` (`files.ts`), S3/WebDAV/Azure
   copies (`remote.ts`, SigV4 checked against AWS's example), item-by-item compare and restore (`restore.ts`: matched by
   id then name, new ids for another company's backup, one undoable batch) and the nightly job (`service.ts`).
-  Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
+  Price history (the change rows of ingredients) is a separate optional list in the file (`priceHistory`) and is written back before the
+  ingredients, skipping rows already here; the rest of `changes` stays with the server. Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
   The passphrase has three states (`readPassphrase`: none, open, broken): a business that chose encryption whose
   passphrase can't be opened gets no backup (`PassphraseBrokenError`), never a plain one. `makeBackup` reads the
   file back and counts its rows before pruning. The nightly job (`nightlyBackups`, driven by `tick` in tests)
@@ -140,7 +141,7 @@ its code is in git history. Tests that compared against it now compare against r
   through needs `roster override`), `document-routes.ts` (papers, uploads, student year, national number: `hr`
   only, downloads and looks logged, files and numbers in `APP_ONLY`) and `my-routes.ts` (`/my/*`: the signed-in person's own, any role, the person found
   from the login and never from an id in the request) are the shift routes.
-  `START_APP` (`kitchen` or `shifts`) and `PRODUCT_NAME` say what the install is; `GET /api/setup` tells the browser.
+  `START_APP` (`kitchen` or `shifts`) and `PRODUCT_NAME` say what the install is; `GET /api/setup` tells the browser (also the version from `apps/server/package.json` and the build from `BUILD_SHA`, set by the image build; `CHANGELOG.md` says what each version changed: add a line with every release). `proxyWatcher` (`client-ip.ts`) logs once when proxy headers arrive and `TRUSTED_PROXIES` is empty.
   ADR 0018: `main.ts` reads settings from the environment first and, for what that leaves open (empty counts as not
   set), from the settings file in the data folder (`settings-file.ts`; `foodcost.env`, mode 600). Without an address
   or sign-in secret it starts `setup-mode.ts` instead: the set-up wizard (`apps/web/src/screens/ServerSetup.tsx`), a
@@ -156,7 +157,7 @@ its code is in git history. Tests that compared against it now compare against r
   `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).
 - `apps/inventory`: the inventory app (React + Vite, base `/inventory/`, served by `apps/server` from `INVENTORY_ROOT`,
   hidden when the company setting `apps.inventory` is "0"). Offline: `public/sw.js` keeps the files, `src/offline.ts`
-  keeps the last answers and queues counts for `POST /stock/counts`. Barcode reading is `@foodcost/ui/scanner`.
+  keeps the last answers and queues counts for `POST /stock/counts` (each count names who made it and is sent only under that person's sign-in; an answer that will never change, a 4xx other than 401/408/429, moves the counts to the problems list). The phone app's stock steppers save one tap after another per item and place, and a failed save puts back only its own cell. Barcode reading is `@foodcost/ui/scanner`.
 - `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
   roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,
   `Asks.tsx` for the planners' answers, `Checks.tsx`, `Dimona.tsx`, `Papers.tsx`), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their
@@ -204,6 +205,10 @@ its code is in git history. Tests that compared against it now compare against r
   whoever guesses locks their own address, not the account's owner. Security-relevant actions are written with `logSecurity` (never a password, code or
   token; kept 180 days). Restoring, downloading or deleting backups needs the password typed again
   (`apps/server/src/session.ts`, 10 minutes per session); add new destructive actions there too.
+- Only an owner (or someone with no business yet) creates a business (`allowUserToCreateOrganization`, ADR 0003). The sign-in library's
+  organization routes are closed unless listed in `ALLOWED_ORGANIZATION_ROUTES` (`app.ts`); team changes go through `team-routes.ts`.
+  Sending a backup out (new place, copy to it, new passphrase) needs the password again, and a saved password, key or token never
+  follows a changed address.
 - `/api/v1` serves the same `kitchenRoutes` with a personal API token (ADR 0008): the token owner's current role,
   `read` tokens GET only. Routes that must stay in the app go into `APP_ONLY` (`apps/server/src/api-v1.ts`).
 - Upload routes need Content-Length (411 otherwise), so limits and guards run before the body is read.

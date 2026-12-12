@@ -225,6 +225,54 @@ for (const target of TARGETS) {
       await expect(withCompany(db, "a", (s) => s.updateTable("changes").set({ label: "x" }).execute())).rejects.toThrow(/append-only/);
     });
 
+    it("undoes a change recorded before a column was added, but still refuses after a real edit", async () => {
+      const ctx: ChangeContext = { userId: "u1", source: "app", batchId: "b-old", now };
+      const row = { id: "st-old", site_id: "site-a", name: "Pass 2", sort_order: 2, archived_at: null };
+      const { archived_at: _a, ...recorded } = row; // an older recording has no `archived_at`, as if that column came later
+      await withCompany(db, "a", async (s) => {
+        await s.insertInto("stations", row).execute();
+        await s
+          .insertInto("changes", {
+            id: "ch-old",
+            batch_id: "b-old",
+            user_id: "u1",
+            source: "app",
+            entity: "stations",
+            entity_id: "st-old",
+            op: "update",
+            label: "Station Pass",
+            before: JSON.stringify({ ...recorded, name: "Pass" }),
+            after: JSON.stringify(recorded),
+            reverts: null,
+            at: now,
+          })
+          .execute();
+      });
+      const name = () => withCompany(db, "a", (s) => s.selectFrom("stations").select("name").where("id", "=", "st-old").executeTakeFirst());
+      await withCompany(db, "a", (s) => undoChange(s, ctx, "ch-old"));
+      expect(await name()).toEqual({ name: "Pass" });
+      // A real edit since the recording still blocks the undo.
+      await withCompany(db, "a", (s) =>
+        s
+          .insertInto("changes", {
+            id: "ch-old2",
+            batch_id: "b-old2",
+            user_id: "u1",
+            source: "app",
+            entity: "stations",
+            entity_id: "st-old",
+            op: "update",
+            label: "Station Pass",
+            before: JSON.stringify({ ...recorded, name: "Pass" }),
+            after: JSON.stringify({ ...recorded, name: "Pass 3" }),
+            reverts: null,
+            at: now,
+          })
+          .execute(),
+      );
+      await expect(withCompany(db, "a", (s) => undoChange(s, ctx, "ch-old2"))).rejects.toBeInstanceOf(HistoryConflictError);
+    });
+
     it("returns timestamps as numbers", async () => {
       const site = await withCompany(db, "a", (s) => s.selectFrom("sites").select("created_at").executeTakeFirstOrThrow());
       expect(site.created_at).toBe(now);

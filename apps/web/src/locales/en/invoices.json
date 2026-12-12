@@ -34,6 +34,8 @@
   "invoices.checkTheLines": "Check the lines",
   "invoices.checkThatEachOnePointsAt": ". Check that each one points at the right ingredient and pack, then update the prices. Nothing has changed yet.",
   "invoices.invoiceDate": " (invoice date {{date}})",
+  "invoices.alreadyApplied": "An invoice like this one (same supplier and number, or the same file) was already applied on {{date}}. Applying it again would count it twice.",
+  "invoices.differentDelivery": "This is a different delivery, apply it anyway",
   "invoices.moreThanOneLineMatched": "More than one line matched",
   "invoices.theLastOfThoseLinesSets": ". The last of those lines sets the price; skip the others if they are not the same product.",
   "invoices.newIngredient": "New ingredient…",

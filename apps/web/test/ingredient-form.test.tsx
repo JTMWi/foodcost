@@ -17,6 +17,20 @@ const flour = {
 };
 
 describe("the ingredient form", () => {
+  it("asks before the page is closed once something was typed, and not before", async () => {
+    fakeServer({ "GET /kitchen/vendors": { body: [] } });
+    render(<IngredientForm id={null} currency="EUR" role="owner" go={() => {}} />);
+    const field = await screen.findByLabelText(/^Name/);
+    const close = () => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(close()).toBe(false);
+    fireEvent.change(field, { target: { value: "Saffron" } });
+    expect(close()).toBe(true);
+  });
+
   it("saves a new ingredient with only a name", async () => {
     const server = fakeServer({ "GET /kitchen/vendors": { body: [] }, "POST /kitchen/ingredients": { body: { id: "x" } } });
     const went: string[] = [];

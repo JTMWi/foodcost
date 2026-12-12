@@ -165,7 +165,12 @@ export function kitchenRoutes(
 
   orderRoutes(app, kit);
 
-  importRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
+  importRoutes(app, db, opts.sealer ?? null, {
+    allowed,
+    refuse,
+    body,
+    log: (c, kind, detail) => log(c, kind, (detail ?? null) as SecurityEvent["detail"]),
+  });
   nutritionRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
   barcodeRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext });
   invoiceRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext, company });

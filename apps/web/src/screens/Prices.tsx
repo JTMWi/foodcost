@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
+  useLeaveWarning,
   Actions,
   Body,
   Button,
@@ -270,11 +271,12 @@ function IngredientFormBody({
     }
   }
 
+  const leave = useLeaveWarning();
   return (
     <>
       <ScreenHeader kicker={t("prices.prices")} title={id ? name || t("prices.ingredient") : t("prices.newIngredient")} />
       <Body>
-        <form onSubmit={submit} noValidate>
+        <form onSubmit={submit} noValidate {...leave}>
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
           {id ? null : <p>{t("prices.onlyTheNameIsNeededPrice")}</p>}
           <TextField label={t("prices.name")} value={name} onChange={setName} error={errors.name} required />

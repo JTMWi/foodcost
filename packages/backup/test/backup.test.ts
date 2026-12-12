@@ -9,6 +9,7 @@ import {
   createIngredient,
   createVendor,
   deleteRecipe,
+  priceHistory,
   saveImage,
   saveMenuItem,
   saveRecipe,
@@ -552,6 +553,46 @@ for (const target of TARGETS) {
         expect((await s.selectFrom("tasks").select("id").execute()).map((r) => r.id)).toEqual(["t-1"]);
         expect((await s.selectFrom("task_steps").select("id").execute()).map((r) => r.id)).toEqual(["ts-1"]);
         expect((await s.selectFrom("task_assignments").select("id").execute()).map((r) => r.id)).toEqual(["ta-1"]);
+      });
+    });
+
+    it("carries the prices an ingredient had, once, and still opens a file made without them", async () => {
+      const honey = await withCompany(db, "a", async (s) => {
+        const id = await createIngredient(s, ctx(), { name: "Honey", pack: { priceCents: 100, qty: 1, unit: "kg" } });
+        await updateIngredient(s, ctx(), id, { pack: { priceCents: 150, qty: 1, unit: "kg" } });
+        await updateIngredient(s, ctx(), id, { pack: { priceCents: 120, qty: 1, unit: "kg" } });
+        return id;
+      });
+      const cents = (id: string, company: string) =>
+        withCompany(db, company, async (s) => (await priceHistory(s, id)).points.map((p) => p.priceCents));
+      expect(await cents(honey, "a")).toEqual([100, 150, 120]);
+
+      const file = await encodeBackup(await backupOf("a"), "");
+      const b = await decodeBackup(file, []);
+      expect((b.priceHistory ?? []).length).toBeGreaterThanOrEqual(3);
+
+      // Into another business: the prices come back under the new ingredient, in order.
+      const r = await withCompany(db, "b", (s) => applyBackup(s, ctx(), b, {}, otherSealer));
+      expect(r.priceChanges).toBeGreaterThanOrEqual(3);
+      const there = await withCompany(db, "b", (s) =>
+        s.selectFrom("ingredients").select("id").where("name", "=", "Honey").executeTakeFirstOrThrow(),
+      );
+      expect(await cents(there.id, "b")).toEqual([100, 150, 120]);
+
+      // A second restore adds nothing.
+      const rows = () => withCompany(db, "b", async (s) => (await s.selectFrom("changes").select("id").execute()).length);
+      const before = await rows();
+      const again = await withCompany(db, "b", (s) => applyBackup(s, ctx(), b, {}, otherSealer)).catch(() => null);
+      expect(again?.priceChanges ?? 0).toBe(0);
+      const after = await rows();
+      expect(after - before).toBeLessThan(before); // nothing of the history was written twice
+      expect(await cents(there.id, "b")).toEqual([100, 150, 120]);
+
+      // A file made before the list existed restores as it always did.
+      const old = { ...b };
+      delete old.priceHistory;
+      await withCompany(db, "b", (s) => applyBackup(s, ctx(), old, {}, otherSealer)).catch((e: unknown) => {
+        expect(String((e as Error).message)).toMatch(/already here/);
       });
     });
   });

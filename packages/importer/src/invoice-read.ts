@@ -195,8 +195,11 @@ export function parseTextLine(line: string): InvoiceLine | null {
   for (let j = 0; j < tail.length; j++) {
     const k = tail[j]!;
     if (/%$/.test(k)) continue;
-    if (numTok(k)) nums.push({ v: money(k)!, unit: null, idx: i + j });
-    else if (UNIT_TAIL.test(k) && nums.length && !nums[nums.length - 1]!.unit && nums[nums.length - 1]!.idx === i + j - 1)
+    if (numTok(k)) {
+      // "1.250 kg" is one and a quarter kilos, not 1250: a point with three digits before a weight or volume unit is a decimal point.
+      const decimalPoint = /^\d{1,3}\.\d{3}$/.test(k) && /^(kg|g|gr|l|lt|ltr|ml|cl)$/i.test(tail[j + 1] ?? "");
+      nums.push({ v: decimalPoint ? Number(k) : money(k)!, unit: null, idx: i + j });
+    } else if (UNIT_TAIL.test(k) && nums.length && !nums[nums.length - 1]!.unit && nums[nums.length - 1]!.idx === i + j - 1)
       nums[nums.length - 1]!.unit = qtyUnit(k);
   }
   if (!nums.length) return null;
@@ -477,7 +480,7 @@ export interface ReaderTools {
 
 export const UNSUPPORTED_FILE = "That file type isn't supported. Use a PDF, a photo (JPG, PNG, WebP), a CSV file or an Excel (.xlsx) file.";
 
-export async function readInvoice(input: Uint8Array, reader: ReaderId, tools: ReaderTools = {}): Promise<ReadResult> {
+async function readInvoiceLines(input: Uint8Array, reader: ReaderId, tools: ReaderTools = {}): Promise<ReadResult> {
   const buf = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   const sn = sniffInvoice(buf);
   if (!sn) throw new Error(UNSUPPORTED_FILE);
@@ -551,6 +554,33 @@ export async function readInvoice(input: Uint8Array, reader: ReaderId, tools: Re
     return out;
   }
   throw new Error("The built-in reader can't read pictures. Choose Tesseract or the AI reader.");
+}
+
+/** Deposits (empties), transport and other charges that are on an invoice but are not something bought to cook with. */
+const NOT_A_PRODUCT =
+  /\b(leeggoed|statiegeld|emballage|consigne|deposit|pallets?|paletten|transport|transportkosten|vracht|levering|leveringskosten|bezorg\w*|delivery charge|fuel|brandstof|toeslag|surcharge|portkosten|verzendkosten|handling)\b/i;
+
+const names = (ls: InvoiceLine[]) => {
+  const shown = ls.slice(0, 4).map((l) => l.description);
+  return shown.join(", ") + (ls.length > shown.length ? ` and ${ls.length - shown.length} more` : "");
+};
+
+/**
+ * Reads an invoice, then leaves out what is not a price of something bought: deposits and transport, and credit lines
+ * (a minus on the quantity or the total). Each is said in a warning, so a person sees what was left out and why.
+ */
+export async function readInvoice(input: Uint8Array, reader: ReaderId, tools: ReaderTools = {}): Promise<ReadResult> {
+  const out = await readInvoiceLines(input, reader, tools);
+  const fees = out.lines.filter((l) => NOT_A_PRODUCT.test(l.description));
+  const credits = out.lines.filter((l) => !fees.includes(l) && ((l.total ?? 0) < 0 || (l.qty ?? 0) < 0));
+  if (!fees.length && !credits.length) return out;
+  out.lines = out.lines.filter((l) => !fees.includes(l) && !credits.includes(l));
+  if (fees.length) out.warnings.push(`Left out because they are charges, not products: ${names(fees)}.`);
+  if (credits.length)
+    out.warnings.push(
+      `Left out because they are credits (a minus), which are not prices: ${names(credits)}. Check the credit note by hand.`,
+    );
+  return out;
 }
 
 /**

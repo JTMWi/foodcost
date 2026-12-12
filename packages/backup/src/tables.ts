@@ -321,7 +321,8 @@ export type BackupTable = keyof typeof COLUMNS;
 export const BACKUP_TABLES = Object.keys(COLUMNS) as BackupTable[];
 
 export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> = {
-  changes: "the change history stays with the server; a restore is recorded as one change of its own",
+  changes:
+    "the change history stays with the server, except what it says about ingredients (their prices over time), which has its own list in the file; a restore is recorded as one change of its own",
   invoices: "invoice files can be large and are kept only as a record; the prices they set are in the backup",
   devices: "screens and tills are paired again after a restore, so a copied backup can't act as one",
   staff_files:

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  useLeaveWarning,
   Actions,
   Body,
   Button,
@@ -389,11 +390,12 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
     }
   }
 
+  const leave = useLeaveWarning();
   return (
     <>
       <ScreenHeader kicker={t("recipes.recipe2")} title={id ? t("recipes.editRecipe") : t("recipes.newRecipe")} />
       <Body>
-        <form onSubmit={submit} noValidate>
+        <form onSubmit={submit} noValidate {...leave}>
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
           <TextField label={t("recipes.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField label={t("recipes.servings3")} value={servings} onChange={setServings} inputMode="decimal" error={errors.servings} />

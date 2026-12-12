@@ -61,6 +61,14 @@ export function Account({
   // The server's own settings are for the owner of the first business on it; the server says who that is.
   const [keeper, setKeeper] = useState(false);
   const owner = me.activeCompany?.role === "owner";
+  // Which update is running, so a person can say what they are on (and what to go back to).
+  const [running, setRunning] = useState<{ version: string; build: string | null } | null>(null);
+  useEffect(() => {
+    api<{ version?: { version: string; build: string | null } }>("/setup").then(
+      (r) => setRunning(r.version ?? null),
+      () => setRunning(null),
+    );
+  }, []);
   useEffect(() => {
     if (!owner) return;
     api<{ keeper: boolean }>("/kitchen/server-settings/mine").then(
@@ -249,6 +257,13 @@ export function Account({
             {t("account.signOut")}
           </Button>
         </Actions>
+        {running ? (
+          <p className="fc-line__sub">
+            {running.build
+              ? t("account.versionBuild", { version: running.version, build: running.build })
+              : t("account.version", { version: running.version })}
+          </p>
+        ) : null}
       </Body>
     </>
   );

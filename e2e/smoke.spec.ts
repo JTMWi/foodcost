@@ -3,6 +3,11 @@ import { expect, test } from "@playwright/test";
 // The shortest useful walk through the phone app: the first person signs up,
 // names their business and adds one ingredient with a price.
 test("sign up, create a business, add an ingredient", async ({ page }) => {
+  // Nothing the page asks for on load is missing: the icon and the manifest it names are there.
+  const missing: string[] = [];
+  page.on("response", (r) => {
+    if (r.status() === 404 && !r.url().includes("/api/")) missing.push(r.url());
+  });
   await page.goto("/");
 
   // An empty server asks the first visitor to create the first account.
@@ -12,6 +17,7 @@ test("sign up, create a business, add an ingredient", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill("smoke test only password 42");
   await page.getByRole("button", { name: "Create my account" }).click();
 
+  expect(missing).toEqual([]);
   await expect(page.getByRole("heading", { name: "Your business" })).toBeVisible();
   await page.getByLabel("Business name").fill("Smoke Kitchen");
   await page.getByRole("button", { name: "Start" }).click();

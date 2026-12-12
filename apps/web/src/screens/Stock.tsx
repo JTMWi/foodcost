@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Actions,
   Body,
@@ -92,6 +92,7 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
   useEffect(() => {
     api<StockView>("/kitchen/stock").then(
       (v) => {
+        confirmed.current.clear();
         setView(v);
         setWhere((w) => w.filter((id) => v.locations.some((l) => l.id === id)));
       },
@@ -103,26 +104,41 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
     saveLocations(ids);
   };
 
-  async function count(itemId: string, locationId: string, value: number) {
+  // Taps on a stepper are sent one after the other for the same item and place, so the last tap is the last one saved.
+  // When a save fails, that cell goes back to the last amount the server confirmed and the taps queued behind it are dropped;
+  // other items are left as they are.
+  const confirmed = useRef(new Map<string, number>());
+  const queue = useRef(new Map<string, Promise<void>>());
+  const failures = useRef(new Map<string, number>());
+  const withLevel = (v: StockView, itemId: string, locationId: string, q: number): StockView => ({
+    ...v,
+    items: v.items.map((i) => {
+      if (i.id !== itemId) return i;
+      const levels = { ...i.levels, [locationId]: q };
+      const total = Math.round(Object.values(levels).reduce((sum, x) => sum + x, 0) * 10_000) / 10_000;
+      return { ...i, levels, total, low: i.minQty != null && total < i.minQty };
+    }),
+  });
+
+  function count(itemId: string, locationId: string, value: number) {
     if (!view) return;
-    const before = view;
-    const patch = (v: StockView, q: number): StockView => ({
-      ...v,
-      items: v.items.map((i) => {
-        if (i.id !== itemId) return i;
-        const levels = { ...i.levels, [locationId]: q };
-        const total = Math.round(Object.values(levels).reduce((sum, x) => sum + x, 0) * 10_000) / 10_000;
-        return { ...i, levels, total, low: i.minQty != null && total < i.minQty };
-      }),
-    });
-    setView(patch(view, value));
+    const key = `${itemId}|${locationId}`;
+    if (!confirmed.current.has(key)) confirmed.current.set(key, view.items.find((i) => i.id === itemId)?.levels[locationId] ?? 0);
+    const round = failures.current.get(key) ?? 0;
+    setView((v) => (v ? withLevel(v, itemId, locationId, value) : v));
     setError(null);
-    try {
-      await api("/kitchen/stock/count", { method: "PUT", body: { itemId, locationId, qty: value } });
-    } catch (e) {
-      setView(before);
-      setError(t("stock.theCountWasNotSavedTry", { value: e instanceof Error ? e.message : t("stock.couldnTSaveTheCount") }));
-    }
+    const send = async () => {
+      if ((failures.current.get(key) ?? 0) !== round) return;
+      try {
+        await api("/kitchen/stock/count", { method: "PUT", body: { itemId, locationId, qty: value } });
+        confirmed.current.set(key, value);
+      } catch (e) {
+        failures.current.set(key, round + 1);
+        setView((v) => (v ? withLevel(v, itemId, locationId, confirmed.current.get(key) ?? 0) : v));
+        setError(t("stock.theCountWasNotSavedTry", { value: e instanceof Error ? e.message : t("stock.couldnTSaveTheCount") }));
+      }
+    };
+    queue.current.set(key, (queue.current.get(key) ?? Promise.resolve()).then(send));
   }
 
   if (!view) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("stock.loading")}</p>}</Body>;

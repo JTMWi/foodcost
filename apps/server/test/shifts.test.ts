@@ -44,6 +44,7 @@ describe("an install for food costing", () => {
       needsFirstUser: false,
       productName: "Foodcost",
       startApp: "kitchen",
+      version: { version: "0.0.0", build: null },
     });
     expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false, tasks: false });
     expect((await call("/recipes", owner)).status).toBe(200);
@@ -114,6 +115,7 @@ describe("an install for shift planning alone", () => {
       needsFirstUser: false,
       productName: "Shifty",
       startApp: "shifts",
+      version: { version: "0.0.0", build: null },
     });
     expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: false, inventory: false, shifts: true, tasks: false });
     for (const who of [owner, manager, cook])
