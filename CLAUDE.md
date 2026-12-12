@@ -19,7 +19,7 @@ its code is in git history. Tests that compared against it now compare against r
   `errors.ts`: `InputError` (message shown to the person, `field` for the input) and `ConflictError`, for every package.
 - `packages/auth`: Better Auth wrapper (companies = organizations, roles, invitations, 2FA) and device tokens.
   Apps import `@foodcost/auth`, never `better-auth`. `apps.ts`: which apps a business uses (`apps.kitchen`,
-  `apps.inventory`, `apps.shifts` in `company_settings`; what it gets before it chooses follows `START_APP`). `team.ts`: invitation details for the join page
+  `apps.inventory`, `apps.shifts`, `apps.tasks` (an add-on, true only while shifts is on) in `company_settings`; what it gets before it chooses follows `START_APP`). `team.ts`: invitation details for the join page
   (`#join/<id>`, public `GET /api/invitations/:id`), temporary passwords set by an owner/admin (refused for someone
   who also works in another company). Team routes are `apps/server/src/team-routes.ts`.
 - `packages/costing`: pure costing rules, money in cents as floats until display. Amounts cross between weight,
@@ -30,7 +30,7 @@ its code is in git history. Tests that compared against it now compare against r
   `test/worlds.test.ts`
   runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
   nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.
-- `packages/kitchen`: ingredients, groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
+- `packages/kitchen`: ingredients (only the name is required: price, pack, vendor, allergens and nutrition are optional everywhere, and a cook may add one by name), groups, vendors, recipes (photos in `images`, bytes in the database, type read from the bytes;
   unused pictures swept after a day unless a recorded change names them), menu items (price + VAT per channel; till fields such as `product_code`, department and `vat_code` are kept on save, ADR 0010), price history, cost reports (CSV). Throws `InputError` (message shown to the person,
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
   `deleteIngredient` archives instead of deleting when stock items, barcodes, invoice wording or order lines name it
@@ -67,7 +67,8 @@ its code is in git history. Tests that compared against it now compare against r
   imports either library; checked against recorded results in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
   `FOODCOST_OCR=tesseract`), `invoice-ai.ts` (company's own Anthropic or OpenAI key, sealed; Anthropic through the
   official SDK), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
-  through history with source "import" in one batch). The effect on recipes and dishes is `priceChangeImpact` in
+  through history with source "import" in one batch). `times.ts`: durations and the waiting a step's words ask for, shown
+  as guesses on the import screen and saved only as the person sends them back (`stepTimes`, ADR 0022). The effect on recipes and dishes is `priceChangeImpact` in
   `packages/kitchen/src/impact.ts`. Files are read between two company transactions, never inside one.
 - `packages/backup`: company backups (`bundle.ts`: every company table in `tables.ts`, which must list every column;
   a new company table goes there or into `NOT_BACKED_UP` with a reason, a test checks), passphrase encryption
@@ -114,6 +115,14 @@ its code is in git history. Tests that compared against it now compare against r
   (`dimonaLines` worked out from the roster, hand-filed records in `dimona_declarations` by `line_key`, sealed
   national numbers, CSV), `reminders.ts` (what is due; `lateChanges` from the publish events). Check messages are
   English sentences from the server.
+- `packages/tasks` (`@foodcost/tasks`, ADR 0022), on `@foodcost/db` and `@foodcost/roster` only: the add-on `apps.tasks`. `tasks.ts`
+  (library: task, steps saved by id, level), `assign.ts` (`giveTask`, `listGiven`: planners read the live shift, staff
+  `told`; `tickStep`, `completeTask` writes a `task.completed` event, `clock_out_confirmed_at` waits for Phase 4),
+  `media.ts` (pictures and videos in `task_media`, type from the bytes, never in the change history or the backup file),
+  `levels.ts`. Levels staff < cook < chef < manager < owner come from `taskLevel(role)` in `@foodcost/auth`; the role
+  `chef` is a cook for permissions. Routes: `apps/server/src/task-routes.ts`, closed by the `TASKS` pattern in `app-routes.ts`.
+  Recipe steps carry `handsOnMin`/`restMin`; `tasks.recipe_id` (and `recipe_from_step`..`recipe_to_step` for a part) is plain data, and `task-recipe-routes.ts` is the one place that reads a
+  recipe for a task (hands-on minutes + 10 %; `recipe-parts.ts` splits a recipe at rests, `planStarts` in `plan.ts` times the parts), outside the shift files on purpose.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
@@ -151,8 +160,8 @@ its code is in git history. Tests that compared against it now compare against r
 - `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
   roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,
   `Asks.tsx` for the planners' answers, `Checks.tsx`, `Dimona.tsx`, `Papers.tsx`), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their
-  contracts, positions, sites. `src/roster.ts` and `src/mine.ts` hold what the screens share. Only Home, the roster
-  and the shift form are in the first script; every other screen is `later(...)` in `App.tsx`. No sign-in of its
+  contracts, positions, sites. `src/roster.ts` and `src/mine.ts` hold what the screens share. Only Home and the roster
+  are in the first script; every other screen, the shift form included, is `later(...)` in `App.tsx`. No sign-in of its
   own: the last tab is `/#account` in the phone app, which shows only that and a way here when food costing is off.
 - `apps/preview`: theme preview page with sample data.
 - `Dockerfile` keeps the workspace layout (pnpm symlinks to package `src/`), because Node won't strip types under
@@ -181,6 +190,7 @@ its code is in git history. Tests that compared against it now compare against r
 - Staff may use their own phones for every foodcost app; only our registered till needs company handhelds, and
   that rule lives in the till.
 - Money is integer cents; timestamps are epoch ms (bigint); dates are ISO strings; flags are 0/1.
+- A screen that edits a record loads it first with `useRecord`/`RecordGate` (`@foodcost/ui`), so no form is live before its data is there; a stock movement sent from a screen takes its `eventId` from `useAttemptId`, so a try again is recorded once.
 - Edits users may want to undo go through `createRow`/`updateRow`/`deleteRow` (ADR 0005), not raw writes.
   Saving something with many child rows writes only the rows that changed (`matchLines` in `recipes.ts`), never
   "delete all, make again". The history is listed by save (`listBatches`, paged with `before`) and trimmed after

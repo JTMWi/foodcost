@@ -38,6 +38,9 @@ export function historyRoutes(app: Hono<Env>, k: Kit) {
     staff_documents: ["hr", "write"],
     student_years: ["hr", "write"],
     shift_requests: ["roster", "write"],
+    tasks: ["task", "write"],
+    task_steps: ["task", "write"],
+    task_assignments: ["task", "write"],
     stations: ["settings", "write"],
     devices: ["device", "write"],
   };

@@ -9,17 +9,20 @@ import { type Env, type Kit } from "./route-kit.ts";
  */
 const SHARED = /^\/(apps|options|team|confirm-password|security-log|api-tokens|history|backups|sites|server-settings)(\/|$)/;
 const SHIFTS = /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona)(\/|$)/;
+/** The tasks add-on (ADR 0022): needs shift planning too, which a path of its own already asks for. */
+const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
 
 /** The app a path belongs to; null for what every app shares. Anything not named is food costing. */
 export function appOfPath(path: string): keyof CompanyApps | null {
   const p = path.replace(/^\/api\/(kitchen|v1)(?=\/|$)/, "");
-  return SHARED.test(p) ? null : SHIFTS.test(p) ? "shifts" : "kitchen";
+  return SHARED.test(p) ? null : TASKS.test(p) ? "tasks" : SHIFTS.test(p) ? "shifts" : "kitchen";
 }
 
 const OFF: Record<keyof CompanyApps, string> = {
   kitchen: "Food costing is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
   inventory: "The inventory app is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
   shifts: "Shift planning is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
+  tasks: "Tasks are switched off for this business. An owner or admin can switch them on under Admin, Apps.",
 };
 
 export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {

@@ -164,7 +164,7 @@ describe("the line on the account screen", () => {
     companies: [{ id: "c1", name: "Bistro" }],
     activeCompany: { id: "c1", name: "Bistro", role, currency: "EUR" },
   });
-  const apps: Apps = { kitchen: true, inventory: true, shifts: false };
+  const apps: Apps = { kitchen: true, inventory: true, shifts: false, tasks: false };
   const account = (role: string) => (
     <AppearanceProvider>
       <Account me={me(role)} apps={apps} onApps={vi.fn()} onSignedOut={vi.fn()} onSwitched={vi.fn()} />

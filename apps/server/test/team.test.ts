@@ -93,7 +93,7 @@ describe("team", () => {
     const bad = await call("/kitchen/team/invitations", owner, "POST", { email: "not an address", role: "cook" });
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ error: "Enter their email address, like sam@example.com.", field: "email" });
-    const role = await call("/kitchen/team/invitations", owner, "POST", { email: "x@example.com", role: "chef" });
+    const role = await call("/kitchen/team/invitations", owner, "POST", { email: "x@example.com", role: "sous-chef" });
     expect((await role.json()).field).toBe("role");
   });
 

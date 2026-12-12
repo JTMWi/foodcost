@@ -507,5 +507,52 @@ for (const target of TARGETS) {
         expect(await s.selectFrom("shift_series").select("id").execute()).toEqual([]);
       });
     });
+
+    it("carries tasks and what was given out, and puts a task back with its steps when it is gone", async () => {
+      await withCompany(db, "a", async (s) => {
+        await s
+          .insertInto("tasks", {
+            id: "t-1",
+            title: "Open up",
+            instructions: null,
+            level: "cook",
+            minutes: 20,
+            archived_at: null,
+            created_at: 1,
+          })
+          .execute();
+        await s.insertInto("task_steps", { id: "ts-1", task_id: "t-1", position: 0, text: "Lights" }).execute();
+        await s
+          .insertInto("task_assignments", {
+            id: "ta-1",
+            task_id: "t-1",
+            site_id: "site-a",
+            shift_id: null,
+            staff_id: null,
+            day: "2027-01-04",
+            start_min: null,
+            note: null,
+            done_steps: "[]",
+            completed_at: null,
+            completed_by: null,
+            clock_out_confirmed_at: null,
+            created_at: 1,
+          })
+          .execute();
+      });
+      const b = await backupOf("a");
+      expect(b.tables.tasks.map((r) => r.id)).toEqual(["t-1"]);
+      expect(b.tables.task_steps.map((r) => r.text)).toEqual(["Lights"]);
+      expect(b.tables.task_assignments.map((r) => r.id)).toEqual(["ta-1"]);
+      await withCompany(db, "a", async (s) => {
+        await s.deleteFrom("tasks").execute();
+      });
+      await withCompany(db, "a", (s) => applyBackup(s, ctx(), b, { mode: "merge" }, sealer));
+      await withCompany(db, "a", async (s) => {
+        expect((await s.selectFrom("tasks").select("id").execute()).map((r) => r.id)).toEqual(["t-1"]);
+        expect((await s.selectFrom("task_steps").select("id").execute()).map((r) => r.id)).toEqual(["ts-1"]);
+        expect((await s.selectFrom("task_assignments").select("id").execute()).map((r) => r.id)).toEqual(["ta-1"]);
+      });
+    });
   });
 }

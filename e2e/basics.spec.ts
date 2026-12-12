@@ -165,6 +165,8 @@ test.describe("delete with undo", () => {
     await owner.goto("/#prices/new");
     await owner.getByLabel("Name").fill("Saffron");
     await owner.getByRole("button", { name: "Save" }).click();
+    // Only the name is needed: the list says what is still missing instead of refusing it.
+    await expect(owner.getByRole("link", { name: /Saffron.*No price yet/ })).toBeVisible();
     await owner.getByRole("link", { name: /Saffron/ }).click();
     await owner.getByRole("button", { name: "Delete this ingredient" }).click();
     await owner.getByRole("button", { name: "Yes, delete Saffron" }).click();

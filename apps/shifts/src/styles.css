@@ -251,3 +251,35 @@ body {
   border-left: 4px solid currentColor;
   background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, currentColor 14%, transparent) 6px 8px);
 }
+
+/* Tasks (ADR 0022): a step with its remove button, pictures and videos at the width of the screen, a marker on a shift. */
+.sh-steprow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.sh-media {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 8px 0;
+  border-radius: var(--fc-radius-control);
+}
+.sh-pre {
+  white-space: pre-wrap;
+}
+.sh-taskmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 8px 8px 0;
+  padding: 0 14px;
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  color: var(--fc-ink);
+  font-weight: 600;
+  text-decoration: none;
+}

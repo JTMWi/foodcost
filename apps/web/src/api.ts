@@ -99,7 +99,7 @@ export interface Me {
 }
 
 /** Roles that may see prices and costs; mirrors can(role, "cost", "read") on the server, which is what really decides. */
-export const seesCosts = (role: string) => role !== "cook" && role !== "kitchen_help";
+export const seesCosts = (role: string) => role !== "cook" && role !== "kitchen_help" && role !== "chef";
 export const editsPrices = (role: string) => role === "owner" || role === "admin" || role === "manager";
 export const editsRecipes = (role: string) => role !== "viewer";
 export const editsMenu = editsPrices;
@@ -119,6 +119,7 @@ export interface Apps {
   kitchen: boolean;
   inventory: boolean;
   shifts: boolean;
+  tasks: boolean;
 }
 
 /** Owners and admins run the business: their last tab is called "Admin", everyone else's "You". */

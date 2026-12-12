@@ -32,7 +32,12 @@ test("the first owner signs up under the product's name and lands in shift plann
 });
 
 test("food costing is closed behind the screens too", async () => {
-  expect(await (await page.request.get("/api/kitchen/apps")).json()).toEqual({ kitchen: false, inventory: false, shifts: true });
+  expect(await (await page.request.get("/api/kitchen/apps")).json()).toEqual({
+    kitchen: false,
+    inventory: false,
+    shifts: true,
+    tasks: false,
+  });
   const recipes = await page.request.get("/api/kitchen/recipes");
   expect(recipes.status()).toBe(403);
   expect(((await recipes.json()) as { appOff?: string }).appOff).toBe("kitchen");
@@ -290,6 +295,29 @@ test("someone sees their published shifts, confirms them, asks for an open shift
   });
   expect(refused.status()).toBe(400);
   expect(((await refused.json()) as { error: string }).error).toContain("approved time off");
+});
+
+test("tasks are off until an owner switches them on, then a task is made and given and fits a 375 px phone", async () => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/shifts/#roster");
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Tasks" })).toHaveCount(0);
+  expect((await page.request.get("/api/kitchen/tasks/library")).status()).toBe(403);
+  const on = await page.request.put("/api/kitchen/apps", { data: { tasks: true } });
+  expect(on.ok()).toBe(true);
+  await page.goto("/shifts/#tasks/library/new");
+  await page.reload();
+  await page.getByLabel("Title").fill("Open the kitchen");
+  await page.getByRole("button", { name: "Add a step" }).click();
+  await page.getByLabel("Step 1").fill("Switch on the ovens");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/#tasks\/library\/(?!new)[^/]+$/);
+  await page.goto("/shifts/#tasks/library");
+  await expect(page.getByText("Open the kitchen")).toBeVisible();
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sideways).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.request.put("/api/kitchen/apps", { data: { tasks: false } });
+  expect((await page.request.get("/api/kitchen/tasks/library")).status()).toBe(403);
 });
 
 test("You is the account screen at the front door, where staff are called Staff", async () => {

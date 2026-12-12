@@ -12,7 +12,8 @@ import {
   TextField,
   useStockGroup,
   copyText,
-  newId,
+  couldNotTellIfSaved,
+  useAttemptId,
   textsOf,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
@@ -184,6 +185,7 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const attempt = useAttemptId();
   const manager = setsUpStock(company.role);
   const load = (x: Order) => {
     setO(x);
@@ -236,23 +238,29 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
   }
   const receive = (close: boolean) =>
     act(async () => {
-      const r = await api<{
-        order: Order;
-        received: { name: string; packs: number }[];
-        notInStock: { name: string; reason: string }[];
-        duplicate: boolean;
-      }>(`/kitchen/stock/orders/${id}/receive`, {
-        method: "POST",
-        body: {
-          lines: came
-            ? Object.entries(came)
-                .filter(([, n]) => n > 0)
-                .map(([lineId, n]) => ({ lineId, packs: n }))
-            : [],
-          close,
-          receiptId: newId(),
-        },
-      });
+      const sent = {
+        lines: came
+          ? Object.entries(came)
+              .filter(([, n]) => n > 0)
+              .map(([lineId, n]) => ({ lineId, packs: n }))
+          : [],
+        close,
+      };
+      let r;
+      try {
+        r = await api<{
+          order: Order;
+          received: { name: string; packs: number }[];
+          notInStock: { name: string; reason: string }[];
+          duplicate: boolean;
+        }>(`/kitchen/stock/orders/${id}/receive`, { method: "POST", body: { ...sent, receiptId: attempt.idFor(sent) } });
+      } catch (e) {
+        // No answer: it may have been recorded, and trying again is safe. Any answer ends this attempt's id.
+        if (e instanceof ApiError && e.status === 0) throw new Error(couldNotTellIfSaved(), { cause: e });
+        attempt.settled();
+        throw e;
+      }
+      attempt.settled();
       setCame(null);
       setDone(
         [

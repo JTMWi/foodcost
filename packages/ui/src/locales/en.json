@@ -1,4 +1,9 @@
 {
+  "record.loading": "Loading…",
+  "record.couldNotLoad": "It could not be loaded.",
+  "record.couldNotLoadBecause": "This could not be loaded: {{reason}} Nothing has been changed.",
+  "record.couldNotTellIfSaved": "We could not tell whether this was saved. Try again: it will not be counted twice.",
+  "record.tryAgain": "Try again",
   "components.all": "All",
   "components.show": "Show",
   "components.hide": "Hide",

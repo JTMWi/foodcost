@@ -122,7 +122,14 @@ describe("kitchen API", () => {
     expect(text).not.toMatch(/price|cents|pack/i);
     const recipe = await (await call(`/recipes/${bread}`, cook)).text();
     expect(recipe).not.toMatch(/cost|cents|totals/i);
-    expect((await call("/ingredients", cook, "POST", { name: "Sugar" })).status).toBe(403);
+    // A cook may add an ingredient by name (never with a price), and still not change or remove one.
+    const sugar = await call("/ingredients", cook, "POST", { name: "Sugar", pack: { priceCents: 100, qty: 1, unit: "kg" } });
+    expect(sugar.status).toBe(201);
+    const sugarId = (await sugar.json()).id;
+    expect((await (await call("/ingredients", owner)).json()).find((x: { id: string }) => x.id === sugarId).pack.priceCents).toBeNull();
+    expect((await call(`/ingredients/${sugarId}`, cook, "PATCH", { name: "Sugar 2" })).status).toBe(403);
+    expect((await call(`/ingredients/${sugarId}`, cook, "DELETE")).status).toBe(403);
+    expect((await call(`/ingredients/${sugarId}`, owner, "DELETE")).status).toBe(200);
     expect((await call(`/recipes/${bread}`, cook, "DELETE")).status).toBe(403);
     expect((await call("/history", cook)).status).toBe(403);
     expect((await call("/vendors", cook)).status).toBe(403);
@@ -318,6 +325,12 @@ describe("kitchen API", () => {
     expect(dup.status).toBe(400);
     expect((await call("/ingredients", owner)).status).toBe(200);
     expect((await (await call("/ingredients", owner)).json()).some((x: { name: string }) => x.name === "Soy milk")).toBe(false);
+    // A scanned product needs only a name too.
+    const bare = await call("/barcodes", owner, "POST", { create: { name: "Mystery tin" }, code: "5411188199991" });
+    expect(bare.status).toBe(201);
+    const tin = await bare.json();
+    expect(tin).toMatchObject({ ingredient: "Mystery tin" });
+    expect((await call(`/ingredients/${tin.ingredientId}`, owner, "DELETE")).status).toBe(200);
     expect((await call("/barcodes/services", owner, "PUT", { services: [{ id: "off", enabled: true }] })).status).toBe(200);
     expect((await call("/barcodes/services", cook, "PUT", { services: [] })).status).toBe(403);
     expect(await (await call("/barcodes/services", cook)).json()).toEqual({
@@ -381,7 +394,8 @@ describe("kitchen API", () => {
     const made = await call("/backups", owner, "POST");
     expect(made.status).toBe(201);
     const file = await made.json();
-    expect(file).toMatchObject({ kind: "manual", encrypted: false, counts: { ingredients: 2 } });
+    // Flour, Salt and the archived "Mystery tin" (an ingredient with a barcode is archived, not deleted).
+    expect(file).toMatchObject({ kind: "manual", encrypted: false, counts: { ingredients: 3 } });
     // Downloading, deleting and restoring ask for the password again.
     const asked = await call(`/backups/files/${file.name}`, owner);
     expect(asked.status).toBe(403);
@@ -832,15 +846,16 @@ describe("inventory app API", () => {
   });
 
   it("lets the owner turn the inventory app off", async () => {
-    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false });
+    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false, tasks: false });
     expect((await call("/apps", cook, "PUT", { inventory: false })).status).toBe(403);
     expect((await call("/apps", owner, "PUT", { inventory: "no" })).status).toBe(400);
     expect(await (await call("/apps", owner, "PUT", { inventory: false })).json()).toEqual({
       kitchen: true,
       inventory: false,
       shifts: false,
+      tasks: false,
     });
-    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: false, shifts: false });
+    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: false, shifts: false, tasks: false });
     await call("/apps", owner, "PUT", { inventory: true });
   });
 
@@ -891,6 +906,57 @@ describe("inventory app API", () => {
     ]);
     expect(history[0]).toMatchObject({ reason: "Mouldy", changes: [{ locationId: fridge, qty: -2 }] });
     expect(JSON.stringify(history)).not.toMatch(/cents/i);
+  });
+
+  it("records a movement sent again with the same id once: moves, deliveries, waste and order receiving", async () => {
+    const make = async (name: string) => (await (await call("/ingredients", owner, "POST", { name })).json()).id as string;
+    const shelf = (await (await call("/stock/locations", owner, "POST", { name: "Repeat shelf" })).json()).id as string;
+    const bench = (await (await call("/stock/locations", owner, "POST", { name: "Repeat bench" })).json()).id as string;
+    const track = async (ingredientId: string) =>
+      (await (await call("/stock/items", owner, "POST", { ingredientId, unit: "kg", locationIds: [shelf, bench] })).json()).id as string;
+    const levels = async (itemId: string) =>
+      (await (await call("/stock", cook)).json()).items.find((i: { id: string }) => i.id === itemId).levels as Record<string, number>;
+
+    // Moving 3 of 10, the same body twice: 7 left.
+    const peas = await make("Repeat peas");
+    const peasItem = await track(peas);
+    await call("/stock/count", cook, "PUT", { itemId: peasItem, locationId: shelf, qty: 10 });
+    const move = { itemId: peasItem, fromLocationId: shelf, toLocationId: bench, qty: 3, eventId: crypto.randomUUID() };
+    expect((await call("/stock/moved", cook, "POST", move)).status).toBe(201);
+    expect((await call("/stock/moved", cook, "POST", move)).status).toBeLessThan(300);
+    expect(await levels(peasItem)).toMatchObject({ [shelf]: 7, [bench]: 3 });
+
+    // A delivery and a waste, each twice.
+    const received = { kind: "received", ingredientId: peas, qty: 5, unit: "kg", locationId: shelf, eventId: crypto.randomUUID() };
+    for (let i = 0; i < 2; i++) expect((await call("/stock/used", cook, "POST", received)).status).toBeLessThan(300);
+    expect((await levels(peasItem))[shelf]).toBe(12);
+    const wasted = {
+      kind: "wasted",
+      ingredientId: peas,
+      qty: 2,
+      unit: "kg",
+      locationId: shelf,
+      reason: "Mouldy",
+      eventId: crypto.randomUUID(),
+    };
+    for (let i = 0; i < 2; i++) expect((await call("/stock/used", cook, "POST", wasted)).status).toBeLessThan(300);
+    expect((await levels(peasItem))[shelf]).toBe(10);
+
+    // An order received twice with the same receipt id adds its packs once.
+    const beans = await make("Repeat beans");
+    const beansItem = await track(beans);
+    const order = await (
+      await call("/stock/orders", owner, "POST", {
+        lines: [{ ingredientId: beans, packs: 4, packQty: 1, packUnit: "kg" }],
+      })
+    ).json();
+    const lineId = order.lines[0].id as string;
+    expect((await call(`/stock/orders/${order.id}/ordered`, owner, "POST", {})).status).toBeLessThan(300);
+    const receipt = { lines: [{ lineId, packs: 2 }], receiptId: crypto.randomUUID() };
+    const first = await (await call(`/stock/orders/${order.id}/receive`, cook, "POST", receipt)).json();
+    const again = await (await call(`/stock/orders/${order.id}/receive`, cook, "POST", receipt)).json();
+    expect([first.duplicate, again.duplicate]).toEqual([false, true]);
+    expect(Object.values(await levels(beansItem)).reduce((a, b) => a + b, 0)).toBe(2);
   });
 
   it("shows stock numbers to managers only, as JSON or CSV", async () => {
