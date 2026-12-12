@@ -1,5 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, TextField, newId, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  FilterChips,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  couldNotTellIfSaved,
+  textsOf,
+  useAttemptId,
+} from "@foodcost/ui";
 import { api, ApiError, setsUpStock } from "../api.ts";
 import { parseNumber, qty, UNITS } from "../format.ts";
 import en from "../locales/en/stockUse.json";
@@ -41,6 +53,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const attempt = useAttemptId();
   const [result, setResult] = useState<{ what: string; r: Result } | null>(null);
 
   useEffect(() => {
@@ -90,18 +103,16 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
     setBusy(true);
     setErrors({});
     try {
-      const r = await api<Result>("/kitchen/stock/used", {
-        method: "POST",
-        body: {
-          kind,
-          [field]: chosen,
-          qty: n,
-          unit: target === "ingredient" ? unit : undefined,
-          reason: kind === "wasted" ? reason : undefined,
-          note: note || undefined,
-          eventId: newId(),
-        },
-      });
+      const sent = {
+        kind,
+        [field]: chosen,
+        qty: n,
+        unit: target === "ingredient" ? unit : undefined,
+        reason: kind === "wasted" ? reason : undefined,
+        note: note || undefined,
+      };
+      const r = await api<Result>("/kitchen/stock/used", { method: "POST", body: { ...sent, eventId: attempt.idFor(sent) } });
+      attempt.settled();
       const name = list.find((x) => x.id === chosen)?.name ?? "";
       setResult({
         what: `${kind === "made" ? t("stockUse.made") : kind === "sold" ? t("stockUse.sold") : t("stockUse.threwAway")} ${qty(n)}${target === "ingredient" ? ` ${unit}` : ""} ${name}`,
@@ -112,6 +123,9 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
       setNote("");
       setReason("");
     } catch (err) {
+      // No answer: it may have been saved, and trying again is safe. Any answer ends this attempt's id.
+      if (err instanceof ApiError && err.status === 0) return setErrors({ form: couldNotTellIfSaved() });
+      attempt.settled();
       setErrors({
         [err instanceof ApiError && err.field ? err.field : "form"]: err instanceof Error ? err.message : t("stockUse.somethingWentWrong"),
       });

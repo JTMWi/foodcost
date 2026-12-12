@@ -139,7 +139,47 @@ for (const target of TARGETS) {
       expect(list[0].name).toBe("Flour");
       expect(JSON.stringify(list)).not.toContain("3000");
       expect((await v1("/reports/costs?of=recipes", cookToken)).status).toBe(403);
-      expect((await v1("/ingredients", cookToken, "POST", { name: "Salt", pack: { priceCents: 1, qty: 1, unit: "kg" } })).status).toBe(403);
+      // A cook may add an ingredient by name (2.5 of the hardening plan): what is a price is dropped, and nothing of it comes back.
+      const added = await v1("/ingredients", cookToken, "POST", {
+        name: "Salt",
+        category: "Dry",
+        pack: { priceCents: 1, qty: 1, unit: "kg" },
+        vendorId: "nobody",
+        sku: "S-1",
+      });
+      expect(added.status).toBe(201);
+      expect(Object.keys(await added.json()).sort()).toEqual(["batchId", "id"]);
+      const stored = await admin.kysely.selectFrom("ingredients").selectAll().where("name", "=", "Salt").executeTakeFirstOrThrow();
+      expect([stored.category, stored.pack_price_cents, stored.pack_qty, stored.pack_unit, stored.vendor_id, stored.sku]).toEqual([
+        "Dry",
+        null,
+        null,
+        null,
+        null,
+        null,
+      ]);
+      // Changing or removing one stays with whoever may change prices.
+      expect((await v1(`/ingredients/${stored.id}`, cookToken, "PATCH", { name: "Sea salt" })).status).toBe(403);
+      expect((await v1(`/ingredients/${stored.id}`, cookToken, "DELETE")).status).toBe(403);
+      expect(JSON.stringify(await (await v1("/ingredients", cookToken)).json())).not.toMatch(/cents|vendor/i);
+    });
+
+    it("saves an ingredient with only a name, for the owner too, on the app route and the API", async () => {
+      const api = await v1("/ingredients", ownerWrite, "POST", { name: "Saffron" });
+      expect(api.status).toBe(201);
+      const app2 = await kitchen("/ingredients", owner, "POST", { name: "Vanilla" });
+      expect(app2.status).toBe(201);
+      for (const name of ["Saffron", "Vanilla"]) {
+        const r = await admin.kysely.selectFrom("ingredients").selectAll().where("name", "=", name).executeTakeFirstOrThrow();
+        expect([r.pack_price_cents, r.pack_qty, r.pack_unit, r.allergens, r.nutrition, r.vendor_id]).toEqual([
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+        ]);
+      }
     });
 
     it("runs stocktakes through the API, and a read token only looks", async () => {

@@ -65,5 +65,10 @@
   "recipes.saveRecipe": "Save recipe",
   "recipes.cancel": "Cancel",
   "recipes.makes": ", makes {{qty}} {{unit}}",
-  "recipes.servings4": "servings"
+  "recipes.servings4": "servings",
+  "recipes.giveTheIngredientAName": "Give the ingredient a name.",
+  "recipes.nameOfTheNewIngredient": "Name of the new ingredient",
+  "recipes.noPriceNeededYouCanAddIt": "No price needed. You can add it later under Prices.",
+  "recipes.addIngredient": "Add ingredient",
+  "recipes.addANewIngredient": "Add a new ingredient"
 }

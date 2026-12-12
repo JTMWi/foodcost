@@ -1,5 +1,18 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, Stepper, TextField, newId, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  FilterChips,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  Stepper,
+  TextField,
+  couldNotTellIfSaved,
+  textsOf,
+  useAttemptId,
+} from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -47,6 +60,7 @@ export function Movement({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const attempt = useAttemptId();
 
   useEffect(() => {
     api<StockView>("/kitchen/stock").then(
@@ -112,25 +126,21 @@ export function Movement({
     setError(null);
     try {
       if (kind === "moved") {
-        await api("/kitchen/stock/moved", {
-          method: "POST",
-          body: { itemId: it.id, fromLocationId: from, toLocationId: to, qty: amount, note: note || null, eventId: newId() },
-        });
+        const sent = { itemId: it.id, fromLocationId: from, toLocationId: to, qty: amount, note: note || null };
+        await api("/kitchen/stock/moved", { method: "POST", body: { ...sent, eventId: attempt.idFor({ kind, ...sent }) } });
       } else {
-        await api("/kitchen/stock/used", {
-          method: "POST",
-          body: {
-            kind,
-            ingredientId: it.ingredientId,
-            qty: amount,
-            unit: it.unit,
-            locationId: kind === "received" ? to : from,
-            reason: kind === "wasted" ? reason : null,
-            note: note || null,
-            eventId: newId(),
-          },
-        });
+        const sent = {
+          kind,
+          ingredientId: it.ingredientId,
+          qty: amount,
+          unit: it.unit,
+          locationId: kind === "received" ? to : from,
+          reason: kind === "wasted" ? reason : null,
+          note: note || null,
+        };
+        await api("/kitchen/stock/used", { method: "POST", body: { ...sent, eventId: attempt.idFor(sent) } });
       }
+      attempt.settled();
       const where = (id: string) => locations.find((l) => l.id === id)?.name ?? "";
       const what = packsAndLoose(amount, it.unit, it.packName, it.packSize);
       setDone(
@@ -151,7 +161,12 @@ export function Movement({
         () => {},
       );
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 0 ? t("movement.thisNeedsSignalNothingWasSaved") : (e as Error).message);
+      // No answer: it may have been saved. An answer that refuses it means it was not, so the next try is a new movement.
+      if (e instanceof ApiError && e.status === 0) setError(couldNotTellIfSaved());
+      else {
+        attempt.settled();
+        setError((e as Error).message);
+      }
     } finally {
       setBusy(false);
     }
