@@ -5,6 +5,7 @@ import { TARGETS } from "@foodcost/db/testing";
 import { createIngredient, getRecipe, listIngredients, saveImage } from "@foodcost/kitchen";
 import {
   commitImport,
+  extractRecipe,
   getImportSettings,
   importContext,
   mealieAbout,
@@ -206,6 +207,38 @@ for (const target of TARGETS) {
 
       await withCompany(db, "a", (s) => undoBatch(s, ctx(), batch.batchId));
       expect((await withCompany(db, "a", (s) => listIngredients(s, { withPrices: false }))).map((i) => i.name)).toEqual(["Eggs", "Flour"]);
+    });
+
+    it("guesses waiting from the steps and the page's times, and saves only the minutes the person sends back", async () => {
+      const html = `<script type="application/ld+json">${JSON.stringify({
+        "@type": "Recipe",
+        name: "Focaccia",
+        prepTime: "PT20M",
+        cookTime: "PT25M",
+        totalTime: "PT3H",
+        recipeIngredient: ["500 g flour"],
+        recipeInstructions: ["Mix the dough.", "Cover and let rest for 90 minutes.", "Bake for 25 minutes."],
+      })}</script>`;
+      const src = extractRecipe(html, "https://x.test/f")!;
+      expect(src.times).toEqual({ prepMin: 20, cookMin: 25, totalMin: 180, waitingMin: 135 });
+      const c = await withCompany(db, "a", (sc) => importContext(sc));
+      const draft = toDraft(src, { type: "url", ref: "https://x.test/f", url: "https://x.test/f" }, c.names, c.learned, null);
+      expect(draft.times?.waitingMin).toBe(135);
+      expect(draft.stepWaits).toEqual([
+        null,
+        { restMin: 90, phrase: "let rest for 90 minutes" },
+        { restMin: 25, phrase: "Bake for 25 minutes" },
+      ]);
+      // The person keeps the guess for step 2, types hands-on minutes for step 1, and changes nothing else; a bad number is dropped.
+      const stepTimes = [{ handsOnMin: 15 }, { restMin: 90 }, { restMin: 2.5, handsOnMin: -3 }];
+      const lines = draft.lines.map((l) => ({ ...l, use: l.use && { id: l.use.id, kind: l.use.kind } }));
+      const out = await withCompany(db, "a", (sc) => commitImport(sc, ctx(), [{ ...draft, servings: 4, lines, stepTimes }]));
+      const r = await withCompany(db, "a", (sc) => getRecipe(sc, out.recipes[0]!.id, { withCosts: false }));
+      expect(r!.steps.map((st) => [st.handsOnMin, st.restMin])).toEqual([
+        [15, undefined],
+        [undefined, 90],
+        [undefined, undefined],
+      ]);
     });
 
     it("imports from Mealie end to end", async () => {

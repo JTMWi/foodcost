@@ -4,6 +4,7 @@ import { unitFromMealie } from "./lines.ts";
 import { match, newName, type MatchResult, type Named } from "./match.ts";
 import type { Source } from "./sources.ts";
 import { clean, r4 } from "./text.ts";
+import { waitInStep, type RecipeTimes, type StepWait } from "./times.ts";
 
 /** A recipe ready for a person to check before it is saved. Nothing is stored yet. */
 export interface Draft {
@@ -12,6 +13,10 @@ export interface Draft {
   servings: number | null;
   lines: DraftLine[];
   steps: string[];
+  /** One entry per step: the waiting its text seems to ask for, or null. A guess; the person checks it. */
+  stepWaits: (StepWait | null)[];
+  /** The times the source states for the whole recipe, or null. */
+  times: RecipeTimes | null;
   nutrition: Source["nutrition"];
   description: string;
   /** The name of a recipe already imported from the same place. */
@@ -85,6 +90,8 @@ export function toDraft(
     servings: src.servings,
     lines,
     steps: src.steps,
+    stepWaits: src.steps.map(waitInStep),
+    times: src.times ?? null,
     nutrition: src.nutrition,
     description: src.description,
     alreadyImported,

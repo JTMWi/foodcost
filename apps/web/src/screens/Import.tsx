@@ -30,6 +30,9 @@ interface Draft {
   servings: number | null;
   lines: DraftLine[];
   steps: string[];
+  /** What each step's words seem to ask to wait for: a guess for the person to check. */
+  stepWaits?: ({ restMin: number; phrase: string } | null)[];
+  times?: { prepMin: number | null; cookMin: number | null; totalMin: number | null; waitingMin: number | null } | null;
   nutrition: unknown;
   description: string;
   alreadyImported: string | null;
@@ -57,6 +60,9 @@ interface Edit {
   lines: { qty: string; unit: string; choice: string; newName: string }[];
   skip: boolean;
   image: string | null;
+  /** Per step, minutes as typed: the work by hand, and the waiting that follows (guessed from the text). */
+  hands: string[];
+  waits: string[];
 }
 
 const choiceOf = (l: DraftLine) => (l.use ? `${l.use.kind}:${l.use.id}` : "new");
@@ -120,6 +126,8 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
           servings: d.servings ? String(d.servings) : "",
           skip: !!d.alreadyImported,
           image: d.image ?? null,
+          hands: d.steps.map(() => ""),
+          waits: d.steps.map((_, i) => (d.stepWaits?.[i] ? String(d.stepWaits[i]!.restMin) : "")),
           lines: d.lines.map((l) => ({ qty: l.qty ? String(l.qty) : "", unit: l.unit, choice: choiceOf(l), newName: l.newName })),
         })),
       );
@@ -146,6 +154,10 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
         name: x.name,
         servings: parseNumber(x.servings),
         steps: x.draft.steps,
+        stepTimes: x.draft.steps.map((_, i) => ({
+          ...(Number(x.hands[i]) > 0 ? { handsOnMin: Number(x.hands[i]) } : {}),
+          ...(Number(x.waits[i]) > 0 ? { restMin: Number(x.waits[i]) } : {}),
+        })),
         nutrition: x.draft.nutrition,
         imageId: x.image,
         lines: x.draft.lines.map((l, i) => {
@@ -432,6 +444,42 @@ function DraftEditor({ edit, ingredients, onChange }: { edit: Edit; ingredients:
                 {t("import.noPhoto")}
               </label>
             </fieldset>
+          ) : null}
+          {d.steps.length ? (
+            <details className="fc-times" open={!!d.stepWaits?.some(Boolean)}>
+              <summary>{t("import.timesOfTheSteps")}</summary>
+              <p className="fc-muted">{t("import.timesHint")}</p>
+              {d.times ? (
+                <p className="fc-muted">
+                  {t("import.timesStated", {
+                    prep: d.times.prepMin ?? "?",
+                    cook: d.times.cookMin ?? "?",
+                    total: d.times.totalMin ?? "?",
+                  })}
+                  {d.times.waitingMin ? ` ${t("import.timesWaiting", { waiting: d.times.waitingMin })}` : ""}
+                </p>
+              ) : null}
+              {d.steps.map((text, i) => (
+                <div key={i} className="fc-field">
+                  <p className="fc-line__sub">
+                    {t("import.stepText", { n: i + 1, text: text.length > 80 ? `${text.slice(0, 80)}…` : text })}
+                  </p>
+                  <TextField
+                    label={t("import.handsOnMinutes", { n: i + 1 })}
+                    inputMode="numeric"
+                    value={edit.hands[i] ?? ""}
+                    onChange={(v) => onChange({ ...edit, hands: edit.hands.map((x, j) => (j === i ? v.replace(/\D/g, "") : x)) })}
+                  />
+                  <TextField
+                    label={t("import.waitsMinutes", { n: i + 1 })}
+                    hint={d.stepWaits?.[i] ? t("import.waitGuess", { phrase: d.stepWaits[i]!.phrase }) : undefined}
+                    inputMode="numeric"
+                    value={edit.waits[i] ?? ""}
+                    onChange={(v) => onChange({ ...edit, waits: edit.waits.map((x, j) => (j === i ? v.replace(/\D/g, "") : x)) })}
+                  />
+                </div>
+              ))}
+            </details>
           ) : null}
           {d.steps.length ? (
             <p className="fc-lead">

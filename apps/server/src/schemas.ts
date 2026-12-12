@@ -230,6 +230,7 @@ export const BODY = {
         servings: num,
         lines: list(obj({ text: str, qty: num, unit: str, use: obj({ id: str, kind: str }).nullish(), newName: str, from: str })),
         steps: strings,
+        stepTimes: any,
         nutrition: any,
         imageId: str,
       }),

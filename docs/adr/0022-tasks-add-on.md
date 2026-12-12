@@ -47,5 +47,13 @@ for confirmation of an open task (Phase 4, clock-in, not built yet).
 - `GET`/`POST /tasks/recipes/:id/plan`: the preview with the starts, and the save that gives each part to its person
   with a note. Screen: `RecipePlan.tsx`, from the task library when a recipe is chosen.
 
+## Stage 4: waiting times on import
+- `packages/importer/src/times.ts` (pure, hand-worked tests): schema.org and Mealie durations (`prepTime`, `cookTime`,
+  `totalTime`), and the waiting a step's words ask for (rest, rise, chill, marinate, bake; "overnight" = 12 h, the
+  shorter end of a range). What the total leaves after preparing and cooking is shown as waiting time.
+- All of it is a guess shown on the import screen under "Times of the steps", with the words it came from; the person
+  corrects or clears it. Only the minutes sent back are saved on the recipe's steps (`stepTimes` in the commit).
+  Nothing is read silently into a recipe.
+
 ## Not decided here
-Import of resting times (4), the clock-out question (Phase 4).
+The clock-out question (Phase 4).
