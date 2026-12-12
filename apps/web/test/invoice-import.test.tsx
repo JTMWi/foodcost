@@ -36,6 +36,7 @@ const preview = {
       quantity: 2,
       quantityUnit: "",
       invoiceUnitPriceCents: 3450,
+      invoiceListPriceCents: 3630,
       invoiceTotalCents: 6900,
       match: { via: "sku", ingredientId: "flour", ingredient: "Flour", score: 1, candidates: [] },
       suggestedName: "Plain flour",
@@ -144,6 +145,14 @@ describe("invoice import", () => {
     expect(lineItem(2).getByText(/not in the price list/)).toBeTruthy();
     expect((lineItem(2).getByLabelText("Name of the new ingredient") as HTMLInputElement).value).toBe("Sea salt");
     expect(screen.getByRole("button", { name: "Update 2 prices" })).toBeTruthy();
+  });
+
+  it("hides the price before discount until it is asked for", async () => {
+    fakeServer(routes);
+    await readInvoice();
+    expect(screen.queryByText(/· price before discount/)).toBeNull();
+    fireEvent.click(screen.getByLabelText("Also show the printed price before discount"));
+    expect(screen.getByText(/· price before discount/).textContent).toContain("36.30");
   });
 
   it("checks the lines before sending, shows the effect, updates the prices and can undo", async () => {
