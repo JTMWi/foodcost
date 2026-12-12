@@ -1,4 +1,17 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import { join } from "node:path";
 import { InputError } from "@foodcost/kitchen";
 
@@ -66,9 +79,36 @@ export function writeBackupFile(
   for (let n = 0; !name || existsSync(join(dir, name)); n++)
     name = `foodcost-${kind}-${stamp(new Date(now.getTime() + n * 1000))}${encrypted ? ".zip.enc" : ".zip"}`;
   const p = join(dir, name);
-  writeFileSync(`${p}.tmp`, bytes, { mode: 0o600 });
+  // Flushed to the disk before it gets its name: after a power cut the name never points at an empty file.
+  const fd = openSync(`${p}.tmp`, "w", 0o600);
+  try {
+    for (let done = 0; done < bytes.length;) done += writeSync(fd, bytes, done);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
   renameSync(`${p}.tmp`, p);
+  try {
+    // The folder too, so the new name itself is on the disk. Not every file system allows it.
+    const dfd = openSync(dir, "r");
+    try {
+      fsyncSync(dfd);
+    } finally {
+      closeSync(dfd);
+    }
+  } catch {
+    /* the file itself is flushed */
+  }
   return fileInfo(name, bytes.length, Date.now());
+}
+
+/** Removes a backup file that turned out bad; quiet when it is already gone. */
+export function discardBackupFile(root: string, companyId: string, name: string): void {
+  try {
+    unlinkSync(join(folder(root, companyId), checkName(name)));
+  } catch {
+    /* already gone */
+  }
 }
 
 export function readBackupFile(root: string, companyId: string, name: unknown): Buffer {

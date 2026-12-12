@@ -63,16 +63,41 @@ export async function setBackupKeep(scope: CompanyScope, keep: unknown): Promise
   return n;
 }
 
-export const hasPassphrase = async (scope: CompanyScope) => !!(await read(scope, PASS));
+/**
+ * The passphrase a business set for its backups has three states, and the third must never be read as the first:
+ * - none: no passphrase was set; backups are plain zips.
+ * - open: set, and this server can open it.
+ * - broken: set, but it can't be opened here (FOODCOST_SEAL_KEY is missing or is not the key it was sealed with).
+ *   The business chose encryption, so no backup is made until someone puts the key back or sets the passphrase again.
+ */
+export type Passphrase = { state: "none" } | { state: "open"; passphrase: string } | { state: "broken" };
+export type Encryption = "off" | "on" | "broken";
 
-/** "" when none is set or it can't be opened (another seal key). */
-export async function getPassphrase(scope: CompanyScope, sealer: Sealer | null): Promise<string> {
+export async function readPassphrase(scope: CompanyScope, sealer: Sealer | null): Promise<Passphrase> {
   const v = await read(scope, PASS);
-  if (!v || !sealer) return "";
+  if (!v) return { state: "none" };
+  if (!sealer) return { state: "broken" };
   try {
-    return sealer.open(v, passContext(scope.companyId));
+    return { state: "open", passphrase: sealer.open(v, passContext(scope.companyId)) };
   } catch {
-    return "";
+    return { state: "broken" };
+  }
+}
+
+/** What the Backups screen says about encryption. */
+export async function encryptionState(scope: CompanyScope, sealer: Sealer | null): Promise<Encryption> {
+  const p = await readPassphrase(scope, sealer);
+  return p.state === "none" ? "off" : p.state === "open" ? "on" : "broken";
+}
+
+/** Thrown instead of writing a plain backup for a business that chose encryption. */
+export class PassphraseBrokenError extends InputError {
+  constructor() {
+    super(
+      "This business chose encrypted backups, but the passphrase can't be opened with this server's key. No backup was made. " +
+        "Put the earlier FOODCOST_SEAL_KEY back, or set the passphrase again.",
+    );
+    this.name = "PassphraseBrokenError";
   }
 }
 
@@ -89,6 +114,78 @@ export async function setPassphrase(scope: CompanyScope, sealer: Sealer | null, 
 
 export async function clearPassphrase(scope: CompanyScope) {
   await scope.deleteFrom("company_settings").where("key", "=", PASS).execute();
+}
+
+/**
+ * How the last nightly backup of this business went. Kept in company_settings and never backed up
+ * (it is about this server). The error is short and holds no password, key or signed address.
+ */
+const LAST_RUN = "backup.lastRun";
+export interface LastRun {
+  at: number;
+  ok: boolean;
+  /** The file that was made; "" when none was. */
+  file: string;
+  /** "" when it went well. */
+  error: string;
+  /** Each place the backup is copied to, and whether that copy arrived. */
+  copies: { id: string; name: string; ok: boolean }[];
+}
+
+/**
+ * An error as it may be kept and shown: no address keeps what follows "?" (a signed address carries its
+ * key there) or a name and password before "@", and it is cut to 300 characters.
+ */
+export function safeError(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e);
+  return text
+    .replace(/(\w+:\/\/)[^\s/@]*@/g, "$1")
+    .replace(/(\w+:\/\/[^\s?#]*)[?#]\S*/g, "$1")
+    .replace(/\b(sig|signature|token|key|password|secret|X-Amz-[\w-]+)=[^\s&]+/gi, "$1=…")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+}
+
+export async function recordLastRun(scope: CompanyScope, run: LastRun): Promise<void> {
+  await write(scope, LAST_RUN, JSON.stringify({ ...run, error: safeError(run.error) }));
+}
+export async function readLastRun(scope: CompanyScope): Promise<LastRun | null> {
+  try {
+    const r = JSON.parse((await read(scope, LAST_RUN)) ?? "null") as LastRun | null;
+    return r && typeof r.at === "number" ? r : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A nightly backup older than this, with nightly backups on, is overdue. */
+export const OVERDUE_MS = 36 * 3600_000;
+export type BackupNotice = "broken" | "failed" | "overdue" | "copyFailed" | null;
+
+/**
+ * What an owner must be told about backups, worst first: the passphrase can't be opened, the last nightly
+ * backup failed, there has been none for 36 hours, or one did not reach another place. Null: nothing.
+ * `newestNightly` is the time of the newest nightly file on the server (they are all read back when made).
+ */
+export function backupNotice(
+  state: { encryption: Encryption; nightly: boolean; lastRun: LastRun | null; newestNightly: number | null },
+  now = Date.now(),
+): { notice: BackupNotice; overdue: boolean } {
+  // Without a single nightly file, the last attempt is what there is to go by; a business that never had one is new.
+  const last = state.newestNightly ?? state.lastRun?.at ?? null;
+  const overdue = state.nightly && last !== null && now - last > OVERDUE_MS;
+  const notice: BackupNotice =
+    state.encryption === "broken"
+      ? "broken"
+      : state.lastRun && !state.lastRun.ok
+        ? "failed"
+        : overdue
+          ? "overdue"
+          : state.lastRun?.copies.some((c) => !c.ok)
+            ? "copyFailed"
+            : null;
+  return { notice, overdue };
 }
 
 export async function readLocations(scope: CompanyScope): Promise<StoredLocation[]> {

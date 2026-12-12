@@ -10,7 +10,10 @@ its code is in git history. Tests that compared against it now compare against r
   screens' words (`src/i18n.ts`: `textsOf`, `startLanguage`, `chooseLanguage`).
   After editing tokens run `pnpm --filter @foodcost/ui tokens`; a test fails if `tokens.css` is stale.
 - `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
-  `src/migrations/` (never edit one that has shipped on `next`; add a new one). `seal.ts` encrypts personal data.
+  `src/migrations/` (never edit one that has shipped on `next`; add a new one). On SQLite each migration runs in a
+  transaction of its own (`allOrNothing`), so none may switch `PRAGMA foreign_keys`; `pendingMigrations` says what a
+  start would change. A migration that touches a table adds that table's row to the upgrade test in
+  `test/migrations.test.ts`. `seal.ts` encrypts personal data.
   `errors.ts`: `InputError` (message shown to the person, `field` for the input) and `ConflictError`, for every package.
 - `packages/auth`: Better Auth wrapper (companies = organizations, roles, invitations, 2FA) and device tokens.
   Apps import `@foodcost/auth`, never `better-auth`. `apps.ts`: which apps a business uses (`apps.kitchen`,
@@ -68,8 +71,16 @@ its code is in git history. Tests that compared against it now compare against r
   copies (`remote.ts`, SigV4 checked against AWS's example), item-by-item compare and restore (`restore.ts`: matched by
   id then name, new ids for another company's backup, one undoable batch) and the nightly job (`service.ts`).
   Settings with keys or passwords are never backed up (`BACKED_UP_SETTINGS` is an allow list).
+  The passphrase has three states (`readPassphrase`: none, open, broken): a business that chose encryption whose
+  passphrase can't be opened gets no backup (`PassphraseBrokenError`), never a plain one. `makeBackup` reads the
+  file back and counts its rows before pruning. The nightly job (`nightlyBackups`, driven by `tick` in tests)
+  writes each outcome to the company setting `backup.lastRun` (never backed up; errors through `safeError`: no
+  password, key or signed address, 300 characters), tries a failure again after 15 minutes three times, and
+  `backupNotice` decides what owners are told (`GET /backups`, and `GET /backups/health` for the account screen).
   `server-copy.ts`: the nightly copy of the whole SQLite database (`VACUUM INTO`, accounts included) in
   `BACKUP_DIR/server`, owner-only, never downloadable in the app; PostgreSQL uses `pg_dump` instead.
+  The same file writes the copy kept before an update changes the database (`writeUpgradeCopy`,
+  `foodcost-before-upgrade-*.db`, newest 3, never counted by the nightly pruning).
 - `packages/staff`: what shift planning stands on (ADR 0017), depending on `@foodcost/db` only: people (`people.ts`:
   `staff` rows with positions and an optional login; contracts in `employment_contracts`, where new terms are a new
   contract from a date that ends the running one the day before, and an edit is a correction; no wages are written
@@ -79,6 +90,8 @@ its code is in git history. Tests that compared against it now compare against r
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
+  `src/upgrade.ts` is the only place that migrates at start: copy first, then migrate; a copy that can't be written
+  stops the start (`UPGRADE_WITHOUT_COPY=1` goes on), and every refusal says what to do.
   Kitchen routes are one file per area (`price-`, `recipe-`, `menu-`, `stock-`, `order-`, `trend-`, `report-`,
   `history-`, `account-routes.ts`); each takes the shared helpers (`Kit` in `route-kit.ts`) that `kitchen-routes.ts`
   builds once. A new group of routes is a new file registered there, not more lines in an existing one.
