@@ -51,7 +51,17 @@ const shift = (staffId: string, day: string, start: number, end: number, more: P
   ...more,
 });
 const run = (people: CheckPerson[], shifts: CheckShift[], more: Partial<CheckWorld> = {}) =>
-  runChecks({ rules, country: "BE", shifts, people, from: "2027-01-01", to: "2027-12-31", today: "2026-12-01", registeredTill: false, ...more });
+  runChecks({
+    rules,
+    country: "BE",
+    shifts,
+    people,
+    from: "2027-01-01",
+    to: "2027-12-31",
+    today: "2026-12-01",
+    registeredTill: false,
+    ...more,
+  });
 const ids = (people: CheckPerson[], shifts: CheckShift[], more: Partial<CheckWorld> = {}) =>
   run(people, shifts, more).map((f) => `${f.day} ${f.check}${f.overridden ? " (let through)" : ""}`);
 
@@ -104,7 +114,10 @@ describe("students", () => {
     const full = stu({ documents: papers, studentYears: [{ year: 2027, hoursElsewhere: 640, ordinary: false }] });
     const two = [shift("sam", "2027-01-05", 9, 17.5, { breakMin: 30 }), shift("sam", "2027-01-07", 10, 13)]; // 648, then 651
     const found = run([full], two);
-    expect(found.map((f) => `${f.day} ${f.check} ${f.level}`)).toEqual(["2027-01-05 student_hours_near warn", "2027-01-07 student_hours block"]);
+    expect(found.map((f) => `${f.day} ${f.check} ${f.level}`)).toEqual([
+      "2027-01-05 student_hours_near warn",
+      "2027-01-07 student_hours block",
+    ]);
     expect(found[1]!.message).toContain("651 of 650");
     // Accepted at ordinary contributions: nothing blocks, and nothing warns past the limit.
     const accepted = stu({ documents: papers, studentYears: [{ year: 2027, hoursElsewhere: 640, ordinary: true }] });
@@ -147,7 +160,10 @@ describe("under 18", () => {
         shift("ada", "2027-01-05", 19, 25), // 18 that day
       ],
     );
-    expect(found.map((f) => `${f.staffId} ${f.day} ${f.check} ${f.level}`)).toEqual(["kim 2027-01-06 minor_late block", "tom 2027-01-06 minor_late block"]);
+    expect(found.map((f) => `${f.staffId} ${f.day} ${f.check} ${f.level}`)).toEqual([
+      "kim 2027-01-06 minor_late block",
+      "tom 2027-01-06 minor_late block",
+    ]);
     expect(found[0]!.message).toContain("is 15");
     expect(found[0]!.message).toContain("after 20:00");
     expect(found[1]!.message).toContain("after 23:00");
@@ -174,7 +190,12 @@ describe("extras", () => {
   it("blocks a third day in a row and warns for a shift under 2 hours", () => {
     const found = ids(
       [eve],
-      [shift("eve", "2027-01-05", 18, 22), shift("eve", "2027-01-06", 18, 22), shift("eve", "2027-01-07", 18, 19), shift("eve", "2027-01-09", 18, 22)],
+      [
+        shift("eve", "2027-01-05", 18, 22),
+        shift("eve", "2027-01-06", 18, 22),
+        shift("eve", "2027-01-07", 18, 19),
+        shift("eve", "2027-01-09", 18, 22),
+      ],
     );
     expect(found).toEqual(["2027-01-07 extra_third_day", "2027-01-07 extra_short"]);
   });
@@ -202,7 +223,10 @@ describe("extras", () => {
 describe("rest, breaks and contract hours", () => {
   it("warns for less than 11 hours between two days and for a long shift without a break", () => {
     const al = person("al", { contracts: [terms("fixed", { weeklyMinutes: 2280 })] });
-    const found = run([al], [shift("al", "2027-01-05", 16, 23), shift("al", "2027-01-06", 8, 14), shift("al", "2027-01-07", 10, 16.5, { breakMin: 30 })]);
+    const found = run(
+      [al],
+      [shift("al", "2027-01-05", 16, 23), shift("al", "2027-01-06", 8, 14), shift("al", "2027-01-07", 10, 16.5, { breakMin: 30 })],
+    );
     expect(found.map((f) => `${f.day} ${f.check}`)).toEqual(["2027-01-05 break_missing", "2027-01-06 rest_daily"]);
     expect(found[1]!.message).toContain("9 hours of rest");
   });
@@ -287,9 +311,12 @@ describe("what is asked for", () => {
   it("warns for a day without a contract only for someone who has one at all, and skips open shifts", () => {
     const old = person("old", { contracts: [terms("fixed", { endsOn: "2026-12-31" })] });
     const none = person("new");
-    expect(ids([old, none], [shift("old", "2027-01-05", 10, 14), shift("new", "2027-01-05", 10, 14), { ...shift("x", "2027-01-05", 10, 14), staffId: null }])).toEqual([
-      "2027-01-05 no_contract",
-    ]);
+    expect(
+      ids(
+        [old, none],
+        [shift("old", "2027-01-05", 10, 14), shift("new", "2027-01-05", 10, 14), { ...shift("x", "2027-01-05", 10, 14), staffId: null }],
+      ),
+    ).toEqual(["2027-01-05 no_contract"]);
   });
 
   it("warns for a coming shift whose Dimona is not on record, not for fixed staff or agency staff", () => {
@@ -328,7 +355,11 @@ describe("a generated roster", () => {
     const people = [
       person("ann", { contracts: [terms("fixed", { weeklyMinutes: 2280 })] }),
       person("bob", { contracts: [terms("fixed", { weeklyMinutes: 1200, variableRoster: true })] }),
-      person("cy", { contracts: [terms("student")], birthDate: "2010-03-01", studentYears: [{ year: 2027, hoursElsewhere: 500, ordinary: false }] }),
+      person("cy", {
+        contracts: [terms("student")],
+        birthDate: "2010-03-01",
+        studentYears: [{ year: 2027, hoursElsewhere: 500, ordinary: false }],
+      }),
       person("dee", { contracts: [terms("flexi")], documents: [{ kind: "flexi_framework", from: "2026-01-01", to: null }] }),
       person("eve", { contracts: [terms("extra")] }),
       person("fred", { contracts: [terms("fixed", { weeklyMinutes: 2280, endsOn: "2027-02-14" })] }),
@@ -354,10 +385,23 @@ describe("a generated roster", () => {
         });
       }
     }
-    const found = runChecks({ rules, country: "BE", shifts, people, from: "2027-01-04", to: "2027-03-28", today: "2027-02-01", registeredTill: false });
+    const found = runChecks({
+      rules,
+      country: "BE",
+      shifts,
+      people,
+      from: "2027-01-04",
+      to: "2027-03-28",
+      today: "2027-02-01",
+      registeredTill: false,
+    });
     const count: Record<string, number> = {};
     for (const f of found) count[f.check] = (count[f.check] ?? 0) + 1;
     expect({ shifts: shifts.length, findings: found.length, count }).toMatchSnapshot();
-    expect(found.filter((f) => f.day >= "2027-02-08" && f.day <= "2027-02-14").map((f) => `${f.day} ${f.shiftId} ${f.staffId} ${f.level} ${f.check}: ${f.message}`)).toMatchSnapshot();
+    expect(
+      found
+        .filter((f) => f.day >= "2027-02-08" && f.day <= "2027-02-14")
+        .map((f) => `${f.day} ${f.shiftId} ${f.staffId} ${f.level} ${f.check}: ${f.message}`),
+    ).toMatchSnapshot();
   });
 });

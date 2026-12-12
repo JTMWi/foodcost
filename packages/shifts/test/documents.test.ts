@@ -50,9 +50,22 @@ for (const target of TARGETS) {
 
     it("keeps a document with its dates and fills a quarter in", async () => {
       await a(async (s) => {
-        const made = await addDocument(s, ctx(), "ann-a", { kind: "student_contract", from: "2027-01-01", to: "2027-06-30", note: " signed 2 Jan " });
+        const made = await addDocument(s, ctx(), "ann-a", {
+          kind: "student_contract",
+          from: "2027-01-01",
+          to: "2027-06-30",
+          note: " signed 2 Jan ",
+        });
         doc = made.id;
-        expect(made).toEqual({ id: doc, staffId: "ann-a", kind: "student_contract", from: "2027-01-01", to: "2027-06-30", note: "signed 2 Jan", file: null });
+        expect(made).toEqual({
+          id: doc,
+          staffId: "ann-a",
+          kind: "student_contract",
+          from: "2027-01-01",
+          to: "2027-06-30",
+          note: "signed 2 Jan",
+          file: null,
+        });
         const ok = await addDocument(s, ctx(), "ann-a", { kind: "flexi_ok", quarter: "2027-Q2" });
         expect([ok.from, ok.to]).toEqual(["2027-04-01", "2027-06-30"]);
         expect((await listDocuments(s, "ann-a")).map((d) => d.kind).sort()).toEqual(["flexi_ok", "student_contract"]);
@@ -91,9 +104,18 @@ for (const target of TARGETS) {
 
     it("keeps an uploaded paper sealed and gives it back as it came", async () => {
       await a(async (s) => {
-        const view = await putDocumentFile(s, sealer, { staffId: "ann-a", documentId: doc, name: "C:\\scans\\Ann contract <final>.exe", bytes: pdf, userId: "u1" }, 5);
+        const view = await putDocumentFile(
+          s,
+          sealer,
+          { staffId: "ann-a", documentId: doc, name: "C:\\scans\\Ann contract <final>.exe", bytes: pdf, userId: "u1" },
+          5,
+        );
         expect(view.file).toMatchObject({ name: "Ann contract final.pdf", mime: "application/pdf", size: pdf.length });
-        const stored = await s.selectFrom("staff_files").select(["data", "created_by"]).where("document_id", "=", doc).executeTakeFirstOrThrow();
+        const stored = await s
+          .selectFrom("staff_files")
+          .select(["data", "created_by"])
+          .where("document_id", "=", doc)
+          .executeTakeFirstOrThrow();
         expect(stored.created_by).toBe("u1");
         expect(Buffer.from(stored.data as Uint8Array).includes(Buffer.from("student contract"))).toBe(false);
         const back = await readDocumentFile(s, sealer, "ann-a", doc);
@@ -101,7 +123,9 @@ for (const target of TARGETS) {
         expect(Buffer.from(back.bytes).equals(Buffer.from(pdf))).toBe(true);
         // A new upload takes the place of the old one.
         const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
-        expect((await putDocumentFile(s, sealer, { staffId: "ann-a", documentId: doc, name: "", bytes: png, userId: null })).file!.name).toBe("document.png");
+        expect(
+          (await putDocumentFile(s, sealer, { staffId: "ann-a", documentId: doc, name: "", bytes: png, userId: null })).file!.name,
+        ).toBe("document.png");
         expect((await s.selectFrom("staff_files").select("id").execute()).length).toBe(1);
       });
     });
@@ -109,7 +133,9 @@ for (const target of TARGETS) {
     it("refuses a file it should not keep, and says why", async () => {
       await a(async (s) => {
         const put = (bytes: Uint8Array, staffId = "ann-a", key: typeof sealer | null = sealer) =>
-          putDocumentFile(s, key, { staffId, documentId: doc, name: "x.pdf", bytes, userId: "u1" }).catch((e: unknown) => (e as Error).message);
+          putDocumentFile(s, key, { staffId, documentId: doc, name: "x.pdf", bytes, userId: "u1" }).catch(
+            (e: unknown) => (e as Error).message,
+          );
         expect(await put(new Uint8Array())).toContain("empty");
         expect(await put(new TextEncoder().encode("MZ not a document"))).toContain("PDF");
         const big = new Uint8Array(MAX_FILE_BYTES + 1);
@@ -128,7 +154,9 @@ for (const target of TARGETS) {
       await withCompany(db, "b", async (s) => {
         expect(await listDocuments(s)).toEqual([]);
         await expect(readDocumentFile(s, sealer, "ann-a", doc)).rejects.toBeInstanceOf(InputError);
-        await expect(putDocumentFile(s, sealer, { staffId: "ann-b", documentId: doc, name: "x", bytes: pdf, userId: null })).rejects.toBeInstanceOf(InputError);
+        await expect(
+          putDocumentFile(s, sealer, { staffId: "ann-b", documentId: doc, name: "x", bytes: pdf, userId: null }),
+        ).rejects.toBeInstanceOf(InputError);
       });
     });
 
@@ -145,17 +173,29 @@ for (const target of TARGETS) {
 
     it("keeps a student's hours elsewhere per year", async () => {
       await a(async (s) => {
-        expect(await setStudentYear(s, ctx(), "bob-a", { year: 2027, hoursElsewhere: 120 })).toEqual({ year: 2027, hoursElsewhere: 120, ordinary: false });
+        expect(await setStudentYear(s, ctx(), "bob-a", { year: 2027, hoursElsewhere: 120 })).toEqual({
+          year: 2027,
+          hoursElsewhere: 120,
+          ordinary: false,
+        });
         // One field at a time: the other stays.
-        expect(await setStudentYear(s, ctx(), "bob-a", { year: 2027, ordinary: true })).toEqual({ year: 2027, hoursElsewhere: 120, ordinary: true });
+        expect(await setStudentYear(s, ctx(), "bob-a", { year: 2027, ordinary: true })).toEqual({
+          year: 2027,
+          hoursElsewhere: 120,
+          ordinary: true,
+        });
         await setStudentYear(s, ctx(), "bob-a", { year: 2026, hoursElsewhere: 475 });
         expect(await studentYears(s, "bob-a")).toEqual([
           { staffId: "bob-a", year: 2027, hoursElsewhere: 120, ordinary: true },
           { staffId: "bob-a", year: 2026, hoursElsewhere: 475, ordinary: false },
         ]);
         await expect(setStudentYear(s, ctx(), "bob-a", { year: 27, hoursElsewhere: 1 })).rejects.toMatchObject({ field: "year" });
-        await expect(setStudentYear(s, ctx(), "bob-a", { year: 2027, hoursElsewhere: 1.5 })).rejects.toMatchObject({ field: "hoursElsewhere" });
-        await expect(setStudentYear(s, ctx(), "bob-a", { year: 2027, hoursElsewhere: -1 })).rejects.toMatchObject({ field: "hoursElsewhere" });
+        await expect(setStudentYear(s, ctx(), "bob-a", { year: 2027, hoursElsewhere: 1.5 })).rejects.toMatchObject({
+          field: "hoursElsewhere",
+        });
+        await expect(setStudentYear(s, ctx(), "bob-a", { year: 2027, hoursElsewhere: -1 })).rejects.toMatchObject({
+          field: "hoursElsewhere",
+        });
       });
     });
   });

@@ -11,6 +11,7 @@ import type { ServerSettings } from "./server-routes.ts";
 import { apiV1 } from "./api-v1.ts";
 import type { BackupSettings } from "./backup-routes.ts";
 import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
+import { MAX_FILE_BYTES } from "@foodcost/roster";
 import { staticFiles } from "./static.ts";
 import { clientIp, withClientIp } from "./client-ip.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
@@ -111,6 +112,7 @@ export function createApp({
   const tooLarge = (c: Context) => c.json({ error: "That upload is too large." }, 413);
   const jsonLimit = bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge });
   const imageLimit = bodyLimit({ maxSize: IMAGE_MAX_BYTES, onError: tooLarge });
+  const documentLimit = bodyLimit({ maxSize: MAX_FILE_BYTES, onError: tooLarge });
   const invoiceLimit = bodyLimit({
     maxSize: INVOICE_MAX_BYTES,
     onError: (c) => c.json({ error: "That file is too large (12 MB at most)." }, 413),
@@ -130,7 +132,9 @@ export function createApp({
           ? invoiceLimit
           : method === "PUT" && path === "/backups/upload"
             ? backupLimit
-            : jsonLimit;
+            : method === "PUT" && /^\/people\/[^/]+\/documents\/[^/]+\/file$/.test(path)
+              ? documentLimit
+              : jsonLimit;
     // Uploads must say their size up front, so the limit (and "one backup at a time") is checked
     // before the body is read; browsers always send it for a file. Without it the whole body would be
     // read into memory first.

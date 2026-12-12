@@ -8,7 +8,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  * whatever the screens show. What every app shares (account, team, sites, backups, history, options) is always open.
  */
 const SHARED = /^\/(apps|options|team|confirm-password|security-log|api-tokens|history|backups|sites|server-settings)(\/|$)/;
-const SHIFTS = /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my)(\/|$)/;
+const SHIFTS = /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona)(\/|$)/;
 
 /** The app a path belongs to; null for what every app shares. Anything not named is food costing. */
 export function appOfPath(path: string): keyof CompanyApps | null {

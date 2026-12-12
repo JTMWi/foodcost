@@ -261,7 +261,15 @@ export const COLUMNS = {
     decided_at: true,
     created_at: true,
   }),
-  staff_documents: c<"staff_documents">({ id: true, staff_id: true, kind: true, valid_from: true, valid_to: true, note: true, created_at: true }),
+  staff_documents: c<"staff_documents">({
+    id: true,
+    staff_id: true,
+    kind: true,
+    valid_from: true,
+    valid_to: true,
+    note: true,
+    created_at: true,
+  }),
   student_years: c<"student_years">({ id: true, staff_id: true, year: true, hours_elsewhere: true, ordinary: true, updated_at: true }),
   events: c<"events">({
     id: true,

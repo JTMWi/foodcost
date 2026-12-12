@@ -111,6 +111,7 @@ const shift = obj({
   scope: any,
 });
 const days = obj({ siteId: any, from: any, to: any });
+const document = obj({ kind: any, from: any, to: any, quarter: any, note: any });
 const availability = obj({ staffId: any, kind: any, day: any, weekday: any, startsOn: any, endsOn: any, start: any, end: any, note: any });
 
 export const BODY = {
@@ -133,6 +134,13 @@ export const BODY = {
   "POST /shifts": shift,
   "PUT /shifts/:id": shift,
   "POST /roster/publish": days,
+  "POST /shifts/:id/override": obj({ reason: any }),
+  "POST /dimona/filed": obj({ key: any, number: any, from: any, to: any }),
+  "POST /dimona/unfiled": obj({ key: any }),
+  "POST /people/:id/documents": document,
+  "PUT /people/:id/documents/:documentId": document,
+  "PUT /people/:id/student-year": obj({ year: any, hoursElsewhere: any, ordinary: any }),
+  "PUT /people/:id/national-number": obj({ nationalNumber: any }),
   "POST /roster/copy-week": days,
   "PUT /roster/needs": obj({ siteId: any, needs: any }),
   "POST /roster/templates": obj({ siteId: any, name: any, from: any }),

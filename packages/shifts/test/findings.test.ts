@@ -18,8 +18,14 @@ import { contract, ctx, NOW, world } from "./setup.ts";
 
 describe("what is kept about a shift that was let through", () => {
   it("reads it back, and nothing from text that is not one", () => {
-    expect(readOverride(JSON.stringify({ reason: "agreed", by: "u1", at: 5, checks: ["flexi_ok"] }))).toEqual({ reason: "agreed", by: "u1", at: 5, checks: ["flexi_ok"] });
-    for (const bad of [null, "", "{", "{}", '{"reason":1,"checks":[]}', '{"reason":"x","checks":"all"}']) expect(readOverride(bad), String(bad)).toBeNull();
+    expect(readOverride(JSON.stringify({ reason: "agreed", by: "u1", at: 5, checks: ["flexi_ok"] }))).toEqual({
+      reason: "agreed",
+      by: "u1",
+      at: 5,
+      checks: ["flexi_ok"],
+    });
+    for (const bad of [null, "", "{", "{}", '{"reason":1,"checks":[]}', '{"reason":"x","checks":"all"}'])
+      expect(readOverride(bad), String(bad)).toBeNull();
   });
 });
 
@@ -71,7 +77,9 @@ for (const target of TARGETS) {
         await addShift(s, ctx(), { siteId: "main-b", staffId: "ann-b", day: "2027-01-05", start: "10:00", end: "14:00" }, NOW);
         expect(await findingsFor(s, { country: "NL", today: "2027-01-02", ...week })).toEqual({ checked: false, findings: [], blocked: 0 });
         expect(await counters(s, { country: "NL", year: 2027 })).toBeNull();
-        expect((await publishChecked(s, { siteId: "main-b", ...week }, { userId: "u1", country: "NL", today: "2027-01-02" }, NOW)).new).toBe(1);
+        expect(
+          (await publishChecked(s, { siteId: "main-b", ...week }, { userId: "u1", country: "NL", today: "2027-01-02" }, NOW)).new,
+        ).toBe(1);
       });
     });
 
@@ -89,12 +97,24 @@ for (const target of TARGETS) {
     it("lets a blocked shift through with a reason that is kept, and then publishes", async () => {
       await a(async (s) => {
         await expect(overrideShift(s, { shiftId: ann, reason: "ok", ...be, userId: "u1" })).rejects.toMatchObject({ field: "reason" });
-        await expect(overrideShift(s, { shiftId: bob, reason: "Because I say so", ...be, userId: "u1" })).rejects.toMatchObject({ field: "shiftId" });
-        await expect(overrideShift(s, { shiftId: "nothing", reason: "Because I say so", ...be, userId: "u1" })).rejects.toMatchObject({ field: "shiftId" });
-        const kept = await overrideShift(s, { shiftId: ann, reason: "  Contract is signed, the scan follows on Monday ", ...be, userId: "u1" }, 77);
+        await expect(overrideShift(s, { shiftId: bob, reason: "Because I say so", ...be, userId: "u1" })).rejects.toMatchObject({
+          field: "shiftId",
+        });
+        await expect(overrideShift(s, { shiftId: "nothing", reason: "Because I say so", ...be, userId: "u1" })).rejects.toMatchObject({
+          field: "shiftId",
+        });
+        const kept = await overrideShift(
+          s,
+          { shiftId: ann, reason: "  Contract is signed, the scan follows on Monday ", ...be, userId: "u1" },
+          77,
+        );
         expect(kept).toEqual({ reason: "Contract is signed, the scan follows on Monday", by: "u1", at: 77, checks: ["student_contract"] });
         expect(await overridesBetween(s, week.from, week.to)).toEqual([{ shiftId: ann, ...kept }]);
-        const event = await s.selectFrom("events").select(["site_id", "user_id", "business_date", "payload"]).where("type", "=", "roster.override").executeTakeFirstOrThrow();
+        const event = await s
+          .selectFrom("events")
+          .select(["site_id", "user_id", "business_date", "payload"])
+          .where("type", "=", "roster.override")
+          .executeTakeFirstOrThrow();
         expect({ ...event, payload: JSON.parse(event.payload) as unknown }).toEqual({
           site_id: "main-a",
           user_id: "u1",
@@ -133,7 +153,12 @@ for (const target of TARGETS) {
           // 4 days of 7 h 30 is 30 hours against 20: 600 minutes; the ceiling is 360 hours.
           overtime: [{ staffId: "cy-a", name: "Cy", minutes: 600, limitMinutes: 21600 }],
         });
-        expect(await counters(s, { country: "BE", year: 2026 })).toMatchObject({ students: [], extras: [], extraDays: { days: 0 }, overtime: [] });
+        expect(await counters(s, { country: "BE", year: 2026 })).toMatchObject({
+          students: [],
+          extras: [],
+          extraDays: { days: 0 },
+          overtime: [],
+        });
         // A registered till at every open site raises the ceiling to 450 hours.
         await s.updateTable("sites").set({ has_registered_till: 1 }).where("archived_at", "is", null).execute();
         expect((await counters(s, { country: "BE", year: 2027 }))!.overtime[0]!.limitMinutes).toBe(27000);

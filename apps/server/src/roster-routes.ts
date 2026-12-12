@@ -16,7 +16,7 @@ import {
   marksBetween,
   openRequests,
   pendingChanges,
-  publish,
+  publishChecked,
   rangeOf,
   removeShift,
   restoreShift,
@@ -26,6 +26,7 @@ import {
   dayOf,
   type ShiftInput,
 } from "@foodcost/roster";
+import { todayOf } from "@foodcost/staff";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -84,7 +85,9 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "roster", "publish")) return refuse(c);
     const input = await body<{ siteId?: unknown; from?: unknown; to?: unknown }>(c);
     const userId = c.get("member").userId;
-    return c.json(await run(c, (s) => publish(s, input, { userId })));
+    const { country } = await company(c);
+    // A shift a check blocks stops the publish until it is changed or let through (ADR 0020).
+    return c.json(await run(c, async (s) => publishChecked(s, input, { userId, country, today: await todayOf(s) })));
   });
   app.post("/roster/copy-week", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);

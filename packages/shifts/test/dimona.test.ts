@@ -4,6 +4,7 @@ import { TARGETS } from "@foodcost/db/testing";
 import {
   addShift,
   cleanNationalNumber,
+  csvOf,
   declaredShiftIds,
   dimonaLines,
   dimonaTable,
@@ -108,10 +109,18 @@ for (const target of TARGETS) {
           plannedHoursNumber: 13,
         });
         expect(lines[1]!.shiftIds.length).toBe(2);
-        expect(lines[3]!.fields).toMatchObject({ workerType: "FLX", startingDate: "2027-01-10", endingDate: "2027-03-31", plannedHoursNumber: null });
+        expect(lines[3]!.fields).toMatchObject({
+          workerType: "FLX",
+          startingDate: "2027-01-10",
+          endingDate: "2027-03-31",
+          plannedHoursNumber: null,
+        });
         expect(lines[2]!.fields).toMatchObject({ workerType: "OTH", startingDate: "2027-01-11", endingDate: null });
         // A week that touches the quarter shows the quarter's line; days without a start of anything show nothing else.
-        expect((await dimonaLines(s, { from: "2027-02-01", to: "2027-02-07" })).map((l) => l.key)).toEqual(["quarter:c-bob:2027-Q1", "quarter:c-cy:2027-Q1"]);
+        expect((await dimonaLines(s, { from: "2027-02-01", to: "2027-02-07" })).map((l) => l.key)).toEqual([
+          "quarter:c-bob:2027-Q1",
+          "quarter:c-cy:2027-Q1",
+        ]);
       });
     });
 
@@ -130,10 +139,30 @@ for (const target of TARGETS) {
         const filed = await markFiled(s, { key: `day:${ann}`, number: " 123456789 ", ...jan, userId: "u1" }, 50);
         expect([filed.status, filed.filed?.number, filed.filed?.at]).toEqual(["filed", "123456789", 50]);
         await markFiled(s, { key: "quarter:c-bob:2027-Q1", ...jan, userId: "u1" }, 51);
-        const rows = await s.selectFrom("dimona_declarations").select(["contract_id", "kind", "status", "line_key", "staff_id", "filed_by", "rsz_declaration_id"]).orderBy("created_at").execute();
+        const rows = await s
+          .selectFrom("dimona_declarations")
+          .select(["contract_id", "kind", "status", "line_key", "staff_id", "filed_by", "rsz_declaration_id"])
+          .orderBy("created_at")
+          .execute();
         expect(rows).toEqual([
-          { contract_id: "c-ann", kind: "daily", status: "A", line_key: `day:${ann}`, staff_id: "ann-a", filed_by: "u1", rsz_declaration_id: "123456789" },
-          { contract_id: "c-bob", kind: "in", status: "A", line_key: "quarter:c-bob:2027-Q1", staff_id: "bob-a", filed_by: "u1", rsz_declaration_id: null },
+          {
+            contract_id: "c-ann",
+            kind: "daily",
+            status: "A",
+            line_key: `day:${ann}`,
+            staff_id: "ann-a",
+            filed_by: "u1",
+            rsz_declaration_id: "123456789",
+          },
+          {
+            contract_id: "c-bob",
+            kind: "in",
+            status: "A",
+            line_key: "quarter:c-bob:2027-Q1",
+            staff_id: "bob-a",
+            filed_by: "u1",
+            rsz_declaration_id: null,
+          },
         ]);
         const covered = await declaredShiftIds(s, jan.from, jan.to);
         expect(covered.has(ann)).toBe(true);
@@ -152,13 +181,22 @@ for (const target of TARGETS) {
         await updateShift(s, ctx(), bob1, { end: "15:00" }, "one", NOW); // 6 hours now: 14
         const lines = await dimonaLines(s, jan);
         const day = lines.find((l) => l.key === `day:${ann}`)!;
-        expect([day.status, day.fields.startingTime, day.filed!.fields.startingTime, day.due]).toEqual(["change", "19:00", "18:00", { day: "2027-01-05", min: 1140 }]);
+        expect([day.status, day.fields.startingTime, day.filed!.fields.startingTime, day.due]).toEqual([
+          "change",
+          "19:00",
+          "18:00",
+          { day: "2027-01-05", min: 1140 },
+        ]);
         const quarter = lines.find((l) => l.key === "quarter:c-bob:2027-Q1")!;
         expect([quarter.status, quarter.fields.plannedHoursNumber, quarter.filed!.fields.plannedHoursNumber]).toEqual(["change", 14, 13]);
         // Still on record, so the shift does not count as undeclared.
         expect((await declaredShiftIds(s, jan.from, jan.to)).has(ann)).toBe(true);
         expect((await markFiled(s, { key: `day:${ann}`, ...jan, userId: "u1" }, 70)).status).toBe("filed");
-        expect((await s.selectFrom("dimona_declarations").select("kind").where("line_key", "=", `day:${ann}`).orderBy("created_at").execute()).map((r) => r.kind)).toEqual(["daily", "update"]);
+        expect(
+          (
+            await s.selectFrom("dimona_declarations").select("kind").where("line_key", "=", `day:${ann}`).orderBy("created_at").execute()
+          ).map((r) => r.kind),
+        ).toEqual(["daily", "update"]);
       });
     });
 
@@ -167,7 +205,13 @@ for (const target of TARGETS) {
         await publish(s, { siteId: "main-a", ...jan }, { userId: "u1" }, NOW);
         await removeShift(s, ctx(), ann);
         let line = (await dimonaLines(s, jan)).find((l) => l.key === `day:${ann}`)!;
-        expect([line.status, line.shiftIds, line.due, line.name, line.fields.startingTime]).toEqual(["cancel", [], { day: "2027-01-05", min: 1440 }, "Ann", "19:00"]);
+        expect([line.status, line.shiftIds, line.due, line.name, line.fields.startingTime]).toEqual([
+          "cancel",
+          [],
+          { day: "2027-01-05", min: 1440 },
+          "Ann",
+          "19:00",
+        ]);
         expect((await declaredShiftIds(s, jan.from, jan.to)).has(ann)).toBe(false);
         // A wrong tap is taken back.
         await markFiled(s, { key: `day:${ann}`, ...jan, userId: "u1" }, 80);
@@ -176,11 +220,11 @@ for (const target of TARGETS) {
         line = (await dimonaLines(s, jan)).find((l) => l.key === `day:${ann}`)!;
         expect(line.status).toBe("cancel");
         await markFiled(s, { key: `day:${ann}`, ...jan, userId: "u1" }, 81);
-        expect((await s.selectFrom("dimona_declarations").select("kind").where("line_key", "=", `day:${ann}`).orderBy("created_at").execute()).map((r) => r.kind)).toEqual([
-          "daily",
-          "update",
-          "cancel",
-        ]);
+        expect(
+          (
+            await s.selectFrom("dimona_declarations").select("kind").where("line_key", "=", `day:${ann}`).orderBy("created_at").execute()
+          ).map((r) => r.kind),
+        ).toEqual(["daily", "update", "cancel"]);
         await expect(unmarkFiled(s, "day:nothing")).rejects.toBeInstanceOf(InputError);
       });
     });
@@ -232,3 +276,17 @@ for (const target of TARGETS) {
     });
   });
 }
+
+describe("the CSV file", () => {
+  it("starts with a byte-order mark, quotes what needs it and never lets a cell run as a formula", () => {
+    expect(
+      csvOf([
+        ["name", "note"],
+        ["Ann", 'said "hi", twice'],
+        ["=SUM(A1)", "-5"],
+        ["Bob;Cy", "x"],
+      ]),
+    ).toBe('\uFEFFname,note\r\nAnn,"said ""hi"", twice"\r\n\'=SUM(A1),\'-5\r\nBob;Cy,x\r\n');
+    expect(csvOf([["Bob;Cy", "a,b"]], true)).toBe('\uFEFF"Bob;Cy";a,b\r\n');
+  });
+});

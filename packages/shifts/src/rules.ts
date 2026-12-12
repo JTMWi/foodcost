@@ -51,7 +51,14 @@ const BE: RuleValue[] = [
     source: "RSZ pages read for the Dimona rules document",
     checked: "2026-12-11",
   },
-  { id: "student.warnPercent", value: 80, from: "2025-01-01", what: "Share of the student hours from which the roster warns.", source: "plan, decision 4", checked: CHECKED },
+  {
+    id: "student.warnPercent",
+    value: 80,
+    from: "2025-01-01",
+    what: "Share of the student hours from which the roster warns.",
+    source: "plan, decision 4",
+    checked: CHECKED,
+  },
   {
     id: "extra.daysPerPerson",
     value: 50,
@@ -84,7 +91,14 @@ const BE: RuleValue[] = [
     source: "RSZ pages read for the Dimona rules document",
     checked: "2026-12-11",
   },
-  { id: "extra.warnPercent", value: 80, from: "2023-01-01", what: "Share of the extras' days from which the roster warns.", source: "plan", checked: CHECKED },
+  {
+    id: "extra.warnPercent",
+    value: 80,
+    from: "2023-01-01",
+    what: "Share of the extras' days from which the roster warns.",
+    source: "plan",
+    checked: CHECKED,
+  },
   {
     id: "rest.dailyMinutes",
     value: 11 * 60,
@@ -153,7 +167,14 @@ const BE: RuleValue[] = [
     checked: CHECKED,
     doubt: "Sector agreements can allow shorter periods; ask what holds for your joint committee.",
   },
-  { id: "partTime.fullWeekMinutes", value: 38 * 60, from: "2003-01-01", what: "A full working week; fewer contract hours is part-time.", source: "labour act", checked: CHECKED },
+  {
+    id: "partTime.fullWeekMinutes",
+    value: 38 * 60,
+    from: "2003-01-01",
+    what: "A full working week; fewer contract hours is part-time.",
+    source: "labour act",
+    checked: CHECKED,
+  },
   {
     id: "notice.workingDays",
     value: 3,
@@ -170,7 +191,8 @@ const BE: RuleValue[] = [
     what: "Voluntary overtime hours in a calendar year.",
     source: "https://www.securex.be/nl/lex4you/werkgever/themas/arbeidsduur/basisprincipes/wat-zijn-vrijwillige-overuren",
     checked: CHECKED,
-    doubt: "The roster counts planned hours above contract hours, which is not the same as voluntary overtime: a first sign, not the count your social secretariat keeps.",
+    doubt:
+      "The roster counts planned hours above contract hours, which is not the same as voluntary overtime: a first sign, not the count your social secretariat keeps.",
   },
   {
     id: "overtime.hoursPerYearRegisteredTill",
@@ -180,7 +202,14 @@ const BE: RuleValue[] = [
     source: "https://www.securex.be/nl/lex4you/werkgever/themas/arbeidsduur/basisprincipes/wat-zijn-vrijwillige-overuren",
     checked: CHECKED,
   },
-  { id: "overtime.warnPercent", value: 80, from: "2026-04-01", what: "Share of the overtime hours from which the roster warns.", source: "plan", checked: CHECKED },
+  {
+    id: "overtime.warnPercent",
+    value: 80,
+    from: "2026-04-01",
+    what: "Share of the overtime hours from which the roster warns.",
+    source: "plan",
+    checked: CHECKED,
+  },
 ];
 
 const SETS: Record<string, RuleValue[]> = { BE };

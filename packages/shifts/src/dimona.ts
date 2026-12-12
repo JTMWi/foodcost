@@ -94,7 +94,20 @@ export async function dimonaLines(scope: CompanyScope, opts: { from: string; to:
     .execute();
   const rows = (await scope
     .selectFrom("shifts")
-    .select(["id", "site_id", "position_id", "staff_id", "day", "start_min", "end_min", "break_min", "note", "series_id", "told", "removed"])
+    .select([
+      "id",
+      "site_id",
+      "position_id",
+      "staff_id",
+      "day",
+      "start_min",
+      "end_min",
+      "break_min",
+      "note",
+      "series_id",
+      "told",
+      "removed",
+    ])
     .where("day", ">=", from)
     .where("day", "<=", to)
     .where("removed", "=", 0)
@@ -180,7 +193,14 @@ export async function dimonaLines(scope: CompanyScope, opts: { from: string; to:
         `hire:${c.id}`,
         "hire",
         c,
-        { workerType: "OTH", startingDate: c.starts_on, endingDate: c.ends_on, startingTime: null, endingTime: null, plannedHoursNumber: null },
+        {
+          workerType: "OTH",
+          startingDate: c.starts_on,
+          endingDate: c.ends_on,
+          startingTime: null,
+          endingTime: null,
+          plannedHoursNumber: null,
+        },
         { day: c.starts_on, min: 0 },
       );
 
@@ -193,7 +213,11 @@ export async function dimonaLines(scope: CompanyScope, opts: { from: string; to:
       if (r.kind === "cancel") continue; // cancelled, and planned again: to file anew
       l.filed = filed;
       l.status = same(l.fields, stored.fields) ? "filed" : "change";
-    } else if (r.kind !== "cancel" && stored.fields.startingDate <= to && (stored.fields.endingDate ?? stored.fields.startingDate) >= from) {
+    } else if (
+      r.kind !== "cancel" &&
+      stored.fields.startingDate <= to &&
+      (stored.fields.endingDate ?? stored.fields.startingDate) >= from
+    ) {
       // Declared, and the work is no longer on the roster.
       lines.set(key, {
         key,
@@ -217,12 +241,16 @@ export async function dimonaLines(scope: CompanyScope, opts: { from: string; to:
   };
   return [...lines.values()]
     .filter(shown)
-    .sort((a, b) => a.due.day.localeCompare(b.due.day) || a.due.min - b.due.min || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+    .sort(
+      (a, b) => a.due.day.localeCompare(b.due.day) || a.due.min - b.due.min || a.name.localeCompare(b.name) || a.key.localeCompare(b.key),
+    );
 }
 
 /** The shifts whose declaration is on record (whatever changed since: that is the list's business). */
 export async function declaredShiftIds(scope: CompanyScope, from: string, to: string): Promise<Set<string>> {
-  return new Set((await dimonaLines(scope, { from, to })).filter((l) => l.filed !== null && l.status !== "cancel").flatMap((l) => l.shiftIds));
+  return new Set(
+    (await dimonaLines(scope, { from, to })).filter((l) => l.filed !== null && l.status !== "cancel").flatMap((l) => l.shiftIds),
+  );
 }
 
 /**
@@ -296,7 +324,11 @@ export async function setNationalNumber(scope: CompanyScope, sealer: Sealer, sta
 }
 /** The national numbers of these people, opened. Only for a role with `hr`; the caller writes it to the security log. */
 export async function nationalNumbers(scope: CompanyScope, sealer: Sealer, staffIds?: string[]): Promise<Map<string, string>> {
-  const rows = await scope.selectFrom("staff").select(["id", "national_number_sealed"]).where("national_number_sealed", "is not", null).execute();
+  const rows = await scope
+    .selectFrom("staff")
+    .select(["id", "national_number_sealed"])
+    .where("national_number_sealed", "is not", null)
+    .execute();
   const out = new Map<string, string>();
   for (const r of rows) {
     if (staffIds && !staffIds.includes(r.id)) continue;
@@ -347,4 +379,17 @@ export function dimonaTable(lines: DimonaLine[], opts: { numbers: Map<string, st
       l.filed?.number ?? "",
     ]),
   ];
+}
+
+/**
+ * Rows as a CSV file with a byte-order mark (so Excel reads accents); `semicolon` for spreadsheets set to a
+ * decimal comma, as in Belgium. A cell that starts like a formula gets a leading quote, so a spreadsheet never runs it.
+ */
+export function csvOf(rows: string[][], semicolon = false): string {
+  const sep = semicolon ? ";" : ",";
+  const cell = (v: string) => {
+    const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+    return (semicolon ? /[";\r\n]/ : /[",\r\n]/).test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return `﻿${rows.map((r) => r.map(cell).join(sep)).join("\r\n")}\r\n`;
 }

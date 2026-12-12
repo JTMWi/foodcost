@@ -205,11 +205,11 @@ its code is in git history. Tests that compared against it now compare against r
 Built ahead of the features that need them, and parked on 2026-12-10 after a code review: they stay as they are and
 get no new code, columns or screens until that feature is actually being built. Starting one is a decision to take
 with John first, not a side effect of other work.
-- Tables `dimona_declarations`, `departments`, `menu_versions`: no feature reads or
+- Tables `departments`, `menu_versions`: no feature reads or
   writes them (backups carry them, and undo knows who may restore them; that is all). Nothing is lost by waiting.
 - `packages/staff/src/dimona-mode.ts` (who files Dimona, ADR 0004: `getDimonaSchedule`, `setDimonaMode`, `modeOn`,
   `DimonaModePeriod`) and `packages/till` (the `TillAdapter` contract, ADR 0006): nothing uses them.
-- Columns of people that no screen asks for yet: the sealed national number, bank account and address on `staff`, and
+- Columns of people that no screen asks for yet: the sealed bank account and address on `staff`, and
   `hourly_wage_cents` on `employment_contracts` (wages stay out of the app, ADR 0017).
 - Device tokens (`packages/auth/src/devices.ts`): `/api/device/whoami` checks one, but no screen or route makes one.
 - The till ADRs (0006, 0010, 0011, 0013) still describe where this is going; they are plans, not work in progress.

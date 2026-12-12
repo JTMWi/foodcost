@@ -237,7 +237,10 @@ for (const target of TARGETS) {
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
       // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
       expect(
-        await db.selectFrom("dimona_declarations").select(["id", "contract_id", "kind", "status", "line_key", "staff_id", "filed_by"]).execute(),
+        await db
+          .selectFrom("dimona_declarations")
+          .select(["id", "contract_id", "kind", "status", "line_key", "staff_id", "filed_by"])
+          .execute(),
       ).toEqual([{ id: "d1", contract_id: "e1", kind: "in", status: "pending", line_key: null, staff_id: null, filed_by: null }]);
       for (const table of ["staff_documents", "staff_files", "student_years"])
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);

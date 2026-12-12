@@ -55,17 +55,15 @@ export async function checkPeople(scope: CompanyScope): Promise<CheckPerson[]> {
     birthDate: p.birth_date,
     contracts: contracts
       .filter((c) => c.staff_id === p.id)
-      .map(
-        (c): CheckContract => ({
-          kind: KIND[c.worker_type] ?? "fixed",
-          startsOn: c.starts_on,
-          endsOn: c.ends_on,
-          weeklyMinutes: c.weekly_minutes,
-          written: c.written === 1,
-          viaAgency: c.via_agency === 1,
-          variableRoster: c.variable_roster === 1,
-        }),
-      ),
+      .map((c): CheckContract => ({
+        kind: KIND[c.worker_type] ?? "fixed",
+        startsOn: c.starts_on,
+        endsOn: c.ends_on,
+        weeklyMinutes: c.weekly_minutes,
+        written: c.written === 1,
+        viaAgency: c.via_agency === 1,
+        variableRoster: c.variable_roster === 1,
+      })),
     documents: documents.filter((d) => d.staff_id === p.id).map((d) => ({ kind: d.kind, from: d.valid_from, to: d.valid_to })),
     studentYears: years
       .filter((y) => y.staff_id === p.id)
@@ -73,7 +71,21 @@ export async function checkPeople(scope: CompanyScope): Promise<CheckPerson[]> {
   }));
 }
 
-const SHIFT_COLUMNS = ["id", "site_id", "position_id", "staff_id", "day", "start_min", "end_min", "break_min", "note", "series_id", "told", "removed", "override"] as const;
+const SHIFT_COLUMNS = [
+  "id",
+  "site_id",
+  "position_id",
+  "staff_id",
+  "day",
+  "start_min",
+  "end_min",
+  "break_min",
+  "note",
+  "series_id",
+  "told",
+  "removed",
+  "override",
+] as const;
 /** The working roster of the whole business in the years these days touch, as the checks read it. */
 export async function checkShifts(scope: CompanyScope, from: string, to: string): Promise<CheckShift[]> {
   // A week before and after the year, so rest around New Year is seen too.
@@ -143,7 +155,11 @@ export async function overrideShift(
 ): Promise<Override> {
   const reason = typeof input.reason === "string" ? input.reason.trim() : "";
   if (reason.length < 5) throw new InputError("Write why this shift may go ahead: the reason is kept.", "reason");
-  const shift = await scope.selectFrom("shifts").select(["id", "site_id", "day", "override"]).where("id", "=", input.shiftId).executeTakeFirst();
+  const shift = await scope
+    .selectFrom("shifts")
+    .select(["id", "site_id", "day", "override"])
+    .where("id", "=", input.shiftId)
+    .executeTakeFirst();
   if (!shift) throw new InputError("That shift isn't on the roster any more.", "shiftId");
   const { findings } = await findingsFor(scope, { country: input.country, from: shift.day, to: shift.day, today: input.today });
   const blocks = findings.filter((f) => f.shiftId === shift.id && f.level === "block").map((f) => f.check as string);
@@ -177,7 +193,13 @@ export async function clearOverride(scope: CompanyScope, shiftId: string): Promi
 }
 /** The reasons kept on the shifts of these days. */
 export async function overridesBetween(scope: CompanyScope, from: string, to: string): Promise<(Override & { shiftId: string })[]> {
-  const rows = await scope.selectFrom("shifts").select(["id", "override"]).where("day", ">=", from).where("day", "<=", to).where("override", "is not", null).execute();
+  const rows = await scope
+    .selectFrom("shifts")
+    .select(["id", "override"])
+    .where("day", ">=", from)
+    .where("day", "<=", to)
+    .where("override", "is not", null)
+    .execute();
   return rows.flatMap((r) => {
     const o = readOverride(r.override);
     return o ? [{ shiftId: r.id, ...o }] : [];

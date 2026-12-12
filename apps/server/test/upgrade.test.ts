@@ -64,7 +64,10 @@ describe("updating the database at start", () => {
     expect(serverFiles(home)).toEqual(["foodcost-before-upgrade-20261211-220509.db"]);
     expect(statSync(done.copy!).mode & 0o777).toBe(0o600);
     expect(statSync(join(home, "server")).mode & 0o077).toBe(0);
-    expect(said).toContainEqual(["upgrade copy", { file: done.copy, steps: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks"] }]);
+    expect(said).toContainEqual([
+      "upgrade copy",
+      { file: done.copy, steps: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks"] },
+    ]);
 
     const copy = new DatabaseSync(done.copy!, { readOnly: true });
     try {

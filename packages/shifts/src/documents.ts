@@ -101,7 +101,12 @@ export async function listDocuments(scope: CompanyScope, staffId?: string | null
 }
 const one = async (scope: CompanyScope, id: string) => (await listDocuments(scope)).find((d) => d.id === id)!;
 async function rowOf(scope: CompanyScope, staffId: string, id: string) {
-  const row = await scope.selectFrom("staff_documents").select(COLUMNS).where("id", "=", id).where("staff_id", "=", staffId).executeTakeFirst();
+  const row = await scope
+    .selectFrom("staff_documents")
+    .select(COLUMNS)
+    .where("id", "=", id)
+    .where("staff_id", "=", staffId)
+    .executeTakeFirst();
   if (!row) throw new InputError("That document isn't there any more.", "id");
   return row;
 }
@@ -110,7 +115,13 @@ export async function addDocument(scope: CompanyScope, ctx: ChangeContext, staff
   const p = await person(scope, staffId);
   const values = clean(input);
   const id = crypto.randomUUID();
-  await createRow(scope, ctx, "staff_documents", { id, staff_id: staffId, ...values, created_at: ctx.now ?? Date.now() }, `${LABEL[values.kind]} of ${p.display_name}`);
+  await createRow(
+    scope,
+    ctx,
+    "staff_documents",
+    { id, staff_id: staffId, ...values, created_at: ctx.now ?? Date.now() },
+    `${LABEL[values.kind]} of ${p.display_name}`,
+  );
   return one(scope, id);
 }
 export async function updateDocument(
@@ -148,14 +159,16 @@ export function sniffDocument(b: Uint8Array): { mime: string; ext: string } | nu
   if (has(b, 0, [0x50, 0x4b, 0x03, 0x04])) {
     // Both are zip files; the name of the first entries says which.
     const head = text(b, 0, Math.min(b.length, 4096));
-    if (head.includes("mimetypeapplication/vnd.oasis.opendocument.text")) return { mime: "application/vnd.oasis.opendocument.text", ext: "odt" };
+    if (head.includes("mimetypeapplication/vnd.oasis.opendocument.text"))
+      return { mime: "application/vnd.oasis.opendocument.text", ext: "odt" };
     if (head.includes("[Content_Types].xml") || head.includes("word/") || head.includes("_rels/"))
       return { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ext: "docx" };
   }
   return null;
 }
 const context = (id: string) => `staff_files.data:${id}`;
-const NO_KEY = "This server has no seal key (FOODCOST_SEAL_KEY), so it can't keep uploaded papers safely. Ask whoever runs the server to set one.";
+const NO_KEY =
+  "This server has no seal key (FOODCOST_SEAL_KEY), so it can't keep uploaded papers safely. Ask whoever runs the server to set one.";
 
 /** Keeps the paper of a document, in place of the one it had. Not through the change history: the bytes stay out of it. */
 export async function putDocumentFile(
@@ -202,7 +215,11 @@ export async function readDocumentFile(
 ): Promise<{ name: string; mime: string; bytes: Uint8Array }> {
   if (!sealer) throw new InputError(NO_KEY, "file");
   await rowOf(scope, staffId, documentId);
-  const f = await scope.selectFrom("staff_files").select(["id", "name", "mime", "data"]).where("document_id", "=", documentId).executeTakeFirst();
+  const f = await scope
+    .selectFrom("staff_files")
+    .select(["id", "name", "mime", "data"])
+    .where("document_id", "=", documentId)
+    .executeTakeFirst();
   if (!f) throw new InputError("This document has no uploaded paper.", "file");
   try {
     return { name: f.name, mime: f.mime, bytes: sealer.openBytes(f.data as Uint8Array, context(f.id)) };
@@ -240,13 +257,26 @@ export async function setStudentYear(
   const p = await person(scope, staffId);
   const year = Number(input.year);
   if (!Number.isInteger(year) || year < 2020 || year > 2100) throw new InputError("Give the year, such as 2027.", "year");
-  const before = await scope.selectFrom("student_years").select(["id", "hours_elsewhere", "ordinary"]).where("staff_id", "=", staffId).where("year", "=", year).executeTakeFirst();
+  const before = await scope
+    .selectFrom("student_years")
+    .select(["id", "hours_elsewhere", "ordinary"])
+    .where("staff_id", "=", staffId)
+    .where("year", "=", year)
+    .executeTakeFirst();
   const hoursElsewhere = input.hoursElsewhere === undefined ? Number(before?.hours_elsewhere ?? 0) : Number(input.hoursElsewhere);
   if (!Number.isInteger(hoursElsewhere) || hoursElsewhere < 0 || hoursElsewhere > 2000)
     throw new InputError("Give the hours used elsewhere as a whole number, as Student@work shows them.", "hoursElsewhere");
   const ordinary = input.ordinary === undefined ? (before?.ordinary ?? 0) : input.ordinary === true || input.ordinary === 1 ? 1 : 0;
   const label = `Student hours ${year} of ${p.display_name}`;
-  if (before) await updateRow(scope, ctx, "student_years", before.id, { hours_elsewhere: hoursElsewhere, ordinary, updated_at: ctx.now ?? Date.now() }, label);
+  if (before)
+    await updateRow(
+      scope,
+      ctx,
+      "student_years",
+      before.id,
+      { hours_elsewhere: hoursElsewhere, ordinary, updated_at: ctx.now ?? Date.now() },
+      label,
+    );
   else
     await createRow(
       scope,

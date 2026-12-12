@@ -38,7 +38,9 @@ export async function reminders(scope: CompanyScope, opts: { country: string; to
     for (const quarter of quarters) {
       const q = quarterDays(quarter);
       const first = quarter === quarters[0] ? today : q.from;
-      const works = p.contracts.some((c) => c.kind === "flexi" && !c.viaAgency && c.startsOn <= q.to && (c.endsOn === null || c.endsOn >= first));
+      const works = p.contracts.some(
+        (c) => c.kind === "flexi" && !c.viaAgency && c.startsOn <= q.to && (c.endsOn === null || c.endsOn >= first),
+      );
       const ok = p.documents.some((d) => d.kind === "flexi_ok" && d.from <= first && (d.to === null || d.to >= first));
       if (works && !ok) flexiOk.push({ staffId: p.id, name: p.name, quarter });
     }
@@ -71,13 +73,17 @@ export interface LateChange {
   workingDays: number;
   notice: number;
 }
-const dayIn = (at: number, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+const dayIn = (at: number, timeZone: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 
 /**
  * Publishes that told someone with a changing part-time roster about a shift later than the notice the law asks:
  * read from the `roster.published` events, so it says what really happened, whatever the roster looks like now.
  */
-export async function lateChanges(scope: CompanyScope, opts: { country: string; from: string; to: string; siteId?: string | null }): Promise<LateChange[]> {
+export async function lateChanges(
+  scope: CompanyScope,
+  opts: { country: string; from: string; to: string; siteId?: string | null },
+): Promise<LateChange[]> {
   const rules = rulesOf(opts.country);
   if (!rules) return [];
   const people = new Map((await checkPeople(scope)).map((p) => [p.id, p]));
@@ -103,7 +109,8 @@ export async function lateChanges(scope: CompanyScope, opts: { country: string; 
     for (const c of p.changes) {
       // Each person the change touches: the one who lost the shift and the one who got it.
       const touched = new Map<string, { told: Told; kind: "late" | "owed" }>();
-      if (c.before?.staffId && (c.kind === "removed" || c.after?.staffId !== c.before.staffId)) touched.set(c.before.staffId, { told: c.before, kind: "owed" });
+      if (c.before?.staffId && (c.kind === "removed" || c.after?.staffId !== c.before.staffId))
+        touched.set(c.before.staffId, { told: c.before, kind: "owed" });
       if (c.after?.staffId) touched.set(c.after.staffId, { told: c.after, kind: "late" });
       for (const [staffId, t] of touched) {
         const day = t.told.day;
@@ -115,7 +122,20 @@ export async function lateChanges(scope: CompanyScope, opts: { country: string; 
         const notice = rules("notice.workingDays", day);
         const workingDays = workingDaysUntil(opts.country, toldOn, day);
         if (workingDays >= notice) continue;
-        out.push({ eventId: e.id, at: Number(e.at), toldOn, shiftId: c.shiftId, staffId, name: person.name, day, kind: t.kind, before: c.before, after: c.after, workingDays, notice });
+        out.push({
+          eventId: e.id,
+          at: Number(e.at),
+          toldOn,
+          shiftId: c.shiftId,
+          staffId,
+          name: person.name,
+          day,
+          kind: t.kind,
+          before: c.before,
+          after: c.after,
+          workingDays,
+          notice,
+        });
       }
     }
   }

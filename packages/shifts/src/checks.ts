@@ -198,7 +198,11 @@ export function runChecks(w: CheckWorld): Finding[] {
       const has = (docKind: string, day = s.day) => p.documents.some((d) => d.kind === docKind && covers(d.from, d.to, day));
 
       if (!contract && p.contracts.length > 0)
-        say("no_contract", s, `${p.name} has no contract that covers ${s.day}. Add one under People, or the checks can't tell what applies.`);
+        say(
+          "no_contract",
+          s,
+          `${p.name} has no contract that covers ${s.day}. Add one under People, or the checks can't tell what applies.`,
+        );
 
       if (kind === "student") {
         if (!has("student_contract"))
@@ -220,7 +224,11 @@ export function runChecks(w: CheckWorld): Finding[] {
 
       if (kind === "flexi") {
         if (!has("flexi_framework"))
-          say("flexi_framework", s, `${p.name} has no signed flexi-job framework agreement on record for ${s.day}. Add it under People, Documents.`);
+          say(
+            "flexi_framework",
+            s,
+            `${p.name} has no signed flexi-job framework agreement on record for ${s.day}. Add it under People, Documents.`,
+          );
         if (!has("flexi_ok"))
           say(
             "flexi_ok",
@@ -257,9 +265,17 @@ export function runChecks(w: CheckWorld): Finding[] {
       if (age !== null && minor) {
         const end = w.rules(age < 16 ? "minor.under16EndMinute" : "minor.under18EndMinute", s.day);
         if (s.endMin > end)
-          say("minor_late", s, `${p.name} is ${age} on ${s.day} and may not work after ${formatTime(end)}. This shift ends at ${formatTime(s.endMin)}.`);
+          say(
+            "minor_late",
+            s,
+            `${p.name} is ${age} on ${s.day} and may not work after ${formatTime(end)}. This shift ends at ${formatTime(s.endMin)}.`,
+          );
         if (weekdayOf(s.day) === 6 && shifts.some((o) => o.day === addDays(s.day, -7)))
-          say("minor_sundays", s, `${p.name} is under 18 and would work a second Sunday in a row. Someone under 18 works at most one Sunday in two.`);
+          say(
+            "minor_sundays",
+            s,
+            `${p.name} is under 18 and would work a second Sunday in a row. Someone under 18 works at most one Sunday in two.`,
+          );
       }
 
       const prev = shifts[i - 1];
@@ -267,7 +283,11 @@ export function runChecks(w: CheckWorld): Finding[] {
         const gap = at(s.day, s.startMin) - at(prev.day, prev.endMin);
         const need = w.rules(minor ? "rest.dailyMinutesMinor" : "rest.dailyMinutes", s.day);
         if (gap < need)
-          say("rest_daily", s, `${p.name} has ${hours(Math.max(0, gap))} of rest before this shift, after the one that ends ${prev.endMin >= 1440 ? addDays(prev.day, 1) : prev.day} ${formatTime(prev.endMin % 1440)}. The least is ${hours(need)}.`);
+          say(
+            "rest_daily",
+            s,
+            `${p.name} has ${hours(Math.max(0, gap))} of rest before this shift, after the one that ends ${prev.endMin >= 1440 ? addDays(prev.day, 1) : prev.day} ${formatTime(prev.endMin % 1440)}. The least is ${hours(need)}.`,
+          );
       }
 
       const longest = w.rules(minor ? "break.afterMinutesMinor" : "break.afterMinutes", s.day);
@@ -277,7 +297,8 @@ export function runChecks(w: CheckWorld): Finding[] {
       if (kind === "fixed" && contract!.weeklyMinutes !== null) {
         const partTime = contract!.weeklyMinutes < w.rules("partTime.fullWeekMinutes", s.day);
         const least = w.rules("partTime.minShiftMinutes", s.day);
-        if (partTime && s.endMin - s.startMin < least) say("short_shift", s, `A part-time worker's shift is at least ${hours(least)}. This one is ${hours(s.endMin - s.startMin)}.`);
+        if (partTime && s.endMin - s.startMin < least)
+          say("short_shift", s, `A part-time worker's shift is at least ${hours(least)}. This one is ${hours(s.endMin - s.startMin)}.`);
         const notice = w.rules("notice.workingDays", s.day);
         if (partTime && contract!.variableRoster && !s.toldAsIs && s.day >= w.today && workingDaysUntil(w.country, w.today, s.day) < notice)
           say(
@@ -288,7 +309,11 @@ export function runChecks(w: CheckWorld): Finding[] {
       }
 
       if (s.declared === false && s.day >= w.today && kind && kind !== "fixed" && !contract!.viaAgency)
-        say("dimona_unfiled", s, `No Dimona declaration is on record for this shift of ${p.name}. File it before the shift starts and mark it under Dimona.`);
+        say(
+          "dimona_unfiled",
+          s,
+          `No Dimona declaration is on record for this shift of ${p.name}. File it before the shift starts and mark it under Dimona.`,
+        );
 
       // Once a week, on the person's last shift of that week.
       const week = mondayOf(s.day);
@@ -302,12 +327,17 @@ export function runChecks(w: CheckWorld): Finding[] {
         const gaps: number[] = [];
         const first = inWeek[0]!;
         gaps.push(before ? at(first.day, first.startMin) - Math.max(at(before.day, before.endMin), start - 7 * 1440) : Infinity);
-        for (let k = 1; k < inWeek.length; k++) gaps.push(at(inWeek[k]!.day, inWeek[k]!.startMin) - at(inWeek[k - 1]!.day, inWeek[k - 1]!.endMin));
+        for (let k = 1; k < inWeek.length; k++)
+          gaps.push(at(inWeek[k]!.day, inWeek[k]!.startMin) - at(inWeek[k - 1]!.day, inWeek[k - 1]!.endMin));
         gaps.push(after ? Math.min(at(after.day, after.startMin), end + 7 * 1440) - at(s.day, s.endMin) : Infinity);
         const need = w.rules("rest.weeklyMinutes", s.day);
         const best = Math.max(...gaps);
         if (best < need)
-          say("rest_weekly", s, `${p.name} has no unbroken rest of ${hours(need)} around the week of ${week}; the longest is ${hours(best)}.`);
+          say(
+            "rest_weekly",
+            s,
+            `${p.name} has no unbroken rest of ${hours(need)} around the week of ${week}; the longest is ${hours(best)}.`,
+          );
 
         if (kind === "fixed" && contract!.weeklyMinutes !== null) {
           const over = Math.max(0, (weekMinutes.get(week) ?? 0) - contract!.weeklyMinutes);
@@ -315,7 +345,11 @@ export function runChecks(w: CheckWorld): Finding[] {
           overSoFar.set(year, total);
           const limit = w.rules(w.registeredTill ? "overtime.hoursPerYearRegisteredTill" : "overtime.hoursPerYear", s.day) * 60;
           if (over > 0 && total >= (limit * w.rules("overtime.warnPercent", s.day)) / 100)
-            say("overtime", s, `${p.name} is planned ${hours(total)} above contract hours in ${year}; the ceiling for voluntary overtime is ${hours(limit)}.`);
+            say(
+              "overtime",
+              s,
+              `${p.name} is planned ${hours(total)} above contract hours in ${year}; the ceiling for voluntary overtime is ${hours(limit)}.`,
+            );
         }
       }
     });
