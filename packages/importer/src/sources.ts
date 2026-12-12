@@ -1,5 +1,6 @@
 import type { Nutrition } from "@foodcost/costing";
 import { asList, clean, decode, stripTags } from "./text.ts";
+import { recipeTimes, type RecipeTimes } from "./times.ts";
 
 /**
  * Reading recipes from web pages (schema.org Recipe, as JSON-LD) and from
@@ -22,6 +23,8 @@ export interface Source {
   nutrition: Nutrition | null;
   url: string;
   description: string;
+  /** Preparing, cooking and total time as the source states them (stage 4, ADR 0022). */
+  times?: RecipeTimes | null;
 }
 
 /** "250 kcal", "10 g", "300 mg", 12 -> a number in the unit asked. */
@@ -203,6 +206,7 @@ export function extractRecipe(html: string, pageUrl: string): Source | null {
     nutrition: statedNutrition(r.nutrition),
     url: pageUrl,
     description: clean(stripTags(r.description), 600),
+    times: recipeTimes(r),
   };
 }
 
@@ -254,6 +258,7 @@ export function mealieSource(r: Node): Source {
     nutrition: statedNutrition(r.nutrition),
     url: "",
     description: clean(stripTags(r.description), 600),
+    times: recipeTimes(r),
   };
 }
 

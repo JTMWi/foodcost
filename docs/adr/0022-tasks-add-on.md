@@ -37,5 +37,23 @@ for confirmation of an open task (Phase 4, clock-in, not built yet).
   the recipe's name and step texts; its minutes are the hands-on minutes plus 10 %, rounded up. Waiting is not counted.
   Making it again for the same recipe updates the task, keeping the steps' ids (and ticks) by place.
 
+## Stage 3: a recipe over time
+- A recipe falls into parts (`apps/server/src/recipe-parts.ts`, pure): a part ends at every step that rests, and
+  after any step the person splits after when the recipe says nothing about resting (a note can say what happens in
+  between). Each part is a task covering steps `recipe_from_step`..`recipe_to_step` (migration 0025); the part tasks
+  are reused when the same recipe is planned again, so the library does not fill up.
+- `planStarts` (`packages/tasks/src/plan.ts`, pure): a part starts when the one before is done and its rest is over;
+  a start past midnight is the next day. A part with no known hands-on minutes takes no time in the plan.
+- `GET`/`POST /tasks/recipes/:id/plan`: the preview with the starts, and the save that gives each part to its person
+  with a note. Screen: `RecipePlan.tsx`, from the task library when a recipe is chosen.
+
+## Stage 4: waiting times on import
+- `packages/importer/src/times.ts` (pure, hand-worked tests): schema.org and Mealie durations (`prepTime`, `cookTime`,
+  `totalTime`), and the waiting a step's words ask for (rest, rise, chill, marinate, bake; "overnight" = 12 h, the
+  shorter end of a range). What the total leaves after preparing and cooking is shown as waiting time.
+- All of it is a guess shown on the import screen under "Times of the steps", with the words it came from; the person
+  corrects or clears it. Only the minutes sent back are saved on the recipe's steps (`stepTimes` in the commit).
+  Nothing is read silently into a recipe.
+
 ## Not decided here
-Follow-on tasks (3), import of resting times (4), the clock-out question (Phase 4).
+The clock-out question (Phase 4).

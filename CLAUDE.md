@@ -65,7 +65,8 @@ its code is in git history. Tests that compared against it now compare against r
   imports either library; checked against recorded results in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
   `FOODCOST_OCR=tesseract`), `invoice-ai.ts` (company's own Anthropic or OpenAI key, sealed; Anthropic through the
   official SDK), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
-  through history with source "import" in one batch). The effect on recipes and dishes is `priceChangeImpact` in
+  through history with source "import" in one batch). `times.ts`: durations and the waiting a step's words ask for, shown
+  as guesses on the import screen and saved only as the person sends them back (`stepTimes`, ADR 0022). The effect on recipes and dishes is `priceChangeImpact` in
   `packages/kitchen/src/impact.ts`. Files are read between two company transactions, never inside one.
 - `packages/backup`: company backups (`bundle.ts`: every company table in `tables.ts`, which must list every column;
   a new company table goes there or into `NOT_BACKED_UP` with a reason, a test checks), passphrase encryption
@@ -118,8 +119,8 @@ its code is in git history. Tests that compared against it now compare against r
   `media.ts` (pictures and videos in `task_media`, type from the bytes, never in the change history or the backup file),
   `levels.ts`. Levels staff < cook < chef < manager < owner come from `taskLevel(role)` in `@foodcost/auth`; the role
   `chef` is a cook for permissions. Routes: `apps/server/src/task-routes.ts`, closed by the `TASKS` pattern in `app-routes.ts`.
-  Recipe steps carry `handsOnMin`/`restMin`; `tasks.recipe_id` is a plain id, and `task-recipe-routes.ts` is the one place that reads a
-  recipe for a task (hands-on minutes + 10 %), outside the shift files on purpose.
+  Recipe steps carry `handsOnMin`/`restMin`; `tasks.recipe_id` (and `recipe_from_step`..`recipe_to_step` for a part) is plain data, and `task-recipe-routes.ts` is the one place that reads a
+  recipe for a task (hands-on minutes + 10 %; `recipe-parts.ts` splits a recipe at rests, `planStarts` in `plan.ts` times the parts), outside the shift files on purpose.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.

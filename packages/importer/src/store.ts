@@ -132,6 +132,8 @@ export interface CommitDraft {
     from?: string;
   }[];
   steps?: string[];
+  /** Minutes the person kept or typed for each step (same order as `steps`): hands-on work and waiting afterwards. */
+  stepTimes?: ({ handsOnMin?: unknown; restMin?: unknown } | null)[];
   nutrition?: unknown;
   /** The picture chosen in the preview (an image id the preview stored), or none. */
   imageId?: string | null;
@@ -188,9 +190,15 @@ export async function commitImport(scope: CompanyScope, ctx: ChangeContext, draf
         use.kind === "group" ? { groupId: use.id, qty: r4(qty), unit: l.unit } : { ingredientId: use.id, qty: r4(qty), unit: l.unit },
       );
     }
+    const minutes = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 2880 ? v : undefined);
     const steps = (Array.isArray(d.steps) ? d.steps : [])
       .slice(0, 100)
-      .map((t) => ({ text: clean(t, 4000) }))
+      .map((t, i) => {
+        const tm = Array.isArray(d.stepTimes) ? d.stepTimes[i] : null;
+        const handsOnMin = minutes(tm?.handsOnMin);
+        const restMin = minutes(tm?.restMin);
+        return { text: clean(t, 4000), ...(handsOnMin ? { handsOnMin } : {}), ...(restMin ? { restMin } : {}) };
+      })
       .filter((s) => s.text);
     if (withoutAmount.length) steps.push({ text: `Without an amount in the original: ${withoutAmount.join("; ")}` });
     const n = d.nutrition == null ? { nutrition: null } : cleanNutrition(d.nutrition);

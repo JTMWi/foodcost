@@ -67,6 +67,7 @@ describe("updating the database at start", () => {
       "0022-shift-form",
       "0023-tasks",
       "0024-recipe-tasks",
+      "0025-recipe-task-parts",
     ]);
     expect(done.copy).toBe(join(home, "server", "foodcost-before-upgrade-20261211-220509.db"));
     expect(serverFiles(home)).toEqual(["foodcost-before-upgrade-20261211-220509.db"]);
@@ -76,7 +77,16 @@ describe("updating the database at start", () => {
       "upgrade copy",
       {
         file: done.copy,
-        steps: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks", "0022-shift-form", "0023-tasks", "0024-recipe-tasks"],
+        steps: [
+          "0018-prep-stock",
+          "0019-shifts-base",
+          "0020-roster",
+          "0021-checks",
+          "0022-shift-form",
+          "0023-tasks",
+          "0024-recipe-tasks",
+          "0025-recipe-task-parts",
+        ],
       },
     ]);
 
@@ -130,7 +140,7 @@ describe("updating the database at start", () => {
     const refused = await upgradeDatabase(db, opts).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(UpgradeError);
     const message = (refused as Error).message;
-    expect(message).toContain("7 steps");
+    expect(message).toContain("8 steps");
     expect(message).toContain(join(home, "server"));
     expect(message).toMatch(/ENOTDIR|EEXIST|not a directory/);
     expect(message).toContain("Nothing was changed");
@@ -144,12 +154,22 @@ describe("updating the database at start", () => {
       "0022-shift-form",
       "0023-tasks",
       "0024-recipe-tasks",
+      "0025-recipe-task-parts",
     ]);
 
     // With the override it goes on, and says in the log that there is no copy.
     const done = await upgradeDatabase(db, { ...opts, withoutCopy: true });
     expect(done).toEqual({
-      applied: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks", "0022-shift-form", "0023-tasks", "0024-recipe-tasks"],
+      applied: [
+        "0018-prep-stock",
+        "0019-shifts-base",
+        "0020-roster",
+        "0021-checks",
+        "0022-shift-form",
+        "0023-tasks",
+        "0024-recipe-tasks",
+        "0025-recipe-task-parts",
+      ],
       copy: null,
     });
     expect(said.find(([m]) => m === "warning")?.[1]).toContain("UPGRADE_WITHOUT_COPY");

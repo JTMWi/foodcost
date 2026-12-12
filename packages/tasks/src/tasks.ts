@@ -19,6 +19,8 @@ export interface TaskView {
   minutes: number | null;
   /** The recipe this task was made from, when it was (stage 2). Just an id: this package knows no recipes. */
   recipeId: string | null;
+  /** The steps of the recipe this covers, from 0 and inclusive; null when it is the whole recipe. */
+  recipePart: { from: number; to: number } | null;
   archived: boolean;
   steps: Step[];
   media: MediaView[];
@@ -29,6 +31,7 @@ export interface TaskInput {
   level?: unknown;
   minutes?: unknown;
   recipeId?: unknown;
+  recipePart?: { from: number; to: number } | null;
   /** The steps in order; one with an id of this task keeps it (and its ticks), one without is new. */
   steps?: unknown;
 }
@@ -80,6 +83,8 @@ async function viewsOf(
     level: string;
     minutes: number | null;
     recipe_id: string | null;
+    recipe_from_step: number | null;
+    recipe_to_step: number | null;
     archived_at: number | null;
   }[],
 ) {
@@ -99,6 +104,7 @@ async function viewsOf(
     level: levelOf(r.level),
     minutes: r.minutes,
     recipeId: r.recipe_id,
+    recipePart: r.recipe_from_step != null && r.recipe_to_step != null ? { from: r.recipe_from_step, to: r.recipe_to_step } : null,
     archived: r.archived_at != null,
     steps: steps.filter((s) => s.task_id === r.id).map((s) => ({ id: s.id, text: s.text })),
     media: media.get(r.id) ?? [],
@@ -147,6 +153,8 @@ export async function createTask(
       level,
       minutes: minutesOf(input.minutes),
       recipe_id: recipeIdOf(input.recipeId),
+      recipe_from_step: input.recipePart?.from ?? null,
+      recipe_to_step: input.recipePart?.to ?? null,
       archived_at: null,
       created_at: now,
     },
@@ -221,15 +229,16 @@ export async function removeTask(
   return { archived: false };
 }
 
-/** The task made from a recipe, when there is one that is not archived. */
-export async function taskOfRecipe(scope: CompanyScope, recipeId: string, viewer: string): Promise<TaskView | null> {
-  const row = await scope
-    .selectFrom("tasks")
-    .selectAll()
-    .where("recipe_id", "=", recipeId)
-    .where("archived_at", "is", null)
-    .orderBy("created_at")
-    .executeTakeFirst();
+/** The task made from a recipe (the whole of it, or the given steps of it), when there is one that is not archived. */
+export async function taskOfRecipe(
+  scope: CompanyScope,
+  recipeId: string,
+  viewer: string,
+  part: { from: number; to: number } | null = null,
+): Promise<TaskView | null> {
+  let q = scope.selectFrom("tasks").selectAll().where("recipe_id", "=", recipeId).where("archived_at", "is", null);
+  q = part ? q.where("recipe_from_step", "=", part.from).where("recipe_to_step", "=", part.to) : q.where("recipe_from_step", "is", null);
+  const row = await q.orderBy("created_at").executeTakeFirst();
   if (!row || !seesLevel(viewer, row.level)) return null;
   return (await viewsOf(scope, [row]))[0]!;
 }

@@ -86,6 +86,9 @@ export function TaskLibrary({ company, go, kitchenOn = false }: { company: Compa
               </p>
             ) : null}
             <Actions>
+              <Button variant="secondary" disabled={!picked} onClick={() => go(`tasks/plan/${recipeId}`)}>
+                {t("tasks.planIt")}
+              </Button>
               <Button variant="secondary" disabled={!picked || busy} onClick={() => void fromRecipe()}>
                 {picked?.taskId ? t("tasks.refreshFromRecipe") : t("tasks.makeFromRecipe")}
               </Button>
