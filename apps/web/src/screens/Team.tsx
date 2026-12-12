@@ -87,10 +87,12 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [made, setMade] = useState<Invitation | null>(null);
+  const [reset, setReset] = useState<{ name: string; link: string; expiresAt: number } | null>(null);
   // A new link is shown selected, so it can be copied by hand where the browser won't copy for us.
   useEffect(() => {
     if (made) selectText(document.getElementById("invite-link"));
-  }, [made, note]);
+    else if (reset) selectText(document.getElementById("reset-link"));
+  }, [made, reset, note]);
   const [open, setOpen] = useState<string | null>(null);
   const [newRole, setNewRole] = useState("");
   const [sure, setSure] = useState<string | null>(null);
@@ -139,6 +141,37 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {note ? <Notice>{note}</Notice> : null}
+        {reset ? (
+          <div className="fc-callout" role="status">
+            <p>
+              <strong>{t("team.resetLinkFor", { name: reset.name })}</strong>
+            </p>
+            <p id="reset-link" className="fc-code fc-code--wrap">
+              {reset.link}
+            </p>
+            <p className="fc-line__sub">
+              {t("team.resetLinkWorksOnce", {
+                expiresAt: new Date(reset.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+              })}
+            </p>
+            <Actions>
+              <Button
+                onClick={async () =>
+                  setNote(
+                    (await copyText(reset.link))
+                      ? t("team.linkCopiedPasteItInA")
+                      : t(window.matchMedia?.("(pointer: coarse)").matches ? "team.couldnTCopyItHerePress" : "team.couldnTCopyItHereCopy"),
+                  )
+                }
+              >
+                {t("team.copyTheLink")}
+              </Button>
+              <Button variant="secondary" onClick={() => setReset(null)}>
+                {t("team.done")}
+              </Button>
+            </Actions>
+          </div>
+        ) : null}
         {temp ? (
           <div className="fc-callout" role="status">
             <p>
@@ -207,6 +240,21 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
                     }
                   >
                     {t("team.forgotTheirPasswordMakeATemporary")}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={busy != null}
+                    onClick={() =>
+                      act(`link-${p.id}`, async () => {
+                        const out = await api<{ link: string; expiresAt: number }>(`/kitchen/team/members/${p.id}/reset-link`, {
+                          method: "POST",
+                        });
+                        setReset({ name: p.name, ...out });
+                        setOpen(null);
+                      })
+                    }
+                  >
+                    {t("team.makeAResetLink")}
                   </Button>
                   {sure === p.id ? (
                     <Button

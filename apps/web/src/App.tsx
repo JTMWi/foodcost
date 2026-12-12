@@ -23,6 +23,7 @@ const t = textsOf("web", en);
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
 const BackupLocationForm = later(() => import("./screens/Backups.tsx").then((m) => m.BackupLocationForm));
 const BackupScreen = later(() => import("./screens/Backups.tsx").then((m) => m.BackupScreen));
+const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
@@ -161,6 +162,16 @@ export function App() {
         </Screen>
       );
     // An invitation link works signed in or not: it makes the account or joins with the one signed in.
+    // A reset link is for someone who can't sign in, so it opens whoever is (not) signed in.
+    if (path.startsWith("reset/") && (state.kind === "signin" || state.kind === "company" || state.kind === "ready")) {
+      return (
+        <Screen>
+          <Suspense fallback={<Loading />}>
+            <Reset token={path.slice(6)} />
+          </Suspense>
+        </Screen>
+      );
+    }
     if (path.startsWith("join/") && (state.kind === "signin" || state.kind === "company" || state.kind === "ready")) {
       return (
         <Screen>

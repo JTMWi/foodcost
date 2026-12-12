@@ -48,6 +48,7 @@ const DAY = 24 * HOUR;
 /** Paths whose outcome goes in the security log (after the request), with the event name for success. */
 const LOGGED: Record<string, string> = {
   "/change-password": "password.changed",
+  "/reset-password": "password.reset_with_link",
   "/two-factor/enable": "two_factor.enabled",
   "/two-factor/disable": "two_factor.disabled",
   "/organization/update-member-role": "member.role_changed",
@@ -82,6 +83,9 @@ export function authOptions(cfg: AuthConfig) {
       console.error("security log failed", (e as Error).message);
     }
   };
+
+  /** Whose reset link a request used (token to person), between the check before and the log line after. */
+  const resetOwners = new Map<string, { userId: string; email: string }>();
 
   return {
     appName: cfg.productName ?? "Foodcost",
@@ -119,6 +123,7 @@ export function authOptions(cfg: AuthConfig) {
       customRules: {
         "/sign-in/email": { window: MINUTE, max: 5 },
         "/sign-up/email": { window: MINUTE, max: 5 },
+        "/reset-password": { window: MINUTE, max: 10 },
         "/two-factor/verify-totp": { window: MINUTE, max: 5 },
         "/two-factor/verify-backup-code": { window: MINUTE, max: 5 },
       },
@@ -148,6 +153,14 @@ export function authOptions(cfg: AuthConfig) {
               message: `Too many wrong passwords for this account. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
             });
           }
+        }
+        // A reset link knows whose it is only before it is used up: remember that for the log line written afterwards.
+        if (ctx.path === "/reset-password") {
+          const token = String((ctx.body as { token?: unknown } | undefined)?.token ?? "");
+          const found = token ? await ctx.context.internalAdapter.findVerificationValue(`reset-password:${token}`) : null;
+          const user = found ? await ctx.context.internalAdapter.findUserById(found.value) : null;
+          if (user) resetOwners.set(token, { userId: user.id, email: user.email });
+          return;
         }
         // Only the very first person may sign up freely (they set the place up).
         // After that, an account needs an open invitation, shown by its id (from the invitation link) in the
@@ -222,6 +235,13 @@ export function authOptions(cfg: AuthConfig) {
         }
         const kind = LOGGED[ctx.path];
         if (!kind) return;
+        if (ctx.path === "/reset-password") {
+          const token = String(body.token ?? "");
+          const owner = resetOwners.get(token);
+          resetOwners.delete(token);
+          await log({ kind: failed ? `${kind}.failed` : kind, ip, userId: owner?.userId ?? null, email: owner?.email ?? null });
+          return;
+        }
         const detail = Object.fromEntries(SAFE_FIELDS.filter((k) => body[k] != null).map((k) => [k, body[k]]));
         const companyId =
           (body.organizationId as string | undefined) ??

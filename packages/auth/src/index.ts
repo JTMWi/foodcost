@@ -39,6 +39,9 @@ export { APP_NAMES, appDefaults, getCompanyApps, setCompanyApps, type CompanyApp
 export {
   accountExists,
   invitationInfo,
+  RESET_LINK_MINUTES,
+  resetLinkForEmail,
+  resetLinkForMember,
   resetMemberPassword,
   TEAM_ROLES,
   TeamError,

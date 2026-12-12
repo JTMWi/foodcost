@@ -150,6 +150,16 @@ they are what a business gets until it has chosen for itself, so an existing `.e
 | `UPCITEMDB_KEY`, `GOUPC_KEY`, `BARCODELOOKUP_KEY` | Stock, Barcode services | Keys used when a business saved none |
 | `FOODCOST_OCR` | Prices, Import an invoice, Reader settings | `tesseract` switches on reading invoice photos and scans for every business, whatever each chose |
 
+## Forgot a password
+
+The server sends no email, so a new password is passed on by hand.
+
+- **Someone in your team:** an owner or admin opens Admin, Team, picks the person and chooses "Or make a link to choose a new password"
+  (or the older "Make a temporary one"). The link works once, for an hour; send it to them yourself. They open it and choose their own
+  password, and are signed out everywhere. Both ask for your password again and are written to the security log.
+- **An owner who is locked out:** run this on the server, in the container: `docker compose exec foodcost node apps/server/src/cli.ts reset-password you@example.com`.
+  It prints the same kind of link. Having the server's own files is the proof, so keep access to the container to the people who run it.
+
 ## Updating
 
 Pull the new image and start it (`docker compose pull && docker compose up -d`). When the new version needs to

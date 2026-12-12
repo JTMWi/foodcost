@@ -120,6 +120,34 @@ test.describe("team", () => {
     await cook.context().close();
   });
 
+  test("a reset link lets someone choose their own password", async ({ browser }) => {
+    await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
+    await owner.getByRole("button", { name: "Or make a link to choose a new password" }).click();
+    await expect(owner.getByText(`Reset link for ${COOK.name}`)).toBeVisible();
+    const link = (await owner.locator("#reset-link").innerText()).trim();
+    await owner.getByRole("button", { name: "Done" }).click();
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(link);
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page.getByText("Type a new password.")).toBeVisible();
+    await page.getByLabel("New password", { exact: true }).fill("my own new long password");
+    await page.getByLabel("New password again", { exact: true }).fill("my own new long password");
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible();
+    await page.getByRole("button", { name: "Go to sign in" }).click();
+    await page.getByLabel("Email").fill(COOK.email);
+    await page.getByLabel("Password", { exact: true }).fill("my own new long password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    // The link works once.
+    await page.goto(link);
+    await page.getByLabel("New password", { exact: true }).fill("a second long password");
+    await page.getByLabel("New password again", { exact: true }).fill("a second long password");
+    await page.getByRole("button", { name: "Save new password" }).click();
+    await expect(page.getByText(/has been used already or has run out/)).toBeVisible();
+    await page.context().close();
+  });
+
   test("the owner removes them in two taps", async () => {
     await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
     await owner.getByRole("button", { name: "Remove from the team" }).click();

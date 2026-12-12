@@ -43,3 +43,24 @@ describe("sending an invitation link without copy", () => {
     expect(await screen.findByText(/Press and hold the link/)).toBeTruthy();
   });
 });
+
+describe("reset link for a person", () => {
+  it("is shown once, selected, with a way to copy it", async () => {
+    const member = { id: "m2", userId: "u2", name: "Sam", email: "sam@example.com", role: "cook", you: false, joinedAt: 0 };
+    const resetLink = "http://192.168.1.5:3000/#reset/tok";
+    const server = fakeServer({
+      "GET /kitchen/team": { body: { ...team, members: [member] } },
+      "POST /kitchen/team/members/m2/reset-link": { body: { link: resetLink, expiresAt: Date.now() + 3_600_000 } },
+    });
+    document.execCommand = () => false;
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q }));
+    render(<TeamScreen company="Cafe" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change Sam" }));
+    fireEvent.click(screen.getByRole("button", { name: "Or make a link to choose a new password" }));
+    expect(await screen.findByText("Reset link for Sam")).toBeTruthy();
+    expect(server.sent("/kitchen/team/members/m2/reset-link")).toHaveLength(1);
+    expect(window.getSelection()?.toString()).toBe(resetLink);
+    fireEvent.click(screen.getByRole("button", { name: "Copy the link" }));
+    expect(await screen.findByText(/The link is selected: press Ctrl\+C/)).toBeTruthy();
+  });
+});
