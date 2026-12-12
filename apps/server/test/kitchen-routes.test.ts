@@ -987,6 +987,55 @@ describe("inventory app API", () => {
     expect(Object.values(await levels(beansItem)).reduce((a, b) => a + b, 0)).toBe(2);
   });
 
+  it("refuses a count with no amount, and a use in a unit that can't be converted", async () => {
+    const make = async (name: string) => (await (await call("/ingredients", owner, "POST", { name })).json()).id as string;
+    const place = (await (await call("/stock/locations", owner, "POST", { name: "Count shelf" })).json()).id as string;
+    const salt = await make("Count salt");
+    const item = (await (await call("/stock/items", owner, "POST", { ingredientId: salt, unit: "kg", locationIds: [place] })).json())
+      .id as string;
+    const level = async () =>
+      (await (await call("/stock", cook)).json()).items.find((i: { id: string }) => i.id === item).levels[place] as number;
+    expect((await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, qty: 8 })).status).toBe(200);
+    // Nothing, empty, blank and false are not counts of 0: refused, and the 8 stays.
+    for (const qty of [null, "", "  ", false]) {
+      const r = await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, qty });
+      expect([r.status, (await r.json()).field], JSON.stringify(qty)).toEqual([400, "qty"]);
+    }
+    const queued = await (
+      await call("/stock/counts", cook, "POST", { counts: [{ itemId: item, locationId: place, qty: null, eventId: crypto.randomUUID() }] })
+    ).json();
+    expect(queued.results[0]).toMatchObject({ ok: false });
+    expect(await level()).toBe(8);
+    // A real 0 still counts.
+    expect((await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, qty: 0 })).status).toBe(200);
+    expect(await level()).toBe(0);
+
+    // Salt is kept in kg and weighs nothing in ml: taking 2 ml off is refused in words, and records nothing.
+    await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, qty: 5 });
+    const ml = await call("/stock/used", cook, "POST", {
+      kind: "wasted",
+      ingredientId: salt,
+      qty: 2,
+      unit: "ml",
+      locationId: place,
+      reason: "Mouldy",
+    });
+    const answer = await ml.json();
+    expect([ml.status, answer.field]).toEqual([400, "unit"]);
+    expect(answer.error).toMatch(/Count salt is kept in a unit that ml can't be converted to, so nothing was taken off/);
+    expect(await level()).toBe(5);
+    const kg = await call("/stock/used", cook, "POST", {
+      kind: "wasted",
+      ingredientId: salt,
+      qty: 2,
+      unit: "kg",
+      locationId: place,
+      reason: "Mouldy",
+    });
+    expect(kg.status).toBe(201);
+    expect(await level()).toBe(3);
+  });
+
   it("shows stock numbers to managers only, as JSON or CSV", async () => {
     const lemons = (await (await call("/ingredients", owner, "GET")).json()).find((i: { name: string }) => i.name === "Lemons").id;
     const itemId = (await (await call("/stock", owner)).json()).items.find((i: { ingredientId: string }) => i.ingredientId === lemons).id;

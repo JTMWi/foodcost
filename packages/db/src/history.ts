@@ -126,6 +126,15 @@ export async function deleteRow<T extends HistoryTable>(
 }
 
 /**
+ * Is the row as it was when the change was recorded? Only the columns the recording has are compared: a column an
+ * update added later is not in old recordings, and its absence there is not a change by someone else.
+ */
+function sameAsRecorded(now: Row | undefined, recorded: Row | undefined): boolean {
+  if (!now || !recorded) return !now && !recorded;
+  return Object.keys(recorded).every((k) => JSON.stringify(now[k] ?? null) === JSON.stringify(recorded[k] ?? null));
+}
+
+/**
  * Puts a row back the way it was before `changeId`. Refuses when the row
  * changed again since, instead of silently losing the newer edit. Undoing an
  * undo is a redo.
@@ -139,7 +148,7 @@ export async function undoChange(scope: CompanyScope, ctx: ChangeContext, change
   const table = change.entity;
   const now = await currentRow(scope, table, change.entity_id);
   const expected = change.after ? (JSON.parse(change.after) as Row) : undefined;
-  if (JSON.stringify(now ?? null) !== JSON.stringify(expected ?? null)) throw new HistoryConflictError(change.label);
+  if (!sameAsRecorded(now, expected)) throw new HistoryConflictError(change.label);
 
   const before = change.before ? (JSON.parse(change.before) as Row) : undefined;
   const q = loose(scope);

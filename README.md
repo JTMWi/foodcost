@@ -243,7 +243,9 @@ Company backups leave sign-in accounts out. For the whole server, accounts and e
   with SQLite's own `VACUUM INTO`, so it is consistent while the app runs. Do not copy the live `foodcost.db`
   file by hand instead: the newest changes sit in `foodcost.db-wal` beside it, and a copy can catch it half-written.
   Copy the files in `BACKUP_DIR/server` somewhere off the server; they are readable only by the app's user and
-  cannot be downloaded in the app, because they hold every company's data.
+  cannot be downloaded in the app, because they hold every company's data. Foodcost does not send them anywhere
+  itself: a copy on the same disk is lost with the disk, so let the host (a cron job with `rclone` or `rsync`, or the
+  hypervisor's snapshots) take `BACKUP_DIR/server` off the machine.
 - **PostgreSQL.** Use `pg_dump` on the database; the app does not make this copy.
 
 To bring a server back from a SQLite copy: stop the container, put the copy in place of `foodcost.db`, remove any

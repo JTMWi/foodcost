@@ -382,7 +382,7 @@ function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null)
     }
     tables[t] = out;
   }
-  return { tables, sealedLost, pictureOf };
+  return { tables, sealedLost, pictureOf, ids };
 }
 
 const IGNORE = new Set(["created_at", "updated_at", "company_id"]);
@@ -500,8 +500,8 @@ export interface Analysis {
 async function plan(scope: CompanyScope, b: Bundle, sealer: Sealer | null) {
   const same = b.meta.company.id === scope.companyId;
   const cur = await readCurrent(scope);
-  const { tables: bak, sealedLost, pictureOf } = mapBackup(b, cur, same, sealer);
-  return { same, cur, bak, sealedLost, pictureOf, curUnits: unitsOf(cur), bakUnits: unitsOf(bak) };
+  const { tables: bak, sealedLost, pictureOf, ids } = mapBackup(b, cur, same, sealer);
+  return { same, cur, bak, sealedLost, pictureOf, ids, curUnits: unitsOf(cur), bakUnits: unitsOf(bak) };
 }
 
 export async function analyseBackup(
@@ -573,6 +573,8 @@ export interface RestoreResult {
   kept: number;
   pictures: number;
   events: number;
+  /** Earlier prices of ingredients that came back with the backup. */
+  priceChanges: number;
   /** Rows of the roster (shifts, needs, templates, availability, time off) that were gone and are back. */
   shifts: number;
   skipped: string[];
@@ -600,6 +602,7 @@ export async function applyBackup(
     kept: 0,
     pictures: 0,
     events: 0,
+    priceChanges: 0,
     shifts: 0,
     skipped: [],
     batchId: ctx.batchId,
@@ -697,6 +700,54 @@ export async function applyBackup(
   for (const u of remove.filter((r) => r.kind === "setting")) {
     await q.deleteFrom("company_settings").where("key", "=", u.key).execute();
     bump(result.removed, "setting");
+  }
+
+  // B2. Prices over time. Written before the ingredients so the order of the history stays the order of the prices; a row
+  // already here (same ingredient, time, kind and wording) is skipped, so a second restore adds nothing.
+  const historyKey = (entityId: unknown, at: unknown, op: unknown, label: unknown, after: unknown) =>
+    `${entityId}|${Number(at)}|${op}|${label}|${after}`;
+  const haveHistory = new Set(
+    (
+      await scope.selectFrom("changes").select(["entity_id", "at", "op", "label", "after"]).where("entity", "=", "ingredients").execute()
+    ).map((r) => historyKey(r.entity_id, r.at, r.op, r.label, r.after)),
+  );
+  const takenIds = new Set((await scope.selectFrom("changes").select("id").where("entity", "=", "ingredients").execute()).map((r) => r.id));
+  const ingredientIds = p.ids.get("ingredients")!;
+  const historyBatch = crypto.randomUUID();
+  for (const r of b.priceHistory ?? []) {
+    const entityId = ingredientIds.get(String(r.entity_id));
+    if (!entityId || !(present.get("ingredients")!.has(entityId) || p.bak.ingredients.some((x) => x.id === entityId))) continue;
+    // The row inside the history names the ingredient too.
+    const inner = (v: unknown) => {
+      if (typeof v !== "string") return null;
+      try {
+        return JSON.stringify({ ...(JSON.parse(v) as Row), id: entityId });
+      } catch {
+        return null;
+      }
+    };
+    const key = historyKey(entityId, r.at, r.op, r.label, inner(r.after));
+    if (haveHistory.has(key)) continue;
+    haveHistory.add(key);
+    const id = p.same && !takenIds.has(String(r.id)) ? String(r.id) : crypto.randomUUID();
+    takenIds.add(id);
+    await q
+      .insertInto("changes", {
+        id,
+        batch_id: historyBatch,
+        user_id: p.same ? (r.user_id ?? null) : null,
+        source: r.source === "import" || r.source === "device" ? r.source : "app",
+        entity: "ingredients",
+        entity_id: entityId,
+        op: r.op === "create" || r.op === "delete" ? r.op : "update",
+        label: String(r.label ?? "").slice(0, 200),
+        before: inner(r.before),
+        after: inner(r.after),
+        reverts: p.same ? (r.reverts ?? null) : null,
+        at: Number(r.at) || 0,
+      })
+      .execute();
+    result.priceChanges++;
   }
 
   // C1. Pictures the backup has and this business doesn't.
@@ -883,7 +934,7 @@ export async function applyBackup(
       .execute();
     result.events++;
   }
-  if (!write.length && !remove.length && !result.pictures && !result.events && !result.shifts && !result.kept)
+  if (!write.length && !remove.length && !result.pictures && !result.events && !result.shifts && !result.priceChanges && !result.kept)
     throw new InputError("Everything in this backup is already here. Nothing was changed.");
   return result;
 }
