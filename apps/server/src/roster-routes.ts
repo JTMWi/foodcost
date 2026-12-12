@@ -163,7 +163,8 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
         throw e;
       }
     });
-    return c.json({ ...answer, batchId: ctx.batchId }, 201);
+    // `shift` is the first one made, as the answer was before several people could be named.
+    return c.json({ ...answer, shift: answer.shifts[0], batchId: ctx.batchId }, 201);
   });
   app.put("/shifts/:id", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
