@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, TextField, newId, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, TextField, textsOf, useSendOnce } from "@foodcost/ui";
 import { api, ApiError, setsUpStock } from "../api.ts";
 import { parseNumber, qty, UNITS } from "../format.ts";
 import en from "../locales/en/stockUse.json";
@@ -81,6 +81,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
   const list = lists[target];
   const amountLabel = target === "recipe" ? t("stockUse.servings") : target === "menu" ? t("stockUse.portions") : t("stockUse.amount");
 
+  const once = useSendOnce();
   async function submit(e: FormEvent) {
     e.preventDefault();
     const n = parseNumber(amount);
@@ -90,18 +91,17 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
     setBusy(true);
     setErrors({});
     try {
-      const r = await api<Result>("/kitchen/stock/used", {
-        method: "POST",
-        body: {
-          kind,
-          [field]: chosen,
-          qty: n,
-          unit: target === "ingredient" ? unit : undefined,
-          reason: kind === "wasted" ? reason : undefined,
-          note: note || undefined,
-          eventId: newId(),
-        },
-      });
+      const body = {
+        kind,
+        [field]: chosen,
+        qty: n,
+        unit: target === "ingredient" ? unit : undefined,
+        reason: kind === "wasted" ? reason : undefined,
+        note: note || undefined,
+      };
+      // The id belongs to this movement, not to this try: sent again after a lost answer, it is recorded once.
+      const r = await api<Result>("/kitchen/stock/used", { method: "POST", body: { ...body, eventId: once.idFor(body) } });
+      once.sent();
       const name = list.find((x) => x.id === chosen)?.name ?? "";
       setResult({
         what: `${kind === "made" ? t("stockUse.made") : kind === "sold" ? t("stockUse.sold") : t("stockUse.threwAway")} ${qty(n)}${target === "ingredient" ? ` ${unit}` : ""} ${name}`,
@@ -113,7 +113,12 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
       setReason("");
     } catch (err) {
       setErrors({
-        [err instanceof ApiError && err.field ? err.field : "form"]: err instanceof Error ? err.message : t("stockUse.somethingWentWrong"),
+        [err instanceof ApiError && err.field ? err.field : "form"]:
+          err instanceof ApiError && err.status === 0
+            ? t("stockUse.weCouldNotTellWhetherThisWasSaved")
+            : err instanceof Error
+              ? err.message
+              : t("stockUse.somethingWentWrong"),
       });
     } finally {
       setBusy(false);

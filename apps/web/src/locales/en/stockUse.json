@@ -35,5 +35,6 @@
   "stockUse.saving": "Saving…",
   "stockUse.takeItOffStock": "Take it off stock",
   "stockUse.backToCounting": "Back to counting",
-  "stockUse.putInStock": " Put in stock: {{amount}} {{name}} ({{where}})."
+  "stockUse.putInStock": " Put in stock: {{amount}} {{name}} ({{where}}).",
+  "stockUse.weCouldNotTellWhetherThisWasSaved": "We could not tell whether this was saved. Try again: it will not be counted twice."
 }

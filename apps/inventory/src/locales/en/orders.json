@@ -53,5 +53,6 @@
   "orders.per": "per {{packUnit}}",
   "orders.nLines_one": "{{count}} line",
   "orders.nLines_other": "{{count}} lines",
-  "orders.couldntCopyTheOrder": "This browser won't copy the order from here. Open the app on its https address, or type the order over."
+  "orders.couldntCopyTheOrder": "This browser won't copy the order from here. Open the app on its https address, or type the order over.",
+  "orders.weCouldNotTellWhetherThisWasSaved": "We could not tell whether this delivery was saved. Try again: it will not be counted twice."
 }

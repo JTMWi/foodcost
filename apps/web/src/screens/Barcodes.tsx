@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, newId, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf, useSendOnce } from "@foodcost/ui";
 import { api, ApiError, countsStock, editsPrices, setsUpStock } from "../api.ts";
 import { parseNumber, qty as fmtQty, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
@@ -207,6 +207,7 @@ function KnownCode({
   const [busy, setBusy] = useState(false);
   const where = (id: string) => stock?.locations.find((l) => l.id === id)?.name ?? "";
 
+  const once = useSendOnce();
   async function save(e: FormEvent) {
     e.preventDefault();
     const n = parseNumber(amount);
@@ -219,17 +220,19 @@ function KnownCode({
         await api("/kitchen/stock/count", { method: "PUT", body: { itemId: item!.id, locationId: location, qty: n } });
         onDone(t("barcodes.countedOfIn", { n: fmtQty(n), unit: item!.unit, ingredient: barcode.ingredient, location: where(location) }));
       } else {
+        const body = {
+          kind: what,
+          ingredientId: barcode.ingredientId,
+          qty: n,
+          unit,
+          ...(what === "received" ? { locationId: location } : {}),
+        };
+        // The id belongs to this movement, not to this try: sent again after a lost answer, it is recorded once.
         const r = await api<{ moves: { qty: number; unit: string }[]; short: { qty: number; unit: string }[] }>("/kitchen/stock/used", {
           method: "POST",
-          body: {
-            kind: what,
-            ingredientId: barcode.ingredientId,
-            qty: n,
-            unit,
-            ...(what === "received" ? { locationId: location } : {}),
-            eventId: newId(),
-          },
+          body: { ...body, eventId: once.idFor(body) },
         });
+        once.sent();
         const moved = r.moves.reduce((a, m) => a + m.qty, 0);
         onDone(
           what === "received"
@@ -245,7 +248,9 @@ function KnownCode({
         );
       }
     } catch (err) {
-      setError(errorText(err));
+      setError(
+        what !== "count" && err instanceof ApiError && err.status === 0 ? t("barcodes.weCouldNotTellWhetherThisWasSaved") : errorText(err),
+      );
     } finally {
       setBusy(false);
     }

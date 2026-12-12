@@ -81,5 +81,6 @@
   "barcodes.moreThanTheStockSaidCount": " {{qty}} {{unit}} more than the stock said: count it soon.",
   "barcodes.andKnowsTheTestCode": " and knows the test code ({{product}}).",
   "barcodes.butDoesnTKnowTheTest": ", but doesn't know the test code.",
-  "barcodes.optional": " (optional)"
+  "barcodes.optional": " (optional)",
+  "barcodes.weCouldNotTellWhetherThisWasSaved": "We could not tell whether this was saved. Try again: it will not be counted twice."
 }

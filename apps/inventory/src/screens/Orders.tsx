@@ -11,7 +11,7 @@ import {
   Stepper,
   TextField,
   copyText,
-  newId,
+  useSendOnce,
   textsOf,
 } from "@foodcost/ui";
 import { api, ApiError, setsUpStock, type Order, type Suggestion } from "../api.ts";
@@ -174,6 +174,7 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
   const [came, setCame] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const once = useSendOnce();
   const [busy, setBusy] = useState(false);
   const manager = setsUpStock(company.role);
   const load = (x: Order) => {
@@ -201,7 +202,7 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
       if (x) load(x);
       if (message !== null) setDone(message);
     } catch (e) {
-      setError(errorText(e));
+      setError(e instanceof ApiError && e.status === 0 && once.waiting() ? t("orders.weCouldNotTellWhetherThisWasSaved") : errorText(e));
     } finally {
       setBusy(false);
     }
@@ -227,23 +228,22 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
   }
   const receive = (close: boolean) =>
     act(async () => {
+      const body = {
+        lines: came
+          ? Object.entries(came)
+              .filter(([, n]) => n > 0)
+              .map(([lineId, n]) => ({ lineId, packs: n }))
+          : [],
+        close,
+      };
       const r = await api<{
         order: Order;
         received: { name: string; packs: number }[];
         notInStock: { name: string; reason: string }[];
         duplicate: boolean;
-      }>(`/kitchen/stock/orders/${id}/receive`, {
-        method: "POST",
-        body: {
-          lines: came
-            ? Object.entries(came)
-                .filter(([, n]) => n > 0)
-                .map(([lineId, n]) => ({ lineId, packs: n }))
-            : [],
-          close,
-          receiptId: newId(),
-        },
-      });
+        // The id belongs to this delivery, not to this try: sent again after a lost answer, it goes into stock once.
+      }>(`/kitchen/stock/orders/${id}/receive`, { method: "POST", body: { ...body, receiptId: once.idFor({ id, ...body }) } });
+      once.sent();
       setCame(null);
       setDone(
         [

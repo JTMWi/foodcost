@@ -1,5 +1,17 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, SelectField, Stepper, TextField, newId, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  FilterChips,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  Stepper,
+  TextField,
+  textsOf,
+  useSendOnce,
+} from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -47,6 +59,7 @@ export function Movement({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const once = useSendOnce();
 
   useEffect(() => {
     api<StockView>("/kitchen/stock").then(
@@ -111,26 +124,23 @@ export function Movement({
     setBusy(true);
     setError(null);
     try {
+      // The id belongs to this movement, not to this try: sent again after a lost answer, it is recorded once.
       if (kind === "moved") {
-        await api("/kitchen/stock/moved", {
-          method: "POST",
-          body: { itemId: it.id, fromLocationId: from, toLocationId: to, qty: amount, note: note || null, eventId: newId() },
-        });
+        const body = { itemId: it.id, fromLocationId: from, toLocationId: to, qty: amount, note: note || null };
+        await api("/kitchen/stock/moved", { method: "POST", body: { ...body, eventId: once.idFor(body) } });
       } else {
-        await api("/kitchen/stock/used", {
-          method: "POST",
-          body: {
-            kind,
-            ingredientId: it.ingredientId,
-            qty: amount,
-            unit: it.unit,
-            locationId: kind === "received" ? to : from,
-            reason: kind === "wasted" ? reason : null,
-            note: note || null,
-            eventId: newId(),
-          },
-        });
+        const body = {
+          kind,
+          ingredientId: it.ingredientId,
+          qty: amount,
+          unit: it.unit,
+          locationId: kind === "received" ? to : from,
+          reason: kind === "wasted" ? reason : null,
+          note: note || null,
+        };
+        await api("/kitchen/stock/used", { method: "POST", body: { ...body, eventId: once.idFor(body) } });
       }
+      once.sent();
       const where = (id: string) => locations.find((l) => l.id === id)?.name ?? "";
       const what = packsAndLoose(amount, it.unit, it.packName, it.packSize);
       setDone(
@@ -151,7 +161,7 @@ export function Movement({
         () => {},
       );
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 0 ? t("movement.thisNeedsSignalNothingWasSaved") : (e as Error).message);
+      setError(e instanceof ApiError && e.status === 0 ? t("movement.weCouldNotTellWhetherThisWasSaved") : (e as Error).message);
     } finally {
       setBusy(false);
     }
