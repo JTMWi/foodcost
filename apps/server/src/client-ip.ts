@@ -71,3 +71,20 @@ export function withClientIp(c: Context, proxies: BlockList | null): Request {
   if (ip) headers.set(CLIENT_IP_HEADER, ip);
   return new Request(c.req.raw, { headers });
 }
+
+/**
+ * Behind a reverse proxy with TRUSTED_PROXIES empty, every visitor looks like the proxy: sign-in throttling then treats
+ * everyone as one address, so a few wrong passwords lock all of them out. Says so once, the first time a request carries
+ * the headers a proxy adds from a connection that is not trusted.
+ */
+export function proxyWatcher(proxies: BlockList | null, warn: (message: string) => void) {
+  let said = false;
+  return (c: Context) => {
+    if (said || proxies) return;
+    if (!c.req.header("x-forwarded-for") && !c.req.header("x-forwarded-proto") && !c.req.header("forwarded")) return;
+    said = true;
+    warn(
+      "Requests arrive with proxy headers (X-Forwarded-For), but TRUSTED_PROXIES is not set. Every visitor is counted as the proxy's address, so wrong passwords lock everyone out together. Set TRUSTED_PROXIES to the proxy's address.",
+    );
+  };
+}

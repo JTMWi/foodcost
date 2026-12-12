@@ -13,6 +13,7 @@ import { dataFolderProblem } from "./data-folder.ts";
 import { mergeSettings, readSettingsFile, settingsPath, writeSettingsFile, type Env, type Source } from "./settings-file.ts";
 import { createSetupApp, needsSetup, newSetupCode } from "./setup-mode.ts";
 import { UpgradeError, upgradeDatabase } from "./upgrade.ts";
+import { appVersion } from "./version.ts";
 
 /**
  * Starts the server. Settings come from the environment (someone's own .env) and, for what that leaves open,
@@ -232,6 +233,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     sealer,
     backups,
     trustedProxies,
+    version: appVersion(env),
     sessionMaxDays,
     historyKeepMonths,
     ...(hasWeb ? { webRoot } : {}),

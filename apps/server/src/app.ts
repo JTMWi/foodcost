@@ -13,7 +13,8 @@ import type { BackupSettings } from "./backup-routes.ts";
 import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
 import { MAX_FILE_BYTES } from "@foodcost/roster";
 import { staticFiles } from "./static.ts";
-import { clientIp, withClientIp } from "./client-ip.ts";
+import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
+import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
 import type { BlockList } from "node:net";
 
@@ -41,6 +42,10 @@ export interface AppDeps {
   backups?: BackupSettings | null;
   /** Reverse proxies whose X-Forwarded-For is believed (TRUSTED_PROXIES); left out, only the connection's address counts. */
   trustedProxies?: BlockList | null;
+  /** Which update this is, told to the account screen. */
+  version?: AppVersion;
+  /** Where a warning about the set-up goes (the log); the proxy warning is said once. */
+  warn?: (message: string) => void;
   /** SESSION_MAX_DAYS: everyone signs in again this long after their last sign-in (default 14). */
   sessionMaxDays?: number;
   /** Months a business keeps its saves when it has not chosen (HISTORY_KEEP_MONTHS). */
@@ -91,12 +96,19 @@ export function createApp({
   sealer = null,
   backups = null,
   trustedProxies = null,
+  version = { version: "0.0.0", build: null },
+  warn = (m: string) => console.warn(m),
   sessionMaxDays = 14,
   historyKeepMonths = 12,
 }: AppDeps) {
   const https = baseURL.startsWith("https://");
   const origin = new URL(baseURL).origin;
   const app = new Hono<Env>();
+  const watchProxy = proxyWatcher(trustedProxies, warn);
+  app.use("*", async (c, next) => {
+    watchProxy(c);
+    await next();
+  });
 
   app.use(
     secureHeaders({
@@ -210,7 +222,7 @@ export function createApp({
       .selectFrom("users" as never)
       .select(db.kysely.fn.countAll().as("n"))
       .executeTakeFirst()) as { n: number | string } | undefined;
-    return c.json({ needsFirstUser: Number(row?.n ?? 0) === 0, productName, startApp });
+    return c.json({ needsFirstUser: Number(row?.n ?? 0) === 0, productName, startApp, version });
   });
 
   // What an invitation link is for (the join screen shows it before anyone has an account). The id in the

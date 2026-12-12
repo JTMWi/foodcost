@@ -30,7 +30,9 @@ COPY packages ./packages
 RUN pnpm --filter @foodcost/web --filter @foodcost/inventory --filter @foodcost/shifts build
 
 FROM ${NODE_IMAGE}
-ENV NODE_ENV=production
+ARG BUILD_SHA=""
+ENV NODE_ENV=production \
+  BUILD_SHA=${BUILD_SHA}
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
