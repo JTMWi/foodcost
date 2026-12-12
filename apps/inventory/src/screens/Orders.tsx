@@ -9,13 +9,13 @@ import {
   Notice,
   ScreenHeader,
   Stepper,
-  StockGroupChips,
   TextField,
   useStockGroup,
   copyText,
   newId,
   textsOf,
 } from "@foodcost/ui";
+import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, setsUpStock, type Order, type Suggestion } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, qty } from "../format.ts";
@@ -97,7 +97,7 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
         ))}
 
         <h2 className="fc-h2">{t("orders.whatToOrderNow")}</h2>
-        <StockGroupChips value={group} onChange={setGroup} />
+        <GroupChips value={group} onChange={setGroup} />
         {!suggestions ? (
           <p>{t("orders.loading")}</p>
         ) : suggestions.length === 0 ? (

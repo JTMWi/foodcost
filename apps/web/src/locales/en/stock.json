@@ -65,5 +65,8 @@
   "stock.items": "{{length}} items",
   "stock.of": "{{packName}} of {{packSize}} {{unit}}",
   "stock.madeHere": "{{name}} (made here)",
-  "stock.recipesThatSayHowMuch": "Recipes that say how much they make are listed too: their stock fills up when the recipe is made."
+  "stock.recipesThatSayHowMuch": "Recipes that say how much they make are listed too: their stock fills up when the recipe is made.",
+  "stock.kindOfItems": "Kind of items",
+  "stock.stockFood": "Stock (food)",
+  "stock.inventoryNonFood": "Inventory (non-food)"
 }

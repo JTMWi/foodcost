@@ -354,25 +354,34 @@ export function useStockGroup(app: string): [StockGroupChoice, (g: StockGroupCho
   ];
 }
 /** Chips for the two groups; nothing at all when only one kind of item exists (`both` false). */
+/** The words on the chips: each app keeps them in its own catalogue, so an app that has no stock carries none. */
+export interface StockGroupWords {
+  label: string;
+  all: string;
+  food: string;
+  nonfood: string;
+}
 export function StockGroupChips({
   value,
   onChange,
+  words,
   both = true,
 }: {
   value: StockGroupChoice;
   onChange: (g: StockGroupChoice) => void;
+  words: StockGroupWords;
   both?: boolean;
 }) {
   if (!both) return null;
   return (
     <FilterChips
-      label={t("components.stockGroupLabel")}
+      label={words.label}
       value={value}
       onChange={onChange}
       options={[
-        { value: "all", label: t("components.stockGroupAll") },
-        { value: "food", label: t("components.stockGroupFood") },
-        { value: "nonfood", label: t("components.stockGroupNonfood") },
+        { value: "all", label: words.all },
+        { value: "food", label: words.food },
+        { value: "nonfood", label: words.nonfood },
       ]}
     />
   );

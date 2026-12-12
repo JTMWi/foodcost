@@ -9,12 +9,12 @@ import {
   productName,
   ScreenHeader,
   StatusMark,
-  StockGroupChips,
   Stepper,
   textsOf,
   useStockGroup,
 } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
+import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, type Barcode, type StockItem, type StockView, type StocktakeView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { packsAndLoose, plural, qty, time } from "../format.ts";
@@ -180,7 +180,7 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
       />
       <Body>
         <SyncBar />
-        <StockGroupChips value={group} onChange={setGroup} both={stock.items.some((i) => i.supply) && stock.items.some((i) => !i.supply)} />
+        <GroupChips value={group} onChange={setGroup} both={stock.items.some((i) => i.supply) && stock.items.some((i) => !i.supply)} />
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
         {locations.length > 1 ? (
           <FilterChips

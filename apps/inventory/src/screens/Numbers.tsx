@@ -6,7 +6,6 @@ import {
   ButtonLink,
   FilterChips,
   Figure,
-  StockGroupChips,
   useStockGroup,
   type StockGroupChoice,
   Line,
@@ -16,6 +15,7 @@ import {
   TextField,
   textsOf,
 } from "@foodcost/ui";
+import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { money, qty, signedMoney, signedQty } from "../format.ts";
@@ -55,7 +55,7 @@ export function Numbers({ company, go }: { company: Company; go: (path: string) 
             { value: "waste", label: t("numbers.thrownAway") },
           ]}
         />
-        <StockGroupChips value={group} onChange={setGroup} />
+        <GroupChips value={group} onChange={setGroup} />
         {tab === "value" ? (
           <Worth currency={company.currency} group={group} />
         ) : tab === "usage" ? (

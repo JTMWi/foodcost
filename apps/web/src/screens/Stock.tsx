@@ -154,6 +154,12 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
               />
             ) : null}
             <StockGroupChips
+              words={{
+                label: t("stock.kindOfItems"),
+                all: t("stock.everything"),
+                food: t("stock.stockFood"),
+                nonfood: t("stock.inventoryNonFood"),
+              }}
               value={group}
               onChange={setGroup}
               both={view.items.some((i) => i.supply) && view.items.some((i) => !i.supply)}

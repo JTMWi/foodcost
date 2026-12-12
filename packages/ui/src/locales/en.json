@@ -24,9 +24,5 @@
   "scanner.find": "Find",
   "scanner.scanWithCamera": "Scan with camera",
   "components.better": "{{gap}} better",
-  "components.stockGroupLabel": "Kind of items",
-  "components.stockGroupAll": "Everything",
-  "components.stockGroupFood": "Stock (food)",
-  "components.stockGroupNonfood": "Inventory (non-food)",
   "components.skipToContent": "Skip to content"
 }

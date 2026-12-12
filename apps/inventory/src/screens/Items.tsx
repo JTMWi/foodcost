@@ -1,18 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-  Actions,
-  Body,
-  Button,
-  inStockGroup,
-  Line,
-  LinkLine,
-  Notice,
-  ScreenHeader,
-  StockGroupChips,
-  TextField,
-  textsOf,
-  useStockGroup,
-} from "@foodcost/ui";
+import { Actions, Body, Button, inStockGroup, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf, useStockGroup } from "@foodcost/ui";
+import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, countsStock, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, packsAndLoose, qty } from "../format.ts";
@@ -45,7 +33,7 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
     <>
       <ScreenHeader kicker={stock.site.name} title={t("items.everythingInStock")} />
       <Body>
-        <StockGroupChips value={group} onChange={setGroup} />
+        <GroupChips value={group} onChange={setGroup} />
         <TextField label={t("items.findAnItem")} type="search" value={q} onChange={setQ} />
         {shown.map((i) => (
           <LinkLine

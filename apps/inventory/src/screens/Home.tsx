@@ -12,9 +12,9 @@ import {
   secureConnection,
   textsOf,
   inStockGroup,
-  StockGroupChips,
   useStockGroup,
 } from "@foodcost/ui";
+import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, countsStock, seesNumbers, type StockView, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, packsAndLoose, qty } from "../format.ts";
@@ -163,7 +163,7 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
             )}
 
             <h2 className="fc-h2">{t("home.belowTheMinimum")}</h2>
-            <StockGroupChips
+            <GroupChips
               value={group}
               onChange={setGroup}
               both={!!stock && stock.items.some((i) => i.supply) && stock.items.some((i) => !i.supply)}
