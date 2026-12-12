@@ -2,9 +2,10 @@ import { t } from "./texts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Notice } from "./components";
 import { secureConnection } from "./ids";
+import { productName } from "./install";
 
 /** Shown instead of the camera on plain http, where browsers give no camera. */
-export const NEEDS_HTTPS = () => t("scanner.theCameraOnlyWorksWhenFoodcost");
+export const NEEDS_HTTPS = () => t("scanner.theCameraOnlyWorksWhenFoodcost", { product: productName() });
 
 /**
  * Reading barcodes: a hand scanner types the code and presses Enter, so a

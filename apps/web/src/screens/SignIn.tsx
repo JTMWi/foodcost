@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Notice, ScreenHeader, TextField, productName, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/signIn.json";
 
@@ -62,8 +62,10 @@ export function SignIn({ firstRun, onDone }: { firstRun: boolean; onDone: () => 
   return (
     <>
       <ScreenHeader
-        kicker={t("signIn.foodcost")}
-        title={needsCode ? t("signIn.enterYourCode") : firstRun ? t("signIn.setUpFoodcost") : t("signIn.signIn")}
+        kicker={productName()}
+        title={
+          needsCode ? t("signIn.enterYourCode") : firstRun ? t("signIn.setUpFoodcost", { product: productName() }) : t("signIn.signIn")
+        }
       />
       <Body>
         <form onSubmit={submit} noValidate>

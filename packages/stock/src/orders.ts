@@ -128,6 +128,8 @@ export async function orderSuggestions(
     ])
     .where("stock_items.site_id", "=", site.id)
     .where("stock_items.archived_at", "is", null)
+    // What the kitchen makes itself is made, not ordered.
+    .where("ingredients.kind", "!=", "prep")
     .orderBy("ingredients.name_key")
     .execute();
   const ids = items.map((i) => i.id);
@@ -230,9 +232,14 @@ async function cleanLines(scope: CompanyScope, lines: unknown): Promise<Omit<Ord
   if (!Array.isArray(lines) || !lines.length) throw new InputError("Add at least one line to the order.", "lines");
   if (lines.length > 300) throw new InputError("An order has at most 300 lines.", "lines");
   const ings = new Map(
-    (await scope.selectFrom("ingredients").select(["id", "name", "sku", "pack_qty", "pack_unit", "pack_price_cents"]).execute()).map(
-      (i) => [i.id, i],
-    ),
+    (
+      await scope
+        .selectFrom("ingredients")
+        .select(["id", "name", "sku", "pack_qty", "pack_unit", "pack_price_cents"])
+        // What the kitchen makes itself is never ordered.
+        .where("kind", "!=", "prep")
+        .execute()
+    ).map((i) => [i.id, i]),
   );
   return lines.map((raw: OrderLineInput, n) => {
     const ing = ings.get(String(raw?.ingredientId ?? ""));

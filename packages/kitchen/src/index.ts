@@ -12,7 +12,8 @@ export {
   type PackInput,
   type VendorListItem,
 } from "./catalog.ts";
-export { loadPriceBook, type KitchenBook } from "./pricebook.ts";
+export { loadPriceBook, packOfRow, type KitchenBook } from "./pricebook.ts";
+export { prepIngredientFor } from "./prep.ts";
 export { dishLabels, recipeLabels, type LabelView } from "./labels.ts";
 export { deleteRecipe, getRecipe, saveRecipe, type LineInput, type RecipeInput, type RecipeView } from "./recipes.ts";
 export { listIngredients, listRecipes, type IngredientListItem, type RecipeListItem } from "./lists.ts";
@@ -58,7 +59,6 @@ export {
 } from "./images.ts";
 export { addBarcode, cleanCode, codeVariants, deleteBarcode, ean13, findBarcode, listBarcodes, type BarcodeView } from "./barcodes.ts";
 export { priceChangeImpact, withPacks, type Delta, type Impact, type PriceChangeIn } from "./impact.ts";
-export { getCompanyApps, setCompanyApps, type CompanyApps } from "./apps.ts";
 export {
   getOptions,
   setOptions,
@@ -67,4 +67,6 @@ export {
   isTimeZone,
   HISTORY_KEEP_MAX,
   type BusinessOptions,
+  cleanVatNumber,
+  showVatNumber,
 } from "./options.ts";

@@ -89,6 +89,7 @@ jobs:
           for i in $(seq 1 40); do curl -fsS http://localhost:8081/api/health && break; sleep 2; done
           curl -fsS http://localhost:8081/ | grep -q '<div id="root">'
           curl -fsS http://localhost:8081/inventory/ | grep -q '<title>Inventory</title>'
+          curl -fsS http://localhost:8081/shifts/ | grep -q '<title>Shifts</title>'
           test "$(docker compose exec -T app id -u)" != "0"
           for i in $(seq 1 30); do
             s=$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q app)")

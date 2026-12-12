@@ -81,6 +81,16 @@ const good = (): Record<string, unknown> => ({
   "POST /barcodes": { ingredientId: ids.ingredient, code: "5412345000013" },
   "POST /import/commit": { drafts: [] },
   "POST /invoices/apply": { id: randomUUID(), lines: [] },
+  "PUT /apps": { shifts: true },
+  "PUT /server-settings": { values: { PRODUCT_NAME: "Bistro" } },
+  "POST /sites": { name: "Terrace", hours: { mon: "9-17" } },
+  "PATCH /sites/:id": { name: "Bar", hours: { fri: "17-2" } },
+  "POST /people": { name: "Ana", positionIds: [ids.position] },
+  "PUT /people/:id": { name: "Ana P.", positionIds: [ids.position] },
+  "POST /people/:id/contracts": { kind: "student", startsOn: "2031-01-01" },
+  "PUT /people/:id/contracts/:contractId": { kind: "fixed", startsOn: "2026-01-01", endsOn: "2026-12-31", weeklyHours: 38 },
+  "POST /positions": { name: "Host" },
+  "PATCH /positions/:id": { name: "Chef" },
 });
 /** The row a route with an id in its path works on. */
 const fill = (route: string) =>
@@ -92,6 +102,10 @@ const fill = (route: string) =>
     .replace("/stock/locations/:id", `/stock/locations/${ids.location}`)
     .replace("/stock/items/:id", `/stock/items/${ids.item}`)
     .replace("/stock/orders/:id", `/stock/orders/${ids.order}`)
+    .replace("/sites/:id", `/sites/${ids.site}`)
+    .replace("/people/:id", `/people/${ids.person}`)
+    .replace("/contracts/:contractId", `/contracts/${ids.contract}`)
+    .replace("/positions/:id", `/positions/${ids.position}`)
     .replace(/:[a-zA-Z]+/g, randomUUID());
 
 beforeAll(async () => {
@@ -107,6 +121,7 @@ beforeAll(async () => {
     sealer: sealerFromKey(randomBytes(32).toString("base64")),
     backups: { dir: backupDir, keep: 3, time: { h: 2, m: 30 } },
     log: (message, detail) => errors.push([message, detail]),
+    serverSettings: { file: join(backupDir, "foodcost.env"), env: {}, source: {} },
   });
   const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Owner" }, returnHeaders: true });
   owner = cookies(o.headers);
@@ -135,6 +150,17 @@ beforeAll(async () => {
   ids.location2 = await made("/stock/locations", { name: "Kitchen" });
   ids.item = await made("/stock/items", { ingredientId: ids.ingredient, unit: "kg", locationIds: [ids.location, ids.location2] });
   ids.order = await made("/stock/orders", { lines: [{ ingredientId: ids.ingredient, packs: 1, packQty: 25, packUnit: "kg" }] });
+  // Shift planning is off in an install for food costing until the business switches it on.
+  expect((await call("PUT", "/apps", { shifts: true })).status).toBe(200);
+  ids.site = await made("/sites", { name: "Second" });
+  ids.position = await made("/positions", { name: "Cook" });
+  ids.person = await made("/people", { name: "Bo" });
+  const withContract = await call("POST", `/people/${ids.person}/contracts`, {
+    kind: "fixed",
+    startsOn: "2026-01-01",
+    endsOn: "2026-12-31",
+  });
+  ids.contract = ((await withContract.json()) as { contracts: { id: string }[] }).contracts[0]!.id;
 }, 30_000);
 afterAll(async () => {
   rmSync(backupDir, { recursive: true, force: true });

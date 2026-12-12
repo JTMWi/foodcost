@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, Line, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/securityLog.json";
 
@@ -71,6 +71,9 @@ export function SecurityLog() {
 
   return (
     <Body>
+      <ButtonLink href="#account" variant="secondary">
+        {t("securityLog.backToYou")}
+      </ButtonLink>
       <ScreenHeader kicker={t("securityLog.account")} title={t("securityLog.securityLog")} />
       <p className="fc-lead">{t("securityLog.keptFor180DaysWrongPasswords")}</p>
       {error && <Notice tone="error">{error}</Notice>}

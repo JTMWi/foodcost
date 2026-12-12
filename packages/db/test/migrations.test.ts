@@ -1,0 +1,238 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql, type Kysely } from "kysely";
+import type { Migration } from "kysely/migration";
+import {
+  allOrNothing,
+  connect,
+  migrateTo,
+  migrateToLatest,
+  MigrationFailedError,
+  migrations,
+  NewerDatabaseError,
+  pendingMigrations,
+  type Db,
+} from "../src/index.ts";
+import { TARGETS } from "../src/testing.ts";
+
+// The typed schema is the newest one; these tests write to older shapes of it.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- an older schema has no type
+const any = (db: Db) => db.kysely as Kysely<any>;
+const columns = async (db: Db, table: string) =>
+  (await db.kysely.introspection.getTables()).find((t) => t.name === table)!.columns.map((c) => c.name);
+
+/** Adds a column, then fails: the shape of a migration that breaks half-way. */
+const broken: Migration = {
+  async up(db) {
+    await db.schema.alterTable("companies").addColumn("half_done", "text").execute();
+    await sql`insert into no_such_table values (1)`.execute(db);
+  },
+};
+const corrected: Migration = {
+  async up(db) {
+    await db.schema.alterTable("companies").addColumn("half_done", "text").execute();
+    await db.schema.alterTable("companies").addColumn("second_half", "text").execute();
+  },
+};
+
+describe("pendingMigrations", () => {
+  it("says an empty database is new, and changes nothing in it", async () => {
+    const db = connect({ kind: "sqlite", path: ":memory:" });
+    const state = await pendingMigrations(db);
+    expect(state.isNew).toBe(true);
+    expect(state.pending).toEqual(Object.keys(migrations("sqlite")));
+    expect(state.unknown).toEqual([]);
+    expect(await db.kysely.introspection.getTables({ withInternalKyselyTables: true })).toEqual([]);
+    await db.close();
+  });
+
+  it("lists what an older database still needs", async () => {
+    const db = connect({ kind: "sqlite", path: ":memory:" });
+    await migrateTo(db, "0017-recipe-yield");
+    expect(await pendingMigrations(db)).toEqual({
+      pending: ["0018-prep-stock", "0019-shifts-base", "0020-roster"],
+      isNew: false,
+      unknown: [],
+    });
+    await migrateToLatest(db);
+    expect(await pendingMigrations(db)).toEqual({ pending: [], isNew: false, unknown: [] });
+    await db.close();
+  });
+
+  it("recognises a database that is newer than the code, and says so instead of Kysely's own error", async () => {
+    const db = connect({ kind: "sqlite", path: ":memory:" });
+    await migrateToLatest(db);
+    const older = { ...migrations("sqlite") };
+    delete older["0019-shifts-base"];
+    expect((await pendingMigrations(db, older)).unknown).toEqual(["0019-shifts-base"]);
+    const refused = await migrateToLatest(db, older).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(NewerDatabaseError);
+    expect((refused as Error).message).toContain("newer version");
+    expect((refused as Error).message).toContain("0019-shifts-base");
+    await db.close();
+  });
+});
+
+describe("SQLite migrations inside a transaction", () => {
+  it("applies every migration we have, and leaves foreign keys on and unbroken", async () => {
+    const db = connect({ kind: "sqlite", path: ":memory:" });
+    const done = await migrateToLatest(db);
+    expect(done.results!.map((r) => [r.migrationName, r.status])).toEqual(Object.keys(migrations("sqlite")).map((n) => [n, "Success"]));
+    expect((await sql<{ foreign_keys: number }>`pragma foreign_keys`.execute(db.kysely)).rows).toEqual([{ foreign_keys: 1 }]);
+    expect((await sql`pragma foreign_key_check`.execute(db.kysely)).rows).toEqual([]);
+    await db.close();
+  });
+
+  it("without the wrapper a failed migration leaves its first statement behind (why the wrapper exists)", async () => {
+    const db = connect({ kind: "sqlite", path: ":memory:" });
+    await migrateToLatest(db);
+    const bare = { ...migrations("sqlite"), "9999-broken": broken };
+    await expect(migrateToLatest(db, bare)).rejects.toBeInstanceOf(MigrationFailedError);
+    expect(await columns(db, "companies")).toContain("half_done");
+    await db.close();
+  });
+});
+
+for (const target of TARGETS) {
+  describe(`migrations on ${target.name}`, () => {
+    let admin: Db;
+    let close: () => Promise<void>;
+    beforeAll(async () => {
+      ({ admin, close } = await target.open());
+    });
+    afterAll(() => close());
+
+    it("a migration that fails half-way leaves nothing behind, is not recorded, and a corrected one then applies", async () => {
+      const real = migrations(admin.kind);
+      const failed = await migrateToLatest(admin, { ...real, ...allOrNothing(admin.kind, { "9999-broken": broken }) }).catch(
+        (e: unknown) => e,
+      );
+      expect(failed).toBeInstanceOf(MigrationFailedError);
+      expect((failed as MigrationFailedError).migration).toBe("9999-broken");
+      expect((failed as Error).message).toContain('"9999-broken"');
+      expect(await columns(admin, "companies")).not.toContain("half_done");
+      const fixed = { ...real, ...allOrNothing(admin.kind, { "9999-broken": corrected }) };
+      expect((await pendingMigrations(admin, fixed)).pending).toEqual(["9999-broken"]);
+
+      await migrateToLatest(admin, fixed);
+      expect(await columns(admin, "companies")).toEqual(expect.arrayContaining(["half_done", "second_half"]));
+      expect((await pendingMigrations(admin, fixed)).pending).toEqual([]);
+      // Back to the real list for the next test.
+      await any(admin).schema.alterTable("companies").dropColumn("half_done").execute();
+      await any(admin).schema.alterTable("companies").dropColumn("second_half").execute();
+      await any(admin).deleteFrom("kysely_migration").where("name", "=", "9999-broken").execute();
+    });
+
+    /**
+     * An upgrade with data in it. The database is taken back to 0014,
+     * rows go into the tables that later migrations touch, and after the upgrade the rows are checked by hand.
+     * A new migration that changes a table adds its table's row and its expectation here.
+     */
+    it("keeps the rows of an older database through the upgrade", async () => {
+      await migrateTo(admin, "0014-till-ready");
+      const db = any(admin);
+      const at = 1_765_000_000_000;
+      await db
+        .insertInto("companies")
+        .values({ id: "up", name: "Upgrade", slug: "up", country: "BE", currency: "EUR", prices_include_tax: 1 })
+        .execute();
+      await db
+        .insertInto("sites")
+        .values({ id: "s1", company_id: "up", name: "Main", time_zone: "Europe/Brussels", created_at: at })
+        .execute();
+      await db
+        .insertInto("ingredients")
+        .values({
+          id: "i1",
+          company_id: "up",
+          name: "Flour",
+          name_key: "flour",
+          pack_price_cents: 120,
+          pack_qty: 1,
+          pack_unit: "kg",
+          created_at: at,
+          updated_at: at,
+        })
+        .execute();
+      await db
+        .insertInto("recipes")
+        .values({ id: "r1", company_id: "up", name: "Bread", servings: 8, steps: "Knead.", created_at: at, updated_at: at })
+        .execute();
+      await db
+        .insertInto("changes")
+        .values({
+          id: "c1",
+          company_id: "up",
+          batch_id: "b1",
+          user_id: "u1",
+          source: "app",
+          entity: "recipes",
+          entity_id: "r1",
+          op: "create",
+          label: "Bread",
+          after: "{}",
+          at,
+        })
+        .execute();
+      await db.insertInto("staff").values({ id: "p1", company_id: "up", display_name: "Ann", created_at: at }).execute();
+      await db
+        .insertInto("employment_contracts")
+        .values({
+          id: "e1",
+          company_id: "up",
+          staff_id: "p1",
+          site_id: "s1",
+          worker_type: "FLX",
+          starts_on: "2026-01-01",
+          weekly_minutes: 600,
+          hourly_wage_cents: 1250,
+          created_at: at,
+        })
+        .execute();
+      await db.insertInto("sign_in_failures").values({ email: "ann@example.com", failures: 3, first_at: at }).execute();
+
+      await migrateToLatest(admin);
+
+      // 0017 and 0018: the recipe is as it was, with nothing said about what it makes or its stock row.
+      expect(
+        await db
+          .selectFrom("recipes")
+          .select(["id", "name", "servings", "steps", "yield_qty", "yield_unit", "prep_ingredient_id"])
+          .where("company_id", "=", "up")
+          .execute(),
+      ).toEqual([{ id: "r1", name: "Bread", servings: 8, steps: "Knead.", yield_qty: null, yield_unit: null, prep_ingredient_id: null }]);
+      expect(
+        await db
+          .selectFrom("ingredients")
+          .select(["id", "name", "pack_price_cents", "pack_qty", "pack_unit", "kind"])
+          .where("company_id", "=", "up")
+          .execute(),
+      ).toEqual([{ id: "i1", name: "Flour", pack_price_cents: 120, pack_qty: 1, pack_unit: "kg", kind: "food" }]);
+      // 0016 only adds indexes: the saved change is still there.
+      expect(
+        await db.selectFrom("changes").select(["id", "batch_id", "entity_id", "label"]).where("company_id", "=", "up").execute(),
+      ).toEqual([{ id: "c1", batch_id: "b1", entity_id: "r1", label: "Bread" }]);
+      // 0019: a contract is neither through an agency nor a changing roster until someone says so; a site has no hours yet.
+      expect(
+        await db
+          .selectFrom("employment_contracts")
+          .select(["id", "worker_type", "weekly_minutes", "hourly_wage_cents", "via_agency", "variable_roster"])
+          .where("company_id", "=", "up")
+          .execute(),
+      ).toEqual([{ id: "e1", worker_type: "FLX", weekly_minutes: 600, hourly_wage_cents: 1250, via_agency: 0, variable_roster: 0 }]);
+      expect(await db.selectFrom("sites").select(["id", "name", "opening_hours"]).where("company_id", "=", "up").execute()).toEqual([
+        { id: "s1", name: "Main", opening_hours: null },
+      ]);
+      expect(await db.selectFrom("staff").select(["id", "display_name"]).where("company_id", "=", "up").execute()).toEqual([
+        { id: "p1", display_name: "Ann" },
+      ]);
+      // 0020: a site shows colleagues' shifts to staff until a manager switches that off; the roster tables start empty.
+      expect(await db.selectFrom("sites").select(["id", "staff_see_colleagues"]).where("company_id", "=", "up").execute()).toEqual([
+        { id: "s1", staff_see_colleagues: 1 },
+      ]);
+      for (const table of ["shifts", "shift_series", "staffing_needs", "availability", "time_off", "shift_requests"])
+        expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
+      // 0015 makes the table again, empty, on purpose: a lock in force at the upgrade is lifted.
+      expect(await db.selectFrom("sign_in_failures").selectAll().execute()).toEqual([]);
+    });
+  });
+}

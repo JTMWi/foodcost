@@ -18,6 +18,7 @@ export const COLUMNS = {
     establishment_number: true,
     has_registered_till: true,
     business_day_starts_minute: true,
+    opening_hours: true,
     archived_at: true,
     created_at: true,
     fiscal_mode: true,
@@ -25,6 +26,7 @@ export const COLUMNS = {
     receipt_address: true,
     receipt_language: true,
     till_cash: true,
+    staff_see_colleagues: true,
   }),
   stations: c<"stations">({ id: true, site_id: true, name: true, sort_order: true, archived_at: true }),
   vendors: c<"vendors">({ id: true, name: true, contact: true, notes: true, archived_at: true, created_at: true }),
@@ -61,6 +63,7 @@ export const COLUMNS = {
     photos: true,
     source: true,
     reference_nutrition: true,
+    prep_ingredient_id: true,
     archived_at: true,
     created_at: true,
     updated_at: true,
@@ -164,6 +167,7 @@ export const COLUMNS = {
     received_packs: true,
   }),
   invoice_matches: c<"invoice_matches">({ id: true, vendor_key: true, description_key: true, ingredient_id: true, updated_at: true }),
+  positions: c<"positions">({ id: true, name: true, archived_at: true, created_at: true }),
   staff: c<"staff">({
     id: true,
     user_id: true,
@@ -192,8 +196,11 @@ export const COLUMNS = {
     function_class: true,
     written: true,
     flexi_agreement_signed_on: true,
+    via_agency: true,
+    variable_roster: true,
     created_at: true,
   }),
+  staff_positions: c<"staff_positions">({ id: true, staff_id: true, position_id: true }),
   dimona_declarations: c<"dimona_declarations">({
     id: true,
     contract_id: true,
@@ -206,6 +213,49 @@ export const COLUMNS = {
     created_at: true,
     sent_at: true,
     answered_at: true,
+  }),
+  shift_series: c<"shift_series">({ id: true, every: true, interval: true, starts_on: true, ends_on: true, count: true, created_at: true }),
+  shifts: c<"shifts">({
+    id: true,
+    site_id: true,
+    position_id: true,
+    staff_id: true,
+    day: true,
+    start_min: true,
+    end_min: true,
+    break_min: true,
+    note: true,
+    series_id: true,
+    told: true,
+    removed: true,
+    created_at: true,
+  }),
+  staffing_needs: c<"staffing_needs">({ id: true, site_id: true, position_id: true, weekday: true, count: true, created_at: true }),
+  roster_templates: c<"roster_templates">({ id: true, site_id: true, name: true, shifts: true, created_at: true }),
+  availability: c<"availability">({
+    id: true,
+    staff_id: true,
+    kind: true,
+    day: true,
+    weekday: true,
+    starts_on: true,
+    ends_on: true,
+    start_min: true,
+    end_min: true,
+    note: true,
+    created_at: true,
+  }),
+  time_off: c<"time_off">({
+    id: true,
+    staff_id: true,
+    from_day: true,
+    to_day: true,
+    note: true,
+    status: true,
+    answer: true,
+    decided_by: true,
+    decided_at: true,
+    created_at: true,
   }),
   events: c<"events">({
     id: true,
@@ -230,6 +280,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   changes: "the change history stays with the server; a restore is recorded as one change of its own",
   invoices: "invoice files can be large and are kept only as a record; the prices they set are in the backup",
   devices: "screens and tills are paired again after a restore, so a copied backup can't act as one",
+  shift_requests: "a question about one open shift, answered within days; the shift it led to is in the backup",
   menu_versions: "a published menu is a copy made for a till, which keeps what it imported; publishing makes the next one",
 };
 
@@ -239,7 +290,15 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
  * locations and passphrase) stay on the server: they are sealed with this
  * server's key and name this company, so they would not open elsewhere.
  */
-export const BACKED_UP_SETTINGS = ["prices.alertPercent", "menu.defaults", "dimona.mode", "apps.inventory", "stock.wasteReasons"];
+export const BACKED_UP_SETTINGS = [
+  "prices.alertPercent",
+  "menu.defaults",
+  "dimona.mode",
+  "apps.inventory",
+  "apps.kitchen",
+  "apps.shifts",
+  "stock.wasteReasons",
+];
 
 /** Staff columns sealed with context "staff.<column>:<staff id>". */
 export const SEALED_STAFF_COLUMNS = ["national_number_sealed", "iban_sealed", "address_sealed"] as const;

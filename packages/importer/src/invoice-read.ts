@@ -27,6 +27,8 @@ export interface InvoiceLine {
   qtyUnit: string | null;
   unitPrice: number;
   total: number | null;
+  /** The printed price before the line's discount, only when the invoice gives a discount (then `unitPrice` is the price after it). */
+  listPrice?: number;
 }
 
 const clean = (s: unknown, max = 300) =>
@@ -124,10 +126,52 @@ const UNIT_TAIL = /^(kg|g|gr|l|lt|ltr|ml|cl|pc|pcs|st|stuk|stuks|ea|each|doos|bo
 /* a numeric token that is not glued to letters (so "250g" and "6x400g" stay in the description) */
 const numTok = (t: string) => /^[€$£]?-?\(?\d[\d.,]*\)?-?[€$£]?$/.test(t) && money(t) != null;
 
+/** A street and number ("Mechelsesteenweg 27", "Rue de la Loi 16"): a delivery or invoice address, never a product. */
+const ADDRESS = /\b[\p{L}'-]*(straat|steenweg|laan|plein|dreef|baan|lei|weg|street|road|avenue|boulevard|rue|strasse)\s+\d+[a-z]?\b/iu;
+/** Lines read from a table whose quantity is followed by a code (`2 CU`): only these may continue on the next line. */
+const COLUMN_LINES = new WeakSet<InvoiceLine>();
+
+/**
+ * Order confirmations and wholesale invoices print `article, description, quantity, unit code, unit price,
+ * [promo %], subtotal, [discount %], total, VAT`. Finds the quantity before an unknown unit code (CU, DS, ...)
+ * followed by at least two amounts; null when the line has another shape.
+ */
+function columnLayout(toks: string[]) {
+  for (let k = 1; k < toks.length - 3; k++) {
+    if (!/^\d{1,5}$/.test(toks[k]!) || !/^[A-Z]{1,3}$/.test(toks[k + 1]!) || qtyUnit(toks[k + 1]) != null) continue;
+    const rest = toks.slice(k + 2);
+    const amounts = rest.filter((x) => !x.endsWith("%") && numTok(x)).map((x) => money(x)!);
+    if (rest.some((x) => !numTok(x) && !/^\d{1,2}([.,]\d+)?%$/.test(x)) || amounts.length < 2) continue;
+    const qty = Number(toks[k]);
+    const price = amounts[0]!;
+    if (!(qty > 0 && price > 0)) continue;
+    const sub = amounts.slice(1).find((v) => Math.abs(qty * price - v) <= Math.max(0.02, v * 0.012));
+    /* `..., subtotal, discount %, total`: the discount counts only when subtotal less that percentage gives the total */
+    const net = amounts[amounts.length - 1]!;
+    const pct = amounts[amounts.length - 2]!;
+    const base = sub ?? qty * price;
+    if (amounts.length >= 3 && pct > 0 && pct < 100 && net < base && Math.abs(base * (1 - pct / 100) - net) <= 0.02)
+      return { idx: k, qty, price: r4(price * (1 - pct / 100)), total: net, list: price };
+    return { idx: k, qty, price, total: sub ?? r4(qty * price), list: 0 };
+  }
+  return null;
+}
+
 export function parseTextLine(line: string): InvoiceLine | null {
-  const t = clean(line, 400).replace(/\|/g, " ");
+  const t = clean(line, 400)
+    .replace(/\|/g, " ")
+    .replace(/(\d) %/g, "$1%");
   if (!t || t.length < 4) return null;
   const toks = t.split(" ");
+  const col = columnLayout(toks);
+  if (col) {
+    const l = describe(toks.slice(0, col.idx), line, col.qty, "each", col.price, col.total);
+    if (l) {
+      if (col.list) l.listPrice = col.list;
+      COLUMN_LINES.add(l);
+    }
+    return l;
+  }
   const tail: string[] = [];
   let i = toks.length;
   while (i > 0) {
@@ -205,7 +249,11 @@ export function parseTextLine(line: string): InvoiceLine | null {
   if (!head.length) return null;
   if (u == null && tot != null && q) u = r4(tot / q);
   if (!(u != null && u > 0)) return null;
-  /* description and article number */
+  return describe(head, line, q, unit, u, tot);
+}
+
+/** The description and article number out of the words before the numbers; null for a line that is no product. */
+function describe(head: string[], line: string, q: number | null, unit: string | null, u: number, tot: number | null): InvoiceLine | null {
   let desc = clean(head.join(" ")).replace(/^[\s.\-:;*•|]+|[\s.\-:;*•|,]+$/g, "");
   desc = desc.replace(/^\d{1,3}\s{2,}/, "");
   let sku = "";
@@ -218,17 +266,39 @@ export function parseTextLine(line: string): InvoiceLine | null {
   ) {
     sku = parts.shift()!;
     desc = parts.join(" ");
+  } else if (parts.length > 1 && /^\d{3,}$/.test(parts[0]!)) {
+    sku = parts.shift()!;
+    desc = parts.join(" ");
   }
   if (
     desc.length < 3 ||
     !/[a-zA-Z]{2}/.test(desc) ||
     SKIP_LINE.test(desc) ||
+    ADDRESS.test(desc) ||
     /^(subtotal|totaal|total|btw|vat|tax)/i.test(desc.replace(/\s/g, ""))
   )
     return null;
   return { raw: clean(line, 300), description: desc, sku, qty: q, qtyUnit: unit, unitPrice: u, total: tot };
 }
-export const linesFromText = (lines: string[]) => lines.map(parseTextLine).filter((l): l is InvoiceLine => !!l);
+/**
+ * Lines of text to invoice lines. A long description wraps onto the next line in a table ("HEINZ KETCHUP TUBE" /
+ * "875ML"); in a table with a unit-code column that wrapped part is added to the line above it.
+ */
+export function linesFromText(lines: string[]): InvoiceLine[] {
+  const out: InvoiceLine[] = [];
+  let last: InvoiceLine | null = null;
+  for (const text of lines) {
+    const l = parseTextLine(text);
+    if (l) {
+      out.push(l);
+      last = COLUMN_LINES.has(l) ? l : null;
+    } else if (last && /[\p{L}\d]/u.test(text) && text.length <= 60 && !SKIP_LINE.test(text) && !/^\W*P\. ?\d+\W*$/.test(text)) {
+      last.description = clean(`${last.description} ${text}`);
+      last.raw = clean(`${last.raw} ${text}`, 300);
+    } else last = null;
+  }
+  return out;
+}
 
 /* ================= tables (CSV, XLSX) ================= */
 export function parseCsv(input: string): string[][] {

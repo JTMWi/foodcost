@@ -1,4 +1,6 @@
 {
+  "invoices.showListPrices": "Also show the printed price before discount",
+  "invoices.listPrice": "price before discount {{price}}",
   "invoices.somethingWentWrong": "Something went wrong.",
   "invoices.matchedByArticleNumber": "matched by article number",
   "invoices.matchedLikeLastTime": "matched like last time",

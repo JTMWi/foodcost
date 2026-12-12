@@ -9,8 +9,9 @@ services:
     ports:
       - "${FOODCOST_PORT:-8081}:3000"
     environment:
-      BASE_URL: ${BASE_URL:?set BASE_URL in .env}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      # Left empty, the server starts in set-up mode: open it in a browser and it asks (README, "Setting it up").
+      BASE_URL: ${BASE_URL:-}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
       FOODCOST_SEAL_KEY: ${FOODCOST_SEAL_KEY:-}
       BREACHED_PASSWORD_CHECK: ${BREACHED_PASSWORD_CHECK:-false}
       BACKUP_TIME: ${BACKUP_TIME:-02:30}
@@ -18,6 +19,9 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-24}
       SESSION_MAX_DAYS: ${SESSION_MAX_DAYS:-14}
+      # What this server is: "kitchen" (Foodcost) or "shifts" (shift planning only), and the name on the screens.
+      START_APP: ${START_APP:-}
+      PRODUCT_NAME: ${PRODUCT_NAME:-}
       # Server time for the nightly backup.
       TZ: ${TZ:-Europe/Brussels}
       # Older settings: each business now chooses these in the app. Still passed on, so an .env that has them keeps

@@ -1,4 +1,4 @@
-# The new foodcost app: the API server plus the built phone and inventory apps, in one image.
+# The new foodcost app: the API server plus the built phone, inventory and shift planning apps, in one image.
 # The server's packages run as TypeScript source (Node 24 strips the types), so the
 # workspace keeps its layout and only production dependencies are installed.
 ARG NODE_IMAGE=node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
@@ -9,6 +9,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY apps/inventory/package.json apps/inventory/
+COPY apps/shifts/package.json apps/shifts/
 COPY apps/preview/package.json apps/preview/
 COPY packages/auth/package.json packages/auth/
 COPY packages/backup/package.json packages/backup/
@@ -17,6 +18,7 @@ COPY packages/db/package.json packages/db/
 COPY packages/importer/package.json packages/importer/
 COPY packages/kitchen/package.json packages/kitchen/
 COPY packages/staff/package.json packages/staff/
+COPY packages/shifts/package.json packages/shifts/
 COPY packages/stock/package.json packages/stock/
 COPY packages/till/package.json packages/till/
 COPY packages/ui/package.json packages/ui/
@@ -24,7 +26,7 @@ RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json turbo.json ./
 COPY apps ./apps
 COPY packages ./packages
-RUN pnpm --filter @foodcost/web --filter @foodcost/inventory build
+RUN pnpm --filter @foodcost/web --filter @foodcost/inventory --filter @foodcost/shifts build
 
 FROM ${NODE_IMAGE}
 ENV NODE_ENV=production
@@ -39,6 +41,7 @@ COPY --from=build /src/packages/db/package.json packages/db/
 COPY --from=build /src/packages/importer/package.json packages/importer/
 COPY --from=build /src/packages/kitchen/package.json packages/kitchen/
 COPY --from=build /src/packages/staff/package.json packages/staff/
+COPY --from=build /src/packages/shifts/package.json packages/shifts/
 COPY --from=build /src/packages/stock/package.json packages/stock/
 COPY --from=build /src/packages/till/package.json packages/till/
 COPY --from=build /src/packages/ui/package.json packages/ui/
@@ -59,11 +62,13 @@ COPY --from=build /src/packages/db/src packages/db/src
 COPY --from=build /src/packages/importer/src packages/importer/src
 COPY --from=build /src/packages/kitchen/src packages/kitchen/src
 COPY --from=build /src/packages/staff/src packages/staff/src
+COPY --from=build /src/packages/shifts/src packages/shifts/src
 COPY --from=build /src/packages/stock/src packages/stock/src
 COPY --from=build /src/packages/till/src packages/till/src
 COPY --from=build /src/packages/ui/src packages/ui/src
 COPY --from=build /src/apps/web/dist apps/web/dist
 COPY --from=build /src/apps/inventory/dist apps/inventory/dist
+COPY --from=build /src/apps/shifts/dist apps/shifts/dist
 
 # The SQLite database and backups live here; mount a volume to keep them.
 RUN mkdir -p /data && chown node:node /data
@@ -71,6 +76,7 @@ VOLUME /data
 ENV SQLITE_PATH=/data/foodcost.db \
     WEB_ROOT=/app/apps/web/dist \
     INVENTORY_ROOT=/app/apps/inventory/dist \
+    SHIFTS_ROOT=/app/apps/shifts/dist \
     PORT=3000
 
 EXPOSE 3000

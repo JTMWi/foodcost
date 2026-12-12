@@ -36,8 +36,17 @@ const snap = (r: Row): Snap => ({
 });
 const same = (a: Snap, b: Snap) =>
   a.priceCents === b.priceCents && a.packQty === b.packQty && a.packUnit === b.packUnit && a.vendorId === b.vendorId;
-const packOf = (s: Snap): Pack | null =>
-  s.priceCents != null && s.packQty && s.packUnit ? { priceCents: s.priceCents, packQty: s.packQty, packUnit: s.packUnit } : null;
+/** The pack of a moment. `weighs` is what the ingredient weighs today: a price changes over time, a spoon of flour doesn't. */
+const packOf = (s: Snap, weighs?: Pack | null): Pack | null =>
+  s.priceCents != null && s.packQty && s.packUnit
+    ? {
+        priceCents: s.priceCents,
+        packQty: s.packQty,
+        packUnit: s.packUnit,
+        gramsPerMl: weighs?.gramsPerMl ?? null,
+        gramsPerPiece: weighs?.gramsPerPiece ?? null,
+      }
+    : null;
 const unitOf = (s: Snap) => {
   const p = packOf(s);
   return p ? unitPrice(p) : null;
@@ -243,7 +252,7 @@ function bookAt(book: PriceBook, series: Map<string, PricePoint[]>, defaults: Ma
       const pts = id ? series.get(id) : undefined;
       if (!pts?.length) return book.pack(ref);
       const s = stateAt(pts, t);
-      return s ? packOf(s) : book.pack(ref);
+      return s ? packOf(s, book.pack(ref)) : book.pack(ref);
     },
   };
 }

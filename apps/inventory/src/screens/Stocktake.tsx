@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Actions, Body, Button, FilterChips, Notice, ScreenHeader, StatusMark, Stepper, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, Notice, productName, ScreenHeader, StatusMark, Stepper, textsOf } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockItem, type StockView, type StocktakeView } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -141,8 +141,12 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
     const c = core(code);
     const hit = barcodes.find((b) => core(b.code) === c);
     const item = hit ? stock!.items.find((i) => i.ingredientId === hit.ingredientId) : undefined;
-    if (!hit) return setMessage({ tone: "error", text: t("stocktake.noItemHasBarcodeLinkIt", { code }) });
-    if (!item) return setMessage({ tone: "error", text: t("stocktake.isnTCountedAtThisSite", { ingredient: hit.ingredient }) });
+    if (!hit) return setMessage({ tone: "error", text: t("stocktake.noItemHasBarcodeLinkIt", { code, product: productName() }) });
+    if (!item)
+      return setMessage({
+        tone: "error",
+        text: t("stocktake.isnTCountedAtThisSite", { ingredient: hit.ingredient, product: productName() }),
+      });
     const where = here && here in item.levels ? here : (Object.keys(item.levels).find((l) => locations.some((x) => x.id === l)) ?? here);
     setLoc(where);
     setOpen(item.id);

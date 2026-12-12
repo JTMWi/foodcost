@@ -96,5 +96,24 @@ for (const target of TARGETS) {
       const m = await withCompany(db, "a", (s) => menuCostTrend(s, ids.slice!, { days: 30, now: NOW }));
       expect(m.points.map((p) => p.cents)).toEqual([55, 60, 60]);
     });
+
+    it("re-costs a line in cups of something bought by the kilo, through what it weighs", async () => {
+      await withCompany(db, "a", async (s) => {
+        ids.sugar = await createIngredient(s, at(50), {
+          name: "Sugar",
+          pack: { priceCents: 200, qty: 1, unit: "kg" },
+          nutrition: { gramsPerMl: 0.85 },
+        });
+        ids.syrup = await saveRecipe(s, at(50), { name: "Syrup", servings: 1, lines: [{ ingredientId: ids.sugar!, qty: 1, unit: "cup" }] });
+        await updateIngredient(s, at(5), ids.sugar!, { pack: { priceCents: 400, qty: 1, unit: "kg" } });
+      });
+      const t = await withCompany(db, "a", (s) => recipeCostTrend(s, ids.syrup!, { days: 30, now: NOW }));
+      // 1 cup = 236.588 ml x 0.85 g/ml = 201.0998 g: 40.22 cents at 200 a kilo, 80.44 at 400.
+      expect(t.points.map((p) => [Math.round(p.cents! * 100) / 100, p.incomplete])).toEqual([
+        [40.22, false],
+        [80.44, false],
+        [80.44, false],
+      ]);
+    });
   });
 }

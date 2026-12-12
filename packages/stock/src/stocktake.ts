@@ -1,6 +1,6 @@
 import { businessDate, type CompanyScope } from "@foodcost/db";
 import { InputError } from "@foodcost/kitchen";
-import { getStock, siteOf, stockValue } from "./stock.ts";
+import { getStock, loadPacks, siteOf, valueThen } from "./stock.ts";
 
 /**
  * Stocktakes: counting a whole site in one walk (ADR 0009). A stocktake is
@@ -42,13 +42,15 @@ export interface StocktakeView extends StocktakeHead {
     expected: number;
     found: number;
     difference: number;
-    /** Only with `withValue`; null without a usable price. */
+    /** Only with `withValue`; null without a usable price. At the price when it was counted. */
     foundCents?: number | null;
     differenceCents?: number | null;
+    /** Only with `withValue`: the price of one unit when it was counted (not kept on older counts). */
+    unitCents?: number | null;
   }[];
   /** Places not counted yet. */
   notCounted: { itemId: string; name: string; locationId: string; location: string }[];
-  /** Only with `withValue`: the whole site's stock at today's prices, and the sum of the differences. */
+  /** Only with `withValue`: the whole site's stock now at today's prices, and the sum of the differences. */
   valueCents?: number;
   differenceCents?: number;
   unpriced?: number;
@@ -215,6 +217,7 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
     counted?: number;
     after: number;
     packs?: number;
+    unitCents?: number;
     stocktakeId?: string;
   };
   const first = new Map<string, Count>();
@@ -227,11 +230,7 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
     latest.set(key, { c, at: e.at, by: e.user_id });
   }
 
-  const prices = opts.withValue
-    ? new Map(
-        (await scope.selectFrom("ingredients").select(["id", "pack_price_cents", "pack_qty", "pack_unit"]).execute()).map((i) => [i.id, i]),
-      )
-    : null;
+  const prices = opts.withValue ? await loadPacks(scope) : null;
   const items: StocktakeView["items"] = [];
   const notCounted: StocktakeView["notCounted"] = [];
   const locName = new Map(stock.locations.map((l) => [l.id, l.name]));
@@ -240,6 +239,7 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
     let expected = 0;
     let found = 0;
     let any = false;
+    let unitCents: number | null = null;
     for (const locationId of Object.keys(it.levels)) {
       places++;
       const key = `${it.id}|${locationId}`;
@@ -251,6 +251,7 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
       any = true;
       expected += first.get(key)!.before ?? 0;
       found += last.c.counted ?? last.c.after;
+      if (last.c.unitCents != null) unitCents = last.c.unitCents;
     }
     if (!any) continue;
     const r = (n: number) => Math.round(n * 10_000) / 10_000;
@@ -263,9 +264,11 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
       difference: r(found - expected),
     };
     if (prices) {
-      const p = prices.get(it.ingredientId);
-      line.foundCents = p ? stockValue(line.found, it.unit, p) : null;
-      const d = p ? stockValue(Math.abs(line.difference), it.unit, p) : null;
+      // A stocktake's money stays what it was on the day: the price kept on the count, today's for older counts.
+      const p = prices(it.ingredientId);
+      line.unitCents = unitCents;
+      line.foundCents = valueThen(line.found, it.unit, unitCents, p);
+      const d = valueThen(Math.abs(line.difference), it.unit, unitCents, p);
       line.differenceCents = d == null ? null : Math.sign(line.difference) * d;
     }
     items.push(line);

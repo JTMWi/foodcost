@@ -9,8 +9,8 @@
   "team.pricesRecipesMenuStockAndOrders": "Prices, recipes, menu, stock and orders. No team or backups.",
   "team.recipesAndStockCountsNeverSees": "Recipes and stock counts. Never sees prices or costs.",
   "team.canLookAtEverythingExceptStaff": "Can look at everything except staff data, changes nothing.",
-  "team.joinOnFoodcost": "Join {{company}} on Foodcost",
-  "team.youReInvitedToOnFoodcost": "You're invited to {{company}} on Foodcost. Open this link to make your account:",
+  "team.joinOnFoodcost": "Join {{company}} on {{product}}",
+  "team.youReInvitedToOnFoodcost": "You're invited to {{company}} on {{product}}. Open this link to make your account:",
   "team.shared": "Shared.",
   "team.linkCopiedPasteItInA": "Link copied. Paste it in a message to them.",
   "team.couldnTCopyItHerePress": "Couldn't copy it here. Press and hold the link to copy it.",
@@ -19,7 +19,7 @@
   "team.loading": "Loading…",
   "team.team": "Team",
   "team.temporaryPasswordFor": "Temporary password for {{name}}",
-  "team.giveItToThemInPerson": "Give it to them in person or by phone, not in a group chat. They're signed out everywhere and sign in with it; ask them to change it under You, Password. It isn't shown again.",
+  "team.giveItToThemInPerson": "Give it to them in person or by phone, not in a group chat. They're signed out everywhere and sign in with it; ask them to change it under Password, on the last tab of the app. It isn't shown again.",
   "team.done": "Done",
   "team.people": "People ({{length}})",
   "team.you": " (you)",
@@ -48,5 +48,7 @@
   "team.sendTheLinkAgain": "Send the link again",
   "team.cancelInvitation": "Cancel invitation",
   "team.theInvitationForIsCancelledIts": "The invitation for {{email}} is cancelled; its link no longer works.",
-  "team.backToYourAccount": "Back to your account"
+  "team.backToYourAccount": "Back to your account",
+  "team.kitchenHelpNoPrices": "Kitchen help (no prices)",
+  "team.theSameAsACook": "The same as a cook: recipes and stock counts. Never sees prices or costs."
 }

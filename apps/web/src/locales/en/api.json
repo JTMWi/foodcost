@@ -1,6 +1,6 @@
 {
   "api.canTReachTheServerCheck": "Can't reach the server. Check your connection and try again.",
-  "api.theServerGaveAnAnswerFoodcost": "The server gave an answer Foodcost can't read. Try again in a moment.",
+  "api.theServerGaveAnAnswerFoodcost": "The server gave an answer {{product}} can't read. Try again in a moment.",
   "api.notDoneThisNeedsYourPassword": "Not done: this needs your password.",
   "api.somethingWentWrongTryAgain": "Something went wrong. Try again."
 }

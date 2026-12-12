@@ -1,5 +1,19 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Line, LinkLine, Notice, ScreenHeader, Stepper, TextField, newId, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  ButtonLink,
+  Line,
+  LinkLine,
+  Notice,
+  ScreenHeader,
+  Stepper,
+  TextField,
+  copyText,
+  newId,
+  textsOf,
+} from "@foodcost/ui";
 import { api, ApiError, setsUpStock, type Order, type Suggestion } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, qty } from "../format.ts";
@@ -206,10 +220,7 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
     const text = orderText(o!, site);
     try {
       if (navigator.share) await navigator.share({ title: t("orders.orderFor2", { vendorName: supplier(o!.vendorName) }), text });
-      else {
-        await navigator.clipboard.writeText(text);
-        setDone(t("orders.theOrderIsCopiedPasteIt"));
-      }
+      else setDone((await copyText(text)) ? t("orders.theOrderIsCopiedPasteIt") : t("orders.couldntCopyTheOrder"));
     } catch {
       /* closed the share sheet */
     }

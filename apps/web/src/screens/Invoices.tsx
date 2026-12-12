@@ -45,6 +45,7 @@ interface Line {
   quantity: number | null;
   quantityUnit: string;
   invoiceUnitPriceCents: number;
+  invoiceListPriceCents?: number | null;
   invoiceTotalCents: number | null;
   match: {
     via: "sku" | "memory" | "name" | "none";
@@ -189,6 +190,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
   const [busy, setBusy] = useState<string | null>(null);
   const [undone, setUndone] = useState(false);
   const [toStock, setToStock] = useState(false);
+  const [showList, setShowList] = useState(false);
 
   useEffect(() => {
     api<Settings>("/kitchen/invoices/settings").then(setSettings, (e) => setError(errorText(e)));
@@ -402,6 +404,11 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
           ) : null}
           {error ? <Notice tone="error">{error}</Notice> : null}
           {vendorSelect}
+          {preview.lines.some((l) => l.invoiceListPriceCents) ? (
+            <label className="fc-check">
+              <input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} /> {t("invoices.showListPrices")}
+            </label>
+          ) : null}
           <ol className="fc-invoice">
             {preview.lines.map((l, i) => {
               const c = choices[i]!;
@@ -420,6 +427,9 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                         l.quantity != null
                           ? `${qty(l.quantity)}${l.quantityUnit ? ` ${l.quantityUnit}` : ""} × ${money(l.invoiceUnitPriceCents, currency)}`
                           : money(l.invoiceUnitPriceCents, currency),
+                        showList && l.invoiceListPriceCents
+                          ? t("invoices.listPrice", { price: money(l.invoiceListPriceCents, currency) })
+                          : "",
                         VIA()[l.match.via],
                       ]
                         .filter(Boolean)

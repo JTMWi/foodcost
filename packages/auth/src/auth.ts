@@ -27,6 +27,8 @@ export interface AuthConfig {
   breachedPasswordCheck?: boolean;
   /** Time zone for the first site of a new company. */
   defaultTimeZone?: string;
+  /** What the install is called (PRODUCT_NAME): the name an authenticator app shows for two-step sign-in. */
+  productName?: string;
   sendInvitation?: (invitation: Invitation) => Promise<void>;
   now?: () => number;
   /** Signed out after this long without using the app (SESSION_IDLE_HOURS, default 24). */
@@ -82,7 +84,7 @@ export function authOptions(cfg: AuthConfig) {
   };
 
   return {
-    appName: "Foodcost",
+    appName: cfg.productName ?? "Foodcost",
     secret: cfg.secret,
     baseURL: cfg.baseURL,
     trustedOrigins: cfg.trustedOrigins ?? [],
@@ -276,7 +278,7 @@ export function authOptions(cfg: AuthConfig) {
           });
         },
       }),
-      twoFactor({ issuer: "Foodcost", schema: { twoFactor: { modelName: "two_factors" } } }),
+      twoFactor({ issuer: cfg.productName ?? "Foodcost", schema: { twoFactor: { modelName: "two_factors" } } }),
       ...(cfg.breachedPasswordCheck ? [haveIBeenPwned()] : []),
     ],
   } satisfies BetterAuthOptions;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
-import { api, editsPrices, errorText } from "../api.ts";
+import { Actions, Body, Button, ButtonLink, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
+import { api, editsPrices, errorText, runsBusiness } from "../api.ts";
 import en from "../locales/en/changes.json";
 
 const t = textsOf("web", en);
@@ -101,8 +101,11 @@ export function ChangesScreen({ role }: { role: string }) {
 
   return (
     <>
-      <ScreenHeader kicker={t("changes.you")} title={t("changes.changes")} />
+      <ScreenHeader kicker={runsBusiness(role) ? t("changes.admin") : t("changes.you")} title={t("changes.changes")} />
       <Body>
+        <ButtonLink href="#account" variant="secondary">
+          {t("changes.backToYou")}
+        </ButtonLink>
         <p className="fc-lead">{t("changes.everySaveToRecipesPricesDishes")}</p>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {status ? <Notice>{status}</Notice> : null}

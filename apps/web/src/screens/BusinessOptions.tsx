@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Button, Notice, SelectField, textsOf } from "@foodcost/ui";
-import { api } from "../api.ts";
+import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { api, ApiError } from "../api.ts";
 import en from "../locales/en/businessOptions.json";
 
 const t = textsOf("web", en);
@@ -9,6 +9,8 @@ const t = textsOf("web", en);
 export interface Options {
   historyKeepMonths: number;
   timeZone: string;
+  /** The VAT number of the business, as people write it; empty when none was given. */
+  vatNumber?: string;
 }
 
 /** The choices offered; 0 keeps every save. A number chosen elsewhere (the server's setting) is added to the list. */
@@ -45,21 +47,25 @@ export function BusinessOptions() {
   const [saved, setSaved] = useState<Options | null>(null);
   const [zone, setZone] = useState("");
   const [months, setMonths] = useState("12");
+  const [vat, setVat] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [vatError, setVatError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
   const show = (o: Options) => {
     setSaved(o);
     setZone(o.timeZone);
     setMonths(String(o.historyKeepMonths));
+    setVat(o.vatNumber ?? "");
   };
   useEffect(() => {
     api<Options>("/kitchen/options").then(show, () => {});
   }, []);
   if (!saved) return null;
 
-  const changed = zone !== saved.timeZone || Number(months) !== saved.historyKeepMonths;
+  const vatChanged = vat.trim() !== (saved.vatNumber ?? "");
+  const changed = zone !== saved.timeZone || Number(months) !== saved.historyKeepMonths || vatChanged;
   // Fewer months than before (or an end to "always"): the older saves go for good.
   const shorter = Number(months) !== 0 && (saved.historyKeepMonths === 0 || Number(months) < saved.historyKeepMonths);
 
@@ -68,11 +74,14 @@ export function BusinessOptions() {
     setBusy(true);
     setError(null);
     setStatus(null);
+    setVatError(null);
     try {
-      show(await api<Options>("/kitchen/options", { method: "PUT", body: { timeZone: zone, historyKeepMonths: Number(months) } }));
+      const body = { timeZone: zone, historyKeepMonths: Number(months), ...(vatChanged ? { vatNumber: vat.trim() } : {}) };
+      show(await api<Options>("/kitchen/options", { method: "PUT", body }));
       setStatus(t("businessOptions.saved"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("businessOptions.couldnTSaveTryAgain"));
+      if (err instanceof ApiError && err.field === "vatNumber") setVatError(err.message);
+      else setError(err instanceof Error ? err.message : t("businessOptions.couldnTSaveTryAgain"));
     } finally {
       setBusy(false);
     }
@@ -84,6 +93,13 @@ export function BusinessOptions() {
       <h2 className="fc-h2">{t("businessOptions.businessOptions")}</h2>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {status ? <Notice>{status}</Notice> : null}
+      <TextField
+        label={t("businessOptions.vatNumber")}
+        value={vat}
+        onChange={setVat}
+        hint={t("businessOptions.vatNumberHint")}
+        error={vatError}
+      />
       <SelectField
         label={t("businessOptions.timeZone")}
         value={zone}

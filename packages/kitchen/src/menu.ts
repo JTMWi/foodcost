@@ -88,8 +88,9 @@ async function cleanComponents(scope: CompanyScope, list: ComponentInput[]) {
       out.push({ position: i, recipe_id: c.recipeId, ingredient_id: null, qty: Number(c.qty), unit: "serving" });
     } else {
       if (!isUnit(c.unit)) throw new InputError("Choose a unit from the list.", `${field}.unit`);
-      const ok = await scope.selectFrom("ingredients").select("id").where("id", "=", c.ingredientId).executeTakeFirst();
+      const ok = await scope.selectFrom("ingredients").select(["id", "name", "kind"]).where("id", "=", c.ingredientId).executeTakeFirst();
       if (!ok) throw new InputError("That ingredient no longer exists.", field);
+      if (ok.kind === "prep") throw new InputError(`${ok.name} is made here: add its recipe to the dish instead.`, field);
       out.push({ position: i, recipe_id: null, ingredient_id: c.ingredientId, qty: Number(c.qty), unit: c.unit });
     }
   }

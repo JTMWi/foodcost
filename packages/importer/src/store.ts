@@ -91,7 +91,12 @@ export async function forgetLearned(scope: CompanyScope): Promise<number> {
 export async function importContext(
   scope: CompanyScope,
 ): Promise<{ names: Named[]; learned: Record<string, string>; imported: Map<string, string> }> {
-  const ingredients = await scope.selectFrom("ingredients").select(["id", "name"]).where("archived_at", "is", null).execute();
+  const ingredients = await scope
+    .selectFrom("ingredients")
+    .select(["id", "name"])
+    .where("archived_at", "is", null)
+    .where("kind", "!=", "prep")
+    .execute();
   const groups = await scope.selectFrom("ingredient_groups").select(["id", "name"]).execute();
   const recipes = await scope.selectFrom("recipes").select(["name", "source"]).where("source", "is not", null).execute();
   const imported = new Map<string, string>();

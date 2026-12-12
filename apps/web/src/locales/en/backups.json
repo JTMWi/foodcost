@@ -33,7 +33,7 @@
   "backups.backupFileZipOrZipEnc": "Backup file (.zip or .zip.enc)",
   "backups.passphraseOfThatBackup": "Passphrase of that backup",
   "backups.onlyNeededWhenItWasEncrypted": "Only needed when it was encrypted with another passphrase than the one set here.",
-  "backups.compareWithWhatIsHere": "Compare with what is here",
+  "backups.compareWithWhatIsHere": "Compare to existing data",
   "backups.encryption": "Encryption",
   "backups.newBackupsAreEncryptedWithYour": "New backups are encrypted with your passphrase (AES-256). It is kept sealed on this server, so backups made here open here without typing it.",
   "backups.stopEncryptingNewBackups": "Stop encrypting new backups",
@@ -130,5 +130,17 @@
   "backups.saveTheNumber": "Save the number",
   "backups.enterHowManyNightlyBackupsTo": "Enter how many nightly backups to keep, as a number.",
   "backups.nightlyBackupsKept_one": "From the next backup, {{count}} nightly backup is kept.",
-  "backups.nightlyBackupsKept_other": "From the next backup, {{count}} nightly backups are kept."
+  "backups.nightlyBackupsKept_other": "From the next backup, {{count}} nightly backups are kept.",
+  "backups.wholeServerCopyMade": "The copy of the whole server, accounts included, was last made on {{when}}.",
+  "backups.wholeServerCopyFailed": "The copy of the whole server, accounts included, failed on {{when}}. Ask whoever runs the server to look at its log.",
+  "backups.noBackupsAreBeingMade": "No backups are being made. This business chose encrypted backups, but this server can't open the passphrase any more. See Encryption below for the two ways to put that right.",
+  "backups.theLastNightlyBackupFailed": "The last nightly backup failed ({{when}}): {{error}} Press “Make a backup now” to try at once. If that fails too, tell whoever runs the server.",
+  "backups.noNightlyBackupFor36Hours": "There has been no nightly backup for more than 36 hours: the newest is from {{when}}. Press “Make a backup now”, and ask whoever runs the server to check that it is running at night.",
+  "backups.noNightlyBackupFor36HoursNoneHere": "There has been no nightly backup for more than 36 hours, and none is kept here. Press “Make a backup now”, and ask whoever runs the server to check that it is running at night.",
+  "backups.theLastBackupDidNotReach": "The last nightly backup was made and is on this server, but the copy did not reach: {{places}}. Open that place under Other places to see why.",
+  "backups.aPassphraseWasSetButThis": "A passphrase was set, but this server can't open it any more: its seal key (FOODCOST_SEAL_KEY) is missing or is not the one it was set with. No backups are made until this is put right, so that none goes out unencrypted.",
+  "backups.twoWaysOut": "There are two ways: ask whoever runs the server to put the earlier key back, or set the passphrase again here.",
+  "backups.twoWaysOutWithoutAKey": "There are two ways: ask whoever runs the server to put the earlier key back, or stop encrypting new backups.",
+  "backups.setThePassphraseAgainHere": "Backups made until now still open only with the passphrase they were made with.",
+  "backups.setThePassphraseAgain": "Set the passphrase again"
 }

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
+import { recordLastRun } from "@foodcost/backup";
 import { connect, createRow, migrateToLatest, withCompany, type Db } from "@foodcost/db";
 import { vi } from "vitest";
 import { createApp } from "../src/app.ts";
@@ -362,7 +363,17 @@ describe("kitchen API", () => {
   it("makes, downloads, compares and restores backups for owners and admins only", async () => {
     expect((await call("/backups", cook)).status).toBe(403);
     const info = await (await call("/backups", owner)).json();
-    expect(info).toMatchObject({ files: [], encryption: false, schedule: { time: "02:30", keep: 3 }, locations: [], sealKey: false });
+    expect(info).toMatchObject({
+      files: [],
+      encryption: "off",
+      schedule: { time: "02:30", keep: 3 },
+      lastRun: null,
+      overdue: false,
+      notice: null,
+      serverCopy: null,
+      locations: [],
+      sealKey: false,
+    });
     const made = await call("/backups", owner, "POST");
     expect(made.status).toBe(201);
     const file = await made.json();
@@ -413,6 +424,64 @@ describe("kitchen API", () => {
     expect((await test.json()).error).toMatch(/private network/);
     expect((await call(`/backups/locations/${l.id}`, owner, "DELETE")).status).toBe(200);
     expect((await call(`/backups/files/${file.name}`, owner, "DELETE")).status).toBe(200);
+  });
+
+  it("tells owners and admins, and nobody else, when the nightly backup failed or the passphrase can't be opened", async () => {
+    const HOUR = 3600_000;
+    const health = async (cookie: string) => (await call("/backups/health", cookie)).json();
+    expect(await health(owner)).toEqual({ notice: null });
+    // A cook gets nothing about backups: not from this route, and not in what the You screen loads.
+    expect((await call("/backups/health", cook)).status).toBe(403);
+    expect((await call("/backups/health", manager)).status).toBe(403);
+    const me = await app.request(`${BASE}/api/me`, { headers: { cookie: cook } });
+    expect(me.status).toBe(200);
+    expect((await me.text()).toLowerCase()).not.toContain("backup");
+
+    // Last night's backup failed.
+    const failed = { at: Date.now() - HOUR, ok: false, file: "", error: "ENOSPC: no space left on device", copies: [] };
+    await withCompany(db, companyId, (s) => recordLastRun(s, failed));
+    expect(await health(owner)).toEqual({ notice: "failed" });
+    expect(await (await call("/backups", owner)).json()).toMatchObject({ lastRun: failed, notice: "failed", overdue: false });
+
+    // It went well, but the copy to the NAS did not arrive.
+    const copy = {
+      at: Date.now() - HOUR,
+      ok: true,
+      file: "foodcost-auto-20261211-023000.zip",
+      error: "",
+      copies: [{ id: "l1", name: "NAS", ok: false }],
+    };
+    await withCompany(db, companyId, (s) => recordLastRun(s, copy));
+    expect(await health(owner)).toEqual({ notice: "copyFailed" });
+
+    // The last attempt is 37 hours old and there is no nightly file: overdue.
+    await withCompany(db, companyId, (s) => recordLastRun(s, { ...copy, at: Date.now() - 37 * HOUR, copies: [] }));
+    expect(await (await call("/backups", owner)).json()).toMatchObject({ notice: "overdue", overdue: true });
+    await withCompany(db, companyId, (s) => recordLastRun(s, { ...copy, copies: [] }));
+    expect(await health(owner)).toEqual({ notice: null });
+
+    // A passphrase was set, and this server (which has no seal key) can't open it: no backup is made, and the screen is told.
+    await withCompany(db, companyId, (s) =>
+      s
+        .insertInto("company_settings", { key: "backup.passphrase", value: "sealed-with-a-key-that-is-gone", updated_at: Date.now() })
+        .execute(),
+    );
+    expect(await (await call("/backups", owner)).json()).toMatchObject({ encryption: "broken", notice: "broken", sealKey: false });
+    expect(await health(owner)).toEqual({ notice: "broken" });
+    const before = (await (await call("/backups", owner)).json()).files.length;
+    const refused = await call("/backups", owner, "POST");
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toBe(
+      "This business chose encrypted backups, but the passphrase can't be opened with this server's key. No backup was made. " +
+        "Put the earlier FOODCOST_SEAL_KEY back, or set the passphrase again.",
+    );
+    expect((await (await call("/backups", owner)).json()).files).toHaveLength(before);
+    // The other way out: stop encrypting (the password was typed again earlier in this session).
+    const off = await call("/backups/encryption", owner, "DELETE");
+    expect(off.status).toBe(200);
+    expect(await off.json()).toEqual({ encryption: "off" });
+    expect(await (await call("/backups", owner)).json()).toMatchObject({ encryption: "off", notice: null });
+    expect((await call("/backups", owner, "POST")).status).toBe(201);
   });
 });
 
@@ -684,7 +753,7 @@ describe("inventory app API", () => {
 
   it("lets owners choose how long saves are kept and the time zone; everyone may read them", async () => {
     // Nothing chosen: what the server was started with (12 months unless HISTORY_KEEP_MONTHS says otherwise).
-    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 12, timeZone: "Europe/Brussels" });
+    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 12, timeZone: "Europe/Brussels", vatNumber: "" });
     expect((await call("/options", cook, "PUT", { historyKeepMonths: 1 })).status).toBe(403);
     expect((await call("/options", owner, "PUT", { historyKeepMonths: "1" })).status).toBe(400);
     const bad = await call("/options", owner, "PUT", { timeZone: "Brussels" });
@@ -693,17 +762,40 @@ describe("inventory app API", () => {
     expect(await (await call("/options", owner, "PUT", { historyKeepMonths: 24 })).json()).toEqual({
       historyKeepMonths: 24,
       timeZone: "Europe/Brussels",
+      vatNumber: "",
     });
     // Only what is named changes.
     expect(await (await call("/options", owner, "PUT", { timeZone: "Europe/Amsterdam" })).json()).toEqual({
       historyKeepMonths: 24,
       timeZone: "Europe/Amsterdam",
+      vatNumber: "",
     });
-    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 24, timeZone: "Europe/Amsterdam" });
+    expect(await (await call("/options", cook)).json()).toEqual({ historyKeepMonths: 24, timeZone: "Europe/Amsterdam", vatNumber: "" });
     // Shortening or lengthening the history is written to the security log.
     const logged = await db.kysely.selectFrom("security_events").select("detail").where("kind", "=", "options.history_keep").execute();
     expect(logged.map((l) => (typeof l.detail === "string" ? JSON.parse(l.detail) : l.detail))).toEqual([{ from: 12, to: 24 }]);
     await call("/options", owner, "PUT", { historyKeepMonths: 12, timeZone: "Europe/Brussels" });
+  });
+
+  it("keeps the VAT number of the business, checked, and changes nothing for a wrong one", async () => {
+    expect((await call("/options", cook, "PUT", { vatNumber: "BE 0123.456.749" })).status).toBe(403);
+    // A typing mistake (the check digits don't fit), next to a good value for something else: nothing is saved.
+    const wrong = await call("/options", owner, "PUT", { vatNumber: "BE 0123.456.789", historyKeepMonths: 6 });
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toMatchObject({ field: "vatNumber" });
+    expect((await call("/options", owner, "PUT", { vatNumber: 123456749 })).status).toBe(400);
+    expect(await (await call("/options", owner)).json()).toMatchObject({ historyKeepMonths: 12, vatNumber: "" });
+    // Typed loosely, kept tight, shown as people write it; everyone may read it.
+    const saved = await (await call("/options", owner, "PUT", { vatNumber: "be0123 456 749" })).json();
+    expect(saved).toMatchObject({ vatNumber: "BE 0123.456.749", historyKeepMonths: 12 });
+    const kept = await db.kysely.selectFrom("companies").select("vat_number").where("vat_number", "is not", null).execute();
+    expect(kept).toEqual([{ vat_number: "BE0123456749" }]);
+    expect((await (await call("/options", cook)).json()).vatNumber).toBe("BE 0123.456.749");
+    // Another option saved leaves it alone; nothing typed takes it away.
+    expect((await (await call("/options", owner, "PUT", { historyKeepMonths: 12 })).json()).vatNumber).toBe("BE 0123.456.749");
+    expect((await (await call("/options", owner, "PUT", { vatNumber: "" })).json()).vatNumber).toBe("");
+    const logged = await db.kysely.selectFrom("security_events").select("detail").where("kind", "=", "options.vat_number").execute();
+    expect(logged.map((l) => (typeof l.detail === "string" ? JSON.parse(l.detail) : l.detail))).toEqual([{ set: true }, { set: false }]);
   });
 
   it("lets owners choose how many nightly backups stay on the server", async () => {
@@ -715,11 +807,15 @@ describe("inventory app API", () => {
   });
 
   it("lets the owner turn the inventory app off", async () => {
-    expect(await (await call("/apps", cook)).json()).toEqual({ inventory: true });
+    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false });
     expect((await call("/apps", cook, "PUT", { inventory: false })).status).toBe(403);
     expect((await call("/apps", owner, "PUT", { inventory: "no" })).status).toBe(400);
-    expect(await (await call("/apps", owner, "PUT", { inventory: false })).json()).toEqual({ inventory: false });
-    expect(await (await call("/apps", cook)).json()).toEqual({ inventory: false });
+    expect(await (await call("/apps", owner, "PUT", { inventory: false })).json()).toEqual({
+      kitchen: true,
+      inventory: false,
+      shifts: false,
+    });
+    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: false, shifts: false });
     await call("/apps", owner, "PUT", { inventory: true });
   });
 

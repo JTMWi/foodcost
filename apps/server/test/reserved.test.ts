@@ -4,13 +4,19 @@ import { describe, expect, it } from "vitest";
 
 /*
  * Parked on 2026-12-10: tables and packages that were built ahead of the feature that needs them
- * (staff contracts and Dimona, ADR 0004; till connections, ADR 0006 and 0010). They stay, empty and
+ * (Dimona, ADR 0004; till connections, ADR 0006 and 0010). They stay, empty and
  * unused, and get no new code until that feature is actually being built. This test keeps the
  * list in CLAUDE.md ("Reserved, not in use yet") honest: when a feature starts using one of
  * these, take it off both lists in the same change.
+ *
+ * Taken off on 2026-12-11, when John started shift planning (ADR 0017): the tables `staff` and
+ * `employment_contracts`, and `packages/staff` for people, positions and sites. What that package
+ * knows about who files Dimona stays parked with the Dimona table.
  */
-const RESERVED_TABLES = ["staff", "employment_contracts", "dimona_declarations", "departments", "menu_versions"];
-const RESERVED_PACKAGES = ["@foodcost/till", "@foodcost/staff"];
+const RESERVED_TABLES = ["dimona_declarations", "departments", "menu_versions"];
+const RESERVED_PACKAGES = ["@foodcost/till"];
+/** Parked parts of a package that is otherwise in use: nothing outside the package names them. */
+const RESERVED_NAMES = ["getDimonaSchedule", "setDimonaMode", "modeOn", "DimonaModePeriod"];
 
 const root = join(import.meta.dirname, "..", "..", "..");
 function sources(dir: string): string[] {
@@ -27,7 +33,7 @@ function sources(dir: string): string[] {
 // The database and backup packages name every table (schema, migrations, what a backup holds): that is not use.
 const feature = ["apps", "packages"]
   .flatMap((top) => readdirSync(join(root, top)).map((name) => join(top, name)))
-  .filter((p) => !["packages/db", "packages/backup", "packages/till", "packages/staff"].includes(p.replaceAll("\\", "/")))
+  .filter((p) => !["packages/db", "packages/backup", "packages/till"].includes(p.replaceAll("\\", "/")))
   .flatMap((p) => sources(join(p, "src")))
   .map((file) => ({ file, text: readFileSync(join(root, file), "utf8") }));
 
@@ -54,11 +60,24 @@ describe("parked scope", () => {
       ).toEqual([]);
   });
 
+  it("no app or package uses a parked part of a package that is in use", () => {
+    for (const name of RESERVED_NAMES)
+      expect(
+        feature
+          .filter((f) => !f.file.replaceAll("\\", "/").startsWith("packages/staff/") && new RegExp(`\\b${name}\\b`).test(f.text))
+          .map((f) => f.file),
+        name,
+      ).toEqual([]);
+  });
+
   it("says so in CLAUDE.md", () => {
     const rules = readFileSync(join(root, "CLAUDE.md"), "utf8");
     const section = rules.slice(rules.indexOf("## Reserved, not in use yet"));
     expect(section.length).toBeGreaterThan(100);
-    for (const name of [...RESERVED_TABLES, ...RESERVED_PACKAGES.map((p) => p.replace("@foodcost/", "packages/"))])
+    for (const name of [...RESERVED_TABLES, ...RESERVED_PACKAGES.map((p) => p.replace("@foodcost/", "packages/")), "dimona-mode.ts"])
       expect(section, name).toContain(name);
+    // What shift planning took off the list is not named as a parked table any more.
+    expect(section).not.toMatch(/Tables[^\n]*`staff`/);
+    expect(section).not.toMatch(/Tables[^\n]*`employment_contracts`/);
   });
 });

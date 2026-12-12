@@ -81,7 +81,7 @@ async function assertNameFree(scope: CompanyScope, name: string, except?: string
   const b = await scope.selectFrom("ingredient_groups").select("id").where("name_key", "=", key).executeTakeFirst();
   if (a && a.id !== except && a.archived_at != null) {
     throw new InputError(
-      `An ingredient called "${name}" was removed from the price list earlier. Undo that under You, Changes, or choose another name.`,
+      `An ingredient called "${name}" was removed from the price list earlier. Undo that under Changes, on the last tab of the app, or choose another name.`,
       "name",
     );
   }
@@ -233,8 +233,9 @@ export async function createIngredient(scope: CompanyScope, ctx: ChangeContext, 
 }
 
 export async function updateIngredient(scope: CompanyScope, ctx: ChangeContext, id: string, input: Partial<IngredientInput>) {
-  const current = await scope.selectFrom("ingredients").select(["name"]).where("id", "=", id).executeTakeFirst();
+  const current = await scope.selectFrom("ingredients").select(["name", "kind"]).where("id", "=", id).executeTakeFirst();
   if (!current) throw new InputError("That ingredient no longer exists.");
+  if (current.kind === "prep") throw new InputError("This is made here and follows its recipe: change the recipe instead.");
   const patch: Record<string, unknown> = { updated_at: ctx.now ?? Date.now() };
   if (input.name !== undefined) {
     const name = cleanName(input.name);

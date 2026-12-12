@@ -34,5 +34,6 @@
   "stockUse.recordEachDishOneWayAs": "Record each dish one way: as made or as sold. Recording both takes its ingredients off twice.",
   "stockUse.saving": "Saving…",
   "stockUse.takeItOffStock": "Take it off stock",
-  "stockUse.backToCounting": "Back to counting"
+  "stockUse.backToCounting": "Back to counting",
+  "stockUse.putInStock": " Put in stock: {{amount}} {{name}} ({{where}})."
 }

@@ -84,7 +84,7 @@ describe("requests", () => {
 describe("sign-in over HTTP", () => {
   it("asks for sign-in, then knows who you are", async () => {
     expect((await req("/api/me")).status).toBe(401);
-    expect(await (await req("/api/setup")).json()).toEqual({ needsFirstUser: true });
+    expect(await (await req("/api/setup")).json()).toEqual({ needsFirstUser: true, productName: "Foodcost", startApp: "kitchen" });
     const signUp = await req(
       "/api/auth/sign-up/email",
       json({ email: "john@example.com", password: "correct horse battery staple", name: "John" }),
@@ -101,7 +101,7 @@ describe("sign-in over HTTP", () => {
       companies: [],
       activeCompany: null,
     });
-    expect(await (await req("/api/setup")).json()).toEqual({ needsFirstUser: false });
+    expect(await (await req("/api/setup")).json()).toEqual({ needsFirstUser: false, productName: "Foodcost", startApp: "kitchen" });
   });
 });
 

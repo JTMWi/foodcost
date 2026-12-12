@@ -1,0 +1,12 @@
+{
+  "needs.roster": "Roster",
+  "needs.staffingNeeds": "Staffing needs",
+  "needs.loading": "Loading…",
+  "needs.howManyPeople": "How many people does this site need in each position on each day of the week? Leave a day empty when it needs nobody. The roster marks the days that have fewer.",
+  "needs.site": "Site",
+  "needs.addPositionsFirst": "Add positions first: needs are per position.",
+  "needs.positionOnDay": "{{position}}, {{day}}",
+  "needs.save": "Save",
+  "needs.saved": "Saved. The roster marks the days that are short.",
+  "needs.back": "Back to the roster"
+}

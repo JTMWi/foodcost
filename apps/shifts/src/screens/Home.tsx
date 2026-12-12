@@ -1,0 +1,67 @@
+import { useEffect, useState } from "react";
+import { Body, LinkLine, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
+import { api, changesPeople, seesPeople, type Apps, type PeopleList, type Position, type Site } from "../api.ts";
+import { appName, type Company } from "../App.tsx";
+import en from "../locales/en/home.json";
+
+const t = textsOf("shifts", en);
+
+/** The first screen: what is set up so far, and the way to the other apps. */
+export function Home({ company, apps, go }: { company: Company; apps: Apps; go: (path: string) => void }) {
+  const [counts, setCounts] = useState<{ people: number; positions: number; sites: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const sees = seesPeople(company.role);
+
+  useEffect(() => {
+    if (!sees) return;
+    Promise.all([api<PeopleList>("/kitchen/people"), api<Position[]>("/kitchen/positions"), api<Site[]>("/kitchen/sites")]).then(
+      ([people, positions, sites]) => setCounts({ people: people.people.length, positions: positions.length, sites: sites.length }),
+      (e: Error) => setError(e.message),
+    );
+  }, [sees]);
+
+  return (
+    <>
+      <ScreenHeader kicker={company.name} title={appName()} />
+      <Body>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        <LinkLine href="#my" label={t("home.myShifts")} sub={t("home.myShiftsSub")} value="" onOpen={() => go("my")} />
+        {!sees ? null : (
+          <>
+            <p className="fc-lead">
+              {changesPeople(company.role) ? t("home.startWithYourSitesPositionsAnd") : t("home.thePeoplePositionsAndSitesOf")}
+            </p>
+            <LinkLine href="#roster" label={t("home.roster")} sub={t("home.whoWorksWhenPerSite")} value="" onOpen={() => go("roster")} />
+            <LinkLine
+              href="#people"
+              label={t("home.people")}
+              sub={t("home.whoWorksHereAndOnWhich")}
+              value={counts ? String(counts.people) : ""}
+              onOpen={() => go("people")}
+            />
+            <LinkLine
+              href="#positions"
+              label={t("home.positions")}
+              sub={t("home.theJobsAShiftCanBe")}
+              value={counts ? String(counts.positions) : ""}
+              onOpen={() => go("positions")}
+            />
+            <LinkLine
+              href="#sites"
+              label={t("home.sites")}
+              sub={t("home.wherePeopleWorkAndWhenIt")}
+              value={counts ? String(counts.sites) : ""}
+              onOpen={() => go("sites")}
+            />
+          </>
+        )}
+        {apps.kitchen ? (
+          <>
+            <h2 className="fc-h2">{t("home.otherApps")}</h2>
+            <LinkLine href="/" label={t("home.foodCosting")} sub={t("home.recipesPricesMenuAndStock")} value="" />
+          </>
+        ) : null}
+      </Body>
+    </>
+  );
+}

@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, Notice, Screen, textsOf } from "@foodcost/ui";
-import { api, ApiError, type Me } from "./api.ts";
+import { Body, BottomNav, install, Notice, Screen, textsOf } from "@foodcost/ui";
+import { runsBusiness, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
+import type { SetupNeeds } from "./screens/ServerSetup.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
 import { UndoBar } from "./undo.tsx";
@@ -24,6 +25,8 @@ const BackupLocationForm = later(() => import("./screens/Backups.tsx").then((m) 
 const BackupScreen = later(() => import("./screens/Backups.tsx").then((m) => m.BackupScreen));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
+const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
+const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").then((m) => m.ServerSettingsScreen));
 const ChangesScreen = later(() => import("./screens/Changes.tsx").then((m) => m.ChangesScreen));
 const PasswordScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.PasswordScreen));
 const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.TwoStepScreen));
@@ -44,16 +47,27 @@ const SupplierComparison = later(() => import("./screens/Invoices.tsx").then((m)
 type State =
   | { kind: "loading" }
   | { kind: "offline"; message: string }
+  | { kind: "serverSetup"; needs: SetupNeeds }
   | { kind: "signin"; firstRun: boolean }
   | { kind: "company"; me: Me }
-  | { kind: "ready"; me: Me & { activeCompany: NonNullable<Me["activeCompany"]> } };
+  | { kind: "ready"; me: Me & { activeCompany: NonNullable<Me["activeCompany"]> }; apps: Apps };
 
-const NAV = () => [
-  { id: "recipes", label: t("app.recipes"), href: "#recipes" },
-  { id: "prices", label: t("app.prices"), href: "#prices" },
-  { id: "menu", label: t("app.menu"), href: "#menu" },
-  { id: "stock", label: t("app.stock"), href: "#stock" },
-  { id: "account", label: t("app.you"), href: "#account" },
+const SHIFTS = "/shifts/";
+/** The tabs of the apps the business uses: without food costing, only shift planning (its own app) and You. */
+const NAV = (apps: Apps, role: string) => [
+  ...(apps.kitchen
+    ? [
+        { id: "recipes", label: t("app.recipes"), href: "#recipes" },
+        { id: "prices", label: t("app.prices"), href: "#prices" },
+        { id: "menu", label: t("app.menu"), href: "#menu" },
+        { id: "stock", label: t("app.stock"), href: "#stock" },
+      ]
+    : apps.shifts
+      ? [{ id: "shifts", label: t("app.shifts"), href: SHIFTS }]
+      : []),
+  // The last tab is where a business is run (team, apps, backups) and where everyone has their own account:
+  // "Admin" for owners and admins, "You" for everyone else. The screen is the same.
+  { id: "account", label: runsBusiness(role) ? t("app.admin") : t("app.you"), href: "#account" },
 ];
 
 const LAST_COMPANY = "foodcost.company";
@@ -87,10 +101,23 @@ export function App() {
           /* private mode */
         }
       }
-      setState(me.activeCompany ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] } : { kind: "company", me });
+      if (!me.activeCompany) return setState({ kind: "company", me });
+      const apps = await api<Apps>("/kitchen/apps");
+      // An install for shift planning opens its own app; a link to a screen here (#account, #join/...) stays here.
+      if (install().startApp === "shifts" && apps.shifts && !window.location.hash) return window.location.replace(SHIFTS);
+      setState({ kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps });
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        const setup = await api<{ needsFirstUser: boolean }>("/setup").catch(() => ({ needsFirstUser: false }));
+      // A server that is not set up yet answers 503 to everything but its wizard.
+      const setup =
+        e instanceof ApiError && (e.status === 401 || e.status === 503)
+          ? await api<{ needsFirstUser: boolean; serverSetup?: SetupNeeds }>("/setup").catch(() => ({
+              needsFirstUser: false,
+              serverSetup: undefined,
+            }))
+          : null;
+      if (setup?.serverSetup) {
+        setState({ kind: "serverSetup", needs: setup.serverSetup });
+      } else if (setup && e instanceof ApiError && e.status === 401) {
         setState({ kind: "signin", firstRun: setup.needsFirstUser });
       } else {
         setState({ kind: "offline", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
@@ -110,7 +137,8 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const go = useCallback((p: string) => {
-    window.location.hash = p;
+    if (p === "shifts") window.location.assign(SHIFTS);
+    else window.location.hash = p;
   }, []);
 
   return <div className="fc-app">{content()}</div>;
@@ -142,6 +170,14 @@ export function App() {
         </Screen>
       );
     }
+    if (state.kind === "serverSetup")
+      return (
+        <Screen>
+          <Suspense fallback={<Loading />}>
+            <ServerSetup needs={state.needs} onDone={() => void load()} />
+          </Suspense>
+        </Screen>
+      );
     if (state.kind === "signin")
       return (
         <Screen>
@@ -155,9 +191,11 @@ export function App() {
         </Screen>
       );
 
-    const { me } = state;
+    const { me, apps } = state;
     const { role, currency } = me.activeCompany;
-    const [section = "recipes", id, action] = path.split("/");
+    const [asked = "recipes", id, action] = path.split("/");
+    // Without food costing its screens don't exist here: every other address shows You.
+    const section = apps.kitchen ? asked : "account";
     const isNew = id === "new";
     let screen;
     if (section === "prices" && id === "vendors") {
@@ -218,12 +256,16 @@ export function App() {
       screen = <ChangesScreen role={role} />;
     } else if (section === "account" && id === "security") {
       screen = <SecurityLog />;
+    } else if (section === "account" && id === "server") {
+      screen = <ServerSettingsScreen go={go} />;
     } else if (section === "account" && id === "backups") {
       screen = action ? <BackupLocationForm key={action} id={action === "new" ? null : action} go={go} /> : <BackupScreen go={go} />;
     } else if (section === "account") {
       screen = (
         <Account
           me={me}
+          apps={apps}
+          onApps={() => void load()}
           onSignedOut={() => {
             go("recipes");
             void load();
@@ -251,7 +293,11 @@ export function App() {
         </div>
         <PasswordPrompt />
         <UndoBar />
-        <BottomNav items={NAV()} current={NAV().some((n) => n.id === section) ? section : t("app.recipes2")} onNavigate={go} />
+        <BottomNav
+          items={NAV(apps, role)}
+          current={NAV(apps, role).some((n) => n.id === section) ? section : t("app.recipes2")}
+          onNavigate={go}
+        />
       </Screen>
     );
   }

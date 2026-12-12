@@ -221,6 +221,8 @@ export interface MatchedLine {
   quantity: number | null;
   quantityUnit: string;
   invoiceUnitPriceCents: number;
+  /** The printed price before the line's discount; null when the invoice has none. */
+  invoiceListPriceCents: number | null;
   invoiceTotalCents: number | null;
   match: {
     via: "sku" | "memory" | "name" | "none";
@@ -256,6 +258,7 @@ export async function matchInvoiceLines(scope: CompanyScope, lines: InvoiceLine[
     .selectFrom("ingredients")
     .select(["id", "name", "sku", "pack_price_cents", "pack_qty", "pack_unit"])
     .where("archived_at", "is", null)
+    .where("kind", "!=", "prep")
     .execute();
   const byId = new Map(ings.map((i) => [i.id, i]));
   const bySku = new Map<string, IngredientRow>();
@@ -306,6 +309,7 @@ export async function matchInvoiceLines(scope: CompanyScope, lines: InvoiceLine[
       quantity: l.qty,
       quantityUnit: l.qtyUnit || "",
       invoiceUnitPriceCents: cents(l.unitPrice)!,
+      invoiceListPriceCents: l.listPrice ? cents(l.listPrice) : null,
       invoiceTotalCents: cents(l.total),
       match: { via, ingredientId: found?.id ?? null, ingredient: found?.name ?? "", score, candidates },
       suggestedName: found ? found.name : newName(cd),

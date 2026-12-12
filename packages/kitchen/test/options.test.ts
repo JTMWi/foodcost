@@ -1,7 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listBatches, undoBatch, withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { getOptions, InputError, isTimeZone, pruneOldChanges, saveRecipe, setOptions } from "../src/index.ts";
+import {
+  cleanVatNumber,
+  getOptions,
+  InputError,
+  isTimeZone,
+  pruneOldChanges,
+  saveRecipe,
+  setOptions,
+  showVatNumber,
+} from "../src/index.ts";
 
 /* What a business chooses for itself instead of the server's .env: months of history, and its time zone. */
 const DAY = 86_400_000;
@@ -10,6 +19,33 @@ let n = 0;
 const ctx = (at = NOW): ChangeContext => ({ userId: "u1", source: "app", batchId: `o-${++n}`, now: at });
 /** What the server was started with (HISTORY_KEEP_MONTHS). */
 const SERVER = { historyKeepMonths: 12 };
+
+it("keeps a VAT number tight, checks a Belgian one, and shows it as people write it", () => {
+  // 0123.456.7 leaves 48 after division by 97, so the last two digits are 97 - 48 = 49.
+  for (const typed of ["BE 0123.456.749", "be0123456749", "0123.456.749", "123456749", " BE-0123 456 749 "])
+    expect(cleanVatNumber(typed, "BE"), typed).toBe("BE0123456749");
+  expect(showVatNumber("BE0123456749")).toBe("BE 0123.456.749");
+  expect(showVatNumber("NL123456789B01")).toBe("NL123456789B01");
+  expect(showVatNumber(null)).toBe("");
+  expect(cleanVatNumber("", "BE")).toBeNull();
+  expect(cleanVatNumber("   ", "BE")).toBeNull();
+  expect(cleanVatNumber(null, "BE")).toBeNull();
+  // Another country's number is only checked for its shape; digits alone say no country outside Belgium.
+  expect(cleanVatNumber("nl 1234.56.789.B01", "BE")).toBe("NL123456789B01");
+  expect(cleanVatNumber("BE0123456749", "NL")).toBe("BE0123456749");
+  expect(() => cleanVatNumber("123456749", "NL")).toThrow(/two letters of its country/);
+  // One digit off, too short, or the number of one place instead of the business.
+  expect(() => cleanVatNumber("BE 0123.456.789", "BE")).toThrow(/not a Belgian VAT number/);
+  expect(() => cleanVatNumber("BE 0123.456", "BE")).toThrow(/not a Belgian VAT number/);
+  expect(() => cleanVatNumber("2.123.456.789", "BE")).toThrow(/establishment unit number/);
+  expect(() => cleanVatNumber("hello", "BE")).toThrow(InputError);
+  expect(() => cleanVatNumber(5, "BE")).toThrow(/as text/);
+  try {
+    cleanVatNumber("BE 1", "BE");
+  } catch (e) {
+    expect((e as InputError).field).toBe("vatNumber");
+  }
+});
 
 it("knows a time zone from something else", () => {
   expect(isTimeZone("Europe/Brussels")).toBe(true);
