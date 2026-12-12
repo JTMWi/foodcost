@@ -243,6 +243,16 @@ export function locationFromInput(
     if (q) secret = q;
   }
   const id = old?.id ?? crypto.randomUUID().slice(0, 12);
+  // A stored password or key must not follow a changed address, bucket or account: an admin could point it at their
+  // own server. Changing where it goes means typing the secret for the new place.
+  if (
+    old &&
+    !secret &&
+    old.type === type &&
+    old.secret &&
+    (["endpoint", "url", "bucket", "accessKey", "username"] as const).some((k) => (cfg[k] ?? "") !== (old.cfg[k] ?? ""))
+  )
+    throw new InputError("Enter the password or key for the new address.", "secret");
   if (secret && !sealer)
     throw new InputError(
       "The server has no seal key (FOODCOST_SEAL_KEY), so it can't keep a password. Ask whoever runs the server to set one.",

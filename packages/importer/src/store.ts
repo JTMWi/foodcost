@@ -60,6 +60,10 @@ export async function setMealieSettings(
       throw new InputError((e as Error).message, "url");
     }
   }
+  // A saved token must not follow a changed address: an admin could point it at their own server and read it there.
+  const newToken = input.token !== undefined && String(input.token ?? "").trim() !== "";
+  if (input.url !== undefined && next.url !== (m.url ?? "") && next.url !== "" && m.token && !newToken)
+    throw new InputError("Enter the password or key for the new address.", "token");
   if (input.token !== undefined) {
     const t = String(input.token ?? "").trim();
     if (t.length > 4000 || /\s/.test(t)) throw new InputError("That doesn't look like an API token.", "token");

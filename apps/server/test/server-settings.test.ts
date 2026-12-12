@@ -82,10 +82,20 @@ beforeAll(async () => {
   // Someone who came in through the first business and then made a business of their own: owner there, not here.
   other = await invited("other@example.com", "manager");
   await new Promise((r) => setTimeout(r, 5));
+  // (Only an owner can make a business now, so the first owner makes it and hands it over.)
   const second = await auth.api.createOrganization({
-    headers: new Headers({ cookie: other }),
+    headers: new Headers({ cookie: owner }),
     body: { name: "Second", slug: "second", country: "BE", currency: "EUR" },
   });
+  const otherId = (
+    (await db.kysely
+      .selectFrom("users" as never)
+      .select("id" as never)
+      .where("email" as never, "=", "other@example.com" as never)
+      .executeTakeFirstOrThrow()) as unknown as { id: string }
+  ).id;
+  await auth.api.setActiveOrganization({ headers: new Headers({ cookie: owner }), body: { organizationId: companyId } });
+  await auth.api.addMember({ body: { userId: otherId, role: "owner", organizationId: second!.id } });
   await auth.api.setActiveOrganization({ headers: new Headers({ cookie: other }), body: { organizationId: second!.id } });
 });
 

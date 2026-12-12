@@ -55,6 +55,28 @@ type Env = { Variables: { device: DeviceIdentity } & SessionVars };
  * own scripts, styles, fonts and images (no inline code), which is why the
  * theme tokens are a generated CSS file.
  */
+/**
+ * The sign-in library's organization routes the apps use. Everything else under /api/auth/organization/ answers 404:
+ * changing a role, removing a member and inviting have their own routes in team-routes.ts, which ask for the password
+ * again, and the library's own routes for the same actions ask for nothing (hardening 3.2). A new organization route
+ * the apps need is added here on purpose; test/organization-routes.test.ts reads the library's list and fails for
+ * a route that is neither here nor in BLOCKED_ORGANIZATION_ROUTES.
+ */
+export const ALLOWED_ORGANIZATION_ROUTES = ["/organization/create", "/organization/set-active", "/organization/accept-invitation"];
+
+/** True for a path that is not an organization route at all, or one of the allowed ones. */
+export function organizationRouteOpen(path: string): boolean {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return false;
+  }
+  const rest = decoded.replace(/^\/api\/auth/i, "").replace(/\/+$/, "");
+  if (!/organization/i.test(rest)) return true;
+  return ALLOWED_ORGANIZATION_ROUTES.includes(rest);
+}
+
 export function createApp({
   db,
   auth,
@@ -163,6 +185,7 @@ export function createApp({
   // Refusals by the per-address limit happen before Better Auth's hooks, so they are logged here.
   const security = securityLog(db);
   app.on(["GET", "POST"], "/api/auth/*", async (c) => {
+    if (!organizationRouteOpen(c.req.path)) return c.json({ error: "There is nothing here." }, 404);
     const res = await auth.handler(withClientIp(c, trustedProxies));
     if (res.status === 429 && res.headers.has("x-retry-after")) {
       await security({

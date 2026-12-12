@@ -440,6 +440,38 @@ describe("kitchen API", () => {
     expect((await call(`/backups/files/${file.name}`, owner, "DELETE")).status).toBe(200);
   });
 
+  it("asks for the password again before a backup is sent out: a new place, a copy to it, a new passphrase", async () => {
+    // A session that has not typed the password lately (a new sign-in), for the owner.
+    const o = await auth.api.signInEmail({ body: { email: "owner@example.com", password: PASSWORD }, returnHeaders: true });
+    const fresh = cookies(o.headers);
+    await auth.api.setActiveOrganization({ headers: new Headers({ cookie: fresh }), body: { organizationId: companyId } });
+    const place = { type: "webdav", cfg: { url: "http://127.0.0.1:9/dav" } };
+    const asked = [
+      await call("/backups/locations", fresh, "POST", place),
+      await call("/backups/locations/someplace/copy", fresh, "POST", { file: "x.zip" }),
+      await call("/backups/encryption", fresh, "PUT", { passphrase: "long enough", again: "long enough" }),
+    ];
+    for (const r of asked) {
+      expect(r.status).toBe(403);
+      expect(await r.json()).toMatchObject({ reauth: true });
+    }
+    expect((await call("/backups/locations", owner, "GET")).status).not.toBe(403);
+    // After typing it, the same calls go through.
+    expect((await call("/confirm-password", fresh, "POST", { password: PASSWORD })).status).toBe(200);
+    const saved = await call("/backups/locations", fresh, "POST", { ...place, allowPrivate: true });
+    expect(saved.status).toBe(200);
+    const id = (await saved.json()).id;
+    const copy = await call(`/backups/locations/${id}/copy`, fresh, "POST", { file: "nothing-here.zip" });
+    expect(copy.status).toBe(400);
+    expect((await call("/backups/encryption", fresh, "PUT", { passphrase: "short", again: "short" })).status).toBe(400);
+    expect((await call(`/backups/locations/${id}`, fresh, "DELETE")).status).toBe(200);
+    // Each is in the security log, without the address's password.
+    const log = await (await call("/security-log", owner)).json();
+    const kinds = log.map((e: { kind: string }) => e.kind);
+    expect(kinds).toContain("backup.location_saved");
+    expect(JSON.stringify(log)).not.toMatch(/secret|passphrase/i);
+  });
+
   it("tells owners and admins, and nobody else, when the nightly backup failed or the passphrase can't be opened", async () => {
     const HOUR = 3600_000;
     const health = async (cookie: string) => (await call("/backups/health", cookie)).json();
