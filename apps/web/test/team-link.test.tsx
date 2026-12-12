@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TeamScreen } from "../src/screens/Team.tsx";
 import { fakeServer } from "./server.ts";
@@ -32,7 +32,7 @@ describe("sending an invitation link without copy", () => {
     await makeInvitation();
     fireEvent.click(screen.getByRole("button", { name: "Send the link" }));
     expect(await screen.findByText(/The link is selected: press Ctrl\+C/)).toBeTruthy();
-    expect(window.getSelection()?.toString()).toBe(link);
+    await waitFor(() => expect(window.getSelection()?.toString()).toBe(link));
     expect(screen.queryByText(/Press and hold/)).toBeNull();
   });
 
@@ -59,7 +59,7 @@ describe("reset link for a person", () => {
     fireEvent.click(screen.getByRole("button", { name: "Or make a link to choose a new password" }));
     expect(await screen.findByText("Reset link for Sam")).toBeTruthy();
     expect(server.sent("/kitchen/team/members/m2/reset-link")).toHaveLength(1);
-    expect(window.getSelection()?.toString()).toBe(resetLink);
+    await waitFor(() => expect(window.getSelection()?.toString()).toBe(resetLink));
     fireEvent.click(screen.getByRole("button", { name: "Copy the link" }));
     expect(await screen.findByText(/The link is selected: press Ctrl\+C/)).toBeTruthy();
   });
