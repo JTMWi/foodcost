@@ -23,4 +23,9 @@ export const shiftForm = (_kind: DbKind): Migration => ({
       .addColumn("kind", "text", (c) => c.notNull().defaultTo("week"))
       .execute();
   },
+  async down(db: Kysely<any>) {
+    await db.schema.alterTable("roster_templates").dropColumn("kind").execute();
+    await db.schema.alterTable("shifts").dropColumn("available").execute();
+    await db.schema.alterTable("shifts").dropColumn("hide_end").execute();
+  },
 });
