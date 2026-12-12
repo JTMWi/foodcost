@@ -97,6 +97,14 @@ its code is in git history. Tests that compared against it now compare against r
   `availability.ts` (what people say; blocks nothing), `timeoff.ts` (asked, approved or refused), `mine.ts` (what a
   person sees: told shifts only; requests for open shifts), `notices.ts` (what a publish told one person and their
   `roster.seen`, both read from the events). Staff never get a draft: a new answer for staff reads `told`.
+  ADR 0020: `checks.ts` (`runChecks`, pure: block or warn per `CHECKS`; a new check goes there with its level and a
+  hand-worked case in `test/checks.test.ts`), `rules.ts` (rule values per country in code, each with source, date
+  read and `doubt`; never a number in a check), `findings.ts` (loads the world, `overrideShift`, `publishChecked`:
+  the route publishes through it, never `publish`; counters), `documents.ts` (papers with dates in
+  `staff_documents`, the file sealed in `staff_files`, type from the bytes, 10 MB; student years), `dimona.ts`
+  (`dimonaLines` worked out from the roster, hand-filed records in `dimona_declarations` by `line_key`, sealed
+  national numbers, CSV), `reminders.ts` (what is due; `lateChanges` from the publish events). Check messages are
+  English sentences from the server.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
@@ -110,7 +118,9 @@ its code is in git history. Tests that compared against it now compare against r
   food costing unless `appOfPath` names it as shared (`SHARED`) or as shift planning (`SHIFTS`), so a new shift
   route is added there. `people-routes.ts` (people, contracts, positions), `site-routes.ts`,
   `roster-routes.ts` (the planners' roster), `leave-routes.ts` (availability, time off, requests and "seen" for planners;
-  notes only with `roster write`) and `my-routes.ts` (`/my/*`: the signed-in person's own, any role, the person found
+  notes only with `roster write`), `check-routes.ts` (checks, counters, reminders, Dimona list; letting a shift
+  through needs `roster override`), `document-routes.ts` (papers, uploads, student year, national number: `hr`
+  only, downloads and looks logged, files and numbers in `APP_ONLY`) and `my-routes.ts` (`/my/*`: the signed-in person's own, any role, the person found
   from the login and never from an id in the request) are the shift routes.
   `START_APP` (`kitchen` or `shifts`) and `PRODUCT_NAME` say what the install is; `GET /api/setup` tells the browser.
   ADR 0018: `main.ts` reads settings from the environment first and, for what that leaves open (empty counts as not
@@ -131,7 +141,7 @@ its code is in git history. Tests that compared against it now compare against r
   keeps the last answers and queues counts for `POST /stock/counts`. Barcode reading is `@foodcost/ui/scanner`.
 - `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
   roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,
-  `Asks.tsx` for the planners' answers), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their
+  `Asks.tsx` for the planners' answers, `Checks.tsx`, `Dimona.tsx`, `Papers.tsx`), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their
   contracts, positions, sites. `src/roster.ts` and `src/mine.ts` hold what the screens share. Only Home, the roster
   and the shift form are in the first script; every other screen is `later(...)` in `App.tsx`. No sign-in of its
   own: the last tab is `/#account` in the phone app, which shows only that and a way here when food costing is off.

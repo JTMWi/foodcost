@@ -59,12 +59,12 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/stock` | Stock locations, tracked ingredients with minimums and pack sizes, counts and stocktakes (kept as events) |
 | `packages/importer` | Data from other servers: recipe import (web pages, Mealie) with pictures, nutrition lookups (USDA, Open Food Facts), barcode services |
 | `packages/staff` | What shift planning stands on: people and their contracts (kind and dates, no wages), positions, sites and opening hours |
-| `packages/shifts` | The roster (package `@foodcost/roster`): shifts and repeats, draft and publish, hours, public holidays, staffing needs, templates, availability, time off, requests for open shifts and notices |
+| `packages/shifts` | The roster (package `@foodcost/roster`): shifts and repeats, draft and publish, hours, public holidays, staffing needs, templates, availability, time off, requests for open shifts and notices; the checks, rule values, a person's papers, the Dimona list and reminders |
 | `packages/till` | The contract every till connection implements (Unipos, Odoo, Lightspeed, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
 | `apps/inventory` | The inventory app at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |
-| `apps/shifts` | The shift planning app at `/shifts/` (React): the roster by day, week, month or quarter with filters, publish, copy and templates; My shifts for everyone (published shifts, open shifts to ask for, when they can work, days off); people with their contracts, positions, sites and opening hours |
+| `apps/shifts` | The shift planning app at `/shifts/` (React): the roster by day, week, month or quarter with filters, publish, copy and templates; My shifts for everyone (published shifts, open shifts to ask for, when they can work, days off); people with their contracts and papers, positions, sites and opening hours; checks and the Dimona list |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `docs/adr` | Architecture decision records |
 
@@ -98,6 +98,19 @@ publish changed for them with an "I've seen this" button, their shifts of the ne
 switch per site, under Sites), and open shifts they can ask for. Under "When I can work and days off" they say when
 they can't or would like to work, and ask for days off. Planners answer under Roster, Requests and days off, where
 they also see who has seen a publish. Notices are in the app only for now: no push message or email is sent.
+
+**Checks, papers and the Dimona list** (Belgium). The roster is checked before it is published: a student or
+flexi-job without its papers on record, a student past 650 hours, someone under 18 working too late and an extra on
+a third day in a row block the publish; rest, breaks, short shifts, late notice, the extras' days and overtime
+warn. Roster, Checks shows what a week runs into, who was told late, and where everyone stands in the year; an
+owner or admin can let a blocked shift through with a reason that is kept. "The numbers the checks use" lists every
+limit with its source. Under People, a person's Papers hold contracts and certificates with the days they cover
+(the paper itself can be uploaded: PDF, Word, OpenDocument, JPG or PNG, 10 MB at most), a student's hours with
+other employers, and the national number. These are for owners and admins only, are stored encrypted, and need
+`FOODCOST_SEAL_KEY` on the server. Roster, Dimona list shows what to declare to the RSZ (per shift, per quarter or
+at hire), by when, and what changed since it was filed; the app files nothing itself: file it and mark the line.
+The list downloads as CSV with the Dimona's field names. Uploaded papers are not part of a business backup; the
+nightly copy of the whole database holds them.
 
 ## Plain http or https
 
