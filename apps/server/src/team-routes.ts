@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { resetMemberPassword, TEAM_ROLES, TeamError, teamErrorFrom, type Auth } from "@foodcost/auth";
+import { resetLinkForMember, resetMemberPassword, TEAM_ROLES, TeamError, teamErrorFrom, type Auth } from "@foodcost/auth";
 import type { Db } from "@foodcost/db";
 import type { SessionVars } from "./session.ts";
 
@@ -32,6 +32,7 @@ export interface InvitationView {
 }
 
 /** Link an invited person opens: the phone app's join screen. */
+export const resetLink = (baseURL: string, token: string) => `${baseURL.replace(/\/+$/, "")}/#reset/${token}`;
 export const invitationLink = (baseURL: string, id: string) => `${baseURL.replace(/\/+$/, "")}/#join/${id}`;
 
 /**
@@ -184,6 +185,26 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
       });
       await h.log(c, "password.reset_by_admin", { userId: out.userId, email: out.email });
       return c.json({ password: out.password });
+    } catch (e) {
+      return fail(c, e);
+    }
+  });
+
+  /** A one-time link to choose a new password (works for an hour), to pass on by hand: the server sends no email. */
+  app.post("/team/members/:id/reset-link", async (c) => {
+    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
+    const again = h.passwordAgain(c);
+    if (again) return again;
+    const m = c.get("member");
+    try {
+      const out = await resetLinkForMember(auth, db, {
+        companyId: m.companyId,
+        actorRole: m.role,
+        actorUserId: m.userId,
+        memberId: c.req.param("id"),
+      });
+      await h.log(c, "password.reset_link_made", { userId: out.userId, email: out.email });
+      return c.json({ link: resetLink(baseURL, out.token), expiresAt: out.expiresAt });
     } catch (e) {
       return fail(c, e);
     }

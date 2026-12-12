@@ -60,7 +60,10 @@ export {
 export { addBarcode, cleanCode, codeVariants, deleteBarcode, ean13, findBarcode, listBarcodes, type BarcodeView } from "./barcodes.ts";
 export { priceChangeImpact, withPacks, type Delta, type Impact, type PriceChangeIn } from "./impact.ts";
 export {
+  getNumberFormat,
   getOptions,
+  NUMBER_FORMATS,
+  type NumberFormat,
   setOptions,
   historyKeepMonths,
   pruneOldChanges,

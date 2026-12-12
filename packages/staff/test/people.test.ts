@@ -106,6 +106,14 @@ for (const target of TARGETS) {
       expect(await withCompany(db, "b", (s) => listPositions(s))).toEqual([]);
     });
 
+    it("refuses a phone number that is not one", async () => {
+      await inA(async (s) => {
+        for (const bad of ["abc", "12", "0470 12 34 5x", "+++32470123456"]) {
+          await expect(addPerson(s, ctx(), { name: "Bo", phone: bad }, opts), bad).rejects.toThrow(/doesn't look like a phone number/);
+        }
+      });
+    });
+
     it("adds a person with what they can do, and changes only what is named", async () => {
       await inA(async (s) => {
         const positions = await listPositions(s);
@@ -265,8 +273,10 @@ for (const target of TARGETS) {
         const bad = (input: object) => addContract(s, ctx(), ana, input);
         await expect(bad({ startsOn: "2028-01-01" })).rejects.toThrow(/Choose the kind of contract/);
         await expect(bad({ kind: "OTH", startsOn: "2028-01-01" })).rejects.toThrow(/Choose the kind of contract/);
-        await expect(bad({ kind: "extra" })).rejects.toThrow("Say from which date the contract runs.");
-        await expect(bad({ kind: "extra", startsOn: "2028-01-02", endsOn: "2028-01-01" })).rejects.toThrow(/can't be before the first day/);
+        await expect(bad({ kind: "extra" })).rejects.toThrow("Enter the contract start date.");
+        await expect(bad({ kind: "extra", startsOn: "2028-01-02", endsOn: "2028-01-01" })).rejects.toThrow(
+          /can't be before the start date/,
+        );
         await expect(bad({ kind: "fixed", startsOn: "2028-01-01", weeklyHours: 61 })).rejects.toThrow(/at most 60/);
         await expect(bad({ kind: "fixed", startsOn: "2028-01-01", weeklyHours: "38" })).rejects.toThrow(/at most 60/);
         await expect(bad({ kind: "fixed", startsOn: "2028-01-01", siteId: "main-b" })).rejects.toThrow(/site isn't in the list/);

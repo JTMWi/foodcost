@@ -1,5 +1,9 @@
 {
   "components.all": "All",
+  "components.show": "Show",
+  "components.hide": "Hide",
+  "components.showField": "Show {{label}}",
+  "components.hideField": "Hide {{label}}",
   "components.onTarget": "On target",
   "components.tooMuch": "{{gap}} too much",
   "components.target": "Target {{target}}%",
@@ -19,5 +23,6 @@
   "scanner.looking": "Looking…",
   "scanner.find": "Find",
   "scanner.scanWithCamera": "Scan with camera",
-  "components.better": "{{gap}} better"
+  "components.better": "{{gap}} better",
+  "components.skipToContent": "Skip to content"
 }
