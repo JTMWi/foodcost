@@ -42,6 +42,8 @@ export interface SuggestedLine {
   packQty: number;
   packUnit: string;
   packLabel: string;
+  /** No pack is known: `packs` is the exact amount in the stock unit, not rounded up. */
+  loose: boolean;
   /** Only with prices. */
   packPriceCents?: number | null;
 }
@@ -52,7 +54,8 @@ export interface Suggestion {
   totalCents?: number;
 }
 
-type Pack = { packQty: number; packUnit: string; label: string; priceCents: number | null; inStock: number };
+/** `loose`: no pack is known, so the item is ordered by its own unit and never rounded up. */
+type Pack = { packQty: number; packUnit: string; label: string; priceCents: number | null; inStock: number; loose: boolean };
 
 /** The supplier's pack (from the price list) when it converts to the stock unit; else the counting pack; else loose. */
 function packFor(
@@ -68,6 +71,7 @@ function packFor(
         label: `${r4(ing.pack_qty)} ${ing.pack_unit}`,
         priceCents: ing.pack_price_cents,
         inStock,
+        loose: false,
       };
   }
   if (item.pack_size)
@@ -77,8 +81,9 @@ function packFor(
       label: `${item.pack_name ?? "pack"} of ${r4(item.pack_size)} ${item.unit}`,
       priceCents: null,
       inStock: item.pack_size,
+      loose: false,
     };
-  return { packQty: 1, packUnit: item.unit, label: item.unit, priceCents: null, inStock: 1 };
+  return { packQty: 1, packUnit: item.unit, label: item.unit, priceCents: null, inStock: 1, loose: true };
 }
 
 /** Amounts still to come in on orders sent and not closed, per ingredient, in `unit`. */
@@ -156,7 +161,8 @@ export async function orderSuggestions(
     const need = r4(target - total - ordered);
     if (need <= 0) continue;
     const pack = packFor(i, i);
-    const packs = pack.inStock === 1 && pack.packQty === 1 ? need : Math.ceil(need / pack.inStock - 1e-9);
+    // Whole packs, also when the pack happens to be 1 of the stock unit (a 1 kg bag counted in kg); only loose stays exact.
+    const packs = pack.loose ? need : Math.ceil(need / pack.inStock - 1e-9);
     const key = i.vendor_id ?? "";
     let g = groups.get(key);
     if (!g) groups.set(key, (g = { vendorId: i.vendor_id, vendorName: i.vendor_name ?? "", lines: [] }));
@@ -175,6 +181,7 @@ export async function orderSuggestions(
       packQty: pack.packQty,
       packUnit: pack.packUnit,
       packLabel: pack.label,
+      loose: pack.loose,
       ...(opts.withPrices ? { packPriceCents: pack.priceCents } : {}),
     });
   }
