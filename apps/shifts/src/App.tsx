@@ -21,6 +21,10 @@ const MyShifts = later(() => import("./screens/Mine.tsx").then((m) => m.MyShifts
 const TimesForm = later(() => import("./screens/Times.tsx").then((m) => m.TimesForm));
 const Asks = later(() => import("./screens/Asks.tsx").then((m) => m.Asks));
 const NeedsForm = later(() => import("./screens/Needs.tsx").then((m) => m.NeedsForm));
+const Checks = later(() => import("./screens/Checks.tsx").then((m) => m.Checks));
+const Rules = later(() => import("./screens/Checks.tsx").then((m) => m.Rules));
+const DimonaList = later(() => import("./screens/Dimona.tsx").then((m) => m.DimonaList));
+const Papers = later(() => import("./screens/Papers.tsx").then((m) => m.Papers));
 const SiteList = later(() => import("./screens/Sites.tsx").then((m) => m.SiteList));
 const SiteForm = later(() => import("./screens/Sites.tsx").then((m) => m.SiteForm));
 
@@ -138,11 +142,15 @@ export function App() {
       screen = id === "times" ? <TimesForm key="mine" staffId={null} go={go} /> : <MyShifts company={company} go={go} />;
     else if (section === "roster" && id === "asks" && plansRoster(role)) screen = <Asks go={go} />;
     else if (section === "roster" && id === "times" && sub && plansRoster(role)) screen = <TimesForm key={sub} staffId={sub} go={go} />;
+    else if (section === "people" && id && sub === "papers" && changesPeople(role)) screen = <Papers key={id} personId={id} go={go} />;
     else if (section === "people" && id && sub === "contract" && subId)
       screen = <ContractForm key={`${id}/${subId}`} personId={id} id={subId === "new" ? null : subId} go={go} />;
     else if (section === "roster" && id === "shift" && sub && plansRoster(role))
       screen = <ShiftForm key={`${sub}/${subId ?? ""}`} id={sub === "new" ? null : sub} day={isDay(subId) ? subId : today()} go={go} />;
     else if (section === "roster" && id === "needs" && plansRoster(role)) screen = <NeedsForm go={go} />;
+    else if (section === "roster" && id === "checks") screen = <Checks role={role} day={isDay(sub) ? sub : today()} go={go} />;
+    else if (section === "roster" && id === "rules") screen = <Rules go={go} />;
+    else if (section === "roster" && id === "dimona" && plansRoster(role)) screen = <DimonaList day={isDay(sub) ? sub : today()} go={go} />;
     else if (section === "roster") {
       const view = VIEWS.find((v) => v === id) ?? "week";
       screen = <Roster company={company} view={view} day={isDay(sub) ? sub : today()} go={go} />;

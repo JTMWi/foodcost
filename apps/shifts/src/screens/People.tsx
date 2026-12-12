@@ -269,6 +269,9 @@ export function PersonForm({ id, go }: { id: string | null; go: (path: string) =
                   <Button variant="secondary" onClick={() => go(`people/${person.id}/contract/new`)}>
                     {person.contracts.length === 0 ? t("people.addAContract") : t("people.newContractFromADate")}
                   </Button>
+                  <Button variant="secondary" onClick={() => go(`people/${person.id}/papers`)}>
+                    {t("people.papers")}
+                  </Button>
                 </Actions>
               </>
             ) : null}

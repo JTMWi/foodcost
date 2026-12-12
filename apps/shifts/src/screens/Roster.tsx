@@ -29,6 +29,8 @@ import { timesOf, type DayMark, type ShiftRequest, type TimeOff } from "../mine.
 import en from "../locales/en/roster.json";
 
 const t = textsOf("shifts", en);
+// The checks have a screen of their own; this is only the line that leads there.
+const ChecksLine = lazy(() => import("./Checks.tsx").then((m) => ({ default: m.ChecksLine })));
 // The month and the quarter are looked at now and then; they are fetched when first opened.
 const RosterOverview = lazy(async () => ({ default: (await import("./RosterOverview.tsx")).RosterOverview }));
 
@@ -97,6 +99,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
     );
   }, []);
 
+  const [version, setVersion] = useState(0);
   const load = useCallback(async () => {
     if (!base || !siteId) return;
     const site = encodeURIComponent(siteId);
@@ -118,6 +121,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       setHours(week.people);
       setTemplates(kept.templates);
       setError(null);
+      setVersion((v) => v + 1);
     } catch (e) {
       setError(problemOf(e).message);
     }
@@ -502,6 +506,11 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                   <Button variant="secondary" onClick={() => go("roster/asks")}>
                     {waitingCount > 0 ? t("roster.requestsWaiting", { count: waitingCount }) : t("roster.requests")}
                   </Button>
+                ) : null}
+                {siteId ? (
+                  <Suspense fallback={null}>
+                    <ChecksLine from={from} to={to} siteId={siteId} version={version} go={go} />
+                  </Suspense>
                 ) : null}
                 {plans ? (
                   <Button variant="secondary" onClick={() => go("roster/needs")}>

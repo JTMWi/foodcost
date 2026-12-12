@@ -62,5 +62,6 @@
   "people.addThisContract": "Add this contract",
   "people.saveTheCorrection": "Save the correction",
   "people.removeThisContract": "Remove this contract",
-  "people.tapAgainToRemoveIt": "Tap again to remove it"
+  "people.tapAgainToRemoveIt": "Tap again to remove it",
+  "people.papers": "Papers, student hours and national number"
 }
