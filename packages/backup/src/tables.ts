@@ -213,6 +213,9 @@ export const COLUMNS = {
     created_at: true,
     sent_at: true,
     answered_at: true,
+    line_key: true,
+    staff_id: true,
+    filed_by: true,
   }),
   shift_series: c<"shift_series">({ id: true, every: true, interval: true, starts_on: true, ends_on: true, count: true, created_at: true }),
   shifts: c<"shifts">({
@@ -228,6 +231,7 @@ export const COLUMNS = {
     series_id: true,
     told: true,
     removed: true,
+    override: true,
     created_at: true,
   }),
   staffing_needs: c<"staffing_needs">({ id: true, site_id: true, position_id: true, weekday: true, count: true, created_at: true }),
@@ -257,6 +261,8 @@ export const COLUMNS = {
     decided_at: true,
     created_at: true,
   }),
+  staff_documents: c<"staff_documents">({ id: true, staff_id: true, kind: true, valid_from: true, valid_to: true, note: true, created_at: true }),
+  student_years: c<"student_years">({ id: true, staff_id: true, year: true, hours_elsewhere: true, ordinary: true, updated_at: true }),
   events: c<"events">({
     id: true,
     site_id: true,
@@ -280,6 +286,8 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   changes: "the change history stays with the server; a restore is recorded as one change of its own",
   invoices: "invoice files can be large and are kept only as a record; the prices they set are in the backup",
   devices: "screens and tills are paired again after a restore, so a copied backup can't act as one",
+  staff_files:
+    "an uploaded paper is sealed with this server's key and would not open elsewhere; the nightly copy of the whole database keeps it, and the document's kind and dates are in the backup",
   shift_requests: "a question about one open shift, answered within days; the shift it led to is in the backup",
   menu_versions: "a published menu is a copy made for a till, which keeps what it imported; publishing makes the next one",
 };

@@ -415,6 +415,21 @@ describe("seal", () => {
     expect(() => sealerFromKey(Buffer.alloc(32, 8).toString("base64")).open(a, "staff.iban:s1")).toThrow();
   });
 
+  it("seals a file's bytes the same way", () => {
+    const plain = new Uint8Array([37, 80, 68, 70, 0, 255, 1, 2, 3]);
+    const sealed = sealer.sealBytes(plain, "staff_files.data:f1");
+    expect(sealed.length).toBe(plain.length + 29);
+    expect(Buffer.from(sealed).includes(Buffer.from(plain))).toBe(false);
+    expect(Buffer.from(sealer.openBytes(sealed, "staff_files.data:f1")).equals(Buffer.from(plain))).toBe(true);
+    expect(Buffer.from(sealed).equals(Buffer.from(sealer.sealBytes(plain, "staff_files.data:f1")))).toBe(false);
+    expect(() => sealer.openBytes(sealed, "staff_files.data:f2")).toThrow();
+    const tampered = Uint8Array.from(sealed);
+    tampered[tampered.length - 1]! ^= 1;
+    expect(() => sealer.openBytes(tampered, "staff_files.data:f1")).toThrow();
+    expect(() => sealer.openBytes(new Uint8Array([9, 1, 2]), "staff_files.data:f1")).toThrow();
+    expect(() => sealerFromKey(Buffer.alloc(32, 8).toString("base64")).openBytes(sealed, "staff_files.data:f1")).toThrow();
+  });
+
   it("refuses a key of the wrong length", () => {
     expect(() => sealerFromKey(Buffer.alloc(16).toString("base64"))).toThrow(/32/);
   });

@@ -76,3 +76,42 @@ export const inCompany =
   (db: Db, id: string) =>
   <T>(fn: Parameters<typeof withCompany<T>>[2]) =>
     withCompany(db, id, fn);
+
+/** A contract written straight into the table. */
+export async function contract(
+  admin: Awaited<ReturnType<(typeof TARGETS)[number]["open"]>>["admin"],
+  c: {
+    id: string;
+    company?: string;
+    staff: string;
+    type: "OTH" | "FLX" | "STU" | "EXT";
+    from: string;
+    to?: string | null;
+    weekly?: number | null;
+    written?: boolean;
+    agency?: boolean;
+    variable?: boolean;
+  },
+) {
+  await admin.kysely
+    .insertInto("employment_contracts")
+    .values({
+      id: c.id,
+      company_id: c.company ?? "a",
+      staff_id: c.staff,
+      site_id: null,
+      joint_committee: "302",
+      worker_type: c.type,
+      starts_on: c.from,
+      ends_on: c.to ?? null,
+      weekly_minutes: c.weekly ?? null,
+      hourly_wage_cents: null,
+      function_class: null,
+      written: c.written === false ? 0 : 1,
+      flexi_agreement_signed_on: null,
+      via_agency: c.agency ? 1 : 0,
+      variable_roster: c.variable ? 1 : 0,
+      created_at: 1,
+    })
+    .execute();
+}

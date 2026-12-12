@@ -49,7 +49,7 @@ describe("pendingMigrations", () => {
     const db = connect({ kind: "sqlite", path: ":memory:" });
     await migrateTo(db, "0017-recipe-yield");
     expect(await pendingMigrations(db)).toEqual({
-      pending: ["0018-prep-stock", "0019-shifts-base", "0020-roster"],
+      pending: ["0018-prep-stock", "0019-shifts-base", "0020-roster", "0021-checks"],
       isNew: false,
       unknown: [],
     });
@@ -189,6 +189,10 @@ for (const target of TARGETS) {
         })
         .execute();
       await db.insertInto("sign_in_failures").values({ email: "ann@example.com", failures: 3, first_at: at }).execute();
+      await db
+        .insertInto("dimona_declarations")
+        .values({ id: "d1", company_id: "up", contract_id: "e1", kind: "in", payload: "{}", status: "pending", created_at: at })
+        .execute();
 
       await migrateToLatest(admin);
 
@@ -230,6 +234,12 @@ for (const target of TARGETS) {
         { id: "s1", staff_see_colleagues: 1 },
       ]);
       for (const table of ["shifts", "shift_series", "staffing_needs", "availability", "time_off", "shift_requests"])
+        expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
+      // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
+      expect(
+        await db.selectFrom("dimona_declarations").select(["id", "contract_id", "kind", "status", "line_key", "staff_id", "filed_by"]).execute(),
+      ).toEqual([{ id: "d1", contract_id: "e1", kind: "in", status: "pending", line_key: null, staff_id: null, filed_by: null }]);
+      for (const table of ["staff_documents", "staff_files", "student_years"])
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
       // 0015 makes the table again, empty, on purpose: a lock in force at the upgrade is lifted.
       expect(await db.selectFrom("sign_in_failures").selectAll().execute()).toEqual([]);
