@@ -182,7 +182,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             key={l.id}
             {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
             label={`${qty(l.qty)} ${l.unit === SERVING ? t("recipes.servings2", { count: l.qty }) : l.unit} ${l.name}`}
-            {...(l.yieldPercent ? { sub: t("recipes.usableAfterPrep", { yieldPercent: qty(l.yieldPercent) }) } : {})}
+            {...(l.yieldPercent ? { sub: t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) }) } : {})}
             value={
               totals ? (
                 l.costCents == null ? (
@@ -414,7 +414,7 @@ export function RecipeEditor({ id, go }: { id: string | null; go: (path: string)
               </div>
               {l.target.startsWith("r:") ? null : (
                 <TextField
-                  label={t("recipes.usableAfterPrepOptional")}
+                  label={t("recipes.yieldOptional")}
                   value={l.yieldPercent}
                   onChange={(v) => set(l.key, { yieldPercent: v })}
                   inputMode="decimal"

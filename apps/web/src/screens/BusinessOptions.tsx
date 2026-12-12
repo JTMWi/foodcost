@@ -92,7 +92,6 @@ export function BusinessOptions() {
     <form onSubmit={save} noValidate>
       <h2 className="fc-h2">{t("businessOptions.businessOptions")}</h2>
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {status ? <Notice>{status}</Notice> : null}
       <TextField
         label={t("businessOptions.vatNumber")}
         value={vat}
@@ -115,6 +114,8 @@ export function BusinessOptions() {
       />
       <p className="fc-line__sub">{t("businessOptions.howLongSavesStayUnderYou")}</p>
       {shorter ? <Notice>{t("businessOptions.olderChangesAreRemovedWithinThe", { keep: monthsLabel(Number(months)) })}</Notice> : null}
+      {/* Next to the button that was pressed: at the top of a long page it would be out of sight. */}
+      <div role="status">{status && !changed ? <Notice>{status}</Notice> : null}</div>
       <Actions>
         <Button type="submit" variant="secondary" disabled={busy || !changed}>
           {busy ? t("businessOptions.saving") : t("businessOptions.saveOptions")}

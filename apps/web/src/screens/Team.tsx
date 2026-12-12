@@ -46,7 +46,7 @@ interface Team {
 }
 
 /** Copies the link, or opens the phone's share sheet where there is one. */
-async function shareLink(link: string, company: string): Promise<string> {
+async function shareLink(link: string, company: string, show: () => void): Promise<string> {
   const nav = navigator as Navigator & { share?: (d: { title: string; text: string; url: string }) => Promise<void> };
   if (nav.share) {
     try {
@@ -60,7 +60,21 @@ async function shareLink(link: string, company: string): Promise<string> {
       if ((e as Error).name === "AbortError") return "";
     }
   }
-  return (await copyText(link)) ? t("team.linkCopiedPasteItInA") : t("team.couldnTCopyItHerePress");
+  if (await copyText(link)) return t("team.linkCopiedPasteItInA");
+  // Nothing copied (plain http): show the link, selected, and say how to copy it on this kind of screen.
+  show();
+  const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  return touch ? t("team.couldnTCopyItHerePress") : t("team.couldnTCopyItHereCopy");
+}
+
+/** Selects the text of an element, so Ctrl+C or Cmd+C copies it. */
+function selectText(el: HTMLElement | null) {
+  const sel = window.getSelection();
+  if (!el || !sel) return;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  sel.removeAllRanges();
+  sel.addRange(range);
 }
 
 /** Owners and admins: who works here, inviting people, roles, temporary passwords and removing people. */
@@ -73,6 +87,10 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [made, setMade] = useState<Invitation | null>(null);
+  // A new link is shown selected, so it can be copied by hand where the browser won't copy for us.
+  useEffect(() => {
+    if (made) selectText(document.getElementById("invite-link"));
+  }, [made, note]);
   const [open, setOpen] = useState<string | null>(null);
   const [newRole, setNewRole] = useState("");
   const [sure, setSure] = useState<string | null>(null);
@@ -243,9 +261,13 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
               <strong>{t("team.invitationReadyFor", { email: made.email })}</strong>
             </p>
             <p className="fc-line__sub">{t("team.sendThemThisLinkItWorks", { expiresAt: shortDate(made.expiresAt) })}</p>
-            <p className="fc-code fc-code--wrap">{made.link}</p>
+            <p id="invite-link" className="fc-code fc-code--wrap">
+              {made.link}
+            </p>
             <Actions>
-              <Button onClick={async () => setNote(await shareLink(made.link, company))}>{t("team.sendTheLink")}</Button>
+              <Button onClick={async () => setNote(await shareLink(made.link, company, () => setMade(made)))}>
+                {t("team.sendTheLink")}
+              </Button>
               <Button variant="secondary" onClick={() => setMade(null)}>
                 {t("team.done")}
               </Button>
@@ -290,7 +312,7 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
                   value={ROLE_NAMES()[i.role] ?? i.role}
                 />
                 <Actions>
-                  <Button variant="secondary" onClick={async () => setNote(await shareLink(i.link, company))}>
+                  <Button variant="secondary" onClick={async () => setNote(await shareLink(i.link, company, () => setMade(i)))}>
                     {t("team.sendTheLinkAgain")}
                   </Button>
                   <Button

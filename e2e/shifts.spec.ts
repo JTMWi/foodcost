@@ -18,7 +18,7 @@ test("the first owner signs up under the product's name and lands in shift plann
   await expect(page).toHaveTitle("Shifty");
   await page.getByLabel("Your name").fill("Sam Shifts");
   await page.getByLabel("Email").fill("sam@example.com");
-  await page.getByLabel("Password").fill("shift walk password 41");
+  await page.getByLabel("Password", { exact: true }).fill("shift walk password 41");
   await page.getByRole("button", { name: "Create my account" }).click();
   await page.getByLabel("Business name").fill("Corner Bar");
   await page.getByRole("button", { name: "Start" }).click();
@@ -76,7 +76,7 @@ test("a person is added with a position and a flexi-job contract", async () => {
   await expect(page.getByText("No contract yet.")).toBeVisible();
   await page.getByRole("button", { name: "Add a contract" }).click();
   await page.getByLabel("Kind of contract").selectOption("flexi");
-  await page.getByLabel("First day").fill("2026-10-01");
+  await page.getByLabel("Start date").fill("2026-10-01");
   await page.getByLabel(/^Each job is agreed in writing/).uncheck();
   await page.getByRole("button", { name: "Add this contract" }).click();
   await expect(page.getByRole("link", { name: /^Flexi-job, from/ })).toContainText("Running now");

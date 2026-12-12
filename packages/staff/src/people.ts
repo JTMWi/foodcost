@@ -173,6 +173,15 @@ function email(raw: unknown): string | null {
   if (text && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) throw new InputError("That doesn't look like an email address.", "email");
   return text;
 }
+/** A phone number: digits with the usual separators, an optional + at the start, 6 to 15 digits. */
+function phone(raw: unknown): string | null {
+  const text = optionalText(raw, "phone", 40, "phone number");
+  if (text === null) return null;
+  const digits = text.replace(/\D/g, "").length;
+  if (!/^\+?[\d\s().\-/]+$/.test(text) || digits < 6 || digits > 15)
+    throw new InputError("That doesn't look like a phone number. Use digits, for example +32 470 12 34 56.", "phone");
+  return text;
+}
 function birthDate(raw: unknown, today: string): string | null {
   const date = optionalDate(raw, "birthDate");
   if (date && (date > today || date < "1900-01-01"))
@@ -243,7 +252,7 @@ export async function addPerson(
       display_name: name,
       legal_name: optionalText(input.legalName, "legalName", 200, "official name"),
       email: email(input.email),
-      phone: optionalText(input.phone, "phone", 40, "phone number"),
+      phone: phone(input.phone),
       birth_date: birthDate(input.birthDate, opts.today),
       nationality: null,
       national_number_sealed: null,
@@ -280,7 +289,7 @@ export async function updatePerson(
   if (input.name != null) patch.display_name = cleanName(input.name);
   if (input.legalName !== undefined) patch.legal_name = optionalText(input.legalName, "legalName", 200, "official name");
   if (input.email !== undefined) patch.email = email(input.email);
-  if (input.phone !== undefined) patch.phone = optionalText(input.phone, "phone", 40, "phone number");
+  if (input.phone !== undefined) patch.phone = phone(input.phone);
   if (input.birthDate !== undefined) patch.birth_date = birthDate(input.birthDate, opts.today);
   if (input.userId !== undefined) {
     patch.user_id = loginId(input.userId);
@@ -316,9 +325,9 @@ async function terms(scope: CompanyScope, input: ContractInput): Promise<Terms> 
     throw new InputError("Choose the kind of contract: fixed staff, student, flexi-job or extra.", "kind");
   const kind = input.kind as ContractKind;
   const startsOn = optionalDate(input.startsOn, "startsOn");
-  if (!startsOn) throw new InputError("Say from which date the contract runs.", "startsOn");
+  if (!startsOn) throw new InputError("Enter the contract start date.", "startsOn");
   const endsOn = optionalDate(input.endsOn, "endsOn");
-  if (endsOn && endsOn < startsOn) throw new InputError("The last day can't be before the first day.", "endsOn");
+  if (endsOn && endsOn < startsOn) throw new InputError("The end date can't be before the start date.", "endsOn");
   let weekly: number | null = null;
   if (input.weeklyHours != null && input.weeklyHours !== "") {
     const hours = Number(input.weeklyHours);
