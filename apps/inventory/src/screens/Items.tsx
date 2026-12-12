@@ -1,5 +1,18 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  inStockGroup,
+  Line,
+  LinkLine,
+  Notice,
+  ScreenHeader,
+  StockGroupChips,
+  TextField,
+  textsOf,
+  useStockGroup,
+} from "@foodcost/ui";
 import { api, ApiError, countsStock, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, packsAndLoose, qty } from "../format.ts";
@@ -11,6 +24,7 @@ const t = textsOf("inventory", en);
 export function Items({ company, go }: { company: Company; go: (path: string) => void }) {
   const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
   const [q, setQ] = useState("");
+  const [group, setGroup] = useStockGroup("inventory");
   useEffect(() => {
     api<StockView>("/kitchen/stock").then(
       (v) => {
@@ -26,11 +40,12 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
         <p>{t("items.loading")}</p>
       </Body>
     );
-  const shown = stock.items.filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = stock.items.filter((i) => inStockGroup(i.supply, group) && i.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
       <ScreenHeader kicker={stock.site.name} title={t("items.everythingInStock")} />
       <Body>
+        <StockGroupChips value={group} onChange={setGroup} />
         <TextField label={t("items.findAnItem")} type="search" value={q} onChange={setQ} />
         {shown.map((i) => (
           <LinkLine
@@ -40,8 +55,9 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
             status={i.low ? "bad" : "good"}
             label={<strong>{i.name}</strong>}
             sub={
-              [i.supply ? "supply" : null, i.minQty != null ? `keep ${qty(i.minQty)} ${i.unit}` : null].filter(Boolean).join(", ") ||
-              undefined
+              [i.supply ? t("items.nonFood") : null, i.minQty != null ? `keep ${qty(i.minQty)} ${i.unit}` : null]
+                .filter(Boolean)
+                .join(", ") || undefined
             }
             value={packsAndLoose(i.total, i.unit, i.packName, i.packSize)}
           />

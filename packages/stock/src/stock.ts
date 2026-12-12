@@ -16,6 +16,19 @@ export async function siteOf(scope: CompanyScope, siteId?: string | null) {
   return site;
 }
 
+/**
+ * The two sides of stock people see: "food" (bought food and what the kitchen makes itself) and "nonfood"
+ * (supplies: cleaning products, packaging, small equipment). It is only a view of `ingredients.kind`; nothing
+ * is stored, and no group means everything.
+ */
+export type StockGroup = "food" | "nonfood";
+export function cleanGroup(v: unknown): StockGroup | null {
+  if (v == null || v === "") return null;
+  if (v === "food" || v === "nonfood") return v;
+  throw new InputError("Choose food or non-food.", "group");
+}
+export const inGroup = (kind: string, group: StockGroup | null | undefined) => !group || (group === "nonfood") === (kind === "supply");
+
 export const quantity = (v: unknown, field: string, what = "The amount") => {
   const n = Number(v);
   if (!Number.isFinite(n) || n < 0 || n > 1_000_000_000) throw new InputError(`${what} is a number of 0 or more.`, field);
@@ -612,7 +625,10 @@ export function valueThen(qty: number, unit: string, unitCents: number | null | 
   return unitCents != null ? qty * unitCents : stockValue(qty, unit, pack);
 }
 
-export async function getStock(scope: CompanyScope, opts: { siteId?: string | null; withValue?: boolean } = {}): Promise<StockView> {
+export async function getStock(
+  scope: CompanyScope,
+  opts: { siteId?: string | null; withValue?: boolean; group?: StockGroup | null } = {},
+): Promise<StockView> {
   const site = await siteOf(scope, opts.siteId);
   const locations = await scope
     .selectFrom("stock_locations")
@@ -641,7 +657,8 @@ export async function getStock(scope: CompanyScope, opts: { siteId?: string | nu
     .where("stock_items.site_id", "=", site.id)
     .where("stock_items.archived_at", "is", null)
     .orderBy("ingredients.name_key")
-    .execute();
+    .execute()
+    .then((rows) => rows.filter((i) => inGroup(i.kind, opts.group)));
   const ids = items.map((i) => i.id);
   const levels = ids.length ? await scope.selectFrom("stock_levels").selectAll().where("stock_item_id", "in", ids).execute() : [];
   const open = new Set(locations.map((l) => l.id));

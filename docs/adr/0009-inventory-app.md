@@ -48,3 +48,9 @@ https://claude.ai/artifact/P7TtNjzzFbDAiTNLQ3UhHU (decisions answered 2026-12-09
   `stock.received` events with ids made from the delivery's own id, so a resend counts once. Orders go out by hand
   (shared, printed or downloaded; `sent_via` "manual"). Emailing suppliers was left out on purpose; adding it later is a
   new `ORDER_SENDERS` value and a send step in `markOrdered`, plus a mail server setting.
+- Two groups, one stock (2026-12-12): people see "Stock (food)" and "Inventory (non-food)" as two groups of the same list.
+  It is a view of `ingredients.kind` and stores nothing: food and `prep` (made here) are food, `supply` is non-food.
+  `getStock`, the three stock reports and the order suggestions take `group` (`food` or `nonfood`, else a 400; none
+  means everything); `StockGroupChips` and `useStockGroup` (`@foodcost/ui`) keep the choice per device. Stocktakes,
+  counts, places, permissions and the `apps.inventory` switch are shared, and the screens' names (Stock tab,
+  Inventory app) did not change. Turning the two into separate add-ons is a later decision.

@@ -6,6 +6,9 @@ import {
   ButtonLink,
   FilterChips,
   Figure,
+  StockGroupChips,
+  useStockGroup,
+  type StockGroupChoice,
   Line,
   Notice,
   ScreenHeader,
@@ -28,8 +31,8 @@ const errorText = (e: unknown) =>
       ? e.message
       : t("numbers.somethingWentWrong");
 /** Spreadsheets set to a decimal comma (as in Belgium) want semicolons. */
-const csv = (path: string) =>
-  `/api/kitchen/stock/reports/${path}${path.includes("?") ? "&" : "?"}format=csv${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`;
+const csv = (path: string, group: StockGroupChoice) =>
+  `/api/kitchen/stock/reports/${path}${path.includes("?") ? "&" : "?"}format=csv${group === "all" ? "" : `&group=${group}`}${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`;
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const shortDay = (ms: number) =>
   new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(ms);
@@ -37,6 +40,7 @@ const shortDay = (ms: number) =>
 /** What the stock is worth, where it went between two stocktakes, and what was thrown away. Managers and up. */
 export function Numbers({ company, go }: { company: Company; go: (path: string) => void }) {
   const [tab, setTab] = useState<Tab>("value");
+  const [group, setGroup] = useStockGroup("inventory");
   return (
     <>
       <ScreenHeader kicker={t("numbers.inventory")} title={t("numbers.numbers")} />
@@ -51,12 +55,13 @@ export function Numbers({ company, go }: { company: Company; go: (path: string) 
             { value: "waste", label: t("numbers.thrownAway") },
           ]}
         />
+        <StockGroupChips value={group} onChange={setGroup} />
         {tab === "value" ? (
-          <Worth currency={company.currency} />
+          <Worth currency={company.currency} group={group} />
         ) : tab === "usage" ? (
-          <Usage currency={company.currency} />
+          <Usage currency={company.currency} group={group} />
         ) : (
-          <Waste currency={company.currency} />
+          <Waste currency={company.currency} group={group} />
         )}
         <Actions>
           <Button variant="secondary" onClick={() => go("home")}>
@@ -85,12 +90,13 @@ interface ValueReport {
   unpriced: number;
 }
 
-function Worth({ currency }: { currency: string }) {
+function Worth({ currency, group }: { currency: string; group: StockGroupChoice }) {
   const [v, setV] = useState<ValueReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    api<ValueReport>("/kitchen/stock/reports/value").then(setV, (e) => setError(errorText(e)));
-  }, []);
+    setV(null);
+    api<ValueReport>(`/kitchen/stock/reports/value${group === "all" ? "" : `?group=${group}`}`).then(setV, (e) => setError(errorText(e)));
+  }, [group]);
   if (error) return <Notice tone="error">{error}</Notice>;
   if (!v) return <p>{t("numbers.loading")}</p>;
   return (
@@ -128,7 +134,7 @@ function Worth({ currency }: { currency: string }) {
         </section>
       ))}
       <Actions>
-        <ButtonLink href={csv("value")} download>
+        <ButtonLink href={csv("value", group)} download>
           {t("numbers.downloadAsASpreadsheetCsv")}
         </ButtonLink>
       </Actions>
@@ -163,7 +169,7 @@ interface UsageReport {
   unpriced: number;
 }
 
-function Usage({ currency }: { currency: string }) {
+function Usage({ currency, group }: { currency: string; group: StockGroupChoice }) {
   const [takes, setTakes] = useState<StocktakeHead[] | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -186,8 +192,10 @@ function Usage({ currency }: { currency: string }) {
     if (!from || !to) return;
     setU(null);
     setError(null);
-    api<UsageReport>(`/kitchen/stock/reports/usage?from=${from}&to=${to}`).then(setU, (e) => setError(errorText(e)));
-  }, [from, to]);
+    api<UsageReport>(`/kitchen/stock/reports/usage?from=${from}&to=${to}${group === "all" ? "" : `&group=${group}`}`).then(setU, (e) =>
+      setError(errorText(e)),
+    );
+  }, [from, to, group]);
   if (!takes) return error ? <Notice tone="error">{error}</Notice> : <p>{t("numbers.loading")}</p>;
   if (takes.length < 2) return <p className="fc-lead">{takes.length ? t("numbers.usageNeedsOneMore") : t("numbers.usageNeedsTwo")}</p>;
   const options = takes.map((take) => ({
@@ -245,7 +253,7 @@ function Usage({ currency }: { currency: string }) {
             </p>
           ) : null}
           <Actions>
-            <ButtonLink href={csv(t("numbers.usageFromTo", { from, to }))} download>
+            <ButtonLink href={csv(t("numbers.usageFromTo", { from, to }), group)} download>
               {t("numbers.downloadAsASpreadsheetCsv")}
             </ButtonLink>
           </Actions>
@@ -268,7 +276,7 @@ interface WasteReport {
   unpriced: number;
 }
 
-function Waste({ currency }: { currency: string }) {
+function Waste({ currency, group }: { currency: string; group: StockGroupChoice }) {
   const [to, setTo] = useState(() => isoDay(new Date()));
   const [from, setFrom] = useState(() => isoDay(new Date(Date.now() - 29 * 86_400_000)));
   const [w, setW] = useState<WasteReport | null>(null);
@@ -276,11 +284,11 @@ function Waste({ currency }: { currency: string }) {
   useEffect(() => {
     if (!from || !to) return;
     setError(null);
-    api<WasteReport>(`/kitchen/stock/reports/waste?from=${from}&to=${to}`).then(setW, (e) => {
+    api<WasteReport>(`/kitchen/stock/reports/waste?from=${from}&to=${to}${group === "all" ? "" : `&group=${group}`}`).then(setW, (e) => {
       setW(null);
       setError(errorText(e));
     });
-  }, [from, to]);
+  }, [from, to, group]);
   return (
     <>
       <div className="fc-row">
@@ -316,7 +324,7 @@ function Waste({ currency }: { currency: string }) {
           ))}
           {w.reasons.length === 0 ? <p className="fc-muted">{t("numbers.nothingWasThrownAwayInThese")}</p> : null}
           <Actions>
-            <ButtonLink href={csv(t("numbers.wasteFromTo", { from, to }))} download>
+            <ButtonLink href={csv(t("numbers.wasteFromTo", { from, to }), group)} download>
               {t("numbers.downloadAsASpreadsheetCsv")}
             </ButtonLink>
           </Actions>

@@ -6,6 +6,7 @@ import {
   cancelStocktake,
   createLocation,
   finishStocktake,
+  cleanGroup,
   getStock,
   getStocktake,
   itemHistory,
@@ -41,7 +42,15 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
   // Stock: counting is for cooks too (stock count); setting up locations and items needs stock setup.
   app.get("/stock", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);
-    return c.json(await run(c, (s) => getStock(s, { siteId: c.req.query("site") ?? null, withValue: allowed(c, "cost", "read") })));
+    return c.json(
+      await run(c, (s) =>
+        getStock(s, {
+          siteId: c.req.query("site") ?? null,
+          withValue: allowed(c, "cost", "read"),
+          group: cleanGroup(c.req.query("group")),
+        }),
+      ),
+    );
   });
   app.post("/stock/locations", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
@@ -236,7 +245,7 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
   const numbers = (c: Context<Env>) => allowed(c, "report", "read") && allowed(c, "cost", "read") && allowed(c, "stock", "read");
   app.get("/stock/reports/value", async (c) => {
     if (!numbers(c)) return refuse(c);
-    const v = await run(c, stockValueReport);
+    const v = await run(c, (s) => stockValueReport(s, { group: cleanGroup(c.req.query("group")) }));
     return csvOr(c, v, valueTable(v), "stock-value");
   });
   app.get("/stock/reports/usage", async (c) => {
@@ -245,14 +254,19 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
       let ids: [string, string] | null = c.req.query("from") && c.req.query("to") ? [c.req.query("from")!, c.req.query("to")!] : null;
       ids ??= await lastTwoStocktakes(s, { siteId: c.req.query("site") ?? null });
       if (!ids) throw new InputError("Finish two stocktakes at this site first: usage is worked out between two of them.", "from");
-      return usageReport(s, { fromId: ids[0], toId: ids[1] });
+      return usageReport(s, { fromId: ids[0], toId: ids[1], group: cleanGroup(c.req.query("group")) });
     });
     return csvOr(c, u, usageTable(u), "stock-usage");
   });
   app.get("/stock/reports/waste", async (c) => {
     if (!numbers(c)) return refuse(c);
     const w = await run(c, (s) =>
-      wasteReport(s, { siteId: c.req.query("site") ?? null, from: c.req.query("from") ?? "", to: c.req.query("to") ?? "" }),
+      wasteReport(s, {
+        siteId: c.req.query("site") ?? null,
+        from: c.req.query("from") ?? "",
+        to: c.req.query("to") ?? "",
+        group: cleanGroup(c.req.query("group")),
+      }),
     );
     return csvOr(c, w, wasteTable(w), "stock-waste");
   });

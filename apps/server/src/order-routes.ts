@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import {
   cancelOrder,
+  cleanGroup,
   createOrder,
   getOrder,
   listOrders,
@@ -21,7 +22,13 @@ export function orderRoutes(app: Hono<Env>, k: Kit) {
   app.get("/stock/orders/suggestions", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);
     return c.json(
-      await run(c, (s) => orderSuggestions(s, { siteId: c.req.query("site") ?? null, withPrices: allowed(c, "cost", "read") })),
+      await run(c, (s) =>
+        orderSuggestions(s, {
+          siteId: c.req.query("site") ?? null,
+          withPrices: allowed(c, "cost", "read"),
+          group: cleanGroup(c.req.query("group")),
+        }),
+      ),
     );
   });
   app.get("/stock/orders", async (c) => {

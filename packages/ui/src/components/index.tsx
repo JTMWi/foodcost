@@ -272,6 +272,61 @@ export function FilterChips<T extends string>({
 }
 
 /**
+ * Stock is shown in two groups: food ("Stock (food)": bought food and what the kitchen makes) and non-food
+ * ("Inventory (non-food)": cleaning products, packaging, small equipment). It is only a view of an item's kind.
+ */
+export type StockGroupChoice = "all" | "food" | "nonfood";
+/** Does an item belong in the chosen group? `supply` is the item's flag from the stock list. */
+export const inStockGroup = (supply: boolean, group: StockGroupChoice) => group === "all" || (group === "nonfood") === supply;
+/** The choice for this device, kept like the theme. Not an API: the server takes `?group=food|nonfood`. */
+export function useStockGroup(app: string): [StockGroupChoice, (g: StockGroupChoice) => void] {
+  const key = `foodcost.${app}.stockGroup`;
+  const [group, set] = useState<StockGroupChoice>(() => {
+    try {
+      const v = localStorage.getItem(key);
+      return v === "food" || v === "nonfood" ? v : "all";
+    } catch {
+      return "all";
+    }
+  });
+  return [
+    group,
+    (g) => {
+      set(g);
+      try {
+        localStorage.setItem(key, g);
+      } catch {
+        /* private mode */
+      }
+    },
+  ];
+}
+/** Chips for the two groups; nothing at all when only one kind of item exists (`both` false). */
+export function StockGroupChips({
+  value,
+  onChange,
+  both = true,
+}: {
+  value: StockGroupChoice;
+  onChange: (g: StockGroupChoice) => void;
+  both?: boolean;
+}) {
+  if (!both) return null;
+  return (
+    <FilterChips
+      label={t("components.stockGroupLabel")}
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: "all", label: t("components.stockGroupAll") },
+        { value: "food", label: t("components.stockGroupFood") },
+        { value: "nonfood", label: t("components.stockGroupNonfood") },
+      ]}
+    />
+  );
+}
+
+/**
  * Chips that pick one, several or all options, for example stock locations.
  * An empty list means all. Tapping an option while all are shown picks just
  * that one; tapping more adds them; "All" goes back to everything.

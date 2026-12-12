@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { CompanyScope, PurchaseOrderStatus } from "@foodcost/db";
 import { convertQty, isUnit } from "@foodcost/costing";
 import { InputError, type Report } from "@foodcost/kitchen";
-import { siteOf } from "./stock.ts";
+import { siteOf, type StockGroup } from "./stock.ts";
 import { recordUsage } from "./usage.ts";
 
 /**
@@ -102,7 +102,7 @@ async function onOrder(scope: CompanyScope, siteId: string): Promise<{ ingredien
 /** What to order now, grouped by supplier (items without one last). */
 export async function orderSuggestions(
   scope: CompanyScope,
-  opts: { siteId?: string | null; withPrices?: boolean } = {},
+  opts: { siteId?: string | null; withPrices?: boolean; group?: StockGroup | null } = {},
 ): Promise<Suggestion[]> {
   const site = await siteOf(scope, opts.siteId);
   const items = await scope
@@ -130,6 +130,8 @@ export async function orderSuggestions(
     .where("stock_items.archived_at", "is", null)
     // What the kitchen makes itself is made, not ordered.
     .where("ingredients.kind", "!=", "prep")
+    .$if(opts.group === "food", (q) => q.where("ingredients.kind", "!=", "supply"))
+    .$if(opts.group === "nonfood", (q) => q.where("ingredients.kind", "=", "supply"))
     .orderBy("ingredients.name_key")
     .execute();
   const ids = items.map((i) => i.id);

@@ -1,5 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { Actions, Body, Button, FilterChips, Notice, productName, ScreenHeader, StatusMark, Stepper, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  FilterChips,
+  inStockGroup,
+  Notice,
+  productName,
+  ScreenHeader,
+  StatusMark,
+  StockGroupChips,
+  Stepper,
+  textsOf,
+  useStockGroup,
+} from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockItem, type StockView, type StocktakeView } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -24,6 +38,7 @@ const core = (code: string) => code.trim().replace(/^0+/, "");
 export function Stocktake({ id, company, go }: { id: string; company: Company; go: (path: string) => void }) {
   const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
   const [take, setTake] = useState<StocktakeView | null>(() => cached(company.id, `take.${id}`));
+  const [group, setGroup] = useStockGroup("inventory");
   const [barcodes, setBarcodes] = useState<Barcode[]>(() => cached(company.id, "barcodes") ?? []);
   const [loc, setLoc] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -121,7 +136,7 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
 
   const locations = stock.locations;
   const here = loc && locations.some((l) => l.id === loc) ? loc : (locations[0]?.id ?? null);
-  const itemsAt = (l: string) => stock.items.filter((i) => l in i.levels);
+  const itemsAt = (l: string) => stock.items.filter((i) => l in i.levels && inStockGroup(i.supply, group));
   const done = (l: string) => itemsAt(l).filter((i) => counted.has(key(i.id, l))).length;
   const places = locations.reduce((sum, l) => sum + itemsAt(l.id).length, 0);
   const countedPlaces = locations.reduce((sum, l) => sum + done(l.id), 0);
@@ -165,6 +180,7 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
       />
       <Body>
         <SyncBar />
+        <StockGroupChips value={group} onChange={setGroup} both={stock.items.some((i) => i.supply) && stock.items.some((i) => !i.supply)} />
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
         {locations.length > 1 ? (
           <FilterChips
