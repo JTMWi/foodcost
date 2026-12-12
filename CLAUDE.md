@@ -93,10 +93,14 @@ its code is in git history. Tests that compared against it now compare against r
   shifts at once at any site, approved time off): every way a person gets a shift goes through it. `publish.ts`:
   changes are drafts with undo; `shifts.told` is what staff were told, a told shift taken off is `removed` until the
   next publish; `publish` writes one `roster.published` event and is not undoable. `hours.ts` (week hours against
-  contract hours), `holidays.ts` (Belgium), `needs.ts` (staffing needs, short days), `templates.ts`,
+  contract hours), `holidays.ts` (Belgium), `needs.ts` (staffing needs, short days), `templates.ts` (day, week and month
+  templates, ADR 0021),
   `availability.ts` (what people say; blocks nothing), `timeoff.ts` (asked, approved or refused), `mine.ts` (what a
   person sees: told shifts only; requests for open shifts), `notices.ts` (what a publish told one person and their
   `roster.seen`, both read from the events). Staff never get a draft: a new answer for staff reads `told`.
+  ADR 0021: `addShifts` is the save of the shift form (several people, weekdays); `publish`/`publishChecked` take `only`;
+  `hide_end` and `available` are part of `Told`, and every answer for staff goes through `forStaff` (no end for an
+  open-ended shift).
   ADR 0020: `checks.ts` (`runChecks`, pure: block or warn per `CHECKS`; a new check goes there with its level and a
   hand-worked case in `test/checks.test.ts`), `rules.ts` (rule values per country in code, each with source, date
   read and `doubt`; never a number in a check), `findings.ts` (loads the world, `overrideShift`, `publishChecked`:
