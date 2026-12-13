@@ -1,5 +1,4 @@
 import type { Context, Hono } from "hono";
-import { taskLevel } from "@foodcost/auth";
 import { InputError, type CompanyScope } from "@foodcost/db";
 import { rangeOf, staffOfUser } from "@foodcost/roster";
 import {
@@ -32,7 +31,7 @@ export function taskRoutes(app: Hono<Env>, k: Kit) {
   const { allowed, refuse, run, body, changeContext } = k;
 
   const viewerOf = async (c: Context<Env>, s: CompanyScope): Promise<Viewer> => ({
-    level: taskLevel(c.get("member").role),
+    level: c.get("member").access.taskLevel,
     staffId: (await staffOfUser(s, c.get("member").userId))?.id ?? null,
     plans: allowed(c, "task", "write"),
   });
@@ -40,27 +39,27 @@ export function taskRoutes(app: Hono<Env>, k: Kit) {
   /* ---- the library ---- */
   app.get("/tasks/library", async (c) => {
     if (!allowed(c, "task", "write")) return refuse(c);
-    const level = taskLevel(c.get("member").role);
+    const level = c.get("member").access.taskLevel;
     return c.json({ level, tasks: await run(c, (s) => listTasks(s, { viewer: level, archived: c.req.query("archived") === "1" })) });
   });
   app.post("/tasks/library", async (c) => {
     if (!allowed(c, "task", "write")) return refuse(c);
     const input = await body<TaskInput>(c);
     const ctx = changeContext(c);
-    const task = await run(c, (s) => createTask(s, ctx, taskLevel(c.get("member").role), input));
+    const task = await run(c, (s) => createTask(s, ctx, c.get("member").access.taskLevel, input));
     return c.json({ task, batchId: ctx.batchId }, 201);
   });
   app.put("/tasks/library/:id", async (c) => {
     if (!allowed(c, "task", "write")) return refuse(c);
     const input = await body<TaskInput>(c);
     const ctx = changeContext(c);
-    const task = await run(c, (s) => updateTask(s, ctx, taskLevel(c.get("member").role), c.req.param("id"), input));
+    const task = await run(c, (s) => updateTask(s, ctx, c.get("member").access.taskLevel, c.req.param("id"), input));
     return c.json({ task, batchId: ctx.batchId });
   });
   app.delete("/tasks/library/:id", async (c) => {
     if (!allowed(c, "task", "write")) return refuse(c);
     const ctx = changeContext(c);
-    const done = await run(c, (s) => removeTask(s, ctx, taskLevel(c.get("member").role), c.req.param("id")));
+    const done = await run(c, (s) => removeTask(s, ctx, c.get("member").access.taskLevel, c.req.param("id")));
     return c.json({ ...done, batchId: ctx.batchId });
   });
 

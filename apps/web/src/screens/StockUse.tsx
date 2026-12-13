@@ -116,7 +116,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
       attempt.settled();
       const name = list.find((x) => x.id === chosen)?.name ?? "";
       setResult({
-        what: `${kind === "made" ? t("stockUse.made") : kind === "sold" ? t("stockUse.sold") : t("stockUse.threwAway")} ${qty(n)}${target === "ingredient" ? ` ${unitShort(unit)}` : ""} ${name}`,
+        what: `${kind === "made" ? t("stockUse.madeDone") : kind === "sold" ? t("stockUse.sold") : t("stockUse.threwAway")} ${qty(n)}${target === "ingredient" ? ` ${unitShort(unit)}` : ""} ${name}`,
         r,
       });
       setChosen("");
@@ -170,6 +170,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
         <form onSubmit={submit} noValidate>
           {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
           <FilterChips label={t("stockUse.whatHappened")} value={kind} onChange={pickKind} options={kinds} />
+          <p className="fc-lead">{t("stockUse.recordEachDishOneWayAs")}</p>
           {kind === "wasted" ? (
             <FilterChips
               label={t("stockUse.whatWasIt")}
@@ -211,7 +212,6 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
           ) : (
             <TextField label={t("stockUse.noteOptional")} value={note} onChange={setNote} />
           )}
-          <p className="fc-lead">{t("stockUse.recordEachDishOneWayAs")}</p>
           <Actions>
             <Button type="submit" disabled={busy || !chosen}>
               {busy ? t("stockUse.saving") : t("stockUse.takeItOffStock")}

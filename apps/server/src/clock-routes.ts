@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { getCompanyApps, taskLevel, type StartApp } from "@foodcost/auth";
+import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { InputError, type CompanyScope } from "@foodcost/db";
 import {
   approveWeek,
@@ -44,7 +44,7 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     return person;
   };
   const viewerOf = async (c: Context<Env>, s: CompanyScope, staffId: string): Promise<Viewer> => ({
-    level: taskLevel(c.get("member").role),
+    level: c.get("member").access.taskLevel,
     staffId,
     plans: false,
   });

@@ -25,9 +25,11 @@ and `can(role, resource, action)` answers from it.
 - **Built-in roles keep working with no rows.** A role name with no stored row is read from the bundle in code, so nobody's
   access moves at the update. `test/permissions-matrix.test.ts` records every built-in role against every permission and task
   level; it must stay equal except for the two changes below.
-- **Two inert changes.** The Chef bundle gains `roster read` and `write` with an empty "may plan" list (a chef plans nobody until
-  an owner picks positions), and Roster compliance (`see`: the Dimona list, counters, rule numbers, contract details beside
-  shifts) is split out of `roster write`, given in code to owner, admin and manager.
+- **Two inert changes.** `roster compliance` (the Dimona list, counters, reminders, what was told late, and the contract details
+  beside shifts) is split out of `roster write`; owner, admin and manager have both, so no built-in role moved (phase 1). The
+  Chef bundle gains `roster read` and `write` with an empty "may plan" list, so a chef plans nobody until an owner picks
+  positions (phase 3, together with the scope checks: a chef never has `roster write` before they exist). `roles` (read, write)
+  is who sees and edits roles: owners write, admins read.
 - **A chef's reach (D3, D4).** A person may be planned when every one of their positions is on the role's list and the shift
   is at a site the planner plans at; an open shift by its position. Moving a shift needs both ends in scope. Checks run as
   for anyone; a chef cannot let a block through (`roster override`); messages that would show papers, student hours or age

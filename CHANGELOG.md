@@ -7,6 +7,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - The first reason offered when stock is thrown away is now "Expired" (was "Past its date"). A business that saved its own list keeps it; old records keep their words.
 
+## Next: clearer "Take stock off"
+
+- Take stock off: "Made" is now called "mep" and offers recipes only; "Sold" offers menu items only; "Thrown away" still offers
+  ingredients, recipes or menu items. The server refuses a recipe as sold and a menu item as made. The warning about
+  recording the same food twice now sits right under the choices.
+
 ## Next: shift swaps and a calendar in Shifty
 
 - Shifty: people can offer a shift to anyone who can do it, to a named colleague, or swap it for a colleague's; a colleague says
