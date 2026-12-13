@@ -40,6 +40,8 @@ export interface AppDeps {
   inventoryRoot?: string;
   /** Folder with the built shift planning app (apps/shifts/dist), served under /shifts/. */
   shiftsRoot?: string;
+  /** Folder with the built back office (apps/admin/dist), served under /admin/ (ADR 0029). */
+  adminRoot?: string;
   /** What the install is called on its screens (PRODUCT_NAME): "Foodcost", or "Shifty" where it only plans shifts. */
   productName?: string;
   /** Sends mail (SMTP_*); null when no mail host is set. */
@@ -102,6 +104,7 @@ export function createApp({
   webRoot,
   inventoryRoot,
   shiftsRoot,
+  adminRoot,
   serverSettings,
   startApp = "kitchen",
   productName = startApp === "shifts" ? "Shifty" : "Foodcost",
@@ -337,6 +340,11 @@ export function createApp({
     const serve = staticFiles(inventoryRoot, "/inventory");
     app.on(["GET", "HEAD"], "/inventory", (c) => c.redirect("/inventory/", 301));
     app.on(["GET", "HEAD"], "/inventory/*", async (c, next) => (await serve(c)) ?? next());
+  }
+  if (adminRoot) {
+    const serve = staticFiles(adminRoot, "/admin");
+    app.on(["GET", "HEAD"], "/admin", (c) => c.redirect("/admin/", 301));
+    app.on(["GET", "HEAD"], "/admin/*", async (c, next) => (await serve(c)) ?? next());
   }
   if (shiftsRoot) {
     const serve = staticFiles(shiftsRoot, "/shifts");

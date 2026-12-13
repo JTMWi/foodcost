@@ -112,7 +112,9 @@ function setUp(known: Env) {
 async function start(env: Env, source: Record<string, Source>, replaced: Record<string, string>) {
   // Changed on the settings screen although the server's own .env sets them: say so, or the .env looks ignored.
   if (Object.keys(replaced).length > 0)
-    console.log(`Used from ${file} instead of the environment (changed under Admin, Server settings): ${Object.keys(replaced).join(", ")}`);
+    console.log(
+      `Used from ${file} instead of the environment (changed in the back office, Server settings): ${Object.keys(replaced).join(", ")}`,
+    );
   // The time zone is the one setting Node reads from its own environment.
   if (source.TZ === "file" && env.TZ) process.env.TZ = env.TZ;
   function required(name: string): string {
@@ -220,6 +222,10 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   const shiftsRoot = resolve(env.SHIFTS_ROOT ?? resolve(import.meta.dirname, "../../shifts/dist"));
   const hasShifts = existsSync(resolve(shiftsRoot, "index.html"));
   if (!hasShifts) log("warning", `No shift planning app found in ${shiftsRoot}; /shifts/ is not served. Run pnpm build first.`);
+  // The back office, served under /admin/ (ADR 0029).
+  const adminRoot = resolve(env.ADMIN_ROOT ?? resolve(import.meta.dirname, "../../admin/dist"));
+  const hasAdmin = existsSync(resolve(adminRoot, "index.html"));
+  if (!hasAdmin) log("warning", `No back office found in ${adminRoot}; /admin/ is not served. Run pnpm build first.`);
   let sealer = null;
   try {
     sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
@@ -266,6 +272,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     ...(hasWeb ? { webRoot } : {}),
     ...(hasInventory ? { inventoryRoot } : {}),
     ...(hasShifts ? { shiftsRoot } : {}),
+    ...(hasAdmin ? { adminRoot } : {}),
     startApp,
     productName,
     mailer,

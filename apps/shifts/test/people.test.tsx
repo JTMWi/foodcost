@@ -103,7 +103,7 @@ describe("a person", () => {
     const login = screen.getByLabelText("Login of this person") as HTMLSelectElement;
     // Someone without an account is invited under You, Team, in the app at the front door.
     expect(screen.getByText(/Your own account is in the list too/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Invite someone under Team" }).getAttribute("href")).toBe("/#account/team");
+    expect(screen.getByRole("link", { name: "Invite someone under Team" }).getAttribute("href")).toBe("/admin/#team");
     expect([...login.options].map((o) => o.textContent)).toEqual(["No login", "Eli (eli@example.com)"]);
     fireEvent.change(login, { target: { value: "u-eli" } });
     fireEvent.click(screen.getByRole("button", { name: "Add this person" }));

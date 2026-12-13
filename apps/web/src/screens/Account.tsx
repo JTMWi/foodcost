@@ -6,11 +6,9 @@ import {
   ButtonLink,
   DENSITIES,
   FilterChips,
-  holdsOwner,
   Line,
   MODES,
   Notice,
-  productName,
   ScreenHeader,
   THEME_INFO,
   THEMES,
@@ -18,10 +16,9 @@ import {
   type Appearance,
   textsOf,
 } from "@foodcost/ui";
-import { api, runsBusiness, seesCosts, seesRoles, type Apps, type Me } from "../api.ts";
+import { api, entersBackOffice, runsBusiness, seesCosts, type Apps, type Me } from "../api.ts";
 import { BackupNotice } from "./BackupNotice.tsx";
 import { NutritionChoice } from "../personal.tsx";
-import { BusinessOptions } from "./BusinessOptions.tsx";
 import en from "../locales/en/account.json";
 
 const t = textsOf("web", en);
@@ -37,32 +34,12 @@ const ROLE = (apps: Apps): Record<string, string> => ({
   viewer: t("account.viewerReadOnly"),
 });
 
-const onOff = (): { value: "on" | "off"; label: string }[] => [
-  { value: "on", label: t("account.on") },
-  { value: "off", label: t("account.off") },
-];
-
-export function Account({
-  me,
-  apps,
-  onApps,
-  onSignedOut,
-  onSwitched,
-}: {
-  me: Me;
-  apps: Apps;
-  /** An app was switched on or off: the tabs change with it. */
-  onApps: () => void;
-  onSignedOut: () => void;
-  onSwitched: () => void;
-}) {
+export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: Apps; onSignedOut: () => void; onSwitched: () => void }) {
   const { appearance, setAppearance } = useAppearance();
   const set = (patch: Partial<Appearance>) => setAppearance({ ...appearance, ...patch });
   const [error, setError] = useState<string | null>(null);
   const admin = !!me.activeCompany && runsBusiness(me.activeCompany.role);
-  // The server's own settings are for the owner of the first business on it; the server says who that is.
-  const [keeper, setKeeper] = useState(false);
-  const owner = !!me.activeCompany && holdsOwner(me.activeCompany.role);
+  const backOffice = !!me.activeCompany && entersBackOffice(me.activeCompany.role);
   // Which update is running, so a person can say what they are on (and what to go back to).
   const [running, setRunning] = useState<{ version: string; build: string | null } | null>(null);
   useEffect(() => {
@@ -71,23 +48,6 @@ export function Account({
       () => setRunning(null),
     );
   }, []);
-  useEffect(() => {
-    if (!owner) return;
-    api<{ keeper: boolean }>("/kitchen/server-settings/mine").then(
-      (r) => setKeeper(r.keeper),
-      () => setKeeper(false),
-    );
-  }, [owner]);
-  async function setApp(name: keyof Apps, on: boolean) {
-    setError(null);
-    try {
-      await api<Apps>("/kitchen/apps", { method: "PUT", body: { [name]: on } });
-      onApps();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("account.couldnTChangeItTryAgain"));
-    }
-  }
-
   async function signOut() {
     try {
       await api("/auth/sign-out", { method: "POST", body: {} });
@@ -118,11 +78,18 @@ export function Account({
             value={ROLE(apps)[me.activeCompany.role] ?? me.activeCompany.role}
           />
         ) : null}
-        {apps.shifts ? (
+        {apps.shifts || backOffice ? (
           <Actions>
-            <ButtonLink href="/shifts/" variant={apps.kitchen ? "secondary" : "primary"}>
-              {t("account.openShiftPlanning")}
-            </ButtonLink>
+            {apps.shifts ? (
+              <ButtonLink href="/shifts/" variant={apps.kitchen ? "secondary" : "primary"}>
+                {t("account.openShiftPlanning")}
+              </ButtonLink>
+            ) : null}
+            {backOffice ? (
+              <ButtonLink href="/admin/" variant={apps.kitchen || apps.shifts ? "secondary" : "primary"}>
+                {t("account.openBackOffice")}
+              </ButtonLink>
+            ) : null}
           </Actions>
         ) : null}
         {me.user.twoFactorEnabled ? null : <Notice>{t("account.twoStepSignInIsOff")}</Notice>}
@@ -153,80 +120,6 @@ export function Account({
             <Actions>
               <ButtonLink href="#account/changes">{t("account.changes")}</ButtonLink>
             </Actions>
-          </>
-        ) : null}
-        {admin ? (
-          <>
-            <h2 className="fc-h2">{t("account.team")}</h2>
-            <p className="fc-line__sub">{t("account.invitePeopleWithALinkChange")}</p>
-            <Actions>
-              <ButtonLink href="#account/team">{t("account.team")}</ButtonLink>
-              {me.activeCompany && seesRoles(me.activeCompany.role) ? (
-                <ButtonLink href="#account/roles">{t("account.roles")}</ButtonLink>
-              ) : null}
-            </Actions>
-            <h2 className="fc-h2">{t("account.backups")}</h2>
-            <p className="fc-line__sub">{t("account.makeDownloadAndRestoreBackupsOf")}</p>
-            <Actions>
-              <ButtonLink href="#account/backups">{t("account.backups")}</ButtonLink>
-            </Actions>
-            <h2 className="fc-h2">{t("account.securityLog")}</h2>
-            <p className="fc-line__sub">{t("account.whoSignedInWrongPasswordsLock")}</p>
-            <Actions>
-              <ButtonLink href="#account/security">{t("account.securityLog")}</ButtonLink>
-            </Actions>
-            {keeper ? (
-              <>
-                <h2 className="fc-h2">{t("account.serverSettings")}</h2>
-                <p className="fc-line__sub">{t("account.theAddressTheNameOnThe")}</p>
-                <Actions>
-                  <ButtonLink href="#account/server">{t("account.serverSettings")}</ButtonLink>
-                </Actions>
-              </>
-            ) : null}
-            <BusinessOptions />
-            <h2 className="fc-h2">{t("account.apps")}</h2>
-            <p className="fc-line__sub">{t("account.whatThisBusinessUsesSwitchingOne", { product: productName() })}</p>
-            <p className="fc-line__label">{t("account.foodCosting")}</p>
-            <FilterChips
-              label={t("account.foodCosting")}
-              value={apps.kitchen ? "on" : "off"}
-              onChange={(v) => void setApp("kitchen", v === "on")}
-              options={onOff()}
-            />
-            <p className="fc-line__sub">{t("account.recipesPricesMenuAndStock")}</p>
-            {apps.kitchen ? (
-              <>
-                <p className="fc-line__label">{t("account.inventoryApp")}</p>
-                <FilterChips
-                  label={t("account.inventoryApp")}
-                  value={apps.inventory ? "on" : "off"}
-                  onChange={(v) => void setApp("inventory", v === "on")}
-                  options={onOff()}
-                />
-                <p className="fc-line__sub">{t("account.stocktakesAndCountingWithoutSignalAt")}</p>
-              </>
-            ) : null}
-            <p className="fc-line__label">{t("account.shiftPlanning")}</p>
-            <FilterChips
-              label={t("account.shiftPlanning")}
-              value={apps.shifts ? "on" : "off"}
-              onChange={(v) => void setApp("shifts", v === "on")}
-              options={onOff()}
-            />
-            <p className="fc-line__sub">{t("account.peoplePositionsAndSitesAtShifts")}</p>
-            {apps.shifts ? (
-              <>
-                <p className="fc-line__label">{t("account.tasksAddOn")}</p>
-                <FilterChips
-                  label={t("account.tasksAddOn")}
-                  value={apps.tasks ? "on" : "off"}
-                  onChange={(v) => void setApp("tasks", v === "on")}
-                  options={onOff()}
-                />
-                <p className="fc-line__sub">{t("account.tasksAddOnHint")}</p>
-              </>
-            ) : null}
           </>
         ) : null}
         {me.activeCompany ? (

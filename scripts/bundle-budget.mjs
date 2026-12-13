@@ -16,6 +16,8 @@ const BUDGETS = [
   { app: "apps/inventory", kB: 110 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
   { app: "apps/shifts", kB: 100 },
+  // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
+  { app: "apps/admin", kB: 95 },
 ];
 
 let failed = false;

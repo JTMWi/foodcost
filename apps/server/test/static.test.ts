@@ -28,11 +28,21 @@ beforeAll(async () => {
   mkdirSync(join(outside, "inventory", "assets"), { recursive: true });
   writeFileSync(join(outside, "inventory", "index.html"), "<!doctype html><title>Stock</title>");
   writeFileSync(join(outside, "inventory", "assets", "inv-1.js"), "console.log(2)");
+  mkdirSync(join(outside, "admin", "assets"), { recursive: true });
+  writeFileSync(join(outside, "admin", "index.html"), "<!doctype html><title>Back office</title>");
+  writeFileSync(join(outside, "admin", "assets", "bo-1.js"), "console.log(3)");
   db = connect({ kind: "sqlite", path: ":memory:" });
   await migrateToLatest(db);
   const cfg: AuthConfig = { db, secret: "x".repeat(40), baseURL: BASE };
   await migrateAuth(cfg);
-  app = createApp({ db, auth: createAuth(cfg), baseURL: BASE, webRoot: dir, inventoryRoot: join(outside, "inventory") });
+  app = createApp({
+    db,
+    auth: createAuth(cfg),
+    baseURL: BASE,
+    webRoot: dir,
+    inventoryRoot: join(outside, "inventory"),
+    adminRoot: join(outside, "admin"),
+  });
 });
 afterAll(async () => {
   await db.close();
@@ -40,6 +50,21 @@ afterAll(async () => {
 });
 
 const req = (path: string) => app.request(`${BASE}${path}`);
+
+describe("back office files", () => {
+  it("serves the back office under /admin/, with the same strict headers, and sends /admin to /admin/", async () => {
+    expect((await req("/admin")).status).toBe(301);
+    const page = await req("/admin/");
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain("Back office");
+    expect(page.headers.get("content-security-policy")).toContain("script-src 'self'");
+    expect((await req("/admin/assets/bo-1.js")).headers.get("cache-control")).toContain("immutable");
+  });
+
+  it("answers the door only for a signed-in person who may enter", async () => {
+    expect((await req("/api/kitchen/backoffice")).status).toBe(401);
+  });
+});
 
 describe("phone app files", () => {
   it("serves the page fresh and hashed assets for a year, with the same strict headers", async () => {

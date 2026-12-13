@@ -1,0 +1,253 @@
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
+import {
+  Actions,
+  Body,
+  ButtonLink,
+  holdsOwner,
+  Notice,
+  productName,
+  rememberAccess,
+  Screen,
+  ScreenHeader,
+  setNumberFormat,
+  textsOf,
+} from "@foodcost/ui";
+import { api, ApiError, entersBackOffice, type Apps, type Me } from "./api.ts";
+import { groupsFor, type Group } from "./hub.ts";
+import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
+import en from "./locales/en/app.json";
+
+const t = textsOf("admin", en);
+
+/** Every screen but the overview is fetched when first opened, so the first script stays small. */
+const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const AppsScreen = later(() => import("./screens/Apps.tsx").then((m) => m.AppsScreen));
+const BackupLocationForm = later(() => import("./screens/Backups.tsx").then((m) => m.BackupLocationForm));
+const BackupScreen = later(() => import("./screens/Backups.tsx").then((m) => m.BackupScreen));
+const BusinessOptions = later(() => import("./screens/BusinessOptions.tsx").then((m) => m.BusinessOptions));
+const RolesScreen = later(() => import("./screens/Roles.tsx").then((m) => m.RolesScreen));
+const SecurityLog = later(() => import("./screens/SecurityLog.tsx").then((m) => m.SecurityLog));
+const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").then((m) => m.ServerSettingsScreen));
+const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
+
+type Company = NonNullable<Me["activeCompany"]>;
+type State =
+  | { kind: "loading" }
+  | { kind: "signin" }
+  | { kind: "nocompany" }
+  | { kind: "denied" }
+  | { kind: "error"; message: string }
+  | { kind: "ready"; me: Me; company: Company; apps: Apps; keeper: boolean };
+
+const readHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
+
+/** The words for each group and entry. A function, so it is read when the screen is drawn. */
+const words = () => ({
+  group: {
+    access: t("app.group_access"),
+    staff: t("app.group_staff"),
+    business: t("app.group_business"),
+    integrations: t("app.group_integrations"),
+    security: t("app.group_security"),
+    data: t("app.group_data"),
+  } as Record<string, string>,
+  entry: {
+    team: [t("app.team"), t("app.teamHint")],
+    roles: [t("app.roles"), t("app.rolesHint")],
+    people: [t("app.people"), t("app.peopleHint")],
+    positions: [t("app.positions"), t("app.positionsHint")],
+    sites: [t("app.sites"), t("app.sitesHint")],
+    business: [t("app.business"), t("app.businessHint")],
+    apps: [t("app.apps"), t("app.appsHint")],
+    apiTokens: [t("app.apiTokens"), t("app.apiTokensHint")],
+    nutrition: [t("app.nutrition"), t("app.nutritionHint")],
+    invoiceReaders: [t("app.invoiceReaders"), t("app.invoiceReadersHint")],
+    barcodeServices: [t("app.barcodeServices"), t("app.barcodeServicesHint")],
+    password: [t("app.password"), t("app.passwordHint")],
+    security: [t("app.security"), t("app.securityHint")],
+    backups: [t("app.backups"), t("app.backupsHint")],
+    changes: [t("app.changes"), t("app.changesHint")],
+    server: [t("app.server"), t("app.serverHint")],
+  } as Record<string, [string, string]>,
+});
+
+export function App() {
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [path, setPath] = useState(readHash);
+
+  const load = useCallback(async () => {
+    try {
+      const me = await api<Me>("/me");
+      const company = me.activeCompany;
+      if (!company) return setState({ kind: "nocompany" });
+      setNumberFormat(company.numberFormat);
+      rememberAccess(company.role, company.permissions, company.roles, company.plan);
+      if (!entersBackOffice(company.role)) return setState({ kind: "denied" });
+      // The server decides who enters; the screens only follow.
+      await api("/kitchen/backoffice");
+      const apps = await api<Apps>("/kitchen/apps");
+      const keeper = holdsOwner(company.role)
+        ? await api<{ keeper: boolean }>("/kitchen/server-settings/mine").then(
+            (r) => r.keeper,
+            () => false,
+          )
+        : false;
+      setState({ kind: "ready", me, company, apps, keeper });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return setState({ kind: "signin" });
+      if (e instanceof ApiError && e.status === 403) return setState({ kind: "denied" });
+      setState({ kind: "error", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useEffect(() => {
+    const onHash = () => {
+      setPath(readHash());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  const go = useCallback((p: string) => {
+    window.location.hash = p;
+  }, []);
+
+  return (
+    <div className="fc-app">
+      <Screen>{content()}</Screen>
+    </div>
+  );
+
+  function content() {
+    if (state.kind === "loading")
+      return (
+        <Body>
+          <p>{t("app.loading")}</p>
+        </Body>
+      );
+    if (state.kind === "error")
+      return (
+        <Body>
+          <Notice tone="error">{state.message}</Notice>
+        </Body>
+      );
+    if (state.kind !== "ready") {
+      return (
+        <>
+          <ScreenHeader kicker={productName()} title={t("app.backOffice")} />
+          <Body>
+            <p>
+              {state.kind === "signin"
+                ? t("app.signInFirst", { product: productName() })
+                : state.kind === "nocompany"
+                  ? t("app.chooseBusiness", { product: productName() })
+                  : t("app.noAccess")}
+            </p>
+            <Actions>
+              <ButtonLink href="/" variant="primary">
+                {t("app.openProduct", { product: productName() })}
+              </ButtonLink>
+            </Actions>
+          </Body>
+        </>
+      );
+    }
+    const { company, apps, keeper } = state;
+    const groups = groupsFor({ role: company.role, apps, keeper });
+    const [section = "home", id] = path.split("/");
+    const allowed = (entry: string) => section === "home" || groups.some((g) => g.entries.some((e) => !e.away && e.id === entry));
+    let screen;
+    if (section === "home" || !allowed(section)) {
+      screen = <Home company={company.name} groups={groups} />;
+    } else if (section === "team") screen = <TeamScreen company={company.name} go={go} />;
+    else if (section === "roles") {
+      screen = <RolesScreen company={company.name} go={go} canWrite={holdsOwner(company.role)} />;
+    } else if (section === "business") {
+      screen = (
+        <>
+          <ScreenHeader kicker={t("app.backOffice")} title={t("app.business")} />
+          <Body>
+            <BusinessOptions />
+          </Body>
+        </>
+      );
+    } else if (section === "apps") screen = <AppsScreen onChanged={() => void load()} />;
+    else if (section === "security") screen = <SecurityLog />;
+    else if (section === "server") screen = <ServerSettingsScreen go={go} />;
+    else if (section === "backups") {
+      screen = id ? <BackupLocationForm key={id} id={id === "new" ? null : id} go={go} /> : <BackupScreen go={go} />;
+    } else screen = <Home company={company.name} groups={groups} />;
+
+    return (
+      <div className="bo">
+        <nav className="bo-nav" aria-label={t("app.menu")}>
+          <ul>
+            <li>
+              <a href="#home" aria-current={section === "home" ? "page" : undefined}>
+                {t("app.home")}
+              </a>
+            </li>
+            {groups.flatMap((g) =>
+              g.entries
+                .filter((e) => !e.away)
+                .map((e) => (
+                  <li key={e.id}>
+                    <a href={e.href} aria-current={section === e.id ? "page" : undefined}>
+                      {words().entry[e.id]?.[0]}
+                    </a>
+                  </li>
+                )),
+            )}
+            <li>
+              <a href="/">{t("app.backToApp", { product: productName() })}</a>
+            </li>
+          </ul>
+        </nav>
+        <div className="bo-main">
+          <Suspense
+            fallback={
+              <Body>
+                <p>{t("app.loading")}</p>
+              </Body>
+            }
+          >
+            {screen}
+          </Suspense>
+        </div>
+        <PasswordPrompt />
+      </div>
+    );
+  }
+}
+
+function Home({ company, groups }: { company: string; groups: Group[] }) {
+  const w = words();
+  return (
+    <>
+      <ScreenHeader kicker={company} title={t("app.backOffice")} />
+      <Body>
+        <p className="fc-lead">{t("app.homeIntro", { company })}</p>
+        {groups.map((g) => (
+          <section key={g.id} aria-labelledby={`bo-${g.id}`}>
+            <h2 className="fc-h2" id={`bo-${g.id}`}>
+              {w.group[g.id]}
+            </h2>
+            <ul className="bo-cards">
+              {g.entries.map((e) => (
+                <li key={e.id}>
+                  <a href={e.href} className="bo-card">
+                    <strong>{w.entry[e.id]?.[0]}</strong>
+                    <span className="fc-line__sub">{w.entry[e.id]?.[1]}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </Body>
+    </>
+  );
+}

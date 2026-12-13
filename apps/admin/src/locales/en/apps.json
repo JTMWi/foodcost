@@ -1,0 +1,15 @@
+{
+  "apps.backOffice": "Back office",
+  "apps.apps": "Apps",
+  "apps.intro": "What this business uses in {{product}}. Switching one off hides it and closes it for everyone; nothing is deleted.",
+  "apps.on": "On",
+  "apps.off": "Off",
+  "apps.foodCosting": "Food costing",
+  "apps.foodCostingHint": "Recipes, prices, menu and stock: the Recipes, Prices, Menu and Stock tabs.",
+  "apps.stockApp": "Stock app",
+  "apps.stockAppHint": "Stocktakes and counting without signal, at /inventory/ on this server. Turning it off hides it; counts and stock stay.",
+  "apps.shiftPlanning": "Shift planning",
+  "apps.shiftPlanningHint": "People, positions and sites, in an app of its own at /shifts/.",
+  "apps.tasks": "Tasks (add-on for shift planning)",
+  "apps.tasksHint": "Standard tasks with steps, given to people and shifts, with a Tasks tab in the shift planning app."
+}
