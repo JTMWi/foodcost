@@ -16,6 +16,9 @@ interface Plan {
   servings: number;
   note: string | null;
   overdue: boolean;
+  status?: "planned" | "done" | "cancelled";
+  /** Parts of the batch that go on to other sites (a central kitchen). */
+  shares?: { id: string; siteId: string; siteName: string; servings: number; sentAt: number | null }[];
 }
 
 const dayText = (iso: string) =>
@@ -61,6 +64,7 @@ export function PlanToMake({
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const [site, setSite] = useState("");
   const [person, setPerson] = useState("");
+  const [shares, setShares] = useState<Record<string, string>>({});
   // The places, and (where tasks are on and this person may give them) the people a plan can be given to.
   useEffect(() => {
     void api<{ id: string; name: string }[]>("/kitchen/sites").then(setSites, () => setSites([]));
@@ -77,7 +81,7 @@ export function PlanToMake({
     );
   }, [canGive]);
   const load = useCallback(
-    () => api<Plan[]>(`/kitchen/stock/production?recipeId=${encodeURIComponent(id)}&open=1`).then(setPlans, () => setPlans([])),
+    () => api<Plan[]>(`/kitchen/stock/production?recipeId=${encodeURIComponent(id)}&open=1&owing=1`).then(setPlans, () => setPlans([])),
     [id],
   );
   useEffect(() => {
@@ -104,6 +108,13 @@ export function PlanToMake({
     const n = parseNumber(amount);
     if (n == null || n <= 0) return setError(t("plan.needsNumber"));
     if (!day) return setError(t("plan.needsDay"));
+    const sent: { siteId: string; servings: number }[] = [];
+    for (const [siteId, text] of Object.entries(shares)) {
+      if (!text.trim() || siteId === (site || sites[0]?.id)) continue;
+      const v = parseNumber(text);
+      if (v == null || v <= 0) return setError(t("plan.needsShare"));
+      sent.push({ siteId, servings: v });
+    }
     setBusy(true);
     setError(null);
     try {
@@ -116,6 +127,7 @@ export function PlanToMake({
           note: note || null,
           ...(site ? { siteId: site } : {}),
           ...(person ? { staffId: person } : {}),
+          ...(sent.length ? { shares: sent } : {}),
         },
       });
       setSaid(t("plan.saved", { servings: qty(n), day: dayText(day) }));
@@ -147,6 +159,23 @@ export function PlanToMake({
     }
   }
 
+  /** Sends the shares for other sites: the batch moves out of this site's stock of the recipe into theirs. */
+  async function send(p: Plan) {
+    setError(null);
+    setBooked(null);
+    setSaid(null);
+    try {
+      const out = await api<{ sent: { siteName: string; result: { out: { qty: number; unit: string } } }[] }>(
+        `/kitchen/stock/production/${p.id}/send`,
+        { method: "POST", body: {} },
+      );
+      setSaid(t("plan.sentTo", { join: out.sent.map((x) => `${x.siteName} ${qty(x.result.out.qty)} ${x.result.out.unit}`).join(", ") }));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("plan.sendFailed"));
+    }
+  }
+
   async function cancel(p: Plan) {
     setError(null);
     try {
@@ -169,8 +198,24 @@ export function PlanToMake({
                 <div>
                   <strong>{lineText(p)}</strong>
                   {p.note ? <span className="fc-muted">{p.note}</span> : null}
+                  {p.status === "done" ? <span className="fc-muted">{t("plan.madeAlready")}</span> : null}
+                  {(p.shares ?? []).map((x) => (
+                    <span key={x.id} className="fc-muted">
+                      {t(x.sentAt ? "plan.shareSent" : "plan.shareWaiting", { site: x.siteName, servings: qty(x.servings) })}
+                    </span>
+                  ))}
                 </div>
-                {canFinish ? (
+                {canFinish && (p.shares ?? []).some((x) => !x.sentAt) ? (
+                  <button
+                    type="button"
+                    className="fc-photos__btn"
+                    onClick={() => void send(p)}
+                    aria-label={t("plan.sendLabel", { day: dayText(p.day) })}
+                  >
+                    {t("plan.send")}
+                  </button>
+                ) : null}
+                {canFinish && p.status !== "done" ? (
                   <>
                     <button
                       type="button"
@@ -190,7 +235,7 @@ export function PlanToMake({
                     </button>
                   </>
                 ) : null}
-                {canPlan ? (
+                {canPlan && p.status !== "done" ? (
                   <button
                     type="button"
                     className="fc-photos__btn"
@@ -224,6 +269,20 @@ export function PlanToMake({
               options={sites.map((x) => ({ value: x.id, label: x.name }))}
             />
           ) : null}
+          {sites.length > 1
+            ? sites
+                .filter((x) => x.id !== (site || sites[0]?.id))
+                .map((x) => (
+                  <TextField
+                    key={x.id}
+                    label={t("plan.shareFor", { site: x.name })}
+                    value={shares[x.id] ?? ""}
+                    onChange={(v) => setShares((cur) => ({ ...cur, [x.id]: v }))}
+                    inputMode="decimal"
+                    hint={t("plan.shareHint")}
+                  />
+                ))
+            : null}
           {people.length ? (
             <SelectField
               label={t("plan.person")}
@@ -252,6 +311,7 @@ export function PlanToMake({
               setDay(tomorrow());
               setSite((cur) => cur || sites[0]?.id || "");
               setPerson("");
+              setShares({});
               setError(null);
               setSaid(null);
               setOpen(true);

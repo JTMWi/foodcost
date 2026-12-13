@@ -2,7 +2,17 @@ import type { Hono } from "hono";
 import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { InputError, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { giveTask, removeAssignment } from "@foodcost/tasks";
-import { cancelPlan, createPlan, finishPlan, getPlan, listPlans, setPlanAssignment, updatePlan, type PlanInput } from "@foodcost/stock";
+import {
+  cancelPlan,
+  createPlan,
+  finishPlan,
+  getPlan,
+  listPlans,
+  sendShares,
+  setPlanAssignment,
+  updatePlan,
+  type PlanInput,
+} from "@foodcost/stock";
 import { ensureTask, loadRecipe } from "./task-recipe-routes.ts";
 import type { Env, Kit } from "./route-kit.ts";
 
@@ -49,7 +59,12 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     if (!allowed(c, "stock", "read")) return refuse(c);
     return c.json(
       await run(c, (s) =>
-        listPlans(s, { siteId: c.req.query("site") ?? null, recipeId: c.req.query("recipeId") ?? null, open: c.req.query("open") === "1" }),
+        listPlans(s, {
+          siteId: c.req.query("site") ?? null,
+          recipeId: c.req.query("recipeId") ?? null,
+          open: c.req.query("open") === "1",
+          owing: c.req.query("owing") === "1",
+        }),
       ),
     );
   });
@@ -98,6 +113,17 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
       await cancelPlan(s, ctx, c.req.param("id"));
     });
     return c.json({ batchId: ctx.batchId });
+  });
+  // The central kitchen (phase 6): the shares of a batch go to the other sites, out of this site's stock of the recipe and into theirs. Moves stock, so
+  // the same right as finishing; a share is sent once (its event ids come from the share), and it can't be undone from the history.
+  app.post("/stock/production/:id/send", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const input = await body<{ shareId?: unknown }>(c);
+    const userId = c.get("member").userId;
+    const out = await run(c, (s) =>
+      sendShares(s, c.req.param("id"), { onlyShareId: typeof input.shareId === "string" && input.shareId ? input.shareId : null, userId }),
+    );
+    return c.json(out);
   });
   // Finishing is for whoever counts stock (cooks too): "record" books the servings as made, the other way only closes the plan. The task given for it is left to the person.
   app.post("/stock/production/:id/finish", async (c) => {

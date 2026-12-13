@@ -9,6 +9,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A screen can show the clock-in code in a corner (Screens, "Show the clock-in code on this screen").
 - Clocking in is checked; breaks and clocking out work from anywhere. Nothing about a phone's location or address is kept, only which way passed.
 
+## Next: a central kitchen can send a batch to other sites
+
+- On "Plan to make", with several sites, you can say how many of the servings are for another site. Once the batch is made, "Send to sites" moves them out of
+  the making site's stock of the recipe and into the other site's, and each site's history shows it as moved. The recipe has to be kept in stock at both sites.
+  The database gets one table (migration 0043).
+
 ## Next: planned production says what the order list can't
 
 - Under What to order now, two notes about planned production: "Not counted here" (ingredients the plans take that this place doesn't keep track of) and

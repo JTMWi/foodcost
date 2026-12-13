@@ -190,6 +190,12 @@ const OPS: Op[] = [
   ["post", "/stock/production/{id}/cancel", "Cancel a plan nobody will make", "Stock"],
   [
     "post",
+    "/stock/production/{id}/send",
+    "Send the shares of a plan to the other sites (shareId for one): the batch moves out of this site's stock of the recipe into theirs",
+    "Stock",
+  ],
+  [
+    "post",
     "/stock/production/{id}/finish",
     "Finish a plan: record: true books the servings as made, otherwise it only closes the plan",
     "Stock",

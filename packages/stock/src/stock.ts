@@ -394,6 +394,7 @@ const MOVES: Record<string, 1 | -1> = {
   "stock.wasted": -1,
   "stock.received": 1,
   "stock.moved": 1,
+  "stock.transferred": 1,
 };
 
 /**

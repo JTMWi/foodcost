@@ -155,3 +155,64 @@ describe("finishing a plan", () => {
     expect(screen.queryByRole("button", { name: /^Cancel the plan for/ })).toBeNull();
   });
 });
+
+describe("a central kitchen: shares for other sites", () => {
+  const sites = [
+    { id: "s1", name: "Main" },
+    { id: "s2", name: "Branch" },
+  ];
+  it("sends the servings for another site, and checks them first", async () => {
+    const server = fakeServer({
+      "GET /kitchen/stock/production": { body: [] },
+      "GET /kitchen/sites": { body: sites },
+      "POST /kitchen/stock/production": { status: 201, body: { id: "x" } },
+    });
+    render(<PlanToMake id="r1" servings={4} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Plan to make this" }));
+    // The making site (Main, the first) has no share of its own; the other one has.
+    expect(screen.queryByLabelText(/^Servings for Main/)).toBeNull();
+    fireEvent.change(await screen.findByLabelText("Servings for Branch (optional)"), { target: { value: "x" } });
+    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2026-12-16" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the plan" }));
+    expect(await screen.findByText(/Enter how many servings are for each site/)).toBeTruthy();
+    expect(server.sent("/kitchen/stock/production").some((c) => c.method === "POST")).toBe(false);
+    fireEvent.change(screen.getByLabelText("Servings for Branch (optional)"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the plan" }));
+    await waitFor(() => expect(server.sent("/kitchen/stock/production").some((c) => c.method === "POST")).toBe(true));
+    expect(server.sent("/kitchen/stock/production").find((c) => c.method === "POST")!.body).toMatchObject({
+      siteId: "s1",
+      shares: [{ siteId: "s2", servings: 10 }],
+    });
+  });
+
+  it("lists a share still to send, sends it on a tap, and says what moved", async () => {
+    let sent = false;
+    const plan = () => ({
+      id: "p1",
+      day: "2026-12-16",
+      servings: 8,
+      note: null,
+      overdue: false,
+      status: "done",
+      siteId: "s1",
+      shares: [{ id: "sh1", siteId: "s2", siteName: "Branch", servings: 4, sentAt: sent ? 1 : null }],
+    });
+    const server = fakeServer({
+      "GET /kitchen/stock/production": () => ({ body: sent ? [] : [plan()] }),
+      "GET /kitchen/sites": { body: sites },
+      "POST /kitchen/stock/production/p1/send": () => {
+        sent = true;
+        return { body: { sent: [{ shareId: "sh1", siteName: "Branch", result: { out: { qty: 2, unit: "kg" } } }] } };
+      },
+    });
+    render(<PlanToMake id="r1" servings={4} />);
+    expect(await screen.findByText("4 servings for Branch, not sent yet")).toBeTruthy();
+    // A finished plan has no finish or cancel buttons, only the send.
+    expect(screen.queryByRole("button", { name: /^Record the plan for/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Cancel the plan for/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Send the shares of the plan for/ }));
+    expect(await screen.findByText("Sent: Branch 2 kg.")).toBeTruthy();
+    expect(server.sent("/kitchen/stock/production/p1/send")[0]!.body).toEqual({});
+    await waitFor(() => expect(screen.queryByText(/not sent yet/)).toBeNull());
+  });
+});

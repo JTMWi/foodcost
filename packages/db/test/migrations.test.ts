@@ -106,6 +106,7 @@ describe("pendingMigrations", () => {
         "0040-allergen-proposal",
         "0041-vendor-lead-time",
         "0042-clock-rules",
+        "0043-plan-shares",
       ],
       isNew: false,
       unknown: [],

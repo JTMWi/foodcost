@@ -59,5 +59,18 @@ is marked (D9). Giving a plan to a person, finishing it, lead times, the "Not co
 - A draft order carries `plansChanged` when plans were made, changed or cancelled after the draft was (read from the change history; giving a plan to a
   person does not count). The Stock app says so on the draft and in the list of orders. The draft is never changed by it.
 
+## Phase 6: a central kitchen that supplies other sites
+- A plan's `servings` is the whole batch, made at the plan's site, which buys the ingredients on its own list. `production_plan_shares` (migration 0043: plan, site,
+  servings, `sent_at`) says how much of it goes to which other site; the shares add up to at most the batch, one per site, and the plan's site is not one.
+  Every site involved, the making one too, has to keep the recipe in stock ready-made (ADR 0016); a share is refused until it does. A plan with shares changes its
+  shares through the same save (`shares` on `POST`/`PUT /stock/production`, the whole list); a share already sent can't change or go.
+- Sending (`POST /stock/production/:id/send`, `stock count`, `sendShares`): `transferRecipe` (`transfer.ts`) takes the servings, as what the recipe makes, out of
+  the sending site's places in their order and puts them in the receiving site's first place, refusing when the sending site holds less ("Record it as made first").
+  Events belong to one site, so a transfer is two `stock.transferred` events with signed moves (one at each site; `MOVES` counts it as moved in, reports and item history
+  treat it like `stock.moved`), their ids derived from the share (`transferEventId`): sending a share again changes nothing. Each move carries the price of one unit then.
+- Finishing a plan and sending its shares are separate: record it as prepped, then send. A finished plan with shares left to send stays on the recipe card (`owing=1`) and
+  is not demand. Sending is not in the change history (stock has moved), so undoing the plan's creation later would not bring it back.
+- Not included: a site asking the central kitchen for a batch, and one supplier order for several sites.
+
 ## Not decided here
-The central kitchen (phase 6).
+Nothing is left open in this ADR.
