@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Actions, Button, Notice, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import { parseNumber, qty } from "../format.ts";
 import en from "../locales/en/plan.json";
@@ -9,6 +9,8 @@ const t = textsOf("web", en);
 
 interface Plan {
   id: string;
+  siteId?: string;
+  staffId?: string | null;
   day: string;
   servings: number;
   note: string | null;
@@ -30,7 +32,7 @@ const tomorrow = () => {
  * "Plan to make" on a recipe (ADR 0031): servings and a day. An open plan adds what the recipe needs to the suggested orders; it records
  * nothing in stock. The plans still to be made are listed under the button, each can be cancelled.
  */
-export function PlanToMake({ id, servings }: { id: string; servings: number }) {
+export function PlanToMake({ id, servings, canGive = false }: { id: string; servings: number; canGive?: boolean }) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -39,6 +41,25 @@ export function PlanToMake({ id, servings }: { id: string; servings: number }) {
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
+  const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
+  const [site, setSite] = useState("");
+  const [person, setPerson] = useState("");
+  // The places, and (where tasks are on and this person may give them) the people a plan can be given to.
+  useEffect(() => {
+    void api<{ id: string; name: string }[]>("/kitchen/sites").then(setSites, () => setSites([]));
+    if (!canGive) return;
+    void api<{ tasks: boolean }>("/kitchen/apps").then(
+      (apps) =>
+        apps.tasks
+          ? api<{ people: { id: string; name: string; displayName?: string }[] }>("/kitchen/people").then(
+              (r) => setPeople(r.people.map((p) => ({ id: p.id, name: p.displayName ?? p.name }))),
+              () => setPeople([]),
+            )
+          : undefined,
+      () => undefined,
+    );
+  }, [canGive]);
   const load = useCallback(
     () => api<Plan[]>(`/kitchen/stock/production?recipeId=${encodeURIComponent(id)}&open=1`).then(setPlans, () => setPlans([])),
     [id],
@@ -46,6 +67,21 @@ export function PlanToMake({ id, servings }: { id: string; servings: number }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const siteName = (sid?: string) => (sites.length > 1 ? sites.find((x) => x.id === sid)?.name : undefined);
+  const lineText = (p: Plan) => {
+    const v = {
+      servings: qty(p.servings),
+      day: dayText(p.day),
+      site: siteName(p.siteId) ?? "",
+      name: people.find((x) => x.id === p.staffId)?.name ?? "",
+    };
+    const late = p.overdue;
+    if (v.site && v.name) return late ? t("plan.lineAtForOverdue", v) : t("plan.lineAtFor", v);
+    if (v.site) return late ? t("plan.lineAtOverdue", v) : t("plan.lineAt", v);
+    if (v.name) return late ? t("plan.lineForOverdue", v) : t("plan.lineFor", v);
+    return late ? t("plan.lineOverdue", v) : t("plan.line", v);
+  };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -55,7 +91,17 @@ export function PlanToMake({ id, servings }: { id: string; servings: number }) {
     setBusy(true);
     setError(null);
     try {
-      await api("/kitchen/stock/production", { method: "POST", body: { recipeId: id, servings: n, day, note: note || null } });
+      await api("/kitchen/stock/production", {
+        method: "POST",
+        body: {
+          recipeId: id,
+          servings: n,
+          day,
+          note: note || null,
+          ...(site ? { siteId: site } : {}),
+          ...(person ? { staffId: person } : {}),
+        },
+      });
       setSaid(t("plan.saved", { servings: qty(n), day: dayText(day) }));
       setOpen(false);
       setNote("");
@@ -87,7 +133,7 @@ export function PlanToMake({ id, servings }: { id: string; servings: number }) {
             {plans.map((p) => (
               <li key={p.id}>
                 <div>
-                  <strong>{t(p.overdue ? "plan.lineOverdue" : "plan.line", { servings: qty(p.servings), day: dayText(p.day) })}</strong>
+                  <strong>{lineText(p)}</strong>
                   {p.note ? <span className="fc-muted">{p.note}</span> : null}
                 </div>
                 <button
@@ -111,6 +157,23 @@ export function PlanToMake({ id, servings }: { id: string; servings: number }) {
           {error ? <Notice tone="error">{error}</Notice> : null}
           <TextField label={t("plan.servings")} value={amount} onChange={setAmount} inputMode="decimal" />
           <TextField label={t("plan.day")} type="date" value={day} onChange={setDay} />
+          {sites.length > 1 ? (
+            <SelectField
+              label={t("plan.site")}
+              value={site}
+              onChange={setSite}
+              options={sites.map((x) => ({ value: x.id, label: x.name }))}
+            />
+          ) : null}
+          {people.length ? (
+            <SelectField
+              label={t("plan.person")}
+              value={person}
+              onChange={setPerson}
+              hint={t("plan.personHint")}
+              options={[{ value: "", label: t("plan.nobody") }, ...people.map((x) => ({ value: x.id, label: x.name }))]}
+            />
+          ) : null}
           <TextField label={t("plan.note")} value={note} onChange={setNote} />
           <Actions>
             <Button type="submit" disabled={busy}>
@@ -128,6 +191,8 @@ export function PlanToMake({ id, servings }: { id: string; servings: number }) {
             onClick={() => {
               setAmount(qty(servings));
               setDay(tomorrow());
+              setSite((cur) => cur || sites[0]?.id || "");
+              setPerson("");
               setError(null);
               setSaid(null);
               setOpen(true);

@@ -53,4 +53,52 @@ describe("plan to make, on a recipe", () => {
     expect(await screen.findByText("Choose the day.")).toBeTruthy();
     expect(server.sent("/kitchen/stock/production").some((c) => c.method === "POST")).toBe(false);
   });
+
+  it("offers the site where there are several, and the people where tasks are on, and sends the choices", async () => {
+    const server = fakeServer({
+      "GET /kitchen/stock/production": { body: [] },
+      "GET /kitchen/sites": {
+        body: [
+          { id: "s1", name: "Main" },
+          { id: "s2", name: "Central kitchen" },
+        ],
+      },
+      "GET /kitchen/apps": { body: { kitchen: true, inventory: true, shifts: true, tasks: true } },
+      "GET /kitchen/people": {
+        body: {
+          people: [
+            { id: "p1", name: "Cora" },
+            { id: "p2", name: "Bo" },
+          ],
+        },
+      },
+      "POST /kitchen/stock/production": { status: 201, body: { id: "x" } },
+    });
+    render(<PlanToMake id="r1" servings={4} canGive />);
+    fireEvent.click(await screen.findByRole("button", { name: "Plan to make this" }));
+    fireEvent.change(await screen.findByLabelText("Where it is made"), { target: { value: "s2" } });
+    fireEvent.change(await screen.findByLabelText("Give it to"), { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2026-12-16" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the plan" }));
+    await waitFor(() => expect(server.sent("/kitchen/stock/production").some((c) => c.method === "POST")).toBe(true));
+    expect(server.sent("/kitchen/stock/production").find((c) => c.method === "POST")!.body).toEqual({
+      recipeId: "r1",
+      servings: 4,
+      day: "2026-12-16",
+      note: null,
+      siteId: "s2",
+      staffId: "p1",
+    });
+  });
+
+  it("shows no site or person choice with one site and no right to give tasks", async () => {
+    fakeServer({
+      "GET /kitchen/stock/production": { body: [] },
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+    });
+    render(<PlanToMake id="r1" servings={4} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Plan to make this" }));
+    expect(screen.queryByLabelText("Where it is made")).toBeNull();
+    expect(screen.queryByLabelText("Give it to")).toBeNull();
+  });
 });

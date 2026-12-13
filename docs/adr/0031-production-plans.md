@@ -29,6 +29,15 @@ is marked (D9). Giving a plan to a person, finishing it, lead times, the "Not co
 - **Screen.** "Plan to make this" on the recipe card (phone app): servings, day, note; the recipe's open plans listed with a cancel.
 - **Backup.** `production_plans` is in the backup file and restored with the same business only.
 
+## Phase 2: giving a plan to a person, and the making site
+- A plan has a site (chosen on the form where the business has several; the first otherwise) and optionally a person: `production_plans.staff_id` and
+  `assignment_id` (migration 0038, plain data like `tasks.recipe_id`: stock does not know tasks).
+- `production-routes.ts` is the one place that joins plans and tasks. Giving a plan makes the recipe's whole-recipe task (`ensureTask`, as "from recipe" does)
+  and gives it to that person for the plan's day and site, with the note "Make N servings". It needs the tasks add-on and `task write`.
+  Changing the day, site, servings or person takes the old task away and gives a new one; cancelling the plan, or taking the person off, takes it away. A task
+  already finished stays as the record. Without the add-on a plan still plans and orders; giving it to a person is refused with a message.
+- Not done: giving the parts of a recipe that rests to different people (the existing "plan a recipe over time" does that for tasks alone).
+
 ## Not decided here
-Giving a plan to a person or choosing the making site (phase 2), finishing a plan with "record as made" (phase 3), look-ahead and lead
+Finishing a plan with "record as made" (phase 3), look-ahead and lead
 times as options (phase 4), the hint for a kept-in-stock recipe that is short (phase 5), the central kitchen (phase 6).

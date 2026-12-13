@@ -25,6 +25,9 @@ export interface PlanView {
   servings: number;
   status: PlanStatus;
   note: string | null;
+  /** Who it is given to, and the task given for it: set by the route that gives a plan (tasks add-on); stock only keeps them. */
+  staffId: string | null;
+  assignmentId: string | null;
   /** An open plan whose day is past. It still counts, and is marked. */
   overdue: boolean;
 }
@@ -35,6 +38,7 @@ export interface PlanInput {
   day?: unknown;
   servings?: unknown;
   note?: unknown;
+  staffId?: unknown;
 }
 
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -65,7 +69,17 @@ function cleanDay(v: unknown): string {
 }
 
 function view(
-  r: { id: string; recipe_id: string; site_id: string; day: string; servings: number; status: string; note: string | null },
+  r: {
+    id: string;
+    recipe_id: string;
+    site_id: string;
+    day: string;
+    servings: number;
+    status: string;
+    note: string | null;
+    staff_id: string | null;
+    assignment_id: string | null;
+  },
   name: string,
   today: string,
 ): PlanView {
@@ -79,6 +93,8 @@ function view(
     servings: r.servings,
     status,
     note: r.note,
+    staffId: r.staff_id,
+    assignmentId: r.assignment_id,
     overdue: status === "planned" && r.day < today,
   };
 }
@@ -100,6 +116,8 @@ export async function listPlans(
       "production_plans.servings",
       "production_plans.status",
       "production_plans.note",
+      "production_plans.staff_id",
+      "production_plans.assignment_id",
       "recipes.name",
       "sites.time_zone",
       "sites.business_day_starts_minute",
@@ -129,9 +147,22 @@ export async function createPlan(scope: CompanyScope, ctx: ChangeContext, input:
     created_at: ctx.now ?? Date.now(),
     created_by: ctx.userId,
     closed_at: null,
+    staff_id: await cleanStaff(scope, input.staffId),
+    assignment_id: null,
   };
   await createRow(scope, ctx, "production_plans", row, `Plan to make ${recipe.name}`);
   return view(row, recipe.name, siteToday(site, ctx.now));
+}
+
+/** Someone from the staff list, or nobody. */
+async function cleanStaff(scope: CompanyScope, v: unknown): Promise<string | null> {
+  if (v == null || v === "") return null;
+  const person =
+    typeof v === "string"
+      ? await scope.selectFrom("staff").select("id").where("id", "=", v).where("archived_at", "is", null).executeTakeFirst()
+      : undefined;
+  if (!person) throw new InputError("Choose someone from the staff list.", "staffId");
+  return person.id;
 }
 
 async function openPlan(scope: CompanyScope, id: string) {
@@ -149,12 +180,25 @@ async function openPlan(scope: CompanyScope, id: string) {
 /** Changes the day, the servings, the note or the site of a plan that is still open. */
 export async function updatePlan(scope: CompanyScope, ctx: ChangeContext, id: string, input: PlanInput): Promise<void> {
   const row = await openPlan(scope, id);
-  const patch: { day?: string; servings?: number; note?: string | null; site_id?: string } = {};
+  const patch: { day?: string; servings?: number; note?: string | null; site_id?: string; staff_id?: string | null } = {};
+  if (input.staffId !== undefined) patch.staff_id = await cleanStaff(scope, input.staffId);
   if (input.day !== undefined) patch.day = cleanDay(input.day);
   if (input.servings !== undefined) patch.servings = cleanServings(input.servings);
   if (input.note !== undefined) patch.note = cleanNote(input.note);
   if (input.siteId !== undefined) patch.site_id = (await siteOf(scope, typeof input.siteId === "string" ? input.siteId : null)).id;
   await updateRow(scope, ctx, "production_plans", id, patch, `Change the plan for ${row.name}`);
+}
+
+/** The task given for a plan (or none): kept by the route that gives plans, which is the one place that knows tasks. */
+export async function setPlanAssignment(scope: CompanyScope, ctx: ChangeContext, id: string, assignmentId: string | null): Promise<void> {
+  await updateRow(scope, ctx, "production_plans", id, { assignment_id: assignmentId }, "Task given for a plan");
+}
+
+/** One plan as the routes need it to give it: what, where, when, to whom, and the task already given. */
+export async function getPlan(scope: CompanyScope, id: string): Promise<PlanView & { recipeName: string }> {
+  const row = (await listPlans(scope)).find((p) => p.id === id);
+  if (!row) throw new InputError("That plan doesn't exist any more.", "id");
+  return row;
 }
 
 /** A plan nobody will make: it stops counting and stays as a record. */
