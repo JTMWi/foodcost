@@ -178,8 +178,8 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
         ) : (
           <>
             <p className="fc-lead">{t("serverSettings.theseHoldForEveryBusinessOn")}</p>
-            {answer.restartNeeded ? <Notice>{t("serverSettings.theSettingsFileHasChangedRestart")}</Notice> : null}
-            {saved && !answer.restartNeeded ? <Notice>{t("serverSettings.nothingChanged")}</Notice> : null}
+            {answer.restartNeeded ? <Notice toast>{t("serverSettings.theSettingsFileHasChangedRestart")}</Notice> : null}
+            {saved && !answer.restartNeeded ? <Notice toast>{t("serverSettings.nothingChanged")}</Notice> : null}
             <form
               onSubmit={(e) => {
                 e.preventDefault();

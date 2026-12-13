@@ -250,8 +250,12 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
     <>
       <ScreenHeader kicker={t("backups.account")} title={t("backups.backups")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {status ? <Notice>{status}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {status ? <Notice toast>{status}</Notice> : null}
         {!o ? (
           error ? null : (
             <p>{t("backups.loading")}</p>
@@ -766,8 +770,12 @@ export function BackupLocationForm({ id, go }: { id: string | null; go: (path: s
     <>
       <ScreenHeader kicker={t("backups.backups")} title={l ? l.name : t("backups.newStorageLocation")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {status ? <Notice>{status}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {status ? <Notice toast>{status}</Notice> : null}
         {!types ? (
           error ? null : (
             <p>{t("backups.loading")}</p>

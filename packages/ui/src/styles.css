@@ -737,3 +737,22 @@ label.fc-button {
   border: var(--fc-border) dashed var(--fc-ink);
   border-radius: var(--fc-radius-control);
 }
+
+/* A title with a small control beside it, such as the pen that edits a place */
+.fc-header__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fc-iconlink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  border-radius: 50%;
+}
+.fc-iconlink:hover {
+  background: var(--fc-surface-2, rgba(127, 127, 127, 0.15));
+}

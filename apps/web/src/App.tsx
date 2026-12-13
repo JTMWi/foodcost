@@ -11,7 +11,7 @@ import { SignIn } from "./screens/SignIn.tsx";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
 import { UndoBar } from "./undo.tsx";
 import { StockUse } from "./screens/StockUse.tsx";
-import { LocationForm, StockCount, StockSetup, TrackForm } from "./screens/Stock.tsx";
+import { LocationForm, LocationItems, StockCount, StockSetup, TrackForm } from "./screens/Stock.tsx";
 import en from "./locales/en/app.json";
 
 const t = textsOf("web", en);
@@ -205,7 +205,7 @@ export function App() {
 
     const { me, apps } = state;
     const { role, currency } = me.activeCompany;
-    const [asked = "recipes", id, action] = path.split("/");
+    const [asked = "recipes", id, action, from] = path.split("/");
     // Without food costing its screens don't exist here: every other address shows You.
     const section = apps.kitchen ? asked : "account";
     const isNew = id === "new";
@@ -248,9 +248,18 @@ export function App() {
         ) : id === "setup" ? (
           <StockSetup go={go} />
         ) : id === "locations" ? (
-          <LocationForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} />
+          !action || action === "new" || from === "edit" ? (
+            <LocationForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} />
+          ) : (
+            <LocationItems key={action} id={action} go={go} />
+          )
         ) : id === "items" ? (
-          <TrackForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} />
+          <TrackForm
+            key={action ?? "new"}
+            id={!action || action === "new" ? null : action}
+            back={from === "count" ? "stock" : from?.startsWith("in-") ? `stock/locations/${from.slice(3)}` : "stock/setup"}
+            go={go}
+          />
         ) : id === "used" ? (
           <StockUse role={role} go={go} />
         ) : (

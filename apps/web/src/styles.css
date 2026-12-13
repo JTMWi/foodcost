@@ -78,6 +78,16 @@ body {
 .fc-details[open] > summary {
   margin-bottom: 8px;
 }
+/* An item's name that opens its editor: a big enough target, underlined so it reads as a link. */
+.fc-namelink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
 .fc-checklist {
   list-style: none;
   padding: 0;
