@@ -7,7 +7,7 @@ import { fakeServer } from "./server.ts";
 /* Roles: presets set switches on and off, every switch stays free to flip, and what is sent is what is shown. */
 afterEach(cleanup);
 
-const ALL = ["recipe.read", "recipe.write", "cost.read", "price.read", "price.write", "stock.read", "stock.count"];
+const ALL = ["recipe.read", "recipe.write", "cost.read", "price.read", "price.write", "stock.read", "stock.count", "roster.write"];
 const presets = [
   {
     key: "cook",
@@ -104,6 +104,35 @@ describe("roles screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo No prices" }));
     expect(screen.getByRole("button", { name: "See costs" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByRole("button", { name: "Undo No prices" })).toBeNull();
+  });
+});
+
+describe("whom a role plans for", () => {
+  it("is asked only when the role plans shifts, and sent as the positions and sites chosen", async () => {
+    const server = fakeServer({
+      "GET /kitchen/roles": { body: answer },
+      "GET /kitchen/positions": {
+        body: [
+          { id: "p1", name: "Dishwasher" },
+          { id: "p2", name: "Cook" },
+        ],
+      },
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "POST /kitchen/roles": { status: 201, body: { key: "r_new", roles: answer.roles } },
+    });
+    render(<RolesScreen company="Cafe" go={() => {}} canWrite />);
+    fireEvent.click(await screen.findByRole("button", { name: "Make a new role" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Dish boss" } });
+    expect(screen.queryByText("Who this role plans shifts for")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Plan shifts" }));
+    expect(screen.getByText("Who this role plans shifts for")).toBeTruthy();
+    expect(screen.getByText(/plans nobody yet/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Dishwasher" }));
+    fireEvent.click(screen.getByRole("button", { name: "Main" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save role" }));
+    await waitFor(() => expect(server.sent("/kitchen/roles").some((c) => c.method === "POST")).toBe(true));
+    const body = server.sent("/kitchen/roles").find((c) => c.method === "POST")!.body as { plan: unknown };
+    expect(body.plan).toEqual({ all: false, positions: ["p1"], sites: ["s1"] });
   });
 });
 

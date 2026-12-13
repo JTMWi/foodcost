@@ -97,7 +97,7 @@ export function App() {
         me = await api<Me>("/me");
       }
       if (me.activeCompany) {
-        rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles);
+        rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
         try {
           localStorage.setItem(LAST_COMPANY, me.activeCompany.id);
         } catch {

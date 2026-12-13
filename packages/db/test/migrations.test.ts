@@ -93,6 +93,7 @@ describe("pendingMigrations", () => {
         "0027-mail-outbox",
         "0028-swaps-and-calendar",
         "0029-company-roles",
+        "0030-role-plan-reach",
       ],
       isNew: false,
       unknown: [],

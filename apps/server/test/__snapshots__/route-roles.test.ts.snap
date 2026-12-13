@@ -1,9 +1,9 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`who reaches which route > matches the recorded table for every built-in role 1`] = `
-"DELETE /absences/:id: owner admin manager
+"DELETE /absences/:id: owner admin manager chef
 DELETE /api-tokens/:id: owner admin manager cook kitchen_help chef viewer
-DELETE /availability/:id: owner admin manager
+DELETE /availability/:id: owner admin manager chef
 DELETE /backups/encryption: owner admin
 DELETE /backups/files/:name: owner admin
 DELETE /backups/locations/:id: owner admin
@@ -22,8 +22,8 @@ DELETE /people/:id/documents/:documentId: owner admin
 DELETE /people/:id/documents/:documentId/file: owner admin
 DELETE /recipes/:id: owner admin manager
 DELETE /roles/:key: owner
-DELETE /roster/templates/:id: owner admin manager
-DELETE /shifts/:id: owner admin manager
+DELETE /roster/templates/:id: owner admin manager chef
+DELETE /shifts/:id: owner admin manager chef
 DELETE /shifts/:id/override: owner admin
 DELETE /stock/items/:id: owner admin manager
 DELETE /stock/locations/:id: owner admin manager
@@ -32,13 +32,13 @@ DELETE /tasks/library/:id: owner admin manager
 DELETE /tasks/media/:id: owner admin manager
 DELETE /team/invitations/:id: owner admin
 DELETE /team/members/:id: owner admin
-DELETE /time-off/:id: owner admin manager
-GET /absences: owner admin manager viewer
-GET /absences/candidates/:shiftId: owner admin manager
+DELETE /time-off/:id: owner admin manager chef
+GET /absences: owner admin manager chef viewer
+GET /absences/candidates/:shiftId: owner admin manager chef
 GET /api-tokens: owner admin manager cook kitchen_help chef viewer
 GET /apps: owner admin manager cook kitchen_help chef viewer
 GET /attendance: owner admin manager
-GET /availability: owner admin manager viewer
+GET /availability: owner admin manager chef viewer
 GET /backups: owner admin
 GET /backups/files/:name: owner admin
 GET /backups/health: owner admin
@@ -48,7 +48,7 @@ GET /barcodes: owner admin manager cook kitchen_help chef viewer
 GET /barcodes/lookup: owner admin manager cook kitchen_help chef
 GET /barcodes/services: owner admin manager cook kitchen_help chef
 GET /clock/board: owner admin manager
-GET /clock/settings: owner admin manager viewer
+GET /clock/settings: owner admin manager chef viewer
 GET /confirm-password: owner admin manager cook kitchen_help chef viewer
 GET /dimona: owner admin manager
 GET /history: owner admin manager viewer
@@ -82,12 +82,12 @@ GET /nutrition/detail: owner admin manager
 GET /nutrition/search: owner admin manager
 GET /nutrition/settings: owner admin manager
 GET /options: owner admin manager cook kitchen_help chef viewer
-GET /people: owner admin manager viewer
-GET /people/:id: owner admin manager viewer
+GET /people: owner admin manager chef viewer
+GET /people/:id: owner admin manager chef viewer
 GET /people/:id/documents: owner admin
 GET /people/:id/documents/:documentId/file: owner admin
 GET /people/:id/national-number: owner admin
-GET /positions: owner admin manager viewer
+GET /positions: owner admin manager chef viewer
 GET /price-alerts: owner admin manager viewer
 GET /price-alerts/threshold: owner admin manager viewer
 GET /price-changes: owner admin manager viewer
@@ -96,20 +96,20 @@ GET /recipes/:id: owner admin manager cook kitchen_help chef viewer
 GET /recipes/:id/cost-trend: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
 GET /roles: owner admin
-GET /roster: owner admin manager viewer
-GET /roster/checks: owner admin manager viewer
+GET /roster: owner admin manager chef viewer
+GET /roster/checks: owner admin manager chef viewer
 GET /roster/counters: owner admin manager
-GET /roster/hours: owner admin manager viewer
+GET /roster/hours: owner admin manager chef viewer
 GET /roster/late: owner admin manager
-GET /roster/needs: owner admin manager viewer
-GET /roster/pending: owner admin manager viewer
+GET /roster/needs: owner admin manager chef viewer
+GET /roster/pending: owner admin manager chef viewer
 GET /roster/reminders: owner admin manager
-GET /roster/rules: owner admin manager viewer
-GET /roster/seen: owner admin manager viewer
-GET /roster/templates: owner admin manager viewer
+GET /roster/rules: owner admin manager chef viewer
+GET /roster/seen: owner admin manager chef viewer
+GET /roster/templates: owner admin manager chef viewer
 GET /security-log: owner admin
-GET /shift-requests: owner admin manager viewer
-GET /shifts/:id: owner admin manager viewer
+GET /shift-requests: owner admin manager chef viewer
+GET /shifts/:id: owner admin manager chef viewer
 GET /sites: owner admin manager cook kitchen_help chef viewer
 GET /stock: owner admin manager cook kitchen_help chef viewer
 GET /stock/items/:id/history: owner admin manager cook kitchen_help chef viewer
@@ -122,7 +122,7 @@ GET /stock/reports/waste: owner admin manager viewer
 GET /stock/waste-reasons: owner admin manager cook kitchen_help chef viewer
 GET /stocktakes: owner admin manager cook kitchen_help chef viewer
 GET /stocktakes/:id: owner admin manager cook kitchen_help chef viewer
-GET /swaps: owner admin manager
+GET /swaps: owner admin manager chef
 GET /tasks/assignments/:id: owner admin manager cook kitchen_help chef viewer
 GET /tasks/day: owner admin manager cook kitchen_help chef viewer
 GET /tasks/library: owner admin manager
@@ -130,7 +130,7 @@ GET /tasks/media/:id: owner admin manager cook kitchen_help chef viewer
 GET /tasks/recipes: owner admin manager
 GET /tasks/recipes/:id/plan: owner admin manager
 GET /team: owner admin
-GET /time-off: owner admin manager viewer
+GET /time-off: owner admin manager chef viewer
 GET /timesheets: owner admin manager
 GET /timesheets/:staffId: owner admin manager
 GET /vendors: owner admin manager viewer
@@ -141,9 +141,9 @@ PATCH /stock/items/:id: owner admin manager
 PATCH /stock/locations/:id: owner admin manager
 PATCH /team/members/:id: owner admin
 PATCH /vendors/:id: owner admin manager
-POST /absences: owner admin manager
+POST /absences: owner admin manager chef
 POST /api-tokens: owner admin manager cook kitchen_help chef viewer
-POST /availability: owner admin manager
+POST /availability: owner admin manager chef
 POST /backups: owner admin
 POST /backups/files/:name/compare: owner admin
 POST /backups/locations: owner admin
@@ -186,14 +186,14 @@ POST /positions/delete: owner admin
 POST /positions/usual: owner admin
 POST /recipes: owner admin manager cook kitchen_help chef
 POST /roles: owner
-POST /roster/copy-week: owner admin manager
+POST /roster/copy-week: owner admin manager chef
 POST /roster/publish: owner admin manager
-POST /roster/templates: owner admin manager
-POST /roster/templates/:id/use: owner admin manager
-POST /shift-requests/:id/answer: owner admin manager
-POST /shifts: owner admin manager
+POST /roster/templates: owner admin manager chef
+POST /roster/templates/:id/use: owner admin manager chef
+POST /shift-requests/:id/answer: owner admin manager chef
+POST /shifts: owner admin manager chef
 POST /shifts/:id/override: owner admin
-POST /shifts/:id/restore: owner admin manager
+POST /shifts/:id/restore: owner admin manager chef
 POST /sites: owner admin
 POST /stock/counts: owner admin manager cook kitchen_help chef
 POST /stock/items: owner admin manager
@@ -216,8 +216,8 @@ POST /tasks/recipes/:id/plan: owner admin manager
 POST /team/invitations: owner admin
 POST /team/members/:id/reset-link: owner admin
 POST /team/members/:id/reset-password: owner admin
-POST /time-off: owner admin manager
-POST /time-off/:id/answer: owner admin manager
+POST /time-off: owner admin manager chef
+POST /time-off/:id/answer: owner admin manager chef
 POST /timesheets/:staffId/approve: owner admin manager
 POST /timesheets/:staffId/reopen: owner admin
 POST /vendors: owner admin manager
@@ -246,8 +246,8 @@ PUT /price-alerts/threshold: owner admin
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
 PUT /roles/:key: owner
 PUT /roster/checks: owner admin
-PUT /roster/needs: owner admin manager
-PUT /shifts/:id: owner admin manager
+PUT /roster/needs: owner admin manager chef
+PUT /shifts/:id: owner admin manager chef
 PUT /stock/count: owner admin manager cook kitchen_help chef
 PUT /stock/orders/:id: owner admin manager
 PUT /stock/waste-reasons: owner admin manager

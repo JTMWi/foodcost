@@ -123,8 +123,8 @@ export const BODY = {
   "POST /api-tokens": obj({ name: any, scope: any, expiresInDays: any }),
   "POST /team/invitations": obj({ email: any, role: any, roles: any }),
   "PATCH /team/members/:id": obj({ role: any, roles: any }),
-  "POST /roles": obj({ name: any, switches: any, preset: any, taskLevel: any }),
-  "PUT /roles/:key": obj({ name: any, switches: any, preset: any, taskLevel: any }),
+  "POST /roles": obj({ name: any, switches: any, preset: any, taskLevel: any, plan: any }),
+  "PUT /roles/:key": obj({ name: any, switches: any, preset: any, taskLevel: any, plan: any }),
   "PUT /server-settings": obj({ values: z.record(z.string(), any).nullish() }),
   "PUT /apps": obj({ kitchen: any, inventory: any, shifts: any, tasks: any }),
 

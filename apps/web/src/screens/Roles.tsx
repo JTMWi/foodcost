@@ -102,8 +102,18 @@ interface Role {
   preset: string | null;
   presetSwitches: string[] | null;
   changed: { on: string[]; off: string[] } | null;
+  plan: Plan;
   holders: number;
   invited: number;
+}
+interface Plan {
+  all: boolean;
+  positions: string[];
+  sites: string[];
+}
+interface Named {
+  id: string;
+  name: string;
 }
 interface Preset {
   key: string;
@@ -142,9 +152,23 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
   const [level, setLevel] = useState("staff");
   const [preset, setPreset] = useState<string | null>(null);
   const [before, setBefore] = useState<{ preset: string; switches: string[] } | null>(null);
+  const [plan, setPlan] = useState<Plan>({ all: false, positions: [], sites: [] });
+  const [lists, setLists] = useState<{ positions: Named[]; sites: Named[] }>({ positions: [], sites: [] });
   const [sure, setSure] = useState<"delete" | "reset" | null>(null);
 
-  const load = useCallback(() => api<RolesAnswer>("/kitchen/roles").then(setData, (e: Error) => setError(e.message)), []);
+  const load = useCallback(async () => {
+    try {
+      setData(await api<RolesAnswer>("/kitchen/roles"));
+      // The positions and sites a role may plan for; where they can't be read the section stays empty.
+      const [positions, sites] = await Promise.all([
+        api<Named[]>("/kitchen/positions").catch(() => []),
+        api<Named[]>("/kitchen/sites").catch(() => []),
+      ]);
+      setLists({ positions, sites });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "");
+    }
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);
@@ -162,6 +186,7 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
     setSwitches(r?.switches ?? []);
     setLevel(r?.taskLevel ?? "staff");
     setPreset(r?.preset ?? null);
+    setPlan(r?.plan ?? { all: false, positions: [], sites: [] });
     setBefore(null);
     setSure(null);
     setFieldErrors({});
@@ -197,7 +222,13 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
       setBusy(false);
     }
   }
-  const body = () => ({ name: role?.builtIn ? undefined : name, switches, preset: role?.builtIn ? undefined : preset, taskLevel: level });
+  const body = () => ({
+    name: role?.builtIn ? undefined : name,
+    switches,
+    preset: role?.builtIn ? undefined : preset,
+    taskLevel: level,
+    plan,
+  });
   const save = () =>
     run(async () => {
       await api<{ key: string }>(open === "new" ? "/kitchen/roles" : `/kitchen/roles/${open}`, {
@@ -321,6 +352,36 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
                 onChange={(v) => setSwitches([...switches.filter((s) => !list2.includes(s)), ...v])}
               />
             ))}
+            {switches.includes("roster.write") ? (
+              <>
+                <h3 className="fc-h3">{t("roles.plansHeading")}</h3>
+                <ToggleChips
+                  label={t("roles.plansWho")}
+                  options={[{ value: "all", label: t("roles.plansEveryone") }]}
+                  value={plan.all ? ["all"] : []}
+                  onChange={(v) => setPlan({ ...plan, all: v.includes("all") })}
+                />
+                {plan.all ? null : (
+                  <>
+                    <ToggleChips
+                      label={t("roles.plansPositions")}
+                      options={lists.positions.map((p) => ({ value: p.id, label: p.name }))}
+                      value={plan.positions}
+                      onChange={(v) => setPlan({ ...plan, positions: v })}
+                    />
+                    <p className="fc-line__sub">{plan.positions.length ? t("roles.plansPositionsHint") : t("roles.plansNobody")}</p>
+                    <ToggleChips
+                      label={t("roles.plansSites")}
+                      options={lists.sites.map((p) => ({ value: p.id, label: p.name }))}
+                      value={plan.sites}
+                      onChange={(v) => setPlan({ ...plan, sites: v })}
+                    />
+                    <p className="fc-line__sub">{t("roles.plansSitesHint")}</p>
+                  </>
+                )}
+                {fieldErrors.plan ? <Notice tone="error">{fieldErrors.plan}</Notice> : null}
+              </>
+            ) : null}
             {fieldErrors.switches ? <Notice tone="error">{fieldErrors.switches}</Notice> : null}
             {diff && (diff.on.length || diff.off.length) ? (
               <p className="fc-line__sub">

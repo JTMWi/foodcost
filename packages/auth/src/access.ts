@@ -49,7 +49,23 @@ export interface StoredRole {
   name: string;
   switches: string[];
   taskLevel: TaskLevel;
+  /** Whom the role may plan shifts for (ADR 0027); absent: as before phase 3, everyone. */
+  plan?: PlanReach;
 }
+
+/**
+ * Whom a person may plan shifts for. `all`: everyone. Otherwise a person is in reach when every one of their positions is
+ * in `positions`, and a shift when its site is in `sites` (empty: every site). A person with no position is never in reach
+ * of a planner who does not plan everyone.
+ */
+export interface PlanReach {
+  all: boolean;
+  positions: string[];
+  sites: string[];
+}
+
+/** Owner, admin and manager plan everyone; every other ready-made role plans nobody until a business says whom. */
+export const builtInPlan = (key: string): PlanReach => ({ all: ["owner", "admin", "manager"].includes(key), positions: [], sites: [] });
 
 export interface Access {
   /** The person's roles by key. */
@@ -60,6 +76,8 @@ export interface Access {
   taskLevel: TaskLevel;
   /** True when one of their roles is Owner. */
   isOwner: boolean;
+  /** Whom they may plan shifts for: what their roles add up to. */
+  plan: PlanReach;
   has(area: string, action: string): boolean;
 }
 
@@ -70,6 +88,8 @@ export function accessFor(roleText: string, stored: ReadonlyMap<string, StoredRo
   const keys = rolesOf(roleText);
   const switches = new Set<string>();
   let level: TaskLevel = "staff";
+  const plan: PlanReach = { all: false, positions: [], sites: [] };
+  let everySite = false;
   for (const key of keys) {
     const own = stored.get(key);
     let mine: readonly string[];
@@ -81,6 +101,13 @@ export function accessFor(roleText: string, stored: ReadonlyMap<string, StoredRo
       mine = bundleSwitches(key);
       mineLevel = taskLevel(key);
     } else continue; // a name nobody knows allows nothing
+    const reach = own ? (own.plan ?? { all: true, positions: [], sites: [] }) : builtInPlan(key);
+    if (reach.all || reach.positions.length) {
+      plan.all ||= reach.all;
+      plan.positions.push(...reach.positions);
+      if (reach.sites.length === 0) everySite = true;
+      else plan.sites.push(...reach.sites);
+    }
     for (const s of mine) if (isSwitch(s)) switches.add(s);
     if (levelIndex(mineLevel) > levelIndex(level)) level = mineLevel;
   }
@@ -89,12 +116,23 @@ export function accessFor(roleText: string, stored: ReadonlyMap<string, StoredRo
     switches,
     taskLevel: level,
     isOwner: keys.includes("owner"),
+    plan: { all: plan.all, positions: [...new Set(plan.positions)], sites: everySite ? [] : [...new Set(plan.sites)] },
     has: (area, action) => switches.has(`${area}.${action}`),
   };
 }
 
 function levelOf(x: unknown): TaskLevel {
   return (TASK_LEVELS as readonly unknown[]).includes(x) ? (x as TaskLevel) : "staff";
+}
+
+/** A JSON list of ids (positions, sites); anything else is an empty list. */
+export function idsOf(json: string | null): string[] {
+  try {
+    const x: unknown = JSON.parse(json ?? "[]");
+    return Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 function switchesOf(json: string): string[] {
@@ -112,13 +150,22 @@ export async function loadStoredRoles(db: Db, companyId: string, keys: string[])
   const rows = await withCompany(db, companyId, (s) =>
     s
       .selectFrom("company_roles")
-      .select(["key", "name", "switches", "task_level"])
+      .select(["key", "name", "switches", "task_level", "plans_all", "plan_positions", "plan_sites"])
       .where("key", "in", keys)
       .where("archived_at", "is", null)
       .execute(),
   );
   return new Map(
-    rows.map((r) => [r.key, { key: r.key, name: r.name, switches: switchesOf(r.switches), taskLevel: levelOf(r.task_level) }]),
+    rows.map((r) => [
+      r.key,
+      {
+        key: r.key,
+        name: r.name,
+        switches: switchesOf(r.switches),
+        taskLevel: levelOf(r.task_level),
+        plan: { all: r.plans_all === 1, positions: idsOf(r.plan_positions), sites: idsOf(r.plan_sites) },
+      },
+    ]),
   );
 }
 

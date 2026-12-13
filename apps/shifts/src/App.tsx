@@ -77,7 +77,7 @@ export function App() {
     try {
       const me = await api<Me>("/me");
       if (!me.activeCompany) return setState({ kind: "nocompany" });
-      rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles);
+      rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
       const apps = await api<Apps>("/kitchen/apps");
       setState(
         apps.shifts

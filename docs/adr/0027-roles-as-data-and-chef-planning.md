@@ -10,9 +10,10 @@ and `can(role, resource, action)` answers from it.
 
 ## Decision
 - **Own tables, not the sign-in library's custom roles (D1).** `company_roles` holds a role: key, name, its switches, the preset it
-  started from and a snapshot of what that preset set, task level, "plans everyone" and "may publish". Positions and sites a
-  role may plan are rows in `role_plan_positions` and `role_plan_sites` (archived, never deleted, while a role names them).
-  `staff_plan_sites` is a person's "Plans at" list. All have `company_id` and isolation; roles are backed up, memberships are not.
+  started from and a snapshot of what that preset set, task level and whom it plans for. Built in phase 3 as three columns on
+  `company_roles` rather than join tables: `plans_all`, `plan_positions` and `plan_sites` (JSON lists of ids; a deleted position
+  or site simply matches nothing). "Plans at" is a list on the role, not on the person: a chef for another site is a second role
+  (D6). Roles are backed up, memberships are not.
 - **Several roles per person.** `memberships.role` and `invitations.role` stay one text, roles joined by commas, which the library
   already reads and writes (`test/library-roles.test.ts`). A switch is on when any role has it; the task level is the highest;
   the plan lists add up (a role that plans everyone wins). No deny switches, so roles never conflict.
@@ -31,9 +32,12 @@ and `can(role, resource, action)` answers from it.
   positions (phase 3, together with the scope checks: a chef never has `roster write` before they exist). `roles` (read, write)
   is who sees and edits roles: owners write, admins read.
 - **A chef's reach (D3, D4).** A person may be planned when every one of their positions is on the role's list and the shift
-  is at a site the planner plans at; an open shift by its position. Moving a shift needs both ends in scope. Checks run as
+  is at a site the planner plans at (no site listed: every site); an open shift by its position. A person with no position is
+  never in reach of a planner who does not plan everyone. Owner, admin and manager plan everyone; roles saved before phase 3
+  keep `plans_all` at 1, so nobody's reach moved at the update. Copying a week, templates and staffing needs touch everyone and
+  need a planner who plans everyone. Undo needs `price write`, so a chef cannot undo another planner's save. Moving a shift needs both ends in scope. Checks run as
   for anyone; a chef cannot let a block through (`roster override`); messages that would show papers, student hours or age
-  are shortened for roles without `hr read`. A chef does not publish unless the role says so, and then only shifts in scope.
+  are shortened for roles without `hr read` (`PRIVATE_CHECKS` in `check-routes.ts`). A chef does not publish unless the role says so, and then only shifts in scope.
   Scope is checked in the route, because the database rule is per business.
 - **Safeguards (D5, D6, D8).** An owner always remains. A role can be given or saved only with switches its giver holds.
   Owners edit roles; admins give them. Nobody changes their own roles. No one-off switches on a person: a small extra role.

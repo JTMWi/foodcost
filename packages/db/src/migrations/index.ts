@@ -30,6 +30,7 @@ import { clockAndTimesheets } from "./0026-clock-and-timesheets.ts";
 import { mailOutbox } from "./0027-mail-outbox.ts";
 import { swapsAndCalendar } from "./0028-swaps-and-calendar.ts";
 import { companyRoles } from "./0029-company-roles.ts";
+import { rolePlanReach } from "./0030-role-plan-reach.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -81,6 +82,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0027-mail-outbox": mailOutbox(kind),
     "0028-swaps-and-calendar": swapsAndCalendar(kind),
     "0029-company-roles": companyRoles(kind),
+    "0030-role-plan-reach": rolePlanReach(),
   });
 }
 

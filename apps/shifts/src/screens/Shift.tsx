@@ -1,5 +1,18 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  ToggleChips,
+  plansForPositions,
+  plansPosition,
+  plansSite,
+  textsOf,
+} from "@foodcost/ui";
 import { api, plansRoster, problemOf, type PeopleList, type Person, type Position, type Site } from "../api.ts";
 import { addDays, dayName, mondayOf, weekdayName, yearAfter } from "../days.ts";
 import { Check, TwoTap } from "../form.tsx";
@@ -285,6 +298,9 @@ export function ShiftForm({
   const names = repeatNames();
   const removed = shift?.state === "removed";
   const people = base?.people ?? [];
+  // Someone who plans only some people sees only those in the lists (the server checks again), and anyone already on this shift.
+  const plannable = (list: Person[]) =>
+    list.filter((p) => plansForPositions(role, p.positionIds) || p.id === staffId || staffIds.includes(p.id));
   const warnings = chosen.flatMap((person) => {
     const blocking = inTheWayOf(said[person] ?? [], on, start, end);
     return blocking.length === 0
@@ -422,7 +438,7 @@ export function ShiftForm({
               label={t("shift.site")}
               value={siteId}
               onChange={setSiteId}
-              options={base.sites.map((s) => ({ value: s.id, label: s.name }))}
+              options={base.sites.filter((s) => plansSite(role, s.id) || s.id === siteId).map((s) => ({ value: s.id, label: s.name }))}
               error={at("siteId")}
             />
             <SelectField
@@ -430,7 +446,12 @@ export function ShiftForm({
               value={positionId}
               onChange={setPositionId}
               disabled={!mayChoosePosition}
-              options={[{ value: "", label: t("shift.noPosition") }, ...base.positions.map((p) => ({ value: p.id, label: p.name }))]}
+              options={[
+                { value: "", label: t("shift.noPosition") },
+                ...base.positions
+                  .filter((p) => plansPosition(role, p.id) || p.id === positionId)
+                  .map((p) => ({ value: p.id, label: p.name })),
+              ]}
               error={at("positionId")}
             />
             <hr className="sh-divider" />
@@ -450,14 +471,17 @@ export function ShiftForm({
                 label={t("shift.employees")}
                 value={staffIds}
                 onChange={setStaffIds}
-                options={base.people.map((p) => ({ value: p.id, label: p.name }))}
+                options={plannable(base.people).map((p) => ({ value: p.id, label: p.name }))}
               />
             ) : (
               <SelectField
                 label={t("shift.person")}
                 value={staffId}
                 onChange={setStaffId}
-                options={[{ value: "", label: t("shift.openShift") }, ...base.people.map((p) => ({ value: p.id, label: p.name }))]}
+                options={[
+                  { value: "", label: t("shift.openShift") },
+                  ...plannable(base.people).map((p) => ({ value: p.id, label: p.name })),
+                ]}
                 error={at("staffId")}
               />
             )}

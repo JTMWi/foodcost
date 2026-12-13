@@ -1,6 +1,18 @@
 import { sql } from "kysely";
 import { createRow, deleteRow, InputError, updateRow, withCompany, type ChangeContext, type CompanyScope, type Db } from "@foodcost/db";
-import { accessFor, bundleSwitches, isSwitch, loadStoredRoles, rolesOf, SWITCHES, type Access, type StoredRole } from "./access.ts";
+import {
+  accessFor,
+  builtInPlan,
+  bundleSwitches,
+  idsOf,
+  isSwitch,
+  loadStoredRoles,
+  rolesOf,
+  SWITCHES,
+  type Access,
+  type PlanReach,
+  type StoredRole,
+} from "./access.ts";
 import { changedFrom, presetOf, WHOLE_PRESETS } from "./presets.ts";
 import { ROLE_NAMES, TASK_LEVELS, taskLevel, type RoleName, type TaskLevel } from "./roles.ts";
 
@@ -39,6 +51,8 @@ export interface RoleView {
   presetSwitches: string[] | null;
   changed: { on: string[]; off: string[] } | null;
   /** People who hold it now, and invitations that name it. */
+  /** Whom the role may plan shifts for (only meaningful with `roster.write`). */
+  plan: PlanReach;
   holders: number;
   invited: number;
 }
@@ -51,6 +65,9 @@ type Row = {
   preset_snapshot: string | null;
   task_level: string;
   archived_at: number | null;
+  plans_all: number;
+  plan_positions: string;
+  plan_sites: string;
 };
 
 const list = (json: string | null): string[] => {
@@ -84,6 +101,7 @@ function view(key: string, row: Row | undefined, holders: number, invited: numbe
     preset,
     presetSwitches,
     changed: changed && (changed.on.length || changed.off.length) ? changed : null,
+    plan: row ? { all: row.plans_all === 1, positions: idsOf(row.plan_positions), sites: idsOf(row.plan_sites) } : builtInPlan(key),
     holders,
     invited,
   };
@@ -106,7 +124,18 @@ async function savedRows(db: Db, companyId: string): Promise<Row[]> {
   return withCompany(db, companyId, (s) =>
     s
       .selectFrom("company_roles")
-      .select(["key", "name", "switches", "preset", "preset_snapshot", "task_level", "archived_at"])
+      .select([
+        "key",
+        "name",
+        "switches",
+        "preset",
+        "preset_snapshot",
+        "task_level",
+        "archived_at",
+        "plans_all",
+        "plan_positions",
+        "plan_sites",
+      ])
       .where("archived_at", "is", null)
       .orderBy("created_at")
       .orderBy("id")
@@ -130,6 +159,8 @@ export interface RoleInput {
   switches?: unknown;
   preset?: unknown;
   taskLevel?: unknown;
+  /** Whom the role may plan shifts for: `{ all, positions, sites }`. Absent: unchanged (a new role plans nobody). */
+  plan?: unknown;
 }
 
 function cleanSwitches(raw: unknown): string[] {
@@ -137,6 +168,25 @@ function cleanSwitches(raw: unknown): string[] {
   const bad = raw.filter((s) => !isSwitch(s));
   if (bad.length) throw new InputError("One of the rights isn't one this app knows. Reload the page and try again.", "switches");
   return SWITCHES.filter((s) => raw.includes(s));
+}
+
+/** Reads the plan a request names; a part left out is empty. Ids are kept as sent: one that matches nothing does no harm. */
+function cleanPlan(raw: unknown): PlanReach {
+  const x = (raw ?? {}) as { all?: unknown; positions?: unknown; sites?: unknown };
+  const ids = (v: unknown) =>
+    Array.isArray(v) ? [...new Set(v.filter((i): i is string => typeof i === "string" && i.length > 0 && i.length < 80))] : [];
+  return { all: x.all === true, positions: ids(x.positions), sites: ids(x.sites) };
+}
+
+/** A plan beyond the giver's own reach (they can only hand out what they can do). */
+function planBeyond(actor: Access, plan: PlanReach): void {
+  if (actor.plan.all) return;
+  const extraSites =
+    plan.sites.length === 0
+      ? actor.plan.sites.length > 0
+      : plan.sites.some((s) => actor.plan.sites.length > 0 && !actor.plan.sites.includes(s));
+  if (plan.all || plan.positions.some((p) => !actor.plan.positions.includes(p)) || extraSites)
+    throw new InputError("You can't let a role plan for people you can't plan for yourself.", "plan");
 }
 
 /** A role the actor may not hand out: what they would give is more than what they have. */
@@ -165,6 +215,8 @@ export async function saveRole(
   const level = (TASK_LEVELS as readonly unknown[]).includes(input.taskLevel) ? (input.taskLevel as TaskLevel) : null;
   if (!level) throw new InputError("Choose the level this role has for tasks.", "taskLevel");
   beyond(actor, switches, level);
+  const asked = input.plan === undefined ? null : cleanPlan(input.plan);
+  if (asked) planBeyond(actor, asked);
 
   const row = given
     ? await scope.selectFrom("company_roles").selectAll().where("key", "=", given).where("archived_at", "is", null).executeTakeFirst()
@@ -187,26 +239,39 @@ export async function saveRole(
     const clash = await scope.selectFrom("company_roles").select(["key", "name"]).where("archived_at", "is", null).execute();
     if (clash.some((r) => r.key !== given && r.name.toLowerCase() === name.toLowerCase()))
       throw new InputError("Another role already has that name.", "name");
-    const asked = input.preset == null || input.preset === "" ? null : String(input.preset);
-    const found = asked ? presetOf(asked) : undefined;
-    if (asked && !(found?.whole && (WHOLE_PRESETS as readonly string[]).includes(asked)))
+    const from = input.preset == null || input.preset === "" ? null : String(input.preset);
+    const found = from ? presetOf(from) : undefined;
+    if (from && !(found?.whole && (WHOLE_PRESETS as readonly string[]).includes(from)))
       throw new InputError("That ready-made role isn't known.", "preset");
-    preset = asked;
+    preset = from;
     // What the preset set is taken when the role starts from it or is pointed at another one; otherwise it is kept.
-    snapshot = !asked
+    snapshot = !from
       ? null
-      : row && row.preset === asked && row.preset_snapshot
+      : row && row.preset === from && row.preset_snapshot
         ? row.preset_snapshot
-        : JSON.stringify(bundleSwitches(asked as RoleName));
+        : JSON.stringify(bundleSwitches(from as RoleName));
   }
 
+  // A plan not sent is kept; a saved role with none keeps what it had, a built-in one starts from its ready-made reach.
+  const plan: PlanReach =
+    asked ??
+    (row
+      ? { all: row.plans_all === 1, positions: idsOf(row.plan_positions), sites: idsOf(row.plan_sites) }
+      : given && isBuiltIn(given)
+        ? builtInPlan(given)
+        : { all: false, positions: [], sites: [] });
+  const planColumns = {
+    plans_all: plan.all ? 1 : 0,
+    plan_positions: JSON.stringify(plan.positions),
+    plan_sites: JSON.stringify(plan.sites),
+  };
   if (row) {
     await updateRow(
       scope,
       ctx,
       "company_roles",
       row.id,
-      { name, switches: JSON.stringify(switches), preset, preset_snapshot: snapshot, task_level: level },
+      { name, switches: JSON.stringify(switches), preset, preset_snapshot: snapshot, task_level: level, ...planColumns },
       `Role ${name}`,
     );
     return row.key;
@@ -224,6 +289,7 @@ export async function saveRole(
       preset,
       preset_snapshot: snapshot,
       task_level: level,
+      ...planColumns,
       created_at: now,
       archived_at: null,
     },

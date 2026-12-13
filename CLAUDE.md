@@ -31,6 +31,10 @@ its code is in git history. Tests that compared against it now compare against r
   `removeRole` (read `holdersOf` first, never query `db.kysely` inside `withCompany` on SQLite), `checkGive` (a giver gives only
   switches they hold; `big` asks for the password again), `setMemberRoles`/`setInvitationRoles` (our own SQL). Routes:
   `apps/server/src/role-routes.ts` (`/roles`, owners write, admins read) and `team-routes.ts` (`roles` list per person). Screen: `apps/web` Roles (lazy).
+  Whom a role plans shifts for (`plans_all`, `plan_positions`, `plan_sites` on `company_roles`; `Access.plan`; `/api/me` `plan`): the Chef
+  role has `roster write` but plans nobody until an owner lists positions. Every route that writes a shift, time off, availability, a
+  swap answer or an absence asks `planGuard` (`apps/server/src/plan-guard.ts`, rules in `packages/shifts/src/scope.ts`); a new roster
+  write route needs a guard call, and week-wide actions use `everyoneOnly`. `plansForPositions`/`plansSite` (`@foodcost/ui`) only shorten lists.
 - `packages/costing`: pure costing rules, money in cents as floats until display. Amounts cross between weight,
   volume and pieces only through what the ingredient weighs (`convertVia`; `gramsPerMl` and `gramsPerPiece`, kept in the
   ingredient's `nutrition` JSON and put on its `Pack`): costing, stock use and nutrition all use that one rule. A recipe

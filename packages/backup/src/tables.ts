@@ -210,6 +210,9 @@ export const COLUMNS = {
     task_level: true,
     created_at: true,
     archived_at: true,
+    plans_all: true,
+    plan_positions: true,
+    plan_sites: true,
   }),
   staff_positions: c<"staff_positions">({ id: true, staff_id: true, position_id: true }),
   dimona_declarations: c<"dimona_declarations">({

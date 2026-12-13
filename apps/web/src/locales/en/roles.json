@@ -106,5 +106,13 @@
   "roles.deleteSure": "Yes, delete {{name}}",
   "roles.deleted": "{{name}} is deleted.",
   "roles.needsName": "Give the role a name.",
-  "roles.open": "Show {{name}}"
+  "roles.open": "Show {{name}}",
+  "roles.plansHeading": "Who this role plans shifts for",
+  "roles.plansWho": "Plans for",
+  "roles.plansEveryone": "Everyone",
+  "roles.plansPositions": "People whose positions are all among",
+  "roles.plansPositionsHint": "Someone is planned only when every position they have is chosen. People with no position are never planned.",
+  "roles.plansNobody": "No position is chosen, so this role plans nobody yet.",
+  "roles.plansSites": "At these sites",
+  "roles.plansSitesHint": "With no site chosen, every site."
 }
