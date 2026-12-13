@@ -645,3 +645,38 @@ label.fc-button {
   min-height: 44px;
   line-height: 44px;
 }
+
+/* Ingredients with gaps: one row each, a tag per kind of gap (shape and words, not colour alone) */
+.fc-gaps {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.fc-gaps__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--fc-rule);
+}
+.fc-gaps__row > a,
+.fc-gaps__row > :first-child {
+  font-weight: 600;
+  color: var(--fc-ink);
+  margin-right: 4px;
+}
+.fc-gap {
+  font-size: 13px;
+  padding: 2px 8px;
+  color: var(--fc-ink);
+  background: transparent;
+}
+.fc-gap--allergens {
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-pill);
+}
+.fc-gap--nutrition {
+  border: var(--fc-border) dashed var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+}

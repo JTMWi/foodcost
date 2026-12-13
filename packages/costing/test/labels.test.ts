@@ -113,3 +113,30 @@ describe("allergens and nutrition on generated recipes", () => {
     });
   });
 });
+
+describe("what nutrition leaves out", () => {
+  it("names the ingredient on every line that can't be used, so a caller can show it once", () => {
+    const book = {
+      recipe: (id: string) =>
+        id === "r1"
+          ? {
+              id: "r1",
+              servings: 1,
+              yield: null,
+              lines: [
+                { kind: "ingredient", ref: "salt", qty: 1, unit: "tsp", yieldPercent: null },
+                { kind: "ingredient", ref: "salt", qty: 2, unit: "tsp", yieldPercent: null },
+              ] as RecipeLine[],
+            }
+          : null,
+      nutrition: (ref: string) => (ref === "salt" ? ({ [NUTRIENTS[0]!]: 5 } as Nutrition) : null),
+      allergens: () => null,
+      pack: () => null,
+    };
+    const n = recipeNutrition(book as never, "r1");
+    expect(n.missing.map((m) => [m.ref, m.why])).toEqual([
+      ["salt", "density"],
+      ["salt", "density"],
+    ]);
+  });
+});

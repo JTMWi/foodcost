@@ -92,7 +92,7 @@ for (const target of TARGETS) {
       // Per serving: (400 g flour 1400 kcal + 91 g butter 673.4 kcal) / 4.
       expect(r!.labels.nutrition!.values.energyKcal).toBeCloseTo((1400 + 673.4) / 4, 6);
       expect(r!.labels.nutrition!.partial).toContain("protein");
-      expect(r!.labels.nutrition!.missing).toEqual([{ name: "Sea salt", why: "data" }]);
+      expect(r!.labels.incomplete).toMatchObject([{ name: "Sea salt", recipe: false, allergens: true, nutrition: "data" }]);
 
       const batch = ctx();
       await withCompany(db, "a", (s) =>
