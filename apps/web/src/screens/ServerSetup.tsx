@@ -108,7 +108,7 @@ export function ServerSetup({ needs, onDone }: { needs: SetupNeeds; onDone: () =
             <p role="status">{t("serverSetup.startingTheServer")}</p>
           ) : (
             <Actions>
-              <Button onClick={() => void open(done)}>{t("serverSetup.iHaveSavedTheKeyGoOn")}</Button>
+              <Button onClick={() => void open(done)}>{t("serverSetup.iSavedTheKeyContinue")}</Button>
             </Actions>
           )}
         </Body>
