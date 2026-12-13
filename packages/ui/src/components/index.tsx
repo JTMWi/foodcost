@@ -1,4 +1,5 @@
 import { t } from "../texts";
+import { showToast, Toaster } from "../toast";
 import { productName } from "../install";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
@@ -19,6 +20,7 @@ export function Screen({ children }: { children: ReactNode }) {
         {t("components.skipToContent")}
       </button>
       {children}
+      <Toaster />
     </div>
   );
 }
@@ -306,8 +308,16 @@ export function SelectField<T extends string>({
   );
 }
 
-/** A message about the whole screen: an error (announced at once) or a plain note. */
-export function Notice({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "error" }) {
+/**
+ * A message about the whole screen: an error (announced at once) or a plain note. With `toast` the same words also pop
+ * up at the bottom of the screen for a while, for screens so long that the notice is out of sight when it appears.
+ */
+export function Notice({ children, tone = "info", toast = false }: { children: ReactNode; tone?: "info" | "error"; toast?: boolean }) {
+  const words = typeof children === "string" ? children : "";
+  useEffect(() => {
+    // The notice announces itself, so the pop-up stays quiet for screen readers.
+    if (toast && words) showToast(words, tone, { announce: false });
+  }, [toast, words, tone]);
   return (
     <p className={tone === "error" ? "fc-notice fc-notice--error" : "fc-notice"} role={tone === "error" ? "alert" : "status"}>
       {children}

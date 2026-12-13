@@ -278,6 +278,63 @@ label.fc-button {
   font-weight: 600;
 }
 
+/* Pop-up messages: above the bottom navigation, on the phone and on a wide screen alike */
+.fc-toasts {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  pointer-events: none;
+}
+.fc-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  max-width: 536px;
+  padding: 10px 6px 10px 14px;
+  border: var(--fc-border) solid var(--fc-ink);
+  border-left-width: 6px;
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-paper);
+  color: var(--fc-ink);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  animation: fc-toast-in 160ms ease-out;
+}
+.fc-toast--error {
+  border-color: var(--fc-bad);
+  font-weight: 600;
+}
+.fc-toast__text {
+  flex: 1;
+  padding-top: 2px;
+}
+.fc-toast__close {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+@keyframes fc-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 /* Rows that open something */
 .fc-linkline {
   display: block;

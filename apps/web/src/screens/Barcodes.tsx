@@ -11,9 +11,10 @@ import {
   couldNotTellIfSaved,
   textsOf,
   useAttemptId,
+  unitShort,
 } from "@foodcost/ui";
 import { api, ApiError, countsStock, editsPrices, setsUpStock } from "../api.ts";
-import { parseNumber, qty as fmtQty, UNITS } from "../format.ts";
+import { parseNumber, qty as fmtQty, unitOptions } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { BarcodeInput, Ean13 } from "./Scanner.tsx";
 import en from "../locales/en/barcodes.json";
@@ -217,6 +218,11 @@ function KnownCode({
   const [location, setLocation] = useState(stock?.locations.find((l) => item?.levels[l.id] != null)?.id ?? stock?.locations[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reasons, setReasons] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  useEffect(() => {
+    if (what === "wasted") api<string[]>("/kitchen/stock/waste-reasons").then(setReasons, () => {});
+  }, [what]);
   const attempt = useAttemptId();
   const where = (id: string) => stock?.locations.find((l) => l.id === id)?.name ?? "";
 
@@ -225,12 +231,20 @@ function KnownCode({
     const n = parseNumber(amount);
     if (n == null || n < 0 || (what !== "count" && n === 0))
       return setError(what === "count" ? t("barcodes.enterHowMuchThereIs0") : t("barcodes.enterAnAmountAbove0"));
+    if (what === "wasted" && !reason) return setError(t("barcodes.chooseWhyItWasThrownAway"));
     setBusy(true);
     setError(null);
     try {
       if (what === "count") {
         await api("/kitchen/stock/count", { method: "PUT", body: { itemId: item!.id, locationId: location, qty: n } });
-        onDone(t("barcodes.countedOfIn", { n: fmtQty(n), unit: item!.unit, ingredient: barcode.ingredient, location: where(location) }));
+        onDone(
+          t("barcodes.countedOfIn", {
+            n: fmtQty(n),
+            unit: unitShort(item!.unit),
+            ingredient: barcode.ingredient,
+            location: where(location),
+          }),
+        );
       } else {
         const sent = {
           kind: what,
@@ -238,6 +252,7 @@ function KnownCode({
           qty: n,
           unit,
           ...(what === "received" ? { locationId: location } : {}),
+          ...(what === "wasted" ? { reason } : {}),
         };
         const r = await api<{ moves: { qty: number; unit: string }[]; short: { qty: number; unit: string }[] }>("/kitchen/stock/used", {
           method: "POST",
@@ -247,13 +262,18 @@ function KnownCode({
         const moved = r.moves.reduce((a, m) => a + m.qty, 0);
         onDone(
           what === "received"
-            ? t("barcodes.addedOfTo", { moved: fmtQty(moved), unit: item!.unit, ingredient: barcode.ingredient, location: where(location) })
+            ? t("barcodes.addedOfTo", {
+                moved: fmtQty(moved),
+                unit: unitShort(item!.unit),
+                ingredient: barcode.ingredient,
+                location: where(location),
+              })
             : t("barcodes.tookOfOffStockAsThrown", {
                 moved: fmtQty(moved),
                 unit: item!.unit,
                 ingredient: barcode.ingredient,
                 value: r.short.length
-                  ? t("barcodes.moreThanTheStockSaidCount", { qty: fmtQty(r.short[0]!.qty), unit: r.short[0]!.unit })
+                  ? t("barcodes.moreThanTheStockSaidCount", { qty: fmtQty(r.short[0]!.qty), unit: unitShort(r.short[0]!.unit) })
                   : "",
               }),
         );
@@ -288,7 +308,7 @@ function KnownCode({
           {stock!.locations
             .filter((l) => item.levels[l.id] != null)
             .map((l) => (
-              <Line key={l.id} label={l.name} value={`${fmtQty(item.levels[l.id]!)} ${item.unit}`} />
+              <Line key={l.id} label={l.name} value={`${fmtQty(item.levels[l.id]!)} ${unitShort(item.unit)}`} />
             ))}
           {countsStock(role) ? (
             <form onSubmit={save} noValidate>
@@ -305,21 +325,23 @@ function KnownCode({
               />
               <div className="fc-row">
                 <TextField
-                  label={what === "count" ? t("barcodes.howMuchIsThere", { unit: item.unit }) : t("barcodes.amount")}
+                  label={what === "count" ? t("barcodes.howMuchIsThere", { unit: unitShort(item.unit) }) : t("barcodes.amount")}
                   value={amount}
                   onChange={setAmount}
                   inputMode="decimal"
                 />
                 {what === "count" ? null : (
-                  <SelectField
-                    label={t("barcodes.unit")}
-                    value={unit}
-                    onChange={setUnit}
-                    options={UNITS.map((u) => ({ value: u, label: u }))}
-                  />
+                  <SelectField label={t("barcodes.unit")} value={unit} onChange={setUnit} options={unitOptions()} />
                 )}
               </div>
-              {what === "wasted" ? null : (
+              {what === "wasted" ? (
+                <SelectField
+                  label={t("barcodes.why")}
+                  value={reason}
+                  onChange={setReason}
+                  options={[{ value: "", label: "" }, ...reasons.map((r) => ({ value: r, label: r }))]}
+                />
+              ) : (
                 <SelectField
                   label={t("barcodes.where")}
                   value={location}
@@ -450,12 +472,7 @@ function UnknownCode({
               />
               <div className="fc-row">
                 <TextField label={t("barcodes.howMuchIsInThePack")} value={packQty} onChange={setPackQty} inputMode="decimal" />
-                <SelectField
-                  label={t("barcodes.unit")}
-                  value={unit}
-                  onChange={setUnit}
-                  options={UNITS.map((u) => ({ value: u, label: u }))}
-                />
+                <SelectField label={t("barcodes.unit")} value={unit} onChange={setUnit} options={unitOptions()} />
               </div>
             </>
           )}

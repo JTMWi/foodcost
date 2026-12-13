@@ -16,11 +16,12 @@ import {
   TextField,
   textsOf,
   useRecord,
+  unitShort,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
 import { api, ApiError, costReportHref, editsPrices, editsRecipes, seesCosts } from "../api.ts";
-import { isUnit, UNITS as UNIT_SIZES } from "@foodcost/costing";
-import { money, parseNumber, qty, UNITS } from "../format.ts";
+import { isUnit, scaleAmount, scaleFactor, UNITS as UNIT_SIZES } from "@foodcost/costing";
+import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { Labels, type LabelView } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
@@ -88,7 +89,11 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
         title={t("recipes.recipes2")}
       />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <TextField label={t("recipes.findARecipe")} type="search" value={q} onChange={setQ} />
         {shown.map((r) => (
           <LinkLine
@@ -140,13 +145,16 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
 export function RecipeDetail({ id, currency, role, go }: { id: string; currency: string; role: string; go: (path: string) => void }) {
   const [r, setR] = useState<RecipeView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [want, setWant] = useState("");
   useEffect(() => {
     api<RecipeView>(`/kitchen/recipes/${id}`).then(setR, (e: Error) => setError(e.message));
   }, [id]);
   if (error)
     return (
       <Body>
-        <Notice tone="error">{error}</Notice>
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
       </Body>
     );
   if (!r)
@@ -156,17 +164,51 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
       </Body>
     );
   const totals = r.totals;
+  // Scaling only changes what is shown here: the saved recipe stays as it is.
+  const wanted = parseNumber(want);
+  const factor = wanted == null ? null : scaleFactor(r.servings, wanted);
+  const f = factor ?? 1;
+  const scaled = factor != null && factor !== 1;
+  const servingsNow = r.servings * f;
+  let roughPieces = false;
+  const shownAmount = (n: number, unit: string) => {
+    const a = scaleAmount(n, unit, f);
+    if (a.roughPieces) roughPieces = true;
+    return a.qty;
+  };
   return (
     <>
       <ScreenHeader
         kicker={t("recipes.recipeServings", {
-          servings: qty(r.servings),
-          value: r.yield ? t("recipes.makes", { qty: qty(r.yield.qty), unit: r.yield.unit }) : "",
+          servings: qty(servingsNow),
+          value: r.yield ? t("recipes.makes", { qty: qty(r.yield.qty * f), unit: unitShort(r.yield.unit) }) : "",
         })}
         title={r.name}
       />
       <Body>
         <PhotoGallery ids={r.photos ?? []} />
+        <div className="fc-scale">
+          <TextField
+            label={t("recipes.servingsINeed")}
+            value={want}
+            onChange={setWant}
+            inputMode="decimal"
+            hint={
+              scaled
+                ? t("recipes.scaledHint", { servings: qty(r.servings), factor: qty(f) })
+                : t("recipes.scaleHint", { servings: qty(r.servings) })
+            }
+            error={want.trim() && factor == null ? t("recipes.scaleNeedsNumber") : undefined}
+          />
+          <Actions>
+            {[0.5, 2, 3].map((m) => (
+              <Button key={m} onClick={() => setWant(qty(r.servings * m))}>
+                {t("recipes.times", { factor: qty(m) })}
+              </Button>
+            ))}
+            {want ? <Button onClick={() => setWant("")}>{t("recipes.backToTheSavedAmounts")}</Button> : null}
+          </Actions>
+        </div>
         {totals ? (
           <Figure
             value={money(totals.perServingCents, currency)}
@@ -174,7 +216,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
               <>
                 {t("recipes.perServing")}
                 <br />
-                {t("recipes.forTheBatch", { totalCents: money(totals.totalCents, currency) })}
+                {t("recipes.forTheBatch", { totalCents: money(totals.totalCents * f, currency) })}
               </>
             }
           />
@@ -184,14 +226,14 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           <Line
             key={l.id}
             {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
-            label={`${qty(l.qty)} ${l.unit === SERVING ? t("recipes.servings2", { count: l.qty }) : l.unit} ${l.name}`}
+            label={`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}
             {...(l.yieldPercent ? { sub: t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) }) } : {})}
             value={
               totals ? (
                 l.costCents == null ? (
                   <Missing>{PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice")}</Missing>
                 ) : (
-                  money(l.costCents, currency)
+                  money(l.costCents * f, currency)
                 )
               ) : (
                 ""
@@ -199,6 +241,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             }
           />
         ))}
+        {scaled && roughPieces ? <Notice>{t("recipes.piecesRounded")}</Notice> : null}
         {totals ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per={t("recipes.perServing")} /> : null}
         <Labels labels={r.labels} per="serving" go={go} />
         {r.steps.length ? (
@@ -316,11 +359,11 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
   }
   /** A recipe can be used by servings, and by amount in the kind of unit it says it makes. */
   const unitsFor = (l: Draft) => {
-    if (!l.target.startsWith("r:")) return UNITS.map((u) => ({ value: u as string, label: u as string }));
+    if (!l.target.startsWith("r:")) return unitOptions();
     const made = recipes.find((r) => `r:${r.id}` === l.target)?.yield;
     return [
       { value: SERVING, label: t("recipes.servings4") },
-      ...(made ? sameKind(made.unit).map((u) => ({ value: u as string, label: u as string })) : []),
+      ...(made ? sameKind(made.unit).map((u) => ({ value: u as string, label: unitShort(u) })) : []),
     ];
   };
 
@@ -396,7 +439,11 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
       <ScreenHeader kicker={t("recipes.recipe2")} title={id ? t("recipes.editRecipe") : t("recipes.newRecipe")} />
       <Body>
         <form onSubmit={submit} noValidate {...leave}>
-          {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {errors.form ? (
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
+          ) : null}
           <TextField label={t("recipes.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField label={t("recipes.servings3")} value={servings} onChange={setServings} inputMode="decimal" error={errors.servings} />
           <div className="fc-row">
@@ -412,7 +459,7 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
               label={t("recipes.unitOfWhatItMakes")}
               value={makes.unit}
               onChange={(v) => setMakes((m) => ({ ...m, unit: v }))}
-              options={[{ value: "", label: t("recipes.notSaid") }, ...UNITS.map((u) => ({ value: u, label: u }))]}
+              options={[{ value: "", label: t("recipes.notSaid") }, ...unitOptions()]}
             />
           </div>
           <h2 className="fc-h2">{t("recipes.ingredients")}</h2>

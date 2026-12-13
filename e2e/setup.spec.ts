@@ -36,7 +36,7 @@ test("an empty server is set up in the browser and opens as Shifty", async ({ pa
   // The code is thrown away a moment after the answer.
   await expect.poll(() => existsSync(join(DIR, "setup-code.txt"))).toBe(false);
 
-  await page.getByRole("button", { name: "I have saved the key, go on" }).click();
+  await page.getByRole("button", { name: "I saved the key, continue" }).click();
   // The real server: the first account, under the product's name.
   await expect(page.getByRole("heading", { name: "Set up Shifty" })).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Your name").fill("Wil Wizard");
