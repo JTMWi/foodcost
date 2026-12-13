@@ -326,6 +326,40 @@ test.describe("stock set-up", () => {
   });
 });
 
+test.describe("screens", () => {
+  test("a screen shows a code, the owner pairs it in the back office, and it then shows what was chosen", async ({ browser }) => {
+    const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+    await tv.goto("/screen/");
+    const codeBox = tv.getByLabel("Pairing code");
+    await expect(codeBox).toHaveText(/^[A-Z0-9]{3} [A-Z0-9]{3}$/);
+    const code = ((await codeBox.textContent()) ?? "").replace(/\s/g, "");
+
+    await owner.goto("/admin/#screens");
+    await expect(owner.getByRole("heading", { name: "Screens" })).toBeVisible();
+    await owner.getByRole("button", { name: "Add a screen" }).click();
+    await owner.getByLabel("Code on the screen").fill(code);
+    await owner.getByLabel("Name", { exact: true }).fill("Front window");
+    await owner.getByLabel("Notice").fill("Closed on Monday");
+    await owner.getByRole("button", { name: "Pair the screen" }).click();
+    await expect(owner.getByText("Front window is paired.")).toBeVisible();
+
+    // The screen asks every few seconds; it needs no sign-in and shows the notice.
+    await expect(tv.getByText("Closed on Monday")).toBeVisible({ timeout: 15_000 });
+    // Still paired after a reload (the slides turn every ten seconds, hours first).
+    await tv.reload();
+    await expect(tv.getByText("Closed on Monday")).toBeVisible({ timeout: 15_000 });
+
+    // Removing it sends the screen back to a code.
+    await owner.getByRole("button", { name: "Change Front window" }).click();
+    await owner.getByRole("button", { name: "Remove this screen" }).click();
+    await owner.getByRole("button", { name: "Yes, remove it" }).click();
+    await expect(owner.getByText("Front window is removed.")).toBeVisible();
+    await tv.reload();
+    await expect(tv.getByLabel("Pairing code")).toBeVisible();
+    await tv.close();
+  });
+});
+
 test.describe("business options", () => {
   test("the owner sets the time zone and how long changes are kept, and they stay after opening the app again", async () => {
     await owner.goto("/admin/#business");

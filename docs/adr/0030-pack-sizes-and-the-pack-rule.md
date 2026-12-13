@@ -9,7 +9,7 @@ ordered with the combination that covers the need best. Until now an ingredient 
 planned production" (doc, 13 Dec) builds on this: low stock and planned production add up to one need, which becomes packs.
 
 ## Decision
-- **Other sizes are rows.** `ingredient_packs` (migration 0034): ingredient, quantity, unit, optional price. The ingredient's own pack
+- **Other sizes are rows.** `ingredient_packs` (migration 0035): ingredient, quantity, unit, optional price. The ingredient's own pack
   stays the first pack and keeps pricing recipes, price history, invoice import and the price list. Other sizes are for ordering
   only; their prices are not in the price history. One supplier per ingredient stays.
 - **The rule** (`choosePacks`, `packages/stock/src/packs.ts`, pure, hand-worked tests): among the whole-pack combinations that cover the

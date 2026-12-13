@@ -23,6 +23,7 @@ import type { BackupSettings } from "./backup-routes.ts";
 import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
 import { calendarOf, MAX_FILE_BYTES, splitToken } from "@foodcost/roster";
 import { staticFiles } from "./static.ts";
+import { screenRoutes } from "./screen-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
 import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
@@ -42,6 +43,8 @@ export interface AppDeps {
   shiftsRoot?: string;
   /** Folder with the built back office (apps/admin/dist), served under /admin/ (ADR 0029). */
   adminRoot?: string;
+  /** Folder with the built screens app (apps/screen/dist), served under /screen/ (ADR 0029). */
+  screenRoot?: string;
   /** What the install is called on its screens (PRODUCT_NAME): "Foodcost", or "Shifty" where it only plans shifts. */
   productName?: string;
   /** Sends mail (SMTP_*); null when no mail host is set. */
@@ -105,6 +108,7 @@ export function createApp({
   inventoryRoot,
   shiftsRoot,
   adminRoot,
+  screenRoot,
   serverSettings,
   startApp = "kitchen",
   productName = startApp === "shifts" ? "Shifty" : "Foodcost",
@@ -322,6 +326,12 @@ export function createApp({
   // The same API for scripts and other apps, with a personal API token (Authorization: Bearer fct_...).
   app.route("/api/v1", apiV1(db, auth, { sealer, baseURL, startApp, ip: (c) => clientIp(c, trustedProxies) }));
 
+  // Paired screens (ADR 0029): a code to pair, then a device cookie. Not a person's session, so outside /api/kitchen.
+  app.route(
+    "/api/screen",
+    screenRoutes(db, { ip: (c) => clientIp(c, trustedProxies), secure: baseURL.startsWith("https://"), startApp: startApp ?? "kitchen" }),
+  );
+
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
   app.use("/api/device/*", async (c, next) => {
     const header = c.req.header("authorization") ?? "";
@@ -340,6 +350,11 @@ export function createApp({
     const serve = staticFiles(inventoryRoot, "/inventory");
     app.on(["GET", "HEAD"], "/inventory", (c) => c.redirect("/inventory/", 301));
     app.on(["GET", "HEAD"], "/inventory/*", async (c, next) => (await serve(c)) ?? next());
+  }
+  if (screenRoot) {
+    const serve = staticFiles(screenRoot, "/screen");
+    app.on(["GET", "HEAD"], "/screen", (c) => c.redirect("/screen/", 301));
+    app.on(["GET", "HEAD"], "/screen/*", async (c, next) => (await serve(c)) ?? next());
   }
   if (adminRoot) {
     const serve = staticFiles(adminRoot, "/admin");

@@ -130,6 +130,8 @@ export const BODY = {
   "PUT /server-settings": obj({ values: z.record(z.string(), any).nullish() }),
   "PUT /apps": obj({ kitchen: any, inventory: any, shifts: any, tasks: any }),
 
+  "POST /screens": obj({ code: any, siteId: any, name: any, mode: any, config: any }),
+  "PATCH /screens/:id": obj({ name: any, mode: any, config: any }),
   "POST /sites": site,
   "PATCH /sites/:id": site,
   "POST /people": person,

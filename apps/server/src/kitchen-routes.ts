@@ -45,6 +45,7 @@ import { checkRoutes } from "./check-routes.ts";
 import { documentRoutes } from "./document-routes.ts";
 import { needPassword, passwordConfirmations, securityLog, type PasswordConfirmations } from "./session.ts";
 import { serverRoutes, type ServerSettings } from "./server-routes.ts";
+import { screensRoutes } from "./screens-routes.ts";
 import { siteRoutes } from "./site-routes.ts";
 import { stockRoutes } from "./stock-routes.ts";
 import { roleRoutes } from "./role-routes.ts";
@@ -164,6 +165,7 @@ export function kitchenRoutes(
   appRoutes(app, kit, opts.startApp ?? "kitchen");
   accountRoutes(app, kit);
   siteRoutes(app, kit);
+  screensRoutes(app, kit);
   peopleRoutes(app, kit);
   rosterRoutes(app, kit);
   leaveRoutes(app, kit);

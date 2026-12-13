@@ -548,6 +548,26 @@ export interface DevicesTable {
   created_at: number;
   last_seen_at: number | null;
   revoked_at: number | null;
+  /** What a paired screen shows (ADR 0029): menu, display, clock or other; null for a kitchen display (kind "kds") and older rows. */
+  mode: string | null;
+  /** The options of that mode, JSON text. */
+  config: string | null;
+}
+
+/**
+ * A screen waiting to be paired, or paired and waiting to collect its token (ADR 0029). Shared on purpose: the screen has no
+ * company until an owner types its code. Only SHA-256 hashes of the code and of the screen's secret are kept.
+ */
+export interface DevicePairingsTable {
+  id: string;
+  code_hash: string;
+  secret_hash: string;
+  created_at: number;
+  expires_at: number;
+  company_id: string | null;
+  device_id: string | null;
+  /** The token made at the claim, until the screen collects it once; then null. */
+  token: string | null;
 }
 
 /**
@@ -983,6 +1003,7 @@ export interface Database {
   dimona_declarations: DimonaDeclarationsTable;
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;
+  device_pairings: DevicePairingsTable;
   api_tokens: ApiTokensTable;
   changes: ChangesTable;
   vendors: VendorsTable;
@@ -1044,6 +1065,7 @@ export interface SignInFailuresTable {
 export const SHARED_TABLES = [
   "companies",
   "device_tokens",
+  "device_pairings",
   "api_tokens",
   "users",
   "sessions",
