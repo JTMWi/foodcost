@@ -7,7 +7,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - The Inventory app is now called Stock (its heading, the phone's home-screen name, the switch under Admin, Apps). Its
   address `/inventory/` stays the same.
-- Stock tab: "Keep track of an ingredient" now reads "Add an ingredient to stock".
+- Stock tab: "Keep track of an ingredient" now reads "Start tracking an ingredient" (and "Keep track of it" on Scan, "Start tracking it").
 - Prices: Add an ingredient, Import an invoice, Vendors and Price changes sit under the title, no longer at the bottom of the list.
 
 ## Next: shift swaps and a calendar in Shifty
