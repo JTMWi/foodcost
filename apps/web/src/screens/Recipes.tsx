@@ -16,16 +16,19 @@ import {
   TextField,
   textsOf,
   useRecord,
+  useAttemptId,
+  couldNotTellIfSaved,
   unitShort,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
-import { api, ApiError, costReportHref, editsPrices, editsRecipes, seesCosts } from "../api.ts";
+import { api, ApiError, costReportHref, countsStock, editsPrices, editsRecipes, seesCosts } from "../api.ts";
 import { isUnit, scaleAmount, scaleFactor, UNITS as UNIT_SIZES } from "@foodcost/costing";
 import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { Labels, type LabelView } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
+import { UsageNotice, type UsageResult } from "../usage-notice.tsx";
 import en from "../locales/en/recipes.json";
 
 const t = textsOf("web", en);
@@ -257,6 +260,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             </ol>
           </>
         ) : null}
+        {countsStock(role) ? <MepForm id={id} servings={servingsNow} /> : null}
         {editsRecipes(role) ? (
           <Actions>
             <Button onClick={() => go(`recipes/${id}/edit`)}>{t("recipes.editRecipe")}</Button>
@@ -274,6 +278,77 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           />
         ) : null}
       </Body>
+    </>
+  );
+}
+
+/** Records that the recipe was made (mep): the amount starts at what the page shows and can be changed; the server takes the ingredients off stock. */
+function MepForm({ id, servings }: { id: string; servings: number }) {
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ what: string; r: UsageResult; places: { id: string; name: string }[] } | null>(null);
+  const attempt = useAttemptId();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const n = parseNumber(amount);
+    if (n == null || n <= 0) return setError(t("recipes.mepNeedsNumber"));
+    setBusy(true);
+    setError(null);
+    try {
+      const sent = { kind: "made", recipeId: id, qty: n, note: note || undefined };
+      const r = await api<UsageResult>("/kitchen/stock/used", { method: "POST", body: { ...sent, eventId: attempt.idFor(sent) } });
+      attempt.settled();
+      const places = await api<{ locations: { id: string; name: string }[] }>("/kitchen/stock").then(
+        (v) => v.locations,
+        () => [],
+      );
+      setDone({ what: t("recipes.mepDone", { servings: qty(n), count: n }), r, places });
+      setOpen(false);
+      setNote("");
+    } catch (err) {
+      // No answer: it may have been saved, and trying again is safe. Any answer ends this attempt's id.
+      if (err instanceof ApiError && err.status === 0) return setError(couldNotTellIfSaved());
+      attempt.settled();
+      setError(err instanceof Error ? err.message : t("recipes.mepFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {done ? <UsageNotice what={done.what} r={done.r} where={(l) => done.places.find((p) => p.id === l)?.name ?? ""} /> : null}
+      {open ? (
+        <form onSubmit={submit} noValidate>
+          {error ? <Notice tone="error">{error}</Notice> : null}
+          <TextField label={t("recipes.mepServings")} value={amount} onChange={setAmount} inputMode="decimal" hint={t("recipes.mepHint")} />
+          <TextField label={t("recipes.mepNote")} value={note} onChange={setNote} />
+          <Actions>
+            <Button type="submit" disabled={busy}>
+              {busy ? t("recipes.mepSaving") : t("recipes.mepRecord")}
+            </Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              {t("recipes.mepCancel")}
+            </Button>
+          </Actions>
+        </form>
+      ) : (
+        <Actions>
+          <Button
+            onClick={() => {
+              setAmount(qty(servings));
+              setError(null);
+              setOpen(true);
+            }}
+          >
+            {t("recipes.mepOpen")}
+          </Button>
+        </Actions>
+      )}
     </>
   );
 }

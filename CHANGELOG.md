@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: record mep from the recipe
+
+- A recipe's page has a "Record as mep" button for anyone who may count stock. The servings start at what the page shows (scaled or
+  not) and can be changed; recording takes the ingredients off stock exactly as Take stock off does, and says what could not come off.
+
 ## Next: clearer "Take stock off"
 
 - Take stock off: "Made" is now called "mep" and offers recipes only; "Sold" offers menu items only; "Thrown away" still offers
