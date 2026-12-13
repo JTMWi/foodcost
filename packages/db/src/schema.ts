@@ -552,12 +552,34 @@ export interface DevicesTable {
   mode: string | null;
   /** The options of that mode, JSON text. */
   config: string | null;
+  /** What a clock kiosk last said it holds unsent (offline use): how many punches and when the oldest was made. */
+  queue_count: number | null;
+  queue_oldest: number | null;
 }
 
 /**
  * A screen waiting to be paired, or paired and waiting to collect its token (ADR 0029). Shared on purpose: the screen has no
  * company until an owner types its code. Only SHA-256 hashes of the code and of the screen's secret are kept.
  */
+/**
+ * A person's clock-in PIN (ADR 0029, phase 3). Only a salted PBKDF2-HMAC-SHA256 value is kept (`verifier`, base64), never the PIN; it is also
+ * the key a kiosk signs queued punches with. A secret, so never in a backup. `locked_until`: wrong tries lock the person at every kiosk.
+ */
+export interface StaffPinsTable {
+  company_id: string;
+  staff_id: string;
+  salt: string;
+  verifier: string;
+  iterations: number;
+  /** How many digits the PIN has: offline kiosks need 5 or more. */
+  digits: number;
+  /** A one-time PIN from a manager: the person must choose their own at the next use. */
+  must_change: number;
+  set_at: number;
+  failed_count: number;
+  locked_until: number | null;
+}
+
 export interface DevicePairingsTable {
   id: string;
   code_hash: string;
@@ -1044,6 +1066,7 @@ export interface Database {
   barcodes: BarcodesTable;
   ingredient_packs: IngredientPacksTable;
   production_plans: ProductionPlansTable;
+  staff_pins: StaffPinsTable;
   invoices: InvoicesTable;
   invoice_matches: InvoiceMatchesTable;
   recipe_lines: RecipeLinesTable;

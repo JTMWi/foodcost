@@ -58,5 +58,17 @@
   "screens.large": "Large",
   "screens.showPrices": "Show prices",
   "screens.showAllergens": "Show allergens",
-  "screens.menuAwake": "On a secure (https) address the screen stays awake and keeps the last menu through a short gap in the connection. On plain http, set the TV's own sleep timer off."
+  "screens.menuAwake": "On a secure (https) address the screen stays awake and keeps the last menu through a short gap in the connection. On plain http, set the TV's own sleep timer off.",
+  "screens.modeClock": "Clock-in kiosk",
+  "screens.modeHintClock": "A shared tablet where staff tap their name, then type their PIN to clock in, take a break and clock out. It shows no hours and no pay.",
+  "screens.offlineUse": "Work without a connection",
+  "screens.offlineHint": "On: the tablet keeps a check value for each person at this site (never a PIN), saves times while the connection is down and sends them when it is back. It needs a secure (https) address, and PINs need 5 or 6 digits. Off: the kiosk refuses when the connection drops, and a manager writes the time in afterwards.",
+  "screens.lockTitle": "Lock the tablet to this page",
+  "screens.lockAndroid": "Android: turn on Screen pinning in the settings, then pin the browser.",
+  "screens.lockIpad": "iPad: turn on Guided Access (Settings, Accessibility), open the page, then triple-click the side button.",
+  "screens.lockWindows": "Windows: set up assigned access with the browser in kiosk mode.",
+  "screens.lockChrome": "Chrome: start it with the --kiosk flag and the address of this screen.",
+  "screens.unsent_one": "{{count}} time not sent yet",
+  "screens.unsent_other": "{{count}} times not sent yet",
+  "screens.unsentOldest": "(oldest about {{hours}} h)"
 }

@@ -18,12 +18,14 @@ import en from "../locales/en/screens.json";
 
 const t = textsOf("admin", en);
 
-type Mode = "kitchen" | "menu" | "display" | "other";
+type Mode = "kitchen" | "menu" | "display" | "clock" | "other";
 interface Screen {
   id: string;
   name: string;
   siteId: string;
   mode: string | null;
+  /** A clock kiosk's own report of punches it holds unsent. */
+  unsent?: { count: number; oldest: number | null } | null;
   config: Record<string, unknown>;
   lastSeenAt: number | null;
 }
@@ -40,8 +42,14 @@ const MODES = (): { value: Mode; label: string; hint: string }[] => [
   { value: "kitchen", label: t("screens.modeKitchen"), hint: t("screens.modeHintKitchen") },
   { value: "menu", label: t("screens.modeMenu"), hint: t("screens.modeHintMenu") },
   { value: "display", label: t("screens.modeDisplay"), hint: t("screens.modeHintDisplay") },
+  { value: "clock", label: t("screens.modeClock"), hint: t("screens.modeHintClock") },
   { value: "other", label: t("screens.modeOther"), hint: t("screens.modeHintOther") },
 ];
+/** What a clock kiosk said about the punches it holds unsent: how many, and how long the oldest has waited. */
+const unsentText = (u: Screen["unsent"]) =>
+  u && u.count > 0
+    ? ` · ${t("screens.unsent", { count: u.count })}${u.oldest ? ` ${t("screens.unsentOldest", { hours: Math.max(1, Math.round((Date.now() - u.oldest) / 3_600_000)) })}` : ""}`
+    : "";
 const modeName = (mode: string | null) => MODES().find((m) => m.value === mode)?.label ?? t("screens.modeUnknown");
 
 function seen(at: number | null, now: number): string {
@@ -92,7 +100,7 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
                       <div key={s.id} className="bo-screen">
                         <Line
                           label={s.name}
-                          sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${seen(s.lastSeenAt, Date.now())}`}
+                          sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${seen(s.lastSeenAt, Date.now())}${unsentText(s.unsent)}`}
                           value={modeName(s.mode)}
                         />
                         {canWrite ? (
@@ -150,6 +158,7 @@ function ScreenForm({
   const [textSize, setTextSize] = useState(String(cfg.textSize ?? 2));
   const [showPrices, setShowPrices] = useState(cfg.showPrices !== false);
   const [showAllergens, setShowAllergens] = useState(cfg.showAllergens !== false);
+  const [offline, setOffline] = useState(cfg.offline === true);
   const [page, setPage] = useState<"whoWorks" | "notice">(cfg.page === "notice" ? "notice" : "whoWorks");
   const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -169,9 +178,11 @@ function ScreenForm({
         }
       : mode === "display"
         ? { notice, special, showHours, showAllergenReminder: reminder }
-        : mode === "other"
-          ? { page, notice }
-          : {};
+        : mode === "clock"
+          ? { offline }
+          : mode === "other"
+            ? { page, notice }
+            : {};
   async function save(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -295,6 +306,27 @@ function ScreenForm({
               { value: "off", label: t("screens.off") },
             ]}
           />
+        </>
+      ) : null}
+      {mode === "clock" ? (
+        <>
+          <FilterChips
+            label={t("screens.offlineUse")}
+            value={offline ? "on" : "off"}
+            onChange={(v) => setOffline(v === "on")}
+            options={[
+              { value: "on", label: t("screens.on") },
+              { value: "off", label: t("screens.off") },
+            ]}
+          />
+          <p className="fc-line__sub">{t("screens.offlineHint")}</p>
+          <h3>{t("screens.lockTitle")}</h3>
+          <ul>
+            <li>{t("screens.lockAndroid")}</li>
+            <li>{t("screens.lockIpad")}</li>
+            <li>{t("screens.lockWindows")}</li>
+            <li>{t("screens.lockChrome")}</li>
+          </ul>
         </>
       ) : null}
       {mode === "other" ? (

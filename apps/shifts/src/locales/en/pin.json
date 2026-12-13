@@ -1,0 +1,23 @@
+{
+  "pin.title": "PIN for the clock-in tablet",
+  "pin.none": "You have no PIN yet. Choose one to clock in on the shared tablet: you tap your name, then type it.",
+  "pin.has": "You have a PIN. It is never shown again; to change it, choose a new one.",
+  "pin.rules": "4 to 6 digits. Not 1234 or the same digit again and again. Use a PIN you use nowhere else. Where a tablet works with no connection, 5 or 6 digits are needed.",
+  "pin.new": "New PIN",
+  "pin.again": "New PIN again",
+  "pin.differ": "The two PINs are not the same.",
+  "pin.save": "Save the PIN",
+  "pin.cancel": "Cancel",
+  "pin.saved": "Your PIN is saved.",
+  "pin.choose": "Choose a PIN",
+  "pin.change": "Choose a new PIN",
+  "pin.managerTitle": "Clock-in PIN",
+  "pin.managerNone": "No PIN yet. Nobody can read a PIN; it can only be cleared or replaced.",
+  "pin.managerHas": "Has a PIN. Nobody can read it. Clear it if it was forgotten or is known to someone else.",
+  "pin.managerOneTime": "Has a one-time PIN that must be changed at the tablet.",
+  "pin.clear": "Clear the PIN",
+  "pin.cleared": "The PIN is cleared. They choose a new one under My shifts.",
+  "pin.giveOneTime": "Give a one-time PIN",
+  "pin.oneTimeIs": "One-time PIN: {{pin}}. Tell the person now; it is not shown again. They must change it the first time they use it.",
+  "pin.ownsTheirs": "This person has a login and chooses their own PIN under My shifts."
+}

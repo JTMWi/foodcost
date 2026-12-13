@@ -17,6 +17,7 @@ import {
 import {
   api,
   changesPeople,
+  correctsClock,
   plansRoster,
   problemOf,
   type Contract,
@@ -30,6 +31,7 @@ import {
 import type { Company } from "../App.tsx";
 import { addDays, today } from "../days.ts";
 import { Check, day, dayBefore, TwoTap } from "../form.tsx";
+import { PersonPinSection } from "./Pin.tsx";
 import en from "../locales/en/people.json";
 
 // What is to be declared for a person is fetched with the profile, not with the list.
@@ -288,6 +290,7 @@ export function PersonForm({ id, go, role = "owner" }: { id: string | null; go: 
                 </Actions>
               </>
             ) : null}
+            {person && correctsClock(role) ? <PersonPinSection staffId={person.id} hasLogin={Boolean(person.userId)} /> : null}
             {person && plansRoster(role) ? (
               <>
                 <h2 className="fc-h2">{t("people.dimona")}</h2>

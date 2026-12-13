@@ -372,6 +372,55 @@ test.describe("screens", () => {
     await expect(tv.getByLabel("Pairing code")).toBeVisible();
     await tv.close();
   });
+
+  test("a clock kiosk: a person tapped by name clocks in with a one-time PIN they must change, and the back office sees it", async ({
+    browser,
+  }) => {
+    // A person with a shift today (written through the API: the roster screens are Shifty's), and a one-time PIN from the owner.
+    expect((await owner.request.put("/api/kitchen/apps", { data: { shifts: true } })).ok()).toBeTruthy();
+    const sites = (await (await owner.request.get("/api/kitchen/sites")).json()) as { id: string }[];
+    const made = await owner.request.post("/api/kitchen/people", { data: { name: "Dora Diaz" } });
+    expect(made.ok()).toBeTruthy();
+    const dora = ((await made.json()) as { id: string }).id;
+    const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" });
+    const shift = await owner.request.post("/api/kitchen/shifts", {
+      data: { siteId: sites[0]!.id, staffId: dora, day, start: "01:00", end: "16:00", publish: true },
+    });
+    expect(shift.ok(), await shift.text()).toBeTruthy();
+    const one = await owner.request.post(`/api/kitchen/clock/pins/${dora}/one-time`);
+    const pin = ((await one.json()) as { pin: string }).pin;
+
+    const tablet = await (await browser.newContext({ viewport: { width: 1024, height: 768 } })).newPage();
+    await tablet.goto("/screen/");
+    await expect(tablet.getByLabel("Pairing code")).toHaveText(/^[A-Z0-9]{3} [A-Z0-9]{3}$/);
+    const code = ((await tablet.getByLabel("Pairing code").textContent()) ?? "").replace(/\s/g, "");
+    await owner.goto("/admin/#screens");
+    await owner.getByRole("button", { name: "Add a screen" }).click();
+    await owner.getByLabel("Code on the screen").fill(code);
+    await owner.getByLabel("Name", { exact: true }).fill("Staff door");
+    await owner.getByRole("button", { name: "Clock-in kiosk" }).click();
+    await expect(owner.getByText(/Android: turn on Screen pinning/)).toBeVisible();
+    await owner.getByRole("button", { name: "Pair the screen" }).click();
+    await expect(owner.getByText("Staff door is paired.")).toBeVisible();
+
+    await tablet.getByRole("button", { name: /Dora D\./ }).click({ timeout: 15_000 });
+    await tablet.getByRole("button", { name: "Clock in" }).click();
+    for (const d of pin) await tablet.getByRole("button", { name: `Digit ${d}`, exact: true }).click();
+    await tablet.getByRole("button", { name: "OK" }).click();
+    // A one-time PIN is changed first, typed twice.
+    await expect(tablet.getByText("This is a one-time PIN. Choose your own PIN of 4 to 6 digits.")).toBeVisible();
+    for (let again = 0; again < 2; again++) {
+      for (const d of "718305") await tablet.getByRole("button", { name: `Digit ${d}`, exact: true }).click();
+      await tablet.getByRole("button", { name: "OK" }).click();
+    }
+    await expect(tablet.getByText("Dora D., you are clocked in.")).toBeVisible();
+    // The page never shows a PIN, and the next person sees her as in.
+    await expect(tablet.getByRole("button", { name: /Dora D\./ })).toContainText("In", { timeout: 15_000 });
+    await expect(tablet.locator("body")).not.toContainText("718305");
+    await tablet.close();
+    // Shift planning goes back off, as the rest of the walk-through expects.
+    expect((await owner.request.put("/api/kitchen/apps", { data: { shifts: false } })).ok()).toBeTruthy();
+  });
 });
 
 test.describe("business options", () => {
