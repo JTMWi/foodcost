@@ -254,7 +254,7 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
         ) : (
           <>
             {cost ? <CostTrend path={`/kitchen/menu/${id}/cost-trend`} currency={currency} per={t("menu.perPortion")} /> : null}
-            <Labels labels={m.labels} per="portion" />
+            <Labels labels={m.labels} per="portion" go={go} />
           </>
         )}
         {editsMenu(role) ? (

@@ -243,7 +243,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
         ))}
         {scaled && roughPieces ? <Notice>{t("recipes.piecesRounded")}</Notice> : null}
         {totals ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per={t("recipes.perServing")} /> : null}
-        <Labels labels={r.labels} per="serving" />
+        <Labels labels={r.labels} per="serving" go={go} />
         {r.steps.length ? (
           <>
             <h2 className="fc-h2">{t("recipes.method")}</h2>
