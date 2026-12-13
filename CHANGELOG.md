@@ -9,6 +9,29 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
   come shown lighter beside them, and a warning when those together are close to or past the limit (unless a planner accepted going past it).
   Someone on an extra contract sees the days they worked or are planned this year against the days allowed. Only your own are shown.
 
+## Next: a Home tab
+
+- The phone app now opens on Home, with a greeting and, where shift planning is on, your next shift, whether you are clocked in, and the
+  hours you clocked this week, this month and this year (with how many are not yet approved by a manager) and any tasks still open today.
+  The same numbers sit at the top of the shift planning app's Home. Nobody else's hours are shown. The student limit and, for managers,
+  stock and orders follow in the next updates.
+
+## Next: Food and Non-food
+
+- The two kinds of stock items are called "Food" and "Non-food" (they were "Stock (food)" and "Inventory (non-food)").
+
+## Next: allergen display, phase 4: the list of allergens
+
+## Next: built-in list of generic foods (allergen plan, phase 5)
+
+## Next: plan purchases from planned production (ADR 0031, phase 1)
+
+- On a recipe, "Plan to make this": how many servings, on which day. What the recipe needs and you do not have is added to the suggested
+  orders, together with what is low, up to seven days ahead. A plan that is past its day and not made still counts, and says so.
+- In the suggested orders every line says why it is there: low stock, planned production, or both, and lists the plans under it. A filter
+  shows one kind. Whole packs and several pack sizes work the same for both.
+- A plan only plans. It takes nothing out of stock, and you cancel it from the recipe. A recipe with an open plan cannot be deleted.
+
 ## Next: several pack sizes (ADR 0030)
 
 - An ingredient can be sold in more than one pack size. Under the ingredient, "Other pack sizes" lists them (flour per 1 kg, 5 kg, 10 kg),
@@ -23,6 +46,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
   a name and what it shows. It never signs in; it holds a token only the browser's own storage can send. Remove it there and it goes back to a code.
 - Three things a screen can show: a kitchen display (today's tasks, "waiting for orders"; never prices or totals), an in-store display (opening
   hours, a notice, today's special, an allergen reminder, in turn) and a page for the staff room (who is working today, or a notice).
+- A fourth mode, the menu display: the live menu for guests, by category, with a description, the price for dine in, takeaway or delivery, and the
+  allergens that are known (a dish with an unchecked ingredient says "Ask our staff", never "free of"). Menu items get a description for guests,
+  a switch to keep them off screens, and a one-tap "Mark as sold out" for managers. It follows a change within a minute and keeps the last menu
+  through a short gap in the connection.
 - Managers may now see and pair screens (`device` read and write). Owners and admins already could.
 
 ## Earlier: built-in list of generic foods (allergen plan, phase 5)
@@ -35,15 +62,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Earlier: the back office (ADR 0029, phase 1)
 
-## Next: a Home tab
-
-- The phone app now opens on Home, with a greeting and, where shift planning is on, your next shift, whether you are clocked in, and the
-  hours you clocked this week, this month and this year (with how many are not yet approved by a manager) and any tasks still open today.
-  The same numbers sit at the top of the shift planning app's Home. Nobody else's hours are shown. The student limit and, for managers,
-  stock and orders follow in the next updates.
-
-## Next: the back office (ADR 0029, phase 1)
-
+- Allergen words follow John's review: "Incomplete" and "No allergens" in the fold-out row, "Not confirmed" on an unconfirmed line, "Not sure" for the diet lines, "not been checked for allergens yet" notices, "packaging" in the pack hints.
 - A new place for running the business at `/admin/`: a sidebar and wide pages on a desk, a wrapping menu on a phone. It holds Team, Roles,
   Business options, Apps, the security log, Backups and Server settings, which moved there from the last tab of the phone app; People,
   Positions and Sites open in shift planning, and API tokens, the nutrition and invoice settings and Changes open where they were.
@@ -52,7 +71,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
   A manager sees only people, sites, their own tokens and sign-in, and the changes. The server decides, not the page.
 - The last tab keeps what is yours: your account, password and 2FA, the look of the app, and a button to the back office.
 
-## Next: allergen display, phase 4: the list of allergens
+## Earlier: allergen display, phase 4: the list of allergens
 
 - With the allergen display on, Recipes has an "Allergens of ingredients" button. It lists every ingredient with its status (contains,
   checked and contains none, or not checked), who checked it and when, and where the list came from. Filter by status, or by an

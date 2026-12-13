@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rememberAccess } from "@foodcost/ui";
 import { ScreensScreen } from "../src/screens/Screens.tsx";
@@ -45,6 +45,30 @@ describe("the Screens screen", () => {
       config: { notice: "Closed on Monday", special: "", showHours: true, showAllergenReminder: false },
     });
     expect(await screen.findByText(/Front window is paired/)).toBeTruthy();
+  });
+
+  it("pairs a menu display with its channel, categories in order, text size and switches", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const server = fakeServer({
+      "GET /kitchen/screens": { body: { screens: [] } },
+      "GET /kitchen/sites": { body: [site] },
+      "POST /kitchen/screens": { status: 201, body: { id: "d3" } },
+    });
+    render(<ScreensScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a screen" }));
+    fireEvent.change(screen.getByLabelText(/Code on the screen/), { target: { value: "MNU234" } });
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Menu TV" } });
+    fireEvent.click(screen.getByRole("button", { name: "Menu display" }));
+    fireEvent.click(screen.getByRole("button", { name: "Takeaway" }));
+    fireEvent.change(screen.getByLabelText(/Categories to show/), { target: { value: "Soups, Mains ," } });
+    fireEvent.click(screen.getByRole("button", { name: "Large" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Show prices" })).getByRole("button", { name: "Off" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pair the screen" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens").some((c) => c.method === "POST")).toBe(true));
+    expect(server.sent("/kitchen/screens").find((c) => c.method === "POST")!.body).toMatchObject({
+      mode: "menu",
+      config: { channel: "takeaway", categories: ["Soups", "Mains"], textSize: 3, showPrices: false, showAllergens: true },
+    });
   });
 
   it("shows the server's message beside the code when it isn't on a screen", async () => {

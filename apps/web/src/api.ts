@@ -122,6 +122,9 @@ export const editsPrices = (role: string) =>
 export const editsRecipes = (role: string) => mayDo(role, "recipe", "write", () => role !== "viewer");
 export const editsMenu = (role: string) => mayDo(role, "menu", "write", () => editsPricesGuess(role));
 export const setsUpStock = (role: string) => mayDo(role, "stock", "setup", () => editsPricesGuess(role));
+/** Who may plan production: the people who order, or who give tasks. */
+export const plansProduction = (role: string) =>
+  mayDo(role, "stock", "setup", () => editsPricesGuess(role)) || mayDo(role, "task", "write", () => editsPricesGuess(role));
 export const countsStock = (role: string) => mayDo(role, "stock", "count", () => role !== "viewer");
 const editsPricesGuess = (role: string) => role === "owner" || role === "admin" || role === "manager";
 

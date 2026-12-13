@@ -18,7 +18,7 @@ import en from "../locales/en/screens.json";
 
 const t = textsOf("admin", en);
 
-type Mode = "kitchen" | "display" | "other";
+type Mode = "kitchen" | "menu" | "display" | "other";
 interface Screen {
   id: string;
   name: string;
@@ -38,6 +38,7 @@ interface Loaded {
 
 const MODES = (): { value: Mode; label: string; hint: string }[] => [
   { value: "kitchen", label: t("screens.modeKitchen"), hint: t("screens.modeHintKitchen") },
+  { value: "menu", label: t("screens.modeMenu"), hint: t("screens.modeHintMenu") },
   { value: "display", label: t("screens.modeDisplay"), hint: t("screens.modeHintDisplay") },
   { value: "other", label: t("screens.modeOther"), hint: t("screens.modeHintOther") },
 ];
@@ -144,13 +145,33 @@ function ScreenForm({
   const [special, setSpecial] = useState(String(cfg.special ?? ""));
   const [showHours, setShowHours] = useState(cfg.showHours !== false);
   const [reminder, setReminder] = useState(cfg.showAllergenReminder === true);
+  const [channel, setChannel] = useState(String(cfg.channel ?? "dine_in"));
+  const [categories, setCategories] = useState(Array.isArray(cfg.categories) ? (cfg.categories as string[]).join(", ") : "");
+  const [textSize, setTextSize] = useState(String(cfg.textSize ?? 2));
+  const [showPrices, setShowPrices] = useState(cfg.showPrices !== false);
+  const [showAllergens, setShowAllergens] = useState(cfg.showAllergens !== false);
   const [page, setPage] = useState<"whoWorks" | "notice">(cfg.page === "notice" ? "notice" : "whoWorks");
   const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
 
   const config = () =>
-    mode === "display" ? { notice, special, showHours, showAllergenReminder: reminder } : mode === "other" ? { page, notice } : {};
+    mode === "menu"
+      ? {
+          channel,
+          categories: categories
+            .split(",")
+            .map((c) => c.trim())
+            .filter(Boolean),
+          textSize: Number(textSize),
+          showPrices,
+          showAllergens,
+        }
+      : mode === "display"
+        ? { notice, special, showHours, showAllergenReminder: reminder }
+        : mode === "other"
+          ? { page, notice }
+          : {};
   async function save(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -208,6 +229,50 @@ function ScreenForm({
         options={MODES().map((m) => ({ value: m.value, label: m.label }))}
       />
       <p className="fc-line__sub">{MODES().find((m) => m.value === mode)?.hint}</p>
+      {mode === "menu" ? (
+        <>
+          <FilterChips
+            label={t("screens.channel")}
+            value={channel}
+            onChange={setChannel}
+            options={[
+              { value: "dine_in", label: t("screens.channelDineIn") },
+              { value: "takeaway", label: t("screens.channelTakeaway") },
+              { value: "delivery", label: t("screens.channelDelivery") },
+            ]}
+          />
+          <TextField label={t("screens.categories")} value={categories} onChange={setCategories} hint={t("screens.categoriesHint")} />
+          <FilterChips
+            label={t("screens.textSize")}
+            value={textSize}
+            onChange={setTextSize}
+            options={[
+              { value: "1", label: t("screens.small") },
+              { value: "2", label: t("screens.medium") },
+              { value: "3", label: t("screens.large") },
+            ]}
+          />
+          <FilterChips
+            label={t("screens.showPrices")}
+            value={showPrices ? "on" : "off"}
+            onChange={(v) => setShowPrices(v === "on")}
+            options={[
+              { value: "on", label: t("screens.on") },
+              { value: "off", label: t("screens.off") },
+            ]}
+          />
+          <FilterChips
+            label={t("screens.showAllergens")}
+            value={showAllergens ? "on" : "off"}
+            onChange={(v) => setShowAllergens(v === "on")}
+            options={[
+              { value: "on", label: t("screens.on") },
+              { value: "off", label: t("screens.off") },
+            ]}
+          />
+          <p className="fc-line__sub">{t("screens.menuAwake")}</p>
+        </>
+      ) : null}
       {mode === "display" ? (
         <>
           <TextField label={t("screens.notice")} value={notice} onChange={setNotice} hint={t("screens.noticeHint")} />
