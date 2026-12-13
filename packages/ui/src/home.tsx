@@ -1,6 +1,6 @@
 import { Figure, Line, LinkLine, Notice } from "./components";
 import { t } from "./texts";
-import type { HomeData } from "./greeting";
+import type { HomeData, PlannerData } from "./greeting";
 
 /*
  * The personal part of Home: a greeting, the next shift, the clock and the hours clocked this week, month and
@@ -103,5 +103,51 @@ function StudentHours({ student }: { student: NonNullable<HomeData["student"]> }
       {student.over ? <Notice tone="error">{t("home.studentOver", { limit: student.limit })}</Notice> : null}
       {student.warn ? <Notice>{t("home.studentNear")}</Notice> : null}
     </div>
+  );
+}
+
+/**
+ * What a planner has waiting: who is in now, answers to give, and what is due. Counts and links only (ADR 0032): nothing
+ * about a person. A part the person may not see, or that has nothing in it, is not drawn.
+ */
+export function PlannerTiles({ data, links }: { data: PlannerData; links: { clock: string; asks: string; checks: string } }) {
+  const { board, asks, reminders } = data;
+  const answers = asks ? asks.timeOff + asks.swaps + asks.shiftRequests : 0;
+  const due = reminders ? reminders.dimona + reminders.flexiOk + reminders.expiring + reminders.blocked : 0;
+  return (
+    <>
+      {board && board.in + board.break + board.waiting + board.late + board.missed > 0 ? (
+        <LinkLine
+          href={links.clock}
+          label={t("home.whoIsIn")}
+          value={String(board.in + board.break)}
+          sub={t("home.whoIsInSub", { waiting: board.waiting, late: board.late, missed: board.missed })}
+        />
+      ) : null}
+      {board && board.stillIn > 0 ? (
+        <LinkLine href={links.clock} label={t("home.stillIn", { count: board.stillIn })} value="" sub={t("home.stillInSub")} />
+      ) : null}
+      {answers > 0 && asks ? (
+        <LinkLine
+          href={links.asks}
+          label={t("home.waitingForYou", { count: answers })}
+          value=""
+          sub={t("home.waitingForYouSub", { timeOff: asks.timeOff, swaps: asks.swaps, requests: asks.shiftRequests })}
+        />
+      ) : null}
+      {due > 0 && reminders ? (
+        <LinkLine
+          href={links.checks}
+          label={t("home.dueSoon", { count: due })}
+          value=""
+          sub={t("home.dueSoonSub", {
+            dimona: reminders.dimona,
+            flexi: reminders.flexiOk,
+            papers: reminders.expiring,
+            blocked: reminders.blocked,
+          })}
+        />
+      ) : null}
+    </>
   );
 }

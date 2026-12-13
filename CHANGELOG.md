@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: planner tiles on Home
+
+- A planner's Home also shows who is in right now (and how many are late or did not come), how many answers wait for them (time off, shift swaps,
+  requests for open shifts) and what is due soon (declarations, flexi-job OKs, papers running out, shifts a check blocks). Only counts and links,
+  never a name, and only for the people and positions they plan for. Each part appears only for someone who may open the screen behind it.
+
 ## Next: student hours and extra days on Home
 
 - A student's Home shows the hours used this year against the limit (650): hours clocked plus hours used with other employers, with shifts still to

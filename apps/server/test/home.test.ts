@@ -131,6 +131,28 @@ describe("GET /my/home", () => {
   });
 });
 
+describe("GET /my/home/planner", () => {
+  it("is for planners only: counts, no names, each part by what the person may do", async () => {
+    const { manager, cook, chef, viewer } = alone;
+    const from = addDays(today, 10);
+    expect((await call("/my/time-off", cook, "POST", { from, to: from })).status).toBe(201);
+    const home = await json(await call("/my/home/planner", manager));
+    expect(home.planner.asks).toEqual({ timeOff: 1, swaps: 0, shiftRequests: 0 });
+    expect(home.planner.board).toMatchObject({ in: 0 });
+    // Only numbers: no person's name or id is in the answer.
+    expect(JSON.stringify(home)).not.toMatch(/Ann|Bob|Mia/);
+    expect((await json(await call("/my/home/planner", cook))).planner).toBeNull();
+    expect((await json(await call("/my/home/planner", viewer))).planner).toBeNull();
+    // A chef has roster write but plans nobody until an owner says whom, so the request is not counted for them.
+    expect((await json(await call("/my/home/planner", chef))).planner?.asks ?? { timeOff: 0 }).toMatchObject({ timeOff: 0 });
+  });
+
+  it("belongs to shift planning and stays out of the API", () => {
+    expect(appOfPath("/my/home/planner")).toBe("shifts");
+    expect(APP_ONLY.test("/my/home/planner")).toBe(true);
+  });
+});
+
 function call(path: string, who = alone.cook, method = "GET", body?: unknown) {
   return alone.call(path, who, method, body);
 }
