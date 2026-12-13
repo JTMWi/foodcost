@@ -304,7 +304,24 @@ export interface ShiftAbsencesTable {
   created_at: number;
 }
 
-/** One person's week, Monday to Sunday: their remark and, once a manager approved it, a copy of its lines (ADR 0024). */
+/** What a role a business can edit allows (ADR 0027). No row for a role name: the ready-made role in code. */
+export interface CompanyRolesTable {
+  id: string;
+  company_id: string;
+  /** What memberships hold: a built-in name ("chef") or "r_..." for a role the business made. One per business. */
+  key: string;
+  name: string;
+  /** JSON list of "area.action" the role has on. */
+  switches: string;
+  /** The ready-made role it started from, and what that set then (JSON list): a copy, not a link. */
+  preset: string | null;
+  preset_snapshot: string | null;
+  /** staff, cook, chef, manager or owner (ADR 0022). */
+  task_level: string;
+  created_at: number;
+  archived_at: number | null;
+}
+
 /** A person's offer of a shift to give away or swap (ADR 0026). */
 export interface ShiftSwapsTable {
   id: string;
@@ -351,6 +368,7 @@ export interface MailOutboxTable {
   sent_at: number | null;
 }
 
+/** One person's week, Monday to Sunday: their remark and, once a manager approved it, a copy of its lines (ADR 0024). */
 export interface TimesheetsTable {
   id: string;
   company_id: string;
@@ -906,6 +924,7 @@ export interface Database {
   mail_outbox: MailOutboxTable;
   shift_swaps: ShiftSwapsTable;
   calendar_feeds: CalendarFeedsTable;
+  company_roles: CompanyRolesTable;
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;
   student_years: StudentYearsTable;

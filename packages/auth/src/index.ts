@@ -9,6 +9,17 @@ export {
   type Invitation,
 } from "./auth.ts";
 export { ac, can, roles, ROLE_NAMES, statements, taskLevel, TASK_LEVELS, type RoleName, type TaskLevel } from "./roles.ts";
+export {
+  accessFor,
+  bundleSwitches,
+  isSwitch,
+  loadAccess,
+  loadStoredRoles,
+  rolesOf,
+  SWITCHES,
+  type Access,
+  type StoredRole,
+} from "./access.ts";
 export { addDevice, revokeDevice, verifyDeviceToken, type DeviceIdentity, type DeviceKind } from "./devices.ts";
 export {
   clearFailures,

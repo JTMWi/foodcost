@@ -6,6 +6,7 @@ import {
   ButtonLink,
   DENSITIES,
   FilterChips,
+  holdsOwner,
   Line,
   MODES,
   Notice,
@@ -17,7 +18,7 @@ import {
   type Appearance,
   textsOf,
 } from "@foodcost/ui";
-import { api, seesCosts, type Apps, type Me } from "../api.ts";
+import { api, runsBusiness, seesCosts, type Apps, type Me } from "../api.ts";
 import { BackupNotice } from "./BackupNotice.tsx";
 import { BusinessOptions } from "./BusinessOptions.tsx";
 import en from "../locales/en/account.json";
@@ -57,10 +58,10 @@ export function Account({
   const { appearance, setAppearance } = useAppearance();
   const set = (patch: Partial<Appearance>) => setAppearance({ ...appearance, ...patch });
   const [error, setError] = useState<string | null>(null);
-  const admin = !!me.activeCompany && (me.activeCompany.role === "owner" || me.activeCompany.role === "admin");
+  const admin = !!me.activeCompany && runsBusiness(me.activeCompany.role);
   // The server's own settings are for the owner of the first business on it; the server says who that is.
   const [keeper, setKeeper] = useState(false);
-  const owner = me.activeCompany?.role === "owner";
+  const owner = !!me.activeCompany && holdsOwner(me.activeCompany.role);
   // Which update is running, so a person can say what they are on (and what to go back to).
   const [running, setRunning] = useState<{ version: string; build: string | null } | null>(null);
   useEffect(() => {
