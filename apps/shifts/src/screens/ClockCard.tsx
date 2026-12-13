@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Line, Notice, SelectField, couldNotTellIfSaved, textsOf, useAttemptId } from "@foodcost/ui";
+import { Button, Line, Notice, SelectField, TextField, couldNotTellIfSaved, textsOf, useAttemptId } from "@foodcost/ui";
 import { api, ApiError, problemOf } from "../api.ts";
 import { duration, timeOfDay, type MyClock } from "../clocking.ts";
+import { forgetPlace, keptCode, keptTag, readPosition } from "../here.ts";
 import en from "../locales/en/clock.json";
 
 const t = textsOf("shifts", en);
@@ -17,6 +18,8 @@ export function ClockCard() {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState(() => keptCode());
+  const [locating, setLocating] = useState(false);
   const attempt = useAttemptId();
 
   const load = useCallback(async () => {
@@ -40,9 +43,27 @@ export function ClockCard() {
     setBusy(true);
     setError(null);
     const sent = { action, ...(action === "in" && site ? { siteId: site } : {}), ...(tasksDone === undefined ? {} : { tasksDone }) };
+    // What shows the person is at the site is gathered at the tap and sent with it; nothing is kept. A position is read only where
+    // the site asks for one.
+    const here = sites.find((s) => s.id === (site || sites[0]?.id))?.place;
+    let place: Record<string, unknown> | undefined;
+    if (action === "in" && here?.own === "place") {
+      const tag = keptTag(site || sites[0]?.id || "");
+      place = { ...(code.trim() ? { code: code.trim() } : {}), ...(tag ? { tag, tagSite: site || sites[0]?.id } : {}) };
+      if (here.circle) {
+        setLocating(true);
+        const at = await readPosition();
+        setLocating(false);
+        if (at) place = { ...place, ...at };
+      }
+    }
     try {
-      await api("/kitchen/my/clock", { method: "POST", body: { ...sent, eventId: attempt.idFor(sent) } });
+      await api("/kitchen/my/clock", { method: "POST", body: { ...sent, ...(place ? { place } : {}), eventId: attempt.idFor(sent) } });
       attempt.settled();
+      if (action === "in") {
+        forgetPlace();
+        setCode("");
+      }
       setAsking(false);
       await load();
     } catch (e) {
@@ -96,6 +117,18 @@ export function ClockCard() {
               options={sites.map((s) => ({ value: s.id, label: s.name }))}
             />
           ) : null}
+          {(sites.find((s) => s.id === (site || sites[0]?.id))?.place?.code ?? false) ? (
+            <TextField
+              label={t("clock.code")}
+              hint={t("clock.codeHint")}
+              value={code}
+              onChange={setCode}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+            />
+          ) : null}
+          {keptTag(site || sites[0]?.id || "") ? <Notice>{t("clock.tagRead")}</Notice> : null}
+          {locating ? <p role="status">{t("clock.locating")}</p> : null}
           <Button disabled={busy} onClick={() => void send("in")}>
             {t("clock.clockIn")}
           </Button>

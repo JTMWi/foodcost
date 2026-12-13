@@ -70,5 +70,7 @@
   "screens.lockChrome": "Chrome: start it with the --kiosk flag and the address of this screen.",
   "screens.unsent_one": "{{count}} time not sent yet",
   "screens.unsent_other": "{{count}} times not sent yet",
-  "screens.unsentOldest": "(oldest about {{hours}} h)"
+  "screens.unsentOldest": "(oldest about {{hours}} h)",
+  "screens.placeCode": "Show the clock-in code on this screen",
+  "screens.placeCodeHint": "On: a small box in the corner shows six digits that change every 30 seconds, with a square code a phone can scan. People clock in from their own phone with it. Set what each site accepts under Clock rules."
 }

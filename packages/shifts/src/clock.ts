@@ -34,6 +34,8 @@ export interface ClockEvent {
   /** A manager moved it or wrote it in. */
   corrected: boolean;
   seq: number;
+  /** An own-device clock-in that the site's place rules did not accept and let through (ADR 0029): a manager is shown it. */
+  outside?: boolean;
 }
 export interface Session {
   staffId: string;
@@ -107,6 +109,7 @@ export async function clockEvents(scope: CompanyScope, opts: { from: string; to:
         source: (SOURCES as readonly unknown[]).includes(p.source) ? (p.source as ClockSource) : "phone",
         corrected: false,
         seq: Number(r.seq),
+        ...((p.place as { method?: unknown } | null)?.method === "outside" ? { outside: true } : {}),
       });
       continue;
     }
@@ -255,6 +258,11 @@ export interface ClockInput {
   deviceId?: string | null;
   /** A punch a kiosk kept while it had no connection: when it was made (the moment of the event) and not when it arrived. */
   madeAt?: number | null;
+  /**
+   * Own-device clock-in (ADR 0029, phase 4): asked once the place of a clock-in is known and before anything is written. It returns
+   * what is recorded as `place` (a method, never coordinates or an address) or throws the refusal the person is shown.
+   */
+  placeCheck?: (scope: CompanyScope, siteId: string, now: number) => Promise<Record<string, unknown> | null>;
 }
 
 /** Clock in, start or end a break, clock out. The moment is the server's, never the phone's. */
@@ -317,6 +325,7 @@ export async function clockAction(scope: CompanyScope, input: ClockInput, receiv
     const open = runningOf(sessionsOf(events), input.staffId, now);
     day = open?.day ?? (site ? businessDayOf(now, site.zone, site.startsMinute) : new Date(now).toISOString().slice(0, 10));
   }
+  const place = input.action === "in" && input.placeCheck && siteId ? await input.placeCheck(scope, siteId, now) : null;
   const id = input.eventId ?? crypto.randomUUID();
   await scope
     .insertInto("events", {
@@ -332,7 +341,7 @@ export async function clockAction(scope: CompanyScope, input: ClockInput, receiv
         staffId: input.staffId,
         source: input.source,
         shiftId,
-        place: null,
+        place,
         ...(input.madeAt != null ? { queued: true } : {}),
       }),
       at: now,

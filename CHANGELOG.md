@@ -3,23 +3,27 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: clock in from your own phone only where you are (ADR 0029, phase 4)
+
+- Owners and managers can say, site by site, where people may clock in from their own phone: anywhere (as before), only at the site, or not at all. At the site can mean the site's internet address, a six-digit code on a screen (with a square code to scan), a tag at the door, or the phone's location. Someone outside is turned away with plain words, or let through and shown to a manager. The new screen is Clock rules in the back office.
+- A screen can show the clock-in code in a corner (Screens, "Show the clock-in code on this screen").
+- Clocking in is checked; breaks and clocking out work from anywhere. Nothing about a phone's location or address is kept, only which way passed.
+
 ## Next: a central kitchen can send a batch to other sites
 
 - On "Plan to make", with several sites, you can say how many of the servings are for another site. Once the batch is made, "Send to sites" moves them out of
   the making site's stock of the recipe and into the other site's, and each site's history shows it as moved. The recipe has to be kept in stock at both sites.
-  The database gets one table (migration 0042).
+  The database gets one table (migration 0043).
 
 ## Next: planned production says what the order list can't
 
 - Under What to order now, two notes about planned production: "Not counted here" (ingredients the plans take that this place doesn't keep track of) and
   "Kept ready, and short" (a recipe kept ready-made that the plans would use up: make more). A draft order made before the plans changed says so.
-
 ## Next: order-by dates for planned production
 
 - Business options has "Plan purchases ahead" (3 to 30 days, 7 until chosen): how far ahead a planned recipe adds its ingredients to the suggested order
   list. A vendor can say how many days it needs to deliver; a line for planned production then says by which day to order, or that the day has already
   passed. The database gets one column on vendors (migration 0041).
-
 ## Next: allergen records checked on a schedule
 
 - With the allergen display on, the server looks every six hours at the Open Food Facts records of checked ingredients that have a barcode

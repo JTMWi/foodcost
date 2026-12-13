@@ -47,7 +47,7 @@ export interface BoardRow {
   noShift: boolean;
   absence: string | null;
   /** The day's clock events for this person, for corrections. */
-  events: { id: string; type: string; at: number; corrected: boolean }[];
+  events: { id: string; type: string; at: number; corrected: boolean; source: string; outside: boolean }[];
 }
 
 export async function dayBoard(
@@ -123,7 +123,7 @@ export async function dayBoard(
       absence: absent.get(staffId) ?? null,
       events: (byStaff.get(staffId) ?? [])
         .filter((e) => e.day === day)
-        .map((e) => ({ id: e.id, type: e.type, at: e.at, corrected: e.corrected })),
+        .map((e) => ({ id: e.id, type: e.type, at: e.at, corrected: e.corrected, source: e.source, outside: e.outside === true })),
     });
   }
   rows.sort(

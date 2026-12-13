@@ -105,7 +105,8 @@ describe("pendingMigrations", () => {
         "0039-staff-pins",
         "0040-allergen-proposal",
         "0041-vendor-lead-time",
-        "0042-plan-shares",
+        "0042-clock-rules",
+        "0043-plan-shares",
       ],
       isNew: false,
       unknown: [],
@@ -350,6 +351,10 @@ for (const target of TARGETS) {
         "device_pairings",
       ])
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
+      // 0042: a site that was there has no clock rule, so its people clock in from anywhere as before.
+      expect(
+        (await db.selectFrom("sites").select("clock_rules").where("company_id", "=", "up").execute()).every((r) => r.clock_rules === null),
+      ).toBe(true);
       // 0039: nobody has a PIN yet, and a screen that was there has told nothing about unsent punches.
       expect(await db.selectFrom("staff_pins").select("staff_id").where("company_id", "=", "up").execute()).toEqual([]);
       expect(await db.selectFrom("devices").select(["id", "queue_count", "queue_oldest"]).where("company_id", "=", "up").execute()).toEqual(

@@ -88,3 +88,9 @@ export function proxyWatcher(proxies: BlockList | null, warn: (message: string) 
     );
   };
 }
+
+/** True when this request came through a proxy that TRUSTED_PROXIES does not name: its address is then the proxy's, not the visitor's. */
+export function behindUntrustedProxy(c: Context, proxies: BlockList | null): boolean {
+  if (proxies) return false;
+  return !!(c.req.header("x-forwarded-for") || c.req.header("forwarded") || c.req.header("x-real-ip"));
+}

@@ -294,6 +294,7 @@ export function authOptions(cfg: AuthConfig) {
                   establishment_number: null,
                   has_registered_till: 0,
                   business_day_starts_minute: 300,
+                  clock_rules: null,
                   archived_at: null,
                   created_at: now(),
                 })
