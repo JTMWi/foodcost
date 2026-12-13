@@ -267,7 +267,7 @@ test.describe("stock set-up", () => {
       await owner.getByRole("button", { name: "Add location" }).click();
       await expect(owner.getByRole("heading", { name: "Stock" })).toBeVisible();
     }
-    await owner.getByRole("button", { name: "Keep track of an ingredient" }).click();
+    await owner.getByRole("button", { name: "Add an ingredient to stock" }).click();
     await owner.getByLabel("Ingredient").selectOption({ label: "Saffron" });
     await owner.getByLabel("Counted in").selectOption("g");
     await owner.getByRole("button", { name: "Start counting it" }).click();
