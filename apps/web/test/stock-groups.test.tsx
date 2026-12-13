@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StockCount } from "../src/screens/Stock.tsx";
 import { fakeServer } from "./server.ts";
 
-/* Stock tab: "Stock (food)" and "Inventory (non-food)" are two groups of the same list. */
+/* Stock tab: "Food" and "Non-food" are two groups of the same list. */
 const item = (id: string, name: string, supply: boolean) => ({
   id,
   ingredientId: `ing-${id}`,
@@ -42,12 +42,12 @@ describe("food and non-food on the Stock tab", () => {
     await screen.findByText("Flour");
     expect(screen.getByText("Dish soap")).toBeTruthy();
 
-    fireEvent.click(within(chips()!).getByRole("button", { name: "Inventory (non-food)" }));
+    fireEvent.click(within(chips()!).getByRole("button", { name: "Non-food" }));
     expect(screen.queryByText("Flour")).toBeNull();
     expect(screen.getByText("Dish soap")).toBeTruthy();
     expect(localStorage.getItem("foodcost.stock.stockGroup")).toBe("nonfood");
 
-    fireEvent.click(within(chips()!).getByRole("button", { name: "Stock (food)" }));
+    fireEvent.click(within(chips()!).getByRole("button", { name: "Food" }));
     expect(screen.getByText("Flour")).toBeTruthy();
     expect(screen.queryByText("Dish soap")).toBeNull();
   });

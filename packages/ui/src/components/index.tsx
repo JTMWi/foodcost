@@ -399,8 +399,8 @@ export function FilterChips<T extends string>({
 }
 
 /**
- * Stock is shown in two groups: food ("Stock (food)": bought food and what the kitchen makes) and non-food
- * ("Inventory (non-food)": cleaning products, packaging, small equipment). It is only a view of an item's kind.
+ * Stock is shown in two groups: food ("Food": bought food and what the kitchen makes) and non-food
+ * ("Non-food": cleaning products, packaging, small equipment). It is only a view of an item's kind.
  */
 export type StockGroupChoice = "all" | "food" | "nonfood";
 /** Does an item belong in the chosen group? `supply` is the item's flag from the stock list. */

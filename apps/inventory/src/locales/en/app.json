@@ -8,6 +8,6 @@
   "app.inventoryIsTurnedOffForThis": "Stock is turned off for this business. An owner or admin can turn it on in {{product}}, in the back office, Apps.",
   "app.kindOfItems": "Kind of items",
   "app.everything": "Everything",
-  "app.stockFood": "Stock (food)",
-  "app.inventoryNonFood": "Inventory (non-food)"
+  "app.stockFood": "Food",
+  "app.inventoryNonFood": "Non-food"
 }
