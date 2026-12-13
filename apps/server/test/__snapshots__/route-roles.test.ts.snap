@@ -88,6 +88,7 @@ GET /my/timesheet: owner admin manager cook kitchen_help chef viewer
 GET /nutrition/detail: owner admin manager
 GET /nutrition/search: owner admin manager
 GET /nutrition/settings: owner admin manager
+GET /open-on: owner admin manager cook kitchen_help chef viewer
 GET /options: owner admin manager cook kitchen_help chef viewer
 GET /orders/history: owner admin manager cook kitchen_help chef
 GET /packs: owner admin manager cook kitchen_help chef viewer
@@ -255,6 +256,7 @@ PUT /menu/:id/sold-out: owner admin manager
 PUT /my/mail: owner admin manager cook kitchen_help chef viewer
 PUT /my/timesheet/remark: owner admin manager cook kitchen_help chef viewer
 PUT /nutrition/settings: owner admin
+PUT /open-on: owner admin manager cook kitchen_help chef viewer
 PUT /options: owner admin
 PUT /people/:id: owner admin
 PUT /people/:id/contracts/:contractId: owner admin

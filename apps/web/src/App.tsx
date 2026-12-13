@@ -107,6 +107,17 @@ export function App() {
       const apps = await api<Apps>("/kitchen/apps");
       // An install for shift planning opens its own app; a link to a screen here (#account, #join/...) stays here.
       if (install().startApp === "shifts" && apps.shifts && !window.location.hash) return window.location.replace(SHIFTS);
+      // A phone opened with no address in it goes to the tab this person chose to open on (their choice, on every phone).
+      if (apps.kitchen && !window.location.hash) {
+        const chosen = await api<{ openOn: string | null }>("/kitchen/open-on").then(
+          (r) => r.openOn,
+          () => null,
+        );
+        if (chosen && chosen !== "home" && !window.location.hash) {
+          window.location.hash = chosen;
+          setPath(readHash());
+        }
+      }
       setState({ kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps });
     } catch (e) {
       // A server that is not set up yet answers 503 to everything but its wizard.
