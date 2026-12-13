@@ -14,11 +14,12 @@ import {
   useRecord,
 } from "@foodcost/ui";
 import { api, errorText, may, ApiError } from "../api.ts";
+import { Slides } from "./Slides.tsx";
 import en from "../locales/en/screens.json";
 
 const t = textsOf("admin", en);
 
-type Mode = "kitchen" | "menu" | "display" | "clock" | "other";
+type Mode = "kitchen" | "menu" | "display" | "clock" | "pictures" | "other";
 interface Screen {
   id: string;
   name: string;
@@ -43,6 +44,7 @@ const MODES = (): { value: Mode; label: string; hint: string }[] => [
   { value: "menu", label: t("screens.modeMenu"), hint: t("screens.modeHintMenu") },
   { value: "display", label: t("screens.modeDisplay"), hint: t("screens.modeHintDisplay") },
   { value: "clock", label: t("screens.modeClock"), hint: t("screens.modeHintClock") },
+  { value: "pictures", label: t("screens.modePictures"), hint: t("screens.modeHintPictures") },
   { value: "other", label: t("screens.modeOther"), hint: t("screens.modeHintOther") },
 ];
 /** What a clock kiosk said about the punches it holds unsent: how many, and how long the oldest has waited. */
@@ -330,6 +332,13 @@ function ScreenForm({
             <li>{t("screens.lockChrome")}</li>
           </ul>
         </>
+      ) : null}
+      {mode === "pictures" ? (
+        screen && screen.mode === "pictures" ? (
+          <Slides screenId={screen.id} />
+        ) : (
+          <p className="fc-line__sub">{t("screens.savePicturesFirst")}</p>
+        )
       ) : null}
       {mode === "other" ? (
         <>

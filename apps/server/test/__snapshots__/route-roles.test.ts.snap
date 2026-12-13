@@ -27,6 +27,7 @@ DELETE /recipes/:id: owner admin manager
 DELETE /roles/:key: owner
 DELETE /roster/templates/:id: owner admin manager chef
 DELETE /screens/:id: owner admin manager
+DELETE /screens/:id/slides/:slideId: owner admin manager
 DELETE /shifts/:id: owner admin manager chef
 DELETE /shifts/:id/override: owner admin
 DELETE /stock/items/:id: owner admin manager
@@ -126,6 +127,8 @@ GET /roster/rules: owner admin manager chef viewer
 GET /roster/seen: owner admin manager chef viewer
 GET /roster/templates: owner admin manager chef viewer
 GET /screens: owner admin manager viewer
+GET /screens/:id/slides: owner admin manager viewer
+GET /screens/:id/slides/:slideId/picture: owner admin manager viewer
 GET /security-log: owner admin
 GET /shift-requests: owner admin manager chef viewer
 GET /shifts/:id: owner admin manager chef viewer
@@ -158,6 +161,7 @@ GET /vendors: owner admin manager viewer
 PATCH /ingredients/:id: owner admin manager
 PATCH /positions/:id: owner admin
 PATCH /screens/:id: owner admin manager
+PATCH /screens/:id/slides/:slideId: owner admin manager
 PATCH /sites/:id: owner admin
 PATCH /stock/items/:id: owner admin manager
 PATCH /stock/locations/:id: owner admin manager
@@ -218,6 +222,8 @@ POST /roster/publish: owner admin manager
 POST /roster/templates: owner admin manager chef
 POST /roster/templates/:id/use: owner admin manager chef
 POST /screens: owner admin manager
+POST /screens/:id/slides: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /screens/:id/slides/:slideId/move: owner admin manager
 POST /shift-requests/:id/answer: owner admin manager chef
 POST /shifts: owner admin manager chef
 POST /shifts/:id/override: owner admin

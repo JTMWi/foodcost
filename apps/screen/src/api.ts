@@ -27,7 +27,7 @@ export async function ask<T>(path: string, init: { method?: string; body?: unkno
 
 export interface Config {
   name: string;
-  mode: "kitchen" | "menu" | "display" | "clock" | "other" | null;
+  mode: "kitchen" | "menu" | "display" | "clock" | "pictures" | "other" | null;
   siteName: string;
   config: Record<string, unknown>;
   now: number;

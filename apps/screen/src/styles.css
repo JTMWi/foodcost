@@ -297,3 +297,21 @@ body {
   letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
 }
+
+/* A picture on a screen (ADR 0029, phase 5): the whole screen, the picture whole or filling it. */
+.sc--pictures {
+  padding: 0;
+  display: block;
+  background: #000;
+}
+.sc-picture {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+.sc-picture--whole {
+  object-fit: contain;
+}
+.sc-picture--fill {
+  object-fit: cover;
+}

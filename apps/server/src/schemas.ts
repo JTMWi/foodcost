@@ -173,6 +173,8 @@ export const BODY = {
   "POST /shift-requests/:id/answer": obj({ accept: any }),
   "POST /my/shift-requests": obj({ shiftId: any }),
   "PUT /my/pin": obj({ pin: any }),
+  "PATCH /screens/:id/slides/:slideId": obj({ seconds: any, fit: any, from: any, until: any }),
+  "POST /screens/:id/slides/:slideId/move": obj({ direction: any }),
   "POST /my/clock": obj({ action: any, eventId: any, siteId: any, tasksDone: any, place: any }),
   "PUT /clock/rules/:siteId": obj({ own: any, methods: any, outside: any, ips: any, circle: any }),
   "POST /clock/rules/:siteId/new-tag": obj({}),

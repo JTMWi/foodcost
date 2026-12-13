@@ -11,6 +11,7 @@ const t = textsOf("screen", en);
 // The clock kiosk is the biggest mode and the one least screens use: fetched when a screen is given that mode.
 // The clock-in code and its square code are only fetched by a screen that was told to show them (and bring their own small library).
 const PlaceCode = lazy(() => import("./PlaceCode.tsx").then((m) => ({ default: m.PlaceCode })));
+const Pictures = lazy(() => import("./modes/Pictures.tsx").then((m) => ({ default: m.Pictures })));
 const Clock = lazy(() => import("./modes/clock/Clock.tsx").then((m) => ({ default: m.Clock })));
 
 interface Pairing {
@@ -142,6 +143,10 @@ export function App() {
       ) : config.mode === "clock" ? (
         <Suspense fallback={<main className="sc sc--center">{t("app.loading")}</main>}>
           <Clock config={config} />
+        </Suspense>
+      ) : config.mode === "pictures" ? (
+        <Suspense fallback={<main className="sc sc--center">{t("app.loading")}</main>}>
+          <Pictures config={config} />
         </Suspense>
       ) : config.mode === "other" ? (
         <Today config={config} />
