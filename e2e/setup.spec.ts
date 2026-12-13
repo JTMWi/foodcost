@@ -67,6 +67,6 @@ test("the wizard is gone for good, and the owner finds the server settings under
   const ask = page.getByRole("dialog", { name: "Type your password again" });
   await ask.getByLabel("Password", { exact: true }).fill("wizard walk password 51");
   await ask.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText(/The settings file has changed since the server started/)).toBeVisible();
+  await expect(page.getByText(/The settings file has changed since the server started/).first()).toBeVisible();
   expect(readFileSync(join(DIR, "foodcost.env"), "utf8")).toMatch(/^PRODUCT_NAME=Corner Shifts$/m);
 });
