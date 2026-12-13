@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
-import { deviceTimeZone } from "./BusinessOptions.tsx";
+import { deviceTimeZone } from "../format.ts";
 import en from "../locales/en/newCompany.json";
 
 const t = textsOf("web", en);

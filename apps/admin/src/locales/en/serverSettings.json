@@ -1,5 +1,4 @@
 {
-  "serverSettings.you": "Admin",
   "serverSettings.serverSettings": "Server settings",
   "serverSettings.loading": "Loading…",
   "serverSettings.somethingWentWrongTryAgain": "Something went wrong. Try again.",
@@ -54,5 +53,6 @@
   "serverSettings.mailSecureHint": "true for port 465. Leave empty for port 587, which upgrades to an encrypted connection when the host offers it.",
   "serverSettings.mailUser": "Mail user name",
   "serverSettings.mailFrom": "Mail sender address",
-  "serverSettings.mailPassword": "Mail password (set in .env as SMTP_PASSWORD)"
+  "serverSettings.mailPassword": "Mail password (set in .env as SMTP_PASSWORD)",
+  "serverSettings.backOffice": "Back office"
 }

@@ -5,7 +5,7 @@
   "app.signInToFoodcostFirstInventory": "Sign in to {{product}} first. Stock uses the same account.",
   "app.chooseOrSetUpYourBusiness": "Choose or set up your business in {{product}} first.",
   "app.openFoodcost": "Open {{product}}",
-  "app.inventoryIsTurnedOffForThis": "Stock is turned off for this business. An owner or admin can turn it on in {{product}}, under Admin, Apps.",
+  "app.inventoryIsTurnedOffForThis": "Stock is turned off for this business. An owner or admin can turn it on in {{product}}, in the back office, Apps.",
   "app.kindOfItems": "Kind of items",
   "app.everything": "Everything",
   "app.stockFood": "Stock (food)",

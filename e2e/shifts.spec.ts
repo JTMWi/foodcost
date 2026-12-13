@@ -329,7 +329,7 @@ test("tasks are off until an owner switches them on, then a task is made and giv
 test("You is the account screen at the front door, where staff are called Staff", async () => {
   await page.getByRole("navigation").getByRole("link", { name: "Admin" }).click();
   await expect(page).toHaveURL(/\/#account$/);
-  await expect(page.getByRole("heading", { name: "Apps" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open the back office" })).toBeVisible();
   await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifts", "Admin"]);
 });
 

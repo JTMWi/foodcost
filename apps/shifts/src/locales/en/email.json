@@ -2,7 +2,7 @@
   "email.kicker": "Admin",
   "email.title": "Email",
   "email.loading": "Loading…",
-  "email.noHost": "This server has no mail host yet. Whoever runs the server sets one under Admin, Server settings (the mail host), then you can switch mail on here.",
+  "email.noHost": "This server has no mail host yet. Whoever runs the server sets one in the back office, Server settings (the mail host), then you can switch mail on here.",
   "email.lead": "Shifty can mail people what they need to know: a changed roster and the answer to a request for days off. People can turn it off for themselves.",
   "email.enabled": "Send mail to my staff",
   "email.enabledHint": "Nothing is sent until this is on. People without an email address on their page get nothing.",

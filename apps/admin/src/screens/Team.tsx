@@ -4,7 +4,7 @@ import { api, ApiError } from "../api.ts";
 import { shortDate } from "../format.ts";
 import en from "../locales/en/team.json";
 
-const t = textsOf("web", en);
+const t = textsOf("admin", en);
 
 export const ROLE_NAMES = (): Record<string, string> => ({
   owner: t("team.owner"),
@@ -398,7 +398,7 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
           </>
         ) : null}
         <Actions>
-          <Button variant="secondary" onClick={() => go("account")}>
+          <Button variant="secondary" onClick={() => go("home")}>
             {t("team.backToYourAccount")}
           </Button>
         </Actions>

@@ -193,6 +193,13 @@ its code is in git history. Tests that compared against it now compare against r
 - `apps/inventory`: the inventory app (React + Vite, base `/inventory/`, served by `apps/server` from `INVENTORY_ROOT`,
   hidden when the company setting `apps.inventory` is "0"). Offline: `public/sw.js` keeps the files, `src/offline.ts`
   keeps the last answers and queues counts for `POST /stock/counts` (each count names who made it and is sent only under that person's sign-in; an answer that will never change, a 4xx other than 401/408/429, moves the counts to the problems list). The phone app's stock steppers save one tap after another per item and place, and a failed save puts back only its own cell. Barcode reading is `@foodcost/ui/scanner`.
+- `apps/admin`: the back office (ADR 0029; React + Vite, base `/admin/`, served from `ADMIN_ROOT`): a sidebar hub for owners, admins and
+  managers. Entry is the permission `backoffice enter` (`GET /kitchen/backoffice` answers 403 for the rest); every screen and route still
+  asks its own permission, and `hub.ts` (`groupsFor`) lists what a role sees. Moved here from the phone app, as they were: Team, Roles,
+  Business options, Backups, Server settings, the security log; Apps is new there. Not moved, linked: People, Positions, Sites (Shifty),
+  API tokens, Changes, Password and 2FA (the phone app). It imports no food costing code (`shifts-alone.test.ts`), every screen but the
+  overview is `later(...)`, and old `#account/team|roles|backups|security|server` links go to `/admin/#...`. Planned there: Screens and
+  clock settings (ADR 0029, phases 2 to 4).
 - `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
   roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,
   `Asks.tsx` for the planners' answers, `Checks.tsx`, `Dimona.tsx`, `Papers.tsx`), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their
@@ -316,8 +323,8 @@ test's list in the same change.
   throwaway database and a normal role, so row-level security is really applied).
 - UI copy: plain, specific, no jargon; say what happened and what to do next.
 - The last tab (`#account`) is called "Admin" for owners and admins and "You" for everyone else (`runsBusiness` in
-  `apps/web/src/api.ts`): a text only they read says "under Admin, Team"; one that anyone may read names the
-  screen without the tab ("under Password, on the last tab of the app").
+  `apps/web/src/api.ts`). The business is run in the back office at `/admin/`: a text only owners, admins and managers read says "in the back
+  office, Team"; one that anyone may read names the screen without the tab ("under Password, on the last tab of the app").
 - Words on a screen are never written in the screen (ADR 0015): they are in `src/locales/en/<screen>.json` (shared
   components: `packages/ui/src/locales/en.json`) and read with `t("screen.name", { values })`, where
   `const t = textsOf("<app>", en)` (`@foodcost/ui`; only `packages/ui/src/i18n.ts` imports i18next). One and many are

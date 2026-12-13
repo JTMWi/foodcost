@@ -39,6 +39,7 @@ GET /api-tokens: owner admin manager cook kitchen_help chef viewer
 GET /apps: owner admin manager cook kitchen_help chef viewer
 GET /attendance: owner admin manager
 GET /availability: owner admin manager chef viewer
+GET /backoffice: owner admin manager
 GET /backups: owner admin
 GET /backups/files/:name: owner admin
 GET /backups/health: owner admin

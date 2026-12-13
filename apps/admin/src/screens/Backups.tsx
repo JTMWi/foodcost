@@ -4,7 +4,7 @@ import { api, ApiError, downloadWithPassword } from "../api.ts";
 import { shortDate } from "../format.ts";
 import en from "../locales/en/backups.json";
 
-const t = textsOf("web", en);
+const t = textsOf("admin", en);
 
 /**
  * Account > Backups (owners and admins): make and download backups, keep
@@ -317,7 +317,7 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
                     </a>
                     {" · "}
                     <a
-                      href="#account/backups"
+                      href="#backups"
                       onClick={(e) => {
                         e.preventDefault();
                         void compareFile(f.name);
@@ -327,7 +327,7 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
                     </a>
                     {" · "}
                     <a
-                      href="#account/backups"
+                      href="#backups"
                       onClick={(e) => {
                         e.preventDefault();
                         void remove(f.name);
@@ -442,7 +442,7 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
             {o.locations.map((l) => (
               <Line
                 key={l.id}
-                label={<a href={`#account/backups/${l.id}`}>{l.name}</a>}
+                label={<a href={`#backups/${l.id}`}>{l.name}</a>}
                 sub={`${o.types[l.type]}${l.auto ? t("backups.everyNewBackupIsCopiedHere") : ""}`}
                 value={
                   l.last
@@ -455,14 +455,14 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
               />
             ))}
             <Actions>
-              <Button variant="secondary" onClick={() => go("account/backups/new")}>
+              <Button variant="secondary" onClick={() => go("backups/new")}>
                 {t("backups.addS3WebdavOrAzureStorage")}
               </Button>
             </Actions>
           </>
         )}
         <Actions>
-          <Button variant="secondary" onClick={() => go("account")}>
+          <Button variant="secondary" onClick={() => go("home")}>
             {t("backups.backToYourAccount")}
           </Button>
         </Actions>
@@ -648,7 +648,7 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
           </Button>
         </Actions>
         <Actions>
-          <Button variant="secondary" onClick={() => go("account")}>
+          <Button variant="secondary" onClick={() => go("home")}>
             {t("backups.backToYourAccount")}
           </Button>
         </Actions>
@@ -751,13 +751,13 @@ export function BackupLocationForm({ id, go }: { id: string | null; go: (path: s
       setL(r);
       setSecret("");
       setStatus("Saved.");
-      if (!id) go(`account/backups/${r.id}`);
+      if (!id) go(`backups/${r.id}`);
     });
   };
   const remove = () =>
     act("remove", async () => {
       await api(`/kitchen/backups/locations/${l!.id}`, { method: "DELETE" });
-      go("account/backups");
+      go("backups");
     });
   const list = () => act("list", async () => setFiles(await api(`/kitchen/backups/locations/${l!.id}/files`)));
   const fetchHere = (f: string) =>
@@ -858,7 +858,7 @@ export function BackupLocationForm({ id, go }: { id: string | null; go: (path: s
                       </a>
                       {" · "}
                       <a
-                        href={`#account/backups/${l.id}`}
+                        href={`#backups/${l.id}`}
                         onClick={(e) => {
                           e.preventDefault();
                           void fetchHere(f.name);
@@ -888,7 +888,7 @@ export function BackupLocationForm({ id, go }: { id: string | null; go: (path: s
           </>
         ) : null}
         <Actions>
-          <ButtonLink href="#account/backups">{t("backups.backToBackups")}</ButtonLink>
+          <ButtonLink href="#backups">{t("backups.backToBackups")}</ButtonLink>
         </Actions>
       </Body>
     </>

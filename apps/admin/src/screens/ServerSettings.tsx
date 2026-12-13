@@ -3,7 +3,7 @@ import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextFie
 import { api, ApiError, confirmPassword } from "../api.ts";
 import en from "../locales/en/serverSettings.json";
 
-const t = textsOf("web", en);
+const t = textsOf("admin", en);
 
 export interface ServerSetting {
   name: string;
@@ -174,7 +174,7 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
 
   return (
     <>
-      <ScreenHeader kicker={t("serverSettings.you")} title={t("serverSettings.serverSettings")} />
+      <ScreenHeader kicker={t("serverSettings.backOffice")} title={t("serverSettings.serverSettings")} />
       <Body>
         {problem && !answer?.settings.some((s) => s.changeable && s.name === problem.field) ? (
           <Notice tone="error">{problem.message}</Notice>
@@ -226,7 +226,7 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
               <Button variant="secondary" onClick={() => void download()}>
                 {t("serverSettings.downloadTheSettingsFile")}
               </Button>
-              <Button variant="secondary" onClick={() => go("account")}>
+              <Button variant="secondary" onClick={() => go("home")}>
                 {t("serverSettings.back")}
               </Button>
             </Actions>
