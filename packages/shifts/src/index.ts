@@ -23,3 +23,4 @@ export * from "./documents.ts";
 export * from "./dimona.ts";
 export * from "./findings.ts";
 export * from "./reminders.ts";
+export * from "./mailbox.ts";

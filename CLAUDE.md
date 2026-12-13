@@ -129,6 +129,11 @@ its code is in git history. Tests that compared against it now compare against r
   `chef` is a cook for permissions. Routes: `apps/server/src/task-routes.ts`, closed by the `TASKS` pattern in `app-routes.ts`.
   Recipe steps carry `handsOnMin`/`restMin`; `tasks.recipe_id` (and `recipe_from_step`..`recipe_to_step` for a part) is plain data, and `task-recipe-routes.ts` is the one place that reads a
   recipe for a task (hands-on minutes + 10 %; `recipe-parts.ts` splits a recipe at rests, `planStarts` in `plan.ts` times the parts), outside the shift files on purpose.
+- `packages/mail` (`@foodcost/mail`, ADR 0025): the one SMTP transport (nodemailer, pinned) and `mailConfigOf(env)` (`SMTP_*`; no host =
+  no mail). No company data. Roster mail is decided in `packages/shifts/src/mailbox.ts` (queued inside the transaction of a
+  publish or a time-off answer into `mail_outbox`, off until an owner switches it on, `mail.optOut` per person) and sent by
+  `apps/server/src/mail-service.ts` between transactions (3 tries; the table is `NOT_BACKED_UP`). `mail-routes.ts`: settings, test mail
+  (password again), `/my/mail`. Mail is English. `SMTP_PASSWORD` is a secret (`.env` only).
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.

@@ -1,3 +1,4 @@
+import { queueRosterMails } from "./mailbox.ts";
 import { InputError, type CompanyScope } from "@foodcost/db";
 import { rangeOf, readTold, shiftRows, toldOf, viewOf, type ShiftRow, type ShiftView, type Told } from "./shifts.ts";
 
@@ -42,7 +43,7 @@ export interface PublishedPayload {
 export async function publish(
   scope: CompanyScope,
   input: { siteId?: unknown; from?: unknown; to?: unknown; only?: readonly string[] },
-  by: { userId: string | null },
+  by: { userId: string | null; productName?: string },
   now = Date.now(),
 ): Promise<Published> {
   const siteId = input.siteId == null || input.siteId === "" ? null : String(input.siteId);
@@ -90,6 +91,7 @@ export async function publish(
       recorded_at: now,
     })
     .execute();
+  await queueRosterMails(scope, eventId, payload, by.productName ?? "Shifty", now);
   return { eventId, ...count, staffIds: [...staff].sort() };
 }
 

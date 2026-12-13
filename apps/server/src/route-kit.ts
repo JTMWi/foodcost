@@ -1,3 +1,4 @@
+import type { Mailer } from "@foodcost/mail";
 import type { Context } from "hono";
 import type { can, SecurityEvent } from "@foodcost/auth";
 import type { ChangeContext, CompanyScope, Db } from "@foodcost/db";
@@ -29,6 +30,10 @@ export interface Kit {
   log(c: Context<Env>, kind: string, detail?: SecurityEvent["detail"]): Promise<void>;
   /** Read before opening the company transaction: SQLite has one connection. */
   company(c: Context<Env>): Promise<{ pricesIncludeTax: boolean; country: string }>;
+  /** What mails and screens call the install. */
+  productName: string;
+  /** Sends mail; null when no mail host is set (SMTP_HOST). */
+  mailer: Mailer | null;
 }
 
 /** JSON, or a CSV download with ?format=csv (&sep=semicolon for a decimal comma). */

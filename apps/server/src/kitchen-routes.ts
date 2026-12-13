@@ -1,3 +1,4 @@
+import type { Mailer } from "@foodcost/mail";
 import { Hono, type Context } from "hono";
 import { routePath } from "hono/route";
 import { ApiTokenError, can, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
@@ -32,6 +33,7 @@ import { peopleRoutes } from "./people-routes.ts";
 import { rosterRoutes } from "./roster-routes.ts";
 import { leaveRoutes } from "./leave-routes.ts";
 import { clockRoutes } from "./clock-routes.ts";
+import { mailRoutes } from "./mail-routes.ts";
 import { myRoutes } from "./my-routes.ts";
 import { taskRecipeRoutes } from "./task-recipe-routes.ts";
 import { taskRoutes } from "./task-routes.ts";
@@ -65,6 +67,9 @@ export function kitchenRoutes(
     startApp?: StartApp;
     /** The server's own settings, for the settings screen; without it that screen's routes don't exist. */
     serverSettings?: ServerSettings;
+    productName?: string;
+    /** Sends mail (SMTP_*); null or missing when no mail host is set. */
+    mailer?: Mailer | null;
   } = {},
 ) {
   const app = new Hono<Env>();
@@ -133,7 +138,20 @@ export function kitchenRoutes(
       .executeTakeFirstOrThrow();
     return { pricesIncludeTax: co.prices_include_tax === 1, country: co.country };
   }
-  const kit: Kit = { db, confirmations, allowed, refuse, passwordAgain, changeContext, run, body, log, company };
+  const kit: Kit = {
+    db,
+    confirmations,
+    allowed,
+    refuse,
+    passwordAgain,
+    changeContext,
+    run,
+    body,
+    log,
+    company,
+    productName: opts.productName ?? (opts.startApp === "shifts" ? "Shifty" : "Foodcost"),
+    mailer: opts.mailer ?? null,
+  };
 
   // First: the gate that closes the routes of an app that is switched off.
   appRoutes(app, kit, opts.startApp ?? "kitchen");
@@ -144,6 +162,7 @@ export function kitchenRoutes(
   leaveRoutes(app, kit);
   myRoutes(app, kit);
   clockRoutes(app, kit, opts.startApp ?? "kitchen");
+  mailRoutes(app, kit);
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);

@@ -350,6 +350,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   devices: "screens and tills are paired again after a restore, so a copied backup can't act as one",
   staff_files:
     "an uploaded paper is sealed with this server's key and would not open elsewhere; the nightly copy of the whole database keeps it, and the document's kind and dates are in the backup",
+  mail_outbox: "mail waiting to go out or already sent belongs to the server and its mail host; a restore must not send old mail again",
   task_media:
     "pictures and videos can be large; the nightly copy of the whole database keeps them, and the task with its steps is in the backup",
   shift_requests: "a question about one open shift, answered within days; the shift it led to is in the backup",

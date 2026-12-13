@@ -1,4 +1,5 @@
 import { createRow, deleteRow, InputError, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
+import { queueTimeOffMail } from "./mailbox.ts";
 import { shiftRows } from "./shifts.ts";
 import { dayOf, daysBetween } from "./time.ts";
 
@@ -128,6 +129,7 @@ export async function decideTimeOff(
   id: string,
   input: { approve?: unknown; answer?: unknown },
   now = Date.now(),
+  productName = "Shifty",
 ): Promise<{ request: TimeOffView; planned: number }> {
   const row = await rowOf(scope, id);
   if (typeof input.approve !== "boolean") throw new InputError("Choose approve or refuse.", "approve");
@@ -139,6 +141,12 @@ export async function decideTimeOff(
     id,
     { status: input.approve ? "approved" : "refused", answer, decided_by: ctx.userId, decided_at: now },
     `Time off, ${row.from_day} to ${row.to_day}`,
+  );
+  await queueTimeOffMail(
+    scope,
+    { id, staffId: row.staff_id, from: row.from_day, to: row.to_day, approved: input.approve, answer },
+    productName,
+    now,
   );
   const planned = input.approve
     ? (await shiftRows(scope, { from: row.from_day, to: row.to_day })).filter((s) => s.staff_id === row.staff_id && !s.removed).length

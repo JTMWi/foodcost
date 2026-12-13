@@ -9,7 +9,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  */
 const SHARED = /^\/(apps|options|team|confirm-password|security-log|api-tokens|history|backups|sites|server-settings)(\/|$)/;
 const SHIFTS =
-  /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona|clock|absences|timesheets|attendance|hours-export)(\/|$)/;
+  /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona|clock|mail|absences|timesheets|attendance|hours-export)(\/|$)/;
 /** The tasks add-on (ADR 0022): needs shift planning too, which a path of its own already asks for. */
 const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
 

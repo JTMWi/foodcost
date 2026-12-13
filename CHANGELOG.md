@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: email in Shifty
+
+- Shifty can mail people when their roster changes and when days off are answered. An owner switches it on under Email,
+  and each person can turn it off on My shifts. Needs a mail host (`SMTP_HOST` and the other `SMTP_` settings); invitations
+  are mailed too when one is set. Mail that can't be sent is tried again, then listed for the owner.
+
 ## Next: clock-in and timesheets in Shifty
 
 - Shifty: people clock in, break and clock out from their phone (My shifts); managers see a day board, correct times with a

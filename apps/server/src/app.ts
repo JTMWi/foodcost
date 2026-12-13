@@ -1,3 +1,4 @@
+import type { Mailer } from "@foodcost/mail";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
@@ -32,6 +33,8 @@ export interface AppDeps {
   shiftsRoot?: string;
   /** What the install is called on its screens (PRODUCT_NAME): "Foodcost", or "Shifty" where it only plans shifts. */
   productName?: string;
+  /** Sends mail (SMTP_*); null when no mail host is set. */
+  mailer?: Mailer | null;
   /** What the install is for (START_APP): the app the front page opens, and the apps a business uses when it has not chosen. */
   startApp?: StartApp;
   /** The server's own settings and where its settings file is (the server settings screen). */
@@ -93,6 +96,7 @@ export function createApp({
   serverSettings,
   startApp = "kitchen",
   productName = startApp === "shifts" ? "Shifty" : "Foodcost",
+  mailer = null,
   sealer = null,
   backups = null,
   trustedProxies = null,
@@ -267,6 +271,8 @@ export function createApp({
       baseURL,
       historyKeepMonths,
       startApp,
+      productName,
+      mailer,
       ...(serverSettings ? { serverSettings } : {}),
     }),
   );

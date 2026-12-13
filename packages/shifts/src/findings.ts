@@ -236,7 +236,7 @@ export async function overridesBetween(scope: CompanyScope, from: string, to: st
 export async function publishChecked(
   scope: CompanyScope,
   input: { siteId?: unknown; from?: unknown; to?: unknown; only?: readonly string[] },
-  by: { userId: string | null; country: string; today: string },
+  by: { userId: string | null; country: string; today: string; productName?: string },
   now = Date.now(),
 ): Promise<Published> {
   const siteId = input.siteId == null || input.siteId === "" ? null : String(input.siteId);

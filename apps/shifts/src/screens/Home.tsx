@@ -50,6 +50,9 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
             />
           </>
         ) : null}
+        {changesPeople(company.role) ? (
+          <LinkLine href="#email" label={t("home.email")} sub={t("home.emailSub")} value="" onOpen={() => go("email")} />
+        ) : null}
         {!sees ? null : (
           <>
             {plansRoster(company.role) ? (

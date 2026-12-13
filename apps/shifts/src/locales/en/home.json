@@ -19,5 +19,7 @@
   "home.today": "Today's clock",
   "home.todaySub": "Who is in, late or has not come",
   "home.timesheets": "Timesheets",
-  "home.timesheetsSub": "Approve each week's hours, and attendance"
+  "home.timesheetsSub": "Approve each week's hours, and attendance",
+  "home.email": "Email",
+  "home.emailSub": "Mail people about roster changes and days off"
 }

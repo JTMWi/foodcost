@@ -25,5 +25,9 @@
   "mine.taskOpen": "Open the task {{title}}",
   "mine.taskDone": "done",
   "mine.taskOther": "Other tasks for you",
-  "mine.myHours": "My hours and remarks"
+  "mine.myHours": "My hours and remarks",
+  "mine.mailTitle": "Email about my shifts",
+  "mine.mailOn": "Mail me when my shifts change or my days off are answered",
+  "mine.mailNoAddress": "Your page in the staff list has no email address, so nothing can be sent. Ask your manager to add it.",
+  "mine.mailSaved": "Saved."
 }
