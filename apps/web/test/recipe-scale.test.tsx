@@ -13,8 +13,8 @@ const soup = {
   photos: [],
   labels: {
     allergens: { contains: [], mayContain: [], notChecked: [], diet: { vegan: null, vegetarian: null } },
-    incomplete: [],
     nutrition: null,
+    incomplete: [],
   },
   totals: { totalCents: 800, incompleteLines: 0, perServingCents: 200 },
   lines: [
