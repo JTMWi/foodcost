@@ -80,3 +80,30 @@ describe("a delivery tried again", () => {
     expect(eventIds(server)[1]).not.toBe(eventIds(server)[0]);
   });
 });
+
+describe("a count of pieces", () => {
+  const eggs = { ...stock.items[0]!, id: "eggs", ingredientId: "ing-eggs", name: "Eggs", unit: "each", levels: { dry: 0 }, total: 0 };
+  const serve = (item: StockView["items"][number]) =>
+    fakeServer({
+      "GET /kitchen/stock": { body: { ...stock, items: [item] } },
+      "GET /kitchen/barcodes": { body: [] },
+      "GET /kitchen/stock/waste-reasons": { body: [] },
+    });
+
+  it("says pieces, not each, when the item has no pack", async () => {
+    serve(eggs);
+    render(<Movement kind="received" itemId="eggs" company={company as never} go={() => {}} />);
+    await screen.findByRole("button", { name: "More pieces" });
+    expect(screen.queryByText("pc.")).toBeNull();
+  });
+
+  it("asks for cases and extra single pieces when the item has a pack", async () => {
+    serve({ ...eggs, packName: "case", packSize: 12 });
+    render(<Movement kind="received" itemId="eggs" company={company as never} go={() => {}} />);
+    await screen.findByRole("button", { name: /^More extra single pieces$/i });
+    expect(screen.getByText("of 12 pieces")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More cases" }));
+    fireEvent.click(screen.getByRole("button", { name: /^More extra single pieces$/i }));
+    expect(screen.getByText("13 pieces in all")).toBeTruthy();
+  });
+});
