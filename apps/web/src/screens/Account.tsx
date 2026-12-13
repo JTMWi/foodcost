@@ -18,7 +18,7 @@ import {
 } from "@foodcost/ui";
 import { api, entersBackOffice, runsBusiness, seesCosts, type Apps, type Me } from "../api.ts";
 import { BackupNotice } from "./BackupNotice.tsx";
-import { NutritionChoice } from "../personal.tsx";
+import { NutritionChoice, OpenOnChoice } from "../personal.tsx";
 import en from "../locales/en/account.json";
 
 const t = textsOf("web", en);
@@ -101,6 +101,7 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
           </ButtonLink>
           <ButtonLink href="#account/password">{t("account.changePassword")}</ButtonLink>
         </Actions>
+        {apps.kitchen ? <OpenOnChoice /> : null}
         {apps.kitchen ? <NutritionChoice /> : null}
         {me.companies.length > 1 ? (
           <>

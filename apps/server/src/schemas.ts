@@ -299,6 +299,7 @@ export const BODY = {
   "PUT /backups/encryption": obj({ passphrase: any, again: any }),
   "PUT /backups/keep": obj({ keep: num }),
   "PUT /person-settings": obj({ showNutrition: flag }),
+  "PUT /open-on": obj({ openOn: str }),
   "PUT /options": obj({ historyKeepMonths: num, timeZone: str, vatNumber: str, numberFormat: str, allergenDisplay: flag }),
   "POST /backups/locations": backupLocation,
   "POST /backups/locations/test": backupLocation,

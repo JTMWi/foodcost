@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: choose which tab the app opens on
+
+- On the last tab, "When the app opens" lets you choose Home (as before), Recipes, Prices, Menu or Stock. The choice is yours alone and follows you to every
+  phone you use. A link to a screen, or a phone that already shows one, is never moved.
+
 ## Next: Take stock
 
 - Stock tab: the button to the Stock app (counting) now reads "Take stock" (it said "Stocktake in the Inventory app"), and "Take stock off" is now "Reduce stock".

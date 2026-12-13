@@ -299,3 +299,30 @@ describe("the allergen file (ADR 0028, phase 4)", () => {
     await call("/options", owner, "PUT", { allergenDisplay: true });
   });
 });
+
+describe("the tab each person opens the app on (Home dashboard plan, phase 5)", () => {
+  const get = async (who: string) => (await call("/open-on", who)).json();
+
+  it("starts empty, keeps a person's choice as theirs alone and takes it back", async () => {
+    expect(await get(cook)).toEqual({ openOn: null, options: ["home", "recipes", "prices", "menu", "stock"] });
+    const put = await call("/open-on", cook, "PUT", { openOn: "stock" });
+    expect(put.status).toBe(200);
+    expect((await put.json()).openOn).toBe("stock");
+    expect((await get(cook)).openOn).toBe("stock");
+    expect((await get(manager)).openOn).toBeNull();
+    expect((await get(owner)).openOn).toBeNull();
+    expect((await (await call("/open-on", cook, "PUT", { openOn: null })).json()).openOn).toBeNull();
+  });
+
+  it("refuses a tab that does not exist or is not for opening on, and ignores a person named in the request", async () => {
+    for (const bad of ["account", "shifts", "", 3, undefined])
+      expect((await call("/open-on", cook, "PUT", { openOn: bad })).status).toBe(400);
+    expect((await call("/open-on", cook, "PUT", { openOn: "menu", userId: owner })).status).toBe(200);
+    expect((await get(owner)).openOn).toBeNull();
+  });
+
+  it("is not reachable with an API token (it is for the app)", async () => {
+    const { APP_ONLY } = await import("../src/api-v1.ts");
+    expect(APP_ONLY.test("/open-on")).toBe(true);
+  });
+});

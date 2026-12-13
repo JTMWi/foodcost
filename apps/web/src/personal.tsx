@@ -75,3 +75,48 @@ export function NutritionChoice() {
     </>
   );
 }
+
+/** The tab the app opens on (GET/PUT /kitchen/open-on): the person's own, on every phone. */
+export function OpenOnChoice() {
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<{ openOn: string | null }>("/kitchen/open-on").then(
+      (r) => live && setOpenOn(r.openOn),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  async function choose(v: string) {
+    setError(null);
+    try {
+      setOpenOn(
+        (await api<{ openOn: string | null }>("/kitchen/open-on", { method: "PUT", body: { openOn: v === "home" ? null : v } })).openOn,
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("personal.couldnTSaveTryAgain"));
+    }
+  }
+  return (
+    <>
+      <h2 className="fc-h2">{t("personal.openOn")}</h2>
+      <SelectField
+        label={t("personal.openOnLabel")}
+        value={openOn ?? "home"}
+        onChange={(v) => void choose(v)}
+        error={error ?? undefined}
+        options={[
+          { value: "home", label: t("personal.openOnHome") },
+          { value: "recipes", label: t("personal.openOnRecipes") },
+          { value: "prices", label: t("personal.openOnPrices") },
+          { value: "menu", label: t("personal.openOnMenu") },
+          { value: "stock", label: t("personal.openOnStock") },
+        ]}
+      />
+      <p className="fc-line__sub">{t("personal.openOnHint")}</p>
+    </>
+  );
+}

@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { getPersonSetting, setPersonSetting } from "@foodcost/auth";
+import { getPersonSetting, OPEN_ON, setPersonSetting } from "@foodcost/auth";
 import { getAllergenDisplay, InputError } from "@foodcost/kitchen";
 import { type Env, type Kit } from "./route-kit.ts";
 
@@ -38,5 +38,18 @@ export function personRoutes(app: Hono<Env>, k: Kit) {
       await run(c, (s) => setPersonSetting(s, userId, "recipe.showNutrition", value));
     }
     return c.json(await view(c));
+  });
+  /** The tab the phone app opens on: the person's own choice, null while they have not chosen (it opens on Home). */
+  const openOn = async (c: Context<Env>) => {
+    const saved = await run(c, (s) => getPersonSetting(s, c.get("member").userId, "app.openOn"));
+    return { openOn: (OPEN_ON as readonly string[]).includes(saved ?? "") ? saved : null, options: OPEN_ON };
+  };
+  app.get("/open-on", async (c) => c.json(await openOn(c)));
+  app.put("/open-on", async (c) => {
+    const input = await body<{ openOn?: unknown }>(c);
+    if (input.openOn !== null && !(OPEN_ON as readonly unknown[]).includes(input.openOn))
+      throw new InputError("Choose one of the tabs.", "openOn");
+    await run(c, (s) => setPersonSetting(s, c.get("member").userId, "app.openOn", input.openOn as string | null));
+    return c.json(await openOn(c));
   });
 }
