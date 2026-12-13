@@ -34,6 +34,7 @@ import { rosterRoutes } from "./roster-routes.ts";
 import { leaveRoutes } from "./leave-routes.ts";
 import { clockRoutes } from "./clock-routes.ts";
 import { mailRoutes } from "./mail-routes.ts";
+import { swapRoutes } from "./swap-routes.ts";
 import { myRoutes } from "./my-routes.ts";
 import { taskRecipeRoutes } from "./task-recipe-routes.ts";
 import { taskRoutes } from "./task-routes.ts";
@@ -151,6 +152,7 @@ export function kitchenRoutes(
     company,
     productName: opts.productName ?? (opts.startApp === "shifts" ? "Shifty" : "Foodcost"),
     mailer: opts.mailer ?? null,
+    baseURL: opts.baseURL ?? "",
   };
 
   // First: the gate that closes the routes of an app that is switched off.
@@ -163,6 +165,7 @@ export function kitchenRoutes(
   myRoutes(app, kit);
   clockRoutes(app, kit, opts.startApp ?? "kitchen");
   mailRoutes(app, kit);
+  swapRoutes(app, kit);
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);

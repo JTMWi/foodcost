@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: shift swaps and a calendar in Shifty
+
+- Shifty: people can offer a shift to anyone who can do it, to a named colleague, or swap it for a colleague's; a colleague says
+  yes, a manager agrees (and the checks still apply). Everyone gets a private calendar address to show their shifts in their
+  phone's calendar; making a new one stops the old one.
+
 ## Next: email in Shifty
 
 - Shifty can mail people when their roster changes and when days off are answered. An owner switches it on under Email,

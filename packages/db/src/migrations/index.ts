@@ -28,6 +28,7 @@ import { recipeTasks } from "./0024-recipe-tasks.ts";
 import { recipeTaskParts } from "./0025-recipe-task-parts.ts";
 import { clockAndTimesheets } from "./0026-clock-and-timesheets.ts";
 import { mailOutbox } from "./0027-mail-outbox.ts";
+import { swapsAndCalendar } from "./0028-swaps-and-calendar.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -77,6 +78,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0025-recipe-task-parts": recipeTaskParts(kind),
     "0026-clock-and-timesheets": clockAndTimesheets(kind),
     "0027-mail-outbox": mailOutbox(kind),
+    "0028-swaps-and-calendar": swapsAndCalendar(kind),
   });
 }
 

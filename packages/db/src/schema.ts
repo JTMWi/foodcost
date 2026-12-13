@@ -305,6 +305,34 @@ export interface ShiftAbsencesTable {
 }
 
 /** One person's week, Monday to Sunday: their remark and, once a manager approved it, a copy of its lines (ADR 0024). */
+/** A person's offer of a shift to give away or swap (ADR 0026). */
+export interface ShiftSwapsTable {
+  id: string;
+  company_id: string;
+  shift_id: string;
+  from_staff_id: string;
+  /** Named colleague; null for anyone who can do the shift. */
+  to_staff_id: string | null;
+  /** The colleague's shift in return; null for a give-away. */
+  swap_shift_id: string | null;
+  /** The colleague who said yes. */
+  taker_staff_id: string | null;
+  status: "open" | "taken" | "approved" | "refused" | "withdrawn" | "expired";
+  note: string | null;
+  answer: string | null;
+  decided_by: string | null;
+  decided_at: number | null;
+  created_at: number;
+}
+/** A person's private calendar address; only a hash of its secret is kept. */
+export interface CalendarFeedsTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  secret_hash: string;
+  created_at: number;
+}
+
 /** A mail waiting to go out, sent, or given up on (ADR 0025). */
 export interface MailOutboxTable {
   id: string;
@@ -876,6 +904,8 @@ export interface Database {
   shift_absences: ShiftAbsencesTable;
   timesheets: TimesheetsTable;
   mail_outbox: MailOutboxTable;
+  shift_swaps: ShiftSwapsTable;
+  calendar_feeds: CalendarFeedsTable;
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;
   student_years: StudentYearsTable;

@@ -164,6 +164,8 @@ export const BODY = {
   "POST /shift-requests/:id/answer": obj({ accept: any }),
   "POST /my/shift-requests": obj({ shiftId: any }),
   "POST /my/clock": obj({ action: any, eventId: any, siteId: any, tasksDone: any }),
+  "POST /my/swaps": obj({ shiftId: any, toStaffId: any, swapShiftId: any, note: any }),
+  "POST /swaps/:id/answer": obj({ approve: any, answer: any }),
   "PUT /mail/settings": obj({ enabled: any, published: any, timeoff: any }),
   "POST /mail/test": obj({}),
   "PUT /my/mail": obj({ optOut: any }),

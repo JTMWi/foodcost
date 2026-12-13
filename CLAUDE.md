@@ -129,6 +129,10 @@ its code is in git history. Tests that compared against it now compare against r
   `chef` is a cook for permissions. Routes: `apps/server/src/task-routes.ts`, closed by the `TASKS` pattern in `app-routes.ts`.
   Recipe steps carry `handsOnMin`/`restMin`; `tasks.recipe_id` (and `recipe_from_step`..`recipe_to_step` for a part) is plain data, and `task-recipe-routes.ts` is the one place that reads a
   recipe for a task (hands-on minutes + 10 %; `recipe-parts.ts` splits a recipe at rests, `planStarts` in `plan.ts` times the parts), outside the shift files on purpose.
+- Swaps and calendar (ADR 0026): `packages/shifts/src/swaps.ts` (`shift_swaps`: offer, yes, planner's answer moves the shifts and
+  publishes only those through `publishChecked`; offers end at the shift's start) and `calendar.ts` (`calendar_feeds`: a secret
+  address per person, only its hash kept, served by `app.ts` at `/api/calendar/<token>.ics` without a sign-in, same 404 for
+  anything not live, 30 asks a minute). Routes: `apps/server/src/swap-routes.ts`. Neither table is in the backup file.
 - `packages/mail` (`@foodcost/mail`, ADR 0025): the one SMTP transport (nodemailer, pinned) and `mailConfigOf(env)` (`SMTP_*`; no host =
   no mail). No company data. Roster mail is decided in `packages/shifts/src/mailbox.ts` (queued inside the transaction of a
   publish or a time-off answer into `mail_outbox`, off until an owner switches it on, `mail.optOut` per person) and sent by

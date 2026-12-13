@@ -5,6 +5,7 @@ import type { Company } from "../App.tsx";
 import { dateName, dayName, today } from "../days.ts";
 import { ClockCard } from "./ClockCard.tsx";
 import { MailChoice } from "./MailChoice.tsx";
+import { CalendarSection, SwapSection } from "./Swaps.tsx";
 import { clock, lookAhead, tellOf, timesOf, type MyRoster, type ToldShift } from "../mine.ts";
 import type { Given as MyTask } from "../tasks.ts";
 import en from "../locales/en/mine.json";
@@ -160,6 +161,7 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
               ))}
           </>
         ) : null}
+        <SwapSection shifts={data.shifts} colleagues={data.colleagues} names={names.staff} />
         {data.colleagues.length > 0 ? (
           <details className="sh-filters">
             <summary>{t("mine.whoElse")}</summary>
@@ -202,6 +204,7 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
           </>
         ) : null}
 
+        <CalendarSection />
         <MailChoice />
         <Actions>
           <Button variant="secondary" onClick={() => go("my/times")}>

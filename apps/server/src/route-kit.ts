@@ -34,6 +34,8 @@ export interface Kit {
   productName: string;
   /** Sends mail; null when no mail host is set (SMTP_HOST). */
   mailer: Mailer | null;
+  /** The address people open (BASE_URL); empty in tests that set none. */
+  baseURL: string;
 }
 
 /** JSON, or a CSV download with ?format=csv (&sep=semicolon for a decimal comma). */
