@@ -70,7 +70,11 @@ export async function menuForDisplay(
       description: m.customer_description,
       priceCents: price ? (opts.pricesIncludeTax ? price.price_cents : grossFromNet(price.price_cents, price.vat_percent)) : null,
       soldOut: m.sold_out === 1,
-      allergens: { known: labels.allergens.notChecked.length === 0, contains: labels.allergens.contains, mayContain: labels.allergens.mayContain },
+      allergens: {
+        known: labels.allergens.notChecked.length === 0,
+        contains: labels.allergens.contains,
+        mayContain: labels.allergens.mayContain,
+      },
     };
     made.set(m.category, [...(made.get(m.category) ?? []), item]);
   }

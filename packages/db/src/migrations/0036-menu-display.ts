@@ -10,8 +10,14 @@ import type { DbKind } from "../connect.ts";
 export const menuDisplay = (_kind: DbKind): Migration => ({
   async up(db: Kysely<any>) {
     await db.schema.alterTable("menu_items").addColumn("customer_description", "text").execute();
-    await db.schema.alterTable("menu_items").addColumn("hidden_from_display", "integer", (c) => c.notNull().defaultTo(0)).execute();
-    await db.schema.alterTable("menu_items").addColumn("sold_out", "integer", (c) => c.notNull().defaultTo(0)).execute();
+    await db.schema
+      .alterTable("menu_items")
+      .addColumn("hidden_from_display", "integer", (c) => c.notNull().defaultTo(0))
+      .execute();
+    await db.schema
+      .alterTable("menu_items")
+      .addColumn("sold_out", "integer", (c) => c.notNull().defaultTo(0))
+      .execute();
   },
   async down(db: Kysely<any>) {
     await db.schema.alterTable("menu_items").dropColumn("sold_out").execute();

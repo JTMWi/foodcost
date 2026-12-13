@@ -330,7 +330,12 @@ export function createApp({
   // Paired screens (ADR 0029): a code to pair, then a device cookie. Not a person's session, so outside /api/kitchen.
   app.route(
     "/api/screen",
-    screenRoutes(db, { ip: (c) => clientIp(c, trustedProxies), secure: baseURL.startsWith("https://"), startApp: startApp ?? "kitchen", extras: screenMenuRoutes(db) }),
+    screenRoutes(db, {
+      ip: (c) => clientIp(c, trustedProxies),
+      secure: baseURL.startsWith("https://"),
+      startApp: startApp ?? "kitchen",
+      extras: screenMenuRoutes(db),
+    }),
   );
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...

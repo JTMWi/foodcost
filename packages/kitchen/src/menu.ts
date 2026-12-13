@@ -226,7 +226,12 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
 
 /** One tap on the menu item: a menu display shows it as sold out (or not). Recorded, so it can be undone. */
 export async function setSoldOut(scope: CompanyScope, ctx: ChangeContext, id: string, soldOut: boolean): Promise<boolean> {
-  const m = await scope.selectFrom("menu_items").select(["name", "sold_out"]).where("id", "=", id).where("archived_at", "is", null).executeTakeFirst();
+  const m = await scope
+    .selectFrom("menu_items")
+    .select(["name", "sold_out"])
+    .where("id", "=", id)
+    .where("archived_at", "is", null)
+    .executeTakeFirst();
   if (!m) return false;
   if ((m.sold_out === 1) === soldOut) return true;
   await updateRow(scope, ctx, "menu_items", id, { sold_out: soldOut ? 1 : 0, updated_at: ctx.now ?? Date.now() }, `Menu item ${m.name}`);
