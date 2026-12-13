@@ -1,0 +1,15 @@
+{
+  "allergenSuggestions.couldNotAsk": "Could not ask about {{code}}: {{error}}",
+  "allergenSuggestions.fromOpenFoodFacts": "From Open Food Facts (openfoodfacts.org), shared under the Open Database Licence. A suggestion only: it is saved when you save this ingredient.",
+  "allergenSuggestions.listsThere": "Lists: {{contains}}.",
+  "allergenSuggestions.lookAgain": "Look again",
+  "allergenSuggestions.lookUpAllergens": "Look up allergens by barcode",
+  "allergenSuggestions.lookingUp": "Looking…",
+  "allergenSuggestions.noBarcodeToLookUp": "This ingredient has no barcode of a product yet. Link one first, then look again.",
+  "allergenSuggestions.notFoundThere": "Open Food Facts does not know this barcode.",
+  "allergenSuggestions.nothingElse": "no allergens",
+  "allergenSuggestions.nothingListedThere": "No allergens are listed there. That does not mean it has none: nobody may have filled it in. Check the label of the pack.",
+  "allergenSuggestions.oldAnswer": "Open Food Facts could not be reached. This is the answer from {{day}}.",
+  "allergenSuggestions.tracesThere": "May contain: {{list}}.",
+  "allergenSuggestions.useThisList": "Use this list"
+}

@@ -68,18 +68,5 @@
   "prices.checkedOn": "Checked on {{day}} ({{source}}).",
   "prices.recheckTag": "allergens to re-check",
   "prices.recheckNotice": "The database this list was compared with now lists an allergen that is not on your list. Your list is unchanged. Look at the label of the pack, then change the list or keep it.",
-  "prices.recheckDone": "I checked it, keep my list",
-  "prices.lookUpAllergens": "Look up allergens by barcode",
-  "prices.lookAgain": "Look again",
-  "prices.lookingUp": "Looking…",
-  "prices.noBarcodeToLookUp": "This ingredient has no barcode of a product yet. Link one first, then look again.",
-  "prices.couldNotAsk": "Could not ask about {{code}}: {{error}}",
-  "prices.notFoundThere": "Open Food Facts does not know this barcode.",
-  "prices.listsThere": "Lists: {{contains}}.",
-  "prices.nothingElse": "no allergens",
-  "prices.tracesThere": "May contain: {{list}}.",
-  "prices.nothingListedThere": "No allergens are listed there. That does not mean it has none: nobody may have filled it in. Check the label of the pack.",
-  "prices.useThisList": "Use this list",
-  "prices.oldAnswer": "Open Food Facts could not be reached. This is the answer from {{day}}.",
-  "prices.fromOpenFoodFacts": "From Open Food Facts (openfoodfacts.org), shared under the Open Database Licence. A suggestion only: it is saved when you save this ingredient."
+  "prices.recheckDone": "I checked it, keep my list"
 }

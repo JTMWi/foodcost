@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   useLeaveWarning,
   Actions,
@@ -19,6 +19,7 @@ import {
 } from "@foodcost/ui";
 import { api, ApiError, editsPrices, errorText, seesCosts } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
+import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
 import { PriceAlertNotice, PriceHistoryBlock } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
@@ -34,6 +35,9 @@ import {
 } from "@foodcost/costing";
 import { money, parseNumber, qty, unitOptions } from "../format.ts";
 import en from "../locales/en/prices.json";
+
+// Rarely used, so fetched on first use (the first script has a size budget).
+const Suggestions = lazy(() => import("./AllergenSuggestions.tsx").then((m) => ({ default: m.Suggestions })));
 
 const t = textsOf("web", en);
 
@@ -173,80 +177,6 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
 
 const listKey = (contains: Allergen[], mayContain: Allergen[], diet: Diet[]) =>
   JSON.stringify([[...contains].sort(), mayContain.filter((k) => !contains.includes(k)).sort(), [...diet].sort()]);
-
-interface Suggestion {
-  code: string;
-  label: string;
-  found: boolean;
-  name: string | null;
-  contains: Allergen[];
-  mayContain: Allergen[];
-  diet: Diet[];
-  listed: boolean;
-  fetchedAt: number;
-  stale?: boolean;
-}
-
-/** What Open Food Facts lists for this ingredient's barcodes: a suggestion to look at, never saved by itself (ADR 0028). */
-function Suggestions({ id, use }: { id: string; use: (s: Suggestion) => void }) {
-  const [out, setOut] = useState<{ hasBarcode: boolean; suggestions: Suggestion[]; errors: { code: string; error: string }[] } | null>(
-    null,
-  );
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const names = (list: Allergen[]) => list.map((k) => ALLERGEN_NAMES[k]).join(", ");
-  async function look(refresh: boolean) {
-    setBusy(true);
-    setError(null);
-    try {
-      setOut(await api(`/kitchen/ingredients/${id}/allergen-suggestions${refresh ? "?refresh=1" : ""}`));
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <>
-      <Actions>
-        <Button variant="secondary" disabled={busy} onClick={() => void look(out !== null)}>
-          {busy ? t("prices.lookingUp") : out ? t("prices.lookAgain") : t("prices.lookUpAllergens")}
-        </Button>
-      </Actions>
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      {out && !out.hasBarcode ? <p className="fc-line__sub">{t("prices.noBarcodeToLookUp")}</p> : null}
-      {out?.errors.map((e) => (
-        <Notice key={e.code} tone="error">
-          {t("prices.couldNotAsk", { code: e.code, error: e.error })}
-        </Notice>
-      ))}
-      {out?.suggestions.map((s) => (
-        <div key={s.code} className="fc-suggestion">
-          <p className="fc-line__label">{s.name ? `${s.label}: ${s.name}` : s.label}</p>
-          {!s.found ? (
-            <p>{t("prices.notFoundThere")}</p>
-          ) : s.listed ? (
-            <>
-              <p>
-                {t("prices.listsThere", { contains: s.contains.length ? names(s.contains) : t("prices.nothingElse") })}
-                {s.mayContain.length ? ` ${t("prices.tracesThere", { list: names(s.mayContain) })}` : ""}
-              </p>
-              <Actions>
-                <Button variant="secondary" onClick={() => use(s)}>
-                  {t("prices.useThisList")}
-                </Button>
-              </Actions>
-            </>
-          ) : (
-            <p>{t("prices.nothingListedThere")}</p>
-          )}
-          {s.stale ? <p className="fc-line__sub">{t("prices.oldAnswer", { day: new Date(s.fetchedAt).toLocaleDateString() })}</p> : null}
-        </div>
-      ))}
-      {out && out.suggestions.length ? <p className="fc-line__sub">{t("prices.fromOpenFoodFacts")}</p> : null}
-    </>
-  );
-}
 
 /** "Checked by Ann on 3 Dec 2026 (typed by hand)": what is known of who saved the list; a list saved before this was recorded says so. */
 function checkedLine(c: { by: string | null; at: number | null; source: string | null }) {
@@ -440,16 +370,18 @@ function IngredientFormBody({
             </>
           ) : null}
           {id && i?.allergenCheck !== undefined ? (
-            <Suggestions
-              id={id}
-              use={(s) => {
-                setChecked("yes");
-                setContains(s.contains);
-                setMayContain(s.mayContain);
-                setDiet(s.diet);
-                setAccepted({ source: s.label, key: listKey(s.contains, s.mayContain, s.diet) });
-              }}
-            />
+            <Suspense fallback={null}>
+              <Suggestions
+                id={id}
+                use={(s: Suggestion) => {
+                  setChecked("yes");
+                  setContains(s.contains);
+                  setMayContain(s.mayContain);
+                  setDiet(s.diet);
+                  setAccepted({ source: s.label, key: listKey(s.contains, s.mayContain, s.diet) });
+                }}
+              />
+            </Suspense>
           ) : null}
           {checked === "yes" ? (
             <>
