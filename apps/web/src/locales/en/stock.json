@@ -16,7 +16,7 @@
   "stock.noIngredientsAreKeptTrackOf": "No ingredients are kept track of yet.",
   "stock.nothingHereWithThisFilter": "Nothing here with this filter.",
   "stock.takeStock": "Take stock",
-  "stock.takeStockOff": "Take stock off",
+  "stock.takeStockOff": "Reduce stock",
   "stock.scanABarcode": "Scan a barcode",
   "stock.keepTrackOfAnIngredient": "Start tracking an ingredient",
   "stock.addALocation": "Add a location",

@@ -39,7 +39,7 @@ test("on plain http: stock use is recorded and the scanner says it needs https",
   expect(bread.status).toBe(201);
 
   await page.goto("/#stock/used");
-  await expect(page.getByRole("heading", { name: "Take stock off" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reduce stock" })).toBeVisible();
   await page.getByLabel("Recipe").selectOption({ label: "Bread" });
   await page.getByRole("button", { name: "Take it off stock" }).click();
   await expect(page.getByText(/Made 1 Bread\./)).toBeVisible();

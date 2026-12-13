@@ -5,7 +5,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Next: Take stock
 
-- Stock tab: the button to the Stock app (counting) now reads "Take stock" (it said "Stocktake in the Inventory app").
+- Stock tab: the button to the Stock app (counting) now reads "Take stock" (it said "Stocktake in the Inventory app"), and "Take stock off" is now "Reduce stock".
 
 ## Next: planner tiles on Home
 
