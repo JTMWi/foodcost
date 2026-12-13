@@ -3,6 +3,21 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a Home tab
+
+- The phone app now opens on Home, with a greeting and, where shift planning is on, your next shift, whether you are clocked in, and the
+  hours you clocked this week, this month and this year (with how many are not yet approved by a manager) and any tasks still open today.
+  The same numbers sit at the top of the shift planning app's Home. Nobody else's hours are shown. The student limit and, for managers,
+  stock and orders follow in the next updates.
+
+## Next: Food and Non-food
+
+- The two kinds of stock items are called "Food" and "Non-food" (they were "Stock (food)" and "Inventory (non-food)").
+
+## Next: allergen display, phase 4: the list of allergens
+
+## Next: built-in list of generic foods (allergen plan, phase 5)
+
 ## Next: plan purchases from planned production (ADR 0031, phase 1)
 
 - On a recipe, "Plan to make this": how many servings, on which day. What the recipe needs and you do not have is added to the suggested
@@ -41,15 +56,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Earlier: the back office (ADR 0029, phase 1)
 
-## Next: a Home tab
-
-- The phone app now opens on Home, with a greeting and, where shift planning is on, your next shift, whether you are clocked in, and the
-  hours you clocked this week, this month and this year (with how many are not yet approved by a manager) and any tasks still open today.
-  The same numbers sit at the top of the shift planning app's Home. Nobody else's hours are shown. The student limit and, for managers,
-  stock and orders follow in the next updates.
-
-## Next: the back office (ADR 0029, phase 1)
-
+- Allergen words follow John's review: "Incomplete" and "No allergens" in the fold-out row, "Not confirmed" on an unconfirmed line, "Not sure" for the diet lines, "not been checked for allergens yet" notices, "packaging" in the pack hints.
 - A new place for running the business at `/admin/`: a sidebar and wide pages on a desk, a wrapping menu on a phone. It holds Team, Roles,
   Business options, Apps, the security log, Backups and Server settings, which moved there from the last tab of the phone app; People,
   Positions and Sites open in shift planning, and API tokens, the nutrition and invoice settings and Changes open where they were.
@@ -58,7 +65,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
   A manager sees only people, sites, their own tokens and sign-in, and the changes. The server decides, not the page.
 - The last tab keeps what is yours: your account, password and 2FA, the look of the app, and a button to the back office.
 
-## Next: allergen display, phase 4: the list of allergens
+## Earlier: allergen display, phase 4: the list of allergens
 
 - With the allergen display on, Recipes has an "Allergens of ingredients" button. It lists every ingredient with its status (contains,
   checked and contains none, or not checked), who checked it and when, and where the list came from. Filter by status, or by an

@@ -20,7 +20,7 @@ describe("allergens and nutrition on a dish", () => {
 
   it("says none of the 14 only when everything was checked, and shows no list of gaps", () => {
     render(<Labels labels={view()} per="portion" />);
-    expect(screen.getByText("None of the 14")).toBeTruthy();
+    expect(screen.getByText("No allergens")).toBeTruthy();
     expect(screen.queryByText("Ingredients with gaps")).toBeNull();
   });
 

@@ -1,7 +1,7 @@
 {
   "allergenList.recipes": "Recipes",
   "allergenList.allergensOfIngredients": "Allergens of ingredients",
-  "allergenList.basedOn": "Based on what your business entered. Check the label of the pack in your hands. Cross-contact in the kitchen is not covered here.",
+  "allergenList.basedOn": "Based on what your business entered. Check the label of the pack in your hands. Cross-contamination in the kitchen is not covered here.",
   "allergenList.notCheckedCount_one": "One ingredient has not been checked yet. Until it is, don't tell guests anything that uses it is free of any allergen.",
   "allergenList.notCheckedCount_other": "{{count}} ingredients have not been checked yet. Until they are, don't tell guests anything that uses them is free of any allergen.",
   "allergenList.findAnIngredient": "Find an ingredient",
