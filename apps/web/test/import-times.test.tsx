@@ -64,3 +64,52 @@ describe("times when importing a recipe", () => {
     expect(sent.drafts[0]!.stepTimes).toEqual([{ handsOnMin: 15 }, { restMin: 60 }, {}]);
   });
 });
+
+describe("reading recipes from Mealie", () => {
+  it("checks the connection first, shows how many recipes are read, and goes on to the check screen at 100%", async () => {
+    const server = fakeServer({
+      "GET /kitchen/import/settings": {
+        body: { mealie: { url: "http://m.test", tokenSet: true, configured: true }, learned: 0, editable: true },
+      },
+      "GET /kitchen/ingredients": { body: [{ id: "flour", name: "Flour" }] },
+      "GET /kitchen/import/mealie/recipes": {
+        body: [
+          { id: "a", slug: "focaccia", name: "Focaccia", tags: [], imported: false },
+          { id: "b", slug: "bread", name: "Bread", tags: [], imported: false },
+        ],
+      },
+      "POST /kitchen/import/mealie/test": { body: { ok: true, version: "2.1", user: "john", ms: 5 } },
+      "POST /kitchen/import/preview": { body: { drafts: [draft], errors: [] } },
+    });
+    render(<ImportScreen go={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show my Mealie recipes" }));
+    fireEvent.click(await screen.findByLabelText("Focaccia"));
+    fireEvent.click(screen.getByLabelText("Bread"));
+    fireEvent.click(screen.getByRole("button", { name: "Read recipes" }));
+    await waitFor(() => expect(server.sent("/kitchen/import/preview")).toHaveLength(2));
+    expect(server.sent("/kitchen/import/preview").map((s) => (s.body as { mealie: string[] }).mealie)).toEqual(
+      expect.arrayContaining([["focaccia"], ["bread"]]),
+    );
+    expect(server.sent("/kitchen/import/mealie/test")).toHaveLength(1);
+    // At 100% the screen moves on to checking the recipes.
+    expect(await screen.findByRole("button", { name: "Save 2 recipes" })).toBeTruthy();
+  });
+
+  it("stops with the reason when Mealie can't be reached, and the button works again", async () => {
+    const server = fakeServer({
+      "GET /kitchen/import/settings": {
+        body: { mealie: { url: "http://m.test", tokenSet: true, configured: true }, learned: 0, editable: true },
+      },
+      "GET /kitchen/ingredients": { body: [] },
+      "GET /kitchen/import/mealie/recipes": { body: [{ id: "a", slug: "focaccia", name: "Focaccia", tags: [], imported: false }] },
+      "POST /kitchen/import/mealie/test": { body: { ok: false, error: "Mealie refused the API token.", ms: 5 } },
+    });
+    render(<ImportScreen go={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show my Mealie recipes" }));
+    fireEvent.click(await screen.findByLabelText("Focaccia"));
+    fireEvent.click(screen.getByRole("button", { name: "Read recipes" }));
+    expect(await screen.findByText("Mealie refused the API token.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Read recipes" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(server.sent("/kitchen/import/preview")).toHaveLength(0);
+  });
+});

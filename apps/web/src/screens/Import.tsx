@@ -81,6 +81,7 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
   const [ingredients, setIngredients] = useState<Named[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ connected: string | null; done: number; total: number } | null>(null);
   const [result, setResult] = useState<{
     recipes: { id: string; name: string }[];
     newIngredients: string[];
@@ -111,13 +112,56 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
   }
 
   async function read() {
+    const jobs = [
+      ...picked.map((x) => ({ mealie: [x], urls: [] as string[] })),
+      ...urls
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((u) => ({ mealie: [], urls: [u] })),
+    ];
+    if (jobs.length > 25) {
+      setError(t("import.pickAtMost25AtA"));
+      return;
+    }
     setBusy(true);
     setError(null);
+    setProgress(null);
     try {
-      const r = await api<{ drafts: Draft[]; errors: { ref: string; error: string }[] }>("/kitchen/import/preview", {
-        method: "POST",
-        body: { urls: urls.split(/\s+/).filter(Boolean), mealie: picked },
-      });
+      // Mealie first: the connection is checked on its own, so a wrong address or token shows at once.
+      let connected: string | null = null;
+      if (picked.length) {
+        setProgress({ connected: null, done: 0, total: jobs.length });
+        const about = await api<{ ok: boolean; version?: string; user?: string; error?: string }>("/kitchen/import/mealie/test", {
+          method: "POST",
+        });
+        if (!about.ok) throw new Error(about.error ?? t("import.theConnectionFailed"));
+        connected = t("import.connectedToMealieAs", { value: about.version ?? "", value2: about.user || t("import.you") });
+      }
+      // One recipe per request, three at a time, so the number of recipes read so far is real.
+      const parts: ({ drafts: Draft[]; errors: { ref: string; error: string }[] } | null)[] = jobs.map(() => null);
+      let done = 0;
+      let next = 0;
+      setProgress({ connected, done, total: jobs.length });
+      const worker = async () => {
+        while (next < jobs.length) {
+          const i = next++;
+          try {
+            parts[i] = await api<{ drafts: Draft[]; errors: { ref: string; error: string }[] }>("/kitchen/import/preview", {
+              method: "POST",
+              body: jobs[i],
+            });
+          } catch (err) {
+            parts[i] = { drafts: [], errors: [{ ref: jobs[i]!.mealie[0] ?? jobs[i]!.urls[0] ?? "", error: errorText(err) }] };
+          }
+          done++;
+          setProgress({ connected, done, total: jobs.length });
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+      const r = {
+        drafts: parts.flatMap((x) => x?.drafts ?? []),
+        errors: parts.flatMap((x) => x?.errors ?? []),
+      };
       setReadErrors(r.errors);
       setEdits(
         r.drafts.map((d) => ({
@@ -136,6 +180,7 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
       setError(errorText(err));
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
@@ -336,6 +381,30 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
               {t("import.cancel")}
             </Button>
           </Actions>
+          {progress ? (
+            <div className="fc-readprogress" role="status">
+              {progress.connected ? (
+                <p className="fc-readprogress-ok">
+                  <span className="fc-tick" aria-hidden="true" />
+                  {progress.connected}
+                </p>
+              ) : null}
+              {progress.connected !== null || picked.length === 0 ? (
+                <>
+                  <progress max={progress.total} value={progress.done} aria-label={t("import.readingProgress")} />
+                  <span>
+                    {t("import.recipesReadPercent", {
+                      percent: Math.round((progress.done / progress.total) * 100),
+                      done: progress.done,
+                      total: progress.total,
+                    })}
+                  </span>
+                </>
+              ) : (
+                <p>{t("import.connectingToMealie")}</p>
+              )}
+            </div>
+          ) : null}
         </div>
         {settings?.mealie.configured && settings.editable ? (
           <details className="fc-details">

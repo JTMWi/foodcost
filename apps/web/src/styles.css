@@ -653,3 +653,30 @@ body {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 16px;
 }
+
+/* Reading recipes: the connection check and how many are read */
+.fc-readprogress {
+  margin-top: 12px;
+  display: grid;
+  gap: 6px;
+}
+.fc-readprogress p {
+  margin: 0;
+}
+.fc-readprogress progress {
+  width: 100%;
+  accent-color: var(--fc-good);
+}
+.fc-readprogress-ok {
+  color: var(--fc-good);
+  font-weight: 600;
+}
+.fc-tick {
+  display: inline-block;
+  width: 0.45em;
+  height: 0.9em;
+  margin: 0 0.6em 0.15em 0.2em;
+  border: solid currentColor;
+  border-width: 0 0.18em 0.18em 0;
+  transform: rotate(40deg);
+}
