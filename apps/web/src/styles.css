@@ -747,3 +747,7 @@ body {
 .fc-no::after {
   transform: rotate(-45deg);
 }
+
+.fc-scale {
+  margin-block: var(--fc-space-3, 12px);
+}

@@ -303,6 +303,12 @@ language then gets it; a text that is not translated yet is shown in English. `p
 and fails for a name English doesn't have. There is no language picker yet, and the messages the server sends
 (mostly what was wrong with something you typed) are still English only.
 
+Unit names are texts too: `unit.<unit>.short` ("pc.") and `unit.<unit>.name_one` / `_other` ("piece", "pieces") in
+`packages/ui/src/locales/en.json`. What is stored never changes (a piece is `each` in the database, in backups and
+in the API); only what is shown does. A language lists only the units that differ: `packages/ui/src/locales/nl.json`
+gives stuk / st for a piece and tl, el, kop for teaspoon, tablespoon and cup, and the other units stay as in English.
+Those Dutch units are used once an app has a Dutch folder of screen texts.
+
 ## Tills
 
 Foodcost works with registered tills (Unipos, Odoo) and with its own GKS 2.0 till. The foodcost till is a

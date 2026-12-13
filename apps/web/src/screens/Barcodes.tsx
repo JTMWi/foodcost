@@ -11,9 +11,10 @@ import {
   couldNotTellIfSaved,
   textsOf,
   useAttemptId,
+  unitShort,
 } from "@foodcost/ui";
 import { api, ApiError, countsStock, editsPrices, setsUpStock } from "../api.ts";
-import { parseNumber, qty as fmtQty, UNITS } from "../format.ts";
+import { parseNumber, qty as fmtQty, unitOptions } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { BarcodeInput, Ean13 } from "./Scanner.tsx";
 import en from "../locales/en/barcodes.json";
@@ -230,7 +231,14 @@ function KnownCode({
     try {
       if (what === "count") {
         await api("/kitchen/stock/count", { method: "PUT", body: { itemId: item!.id, locationId: location, qty: n } });
-        onDone(t("barcodes.countedOfIn", { n: fmtQty(n), unit: item!.unit, ingredient: barcode.ingredient, location: where(location) }));
+        onDone(
+          t("barcodes.countedOfIn", {
+            n: fmtQty(n),
+            unit: unitShort(item!.unit),
+            ingredient: barcode.ingredient,
+            location: where(location),
+          }),
+        );
       } else {
         const sent = {
           kind: what,
@@ -247,13 +255,18 @@ function KnownCode({
         const moved = r.moves.reduce((a, m) => a + m.qty, 0);
         onDone(
           what === "received"
-            ? t("barcodes.addedOfTo", { moved: fmtQty(moved), unit: item!.unit, ingredient: barcode.ingredient, location: where(location) })
+            ? t("barcodes.addedOfTo", {
+                moved: fmtQty(moved),
+                unit: unitShort(item!.unit),
+                ingredient: barcode.ingredient,
+                location: where(location),
+              })
             : t("barcodes.tookOfOffStockAsThrown", {
                 moved: fmtQty(moved),
                 unit: item!.unit,
                 ingredient: barcode.ingredient,
                 value: r.short.length
-                  ? t("barcodes.moreThanTheStockSaidCount", { qty: fmtQty(r.short[0]!.qty), unit: r.short[0]!.unit })
+                  ? t("barcodes.moreThanTheStockSaidCount", { qty: fmtQty(r.short[0]!.qty), unit: unitShort(r.short[0]!.unit) })
                   : "",
               }),
         );
@@ -288,7 +301,7 @@ function KnownCode({
           {stock!.locations
             .filter((l) => item.levels[l.id] != null)
             .map((l) => (
-              <Line key={l.id} label={l.name} value={`${fmtQty(item.levels[l.id]!)} ${item.unit}`} />
+              <Line key={l.id} label={l.name} value={`${fmtQty(item.levels[l.id]!)} ${unitShort(item.unit)}`} />
             ))}
           {countsStock(role) ? (
             <form onSubmit={save} noValidate>
@@ -305,18 +318,13 @@ function KnownCode({
               />
               <div className="fc-row">
                 <TextField
-                  label={what === "count" ? t("barcodes.howMuchIsThere", { unit: item.unit }) : t("barcodes.amount")}
+                  label={what === "count" ? t("barcodes.howMuchIsThere", { unit: unitShort(item.unit) }) : t("barcodes.amount")}
                   value={amount}
                   onChange={setAmount}
                   inputMode="decimal"
                 />
                 {what === "count" ? null : (
-                  <SelectField
-                    label={t("barcodes.unit")}
-                    value={unit}
-                    onChange={setUnit}
-                    options={UNITS.map((u) => ({ value: u, label: u }))}
-                  />
+                  <SelectField label={t("barcodes.unit")} value={unit} onChange={setUnit} options={unitOptions()} />
                 )}
               </div>
               {what === "wasted" ? null : (
@@ -450,12 +458,7 @@ function UnknownCode({
               />
               <div className="fc-row">
                 <TextField label={t("barcodes.howMuchIsInThePack")} value={packQty} onChange={setPackQty} inputMode="decimal" />
-                <SelectField
-                  label={t("barcodes.unit")}
-                  value={unit}
-                  onChange={setUnit}
-                  options={UNITS.map((u) => ({ value: u, label: u }))}
-                />
+                <SelectField label={t("barcodes.unit")} value={unit} onChange={setUnit} options={unitOptions()} />
               </div>
             </>
           )}

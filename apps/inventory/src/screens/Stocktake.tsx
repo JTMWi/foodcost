@@ -1,5 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { Actions, Body, Button, FilterChips, Notice, productName, ScreenHeader, StatusMark, Stepper, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  FilterChips,
+  Notice,
+  productName,
+  ScreenHeader,
+  StatusMark,
+  Stepper,
+  textsOf,
+  unitShort,
+} from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockItem, type StockView, type StocktakeView } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -280,7 +292,7 @@ function CountPanel({
         <div className="inv-panel__row">
           <span>
             {plural(item.packName!)}{" "}
-            <span className="fc-muted">{t("stocktake.of", { packSize: qty(item.packSize!), unit: item.unit })}</span>
+            <span className="fc-muted">{t("stocktake.of", { packSize: qty(item.packSize!), unit: unitShort(item.unit) })}</span>
           </span>
           <Stepper
             label={`${item.name}, ${plural(item.packName!)}`}
@@ -292,16 +304,16 @@ function CountPanel({
         </div>
       ) : null}
       <div className="inv-panel__row">
-        <span>{hasPacks ? t("stocktake.loose", { unit: item.unit }) : item.unit}</span>
+        <span>{hasPacks ? t("stocktake.loose", { unit: unitShort(item.unit) }) : unitShort(item.unit)}</span>
         <Stepper
-          label={`${item.name}, ${hasPacks ? t("stocktake.loose2") : ""}${item.unit}`}
+          label={`${item.name}, ${hasPacks ? t("stocktake.loose2") : ""}${unitShort(item.unit)}`}
           value={loose}
           step={item.step}
           onChange={setLoose}
           format={qty}
         />
       </div>
-      {hasPacks ? <p className="fc-muted">{t("stocktake.inAll", { total: qty(total), unit: item.unit })}</p> : null}
+      {hasPacks ? <p className="fc-muted">{t("stocktake.inAll", { total: qty(total), unit: unitShort(item.unit) })}</p> : null}
       <Button onClick={() => onSave(hasPacks ? packs : null, loose)}>{t("stocktake.saveCount")}</Button>
     </div>
   );

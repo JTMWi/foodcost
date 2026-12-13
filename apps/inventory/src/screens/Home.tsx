@@ -11,6 +11,7 @@ import {
   ScreenHeader,
   secureConnection,
   textsOf,
+  unitShort,
 } from "@foodcost/ui";
 import { api, ApiError, countsStock, seesNumbers, type StockView, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -169,7 +170,7 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
                   onOpen={() => go(`item/${i.id}`)}
                   status="bad"
                   label={<strong>{i.name}</strong>}
-                  sub={t("home.keep", { minQty: qty(i.minQty!), unit: i.unit })}
+                  sub={t("home.keep", { minQty: qty(i.minQty!), unit: unitShort(i.unit) })}
                   value={packsAndLoose(i.total, i.unit, i.packName, i.packSize)}
                 />
               ))
