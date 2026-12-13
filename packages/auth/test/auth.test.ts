@@ -423,3 +423,29 @@ for (const target of TARGETS) {
     });
   });
 }
+
+describe("front of house", () => {
+  it("serves guests: menu, recipes, stock and orders to read, sent back, clock in; no prices, costs or counts", () => {
+    expect(ROLE_NAMES).toContain("front_of_house");
+    for (const [r, a] of [
+      ["menu", "read"],
+      ["recipe", "read"],
+      ["stock", "read"],
+      ["order", "read"],
+      ["order", "sendback"],
+      ["clock", "use"],
+    ] as const)
+      expect(can("front_of_house", r, a), `${r} ${a}`).toBe(true);
+    for (const [r, a] of [
+      ["price", "read"],
+      ["cost", "read"],
+      ["menu", "write"],
+      ["stock", "count"],
+      ["recipe", "write"],
+      ["report", "read"],
+      ["roster", "write"],
+    ] as const)
+      expect(can("front_of_house", r, a), `${r} ${a}`).toBe(false);
+    expect(taskLevel("front_of_house")).toBe("staff");
+  });
+});

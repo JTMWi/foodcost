@@ -10,6 +10,7 @@ export const ROLE_NAMES = (): Record<string, string> => ({
   manager: t("join.role_manager"),
   cook: t("join.role_cook"),
   kitchen_help: t("join.role_kitchen_help"),
+  front_of_house: t("join.role_front_of_house"),
   chef: t("join.role_chef"),
   viewer: t("join.role_viewer"),
 });

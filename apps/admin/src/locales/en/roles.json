@@ -121,5 +121,7 @@
   "roles.preset_enterBackOffice": "Can open the back office",
   "roles.switch_orderRead": "See what was sold today (no prices)",
   "roles.switch_orderSendback": "Mark a dish as sent back by a guest",
-  "roles.preset_handleOrders": "Can see today's orders and mark one as sent back by a guest"
+  "roles.preset_handleOrders": "Can see today's orders and mark one as sent back by a guest",
+  "roles.preset_frontOfHouse": "Front of house",
+  "roles.built_frontOfHouse": "Front of house"
 }
