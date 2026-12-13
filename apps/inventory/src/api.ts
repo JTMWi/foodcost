@@ -1,4 +1,4 @@
-import { textsOf } from "@foodcost/ui";
+import { mayDo, textsOf } from "@foodcost/ui";
 import en from "./locales/en/api.json";
 
 const t = textsOf("inventory", en);
@@ -44,7 +44,17 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 
 export interface Me {
   user: { id: string; name: string };
-  activeCompany: { id: string; name: string; role: string; currency: string; numberFormat?: string } | null;
+  activeCompany: {
+    id: string;
+    name: string;
+    /** What the membership holds: one role, or several with commas between (ADR 0027). */
+    role: string;
+    /** The roles one by one, and every switch they give, as the server worked it out. */
+    roles?: string[];
+    permissions?: string[];
+    currency: string;
+    numberFormat?: string;
+  } | null;
 }
 
 export interface StockItem {
@@ -109,10 +119,12 @@ export interface Barcode {
   ingredient: string;
 }
 
-/** Mirrors can() on the server, which is what really decides; these only hide buttons. */
-export const countsStock = (role: string) => role !== "viewer";
-export const setsUpStock = (role: string) => role === "owner" || role === "admin" || role === "manager";
-export const seesNumbers = (role: string) => role === "owner" || role === "admin" || role === "manager" || role === "viewer";
+/** What /me said the person's roles allow (`rememberAccess`), else a guess from the role name; the server's can() decides. */
+export const countsStock = (role: string) => mayDo(role, "stock", "count", () => role !== "viewer");
+export const setsUpStock = (role: string) =>
+  mayDo(role, "stock", "setup", () => role === "owner" || role === "admin" || role === "manager");
+export const seesNumbers = (role: string) =>
+  mayDo(role, "price", "read", () => role === "owner" || role === "admin" || role === "manager" || role === "viewer");
 
 export interface SuggestedLine {
   ingredientId: string;

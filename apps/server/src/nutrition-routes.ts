@@ -1,3 +1,4 @@
+import type { Access } from "@foodcost/auth";
 import type { Context, Hono } from "hono";
 import { withCompany, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
 import {
@@ -10,7 +11,7 @@ import {
 } from "@foodcost/importer";
 import { InputError } from "@foodcost/kitchen";
 
-type Member = { userId: string; companyId: string; role: string };
+type Member = { userId: string; companyId: string; role: string; access: Access };
 type Env = { Variables: { member: Member } };
 interface Helpers {
   allowed: (c: Context<Env>, resource: "price" | "settings", action: string) => boolean;
