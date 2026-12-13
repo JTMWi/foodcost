@@ -30,6 +30,13 @@ export interface PlannerData {
   reminders: { dimona: number; flexiOk: number; expiring: number; blocked: number } | null;
 }
 
+/** What `GET /kitchen/home` answers: counts for the kitchen, never a price; a part is null where the person may not see it. */
+export interface KitchenData {
+  low: { count: number; names: string[] } | null;
+  orders: { waiting: number; drafts: number } | null;
+  sold: { entries: number; dishes: number } | null;
+}
+
 export function greeting(name: string | null | undefined, hour: number): string {
   const first = name?.trim().split(/\s+/)[0];
   if (hour < 12) return first ? t("home.goodMorningName", { name: first }) : t("home.goodMorning");

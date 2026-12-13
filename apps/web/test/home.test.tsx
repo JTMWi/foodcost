@@ -79,6 +79,30 @@ describe("Home", () => {
     expect(screen.queryByText(/still clocked in/)).toBeNull();
   });
 
+  it("shows what runs low, what is on order and the dishes sold today, and sends the hours the phone's day has had", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 14, 9, 30) });
+    const server = fakeServer({
+      "GET /kitchen/my/home": { body: answer },
+      "GET /kitchen/home": {
+        body: {
+          kitchen: {
+            low: { count: 7, names: ["Flour", "Salt", "Leeks", "Butter", "Eggs"] },
+            orders: { waiting: 2, drafts: 1 },
+            sold: { entries: 3, dishes: 11 },
+          },
+        },
+      },
+    });
+    show(apps(true));
+    expect(await screen.findByText("7 items are running low")).toBeTruthy();
+    expect(screen.getByText("Flour, Salt, Leeks, Butter, Eggs and more")).toBeTruthy();
+    expect(screen.getByText("2 orders are on their way")).toBeTruthy();
+    expect(screen.getByText("1 more order is made but not sent yet.")).toBeTruthy();
+    expect(screen.getByText("11 dishes sold today")).toBeTruthy();
+    // 09:30 is the tenth hour of the day.
+    expect(server.sent("/kitchen/home")[0]?.path).toBe("/kitchen/home?hours=10");
+  });
+
   it("shows a student's hours against the limit, planned shifts apart, and warns near and over it", async () => {
     const student = { year: 2026, limit: 650, clockedHours: 400, elsewhereHours: 100, plannedHours: 120, warn: true, over: false };
     fakeServer({ "GET /kitchen/my/home": { body: { ...answer, student, extra: { year: 2026, days: 12, limit: 50 } } } });
@@ -112,10 +136,10 @@ describe("Home", () => {
     expect(screen.queryByText("This month")).toBeNull();
   });
 
-  it("asks for nothing and points to the tabs when shift planning is off", async () => {
+  it("asks only for the kitchen's counts, never for shifts, and points to the tabs when shift planning is off", async () => {
     const server = fakeServer({});
     show(apps(false));
     expect(await screen.findByText(/Recipes, prices, the menu and stock are on the tabs below/)).toBeTruthy();
-    expect(server.calls).toHaveLength(0);
+    expect(server.calls.map((c) => c.path.split("?")[0])).toEqual(["/kitchen/home"]);
   });
 });
