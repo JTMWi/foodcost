@@ -1,4 +1,4 @@
-import { Figure, Line, LinkLine } from "./components";
+import { Figure, Line, LinkLine, Notice } from "./components";
 import { t } from "./texts";
 import type { HomeData } from "./greeting";
 
@@ -20,7 +20,7 @@ const dayText = (day: string) =>
   new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
 export function PersonalHome({ data, links }: { data: HomeData; links: { shifts: string; tasks: string } }) {
-  const { next, clock, week, month, year, tasks } = data;
+  const { next, clock, week, month, year, tasks, student, extra } = data;
   const since = clock.since == null ? "" : new Date(clock.since).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   const waiting = (min: number) => (min > 0 ? t("home.notApproved", { time: hoursText(min) }) : undefined);
   return (
@@ -59,9 +59,49 @@ export function PersonalHome({ data, links }: { data: HomeData; links: { shifts:
       {week.unapprovedMin > 0 ? <p className="fc-lead">{waiting(week.unapprovedMin)}</p> : null}
       <Line label={t("home.hoursMonth")} sub={waiting(month.unapprovedMin)} value={hoursText(month.workedMin)} />
       <Line label={t("home.hoursYear")} sub={waiting(year.unapprovedMin)} value={hoursText(year.workedMin)} />
+      {student ? <StudentHours student={student} /> : null}
+      {extra ? (
+        <Line
+          label={t("home.extraDays", { year: extra.year })}
+          sub={t("home.extraDaysSub")}
+          value={t("home.extraDaysValue", { days: extra.days, limit: extra.limit })}
+        />
+      ) : null}
       {tasks && tasks.open > 0 ? (
         <LinkLine href={links.tasks} label={t("home.tasksOpen", { count: tasks.open })} value="" sub={t("home.tasksOpenSub")} />
       ) : null}
     </>
+  );
+}
+
+/** Hours used against the limit: solid for what is used, lighter for what is planned ahead. */
+function StudentHours({ student }: { student: NonNullable<HomeData["student"]> }) {
+  const used = student.clockedHours + student.elsewhereHours;
+  const pct = (n: number) => `${Math.max(0, Math.min(100, (n / student.limit) * 100))}%`;
+  return (
+    <div className="fc-meter">
+      <Line
+        label={t("home.studentHours", { year: student.year })}
+        sub={t("home.studentSub", { clocked: student.clockedHours, elsewhere: student.elsewhereHours })}
+        value={t("home.studentUsed", { used, limit: student.limit })}
+      />
+      <div
+        className="fc-meter__track"
+        role="meter"
+        aria-label={t("home.studentHours", { year: student.year })}
+        aria-valuemin={0}
+        aria-valuemax={student.limit}
+        aria-valuenow={used}
+        aria-valuetext={t("home.studentMeter", { used, limit: student.limit, planned: student.plannedHours })}
+      >
+        <div className="fc-meter__fill fc-meter__fill--planned" style={{ width: pct(used + student.plannedHours) }} />
+        <div className={student.over ? "fc-meter__fill fc-meter__fill--over" : "fc-meter__fill"} style={{ width: pct(used) }} />
+      </div>
+      {student.plannedHours > 0 ? (
+        <div className="fc-meter__note">{t("home.studentPlanned", { planned: student.plannedHours })}</div>
+      ) : null}
+      {student.over ? <Notice tone="error">{t("home.studentOver", { limit: student.limit })}</Notice> : null}
+      {student.warn ? <Notice>{t("home.studentNear")}</Notice> : null}
+    </div>
   );
 }

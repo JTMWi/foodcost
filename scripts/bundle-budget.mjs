@@ -15,7 +15,8 @@ const BUDGETS = [
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   { app: "apps/inventory", kB: 110 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
-  { app: "apps/shifts", kB: 100 },
+  // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
+  { app: "apps/shifts", kB: 102 },
   // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
   { app: "apps/admin", kB: 95 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.

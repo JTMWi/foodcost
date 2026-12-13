@@ -2,6 +2,18 @@ import { t } from "./texts";
 
 /** What `GET /my/home` answers: the person's own next shift, clock and hours (drawn by `@foodcost/ui/home`). */
 export interface HomeData {
+  /** A student's hours against the yearly limit; null for anyone else. */
+  student: {
+    year: number;
+    limit: number;
+    clockedHours: number;
+    elsewhereHours: number;
+    plannedHours: number;
+    warn: boolean;
+    over: boolean;
+  } | null;
+  /** An extra's days this year against the days allowed; null for anyone else. */
+  extra: { year: number; days: number; limit: number } | null;
   me: { id: string; name: string } | null;
   next: { day: string; startMin: number; endMin: number; siteName: string } | null;
   clock: { status: "out" | "in" | "break"; since: number | null; todayMin: number };
