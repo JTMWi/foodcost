@@ -24,7 +24,6 @@
   "team.people": "People ({{length}})",
   "team.you": " (you)",
   "team.since": "{{email}}, since {{joinedAt}}",
-  "team.roleFor": "Role for {{name}}",
   "team.isNow": "{{name}} is now {{toLowerCase}}.",
   "team.saving": "Saving…",
   "team.changeRole": "Change role",
@@ -57,5 +56,6 @@
   "team.resetLinkFor": "Reset link for {{name}}",
   "team.resetLinkWorksOnce": "It works once, until {{expiresAt}}. Send it to them yourself, not in a group chat. They open it and choose their own password, and are signed out everywhere.",
   "team.copyTheLink": "Copy the link",
-  "team.makeAResetLink": "Or make a link to choose a new password"
+  "team.makeAResetLink": "Or make a link to choose a new password",
+  "team.rolesFor": "Roles for {{name}}"
 }

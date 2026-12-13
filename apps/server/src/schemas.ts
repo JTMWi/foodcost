@@ -121,8 +121,10 @@ const availability = obj({ staffId: any, kind: any, day: any, weekday: any, star
 export const BODY = {
   "POST /confirm-password": obj({ password: any }),
   "POST /api-tokens": obj({ name: any, scope: any, expiresInDays: any }),
-  "POST /team/invitations": obj({ email: any, role: any }),
-  "PATCH /team/members/:id": obj({ role: any }),
+  "POST /team/invitations": obj({ email: any, role: any, roles: any }),
+  "PATCH /team/members/:id": obj({ role: any, roles: any }),
+  "POST /roles": obj({ name: any, switches: any, preset: any, taskLevel: any }),
+  "PUT /roles/:key": obj({ name: any, switches: any, preset: any, taskLevel: any }),
   "PUT /server-settings": obj({ values: z.record(z.string(), any).nullish() }),
   "PUT /apps": obj({ kitchen: any, inventory: any, shifts: any, tasks: any }),
 

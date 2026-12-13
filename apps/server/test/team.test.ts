@@ -67,6 +67,7 @@ describe("team", () => {
   let adminMember: string;
 
   it("invites someone and gives the link to send, which the join screen can read", async () => {
+    await confirm(owner);
     const res = await call("/kitchen/team/invitations", owner, "POST", { email: "Ada@Example.com", role: "admin" });
     expect(res.status).toBe(201);
     const inv = await res.json();
@@ -94,7 +95,7 @@ describe("team", () => {
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ error: "Enter their email address, like sam@example.com.", field: "email" });
     const role = await call("/kitchen/team/invitations", owner, "POST", { email: "x@example.com", role: "sous-chef" });
-    expect((await role.json()).field).toBe("role");
+    expect((await role.json()).field).toBe("roles");
   });
 
   it("lets an admin invite a cook but not an owner", async () => {
@@ -116,7 +117,7 @@ describe("team", () => {
       "Olga Owner:owner",
       "Sam Cook:cook",
     ]);
-    expect(team.roles).not.toContain("owner");
+    expect(team.roles.find((r: { key: string }) => r.key === "owner").canGive).toBe(false);
     expect(team.members.find((m: { you: boolean }) => m.you).name).toBe("Ada Admin");
     cookMember = team.members.find((m: { role: string }) => m.role === "cook").id;
     adminMember = team.members.find((m: { role: string }) => m.role === "admin").id;
@@ -130,7 +131,7 @@ describe("team", () => {
     expect((await call(`/kitchen/team/members/${cookMember}`, admin, "PATCH", { role: "manager" })).status).toBe(200);
     const team = await (await call("/kitchen/team", owner)).json();
     // Kitchen help is a role of its own with a cook's rights: offered in the list, and it sticks.
-    expect(team.roles).toContain("kitchen_help");
+    expect(team.roles.map((r: { key: string }) => r.key)).toContain("kitchen_help");
     expect((await call(`/kitchen/team/members/${cookMember}`, admin, "PATCH", { role: "kitchen_help" })).status).toBe(200);
     const helping = await (await call("/kitchen/team", admin)).json();
     expect(helping.members.find((m: { id: string }) => m.id === cookMember).role).toBe("kitchen_help");
