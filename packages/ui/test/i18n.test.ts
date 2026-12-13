@@ -109,3 +109,30 @@ describe("the words on the screens", () => {
     expect(pickLanguage(["en", "nl", "fr"], ["fr-BE"])).toBe("fr");
   });
 });
+
+describe("unit names", () => {
+  it("shows a piece for the stored value `each`, and any other unit as it is", async () => {
+    const { unitShort, unitName } = await open();
+    await import("../src/texts");
+    expect(unitShort("each")).toBe("pc.");
+    expect(unitName("each", 1)).toBe("piece");
+    expect(unitName("each", 3)).toBe("pieces");
+    expect(unitShort("kg")).toBe("kg");
+    expect(unitName("g", 2)).toBe("grams");
+    expect(unitShort("pinch")).toBe("pinch");
+    expect(unitName("pinch", 2)).toBe("pinch");
+  });
+
+  it("lets a language give only the units that differ, the rest stay as in English", async () => {
+    browserSpeaks("nl-BE");
+    const { unitShort, unitName, startLanguage } = await open();
+    await import("../src/texts");
+    await startLanguage("app", files());
+    expect(unitShort("each")).toBe("st");
+    expect(unitName("each", 1)).toBe("stuk");
+    expect(unitName("each", 4)).toBe("stuks");
+    expect(unitShort("tbsp")).toBe("el");
+    expect(unitShort("kg")).toBe("kg");
+    expect(unitName("kg", 2)).toBe("kilograms");
+  });
+});

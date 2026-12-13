@@ -14,6 +14,7 @@ import {
   couldNotTellIfSaved,
   useAttemptId,
   textsOf,
+  unitShort,
 } from "@foodcost/ui";
 import { api, ApiError, setsUpStock, type Order, type Suggestion } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -36,7 +37,7 @@ const STATUS = (): Record<Order["status"], string> => ({
   cancelled: t("orders.cancelled"),
 });
 const packText = (packs: number, packQty: number, packUnit: string) =>
-  packQty === 1 ? `${qty(packs)} ${packUnit}` : `${qty(packs)} × ${qty(packQty)} ${packUnit}`;
+  packQty === 1 ? `${qty(packs)} ${unitShort(packUnit)}` : `${qty(packs)} × ${qty(packQty)} ${unitShort(packUnit)}`;
 const csv = (id: string) => `/api/kitchen/stock/orders/${id}?format=csv${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`;
 
 /** What to order now, per supplier, and the orders made so far. */
@@ -281,11 +282,11 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
                 <strong>{l.name}</strong>
                 <span className="fc-block fc-muted">
                   {l.packQty === 1
-                    ? t("orders.in", { packUnit: l.packUnit })
-                    : t("orders.packsOf", { packQty: qty(l.packQty), packUnit: l.packUnit })}
+                    ? t("orders.in", { packUnit: unitShort(l.packUnit) })
+                    : t("orders.packsOf", { packQty: qty(l.packQty), packUnit: unitShort(l.packUnit) })}
                   {l.sku ? t("orders.article", { sku: l.sku }) : ""}
                   {l.packPriceCents != null
-                    ? `, ${money(l.packPriceCents, company.currency)} ${l.packQty === 1 ? t("orders.per", { packUnit: l.packUnit }) : t("orders.aPack")}`
+                    ? `, ${money(l.packPriceCents, company.currency)} ${l.packQty === 1 ? t("orders.per", { packUnit: unitShort(l.packUnit) }) : t("orders.aPack")}`
                     : ""}
                 </span>
               </span>

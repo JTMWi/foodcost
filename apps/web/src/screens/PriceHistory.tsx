@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf, unitShort } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { money, parseNumber, shortDate, signedPercent } from "../format.ts";
 import en from "../locales/en/priceHistory.json";
@@ -38,7 +38,7 @@ interface Trend {
 
 const perUnit = (p: Point, currency: string) =>
   p.unitPrice
-    ? `${money(p.unitPrice.cents, currency)} / ${p.unitPrice.per}`
+    ? `${money(p.unitPrice.cents, currency)} / ${unitShort(p.unitPrice.per)}`
     : p.priceCents != null
       ? money(p.priceCents, currency)
       : t("priceHistory.noPrice");
@@ -184,7 +184,7 @@ export function PriceHistoryBlock({ id, currency }: { id: string; currency: stri
           label={p.at == null ? t("priceHistory.before") : shortDate(p.at)}
           sub={
             p.priceCents != null && p.packQty && p.packUnit
-              ? t("priceHistory.for", { priceCents: money(p.priceCents, currency), packQty: p.packQty, packUnit: p.packUnit })
+              ? t("priceHistory.for", { priceCents: money(p.priceCents, currency), packQty: p.packQty, packUnit: unitShort(p.packUnit) })
               : undefined
           }
           value={perUnit(p, currency)}

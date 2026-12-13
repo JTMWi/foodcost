@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Figure, Line, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Figure, Line, Notice, ScreenHeader, textsOf, unitShort } from "@foodcost/ui";
 import { api, ApiError, countsStock, setsUpStock, type StocktakeView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, qty, signedMoney, signedQty } from "../format.ts";
@@ -106,10 +106,10 @@ export function Review({ id, company, go }: { id: string; company: Company; go: 
             key={i.itemId}
             status={i.difference < 0 ? "bad" : "attention"}
             label={<strong>{i.name}</strong>}
-            sub={t("review.expectedCounted", { expected: qty(i.expected), found: qty(i.found), unit: i.unit })}
+            sub={t("review.expectedCounted", { expected: qty(i.expected), found: qty(i.found), unit: unitShort(i.unit) })}
             value={
               <>
-                {signedQty(i.difference)} {i.unit}
+                {signedQty(i.difference)} {unitShort(i.unit)}
                 {i.differenceCents != null ? (
                   <span className="fc-block fc-muted">{signedMoney(i.differenceCents, company.currency)}</span>
                 ) : null}
