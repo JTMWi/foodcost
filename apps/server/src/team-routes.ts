@@ -1,15 +1,18 @@
 import type { Context, Hono } from "hono";
 import {
+  listRoles,
   resetLinkForMember,
   resetMemberPassword,
   rolesOf,
-  TEAM_ROLES,
+  checkGive,
+  setInvitationRoles,
+  setMemberRoles,
   TeamError,
   teamErrorFrom,
   type Access,
   type Auth,
 } from "@foodcost/auth";
-import type { Db } from "@foodcost/db";
+import { InputError, type Db } from "@foodcost/db";
 import type { SessionVars } from "./session.ts";
 
 type Member = { userId: string; companyId: string; role: string; access: Access };
@@ -29,6 +32,7 @@ export interface TeamMemberView {
   name: string;
   email: string;
   role: string;
+  roles: string[];
   joinedAt: number;
   you: boolean;
 }
@@ -36,6 +40,7 @@ export interface InvitationView {
   id: string;
   email: string;
   role: string;
+  roles: string[];
   expiresAt: number;
   link: string;
 }
@@ -55,15 +60,14 @@ export const invitationLink = (baseURL: string, id: string) => `${baseURL.replac
 export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, h: Helpers) {
   const headers = (c: Context<Env>) => c.req.raw.headers;
   const fail = (c: Context<Env>, e: unknown) => {
+    if (e instanceof InputError)
+      return c.json({ error: e.message, field: e.field }, /^(Only an owner|You can't give)/.test(e.message) ? 403 : 400);
     const err = teamErrorFrom(e);
     return c.json({ error: err.message, field: err.field }, err.status);
   };
-  const cleanRole = (c: Context<Env>, role: unknown): string => {
-    const r = String(role ?? "");
-    if (!(TEAM_ROLES as readonly string[]).includes(r)) throw new TeamError("Choose a role from the list.", 400, "role");
-    if (r === "owner" && !c.get("member").access.isOwner) throw new TeamError("Only an owner can make someone an owner.", 403, "role");
-    return r;
-  };
+  /** The roles a request asks for (`roles` list, or the older single `role`), checked against what the giver may give. */
+  const roleCheck = (c: Context<Env>, input: { roles?: unknown; role?: unknown }) =>
+    checkGive(db, c.get("member").companyId, c.get("member").access, input.roles ?? input.role);
 
   app.get("/team", async (c) => {
     if (!h.allowed(c, "settings", "write")) return h.refuse(c);
@@ -81,6 +85,7 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
           name: x.user.name,
           email: x.user.email,
           role: x.role,
+          roles: rolesOf(x.role),
           joinedAt: new Date(x.createdAt).getTime(),
           you: x.userId === m.userId,
         }))
@@ -91,13 +96,19 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
           id: i.id,
           email: i.email,
           role: i.role,
+          roles: rolesOf(i.role),
           expiresAt: new Date(i.expiresAt).getTime(),
           link: invitationLink(baseURL, i.id),
         }));
       return c.json({
         members: people,
         invitations: open,
-        roles: m.access.isOwner ? TEAM_ROLES : TEAM_ROLES.filter((r) => r !== "owner"),
+        roles: (await listRoles(db, m.companyId)).map((r) => ({
+          key: r.key,
+          name: r.name,
+          builtIn: r.builtIn,
+          canGive: (r.key !== "owner" || m.access.isOwner) && r.switches.every((s) => m.access.switches.has(s)),
+        })),
       });
     } catch (e) {
       return fail(c, e);
@@ -106,23 +117,30 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
 
   app.post("/team/invitations", async (c) => {
     if (!h.allowed(c, "settings", "write")) return h.refuse(c);
-    const input = await h.body<{ email?: unknown; role?: unknown }>(c);
+    const input = await h.body<{ email?: unknown; role?: unknown; roles?: unknown }>(c);
     try {
       const email = String(input.email ?? "")
         .trim()
         .toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
         throw new TeamError("Enter their email address, like sam@example.com.", 400, "email");
-      const role = cleanRole(c, input.role);
+      const give = await roleCheck(c, input);
+      if (give.big) {
+        const again = h.passwordAgain(c);
+        if (again) return again;
+      }
+      // The sign-in library only knows its own role names: it makes the invitation, then our own write sets the roles.
       const made = await auth.api.createInvitation({
         headers: headers(c),
-        body: { email, role: role as "cook", organizationId: c.get("member").companyId },
+        body: { email, role: "cook", organizationId: c.get("member").companyId },
       });
+      await setInvitationRoles(db, c.get("member").companyId, made.id, give.keys);
       return c.json(
         {
           id: made.id,
           email: made.email,
-          role: made.role,
+          role: give.keys.join(","),
+          roles: give.keys,
           expiresAt: new Date(made.expiresAt).getTime(),
           link: invitationLink(baseURL, made.id),
         },
@@ -147,17 +165,14 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
     if (!h.allowed(c, "settings", "write")) return h.refuse(c);
     const again = h.passwordAgain(c);
     if (again) return again;
-    const input = await h.body<{ role?: unknown }>(c);
+    const input = await h.body<{ role?: unknown; roles?: unknown }>(c);
     try {
-      const role = cleanRole(c, input.role);
+      const give = await roleCheck(c, input);
       const target = await memberOf(c, c.req.param("id"));
       if (rolesOf(target.role).includes("owner") && !c.get("member").access.isOwner)
         throw new TeamError("Only an owner can change an owner's role.", 403);
       if (target.userId === c.get("member").userId) throw new TeamError("You can't change your own role. Ask another owner.", 400);
-      await auth.api.updateMemberRole({
-        headers: headers(c),
-        body: { memberId: target.id, role: role as "cook", organizationId: c.get("member").companyId },
-      });
+      await setMemberRoles(db, c.get("member").companyId, target.id, give.keys);
       return c.json({ ok: true });
     } catch (e) {
       return fail(c, e);

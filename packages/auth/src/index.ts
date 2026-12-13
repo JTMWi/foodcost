@@ -60,3 +60,18 @@ export {
   temporaryPassword,
   type InvitationInfo,
 } from "./team.ts";
+export { changedFrom, PRESETS, presetOf, WHOLE_PRESETS, type Preset } from "./presets.ts";
+export {
+  checkGive,
+  holdersOf,
+  isCustomKey,
+  listRoles,
+  LOCKED_ROLES,
+  removeRole,
+  saveRole,
+  setInvitationRoles,
+  setMemberRoles,
+  type GiveCheck,
+  type RoleInput,
+  type RoleView,
+} from "./role-admin.ts";

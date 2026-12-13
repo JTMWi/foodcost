@@ -368,6 +368,8 @@ export function LinkLine({
 export interface ChipOption<T extends string> {
   value: T;
   label: string;
+  /** Shown but not changeable. */
+  disabled?: boolean;
 }
 
 export function FilterChips<T extends string>({
@@ -518,7 +520,14 @@ export function ToggleChips<T extends string>({
       <legend>{label}</legend>
       <div className="fc-chips">
         {options.map((o) => (
-          <button key={o.value} type="button" className="fc-chip" aria-pressed={value.includes(o.value)} onClick={() => toggle(o.value)}>
+          <button
+            key={o.value}
+            type="button"
+            className="fc-chip"
+            aria-pressed={value.includes(o.value)}
+            disabled={o.disabled}
+            onClick={() => toggle(o.value)}
+          >
             {o.label}
           </button>
         ))}
