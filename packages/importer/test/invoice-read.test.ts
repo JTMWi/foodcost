@@ -298,6 +298,17 @@ describe("invoice readers", () => {
 
 /* Worked by hand: what a line says, not what a recorded file produced. */
 describe("lines that are easy to misread", () => {
+  it("says so when a file holds no invoice lines, instead of showing an empty preview", async () => {
+    const r = await readInvoice(Buffer.from("first, second, third\nnothing, to, see"), "builtin");
+    expect(r.lines).toEqual([]);
+    expect(r.warnings.join(" ")).toMatch(/No invoice lines were found/);
+  });
+  it("reads 1.250 in a Qty column with kg in the Unit column as one and a quarter kilos", () => {
+    const rows = parseCsv("Article;Description;Qty;Unit;Unit price;Total\nCH-1;Cheese Gouda per kg;1.250;kg;9,80;12,25");
+    expect(tableLines(rows)[0]).toMatchObject({ qty: 1.25, qtyUnit: "kg", unitPrice: 9.8, total: 12.25 });
+    // No unit beside it: a thousand-point stays one.
+    expect(tableLines(parseCsv("Description;Qty;Unit price;Total\nBox;1.250;1,00;1250,00"))[0]).toMatchObject({ qty: 1250 });
+  });
   it("reads 1.250 kg as one and a quarter kilos, not as 1250", () => {
     // 1.25 kg at 2.40 a kilo is 3.00 in all.
     expect(parseTextLine("Bloem tarwe 1.250 kg 2,40 3,00")).toMatchObject({
