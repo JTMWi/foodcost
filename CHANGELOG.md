@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Take stock
+
+- Stock tab: the button to the Stock app (counting) now reads "Take stock" (it said "Stocktake in the Inventory app"), and "Take stock off" is now "Reduce stock".
+
 ## Next: kitchen tiles on Home
 
 - Home shows what runs low (with the first names), how many orders are on their way and how many are made but not sent, and how many dishes

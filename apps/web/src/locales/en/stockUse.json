@@ -14,7 +14,7 @@
   "stockUse.threwAway": "Threw away",
   "stockUse.somethingWentWrong": "Something went wrong.",
   "stockUse.stock": "Stock",
-  "stockUse.takeStockOff": "Take stock off",
+  "stockUse.takeStockOff": "Reduce stock",
   "stockUse.takenOff": "Taken off: {{join}}.",
   "stockUse.nothingCameOffStockNoneOf": "Nothing came off stock: none of its ingredients are kept track of here.",
   "stockUse.notEnoughInStockForCount": " Not enough in stock for {{join}}: count it again when you can.",

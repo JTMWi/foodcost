@@ -255,7 +255,7 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
         <Actions>
           {inventory ? (
             <ButtonLink href="/inventory/" variant="primary">
-              {t("stock.stocktakeInTheInventoryApp")}
+              {t("stock.takeStock")}
             </ButtonLink>
           ) : null}
           {view.items.length && countsStock(role) ? (
