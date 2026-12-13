@@ -81,7 +81,10 @@ const KINDS: KindSpec[] = [
   {
     kind: "ingredient",
     table: "ingredients",
-    children: [{ table: "barcodes", fk: "ingredient_id", label: "barcodes" }],
+    children: [
+      { table: "barcodes", fk: "ingredient_id", label: "barcodes" },
+      { table: "ingredient_packs", fk: "ingredient_id", label: "pack sizes" },
+    ],
     natural: (r) => low(r.name_key),
     unique: true,
     removable: true,
@@ -146,6 +149,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   ingredient_groups: { default_ingredient_id: "ingredients" },
   ingredients: { group_id: "ingredient_groups", vendor_id: "vendors" },
   barcodes: { ingredient_id: "ingredients" },
+  ingredient_packs: { ingredient_id: "ingredients" },
   recipes: { prep_ingredient_id: "ingredients" },
   recipe_lines: { recipe_id: "recipes", ingredient_id: "ingredients", group_id: "ingredient_groups", sub_recipe_id: "recipes" },
   menu_items: { station_id: "stations", department_id: "departments" },
@@ -177,6 +181,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
 const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   stations: ["site_id"],
   barcodes: ["ingredient_id"],
+  ingredient_packs: ["ingredient_id"],
   recipe_lines: ["recipe_id"],
   menu_item_prices: ["menu_item_id"],
   menu_item_components: ["menu_item_id"],

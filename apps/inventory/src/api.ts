@@ -143,6 +143,17 @@ export interface SuggestedLine {
   packUnit: string;
   packLabel: string;
   packPriceCents?: number | null;
+  /** All the packs to order (several when the ingredient is sold in several sizes), largest first. */
+  picks: SuggestedPick[];
+  /** What the packs hold beyond the need. */
+  over: number;
+}
+export interface SuggestedPick {
+  packs: number;
+  packQty: number;
+  packUnit: string;
+  packLabel: string;
+  packPriceCents?: number | null;
 }
 export interface Suggestion {
   vendorId: string | null;

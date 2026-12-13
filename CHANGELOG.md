@@ -3,7 +3,15 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
-## Next: the back office (ADR 0029, phase 1)
+## Next: several pack sizes (ADR 0030)
+
+- An ingredient can be sold in more than one pack size. Under the ingredient, "Other pack sizes" lists them (flour per 1 kg, 5 kg, 10 kg),
+  each with its own price if you want. The pack above stays the one that prices your recipes.
+- What to order is always in whole packs, and for several sizes the app picks the packs that cover what you need with the least over,
+  then the fewest packs, then the lowest price. Needing 6 kg of flour gives one 5 kg and one 1 kg, not a 10 kg bag. Making an order from the
+  suggestion gives one line per size.
+
+## Earlier: the back office (ADR 0029, phase 1)
 
 - A new place for running the business at `/admin/`: a sidebar and wide pages on a desk, a wrapping menu on a phone. It holds Team, Roles,
   Business options, Apps, the security log, Backups and Server settings, which moved there from the last tab of the phone app; People,

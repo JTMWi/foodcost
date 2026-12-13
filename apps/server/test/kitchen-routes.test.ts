@@ -313,6 +313,28 @@ describe("kitchen API", () => {
     expect((await call("/nutrition/search?q=f", owner)).status).toBe(400);
     expect((await call("/nutrition/detail?source=usda&id=../x", owner)).status).toBe(400);
   });
+  it("keeps other pack sizes to price editors, shows prices only to those who see costs, and refuses a unit that measures something else", async () => {
+    const ing = await (
+      await call("/ingredients", owner, "POST", { name: "Pack flour", pack: { priceCents: 900, qty: 10, unit: "kg" } })
+    ).json();
+    const made = await call("/packs", owner, "POST", { ingredientId: ing.id, qty: 5, unit: "kg", priceCents: 500 });
+    expect(made.status).toBe(201);
+    expect((await call("/packs", cook, "POST", { ingredientId: ing.id, qty: 1, unit: "kg" })).status).toBe(403);
+    const wrong = await call("/packs", owner, "POST", { ingredientId: ing.id, qty: 1, unit: "l" });
+    expect(wrong.status).toBe(400);
+    expect((await wrong.json()).field).toBe("unit");
+    const seen = await (await call(`/packs?ingredientId=${ing.id}`, owner)).json();
+    expect(seen).toMatchObject([{ qty: 5, unit: "kg", priceCents: 500 }]);
+    // A cook sees the sizes, never the price.
+    const cooks = await (await call(`/packs?ingredientId=${ing.id}`, cook)).json();
+    expect(cooks).toHaveLength(1);
+    expect(JSON.stringify(cooks)).not.toMatch(/cents/i);
+    expect((await call(`/packs/${seen[0].id}`, cook, "DELETE")).status).toBe(403);
+    expect((await call(`/packs/${seen[0].id}`, owner, "DELETE")).status).toBe(200);
+    expect(await (await call(`/packs?ingredientId=${ing.id}`, owner)).json()).toEqual([]);
+    // Taken off again so the counts of the backup tests that follow stay as they were.
+    expect((await call(`/ingredients/${ing.id}`, owner, "DELETE")).status).toBe(200);
+  });
   it("links barcodes for price editors, lets cooks scan, and keeps services to admins", async () => {
     const made = await call("/barcodes", owner, "POST", {
       create: { name: "Oat milk", pack: { priceCents: 199, qty: 1, unit: "l" } },

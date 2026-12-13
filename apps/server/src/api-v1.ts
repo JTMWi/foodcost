@@ -173,6 +173,7 @@ const OPS: Op[] = [
   ["get", "/positions", "Positions a shift needs and a person can do", "People"],
   ["post", "/positions", "Add a position", "People"],
   ["patch", "/positions/{id}", "Rename a position, or archive it", "People"],
+  ["get", "/packs", "Other pack sizes of ingredients (?ingredientId=)", "Stock"],
   ["get", "/barcodes", "Barcodes on ingredients", "Stock"],
   ["get", "/barcodes/lookup", "Find the ingredient for a barcode (?code=)", "Stock"],
   ["get", "/invoices", "Imported invoices", "Invoices"],
