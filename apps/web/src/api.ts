@@ -1,4 +1,4 @@
-import { productName, textsOf } from "@foodcost/ui";
+import { mayDo, productName, textsOf } from "@foodcost/ui";
 import en from "./locales/en/api.json";
 
 const t = textsOf("web", en);
@@ -95,16 +95,31 @@ export async function api<T>(
 export interface Me {
   user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
   companies: { id: string; name: string }[];
-  activeCompany: { id: string; name: string; role: string; currency: string; numberFormat?: string } | null;
+  activeCompany: {
+    id: string;
+    name: string;
+    /** What the membership holds: one role, or several with commas between (ADR 0027). */
+    role: string;
+    /** The roles one by one, and every switch they give, as the server worked it out. */
+    roles?: string[];
+    permissions?: string[];
+    currency: string;
+    numberFormat?: string;
+  } | null;
 }
 
-/** Roles that may see prices and costs; mirrors can(role, "cost", "read") on the server, which is what really decides. */
-export const seesCosts = (role: string) => role !== "cook" && role !== "kitchen_help" && role !== "chef";
-export const editsPrices = (role: string) => role === "owner" || role === "admin" || role === "manager";
-export const editsRecipes = (role: string) => role !== "viewer";
-export const editsMenu = editsPrices;
-export const setsUpStock = editsPrices;
-export const countsStock = editsRecipes;
+/**
+ * What a person's roles allow, by what /me said (`rememberAccess` in `@foodcost/ui`); the server's `can()` is what decides.
+ * Before /me has answered, and in screen tests, the guess from the role name is used.
+ */
+export const seesCosts = (role: string) => mayDo(role, "cost", "read", () => role !== "cook" && role !== "kitchen_help" && role !== "chef");
+export const editsPrices = (role: string) =>
+  mayDo(role, "price", "write", () => role === "owner" || role === "admin" || role === "manager");
+export const editsRecipes = (role: string) => mayDo(role, "recipe", "write", () => role !== "viewer");
+export const editsMenu = (role: string) => mayDo(role, "menu", "write", () => editsPricesGuess(role));
+export const setsUpStock = (role: string) => mayDo(role, "stock", "setup", () => editsPricesGuess(role));
+export const countsStock = (role: string) => mayDo(role, "stock", "count", () => role !== "viewer");
+const editsPricesGuess = (role: string) => role === "owner" || role === "admin" || role === "manager";
 
 /** Where to download a cost report. Spreadsheets set to a decimal comma (as in Belgium) want semicolons. */
 export function costReportHref(of: "recipes" | "menu"): string {
@@ -123,4 +138,4 @@ export interface Apps {
 }
 
 /** Owners and admins run the business: their last tab is called "Admin", everyone else's "You". */
-export const runsBusiness = (role: string) => role === "owner" || role === "admin";
+export const runsBusiness = (role: string) => mayDo(role, "settings", "write", () => role === "owner" || role === "admin");

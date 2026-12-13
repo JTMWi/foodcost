@@ -1,11 +1,12 @@
 import type { Mailer } from "@foodcost/mail";
 import type { Context } from "hono";
-import type { can, SecurityEvent } from "@foodcost/auth";
+import type { Access, can, SecurityEvent } from "@foodcost/auth";
 import type { ChangeContext, CompanyScope, Db } from "@foodcost/db";
 import { toCsv } from "@foodcost/kitchen";
 import type { PasswordConfirmations, SessionVars } from "./session.ts";
 
-export type Member = { userId: string; companyId: string; role: string };
+/** `role` is what the membership holds (one or more roles, commas between); `access` is what those roles allow now (ADR 0027). */
+export type Member = { userId: string; companyId: string; role: string; access: Access };
 export type Env = { Variables: { member: Member; apiToken?: { id: string; name: string } } & SessionVars };
 export type Resource = Parameters<typeof can>[1];
 

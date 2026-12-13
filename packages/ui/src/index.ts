@@ -12,3 +12,4 @@ export * from "./leave";
 export * from "./record";
 export * from "./attempt";
 export * from "./toast";
+export * from "./access";

@@ -36,10 +36,10 @@ import {
   type RestoreOptions,
 } from "@foodcost/backup";
 import { InputError } from "@foodcost/kitchen";
-import type { SecurityEvent } from "@foodcost/auth";
+import type { SecurityEvent, Access } from "@foodcost/auth";
 import type { SessionVars } from "./session.ts";
 
-type Member = { userId: string; companyId: string; role: string };
+type Member = { userId: string; companyId: string; role: string; access: Access };
 type Env = { Variables: { member: Member } & SessionVars };
 interface Helpers {
   allowed: (c: Context<Env>, resource: "settings" | "hr", action: string) => boolean;

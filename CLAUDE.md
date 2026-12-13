@@ -22,6 +22,11 @@ its code is in git history. Tests that compared against it now compare against r
   `apps.inventory`, `apps.shifts`, `apps.tasks` (an add-on, true only while shifts is on) in `company_settings`; what it gets before it chooses follows `START_APP`). `team.ts`: invitation details for the join page
   (`#join/<id>`, public `GET /api/invitations/:id`), temporary passwords set by an owner/admin (refused for someone
   who also works in another company). Team routes are `apps/server/src/team-routes.ts`.
+  `access.ts` (ADR 0027): a person holds one or more roles (`memberships.role`, commas between); what they allow is a list of
+  switches "area.action". A role the business saved is a row in `company_roles` (its own switches and task level); a role with no
+  row is the ready-made one in `roles.ts`. `loadAccess` gives the person's `Access` (union of switches, highest task level,
+  `isOwner`); routes ask `allowed(c, area, action)`, which reads `c.get("member").access`. A name nobody knows allows nothing.
+  The sign-in library refuses role names it does not know, so custom roles are written by our own code (`test/library-roles.test.ts`).
 - `packages/costing`: pure costing rules, money in cents as floats until display. Amounts cross between weight,
   volume and pieces only through what the ingredient weighs (`convertVia`; `gramsPerMl` and `gramsPerPiece`, kept in the
   ingredient's `nutrition` JSON and put on its `Pack`): costing, stock use and nutrition all use that one rule. A recipe
@@ -187,7 +192,10 @@ its code is in git history. Tests that compared against it now compare against r
 - Company data only through `withCompany(db, companyId, fn)` and its helpers. A new company table needs a
   `company_id` column and, on PostgreSQL, `enableCompanyIsolation` in its migration (ADR 0001). Tables without
   company_id must be listed in `SHARED_TABLES` with a reason. Tests enforce both.
-- Permissions only through `can(role, resource, action)` (`packages/auth/src/roles.ts`). The role `kitchen_help` is `cook`
+- Permissions only through `can(role, resource, action)` (`packages/auth/src/roles.ts`, built-in roles; list-aware) or, in routes,
+  `allowed(c, ...)` (`Access`, which also knows roles a business saved). Never `role === "..."`, and never a role name in a
+  screen: front-end helpers ask `mayDo` (`@foodcost/ui`, filled from `/api/me`'s `permissions`). `test/permissions-matrix.test.ts` and
+  `apps/server/test/route-roles.test.ts` record who may do what and reach which route; a change there is a change of rights. The role `kitchen_help` is `cook`
   under another name (one definition, `kitchenStaff`): a rule for cooks is a rule for both, so screens ask a helper
   such as `seesCosts(role)`, never `role === "cook"`. Cooks never receive
   prices or costs; HR data (contracts) needs the `hr` permission, so a manager's list of people carries none.

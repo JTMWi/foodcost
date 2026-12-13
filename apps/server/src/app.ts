@@ -7,6 +7,7 @@ import {
   accountExists,
   getCompanyApps,
   invitationInfo,
+  loadAccess,
   verifyDeviceToken,
   type Auth,
   type DeviceIdentity,
@@ -278,6 +279,8 @@ export function createApp({
     const companies = await auth.api.listOrganizations({ headers });
     const member = session.session.activeOrganizationId ? await auth.api.getActiveMember({ headers }).catch(() => null) : null;
     const active = member ? companies.find((co) => co.id === member.organizationId) : undefined;
+    // What the person may do, from all their roles: the screens only hide buttons by it, the routes decide (ADR 0027).
+    const access = active && member ? await loadAccess(db, active.id, member.role) : null;
     return c.json({
       user: { id: user.id, name: user.name, email: user.email, twoFactorEnabled: Boolean(user.twoFactorEnabled) },
       companies: companies.map((co) => ({ id: co.id, name: co.name })),
@@ -287,6 +290,9 @@ export function createApp({
               id: active.id,
               name: active.name,
               role: member.role,
+              roles: access!.roles,
+              permissions: [...access!.switches],
+              taskLevel: access!.taskLevel,
               currency: (active as { currency?: string }).currency ?? "EUR",
               // How prices are written, as the business chose ("" = follow the app's language).
               numberFormat: await withCompany(db, active.id, (s) => getNumberFormat(s)),

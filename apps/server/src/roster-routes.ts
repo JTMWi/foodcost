@@ -72,7 +72,7 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
   app.get("/roster/hours", async (c) => {
     if (!allowed(c, "roster", "read")) return refuse(c);
     const day = dayOf(c.req.query("day"), "day");
-    const withContract = allowed(c, "roster", "write");
+    const withContract = allowed(c, "roster", "compliance");
     return c.json(await run(c, (s) => weekHours(s, day, { withContract })));
   });
   /** What a publish of these days would tell staff. */

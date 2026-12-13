@@ -200,6 +200,17 @@ export const COLUMNS = {
     variable_roster: true,
     created_at: true,
   }),
+  company_roles: c<"company_roles">({
+    id: true,
+    key: true,
+    name: true,
+    switches: true,
+    preset: true,
+    preset_snapshot: true,
+    task_level: true,
+    created_at: true,
+    archived_at: true,
+  }),
   staff_positions: c<"staff_positions">({ id: true, staff_id: true, position_id: true }),
   dimona_declarations: c<"dimona_declarations">({
     id: true,

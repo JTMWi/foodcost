@@ -1,9 +1,9 @@
 import { Hono, type Context } from "hono";
-import { logSecurity, verifyApiToken, type Auth, type StartApp } from "@foodcost/auth";
+import { loadAccess, logSecurity, verifyApiToken, type Access, type Auth, type StartApp } from "@foodcost/auth";
 import type { Db, Sealer } from "@foodcost/db";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 
-type Member = { userId: string; companyId: string; role: string };
+type Member = { userId: string; companyId: string; role: string; access: Access };
 type Env = { Variables: { member: Member; apiToken?: { id: string; name: string }; ip?: string | null } };
 
 /**
@@ -97,7 +97,8 @@ export function apiV1(
         429,
       );
     }
-    c.set("member", { userId: who.userId, companyId: who.companyId, role: who.role });
+    const access = await loadAccess(db, who.companyId, who.role);
+    c.set("member", { userId: who.userId, companyId: who.companyId, role: who.role, access });
     c.set("apiToken", { id: who.tokenId, name: who.tokenName });
     await next();
   });
