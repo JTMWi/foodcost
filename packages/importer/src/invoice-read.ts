@@ -378,7 +378,10 @@ export function tableLines(rows: string[][]): InvoiceLine[] {
       const desc = clean(g("description"));
       if (!desc || (SKIP_LINE.test(desc) && money(g("unitPrice")) == null)) continue;
       let u = money(g("unitPrice"));
-      const q = money(g("qty"));
+      // Same rule as in a text line: "1.250" with kg beside it is 1.25 kilos, not 1250.
+      const qCell = g("qty");
+      const decimalPoint = /^\d{1,3}\.\d{3}$/.test(qCell) && /^(kg|g|gr|l|lt|ltr|ml|cl)$/i.test(g("unit"));
+      const q = decimalPoint ? Number(qCell) : money(qCell);
       const t = money(g("total"));
       if (u == null && t != null && q) u = r4(t / q);
       if (!(u != null && u > 0)) continue;
@@ -571,6 +574,8 @@ const names = (ls: InvoiceLine[]) => {
  */
 export async function readInvoice(input: Uint8Array, reader: ReaderId, tools: ReaderTools = {}): Promise<ReadResult> {
   const out = await readInvoiceLines(input, reader, tools);
+  if (!out.lines.length && !out.warnings.length)
+    out.warnings.push("No invoice lines were found in this file. Check that it is the invoice, or try another reader.");
   const fees = out.lines.filter((l) => NOT_A_PRODUCT.test(l.description));
   const credits = out.lines.filter((l) => !fees.includes(l) && ((l.total ?? 0) < 0 || (l.qty ?? 0) < 0));
   if (!fees.length && !credits.length) return out;

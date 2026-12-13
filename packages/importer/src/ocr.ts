@@ -39,6 +39,9 @@ async function start(): Promise<Worker> {
     gzip: true,
     cacheMethod: "none",
     logger: () => {},
+    // Without a handler Tesseract throws from inside a worker message, outside every promise, and Node exits
+    // (a cut-off picture did that). The failing recognize() call still rejects, which is how the caller hears.
+    errorHandler: () => {},
   })) as unknown as Worker;
 }
 
@@ -69,6 +72,10 @@ export function recognizeText(img: Buffer): Promise<string> {
     try {
       const r = await w.recognize(img);
       return String(r?.data?.text ?? "");
+    } catch (e) {
+      // A worker that met a bad picture may be left half way: drop it, the next picture starts a fresh one.
+      void stopOcr();
+      throw new Error(`Tesseract couldn't read the picture: ${String((e as Error)?.message ?? e).slice(0, 200)}`, { cause: e });
     } finally {
       idle = setTimeout(() => void stopOcr(), IDLE_MS);
       idle.unref?.();

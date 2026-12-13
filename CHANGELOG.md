@@ -3,8 +3,16 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: fixes from the test guide
+
+- A damaged picture read with Tesseract is an error for that picture; it no longer stops the server.
+- A CSV invoice with `1.250` in Qty and `kg` in Unit is read as one and a quarter kilos, not 1250.
+- Stock thrown away needs a reason on the server too, not only on the screens.
+- A file with no invoice lines says so in the preview instead of showing an empty list.
+
 ## 0.2.0: hardening
 
+- A recipe page can be scaled: type the servings you need and the amounts, cost and what it makes follow; nothing is saved.
 - A counted thing is shown as "piece" ("pc.") instead of "each"; what is stored is unchanged. Unit names can be translated one by one (README, "Translating").
 - Updates keep a copy of the database first, and a failed update leaves nothing half done (phase 1).
 - Backups say when they failed, and a backup is never made without the encryption a business chose (phase 1).
