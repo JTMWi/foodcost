@@ -10,7 +10,7 @@ import { InputError, withCompany, type Db } from "@foodcost/db";
 export type DeviceKind = "kds" | "pos" | "terminal" | "other";
 
 /** What a paired screen shows (ADR 0029). A kitchen display is a device of kind "kds"; every other mode is kind "other". */
-export const SCREEN_MODES = ["kitchen", "menu", "display", "clock", "other"] as const;
+export const SCREEN_MODES = ["kitchen", "menu", "display", "clock", "pictures", "other"] as const;
 export type ScreenMode = (typeof SCREEN_MODES)[number];
 
 export interface DeviceIdentity {

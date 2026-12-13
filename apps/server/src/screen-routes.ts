@@ -14,7 +14,9 @@ import { InputError, withCompany, type Db } from "@foodcost/db";
 import { listGiven } from "@foodcost/tasks";
 import { CODE_SECONDS, codeFor, localOf, readTold, shiftRows, slotOf } from "@foodcost/roster";
 import { DAYS, listSites } from "@foodcost/staff";
+import { activeSlides, slidePicture } from "@foodcost/media";
 import { clockKiosk } from "./screen-clock-routes.ts";
+import { servePicture } from "./slide-routes.ts";
 
 /**
  * What a paired screen reads (ADR 0029). A screen has no sign-in: it shows a code, an owner types it in the back office, and the
@@ -148,6 +150,22 @@ export function screenRoutes(
         })
       : [];
     return c.json({ waitingForOrders: true, orders: [], tasks });
+  });
+
+  /** The pictures a screen shows today, in order, with how long each shows. The picture itself is fetched by its id from this same server. */
+  app.get("/slides", need("pictures"), async (c) => {
+    const d = c.get("screen");
+    const slides = await withCompany(db, d.companyId, async (s) => {
+      const tz = (await listSites(s)).find((x) => x.id === d.siteId)?.timeZone ?? "Europe/Brussels";
+      return activeSlides(s, d.deviceId, localOf(now(), tz).day);
+    });
+    return c.json({ slides: slides.map((x) => ({ id: x.id, seconds: x.seconds, fit: x.fit })) });
+  });
+  app.get("/slides/:id/picture", need("pictures"), async (c) => {
+    const d = c.get("screen");
+    const picture = await withCompany(db, d.companyId, (s) => slidePicture(s, c.req.param("id") ?? "", d.deviceId));
+    if (!picture) return c.json({ error: "That picture isn't here." }, 404);
+    return servePicture(c, picture);
   });
 
   app.get("/display", need("display"), async (c) => {

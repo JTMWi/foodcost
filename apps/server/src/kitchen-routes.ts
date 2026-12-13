@@ -39,6 +39,7 @@ import { peopleRoutes } from "./people-routes.ts";
 import { rosterRoutes } from "./roster-routes.ts";
 import { leaveRoutes } from "./leave-routes.ts";
 import { clockRoutes } from "./clock-routes.ts";
+import { slideRoutes } from "./slide-routes.ts";
 import type { BlockList } from "node:net";
 import { mailRoutes } from "./mail-routes.ts";
 import { swapRoutes } from "./swap-routes.ts";
@@ -172,6 +173,7 @@ export function kitchenRoutes(
   accountRoutes(app, kit);
   siteRoutes(app, kit);
   screensRoutes(app, kit);
+  slideRoutes(app, kit);
   peopleRoutes(app, kit);
   rosterRoutes(app, kit);
   leaveRoutes(app, kit);

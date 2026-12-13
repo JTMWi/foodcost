@@ -407,6 +407,8 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   staff_files:
     "an uploaded paper is sealed with this server's key and would not open elsewhere; the nightly copy of the whole database keeps it, and the document's kind and dates are in the backup",
   shift_swaps: "offers end at the shift's start and the roster itself is in the backup, so an old offer is not worth bringing back",
+  display_slides:
+    "a slide belongs to a paired screen, and screens are paired again after a restore; the pictures themselves are in the backup with the other images and are swept when nothing uses them",
   staff_pins:
     "a PIN is a secret kept only as a salted check value; after a restore people choose their PIN again and nobody can read the old one",
   calendar_feeds: "a calendar address is a secret that was handed out; after a restore people make a new one",

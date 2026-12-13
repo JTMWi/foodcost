@@ -16,6 +16,7 @@ const SHIFT_DIRS = [
   "packages/staff/src",
   "packages/shifts/src",
   "packages/tasks/src",
+  "packages/media/src",
 ];
 const SHIFT_FILES = [
   "apps/server/src/people-routes.ts",
@@ -24,8 +25,17 @@ const SHIFT_FILES = [
   "apps/server/src/roster-routes.ts",
   "apps/server/src/check-routes.ts",
   "apps/server/src/document-routes.ts",
+  "apps/server/src/slide-routes.ts",
 ];
-const SHIFT_PACKAGES = ["apps/shifts", "apps/admin", "apps/screen", "packages/staff", "packages/shifts", "packages/tasks"];
+const SHIFT_PACKAGES = [
+  "apps/shifts",
+  "apps/admin",
+  "apps/screen",
+  "packages/staff",
+  "packages/shifts",
+  "packages/tasks",
+  "packages/media",
+];
 const FOOD_COSTING = ["@foodcost/kitchen", "@foodcost/costing", "@foodcost/stock", "@foodcost/importer", "@foodcost/till"];
 
 function sources(dir: string): string[] {

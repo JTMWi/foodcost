@@ -566,6 +566,22 @@ export interface DevicesTable {
  * A screen waiting to be paired, or paired and waiting to collect its token (ADR 0029). Shared on purpose: the screen has no
  * company until an owner types its code. Only SHA-256 hashes of the code and of the screen's secret are kept.
  */
+/** A picture shown on a paired screen (ADR 0029, phase 5): the picture is a row of `images`, this says how it is shown. */
+export interface DisplaySlidesTable {
+  id: string;
+  company_id: string;
+  device_id: string;
+  image_id: string;
+  seconds: number;
+  /** "whole" shows all of the picture, "fill" covers the screen and may crop. */
+  fit: "whole" | "fill";
+  /** First and last day it shows (ISO dates, the screen's site's days), null for no limit. */
+  show_from: string | null;
+  show_until: string | null;
+  sort: number;
+  created_at: number;
+}
+
 /**
  * A person's clock-in PIN (ADR 0029, phase 3). Only a salted PBKDF2-HMAC-SHA256 value is kept (`verifier`, base64), never the PIN; it is also
  * the key a kiosk signs queued punches with. A secret, so never in a backup. `locked_until`: wrong tries lock the person at every kiosk.
@@ -1090,6 +1106,7 @@ export interface Database {
   production_plans: ProductionPlansTable;
   production_plan_shares: ProductionPlanSharesTable;
   staff_pins: StaffPinsTable;
+  display_slides: DisplaySlidesTable;
   invoices: InvoicesTable;
   invoice_matches: InvoiceMatchesTable;
   recipe_lines: RecipeLinesTable;

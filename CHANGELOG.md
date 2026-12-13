@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: pictures on a screen (ADR 0029, phase 5)
+
+- A screen can be set to "Pictures": it shows a menu, poster or notice you made elsewhere, full screen, several in turn. In the back office, Screens, change the screen, add a PNG, JPG or PDF (a PDF becomes a picture a page, up to 20 pages), say how long each shows and between which days, and put them in order.
+- A picture does not follow price changes: upload a new one when something changes. Nothing is installed or changed for existing screens. The database gets one table (migration 0044).
+
 ## Next: clock in from your own phone only where you are (ADR 0029, phase 4)
 
 - Owners and managers can say, site by site, where people may clock in from their own phone: anywhere (as before), only at the site, or not at all. At the site can mean the site's internet address, a six-digit code on a screen (with a square code to scan), a tag at the door, or the phone's location. Someone outside is turned away with plain words, or let through and shown to a manager. The new screen is Clock rules in the back office.
@@ -13,7 +18,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - On "Plan to make", with several sites, you can say how many of the servings are for another site. Once the batch is made, "Send to sites" moves them out of
   the making site's stock of the recipe and into the other site's, and each site's history shows it as moved. The recipe has to be kept in stock at both sites.
-  The database gets one table (migration 0043).
+  The database gets one table (migration 0044).
 
 ## Next: planned production says what the order list can't
 

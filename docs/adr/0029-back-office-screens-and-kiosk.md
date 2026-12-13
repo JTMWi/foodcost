@@ -57,3 +57,8 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
   never reaches a backup): anyone who learns it can copy the tag, a new address makes the old one useless, and the back office says so. A screen of any mode can show the code (config `placeCode`) with a
   square code (`qrcode-generator`, only fetched by a screen that shows it). The clock event records only `place`: `{method}` or `{method: "outside", flagged: true}`; no coordinates, no address. A phone
   that was let through from outside is marked on the day board and a person's day. `Permissions-Policy` now allows geolocation for the app's own pages (it was blocked). Managers may set the rules (`clock correct`, D4).
+- **Phase 5 (menu pictures), as built.** A new screen mode `pictures` (kind `other`; `config` only has `placeCode`). One table, `display_slides` (migration 0044: picture in `images`, seconds 5 to 60,
+  whole or fill, first and last day, order); it is not in the backup file because screens are paired again after a restore (the pictures are, with the other images, and are swept when nothing uses
+  them). The business may keep 200 MB of slide pictures and a screen 40. Files are PNG, JPG or PDF, read from the bytes; 5 MB a picture, 20 MB a PDF. A PDF becomes one JPEG a page on the server
+  (`packages/media`, ADR 0014 amendment) and is not kept. `sweepImages` counts slide pictures as in use. Picture slides fill the whole screen of a `pictures` screen; mixing them into the in-store
+  display mode (opening hours, notice) is left out. Pictures reach a screen only through `GET /screen/slides` and `/screen/slides/:id/picture` (the screen's own cookie, its own pictures).

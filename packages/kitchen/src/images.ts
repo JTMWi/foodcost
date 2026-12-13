@@ -66,7 +66,7 @@ export async function checkImages(scope: CompanyScope, ids: string[], field: str
 }
 
 /**
- * Removes pictures older than the grace period that no recipe uses and no
+ * Removes pictures older than the grace period that no recipe or screen uses and no
  * recorded change could bring back (an undo restores the photo list too).
  * Returns how many were removed.
  */
@@ -77,6 +77,8 @@ export async function sweepImages(scope: CompanyScope, opts: { now?: number; gra
   const used = new Set<string>();
   for (const r of await scope.selectFrom("recipes").select(["photos", "steps"]).execute())
     for (const id of imagesOfRecipeRow(r)) used.add(id);
+  // A picture on a paired screen is in use too (ADR 0029, phase 5).
+  for (const r of await scope.selectFrom("display_slides").select("image_id").execute()) used.add(r.image_id);
   for (const ch of await scope.selectFrom("changes").select(["before", "after"]).where("entity", "=", "recipes").execute()) {
     for (const json of [ch.before, ch.after]) {
       if (!json) continue;
