@@ -13,11 +13,14 @@ export interface BusinessOptions {
   timeZone: string;
   /** How prices and amounts are written: "" follows the app's language, else "nl" (€ 1,50), "fr" (1,50 €) or "en" (€1.50). */
   numberFormat: NumberFormat;
+  /** The allergen display of ADR 0028 (marks on recipe lines, the fold-out list, who checked). Off until the wording is reviewed. */
+  allergenDisplay: boolean;
 }
 export const NUMBER_FORMATS = ["", "nl", "fr", "en"] as const;
 export type NumberFormat = (typeof NUMBER_FORMATS)[number];
 const NUMBER_KEY = "format.numbers";
 const HISTORY_KEY = "history.keepMonths";
+const ALLERGEN_KEY = "allergens.display";
 export const HISTORY_KEEP_MAX = 120;
 
 /** The business's own choice, or `fallback` (what the server was started with) when it made none. */
@@ -96,12 +99,19 @@ export async function getNumberFormat(scope: CompanyScope): Promise<NumberFormat
   return NUMBER_FORMATS.find((f) => f === row?.value) ?? "";
 }
 
+/** True when the business switched the allergen display on (ADR 0028). Off for a business that never chose. */
+export async function getAllergenDisplay(scope: CompanyScope): Promise<boolean> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", ALLERGEN_KEY).executeTakeFirst();
+  return row?.value === "1";
+}
+
 export async function getOptions(scope: CompanyScope, defaults: { historyKeepMonths: number }): Promise<BusinessOptions> {
   const [first] = await sitesOf(scope);
   return {
     historyKeepMonths: await historyKeepMonths(scope, defaults.historyKeepMonths),
     timeZone: first?.time_zone ?? "Europe/Brussels",
     numberFormat: await getNumberFormat(scope),
+    allergenDisplay: await getAllergenDisplay(scope),
   };
 }
 
@@ -109,7 +119,7 @@ export async function getOptions(scope: CompanyScope, defaults: { historyKeepMon
 export async function setOptions(
   scope: CompanyScope,
   ctx: ChangeContext,
-  input: { historyKeepMonths?: unknown; timeZone?: unknown; numberFormat?: unknown },
+  input: { historyKeepMonths?: unknown; timeZone?: unknown; numberFormat?: unknown; allergenDisplay?: unknown },
   defaults: { historyKeepMonths: number },
   now = Date.now(),
 ): Promise<BusinessOptions> {
@@ -131,6 +141,14 @@ export async function setOptions(
         .insertInto("company_settings", { key: NUMBER_KEY, value: choice, updated_at: now })
         .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: choice, updated_at: now }))
         .execute();
+  }
+  if (input.allergenDisplay != null) {
+    if (typeof input.allergenDisplay !== "boolean") throw new InputError("Choose on or off.", "allergenDisplay");
+    const value = input.allergenDisplay ? "1" : "0";
+    await scope
+      .insertInto("company_settings", { key: ALLERGEN_KEY, value, updated_at: now })
+      .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value, updated_at: now }))
+      .execute();
   }
   if (input.timeZone != null) {
     const zone = String(input.timeZone).trim();

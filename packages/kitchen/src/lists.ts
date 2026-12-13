@@ -12,6 +12,8 @@ export interface IngredientListItem {
   kind: "food" | "supply";
   /** Shown to everyone, cooks included: null means not checked yet. */
   allergens: AllergenInfo | null;
+  /** Who saved the allergen list, when and from where (ADR 0028); null while nobody did, or for a list saved before this was recorded. */
+  allergenCheck: { byUserId: string | null; at: number | null; source: string | null } | null;
   nutrition: Nutrition | null;
   /** Price fields are left out for roles that may not see prices. */
   vendorId?: string | null;
@@ -43,6 +45,7 @@ export async function listIngredients(scope: CompanyScope, opts: { withPrices: b
       groupId: r.group_id,
       kind: r.kind,
       allergens: allergenInfoOf(r),
+      allergenCheck: r.allergens == null ? null : { byUserId: r.allergens_by, at: r.allergens_at, source: r.allergens_source },
       nutrition: r.nutrition ? JSON.parse(r.nutrition) : null,
     };
     if (!opts.withPrices) return base;

@@ -13,6 +13,8 @@ export interface Options {
   vatNumber?: string;
   /** "" follows the app's language; "nl", "fr" or "en" is the business's own choice. */
   numberFormat?: string;
+  /** The allergen display of ADR 0028: marks on recipe lines, a fold-out list, who checked. Off until the wording was reviewed. */
+  allergenDisplay?: boolean;
 }
 
 /** The choices for how numbers are written, each with an example in its own style. */
@@ -61,6 +63,7 @@ export function BusinessOptions() {
   const [months, setMonths] = useState("12");
   const [vat, setVat] = useState("");
   const [format, setFormat] = useState("");
+  const [allergens, setAllergens] = useState<"off" | "on">("off");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [vatError, setVatError] = useState<string | null>(null);
@@ -72,6 +75,7 @@ export function BusinessOptions() {
     setMonths(String(o.historyKeepMonths));
     setVat(o.vatNumber ?? "");
     setFormat(o.numberFormat ?? "");
+    setAllergens(o.allergenDisplay ? "on" : "off");
     setNumberFormat(o.numberFormat);
   };
   useEffect(() => {
@@ -81,7 +85,11 @@ export function BusinessOptions() {
 
   const vatChanged = vat.trim() !== (saved.vatNumber ?? "");
   const changed =
-    zone !== saved.timeZone || Number(months) !== saved.historyKeepMonths || vatChanged || format !== (saved.numberFormat ?? "");
+    zone !== saved.timeZone ||
+    Number(months) !== saved.historyKeepMonths ||
+    vatChanged ||
+    format !== (saved.numberFormat ?? "") ||
+    (allergens === "on") !== !!saved.allergenDisplay;
   // Fewer months than before (or an end to "always"): the older saves go for good.
   const shorter = Number(months) !== 0 && (saved.historyKeepMonths === 0 || Number(months) < saved.historyKeepMonths);
 
@@ -97,6 +105,7 @@ export function BusinessOptions() {
         historyKeepMonths: Number(months),
         ...(format !== (saved?.numberFormat ?? "") ? { numberFormat: format } : {}),
         ...(vatChanged ? { vatNumber: vat.trim() } : {}),
+        ...((allergens === "on") !== !!saved?.allergenDisplay ? { allergenDisplay: allergens === "on" } : {}),
       };
       show(await api<Options>("/kitchen/options", { method: "PUT", body }));
       setStatus(t("businessOptions.saved"));
@@ -127,6 +136,16 @@ export function BusinessOptions() {
         options={FORMATS.map((f) => ({ value: f, label: formatLabel(f) }))}
       />
       <p className="fc-line__sub">{t("businessOptions.howPricesAndAmountsAreWritten")}</p>
+      <SelectField
+        label={t("businessOptions.allergenDisplay")}
+        value={allergens}
+        onChange={setAllergens}
+        options={[
+          { value: "off", label: t("businessOptions.allergenDisplayOff") },
+          { value: "on", label: t("businessOptions.allergenDisplayOn") },
+        ]}
+      />
+      <p className="fc-line__sub">{t("businessOptions.allergenDisplayHint")}</p>
       <SelectField
         label={t("businessOptions.timeZone")}
         value={zone}

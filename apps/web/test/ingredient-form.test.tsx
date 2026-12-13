@@ -65,3 +65,31 @@ describe("the ingredient form", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
   });
 });
+
+describe("who checked the allergens (ADR 0028)", () => {
+  const checked = { contains: ["gluten"], mayContain: [], diet: [] };
+  const day = new Date(1_765_000_000_000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const open = async (item: object) => {
+    fakeServer({ "GET /kitchen/vendors": { body: [] }, "GET /kitchen/ingredients": { body: [{ ...flour, ...item }] } });
+    render(<IngredientForm id="flour" currency="EUR" role="owner" go={() => {}} />);
+    await screen.findByLabelText(/^Name/);
+  };
+
+  it("says who saved the list, when, and where it came from", async () => {
+    await open({ allergens: checked, allergenCheck: { by: "Ann", at: 1_765_000_000_000, source: "typed by hand" } });
+    expect(await screen.findByText(`Checked by Ann on ${day} (typed by hand).`)).toBeTruthy();
+  });
+
+  it("says plainly when a list was saved before that was recorded", async () => {
+    await open({ allergens: checked, allergenCheck: { by: null, at: null, source: null } });
+    expect(await screen.findByText("Checked earlier. Who checked it, and when, was not recorded.")).toBeTruthy();
+  });
+
+  it("says nothing of it while the display is off, or while the list is not checked", async () => {
+    await open({ allergens: checked });
+    expect(screen.queryByText(/Checked by|Checked earlier|Checked on/)).toBeNull();
+    cleanup();
+    await open({ allergens: null, allergenCheck: null });
+    expect(screen.queryByText(/Checked by|Checked earlier|Checked on/)).toBeNull();
+  });
+});

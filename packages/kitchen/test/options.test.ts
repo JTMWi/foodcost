@@ -96,7 +96,12 @@ for (const target of TARGETS) {
 
     it("gives what the server was started with until the business chooses", async () => {
       await withCompany(db, "o1", async (s) => {
-        expect(await getOptions(s, SERVER)).toEqual({ historyKeepMonths: 12, timeZone: "Europe/Brussels", numberFormat: "" });
+        expect(await getOptions(s, SERVER)).toEqual({
+          historyKeepMonths: 12,
+          timeZone: "Europe/Brussels",
+          numberFormat: "",
+          allergenDisplay: false,
+        });
         expect(await getOptions(s, { historyKeepMonths: 0 })).toMatchObject({ historyKeepMonths: 0 });
       });
     });

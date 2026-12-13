@@ -625,6 +625,10 @@ export interface IngredientsTable {
   allergens: string | null;
   may_contain: string | null;
   diet: string | null;
+  /** Who last saved the allergen list (a user id), when (epoch ms) and where it came from ("typed by hand", ...); null: not recorded (ADR 0028). */
+  allergens_by: string | null;
+  allergens_at: number | null;
+  allergens_source: string | null;
   /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
   nutrition: string | null;
   /**

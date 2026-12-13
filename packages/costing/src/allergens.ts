@@ -71,13 +71,22 @@ export interface AllergenBook {
 export type Part = { recipeId: string } | { ref: string };
 
 interface Acc {
+  /** Every ingredient or group ref that was reviewed, with what it says (for `allergenBreakdown`). */
+  checked: Map<string, AllergenInfo>;
   contains: Set<Allergen>;
   may: Set<Allergen>;
   unknown: Set<string>;
   lines: number;
   not: Record<Diet, boolean>;
 }
-const blank = (): Acc => ({ contains: new Set(), may: new Set(), unknown: new Set(), lines: 0, not: { vegetarian: false, vegan: false } });
+const blank = (): Acc => ({
+  checked: new Map(),
+  contains: new Set(),
+  may: new Set(),
+  unknown: new Set(),
+  lines: 0,
+  not: { vegetarian: false, vegan: false },
+});
 
 function addIngredient(acc: Acc, book: AllergenBook, ref: string) {
   acc.lines++;
@@ -86,6 +95,7 @@ function addIngredient(acc: Acc, book: AllergenBook, ref: string) {
     acc.unknown.add(ref);
     return;
   }
+  acc.checked.set(ref, a);
   for (const k of a.contains) acc.contains.add(k);
   for (const k of a.mayContain) acc.may.add(k);
   const vegan = a.diet.includes("vegan");
@@ -126,6 +136,50 @@ export function recipeAllergens(book: AllergenBook, recipeId: string): AllergenS
     acc.lines++;
   } else walk(acc, book, r, [recipeId]);
   return finish(acc);
+}
+
+/** Which ingredients bring each allergen into a recipe or dish, and which were checked and have none. Refs, not names. */
+export interface AllergenBreakdown {
+  contains: { allergen: Allergen; refs: string[] }[];
+  mayContain: { allergen: Allergen; refs: string[] }[];
+  /** Reviewed, and nothing in the list of 14 (not even traces). Never filled from a database's empty field: a person saved it. */
+  none: string[];
+  /** Never reviewed, or a recipe that could not be followed. */
+  unknown: string[];
+}
+
+function breakdownOf(acc: Acc): AllergenBreakdown {
+  const from = (pick: (a: AllergenInfo) => Allergen[], skip?: Set<Allergen>) =>
+    ALLERGENS.filter((k) => !skip?.has(k)).flatMap((allergen) => {
+      const refs = [...acc.checked].filter(([, a]) => pick(a).includes(allergen)).map(([ref]) => ref);
+      return refs.length ? [{ allergen, refs }] : [];
+    });
+  return {
+    contains: from((a) => a.contains),
+    mayContain: from((a) => a.mayContain, acc.contains),
+    none: [...acc.checked].filter(([, a]) => !a.contains.length && !a.mayContain.length).map(([ref]) => ref),
+    unknown: [...acc.unknown],
+  };
+}
+
+export function recipeBreakdown(book: AllergenBook, recipeId: string): AllergenBreakdown {
+  const acc = blank();
+  const r = book.recipe(recipeId);
+  if (!r) acc.unknown.add(recipeId);
+  else walk(acc, book, r, [recipeId]);
+  return breakdownOf(acc);
+}
+
+export function partsBreakdown(book: AllergenBook, parts: Part[]): AllergenBreakdown {
+  const acc = blank();
+  for (const p of parts) {
+    if ("recipeId" in p) {
+      const r = book.recipe(p.recipeId);
+      if (!r) acc.unknown.add(p.recipeId);
+      else walk(acc, book, r, [p.recipeId]);
+    } else if (p.ref.trim()) addIngredient(acc, book, p.ref);
+  }
+  return breakdownOf(acc);
 }
 
 export function partsAllergens(book: AllergenBook, parts: Part[]): AllergenSummary {

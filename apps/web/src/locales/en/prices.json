@@ -62,5 +62,8 @@
   "prices.deleteThisIngredient": "Delete this ingredient",
   "prices.yesDelete": "Yes, delete {{name}}",
   "prices.tookOffThePriceListIts": "Took {{name}} off the price list. Its barcodes and stock history are kept.",
-  "prices.deleted": "Deleted {{name}}."
+  "prices.deleted": "Deleted {{name}}.",
+  "prices.checkedUnknown": "Checked earlier. Who checked it, and when, was not recorded.",
+  "prices.checkedBy": "Checked by {{name}} on {{day}} ({{source}}).",
+  "prices.checkedOn": "Checked on {{day}} ({{source}})."
 }

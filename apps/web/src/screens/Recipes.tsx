@@ -25,7 +25,7 @@ import { api, ApiError, costReportHref, countsStock, editsPrices, editsRecipes, 
 import { isUnit, scaleAmount, scaleFactor, UNITS as UNIT_SIZES } from "@foodcost/costing";
 import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
-import { Labels, type LabelView } from "./Labels.tsx";
+import { LineMark, Labels, type LabelView, type LineAllergens } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import { UsageNotice, type UsageResult } from "../usage-notice.tsx";
@@ -53,6 +53,8 @@ interface RecipeLineView {
   note: string | null;
   costCents?: number | null;
   problem?: string;
+  /** Only while the business has the allergen display on. */
+  allergens?: LineAllergens;
 }
 interface RecipeView {
   id: string;
@@ -230,7 +232,16 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             key={l.id}
             {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
             label={`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}
-            {...(l.yieldPercent ? { sub: t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) }) } : {})}
+            {...(l.yieldPercent || l.allergens
+              ? {
+                  sub: (
+                    <>
+                      {l.yieldPercent ? t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) }) : null}
+                      {l.allergens ? <LineMark a={l.allergens} /> : null}
+                    </>
+                  ),
+                }
+              : {})}
             value={
               totals ? (
                 l.costCents == null ? (

@@ -6,13 +6,46 @@ import en from "../locales/en/labels.json";
 const t = textsOf("web", en);
 
 export interface LabelView {
-  allergens: { contains: Allergen[]; mayContain: Allergen[]; notChecked: string[]; diet: Record<Diet, boolean | null> };
+  allergens: {
+    contains: Allergen[];
+    mayContain: Allergen[];
+    notChecked: string[];
+    diet: Record<Diet, boolean | null>;
+    /** Present only while the business has the allergen display on (ADR 0028). */
+    detail?: AllergenDetail;
+  };
   incomplete: { id: string; name: string; recipe: boolean; allergens: boolean; nutrition: string | null }[];
   nutrition: {
     values: Partial<Record<Nutrient, number>>;
     partial: Nutrient[];
     grams: number;
   } | null;
+}
+
+export interface AllergenDetail {
+  contains: { allergen: Allergen; from: string[] }[];
+  mayContain: { allergen: Allergen; from: string[] }[];
+  none: string[];
+  notChecked: string[];
+}
+
+/** What the server says about one recipe line's allergens (only while the display is on). */
+export interface LineAllergens {
+  status: "contains" | "traces" | "none" | "unchecked";
+  contains: Allergen[];
+  mayContain: Allergen[];
+}
+
+/** A mark with words and a shape, never colour alone: the ingredient adds allergens, only traces, was checked and has none, or was not checked. */
+export function LineMark({ a }: { a: LineAllergens }) {
+  if (a.status === "contains")
+    return <span className="fc-gap fc-gap--allergens">{`⚠ ${a.contains.map((k) => ALLERGEN_NAMES[k]).join(", ")}`}</span>;
+  if (a.status === "traces")
+    return (
+      <span className="fc-gap fc-gap--traces">{`◇ ${t("labels.mayContainShort", { list: a.mayContain.map((k) => ALLERGEN_NAMES[k]).join(", ") })}`}</span>
+    );
+  if (a.status === "none") return <span className="fc-gap fc-gap--none">{`✓ ${t("labels.lineNone")}`}</span>;
+  return <span className="fc-gap fc-gap--nutrition">{`? ${t("labels.lineNotChecked")}`}</span>;
 }
 
 const WHY = (): Record<string, string> => ({
@@ -30,15 +63,55 @@ export function Labels({ labels, per, go }: { labels: LabelView; per: "serving" 
   const a = labels.allergens;
   const unsure = a.notChecked.length > 0;
   const n = labels.nutrition;
+  const d = a.detail;
   return (
     <>
       <h2 className="fc-h2">{t("labels.allergens")}</h2>
-      {unsure ? <Notice>{t("labels.untilAManagerChecksThemOn", { count: a.notChecked.length })}</Notice> : null}
-      <Line
-        label={t("labels.contains")}
-        value={a.contains.length ? list(a.contains) : unsure ? t("labels.notKnownYet") : t("labels.noneOfThe14")}
-      />
-      {a.mayContain.length ? <Line label={t("labels.mayContain")} value={list(a.mayContain)} /> : null}
+      {d ? (
+        <>
+          <details className="fc-details" open={unsure || undefined}>
+            <summary>
+              {a.contains.length
+                ? t("labels.foldContains", { list: list(a.contains), count: a.contains.length })
+                : unsure
+                  ? t("labels.foldNotFullyChecked")
+                  : t("labels.foldNone")}
+            </summary>
+            {d.contains.map((x) => (
+              <Line key={x.allergen} label={ALLERGEN_NAMES[x.allergen]} value={x.from.join(", ")} />
+            ))}
+            {d.mayContain.length ? (
+              <p className="fc-sub-h">
+                <strong>{t("labels.mayContain")}</strong>
+              </p>
+            ) : null}
+            {d.mayContain.map((x) => (
+              <Line key={x.allergen} label={ALLERGEN_NAMES[x.allergen]} value={x.from.join(", ")} />
+            ))}
+            {d.notChecked.length ? (
+              <p className="fc-sub-h">
+                <strong>{t("labels.notChecked")}</strong>
+              </p>
+            ) : null}
+            {d.notChecked.length ? <p>{d.notChecked.join(", ")}</p> : null}
+            {d.none.length ? (
+              <p className="fc-sub-h">
+                <strong>{t("labels.checkedNone")}</strong>
+              </p>
+            ) : null}
+            {d.none.length ? <p>{d.none.join(", ")}</p> : null}
+          </details>
+          <p className="fc-lead">{t("labels.basedOn")}</p>
+        </>
+      ) : null}
+      {d ? null : unsure ? <Notice>{t("labels.untilAManagerChecksThemOn", { count: a.notChecked.length })}</Notice> : null}
+      {d ? null : (
+        <Line
+          label={t("labels.contains")}
+          value={a.contains.length ? list(a.contains) : unsure ? t("labels.notKnownYet") : t("labels.noneOfThe14")}
+        />
+      )}
+      {!d && a.mayContain.length ? <Line label={t("labels.mayContain")} value={list(a.mayContain)} /> : null}
       <Line label={t("labels.vegetarian")} value={yesNo(a.diet.vegetarian)} />
       <Line label={t("labels.vegan")} value={yesNo(a.diet.vegan)} />
       {n ? (

@@ -10,6 +10,7 @@ import {
   type MenuFigures,
 } from "@foodcost/costing";
 import { cleanName, InputError, nameKey } from "./errors.ts";
+import { getAllergenDisplay } from "./options.ts";
 import { loadPriceBook } from "./pricebook.ts";
 import { dishLabels, type LabelView } from "./labels.ts";
 
@@ -339,6 +340,7 @@ export async function getMenuItem(
     labels: dishLabels(
       await loadPriceBook(scope),
       comps.map((c) => (c.recipe_id ? { recipeId: c.recipe_id, qty: c.qty } : { ref: c.ingredient_id!, qty: c.qty, unit: c.unit })),
+      { detail: await getAllergenDisplay(scope) },
     ),
   };
   const prices = await scope.selectFrom("menu_item_prices").selectAll().where("menu_item_id", "=", id).execute();

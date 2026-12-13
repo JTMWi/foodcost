@@ -22,5 +22,14 @@
   "labels.missingTitle": "Ingredients with gaps",
   "labels.missingLead": "Allergens not checked means nobody has ticked its allergens on the price list. Nutrition missing means it is left out of the numbers above.",
   "labels.tagAllergens": "Allergens not checked",
-  "labels.tagNutrition": "Nutrition missing: {{why}}"
+  "labels.tagNutrition": "Nutrition missing: {{why}}",
+  "labels.mayContainShort": "May contain {{list}}",
+  "labels.lineNone": "No allergens",
+  "labels.lineNotChecked": "Not checked",
+  "labels.foldContains": "Contains {{list}} ({{count}})",
+  "labels.foldNotFullyChecked": "Not fully checked",
+  "labels.foldNone": "No allergens",
+  "labels.notChecked": "Not checked",
+  "labels.checkedNone": "Checked, no allergens",
+  "labels.basedOn": "Based on what your business entered. Check the label of the pack in your hands. Cross-contact in the kitchen is not covered here."
 }

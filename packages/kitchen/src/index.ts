@@ -14,7 +14,7 @@ export {
 } from "./catalog.ts";
 export { loadPriceBook, packOfRow, type KitchenBook } from "./pricebook.ts";
 export { prepIngredientFor } from "./prep.ts";
-export { dishLabels, recipeLabels, type LabelView } from "./labels.ts";
+export { dishLabels, recipeLabels, type AllergenDetail, type LabelView, type LineAllergens } from "./labels.ts";
 export { deleteRecipe, getRecipe, saveRecipe, type LineInput, type RecipeInput, type RecipeView } from "./recipes.ts";
 export { listIngredients, listRecipes, type IngredientListItem, type RecipeListItem } from "./lists.ts";
 export {
@@ -60,6 +60,7 @@ export {
 export { addBarcode, cleanCode, codeVariants, deleteBarcode, ean13, findBarcode, listBarcodes, type BarcodeView } from "./barcodes.ts";
 export { priceChangeImpact, withPacks, type Delta, type Impact, type PriceChangeIn } from "./impact.ts";
 export {
+  getAllergenDisplay,
   getNumberFormat,
   getOptions,
   NUMBER_FORMATS,

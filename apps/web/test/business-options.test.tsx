@@ -38,6 +38,26 @@ describe("business options", () => {
     expect(saveButton().disabled).toBe(true);
   });
 
+  it("keeps the allergen display off until it is chosen, and sends only that choice", async () => {
+    const server = fakeServer({
+      "GET /kitchen/options": { body: { historyKeepMonths: 12, timeZone: "Europe/Brussels" } },
+      "PUT /kitchen/options": (call) => ({ body: { historyKeepMonths: 12, timeZone: "Europe/Brussels", ...(call.body as object) } }),
+    });
+    render(<BusinessOptions />);
+    const select = (await screen.findByLabelText("Allergen display")) as HTMLSelectElement;
+    expect(select.selectedOptions[0]!.textContent).toBe("Off: the allergen list stays as it was");
+    expect(saveButton().disabled).toBe(true);
+    choose("Allergen display", "on");
+    fireEvent.click(saveButton());
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(server.sent("/kitchen/options").at(-1)!.body).toEqual({
+      timeZone: "Europe/Brussels",
+      historyKeepMonths: 12,
+      allergenDisplay: true,
+    });
+    expect((screen.getByLabelText("Allergen display") as HTMLSelectElement).value).toBe("on");
+  });
+
   it("warns before older changes are removed for good", async () => {
     fakeServer({ "GET /kitchen/options": { body: { historyKeepMonths: 0, timeZone: "Europe/Brussels" } } });
     render(<BusinessOptions />);
