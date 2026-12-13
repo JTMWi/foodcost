@@ -11,6 +11,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Next: built-in list of generic foods (allergen plan, phase 5)
 
+## Next: plan purchases from planned production (ADR 0031, phase 1)
+
+- On a recipe, "Plan to make this": how many servings, on which day. What the recipe needs and you do not have is added to the suggested
+  orders, together with what is low, up to seven days ahead. A plan that is past its day and not made still counts, and says so.
+- In the suggested orders every line says why it is there: low stock, planned production, or both, and lists the plans under it. A filter
+  shows one kind. Whole packs and several pack sizes work the same for both.
+- A plan only plans. It takes nothing out of stock, and you cancel it from the recipe. A recipe with an open plan cannot be deleted.
+
 ## Next: several pack sizes (ADR 0030)
 
 - An ingredient can be sold in more than one pack size. Under the ingredient, "Other pack sizes" lists them (flour per 1 kg, 5 kg, 10 kg),
@@ -25,6 +33,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
   a name and what it shows. It never signs in; it holds a token only the browser's own storage can send. Remove it there and it goes back to a code.
 - Three things a screen can show: a kitchen display (today's tasks, "waiting for orders"; never prices or totals), an in-store display (opening
   hours, a notice, today's special, an allergen reminder, in turn) and a page for the staff room (who is working today, or a notice).
+- A fourth mode, the menu display: the live menu for guests, by category, with a description, the price for dine in, takeaway or delivery, and the
+  allergens that are known (a dish with an unchecked ingredient says "Ask our staff", never "free of"). Menu items get a description for guests,
+  a switch to keep them off screens, and a one-tap "Mark as sold out" for managers. It follows a change within a minute and keeps the last menu
+  through a short gap in the connection.
 - Managers may now see and pair screens (`device` read and write). Owners and admins already could.
 
 ## Earlier: built-in list of generic foods (allergen plan, phase 5)

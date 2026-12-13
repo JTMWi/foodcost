@@ -124,6 +124,7 @@ GET /stock/items/:id/history: owner admin manager cook kitchen_help chef viewer
 GET /stock/orders: owner admin manager cook kitchen_help chef viewer
 GET /stock/orders/:id: owner admin manager cook kitchen_help chef viewer
 GET /stock/orders/suggestions: owner admin manager cook kitchen_help chef viewer
+GET /stock/production: owner admin manager cook kitchen_help chef viewer
 GET /stock/reports/usage: owner admin manager viewer
 GET /stock/reports/value: owner admin manager viewer
 GET /stock/reports/waste: owner admin manager viewer
@@ -214,6 +215,8 @@ POST /stock/orders: owner admin manager
 POST /stock/orders/:id/cancel: owner admin manager
 POST /stock/orders/:id/ordered: owner admin manager
 POST /stock/orders/:id/receive: owner admin manager cook kitchen_help chef
+POST /stock/production: owner admin manager
+POST /stock/production/:id/cancel: owner admin manager
 POST /stock/used: owner admin manager cook kitchen_help chef
 POST /stocktakes: owner admin manager cook kitchen_help chef
 POST /stocktakes/:id/cancel: owner admin manager
@@ -243,6 +246,7 @@ PUT /invoices/settings: owner admin
 PUT /mail/settings: owner admin
 PUT /menu-settings: owner admin manager
 PUT /menu/:id: owner admin manager
+PUT /menu/:id/sold-out: owner admin manager
 PUT /my/mail: owner admin manager cook kitchen_help chef viewer
 PUT /my/timesheet/remark: owner admin manager cook kitchen_help chef viewer
 PUT /nutrition/settings: owner admin
@@ -262,6 +266,7 @@ PUT /roster/needs: owner admin manager chef
 PUT /shifts/:id: owner admin manager chef
 PUT /stock/count: owner admin manager cook kitchen_help chef
 PUT /stock/orders/:id: owner admin manager
+PUT /stock/production/:id: owner admin manager
 PUT /stock/waste-reasons: owner admin manager
 PUT /tasks/assignments/:id/steps/:stepId: owner admin manager cook kitchen_help chef viewer
 PUT /tasks/library/:id: owner admin manager

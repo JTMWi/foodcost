@@ -54,6 +54,9 @@ const menuItem = obj({
   category: str,
   stationId: str,
   targetPercent: num,
+  customerDescription: str,
+  hidden: flag,
+  soldOut: flag,
   prices: list(obj({ channel: str, priceCents: num, vatPercent: num })),
   components: list(obj({ recipeId: str, ingredientId: str, qty: num, unit: str })),
 });
@@ -193,6 +196,7 @@ export const BODY = {
 
   "POST /menu": menuItem,
   "PUT /menu/:id": menuItem,
+  "PUT /menu/:id/sold-out": obj({ soldOut: flag }),
   "PUT /menu-settings": obj({ targetPercent: num, vat: z.record(z.string(), num).nullish() }),
 
   "POST /stock/locations": obj({ name: str, siteId: str }),
@@ -233,6 +237,9 @@ export const BODY = {
   "POST /stock/orders": obj({ siteId: str, vendorId: str, note: str, lines: orderLines }),
   "PUT /stock/orders/:id": obj({ note: str, lines: orderLines.optional() }),
   "POST /stock/orders/:id/receive": obj({ lines: list(obj({ lineId: str, packs: num })).nullish(), close: flag, receiptId: str }),
+
+  "POST /stock/production": obj({ recipeId: str, siteId: str, day: str, servings: num, note: str }),
+  "PUT /stock/production/:id": obj({ siteId: str, day: str, servings: num, note: str }),
 
   "POST /packs": obj({ ingredientId: str, qty: num, unit: str, priceCents: num }),
   "POST /barcodes": obj({ ingredientId: str, code: str, label: str, create: ingredient.nullish() }),

@@ -23,7 +23,7 @@ import { DAYS, listSites } from "@foodcost/staff";
 const COOKIE = "fc_screen";
 const TEN_YEARS = 400 * 24 * 3600; // the longest a browser allows; the screen asks again before it ends
 
-type Vars = { Variables: { screen: DeviceIdentity } };
+export type Vars = { Variables: { screen: DeviceIdentity } };
 
 /** First name and the first letter of the rest: what a screen on the wall may show of a person. */
 export function shortName(display: string): string {
@@ -33,7 +33,23 @@ export function shortName(display: string): string {
   return rest ? `${parts[0]} ${rest[0]!.toUpperCase()}.` : parts[0]!;
 }
 
-export function screenRoutes(db: Db, opts: { ip: (c: Context) => string | null; secure: boolean; startApp: StartApp; now?: () => number }) {
+/** What a route added from outside (one that needs food costing, which this file may not import) gets to use. */
+export interface ScreenKit {
+  need: (mode: ScreenMode) => (c: Context<Vars>, next: () => Promise<void>) => Promise<Response | void>;
+  appOn: (d: DeviceIdentity, name: "kitchen" | "shifts" | "tasks") => Promise<boolean>;
+}
+
+export function screenRoutes(
+  db: Db,
+  opts: {
+    ip: (c: Context) => string | null;
+    secure: boolean;
+    startApp: StartApp;
+    now?: () => number;
+    /** Routes of modes that need food costing: added here so they sit behind the same cookie check. */
+    extras?: (app: Hono<Vars>, kit: ScreenKit) => void;
+  },
+) {
   const app = new Hono<Vars>();
   const now = opts.now ?? Date.now;
   const asks = new Map<string, { at: number; n: number }>();
@@ -155,5 +171,6 @@ export function screenRoutes(db: Db, opts: { ip: (c: Context) => string | null; 
     return c.json({ people });
   });
 
+  opts.extras?.(app, { need, appOn });
   return app;
 }
