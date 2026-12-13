@@ -1,4 +1,4 @@
-import { numberFormatter } from "@foodcost/ui";
+import { numberFormatter, unitShort } from "@foodcost/ui";
 
 /** Prices and amounts are written the way the business chose (setNumberFormat), else by the app's language, else the browser. */
 export function money(cents: number | null | undefined, currency: string): string {
@@ -11,6 +11,8 @@ export const parseNumber = (s: string) => {
   const n = Number(s.replace(",", ".").trim());
   return s.trim() && Number.isFinite(n) ? n : null;
 };
+/** The units for a select, written the way the app's language writes them (the stored value is the same in every language). */
+export const unitOptions = () => UNITS.map((u) => ({ value: u as string, label: unitShort(u) }));
 export const UNITS = ["g", "kg", "ml", "l", "each", "tsp", "tbsp", "cup", "oz", "lb", "fl oz", "pt", "qt", "gal"] as const;
 /** "3 Dec" this year, "3 Dec 2025" otherwise. */
 export function shortDate(ms: number): string {

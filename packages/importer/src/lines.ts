@@ -282,6 +282,6 @@ export function unitFromMealie(name: string, q: number): { u: string; q: number;
     .trim()
     .replace(/\.$/, "");
   if (UNIT_WORDS[w]) return { u: UNIT_WORDS[w]![0], q: q * UNIT_WORDS[w]![1], approx: /pinch|dash|snuf|mespunt/.test(w) };
-  if (!w) return { u: "each", q, approx: false };
+  if (!w || PLAIN_COUNT.has(w) || w === "each" || w === "ea") return { u: "each", q, approx: false };
   return null;
 }

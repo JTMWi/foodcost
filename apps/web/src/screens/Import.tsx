@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { imageUrl } from "./Photos.tsx";
-import { parseNumber, UNITS } from "../format.ts";
+import { parseNumber, unitOptions } from "../format.ts";
 import en from "../locales/en/import.json";
 
 const t = textsOf("web", en);
@@ -403,12 +403,7 @@ function DraftEditor({ edit, ingredients, onChange }: { edit: Edit; ingredients:
                     inputMode="decimal"
                     {...(e.qty ? {} : { hint: t("import.noAmountKeptAsANote") })}
                   />
-                  <SelectField
-                    label={t("import.unit")}
-                    value={e.unit}
-                    onChange={(v) => setLine(i, { unit: v })}
-                    options={UNITS.map((u) => ({ value: u, label: u }))}
-                  />
+                  <SelectField label={t("import.unit")} value={e.unit} onChange={(v) => setLine(i, { unit: v })} options={unitOptions()} />
                 </div>
                 <SelectField label={t("import.priceList")} value={e.choice} onChange={(v) => setLine(i, { choice: v })} options={options} />
                 {e.choice === "new" ? (
