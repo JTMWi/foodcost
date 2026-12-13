@@ -29,6 +29,9 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
   allergens that are known (a dish with an unchecked ingredient says "Ask our staff", never "free of"). Menu items get a description for guests,
   a switch to keep them off screens, and a one-tap "Mark as sold out" for managers. It follows a change within a minute and keeps the last menu
   through a short gap in the connection.
+- The kitchen display has an Order history: what was sold today (dish, amount, time; never a price), and a button "Sent back by guest" that books the dish as
+  thrown away with that reason, linked to the entry. The same list is in the app under Stock, Order history, for front of house too: two new switches,
+  "See what was sold today" and "Mark a dish as sent back by a guest", which owners, admins, managers and kitchen staff have, and any role of your own can be given.
 - Managers may now see and pair screens (`device` read and write). Owners and admins already could.
 
 ## Earlier: built-in list of generic foods (allergen plan, phase 5)

@@ -22,6 +22,7 @@ import { historyRoutes } from "./history-routes.ts";
 import { importRoutes } from "./import-routes.ts";
 import { invoiceRoutes } from "./invoice-routes.ts";
 import { menuRoutes } from "./menu-routes.ts";
+import { orderHistoryRoutes } from "./order-history-routes.ts";
 import { nutritionRoutes } from "./nutrition-routes.ts";
 import { orderRoutes } from "./order-routes.ts";
 import { productionRoutes } from "./production-routes.ts";
@@ -195,6 +196,7 @@ export function kitchenRoutes(
   menuRoutes(app, kit);
 
   stockRoutes(app, kit);
+  orderHistoryRoutes(app, kit);
 
   orderRoutes(app, kit);
   productionRoutes(app, kit);

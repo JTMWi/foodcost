@@ -25,6 +25,7 @@ import { calendarOf, MAX_FILE_BYTES, splitToken } from "@foodcost/roster";
 import { staticFiles } from "./static.ts";
 import { screenRoutes } from "./screen-routes.ts";
 import { screenMenuRoutes } from "./screen-menu-routes.ts";
+import { screenOrdersRoutes } from "./screen-orders-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
 import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
@@ -334,7 +335,10 @@ export function createApp({
       ip: (c) => clientIp(c, trustedProxies),
       secure: baseURL.startsWith("https://"),
       startApp: startApp ?? "kitchen",
-      extras: screenMenuRoutes(db),
+      extras: (a, k) => {
+        screenMenuRoutes(db)(a, k);
+        screenOrdersRoutes(db)(a, k);
+      },
     }),
   );
 

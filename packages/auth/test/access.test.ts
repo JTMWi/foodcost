@@ -34,7 +34,16 @@ describe("what a person may do from their roles (ADR 0027)", () => {
       }
       expect(access.taskLevel, role).toBe(taskLevel(role));
     }
-    expect(bundleSwitches("cook")).toEqual(["recipe.read", "recipe.write", "menu.read", "stock.read", "stock.count", "clock.use"]);
+    expect(bundleSwitches("cook")).toEqual([
+      "recipe.read",
+      "recipe.write",
+      "menu.read",
+      "stock.read",
+      "stock.count",
+      "clock.use",
+      "order.read",
+      "order.sendback",
+    ]);
   });
 
   it("adds the switches of several roles together and takes the highest task level", () => {

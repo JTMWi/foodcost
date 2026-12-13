@@ -1,0 +1,18 @@
+{
+  "orderHistory.kicker": "Stock",
+  "orderHistory.title": "Order history",
+  "orderHistory.intro": "What was sold in the last 12 hours, newest first. When a guest sends a dish back, mark it: it is booked as thrown away with the reason \"Sent back by a guest\", and the kitchen screen shows it too.",
+  "orderHistory.none": "Nothing has been sold in the last 12 hours.",
+  "orderHistory.line": "{{qty}} × {{name}}",
+  "orderHistory.when": "{{time}}, {{who}}",
+  "orderHistory.someone": "someone",
+  "orderHistory.sentBack_one": "{{count}} sent back by a guest",
+  "orderHistory.sentBack_other": "{{count}} sent back by a guest",
+  "orderHistory.markSentBack": "Sent back by guest",
+  "orderHistory.markNamed": "Mark one {{name}} as sent back by a guest",
+  "orderHistory.confirm": "Yes, one was sent back",
+  "orderHistory.cancel": "No",
+  "orderHistory.allBack": "All sent back",
+  "orderHistory.done": "Marked as sent back by a guest.",
+  "orderHistory.back": "Back to stock"
+}

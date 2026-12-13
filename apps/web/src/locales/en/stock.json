@@ -76,5 +76,6 @@
   "stock.editPlace": "Edit place",
   "stock.nothingIsKeptTrackOfHereYet": "Nothing is kept track of in this place yet.",
   "stock.keepAtLeast": "keep {{minQty}} {{unit}}",
-  "stock.backToPlacesAndItems": "Back to places and items"
+  "stock.backToPlacesAndItems": "Back to places and items",
+  "stock.orderHistory": "Order history"
 }

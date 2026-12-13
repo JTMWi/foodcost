@@ -150,3 +150,22 @@ body {
   font-size: 0.75em;
   opacity: 0.75;
 }
+
+/* Buttons on a wall screen that may be touched: big, plain. */
+.sc-button {
+  font: inherit;
+  padding: 0.5em 1em;
+  min-height: 2.8em;
+  border: var(--fc-border) solid var(--fc-ink);
+  background: var(--fc-paper);
+  color: var(--fc-ink);
+  border-radius: 0;
+  cursor: pointer;
+}
+.sc-button--quiet {
+  opacity: 0.75;
+}
+.sc-actions {
+  display: flex;
+  gap: 1vmin;
+}

@@ -215,6 +215,10 @@ its code is in git history. Tests that compared against it now compare against r
   named in `SHARED`; the kitchen answer never has prices, costs or totals (ADR 0013, tested). The app imports no food costing code.
   The menu mode (`GET /screen/menu`, `screen-menu-routes.ts`, added to `screenRoutes` through `extras` because it needs `@foodcost/kitchen`) answers
   `menuForDisplay` (`packages/kitchen/src/display.ts`): customer fields only, a test lists the JSON keys; an `ETag` makes the screen's 30-second ask cheap.
+  Order History (`packages/stock/src/order-history.ts`, `GET /kitchen/orders/history`, `POST /kitchen/orders/:id/sent-back`, and `/screen/orders` for a kitchen
+  screen via `screen-orders-routes.ts`): the sold entries of today, newest first, with no price; `sendBack` books a `stock.wasted` event of the dish with the reason
+  "Sent back by a guest" and `sentBackOf` naming the sold entry. Switches `order read|sendback` (owner, admin, manager and kitchen staff; front of house gets them
+  through a role of its own, preset `handle_orders`). Real till orders will join the same list.
   Menu items carry `customer_description`, `hidden_from_display`, `sold_out` (`setSoldOut` is one undoable tap, `PUT /menu/:id/sold-out`, `menu write`).
 - `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
   roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,

@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { ask, Unpaired } from "../api.ts";
 
 /** Reads one answer now and every `everyMs`; keeps the last good one when the connection drops. A removed screen reloads to its code. */
-export function useAnswer<T>(path: string, everyMs: number): { data: T | null; offline: boolean } {
+export function useAnswer<T>(path: string, everyMs: number): { data: T | null; offline: boolean; refresh: () => void } {
   const [data, setData] = useState<T | null>(null);
+  const [again, setAgain] = useState(0);
   const [offline, setOffline] = useState(false);
   useEffect(() => {
     let stop = false;
@@ -25,8 +26,8 @@ export function useAnswer<T>(path: string, everyMs: number): { data: T | null; o
       stop = true;
       clearInterval(id);
     };
-  }, [path, everyMs]);
-  return { data, offline };
+  }, [path, everyMs, again]);
+  return { data, offline, refresh: () => setAgain((n) => n + 1) };
 }
 
 /** The time of day on a screen, to the minute. */
