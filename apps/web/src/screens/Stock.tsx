@@ -150,7 +150,11 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
     <>
       <ScreenHeader kicker={t("stock.countingNow", { name: view.site.name })} title={one ? one.name : t("stock.stock")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {view.locations.length === 0 ? (
           <p>{setup ? t("stock.addThePlacesWhereYouKeep") : t("stock.nobodyHasSetUpStockLocations")}</p>
         ) : (
@@ -468,7 +472,11 @@ function TrackFormBody({ id, go, view }: { id: string | null; go: (path: string)
       <ScreenHeader kicker={t("stock.stock")} title={id ? name || t("stock.item") : t("stock.keepTrackOfAnIngredient")} />
       <Body>
         <form onSubmit={submit} noValidate>
-          {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {errors.form ? (
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
+          ) : null}
           {id ? null : (
             <SelectField
               label={t("stock.ingredient")}

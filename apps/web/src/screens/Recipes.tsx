@@ -89,7 +89,11 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
         title={t("recipes.recipes2")}
       />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <TextField label={t("recipes.findARecipe")} type="search" value={q} onChange={setQ} />
         {shown.map((r) => (
           <LinkLine
@@ -148,7 +152,9 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
   if (error)
     return (
       <Body>
-        <Notice tone="error">{error}</Notice>
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
       </Body>
     );
   if (!r)
@@ -433,7 +439,11 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
       <ScreenHeader kicker={t("recipes.recipe2")} title={id ? t("recipes.editRecipe") : t("recipes.newRecipe")} />
       <Body>
         <form onSubmit={submit} noValidate {...leave}>
-          {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {errors.form ? (
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
+          ) : null}
           <TextField label={t("recipes.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField label={t("recipes.servings3")} value={servings} onChange={setServings} inputMode="decimal" error={errors.servings} />
           <div className="fc-row">
