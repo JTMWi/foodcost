@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { createIngredient, createVendor, toCsv } from "@foodcost/kitchen";
+import { addPack, createIngredient, createVendor, deleteIngredient, deletePack, listPacks, toCsv } from "@foodcost/kitchen";
 import {
   cancelOrder,
   createLocation,
@@ -251,6 +251,70 @@ for (const target of TARGETS) {
       const after = await a((s) => getOrder(s, id));
       expect(after.status).toBe(received.status === "fulfilled" ? "received" : "cancelled");
       expect(await total("lemonItem")).toBe(before + (received.status === "fulfilled" ? 12 : 0));
+    });
+
+    it("picks the packs for an ingredient sold in several sizes: least over, then fewest packs, and each pack's own price on the order", async () => {
+      // Hand-worked: flour in 10 kg (€9.00, the first pack), 5 kg (€5.00) and 1 kg (€1.20); up to 10 kg, 4 kg on the shelf, so 6 kg are needed.
+      let flourItem = "";
+      await a(async (s) => {
+        ids.flour = await createIngredient(s, ctx(), { name: "Flour sizes", pack: { priceCents: 900, qty: 10, unit: "kg" } });
+        await addPack(s, ctx(), { ingredientId: ids.flour, qty: 5, unit: "kg", priceCents: 500 });
+        await addPack(s, ctx(), { ingredientId: ids.flour, qty: 1000, unit: "g", priceCents: 120 });
+        flourItem = await trackItem(s, ctx(), { ingredientId: ids.flour, unit: "kg", minQty: 10, parQty: 10, locationIds: [ids.cooler!] });
+        await recordCount(s, { itemId: flourItem, locationId: ids.cooler!, qty: 4, userId: "u1" });
+      });
+      const find = async (withPrices = true) =>
+        (await a((sc) => orderSuggestions(sc, { withPrices }))).flatMap((g) => g.lines).find((l) => l.name === "Flour sizes")!;
+      const line = await find();
+      // 5 kg + 1 kg: nothing over; one 10 kg pack would be 4 kg over.
+      expect(line).toMatchObject({ need: 6, over: 0 });
+      expect(line.picks.map((p) => [p.packs, p.packQty, p.packUnit, p.packPriceCents])).toEqual([
+        [1, 5, "kg", 500],
+        [1, 1000, "g", 120],
+      ]);
+      expect(line.packs).toBe(1);
+      // The supplier's total counts every pick: 5 kg at €5.00 and 1 kg at €1.20 are €6.20 of the group's total.
+      const group = (await a((sc) => orderSuggestions(sc, { withPrices: true }))).find((g) =>
+        g.lines.some((l) => l.name === "Flour sizes"),
+      )!;
+      const others = group.lines.filter((l) => l.name !== "Flour sizes").reduce((t, l) => t + (l.packPriceCents ?? 0) * l.packs, 0);
+      expect(group.totalCents).toBe(620 + others);
+      // Cooks see no prices on any pick.
+      expect(JSON.stringify((await find(false)).picks)).not.toMatch(/cents/i);
+
+      // The order takes one line per pack size, each with its own price.
+      const id = await a((sc) =>
+        createOrder(sc, {
+          userId: "u1",
+          lines: line.picks.map((p) => ({ ingredientId: line.ingredientId, packs: p.packs, packQty: p.packQty, packUnit: p.packUnit })),
+        }),
+      );
+      const o = await a((sc) => getOrder(sc, id, { withPrices: true }));
+      expect(o.lines.map((l) => [l.packs, l.packQty, l.packUnit, l.packPriceCents])).toEqual([
+        [1, 5, "kg", 500],
+        [1, 1000, "g", 120],
+      ]);
+      expect(o.totalCents).toBe(620);
+      // Sent: 6 kg is on its way, so the flour is no longer suggested.
+      await a((sc) => markOrdered(sc, id, { userId: "u1" }));
+      expect(await find()).toBeUndefined();
+      await a((sc) => cancelOrder(sc, id, { userId: "u1" }));
+
+      // Pack sizes: a unit that measures something else is refused, the same size is not added twice, and one is removed and undone.
+      await a(async (s) => {
+        await expect(addPack(s, ctx(), { ingredientId: ids.flour, qty: 2, unit: "l" })).rejects.toThrow(/same as the first pack/);
+        await expect(addPack(s, ctx(), { ingredientId: ids.flour, qty: 10, unit: "kg" })).rejects.toThrow(/first pack already/);
+        await addPack(s, ctx(), { ingredientId: ids.flour, qty: 5, unit: "kg", priceCents: 450 });
+        expect((await listPacks(s, { ingredientId: ids.flour, withPrices: true })).map((p) => [p.qty, p.unit, p.priceCents])).toEqual([
+          [5, "kg", 450],
+          [1000, "g", 120],
+        ]);
+        // An ingredient with other pack sizes is archived, not deleted: undoing a delete would not bring the sizes back.
+        expect(await deleteIngredient(s, ctx(), ids.flour!)).toEqual({ archived: true });
+        const [first] = await listPacks(s, { ingredientId: ids.flour });
+        await deletePack(s, ctx(), first!.id);
+        expect(await listPacks(s, { ingredientId: ids.flour })).toHaveLength(1);
+      });
     });
   });
 }
