@@ -251,18 +251,18 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
       <>
         <ScreenHeader kicker={t("import.recipes")} title={t("import.imported")} />
         <Body>
-          <Notice>
-            {t("import.savedRecipes", { count: result.recipes.length })}
-            {result.newIngredients.length ? t("import.addedToThePriceListWithout", { join: result.newIngredients.join(", ") }) : ""}
-            {result.nutritionFilled?.length
-              ? t("import.nutritionFilledInForCheckIt", {
-                  join: result.nutritionFilled
-                    .map((f) => t("import.from", { ingredient: f.ingredient, from: f.from, database: f.database }))
-                    .join(", "),
-                })
-              : ""}
-            {result.nutritionMissing?.length ? t("import.noNutritionFoundFor", { join: result.nutritionMissing.join(", ") }) : ""}
-          </Notice>
+          <Notice>{t("import.savedRecipes", { count: result.recipes.length })}</Notice>
+          {result.newIngredients.length ? (
+            <section>
+              <p>{t("import.addedToThePriceListWithout")}</p>
+              <NutritionTable
+                names={result.newIngredients}
+                filled={result.nutritionFilled ?? []}
+                checked={result.nutritionFilled !== undefined}
+              />
+              {result.nutritionFilled?.length ? <p className="fc-muted">{t("import.checkTheFilledInNutrition")}</p> : null}
+            </section>
+          ) : null}
           {result.recipes.map((r) => (
             <Line key={r.id} label={<a href={`#recipes/${r.id}`}>{r.name}</a>} value="" />
           ))}
@@ -587,6 +587,48 @@ function DraftEditor({
 }
 
 /** An error next to the button that caused it, brought into view: on a long list the top of the page is off screen. */
+/** The new ingredients with a tick or a cross for their nutrition: five to a block, the next block beside it, wrapping on a phone. */
+function NutritionTable({
+  names,
+  filled,
+  checked,
+}: {
+  names: string[];
+  filled: { ingredient: string; from: string; database: string }[];
+  checked: boolean;
+}) {
+  const blocks: string[][] = [];
+  for (let i = 0; i < names.length; i += 5) blocks.push(names.slice(i, i + 5));
+  return (
+    <div className="fc-nutblocks">
+      {blocks.map((block, bi) => (
+        <table key={bi} className="fc-nuttable">
+          <thead>
+            <tr>
+              <th scope="col">{t("import.ingredient")}</th>
+              <th scope="col">{t("import.nutShort")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {block.map((name) => {
+              const hit = checked ? filled.find((f) => f.ingredient === name) : undefined;
+              const label = hit ? t("import.nutritionFrom", { from: hit.from, database: hit.database }) : t("import.noNutrition");
+              return (
+                <tr key={name}>
+                  <th scope="row">{name}</th>
+                  <td>
+                    <span className={hit ? "fc-yes" : "fc-no"} role="img" aria-label={label} title={label} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ))}
+    </div>
+  );
+}
+
 function SeenError({ message }: { message: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

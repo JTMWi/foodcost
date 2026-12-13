@@ -148,3 +148,38 @@ describe("saving imported recipes", () => {
     expect(server.sent("/kitchen/import/commit")).toHaveLength(0);
   });
 });
+
+describe("after saving imported recipes", () => {
+  it("lists the new ingredients in blocks of five with a tick or a cross for nutrition, and keeps where it came from", async () => {
+    const names = ["Rice vinegar", "Bologna", "Salt", "Pepper", "Oil", "Sugar", "Basil"];
+    const server = fakeServer({
+      "GET /kitchen/import/settings": { body: { mealie: { url: "", tokenSet: false, configured: false }, learned: 0, editable: false } },
+      "GET /kitchen/ingredients": { body: [] },
+      "POST /kitchen/import/preview": { body: { drafts: [draft], errors: [] } },
+      "POST /kitchen/import/commit": {
+        body: {
+          recipes: [{ id: "r1", name: "Focaccia" }],
+          newIngredients: names,
+          batchId: "b1",
+          nutritionFilled: [
+            { ingredient: "Rice vinegar", from: "Rice Vinegar", database: "Open Food Facts" },
+            { ingredient: "Bologna", from: "Bologna, beef", database: "USDA" },
+          ],
+          nutritionMissing: names.slice(2),
+        },
+      },
+    });
+    render(<ImportScreen go={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText(/Web addresses of recipe pages/), { target: { value: "https://x.test/f" } });
+    fireEvent.click(screen.getByRole("button", { name: "Read recipes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save 1 recipe" }));
+    expect(await screen.findByText("Saved 1 recipe.")).toBeTruthy();
+    expect(server.sent("/kitchen/import/commit")).toHaveLength(1);
+    // Seven ingredients: a block of five and a block of two.
+    const tables = screen.getAllByRole("table");
+    expect(tables.map((x) => x.querySelectorAll("tbody tr").length)).toEqual([5, 2]);
+    expect(screen.getByRole("img", { name: "Nutrition filled in from Rice Vinegar, Open Food Facts" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Nutrition filled in from Bologna, beef, USDA" })).toBeTruthy();
+    expect(screen.getAllByRole("img", { name: "No nutrition" })).toHaveLength(5);
+  });
+});
