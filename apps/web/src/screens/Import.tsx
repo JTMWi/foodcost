@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf, useToast } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { imageUrl } from "./Photos.tsx";
@@ -82,6 +82,8 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
   const [ingredients, setIngredients] = useState<Named[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [progress, setProgress] = useState<{ connected: string | null; done: number; total: number } | null>(null);
   const [result, setResult] = useState<{
     recipes: { id: string; name: string }[];
     newIngredients: string[];
@@ -112,13 +114,56 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
   }
 
   async function read() {
+    const jobs = [
+      ...picked.map((x) => ({ mealie: [x], urls: [] as string[] })),
+      ...urls
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((u) => ({ mealie: [], urls: [u] })),
+    ];
+    if (jobs.length > 25) {
+      setError(t("import.pickAtMost25AtA"));
+      return;
+    }
     setBusy(true);
     setError(null);
+    setProgress(null);
     try {
-      const r = await api<{ drafts: Draft[]; errors: { ref: string; error: string }[] }>("/kitchen/import/preview", {
-        method: "POST",
-        body: { urls: urls.split(/\s+/).filter(Boolean), mealie: picked },
-      });
+      // Mealie first: the connection is checked on its own, so a wrong address or token shows at once.
+      let connected: string | null = null;
+      if (picked.length) {
+        setProgress({ connected: null, done: 0, total: jobs.length });
+        const about = await api<{ ok: boolean; version?: string; user?: string; error?: string }>("/kitchen/import/mealie/test", {
+          method: "POST",
+        });
+        if (!about.ok) throw new Error(about.error ?? t("import.theConnectionFailed"));
+        connected = t("import.connectedToMealieAs", { value: about.version ?? "", value2: about.user || t("import.you") });
+      }
+      // One recipe per request, three at a time, so the number of recipes read so far is real.
+      const parts: ({ drafts: Draft[]; errors: { ref: string; error: string }[] } | null)[] = jobs.map(() => null);
+      let done = 0;
+      let next = 0;
+      setProgress({ connected, done, total: jobs.length });
+      const worker = async () => {
+        while (next < jobs.length) {
+          const i = next++;
+          try {
+            parts[i] = await api<{ drafts: Draft[]; errors: { ref: string; error: string }[] }>("/kitchen/import/preview", {
+              method: "POST",
+              body: jobs[i],
+            });
+          } catch (err) {
+            parts[i] = { drafts: [], errors: [{ ref: jobs[i]!.mealie[0] ?? jobs[i]!.urls[0] ?? "", error: errorText(err) }] };
+          }
+          done++;
+          setProgress({ connected, done, total: jobs.length });
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+      const r = {
+        drafts: parts.flatMap((x) => x?.drafts ?? []),
+        errors: parts.flatMap((x) => x?.errors ?? []),
+      };
       setReadErrors(r.errors);
       setEdits(
         r.drafts.map((d) => ({
@@ -137,10 +182,17 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
       setError(errorText(err));
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
+  // After a refused save, the first recipe with something missing gets the focus (and so comes into view).
+  useEffect(() => {
+    if (tried) document.querySelector<HTMLElement>(".fc-draft [aria-invalid='true']")?.focus();
+  }, [tried, error]);
+
   async function save() {
+    setTried(true);
     const chosen = edits.filter((x) => !x.skip);
     for (const x of chosen) {
       const s = parseNumber(x.servings);
@@ -204,18 +256,18 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
       <>
         <ScreenHeader kicker={t("import.recipes")} title={t("import.imported")} />
         <Body>
-          <Notice>
-            {t("import.savedRecipes", { count: result.recipes.length })}
-            {result.newIngredients.length ? t("import.addedToThePriceListWithout", { join: result.newIngredients.join(", ") }) : ""}
-            {result.nutritionFilled?.length
-              ? t("import.nutritionFilledInForCheckIt", {
-                  join: result.nutritionFilled
-                    .map((f) => t("import.from", { ingredient: f.ingredient, from: f.from, database: f.database }))
-                    .join(", "),
-                })
-              : ""}
-            {result.nutritionMissing?.length ? t("import.noNutritionFoundFor", { join: result.nutritionMissing.join(", ") }) : ""}
-          </Notice>
+          <Notice>{t("import.savedRecipes", { count: result.recipes.length })}</Notice>
+          {result.newIngredients.length ? (
+            <section>
+              <p>{t("import.addedToThePriceListWithout")}</p>
+              <NutritionTable
+                names={result.newIngredients}
+                filled={result.nutritionFilled ?? []}
+                checked={result.nutritionFilled !== undefined}
+              />
+              {result.nutritionFilled?.length ? <p className="fc-muted">{t("import.checkTheFilledInNutrition")}</p> : null}
+            </section>
+          ) : null}
           {result.recipes.map((r) => (
             <Line key={r.id} label={<a href={`#recipes/${r.id}`}>{r.name}</a>} value="" />
           ))}
@@ -236,11 +288,6 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
       <>
         <ScreenHeader kicker={t("import.import")} title={t("import.checkBeforeSaving")} />
         <Body>
-          {error ? (
-            <Notice tone="error" toast>
-              {error}
-            </Notice>
-          ) : null}
           {readErrors.map((x) => (
             <Notice key={x.ref} tone="error">
               {t("import.couldnTRead", { ref: x.ref, error: x.error })}
@@ -252,6 +299,7 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
               key={di}
               edit={x}
               ingredients={ingredients}
+              showMissing={tried}
               onChange={(next) => setEdits((all) => all.map((y, i) => (i === di ? next : y)))}
             />
           ))}
@@ -267,6 +315,7 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
             />
           ) : null}
           {count && autoNutrition === "yes" ? <p className="fc-muted">{t("import.onlyForIngredientsThisImportAdds")}</p> : null}
+          {error ? <SeenError message={error} /> : null}
           <Actions>
             {count ? (
               <Button disabled={busy} onClick={() => void save()}>
@@ -349,6 +398,30 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
               {t("import.cancel")}
             </Button>
           </Actions>
+          {progress ? (
+            <div className="fc-readprogress" role="status">
+              {progress.connected ? (
+                <p className="fc-readprogress-ok">
+                  <span className="fc-tick" aria-hidden="true" />
+                  {progress.connected}
+                </p>
+              ) : null}
+              {progress.connected !== null || picked.length === 0 ? (
+                <>
+                  <progress max={progress.total} value={progress.done} aria-label={t("import.readingProgress")} />
+                  <span>
+                    {t("import.recipesReadPercent", {
+                      percent: Math.round((progress.done / progress.total) * 100),
+                      done: progress.done,
+                      total: progress.total,
+                    })}
+                  </span>
+                </>
+              ) : (
+                <p>{t("import.connectingToMealie")}</p>
+              )}
+            </div>
+          ) : null}
         </div>
         {settings?.mealie.configured && settings.editable ? (
           <details className="fc-details">
@@ -361,7 +434,17 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
   );
 }
 
-function DraftEditor({ edit, ingredients, onChange }: { edit: Edit; ingredients: Named[]; onChange: (e: Edit) => void }) {
+function DraftEditor({
+  edit,
+  ingredients,
+  showMissing,
+  onChange,
+}: {
+  edit: Edit;
+  ingredients: Named[];
+  showMissing: boolean;
+  onChange: (e: Edit) => void;
+}) {
   const d = edit.draft;
   const others = useMemo(() => [...ingredients].sort((a, b) => a.name.localeCompare(b.name)), [ingredients]);
   const setLine = (i: number, patch: Partial<Edit["lines"][number]>) =>
@@ -382,12 +465,18 @@ function DraftEditor({ edit, ingredients, onChange }: { edit: Edit; ingredients:
       {edit.skip ? null : (
         <>
           <div className="fc-row">
-            <TextField label={t("import.name")} value={edit.name} onChange={(v) => onChange({ ...edit, name: v })} />
+            <TextField
+              label={t("import.name")}
+              value={edit.name}
+              onChange={(v) => onChange({ ...edit, name: v })}
+              error={showMissing && !edit.name.trim() ? t("import.everyRecipeNeedsAName") : null}
+            />
             <TextField
               label={t("import.servings")}
               value={edit.servings}
               onChange={(v) => onChange({ ...edit, servings: v })}
               inputMode="decimal"
+              error={showMissing && !((parseNumber(edit.servings) ?? 0) > 0) ? t("import.enterServingsHere") : null}
               {...(d.servings ? {} : { hint: t("import.theSourceDidnTSay") })}
             />
           </div>
@@ -498,6 +587,63 @@ function DraftEditor({ edit, ingredients, onChange }: { edit: Edit; ingredients:
         </>
       )}
     </section>
+  );
+}
+
+/** An error next to the button that caused it, brought into view: on a long list the top of the page is off screen. */
+/** The new ingredients with a tick or a cross for their nutrition: five to a block, the next block beside it, wrapping on a phone. */
+function NutritionTable({
+  names,
+  filled,
+  checked,
+}: {
+  names: string[];
+  filled: { ingredient: string; from: string; database: string }[];
+  checked: boolean;
+}) {
+  const blocks: string[][] = [];
+  for (let i = 0; i < names.length; i += 5) blocks.push(names.slice(i, i + 5));
+  return (
+    <div className="fc-nutblocks">
+      {blocks.map((block, bi) => (
+        <table key={bi} className="fc-nuttable">
+          <thead>
+            <tr>
+              <th scope="col">{t("import.ingredient")}</th>
+              <th scope="col">{t("import.nutShort")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {block.map((name) => {
+              const hit = checked ? filled.find((f) => f.ingredient === name) : undefined;
+              const label = hit ? t("import.nutritionFrom", { from: hit.from, database: hit.database }) : t("import.noNutrition");
+              return (
+                <tr key={name}>
+                  <th scope="row">{name}</th>
+                  <td>
+                    <span className={hit ? "fc-yes" : "fc-no"} role="img" aria-label={label} title={label} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ))}
+    </div>
+  );
+}
+
+function SeenError({ message }: { message: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: "center" });
+  }, [message]);
+  return (
+    <div ref={ref}>
+      <Notice tone="error" toast>
+        {message}
+      </Notice>
+    </div>
   );
 }
 

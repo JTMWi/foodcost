@@ -30,5 +30,5 @@
   "serverSetup.openTheAddressYouGaveTo": "Open the address you gave to go on: {{address}}",
   "serverSetup.openAddress": "Open {{address}}",
   "serverSetup.startingTheServer": "Starting the server…",
-  "serverSetup.iHaveSavedTheKeyGoOn": "I have saved the key, go on"
+  "serverSetup.iSavedTheKeyContinue": "I saved the key, continue"
 }

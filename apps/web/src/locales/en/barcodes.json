@@ -29,6 +29,8 @@
   "barcodes.amount": "Amount",
   "barcodes.unit": "Unit",
   "barcodes.where": "Where",
+  "barcodes.why": "Why",
+  "barcodes.chooseWhyItWasThrownAway": "Choose why it was thrown away.",
   "barcodes.saving": "Saving…",
   "barcodes.save": "Save",
   "barcodes.chooseAnIngredient": "Choose an ingredient.",

@@ -70,5 +70,12 @@
   "recipes.nameOfTheNewIngredient": "Name of the new ingredient",
   "recipes.noPriceNeededYouCanAddIt": "No price needed. You can add it later under Prices.",
   "recipes.addIngredient": "Add ingredient",
-  "recipes.addANewIngredient": "Add a new ingredient"
+  "recipes.addANewIngredient": "Add a new ingredient",
+  "recipes.servingsINeed": "Servings I need",
+  "recipes.scaleHint": "The recipe is for {{servings}}. Type how many you need and the amounts and cost follow. Nothing is saved.",
+  "recipes.scaledHint": "Amounts are {{factor}} times the saved recipe ({{servings}} servings). Nothing is saved.",
+  "recipes.scaleNeedsNumber": "Type a number above 0, such as 40.",
+  "recipes.times": "× {{factor}}",
+  "recipes.backToTheSavedAmounts": "Back to the saved amounts",
+  "recipes.piecesRounded": "Whole pieces are rounded to the nearest quarter. Check them before you cook."
 }

@@ -208,12 +208,16 @@ describe("kitchen API", () => {
     expect(view.items[0]).toMatchObject({ name: "Flour", total: 12.5, low: false });
     expect(JSON.stringify(view)).not.toMatch(/price|cents/i);
 
+    // Thrown away without saying why is refused here, not only on the screens.
+    const noReason = await call("/stock/used", cook, "POST", { kind: "wasted", ingredientId: flour, qty: 1, unit: "g" });
+    expect([noReason.status, (await noReason.json()).field]).toEqual([400, "reason"]);
     const wasted = await call("/stock/used", cook, "POST", {
       kind: "wasted",
       ingredientId: flour,
       qty: 500,
       unit: "g",
       userId: "someone-else",
+      reason: "Other",
       training: true,
     });
     expect(wasted.status).toBe(201);

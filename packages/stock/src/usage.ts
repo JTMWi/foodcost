@@ -103,6 +103,7 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     if (input.kind !== "wasted") throw new InputError("A reason is only for stock thrown away.", "reason");
     reason = String(input.reason).trim();
   }
+  if (input.kind === "wasted" && !reason) throw new InputError("Choose why it was thrown away.", "reason");
 
   const eventId = input.eventId ?? crypto.randomUUID();
   if (input.eventId) {
