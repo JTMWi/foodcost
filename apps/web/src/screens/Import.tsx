@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf, useToast } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { imageUrl } from "./Photos.tsx";
 import { parseNumber, UNITS } from "../format.ts";
@@ -70,6 +70,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : t("import.so
 
 /** Import recipes from web pages or Mealie: read, check every line, then save. */
 export function ImportScreen({ go }: { go: (path: string) => void }) {
+  const toast = useToast();
   const [step, setStep] = useState<"pick" | "check" | "done">("pick");
   const [urls, setUrls] = useState("");
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -148,6 +149,8 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
     }
     setBusy(true);
     setError(null);
+    // Saving many recipes takes a while (prices, nutrition lookups): say so, wherever the person is on the page.
+    const working = toast.working(t("import.savingRecipesThisCanTakeA", { count: chosen.length }));
     try {
       const drafts = chosen.map((x) => ({
         source: x.draft.source,
@@ -175,9 +178,11 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
       }));
       setResult(await api("/kitchen/import/commit", { method: "POST", body: { drafts, autoNutrition: autoNutrition === "yes" } }));
       setStep("done");
+      toast.show(t("import.savedRecipes", { count: chosen.length }));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : errorText(err));
     } finally {
+      toast.dismiss(working);
       setBusy(false);
     }
   }
@@ -231,7 +236,11 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
       <>
         <ScreenHeader kicker={t("import.import")} title={t("import.checkBeforeSaving")} />
         <Body>
-          {error ? <Notice tone="error">{error}</Notice> : null}
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : null}
           {readErrors.map((x) => (
             <Notice key={x.ref} tone="error">
               {t("import.couldnTRead", { ref: x.ref, error: x.error })}
@@ -279,7 +288,11 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
       <ScreenHeader kicker={t("import.recipes")} title={t("import.importRecipes")} />
       <Body>
         <div>
-          {error ? <Notice tone="error">{error}</Notice> : null}
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : null}
           <div className="fc-field fc-gap">
             <label htmlFor="urls">{t("import.webAddressesOfRecipePagesOne")}</label>
             <textarea
@@ -524,8 +537,12 @@ function MealieSettings({ current, onSaved }: { current?: Settings; onSaved: (s:
   }
   return (
     <form onSubmit={save} noValidate>
-      {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
-      {status ? <Notice>{status}</Notice> : null}
+      {errors.form ? (
+        <Notice tone="error" toast>
+          {errors.form}
+        </Notice>
+      ) : null}
+      {status ? <Notice toast>{status}</Notice> : null}
       <TextField
         label={t("import.mealieAddress")}
         value={url}

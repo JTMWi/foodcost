@@ -4,6 +4,8 @@
   "import.enterHowManyServingsMakes": "Enter how many servings \"{{name}}\" makes.",
   "import.recipes": "Recipes",
   "import.imported": "Imported",
+  "import.savingRecipesThisCanTakeA_one": "Saving {{count}} recipe… This can take a moment.",
+  "import.savingRecipesThisCanTakeA_other": "Saving {{count}} recipes… This can take a moment.",
   "import.savedRecipes_one": "Saved {{count}} recipe.",
   "import.savedRecipes_other": "Saved {{count}} recipes.",
   "import.addedToThePriceListWithout": " Added to the price list without a price: {{join}}. Add their prices and check their allergens on the Prices tab.",

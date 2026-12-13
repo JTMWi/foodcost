@@ -29,5 +29,6 @@
   "scanner.find": "Find",
   "scanner.scanWithCamera": "Scan with camera",
   "components.better": "{{gap}} better",
-  "components.skipToContent": "Skip to content"
+  "components.skipToContent": "Skip to content",
+  "toast.dismiss": "Dismiss this message"
 }
