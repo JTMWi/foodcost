@@ -10,6 +10,6 @@
   "allergenSuggestions.nothingElse": "no allergens",
   "allergenSuggestions.nothingListedThere": "No allergens are listed there. That does not mean it has none: the info might not have been entered. Check the packaging.",
   "allergenSuggestions.oldAnswer": "Open Food Facts could not be reached. This is the answer from {{day}}.",
-  "allergenSuggestions.tracesThere": "May contain: {{list}}.",
+  "allergenSuggestions.tracesThere": "Might contain: {{list}}.",
   "allergenSuggestions.useThisList": "Use this list"
 }

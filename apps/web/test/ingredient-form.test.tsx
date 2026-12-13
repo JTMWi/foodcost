@@ -129,7 +129,7 @@ describe("allergen suggestions from a barcode (ADR 0028)", () => {
   it("shows what the database lists, fills the list only when the person says so, and saves where it came from", async () => {
     const server = await open({ allergens: null, allergenCheck: null }, [listed]);
     fireEvent.click(await screen.findByRole("button", { name: "Look up allergens by barcode" }));
-    expect(await screen.findByText("Lists: Cereals containing gluten. May contain: Sesame.")).toBeTruthy();
+    expect(await screen.findByText("Lists: Cereals containing gluten. Might contain: Sesame.")).toBeTruthy();
     expect(screen.getByText(/From Open Food Facts \(openfoodfacts.org\)/)).toBeTruthy();
     // Nothing is chosen until they accept.
     expect((screen.getByLabelText("Have you checked the label or the supplier's sheet?") as HTMLSelectElement).value).toBe("no");

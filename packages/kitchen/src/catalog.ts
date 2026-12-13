@@ -73,7 +73,7 @@ async function refuseUnconfirmedNone(scope: CompanyScope, cols: { allergens?: st
   if (opts.mayConfirm !== false || cols.allergens == null || cols.allergens !== "[]") return;
   if (!(await getAllergenDisplay(scope))) return;
   throw new InputError(
-    "Only someone who may confirm allergens can say an ingredient contains none. Ask a manager to check the label.",
+    "Only someone who can confirm allergens can say an ingredient contains none. Ask a manager to check the label.",
     "allergens",
   );
 }
