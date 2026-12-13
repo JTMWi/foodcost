@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: allergen records checked on a schedule
+
+- With the allergen display on, the server looks every six hours at the Open Food Facts records of checked ingredients that have a barcode
+  and were last looked at 30 or more days ago, a few at a time. If a record now lists an allergen your list lacks, the ingredient gets the
+  same "check it again" mark as before. Your lists are never changed by it. Nothing happens while the display is off.
+
 ## Next: a cook can say "contains none" for a manager to confirm
 
 - With the allergen display on, a cook who may not confirm allergens can say, under Ingredients with gaps on a recipe or dish, that they

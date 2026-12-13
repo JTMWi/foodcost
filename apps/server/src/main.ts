@@ -9,6 +9,7 @@ import { sweepInvoices } from "@foodcost/importer";
 import { pruneOldChanges, sweepImages } from "@foodcost/kitchen";
 import { createMailer, mailConfigOf, type Mailer } from "@foodcost/mail";
 import { createApp } from "./app.ts";
+import { startAllergenRefresh } from "./allergen-refresh.ts";
 import { startMailSender } from "./mail-service.ts";
 import { parseTrustedProxies } from "./client-ip.ts";
 import { dataFolderProblem } from "./data-folder.ts";
@@ -284,6 +285,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     serverSettings: { file, env, source, replaced },
   });
   if (mailer) startMailSender(db, mailer, log);
+  startAllergenRefresh(db, log);
   startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
   // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
   async function sweepAllImages() {
