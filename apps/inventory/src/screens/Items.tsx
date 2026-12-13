@@ -1,5 +1,18 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, inStockGroup, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf, useStockGroup } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  inStockGroup,
+  Line,
+  LinkLine,
+  Notice,
+  ScreenHeader,
+  TextField,
+  textsOf,
+  unitShort,
+  useStockGroup,
+} from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, countsStock, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -43,7 +56,7 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
             status={i.low ? "bad" : "good"}
             label={<strong>{i.name}</strong>}
             sub={
-              [i.supply ? t("items.nonFood") : null, i.minQty != null ? `keep ${qty(i.minQty)} ${i.unit}` : null]
+              [i.supply ? t("items.nonFood") : null, i.minQty != null ? `keep ${qty(i.minQty)} ${unitShort(i.unit)}` : null]
                 .filter(Boolean)
                 .join(", ") || undefined
             }

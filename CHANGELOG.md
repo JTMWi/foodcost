@@ -5,6 +5,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## 0.2.0: hardening
 
+- A counted thing is shown as "piece" ("pc.") instead of "each"; what is stored is unchanged. Unit names can be translated one by one (README, "Translating").
 - Updates keep a copy of the database first, and a failed update leaves nothing half done (phase 1).
 - Backups say when they failed, and a backup is never made without the encryption a business chose (phase 1).
 - A cook can add an ingredient by name; forms don't open before their data is there; a stock movement that is sent

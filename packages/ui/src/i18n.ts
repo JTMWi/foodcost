@@ -78,7 +78,9 @@ export function pickLanguage(available: readonly string[], wanted: readonly stri
 export type TextFiles = Record<string, () => Promise<unknown>>;
 const languageOf = (path: string) => /locales\/([^/]+)\//.exec(path)?.[1];
 /** The shared components' words in other languages: add `./locales/<language>/*.json` here with a new language. */
-const OWN: Record<string, () => Promise<{ default: Catalogue }>> = {};
+const OWN: Record<string, () => Promise<{ default: Catalogue }>> = {
+  nl: () => import("./locales/nl.json"),
+};
 
 /**
  * Call before the first screen is drawn. `files` are the app's catalogue files besides English, by path
@@ -111,4 +113,18 @@ export function chooseLanguage(code: string): void {
     // Private mode: the choice lasts until the page is closed, which is now.
   }
   window.location.reload();
+}
+
+/**
+ * The short form of a unit as people read it ("g", "pc."). The stored value never changes (a piece is `each` in the
+ * database, in backups and in the API); only what is shown does. A language lists only the units that differ
+ * (`unit.<value>.short` in `locales/<language>.json`); any other unit is shown as it is.
+ */
+export function unitShort(unit: string): string {
+  return texts.t(`unit.${unit}.short`, { ns: "ui", defaultValue: unit });
+}
+
+/** The whole name of a unit, one or many ("piece", "pieces"); the short form where a language has no name for it. */
+export function unitName(unit: string, count = 1): string {
+  return texts.t(`unit.${unit}.name`, { ns: "ui", count, defaultValue: unitShort(unit) });
 }
