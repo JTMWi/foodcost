@@ -10,7 +10,7 @@ import {
   type UsageProblem,
 } from "@foodcost/costing";
 import { InputError, loadPriceBook } from "@foodcost/kitchen";
-import { wasteReasons } from "./moves.ts";
+import { OLD_EXPIRED_REASON, wasteReasons } from "./moves.ts";
 import { unitCentsNow } from "./stock.ts";
 
 /**
@@ -113,7 +113,12 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     if (seen) return { eventId, duplicate: true, moves: [], short: [], skipped: [], problems: [] };
   }
 
-  if (reason && !(await wasteReasons(scope)).includes(reason)) throw new InputError("Choose a reason from the list.", "reason");
+  if (reason) {
+    const allowed = await wasteReasons(scope);
+    // The default "Past its date" is now "Expired": a stale screen or queued count still gets through, and is recorded under the new word.
+    if (reason === OLD_EXPIRED_REASON && !allowed.includes(reason) && allowed.includes("Expired")) reason = "Expired";
+    if (!allowed.includes(reason)) throw new InputError("Choose a reason from the list.", "reason");
+  }
 
   const siteQ = scope.selectFrom("sites").select(["id", "time_zone", "business_day_starts_minute"]).where("archived_at", "is", null);
   const site = input.siteId

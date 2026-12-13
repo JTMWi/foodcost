@@ -134,7 +134,7 @@ for (const target of TARGETS) {
           ingredientId: ids.butter!,
           qty: 300,
           unit: "g",
-          reason: "Past its date",
+          reason: "Expired",
           userId: "u1",
           at: base + 500,
         });
@@ -175,7 +175,7 @@ for (const target of TARGETS) {
     it("adds up stock thrown away per reason, and the stock's worth per place", async () => {
       const w = await a((s) => wasteReport(s, { from: "2000-01-01", to: "2100-12-31" }));
       expect(w.reasons.map((r) => [r.reason, r.times, r.valueCents, r.items.map((i) => [i.name, i.qty, i.unit])])).toEqual([
-        ["Past its date", 1, 300, [["Butter", 0.3, "kg"]]],
+        ["Expired", 1, 300, [["Butter", 0.3, "kg"]]],
         ["Spoiled", 1, 200, [["Flour", 1, "kg"]]],
       ]);
       expect(w.valueCents).toBe(500);

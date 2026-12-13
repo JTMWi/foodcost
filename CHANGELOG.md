@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: waste reason "Expired"
+
+- The first reason offered when stock is thrown away is now "Expired" (was "Past its date"). A business that saved its own list keeps it; old records keep their words.
+
 ## Next: Back on an item's history page
 
 - Inventory: the page with an item's history has a Back button at the top and the bottom. It returns to the screen the person came from, such as "A delivery came in".
