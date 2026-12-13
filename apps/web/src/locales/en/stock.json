@@ -46,7 +46,10 @@
   "stock.choose": "Choose…",
   "stock.countedIn": "Counted in",
   "stock.fixedOnceCountingStarts": "Fixed once counting starts",
-  "stock.buttonsChangeItBy": "Buttons change it by",
+  "stock.moreOptions": "More options",
+  "stock.plusAndMinusMoveItBy": "Plus and minus buttons move it by",
+  "stock.plusAndMinusHint": "Leave at 1 unless you count in bigger or smaller steps.",
+  "stock.editItem": "{{name}}: change what is kept track of",
   "stock.boughtInOptional": "Bought in (optional)",
   "stock.forExampleCaseBoxOrSack": "For example case, box or sack",
   "stock.inOne": "{{unit}} in one",
@@ -65,5 +68,10 @@
   "stock.items": "{{length}} items",
   "stock.of": "{{packName}} of {{packSize}} {{unit}}",
   "stock.madeHere": "{{name}} (made here)",
-  "stock.recipesThatSayHowMuch": "Recipes that say how much they make are listed too: their stock fills up when the recipe is made."
+  "stock.recipesThatSayHowMuch": "Recipes that say how much they make are listed too: their stock fills up when the recipe is made.",
+  "stock.place": "Place",
+  "stock.editPlace": "Edit place",
+  "stock.nothingIsKeptTrackOfHereYet": "Nothing is kept track of in this place yet.",
+  "stock.keepAtLeast": "keep {{minQty}} {{unit}}",
+  "stock.backToPlacesAndItems": "Back to places and items"
 }

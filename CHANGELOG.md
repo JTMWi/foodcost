@@ -14,6 +14,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A CSV invoice with `1.250` in Qty and `kg` in Unit is read as one and a quarter kilos, not 1250.
 - Stock thrown away needs a reason on the server too, not only on the screens.
 - A file with no invoice lines says so in the preview instead of showing an empty list.
+- Barcode services: Test says "Testing…" and shows the result next to its own button (and as a pop-up); Up and Down are now "Ask earlier" and "Ask later", with a line saying the services are asked from the top down.
+- Saving on the barcode, nutrition, backup and server settings pages now also shows its message as a pop-up, so it is seen when Save is at the bottom.
+- Keeping track of an ingredient: the step of the plus and minus buttons is under "More options".
+- The name of an item in the stock list opens its form (owners and admins), and saving returns to the list. A place in Places and items opens its items, with a pen to edit the place.
 
 ## 0.2.0: hardening
 

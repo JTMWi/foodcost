@@ -25,7 +25,8 @@ export function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-export function ScreenHeader({ kicker, title }: { kicker?: string; title: string }) {
+/** `action` is a small control beside the title, such as a pen that edits what the page is about. */
+export function ScreenHeader({ kicker, title, action }: { kicker?: string; title: string; action?: ReactNode }) {
   // The tab, the history and a screen reader name the page after what it shows: "Recipes · Foodcost".
   useEffect(() => {
     const was = document.title;
@@ -37,7 +38,14 @@ export function ScreenHeader({ kicker, title }: { kicker?: string; title: string
   return (
     <header className="fc-header">
       {kicker ? <div className="fc-header__kicker">{kicker}</div> : null}
-      <h1 className="fc-header__title">{title}</h1>
+      {action ? (
+        <div className="fc-header__row">
+          <h1 className="fc-header__title">{title}</h1>
+          {action}
+        </div>
+      ) : (
+        <h1 className="fc-header__title">{title}</h1>
+      )}
     </header>
   );
 }

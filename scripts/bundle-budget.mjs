@@ -8,7 +8,8 @@ import { gzipSync } from "node:zlib";
 const BUDGETS = [
   // 100 kB on 2026-12-10, with rarely used screens fetched on first use; 124 kB the same day with the words in
   // catalogues: i18next is about 15 kB of it, the names of the texts the rest (ADR 0015).
-  { app: "apps/web", kB: 132 },
+  // 134 kB on 2026-12-13: the place page, the pen and the barcode test results.
+  { app: "apps/web", kB: 134 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   { app: "apps/inventory", kB: 110 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.

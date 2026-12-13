@@ -275,11 +275,14 @@ test.describe("stock set-up", () => {
 
     await owner.getByRole("button", { name: "Change places and items" }).click();
     await owner.getByRole("link", { name: /Dry store/ }).click();
+    await expect(owner.getByRole("heading", { name: "Dry store" })).toBeVisible();
+    await expect(owner.getByText("Nothing is kept track of in this place yet.")).toBeVisible();
+    await owner.getByRole("link", { name: "Edit place" }).click();
     await expect(owner.getByLabel("Name")).toHaveValue("Dry store");
     await owner.getByLabel("Name").fill("Dry store 2");
     await owner.getByRole("button", { name: "Save" }).click();
-    await owner.getByRole("link", { name: /Dry store 2/ }).click();
     await expect(owner.getByRole("heading", { name: "Dry store 2" })).toBeVisible();
+    await owner.getByRole("link", { name: "Edit place" }).click();
     await owner.getByRole("button", { name: "Stop using this place" }).click();
     await owner.getByRole("button", { name: "Yes, stop using Dry store 2" }).click();
     await expect(owner.locator(".fc-undo")).toContainText("Stopped using Dry store 2.");
@@ -319,10 +322,10 @@ test.describe("business options", () => {
     await expect(keep).toHaveValue("14");
     await keep.fill("many");
     await owner.getByRole("button", { name: "Save the number" }).click();
-    await expect(owner.getByText("Enter how many nightly backups to keep, as a number.")).toBeVisible();
+    await expect(owner.getByText("Enter how many nightly backups to keep, as a number.").first()).toBeVisible();
     await keep.fill("7");
     await owner.getByRole("button", { name: "Save the number" }).click();
-    await expect(owner.getByText("From the next backup, 7 nightly backups are kept.")).toBeVisible();
+    await expect(owner.getByText("From the next backup, 7 nightly backups are kept.").first()).toBeVisible();
     await owner.reload();
     await expect(owner.getByLabel("Nightly backups to keep on this server")).toHaveValue("7");
   });
