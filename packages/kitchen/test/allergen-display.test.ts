@@ -162,7 +162,7 @@ for (const target of TARGETS) {
       );
       await expect(
         co((s) => updateIngredient(s, ctx(), ids.butter!, { allergens: { contains: [], mayContain: [], diet: [] } }, no)),
-      ).rejects.toThrow(/may confirm allergens/);
+      ).rejects.toThrow(/can confirm allergens/);
       // The switch off: nothing changes for anyone.
       await co((s) => setOptions(s, ctx(), { allergenDisplay: false }, SERVER));
       await co((s) => updateIngredient(s, ctx(), ids.butter!, { allergens: { contains: [], mayContain: [], diet: [] } }, no));

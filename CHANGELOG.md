@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: allergen wording, second review
+
+- Two sentences changed after John's review: the barcode lookup says "Might contain: ...", and the refusal for a role that cannot confirm says "Only someone who can confirm allergens can say an ingredient contains none."
+
 ## Next: a front-of-house role
 
 - A ready-made role "Front of house": sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent back by a guest, and clocks in. Never sees prices or costs, and doesn't count stock. Pick it in Team or copy it in Roles.
