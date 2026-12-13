@@ -226,6 +226,10 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   const adminRoot = resolve(env.ADMIN_ROOT ?? resolve(import.meta.dirname, "../../admin/dist"));
   const hasAdmin = existsSync(resolve(adminRoot, "index.html"));
   if (!hasAdmin) log("warning", `No back office found in ${adminRoot}; /admin/ is not served. Run pnpm build first.`);
+  // The screens app (TVs and tablets that are paired), served under /screen/ (ADR 0029).
+  const screenRoot = resolve(env.SCREEN_ROOT ?? resolve(import.meta.dirname, "../../screen/dist"));
+  const hasScreen = existsSync(resolve(screenRoot, "index.html"));
+  if (!hasScreen) log("warning", `No screens app found in ${screenRoot}; /screen/ is not served. Run pnpm build first.`);
   let sealer = null;
   try {
     sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
@@ -273,6 +277,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     ...(hasInventory ? { inventoryRoot } : {}),
     ...(hasShifts ? { shiftsRoot } : {}),
     ...(hasAdmin ? { adminRoot } : {}),
+    ...(hasScreen ? { screenRoot } : {}),
     startApp,
     productName,
     mailer,

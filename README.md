@@ -150,6 +150,7 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `SETTINGS_FILE` | no | Where the set-up wizard and the server settings screen keep their settings (default `foodcost.env` next to the SQLite file, `/data/foodcost.env` in Docker). Same format as `.env`; the environment wins over it, except for settings changed in the back office, Server settings |
 | `UPGRADE_WITHOUT_COPY` | no | `1` lets an update go on when the copy of the database that is kept first can't be written (see "Updating"). Set it for one start, then take it away |
 | `SHIFTS_ROOT` | no | Folder with the built shift planning app (default `apps/shifts/dist`), served at `/shifts/` |
+| `SCREEN_ROOT` | no | Folder with the built screens app (default `apps/screen/dist`), served at `/screen/` |
 | `ADMIN_ROOT` | no | Folder with the built back office (default `apps/admin/dist`), served at `/admin/` |
 | `START_APP` | no | `kitchen` (default) or `shifts`: the app the front page opens, and what a business uses until it chooses in the back office, Apps. See "Shift planning on its own" |
 | `PRODUCT_NAME` | no | What the screens and the sign-in call the app (default `Foodcost`, or `Shifty` with `START_APP=shifts`; at most 40 characters) |

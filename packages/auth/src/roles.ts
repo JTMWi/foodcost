@@ -97,7 +97,7 @@ export const roles = {
     stock: ["read", "count", "setup"],
     report: ["read"],
     staff: ["read"],
-    device: ["read"],
+    device: ["read", "write"],
     settings: ["read"],
     roster: ["read", "write", "publish", "compliance"],
     task: ["read", "write"],

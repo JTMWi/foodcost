@@ -47,5 +47,8 @@
   "app.changes": "Changes",
   "app.changesHint": "Every save to recipes, prices and dishes, who made it, and undo.",
   "app.server": "Server settings",
-  "app.serverHint": "The address, the name on the screens, the nightly backup time and sign-in rules, for every business on this server."
+  "app.serverHint": "The address, the name on the screens, the nightly backup time and sign-in rules, for every business on this server.",
+  "app.group_screens": "Screens",
+  "app.screens": "Screens",
+  "app.screensHint": "TVs and tablets that show the kitchen, the shop or who is working. Pair one with the code it shows."
 }

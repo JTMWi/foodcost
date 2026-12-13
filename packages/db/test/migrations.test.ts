@@ -97,6 +97,7 @@ describe("pendingMigrations", () => {
         "0031-allergen-check",
         "0032-person-settings",
         "0033-food-lookups",
+        "0034-screens",
       ],
       isNew: false,
       unknown: [],
@@ -223,6 +224,10 @@ for (const target of TARGETS) {
         .execute();
       await db.insertInto("staff").values({ id: "p1", company_id: "up", display_name: "Ann", created_at: at }).execute();
       await db
+        .insertInto("devices")
+        .values({ id: "d1", company_id: "up", site_id: "s1", kind: "kds", name: "Pass", created_at: at })
+        .execute();
+      await db
         .insertInto("employment_contracts")
         .values({
           id: "e1",
@@ -320,8 +325,13 @@ for (const target of TARGETS) {
         "shift_swaps",
         "calendar_feeds",
         "company_roles",
+        "device_pairings",
       ])
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
+      // 0034: a screen that was there keeps its kind and has no mode or options; no pairing is waiting.
+      expect(await db.selectFrom("devices").select(["id", "kind", "mode", "config"]).where("company_id", "=", "up").execute()).toEqual([
+        { id: "d1", kind: "kds", mode: null, config: null },
+      ]);
       // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
       expect(
         await db
