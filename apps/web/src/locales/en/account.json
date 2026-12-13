@@ -26,7 +26,7 @@
   "account.makeDownloadAndRestoreBackupsOf": "Make, download and restore backups of this business, and copy them to local or cloud storage.",
   "account.securityLog": "Security log",
   "account.whoSignedInWrongPasswordsLock": "Who signed in, wrong passwords, lock-outs, role changes and restores.",
-  "account.inventoryApp": "Inventory app",
+  "account.inventoryApp": "Stock app",
   "account.tasksAddOn": "Tasks (add-on for shift planning)",
   "account.tasksAddOnHint": "Standard tasks with steps, given to people and shifts, with a Tasks tab in the shift planning app.",
   "account.stocktakesAndCountingWithoutSignalAt": "Stocktakes and counting without signal, at /inventory/ on this server. Turning it off hides it; counts and stock stay.",

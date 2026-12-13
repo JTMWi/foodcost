@@ -6,7 +6,7 @@
   "orders.sentWaitingForTheDelivery": "Sent, waiting for the delivery",
   "orders.closed": "Closed",
   "orders.cancelled": "Cancelled",
-  "orders.inventory": "Inventory",
+  "orders.inventory": "Stock",
   "orders.orders": "Orders",
   "orders.onTheirWayOrNotSent": "On their way or not sent yet",
   "orders.whatToOrderNow": "What to order now",

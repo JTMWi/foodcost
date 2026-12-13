@@ -26,7 +26,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, "notes.txt"), "not served");
   writeFileSync(join(outside, "secret.html"), "outside the web folder");
   mkdirSync(join(outside, "inventory", "assets"), { recursive: true });
-  writeFileSync(join(outside, "inventory", "index.html"), "<!doctype html><title>Inventory</title>");
+  writeFileSync(join(outside, "inventory", "index.html"), "<!doctype html><title>Stock</title>");
   writeFileSync(join(outside, "inventory", "assets", "inv-1.js"), "console.log(2)");
   db = connect({ kind: "sqlite", path: ":memory:" });
   await migrateToLatest(db);
@@ -111,7 +111,7 @@ describe("phone app files", () => {
     const bare = await req("/inventory");
     expect([bare.status, bare.headers.get("location")]).toEqual([301, "/inventory/"]);
     const page = await req("/inventory/");
-    expect(await page.text()).toContain("Inventory");
+    expect(await page.text()).toContain("Stock");
     expect(page.headers.get("cache-control")).toBe("no-cache");
     expect((await req("/inventory/assets/inv-1.js")).headers.get("cache-control")).toContain("immutable");
     for (const p of ["/inventory/../secret.html", "/inventory/%2e%2e/secret.html", "/inventory/%2e%2e/dist/notes.txt"]) {

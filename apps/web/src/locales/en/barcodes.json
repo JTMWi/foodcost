@@ -20,7 +20,7 @@
   "barcodes.addedOfTo": "Added {{moved}} {{unit}} of {{ingredient}} to {{location}}.",
   "barcodes.tookOfOffStockAsThrown": "Took {{moved}} {{unit}} of {{ingredient}} off stock as thrown away.{{value}}",
   "barcodes.thisIngredientIsnTKeptTrack": "This ingredient isn't kept track of in stock here.",
-  "barcodes.keepTrackOfIt": "Keep track of it",
+  "barcodes.keepTrackOfIt": "Start tracking it",
   "barcodes.whatHappened": "What happened",
   "barcodes.itCameIn": "It came in",
   "barcodes.itWasThrownAway": "It was thrown away",
