@@ -27,6 +27,10 @@ its code is in git history. Tests that compared against it now compare against r
   row is the ready-made one in `roles.ts`. `loadAccess` gives the person's `Access` (union of switches, highest task level,
   `isOwner`); routes ask `allowed(c, area, action)`, which reads `c.get("member").access`. A name nobody knows allows nothing.
   The sign-in library refuses role names it does not know, so custom roles are written by our own code (`test/library-roles.test.ts`).
+  `presets.ts`: whole-role and small presets as lists of switches with on/off values. `role-admin.ts`: `listRoles`, `saveRole`,
+  `removeRole` (read `holdersOf` first, never query `db.kysely` inside `withCompany` on SQLite), `checkGive` (a giver gives only
+  switches they hold; `big` asks for the password again), `setMemberRoles`/`setInvitationRoles` (our own SQL). Routes:
+  `apps/server/src/role-routes.ts` (`/roles`, owners write, admins read) and `team-routes.ts` (`roles` list per person). Screen: `apps/web` Roles (lazy).
 - `packages/costing`: pure costing rules, money in cents as floats until display. Amounts cross between weight,
   volume and pieces only through what the ingredient weighs (`convertVia`; `gramsPerMl` and `gramsPerPiece`, kept in the
   ingredient's `nutrition` JSON and put on its `Pack`): costing, stock use and nutrition all use that one rule. A recipe

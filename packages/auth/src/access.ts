@@ -45,6 +45,8 @@ export function bundleSwitches(name: RoleName): string[] {
 /** A role a business saved: what `company_roles` holds, read. */
 export interface StoredRole {
   key: string;
+  /** The name the business gave it. */
+  name: string;
   switches: string[];
   taskLevel: TaskLevel;
 }
@@ -110,12 +112,14 @@ export async function loadStoredRoles(db: Db, companyId: string, keys: string[])
   const rows = await withCompany(db, companyId, (s) =>
     s
       .selectFrom("company_roles")
-      .select(["key", "switches", "task_level"])
+      .select(["key", "name", "switches", "task_level"])
       .where("key", "in", keys)
       .where("archived_at", "is", null)
       .execute(),
   );
-  return new Map(rows.map((r) => [r.key, { key: r.key, switches: switchesOf(r.switches), taskLevel: levelOf(r.task_level) }]));
+  return new Map(
+    rows.map((r) => [r.key, { key: r.key, name: r.name, switches: switchesOf(r.switches), taskLevel: levelOf(r.task_level) }]),
+  );
 }
 
 /** What a person with this membership text may do in this business, now. */

@@ -21,6 +21,7 @@ DELETE /people/:id/contracts/:contractId: owner admin
 DELETE /people/:id/documents/:documentId: owner admin
 DELETE /people/:id/documents/:documentId/file: owner admin
 DELETE /recipes/:id: owner admin manager
+DELETE /roles/:key: owner
 DELETE /roster/templates/:id: owner admin manager
 DELETE /shifts/:id: owner admin manager
 DELETE /shifts/:id/override: owner admin
@@ -94,6 +95,7 @@ GET /recipes: owner admin manager cook kitchen_help chef viewer
 GET /recipes/:id: owner admin manager cook kitchen_help chef viewer
 GET /recipes/:id/cost-trend: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
+GET /roles: owner admin
 GET /roster: owner admin manager viewer
 GET /roster/checks: owner admin manager viewer
 GET /roster/counters: owner admin manager
@@ -183,6 +185,7 @@ POST /positions: owner admin
 POST /positions/delete: owner admin
 POST /positions/usual: owner admin
 POST /recipes: owner admin manager cook kitchen_help chef
+POST /roles: owner
 POST /roster/copy-week: owner admin manager
 POST /roster/publish: owner admin manager
 POST /roster/templates: owner admin manager
@@ -241,6 +244,7 @@ PUT /people/:id/national-number: owner admin
 PUT /people/:id/student-year: owner admin
 PUT /price-alerts/threshold: owner admin
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
+PUT /roles/:key: owner
 PUT /roster/checks: owner admin
 PUT /roster/needs: owner admin manager
 PUT /shifts/:id: owner admin manager

@@ -8,6 +8,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A recipe's page has a "Record as mep" button for anyone who may count stock. The servings start at what the page shows (scaled or
   not) and can be changed; recording takes the ingredients off stock exactly as Take stock off does, and says what could not come off.
 
+## Next: Back on an item's history page
+
+- Inventory: the page with an item's history has a Back button at the top and the bottom. It returns to the screen the person came from, such as "A delivery came in".
+
 ## Next: clearer "Take stock off"
 
 - Take stock off: "Made" is now called "mep" and offers recipes only; "Sold" offers menu items only; "Thrown away" still offers

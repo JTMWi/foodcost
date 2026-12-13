@@ -44,6 +44,7 @@ import { needPassword, passwordConfirmations, securityLog, type PasswordConfirma
 import { serverRoutes, type ServerSettings } from "./server-routes.ts";
 import { siteRoutes } from "./site-routes.ts";
 import { stockRoutes } from "./stock-routes.ts";
+import { roleRoutes } from "./role-routes.ts";
 import { teamRoutes } from "./team-routes.ts";
 import { trendRoutes } from "./trend-routes.ts";
 
@@ -172,6 +173,7 @@ export function kitchenRoutes(
   checkRoutes(app, kit, opts.sealer ?? null);
   documentRoutes(app, kit, opts.sealer ?? null);
   serverRoutes(app, kit, opts.serverSettings);
+  roleRoutes(app, kit);
   teamRoutes(app, db, auth, opts.baseURL ?? "", {
     allowed,
     refuse,

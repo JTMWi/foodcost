@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { sql } from "kysely";
 import type { Db } from "@foodcost/db";
 import type { Auth } from "./auth.ts";
+import { loadStoredRoles, rolesOf } from "./access.ts";
 import { ROLE_NAMES } from "./roles.ts";
 
 /** Roles a person can be given in the app. Only an owner hands out "owner". */
@@ -24,6 +25,8 @@ export interface InvitationInfo {
   companyName: string;
   inviterName: string;
   expiresAt: number;
+  /** The names of roles this business made, by key; ready-made roles are named by the screen. */
+  roleNames: Record<string, string>;
 }
 
 /**
@@ -33,15 +36,24 @@ export interface InvitationInfo {
  */
 export async function invitationInfo(db: Db, id: string, now: number = Date.now()): Promise<InvitationInfo | null> {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(id)) return null;
-  const { rows } = await sql<{ email: string; role: string; expiresAt: string | Date; company: string; inviter: string | null }>`
-    select i.email, i.role, i."expiresAt", c.name as company, u.name as inviter
+  const { rows } = await sql<{
+    email: string;
+    role: string;
+    expiresAt: string | Date;
+    company: string;
+    inviter: string | null;
+    companyId: string;
+  }>`
+    select i.email, i.role, i."organizationId" as "companyId", i."expiresAt", c.name as company, u.name as inviter
     from invitations i join companies c on c.id = i."organizationId" left join users u on u.id = i."inviterId"
     where i.id = ${id} and i.status = 'pending'`.execute(db.kysely);
   const r = rows[0];
   if (!r) return null;
   const expiresAt = new Date(r.expiresAt).getTime();
   if (!(expiresAt > now)) return null;
-  return { email: r.email, role: r.role, companyName: r.company, inviterName: r.inviter ?? "", expiresAt };
+  const stored = await loadStoredRoles(db, r.companyId, rolesOf(r.role));
+  const roleNames = Object.fromEntries([...stored].map(([key, row]) => [key, row.name]));
+  return { email: r.email, role: r.role, companyName: r.company, inviterName: r.inviter ?? "", expiresAt, roleNames };
 }
 
 /** Whether an account exists for this address (only asked for the address an open invitation names). */

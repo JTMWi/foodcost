@@ -18,7 +18,7 @@ import {
   type Appearance,
   textsOf,
 } from "@foodcost/ui";
-import { api, runsBusiness, seesCosts, type Apps, type Me } from "../api.ts";
+import { api, runsBusiness, seesCosts, seesRoles, type Apps, type Me } from "../api.ts";
 import { BackupNotice } from "./BackupNotice.tsx";
 import { BusinessOptions } from "./BusinessOptions.tsx";
 import en from "../locales/en/account.json";
@@ -159,6 +159,9 @@ export function Account({
             <p className="fc-line__sub">{t("account.invitePeopleWithALinkChange")}</p>
             <Actions>
               <ButtonLink href="#account/team">{t("account.team")}</ButtonLink>
+              {me.activeCompany && seesRoles(me.activeCompany.role) ? (
+                <ButtonLink href="#account/roles">{t("account.roles")}</ButtonLink>
+              ) : null}
             </Actions>
             <h2 className="fc-h2">{t("account.backups")}</h2>
             <p className="fc-line__sub">{t("account.makeDownloadAndRestoreBackupsOf")}</p>
