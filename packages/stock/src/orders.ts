@@ -4,6 +4,7 @@ import { convertQty, isUnit } from "@foodcost/costing";
 import { InputError, type Report } from "@foodcost/kitchen";
 import { choosePacks, type PackOption } from "./packs.ts";
 import { siteOf, type StockGroup } from "./stock.ts";
+import { planUses, useInUnit, type PlanView } from "./production.ts";
 import { recordUsage } from "./usage.ts";
 
 /**
@@ -14,6 +15,9 @@ import { recordUsage } from "./usage.ts";
  * below its minimum (or below "order up to" when it has no minimum); enough
  * is suggested to reach "order up to" (or the minimum), rounded up to whole
  * packs. Receiving an order puts the packs into stock through recordUsage.
+ *
+ * Open production plans (ADR 0031) are demand: what the plans due within the look-ahead take of an ingredient comes off what is there
+ * before it is compared with the minimum. A line says why it is there: `low_stock`, `production` or `both`, and which plans.
  *
  * An ingredient sold in several pack sizes (ADR 0030) gets the packs that cover the need with the least over, then the fewest packs,
  * then the lowest price: see `choosePacks`. `picks` lists them; the older single-pack fields describe the first pick.
@@ -52,6 +56,24 @@ export interface SuggestedLine {
   picks: SuggestedPick[];
   /** What the picks hold beyond the need, in the stock unit. */
   over: number;
+  /** Why the line is here: the stock is low, open production plans need it, or both. */
+  kind: SuggestionKind;
+  /** The part of `need` that is for low stock and the part that is for production plans, in the stock unit (they add up to `need`). */
+  lowQty: number;
+  productionQty: number;
+  /** The plans that take it, soonest first. */
+  plans: SuggestedPlan[];
+}
+export type SuggestionKind = "low_stock" | "production" | "both";
+export interface SuggestedPlan {
+  id: string;
+  recipeId: string;
+  recipeName: string;
+  day: string;
+  servings: number;
+  /** What this plan takes of the ingredient, in the stock unit. */
+  qty: number;
+  overdue: boolean;
 }
 export interface SuggestedPick {
   packs: number;
@@ -100,6 +122,10 @@ function packFor(
   return { packQty: 1, packUnit: item.unit, label: item.unit, priceCents: null, inStock: 1, loose: true };
 }
 
+function planOf(p: PlanView, qty: number): SuggestedPlan {
+  return { id: p.id, recipeId: p.recipeId, recipeName: p.recipeName, day: p.day, servings: p.servings, qty, overdue: p.overdue };
+}
+
 /** Every pack the ingredient is bought in that converts to the stock unit: its own pack and the other sizes saved for it. */
 function packOptions(
   ing: { pack_qty: number | null; pack_unit: string | null; pack_price_cents: number | null },
@@ -138,9 +164,10 @@ async function onOrder(scope: CompanyScope, siteId: string): Promise<{ ingredien
 /** What to order now, grouped by supplier (items without one last). */
 export async function orderSuggestions(
   scope: CompanyScope,
-  opts: { siteId?: string | null; withPrices?: boolean; group?: StockGroup | null } = {},
+  opts: { siteId?: string | null; withPrices?: boolean; group?: StockGroup | null; lookAheadDays?: number; now?: number } = {},
 ): Promise<Suggestion[]> {
   const site = await siteOf(scope, opts.siteId);
+  const production = await planUses(scope, site.id, { lookAheadDays: opts.lookAheadDays, now: opts.now });
   const items = await scope
     .selectFrom("stock_items")
     .innerJoin("ingredients", "ingredients.id", "stock_items.ingredient_id")
@@ -196,14 +223,28 @@ export async function orderSuggestions(
   for (const i of items) {
     const point = i.min_qty ?? i.par_qty;
     const target = i.par_qty ?? i.min_qty;
-    if (point == null || target == null) continue;
     const total = r4(levels.filter((l) => l.stock_item_id === i.id).reduce((t, l) => t + l.qty, 0));
     const ordered = r4(
       coming.filter((c) => c.ingredientId === i.ingredient_id).reduce((t, c) => t + (convertQty(c.qty, c.unit, i.unit) ?? 0), 0),
     );
-    if (total + ordered >= point) continue;
-    const need = r4(target - total - ordered);
+    // What the open plans take of it, per plan, in the stock unit. A plan whose unit cannot be turned into it is left out.
+    const taken: SuggestedPlan[] = [];
+    for (const u of production.uses.filter((x) => x.ingredientId === i.ingredient_id)) {
+      const qty = useInUnit(u, i.unit, production.nutrition(i.ingredient_id));
+      if (qty != null && qty > 0) taken.push(planOf(u.plan, r4(qty)));
+    }
+    const demand = r4(taken.reduce((t, p) => t + p.qty, 0));
+    // With neither a minimum nor "order up to" an item is only ordered for plans, and only what they lack.
+    if (point == null && target == null && demand <= 0) continue;
+    const have = r4(total + ordered);
+    const projected = r4(have - demand);
+    const low = point != null && have < point;
+    if (projected >= (point ?? 0)) continue;
+    const need = r4((target ?? 0) - projected);
     if (need <= 0) continue;
+    const lowQty = low ? r4(Math.min(need, (target ?? 0) - have)) : 0;
+    const productionQty = r4(need - lowQty);
+    const kind: SuggestionKind = lowQty > 0 && productionQty > 0 ? "both" : lowQty > 0 ? "low_stock" : "production";
     const options = packOptions(
       i,
       extraPacks.filter((p) => p.ingredient_id === i.ingredient_id),
@@ -255,6 +296,10 @@ export async function orderSuggestions(
       ...(opts.withPrices ? { packPriceCents: first.packPriceCents } : {}),
       picks,
       over,
+      kind,
+      lowQty,
+      productionQty,
+      plans: taken.sort((a, b) => a.day.localeCompare(b.day) || a.recipeName.localeCompare(b.recipeName)),
     });
   }
   const out = [...groups.values()].sort((a, b) => (a.vendorId ? 0 : 1) - (b.vendorId ? 0 : 1) || a.vendorName.localeCompare(b.vendorName));

@@ -69,6 +69,9 @@ its code is in git history. Tests that compared against it now compare against r
   orders draft → ordered → received/cancelled, receiving through `recordUsage` (a delivery id makes a resend a no-op).
   Several pack sizes (ADR 0030): `ingredient_packs` (extra sizes, ordering only; `addPack`/`deletePack` in `packages/kitchen/src/packs.ts`) and `choosePacks`
   (`packages/stock/src/packs.ts`, pure): least over, then fewest packs, then lowest price; `orderSuggestions` returns `picks`, an order gets one line per size.
+  Production plans (ADR 0031): `production_plans` (recipe, site, day, servings, status; `production.ts`, routes `/stock/production`, `stock setup` or `task write` to write) are demand:
+  `orderSuggestions` nets what open plans within the look-ahead (7 days; overdue ones always) take, expanded like "made" (`planUses`), against stock plus what is on order;
+  a line has `kind` (`low_stock`/`production`/`both`), `lowQty`/`productionQty` and `plans`, and the pack rule runs on the whole need. A plan moves no stock.
   Orders go out by hand (`sent_via` "manual"); a sender such as email is a new `ORDER_SENDERS` value, nothing else.
   A new movement event type must be added to `MOVES` in `stock.ts`; one amount is at most `QUANTITY_MAX` (10,000,000). Ingredients of kind `supply` never go into recipes.
   ADR 0016: a recipe is kept in stock through an ingredient row of kind `prep` (`recipes.prep_ingredient_id`, `trackItem`
@@ -189,7 +192,7 @@ its code is in git history. Tests that compared against it now compare against r
   and `mergeSettings` takes the file's value for those names only (never a secret, the database, a folder, the port
   or the proxies). A new server-wide setting goes into `CHANGEABLE`, `READ_ONLY` or `SECRETS` there.
 - `apps/web`: the phone app (React + Vite, hash routes `#home` (the default), `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
-  Home (ADR 0031): `GET /my/home` (`myHome` in `@foodcost/roster`, a shift route, app only) drawn by `PersonalHome` (`@foodcost/ui/home`, lazy, shared with Shifty's Home); tiles follow permissions, a new one is a new route per app, never a role name.
+  Home (ADR 0032): `GET /my/home` (`myHome` in `@foodcost/roster`, a shift route, app only) drawn by `PersonalHome` (`@foodcost/ui/home`, lazy, shared with Shifty's Home); tiles follow permissions, a new one is a new route per app, never a role name.
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
   Admin, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in
   `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).
@@ -211,6 +214,9 @@ its code is in git history. Tests that compared against it now compare against r
   (JSON, `cleanConfig`) say what it shows: kitchen display = kind `kds` mode `kitchen`, the others kind `other`; the kind check was not widened.
   Routes in `apps/server/src/screen-routes.ts` (`GET /config`, `/kitchen`, `/display`, `/today`; each answers only its mode) are cookie-only and
   named in `SHARED`; the kitchen answer never has prices, costs or totals (ADR 0013, tested). The app imports no food costing code.
+  The menu mode (`GET /screen/menu`, `screen-menu-routes.ts`, added to `screenRoutes` through `extras` because it needs `@foodcost/kitchen`) answers
+  `menuForDisplay` (`packages/kitchen/src/display.ts`): customer fields only, a test lists the JSON keys; an `ETag` makes the screen's 30-second ask cheap.
+  Menu items carry `customer_description`, `hidden_from_display`, `sold_out` (`setSoldOut` is one undoable tap, `PUT /menu/:id/sold-out`, `menu write`).
 - `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
   roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,
   `Asks.tsx` for the planners' answers, `Checks.tsx`, `Dimona.tsx`, `Papers.tsx`), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their

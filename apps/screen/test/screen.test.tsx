@@ -65,10 +65,84 @@ describe("a paired screen", () => {
     expect(screen.getByText("Soup")).toBeTruthy();
   });
 
-  it("says when it has nothing to show for a mode it doesn't draw yet", async () => {
-    fakeServer({ "GET /config": config("menu") });
+  it("says when it has nothing to show for a mode it doesn't draw", async () => {
+    fakeServer({ "GET /config": config("toaster") });
     render(<App />);
     await waitFor(() => expect(screen.getByText(/has nothing to show yet/)).toBeTruthy());
+  });
+
+  it("draws the menu: price, description, sold out, allergens, and 'ask staff' where they were never checked", async () => {
+    localStorage.clear();
+    fakeServer({
+      "GET /config": config("menu", { showPrices: true, showAllergens: true, textSize: 2 }),
+      "GET /menu": {
+        body: {
+          currency: "EUR",
+          version: "v1",
+          categories: [
+            {
+              name: "Starters",
+              items: [
+                {
+                  id: "a",
+                  name: "Bread basket",
+                  description: "Warm, with butter",
+                  priceCents: 450,
+                  soldOut: false,
+                  allergens: { known: true, contains: ["gluten", "milk"], mayContain: [] },
+                },
+                {
+                  id: "b",
+                  name: "Salted nuts",
+                  description: null,
+                  priceCents: 300,
+                  soldOut: true,
+                  allergens: { known: false, contains: [], mayContain: [] },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText("Bread basket")).toBeTruthy();
+    expect(screen.getByText("Warm, with butter")).toBeTruthy();
+    expect(screen.getByText(/Contains: gluten, milk/)).toBeTruthy();
+    expect(screen.getByText("Sold out")).toBeTruthy();
+    expect(screen.getByText("Ask our staff about allergens")).toBeTruthy();
+    // A sold-out dish shows no price; the others do.
+    expect(container.textContent).toMatch(/4[.,]50/);
+    expect(container.textContent).not.toMatch(/3[.,]00/);
+  });
+
+  it("keeps showing the last menu when the connection drops", async () => {
+    localStorage.setItem(
+      "foodcost.screen.menu",
+      JSON.stringify({
+        currency: "EUR",
+        version: "v0",
+        categories: [
+          {
+            name: "Soups",
+            items: [
+              {
+                id: "s",
+                name: "Leek soup",
+                description: null,
+                priceCents: 500,
+                soldOut: false,
+                allergens: { known: true, contains: [], mayContain: [] },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    fakeServer({ "GET /config": config("menu"), "GET /menu": "no signal" });
+    render(<App />);
+    expect(await screen.findByText("Leek soup")).toBeTruthy();
+    expect(await screen.findByText("No connection. Showing the last menu.")).toBeTruthy();
   });
 
   it("goes back to a code when the server no longer knows it", async () => {

@@ -4,6 +4,7 @@ import {
   Body,
   Button,
   ButtonLink,
+  FilterChips,
   Line,
   LinkLine,
   Notice,
@@ -18,7 +19,7 @@ import {
   unitShort,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
-import { api, ApiError, setsUpStock, type Order, type Suggestion } from "../api.ts";
+import { api, ApiError, setsUpStock, type Order, type Suggestion, type SuggestedLine } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, qty } from "../format.ts";
 import en from "../locales/en/orders.json";
@@ -42,6 +43,14 @@ const packText = (packs: number, packQty: number, packUnit: string) =>
   packQty === 1 ? `${qty(packs)} ${unitShort(packUnit)}` : `${qty(packs)} × ${qty(packQty)} ${unitShort(packUnit)}`;
 const csv = (id: string) => `/api/kitchen/stock/orders/${id}?format=csv${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`;
 
+type KindChoice = "all" | "low_stock" | "production";
+const planDay = (iso: string) =>
+  new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${iso}T00:00:00Z`),
+  );
+const kindTag = (k: SuggestedLine["kind"]) =>
+  k === "both" ? t("orders.tagBoth") : k === "production" ? t("orders.tagProduction") : t("orders.tagLow");
+
 /** What to order now, per supplier, and the orders made so far. */
 export function Orders({ company, go }: { company: Company; go: (path: string) => void }) {
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
@@ -50,6 +59,7 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
   const [busy, setBusy] = useState<string | null>(null);
   const manager = setsUpStock(company.role);
   const [group, setGroup] = useStockGroup("inventory");
+  const [kind, setKind] = useState<KindChoice>("all");
   useEffect(() => {
     api<Order[]>("/kitchen/stock/orders").then(setOrders, (e) => setError(errorText(e)));
   }, []);
@@ -103,52 +113,91 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
 
         <h2 className="fc-h2">{t("orders.whatToOrderNow")}</h2>
         <GroupChips value={group} onChange={setGroup} />
+        <FilterChips
+          label={t("orders.kindLabel")}
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: "all", label: t("orders.kindAll") },
+            { value: "low_stock", label: t("orders.kindLow") },
+            { value: "production", label: t("orders.kindProduction") },
+          ]}
+        />
         {!suggestions ? (
           <p>{t("orders.loading")}</p>
         ) : suggestions.length === 0 ? (
           <p className="fc-muted">{t("orders.nothingEverythingWithAMinimumIs")}</p>
         ) : (
-          suggestions.map((g) => (
-            <div key={g.vendorId ?? "none"} className="inv-group">
-              <Line total label={supplier(g.vendorName)} value={g.totalCents != null ? money(g.totalCents, company.currency) : ""} />
-              {g.lines.map((l) => (
-                <Line
-                  key={l.itemId}
-                  label={l.name}
-                  sub={t("orders.hereUpTo", {
-                    total: qty(l.total),
-                    unit: l.unit,
-                    value: l.onOrder ? t("orders.onOrder", { onOrder: qty(l.onOrder) }) : "",
-                    qty: qty(l.parQty ?? l.minQty ?? 0),
-                  })}
-                  value={
-                    <>
-                      {l.picks.map((p) => packText(p.packs, p.packQty, p.packUnit)).join(" + ")}
-                      {l.picks.some((p) => p.packPriceCents != null) ? (
-                        <span className="fc-block fc-muted">
-                          {money(
-                            l.picks.reduce((total, p) => total + (p.packPriceCents ?? 0) * p.packs, 0),
-                            company.currency,
-                          )}
-                        </span>
-                      ) : null}
-                    </>
-                  }
-                />
-              ))}
-              {manager ? (
-                <Actions>
-                  <Button variant="secondary" onClick={() => void make(g)} disabled={busy != null}>
-                    {busy === (g.vendorId ?? "")
-                      ? t("orders.makingIt")
-                      : g.vendorName
-                        ? t("orders.makeAnOrderFor", { vendorName: g.vendorName })
-                        : t("orders.makeAnOrderWithoutASupplier")}
-                  </Button>
-                </Actions>
-              ) : null}
-            </div>
-          ))
+          suggestions
+            .map((g) => ({ ...g, lines: g.lines.filter((l) => kind === "all" || l.kind === "both" || l.kind === kind) }))
+            .filter((g) => g.lines.length)
+            .map((g) => (
+              <div key={g.vendorId ?? "none"} className="inv-group">
+                <Line total label={supplier(g.vendorName)} value={g.totalCents != null ? money(g.totalCents, company.currency) : ""} />
+                {g.lines.map((l) => (
+                  <div key={l.itemId} className={`inv-why inv-why--${l.kind}`}>
+                    <Line
+                      label={
+                        <>
+                          <span className={`inv-tag inv-tag--${l.kind}`}>{kindTag(l.kind)}</span>
+                          <span className="fc-block">{l.name}</span>
+                        </>
+                      }
+                      sub={
+                        l.plans.length
+                          ? t("orders.hereForPlans", {
+                              total: qty(l.total),
+                              unit: l.unit,
+                              value: l.onOrder ? t("orders.onOrder", { onOrder: qty(l.onOrder) }) : "",
+                              qty: qty(l.plans.reduce((n, p) => n + p.qty, 0)),
+                            })
+                          : t("orders.hereUpTo", {
+                              total: qty(l.total),
+                              unit: l.unit,
+                              value: l.onOrder ? t("orders.onOrder", { onOrder: qty(l.onOrder) }) : "",
+                              qty: qty(l.parQty ?? l.minQty ?? 0),
+                            })
+                      }
+                      value={
+                        <>
+                          {l.picks.map((p) => packText(p.packs, p.packQty, p.packUnit)).join(" + ")}
+                          {l.picks.some((p) => p.packPriceCents != null) ? (
+                            <span className="fc-block fc-muted">
+                              {money(
+                                l.picks.reduce((total, p) => total + (p.packPriceCents ?? 0) * p.packs, 0),
+                                company.currency,
+                              )}
+                            </span>
+                          ) : null}
+                        </>
+                      }
+                    />
+                    {l.plans.map((p) => (
+                      <p key={p.id} className={p.overdue ? "inv-plan inv-plan--overdue" : "inv-plan"}>
+                        {t(p.overdue ? "orders.planLineOverdue" : "orders.planLine", {
+                          recipe: p.recipeName,
+                          servings: qty(p.servings),
+                          day: planDay(p.day),
+                          qty: qty(p.qty),
+                          unit: unitShort(l.unit),
+                        })}
+                      </p>
+                    ))}
+                  </div>
+                ))}
+                {manager ? (
+                  <Actions>
+                    <Button variant="secondary" onClick={() => void make(g)} disabled={busy != null}>
+                      {busy === (g.vendorId ?? "")
+                        ? t("orders.makingIt")
+                        : g.vendorName
+                          ? t("orders.makeAnOrderFor", { vendorName: g.vendorName })
+                          : t("orders.makeAnOrderWithoutASupplier")}
+                    </Button>
+                  </Actions>
+                ) : null}
+              </div>
+            ))
         )}
         <p className="fc-muted">{t("orders.suggestedWhenWhatIsHerePlus")}</p>
 

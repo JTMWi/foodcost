@@ -74,5 +74,16 @@
   "menu.dishesUseThisUnlessTheyHave": "Dishes use this unless they have their own target",
   "menu.vatForNewDishes": "VAT for new dishes",
   "menu.changingTheseDoesnTChangeDishes": "Changing these doesn't change dishes you already saved.",
-  "menu.save": "Save"
+  "menu.save": "Save",
+  "menu.hiddenFromScreens": "This dish is kept off menu screens.",
+  "menu.markSoldOut": "Mark as sold out",
+  "menu.backOnTheMenuButton": "Back on the menu",
+  "menu.markedSoldOut": "{{name}} is sold out on menu screens.",
+  "menu.backOnTheMenu": "{{name}} is back on menu screens.",
+  "menu.soldOutNotice": "Sold out: menu screens show this dish as sold out.",
+  "menu.descriptionForGuests": "Description for guests (optional)",
+  "menu.descriptionForGuestsHint": "Shown on menu screens, up to 300 characters.",
+  "menu.showOnMenuScreens": "Show on menu screens",
+  "menu.yes": "Yes",
+  "menu.no": "No"
 }
