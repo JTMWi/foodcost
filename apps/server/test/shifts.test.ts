@@ -51,7 +51,7 @@ describe("an install for food costing", () => {
     const off = await call("/people", owner);
     expect(off.status).toBe(403);
     expect(await off.json()).toEqual({
-      error: "Shift planning is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
+      error: "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
       appOff: "shifts",
     });
     expect((await call("/positions", owner, "POST", { name: "Cook" })).status).toBe(403);

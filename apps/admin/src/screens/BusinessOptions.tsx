@@ -3,7 +3,7 @@ import { Actions, Button, Notice, SelectField, TextField, setNumberFormat, texts
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/businessOptions.json";
 
-const t = textsOf("web", en);
+const t = textsOf("admin", en);
 
 /** What the business chooses for itself (GET/PUT /kitchen/options); these used to be settings in the server's .env. */
 export interface Options {
@@ -120,7 +120,6 @@ export function BusinessOptions() {
   const monthChoices = MONTHS.includes(saved.historyKeepMonths) ? MONTHS : [saved.historyKeepMonths, ...MONTHS];
   return (
     <form onSubmit={save} noValidate>
-      <h2 className="fc-h2">{t("businessOptions.businessOptions")}</h2>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <TextField
         label={t("businessOptions.vatNumber")}

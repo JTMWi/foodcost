@@ -36,7 +36,7 @@ export function BackupNotice() {
   }[kind];
   return (
     <Notice tone="error">
-      {text} <a href="#account/backups">{t("backupNotice.seeBackups")}</a>
+      {text} <a href="/admin/#backups">{t("backupNotice.seeBackups")}</a>
     </Notice>
   );
 }
