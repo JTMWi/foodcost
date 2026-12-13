@@ -125,4 +125,44 @@ describe("order suggestions by reason", () => {
     // A line that is both shows under either filter.
     expect(screen.getByText("Flour")).toBeTruthy();
   });
+
+  it("lists what plans take that is not tracked here and what is kept ready but short, and marks a draft whose plans changed", async () => {
+    const draft = {
+      id: "o1",
+      siteId: "s",
+      vendorId: "v1",
+      vendorName: "Mill Co",
+      status: "draft",
+      note: null,
+      sentVia: null,
+      createdAt: 1,
+      orderedAt: null,
+      closedAt: null,
+      lines: [],
+      plansChanged: true,
+    };
+    const plan = { id: "p", recipeName: "Pizza", day: "2026-12-15", servings: 8, overdue: false };
+    fakeServer({
+      "GET /kitchen/stock/orders": { body: [draft] },
+      "GET /kitchen/stock/orders/suggestions": { body: [] },
+      "GET /kitchen/stock/orders/plan-notes": {
+        body: {
+          notCounted: [{ ingredientId: "salt", name: "Salt", vendorName: null, amounts: [{ qty: 40, unit: "g" }], plans: [plan] }],
+          prepShort: [{ ingredientId: "dough", name: "Dough", unit: "kg", have: 1, need: 2, short: 1, plans: [plan] }],
+        },
+      },
+    });
+    const offline = await import("../src/offline.ts");
+    offline.setCompany(company.id);
+    const { Orders } = await import("../src/screens/Orders.tsx");
+    render(<Orders company={company} go={vi.fn()} />);
+    expect(await screen.findByText("Not counted here")).toBeTruthy();
+    expect(screen.getByText(/40 g/)).toBeTruthy();
+    expect(screen.getByText("Kept ready, and short")).toBeTruthy();
+    expect(screen.getByText(/1 kg here, plans need 2 kg: make 1 kg more/)).toBeTruthy();
+    expect(screen.getByText(/Plans changed since/)).toBeTruthy();
+    // Only for production: a low stock filter leaves them out.
+    fireEvent.click(within(screen.getByRole("group", { name: "Why it is on the list" })).getByRole("button", { name: "Low stock" }));
+    expect(screen.queryByText("Not counted here")).toBeNull();
+  });
 });

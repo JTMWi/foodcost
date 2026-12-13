@@ -8,6 +8,7 @@ import {
   markOrdered,
   orderSuggestions,
   orderTable,
+  planNotes,
   receiveOrder,
   updateOrder,
   type OrderInput,
@@ -30,6 +31,11 @@ export function orderRoutes(app: Hono<Env>, k: Kit) {
         }),
       ),
     );
+  });
+  // What the suggestions cannot say about open plans: ingredients not tracked here, and kept-ready recipes that are short.
+  app.get("/stock/orders/plan-notes", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    return c.json(await run(c, (s) => planNotes(s, { siteId: c.req.query("site") ?? null })));
   });
   app.get("/stock/orders", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);
