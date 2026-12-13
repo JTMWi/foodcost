@@ -55,6 +55,30 @@ describe("Home", () => {
     expect(server.sent("/kitchen/my/home")[0]?.path).toBe("/kitchen/my/home?today=2026-12-14");
   });
 
+  it("shows a planner's counts with links, and nothing for a part that is empty", async () => {
+    fakeServer({
+      "GET /kitchen/my/home": { body: answer },
+      "GET /kitchen/my/home/planner": {
+        body: {
+          planner: {
+            board: { in: 3, break: 1, waiting: 2, late: 1, missed: 0, stillIn: 0 },
+            asks: { timeOff: 2, swaps: 1, shiftRequests: 0 },
+            reminders: { dimona: 0, flexiOk: 0, expiring: 0, blocked: 0 },
+          },
+        },
+      },
+    });
+    show(apps(true));
+    // In now = 3 in + 1 on a break.
+    expect(await screen.findByText("In right now")).toBeTruthy();
+    expect(screen.getByText("4")).toBeTruthy();
+    expect(screen.getByText("2 still to come, 1 late, 0 did not come")).toBeTruthy();
+    expect(screen.getByText("3 answers wait for you")).toBeTruthy();
+    expect(screen.getByText("Time off 2, swaps 1, open shift requests 0")).toBeTruthy();
+    expect(screen.queryByText(/due soon/)).toBeNull();
+    expect(screen.queryByText(/still clocked in/)).toBeNull();
+  });
+
   it("shows a student's hours against the limit, planned shifts apart, and warns near and over it", async () => {
     const student = { year: 2026, limit: 650, clockedHours: 400, elsewhereHours: 100, plannedHours: 120, warn: true, over: false };
     fakeServer({ "GET /kitchen/my/home": { body: { ...answer, student, extra: { year: 2026, days: 12, limit: 50 } } } });

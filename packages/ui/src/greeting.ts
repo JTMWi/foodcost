@@ -23,6 +23,13 @@ export interface HomeData {
   tasks: { open: number } | null;
 }
 
+/** What `GET /my/home/planner` answers: counts for planners, each part present only where the person may see it. */
+export interface PlannerData {
+  board: { in: number; break: number; waiting: number; late: number; missed: number; stillIn: number } | null;
+  asks: { timeOff: number; swaps: number; shiftRequests: number } | null;
+  reminders: { dimona: number; flexiOk: number; expiring: number; blocked: number } | null;
+}
+
 export function greeting(name: string | null | undefined, hour: number): string {
   const first = name?.trim().split(/\s+/)[0];
   if (hour < 12) return first ? t("home.goodMorningName", { name: first }) : t("home.goodMorning");

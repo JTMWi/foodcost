@@ -14,6 +14,7 @@ import {
   listAbsences,
   markAbsence,
   myHome,
+  plannerHome,
   rangeOf,
   reopenWeek,
   setLateMinutes,
@@ -84,6 +85,22 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
         return { me: person, ...home, canClock: allowed(c, "clock", "use"), tasks: tasksOn ? { open: open.length } : null };
       }),
     );
+  });
+  /** Home for planners (phase 3): counts only, each part by what the person may do, inside the people they plan for. */
+  app.get("/my/home/planner", async (c) => {
+    const server = today();
+    const said = c.req.query("today") ?? "";
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(said) && Math.abs(Date.parse(said) - Date.parse(server)) <= 86_400_000 ? said : server;
+    const { country } = await company(c);
+    const may = {
+      board: allowed(c, "clock", "correct"),
+      asks: allowed(c, "roster", "write"),
+      reminders: allowed(c, "roster", "compliance"),
+    };
+    if (!may.board && !may.asks && !may.reminders) return c.json({ planner: null });
+    return c.json({
+      planner: await run(c, (s) => plannerHome(s, { reach: c.get("member").access.plan, ...may, country, today: day })),
+    });
   });
   app.post("/my/clock", async (c) => {
     if (!allowed(c, "clock", "use")) return refuse(c);
