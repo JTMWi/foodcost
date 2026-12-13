@@ -3,6 +3,7 @@ import { getCookie, setCookie } from "hono/cookie";
 import {
   collectPairing,
   getCompanyApps,
+  placeKeyOfToken,
   startPairing,
   verifyDeviceToken,
   type DeviceIdentity,
@@ -11,7 +12,7 @@ import {
 } from "@foodcost/auth";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 import { listGiven } from "@foodcost/tasks";
-import { localOf, readTold, shiftRows } from "@foodcost/roster";
+import { CODE_SECONDS, codeFor, localOf, readTold, shiftRows, slotOf } from "@foodcost/roster";
 import { DAYS, listSites } from "@foodcost/staff";
 import { clockKiosk } from "./screen-clock-routes.ts";
 
@@ -105,6 +106,23 @@ export function screenRoutes(
     const d = c.get("screen");
     const site = await withCompany(db, d.companyId, async (s) => (await listSites(s)).find((x) => x.id === d.siteId) ?? null);
     return c.json({ name: d.name, mode: d.mode, siteName: site?.name ?? "", config: d.config, now: now() });
+  });
+
+  /**
+   * The code a screen shows for own-device clock-in (ADR 0029, phase 4): six digits that change every 30 seconds, made from a key that
+   * only this screen's token gives. Any mode may show it, once an owner switched it on for the screen. It says nothing about the business.
+   */
+  app.get("/place-code", async (c) => {
+    const d = c.get("screen");
+    if (d.config.placeCode !== true) return c.json({ error: "This screen does not show a clock-in code." }, 403);
+    const key = placeKeyOfToken(getCookie(c, COOKIE) ?? "");
+    const t = now();
+    const slot = slotOf(t);
+    return c.json({
+      code: codeFor(key, slot),
+      secondsLeft: Math.max(1, Math.ceil(((slot + 1) * CODE_SECONDS * 1000 - t) / 1000)),
+      seconds: CODE_SECONDS,
+    });
   });
 
   const need = (mode: ScreenMode) => async (c: Context<Vars>, next: () => Promise<void>) => {

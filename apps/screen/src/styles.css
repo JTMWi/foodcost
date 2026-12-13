@@ -267,3 +267,33 @@ body {
 .sc-strip--warn ul {
   margin: 0.3em 0;
 }
+
+/* The clock-in code in a corner of any screen (ADR 0029, phase 4). */
+.sc-place {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  width: 11rem;
+  padding: 0.6rem;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #000;
+  text-align: center;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 20%);
+}
+.sc-place__qr {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sc-place__text {
+  margin: 0.3rem 0 0;
+  font-size: 0.7rem;
+}
+.sc-place__code {
+  margin: 0.1rem 0 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}

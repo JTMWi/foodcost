@@ -11,7 +11,7 @@ describe("what the back office offers", () => {
     const all = [
       "access: team, roles",
       "staff: people, positions, sites",
-      "screens: screens",
+      "screens: screens, clockRules",
       "business: business, apps",
       "integrations: apiTokens, nutrition, invoiceReaders, barcodeServices",
       "security: password, security",
@@ -37,7 +37,7 @@ describe("what the back office offers", () => {
     expect(ids("owner", { kitchen: false, inventory: false, shifts: true, tasks: false })).toEqual([
       "access: team, roles",
       "staff: people, positions, sites",
-      "screens: screens",
+      "screens: screens, clockRules",
       "business: business, apps",
       "integrations: apiTokens",
       "security: password, security",

@@ -53,7 +53,9 @@ GET /barcodes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /barcodes/lookup: owner admin manager cook kitchen_help chef
 GET /barcodes/services: owner admin manager cook kitchen_help chef
 GET /clock/board: owner admin manager
+GET /clock/my-address: owner admin manager
 GET /clock/pins: owner admin manager
+GET /clock/rules: owner admin manager
 GET /clock/settings: owner admin manager chef viewer
 GET /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /dimona: owner admin manager
@@ -176,6 +178,7 @@ POST /barcodes: owner admin manager
 POST /barcodes/services/:id/test: owner admin
 POST /clock/corrections: owner admin manager
 POST /clock/pins/:staffId/one-time: owner admin manager
+POST /clock/rules/:siteId/new-tag: owner admin manager
 POST /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /dimona/filed: owner admin manager
 POST /dimona/unfiled: owner admin manager
@@ -254,6 +257,7 @@ PUT /backups/encryption: owner admin
 PUT /backups/keep: owner admin
 PUT /backups/upload: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /barcodes/services: owner admin
+PUT /clock/rules/:siteId: owner admin manager
 PUT /clock/settings: owner admin
 PUT /import/settings: owner admin
 PUT /invoices/settings: owner admin

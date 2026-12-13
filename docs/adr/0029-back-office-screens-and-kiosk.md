@@ -48,3 +48,12 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
   and shown on the kiosk, not guessed into order. A kiosk lists today's told shifts at its site and whoever is clocked in there; a person who is on neither
   cannot clock in at the kiosk until a shift is told or a manager writes the time in (the offline list also holds everyone with a contract at the site, for the PIN check only).
   Clocking out at a kiosk does not ask about open tasks (the question belongs to the person's own phone).
+- **Phase 4 (own-device place rules), as built.** One nullable column, `sites.clock_rules` (JSON: `own` anywhere / place / off, the ways, outside block or flag, address list, circle).
+  **Null means "anywhere", not "off":** the plan said own-device clock-in starts off, but that would have stopped every business that already clocks in on phones, so a site with no rule behaves
+  as before and a manager switches the check on. Checked only at clock **in**: a break or a clock-out works from anywhere, so nobody is stuck clocked in. The four ways: the connection's address
+  (read through `TRUSTED_PROXIES`; saving the address way is refused behind a proxy nobody named; an IPv6 phone is known by its /64), a circle read once at the tap (https; the server gets the numbers,
+  uses them and drops them), a rotating six-digit code a screen shows (HMAC over a 30-second step under a key made from that screen's token; this and the previous step are accepted; ten wrong codes
+  in ten minutes lock one login out for a while), and a tag at the door. The tag is a **static** address (`/shifts/#tag/<site>.<token>`, token an HMAC under a per-site key in `company_settings`, so it
+  never reaches a backup): anyone who learns it can copy the tag, a new address makes the old one useless, and the back office says so. A screen of any mode can show the code (config `placeCode`) with a
+  square code (`qrcode-generator`, only fetched by a screen that shows it). The clock event records only `place`: `{method}` or `{method: "outside", flagged: true}`; no coordinates, no address. A phone
+  that was let through from outside is marked on the day board and a person's day. `Permissions-Policy` now allows geolocation for the app's own pages (it was blocked). Managers may set the rules (`clock correct`, D4).

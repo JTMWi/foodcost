@@ -9,6 +9,8 @@ import en from "./locales/en/app.json";
 
 const t = textsOf("screen", en);
 // The clock kiosk is the biggest mode and the one least screens use: fetched when a screen is given that mode.
+// The clock-in code and its square code are only fetched by a screen that was told to show them (and bring their own small library).
+const PlaceCode = lazy(() => import("./PlaceCode.tsx").then((m) => ({ default: m.PlaceCode })));
 const Clock = lazy(() => import("./modes/clock/Clock.tsx").then((m) => ({ default: m.Clock })));
 
 interface Pairing {
@@ -148,6 +150,11 @@ export function App() {
           <p className="sc-small">{t("app.nothingToShow", { name: config.name })}</p>
         </main>
       )}
+      {config.config.placeCode === true ? (
+        <Suspense fallback={null}>
+          <PlaceCode />
+        </Suspense>
+      ) : null}
       {stale ? <p className="sc-stale">{t("app.mayBeOutOfDate")}</p> : null}
     </>
   );

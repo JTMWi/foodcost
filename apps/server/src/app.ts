@@ -156,7 +156,7 @@ export function createApp({
       crossOriginResourcePolicy: "same-origin",
       xFrameOptions: "DENY",
       // Camera stays available to the app itself, for barcode and invoice scanning.
-      permissionsPolicy: { camera: ["self"], microphone: [], geolocation: [], payment: [], usb: [] },
+      permissionsPolicy: { camera: ["self"], microphone: [], geolocation: ["self"], payment: [], usb: [] },
     }),
   );
 
@@ -322,6 +322,7 @@ export function createApp({
       startApp,
       productName,
       mailer,
+      trustedProxies,
       ...(serverSettings ? { serverSettings } : {}),
     }),
   );

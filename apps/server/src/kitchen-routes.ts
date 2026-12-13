@@ -39,6 +39,7 @@ import { peopleRoutes } from "./people-routes.ts";
 import { rosterRoutes } from "./roster-routes.ts";
 import { leaveRoutes } from "./leave-routes.ts";
 import { clockRoutes } from "./clock-routes.ts";
+import type { BlockList } from "node:net";
 import { mailRoutes } from "./mail-routes.ts";
 import { swapRoutes } from "./swap-routes.ts";
 import { myRoutes } from "./my-routes.ts";
@@ -79,6 +80,8 @@ export function kitchenRoutes(
     productName?: string;
     /** Sends mail (SMTP_*); null or missing when no mail host is set. */
     mailer?: Mailer | null;
+    /** TRUSTED_PROXIES, so a place rule by address can tell whether the visitor's address is known. */
+    trustedProxies?: BlockList | null;
   } = {},
 ) {
   const app = new Hono<Env>();
@@ -173,7 +176,7 @@ export function kitchenRoutes(
   rosterRoutes(app, kit);
   leaveRoutes(app, kit);
   myRoutes(app, kit);
-  clockRoutes(app, kit, opts.startApp ?? "kitchen");
+  clockRoutes(app, kit, opts.startApp ?? "kitchen", opts.trustedProxies ?? null);
   mailRoutes(app, kit);
   swapRoutes(app, kit);
   taskRoutes(app, kit);

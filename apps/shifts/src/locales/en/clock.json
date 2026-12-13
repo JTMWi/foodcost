@@ -66,5 +66,12 @@
   "clock.kind.sick": "Sick",
   "clock.kind.other": "Other",
   "clock.notFound": "That person has nothing on this day.",
-  "clock.back": "Back to the day"
+  "clock.back": "Back to the day",
+  "clock.code": "Code from the screen at the site",
+  "clock.codeHint": "Six digits that change every 30 seconds. Or scan the square code on that screen with your phone's camera.",
+  "clock.tagRead": "Door tag read. Tap Clock in.",
+  "clock.locating": "Checking where you are…",
+  "clock.outsideNote": "Clocked in from outside the site",
+  "clock.viaPhone": "Own phone",
+  "clock.viaKiosk": "At the tablet"
 }

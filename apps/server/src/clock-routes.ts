@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono";
 import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { InputError, type CompanyScope } from "@foodcost/db";
+import { readRules } from "@foodcost/roster";
 import {
   approveWeek,
   attendanceFigures,
@@ -31,6 +32,8 @@ import {
   type CorrectionInput,
 } from "@foodcost/roster";
 import { confirmClockOut, openTasksOf, type Viewer } from "@foodcost/tasks";
+import type { BlockList } from "node:net";
+import { placeRoutes } from "./place-routes.ts";
 import { planGuard } from "./plan-guard.ts";
 import { type Env, type Kit } from "./route-kit.ts";
 
@@ -40,9 +43,10 @@ import { type Env, type Kit } from "./route-kit.ts";
  * (`clock correct`) see the day's board, fix a time with a reason, approve weeks and read attendance and the hours
  * export; an owner or admin (`roster override`) reopens a week. Marking an absence is `roster write`.
  */
-export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
+export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp, trustedProxies: BlockList | null = null) {
   const { allowed, refuse, changeContext, run, body, log, company } = k;
   const guard = planGuard(k);
+  const place = placeRoutes(app, k, trustedProxies);
   const today = () => new Date().toISOString().slice(0, 10);
   const text = (v: unknown) => (v == null ? "" : String(v));
 
@@ -64,9 +68,9 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
         const person = await staffOfUser(s, c.get("member").userId);
         if (!person) return { me: null };
         const status = await clockStatus(s, person.id);
-        const sites = (await s.selectFrom("sites").select(["id", "name"]).where("archived_at", "is", null).execute()).sort((a, b) =>
-          a.name.localeCompare(b.name),
-        );
+        const sites = (await s.selectFrom("sites").select(["id", "name", "clock_rules"]).where("archived_at", "is", null).execute())
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(({ clock_rules, ...site }) => ({ ...site, place: place.summaryOf(readRules(clock_rules)) }));
         const tasksOn = (await getCompanyApps(s, startApp)).tasks;
         const open = tasksOn && status.day ? await openTasksOf(s, person.id, status.day, await viewerOf(c, s, person.id)) : [];
         return { me: person, status, sites, openTasks: open.length, canClock: allowed(c, "clock", "use") };
@@ -108,8 +112,10 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   });
   app.post("/my/clock", async (c) => {
     if (!allowed(c, "clock", "use")) return refuse(c);
-    const input = await body<{ action?: unknown; eventId?: unknown; siteId?: unknown; tasksDone?: unknown }>(c);
+    const input = await body<{ action?: unknown; eventId?: unknown; siteId?: unknown; tasksDone?: unknown; place?: unknown }>(c);
     const userId = c.get("member").userId;
+    // Screens' code keys are read before the company transaction (SQLite has one connection).
+    const keys = input.action === "in" ? await place.keysOf(c.get("member").companyId) : new Map<string, string[]>();
     return c.json(
       await run(c, async (s) => {
         const person = await me(c, s);
@@ -128,6 +134,7 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
           eventId: input.eventId == null ? null : text(input.eventId),
           siteId: input.siteId == null || input.siteId === "" ? null : text(input.siteId),
           userId,
+          placeCheck: place.checker(c, input.place, keys),
         });
         if (open.length && input.tasksDone === true) await confirmClockOut(s, person.id, before.day!, await viewerOf(c, s, person.id));
         return { status };
