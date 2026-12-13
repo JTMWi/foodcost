@@ -24,6 +24,8 @@ type State =
 
 const readHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
 const LAST = "last";
+/** True once the person has moved between screens here, so the browser's Back leads to a screen of this app. */
+let moved = false;
 
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -64,6 +66,7 @@ export function App() {
   }, [load]);
   useEffect(() => {
     const onHash = () => {
+      moved = true;
       setPath(readHash());
       window.scrollTo(0, 0);
     };
@@ -72,6 +75,12 @@ export function App() {
   }, []);
   const go = useCallback((p: string) => {
     window.location.hash = p;
+  }, []);
+
+  /** Back to the screen the person came from; a page opened from a link goes to the list instead. */
+  const back = useCallback(() => {
+    if (moved) window.history.back();
+    else window.location.hash = "items";
   }, []);
 
   return (
@@ -137,7 +146,7 @@ export function App() {
     if (section === "order" && id) return <OrderDetail key={id} id={id} company={company} go={go} />;
     if (section === "numbers") return <Numbers company={company} go={go} />;
     if (section === "items") return <Items company={company} go={go} />;
-    if (section === "item" && id) return <ItemDetail key={id} id={id} company={company} go={go} />;
+    if (section === "item" && id) return <ItemDetail key={id} id={id} company={company} go={go} back={back} />;
     return <Home company={company} go={go} />;
   }
 }
