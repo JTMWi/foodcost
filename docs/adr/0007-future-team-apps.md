@@ -1,6 +1,7 @@
 # 0007 Keep the door open for tasks, clock-in and floor plans
 
 Date: 2026-12-08 · Status: accepted
+Later: ADR 0029 allows a shared kiosk and a location check at the moment of clock-in (limits there).
 Later: the kassakorting time record can come from our till's clock events when a site runs it (ADR 0011).
 
 ## Context
