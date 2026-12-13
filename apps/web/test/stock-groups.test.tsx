@@ -62,3 +62,16 @@ describe("food and non-food on the Stock tab", () => {
     expect(chips()).toBeNull();
   });
 });
+
+describe("the button to the Stock app", () => {
+  it("says Take stock and goes to /inventory/ while the app is on", async () => {
+    fakeServer({
+      "GET /kitchen/apps": { body: { inventory: true } },
+      "GET /kitchen/stock": { body: view([item("flour", "Flour", false)]) },
+    });
+    render(<StockCount role="cook" go={vi.fn()} />);
+    await screen.findByText("Flour");
+    const link = await screen.findByRole("link", { name: "Take stock" });
+    expect(link.getAttribute("href")).toBe("/inventory/");
+  });
+});
