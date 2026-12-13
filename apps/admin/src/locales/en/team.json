@@ -57,5 +57,7 @@
   "team.resetLinkWorksOnce": "It works once, until {{expiresAt}}. Send it to them yourself, not in a group chat. They open it and choose their own password, and are signed out everywhere.",
   "team.copyTheLink": "Copy the link",
   "team.makeAResetLink": "Or make a link to choose a new password",
-  "team.rolesFor": "Roles for {{name}}"
+  "team.rolesFor": "Roles for {{name}}",
+  "team.frontOfHouse": "Front of house (no prices)",
+  "team.frontOfHouseHint": "Serves guests: sees the menu, recipes and today's orders, marks a dish sent back by a guest, clocks in. Never sees prices or costs, and doesn't count stock."
 }

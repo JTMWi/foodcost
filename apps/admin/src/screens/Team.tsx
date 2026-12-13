@@ -12,6 +12,7 @@ export const ROLE_NAMES = (): Record<string, string> => ({
   manager: t("team.manager"),
   cook: t("team.cookNoPrices"),
   kitchen_help: t("team.kitchenHelpNoPrices"),
+  front_of_house: t("team.frontOfHouse"),
   chef: t("team.chefNoPrices"),
   viewer: t("team.viewerReadOnly"),
 });
@@ -21,6 +22,7 @@ const ROLE_HINT = (): Record<string, string> => ({
   manager: t("team.pricesRecipesMenuStockAndOrders"),
   cook: t("team.recipesAndStockCountsNeverSees"),
   kitchen_help: t("team.theSameAsACook"),
+  front_of_house: t("team.frontOfHouseHint"),
   chef: t("team.chefLikeACook"),
   viewer: t("team.canLookAtEverythingExceptStaff"),
 });
