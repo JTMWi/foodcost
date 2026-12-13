@@ -34,6 +34,7 @@
   "import.reading": "Reading…",
   "import.readRecipes": "Read recipes",
   "import.cancel": "Cancel",
+  "import.enterServingsHere": "Enter how many servings this makes.",
   "import.theConnectionFailed": "Couldn't connect to Mealie. Check the address and API token under Mealie connection.",
   "import.connectingToMealie": "Connecting to Mealie…",
   "import.readingProgress": "Recipes read",

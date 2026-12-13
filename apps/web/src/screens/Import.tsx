@@ -81,6 +81,7 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
   const [ingredients, setIngredients] = useState<Named[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tried, setTried] = useState(false);
   const [progress, setProgress] = useState<{ connected: string | null; done: number; total: number } | null>(null);
   const [result, setResult] = useState<{
     recipes: { id: string; name: string }[];
@@ -184,7 +185,13 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
     }
   }
 
+  // After a refused save, the first recipe with something missing gets the focus (and so comes into view).
+  useEffect(() => {
+    if (tried) document.querySelector<HTMLElement>(".fc-draft [aria-invalid='true']")?.focus();
+  }, [tried, error]);
+
   async function save() {
+    setTried(true);
     const chosen = edits.filter((x) => !x.skip);
     for (const x of chosen) {
       const s = parseNumber(x.servings);
@@ -287,6 +294,7 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
               key={di}
               edit={x}
               ingredients={ingredients}
+              showMissing={tried}
               onChange={(next) => setEdits((all) => all.map((y, i) => (i === di ? next : y)))}
             />
           ))}
@@ -417,7 +425,17 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
   );
 }
 
-function DraftEditor({ edit, ingredients, onChange }: { edit: Edit; ingredients: Named[]; onChange: (e: Edit) => void }) {
+function DraftEditor({
+  edit,
+  ingredients,
+  showMissing,
+  onChange,
+}: {
+  edit: Edit;
+  ingredients: Named[];
+  showMissing: boolean;
+  onChange: (e: Edit) => void;
+}) {
   const d = edit.draft;
   const others = useMemo(() => [...ingredients].sort((a, b) => a.name.localeCompare(b.name)), [ingredients]);
   const setLine = (i: number, patch: Partial<Edit["lines"][number]>) =>
@@ -438,12 +456,18 @@ function DraftEditor({ edit, ingredients, onChange }: { edit: Edit; ingredients:
       {edit.skip ? null : (
         <>
           <div className="fc-row">
-            <TextField label={t("import.name")} value={edit.name} onChange={(v) => onChange({ ...edit, name: v })} />
+            <TextField
+              label={t("import.name")}
+              value={edit.name}
+              onChange={(v) => onChange({ ...edit, name: v })}
+              error={showMissing && !edit.name.trim() ? t("import.everyRecipeNeedsAName") : null}
+            />
             <TextField
               label={t("import.servings")}
               value={edit.servings}
               onChange={(v) => onChange({ ...edit, servings: v })}
               inputMode="decimal"
+              error={showMissing && !((parseNumber(edit.servings) ?? 0) > 0) ? t("import.enterServingsHere") : null}
               {...(d.servings ? {} : { hint: t("import.theSourceDidnTSay") })}
             />
           </div>

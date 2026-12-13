@@ -115,18 +115,36 @@ describe("reading recipes from Mealie", () => {
 });
 
 describe("saving imported recipes", () => {
-  it("says next to the Save button what is missing, here the servings of a Mealie recipe that has none", async () => {
+  it("with five Mealie recipes, two without servings: says what is missing beside Save, marks those two and sends nothing until they are filled", async () => {
+    const five = ["a", "b", "c", "d", "e"].map((k, i) => ({
+      ...draft,
+      source: { type: "mealie", ref: k, url: `http://m.test/g/home/r/${k}` },
+      name: `Recipe ${k}`,
+      servings: i === 1 || i === 3 ? null : 4,
+    }));
     const server = fakeServer({
-      "GET /kitchen/import/settings": { body: { mealie: { url: "", tokenSet: false, configured: false }, learned: 0, editable: false } },
-      "GET /kitchen/ingredients": { body: [] },
-      "POST /kitchen/import/preview": { body: { drafts: [{ ...draft, servings: null }], errors: [] } },
+      "GET /kitchen/import/settings": {
+        body: { mealie: { url: "http://m.test", tokenSet: true, configured: true }, learned: 0, editable: true },
+      },
+      "GET /kitchen/ingredients": { body: [{ id: "flour", name: "Flour" }] },
+      "GET /kitchen/import/mealie/recipes": {
+        body: five.map((d) => ({ id: d.source.ref, slug: d.source.ref, name: d.name, tags: [], imported: false })),
+      },
+      "POST /kitchen/import/mealie/test": { body: { ok: true, version: "2.1", user: "john", ms: 5 } },
+      // Each read answers with the recipe asked for, as the server does.
+      "POST /kitchen/import/preview": (call) => ({
+        body: { drafts: five.filter((d) => (call.body as { mealie: string[] }).mealie.includes(d.source.ref)), errors: [] },
+      }),
+      "POST /kitchen/import/commit": { body: { recipes: [], newIngredients: [], batchId: "b1" } },
     });
     render(<ImportScreen go={vi.fn()} />);
-    fireEvent.change(await screen.findByLabelText(/Web addresses of recipe pages/), { target: { value: "https://x.test/f" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Show my Mealie recipes" }));
+    for (const d of five) fireEvent.click(await screen.findByLabelText(d.name));
     fireEvent.click(screen.getByRole("button", { name: "Read recipes" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Save 1 recipe" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save 5 recipes" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/servings/i);
+    expect(screen.getAllByText("Enter how many servings this makes.")).toHaveLength(2);
     expect(server.sent("/kitchen/import/commit")).toHaveLength(0);
   });
 });
