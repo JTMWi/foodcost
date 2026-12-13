@@ -1,0 +1,41 @@
+# 0029 Back office, paired screens, the PIN kiosk and place rules
+
+Date: 2026-12-13 · Status: accepted (phase 0 written; phases 1 to 6 follow, one pull request each)
+
+## Context
+John wants a desk-sized back office, company screens (kitchen display, menu display, in-store display, clock-in kiosk) and a
+way to clock in that is limited to the place. The plan and his thirteen answers are in the doc "Plan: back office, PIN
+clock-in, own-device clock-in, menu display, screen modes". ADR 0007 said "no GPS trail, no shared kiosk, no biometrics";
+ADR 0024 already built the clock core (events, sessions, timesheets), so the kiosk is a screen on top of it.
+
+## Decision
+- **Order (D1).** Back office, then paired screens with the menu display, then the PIN kiosk, then own-device place rules,
+  then menu pictures and built menus (phases 1 to 6). One pull request per phase into `next`. Stop after phase 6 (D13): no
+  full template editor, no PSD or AI import.
+- **The back office is its own front end (D2)**: `apps/admin`, base `/admin/`, served from `ADMIN_ROOT`, same sign-in. A new
+  permission `backoffice enter` (owner, admin, manager) opens the door; every screen and route still asks its own
+  permission (D4: managers see People, Sites, Screens and Clock settings; owners and admins everything). It imports no food
+  costing code and its paths are named in `SHARED` in `app-routes.ts`.
+- **ADR 0007 is changed in two places (D3).** A shared kiosk and a location check are allowed, with limits: no biometrics,
+  no photo at clock-in, a location is read once at the moment of clock-in, never stored (only the result: which method
+  passed, or outside), and the address a phone connected from is never stored. The NFC tag stays planned. Everything else
+  in ADR 0007 stands (events, five years, each person sees their own record).
+- **Device tokens are used (the parked item ends in phase 2).** A screen pairs with a six-character code typed in the back
+  office, gets a token as a cookie the page cannot read, and may call only the routes its kind is allowed. Kinds are widened
+  (table rebuild migration, tested inside the SQLite transaction). The kitchen display never receives prices or totals
+  (ADR 0013); the menu display has a route of its own with customer fields only.
+- **PIN kiosk (D5, D6, D7).** Name first, then a PIN the person sets; offline use is allowed (queue punches and check the
+  PIN on the tablet) on https only, with the design in the plan: PBKDF2 verifier, check value on the tablet, signed punches,
+  lockouts, 48-hour expiry, a switch per screen.
+- **Place rules (D8).** Per site, any of: public address list, circle on the map, rotating code on a screen, signed NFC tag.
+  Own-device clock-in is off until a site switches it on; outside the place it blocks, or allows and flags.
+- **Menu display (D9).** Follows the live menu through one function; three new fields on menu items (customer
+  description, hidden, sold out).
+- **Kitchen display before a till (D10).** The mode is offered; it shows today's tasks and the prep list.
+- **Pictures and fonts (D11, D12).** PDFs become pictures on the server in a new `packages/media`; ADR 0014 gets an
+  amendment then. Built menus use 30 to 40 bundled open-licence font families, fetched only when used.
+
+## Consequences
+- ADR 0007 points here for the two bans it no longer holds. `CLAUDE.md` takes device tokens off the reserved list when the
+  first route makes one (phase 2), and `reserved.test.ts` changes in the same pull request.
+- Nothing in this record changes a screen or a table by itself.
