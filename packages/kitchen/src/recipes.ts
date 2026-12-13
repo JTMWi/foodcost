@@ -282,12 +282,16 @@ export async function deleteRecipe(scope: CompanyScope, ctx: ChangeContext, id: 
   const r = await scope.selectFrom("recipes").select(["name", "prep_ingredient_id"]).where("id", "=", id).executeTakeFirst();
   if (!r) return;
   const label = `Recipe ${r.name}`;
+  // A plan still to be made is demand for orders: it is cancelled or finished first. Closed ones go with the recipe, and come back on undo.
+  const plans = await scope.selectFrom("production_plans").select(["id", "status"]).where("recipe_id", "=", id).execute();
+  if (plans.some((p) => p.status === "planned")) throw new InputError("A plan to make this recipe is still open. Cancel it first.");
   if (r.prep_ingredient_id) {
     if ((await prepStockUnits(scope, r.prep_ingredient_id)).length)
       throw new InputError("This recipe is kept track of in stock. Stop keeping track of it there first.");
     // Its stock history stays: the row it went by is put away with it (and comes back on undo).
     await deleteIngredient(scope, ctx, r.prep_ingredient_id);
   }
+  for (const p of plans) await deleteRow(scope, ctx, "production_plans", p.id, label);
   const lines = await scope.selectFrom("recipe_lines").select("id").where("recipe_id", "=", id).execute();
   for (const l of lines) await deleteRow(scope, ctx, "recipe_lines", l.id, label);
   await deleteRow(scope, ctx, "recipes", id, label);

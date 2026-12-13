@@ -781,6 +781,25 @@ export interface IngredientPacksTable {
   created_at: number;
 }
 
+/**
+ * "Make this recipe, this many servings, at this site on this day" (ADR 0031). An open plan (`planned`) is demand for the order
+ * suggestions; nothing here moves stock. `done` and `cancelled` plans are kept as a record and no longer count.
+ */
+export interface ProductionPlansTable {
+  id: string;
+  company_id: string;
+  recipe_id: string;
+  site_id: string;
+  /** ISO date of the day it is to be made. */
+  day: string;
+  servings: number;
+  status: string;
+  note: string | null;
+  created_at: number;
+  created_by: string | null;
+  closed_at: number | null;
+}
+
 /** One line of a recipe: exactly one of ingredient, group or sub-recipe (a database check enforces it). */
 export interface RecipeLinesTable {
   id: string;
@@ -1015,6 +1034,7 @@ export interface Database {
   images: ImagesTable;
   barcodes: BarcodesTable;
   ingredient_packs: IngredientPacksTable;
+  production_plans: ProductionPlansTable;
   invoices: InvoicesTable;
   invoice_matches: InvoiceMatchesTable;
   recipe_lines: RecipeLinesTable;

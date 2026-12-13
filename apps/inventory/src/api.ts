@@ -147,6 +147,12 @@ export interface SuggestedLine {
   picks: SuggestedPick[];
   /** What the packs hold beyond the need. */
   over: number;
+  /** Why the line is here: low stock, planned production, or both (`lowQty` and `productionQty` add up to `need`). */
+  kind: "low_stock" | "production" | "both";
+  lowQty: number;
+  productionQty: number;
+  /** The plans that take it, soonest first; `qty` is what one takes, in the stock unit. */
+  plans: { id: string; recipeId: string; recipeName: string; day: string; servings: number; qty: number; overdue: boolean }[];
 }
 export interface SuggestedPick {
   packs: number;

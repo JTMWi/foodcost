@@ -159,6 +159,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   stock_items: { site_id: "sites", ingredient_id: "ingredients" },
   stock_levels: { stock_item_id: "stock_items", location_id: "stock_locations" },
   invoice_matches: { ingredient_id: "ingredients" },
+  production_plans: { recipe_id: "recipes", site_id: "sites" },
   purchase_orders: { site_id: "sites", vendor_id: "vendors" },
   purchase_order_lines: { order_id: "purchase_orders", ingredient_id: "ingredients" },
   employment_contracts: { staff_id: "staff", site_id: "sites" },
@@ -189,6 +190,7 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   stock_items: ["site_id", "ingredient_id"],
   stock_levels: ["stock_item_id", "location_id"],
   invoice_matches: ["ingredient_id"],
+  production_plans: ["recipe_id", "site_id"],
   purchase_orders: ["site_id"],
   purchase_order_lines: ["order_id", "ingredient_id"],
   employment_contracts: ["staff_id"],
@@ -215,6 +217,7 @@ const ONE_OF: Partial<Record<BackupTable, string[]>> = {
 const SAME_BUSINESS_ONLY: BackupTable[] = [
   "events",
   "dimona_declarations",
+  "production_plans",
   "purchase_orders",
   "purchase_order_lines",
   "shift_series",

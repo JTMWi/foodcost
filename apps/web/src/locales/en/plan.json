@@ -1,0 +1,22 @@
+{
+  "plan.title": "Plan to make",
+  "plan.intro": "Say how much of this you will make and on which day. What it needs and you do not have is added to the suggested orders, next to what is low.",
+  "plan.open": "Plan to make this",
+  "plan.servings": "Servings to make",
+  "plan.day": "Day",
+  "plan.note": "Note (optional)",
+  "plan.save": "Save the plan",
+  "plan.saving": "Saving…",
+  "plan.cancelForm": "Not now",
+  "plan.needsNumber": "Enter how many servings, like 20.",
+  "plan.needsDay": "Choose the day.",
+  "plan.failed": "The plan could not be saved. Try again.",
+  "plan.saved": "Planned: {{servings}} on {{day}}. Its ingredients are in the suggested orders.",
+  "plan.planned": "Planned",
+  "plan.line": "{{servings}} servings, {{day}}",
+  "plan.lineOverdue": "{{servings}} servings, {{day}} (overdue)",
+  "plan.cancelThis": "Cancel the plan for {{day}}",
+  "plan.cancelled": "Plan cancelled",
+  "plan.cancelFailed": "The plan could not be cancelled. Try again.",
+  "plan.cancelPlan": "Cancel plan"
+}
