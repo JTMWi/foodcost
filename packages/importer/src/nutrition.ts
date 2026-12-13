@@ -3,6 +3,7 @@ import { hasNutrition, UNITS, type Nutrition } from "@foodcost/costing";
 import { InputError } from "@foodcost/kitchen";
 import { safeGet } from "./fetch.ts";
 import { clean } from "./text.ts";
+import { builtinFood, searchBuiltin, type BuiltinFood } from "./builtin-foods.ts";
 
 /**
  * Nutrition lookups in USDA FoodData Central and Open Food Facts, ported
@@ -129,20 +130,11 @@ const VOL_ML: Record<string, number> = {
   quart: UNITS.qt.factor,
 };
 
-/** Grams per ml and per piece, from the portions USDA lists for a food. */
-export async function usdaDetail(
-  id: string,
-  o: { key: string },
-): Promise<{ gramsPerMl: number | null; gramsPerPiece: number | null; note: string }> {
-  if (!/^\d{1,12}$/.test(id)) throw new InputError("That isn't a USDA food number.", "id");
-  const r = await safeGet(`${BASE().usda}/fdc/v1/food/${id}`, {
-    headers: { Accept: "application/json", "X-Api-Key": o.key },
-    timeoutMs: 10_000,
-  });
-  if (r.status !== 200 || !r.json) throw new Error(`Couldn't read the food from USDA (HTTP ${r.status}).`);
+/** Grams per ml and per piece from the portions USDA lists for one food (API `foodPortions`, or the same rows from the download). */
+export function portionWeights(portions: unknown[]): { gramsPerMl: number | null; gramsPerPiece: number | null } {
   let gml: number | null = null;
   let ge: number | null = null;
-  for (const p of ((r.json as { foodPortions?: unknown[] }).foodPortions ?? []) as {
+  for (const p of portions as {
     gramWeight?: unknown;
     amount?: unknown;
     measureUnit?: { name?: unknown; abbreviation?: unknown };
@@ -163,6 +155,34 @@ export async function usdaDetail(
       ge = r2(gw / amt);
   }
   if (gml != null) gml = Math.round(gml * 1000) / 1000;
+  return { gramsPerMl: gml, gramsPerPiece: ge };
+}
+
+/** Grams per ml and per piece for a food of the built-in list, or null when the number is not in it. */
+export function builtinDetail(id: string): { gramsPerMl: number | null; gramsPerPiece: number | null; note: string } | null {
+  const f = builtinFood(id);
+  if (!f) return null;
+  return {
+    gramsPerMl: f.gramsPerMl,
+    gramsPerPiece: f.gramsPerPiece,
+    note: [f.gramsPerMl != null ? `${f.gramsPerMl} g per ml` : "", f.gramsPerPiece != null ? `${f.gramsPerPiece} g per piece` : ""]
+      .filter(Boolean)
+      .join(", "),
+  };
+}
+
+/** Grams per ml and per piece, from the portions USDA lists for a food. */
+export async function usdaDetail(
+  id: string,
+  o: { key: string },
+): Promise<{ gramsPerMl: number | null; gramsPerPiece: number | null; note: string }> {
+  if (!/^\d{1,12}$/.test(id)) throw new InputError("That isn't a USDA food number.", "id");
+  const r = await safeGet(`${BASE().usda}/fdc/v1/food/${id}`, {
+    headers: { Accept: "application/json", "X-Api-Key": o.key },
+    timeoutMs: 10_000,
+  });
+  if (r.status !== 200 || !r.json) throw new Error(`Couldn't read the food from USDA (HTTP ${r.status}).`);
+  const { gramsPerMl: gml, gramsPerPiece: ge } = portionWeights((r.json as { foodPortions?: unknown[] }).foodPortions ?? []);
   return {
     gramsPerMl: gml,
     gramsPerPiece: ge,
@@ -271,6 +291,17 @@ export async function nutritionConfig(scope: CompanyScope, sealer: Sealer | null
   return { usda: { enabled: s.usda.enabled, key: saved || process.env.USDA_API_KEY?.trim() || "DEMO_KEY" }, off: s.off };
 }
 
+const BUILTIN_NOTE = "From the list built into the app (USDA Foundation Foods): no internet needed.";
+const builtinHit = (f: BuiltinFood): FoodHit => ({
+  source: "usda",
+  id: f.id,
+  name: f.name,
+  brand: "",
+  type: "Foundation (built in)",
+  nutrition: f.nutrition,
+  note: BUILTIN_NOTE,
+});
+
 /** Searches the databases that are switched on; one failing doesn't hide the other's results. */
 export async function searchNutrition(
   cfg: NutritionConfig,
@@ -287,10 +318,12 @@ export async function searchNutrition(
   if ((source === "all" || source === "off") && cfg.off.enabled) jobs.push(["off", () => offSearch(text, { limit: 12 })]);
   if (!jobs.length) throw new InputError("Both nutrition databases are switched off in the settings.", "source");
   const res = await Promise.allSettled(jobs.map(([, fn]) => fn()));
-  const data: FoodHit[] = [];
+  // The built-in list answers with USDA's switch: it needs no key and no network, and shows first. A live hit for the same food is dropped.
+  const built = jobs.some(([s]) => s === "usda") ? searchBuiltin(text, 8).map(builtinHit) : [];
+  const data: FoodHit[] = [...built];
   const errors: { source: string; error: string }[] = [];
   res.forEach((r, i) => {
-    if (r.status === "fulfilled") data.push(...r.value);
+    if (r.status === "fulfilled") data.push(...r.value.filter((h) => !(h.source === "usda" && built.some((b) => b.id === h.id))));
     else errors.push({ source: jobs[i]![0], error: String((r.reason as Error)?.message ?? r.reason).slice(0, 200) });
   });
   return { data, errors };
@@ -381,5 +414,21 @@ export async function guessNutrition(
       /* none */
     }
   }
+  // Last: the built-in list, which works when both services are off, down or out of requests.
+  const f = (cfg.usda.enabled ? searchBuiltin(name, 15) : []).find((b) => {
+    const d = words(b.name);
+    return want.every((t) => d.includes(t));
+  });
+  if (f)
+    return {
+      from: f.name,
+      database: "USDA",
+      nutrition: {
+        ...f.nutrition,
+        ...(f.gramsPerMl ? { gramsPerMl: f.gramsPerMl } : {}),
+        ...(f.gramsPerPiece ? { gramsPerPiece: f.gramsPerPiece } : {}),
+        source: { name: f.name, database: "usda", id: f.id },
+      },
+    };
   return null;
 }
