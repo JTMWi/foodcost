@@ -49,7 +49,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Next: built-in list of generic foods (allergen plan, phase 5)
 
-## Next: plan purchases from planned production (ADR 0031, phase 1)
+## Next: give a planned batch to a person (ADR 0031, phase 2)
+
+- On "Plan to make this" you can choose where it is made (when the business has more than one place) and, where tasks are switched on, who makes it. They get the
+  recipe as a task for that day. Changing the day or amount moves the task; cancelling the plan takes it away. A finished task stays.
+
+## Earlier: plan purchases from planned production (ADR 0031, phase 1)
 
 - On a recipe, "Plan to make this": how many servings, on which day. What the recipe needs and you do not have is added to the suggested
   orders, together with what is low, up to seven days ahead. A plan that is past its day and not made still counts, and says so.

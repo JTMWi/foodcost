@@ -798,6 +798,9 @@ export interface ProductionPlansTable {
   created_at: number;
   created_by: string | null;
   closed_at: number | null;
+  /** Who it is given to, and the task given for it (plain data: stock does not know tasks). Null: not given to anyone. */
+  staff_id: string | null;
+  assignment_id: string | null;
 }
 
 /** One line of a recipe: exactly one of ingredient, group or sub-recipe (a database check enforces it). */

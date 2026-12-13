@@ -18,5 +18,15 @@
   "plan.cancelThis": "Cancel the plan for {{day}}",
   "plan.cancelled": "Plan cancelled",
   "plan.cancelFailed": "The plan could not be cancelled. Try again.",
-  "plan.cancelPlan": "Cancel plan"
+  "plan.cancelPlan": "Cancel plan",
+  "plan.site": "Where it is made",
+  "plan.person": "Give it to",
+  "plan.nobody": "Nobody yet",
+  "plan.personHint": "They get the recipe as a task for that day.",
+  "plan.lineFor": "{{servings}} servings, {{day}}, for {{name}}",
+  "plan.lineForOverdue": "{{servings}} servings, {{day}} (overdue), for {{name}}",
+  "plan.lineAt": "{{servings}} servings, {{day}}, at {{site}}",
+  "plan.lineAtOverdue": "{{servings}} servings, {{day}} (overdue), at {{site}}",
+  "plan.lineAtFor": "{{servings}} servings, {{day}}, at {{site}}, for {{name}}",
+  "plan.lineAtForOverdue": "{{servings}} servings, {{day}} (overdue), at {{site}}, for {{name}}"
 }

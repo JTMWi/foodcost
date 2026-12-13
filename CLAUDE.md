@@ -71,7 +71,7 @@ its code is in git history. Tests that compared against it now compare against r
   (`packages/stock/src/packs.ts`, pure): least over, then fewest packs, then lowest price; `orderSuggestions` returns `picks`, an order gets one line per size.
   Production plans (ADR 0031): `production_plans` (recipe, site, day, servings, status; `production.ts`, routes `/stock/production`, `stock setup` or `task write` to write) are demand:
   `orderSuggestions` nets what open plans within the look-ahead (7 days; overdue ones always) take, expanded like "made" (`planUses`), against stock plus what is on order;
-  a line has `kind` (`low_stock`/`production`/`both`), `lowQty`/`productionQty` and `plans`, and the pack rule runs on the whole need. A plan moves no stock.
+  a line has `kind` (`low_stock`/`production`/`both`), `lowQty`/`productionQty` and `plans`, and the pack rule runs on the whole need. A plan moves no stock. A plan can be given to a person (`staff_id`, `assignment_id`, plain data): `production-routes.ts` makes and removes the recipe's task (`ensureTask`) and is the one place joining plans and tasks.
   Orders go out by hand (`sent_via` "manual"); a sender such as email is a new `ORDER_SENDERS` value, nothing else.
   A new movement event type must be added to `MOVES` in `stock.ts`; one amount is at most `QUANTITY_MAX` (10,000,000). Ingredients of kind `supply` never go into recipes.
   ADR 0016: a recipe is kept in stock through an ingredient row of kind `prep` (`recipes.prep_ingredient_id`, `trackItem`

@@ -191,3 +191,60 @@ describe("a recipe planned over time", () => {
     ).toBe(400);
   });
 });
+
+describe("a production plan given to a person", () => {
+  it("makes the recipe's task for that person, day and site, and follows the plan when it moves or is cancelled", async () => {
+    const { call, owner, cook, userIds } = both;
+    const site = (await json<{ id: string }[]>(await call("/sites", owner)))[0]!.id;
+    const person = (await json<{ people: { id: string; name: string }[] }>(await call("/people", owner))).people[0]!.id;
+    // Giving needs someone who may give tasks; a plan alone is the planners' too.
+    expect(
+      (await call("/stock/production", cook, "POST", { recipeId: ids.recipe, day: "2027-02-01", servings: 8, staffId: person })).status,
+    ).toBe(403);
+    const made = await call("/stock/production", owner, "POST", {
+      recipeId: ids.recipe,
+      siteId: site,
+      day: "2027-02-01",
+      servings: 8,
+      staffId: person,
+    });
+    expect(made.status).toBe(201);
+    const plan = await json(made);
+    expect(plan).toMatchObject({ staffId: person, siteId: site, day: "2027-02-01" });
+    expect(plan.assignmentId).toBeTruthy();
+    const onDay = async (d: string) => (await json<{ tasks: Row[] }>(await call(`/tasks/day?from=${d}&to=${d}`, owner))).tasks;
+    expect((await onDay("2027-02-01")).map((t) => [t.title, t.staffId, t.note])).toEqual([["Focaccia", person, "Make 8 servings"]]);
+    // Moving the plan moves the task; the old one is gone.
+    expect((await call(`/stock/production/${plan.id}`, owner, "PUT", { day: "2027-02-02" })).status).toBe(200);
+    expect(await onDay("2027-02-01")).toEqual([]);
+    expect((await onDay("2027-02-02")).map((t) => t.staffId)).toEqual([person]);
+    // Taking the person off takes the task away; the plan stays.
+    expect((await call(`/stock/production/${plan.id}`, owner, "PUT", { staffId: "" })).status).toBe(200);
+    expect(await onDay("2027-02-02")).toEqual([]);
+    expect((await json(await call("/stock/production?open=1", owner))).find((p: Row) => p.id === plan.id)).toMatchObject({
+      staffId: null,
+      assignmentId: null,
+    });
+    // Given again, then cancelled: the task goes with it.
+    expect((await call(`/stock/production/${plan.id}`, owner, "PUT", { staffId: person })).status).toBe(200);
+    expect(await onDay("2027-02-02")).toHaveLength(1);
+    expect((await call(`/stock/production/${plan.id}/cancel`, owner, "POST", {})).status).toBe(200);
+    expect(await onDay("2027-02-02")).toEqual([]);
+    void userIds;
+  });
+
+  it("refuses to give a plan to a person where tasks are off, but still makes a plan with nobody", async () => {
+    const { call, owner } = both;
+    expect((await call("/apps", owner, "PUT", { tasks: false })).status).toBe(200);
+    const person = (await json<{ people: { id: string }[] }>(await call("/people", owner))).people[0]!.id;
+    const refused = await call("/stock/production", owner, "POST", {
+      recipeId: ids.recipe,
+      day: "2027-03-01",
+      servings: 4,
+      staffId: person,
+    });
+    expect(refused.status).toBe(400);
+    expect(await json(refused)).toMatchObject({ error: expect.stringContaining("Tasks are switched off") });
+    expect((await call("/stock/production", owner, "POST", { recipeId: ids.recipe, day: "2027-03-01", servings: 4 })).status).toBe(201);
+  });
+});

@@ -21,7 +21,7 @@ import {
   unitShort,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
-import { api, ApiError, costReportHref, countsStock, editsPrices, editsRecipes, plansProduction, seesCosts } from "../api.ts";
+import { api, ApiError, costReportHref, countsStock, editsPrices, editsRecipes, givesTasks, plansProduction, seesCosts } from "../api.ts";
 import { isUnit, scaleAmount, scaleFactor, UNITS as UNIT_SIZES } from "@foodcost/costing";
 import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
@@ -286,7 +286,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           </>
         ) : null}
         {countsStock(role) ? <MepForm id={id} servings={servingsNow} /> : null}
-        {plansProduction(role) ? <PlanToMake id={id} servings={servingsNow} /> : null}
+        {plansProduction(role) ? <PlanToMake id={id} servings={servingsNow} canGive={givesTasks(role)} /> : null}
         {editsRecipes(role) ? (
           <Actions>
             <Button onClick={() => go(`recipes/${id}/edit`)}>{t("recipes.editRecipe")}</Button>

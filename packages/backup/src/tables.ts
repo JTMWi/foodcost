@@ -68,6 +68,8 @@ export const COLUMNS = {
     created_at: true,
     created_by: true,
     closed_at: true,
+    staff_id: true,
+    assignment_id: true,
   }),
   images: c<"images">({ id: true, mime: true, size: true, data: true, created_by: true, created_at: true }),
   recipes: c<"recipes">({

@@ -201,7 +201,7 @@ export function kitchenRoutes(
   homeRoutes(app, kit);
 
   orderRoutes(app, kit);
-  productionRoutes(app, kit);
+  productionRoutes(app, kit, opts.startApp ?? "kitchen");
   packRoutes(app, kit);
 
   importRoutes(app, db, opts.sealer ?? null, {

@@ -174,7 +174,12 @@ const OPS: Op[] = [
   ["post", "/positions", "Add a position", "People"],
   ["patch", "/positions/{id}", "Rename a position, or archive it", "People"],
   ["get", "/stock/production", "Plans to make a recipe (?site=, ?recipeId=, ?open=1)", "Stock"],
-  ["post", "/stock/production", "Plan to make a recipe: servings, day and site; its ingredients join the suggested orders", "Stock"],
+  [
+    "post",
+    "/stock/production",
+    "Plan to make a recipe: servings, day, site and optionally a person (staffId, needs tasks); its ingredients join the suggested orders",
+    "Stock",
+  ],
   ["put", "/stock/production/{id}", "Change an open plan's day, servings, site or note", "Stock"],
   ["post", "/stock/production/{id}/cancel", "Cancel a plan nobody will make", "Stock"],
   ["get", "/packs", "Other pack sizes of ingredients (?ingredientId=)", "Stock"],
