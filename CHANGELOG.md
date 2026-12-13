@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a central kitchen can send a batch to other sites
+
+- On "Plan to make", with several sites, you can say how many of the servings are for another site. Once the batch is made, "Send to sites" moves them out of
+  the making site's stock of the recipe and into the other site's, and each site's history shows it as moved. The recipe has to be kept in stock at both sites.
+  The database gets one table (migration 0042).
+
 ## Next: planned production says what the order list can't
 
 - Under What to order now, two notes about planned production: "Not counted here" (ingredients the plans take that this place doesn't keep track of) and

@@ -186,6 +186,7 @@ const TYPE_KIND: Record<string, HistoryKind> = {
   "stock.counted": "counted",
   "stock.received": "received",
   "stock.moved": "moved",
+  "stock.transferred": "moved",
   "stock.wasted": "wasted",
   "production.made": "made",
   "sale.recorded": "sold",

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { businessDate, createRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
+import { businessDate, createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { convertVia, ingredientAmounts, type Bridge, type Held, type IngredientAmount } from "@foodcost/costing";
 import { InputError, loadPriceBook } from "@foodcost/kitchen";
 import { siteOf } from "./stock.ts";
+import { transferRecipe, type TransferResult } from "./transfer.ts";
 import { recordUsage, type UsageResult } from "./usage.ts";
 
 /**
@@ -32,6 +33,17 @@ export interface PlanView {
   assignmentId: string | null;
   /** An open plan whose day is past. It still counts, and is marked. */
   overdue: boolean;
+  /** Parts of the batch that go on to other sites (central kitchen, phase 6). `servings` is the whole batch, these included. */
+  shares: ShareView[];
+}
+
+export interface ShareView {
+  id: string;
+  siteId: string;
+  siteName: string;
+  servings: number;
+  /** When it was sent (stock moved); null while it waits. */
+  sentAt: number | null;
 }
 
 export interface PlanInput {
@@ -41,6 +53,8 @@ export interface PlanInput {
   servings?: unknown;
   note?: unknown;
   staffId?: unknown;
+  /** The whole list of shares for other sites: [{ siteId, servings }]. Left out, the shares stay as they are. */
+  shares?: unknown;
 }
 
 export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -84,6 +98,7 @@ function view(
   },
   name: string,
   today: string,
+  shares: ShareView[] = [],
 ): PlanView {
   const status = r.status as PlanStatus;
   return {
@@ -98,13 +113,41 @@ function view(
     staffId: r.staff_id,
     assignmentId: r.assignment_id,
     overdue: status === "planned" && r.day < today,
+    shares,
   };
+}
+
+/** The shares of these plans, by plan. */
+async function sharesOf(scope: CompanyScope, planIds: string[]): Promise<Map<string, ShareView[]>> {
+  const out = new Map<string, ShareView[]>();
+  if (!planIds.length) return out;
+  const rows = await scope
+    .selectFrom("production_plan_shares")
+    .innerJoin("sites", "sites.id", "production_plan_shares.site_id")
+    .select([
+      "production_plan_shares.id",
+      "production_plan_shares.plan_id",
+      "production_plan_shares.site_id",
+      "production_plan_shares.servings",
+      "production_plan_shares.sent_at",
+      "sites.name",
+    ])
+    .where("production_plan_shares.plan_id", "in", planIds)
+    .orderBy("production_plan_shares.created_at")
+    .orderBy("production_plan_shares.id")
+    .execute();
+  for (const r of rows)
+    out.set(r.plan_id, [
+      ...(out.get(r.plan_id) ?? []),
+      { id: r.id, siteId: r.site_id, siteName: r.name, servings: r.servings, sentAt: r.sent_at },
+    ]);
+  return out;
 }
 
 /** Plans, soonest first. `open` keeps only the ones still to be made. */
 export async function listPlans(
   scope: CompanyScope,
-  opts: { siteId?: string | null; recipeId?: string | null; open?: boolean; now?: number } = {},
+  opts: { siteId?: string | null; recipeId?: string | null; open?: boolean; owing?: boolean; now?: number } = {},
 ): Promise<PlanView[]> {
   let q = scope
     .selectFrom("production_plans")
@@ -126,9 +169,30 @@ export async function listPlans(
     ]);
   if (opts.siteId) q = q.where("production_plans.site_id", "=", opts.siteId);
   if (opts.recipeId) q = q.where("production_plans.recipe_id", "=", opts.recipeId);
-  if (opts.open) q = q.where("production_plans.status", "=", "planned");
+  // `owing`: also a finished plan that still has shares to send (it is no demand, but there is something left to do).
+  if (opts.open && opts.owing)
+    q = q.where((eb) =>
+      eb.or([
+        eb("production_plans.status", "=", "planned"),
+        eb.and([
+          eb("production_plans.status", "=", "done"),
+          eb.exists(
+            eb
+              .selectFrom("production_plan_shares")
+              .select("production_plan_shares.id")
+              .whereRef("production_plan_shares.plan_id", "=", "production_plans.id")
+              .where("production_plan_shares.sent_at", "is", null),
+          ),
+        ]),
+      ]),
+    );
+  else if (opts.open) q = q.where("production_plans.status", "=", "planned");
   const rows = await q.orderBy("production_plans.day").orderBy("production_plans.created_at").orderBy("production_plans.id").execute();
-  return rows.map((r) => view(r, r.name, siteToday(r, opts.now)));
+  const shares = await sharesOf(
+    scope,
+    rows.map((r) => r.id),
+  );
+  return rows.map((r) => view(r, r.name, siteToday(r, opts.now), shares.get(r.id)));
 }
 
 export async function createPlan(scope: CompanyScope, ctx: ChangeContext, input: PlanInput): Promise<PlanView> {
@@ -153,7 +217,8 @@ export async function createPlan(scope: CompanyScope, ctx: ChangeContext, input:
     assignment_id: null,
   };
   await createRow(scope, ctx, "production_plans", row, `Plan to make ${recipe.name}`);
-  return view(row, recipe.name, siteToday(site, ctx.now));
+  if (input.shares !== undefined) await setShares(scope, ctx, row.id, input.shares);
+  return view(row, recipe.name, siteToday(site, ctx.now), (await sharesOf(scope, [row.id])).get(row.id));
 }
 
 /** Someone from the staff list, or nobody. */
@@ -189,6 +254,132 @@ export async function updatePlan(scope: CompanyScope, ctx: ChangeContext, id: st
   if (input.note !== undefined) patch.note = cleanNote(input.note);
   if (input.siteId !== undefined) patch.site_id = (await siteOf(scope, typeof input.siteId === "string" ? input.siteId : null)).id;
   await updateRow(scope, ctx, "production_plans", id, patch, `Change the plan for ${row.name}`);
+  // The shares are the plan's own: they follow a changed batch or making site, or are replaced by the list that was sent.
+  if (input.shares !== undefined) await setShares(scope, ctx, id, input.shares);
+  else if (patch.servings !== undefined || patch.site_id !== undefined) await setShares(scope, ctx, id, undefined);
+}
+
+const SHARE_LABEL = "Share of a plan for another site";
+
+/**
+ * Sets what part of a plan's batch goes to other sites. `list` is the whole list of { siteId, servings }; left out, the shares that
+ * are there are only checked against the plan as it is now. A share already sent can't change or go: the stock has moved.
+ * The batch is made at the plan's site, which keeps the recipe ready-made, as does every site that gets a share.
+ */
+async function setShares(scope: CompanyScope, ctx: ChangeContext, planId: string, list: unknown): Promise<void> {
+  const plan = await scope
+    .selectFrom("production_plans")
+    .select(["id", "recipe_id", "site_id", "servings"])
+    .where("id", "=", planId)
+    .executeTakeFirstOrThrow();
+  const current = await scope.selectFrom("production_plan_shares").selectAll().where("plan_id", "=", planId).execute();
+  const wanted = new Map<string, number>();
+  if (list === undefined) for (const c of current) wanted.set(c.site_id, c.servings);
+  else {
+    if (!Array.isArray(list)) throw new InputError("Send the shares as a list.", "shares");
+    for (const x of list) {
+      const siteId = typeof x?.siteId === "string" ? x.siteId : "";
+      const servings = Number(x?.servings);
+      if (!siteId) throw new InputError("Choose the site each share goes to.", "shares");
+      if (!(servings > 0 && servings <= MAX_SERVINGS))
+        throw new InputError("Enter how many servings each share is, more than 0.", "shares");
+      if (wanted.has(siteId)) throw new InputError("Give each site only one share.", "shares");
+      wanted.set(siteId, servings);
+    }
+  }
+  for (const c of current.filter((x) => x.sent_at != null)) {
+    if (!wanted.has(c.site_id) || wanted.get(c.site_id) !== c.servings)
+      throw new InputError("A share that was already sent can't be changed or taken away: the stock has moved.", "shares");
+  }
+  let total = 0;
+  for (const v of wanted.values()) total += v;
+  if (total > plan.servings + 1e-9)
+    throw new InputError(`The shares add up to ${total} servings, more than the ${plan.servings} servings made.`, "shares");
+  if (wanted.size) {
+    if (wanted.has(plan.site_id)) throw new InputError("A share goes to another site than the one that makes it.", "shares");
+    const book = await loadPriceBook(scope);
+    const ref = book.prepOf(plan.recipe_id);
+    const recipe = book.recipe(plan.recipe_id);
+    if (!ref || !recipe?.yield)
+      throw new InputError(
+        "A recipe has to say how much it makes (and be kept in stock ready-made) before part of it can be sent to another site.",
+        "shares",
+      );
+    const sites = await scope
+      .selectFrom("sites")
+      .select(["id", "name", "archived_at"])
+      .where("id", "in", [plan.site_id, ...wanted.keys()])
+      .execute();
+    const held = new Set(
+      (
+        await scope
+          .selectFrom("stock_items")
+          .select("site_id")
+          .where("ingredient_id", "=", ref)
+          .where("archived_at", "is", null)
+          .where("site_id", "in", [plan.site_id, ...wanted.keys()])
+          .execute()
+      ).map((r) => r.site_id),
+    );
+    const rname = (await scope.selectFrom("recipes").select("name").where("id", "=", plan.recipe_id).executeTakeFirstOrThrow()).name;
+    for (const id of [plan.site_id, ...wanted.keys()]) {
+      const site = sites.find((x) => x.id === id);
+      if (!site || site.archived_at != null) throw new InputError("Choose a site that is in use.", "shares");
+      if (!held.has(id)) throw new InputError(`${rname} is not kept in stock at ${site.name}. Keep it there first.`, "shares");
+    }
+  }
+  const now = ctx.now ?? Date.now();
+  for (const c of current) {
+    const v = wanted.get(c.site_id);
+    if (v == null) await deleteRow(scope, ctx, "production_plan_shares", c.id, SHARE_LABEL);
+    else if (v !== c.servings) await updateRow(scope, ctx, "production_plan_shares", c.id, { servings: v }, SHARE_LABEL);
+  }
+  for (const [siteId, servings] of wanted)
+    if (!current.some((c) => c.site_id === siteId))
+      await createRow(
+        scope,
+        ctx,
+        "production_plan_shares",
+        { id: crypto.randomUUID(), plan_id: planId, site_id: siteId, servings, sent_at: null, sent_by: null, created_at: now },
+        SHARE_LABEL,
+      );
+}
+
+/**
+ * Sends the shares of a plan that are still waiting (or just `onlyShareId`): the batch goes from the making site's own stock to each
+ * receiving site's, through `transferRecipe`. A plan can be sent while open or after it was finished, never after it was cancelled.
+ * Sending moves stock, so it is never undone from the history, and a share is sent once.
+ */
+export async function sendShares(
+  scope: CompanyScope,
+  id: string,
+  opts: { onlyShareId?: string | null; userId: string | null; now?: number },
+): Promise<{ sent: { shareId: string; siteName: string; result: TransferResult }[] }> {
+  const plan = await getPlan(scope, id);
+  if (plan.status === "cancelled") throw new InputError("That plan was cancelled.", "id");
+  const waiting = plan.shares.filter((s) => s.sentAt == null && (!opts.onlyShareId || s.id === opts.onlyShareId));
+  if (opts.onlyShareId && !plan.shares.some((s) => s.id === opts.onlyShareId))
+    throw new InputError("That share doesn't exist any more.", "shareId");
+  if (!waiting.length) throw new InputError("Nothing is waiting to be sent.", "id");
+  const sent: { shareId: string; siteName: string; result: TransferResult }[] = [];
+  for (const share of waiting) {
+    const result = await transferRecipe(scope, {
+      recipeId: plan.recipeId,
+      fromSiteId: plan.siteId,
+      toSiteId: share.siteId,
+      servings: share.servings,
+      shareId: share.id,
+      userId: opts.userId,
+      note: `${plan.recipeName}, plan of ${plan.day}`,
+    });
+    await scope
+      .updateTable("production_plan_shares")
+      .set({ sent_at: opts.now ?? Date.now(), sent_by: opts.userId })
+      .where("id", "=", share.id)
+      .execute();
+    sent.push({ shareId: share.id, siteName: share.siteName, result });
+  }
+  return { sent };
 }
 
 /** The task given for a plan (or none): kept by the route that gives plans, which is the one place that knows tasks. */

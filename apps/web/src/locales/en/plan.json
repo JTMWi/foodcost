@@ -36,5 +36,15 @@
   "plan.finishHint": "Record as prepped takes the ingredients off stock. If you already recorded it yourself, just finish the plan so it stops counting.",
   "plan.recorded": "Prepped recorded: {{servings}} servings",
   "plan.finished": "Plan finished",
-  "plan.finishFailed": "The plan could not be finished. Nothing was changed."
+  "plan.finishFailed": "The plan could not be finished. Nothing was changed.",
+  "plan.shareFor": "Servings for {{site}} (optional)",
+  "plan.shareHint": "Part of the servings above that is sent to that site once made. The recipe has to be kept in stock at both sites.",
+  "plan.needsShare": "Enter how many servings are for each site, like 10, or leave it empty.",
+  "plan.shareWaiting": "{{servings}} servings for {{site}}, not sent yet",
+  "plan.shareSent": "{{servings}} servings sent to {{site}}",
+  "plan.madeAlready": "Made. Shares are left to send.",
+  "plan.send": "Send to sites",
+  "plan.sendLabel": "Send the shares of the plan for {{day}} to their sites",
+  "plan.sentTo": "Sent: {{join}}.",
+  "plan.sendFailed": "The shares could not be sent. Nothing was moved."
 }

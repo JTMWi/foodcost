@@ -42,6 +42,7 @@ import { planPerson } from "./0038-plan-person.ts";
 import { staffPins } from "./0039-staff-pins.ts";
 import { allergenProposal } from "./0040-allergen-proposal.ts";
 import { vendorLeadTime } from "./0041-vendor-lead-time.ts";
+import { planShares } from "./0042-plan-shares.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -105,6 +106,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0039-staff-pins": staffPins(kind),
     "0040-allergen-proposal": allergenProposal(),
     "0041-vendor-lead-time": vendorLeadTime(kind),
+    "0042-plan-shares": planShares(kind),
   });
 }
 

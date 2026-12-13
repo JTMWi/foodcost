@@ -830,6 +830,18 @@ export interface ProductionPlansTable {
   assignment_id: string | null;
 }
 
+/** What part of a plan's batch goes to another site (ADR 0031, phase 6). Moves no stock until sent. */
+export interface ProductionPlanSharesTable {
+  id: string;
+  company_id: string;
+  plan_id: string;
+  site_id: string;
+  servings: number;
+  sent_at: number | null;
+  sent_by: string | null;
+  created_at: number;
+}
+
 /** One line of a recipe: exactly one of ingredient, group or sub-recipe (a database check enforces it). */
 export interface RecipeLinesTable {
   id: string;
@@ -1071,6 +1083,7 @@ export interface Database {
   barcodes: BarcodesTable;
   ingredient_packs: IngredientPacksTable;
   production_plans: ProductionPlansTable;
+  production_plan_shares: ProductionPlanSharesTable;
   staff_pins: StaffPinsTable;
   invoices: InvoicesTable;
   invoice_matches: InvoiceMatchesTable;

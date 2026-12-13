@@ -275,7 +275,7 @@ export async function usageReport(
         .selectFrom("events")
         .select(["type", "payload", "at"])
         .where("site_id", "=", site.id)
-        .where("type", "in", ["production.made", "sale.recorded", "stock.wasted", "stock.received", "stock.moved"])
+        .where("type", "in", ["production.made", "sale.recorded", "stock.wasted", "stock.received", "stock.moved", "stock.transferred"])
         .where("training", "=", 0)
         .where("at", ">", first)
         .where("at", "<=", last)
@@ -295,7 +295,7 @@ export async function usageReport(
       const c = close.get(k);
       if (!o || !c || e.at <= o.at || e.at > c.at) continue;
       const x = get(m.itemId);
-      if (e.type === "stock.received" || e.type === "stock.moved")
+      if (e.type === "stock.received" || e.type === "stock.moved" || e.type === "stock.transferred")
         x.received += m.qty; // moved: signed
       else if (e.type === "stock.wasted") {
         x.wasted += m.qty;

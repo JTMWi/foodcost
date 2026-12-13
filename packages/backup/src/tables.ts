@@ -81,6 +81,15 @@ export const COLUMNS = {
     staff_id: true,
     assignment_id: true,
   }),
+  production_plan_shares: c<"production_plan_shares">({
+    id: true,
+    plan_id: true,
+    site_id: true,
+    servings: true,
+    sent_at: true,
+    sent_by: true,
+    created_at: true,
+  }),
   images: c<"images">({ id: true, mime: true, size: true, data: true, created_by: true, created_at: true }),
   recipes: c<"recipes">({
     id: true,
