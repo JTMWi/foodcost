@@ -654,6 +654,100 @@ body {
   gap: 6px 16px;
 }
 
+/* Reading recipes: the connection check and how many are read */
+.fc-readprogress {
+  margin-top: 12px;
+  display: grid;
+  gap: 6px;
+}
+.fc-readprogress p {
+  margin: 0;
+}
+.fc-readprogress progress {
+  width: 100%;
+  accent-color: var(--fc-good);
+}
+.fc-readprogress-ok {
+  color: var(--fc-good);
+  font-weight: 600;
+}
+.fc-tick {
+  display: inline-block;
+  width: 0.45em;
+  height: 0.9em;
+  margin: 0 0.6em 0.15em 0.2em;
+  border: solid currentColor;
+  border-width: 0 0.18em 0.18em 0;
+  transform: rotate(40deg);
+}
+
+/* New ingredients and whether nutrition was found: blocks of five that wrap */
+.fc-nutblocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 8px 0;
+}
+.fc-nuttable {
+  border-collapse: collapse;
+  min-width: 200px;
+  flex: 0 1 260px;
+}
+.fc-nuttable th,
+.fc-nuttable td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--fc-track);
+  font-weight: normal;
+}
+.fc-nuttable thead th {
+  font-size: 13px;
+  color: var(--fc-ink-muted);
+}
+.fc-nuttable td {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+}
+.fc-yes,
+.fc-no {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  position: relative;
+}
+.fc-yes {
+  color: var(--fc-good);
+}
+.fc-yes::after {
+  content: "";
+  position: absolute;
+  left: 0.3em;
+  top: 0;
+  width: 0.35em;
+  height: 0.75em;
+  border: solid currentColor;
+  border-width: 0 0.18em 0.18em 0;
+  transform: rotate(40deg);
+}
+.fc-no {
+  color: var(--fc-bad);
+}
+.fc-no::before,
+.fc-no::after {
+  content: "";
+  position: absolute;
+  left: 0.4em;
+  top: -0.05em;
+  width: 0.18em;
+  height: 1.1em;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.fc-no::after {
+  transform: rotate(-45deg);
+}
+
 .fc-scale {
   margin-block: var(--fc-space-3, 12px);
 }
