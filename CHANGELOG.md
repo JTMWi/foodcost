@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: "mep" is called "Prepped"
+
+- On Reduce stock the option "mep" is now "Prepped", and the recipe page button reads "Record as prepped". It does the same as before.
+
 ## Next: choose which tab the app opens on
 
 - On the last tab, "When the app opens" lets you choose Home (as before), Recipes, Prices, Menu or Stock. The choice is yours alone and follows you to every
