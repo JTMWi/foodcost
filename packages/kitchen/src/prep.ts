@@ -68,6 +68,7 @@ export async function prepIngredientFor(
       allergens_by: null,
       allergens_at: null,
       allergens_source: null,
+      allergens_recheck_at: null,
       nutrition: null,
       kind: "prep",
       archived_at: null,

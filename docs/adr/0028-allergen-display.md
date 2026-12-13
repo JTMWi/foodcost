@@ -1,6 +1,6 @@
 # 0028 Allergen display: who checked, three states, and a database never says "none"
 
-Date: 2026-12-13 · Status: accepted (phases 1 and 2 built; phases 3 to 5 follow)
+Date: 2026-12-13 · Status: accepted (phases 1 to 3 built; phases 4 and 5 follow)
 
 ## Context
 John wants allergens shown clearly to every role, including cooks, without ever claiming more than the business knows. The plan
@@ -37,6 +37,18 @@ and his answers are in the doc "Allergen display and food data storage: plan". T
   everyone else. Like the rest it applies only while the allergen display is on; off, everyone sees nutrition and nothing is offered.
   The screens show a Show/Hide nutrition button under the allergens and a select among the personal settings; hidden nutrition takes its
   gaps with it, allergens are never part of the choice. The table is not in the backup (logins are not in it either).
+
+- **Suggestions from Open Food Facts by barcode (phase 3, D2).** `GET /kitchen/ingredients/:id/allergen-suggestions` (needs `price write`,
+  empty while the display is off) asks Open Food Facts about each of the ingredient's product barcodes (in-store codes are skipped) through
+  `safeGet`, between company transactions, and keeps each answer in `food_lookups` (a cache, 30 days fresh, not in the backup); when the
+  service is down the kept answer is returned marked old. A suggestion lists the 14 it can map and the tags it cannot; a record without
+  allergen entries reads "no allergens listed there", never none, and offers nothing to apply. The person presses "Use this list", which
+  only fills the form; saving stamps the source ("Open Food Facts <code>") if the list is still the accepted one.
+- **Re-check mark.** A refresh that finds the record changed, and now listing an allergen the ingredient's saved list lacks, sets
+  `ingredients.allergens_recheck_at` and changes nothing else. Only a changed record counts, so a person who kept their list is not asked
+  again until the source changes. The mark is cleared by changing the list or by "I checked it, keep my list" (`allergenRecheckDone`).
+  Nothing refreshes by itself: a record is fetched again when someone looks (30 days after the last time, or "Look again"), so the mark
+  appears then; a scheduled refresh is not built.
 
 ## Not done
 Suggestions from OFF by barcode with a cache and the "re-check" mark (phase 3), the

@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
 import { connect, migrateToLatest, type Db } from "@foodcost/db";
@@ -91,7 +92,7 @@ describe("allergen display (ADR 0028)", () => {
     flour = (await r.json()).id;
     const salt = await (await call("/ingredients", owner, "POST", { name: "Salt" })).json();
     const list = await (await call("/ingredients", cook)).json();
-    expect(list.find((i: { id: string; name: string; allergenCheck: unknown }) => i.id === flour).allergenCheck).toBeNull();
+    expect(list.find((i: { id: string; name: string; allergenCheck: unknown }) => i.id === flour).allergenCheck).toBeUndefined();
     const d = await call("/recipes", owner, "POST", {
       name: "Dough",
       servings: 2,
@@ -194,5 +195,78 @@ describe("each person's own choice to see nutrition (ADR 0028)", () => {
   it("is not reachable with an API token (it is for the app)", async () => {
     const { APP_ONLY } = await import("../src/api-v1.ts");
     expect(APP_ONLY.test("/person-settings")).toBe(true);
+  });
+});
+
+describe("allergen suggestions by barcode (ADR 0028, phase 3)", () => {
+  let off: Server;
+  let flour = "";
+  beforeAll(async () => {
+    off = createServer((req, res) => {
+      const code = new URL(req.url!, "http://x").pathname.split("/").at(-1)!.replace(".json", "");
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify(
+          code === "5412345000013"
+            ? { status: 1, product: { product_name: "Flour", allergens_tags: ["en:gluten"], traces_tags: ["en:sesame-seeds"] } }
+            : { status: 0 },
+        ),
+      );
+    });
+    await new Promise<void>((r) => off.listen(0, "127.0.0.1", () => r()));
+    Object.assign(process.env, {
+      OFF_BASE: `http://127.0.0.1:${(off.address() as { port: number }).port}`,
+      FOODCOST_IMPORT_ALLOW_PRIVATE: "true",
+    });
+    flour = (await (await call("/ingredients", owner, "POST", { name: "Barcoded flour" })).json()).id;
+    expect((await call("/barcodes", owner, "POST", { ingredientId: flour, code: "5412345000013" })).status).toBeLessThan(300);
+  });
+  afterAll(() => {
+    delete process.env.OFF_BASE;
+    delete process.env.FOODCOST_IMPORT_ALLOW_PRIVATE;
+    return new Promise<void>((r) => off.close(() => r()));
+  });
+
+  it("is for people who may save an ingredient, and asks nothing while the display is off", async () => {
+    expect((await call(`/ingredients/${flour}/allergen-suggestions`, cook)).status).toBe(403);
+    expect((await call(`/ingredients/nope/allergen-suggestions`, owner)).status).toBe(404);
+    await call("/options", owner, "PUT", { allergenDisplay: false });
+    expect(await (await call(`/ingredients/${flour}/allergen-suggestions`, owner)).json()).toEqual({
+      off: true,
+      hasBarcode: false,
+      suggestions: [],
+      errors: [],
+    });
+    await call("/options", owner, "PUT", { allergenDisplay: true });
+  });
+
+  it("suggests what the database lists, never saves it, and never says 'none' for an empty record", async () => {
+    const r = await (await call(`/ingredients/${flour}/allergen-suggestions`, manager)).json();
+    expect(r).toMatchObject({
+      off: false,
+      hasBarcode: true,
+      suggestions: [
+        { code: "5412345000013", contains: ["gluten"], mayContain: ["sesame"], listed: true, label: "Open Food Facts 5412345000013" },
+      ],
+      errors: [],
+    });
+    const list = await (await call("/ingredients", owner)).json();
+    expect(list.find((i: { id: string }) => i.id === flour)).toMatchObject({ allergens: null, allergenCheck: null });
+  });
+
+  it("takes the source a person names when they accept it, and a re-check mark can be cleared", async () => {
+    const saved = await call(`/ingredients/${flour}`, owner, "PATCH", {
+      allergens: { contains: ["gluten"], mayContain: ["sesame"], diet: [] },
+      allergenSource: "Open Food Facts 5412345000013",
+    });
+    expect(saved.status).toBe(200);
+    const list = await (await call("/ingredients", owner)).json();
+    expect(list.find((i: { id: string }) => i.id === flour).allergenCheck).toMatchObject({
+      by: "Owner",
+      source: "Open Food Facts 5412345000013",
+      recheckAt: null,
+    });
+    expect((await call(`/ingredients/${flour}`, owner, "PATCH", { allergenRecheckDone: true })).status).toBe(200);
+    expect((await call(`/ingredients/${flour}`, owner, "PATCH", { allergenRecheckDone: "yes" })).status).toBe(400);
   });
 });

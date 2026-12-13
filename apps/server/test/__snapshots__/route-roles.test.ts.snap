@@ -58,6 +58,7 @@ GET /images/:id: owner admin manager cook kitchen_help chef viewer
 GET /import/mealie/recipes: owner admin manager
 GET /import/settings: owner admin manager
 GET /ingredients: owner admin manager cook kitchen_help chef viewer
+GET /ingredients/:id/allergen-suggestions: owner admin manager
 GET /ingredients/:id/price-history: owner admin manager viewer
 GET /invoices: owner admin manager
 GET /invoices/:id: owner admin manager

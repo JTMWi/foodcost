@@ -34,6 +34,7 @@ const ingredient = obj({
   pack,
   allergens,
   allergenSource: str,
+  allergenRecheckDone: flag,
   nutrition,
   kind: str,
 });

@@ -3,6 +3,15 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: allergen display, phase 3: suggestions from Open Food Facts
+
+- With the allergen display on, an ingredient with a product barcode has a "Look up allergens by barcode" button. It shows what Open Food
+  Facts lists for that barcode (and says where it came from); "Use this list" only fills the form, and the list is saved, with its
+  source, when you save the ingredient. A product without allergen entries reads "no allergens are listed there", never "none".
+  Answers are kept for 30 days and used, marked old, when Open Food Facts cannot be reached.
+- When a refreshed record lists an allergen your saved list lacks, the ingredient shows "allergens to re-check" and keeps your list
+  until you look.
+
 ## Next: allergen display, phase 2: each person's choice to see nutrition
 
 - While the allergen display is on, everyone chooses for themselves whether recipes and dishes show nutrition: a Show/Hide nutrition

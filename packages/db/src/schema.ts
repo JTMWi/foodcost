@@ -37,6 +37,17 @@ export interface PersonSettingsTable {
   updated_at: number;
 }
 
+/** What an outside food database said about a product, kept as a cache and to see a changed record (ADR 0028). Never read as a fact about the business's own ingredient. */
+export interface FoodLookupsTable {
+  company_id: string;
+  /** "off": Open Food Facts. */
+  source: string;
+  code: string;
+  fetched_at: number;
+  /** JSON: the suggestion that was made from the record. */
+  payload: string;
+}
+
 export interface CompanySettingsTable {
   company_id: string;
   key: string;
@@ -638,6 +649,8 @@ export interface IngredientsTable {
   allergens_by: string | null;
   allergens_at: number | null;
   allergens_source: string | null;
+  /** Set when a changed record at the source lists an allergen the saved list lacks; the saved list stays until a person looks (ADR 0028). */
+  allergens_recheck_at: number | null;
   /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
   nutrition: string | null;
   /**
@@ -925,6 +938,7 @@ export interface Database {
   companies: CompaniesTable;
   company_settings: CompanySettingsTable;
   person_settings: PersonSettingsTable;
+  food_lookups: FoodLookupsTable;
   sites: SitesTable;
   stations: StationsTable;
   events: EventsTable;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   useLeaveWarning,
   Actions,
@@ -17,8 +17,9 @@ import {
   useRecord,
   unitShort,
 } from "@foodcost/ui";
-import { api, ApiError, editsPrices, seesCosts } from "../api.ts";
+import { api, ApiError, editsPrices, errorText, seesCosts } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
+import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
 import { PriceAlertNotice, PriceHistoryBlock } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
@@ -34,6 +35,9 @@ import {
 } from "@foodcost/costing";
 import { money, parseNumber, qty, unitOptions } from "../format.ts";
 import en from "../locales/en/prices.json";
+
+// Rarely used, so fetched on first use (the first script has a size budget).
+const Suggestions = lazy(() => import("./AllergenSuggestions.tsx").then((m) => ({ default: m.Suggestions })));
 
 const t = textsOf("web", en);
 
@@ -51,7 +55,7 @@ export interface Ingredient {
   unitPrice?: { cents: number; per: string } | null;
   allergens: AllergenInfo | null;
   /** Only while the business has the allergen display on (ADR 0028). */
-  allergenCheck?: { by: string | null; at: number | null; source: string | null } | null;
+  allergenCheck?: { by: string | null; at: number | null; source: string | null; recheckAt: number | null } | null;
   nutrition: Nutrition | null;
 }
 
@@ -142,6 +146,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
                 i.pack?.qty && i.pack.unit ? `${qty(i.pack.qty)} ${unitShort(i.pack.unit)}` : null,
                 i.vendorName,
                 i.category,
+                i.allergenCheck?.recheckAt ? t("prices.recheckTag") : null,
               ]
                 .filter(Boolean)
                 .join(", ") || undefined
@@ -169,6 +174,9 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
     </>
   );
 }
+
+const listKey = (contains: Allergen[], mayContain: Allergen[], diet: Diet[]) =>
+  JSON.stringify([[...contains].sort(), mayContain.filter((k) => !contains.includes(k)).sort(), [...diet].sort()]);
 
 /** "Checked by Ann on 3 Dec 2026 (typed by hand)": what is known of who saved the list; a list saved before this was recorded says so. */
 function checkedLine(c: { by: string | null; at: number | null; source: string | null }) {
@@ -218,6 +226,9 @@ function IngredientFormBody({
   const [contains, setContains] = useState<Allergen[]>(i?.allergens?.contains ?? []);
   const [mayContain, setMayContain] = useState<Allergen[]>(i?.allergens?.mayContain ?? []);
   const [diet, setDiet] = useState<Diet[]>(i?.allergens?.diet ?? []);
+  // A list accepted from a suggestion, and where it came from; the source is sent only while the list is still that one.
+  const [accepted, setAccepted] = useState<{ source: string; key: string } | null>(null);
+  const [recheck, setRecheck] = useState<number | null>(i?.allergenCheck?.recheckAt ?? null);
   const [nutri, setNutri] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       NUTRITION_FIELDS()
@@ -261,6 +272,7 @@ function IngredientFormBody({
       kind,
       pack: { priceCents: p == null ? null : Math.round(p * 100), qty: q, unit: price.trim() || packQty.trim() ? unit : null },
       allergens: checked === "yes" ? { contains, mayContain: mayContain.filter((k) => !contains.includes(k)), diet } : null,
+      ...(accepted && accepted.key === listKey(contains, mayContain, diet) ? { allergenSource: accepted.source } : {}),
       nutrition: Object.keys(nutrition).length ? nutrition : null,
     };
     try {
@@ -337,6 +349,40 @@ function IngredientFormBody({
             ]}
           />
           {checked === "yes" && i?.allergenCheck ? <p className="fc-lead">{checkedLine(i.allergenCheck)}</p> : null}
+          {id && recheck ? (
+            <>
+              <Notice>{t("prices.recheckNotice")}</Notice>
+              <Actions>
+                <Button
+                  variant="secondary"
+                  onClick={async () => {
+                    try {
+                      await api(`/kitchen/ingredients/${id}`, { method: "PATCH", body: { allergenRecheckDone: true } });
+                      setRecheck(null);
+                    } catch (err) {
+                      setErrors({ form: errorText(err) });
+                    }
+                  }}
+                >
+                  {t("prices.recheckDone")}
+                </Button>
+              </Actions>
+            </>
+          ) : null}
+          {id && i?.allergenCheck !== undefined ? (
+            <Suspense fallback={null}>
+              <Suggestions
+                id={id}
+                use={(s: Suggestion) => {
+                  setChecked("yes");
+                  setContains(s.contains);
+                  setMayContain(s.mayContain);
+                  setDiet(s.diet);
+                  setAccepted({ source: s.label, key: listKey(s.contains, s.mayContain, s.diet) });
+                }}
+              />
+            </Suspense>
+          ) : null}
           {checked === "yes" ? (
             <>
               <ToggleChips

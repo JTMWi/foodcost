@@ -65,5 +65,8 @@
   "prices.deleted": "Deleted {{name}}.",
   "prices.checkedUnknown": "Checked earlier. Who checked it, and when, was not recorded.",
   "prices.checkedBy": "Checked by {{name}} on {{day}} ({{source}}).",
-  "prices.checkedOn": "Checked on {{day}} ({{source}})."
+  "prices.checkedOn": "Checked on {{day}} ({{source}}).",
+  "prices.recheckTag": "allergens to re-check",
+  "prices.recheckNotice": "The database this list was compared with now lists an allergen that is not on your list. Your list is unchanged. Look at the label of the pack, then change the list or keep it.",
+  "prices.recheckDone": "I checked it, keep my list"
 }
