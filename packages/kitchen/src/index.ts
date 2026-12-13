@@ -20,6 +20,7 @@ export { listIngredients, listRecipes, type IngredientListItem, type RecipeListI
 export {
   CHANNELS,
   deleteMenuItem,
+  setSoldOut,
   getMenuItem,
   getMenuSettings,
   listMenuItems,
@@ -32,6 +33,7 @@ export {
   type MenuListItem,
   type MenuSettings,
 } from "./menu.ts";
+export { menuForDisplay, type DisplayCategory, type DisplayItem, type DisplayMenu } from "./display.ts";
 export {
   getAlertPercent,
   menuCostTrend,

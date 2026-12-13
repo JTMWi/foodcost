@@ -1,0 +1,23 @@
+{
+  "menu.soldOut": "Sold out",
+  "menu.askStaff": "Ask our staff about allergens",
+  "menu.contains": "Contains: {{list}}",
+  "menu.mayContain": "May contain: {{list}}",
+  "menu.otherCategory": "Also on the menu",
+  "menu.nothingYet": "The menu is empty. Add dishes in the app, and they appear here.",
+  "menu.offline": "No connection. Showing the last menu.",
+  "menu.allergen.gluten": "gluten",
+  "menu.allergen.crustaceans": "crustaceans",
+  "menu.allergen.eggs": "eggs",
+  "menu.allergen.fish": "fish",
+  "menu.allergen.peanuts": "peanuts",
+  "menu.allergen.soy": "soy",
+  "menu.allergen.milk": "milk",
+  "menu.allergen.nuts": "tree nuts",
+  "menu.allergen.celery": "celery",
+  "menu.allergen.mustard": "mustard",
+  "menu.allergen.sesame": "sesame",
+  "menu.allergen.sulphites": "sulphites",
+  "menu.allergen.lupin": "lupin",
+  "menu.allergen.molluscs": "molluscs"
+}

@@ -213,6 +213,9 @@ its code is in git history. Tests that compared against it now compare against r
   (JSON, `cleanConfig`) say what it shows: kitchen display = kind `kds` mode `kitchen`, the others kind `other`; the kind check was not widened.
   Routes in `apps/server/src/screen-routes.ts` (`GET /config`, `/kitchen`, `/display`, `/today`; each answers only its mode) are cookie-only and
   named in `SHARED`; the kitchen answer never has prices, costs or totals (ADR 0013, tested). The app imports no food costing code.
+  The menu mode (`GET /screen/menu`, `screen-menu-routes.ts`, added to `screenRoutes` through `extras` because it needs `@foodcost/kitchen`) answers
+  `menuForDisplay` (`packages/kitchen/src/display.ts`): customer fields only, a test lists the JSON keys; an `ETag` makes the screen's 30-second ask cheap.
+  Menu items carry `customer_description`, `hidden_from_display`, `sold_out` (`setSoldOut` is one undoable tap, `PUT /menu/:id/sold-out`, `menu write`).
 - `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
   roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,
   `Asks.tsx` for the planners' answers, `Checks.tsx`, `Dimona.tsx`, `Papers.tsx`), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their

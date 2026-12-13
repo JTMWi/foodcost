@@ -99,7 +99,8 @@ describe("pendingMigrations", () => {
         "0033-food-lookups",
         "0034-screens",
         "0035-ingredient-packs",
-        "0036-production-plans",
+        "0036-menu-display",
+        "0037-production-plans",
       ],
       isNew: false,
       unknown: [],
@@ -230,6 +231,10 @@ for (const target of TARGETS) {
         .values({ id: "d1", company_id: "up", site_id: "s1", kind: "kds", name: "Pass", created_at: at })
         .execute();
       await db
+        .insertInto("menu_items")
+        .values({ id: "mi1", company_id: "up", name: "Soup", name_key: "soup", created_at: at, updated_at: at })
+        .execute();
+      await db
         .insertInto("employment_contracts")
         .values({
           id: "e1",
@@ -294,7 +299,7 @@ for (const target of TARGETS) {
       ]);
       // 0035: an ingredient that existed before has no other pack sizes.
       expect(await db.selectFrom("ingredient_packs").select("id").where("company_id", "=", "up").execute()).toEqual([]);
-      // 0036: no plan to make anything exists before anyone makes one.
+      // 0037: no plan to make anything exists before anyone makes one.
       expect(await db.selectFrom("production_plans").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0016 only adds indexes: the saved change is still there.
       expect(
@@ -338,6 +343,14 @@ for (const target of TARGETS) {
       expect(await db.selectFrom("devices").select(["id", "kind", "mode", "config"]).where("company_id", "=", "up").execute()).toEqual([
         { id: "d1", kind: "kds", mode: null, config: null },
       ]);
+      // 0036: a dish that was there has no description for guests, shows on menu displays and is not sold out.
+      expect(
+        await db
+          .selectFrom("menu_items")
+          .select(["id", "customer_description", "hidden_from_display", "sold_out"])
+          .where("company_id", "=", "up")
+          .execute(),
+      ).toEqual([{ id: "mi1", customer_description: null, hidden_from_display: 0, sold_out: 0 }]);
       // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
       expect(
         await db

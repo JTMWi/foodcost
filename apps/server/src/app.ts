@@ -24,6 +24,7 @@ import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
 import { calendarOf, MAX_FILE_BYTES, splitToken } from "@foodcost/roster";
 import { staticFiles } from "./static.ts";
 import { screenRoutes } from "./screen-routes.ts";
+import { screenMenuRoutes } from "./screen-menu-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
 import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
@@ -329,7 +330,12 @@ export function createApp({
   // Paired screens (ADR 0029): a code to pair, then a device cookie. Not a person's session, so outside /api/kitchen.
   app.route(
     "/api/screen",
-    screenRoutes(db, { ip: (c) => clientIp(c, trustedProxies), secure: baseURL.startsWith("https://"), startApp: startApp ?? "kitchen" }),
+    screenRoutes(db, {
+      ip: (c) => clientIp(c, trustedProxies),
+      secure: baseURL.startsWith("https://"),
+      startApp: startApp ?? "kitchen",
+      extras: screenMenuRoutes(db),
+    }),
   );
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...

@@ -25,6 +25,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
   a name and what it shows. It never signs in; it holds a token only the browser's own storage can send. Remove it there and it goes back to a code.
 - Three things a screen can show: a kitchen display (today's tasks, "waiting for orders"; never prices or totals), an in-store display (opening
   hours, a notice, today's special, an allergen reminder, in turn) and a page for the staff room (who is working today, or a notice).
+- A fourth mode, the menu display: the live menu for guests, by category, with a description, the price for dine in, takeaway or delivery, and the
+  allergens that are known (a dish with an unchecked ingredient says "Ask our staff", never "free of"). Menu items get a description for guests,
+  a switch to keep them off screens, and a one-tap "Mark as sold out" for managers. It follows a change within a minute and keeps the last menu
+  through a short gap in the connection.
 - Managers may now see and pair screens (`device` read and write). Owners and admins already could.
 
 ## Earlier: built-in list of generic foods (allergen plan, phase 5)

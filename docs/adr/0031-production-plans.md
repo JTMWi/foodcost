@@ -9,7 +9,7 @@ list of suggested orders that low stock already feeds, the two kinds clearly apa
 is marked (D9). Giving a plan to a person, finishing it, lead times, the "Not counted here" group and the central kitchen are later phases.
 
 ## Decision
-- **A plan is a row.** `production_plans` (migration 0036): recipe, site, ISO day, servings (as the recipe counts them), status
+- **A plan is a row.** `production_plans` (migration 0037): recipe, site, ISO day, servings (as the recipe counts them), status
   `planned` / `done` / `cancelled`, a note, who made it. It moves no stock. Saved and undone like any edit (`createRow`/`updateRow`);
   cancelled and finished plans stay as a record. The recipe is not deleted while a plan is open; closed plans go with it and come back on undo.
 - **Demand is computed, not copied.** `orderSuggestions` takes the open plans of the site that fall within the look-ahead (today at

@@ -94,3 +94,59 @@ body {
     animation: none;
   }
 }
+
+/* Menu display, style List: columns by category; the text size steps scale the whole page. */
+.sc-menu--1 {
+  font-size: clamp(16px, 2vmin, 34px);
+}
+.sc-menu--3 {
+  font-size: clamp(22px, 3vmin, 50px);
+}
+.sc-menu-columns {
+  column-width: 28em;
+  column-gap: 4vmin;
+}
+.sc-menu-cat {
+  break-inside: avoid;
+  margin-bottom: 2vmin;
+}
+.sc-menu-cat h2 {
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+  margin-bottom: 0.5em;
+}
+.sc-menu-item {
+  margin-bottom: 0.8em;
+}
+.sc-menu-item--out .sc-menu-name,
+.sc-menu-item--out .sc-menu-desc {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.sc-menu-line {
+  display: flex;
+  gap: 1em;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.sc-menu-name {
+  font-weight: 700;
+}
+.sc-menu-price {
+  font-variant-numeric: tabular-nums;
+}
+.sc-menu-out {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.8em;
+}
+.sc-menu-desc,
+.sc-menu-allergens {
+  margin: 0.1em 0 0;
+}
+.sc-menu-desc {
+  opacity: 0.85;
+}
+.sc-menu-allergens {
+  font-size: 0.75em;
+  opacity: 0.75;
+}
