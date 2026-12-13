@@ -21,3 +21,12 @@ export function shortDate(ms: number): string {
   return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(d);
 }
 export const signedPercent = (p: number) => `${p > 0 ? "+" : ""}${numberFormatter({ maximumFractionDigits: 1 }).format(p)}%`;
+
+/** This device's time zone, or null when the browser doesn't say. */
+export function deviceTimeZone(): string | null {
+  try {
+    return new Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}

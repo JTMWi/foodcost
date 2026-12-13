@@ -17,6 +17,8 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * the contract details beside shifts. It was part of `roster write`; owners, admins and managers have both, so nothing moved.
  * `allergen confirm` (ADR 0028) is who may say an ingredient "contains no allergens": owners, admins and managers, and any
  * role a business gives the switch. Anyone who may write recipes may still record what an ingredient contains.
+ * `backoffice enter` (ADR 0029) opens the back office at /admin/ for owners, admins and managers; every screen in it still asks
+ * its own permission, so entering shows a manager only what they may use.
  * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
  * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a
  * block with a reason), `task` (see and set tasks) and `clock` (clock in and out; correct someone's times).
@@ -41,6 +43,7 @@ export const statements = {
   clock: ["use", "correct"],
   roles: ["read", "write"],
   allergen: ["confirm"],
+  backoffice: ["enter"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -61,6 +64,7 @@ const adminRights = {
   clock: ["use", "correct"],
   roles: ["read"],
   allergen: ["confirm"],
+  backoffice: ["enter"],
 } as const;
 
 const kitchenStaff = {
@@ -99,6 +103,7 @@ export const roles = {
     task: ["read", "write"],
     clock: ["use", "correct"],
     allergen: ["confirm"],
+    backoffice: ["enter"],
   }),
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),

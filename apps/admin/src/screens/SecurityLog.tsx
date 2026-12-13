@@ -3,7 +3,7 @@ import { Actions, Body, Button, ButtonLink, Line, Notice, ScreenHeader, textsOf 
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/securityLog.json";
 
-const t = textsOf("web", en);
+const t = textsOf("admin", en);
 
 interface SecurityEvent {
   id: string;
@@ -78,7 +78,7 @@ export function SecurityLog() {
 
   return (
     <Body>
-      <ButtonLink href="#account" variant="secondary">
+      <ButtonLink href="#home" variant="secondary">
         {t("securityLog.backToYou")}
       </ButtonLink>
       <ScreenHeader kicker={t("securityLog.account")} title={t("securityLog.securityLog")} />

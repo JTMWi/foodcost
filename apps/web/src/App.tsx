@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, install, mayDo, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
+import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
 import { runsBusiness, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
@@ -21,18 +21,12 @@ const t = textsOf("web", en);
  * The four tabs, sign-in and the recipe and price forms stay in the first file.
  */
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
-const BackupLocationForm = later(() => import("./screens/Backups.tsx").then((m) => m.BackupLocationForm));
-const BackupScreen = later(() => import("./screens/Backups.tsx").then((m) => m.BackupScreen));
 const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
-const RolesScreen = later(() => import("./screens/Roles.tsx").then((m) => m.RolesScreen));
-const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
-const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").then((m) => m.ServerSettingsScreen));
 const ChangesScreen = later(() => import("./screens/Changes.tsx").then((m) => m.ChangesScreen));
 const PasswordScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.PasswordScreen));
 const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.TwoStepScreen));
-const SecurityLog = later(() => import("./screens/SecurityLog.tsx").then((m) => m.SecurityLog));
 const ApiTokens = later(() => import("./screens/ApiTokens.tsx").then((m) => m.ApiTokens));
 const AllergenList = later(() => import("./screens/AllergenList.tsx").then((m) => m.AllergenList));
 const ImportScreen = later(() => import("./screens/Import.tsx").then((m) => m.ImportScreen));
@@ -133,6 +127,12 @@ export function App() {
   useEffect(() => {
     void load();
   }, [load]);
+  // Team, roles, backups, the security log and the server's settings moved to the back office (ADR 0029): old links go there.
+  const [, , id0, action0] = path.match(/^(account)\/(team|roles|security|server|backups)(?:\/([^/]+))?/) ?? [];
+  const movedTo = id0 ? `/admin/#${id0}${action0 ? `/${action0}` : ""}` : null;
+  useEffect(() => {
+    if (movedTo) window.location.replace(movedTo);
+  }, [movedTo]);
   useEffect(() => {
     const onHash = () => {
       setPath(readHash());
@@ -206,6 +206,12 @@ export function App() {
         </Screen>
       );
 
+    if (movedTo)
+      return (
+        <Body>
+          <p>{t("app.loading")}</p>
+        </Body>
+      );
     const { me, apps } = state;
     const { role, currency } = me.activeCompany;
     const [asked = "recipes", id, action, from] = path.split("/");
@@ -270,28 +276,17 @@ export function App() {
         );
     } else if (section === "account" && id === "api-tokens") {
       screen = <ApiTokens />;
-    } else if (section === "account" && id === "team") {
-      screen = <TeamScreen company={me.activeCompany.name} go={go} />;
-    } else if (section === "account" && id === "roles") {
-      screen = <RolesScreen company={me.activeCompany.name} go={go} canWrite={mayDo(role, "roles", "write", () => role === "owner")} />;
     } else if (section === "account" && id === "password") {
       screen = <PasswordScreen go={go} />;
     } else if (section === "account" && id === "two-step") {
       screen = <TwoStepScreen me={me} onChanged={() => void load()} go={go} />;
     } else if (section === "account" && id === "changes") {
       screen = <ChangesScreen role={role} />;
-    } else if (section === "account" && id === "security") {
-      screen = <SecurityLog />;
-    } else if (section === "account" && id === "server") {
-      screen = <ServerSettingsScreen go={go} />;
-    } else if (section === "account" && id === "backups") {
-      screen = action ? <BackupLocationForm key={action} id={action === "new" ? null : action} go={go} /> : <BackupScreen go={go} />;
     } else if (section === "account") {
       screen = (
         <Account
           me={me}
           apps={apps}
-          onApps={() => void load()}
           onSignedOut={() => {
             go("recipes");
             void load();

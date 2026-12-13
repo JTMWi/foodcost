@@ -1,5 +1,5 @@
 {
-  "securityLog.backToYou": "Back to your account",
+  "securityLog.backToYou": "Back to the back office",
   "securityLog.signedIn": "Signed in",
   "securityLog.passwordRightWaitingForTheTwo": "Password right, waiting for the 2FA code",
   "securityLog.wrongPassword": "Wrong password",
@@ -31,7 +31,7 @@
   "securityLog.undoRefusedNeedsMoreRights": "Undo refused: needs more rights",
   "securityLog.refusedTheRoleDoesnTAllow": "Refused: the role doesn't allow it",
   "securityLog.somethingWentWrongTryAgain": "Something went wrong. Try again.",
-  "securityLog.account": "Account",
+  "securityLog.account": "Back office",
   "securityLog.securityLog": "Security log",
   "securityLog.keptFor180DaysWrongPasswords": "Kept for 180 days. Wrong passwords and lock-outs show the address they came from: if you don't recognise one, change your password and turn on 2FA.",
   "securityLog.loading": "Loading…",

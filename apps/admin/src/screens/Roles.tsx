@@ -3,7 +3,7 @@ import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextFie
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/roles.json";
 
-const t = textsOf("web", en);
+const t = textsOf("admin", en);
 
 const SWITCH_WORDS = (): Record<string, string> => ({
   "recipe.read": t("roles.switch_recipeRead"),
@@ -38,6 +38,7 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "roles.read": t("roles.switch_rolesRead"),
   "roles.write": t("roles.switch_rolesWrite"),
   "allergen.confirm": t("roles.switch_allergenConfirm"),
+  "backoffice.enter": t("roles.switch_backofficeEnter"),
 });
 const PRESET_WORDS = (): Record<string, string> => ({
   admin: t("roles.preset_admin"),
@@ -58,6 +59,7 @@ const PRESET_WORDS = (): Record<string, string> => ({
   give_tasks: t("roles.preset_giveTasks"),
   see_compliance: t("roles.preset_seeCompliance"),
   confirm_allergens: t("roles.preset_confirmAllergens"),
+  enter_back_office: t("roles.preset_enterBackOffice"),
 });
 const LEVEL_WORDS = (): Record<string, string> => ({
   staff: t("roles.level_staff"),
@@ -418,7 +420,7 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
           </div>
         ) : null}
         <Actions>
-          <Button variant="secondary" onClick={() => go("account")}>
+          <Button variant="secondary" onClick={() => go("home")}>
             {t("roles.back")}
           </Button>
         </Actions>

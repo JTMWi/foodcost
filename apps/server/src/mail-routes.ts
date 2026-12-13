@@ -28,7 +28,7 @@ export function mailRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<{ enabled?: unknown; published?: unknown; timeoff?: unknown }>(c);
     if (input.enabled === true && !k.mailer)
       throw new InputError(
-        "This server has no mail host yet. Whoever runs the server sets one under Admin, Server settings (SMTP_HOST), then you can switch mail on.",
+        "This server has no mail host yet. Whoever runs the server sets one in the back office, Server settings (SMTP_HOST), then you can switch mail on.",
         "enabled",
       );
     const settings = await run(c, (s) => setMailSettings(s, input));

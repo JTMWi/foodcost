@@ -62,7 +62,9 @@ test.describe("team", () => {
 
   test("the owner invites a cook and gets a link to send", async () => {
     await owner.goto("/#account");
-    await owner.getByRole("link", { name: "Team" }).click();
+    await owner.getByRole("link", { name: "Open the back office" }).click();
+    await expect(owner.getByRole("heading", { name: "Back office" })).toBeVisible();
+    await owner.getByRole("navigation", { name: "Back office menu" }).getByRole("link", { name: "Team" }).click();
     await expect(owner.getByRole("heading", { name: "Team" })).toBeVisible();
     await expect(owner.getByText("People (1)")).toBeVisible();
     await owner.getByLabel("Their email").fill(COOK.email);
@@ -89,6 +91,9 @@ test.describe("team", () => {
     await cook.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "You" }).click();
     await expect(cook.getByText("Cook (no prices)")).toBeVisible();
     await expect(cook.getByRole("link", { name: "Team" })).toHaveCount(0);
+    await expect(cook.getByRole("link", { name: "Open the back office" })).toHaveCount(0);
+    await cook.goto("/admin/");
+    await expect(cook.getByText("Your role can't open the back office. Ask an owner or admin if you need it.")).toBeVisible();
     await cook.context().close();
   });
 
@@ -112,7 +117,7 @@ test.describe("team", () => {
   });
 
   test("the owner makes a role from a preset and gives it next to another", async () => {
-    await owner.goto("/#account/roles");
+    await owner.goto("/admin/#roles");
     await expect(owner.getByRole("heading", { name: "Roles" })).toBeVisible();
     await owner.getByRole("button", { name: "Make a new role" }).click();
     await owner.getByLabel("Name").fill("Pastry");
@@ -121,7 +126,7 @@ test.describe("team", () => {
     await expect(owner.getByRole("button", { name: "See costs", exact: true })).toHaveAttribute("aria-pressed", "true");
     await owner.getByRole("button", { name: "Save role" }).click();
     await expect(owner.getByText("Pastry is saved.")).toBeVisible();
-    await owner.goto("/#account/team");
+    await owner.goto("/admin/#team");
     await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
     await owner.locator(".team-panel").getByRole("button", { name: "Pastry", exact: true }).click();
     // The password was typed a minute ago, so it isn't asked again.
@@ -323,7 +328,7 @@ test.describe("stock set-up", () => {
 
 test.describe("business options", () => {
   test("the owner sets the time zone and how long changes are kept, and they stay after opening the app again", async () => {
-    await owner.goto("/#account");
+    await owner.goto("/admin/#business");
     await expect(owner.getByRole("heading", { name: "Business options" })).toBeVisible();
     await expect(owner.getByRole("button", { name: "Save options" })).toBeDisabled();
     await owner.getByLabel("Time zone").selectOption("Europe/Amsterdam");
@@ -337,7 +342,7 @@ test.describe("business options", () => {
   });
 
   test("the owner chooses how many nightly backups are kept", async () => {
-    await owner.goto("/#account/backups");
+    await owner.goto("/admin/#backups");
     const keep = owner.getByLabel("Nightly backups to keep on this server");
     await expect(keep).toHaveValue("14");
     await keep.fill("many");

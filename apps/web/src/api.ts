@@ -141,8 +141,9 @@ export interface Apps {
   tasks: boolean;
 }
 
-/** Who may look at roles (and so sees the link to them). */
-export const seesRoles = (role: string) => mayDo(role, "roles", "read", () => role === "owner" || role === "admin");
-
 /** Owners and admins run the business: their last tab is called "Admin", everyone else's "You". */
 export const runsBusiness = (role: string) => mayDo(role, "settings", "write", () => role === "owner" || role === "admin");
+
+/** Who may open the back office at /admin/ (ADR 0029); the server decides, this shows the button. */
+export const entersBackOffice = (role: string) =>
+  mayDo(role, "backoffice", "enter", () => role === "owner" || role === "admin" || role === "manager");

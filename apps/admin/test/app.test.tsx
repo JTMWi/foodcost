@@ -1,0 +1,92 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppearanceProvider } from "@foodcost/ui";
+import { App } from "../src/App.tsx";
+import { fakeServer } from "./server.ts";
+
+/* The back office opens only for roles that may enter, and shows each person what their role may use. */
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+beforeEach(() => {
+  window.location.hash = "";
+});
+
+const me = (role: string, permissions: string[]) => ({
+  user: { id: "u1", name: "Ann", email: "ann@example.com", twoFactorEnabled: true },
+  companies: [{ id: "c1", name: "Bistro" }],
+  activeCompany: { id: "c1", name: "Bistro", role, roles: [role], permissions, currency: "EUR" },
+});
+const apps = { kitchen: true, inventory: true, shifts: true, tasks: false };
+const show = () =>
+  render(
+    <AppearanceProvider>
+      <App />
+    </AppearanceProvider>,
+  );
+
+describe("the back office", () => {
+  it("shows an owner the hub with its groups and links", async () => {
+    const server = fakeServer({
+      "GET /me": {
+        body: me("owner", ["backoffice.enter", "settings.write", "roles.read", "staff.read", "cost.read"]),
+      },
+      "GET /kitchen/backoffice": { body: { ok: true } },
+      "GET /kitchen/apps": { body: apps },
+      "GET /kitchen/server-settings/mine": { body: { keeper: true } },
+    });
+    show();
+    expect(await screen.findByRole("heading", { name: "Back office" })).toBeTruthy();
+    const main = document.querySelector(".bo-main") as HTMLElement;
+    for (const name of ["People and access", "Staff", "Business", "Integrations", "Security", "Data"])
+      expect(within(main).getByRole("heading", { name })).toBeTruthy();
+    expect(within(main).getByRole("link", { name: /Team/ }).getAttribute("href")).toBe("#team");
+    expect(
+      within(main)
+        .getByRole("link", { name: /People and contracts/ })
+        .getAttribute("href"),
+    ).toBe("/shifts/#people");
+    expect(
+      within(main)
+        .getByRole("link", { name: /Server settings/ })
+        .getAttribute("href"),
+    ).toBe("#server");
+    expect(server.sent("/kitchen/backoffice")).toHaveLength(1);
+  });
+
+  it("says a cook can't open it, and asks the server nothing more", async () => {
+    const server = fakeServer({ "GET /me": { body: me("cook", ["recipe.read"]) } });
+    show();
+    expect(await screen.findByText("Your role can't open the back office. Ask an owner or admin if you need it.")).toBeTruthy();
+    expect(server.calls.map((c) => c.path)).toEqual(["/me"]);
+  });
+
+  it("follows the server when it refuses, even for a role that looked allowed", async () => {
+    fakeServer({
+      "GET /me": { body: me("manager", ["backoffice.enter", "staff.read"]) },
+      "GET /kitchen/backoffice": { status: 403, body: { error: "Not allowed." } },
+    });
+    show();
+    expect(await screen.findByText("Your role can't open the back office. Ask an owner or admin if you need it.")).toBeTruthy();
+  });
+
+  it("sends someone who is not signed in to the app", async () => {
+    fakeServer({ "GET /me": { status: 401, body: { error: "Sign in first." } } });
+    show();
+    expect(await screen.findByText(/Sign in to .* first/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Open / }).getAttribute("href")).toBe("/");
+  });
+
+  it("opens the screen a link names, and falls back to the overview for one the role may not use", async () => {
+    fakeServer({
+      "GET /me": { body: me("manager", ["backoffice.enter", "staff.read"]) },
+      "GET /kitchen/backoffice": { body: { ok: true } },
+      "GET /kitchen/apps": { body: apps },
+    });
+    window.location.hash = "#backups";
+    show();
+    expect(await screen.findByRole("heading", { name: "Back office" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Backups" })).toBeNull());
+  });
+});
