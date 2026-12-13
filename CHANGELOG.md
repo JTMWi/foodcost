@@ -18,7 +18,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - On "Plan to make", with several sites, you can say how many of the servings are for another site. Once the batch is made, "Send to sites" moves them out of
   the making site's stock of the recipe and into the other site's, and each site's history shows it as moved. The recipe has to be kept in stock at both sites.
-  The database gets one table (migration 0044).
+  The database gets one table (migration 0043).
 
 ## Next: planned production says what the order list can't
 
