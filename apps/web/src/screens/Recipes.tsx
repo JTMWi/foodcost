@@ -16,11 +16,12 @@ import {
   TextField,
   textsOf,
   useRecord,
+  unitShort,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
 import { api, ApiError, costReportHref, editsPrices, editsRecipes, seesCosts } from "../api.ts";
 import { isUnit, scaleAmount, scaleFactor, UNITS as UNIT_SIZES } from "@foodcost/costing";
-import { money, parseNumber, qty, UNITS } from "../format.ts";
+import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { Labels, type LabelView } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
@@ -174,7 +175,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
       <ScreenHeader
         kicker={t("recipes.recipeServings", {
           servings: qty(servingsNow),
-          value: r.yield ? t("recipes.makes", { qty: qty(r.yield.qty * f), unit: r.yield.unit }) : "",
+          value: r.yield ? t("recipes.makes", { qty: qty(r.yield.qty * f), unit: unitShort(r.yield.unit) }) : "",
         })}
         title={r.name}
       />
@@ -219,7 +220,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           <Line
             key={l.id}
             {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
-            label={`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : l.unit} ${l.name}`}
+            label={`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}
             {...(l.yieldPercent ? { sub: t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) }) } : {})}
             value={
               totals ? (
@@ -352,11 +353,11 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
   }
   /** A recipe can be used by servings, and by amount in the kind of unit it says it makes. */
   const unitsFor = (l: Draft) => {
-    if (!l.target.startsWith("r:")) return UNITS.map((u) => ({ value: u as string, label: u as string }));
+    if (!l.target.startsWith("r:")) return unitOptions();
     const made = recipes.find((r) => `r:${r.id}` === l.target)?.yield;
     return [
       { value: SERVING, label: t("recipes.servings4") },
-      ...(made ? sameKind(made.unit).map((u) => ({ value: u as string, label: u as string })) : []),
+      ...(made ? sameKind(made.unit).map((u) => ({ value: u as string, label: unitShort(u) })) : []),
     ];
   };
 
@@ -448,7 +449,7 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
               label={t("recipes.unitOfWhatItMakes")}
               value={makes.unit}
               onChange={(v) => setMakes((m) => ({ ...m, unit: v }))}
-              options={[{ value: "", label: t("recipes.notSaid") }, ...UNITS.map((u) => ({ value: u, label: u }))]}
+              options={[{ value: "", label: t("recipes.notSaid") }, ...unitOptions()]}
             />
           </div>
           <h2 className="fc-h2">{t("recipes.ingredients")}</h2>

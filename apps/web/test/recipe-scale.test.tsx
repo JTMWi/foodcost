@@ -82,7 +82,7 @@ describe("scaling a recipe", () => {
     open();
     fireEvent.change(await screen.findByLabelText("Servings I need"), { target: { value: "6.667" } });
     // 2 eggs x (6.667 / 4) = 3.33 -> 3.25
-    expect(screen.getByText(/3\.25 each Egg/)).toBeTruthy();
+    expect(screen.getByText(/3\.25 pc\. Egg/)).toBeTruthy();
     expect(screen.getByText(/rounded to the nearest quarter/i)).toBeTruthy();
   });
 

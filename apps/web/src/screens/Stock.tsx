@@ -16,9 +16,10 @@ import {
   TextField,
   textsOf,
   useRecord,
+  unitShort,
 } from "@foodcost/ui";
 import { api, ApiError, countsStock, setsUpStock } from "../api.ts";
-import { parseNumber, qty, UNITS } from "../format.ts";
+import { parseNumber, qty, unitOptions } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import en from "../locales/en/stock.json";
@@ -182,9 +183,11 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
                 sub={
                   <>
                     {item.low ? (
-                      <span className="fc-delta--bad">{t("stock.belowOrderNow", { minQty: qty(item.minQty!), unit: item.unit })}</span>
+                      <span className="fc-delta--bad">
+                        {t("stock.belowOrderNow", { minQty: qty(item.minQty!), unit: unitShort(item.unit) })}
+                      </span>
                     ) : (
-                      `${item.unit}${item.minQty != null ? t("stock.keep", { minQty: qty(item.minQty) }) : ""}`
+                      `${unitShort(item.unit)}${item.minQty != null ? t("stock.keep", { minQty: qty(item.minQty) }) : ""}`
                     )}
                     {one ? null : (
                       <span className="fc-block">
@@ -287,8 +290,10 @@ export function StockSetup({ go }: { go: (path: string) => void }) {
             href={`#stock/items/${i.id}`}
             onOpen={() => go(`stock/items/${i.id}`)}
             label={i.name}
-            sub={[where(i), i.minQty != null ? `keep ${qty(i.minQty)} ${i.unit}` : null].filter(Boolean).join(" · ")}
-            value={i.packName ? t("stock.of", { packName: i.packName, packSize: qty(i.packSize!), unit: i.unit }) : i.unit}
+            sub={[where(i), i.minQty != null ? `keep ${qty(i.minQty)} ${unitShort(i.unit)}` : null].filter(Boolean).join(" · ")}
+            value={
+              i.packName ? t("stock.of", { packName: i.packName, packSize: qty(i.packSize!), unit: unitShort(i.unit) }) : unitShort(i.unit)
+            }
           />
         ))}
         <Actions>
@@ -484,17 +489,11 @@ function TrackFormBody({ id, go, view }: { id: string | null; go: (path: string)
             {id ? (
               <div className="fc-field">
                 <span className="fc-field__label">{t("stock.countedIn")}</span>
-                <strong className="fc-field__fixed">{unit}</strong>
+                <strong className="fc-field__fixed">{unitShort(unit)}</strong>
                 <span className="fc-field__hint">{t("stock.fixedOnceCountingStarts")}</span>
               </div>
             ) : (
-              <SelectField
-                label={t("stock.countedIn")}
-                value={unit}
-                onChange={setUnit}
-                error={errors.unit}
-                options={UNITS.map((u) => ({ value: u, label: u }))}
-              />
+              <SelectField label={t("stock.countedIn")} value={unit} onChange={setUnit} error={errors.unit} options={unitOptions()} />
             )}
             <TextField label={t("stock.buttonsChangeItBy")} value={step} onChange={setStep} inputMode="decimal" error={errors.step} />
           </div>
@@ -507,7 +506,7 @@ function TrackFormBody({ id, go, view }: { id: string | null; go: (path: string)
               hint={t("stock.forExampleCaseBoxOrSack")}
             />
             <TextField
-              label={t("stock.inOne", { unit })}
+              label={t("stock.inOne", { unit: unitShort(unit) })}
               value={packSize}
               onChange={setPackSize}
               inputMode="decimal"

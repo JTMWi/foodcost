@@ -12,6 +12,7 @@ import {
   couldNotTellIfSaved,
   textsOf,
   useAttemptId,
+  unitShort,
 } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockView } from "../api.ts";
@@ -224,22 +225,22 @@ export function Movement({
                 <div className="inv-panel__row">
                   <span>
                     {plural(it.packName!)}{" "}
-                    <span className="fc-muted">{t("movement.of", { packSize: qty(it.packSize!), unit: it.unit })}</span>
+                    <span className="fc-muted">{t("movement.of", { packSize: qty(it.packSize!), unit: unitShort(it.unit) })}</span>
                   </span>
                   <Stepper label={`${plural(it.packName!)}`} value={packs} onChange={(v) => setPacks(Math.round(v))} format={qty} />
                 </div>
               ) : null}
               <div className="inv-panel__row">
-                <span>{hasPacks ? t("movement.loose", { unit: it.unit }) : it.unit}</span>
+                <span>{hasPacks ? t("movement.loose", { unit: unitShort(it.unit) }) : unitShort(it.unit)}</span>
                 <Stepper
-                  label={hasPacks ? t("movement.loose", { unit: it.unit }) : it.unit}
+                  label={hasPacks ? t("movement.loose", { unit: unitShort(it.unit) }) : unitShort(it.unit)}
                   value={loose}
                   step={it.step}
                   onChange={setLoose}
                   format={qty}
                 />
               </div>
-              {hasPacks ? <p className="fc-muted">{t("movement.inAll", { amount: qty(amount), unit: it.unit })}</p> : null}
+              {hasPacks ? <p className="fc-muted">{t("movement.inAll", { amount: qty(amount), unit: unitShort(it.unit) })}</p> : null}
             </div>
             {kind === "wasted" ? (
               <>
