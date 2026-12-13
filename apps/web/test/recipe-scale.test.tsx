@@ -11,7 +11,11 @@ const soup = {
   yield: { qty: 1, unit: "l" },
   steps: [],
   photos: [],
-  labels: { allergens: { contains: [], mayContain: [], notChecked: [], diet: { vegan: null, vegetarian: null } }, nutrition: null },
+  labels: {
+    allergens: { contains: [], mayContain: [], notChecked: [], diet: { vegan: null, vegetarian: null } },
+    incomplete: [],
+    nutrition: null,
+  },
   totals: { totalCents: 800, incompleteLines: 0, perServingCents: 200 },
   lines: [
     {
