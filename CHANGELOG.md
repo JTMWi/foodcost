@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: clock-in and timesheets in Shifty
+
+- Shifty: people clock in, break and clock out from their phone (My shifts); managers see a day board, correct times with a
+  reason, mark absences, approve each week's hours and download approved hours as CSV; attendance counts per person.
+
 ## Next: fixes from the test guide
 
 - A damaged picture read with Tesseract is an error for that picture; it no longer stops the server.

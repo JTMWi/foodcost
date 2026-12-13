@@ -556,6 +556,52 @@ for (const target of TARGETS) {
       });
     });
 
+    it("carries absences and timesheets, and keeps an absence whose shift is gone", async () => {
+      await withCompany(db, "a", async (s) => {
+        await s
+          .insertInto("shift_absences", {
+            id: "ab-1",
+            staff_id: ids.staff!,
+            site_id: "site-a",
+            shift_id: null,
+            day: "2027-01-04",
+            start_min: 540,
+            kind: "sick",
+            note: null,
+            marked_by: "u1",
+            created_at: 1,
+          })
+          .execute();
+        await s
+          .insertInto("timesheets", {
+            id: "tsh-1",
+            staff_id: ids.staff!,
+            week_start: "2027-01-04",
+            remark: "stayed late",
+            status: "approved",
+            approved_by: "u1",
+            approved_at: 5,
+            lines: "[]",
+            created_at: 1,
+          })
+          .execute();
+      });
+      const b = await backupOf("a");
+      expect(b.tables.shift_absences.map((r) => r.id)).toEqual(["ab-1"]);
+      expect(b.tables.timesheets.map((r) => [r.id, r.status])).toEqual([["tsh-1", "approved"]]);
+      await withCompany(db, "a", async (s) => {
+        await s.deleteFrom("shift_absences").execute();
+        await s.deleteFrom("timesheets").execute();
+      });
+      await withCompany(db, "a", (s) => applyBackup(s, ctx(), b, { mode: "merge" }, sealer));
+      await withCompany(db, "a", async (s) => {
+        expect(await s.selectFrom("shift_absences").select(["id", "kind", "start_min"]).execute()).toEqual([
+          { id: "ab-1", kind: "sick", start_min: 540 },
+        ]);
+        expect(await s.selectFrom("timesheets").select(["id", "remark"]).execute()).toEqual([{ id: "tsh-1", remark: "stayed late" }]);
+      });
+    });
+
     it("carries the prices an ingredient had, once, and still opens a file made without them", async () => {
       const honey = await withCompany(db, "a", async (s) => {
         const id = await createIngredient(s, ctx(), { name: "Honey", pack: { priceCents: 100, qty: 1, unit: "kg" } });

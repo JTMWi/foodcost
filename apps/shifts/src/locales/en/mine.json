@@ -24,5 +24,6 @@
   "mine.from": "from {{start}}",
   "mine.taskOpen": "Open the task {{title}}",
   "mine.taskDone": "done",
-  "mine.taskOther": "Other tasks for you"
+  "mine.taskOther": "Other tasks for you",
+  "mine.myHours": "My hours and remarks"
 }

@@ -1,0 +1,16 @@
+{
+  "attendance.title": "Attendance figures",
+  "attendance.kicker": "Clock",
+  "attendance.from": "From",
+  "attendance.to": "To",
+  "attendance.hint": "Counts only, no ranking and no score. Early and late count from {{minutes}} minutes. A sick day is a date and a kind, nothing more.",
+  "attendance.nobody": "Nothing to count in this period.",
+  "attendance.shifts": "Shifts over: {{count}}",
+  "attendance.away": "Away: cancelled {{cancelled}}, did not come {{noShow}}, sick {{sick}}, other {{other}}",
+  "attendance.times": "Clock-in early {{earlyIn}}, late {{lateIn}}. Clock-out early {{earlyOut}}, late {{lateOut}}.",
+  "attendance.loading": "Loading…",
+  "attendance.late": "Early and late count from (minutes)",
+  "attendance.saveLate": "Save",
+  "attendance.lateSaved": "Saved.",
+  "attendance.back": "Back"
+}

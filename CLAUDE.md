@@ -105,6 +105,11 @@ its code is in git history. Tests that compared against it now compare against r
   ADR 0021: `addShifts` is the save of the shift form (several people, weekdays); `publish`/`publishChecked` take `only`;
   `hide_end` and `available` are part of `Told`, and every answer for staff goes through `forStaff` (no end for an
   open-ended shift).
+  ADR 0024 (clock): `clock.ts` (clock events in `events`, no table; `sessionsOf` folds `clock.corrected` over them; server time,
+  sender's `eventId` makes a resend a no-op), `board.ts` (day board, `lateMinutes`), `absences.ts` (`shift_absences`), `timesheets.ts`
+  (`timesheets`: a week approved by `clock correct`, never one's own unless `roster override`; approved weeks refuse corrections),
+  `attendance.ts` (counts only, no ranking), `hours-export.ts` (approved weeks, CSV), `local.ts` (site-local day and minute).
+  Routes: `apps/server/src/clock-routes.ts` (`/my/clock` is `APP_ONLY`); `confirmClockOut` in `@foodcost/tasks`. No payroll, no Dimona filing.
   ADR 0020: `checks.ts` (`runChecks`, pure: block or warn per `CHECKS`; a new check goes there with its level and a
   hand-worked case in `test/checks.test.ts`), `rules.ts` (rule values per country in code, each with source, date
   read and `doubt`; never a number in a check), `findings.ts` (loads the world, `overrideShift`, `publishChecked`:

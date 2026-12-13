@@ -163,6 +163,13 @@ export const BODY = {
   "POST /time-off/:id/answer": obj({ approve: any, answer: any }),
   "POST /shift-requests/:id/answer": obj({ accept: any }),
   "POST /my/shift-requests": obj({ shiftId: any }),
+  "POST /my/clock": obj({ action: any, eventId: any, siteId: any, tasksDone: any }),
+  "PUT /my/timesheet/remark": obj({ week: any, remark: any }),
+  "POST /clock/corrections": obj({ staffId: any, day: any, eventId: any, as: any, time: any, onDay: any, remove: any, reason: any }),
+  "PUT /clock/settings": obj({ lateMinutes: any }),
+  "POST /absences": obj({ shiftId: any, kind: any, note: any }),
+  "POST /timesheets/:staffId/approve": obj({ week: any }),
+  "POST /timesheets/:staffId/reopen": obj({ week: any }),
 
   "POST /ingredients": ingredient,
   "PATCH /ingredients/:id": ingredient,
