@@ -37,14 +37,14 @@ describe("the allergen list", () => {
     expect(screen.getByText(/Check the label of the pack in your hands/)).toBeTruthy();
   });
 
-  it("opens by itself and says 'Not fully checked' while an ingredient is not checked, never 'No allergens'", () => {
+  it("opens by itself and says 'Incomplete' while an ingredient is not checked, never 'No allergens'", () => {
     render(
       <Labels
         labels={view({ notChecked: ["Sea salt"], detail: { contains: [], mayContain: [], none: ["Water"], notChecked: ["Sea salt"] } })}
         per="serving"
       />,
     );
-    const fold = screen.getByText("Not fully checked").closest("details")!;
+    const fold = screen.getByText("Incomplete").closest("details")!;
     expect(fold.open).toBe(true);
     expect(fold.textContent).toContain("Sea salt");
     expect(screen.queryByText("No allergens")).toBeNull();
@@ -75,6 +75,6 @@ describe("the mark on a recipe line", () => {
     expect(screen.getByText("⚠ Milk, Eggs")).toBeTruthy();
     expect(screen.getByText("◇ May contain Tree nuts")).toBeTruthy();
     expect(screen.getByText("✓ No allergens")).toBeTruthy();
-    expect(screen.getByText("? Not checked")).toBeTruthy();
+    expect(screen.getByText("? Not confirmed")).toBeTruthy();
   });
 });
