@@ -1,4 +1,4 @@
-import { textsOf } from "@foodcost/ui";
+import { mayDo, textsOf } from "@foodcost/ui";
 import en from "./locales/en/api.json";
 
 const t = textsOf("shifts", en);
@@ -48,7 +48,17 @@ export const problemOf = (e: unknown): { message: string; field: string | null }
 
 export interface Me {
   user: { id: string; name: string };
-  activeCompany: { id: string; name: string; role: string; currency: string; numberFormat?: string } | null;
+  activeCompany: {
+    id: string;
+    name: string;
+    /** What the membership holds: one role, or several with commas between (ADR 0027). */
+    role: string;
+    /** The roles one by one, and every switch they give, as the server worked it out. */
+    roles?: string[];
+    permissions?: string[];
+    currency: string;
+    numberFormat?: string;
+  } | null;
 }
 export interface Apps {
   kitchen: boolean;
@@ -113,10 +123,13 @@ export interface PeopleList {
   logins?: Login[];
 }
 
-/** Mirror can() on the server, which is what really decides; these only hide what a role can't use. */
-export const seesPeople = (role: string) => role === "owner" || role === "admin" || role === "manager" || role === "viewer";
+/** What /me said the person's roles allow (`rememberAccess`), else a guess from the role name; the server's can() decides. */
+export const seesPeople = (role: string) =>
+  mayDo(role, "staff", "read", () => role === "owner" || role === "admin" || role === "manager" || role === "viewer");
 /** Planning and publishing the roster: owners, admins and managers. Viewers read it. */
-export const plansRoster = (role: string) => role === "owner" || role === "admin" || role === "manager";
+export const plansRoster = (role: string) =>
+  mayDo(role, "roster", "write", () => role === "owner" || role === "admin" || role === "manager");
 /** Today's clock, timesheets and attendance: owners, admins and managers (`clock correct`). */
-export const correctsClock = (role: string) => role === "owner" || role === "admin" || role === "manager";
-export const changesPeople = (role: string) => role === "owner" || role === "admin";
+export const correctsClock = (role: string) =>
+  mayDo(role, "clock", "correct", () => role === "owner" || role === "admin" || role === "manager");
+export const changesPeople = (role: string) => mayDo(role, "staff", "write", () => role === "owner" || role === "admin");

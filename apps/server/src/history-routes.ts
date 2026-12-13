@@ -43,6 +43,7 @@ export function historyRoutes(app: Hono<Env>, k: Kit) {
     task_assignments: ["task", "write"],
     stations: ["settings", "write"],
     devices: ["device", "write"],
+    company_roles: ["roles", "write"],
   };
   app.post("/history/:batchId/undo", async (c) => {
     if (!allowed(c, "price", "write")) return refuse(c);

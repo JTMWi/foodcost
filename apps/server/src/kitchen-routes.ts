@@ -1,7 +1,7 @@
 import type { Mailer } from "@foodcost/mail";
 import { Hono, type Context } from "hono";
 import { routePath } from "hono/route";
-import { ApiTokenError, can, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
+import { ApiTokenError, loadAccess, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
 import {
   ConflictError,
   InputError,
@@ -98,11 +98,12 @@ export function kitchenRoutes(
       const session = await auth.api.getSession({ headers: c.req.raw.headers });
       return session ? c.json({ error: "Choose a company first." }, 409) : c.json({ error: "Sign in first." }, 401);
     }
-    c.set("member", { userId: member.userId, companyId: member.organizationId, role: member.role });
+    const access = await loadAccess(db, member.organizationId, member.role);
+    c.set("member", { userId: member.userId, companyId: member.organizationId, role: member.role, access });
     await next();
   });
 
-  const allowed = (c: Context<Env>, resource: Resource, action: string) => can(c.get("member").role, resource as never, action as never);
+  const allowed = (c: Context<Env>, resource: Resource, action: string) => c.get("member").access.has(resource, action);
   const refuse = (c: Context<Env>) => {
     void log(c, "access.refused", { role: c.get("member").role, method: c.req.method, path: c.req.path });
     return c.json({ error: "Your role can't do this. Ask an admin if you need it." }, 403);

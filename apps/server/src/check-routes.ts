@@ -66,7 +66,7 @@ export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     return c.json({ off });
   });
   app.get("/roster/counters", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const { country } = await company(c);
     return c.json(
       await run(c, async (s) => {
@@ -77,12 +77,12 @@ export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     );
   });
   app.get("/roster/reminders", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const { country } = await company(c);
     return c.json({ reminders: await run(c, async (s) => reminders(s, { country, today: await todayOf(s) })) });
   });
   app.get("/roster/late", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
     const { country } = await company(c);
     return c.json({ late: await run(c, (s) => lateChanges(s, { country, from, to, siteId: c.req.query("siteId") || null })) });
@@ -107,7 +107,7 @@ export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
   });
 
   app.get("/dimona", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
     const hr = allowed(c, "hr", "read");
     const csv = c.req.query("format") === "csv";
@@ -140,14 +140,14 @@ export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     );
   });
   app.post("/dimona/filed", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const input = await body<{ key?: unknown; number?: unknown; from?: unknown; to?: unknown }>(c);
     const { from, to } = rangeOf(input.from, input.to);
     const userId = c.get("member").userId;
     return c.json({ line: await run(c, (s) => markFiled(s, { key: input.key, number: input.number, from, to, userId })) }, 201);
   });
   app.post("/dimona/unfiled", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const input = await body<{ key?: unknown }>(c);
     await run(c, (s) => unmarkFiled(s, typeof input.key === "string" ? input.key : ""));
     return c.json({ ok: true });

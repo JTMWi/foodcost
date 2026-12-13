@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, install, Notice, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
+import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
 import { runsBusiness, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
@@ -96,6 +96,7 @@ export function App() {
         me = await api<Me>("/me");
       }
       if (me.activeCompany) {
+        rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles);
         try {
           localStorage.setItem(LAST_COMPANY, me.activeCompany.id);
         } catch {

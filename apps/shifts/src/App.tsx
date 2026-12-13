@@ -1,5 +1,17 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Actions, Body, BottomNav, ButtonLink, install, Notice, productName, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  BottomNav,
+  ButtonLink,
+  install,
+  Notice,
+  productName,
+  rememberAccess,
+  Screen,
+  ScreenHeader,
+  textsOf,
+} from "@foodcost/ui";
 import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
 import { isDay, mondayOf, today } from "./days.ts";
 import { VIEWS } from "./roster.ts";
@@ -65,6 +77,7 @@ export function App() {
     try {
       const me = await api<Me>("/me");
       if (!me.activeCompany) return setState({ kind: "nocompany" });
+      rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles);
       const apps = await api<Apps>("/kitchen/apps");
       setState(
         apps.shifts
