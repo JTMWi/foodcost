@@ -228,6 +228,7 @@ describe("invoice import", () => {
       ],
       dryRun: true,
       toStock: false,
+      again: false,
     });
 
     // Changing a line makes the shown effect out of date: it goes away.
@@ -259,6 +260,26 @@ describe("invoice import", () => {
     expect(sent.toStock).toBe(true);
     expect(sent.lines[0]!.received).toEqual({ qty: 50, unit: "kg" });
     expect(sent.lines[1]!.received).toBeUndefined();
+  });
+
+  it("says when an invoice like this was already applied, and sends the yes with the update", async () => {
+    const server = fakeServer({
+      ...routes,
+      "POST /kitchen/invoices/preview": { body: { ...preview, earlier: { id: "old", appliedAt: Date.UTC(2026, 10, 20) } } },
+      "POST /kitchen/invoices/apply": (call: { body: unknown }) =>
+        (call.body as { again: boolean }).again
+          ? { body: impact(false, 2) }
+          : { status: 409, body: { error: "An invoice like this one was already applied on 2026-11-20." } },
+    });
+    await readInvoice();
+    expect(screen.getByText(/Applying it again would count it twice/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Update 2 prices" }));
+    await waitFor(() => expect(server.sent("/kitchen/invoices/apply")).toHaveLength(1));
+    expect((server.sent("/kitchen/invoices/apply")[0]!.body as { again: boolean }).again).toBe(false);
+    fireEvent.click(screen.getByLabelText("This is a different delivery, apply it anyway"));
+    fireEvent.click(screen.getByRole("button", { name: "Update 2 prices" }));
+    await waitFor(() => expect(server.sent("/kitchen/invoices/apply")).toHaveLength(2));
+    expect((server.sent("/kitchen/invoices/apply")[1]!.body as { again: boolean }).again).toBe(true);
   });
 
   it("says what the server says when the file can't be read", async () => {

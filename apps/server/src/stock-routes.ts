@@ -171,26 +171,33 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<Omit<UsageInput, "userId" | "deviceId" | "training" | "at">>(c);
     if (!allowed(c, "stock", input.kind === "sold" ? "setup" : "count")) return refuse(c);
     const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId, reason } = input;
-    return c.json(
-      await run(c, (s) =>
-        recordUsage(s, {
-          kind,
-          recipeId,
-          menuItemId,
-          ingredientId,
-          qty,
-          unit,
-          siteId,
-          locationId,
-          channel,
-          note,
-          eventId,
-          reason,
-          userId: c.get("member").userId,
-        }),
-      ),
-      201,
-    );
+    const done = await run(c, async (s) => {
+      const r = await recordUsage(s, {
+        kind,
+        recipeId,
+        menuItemId,
+        ingredientId,
+        qty,
+        unit,
+        siteId,
+        locationId,
+        channel,
+        note,
+        eventId,
+        reason,
+        userId: c.get("member").userId,
+      });
+      // An ingredient taken off in a unit that can't be converted took nothing off: say so, and keep nothing (this
+      // runs in the transaction, so throwing undoes the event too). Anything else skipped stays a 201 with the list.
+      const lost = r.skipped.find((x) => x.reason === "units_differ");
+      if (ingredientId && !r.duplicate && !r.moves.length && !r.short.length && lost && r.skipped.every((x) => x.reason === "units_differ"))
+        throw new InputError(
+          `${lost.name} is kept in a unit that ${unit ?? "that unit"} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Prices.`,
+          "unit",
+        );
+      return r;
+    });
+    return c.json(done, 201);
   });
   // Moving stock between locations: whoever counts stock.
   app.post("/stock/moved", async (c) => {

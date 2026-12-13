@@ -53,3 +53,17 @@ describe("the Tasks add-on switch", () => {
     expect(screen.queryByText("Tasks (add-on for shift planning)")).toBeNull();
   });
 });
+
+describe("which update is running", () => {
+  it("says the version and the build, from the server", async () => {
+    fakeServer({ ...routes, "GET /setup": { body: { version: { version: "0.1.0", build: "5c444bf" } } } });
+    show("cook", { kitchen: true, inventory: true, shifts: false, tasks: false });
+    expect(await screen.findByText("Version 0.1.0, build 5c444bf")).toBeTruthy();
+  });
+
+  it("says only the version when the build is not known", async () => {
+    fakeServer({ ...routes, "GET /setup": { body: { version: { version: "0.1.0", build: null } } } });
+    show("cook", { kitchen: true, inventory: true, shifts: false, tasks: false });
+    expect(await screen.findByText("Version 0.1.0")).toBeTruthy();
+  });
+});

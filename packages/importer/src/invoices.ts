@@ -338,6 +338,33 @@ export interface InvoicePreview {
   warnings: string[];
   /** Ingredients that more than one line matched. */
   duplicates: string[];
+  /** An invoice already applied that looks like this one (same supplier and number, or the same file): applying again needs a yes. */
+  earlier: { id: string; appliedAt: number } | null;
+}
+
+/**
+ * An applied invoice that this one repeats: the same supplier and invoice number, or (with no number) the same supplier,
+ * file name and size. Looked at again when applying, so a second preview of the same file can't be applied without a yes.
+ */
+export async function findEarlier(
+  scope: CompanyScope,
+  me: { id: string; vendorId: string | null; vendorName: string; number: string; filename: string; size: number },
+): Promise<{ id: string; appliedAt: number } | null> {
+  const rows = await scope
+    .selectFrom("invoices")
+    .select(["id", "vendor_id", "vendor_name", "invoice_number", "filename", "size", "applied_at"])
+    .where("applied_at", "is not", null)
+    .where("id", "!=", me.id)
+    .orderBy("applied_at", "desc")
+    .execute();
+  const same = (r: (typeof rows)[number]) =>
+    me.vendorId && r.vendor_id ? r.vendor_id === me.vendorId : nameKey(r.vendor_name) === nameKey(me.vendorName);
+  const hit = rows.find(
+    (r) =>
+      same(r) &&
+      (me.number ? r.invoice_number === me.number : !r.invoice_number && r.filename === me.filename && Number(r.size) === me.size),
+  );
+  return hit ? { id: hit.id, appliedAt: Number(hit.applied_at) } : null;
 }
 
 export const cleanFilename = (s: unknown) => clean(s || "invoice", 120).replace(/[\\/:*?"<>|\0-\x1f]+/g, "_") || "invoice";
@@ -394,8 +421,18 @@ export async function saveInvoicePreview(
     .execute();
   const count = new Map<string, number>();
   for (const l of lines) if (l.match.ingredient) count.set(l.match.ingredient, (count.get(l.match.ingredient) ?? 0) + 1);
+  const number = clean(input.read.number, 40);
+  const earlier = await findEarlier(scope, {
+    id,
+    vendorId: vendor.id,
+    vendorName: vendor.name,
+    number,
+    filename,
+    size: input.bytes.byteLength,
+  });
   return {
     id,
+    earlier,
     file: { name: filename, mime: input.read.mime, size: input.bytes.byteLength },
     reader: input.read.used,
     vendor,
@@ -438,6 +475,8 @@ export interface ApplyInput {
   dryRun?: boolean;
   toStock?: boolean;
   siteId?: string | null;
+  /** Yes, this is the same invoice again (or one that only looks like it). */
+  again?: boolean;
 }
 interface Checked {
   ingredientId: string | null;
@@ -513,11 +552,25 @@ export async function applyInvoice(
 ): Promise<ApplyResult> {
   const row = await scope
     .selectFrom("invoices")
-    .select(["id", "applied_at", "vendor_id", "vendor_name"])
+    .select(["id", "applied_at", "vendor_id", "vendor_name", "invoice_number", "filename", "size"])
     .where("id", "=", String(input.id ?? ""))
     .executeTakeFirst();
   if (!row) throw new InputError("That invoice reading has expired. Read the invoice again.", "id");
   if (row.applied_at != null && !input.dryRun) throw new ConflictError("This invoice was already applied.");
+  if (!input.dryRun && input.again !== true) {
+    const twin = await findEarlier(scope, {
+      id: row.id,
+      vendorId: row.vendor_id,
+      vendorName: row.vendor_name,
+      number: row.invoice_number,
+      filename: row.filename,
+      size: Number(row.size),
+    });
+    if (twin)
+      throw new ConflictError(
+        `An invoice like this one was already applied on ${new Date(twin.appliedAt).toISOString().slice(0, 10)}. If it is a different delivery, confirm that and apply again.`,
+      );
+  }
   const lines = checkLines(input.lines);
 
   let vendorId: string | null = null;

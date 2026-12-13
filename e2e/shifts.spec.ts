@@ -15,7 +15,7 @@ test.beforeAll(async ({ browser }) => {
 test("the first owner signs up under the product's name and lands in shift planning", async () => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Set up Shifty" })).toBeVisible();
-  await expect(page).toHaveTitle("Shifty");
+  await expect(page).toHaveTitle(/ · Shifty$|^Shifty$/);
   await page.getByLabel("Your name").fill("Sam Shifts");
   await page.getByLabel("Email").fill("sam@example.com");
   await page.getByLabel("Password", { exact: true }).fill("shift walk password 41");

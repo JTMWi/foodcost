@@ -15,6 +15,8 @@ const t = textsOf("inventory", en);
 export interface PendingCount {
   eventId: string;
   companyId: string;
+  /** Who made it: a phone shared by two people sends each person's counts under their own sign-in. Older counts have none. */
+  userId?: string | null;
   itemId: string;
   locationId: string;
   packs: number | null;
@@ -81,14 +83,18 @@ export const cached = <T>(companyId: string, name: string): T | null => read<T |
 export const keep = (companyId: string, name: string, value: unknown) => write(`${companyId}.${name}`, value);
 
 let company: string | null = null;
-export function setCompany(id: string) {
+let person: string | null = null;
+export function setCompany(id: string, userId: string | null = null) {
   company = id;
+  person = userId;
 }
+/** Is this count the signed-in person's to send? */
+const mineToSend = (c: PendingCount) => c.companyId === company && (!c.userId || !person || c.userId === person);
 
 /** Keeps a count on the phone and tries to send it straight away. */
-export function addCount(c: Omit<PendingCount, "eventId" | "companyId" | "at">): PendingCount {
+export function addCount(c: Omit<PendingCount, "eventId" | "companyId" | "userId" | "at">): PendingCount {
   if (!company) throw new Error(t("offline.noCompanyChosen"));
-  const count: PendingCount = { ...c, eventId: newId(), companyId: company, at: Date.now() };
+  const count: PendingCount = { ...c, eventId: newId(), companyId: company, userId: person, at: Date.now() };
   set({ queue: [...state.queue, count] });
   void send();
   return count;
@@ -101,12 +107,13 @@ export function dismissProblem(eventId: string) {
 /** Sends the waiting counts of the current company. Safe to call often. */
 export async function send(): Promise<void> {
   if (state.sending || !company) return;
-  const mine = state.queue.filter((c) => c.companyId === company);
+  const mine = state.queue.filter(mineToSend);
   if (!mine.length) return;
   set({ sending: true });
+  let batch: PendingCount[] = [];
   try {
     for (let i = 0; i < mine.length; i += 200) {
-      const batch = mine.slice(i, i + 200);
+      batch = mine.slice(i, i + 200);
       const { results } = await api<{ results: { eventId: string; ok: boolean; error?: string }[] }>("/kitchen/stock/counts", {
         method: "POST",
         body: {
@@ -136,6 +143,14 @@ export async function send(): Promise<void> {
   } catch (e) {
     // No signal (or signed out): keep everything and try again later.
     if (e instanceof ApiError && e.status === 0) set({ online: false });
+    // The server read it and said no (too big, not allowed, wrong shape): sending the same thing again will never work, so say so.
+    else if (e instanceof ApiError && e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status)) {
+      const gone = new Set(batch.map((c) => c.eventId));
+      set({
+        queue: state.queue.filter((c) => !gone.has(c.eventId)),
+        problems: [...state.problems, ...batch.map((count) => ({ count, error: e.message }))],
+      });
+    }
   } finally {
     set({ sending: false });
   }

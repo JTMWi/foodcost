@@ -295,3 +295,35 @@ describe("invoice readers", () => {
     await expect(readInvoice(Buffer.from([1, 2, 3, 4, 5]), "builtin")).rejects.toThrow(/isn't supported/);
   });
 });
+
+/* Worked by hand: what a line says, not what a recorded file produced. */
+describe("lines that are easy to misread", () => {
+  it("reads 1.250 kg as one and a quarter kilos, not as 1250", () => {
+    // 1.25 kg at 2.40 a kilo is 3.00 in all.
+    expect(parseTextLine("Bloem tarwe 1.250 kg 2,40 3,00")).toMatchObject({
+      description: "Bloem tarwe",
+      qty: 1.25,
+      qtyUnit: "kg",
+      unitPrice: 2.4,
+      total: 3,
+    });
+    // A thousand-point that is not before a unit stays a thousand: 1.250 pieces would be odd, 1.250 euro is not.
+    expect(money("1.250,00")).toBe(1250);
+  });
+
+  it("leaves deposits, transport and credit lines out, and says so", async () => {
+    const csv = [
+      "Description;Qty;Unit price;Total",
+      "Butter unsalted 250 g;10;1,89;18,90",
+      "Leeggoed krat;2;1,50;3,00",
+      "Transport;1;25,00;25,00",
+      "Cream returned 1 l;-2;2,10;-4,20",
+    ].join("\n");
+    const out = await readInvoice(Buffer.from(csv), "builtin");
+    expect(out.lines.map((l) => l.description)).toEqual(["Butter unsalted 250 g"]);
+    expect(out.warnings).toEqual([
+      "Left out because they are charges, not products: Leeggoed krat, Transport.",
+      "Left out because they are credits (a minus), which are not prices: Cream returned 1 l. Check the credit note by hand.",
+    ]);
+  });
+});

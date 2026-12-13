@@ -439,5 +439,53 @@ for (const target of TARGETS) {
       expect((both.find((r) => r.status === "rejected") as PromiseRejectedResult).reason.message).toBe("This invoice was already applied.");
       expect((await oilChanges()).length - before).toBe(1);
     });
+
+    it("asks before applying an invoice that repeats one already applied", async () => {
+      const csv = "Description;Qty;Unit price;Total\nOlive oil 5 l;1;26,00;26,00\n";
+      const read = await readInvoice(Buffer.from(csv), "builtin");
+      const again = (name: string) =>
+        withCompany(db, "a", (s) =>
+          saveInvoicePreview(s, {
+            bytes: Buffer.from(csv),
+            read: { ...read, number: "INV-77" },
+            filename: name,
+            vendorName: "Dupe Co",
+            userId: "u1",
+          }),
+        );
+      const lines = [{ ingredientId: ids.oil!, priceCents: 2600, packQty: 5, packUnit: "l", description: "Olive oil 5 l" }];
+      const first = await again("one.csv");
+      expect(first.earlier).toBeNull();
+      await withCompany(db, "a", (s) =>
+        applyInvoice(s, ctx(), { id: first.id, vendorName: "Dupe Co", lines }, { pricesIncludeTax: false }),
+      );
+
+      // The same supplier and number, even from another file: it is flagged, and applying it is refused.
+      const second = await again("other-name.csv");
+      expect(second.earlier).toMatchObject({ id: first.id });
+      await expect(
+        withCompany(db, "a", (s) => applyInvoice(s, ctx(), { id: second.id, vendorName: "Dupe Co", lines }, { pricesIncludeTax: false })),
+      ).rejects.toThrow(/already applied on \d{4}-\d\d-\d\d/);
+      // A dry run only looks, and "again" lets it through.
+      await withCompany(db, "a", (s) =>
+        applyInvoice(s, ctx(), { id: second.id, vendorName: "Dupe Co", lines, dryRun: true }, { pricesIncludeTax: false }),
+      );
+      const done = await withCompany(db, "a", (s) =>
+        applyInvoice(s, ctx(), { id: second.id, vendorName: "Dupe Co", lines, again: true }, { pricesIncludeTax: false }),
+      );
+      expect(done.appliedAt).not.toBeNull();
+
+      // Another supplier with the same number is not the same invoice.
+      const other = await withCompany(db, "a", async (s) =>
+        saveInvoicePreview(s, {
+          bytes: Buffer.from(csv),
+          read: { ...read, number: "INV-77" },
+          filename: "x.csv",
+          vendorName: "Else Co",
+          userId: "u1",
+        }),
+      );
+      expect(other.earlier).toBeNull();
+    });
   });
 }

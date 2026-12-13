@@ -91,7 +91,9 @@ for (const target of TARGETS) {
         await recordCount(s, { itemId: ids.eggItem!, locationId: ids.cooler!, qty: 52, userId: "u2" });
         // A count in a new location adds it.
         await recordCount(s, { itemId: ids.eggItem!, locationId: ids.bar!, qty: 12, userId: "u2" });
-        await expect(recordCount(s, { itemId: ids.eggItem!, locationId: ids.bar!, qty: -1, userId: "u2" })).rejects.toThrow(/0 or more/);
+        await expect(recordCount(s, { itemId: ids.eggItem!, locationId: ids.bar!, qty: -1, userId: "u2" })).rejects.toThrow(
+          /number from 0 to/,
+        );
       });
       const v = await withCompany(db, "a", (s) => getStock(s));
       const milk = v.items.find((i) => i.name === "Oat milk")!;
