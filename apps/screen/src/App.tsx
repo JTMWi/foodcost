@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { productName, textsOf } from "@foodcost/ui";
 import { ask, Offline, Unpaired, type Config } from "./api.ts";
 import { Display } from "./modes/Display.tsx";
@@ -8,6 +8,8 @@ import { Today } from "./modes/Today.tsx";
 import en from "./locales/en/app.json";
 
 const t = textsOf("screen", en);
+// The clock kiosk is the biggest mode and the one least screens use: fetched when a screen is given that mode.
+const Clock = lazy(() => import("./modes/clock/Clock.tsx").then((m) => ({ default: m.Clock })));
 
 interface Pairing {
   code: string;
@@ -135,6 +137,10 @@ export function App() {
         <Menu config={config} />
       ) : config.mode === "display" ? (
         <Display config={config} />
+      ) : config.mode === "clock" ? (
+        <Suspense fallback={<main className="sc sc--center">{t("app.loading")}</main>}>
+          <Clock config={config} />
+        </Suspense>
       ) : config.mode === "other" ? (
         <Today config={config} />
       ) : (

@@ -9,6 +9,7 @@ DELETE /backups/files/:name: owner admin
 DELETE /backups/locations/:id: owner admin
 DELETE /backups/locations/:id/files/:name: owner admin
 DELETE /barcodes/:id: owner admin manager
+DELETE /clock/pins/:staffId: owner admin manager
 DELETE /import/learned: owner admin manager
 DELETE /ingredients/:id: owner admin manager
 DELETE /menu/:id: owner admin manager
@@ -51,6 +52,7 @@ GET /barcodes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /barcodes/lookup: owner admin manager cook kitchen_help chef
 GET /barcodes/services: owner admin manager cook kitchen_help chef
 GET /clock/board: owner admin manager
+GET /clock/pins: owner admin manager
 GET /clock/settings: owner admin manager chef viewer
 GET /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /dimona: owner admin manager
@@ -81,6 +83,7 @@ GET /my/clock: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/home: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/home/planner: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/mail: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /my/pin: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/roster: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/swaps: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/tasks: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -170,6 +173,7 @@ POST /backups/restore: owner admin
 POST /barcodes: owner admin manager
 POST /barcodes/services/:id/test: owner admin
 POST /clock/corrections: owner admin manager
+POST /clock/pins/:staffId/one-time: owner admin manager
 POST /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /dimona/filed: owner admin manager
 POST /dimona/unfiled: owner admin manager
@@ -254,6 +258,7 @@ PUT /menu-settings: owner admin manager
 PUT /menu/:id: owner admin manager
 PUT /menu/:id/sold-out: owner admin manager
 PUT /my/mail: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /my/pin: owner admin manager front_of_house cook kitchen_help chef
 PUT /my/timesheet/remark: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /nutrition/settings: owner admin
 PUT /open-on: owner admin manager front_of_house cook kitchen_help chef viewer

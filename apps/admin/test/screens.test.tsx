@@ -71,6 +71,51 @@ describe("the Screens screen", () => {
     });
   });
 
+  it("pairs a clock-in kiosk with offline use on or off, and says how to lock the tablet", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const server = fakeServer({
+      "GET /kitchen/screens": { body: { screens: [] } },
+      "GET /kitchen/sites": { body: [site] },
+      "POST /kitchen/screens": { status: 201, body: { id: "d4" } },
+    });
+    render(<ScreensScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a screen" }));
+    fireEvent.change(screen.getByLabelText(/Code on the screen/), { target: { value: "CLK234" } });
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Staff door" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clock-in kiosk" }));
+    expect(screen.getByText(/Android: turn on Screen pinning/)).toBeTruthy();
+    expect(screen.getByText(/iPad: turn on Guided Access/)).toBeTruthy();
+    // Off unless someone switches it on: it needs https and longer PINs.
+    fireEvent.click(within(screen.getByRole("group", { name: "Work without a connection" })).getByRole("button", { name: "On" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pair the screen" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens").some((c) => c.method === "POST")).toBe(true));
+    expect(server.sent("/kitchen/screens").find((c) => c.method === "POST")!.body).toMatchObject({
+      mode: "clock",
+      config: { offline: true },
+    });
+  });
+
+  it("shows what a clock kiosk holds unsent, and for how long", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const kiosk = {
+      ...pass,
+      id: "d5",
+      name: "Staff door",
+      mode: "clock",
+      config: { offline: true },
+      unsent: { count: 3, oldest: Date.now() - 5 * 3_600_000 },
+    };
+    fakeServer({
+      "GET /kitchen/screens": {
+        body: { screens: [kiosk, { ...pass, id: "d6", name: "Quiet", mode: "clock", unsent: { count: 0, oldest: null } }] },
+      },
+      "GET /kitchen/sites": { body: [site] },
+    });
+    render(<ScreensScreen role="owner" go={() => {}} />);
+    expect(await screen.findByText(/3 times not sent yet \(oldest about 5 h\)/)).toBeTruthy();
+    expect(screen.queryAllByText(/not sent yet/)).toHaveLength(1);
+  });
+
   it("shows the server's message beside the code when it isn't on a screen", async () => {
     rememberAccess("owner", ["device.read", "device.write"]);
     fakeServer({

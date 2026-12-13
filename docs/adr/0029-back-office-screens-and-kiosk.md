@@ -39,3 +39,12 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
 - ADR 0007 points here for the two bans it no longer holds. `CLAUDE.md` takes device tokens off the reserved list when the
   first route makes one (phase 2), and `reserved.test.ts` changes in the same pull request.
 - Nothing in this record changes a screen or a table by itself.
+
+## Amendments
+
+- **Phase 3 (clock kiosk), as built.** The mode is `clock` on `devices.mode` (the `kind` check still was not widened; kind `other`). One table, `staff_pins`;
+  `devices.queue_count` and `queue_oldest` hold what a kiosk last said about punches it keeps unsent. A one-time PIN (given by a manager) is left out of
+  the offline list, so it can only be changed at a kiosk that is online. A queued punch that arrives after a later punch of the same person is refused with a plain message
+  and shown on the kiosk, not guessed into order. A kiosk lists today's told shifts at its site and whoever is clocked in there; a person who is on neither
+  cannot clock in at the kiosk until a shift is told or a manager writes the time in (the offline list also holds everyone with a contract at the site, for the PIN check only).
+  Clocking out at a kiosk does not ask about open tasks (the question belongs to the person's own phone).

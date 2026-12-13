@@ -6,7 +6,9 @@ import {
   attendanceFigures,
   candidatesFor,
   clockAction,
+  clearPin,
   clockStatus,
+  giveOneTimePin,
   correctClock,
   dayBoard,
   hoursCsv,
@@ -14,10 +16,12 @@ import {
   listAbsences,
   markAbsence,
   myHome,
+  pinStatus,
   plannerHome,
   rangeOf,
   reopenWeek,
   setLateMinutes,
+  setPin,
   setRemark,
   staffOfUser,
   timesheetOf,
@@ -152,6 +156,52 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
         return attendanceFigures(s, { from, to, staffId: person.id });
       }),
     );
+  });
+
+  /* ---- clock-in PIN (ADR 0029, phase 3) ---- */
+  /** A person's own PIN for the shared kiosk. It is never shown or sent back; only whether there is one. */
+  app.get("/my/pin", async (c) => {
+    return c.json(
+      await run(c, async (s) => {
+        const person = await staffOfUser(s, c.get("member").userId);
+        return person ? { me: person, pin: await pinStatus(s, person.id) } : { me: null, pin: null };
+      }),
+    );
+  });
+  app.put("/my/pin", async (c) => {
+    if (!allowed(c, "clock", "use")) return refuse(c);
+    const input = await body<{ pin?: unknown }>(c);
+    const done = await run(c, async (s) => {
+      const person = await me(c, s);
+      await setPin(s, person.id, input.pin);
+      return pinStatus(s, person.id);
+    });
+    await log(c, "pin.set", {});
+    return c.json({ pin: done });
+  });
+  /** Who has a PIN, for the people list. Never a PIN. */
+  app.get("/clock/pins", async (c) => {
+    if (!allowed(c, "clock", "correct")) return refuse(c);
+    const rows = await run(c, (s) => s.selectFrom("staff_pins").select(["staff_id", "digits", "must_change", "set_at"]).execute());
+    return c.json({
+      pins: rows.map((r) => ({ staffId: r.staff_id, digits: r.digits, mustChange: r.must_change === 1, setAt: Number(r.set_at) })),
+    });
+  });
+  /** A manager clears a PIN: the person chooses a new one (or gets a one-time one). Managers never see a PIN. */
+  app.delete("/clock/pins/:staffId", async (c) => {
+    if (!allowed(c, "clock", "correct")) return refuse(c);
+    const staffId = c.req.param("staffId");
+    const had = await run(c, (s) => clearPin(s, staffId));
+    await log(c, "pin.cleared", { staffId });
+    return c.json({ cleared: had });
+  });
+  /** For someone with no login: six digits, shown once, that they must change at the kiosk. */
+  app.post("/clock/pins/:staffId/one-time", async (c) => {
+    if (!allowed(c, "clock", "correct")) return refuse(c);
+    const staffId = c.req.param("staffId");
+    const pin = await run(c, (s) => giveOneTimePin(s, staffId));
+    await log(c, "pin.one_time", { staffId });
+    return c.json({ pin }, 201);
   });
 
   /* ---- managers ---- */
