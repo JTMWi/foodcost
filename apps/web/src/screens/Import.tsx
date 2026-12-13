@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { imageUrl } from "./Photos.tsx";
@@ -276,7 +276,6 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
       <>
         <ScreenHeader kicker={t("import.import")} title={t("import.checkBeforeSaving")} />
         <Body>
-          {error ? <Notice tone="error">{error}</Notice> : null}
           {readErrors.map((x) => (
             <Notice key={x.ref} tone="error">
               {t("import.couldnTRead", { ref: x.ref, error: x.error })}
@@ -303,6 +302,7 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
             />
           ) : null}
           {count && autoNutrition === "yes" ? <p className="fc-muted">{t("import.onlyForIngredientsThisImportAdds")}</p> : null}
+          {error ? <SeenError message={error} /> : null}
           <Actions>
             {count ? (
               <Button disabled={busy} onClick={() => void save()}>
@@ -559,6 +559,19 @@ function DraftEditor({ edit, ingredients, onChange }: { edit: Edit; ingredients:
         </>
       )}
     </section>
+  );
+}
+
+/** An error next to the button that caused it, brought into view: on a long list the top of the page is off screen. */
+function SeenError({ message }: { message: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: "center" });
+  }, [message]);
+  return (
+    <div ref={ref}>
+      <Notice tone="error">{message}</Notice>
+    </div>
   );
 }
 

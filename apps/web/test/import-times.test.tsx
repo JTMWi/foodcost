@@ -113,3 +113,20 @@ describe("reading recipes from Mealie", () => {
     expect(server.sent("/kitchen/import/preview")).toHaveLength(0);
   });
 });
+
+describe("saving imported recipes", () => {
+  it("says next to the Save button what is missing, here the servings of a Mealie recipe that has none", async () => {
+    const server = fakeServer({
+      "GET /kitchen/import/settings": { body: { mealie: { url: "", tokenSet: false, configured: false }, learned: 0, editable: false } },
+      "GET /kitchen/ingredients": { body: [] },
+      "POST /kitchen/import/preview": { body: { drafts: [{ ...draft, servings: null }], errors: [] } },
+    });
+    render(<ImportScreen go={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText(/Web addresses of recipe pages/), { target: { value: "https://x.test/f" } });
+    fireEvent.click(screen.getByRole("button", { name: "Read recipes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save 1 recipe" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/servings/i);
+    expect(server.sent("/kitchen/import/commit")).toHaveLength(0);
+  });
+});
