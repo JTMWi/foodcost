@@ -23,6 +23,7 @@ DELETE /people/:id/documents/:documentId/file: owner admin
 DELETE /recipes/:id: owner admin manager
 DELETE /roles/:key: owner
 DELETE /roster/templates/:id: owner admin manager chef
+DELETE /screens/:id: owner admin manager
 DELETE /shifts/:id: owner admin manager chef
 DELETE /shifts/:id/override: owner admin
 DELETE /stock/items/:id: owner admin manager
@@ -111,6 +112,7 @@ GET /roster/reminders: owner admin manager
 GET /roster/rules: owner admin manager chef viewer
 GET /roster/seen: owner admin manager chef viewer
 GET /roster/templates: owner admin manager chef viewer
+GET /screens: owner admin manager viewer
 GET /security-log: owner admin
 GET /shift-requests: owner admin manager chef viewer
 GET /shifts/:id: owner admin manager chef viewer
@@ -140,6 +142,7 @@ GET /timesheets/:staffId: owner admin manager
 GET /vendors: owner admin manager viewer
 PATCH /ingredients/:id: owner admin manager
 PATCH /positions/:id: owner admin
+PATCH /screens/:id: owner admin manager
 PATCH /sites/:id: owner admin
 PATCH /stock/items/:id: owner admin manager
 PATCH /stock/locations/:id: owner admin manager
@@ -194,6 +197,7 @@ POST /roster/copy-week: owner admin manager chef
 POST /roster/publish: owner admin manager
 POST /roster/templates: owner admin manager chef
 POST /roster/templates/:id/use: owner admin manager chef
+POST /screens: owner admin manager
 POST /shift-requests/:id/answer: owner admin manager chef
 POST /shifts: owner admin manager chef
 POST /shifts/:id/override: owner admin

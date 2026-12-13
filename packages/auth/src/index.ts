@@ -23,7 +23,22 @@ export {
   type Access,
   type StoredRole,
 } from "./access.ts";
-export { addDevice, revokeDevice, verifyDeviceToken, type DeviceIdentity, type DeviceKind } from "./devices.ts";
+export {
+  addDevice,
+  claimPairing,
+  cleanConfig,
+  collectPairing,
+  listScreens,
+  revokeDevice,
+  SCREEN_MODES,
+  startPairing,
+  updateScreen,
+  verifyDeviceToken,
+  type DeviceIdentity,
+  type DeviceKind,
+  type ScreenMode,
+  type ScreenRow,
+} from "./devices.ts";
 export {
   clearFailures,
   listSecurityEvents,
