@@ -37,5 +37,6 @@
   "account.chefNoPrices": "Chef (no prices)",
   "account.chef": "Chef",
   "account.kitchenHelp": "Kitchen help",
-  "account.openBackOffice": "Open the back office"
+  "account.openBackOffice": "Open the back office",
+  "account.frontOfHouse": "Front of house (no prices)"
 }

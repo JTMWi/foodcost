@@ -111,6 +111,15 @@ export const roles = {
     backoffice: ["enter"],
     order: ["read", "sendback"],
   }),
+  // Front of house (John, 2026-12-13): serves guests. Sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent
+  // back, clocks in. No prices, costs or stock counts.
+  front_of_house: ac.newRole({
+    recipe: ["read"],
+    menu: ["read"],
+    stock: ["read"],
+    clock: ["use"],
+    order: ["read", "sendback"],
+  }),
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),
   // A chef plans shifts only for the positions an owner lists (ADR 0027): `roster write` here plans nobody until then.
@@ -155,6 +164,7 @@ export const TASK_LEVELS = ["staff", "cook", "chef", "manager", "owner"] as cons
 export type TaskLevel = (typeof TASK_LEVELS)[number];
 const LEVEL_OF: Record<RoleName, TaskLevel> = {
   kitchen_help: "staff",
+  front_of_house: "staff",
   cook: "cook",
   chef: "chef",
   manager: "manager",

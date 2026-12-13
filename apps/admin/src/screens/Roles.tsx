@@ -48,6 +48,7 @@ const PRESET_WORDS = (): Record<string, string> => ({
   chef: t("roles.preset_chef"),
   cook: t("roles.preset_cook"),
   kitchen_help: t("roles.preset_kitchenHelp"),
+  front_of_house: t("roles.preset_frontOfHouse"),
   viewer: t("roles.preset_viewer"),
   see_costs: t("roles.preset_seeCosts"),
   change_prices: t("roles.preset_changePrices"),
@@ -78,6 +79,7 @@ const BUILT_WORDS = (): Record<string, string> => ({
   chef: t("roles.built_chef"),
   cook: t("roles.built_cook"),
   kitchen_help: t("roles.built_kitchenHelp"),
+  front_of_house: t("roles.built_frontOfHouse"),
   viewer: t("roles.built_viewer"),
 });
 const AREA_WORDS = (): Record<string, string> => ({
