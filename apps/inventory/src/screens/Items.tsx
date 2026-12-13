@@ -98,7 +98,7 @@ const WHAT = (): Record<Entry["kind"], string> => ({
 });
 
 /** One item: how much is where, and what happened to it, newest first. */
-export function ItemDetail({ id, company, go }: { id: string; company: Company; go: (path: string) => void }) {
+export function ItemDetail({ id, company, go, back }: { id: string; company: Company; go: (path: string) => void; back: () => void }) {
   const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
   const [history, setHistory] = useState<Entry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +126,7 @@ export function ItemDetail({ id, company, go }: { id: string; company: Company; 
       <Body>
         <Notice tone="error">{t("items.thisItemIsNoLongerCounted")}</Notice>
         <Actions>
-          <Button onClick={() => go("items")}>{t("items.back")}</Button>
+          <Button onClick={back}>{t("items.back")}</Button>
         </Actions>
       </Body>
     );
@@ -136,6 +136,11 @@ export function ItemDetail({ id, company, go }: { id: string; company: Company; 
     <>
       <ScreenHeader kicker={t("items.stock")} title={it.name} />
       <Body>
+        <Actions>
+          <Button variant="secondary" onClick={back}>
+            {t("items.back")}
+          </Button>
+        </Actions>
         {stock.locations
           .filter((l) => l.id in it.levels)
           .map((l) => (
@@ -193,6 +198,9 @@ export function ItemDetail({ id, company, go }: { id: string; company: Company; 
           />
         ))}
         <Actions>
+          <Button variant="secondary" onClick={back}>
+            {t("items.back")}
+          </Button>
           <Button variant="secondary" onClick={() => go("items")}>
             {t("items.allItems")}
           </Button>

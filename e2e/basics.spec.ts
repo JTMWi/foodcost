@@ -66,7 +66,7 @@ test.describe("team", () => {
     await expect(owner.getByRole("heading", { name: "Team" })).toBeVisible();
     await expect(owner.getByText("People (1)")).toBeVisible();
     await owner.getByLabel("Their email").fill(COOK.email);
-    await owner.getByLabel("Role").selectOption("cook");
+    await expect(owner.getByRole("button", { name: "Cook (no prices)" })).toHaveAttribute("aria-pressed", "true");
     await expect(owner.getByText("Never sees prices or costs.")).toBeVisible();
     await owner.getByRole("button", { name: "Make an invitation link" }).click();
     await expect(owner.getByText(`Invitation ready for ${COOK.email}`)).toBeVisible();
@@ -103,10 +103,30 @@ test.describe("team", () => {
     await owner.reload();
     await expect(owner.getByText("People (2)")).toBeVisible();
     await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
-    await owner.getByLabel(`Role for ${COOK.name}`).selectOption("manager");
+    const panel = owner.locator(".team-panel");
+    await panel.getByRole("button", { name: "Manager", exact: true }).click();
+    await panel.getByRole("button", { name: "Cook (no prices)" }).click();
     await owner.getByRole("button", { name: "Change role" }).click();
     await passwordAgain(owner);
     await expect(owner.getByText(`${COOK.name} is now manager.`)).toBeVisible();
+  });
+
+  test("the owner makes a role from a preset and gives it next to another", async () => {
+    await owner.goto("/#account/roles");
+    await expect(owner.getByRole("heading", { name: "Roles" })).toBeVisible();
+    await owner.getByRole("button", { name: "Make a new role" }).click();
+    await owner.getByLabel("Name").fill("Pastry");
+    await owner.getByLabel("Start from").selectOption("cook");
+    await owner.getByRole("button", { name: "Can see costs" }).click();
+    await expect(owner.getByRole("button", { name: "See costs", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await owner.getByRole("button", { name: "Save role" }).click();
+    await expect(owner.getByText("Pastry is saved.")).toBeVisible();
+    await owner.goto("/#account/team");
+    await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
+    await owner.locator(".team-panel").getByRole("button", { name: "Pastry", exact: true }).click();
+    // The password was typed a minute ago, so it isn't asked again.
+    await owner.getByRole("button", { name: "Change role" }).click();
+    await expect(owner.getByText(`${COOK.name} is now manager, pastry.`)).toBeVisible();
   });
 
   test("a temporary password lets someone back in", async ({ browser }) => {

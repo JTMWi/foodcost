@@ -40,5 +40,8 @@
   "securityLog.temporaryPasswordGiven": "Temporary password given by an admin",
   "securityLog.resetLinkMade": "Password reset link made",
   "securityLog.passwordChosenWithLink": "New password chosen with a reset link",
-  "securityLog.resetLinkRefused": "Reset link refused (used, expired or wrong)"
+  "securityLog.resetLinkRefused": "Reset link refused (used, expired or wrong)",
+  "securityLog.roleMade": "Role made",
+  "securityLog.roleEdited": "Role changed (what it allows)",
+  "securityLog.roleRemoved": "Role deleted or reset"
 }

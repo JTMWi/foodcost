@@ -57,5 +57,6 @@
   "account.kitchenHelpNoPrices": "Kitchen help (no prices)",
   "account.chefNoPrices": "Chef (no prices)",
   "account.chef": "Chef",
-  "account.kitchenHelp": "Kitchen help"
+  "account.kitchenHelp": "Kitchen help",
+  "account.roles": "Roles"
 }

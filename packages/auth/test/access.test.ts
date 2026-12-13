@@ -65,8 +65,8 @@ describe("what a person may do from their roles (ADR 0027)", () => {
 
   it("uses a saved role instead of the ready-made one with the same name, and drops switches that do not exist", () => {
     const stored = new Map<string, StoredRole>([
-      ["chef", { key: "chef", switches: ["recipe.read", "cost.read", "nonsense.read", "recipe"], taskLevel: "manager" }],
-      ["r_pastry", { key: "r_pastry", switches: ["recipe.write"], taskLevel: "cook" }],
+      ["chef", { key: "chef", name: "Chef", switches: ["recipe.read", "cost.read", "nonsense.read", "recipe"], taskLevel: "manager" }],
+      ["r_pastry", { key: "r_pastry", name: "Pastry", switches: ["recipe.write"], taskLevel: "cook" }],
     ]);
     const chef = accessFor("chef", stored);
     expect([...chef.switches].sort()).toEqual(["cost.read", "recipe.read"]);

@@ -10,6 +10,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Stock tab: "Keep track of an ingredient" now reads "Start tracking an ingredient" (and "Keep track of it" on Scan, "Start tracking it").
 - Prices: Add an ingredient, Import an invoice, Vendors and Price changes sit under the title, no longer at the bottom of the list.
 
+## Next: Back on an item's history page
+
+- Inventory: the page with an item's history has a Back button at the top and the bottom. It returns to the screen the person came from, such as "A delivery came in".
+
 ## Next: clearer "Take stock off"
 
 - Take stock off: "Made" is now called "mep" and offers recipes only; "Sold" offers menu items only; "Thrown away" still offers
