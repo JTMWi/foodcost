@@ -21,6 +21,7 @@
   "movement.to": "To",
   "movement.putIn2": "Put in",
   "movement.of": "of {{packSize}} {{unit}}",
+  "movement.extraSinglePieces": "Extra single pieces",
   "movement.loose": "loose {{unit}}",
   "movement.inAll": "{{amount}} {{unit}} in all",
   "movement.whyWasItThrownAway": "Why was it thrown away?",
