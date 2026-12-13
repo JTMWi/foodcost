@@ -87,6 +87,7 @@ GET /people/:id: owner admin manager chef viewer
 GET /people/:id/documents: owner admin
 GET /people/:id/documents/:documentId/file: owner admin
 GET /people/:id/national-number: owner admin
+GET /person-settings: owner admin manager cook kitchen_help chef viewer
 GET /positions: owner admin manager chef viewer
 GET /price-alerts: owner admin manager viewer
 GET /price-alerts/threshold: owner admin manager viewer
@@ -242,6 +243,7 @@ PUT /people/:id/documents/:documentId: owner admin
 PUT /people/:id/documents/:documentId/file: owner admin manager cook kitchen_help chef viewer
 PUT /people/:id/national-number: owner admin
 PUT /people/:id/student-year: owner admin
+PUT /person-settings: owner admin manager cook kitchen_help chef viewer
 PUT /price-alerts/threshold: owner admin
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
 PUT /roles/:key: owner

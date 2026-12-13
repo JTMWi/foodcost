@@ -28,6 +28,15 @@ export interface CompaniesTable {
   // Better Auth adds createdAt, logo and metadata (see packages/auth).
 }
 
+/** One thing a person chose for themselves in a business, such as whether to see nutrition (ADR 0028). Keys are listed in `@foodcost/auth`. */
+export interface PersonSettingsTable {
+  company_id: string;
+  user_id: string;
+  key: string;
+  value: string;
+  updated_at: number;
+}
+
 export interface CompanySettingsTable {
   company_id: string;
   key: string;
@@ -915,6 +924,7 @@ export interface StockLevelsTable {
 export interface Database {
   companies: CompaniesTable;
   company_settings: CompanySettingsTable;
+  person_settings: PersonSettingsTable;
   sites: SitesTable;
   stations: StationsTable;
   events: EventsTable;

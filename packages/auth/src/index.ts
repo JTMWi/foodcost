@@ -48,6 +48,7 @@ export {
   type ApiScope,
   type ApiTokenView,
 } from "./api-tokens.ts";
+export { getPersonSetting, PERSON_KEYS, setPersonSetting, type PersonKey } from "./person-settings.ts";
 export { memberNames, listLogins, type Login } from "./members.ts";
 export { APP_NAMES, appDefaults, getCompanyApps, setCompanyApps, type CompanyApps, type StartApp } from "./apps.ts";
 export {

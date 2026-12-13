@@ -20,6 +20,7 @@ import {
 } from "@foodcost/ui";
 import { api, runsBusiness, seesCosts, seesRoles, type Apps, type Me } from "../api.ts";
 import { BackupNotice } from "./BackupNotice.tsx";
+import { NutritionChoice } from "../personal.tsx";
 import { BusinessOptions } from "./BusinessOptions.tsx";
 import en from "../locales/en/account.json";
 
@@ -133,6 +134,7 @@ export function Account({
           </ButtonLink>
           <ButtonLink href="#account/password">{t("account.changePassword")}</ButtonLink>
         </Actions>
+        {apps.kitchen ? <NutritionChoice /> : null}
         {me.companies.length > 1 ? (
           <>
             <h2 className="fc-h2">{t("account.switchBusiness")}</h2>

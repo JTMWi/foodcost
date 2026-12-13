@@ -105,6 +105,8 @@ describe("allergen display (ADR 0028)", () => {
     expect(view.labels.allergens.detail).toBeUndefined();
     expect(view.lines[0].allergens).toBeUndefined();
     expect((await (await call("/options", cook)).json()).allergenDisplay).toBe(false);
+    // Off: everyone sees nutrition as before and the choice is not offered.
+    expect(await (await call("/person-settings", cook)).json()).toEqual({ canChoose: false, showNutrition: null, effective: true });
   });
 
   it("is switched on by someone who may change settings, not by a cook", async () => {
@@ -152,5 +154,45 @@ describe("allergen display (ADR 0028)", () => {
       by: "Cook",
     });
     expect((await call("/ingredients", manager, "POST", { name: "Sugar", ...none })).status).toBe(201);
+  });
+});
+
+describe("each person's own choice to see nutrition (ADR 0028)", () => {
+  const get = async (who: string) => (await call("/person-settings", who)).json();
+
+  it("starts off for a cook and on for someone who sees costs, once the display is on", async () => {
+    expect(await get(cook)).toEqual({ canChoose: true, showNutrition: null, effective: false });
+    expect(await get(manager)).toEqual({ canChoose: true, showNutrition: null, effective: true });
+  });
+
+  it("keeps a person's choice as theirs alone, and lets them take it back", async () => {
+    const on = await call("/person-settings", cook, "PUT", { showNutrition: true });
+    expect(on.status).toBe(200);
+    expect(await on.json()).toEqual({ canChoose: true, showNutrition: true, effective: true });
+    expect(await get(cook)).toMatchObject({ showNutrition: true, effective: true });
+    // Nobody else's choice moved.
+    expect(await get(manager)).toMatchObject({ showNutrition: null });
+    expect(await get(owner)).toMatchObject({ showNutrition: null });
+    // A manager may choose to hide it; it is still only theirs.
+    expect(await (await call("/person-settings", manager, "PUT", { showNutrition: false })).json()).toMatchObject({ effective: false });
+    expect(await get(cook)).toMatchObject({ effective: true });
+    // null takes the choice back, and the role's start applies again.
+    expect(await (await call("/person-settings", cook, "PUT", { showNutrition: null })).json()).toEqual({
+      canChoose: true,
+      showNutrition: null,
+      effective: false,
+    });
+  });
+
+  it("refuses anything but on or off, and ignores a person named in the request", async () => {
+    expect((await call("/person-settings", cook, "PUT", { showNutrition: "yes" })).status).toBe(400);
+    const sneaky = await call("/person-settings", cook, "PUT", { showNutrition: true, userId: "someone-else", key: "x" });
+    expect(sneaky.status).toBe(200);
+    expect(await get(owner)).toMatchObject({ showNutrition: null });
+  });
+
+  it("is not reachable with an API token (it is for the app)", async () => {
+    const { APP_ONLY } = await import("../src/api-v1.ts");
+    expect(APP_ONLY.test("/person-settings")).toBe(true);
   });
 });
