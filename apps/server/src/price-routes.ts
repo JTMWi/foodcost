@@ -9,6 +9,8 @@ import {
   createVendor,
   updateVendor,
   type IngredientInput,
+  proposeNone,
+  turnDownProposal,
 } from "@foodcost/kitchen";
 import { memberNames } from "@foodcost/auth";
 import { type Env, type Kit } from "./route-kit.ts";
@@ -20,15 +22,16 @@ export function priceRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "recipe", "read")) return refuse(c);
     const list = await run(c, (s) => listIngredients(s, { withPrices: allowed(c, "price", "read") }));
     // Who saved an allergen list is shown by name, for people of this business only.
-    const ids = [...new Set(list.flatMap((i) => (i.allergenCheck?.byUserId ? [i.allergenCheck.byUserId] : [])))];
+    const ids = [...new Set(list.flatMap((i) => [i.allergenCheck?.byUserId, i.proposal?.byUserId].filter((x): x is string => !!x)))];
     const names = await memberNames(db, c.get("member").companyId, ids);
     // Who checked and when is part of the allergen display (ADR 0028): nothing of it is sent while that is switched off.
     const display = await run(c, (s) => getAllergenDisplay(s));
     return c.json(
-      list.map(({ allergenCheck: check, ...i }) =>
+      list.map(({ allergenCheck: check, proposal, ...i }) =>
         display
           ? {
               ...i,
+              proposal: proposal ? { by: proposal.byUserId ? (names.get(proposal.byUserId) ?? null) : null, at: proposal.at } : null,
               allergenCheck: check
                 ? {
                     by: check.byUserId ? (names.get(check.byUserId) ?? null) : null,
@@ -58,6 +61,19 @@ export function priceRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<Partial<IngredientInput>>(c);
     const ctx = changeContext(c);
     await run(c, (s) => updateIngredient(s, ctx, c.req.param("id"), input, { mayConfirm: allowed(c, "allergen", "confirm") }));
+    return c.json({ batchId: ctx.batchId });
+  });
+  // A cook says an unchecked ingredient contains none; someone who may confirm allergens looks (ADR 0028). Only a note.
+  app.post("/ingredients/:id/allergen-proposal", async (c) => {
+    if (!allowed(c, "recipe", "write")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => proposeNone(s, ctx, c.req.param("id")));
+    return c.json({ batchId: ctx.batchId }, 201);
+  });
+  app.delete("/ingredients/:id/allergen-proposal", async (c) => {
+    if (!allowed(c, "allergen", "confirm")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => turnDownProposal(s, ctx, c.req.param("id")));
     return c.json({ batchId: ctx.batchId });
   });
   app.delete("/ingredients/:id", async (c) => {

@@ -22,7 +22,7 @@ import en from "../locales/en/allergenList.json";
 const t = textsOf("web", en);
 
 type Row = Ingredient;
-type Mode = "all" | "contains" | "without" | "unchecked" | "recheck";
+type Mode = "all" | "contains" | "without" | "unchecked" | "recheck" | "proposed";
 
 /** What a row says about its allergens: not checked, contains some, or checked and contains none (only a person's saved list says so). */
 const statusOf = (r: Row) => (!r.allergens ? "unchecked" : r.allergens.contains.length ? "contains" : "none");
@@ -31,6 +31,7 @@ export function matchesFilter(r: Row, mode: Mode, allergen: Allergen | ""): bool
   const status = statusOf(r);
   if (mode === "unchecked") return status === "unchecked";
   if (mode === "recheck") return !!r.allergenCheck?.recheckAt;
+  if (mode === "proposed") return !!r.proposal;
   if (mode === "contains") return status === "contains" && (!allergen || r.allergens!.contains.includes(allergen));
   // "Without X" means checked and not containing it: an ingredient nobody checked is never "without".
   if (mode === "without") return status !== "unchecked" && (!allergen || !r.allergens!.contains.includes(allergen));
@@ -77,6 +78,7 @@ export function AllergenList({ role, go }: { role: string; go: (path: string) =>
             { value: "without", label: t("allergenList.checkedWithout") },
             { value: "unchecked", label: t("allergenList.notChecked") },
             { value: "recheck", label: t("allergenList.toRecheck") },
+            ...(rows?.some((r) => r.proposal) ? [{ value: "proposed" as const, label: t("allergenList.toConfirm") }] : []),
           ]}
         />
         {mode === "contains" || mode === "without" ? (
@@ -109,6 +111,7 @@ export function AllergenList({ role, go }: { role: string; go: (path: string) =>
               : null,
             c?.source ?? null,
             c?.recheckAt ? t("allergenList.recheckTag") : null,
+            r.proposal ? (r.proposal.by ? t("allergenList.proposedBy", { by: r.proposal.by }) : t("allergenList.proposed")) : null,
             kcal ? t("allergenList.per100g", { kcal }) : null,
           ]
             .filter(Boolean)

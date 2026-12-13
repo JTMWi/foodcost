@@ -56,12 +56,23 @@ export function labelColumns(input: { allergens?: unknown; nutrition?: unknown }
 
 /** Who and when, for a list that was just saved or changed (ADR 0028); all empty when the list is cleared. */
 function stamp(ctx: ChangeContext, cols: { allergens?: string | null }, source: unknown) {
-  if (cols.allergens == null) return { allergens_by: null, allergens_at: null, allergens_source: null, allergens_recheck_at: null };
+  if (cols.allergens == null)
+    return {
+      allergens_by: null,
+      allergens_at: null,
+      allergens_source: null,
+      allergens_recheck_at: null,
+      allergens_proposed_by: null,
+      allergens_proposed_at: null,
+    };
   return {
     allergens_by: ctx.userId,
     allergens_at: ctx.now ?? Date.now(),
     allergens_source: optionalText(source, 120) ?? "typed by hand",
     allergens_recheck_at: null,
+    // A saved list answers any note that someone proposed "contains none".
+    allergens_proposed_by: null,
+    allergens_proposed_at: null,
   };
 }
 
@@ -250,6 +261,8 @@ export async function createIngredient(
     allergens_at: null,
     allergens_source: null,
     allergens_recheck_at: null,
+    allergens_proposed_by: null,
+    allergens_proposed_at: null,
     ...cols,
     ...(cols.allergens != null ? stamp(ctx, cols, input.allergenSource) : {}),
   };
@@ -373,4 +386,38 @@ export async function deleteIngredient(scope: CompanyScope, ctx: ChangeContext, 
   }
   await deleteRow(scope, ctx, "ingredients", id, label);
   return { archived: false };
+}
+
+/**
+ * A person who may not confirm allergens says an ingredient nobody has checked contains none, so someone who may will look
+ * (ADR 0028). Only a note: the list stays "not checked" and nothing is said to guests. Refused while the display is off, and for an
+ * ingredient that already has a list. Saying it again keeps the first note.
+ */
+export async function proposeNone(scope: CompanyScope, ctx: ChangeContext, id: string) {
+  if (!(await getAllergenDisplay(scope))) throw new InputError("The allergen display is switched off.");
+  const row = await scope
+    .selectFrom("ingredients")
+    .select(["name", "kind", "allergens", "allergens_proposed_at"])
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (!row) throw new InputError("That ingredient no longer exists.");
+  if (row.kind === "prep") throw new InputError("This is made here and follows its recipe: change the recipe instead.");
+  if (row.allergens != null) throw new InputError("This ingredient already has an allergen list. Change that list instead.");
+  if (row.allergens_proposed_at != null) return;
+  await updateRow(
+    scope,
+    ctx,
+    "ingredients",
+    id,
+    { allergens_proposed_by: ctx.userId, allergens_proposed_at: ctx.now ?? Date.now() },
+    `Ingredient ${row.name}`,
+  );
+}
+
+/** Someone who may confirm allergens turns the note down: the ingredient stays "not checked". */
+export async function turnDownProposal(scope: CompanyScope, ctx: ChangeContext, id: string) {
+  const row = await scope.selectFrom("ingredients").select(["name", "allergens_proposed_at"]).where("id", "=", id).executeTakeFirst();
+  if (!row) throw new InputError("That ingredient no longer exists.");
+  if (row.allergens_proposed_at == null) return;
+  await updateRow(scope, ctx, "ingredients", id, { allergens_proposed_by: null, allergens_proposed_at: null }, `Ingredient ${row.name}`);
 }

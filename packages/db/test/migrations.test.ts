@@ -103,6 +103,7 @@ describe("pendingMigrations", () => {
         "0037-production-plans",
         "0038-plan-person",
         "0039-staff-pins",
+        "0040-allergen-proposal",
       ],
       isNew: false,
       unknown: [],
@@ -280,6 +281,8 @@ for (const target of TARGETS) {
             "allergens_at",
             "allergens_source",
             "allergens_recheck_at",
+            "allergens_proposed_by",
+            "allergens_proposed_at",
           ])
           .where("company_id", "=", "up")
           .execute(),
@@ -297,6 +300,9 @@ for (const target of TARGETS) {
           allergens_source: null,
           // 0033: nothing asks for a re-check of an ingredient that existed before.
           allergens_recheck_at: null,
+          // 0040: nobody has proposed anything for an ingredient that existed before.
+          allergens_proposed_by: null,
+          allergens_proposed_at: null,
         },
       ]);
       // 0035: an ingredient that existed before has no other pack sizes.

@@ -68,5 +68,9 @@
   "prices.checkedOn": "Checked on {{day}} ({{source}}).",
   "prices.recheckTag": "allergens to re-check",
   "prices.recheckNotice": "The database this list was compared with now lists an allergen that is not on your list. Your list is unchanged. Look at the label of the packaging, then change the list or keep it.",
+  "prices.proposalNoticeBy": "{{by}} says this contains none of the 14 allergens, but nobody who can confirm it has checked the label yet. It stays not checked until then.",
+  "prices.proposalNotice": "Someone says this contains none of the 14 allergens, but nobody who can confirm it has checked the label yet. It stays not checked until then.",
+  "prices.proposalConfirm": "I checked the label: it contains none",
+  "prices.proposalTurnDown": "Not confirmed, ignore the note",
   "prices.recheckDone": "I checked it, keep my list"
 }

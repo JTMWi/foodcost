@@ -14,6 +14,8 @@ export interface IngredientListItem {
   allergens: AllergenInfo | null;
   /** Who saved the allergen list, when and from where (ADR 0028); null while nobody did, or for a list saved before this was recorded. */
   allergenCheck: { byUserId: string | null; at: number | null; source: string | null; recheckAt: number | null } | null;
+  /** Someone said "contains none" for an ingredient nobody checked, and it waits for a person who may confirm (ADR 0028). */
+  proposal: { byUserId: string | null; at: number } | null;
   nutrition: Nutrition | null;
   /** Price fields are left out for roles that may not see prices. */
   vendorId?: string | null;
@@ -49,6 +51,8 @@ export async function listIngredients(scope: CompanyScope, opts: { withPrices: b
         r.allergens == null
           ? null
           : { byUserId: r.allergens_by, at: r.allergens_at, source: r.allergens_source, recheckAt: r.allergens_recheck_at },
+      proposal:
+        r.allergens == null && r.allergens_proposed_at != null ? { byUserId: r.allergens_proposed_by, at: r.allergens_proposed_at } : null,
       nutrition: r.nutrition ? JSON.parse(r.nutrition) : null,
     };
     if (!opts.withPrices) return base;

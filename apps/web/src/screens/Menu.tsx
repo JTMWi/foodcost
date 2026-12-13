@@ -257,7 +257,7 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
         ) : (
           <>
             {cost ? <CostTrend path={`/kitchen/menu/${id}/cost-trend`} currency={currency} per={t("menu.perPortion")} /> : null}
-            <Labels labels={m.labels} per="portion" go={go} />
+            <Labels labels={m.labels} per="portion" go={go} role={role} />
           </>
         )}
         {m.hidden ? <p className="fc-line__sub">{t("menu.hiddenFromScreens")}</p> : null}

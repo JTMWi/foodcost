@@ -119,6 +119,9 @@ export const readsReports = (role: string) =>
   mayDo(role, "report", "read", () => role !== "cook" && role !== "kitchen_help" && role !== "chef");
 export const editsPrices = (role: string) =>
   mayDo(role, "price", "write", () => role === "owner" || role === "admin" || role === "manager");
+/** May say an ingredient contains none (ADR 0028); the server decides, this only shows or hides the button. */
+export const confirmsAllergens = (role: string) =>
+  mayDo(role, "allergen", "confirm", () => role === "owner" || role === "admin" || role === "manager");
 export const editsRecipes = (role: string) => mayDo(role, "recipe", "write", () => role !== "viewer");
 export const editsMenu = (role: string) => mayDo(role, "menu", "write", () => editsPricesGuess(role));
 export const setsUpStock = (role: string) => mayDo(role, "stock", "setup", () => editsPricesGuess(role));
