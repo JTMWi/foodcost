@@ -1,7 +1,7 @@
 import type { CompanyScope } from "@foodcost/db";
 import { InputError, type Report } from "@foodcost/kitchen";
 import type { Pack } from "@foodcost/costing";
-import { loadPacks, siteOf, stockValue, valueThen } from "./stock.ts";
+import { inGroup, loadPacks, siteOf, stockValue, valueThen, type StockGroup } from "./stock.ts";
 import { getStocktake, listStocktakes, type StocktakeHead } from "./stocktake.ts";
 
 /**
@@ -52,6 +52,7 @@ async function itemsOf(scope: CompanyScope, siteId: string) {
       "stock_items.archived_at",
       "ingredients.name",
       "ingredients.name_key",
+      "ingredients.kind",
     ])
     .where("stock_items.site_id", "=", siteId)
     .orderBy("ingredients.name_key")
@@ -79,7 +80,7 @@ export interface ValueReport {
 }
 
 /** What the stock in every place is worth at today's prices, per site and location. */
-export async function stockValueReport(scope: CompanyScope): Promise<ValueReport> {
+export async function stockValueReport(scope: CompanyScope, opts: { group?: StockGroup | null } = {}): Promise<ValueReport> {
   const sites = await scope.selectFrom("sites").select(["id", "name"]).where("archived_at", "is", null).orderBy("created_at").execute();
   const price = await loadPacks(scope);
   const out: ValueReport = { sites: [], valueCents: 0, unpriced: 0 };
@@ -92,7 +93,7 @@ export async function stockValueReport(scope: CompanyScope): Promise<ValueReport
       .orderBy("position")
       .orderBy("name_key")
       .execute();
-    const items = [...(await itemsOf(scope, site.id)).values()].filter((i) => i.archived_at == null);
+    const items = [...(await itemsOf(scope, site.id)).values()].filter((i) => i.archived_at == null && inGroup(i.kind, opts.group));
     const levels = items.length
       ? await scope
           .selectFrom("stock_levels")
@@ -199,7 +200,10 @@ export async function lastTwoStocktakes(scope: CompanyScope, opts: { siteId?: st
  * lands on the right side. Made, sold and thrown-away amounts include what was
  * short at the time (stock already at 0 in the app).
  */
-export async function usageReport(scope: CompanyScope, input: { fromId: string; toId: string }): Promise<UsageReport> {
+export async function usageReport(
+  scope: CompanyScope,
+  input: { fromId: string; toId: string; group?: StockGroup | null },
+): Promise<UsageReport> {
   const [a, b] = [await getStocktake(scope, input.fromId), await getStocktake(scope, input.toId, { withValue: true })];
   if (a.siteId !== b.siteId) throw new InputError("Choose two stocktakes of the same site.", "to");
   if (a.status !== "finished" || b.status !== "finished")
@@ -320,7 +324,7 @@ export async function usageReport(scope: CompanyScope, input: { fromId: string; 
   const notInBoth: UsageReport["notInBoth"] = [];
   for (const [itemId, x] of acc) {
     const it = items.get(itemId);
-    if (!it) continue;
+    if (!it || !inGroup(it.kind, input.group)) continue;
     if (!seen.has(itemId)) {
       notInBoth.push({ itemId, name: it.name });
       continue;
@@ -416,7 +420,10 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const NO_REASON = "No reason given";
 
 /** Stock thrown away between two business dates (both included), per reason and item. */
-export async function wasteReport(scope: CompanyScope, input: { siteId?: string | null; from: string; to: string }): Promise<WasteReport> {
+export async function wasteReport(
+  scope: CompanyScope,
+  input: { siteId?: string | null; from: string; to: string; group?: StockGroup | null },
+): Promise<WasteReport> {
   if (!DATE.test(input.from)) throw new InputError("Choose the first day.", "from");
   if (!DATE.test(input.to)) throw new InputError("Choose the last day.", "to");
   if (input.from > input.to) throw new InputError("The first day must come before the last day.", "from");
@@ -439,13 +446,19 @@ export async function wasteReport(scope: CompanyScope, input: { siteId?: string 
       moves?: { itemId: string; qty: number; unitCents?: number }[];
       short?: { itemId: string; qty: number; unitCents?: number }[];
     };
+    // Only what belongs to the chosen group: a throw-away of something else is not counted here.
+    const mine = [...(p.moves ?? []), ...(p.short ?? [])].filter((m) => {
+      const it = items.get(m.itemId);
+      return !it || inGroup(it.kind, input.group);
+    });
+    if (input.group && mine.length === 0) continue;
     const reason = p.reason || NO_REASON;
     let r = byReason.get(reason);
     if (!r) byReason.set(reason, (r = { times: 0, qty: new Map(), money: new Map() }));
     r.times++;
-    for (const m of [...(p.moves ?? []), ...(p.short ?? [])]) {
-      r.qty.set(m.itemId, (r.qty.get(m.itemId) ?? 0) + m.qty);
+    for (const m of mine) {
       const it = items.get(m.itemId);
+      r.qty.set(m.itemId, (r.qty.get(m.itemId) ?? 0) + m.qty);
       if (!it) continue;
       let money = r.money.get(m.itemId);
       if (!money) r.money.set(m.itemId, (money = new Money()));
