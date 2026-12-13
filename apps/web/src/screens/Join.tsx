@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, productName, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Me } from "../api.ts";
-import { ROLE_NAMES } from "./Team.tsx";
+import { ROLE_NAMES } from "../roleNames.ts";
 import en from "../locales/en/join.json";
 
 const t = textsOf("web", en);

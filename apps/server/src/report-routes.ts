@@ -31,7 +31,7 @@ export function reportRoutes(app: Hono<Env>, k: Kit) {
   app.get("/reports/allergens", async (c) => {
     if (!allowed(c, "report", "read") || !allowed(c, "recipe", "read")) return refuse(c);
     const list = await run(c, async (s) => ((await getAllergenDisplay(s)) ? listIngredients(s, { withPrices: false }) : null));
-    if (!list) return c.json({ error: "The allergen display is switched off. Turn it on under Admin, Business options." }, 404);
+    if (!list) return c.json({ error: "The allergen display is switched off. Turn it on in the back office, Business options." }, 404);
     const ids = [...new Set(list.flatMap((i) => (i.allergenCheck?.byUserId ? [i.allergenCheck.byUserId] : [])))];
     const report = allergenReport(list, await memberNames(db, c.get("member").companyId, ids));
     if (c.req.query("format") !== "csv") return c.json(report);

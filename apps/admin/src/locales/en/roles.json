@@ -75,8 +75,8 @@
   "roles.area_stock": "Stock",
   "roles.area_tasks": "Tasks",
   "roles.title": "Roles",
-  "roles.back": "Back to your account",
-  "roles.loading": "Loading\u2026",
+  "roles.back": "Back to the back office",
+  "roles.loading": "Loading…",
   "roles.intro": "A role is a set of things someone may do. People can have more than one, and they add up. Pick a role to see or change what it allows.",
   "roles.holders_one": "{{count}} person",
   "roles.holders_other": "{{count}} people",
@@ -98,7 +98,7 @@
   "roles.differencesOn": "More: {{list}}",
   "roles.differencesOff": "Fewer: {{list}}",
   "roles.save": "Save role",
-  "roles.saving": "Saving\u2026",
+  "roles.saving": "Saving…",
   "roles.saved2": "{{name}} is saved.",
   "roles.cancel": "Close",
   "roles.resetToReadyMade": "Back to the ready-made role",
@@ -116,5 +116,7 @@
   "roles.plansPositionsHint": "Someone is planned only when every position they have is chosen. People with no position are never planned.",
   "roles.plansNobody": "No position is chosen, so this role plans nobody yet.",
   "roles.plansSites": "At these sites",
-  "roles.plansSitesHint": "With no site chosen, every site."
+  "roles.plansSitesHint": "With no site chosen, every site.",
+  "roles.switch_backofficeEnter": "Open the back office",
+  "roles.preset_enterBackOffice": "Can open the back office"
 }

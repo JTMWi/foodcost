@@ -3,7 +3,17 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
-## Next: allergen display, phase 4: the list of allergens
+## Next: the back office (ADR 0029, phase 1)
+
+- A new place for running the business at `/admin/`: a sidebar and wide pages on a desk, a wrapping menu on a phone. It holds Team, Roles,
+  Business options, Apps, the security log, Backups and Server settings, which moved there from the last tab of the phone app; People,
+  Positions and Sites open in shift planning, and API tokens, the nutrition and invoice settings and Changes open where they were.
+  Old links such as `#account/team` go to the new place. What you see depends on what your role may do.
+- A new switch "Open the back office" (`backoffice enter`) is on for owners, admins and managers, and can be given to a role of your own.
+  A manager sees only people, sites, their own tokens and sign-in, and the changes. The server decides, not the page.
+- The last tab keeps what is yours: your account, password and 2FA, the look of the app, and a button to the back office.
+
+## Earlier: allergen display, phase 4: the list of allergens
 
 - With the allergen display on, Recipes has an "Allergens of ingredients" button. It lists every ingredient with its status (contains,
   checked and contains none, or not checked), who checked it and when, and where the list came from. Filter by status, or by an

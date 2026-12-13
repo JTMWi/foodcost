@@ -43,6 +43,12 @@ export function accountRoutes(app: Hono<Env>, k: Kit) {
     return c.json({ ok: true });
   });
 
+  /**
+   * The door of the back office (ADR 0029). The page at /admin/ is public like every page; this answer is what lets it open.
+   * Entering only opens the door: every screen's own routes ask their own permission.
+   */
+  app.get("/backoffice", (c) => (allowed(c, "backoffice", "enter") ? c.json({ ok: true }) : refuse(c)));
+
   /** Sign-ins, lock-outs, role changes, restores and refusals: for owners and admins. */
   app.get("/security-log", async (c) => {
     if (!allowed(c, "settings", "write")) return refuse(c);
