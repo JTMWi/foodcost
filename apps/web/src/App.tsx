@@ -34,6 +34,7 @@ const PasswordScreen = later(() => import("./screens/SignInSettings.tsx").then((
 const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.TwoStepScreen));
 const SecurityLog = later(() => import("./screens/SecurityLog.tsx").then((m) => m.SecurityLog));
 const ApiTokens = later(() => import("./screens/ApiTokens.tsx").then((m) => m.ApiTokens));
+const AllergenList = later(() => import("./screens/AllergenList.tsx").then((m) => m.AllergenList));
 const ImportScreen = later(() => import("./screens/Import.tsx").then((m) => m.ImportScreen));
 const VendorForm = later(() => import("./screens/Vendors.tsx").then((m) => m.VendorForm));
 const VendorList = later(() => import("./screens/Vendors.tsx").then((m) => m.VendorList));
@@ -301,6 +302,8 @@ export function App() {
           }}
         />
       );
+    } else if (id === "allergens") {
+      screen = <AllergenList role={role} go={go} />;
     } else if (id === "import") {
       screen = <ImportScreen go={go} />;
     } else if (id && (isNew || action === "edit")) {

@@ -2,6 +2,7 @@ import type { CompanyScope } from "@foodcost/db";
 import { ALLERGEN_NAMES, recipeTotals, type Allergen } from "@foodcost/costing";
 import { recipeLabels, type LabelView } from "./labels.ts";
 import { getMenuItem, type MenuSettings } from "./menu.ts";
+import type { IngredientListItem } from "./lists.ts";
 import { loadPriceBook } from "./pricebook.ts";
 
 /**
@@ -123,6 +124,44 @@ export async function menuReport(scope: CompanyScope, opts: { pricesIncludeTax: 
       ...ALLERGEN_COLUMNS,
     ],
     rows,
+  };
+}
+
+/**
+ * Every ingredient with what is known of its allergens, for the printed allergen file (ADR 0028). Status is "Contains allergens",
+ * "Contains none (checked)" or "Not checked"; only a person's saved list can say none. `people` turns a saved user id into a name.
+ */
+export function allergenReport(list: IngredientListItem[], people: Map<string, string>): Report {
+  const day = (at: number | null | undefined) => (at == null ? null : new Date(at).toISOString().slice(0, 10));
+  return {
+    columns: [
+      ["name", "Ingredient"],
+      ["status", "Status"],
+      ["contains", "Contains"],
+      ["mayContain", "May contain"],
+      ["vegetarian", "Vegetarian"],
+      ["vegan", "Vegan"],
+      ["checkedBy", "Checked by"],
+      ["checkedOn", "Checked on"],
+      ["source", "Where the list came from"],
+      ["recheck", "Re-check"],
+    ],
+    rows: list.map((i) => {
+      const a = i.allergens;
+      const c = i.allergenCheck;
+      return {
+        name: i.name,
+        status: !a ? "Not checked" : a.contains.length ? "Contains allergens" : "Contains none (checked)",
+        contains: a ? names(a.contains) : "",
+        mayContain: a ? names(a.mayContain) : "",
+        vegetarian: a ? a.diet.includes("vegetarian") : null,
+        vegan: a ? a.diet.includes("vegan") : null,
+        checkedBy: c?.byUserId ? (people.get(c.byUserId) ?? "") : "",
+        checkedOn: day(c?.at),
+        source: c?.source ?? "",
+        recheck: !!c?.recheckAt,
+      };
+    }),
   };
 }
 

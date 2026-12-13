@@ -1,10 +1,11 @@
 import type { Hono } from "hono";
-import { getMenuSettings, menuReport, recipeReport, toCsv } from "@foodcost/kitchen";
+import { memberNames } from "@foodcost/auth";
+import { allergenReport, getAllergenDisplay, getMenuSettings, listIngredients, menuReport, recipeReport, toCsv } from "@foodcost/kitchen";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /** Cost reports (JSON or CSV). */
 export function reportRoutes(app: Hono<Env>, k: Kit) {
-  const { allowed, refuse, run, company } = k;
+  const { db, allowed, refuse, run, company } = k;
   // Cost reports, as JSON or as a CSV download (?format=csv, &sep=semicolon for a decimal comma).
   app.get("/reports/costs", async (c) => {
     const of = c.req.query("of") === "menu" ? "menu" : "recipes";
@@ -21,6 +22,22 @@ export function reportRoutes(app: Hono<Env>, k: Kit) {
     const day = new Date().toISOString().slice(0, 10);
     c.header("Content-Type", "text/csv; charset=utf-8");
     c.header("Content-Disposition", `attachment; filename="${of === "menu" ? "menu" : "recipe"}-costs-${day}.csv"`);
+    return c.body(toCsv(report, c.req.query("sep") === "semicolon"));
+  });
+  /**
+   * The allergen file (ADR 0028): every ingredient with its status, who checked and when. For people who read reports, and
+   * only while the allergen display is on. JSON or CSV like the cost reports; cooks read the same on screen, not as a report.
+   */
+  app.get("/reports/allergens", async (c) => {
+    if (!allowed(c, "report", "read") || !allowed(c, "recipe", "read")) return refuse(c);
+    const list = await run(c, async (s) => ((await getAllergenDisplay(s)) ? listIngredients(s, { withPrices: false }) : null));
+    if (!list) return c.json({ error: "The allergen display is switched off. Turn it on under Admin, Business options." }, 404);
+    const ids = [...new Set(list.flatMap((i) => (i.allergenCheck?.byUserId ? [i.allergenCheck.byUserId] : [])))];
+    const report = allergenReport(list, await memberNames(db, c.get("member").companyId, ids));
+    if (c.req.query("format") !== "csv") return c.json(report);
+    const day = new Date().toISOString().slice(0, 10);
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="allergens-${day}.csv"`);
     return c.body(toCsv(report, c.req.query("sep") === "semicolon"));
   });
 }

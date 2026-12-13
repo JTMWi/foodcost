@@ -44,7 +44,7 @@ export {
   type PricePoint,
   type TrendPoint,
 } from "./prices.ts";
-export { menuReport, recipeReport, toCsv, type Report, type ReportRow } from "./reports.ts";
+export { allergenReport, menuReport, recipeReport, toCsv, type Report, type ReportRow } from "./reports.ts";
 export {
   checkImages,
   getImage,

@@ -19,6 +19,7 @@
   "recipes.nothingMatches": "Nothing matches \"{{q}}\".",
   "recipes.addARecipe": "Add a recipe",
   "recipes.importRecipes": "Import recipes",
+  "recipes.allergensOfIngredients": "Allergens of ingredients",
   "recipes.downloadRecipeCostsCsv": "Download recipe costs (CSV)",
   "recipes.recipeServings": "Recipe, {{servings}} servings{{value}}",
   "recipes.forTheBatch": "{{totalCents}} for the batch",

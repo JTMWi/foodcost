@@ -270,3 +270,32 @@ describe("allergen suggestions by barcode (ADR 0028, phase 3)", () => {
     expect((await call(`/ingredients/${flour}`, owner, "PATCH", { allergenRecheckDone: "yes" })).status).toBe(400);
   });
 });
+
+describe("the allergen file (ADR 0028, phase 4)", () => {
+  it("is for people who read reports, with who checked and when, and says 'not checked' for what nobody checked", async () => {
+    expect((await call("/reports/allergens", cook)).status).toBe(403);
+    const r = await (await call("/reports/allergens", manager)).json();
+    const row = (name: string) => r.rows.find((x: { name: string }) => x.name === name);
+    expect(row("Flour")).toMatchObject({
+      status: "Contains allergens",
+      contains: "Cereals containing gluten",
+      checkedBy: "Owner",
+      source: "typed by hand",
+    });
+    expect(row("Salt")).toMatchObject({ status: "Not checked", contains: "", checkedBy: "", checkedOn: null });
+    expect(row("Sugar")).toMatchObject({ status: "Contains none (checked)", checkedBy: "Manager" });
+    expect(r.columns.map((c: [string, string]) => c[1])).toContain("Where the list came from");
+  });
+
+  it("downloads as a spreadsheet file, and is not there while the display is off", async () => {
+    const csv = await call("/reports/allergens?format=csv&sep=semicolon", owner);
+    expect(csv.status).toBe(200);
+    expect(csv.headers.get("content-disposition")).toMatch(/^attachment; filename="allergens-\d{4}-\d{2}-\d{2}\.csv"$/);
+    const text = await csv.text();
+    expect(text.split("\n")[0]).toContain("Ingredient;Status;Contains;May contain");
+    expect(text).toContain("Salt;Not checked");
+    await call("/options", owner, "PUT", { allergenDisplay: false });
+    expect((await call("/reports/allergens", owner)).status).toBe(404);
+    await call("/options", owner, "PUT", { allergenDisplay: true });
+  });
+});

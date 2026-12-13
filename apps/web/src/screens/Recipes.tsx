@@ -83,8 +83,14 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
   const [items, setItems] = useState<RecipeSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [allergenList, setAllergenList] = useState(false);
   useEffect(() => {
     api<RecipeSummary[]>("/kitchen/recipes").then(setItems, (e: Error) => setError(e.message));
+    // The allergen list is offered only while the business has the display on; a failed answer just leaves it out.
+    api<{ allergenDisplay?: boolean }>("/kitchen/options").then(
+      (o) => setAllergenList(!!o.allergenDisplay),
+      () => {},
+    );
   }, []);
   const shown = (items ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
@@ -133,6 +139,13 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
                 {t("recipes.importRecipes")}
               </Button>
             ) : null}
+          </Actions>
+        ) : null}
+        {allergenList ? (
+          <Actions>
+            <Button variant="secondary" onClick={() => go("recipes/allergens")}>
+              {t("recipes.allergensOfIngredients")}
+            </Button>
           </Actions>
         ) : null}
         {seesCosts(role) && items?.length ? (
