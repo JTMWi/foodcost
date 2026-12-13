@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Two sentences changed after John's review: the barcode lookup says "Might contain: ...", and the refusal for a role that cannot confirm says "Only someone who can confirm allergens can say an ingredient contains none."
 
+## Next: a front-of-house role
+
+- A ready-made role "Front of house": sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent back by a guest, and clocks in. Never sees prices or costs, and doesn't count stock. Pick it in Team or copy it in Roles.
+
 ## Next: "mep" is called "Prepped"
 
 - On Reduce stock the option "mep" is now "Prepped", and the recipe page button reads "Record as prepped". It does the same as before.
@@ -69,7 +73,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
   then the fewest packs, then the lowest price. Needing 6 kg of flour gives one 5 kg and one 1 kg, not a 10 kg bag. Making an order from the
   suggestion gives one line per size.
 
-## Next: paired screens (ADR 0029, phase 2)
+## Next: a front-of-house role
+
+- A ready-made role "Front of house": sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent back by a guest, and clocks in. Never sees prices or costs, and doesn't count stock. Pick it in Team or copy it in Roles.
+
+## Earlier: paired screens (ADR 0029, phase 2)
 
 - A TV, monitor or tablet opens `/screen/`, shows a six-character code, and is set up once in the back office under Screens: choose its site,
   a name and what it shows. It never signs in; it holds a token only the browser's own storage can send. Remove it there and it goes back to a code.

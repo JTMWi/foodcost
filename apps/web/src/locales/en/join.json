@@ -33,5 +33,6 @@
   "join.role_cook": "Cook (no prices)",
   "join.role_kitchen_help": "Kitchen help (no prices)",
   "join.role_chef": "Chef (no prices)",
-  "join.role_viewer": "Viewer (read only)"
+  "join.role_viewer": "Viewer (read only)",
+  "join.role_front_of_house": "Front of house (no prices)"
 }
