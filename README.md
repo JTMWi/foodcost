@@ -64,7 +64,7 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/till` | The contract every till connection implements (Unipos, Odoo, Lightspeed, our own) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
-| `apps/inventory` | The inventory app at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |
+| `apps/inventory` | The Stock app (called Inventory before) at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |
 | `apps/shifts` | The shift planning app at `/shifts/` (React): the roster by day, week, month or quarter with filters, publish, copy and templates; My shifts for everyone (published shifts, open shifts to ask for, when they can work, days off); people with their contracts and papers, positions, sites and opening hours; checks and the Dimona list |
 | `apps/preview` | A small page to try every theme on a phone, with sample data |
 | `docs/adr` | Architecture decision records |

@@ -25,8 +25,11 @@ export function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-/** `action` is a small control beside the title, such as a pen that edits what the page is about. */
-export function ScreenHeader({ kicker, title, action }: { kicker?: string; title: string; action?: ReactNode }) {
+/**
+ * `action` is a small control beside the title, such as a pen that edits what the page is about.
+ * `tools` are the page's few main buttons, in a wrapping row under the title (Buttons, or links drawn as buttons).
+ */
+export function ScreenHeader({ kicker, title, action, tools }: { kicker?: string; title: string; action?: ReactNode; tools?: ReactNode }) {
   // The tab, the history and a screen reader name the page after what it shows: "Recipes · Foodcost".
   useEffect(() => {
     const was = document.title;
@@ -46,6 +49,7 @@ export function ScreenHeader({ kicker, title, action }: { kicker?: string; title
       ) : (
         <h1 className="fc-header__title">{title}</h1>
       )}
+      {tools ? <div className="fc-header__tools">{tools}</div> : null}
     </header>
   );
 }

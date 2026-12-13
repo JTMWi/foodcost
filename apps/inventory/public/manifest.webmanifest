@@ -1,6 +1,6 @@
 {
-  "name": "Foodcost Inventory",
-  "short_name": "Inventory",
+  "name": "Foodcost Stock",
+  "short_name": "Stock",
   "description": "Stocktakes and stock counts, also without signal.",
   "start_url": "/inventory/",
   "scope": "/inventory/",

@@ -50,7 +50,7 @@ test.beforeAll(async ({ browser }) => {
 
 test("a delivery is put in stock", async () => {
   await page.goto("/inventory/");
-  await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stock", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "A delivery came in" }).click();
   await expect(page.getByRole("heading", { name: "A delivery came in" })).toBeVisible();
 

@@ -95,6 +95,24 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
             : t("prices.loading")
         }
         title={t("prices.prices")}
+        tools={
+          <>
+            {editsPrices(role) ? <Button onClick={() => go("prices/new")}>{t("prices.addAnIngredient")}</Button> : null}
+            {editsPrices(role) ? (
+              <Button variant="secondary" onClick={() => go("prices/invoices")}>
+                {t("prices.importAnInvoice")}
+              </Button>
+            ) : null}
+            <Button variant="secondary" onClick={() => go("prices/vendors")}>
+              {t("prices.vendors")}
+            </Button>
+            {seesCosts(role) ? (
+              <Button variant="secondary" onClick={() => go("prices/changes")}>
+                {t("prices.priceChanges")}
+              </Button>
+            ) : null}
+          </>
+        }
       />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
@@ -145,22 +163,6 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
         {items && shown.length === 0 ? (
           <p>{items.length === 0 ? t("prices.noIngredientsYetAddTheFirst") : t("prices.nothingMatchesTryFewerLetters", { q })}</p>
         ) : null}
-        <Actions>
-          {editsPrices(role) ? <Button onClick={() => go("prices/new")}>{t("prices.addAnIngredient")}</Button> : null}
-          {editsPrices(role) ? (
-            <Button variant="secondary" onClick={() => go("prices/invoices")}>
-              {t("prices.importAnInvoice")}
-            </Button>
-          ) : null}
-          <Button variant="secondary" onClick={() => go("prices/vendors")}>
-            {t("prices.vendors")}
-          </Button>
-          {seesCosts(role) ? (
-            <Button variant="secondary" onClick={() => go("prices/changes")}>
-              {t("prices.priceChanges")}
-            </Button>
-          ) : null}
-        </Actions>
       </Body>
     </>
   );
