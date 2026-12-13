@@ -253,10 +253,14 @@ export interface ClockInput {
   userId: string | null;
   /** The device a kiosk or tag came from, when there is one. */
   deviceId?: string | null;
+  /** A punch a kiosk kept while it had no connection: when it was made (the moment of the event) and not when it arrived. */
+  madeAt?: number | null;
 }
 
 /** Clock in, start or end a break, clock out. The moment is the server's, never the phone's. */
-export async function clockAction(scope: CompanyScope, input: ClockInput, now = Date.now()): Promise<ClockStatus> {
+export async function clockAction(scope: CompanyScope, input: ClockInput, received = Date.now()): Promise<ClockStatus> {
+  // A queued punch keeps its own moment; when it was received is still recorded.
+  const now = input.madeAt ?? received;
   if (!(ACTIONS as readonly unknown[]).includes(input.action))
     throw new InputError("Choose what to do: clock in, break or clock out.", "action");
   if (!(SOURCES as readonly unknown[]).includes(input.source)) throw new InputError("That way of clocking in isn't known.", "source");
@@ -324,9 +328,15 @@ export async function clockAction(scope: CompanyScope, input: ClockInput, now = 
       type,
       business_date: day,
       training: 0,
-      payload: JSON.stringify({ staffId: input.staffId, source: input.source, shiftId, place: null }),
+      payload: JSON.stringify({
+        staffId: input.staffId,
+        source: input.source,
+        shiftId,
+        place: null,
+        ...(input.madeAt != null ? { queued: true } : {}),
+      }),
       at: now,
-      recorded_at: now,
+      recorded_at: received,
     })
     .execute();
   return clockStatus(scope, input.staffId, now);

@@ -169,3 +169,101 @@ body {
   display: flex;
   gap: 1vmin;
 }
+
+/* Clock kiosk: a touch screen, so everything is large and nothing is closer together than a fingertip. */
+.sc--clock {
+  align-items: stretch;
+}
+.sc-names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11em, 1fr));
+  gap: 1.5vmin;
+}
+.sc-name,
+.sc-btn,
+.sc-key {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: var(--fc-border) solid var(--fc-ink);
+  cursor: pointer;
+  min-height: 2.6em;
+  padding: 0.4em 0.8em;
+}
+.sc-name {
+  width: 100%;
+  min-height: 3.4em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+}
+.sc-name--in,
+.sc-name--break {
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+}
+.sc-btn--big {
+  font-size: 1.3em;
+  min-width: 8em;
+}
+.sc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5vmin;
+}
+.sc-pad {
+  align-self: center;
+  width: min(100%, 22em);
+}
+.sc-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.7em;
+  margin: 0 0 0.8em;
+}
+.sc-dot {
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  border: var(--fc-border) solid var(--fc-ink);
+}
+.sc-dot--on {
+  background: var(--fc-ink);
+}
+.sc-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.2vmin;
+}
+.sc-key {
+  font-size: 1.6em;
+  min-height: 2.2em;
+}
+.sc-key--quiet {
+  opacity: 0.7;
+}
+.sc-key--ok {
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+}
+.sc-key:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.sc-strip,
+.sc-message {
+  margin: 0;
+  padding: 0.5em 0.8em;
+  border: var(--fc-border) solid var(--fc-ink);
+}
+.sc-strip--quiet {
+  opacity: 0.8;
+}
+.sc-strip--warn ul {
+  margin: 0.3em 0;
+}

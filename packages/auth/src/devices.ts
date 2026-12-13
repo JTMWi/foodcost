@@ -10,7 +10,7 @@ import { InputError, withCompany, type Db } from "@foodcost/db";
 export type DeviceKind = "kds" | "pos" | "terminal" | "other";
 
 /** What a paired screen shows (ADR 0029). A kitchen display is a device of kind "kds"; every other mode is kind "other". */
-export const SCREEN_MODES = ["kitchen", "menu", "display", "other"] as const;
+export const SCREEN_MODES = ["kitchen", "menu", "display", "clock", "other"] as const;
 export type ScreenMode = (typeof SCREEN_MODES)[number];
 
 export interface DeviceIdentity {
@@ -53,6 +53,8 @@ export async function addDevice(
         revoked_at: null,
         mode: input.mode ?? null,
         config: input.config ? JSON.stringify(input.config) : null,
+        queue_count: null,
+        queue_oldest: null,
       })
       .execute();
   });
@@ -154,6 +156,8 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       showAllergenReminder: flag(o.showAllergenReminder, false),
       seconds: whole(o.seconds, 5, 60, 10),
     };
+  // A clock kiosk: whether it may keep a copy of the check values and queue punches while the connection is down (https only).
+  if (mode === "clock") return { offline: flag(o.offline, false) };
   if (mode === "other") return { page: o.page === "notice" ? "notice" : "whoWorks", notice: text(o.notice, 300) };
   return {};
 }
@@ -166,6 +170,20 @@ export interface ScreenRow {
   config: Record<string, unknown>;
   lastSeenAt: number | null;
   createdAt: number;
+  /** A clock kiosk's own report: punches it holds unsent and when the oldest was made. Null until it has said. */
+  unsent: { count: number; oldest: number | null } | null;
+}
+
+/** What a clock kiosk says about the punches it holds unsent; shown in the back office. */
+export async function reportUnsent(db: Db, companyId: string, deviceId: string, count: number, oldest: number | null): Promise<void> {
+  const n = Number.isInteger(count) && count >= 0 ? Math.min(count, 100_000) : 0;
+  await withCompany(db, companyId, (s) =>
+    s
+      .updateTable("devices")
+      .set({ queue_count: n, queue_oldest: n > 0 && Number.isFinite(oldest) ? oldest : null })
+      .where("id", "=", deviceId)
+      .execute(),
+  );
 }
 
 /** The screens of a business that are still paired, newest first. */
@@ -181,6 +199,7 @@ export async function listScreens(db: Db, companyId: string): Promise<ScreenRow[
     config: parseConfig(r.config),
     lastSeenAt: r.last_seen_at,
     createdAt: r.created_at,
+    unsent: r.queue_count == null ? null : { count: r.queue_count, oldest: r.queue_oldest == null ? null : Number(r.queue_oldest) },
   }));
 }
 

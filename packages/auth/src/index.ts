@@ -28,6 +28,7 @@ export {
   claimPairing,
   cleanConfig,
   collectPairing,
+  reportUnsent,
   listScreens,
   revokeDevice,
   SCREEN_MODES,

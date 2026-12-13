@@ -5,6 +5,7 @@ import type { Company } from "../App.tsx";
 import { dateName, dayName, today } from "../days.ts";
 import { ClockCard } from "./ClockCard.tsx";
 import { MailChoice } from "./MailChoice.tsx";
+import { MyPinSection } from "./Pin.tsx";
 import { CalendarSection, SwapSection } from "./Swaps.tsx";
 import { clock, lookAhead, tellOf, timesOf, type MyRoster, type ToldShift } from "../mine.ts";
 import type { Given as MyTask } from "../tasks.ts";
@@ -205,6 +206,7 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
         ) : null}
 
         <CalendarSection />
+        <MyPinSection />
         <MailChoice />
         <Actions>
           <Button variant="secondary" onClick={() => go("my/times")}>
