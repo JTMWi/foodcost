@@ -8,7 +8,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - With the allergen display on, a cook who may not confirm allergens can say, under Ingredients with gaps on a recipe or dish, that they
   checked the label and an unchecked ingredient contains none. It stays "Not checked" and guests are told nothing new until a manager or
   owner opens the ingredient and confirms it, or turns the note down. The allergen list has a "To confirm" filter and the allergen file a
-  column for it. Nothing changes while the display is off. The database gets two columns on ingredients (migration 0039).
+  column for it. Nothing changes while the display is off. The database gets two columns on ingredients (migration 0040).
 
 ## Next: browser test for the allergen display
 

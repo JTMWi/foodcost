@@ -73,7 +73,7 @@ the Foundation Foods CSV from fdc.nal.usda.gov, unzip, run the script with the f
 ## Cook proposals
 
 A role without `allergen confirm` still cannot save "contains none" (it is refused, as before). It can say, with `POST /ingredients/:id/allergen-proposal`
-(`recipe write`), that an unchecked ingredient contains none: `ingredients.allergens_proposed_by/at` (migration 0039). The list itself stays empty,
+(`recipe write`), that an unchecked ingredient contains none: `ingredients.allergens_proposed_by/at` (migration 0040). The list itself stays empty,
 so the ingredient is still "Not checked" everywhere and nothing is said to guests. It is refused while the display is off and for an ingredient that
 already has a list; saying it twice keeps the first note. Someone who may confirm opens the ingredient and saves the list (which clears the
 note) or turns it down (`DELETE`, `allergen confirm`). Shown on the recipe's "Ingredients with gaps", the ingredient form, the allergen list
