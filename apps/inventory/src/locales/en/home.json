@@ -1,6 +1,6 @@
 {
   "home.startingAStocktakeNeedsSignalOnce": "Starting a stocktake needs signal, once. After that you can count without it.",
-  "home.inventory": "Inventory",
+  "home.inventory": "Stock",
   "home.foodcostIsOpenedOverPlainHttp": "{{product}} is opened over plain http here, so this app can't be opened without signal and the camera can't read barcodes. Counts you make while it is open are still kept on this phone and sent later. Both work once {{product}} runs on https.",
   "home.loading": "Loading…",
   "home.nobodyHasSetUpWhereYou": "Nobody has set up where you keep stock yet. Add locations (Walk-in cooler, Dry store) and the items you count in {{product}}, under Stock.",

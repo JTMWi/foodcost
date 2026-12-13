@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the Inventory app is called Stock, Prices buttons at the top
+
+- The Inventory app is now called Stock (its heading, the phone's home-screen name, the switch under Admin, Apps). Its
+  address `/inventory/` stays the same.
+- Prices: Add an ingredient, Import an invoice, Vendors and Price changes sit under the title, no longer at the bottom of the list.
+
 ## Next: shift swaps and a calendar in Shifty
 
 - Shifty: people can offer a shift to anyone who can do it, to a named colleague, or swap it for a colleague's; a colleague says

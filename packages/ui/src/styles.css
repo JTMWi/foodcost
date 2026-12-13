@@ -738,6 +738,37 @@ label.fc-button {
   border-radius: var(--fc-radius-control);
 }
 
+/* The page's main buttons under its title: side by side and wrapping, not full width */
+.fc-header__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.fc-header__tools .fc-button {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 15px;
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+.fc-header__tools .fc-button:not(.fc-button--secondary) {
+  background: var(--fc-on-header);
+  color: var(--fc-header);
+  border-color: var(--fc-on-header);
+}
+[data-fc-theme="label"] .fc-header__tools {
+  order: 3;
+  margin-left: 6px;
+}
+[data-fc-theme="label"] .fc-header__tools .fc-button:not(.fc-button--secondary) {
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+  border-color: var(--fc-header);
+}
+
 /* A title with a small control beside it, such as the pen that edits a place */
 .fc-header__row {
   display: flex;

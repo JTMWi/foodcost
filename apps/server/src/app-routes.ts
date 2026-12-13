@@ -21,7 +21,7 @@ export function appOfPath(path: string): keyof CompanyApps | null {
 
 const OFF: Record<keyof CompanyApps, string> = {
   kitchen: "Food costing is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
-  inventory: "The inventory app is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
+  inventory: "The Stock app is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
   shifts: "Shift planning is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
   tasks: "Tasks are switched off for this business. An owner or admin can switch them on under Admin, Apps.",
 };
