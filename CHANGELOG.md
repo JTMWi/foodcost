@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: restoring a lost purchase order
+
+- Restoring a backup into a business that had lost only a purchase order said "Everything in this backup is already here" and put nothing back. It now puts the order back with its lines.
+
 ## Next: ingredient lines with words like "constructor"
 
 - An ingredient line whose name is a word such as constructor or __proto__ could stop the recipe import. It is now read as a plain name.
