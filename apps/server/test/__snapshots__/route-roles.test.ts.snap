@@ -56,6 +56,7 @@ GET /confirm-password: owner admin manager cook kitchen_help chef viewer
 GET /dimona: owner admin manager
 GET /history: owner admin manager viewer
 GET /history/saves: owner admin manager viewer
+GET /home: owner admin manager cook kitchen_help chef viewer
 GET /hours-export: owner admin manager
 GET /images/:id: owner admin manager cook kitchen_help chef viewer
 GET /import/mealie/recipes: owner admin manager

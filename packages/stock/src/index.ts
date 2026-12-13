@@ -7,3 +7,4 @@ export * from "./orders.ts";
 export * from "./packs.ts";
 export * from "./production.ts";
 export * from "./order-history.ts";
+export * from "./home.ts";
