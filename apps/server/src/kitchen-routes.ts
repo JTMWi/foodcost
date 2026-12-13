@@ -14,6 +14,7 @@ import {
 } from "@foodcost/db";
 import { BackupOpenError, RemoteError } from "@foodcost/backup";
 import { accountRoutes } from "./account-routes.ts";
+import { allergenRoutes } from "./allergen-routes.ts";
 import { appRoutes } from "./app-routes.ts";
 import { backupRoutes, type BackupSettings } from "./backup-routes.ts";
 import { barcodeRoutes } from "./barcode-routes.ts";
@@ -214,6 +215,8 @@ export function kitchenRoutes(
   optionRoutes(app, kit, { historyKeepMonths: opts.historyKeepMonths ?? 12 });
 
   personRoutes(app, kit);
+
+  allergenRoutes(app, kit);
 
   app.onError((err, c) => {
     if (err instanceof BackupOpenError)

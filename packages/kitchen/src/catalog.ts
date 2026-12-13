@@ -22,6 +22,8 @@ export interface IngredientInput {
   allergens?: AllergenInfo | null;
   /** Where the allergen list came from, e.g. "typed by hand" or "Open Food Facts 3017620422003" (ADR 0028). Kept only when the list changes. */
   allergenSource?: string | null;
+  /** true: a person looked at the re-check mark and kept the list as it is (ADR 0028). A changed list clears it too. */
+  allergenRecheckDone?: boolean;
   /** Per 100 g; null: none entered. */
   nutrition?: Nutrition | null;
   /** "supply": bought and counted, never in a recipe (cleaning products, packaging). Default "food". */
@@ -54,8 +56,13 @@ export function labelColumns(input: { allergens?: unknown; nutrition?: unknown }
 
 /** Who and when, for a list that was just saved or changed (ADR 0028); all empty when the list is cleared. */
 function stamp(ctx: ChangeContext, cols: { allergens?: string | null }, source: unknown) {
-  if (cols.allergens == null) return { allergens_by: null, allergens_at: null, allergens_source: null };
-  return { allergens_by: ctx.userId, allergens_at: ctx.now ?? Date.now(), allergens_source: optionalText(source, 120) ?? "typed by hand" };
+  if (cols.allergens == null) return { allergens_by: null, allergens_at: null, allergens_source: null, allergens_recheck_at: null };
+  return {
+    allergens_by: ctx.userId,
+    allergens_at: ctx.now ?? Date.now(),
+    allergens_source: optionalText(source, 120) ?? "typed by hand",
+    allergens_recheck_at: null,
+  };
 }
 
 /**
@@ -242,6 +249,7 @@ export async function createIngredient(
     allergens_by: null,
     allergens_at: null,
     allergens_source: null,
+    allergens_recheck_at: null,
     ...cols,
     ...(cols.allergens != null ? stamp(ctx, cols, input.allergenSource) : {}),
   };
@@ -312,6 +320,7 @@ export async function updateIngredient(
   }
   const cols = labelColumns(input);
   Object.assign(patch, cols);
+  if (input.allergenRecheckDone === true) patch.allergens_recheck_at = null;
   // Saving the form again without touching the list is not a new check: only a changed list is stamped.
   const same = (a: string | null | undefined, b: string | null) => (a ?? null) === (b ?? null);
   if (

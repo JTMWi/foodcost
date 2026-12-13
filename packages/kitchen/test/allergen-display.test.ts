@@ -81,7 +81,7 @@ for (const target of TARGETS) {
 
     it("records who saved a list, when, and from where, and only a changed list counts as a new check", async () => {
       const first = (await co((s) => listIngredients(s, { withPrices: false }))).find((i) => i.id === ids.flour);
-      expect(first!.allergenCheck).toEqual({ byUserId: "u1", at: NOW, source: "typed by hand" });
+      expect(first!.allergenCheck).toEqual({ byUserId: "u1", at: NOW, source: "typed by hand", recheckAt: null });
       // Saved again by someone else with the same list: nothing changes.
       await co((s) =>
         updateIngredient(s, ctx("u2", NOW + 1000), ids.flour!, {
@@ -90,7 +90,7 @@ for (const target of TARGETS) {
         }),
       );
       let f = (await co((s) => listIngredients(s, { withPrices: false }))).find((i) => i.id === ids.flour);
-      expect(f!.allergenCheck).toEqual({ byUserId: "u1", at: NOW, source: "typed by hand" });
+      expect(f!.allergenCheck).toEqual({ byUserId: "u1", at: NOW, source: "typed by hand", recheckAt: null });
       // A changed list is a new check by the new person, with the source they name.
       await co((s) =>
         updateIngredient(s, ctx("u2", NOW + 2000), ids.flour!, {
@@ -99,7 +99,7 @@ for (const target of TARGETS) {
         }),
       );
       f = (await co((s) => listIngredients(s, { withPrices: false }))).find((i) => i.id === ids.flour);
-      expect(f!.allergenCheck).toEqual({ byUserId: "u2", at: NOW + 2000, source: "Open Food Facts 3017620422003" });
+      expect(f!.allergenCheck).toEqual({ byUserId: "u2", at: NOW + 2000, source: "Open Food Facts 3017620422003", recheckAt: null });
       // Back to "not checked" clears all three; an ingredient never checked has none.
       await co((s) => updateIngredient(s, ctx("u2", NOW + 3000), ids.flour!, { allergens: null }));
       f = (await co((s) => listIngredients(s, { withPrices: false }))).find((i) => i.id === ids.flour);

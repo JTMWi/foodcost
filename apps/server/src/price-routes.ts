@@ -25,11 +25,21 @@ export function priceRoutes(app: Hono<Env>, k: Kit) {
     // Who checked and when is part of the allergen display (ADR 0028): nothing of it is sent while that is switched off.
     const display = await run(c, (s) => getAllergenDisplay(s));
     return c.json(
-      list.map(({ allergenCheck: check, ...i }) => ({
-        ...i,
-        allergenCheck:
-          display && check ? { by: check.byUserId ? (names.get(check.byUserId) ?? null) : null, at: check.at, source: check.source } : null,
-      })),
+      list.map(({ allergenCheck: check, ...i }) =>
+        display
+          ? {
+              ...i,
+              allergenCheck: check
+                ? {
+                    by: check.byUserId ? (names.get(check.byUserId) ?? null) : null,
+                    at: check.at,
+                    source: check.source,
+                    recheckAt: check.recheckAt,
+                  }
+                : null,
+            }
+          : i,
+      ),
     );
   });
   app.post("/ingredients", async (c) => {

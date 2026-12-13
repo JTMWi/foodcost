@@ -741,6 +741,11 @@ label.fc-button {
   border: var(--fc-border) solid var(--fc-rule);
   border-radius: var(--fc-radius-control);
 }
+.fc-suggestion {
+  margin: 8px 0;
+  padding: 4px 0 4px 12px;
+  border-left: var(--fc-border) solid var(--fc-ink);
+}
 .fc-sub-h {
   margin: 10px 0 2px;
 }

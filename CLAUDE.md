@@ -53,7 +53,9 @@ its code is in git history. Tests that compared against it now compare against r
   (`mayConfirm` on `createIngredient`/`updateIngredient`); per-line `allergens` and `labels.allergens.detail` come from `lineAllergens` and
   `recipeBreakdown`/`partsBreakdown`. A database result never sets "none" (suggestions only). `person_settings` (per person and business, key
   `recipe.showNutrition`; `getPersonSetting`/`setPersonSetting` in `@foodcost/auth`, routes `person-routes.ts`, not in the backup): the cook's
-  own choice to see nutrition; only offered while the display is on.
+  own choice to see nutrition; only offered while the display is on. Phase 3: `allergen-suggest.ts` in `packages/importer` (OFF by barcode through
+  `safeGet`, cache `food_lookups`, `allergens_recheck_at` set only when a changed record lists an allergen the saved list lacks), route
+  `allergen-routes.ts`; a suggestion never saves itself and an empty record is never "none".
 - `packages/stock`: stock locations per site, tracked ingredients (pack name + size), counts (each count is a
   `stock.counted` event; a late count keeps its `at`, stock moved since is applied on top, a later count wins, the
   sender's `eventId` makes a resend a no-op) and stocktakes (`stocktake.ts`: events, no table; ADR 0009).

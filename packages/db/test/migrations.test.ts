@@ -96,6 +96,7 @@ describe("pendingMigrations", () => {
         "0030-role-plan-reach",
         "0031-allergen-check",
         "0032-person-settings",
+        "0033-food-lookups",
       ],
       isNew: false,
       unknown: [],
@@ -254,7 +255,18 @@ for (const target of TARGETS) {
       expect(
         await db
           .selectFrom("ingredients")
-          .select(["id", "name", "pack_price_cents", "pack_qty", "pack_unit", "kind", "allergens_by", "allergens_at", "allergens_source"])
+          .select([
+            "id",
+            "name",
+            "pack_price_cents",
+            "pack_qty",
+            "pack_unit",
+            "kind",
+            "allergens_by",
+            "allergens_at",
+            "allergens_source",
+            "allergens_recheck_at",
+          ])
           .where("company_id", "=", "up")
           .execute(),
       ).toEqual([
@@ -269,6 +281,8 @@ for (const target of TARGETS) {
           allergens_by: null,
           allergens_at: null,
           allergens_source: null,
+          // 0033: nothing asks for a re-check of an ingredient that existed before.
+          allergens_recheck_at: null,
         },
       ]);
       // 0016 only adds indexes: the saved change is still there.

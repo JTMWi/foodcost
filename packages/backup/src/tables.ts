@@ -48,6 +48,7 @@ export const COLUMNS = {
     allergens_by: true,
     allergens_at: true,
     allergens_source: true,
+    allergens_recheck_at: true,
     nutrition: true,
     kind: true,
     archived_at: true,
@@ -373,6 +374,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   task_media:
     "pictures and videos can be large; the nightly copy of the whole database keeps them, and the task with its steps is in the backup",
   shift_requests: "a question about one open shift, answered within days; the shift it led to is in the backup",
+  food_lookups: "a cache of what outside food databases said; it is fetched again when needed and only ever suggests",
   person_settings:
     "what a person chose for themselves; logins are not in the file, so a restore could not tell whose choice it was, and people choose again in a tap",
   menu_versions: "a published menu is a copy made for a till, which keeps what it imported; publishing makes the next one",
