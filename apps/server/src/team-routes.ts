@@ -1,9 +1,18 @@
 import type { Context, Hono } from "hono";
-import { resetLinkForMember, resetMemberPassword, TEAM_ROLES, TeamError, teamErrorFrom, type Auth } from "@foodcost/auth";
+import {
+  resetLinkForMember,
+  resetMemberPassword,
+  rolesOf,
+  TEAM_ROLES,
+  TeamError,
+  teamErrorFrom,
+  type Access,
+  type Auth,
+} from "@foodcost/auth";
 import type { Db } from "@foodcost/db";
 import type { SessionVars } from "./session.ts";
 
-type Member = { userId: string; companyId: string; role: string };
+type Member = { userId: string; companyId: string; role: string; access: Access };
 type Env = { Variables: { member: Member } & SessionVars };
 interface Helpers {
   allowed: (c: Context<Env>, resource: "settings", action: string) => boolean;
@@ -52,7 +61,7 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
   const cleanRole = (c: Context<Env>, role: unknown): string => {
     const r = String(role ?? "");
     if (!(TEAM_ROLES as readonly string[]).includes(r)) throw new TeamError("Choose a role from the list.", 400, "role");
-    if (r === "owner" && c.get("member").role !== "owner") throw new TeamError("Only an owner can make someone an owner.", 403, "role");
+    if (r === "owner" && !c.get("member").access.isOwner) throw new TeamError("Only an owner can make someone an owner.", 403, "role");
     return r;
   };
 
@@ -88,7 +97,7 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
       return c.json({
         members: people,
         invitations: open,
-        roles: m.role === "owner" ? TEAM_ROLES : TEAM_ROLES.filter((r) => r !== "owner"),
+        roles: m.access.isOwner ? TEAM_ROLES : TEAM_ROLES.filter((r) => r !== "owner"),
       });
     } catch (e) {
       return fail(c, e);
@@ -142,7 +151,7 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
     try {
       const role = cleanRole(c, input.role);
       const target = await memberOf(c, c.req.param("id"));
-      if (target.role === "owner" && c.get("member").role !== "owner")
+      if (rolesOf(target.role).includes("owner") && !c.get("member").access.isOwner)
         throw new TeamError("Only an owner can change an owner's role.", 403);
       if (target.userId === c.get("member").userId) throw new TeamError("You can't change your own role. Ask another owner.", 400);
       await auth.api.updateMemberRole({
@@ -161,7 +170,8 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
     if (again) return again;
     try {
       const target = await memberOf(c, c.req.param("id"));
-      if (target.role === "owner" && c.get("member").role !== "owner") throw new TeamError("Only an owner can remove an owner.", 403);
+      if (rolesOf(target.role).includes("owner") && !c.get("member").access.isOwner)
+        throw new TeamError("Only an owner can remove an owner.", 403);
       if (target.userId === c.get("member").userId) throw new TeamError("You can't remove yourself here. Ask another owner or admin.", 400);
       await auth.api.removeMember({ headers: headers(c), body: { memberIdOrEmail: target.id, organizationId: c.get("member").companyId } });
       return c.json({ ok: true });

@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { getCompanyApps, taskLevel, type StartApp } from "@foodcost/auth";
+import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { InputError, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { getRecipe } from "@foodcost/kitchen";
 import { formatTime, isDay, parseTime } from "@foodcost/roster";
@@ -25,7 +25,7 @@ export function taskRecipeRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   // The recipes a task can be made from, with the minutes their steps say and the task already made from each.
   app.get("/tasks/recipes", async (c) => {
     if (!allowed(c, "task", "write") || !allowed(c, "recipe", "read")) return refuse(c);
-    const level = taskLevel(c.get("member").role);
+    const level = c.get("member").access.taskLevel;
     const list = await run(c, async (s) => {
       if (!(await kitchenOn(s))) return [];
       const rows = await s.selectFrom("recipes").select(["id", "name", "steps"]).orderBy("name").orderBy("id").execute();
@@ -92,7 +92,7 @@ export function taskRecipeRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     if (!allowed(c, "task", "write") || !allowed(c, "recipe", "read")) return refuse(c);
     const input = await body<{ recipeId: string; level?: unknown }>(c);
     const ctx = changeContext(c);
-    const viewer = taskLevel(c.get("member").role);
+    const viewer = c.get("member").access.taskLevel;
     const out = await run(c, async (s) => {
       const recipe = await loadRecipe(s, input.recipeId);
       return ensureTask(s, ctx, viewer, recipe, recipe.steps, null, recipe.name, input.level);
@@ -144,7 +144,7 @@ export function taskRecipeRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
       level?: unknown;
     }>(c);
     const ctx = changeContext(c);
-    const viewer = taskLevel(c.get("member").role);
+    const viewer = c.get("member").access.taskLevel;
     const out = await run(c, async (s) => {
       const recipe = await loadRecipe(s, c.req.param("id"));
       const plan = planOf(recipe, Array.isArray(input.split) ? input.split : [], String(input.day ?? ""), String(input.start ?? ""));

@@ -177,6 +177,7 @@ for (const target of TARGETS) {
         await expect(recordUsage(s, { kind: "made", menuItemId: ids.pizza!, qty: 1, userId: "u1" })).rejects.toThrow(
           /recipe that was made/,
         );
+        await expect(recordUsage(s, { kind: "sold", recipeId: ids.base!, qty: 1, userId: "u1" })).rejects.toThrow(/dish that was sold/);
         await expect(recordUsage(s, { kind: "sold", menuItemId: ids.pizza!, qty: 0, userId: "u1" })).rejects.toThrow(/above 0/);
         await expect(recordUsage(s, { kind: "wasted", ingredientId: ids.flour!, qty: 1, userId: "u1" })).rejects.toThrow(
           /why it was thrown away/,

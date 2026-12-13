@@ -1,9 +1,9 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`permission matrix of the built-in roles > matches the recorded table 1`] = `
-"owner [task level owner]: recipe.read recipe.write recipe.delete cost.read price.read price.write menu.read menu.write stock.read stock.count stock.setup report.read staff.read staff.write device.read device.write settings.read settings.write hr.read hr.write roster.read roster.write roster.publish roster.override task.read task.write clock.use clock.correct
-admin [task level owner]: recipe.read recipe.write recipe.delete cost.read price.read price.write menu.read menu.write stock.read stock.count stock.setup report.read staff.read staff.write device.read device.write settings.read settings.write hr.read hr.write roster.read roster.write roster.publish roster.override task.read task.write clock.use clock.correct
-manager [task level manager]: recipe.read recipe.write recipe.delete cost.read price.read price.write menu.read menu.write stock.read stock.count stock.setup report.read staff.read device.read settings.read roster.read roster.write roster.publish task.read task.write clock.use clock.correct
+"owner [task level owner]: recipe.read recipe.write recipe.delete cost.read price.read price.write menu.read menu.write stock.read stock.count stock.setup report.read staff.read staff.write device.read device.write settings.read settings.write hr.read hr.write roster.read roster.write roster.publish roster.override roster.compliance task.read task.write clock.use clock.correct roles.read roles.write
+admin [task level owner]: recipe.read recipe.write recipe.delete cost.read price.read price.write menu.read menu.write stock.read stock.count stock.setup report.read staff.read staff.write device.read device.write settings.read settings.write hr.read hr.write roster.read roster.write roster.publish roster.override roster.compliance task.read task.write clock.use clock.correct roles.read
+manager [task level manager]: recipe.read recipe.write recipe.delete cost.read price.read price.write menu.read menu.write stock.read stock.count stock.setup report.read staff.read device.read settings.read roster.read roster.write roster.publish roster.compliance task.read task.write clock.use clock.correct
 cook [task level cook]: recipe.read recipe.write menu.read stock.read stock.count clock.use
 kitchen_help [task level staff]: recipe.read recipe.write menu.read stock.read stock.count clock.use
 chef [task level chef]: recipe.read recipe.write menu.read stock.read stock.count clock.use
