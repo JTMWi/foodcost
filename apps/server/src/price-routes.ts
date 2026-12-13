@@ -4,19 +4,33 @@ import {
   deleteIngredient,
   listIngredients,
   listVendors,
+  getAllergenDisplay,
   updateIngredient,
   createVendor,
   updateVendor,
   type IngredientInput,
 } from "@foodcost/kitchen";
+import { memberNames } from "@foodcost/auth";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /** Price list: ingredients and vendors. */
 export function priceRoutes(app: Hono<Env>, k: Kit) {
-  const { allowed, refuse, changeContext, run, body } = k;
+  const { db, allowed, refuse, changeContext, run, body } = k;
   app.get("/ingredients", async (c) => {
     if (!allowed(c, "recipe", "read")) return refuse(c);
-    return c.json(await run(c, (s) => listIngredients(s, { withPrices: allowed(c, "price", "read") })));
+    const list = await run(c, (s) => listIngredients(s, { withPrices: allowed(c, "price", "read") }));
+    // Who saved an allergen list is shown by name, for people of this business only.
+    const ids = [...new Set(list.flatMap((i) => (i.allergenCheck?.byUserId ? [i.allergenCheck.byUserId] : [])))];
+    const names = await memberNames(db, c.get("member").companyId, ids);
+    // Who checked and when is part of the allergen display (ADR 0028): nothing of it is sent while that is switched off.
+    const display = await run(c, (s) => getAllergenDisplay(s));
+    return c.json(
+      list.map(({ allergenCheck: check, ...i }) => ({
+        ...i,
+        allergenCheck:
+          display && check ? { by: check.byUserId ? (names.get(check.byUserId) ?? null) : null, at: check.at, source: check.source } : null,
+      })),
+    );
   });
   app.post("/ingredients", async (c) => {
     // Whoever may write recipes may add an ingredient by name (a cook who finds one missing). Without the right to
@@ -26,14 +40,14 @@ export function priceRoutes(app: Hono<Env>, k: Kit) {
     const sent = await body<IngredientInput>(c);
     const input: IngredientInput = prices ? sent : { name: sent.name, category: sent.category, kind: sent.kind, allergens: sent.allergens };
     const ctx = changeContext(c);
-    const id = await run(c, (s) => createIngredient(s, ctx, input));
+    const id = await run(c, (s) => createIngredient(s, ctx, input, { mayConfirm: allowed(c, "allergen", "confirm") }));
     return c.json({ id, batchId: ctx.batchId }, 201);
   });
   app.patch("/ingredients/:id", async (c) => {
     if (!allowed(c, "price", "write")) return refuse(c);
     const input = await body<Partial<IngredientInput>>(c);
     const ctx = changeContext(c);
-    await run(c, (s) => updateIngredient(s, ctx, c.req.param("id"), input));
+    await run(c, (s) => updateIngredient(s, ctx, c.req.param("id"), input, { mayConfirm: allowed(c, "allergen", "confirm") }));
     return c.json({ batchId: ctx.batchId });
   });
   app.delete("/ingredients/:id", async (c) => {

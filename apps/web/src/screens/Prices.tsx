@@ -50,6 +50,8 @@ export interface Ingredient {
   pack?: { priceCents: number | null; qty: number | null; unit: string | null };
   unitPrice?: { cents: number; per: string } | null;
   allergens: AllergenInfo | null;
+  /** Only while the business has the allergen display on (ADR 0028). */
+  allergenCheck?: { by: string | null; at: number | null; source: string | null } | null;
   nutrition: Nutrition | null;
 }
 
@@ -166,6 +168,13 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
       </Body>
     </>
   );
+}
+
+/** "Checked by Ann on 3 Dec 2026 (typed by hand)": what is known of who saved the list; a list saved before this was recorded says so. */
+function checkedLine(c: { by: string | null; at: number | null; source: string | null }) {
+  if (c.at == null) return t("prices.checkedUnknown");
+  const day = new Date(c.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return c.by ? t("prices.checkedBy", { name: c.by, day, source: c.source ?? "" }) : t("prices.checkedOn", { day, source: c.source ?? "" });
 }
 
 /** Waits for the ingredient before drawing the form (hardening plan 2.2): saved blank, it would wipe the real price and labels. */
@@ -327,6 +336,7 @@ function IngredientFormBody({
               { value: "yes", label: t("prices.yesChecked") },
             ]}
           />
+          {checked === "yes" && i?.allergenCheck ? <p className="fc-lead">{checkedLine(i.allergenCheck)}</p> : null}
           {checked === "yes" ? (
             <>
               <ToggleChips

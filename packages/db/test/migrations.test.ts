@@ -94,6 +94,7 @@ describe("pendingMigrations", () => {
         "0028-swaps-and-calendar",
         "0029-company-roles",
         "0030-role-plan-reach",
+        "0031-allergen-check",
       ],
       isNew: false,
       unknown: [],
@@ -252,10 +253,23 @@ for (const target of TARGETS) {
       expect(
         await db
           .selectFrom("ingredients")
-          .select(["id", "name", "pack_price_cents", "pack_qty", "pack_unit", "kind"])
+          .select(["id", "name", "pack_price_cents", "pack_qty", "pack_unit", "kind", "allergens_by", "allergens_at", "allergens_source"])
           .where("company_id", "=", "up")
           .execute(),
-      ).toEqual([{ id: "i1", name: "Flour", pack_price_cents: 120, pack_qty: 1, pack_unit: "kg", kind: "food" }]);
+      ).toEqual([
+        // 0031: nobody is recorded as having checked the allergens of an ingredient that existed before.
+        {
+          id: "i1",
+          name: "Flour",
+          pack_price_cents: 120,
+          pack_qty: 1,
+          pack_unit: "kg",
+          kind: "food",
+          allergens_by: null,
+          allergens_at: null,
+          allergens_source: null,
+        },
+      ]);
       // 0016 only adds indexes: the saved change is still there.
       expect(
         await db.selectFrom("changes").select(["id", "batch_id", "entity_id", "label"]).where("company_id", "=", "up").execute(),

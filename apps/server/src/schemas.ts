@@ -33,6 +33,7 @@ const ingredient = obj({
   sku: str,
   pack,
   allergens,
+  allergenSource: str,
   nutrition,
   kind: str,
 });
@@ -285,7 +286,7 @@ export const BODY = {
   "POST /backups/restore": obj({ id: any, mode: str, defaultChoice: str, choices: z.record(z.string(), z.string()).nullish() }),
   "PUT /backups/encryption": obj({ passphrase: any, again: any }),
   "PUT /backups/keep": obj({ keep: num }),
-  "PUT /options": obj({ historyKeepMonths: num, timeZone: str, vatNumber: str, numberFormat: str }),
+  "PUT /options": obj({ historyKeepMonths: num, timeZone: str, vatNumber: str, numberFormat: str, allergenDisplay: flag }),
   "POST /backups/locations": backupLocation,
   "POST /backups/locations/test": backupLocation,
   "POST /backups/locations/:id/copy": obj({ file: any }),

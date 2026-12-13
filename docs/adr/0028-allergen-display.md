@@ -1,0 +1,37 @@
+# 0028 Allergen display: who checked, three states, and a database never says "none"
+
+Date: 2026-12-13 · Status: accepted (phase 1 built; phases 2 to 5 follow)
+
+## Context
+John wants allergens shown clearly to every role, including cooks, without ever claiming more than the business knows. The plan
+and his answers are in the doc "Allergen display and food data storage: plan". Today an ingredient's `allergens` is null
+(not checked) or a list (checked, possibly empty); every list is typed by a person, because neither USDA nor the Open Food Facts
+(OFF) search returns allergens, and OFF's own allergen field is empty for 93 % of a sample, so an empty field cannot mean "none".
+
+## Decision
+- **Three states, no new column for them.** `allergens` null is unknown, `[]` is "contains none of the 14, checked by a person", and a
+  list is "contains". `allergens_by` (user id), `allergens_at` and `allergens_source` (text such as "typed by hand") say who saved
+  the list, when and from where. They are stamped only when the list changes, never by a save that leaves it as it was, and cleared
+  with the list. A list saved before the columns existed keeps its values and shows "who and when was not recorded".
+- **A database never sets "none".** Anything a lookup returns is a suggestion a person accepts (phase 3). An empty list from a
+  database is shown as "no allergens listed there".
+- **Who may say "none": a switch, not a role name (D4).** `allergen.confirm` is one more permission switch (ADR 0027): owner, admin
+  and manager have it, any role a business saves can be given it, and the roles screen lists it. While the display is on, a save
+  that makes the list empty needs it; listing what an ingredient contains does not (adding an allergen is the safe direction).
+- **The display is a company switch, off until the wording is reviewed (D8).** `company_settings` key `allergens.display`, shown as
+  "Allergen display" under Admin, Business options, written with `settings write`. While it is off the server sends none of the
+  new data (no per-line marks, no `labels.allergens.detail`, no `allergenCheck`), no screen changes, and the "none" rule is not
+  applied, so an update changes nothing until an owner turns it on. `getAllergenDisplay` is the one place that reads it.
+- **What the screens show.** Each recipe line carries `allergens`: contains (with the allergens), traces only, checked with none, or
+  not checked; marks use a shape and words, never colour alone. The allergen section is a folded `<details>`: "Contains milk, eggs
+  (2)", opening to each allergen with the ingredients that bring it in, traces, what is not checked and what was checked with none;
+  open by default while anything is not checked, where it reads "Not fully checked", never "No allergens". It says "Based on what
+  your business entered. Check the label of the pack in your hands." and that cross-contact is not covered. The breakdown comes from
+  `recipeBreakdown` and `partsBreakdown` in `packages/costing/src/allergens.ts`, next to the summary the labels already used.
+- **Sent to every role.** Allergens were never hidden from cooks and still are not; costs stay hidden as before.
+
+## Not done in this phase
+Per-person nutrition choice (phase 2), suggestions from OFF by barcode with a cache and the "re-check" mark (phase 3), the
+ingredient reference list and its CSV (phase 4), bundled generic data (phase 5). Cooks proposing a "none" for a manager to confirm
+is not built: a cook cannot save it, and says so. Phase 0's measurements (the Belgian share of the OFF export, which OFF fields carry
+allergens) could not be taken: the OFF download host was not reachable from the build environment.

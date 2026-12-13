@@ -22,5 +22,9 @@
   "businessOptions.format_nl": "Dutch",
   "businessOptions.format_fr": "French",
   "businessOptions.format_en": "English",
-  "businessOptions.howPricesAndAmountsAreWritten": "How prices and amounts are written for everyone in this business. Without a choice, the app's language decides, and the phone's setting when the app is in English."
+  "businessOptions.howPricesAndAmountsAreWritten": "How prices and amounts are written for everyone in this business. Without a choice, the app's language decides, and the phone's setting when the app is in English.",
+  "businessOptions.allergenDisplay": "Allergen display",
+  "businessOptions.allergenDisplayOff": "Off: the allergen list stays as it was",
+  "businessOptions.allergenDisplayOn": "On: marks on recipe lines, a fold-out list, who checked",
+  "businessOptions.allergenDisplayHint": "Turn this on after you have read the allergen wording. Only roles with Confirm that an ingredient contains no allergens can say an ingredient contains none."
 }

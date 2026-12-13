@@ -733,6 +733,17 @@ label.fc-button {
   border: var(--fc-border) solid var(--fc-ink);
   border-radius: var(--fc-radius-pill);
 }
+.fc-gap--traces {
+  border: var(--fc-border) dotted var(--fc-ink);
+  border-radius: var(--fc-radius-pill);
+}
+.fc-gap--none {
+  border: var(--fc-border) solid var(--fc-rule);
+  border-radius: var(--fc-radius-control);
+}
+.fc-sub-h {
+  margin: 10px 0 2px;
+}
 .fc-gap--nutrition {
   border: var(--fc-border) dashed var(--fc-ink);
   border-radius: var(--fc-radius-control);

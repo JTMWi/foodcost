@@ -12,7 +12,8 @@ import {
 } from "@foodcost/costing";
 import { cleanName, InputError } from "./errors.ts";
 import { loadPriceBook, SERVING } from "./pricebook.ts";
-import { recipeLabels, type LabelView } from "./labels.ts";
+import { getAllergenDisplay } from "./options.ts";
+import { lineAllergens, recipeLabels, type LabelView, type LineAllergens } from "./labels.ts";
 import { checkImages, MAX_PHOTOS } from "./images.ts";
 import { deleteIngredient } from "./catalog.ts";
 import { prepStockUnits, renamePrep } from "./prep.ts";
@@ -316,6 +317,8 @@ export interface RecipeView {
     /** Left out for roles that may not see costs. */
     costCents?: number | null;
     problem?: CostProblem;
+    /** Only while the allergen display is switched on (ADR 0028). Shown to every role. */
+    allergens?: LineAllergens;
   }[];
   /** Left out for roles that may not see costs. */
   totals?: RecipeTotals;
@@ -337,6 +340,7 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
       for (const row of await scope.selectFrom(t).select(["id", "name"]).where("id", "in", ids).execute()) names.set(row.id, row.name);
   }
   const book = await loadPriceBook(scope);
+  const detail = await getAllergenDisplay(scope);
   const view: RecipeView = {
     id: r.id,
     name: r.name,
@@ -355,8 +359,16 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
       yieldPercent: l.yield_percent,
       note: l.note,
     })),
-    labels: recipeLabels(book, id),
+    labels: recipeLabels(book, id, { detail }),
   };
+  if (detail) {
+    const recipe = book.recipe(id)!;
+    view.lines.forEach((vl, i) => {
+      const line = recipe.lines[i]!;
+      // A line the book could not read (no ingredient, no recipe) is not checked, whatever it is.
+      vl.allergens = line.kind === "recipe" ? lineAllergens(book, { recipeId: line.recipeId }) : lineAllergens(book, { ref: line.ref });
+    });
+  }
   if (!opts.withCosts) return view;
   const recipe = book.recipe(id)!;
   view.totals = recipeTotals(book, recipe);

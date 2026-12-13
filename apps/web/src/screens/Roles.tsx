@@ -37,6 +37,7 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "clock.correct": t("roles.switch_clockCorrect"),
   "roles.read": t("roles.switch_rolesRead"),
   "roles.write": t("roles.switch_rolesWrite"),
+  "allergen.confirm": t("roles.switch_allergenConfirm"),
 });
 const PRESET_WORDS = (): Record<string, string> => ({
   admin: t("roles.preset_admin"),
@@ -56,6 +57,7 @@ const PRESET_WORDS = (): Record<string, string> => ({
   correct_clock: t("roles.preset_correctClock"),
   give_tasks: t("roles.preset_giveTasks"),
   see_compliance: t("roles.preset_seeCompliance"),
+  confirm_allergens: t("roles.preset_confirmAllergens"),
 });
 const LEVEL_WORDS = (): Record<string, string> => ({
   staff: t("roles.level_staff"),

@@ -27,6 +27,7 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0020](0020-checks-papers-and-the-dimona-list.md) | Checks on the roster, a person's papers and the Dimona list | Accepted |
 | [0021](0021-the-shift-form-templates-and-dimona-views.md) | The shift form, day and month templates, and the Dimona list in more places | Accepted |
 | [0022](0022-tasks-add-on.md) | Tasks: an add-on of shift planning, levels and the Chef role | Accepted |
+| [0028](0028-allergen-display.md) | Allergen display: who checked, three states, and a database never says "none" | Accepted |
 | [0027](0027-roles-as-data-and-chef-planning.md) | Roles as data, presets, several roles per person, and chefs who plan | Accepted |
 | [0026](0026-swaps-and-calendar.md) | Shift swaps and a private calendar address | Accepted |
 | [0025](0025-mail.md) | Mail: roster mail and invitations through an outbox | Accepted |

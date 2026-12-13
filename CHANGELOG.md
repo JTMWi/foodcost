@@ -3,6 +3,17 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: allergen display, phase 1 (off until you turn it on)
+
+- New switch under Admin, Business options: Allergen display. It is off, and while it is off nothing on any screen changes. When it is
+  on: each recipe line shows whether it contains allergens, only may contain traces, was checked and has none, or was not checked; the
+  allergens of a recipe or dish are one folded list that opens to show which ingredient brings each one in; and an ingredient says who
+  checked its allergens, when, and where the list came from.
+- A new permission, "Confirm that an ingredient contains no allergens", is held by owners, admins and managers and can be given to any
+  role. While the display is on, only people with it can save an ingredient as containing none; anyone who may write recipes can still
+  list what an ingredient contains. A list that was saved earlier says that who and when was not recorded.
+- Read the allergen wording on the recipe and dish pages before turning it on.
+
 ## Next: restoring a lost purchase order
 
 - Restoring a backup into a business that had lost only a purchase order said "Everything in this backup is already here" and put nothing back. It now puts the order back with its lines.

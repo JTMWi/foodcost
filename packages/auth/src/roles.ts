@@ -15,6 +15,8 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * own permission, held only by owners and admins.
  * Roster `compliance` (ADR 0027) is what a planner needs for the legal side: the Dimona list, hour counters, reminders and
  * the contract details beside shifts. It was part of `roster write`; owners, admins and managers have both, so nothing moved.
+ * `allergen confirm` (ADR 0028) is who may say an ingredient "contains no allergens": owners, admins and managers, and any
+ * role a business gives the switch. Anyone who may write recipes may still record what an ingredient contains.
  * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
  * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a
  * block with a reason), `task` (see and set tasks) and `clock` (clock in and out; correct someone's times).
@@ -38,6 +40,7 @@ export const statements = {
   task: ["read", "write"],
   clock: ["use", "correct"],
   roles: ["read", "write"],
+  allergen: ["confirm"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -57,6 +60,7 @@ const adminRights = {
   task: ["read", "write"],
   clock: ["use", "correct"],
   roles: ["read"],
+  allergen: ["confirm"],
 } as const;
 
 const kitchenStaff = {
@@ -94,6 +98,7 @@ export const roles = {
     roster: ["read", "write", "publish", "compliance"],
     task: ["read", "write"],
     clock: ["use", "correct"],
+    allergen: ["confirm"],
   }),
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),

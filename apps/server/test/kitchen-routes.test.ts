@@ -812,6 +812,7 @@ describe("inventory app API", () => {
       timeZone: "Europe/Brussels",
       vatNumber: "",
       numberFormat: "",
+      allergenDisplay: false,
     });
     expect((await call("/options", cook, "PUT", { historyKeepMonths: 1 })).status).toBe(403);
     expect((await call("/options", owner, "PUT", { historyKeepMonths: "1" })).status).toBe(400);
@@ -823,6 +824,7 @@ describe("inventory app API", () => {
       timeZone: "Europe/Brussels",
       vatNumber: "",
       numberFormat: "",
+      allergenDisplay: false,
     });
     // Only what is named changes.
     expect(await (await call("/options", owner, "PUT", { timeZone: "Europe/Amsterdam" })).json()).toEqual({
@@ -830,12 +832,14 @@ describe("inventory app API", () => {
       timeZone: "Europe/Amsterdam",
       vatNumber: "",
       numberFormat: "",
+      allergenDisplay: false,
     });
     expect(await (await call("/options", cook)).json()).toEqual({
       historyKeepMonths: 24,
       timeZone: "Europe/Amsterdam",
       vatNumber: "",
       numberFormat: "",
+      allergenDisplay: false,
     });
     // How prices are written: a choice from the list, kept per business, handed to every app with the person's details.
     const wrong = await call("/options", owner, "PUT", { numberFormat: "de" });
