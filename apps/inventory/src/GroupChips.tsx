@@ -3,7 +3,7 @@ import en from "./locales/en/app.json";
 
 const t = textsOf("inventory", en);
 
-/** "Stock (food)" and "Inventory (non-food)": which kind of items a screen shows. */
+/** "Food" and "Non-food": which kind of items a screen shows. */
 export function GroupChips({
   value,
   onChange,

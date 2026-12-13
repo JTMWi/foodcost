@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StockItem, StockView } from "../src/api.ts";
 import { fakeServer } from "./server.ts";
 
-/* Stock is shown as two groups: "Stock (food)" and "Inventory (non-food)", chosen with chips on the same screens. */
+/* Stock is shown as two groups: "Food" and "Non-food", chosen with chips on the same screens. */
 const company = { id: "co1", name: "Bistro", role: "manager", currency: "EUR" };
 const item = (id: string, name: string, supply: boolean): StockItem => ({
   id,
@@ -57,15 +57,15 @@ describe("stock and inventory groups", () => {
     expect(screen.getByText("Dish soap")).toBeTruthy();
     expect(screen.getByText("Dish soap").closest("a,button")?.textContent).toMatch(/non-food/);
 
-    fireEvent.click(chip("Inventory (non-food)"));
+    fireEvent.click(chip("Non-food"));
     expect(screen.queryByText("Flour")).toBeNull();
     expect(screen.getByText("Dish soap")).toBeTruthy();
     expect(screen.getByText("Takeaway cups")).toBeTruthy();
 
-    fireEvent.click(chip("Stock (food)"));
+    fireEvent.click(chip("Food"));
     expect(screen.getByText("Flour")).toBeTruthy();
     expect(screen.queryByText("Dish soap")).toBeNull();
-    expect(chip("Stock (food)").getAttribute("aria-pressed")).toBe("true");
+    expect(chip("Food").getAttribute("aria-pressed")).toBe("true");
     expect(localStorage.getItem("foodcost.inventory.stockGroup")).toBe("food");
 
     fireEvent.click(chip("Everything"));
@@ -83,7 +83,7 @@ describe("stock and inventory groups", () => {
     await screen.findByText(/Nothing/);
     expect(server.calls.map((c) => c.path)).toContain("/kitchen/stock/orders/suggestions?group=nonfood");
 
-    fireEvent.click(chip("Stock (food)"));
+    fireEvent.click(chip("Food"));
     await vi.waitFor(() => expect(server.calls.map((c) => c.path)).toContain("/kitchen/stock/orders/suggestions?group=food"));
     fireEvent.click(chip("Everything"));
     await vi.waitFor(() => expect(server.calls.map((c) => c.path)).toContain("/kitchen/stock/orders/suggestions"));

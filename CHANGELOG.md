@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Food and Non-food
+
+- The two kinds of stock items are called "Food" and "Non-food" (they were "Stock (food)" and "Inventory (non-food)").
+
 ## Next: allergen display, phase 4: the list of allergens
 
 - With the allergen display on, Recipes has an "Allergens of ingredients" button. It lists every ingredient with its status (contains,
