@@ -99,5 +99,15 @@
   "home.hoursOnly": "{{h}} h",
   "home.tasksOpen_one": "{{count}} task still open today",
   "home.tasksOpen_other": "{{count}} tasks still open today",
-  "home.tasksOpenSub": "Open them from the Tasks tab."
+  "home.tasksOpenSub": "Open them from the Tasks tab.",
+  "home.studentHours": "Student hours in {{year}}",
+  "home.studentUsed": "{{used}} of {{limit}} h used",
+  "home.studentSub": "{{clocked}} h clocked, {{elsewhere}} h at other employers",
+  "home.studentPlanned": "{{planned}} h more planned",
+  "home.studentMeter": "{{used}} of {{limit}} hours used, {{planned}} more planned",
+  "home.studentNear": "You are close to the limit once the planned shifts are worked. Ask your manager before taking more.",
+  "home.studentOver": "With the planned shifts you pass the limit of {{limit}} hours. Ask your manager.",
+  "home.extraDays": "Days as an extra in {{year}}",
+  "home.extraDaysValue": "{{days}} of {{limit}}",
+  "home.extraDaysSub": "Days worked or planned this year"
 }

@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: student hours and extra days on Home
+
+- A student's Home shows the hours used this year against the limit (650): hours clocked plus hours used with other employers, with shifts still to
+  come shown lighter beside them, and a warning when those together are close to or past the limit (unless a planner accepted going past it).
+  Someone on an extra contract sees the days they worked or are planned this year against the days allowed. Only your own are shown.
+
 ## Next: a Home tab
 
 - The phone app now opens on Home, with a greeting and, where shift planning is on, your next shift, whether you are clocked in, and the

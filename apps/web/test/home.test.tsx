@@ -55,6 +55,31 @@ describe("Home", () => {
     expect(server.sent("/kitchen/my/home")[0]?.path).toBe("/kitchen/my/home?today=2026-12-14");
   });
 
+  it("shows a student's hours against the limit, planned shifts apart, and warns near and over it", async () => {
+    const student = { year: 2026, limit: 650, clockedHours: 400, elsewhereHours: 100, plannedHours: 120, warn: true, over: false };
+    fakeServer({ "GET /kitchen/my/home": { body: { ...answer, student, extra: { year: 2026, days: 12, limit: 50 } } } });
+    show(apps(true));
+    // 400 clocked + 100 elsewhere = 500 of 650; 120 more planned; the bar says the same in words.
+    expect(await screen.findByText("500 of 650 h used")).toBeTruthy();
+    expect(screen.getByText("400 h clocked, 100 h at other employers")).toBeTruthy();
+    expect(screen.getByText("120 h more planned")).toBeTruthy();
+    expect(screen.getByRole("meter", { name: "Student hours in 2026" }).getAttribute("aria-valuenow")).toBe("500");
+    expect(screen.getByText(/You are close to the limit/)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("12 of 50")).toBeTruthy();
+  });
+
+  it("says plainly when the planned shifts would pass the student limit", async () => {
+    const student = { year: 2026, limit: 650, clockedHours: 600, elsewhereHours: 40, plannedHours: 30, warn: false, over: true };
+    fakeServer({ "GET /kitchen/my/home": { body: { ...answer, student, extra: null } } });
+    show(apps(true));
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "With the planned shifts you pass the limit of 650 hours. Ask your manager.",
+    );
+    expect(screen.queryByText(/close to the limit/)).toBeNull();
+  });
+
   it("shows only the greeting for a login with no staff record", async () => {
     const server = fakeServer({ "GET /kitchen/my/home": { body: { me: null } } });
     show(apps(true));

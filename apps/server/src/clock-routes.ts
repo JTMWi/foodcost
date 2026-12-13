@@ -36,7 +36,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  * export; an owner or admin (`roster override`) reopens a week. Marking an absence is `roster write`.
  */
 export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
-  const { allowed, refuse, changeContext, run, body, log } = k;
+  const { allowed, refuse, changeContext, run, body, log, company } = k;
   const guard = planGuard(k);
   const today = () => new Date().toISOString().slice(0, 10);
   const text = (v: unknown) => (v == null ? "" : String(v));
@@ -73,11 +73,12 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     const server = today();
     const said = c.req.query("today") ?? "";
     const day = /^\d{4}-\d{2}-\d{2}$/.test(said) && Math.abs(Date.parse(said) - Date.parse(server)) <= 86_400_000 ? said : server;
+    const { country } = await company(c);
     return c.json(
       await run(c, async (s) => {
         const person = await staffOfUser(s, c.get("member").userId);
         if (!person) return { me: null };
-        const home = await myHome(s, person.id, { today: day });
+        const home = await myHome(s, person.id, { today: day, country });
         const tasksOn = (await getCompanyApps(s, startApp)).tasks;
         const open = tasksOn ? await openTasksOf(s, person.id, day, await viewerOf(c, s, person.id)) : [];
         return { me: person, ...home, canClock: allowed(c, "clock", "use"), tasks: tasksOn ? { open: open.length } : null };

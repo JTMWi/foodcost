@@ -23,7 +23,8 @@ import { mondayOf } from "./time.ts";
  * shift through, and stops a publish while a block stands. A business in a country without a rule set gets no
  * findings and publishes as before.
  */
-const KIND: Record<string, WorkerKind> = { OTH: "fixed", STU: "student", FLX: "flexi", EXT: "extra" };
+/** The worker kind a contract's code stands for. */
+export const WORKER_KIND: Record<string, WorkerKind> = { OTH: "fixed", STU: "student", FLX: "flexi", EXT: "extra" };
 export interface Override {
   reason: string;
   by: string | null;
@@ -57,7 +58,7 @@ export async function checkPeople(scope: CompanyScope): Promise<CheckPerson[]> {
     contracts: contracts
       .filter((c) => c.staff_id === p.id)
       .map((c): CheckContract => ({
-        kind: KIND[c.worker_type] ?? "fixed",
+        kind: WORKER_KIND[c.worker_type] ?? "fixed",
         startsOn: c.starts_on,
         endsOn: c.ends_on,
         weeklyMinutes: c.weekly_minutes,

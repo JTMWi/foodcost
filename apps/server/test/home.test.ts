@@ -72,6 +72,58 @@ describe("GET /my/home", () => {
     expect(home.week.plannedMin).toBe(day <= addDays(thisMonday, 6) ? 360 : 0);
   });
 
+  it("counts a student's hours as clocked plus elsewhere, with the planned shifts to come shown apart", async () => {
+    const { owner } = alone;
+    const year = Number(today.slice(0, 4));
+    expect((await call("/my/home")).status).toBe(200);
+    expect((await json(await call("/my/home"))).student).toBeNull();
+    const made = await call(`/people/${ids.ann}/contracts`, owner, "POST", { kind: "student", startsOn: `${year}-01-01` });
+    expect(made.status, JSON.stringify(await made.clone().json())).toBe(201);
+    expect((await call(`/people/${ids.ann}/student-year`, owner, "PUT", { year, hoursElsewhere: 100 })).status).toBe(200);
+    const inYear = (d: string) => d.slice(0, 4) === String(year);
+    // Started hours: 270 min is 5 h and 120 min is 2 h, as the roster counts a shift; the shift on the 3rd day from now is 6 h.
+    const clocked = (inYear(lastMonday) ? 5 : 0) + (inYear(thisMonday) ? 2 : 0);
+    const planned = inYear(addDays(today, 3)) ? 6 : 0;
+    const home = await json(await call("/my/home"));
+    expect(home.student).toEqual({
+      year,
+      limit: 650,
+      clockedHours: clocked,
+      elsewhereHours: 100,
+      plannedHours: planned,
+      warn: false,
+      over: false,
+    });
+    expect(home.extra).toBeNull();
+    // 600 hours elsewhere puts used and planned together at 600 + clocked + planned: past the warning point (80 % of 650 = 520).
+    await call(`/people/${ids.ann}/student-year`, owner, "PUT", { year, hoursElsewhere: 600 });
+    expect((await json(await call("/my/home"))).student).toMatchObject({ elsewhereHours: 600, warn: true, over: false });
+    await call(`/people/${ids.ann}/student-year`, owner, "PUT", { year, hoursElsewhere: 640 });
+    expect((await json(await call("/my/home"))).student).toMatchObject({ over: true, warn: false });
+    // A planner may accept going past the limit: then the screen does not warn.
+    await call(`/people/${ids.ann}/student-year`, owner, "PUT", { year, hoursElsewhere: 640, ordinary: true });
+    expect((await json(await call("/my/home"))).student).toMatchObject({ over: false, warn: false });
+  });
+
+  it("counts an extra's days this year, worked or planned, against the days allowed", async () => {
+    const { owner, manager, db, companyId, userIds } = alone;
+    const year = Number(today.slice(0, 4));
+    const mia = (await json<{ id: string }>(await call("/people", owner, "POST", { name: "Mia", userId: userIds.manager }))).id;
+    expect((await call(`/people/${mia}/contracts`, owner, "POST", { kind: "extra", startsOn: `${year}-01-01` })).status).toBe(201);
+    const sites = await json<{ timeZone: string }[]>(await call("/sites", owner));
+    const at = (day: string) => momentOf(day, 9 * 60, sites[0]!.timeZone);
+    const days = [lastMonday, addDays(lastMonday, 1)];
+    await withCompany(db, companyId, async (s) => {
+      for (const d of days) {
+        await clockAction(s, { staffId: mia, source: "phone", userId: null, action: "in", siteId: ids.site }, at(d));
+        await clockAction(s, { staffId: mia, source: "phone", userId: null, action: "out" }, at(d) + 4 * 3_600_000);
+      }
+    });
+    const home = await json(await call("/my/home", manager));
+    expect(home.student).toBeNull();
+    expect(home.extra).toEqual({ year, days: days.filter((d) => d.slice(0, 4) === String(year)).length, limit: 50 });
+  });
+
   it("is empty for a login with no staff record, and takes no person from the request", async () => {
     const { viewer } = alone;
     expect(await json(await call("/my/home", viewer))).toEqual({ me: null });
