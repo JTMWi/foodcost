@@ -12,6 +12,7 @@ import {
   SelectField,
   TextField,
   textsOf,
+  unitShort,
 } from "@foodcost/ui";
 import { api, ApiError, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -118,7 +119,7 @@ function Worth({ currency }: { currency: string }) {
                 <Line
                   key={i.itemId}
                   label={i.name}
-                  sub={`${qty(i.qty)} ${i.unit}`}
+                  sub={`${qty(i.qty)} ${unitShort(i.unit)}`}
                   value={i.valueCents == null ? t("numbers.noPrice") : money(i.valueCents, currency)}
                 />
               ))}
@@ -232,7 +233,7 @@ function Usage({ currency }: { currency: string }) {
               })}
               value={
                 <>
-                  {signedQty(-l.gap)} {l.unit}
+                  {signedQty(-l.gap)} {unitShort(l.unit)}
                   {l.gapCents != null ? <span className="fc-block fc-muted">{signedMoney(-l.gapCents, currency)}</span> : null}
                 </>
               }
@@ -308,7 +309,7 @@ function Waste({ currency }: { currency: string }) {
                 <Line
                   key={i.itemId}
                   label={i.name}
-                  sub={`${qty(i.qty)} ${i.unit}`}
+                  sub={`${qty(i.qty)} ${unitShort(i.unit)}`}
                   value={i.valueCents == null ? t("numbers.noPrice") : money(i.valueCents, currency)}
                 />
               ))}

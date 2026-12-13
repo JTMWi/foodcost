@@ -18,12 +18,13 @@ import {
   numberFormatter,
   useRecord,
   textsOf,
+  unitShort,
 } from "@foodcost/ui";
 import { api, ApiError, costReportHref, editsMenu, seesCosts } from "../api.ts";
 import { Labels, type LabelView } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
-import { money, parseNumber, qty, UNITS } from "../format.ts";
+import { money, parseNumber, qty, unitOptions } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import en from "../locales/en/menu.json";
 
@@ -243,7 +244,7 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
           <Line
             key={c.id}
             {...(cost ? { status: c.costCents == null || c.incomplete ? ("attention" as const) : ("good" as const) } : {})}
-            label={`${qty(c.qty)} ${c.recipeId ? t("menu.servings", { count: c.qty }) : c.unit} ${c.name}`}
+            label={`${qty(c.qty)} ${c.recipeId ? t("menu.servings", { count: c.qty }) : unitShort(c.unit)} ${c.name}`}
             {...(cost && c.incomplete ? { sub: t("menu.someOfThisRecipeSLines") } : {})}
             value={cost ? c.costCents == null ? <Missing>{t("menu.noPrice")}</Missing> : money(c.costCents, currency) : ""}
           />
@@ -449,7 +450,7 @@ function MenuEditorForm({
                     label={t("menu.unit")}
                     value={p.unit}
                     onChange={(v) => setPart(p.key, { unit: v })}
-                    options={UNITS.map((u) => ({ value: u, label: u }))}
+                    options={unitOptions()}
                   />
                 )}
               </div>

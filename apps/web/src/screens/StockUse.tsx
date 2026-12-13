@@ -11,9 +11,10 @@ import {
   couldNotTellIfSaved,
   textsOf,
   useAttemptId,
+  unitShort,
 } from "@foodcost/ui";
 import { api, ApiError, setsUpStock } from "../api.ts";
-import { parseNumber, qty, UNITS } from "../format.ts";
+import { parseNumber, qty, unitOptions } from "../format.ts";
 import en from "../locales/en/stockUse.json";
 
 const t = textsOf("web", en);
@@ -115,7 +116,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
       attempt.settled();
       const name = list.find((x) => x.id === chosen)?.name ?? "";
       setResult({
-        what: `${kind === "made" ? t("stockUse.made") : kind === "sold" ? t("stockUse.sold") : t("stockUse.threwAway")} ${qty(n)}${target === "ingredient" ? ` ${unit}` : ""} ${name}`,
+        what: `${kind === "made" ? t("stockUse.made") : kind === "sold" ? t("stockUse.sold") : t("stockUse.threwAway")} ${qty(n)}${target === "ingredient" ? ` ${unitShort(unit)}` : ""} ${name}`,
         r,
       });
       setChosen("");
@@ -144,18 +145,20 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
             {result.what}.{" "}
             {result.r.moves.length
               ? t("stockUse.takenOff", {
-                  join: result.r.moves.map((m) => `${qty(m.qty)} ${m.unit} ${m.name} (${where(m.locationId)})`).join(", "),
+                  join: result.r.moves.map((m) => `${qty(m.qty)} ${unitShort(m.unit)} ${m.name} (${where(m.locationId)})`).join(", "),
                 })
               : t("stockUse.nothingCameOffStockNoneOf")}
             {result.r.made
               ? t("stockUse.putInStock", {
-                  amount: `${qty(result.r.made.qty)} ${result.r.made.unit}`,
+                  amount: `${qty(result.r.made.qty)} ${unitShort(result.r.made.unit)}`,
                   name: result.r.made.name,
                   where: where(result.r.made.locationId),
                 })
               : ""}
             {result.r.short.length
-              ? t("stockUse.notEnoughInStockForCount", { join: result.r.short.map((s) => `${qty(s.qty)} ${s.unit} ${s.name}`).join(", ") })
+              ? t("stockUse.notEnoughInStockForCount", {
+                  join: result.r.short.map((s) => `${qty(s.qty)} ${unitShort(s.unit)} ${s.name}`).join(", "),
+                })
               : ""}
             {result.r.skipped
               .filter((s) => s.reason !== "not_tracked")
@@ -189,13 +192,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
           {target === "ingredient" ? (
             <div className="fc-row">
               <TextField label={amountLabel} value={amount} onChange={setAmount} inputMode="decimal" error={errors.qty} />
-              <SelectField
-                label={t("stockUse.unit")}
-                value={unit}
-                onChange={setUnit}
-                error={errors.unit}
-                options={UNITS.map((u) => ({ value: u, label: u }))}
-              />
+              <SelectField label={t("stockUse.unit")} value={unit} onChange={setUnit} error={errors.unit} options={unitOptions()} />
             </div>
           ) : (
             <TextField label={amountLabel} value={amount} onChange={setAmount} inputMode="decimal" error={errors.qty} />

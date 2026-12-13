@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf, unitShort } from "@foodcost/ui";
 import { api, ApiError, countsStock, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, packsAndLoose, qty } from "../format.ts";
@@ -40,8 +40,9 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
             status={i.low ? "bad" : "good"}
             label={<strong>{i.name}</strong>}
             sub={
-              [i.supply ? "supply" : null, i.minQty != null ? `keep ${qty(i.minQty)} ${i.unit}` : null].filter(Boolean).join(", ") ||
-              undefined
+              [i.supply ? "supply" : null, i.minQty != null ? `keep ${qty(i.minQty)} ${unitShort(i.unit)}` : null]
+                .filter(Boolean)
+                .join(", ") || undefined
             }
             value={packsAndLoose(i.total, i.unit, i.packName, i.packSize)}
           />

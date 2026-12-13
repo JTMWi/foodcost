@@ -15,6 +15,7 @@ import {
   RecordGate,
   textsOf,
   useRecord,
+  unitShort,
 } from "@foodcost/ui";
 import { api, ApiError, editsPrices, seesCosts } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
@@ -31,7 +32,7 @@ import {
   type Diet,
   type Nutrition,
 } from "@foodcost/costing";
-import { money, parseNumber, qty, UNITS } from "../format.ts";
+import { money, parseNumber, qty, unitOptions } from "../format.ts";
 import en from "../locales/en/prices.json";
 
 const t = textsOf("web", en);
@@ -118,7 +119,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
             sub={
               [
                 i.kind === "supply" ? "supply" : null,
-                i.pack?.qty && i.pack.unit ? `${qty(i.pack.qty)} ${i.pack.unit}` : null,
+                i.pack?.qty && i.pack.unit ? `${qty(i.pack.qty)} ${unitShort(i.pack.unit)}` : null,
                 i.vendorName,
                 i.category,
               ]
@@ -133,7 +134,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
                   {money(i.pack.priceCents, currency)}
                   {i.unitPrice ? (
                     <span className="fc-line__sub">
-                      {money(i.unitPrice.cents, currency)} / {i.unitPrice.per}
+                      {money(i.unitPrice.cents, currency)} / {unitShort(i.unitPrice.per)}
                     </span>
                   ) : null}
                 </>
@@ -289,7 +290,7 @@ function IngredientFormBody({
             hint={t("prices.whatYouPayTheSupplierFor")}
           />
           <TextField label={t("prices.howMuchIsInThePack")} value={packQty} onChange={setPackQty} inputMode="decimal" error={errors.qty} />
-          <SelectField label={t("prices.unit")} value={unit} onChange={setUnit} options={UNITS.map((u) => ({ value: u, label: u }))} />
+          <SelectField label={t("prices.unit")} value={unit} onChange={setUnit} options={unitOptions()} />
           <SelectField
             label={t("prices.vendorOptional")}
             value={vendorId}
