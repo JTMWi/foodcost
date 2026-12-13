@@ -218,6 +218,11 @@ function KnownCode({
   const [location, setLocation] = useState(stock?.locations.find((l) => item?.levels[l.id] != null)?.id ?? stock?.locations[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reasons, setReasons] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  useEffect(() => {
+    if (what === "wasted") api<string[]>("/kitchen/stock/waste-reasons").then(setReasons, () => {});
+  }, [what]);
   const attempt = useAttemptId();
   const where = (id: string) => stock?.locations.find((l) => l.id === id)?.name ?? "";
 
@@ -226,6 +231,7 @@ function KnownCode({
     const n = parseNumber(amount);
     if (n == null || n < 0 || (what !== "count" && n === 0))
       return setError(what === "count" ? t("barcodes.enterHowMuchThereIs0") : t("barcodes.enterAnAmountAbove0"));
+    if (what === "wasted" && !reason) return setError(t("barcodes.chooseWhyItWasThrownAway"));
     setBusy(true);
     setError(null);
     try {
@@ -246,6 +252,7 @@ function KnownCode({
           qty: n,
           unit,
           ...(what === "received" ? { locationId: location } : {}),
+          ...(what === "wasted" ? { reason } : {}),
         };
         const r = await api<{ moves: { qty: number; unit: string }[]; short: { qty: number; unit: string }[] }>("/kitchen/stock/used", {
           method: "POST",
@@ -327,7 +334,14 @@ function KnownCode({
                   <SelectField label={t("barcodes.unit")} value={unit} onChange={setUnit} options={unitOptions()} />
                 )}
               </div>
-              {what === "wasted" ? null : (
+              {what === "wasted" ? (
+                <SelectField
+                  label={t("barcodes.why")}
+                  value={reason}
+                  onChange={setReason}
+                  options={[{ value: "", label: "" }, ...reasons.map((r) => ({ value: r, label: r }))]}
+                />
+              ) : (
                 <SelectField
                   label={t("barcodes.where")}
                   value={location}

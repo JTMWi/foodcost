@@ -44,7 +44,7 @@ describe("the set-up wizard", () => {
     });
     // Nothing moves until the person says the key is saved.
     expect(onDone).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "I have saved the key, go on" }));
+    fireEvent.click(screen.getByRole("button", { name: "I saved the key, continue" }));
     expect(await screen.findByText("Starting the server…")).toBeTruthy();
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 4000 });
   });
