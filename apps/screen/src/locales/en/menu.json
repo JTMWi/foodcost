@@ -2,7 +2,7 @@
   "menu.soldOut": "Sold out",
   "menu.askStaff": "Ask our staff about allergens",
   "menu.contains": "Contains: {{list}}",
-  "menu.mayContain": "May contain: {{list}}",
+  "menu.mayContain": "Might contain: {{list}}",
   "menu.otherCategory": "Also on the menu",
   "menu.nothingYet": "The menu is empty. Add dishes in the app, and they appear here.",
   "menu.offline": "No connection. Showing the last menu.",
