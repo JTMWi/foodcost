@@ -101,3 +101,40 @@ describe("scaling a recipe", () => {
     expect(screen.getByText(/600 g Carrot/)).toBeTruthy();
   });
 });
+
+describe("recording a recipe as mep", () => {
+  it("starts at the servings shown, sends the edited amount once, and says what came off", async () => {
+    const server = fakeServer({
+      "GET /kitchen/recipes/soup": { body: soup },
+      "GET /kitchen/stock": { body: { locations: [{ id: "cooler", name: "Cooler" }] } },
+      "POST /kitchen/stock/used": {
+        status: 201,
+        body: {
+          moves: [{ name: "Carrot", locationId: "cooler", qty: 1.2, unit: "kg" }],
+          short: [{ name: "Egg", qty: 4, unit: "each" }],
+          skipped: [],
+          problems: [],
+        },
+      },
+    });
+    render(<RecipeDetail id="soup" currency="EUR" role="cook" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Record as mep" }));
+    expect((screen.getByLabelText("Servings made") as HTMLInputElement).value).toBe("4");
+    fireEvent.change(screen.getByLabelText("Servings made"), { target: { value: "8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record mep" }));
+    expect(await screen.findByText(/Taken off: .*Carrot.*Cooler/)).toBeTruthy();
+    expect(screen.getByText(/Not enough in stock for 4 .*Egg/)).toBeTruthy();
+    const sent = server.sent("/kitchen/stock/used");
+    expect(sent).toHaveLength(1);
+    const body = sent[0]!.body as { kind: string; recipeId: string; qty: number; eventId: string };
+    expect([body.kind, body.recipeId, body.qty]).toEqual(["made", "soup", 8]);
+    expect(body.eventId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("is not offered to someone who may not count stock", async () => {
+    fakeServer({ "GET /kitchen/recipes/soup": { body: soup } });
+    render(<RecipeDetail id="soup" currency="EUR" role="viewer" go={() => {}} />);
+    await screen.findByText("Soup");
+    expect(screen.queryByRole("button", { name: "Record as mep" })).toBeNull();
+  });
+});
