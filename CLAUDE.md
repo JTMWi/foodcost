@@ -191,7 +191,8 @@ its code is in git history. Tests that compared against it now compare against r
   the environment sets can be changed there too: the file then holds the value and names it in `SET_ON_SCREEN`,
   and `mergeSettings` takes the file's value for those names only (never a secret, the database, a folder, the port
   or the proxies). A new server-wide setting goes into `CHANGEABLE`, `READ_ONLY` or `SECRETS` there.
-- `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
+- `apps/web`: the phone app (React + Vite, hash routes `#home` (the default), `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
+  Home (ADR 0032): `GET /my/home` (`myHome` in `@foodcost/roster`, a shift route, app only) drawn by `PersonalHome` (`@foodcost/ui/home`, lazy, shared with Shifty's Home); tiles follow permissions, a new one is a new route per app, never a role name.
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
   Admin, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in
   `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).

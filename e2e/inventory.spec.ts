@@ -27,7 +27,7 @@ test.beforeAll(async ({ browser }) => {
   await page.getByRole("button", { name: "Create my account" }).click();
   await page.getByLabel("Business name").fill("Cellar Bar");
   await page.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
 
   // Flour at 12.50 for 25 kg (0.50 a kg), counted in bags of 25 kg, in two places.
   const post = async (path: string, data: unknown) => {

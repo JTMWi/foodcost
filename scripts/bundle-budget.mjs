@@ -10,7 +10,8 @@ const BUDGETS = [
   // catalogues: i18next is about 15 kB of it, the names of the texts the rest (ADR 0015).
   // 134 kB on 2026-12-13: the place page, the pen and the barcode test results.
   // 136 kB on 2026-12-13: the allergen marks and the fold-out list on recipes and dishes (ADR 0028).
-  { app: "apps/web", kB: 136 },
+  // 138 kB on 2026-12-13: Home, the new first screen (the numbers on it are fetched after it, in their own file).
+  { app: "apps/web", kB: 138 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   { app: "apps/inventory", kB: 110 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.

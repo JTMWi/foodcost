@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } 
 import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
 import { runsBusiness, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
+import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
@@ -55,6 +56,7 @@ const SHIFTS = "/shifts/";
 const NAV = (apps: Apps, role: string) => [
   ...(apps.kitchen
     ? [
+        { id: "home", label: t("app.home"), href: "#home" },
         { id: "recipes", label: t("app.recipes"), href: "#recipes" },
         { id: "prices", label: t("app.prices"), href: "#prices" },
         { id: "menu", label: t("app.menu"), href: "#menu" },
@@ -69,7 +71,7 @@ const NAV = (apps: Apps, role: string) => [
 ];
 
 const LAST_COMPANY = "foodcost.company";
-const readHash = () => window.location.hash.replace(/^#\/?/, "") || "recipes";
+const readHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
 
 /** Shown for the moment it takes to fetch a screen that isn't in the first file. */
 const Loading = () => (
@@ -181,7 +183,15 @@ export function App() {
       return (
         <Screen>
           <Suspense fallback={<Loading />}>
-            <Join id={path.slice(5)} me={state.kind === "signin" ? null : state.me} onDone={() => void load()} />
+            <Join
+              id={path.slice(5)}
+              me={state.kind === "signin" ? null : state.me}
+              onDone={() => {
+                // The invitation's address has done its work: the person starts on Home.
+                go("home");
+                void load();
+              }}
+            />
           </Suspense>
         </Screen>
       );
@@ -215,12 +225,14 @@ export function App() {
       );
     const { me, apps } = state;
     const { role, currency } = me.activeCompany;
-    const [asked = "recipes", id, action, from] = path.split("/");
+    const [asked = "home", id, action, from] = path.split("/");
     // Without food costing its screens don't exist here: every other address shows You.
     const section = apps.kitchen ? asked : "account";
     const isNew = id === "new";
     let screen;
-    if (section === "prices" && id === "vendors") {
+    if (section === "home") {
+      screen = <Home key={me.activeCompany.id} me={me} apps={apps} />;
+    } else if (section === "prices" && id === "vendors") {
       screen = action ? <VendorForm key={action} id={action === "new" ? null : action} go={go} /> : <VendorList role={role} go={go} />;
     } else if (section === "prices" && id === "nutrition") {
       screen = <NutritionSettingsForm go={go} />;
@@ -291,11 +303,11 @@ export function App() {
           me={me}
           apps={apps}
           onSignedOut={() => {
-            go("recipes");
+            go("home");
             void load();
           }}
           onSwitched={() => {
-            go("recipes");
+            go("home");
             void load();
           }}
         />

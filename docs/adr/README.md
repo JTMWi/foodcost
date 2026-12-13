@@ -29,6 +29,7 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0022](0022-tasks-add-on.md) | Tasks: an add-on of shift planning, levels and the Chef role | Accepted |
 | [0030](0030-pack-sizes-and-the-pack-rule.md) | Several pack sizes per ingredient and the rule that picks the packs | Accepted |
 | [0031](0031-production-plans.md) | Production plans feed the suggested orders | Accepted |
+| [0032](0032-home.md) | Home: the first screen, tiles by permission, own hours from the clock | Accepted |
 | [0029](0029-back-office-screens-and-kiosk.md) | Back office, paired screens, the PIN kiosk and place rules | Accepted |
 | [0028](0028-allergen-display.md) | Allergen display: who checked, three states, and a database never says "none" | Accepted |
 | [0027](0027-roles-as-data-and-chef-planning.md) | Roles as data, presets, several roles per person, and chefs who plan | Accepted |

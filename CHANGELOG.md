@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a Home tab
+
+- The phone app now opens on Home, with a greeting and, where shift planning is on, your next shift, whether you are clocked in, and the
+  hours you clocked this week, this month and this year (with how many are not yet approved by a manager) and any tasks still open today.
+  The same numbers sit at the top of the shift planning app's Home. Nobody else's hours are shown. The student limit and, for managers,
+  stock and orders follow in the next updates.
+
 ## Next: Food and Non-food
 
 - The two kinds of stock items are called "Food" and "Non-food" (they were "Stock (food)" and "Inventory (non-food)").

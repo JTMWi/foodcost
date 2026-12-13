@@ -14,7 +14,7 @@ test("on plain http: stock use is recorded and the scanner says it needs https",
   await page.getByRole("button", { name: "Create my account" }).click();
   await page.getByLabel("Business name").fill("Cellar Kitchen");
   await page.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
 
   // This really is the situation the test is about.
   expect(

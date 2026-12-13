@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Body, LinkLine, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Body, greeting, LinkLine, Notice, ScreenHeader, textsOf, type HomeData } from "@foodcost/ui";
 import {
   api,
   changesPeople,
@@ -12,17 +12,24 @@ import {
   type Site,
 } from "../api.ts";
 import { appName, type Company } from "../App.tsx";
+import { today } from "../days.ts";
 import en from "../locales/en/home.json";
 
 const t = textsOf("shifts", en);
 // What a planner should not forget is fetched after the first screen is up.
+const PersonalHome = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.PersonalHome })));
 const RemindersList = lazy(() => import("./Checks.tsx").then((m) => ({ default: m.RemindersList })));
 
 /** The first screen: what is set up so far, and the way to the other apps. */
 export function Home({ company, apps, go }: { company: Company; apps: Apps; go: (path: string) => void }) {
   const [counts, setCounts] = useState<{ people: number; positions: number; sites: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mine, setMine] = useState<HomeData | null>(null);
   const sees = seesPeople(company.role);
+
+  useEffect(() => {
+    api<HomeData>(`/kitchen/my/home?today=${today()}`).then(setMine, (e: Error) => setError(e.message));
+  }, []);
 
   useEffect(() => {
     if (!sees) return;
@@ -37,6 +44,14 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
       <ScreenHeader kicker={company.name} title={appName()} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
+        {mine?.me ? (
+          <>
+            <h2 className="fc-h2">{greeting(mine.me.name, new Date().getHours())}</h2>
+            <Suspense fallback={null}>
+              <PersonalHome data={mine} links={{ shifts: "#my", tasks: "#tasks" }} />
+            </Suspense>
+          </>
+        ) : null}
         <LinkLine href="#my" label={t("home.myShifts")} sub={t("home.myShiftsSub")} value="" onOpen={() => go("my")} />
         {correctsClock(company.role) ? (
           <>
