@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { addPack, createIngredient, deleteRecipe, saveRecipe } from "@foodcost/kitchen";
+import { addPack, createIngredient, createVendor, deleteRecipe, saveRecipe, setOptions, updateVendor } from "@foodcost/kitchen";
 import {
   cancelPlan,
   finishPlan,
@@ -231,6 +231,42 @@ for (const target of TARGETS) {
 
     it("does not delete a recipe while a plan to make it is open", async () => {
       await expect(a((s) => deleteRecipe(s, ctx(), ids.pasta!))).rejects.toThrow(/plan/);
+    });
+
+    it("says by when to order, from the supplier's lead time, and takes the look-ahead from the business option", async () => {
+      await a(async (s) => {
+        ids.dairy = await createVendor(s, ctx(), { name: "Dairy", leadTimeDays: 2 });
+        ids.cream = await createIngredient(s, ctx(), {
+          name: "Cream",
+          vendorId: ids.dairy,
+          pack: { priceCents: 200, qty: 500, unit: "g" },
+        });
+        ids.creamItem = await trackItem(s, ctx(), { ingredientId: ids.cream!, unit: "g", locationIds: [ids.cooler!] });
+        // Soup: 2 servings take 300 g cream.
+        ids.soup = await saveRecipe(s, ctx(), { name: "Soup", servings: 2, lines: [{ ingredientId: ids.cream!, qty: 300, unit: "g" }] });
+        await createPlan(s, ctx(), { recipeId: ids.soup, day: day(3), servings: 2 });
+      });
+      const groupOf = async () => (await a((s) => orderSuggestions(s, { now: NOW }))).find((g) => g.vendorName === "Dairy")!;
+      let g = await groupOf();
+      expect(g.leadTimeDays).toBe(2);
+      // Needed on the 17th, delivery takes 2 days: order by the 15th, which is still ahead of the 14th.
+      expect(g.lines.map((l) => [l.name, l.kind, l.neededBy, l.orderBy, l.late])).toEqual([["Cream", "production", day(3), day(1), false]]);
+      // A slower supplier makes the same line late.
+      await a((s) => updateVendor(s, ctx(), ids.dairy!, { leadTimeDays: 5 }));
+      g = await groupOf();
+      expect([g.lines[0]!.orderBy, g.lines[0]!.late]).toEqual([day(-2), true]);
+      // No lead time said: the day it is needed is there, an order-by day is not guessed.
+      await a((s) => updateVendor(s, ctx(), ids.dairy!, { leadTimeDays: null }));
+      g = await groupOf();
+      expect([g.leadTimeDays, g.lines[0]!.neededBy, g.lines[0]!.orderBy, g.lines[0]!.late]).toEqual([null, day(3), null, false]);
+      await expect(a((s) => updateVendor(s, ctx(), ids.dairy!, { leadTimeDays: 61 }))).rejects.toThrow(/days to deliver/i);
+      await expect(a((s) => updateVendor(s, ctx(), ids.dairy!, { leadTimeDays: 1.5 }))).rejects.toThrow(/days to deliver/i);
+      // The look-ahead is the business's choice: with 2 days the plan on the 17th is not yet counted.
+      await a((s) => setOptions(s, ctx(), { lookAheadDays: 2 }, { historyKeepMonths: 0 }));
+      expect((await lines()).find((l) => l.name === "Cream")).toBeUndefined();
+      await expect(a((s) => setOptions(s, ctx(), { lookAheadDays: 0 }, { historyKeepMonths: 0 }))).rejects.toThrow(/1 to 30/);
+      await a((s) => setOptions(s, ctx(), { lookAheadDays: 7 }, { historyKeepMonths: 0 }));
+      expect((await lines()).find((l) => l.name === "Cream")?.kind).toBe("production");
     });
   });
 }

@@ -58,6 +58,25 @@ describe("business options", () => {
     expect((screen.getByLabelText("Allergen display") as HTMLSelectElement).value).toBe("on");
   });
 
+  it("shows the look-ahead for planned production (7 days unless chosen) and sends only that choice", async () => {
+    const server = fakeServer({
+      "GET /kitchen/options": { body: { historyKeepMonths: 12, timeZone: "Europe/Brussels", lookAheadDays: 9 } },
+      "PUT /kitchen/options": (call) => ({
+        body: { historyKeepMonths: 12, timeZone: "Europe/Brussels", lookAheadDays: 14, ...(call.body as object) },
+      }),
+    });
+    render(<BusinessOptions />);
+    await screen.findByLabelText("Plan purchases ahead");
+    // A number set another way (9) is in the list, in order.
+    expect(choices("Plan purchases ahead")).toEqual(["3 days", "7 days", "9 days", "14 days", "21 days", "30 days"]);
+    expect((screen.getByLabelText("Plan purchases ahead") as HTMLSelectElement).value).toBe("9");
+    expect(saveButton().disabled).toBe(true);
+    choose("Plan purchases ahead", "14");
+    fireEvent.click(saveButton());
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(server.sent("/kitchen/options").at(-1)!.body).toEqual({ timeZone: "Europe/Brussels", historyKeepMonths: 12, lookAheadDays: 14 });
+  });
+
   it("warns before older changes are removed for good", async () => {
     fakeServer({ "GET /kitchen/options": { body: { historyKeepMonths: 0, timeZone: "Europe/Brussels" } } });
     render(<BusinessOptions />);

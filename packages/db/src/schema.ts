@@ -652,6 +652,8 @@ export interface VendorsTable {
   name: string;
   contact: string | null;
   notes: string | null;
+  /** Days from order to delivery, when the supplier says (order-by dates for planned production). */
+  lead_time_days: number | null;
   archived_at: number | null;
   created_at: number;
 }

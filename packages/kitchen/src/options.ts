@@ -15,13 +15,25 @@ export interface BusinessOptions {
   numberFormat: NumberFormat;
   /** The allergen display of ADR 0028 (marks on recipe lines, the fold-out list, who checked). Off until the wording is reviewed. */
   allergenDisplay: boolean;
+  /** Days ahead that planned production adds its ingredients to the suggested order list (ADR 0031). */
+  lookAheadDays: number;
 }
 export const NUMBER_FORMATS = ["", "nl", "fr", "en"] as const;
 export type NumberFormat = (typeof NUMBER_FORMATS)[number];
 const NUMBER_KEY = "format.numbers";
 const HISTORY_KEY = "history.keepMonths";
 const ALLERGEN_KEY = "allergens.display";
+const LOOK_AHEAD_KEY = "production.lookAheadDays";
 export const HISTORY_KEEP_MAX = 120;
+export const LOOK_AHEAD_DEFAULT = 7;
+export const LOOK_AHEAD_MAX = 30;
+
+/** Days ahead that planned production counts for orders: the business's choice, else 7. */
+export async function getLookAheadDays(scope: CompanyScope): Promise<number> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", LOOK_AHEAD_KEY).executeTakeFirst();
+  const n = row ? Number(row.value) : NaN;
+  return Number.isInteger(n) && n >= 1 && n <= LOOK_AHEAD_MAX ? n : LOOK_AHEAD_DEFAULT;
+}
 
 /** The business's own choice, or `fallback` (what the server was started with) when it made none. */
 export async function historyKeepMonths(scope: CompanyScope, fallback: number): Promise<number> {
@@ -112,6 +124,7 @@ export async function getOptions(scope: CompanyScope, defaults: { historyKeepMon
     timeZone: first?.time_zone ?? "Europe/Brussels",
     numberFormat: await getNumberFormat(scope),
     allergenDisplay: await getAllergenDisplay(scope),
+    lookAheadDays: await getLookAheadDays(scope),
   };
 }
 
@@ -119,7 +132,7 @@ export async function getOptions(scope: CompanyScope, defaults: { historyKeepMon
 export async function setOptions(
   scope: CompanyScope,
   ctx: ChangeContext,
-  input: { historyKeepMonths?: unknown; timeZone?: unknown; numberFormat?: unknown; allergenDisplay?: unknown },
+  input: { historyKeepMonths?: unknown; timeZone?: unknown; numberFormat?: unknown; allergenDisplay?: unknown; lookAheadDays?: unknown },
   defaults: { historyKeepMonths: number },
   now = Date.now(),
 ): Promise<BusinessOptions> {
@@ -129,6 +142,15 @@ export async function setOptions(
       throw new InputError(`Choose a whole number of months, at most ${HISTORY_KEEP_MAX}, or 0 to keep everything.`, "historyKeepMonths");
     await scope
       .insertInto("company_settings", { key: HISTORY_KEY, value: String(n), updated_at: now })
+      .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: String(n), updated_at: now }))
+      .execute();
+  }
+  if (input.lookAheadDays != null) {
+    const n = Number(input.lookAheadDays);
+    if (!Number.isInteger(n) || n < 1 || n > LOOK_AHEAD_MAX)
+      throw new InputError(`Choose a whole number of days from 1 to ${LOOK_AHEAD_MAX}.`, "lookAheadDays");
+    await scope
+      .insertInto("company_settings", { key: LOOK_AHEAD_KEY, value: String(n), updated_at: now })
       .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: String(n), updated_at: now }))
       .execute();
   }

@@ -44,6 +44,13 @@ is marked (D9). Giving a plan to a person, finishing it, lead times, the "Not co
   `record: false` only closes it, for what was already recorded by hand. Either way the plan becomes `done` and stops counting as demand.
 - The task given for the plan is left alone: the person finishes it themselves. A finished plan can't be finished again.
 
+## Phase 4: look-ahead, lead times and order-by dates
+- The look-ahead is a business option, `production.lookAheadDays` (1 to 30, 7 until chosen; `getLookAheadDays` in `@foodcost/kitchen`, shown in the back
+  office under Business options, and kept in the backup file). `orderSuggestions` reads it unless a caller passes its own. An overdue plan always counts.
+- A vendor has an optional `lead_time_days` (0 to 60, migration 0041; set on the vendor form in the phone app). Nothing is assumed when it is empty.
+- A line that production plans take now carries `neededBy` (the day of its first plan) and, when its vendor's lead time is known, `orderBy` (that day minus
+  the lead time) and `late` (the order-by day is before today at the site). The Stock app says "Order by Tue 15 Dec to have it in time", or "Should have been
+  ordered by ...: order now, it will come late". A low stock line has none of these: it is wanted now.
+
 ## Not decided here
-Look-ahead and lead
-times as options (phase 4), the hint for a kept-in-stock recipe that is short (phase 5), the central kitchen (phase 6).
+The hint for a kept-in-stock recipe that is short (phase 5), the central kitchen (phase 6).

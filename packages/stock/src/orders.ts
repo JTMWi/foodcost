@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import type { CompanyScope, PurchaseOrderStatus } from "@foodcost/db";
 import { convertQty, isUnit } from "@foodcost/costing";
-import { InputError, type Report } from "@foodcost/kitchen";
+import { getLookAheadDays, InputError, type Report } from "@foodcost/kitchen";
 import { choosePacks, type PackOption } from "./packs.ts";
 import { siteOf, type StockGroup } from "./stock.ts";
-import { planUses, useInUnit, type PlanView } from "./production.ts";
+import { addDays, planUses, siteToday, useInUnit, type PlanView } from "./production.ts";
 import { recordUsage } from "./usage.ts";
 
 /**
@@ -63,6 +63,11 @@ export interface SuggestedLine {
   productionQty: number;
   /** The plans that take it, soonest first. */
   plans: SuggestedPlan[];
+  /** The day the first plan needs it (null for a low stock line), and the day to order by when the supplier's lead time is known. */
+  neededBy: string | null;
+  orderBy: string | null;
+  /** True when the day to order by has passed (order now: it will come after the plan day). */
+  late: boolean;
 }
 export type SuggestionKind = "low_stock" | "production" | "both";
 export interface SuggestedPlan {
@@ -86,6 +91,8 @@ export interface SuggestedPick {
 export interface Suggestion {
   vendorId: string | null;
   vendorName: string;
+  /** Days the supplier needs from order to delivery, when it said. */
+  leadTimeDays: number | null;
   lines: SuggestedLine[];
   totalCents?: number;
 }
@@ -167,7 +174,11 @@ export async function orderSuggestions(
   opts: { siteId?: string | null; withPrices?: boolean; group?: StockGroup | null; lookAheadDays?: number; now?: number } = {},
 ): Promise<Suggestion[]> {
   const site = await siteOf(scope, opts.siteId);
-  const production = await planUses(scope, site.id, { lookAheadDays: opts.lookAheadDays, now: opts.now });
+  const production = await planUses(scope, site.id, {
+    lookAheadDays: opts.lookAheadDays ?? (await getLookAheadDays(scope)),
+    now: opts.now,
+  });
+  const today = siteToday(site, opts.now);
   const items = await scope
     .selectFrom("stock_items")
     .innerJoin("ingredients", "ingredients.id", "stock_items.ingredient_id")
@@ -188,6 +199,7 @@ export async function orderSuggestions(
       "ingredients.pack_price_cents",
       "ingredients.vendor_id",
       "vendors.name as vendor_name",
+      "vendors.lead_time_days as lead_time_days",
     ])
     .where("stock_items.site_id", "=", site.id)
     .where("stock_items.archived_at", "is", null)
@@ -277,7 +289,11 @@ export async function orderSuggestions(
     const first = picks[0]!;
     const key = i.vendor_id ?? "";
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { vendorId: i.vendor_id, vendorName: i.vendor_name ?? "", lines: [] }));
+    if (!g)
+      groups.set(key, (g = { vendorId: i.vendor_id, vendorName: i.vendor_name ?? "", leadTimeDays: i.lead_time_days ?? null, lines: [] }));
+    const sorted = taken.sort((a, b) => a.day.localeCompare(b.day) || a.recipeName.localeCompare(b.recipeName));
+    const neededBy = productionQty > 0 ? (sorted[0]?.day ?? null) : null;
+    const orderBy = neededBy && g.leadTimeDays != null ? addDays(neededBy, -g.leadTimeDays) : null;
     g.lines.push({
       ingredientId: i.ingredient_id,
       itemId: i.id,
@@ -299,7 +315,10 @@ export async function orderSuggestions(
       kind,
       lowQty,
       productionQty,
-      plans: taken.sort((a, b) => a.day.localeCompare(b.day) || a.recipeName.localeCompare(b.recipeName)),
+      plans: sorted,
+      neededBy,
+      orderBy,
+      late: orderBy != null && orderBy < today,
     });
   }
   const out = [...groups.values()].sort((a, b) => (a.vendorId ? 0 : 1) - (b.vendorId ? 0 : 1) || a.vendorName.localeCompare(b.vendorName));

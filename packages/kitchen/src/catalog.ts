@@ -135,10 +135,20 @@ async function assertBelongs(scope: CompanyScope, table: "vendors" | "ingredient
   if (!row) throw new InputError("That choice no longer exists. Reload and try again.", field);
 }
 
+/** Days from order to delivery: empty means the supplier did not say; otherwise a whole number from 0 to 60. */
+export const LEAD_TIME_MAX = 60;
+function cleanLeadTime(v: number | null | undefined): number | null {
+  if (v == null) return null;
+  if (!Number.isInteger(v) || v < 0 || v > LEAD_TIME_MAX) {
+    throw new InputError(`Days to deliver is a whole number from 0 to ${LEAD_TIME_MAX}, or empty.`, "leadTimeDays");
+  }
+  return v;
+}
+
 export async function createVendor(
   scope: CompanyScope,
   ctx: ChangeContext,
-  input: { name: string; contact?: string | null; notes?: string | null },
+  input: { name: string; contact?: string | null; notes?: string | null; leadTimeDays?: number | null },
 ) {
   const id = crypto.randomUUID();
   const name = cleanName(input.name);
@@ -151,6 +161,7 @@ export async function createVendor(
       name,
       contact: optionalText(input.contact, 500),
       notes: optionalText(input.notes, 2000),
+      lead_time_days: cleanLeadTime(input.leadTimeDays),
       archived_at: null,
       created_at: ctx.now ?? Date.now(),
     },
@@ -163,14 +174,21 @@ export async function updateVendor(
   scope: CompanyScope,
   ctx: ChangeContext,
   id: string,
-  input: { name?: string; contact?: string | null; notes?: string | null; archived?: boolean },
+  input: { name?: string; contact?: string | null; notes?: string | null; leadTimeDays?: number | null; archived?: boolean },
 ) {
   const v = await scope.selectFrom("vendors").select(["name", "archived_at"]).where("id", "=", id).executeTakeFirst();
   if (!v) throw new InputError("That vendor no longer exists.");
-  const patch: { name?: string; contact?: string | null; notes?: string | null; archived_at?: number | null } = {};
+  const patch: {
+    name?: string;
+    contact?: string | null;
+    notes?: string | null;
+    lead_time_days?: number | null;
+    archived_at?: number | null;
+  } = {};
   if (input.name !== undefined) patch.name = cleanName(input.name);
   if (input.contact !== undefined) patch.contact = optionalText(input.contact, 500);
   if (input.notes !== undefined) patch.notes = optionalText(input.notes, 2000);
+  if (input.leadTimeDays !== undefined) patch.lead_time_days = cleanLeadTime(input.leadTimeDays);
   if (input.archived !== undefined) patch.archived_at = input.archived ? (v.archived_at ?? ctx.now ?? Date.now()) : null;
   return updateRow(scope, ctx, "vendors", id, patch, `Vendor ${patch.name ?? v.name}`);
 }
@@ -180,6 +198,7 @@ export interface VendorListItem {
   name: string;
   contact: string | null;
   notes: string | null;
+  leadTimeDays: number | null;
   archived: boolean;
   ingredients: number;
   withoutPrice: number;
@@ -203,6 +222,7 @@ export async function listVendors(scope: CompanyScope, opts: { includeArchived?:
       name: v.name,
       contact: v.contact,
       notes: v.notes,
+      leadTimeDays: v.lead_time_days,
       archived: v.archived_at != null,
       ingredients: mine.length,
       withoutPrice: mine.filter((i) => i.pack_price_cents == null).length,

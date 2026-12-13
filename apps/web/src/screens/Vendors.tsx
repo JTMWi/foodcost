@@ -10,6 +10,8 @@ export interface Vendor {
   name: string;
   contact: string | null;
   notes: string | null;
+  /** Days from order to delivery, when the supplier said; used for order-by dates on planned production. */
+  leadTimeDays?: number | null;
   archived: boolean;
   ingredients: number;
   withoutPrice: number;
@@ -73,6 +75,7 @@ function VendorFormBody({ id, go, initial: v }: { id: string | null; go: (path: 
   const [name, setName] = useState(v?.name ?? "");
   const [contact, setContact] = useState(v?.contact ?? "");
   const [notes, setNotes] = useState(v?.notes ?? "");
+  const [lead, setLead] = useState(v?.leadTimeDays != null ? String(v.leadTimeDays) : "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   async function save(body: Record<string, unknown>) {
@@ -91,7 +94,12 @@ function VendorFormBody({ id, go, initial: v }: { id: string | null; go: (path: 
   }
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void save({ name, contact: contact || null, notes: notes || null });
+    const days = lead.trim() === "" ? null : Number(lead);
+    if (days != null && (!Number.isInteger(days) || days < 0 || days > 60)) {
+      setErrors({ leadTimeDays: t("vendors.daysToDeliverError") });
+      return;
+    }
+    void save({ name, contact: contact || null, notes: notes || null, leadTimeDays: days });
   };
   return (
     <>
@@ -111,6 +119,14 @@ function VendorFormBody({ id, go, initial: v }: { id: string | null; go: (path: 
             value={notes}
             onChange={setNotes}
             hint={t("vendors.forExampleDeliveryDaysOrMinimum")}
+          />
+          <TextField
+            label={t("vendors.daysToDeliverOptional")}
+            value={lead}
+            onChange={setLead}
+            error={errors.leadTimeDays}
+            hint={t("vendors.daysToDeliverHint")}
+            inputMode="numeric"
           />
           <Actions>
             <Button type="submit" disabled={busy}>

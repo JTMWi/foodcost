@@ -63,5 +63,7 @@
   "orders.tagBoth": "Low stock and production",
   "orders.hereForPlans": "{{total}} {{unit}} here{{value}}; plans need {{qty}} {{unit}}",
   "orders.planLine": "{{recipe}} × {{servings}}, {{day}}: {{qty}} {{unit}}",
+  "orders.orderBy": "Order by {{day}} to have it in time",
+  "orders.orderByLate": "Should have been ordered by {{day}}: order now, it will come late",
   "orders.planLineOverdue": "{{recipe}} × {{servings}}, {{day}} (overdue): {{qty}} {{unit}}"
 }

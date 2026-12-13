@@ -15,6 +15,8 @@ export interface Options {
   numberFormat?: string;
   /** The allergen display of ADR 0028: marks on recipe lines, a fold-out list, who checked. Off until the wording was reviewed. */
   allergenDisplay?: boolean;
+  /** Days ahead that planned production adds its ingredients to the suggested order list. */
+  lookAheadDays?: number;
 }
 
 /** The choices for how numbers are written, each with an example in its own style. */
@@ -35,6 +37,9 @@ const monthsLabel = (months: number) =>
     : months % 12 === 0
       ? t("businessOptions.years", { count: months / 12 })
       : t("businessOptions.months", { count: months });
+
+/** How far ahead planned production counts for orders; a number set another way is added to the list. */
+const LOOK_AHEAD = [3, 7, 14, 21, 30];
 
 /** Every time zone this browser knows, with the business's own first in line if the browser doesn't list it. */
 export function timeZones(current: string): string[] {
@@ -64,6 +69,7 @@ export function BusinessOptions() {
   const [vat, setVat] = useState("");
   const [format, setFormat] = useState("");
   const [allergens, setAllergens] = useState<"off" | "on">("off");
+  const [lookAhead, setLookAhead] = useState("7");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [vatError, setVatError] = useState<string | null>(null);
@@ -76,6 +82,7 @@ export function BusinessOptions() {
     setVat(o.vatNumber ?? "");
     setFormat(o.numberFormat ?? "");
     setAllergens(o.allergenDisplay ? "on" : "off");
+    setLookAhead(String(o.lookAheadDays ?? 7));
     setNumberFormat(o.numberFormat);
   };
   useEffect(() => {
@@ -89,7 +96,8 @@ export function BusinessOptions() {
     Number(months) !== saved.historyKeepMonths ||
     vatChanged ||
     format !== (saved.numberFormat ?? "") ||
-    (allergens === "on") !== !!saved.allergenDisplay;
+    (allergens === "on") !== !!saved.allergenDisplay ||
+    Number(lookAhead) !== (saved.lookAheadDays ?? 7);
   // Fewer months than before (or an end to "always"): the older saves go for good.
   const shorter = Number(months) !== 0 && (saved.historyKeepMonths === 0 || Number(months) < saved.historyKeepMonths);
 
@@ -106,6 +114,7 @@ export function BusinessOptions() {
         ...(format !== (saved?.numberFormat ?? "") ? { numberFormat: format } : {}),
         ...(vatChanged ? { vatNumber: vat.trim() } : {}),
         ...((allergens === "on") !== !!saved?.allergenDisplay ? { allergenDisplay: allergens === "on" } : {}),
+        ...(Number(lookAhead) !== (saved?.lookAheadDays ?? 7) ? { lookAheadDays: Number(lookAhead) } : {}),
       };
       show(await api<Options>("/kitchen/options", { method: "PUT", body }));
       setStatus(t("businessOptions.saved"));
@@ -117,6 +126,8 @@ export function BusinessOptions() {
     }
   }
 
+  const current = saved.lookAheadDays ?? 7;
+  const dayChoices = LOOK_AHEAD.includes(current) ? LOOK_AHEAD : [...LOOK_AHEAD, current].sort((a, b) => a - b);
   const monthChoices = MONTHS.includes(saved.historyKeepMonths) ? MONTHS : [saved.historyKeepMonths, ...MONTHS];
   return (
     <form onSubmit={save} noValidate>
@@ -145,6 +156,13 @@ export function BusinessOptions() {
         ]}
       />
       <p className="fc-line__sub">{t("businessOptions.allergenDisplayHint")}</p>
+      <SelectField
+        label={t("businessOptions.lookAheadDays")}
+        value={lookAhead}
+        onChange={setLookAhead}
+        options={dayChoices.map((d) => ({ value: String(d), label: t("businessOptions.days", { count: d }) }))}
+      />
+      <p className="fc-line__sub">{t("businessOptions.lookAheadHint")}</p>
       <SelectField
         label={t("businessOptions.timeZone")}
         value={zone}
