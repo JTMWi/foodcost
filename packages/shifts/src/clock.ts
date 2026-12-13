@@ -79,13 +79,16 @@ const json = (text: string): Record<string, unknown> => {
 
 /** The clock events of these days, corrections applied, oldest first. `staffId`: one person's only. */
 export async function clockEvents(scope: CompanyScope, opts: { from: string; to: string; staffId?: string | null }): Promise<ClockEvent[]> {
-  const rows = (await scope
+  let q = scope
     .selectFrom("events")
     .select(["seq", "id", "site_id", "user_id", "type", "business_date", "payload", "at"])
     .where("type", "in", CLOCK_TYPES)
     .where("business_date", ">=", opts.from)
-    .where("business_date", "<=", opts.to)
-    .execute()) as Row[];
+    .where("business_date", "<=", opts.to);
+  // One person's events are cut out in the database, so a year of one person's hours does not load everyone's. The
+  // check below stays: `_` and `%` in an id only widen the match, never narrow it.
+  if (opts.staffId && /^[A-Za-z0-9_-]+$/.test(opts.staffId)) q = q.where("payload", "like", `%"staffId":"${opts.staffId}"%`);
+  const rows = (await q.execute()) as Row[];
   rows.sort((a, b) => Number(a.seq) - Number(b.seq));
   const byId = new Map<string, ClockEvent>();
   for (const r of rows) {

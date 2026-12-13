@@ -54,7 +54,21 @@ test.beforeAll(async ({ browser }) => {
   await owner.getByRole("button", { name: "Create my account" }).click();
   await owner.getByLabel("Business name").fill("Basics Bistro");
   await owner.getByRole("button", { name: "Start" }).click();
-  await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
+  await expect(owner.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
+});
+
+test.describe("home", () => {
+  test("opens on Home with a greeting, and the tab bar leads on to the recipes", async () => {
+    // The owner has no staff record, so Home greets and has no personal numbers to show.
+    await owner.goto("/");
+    await expect(
+      owner.getByRole("heading", { name: new RegExp(`^Good (morning|afternoon|evening), ${OWNER.name.split(" ")[0]}\\.$`) }),
+    ).toBeVisible();
+    const tabs = owner.getByRole("navigation", { name: "Main" });
+    await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    await tabs.getByRole("link", { name: "Recipes" }).click();
+    await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
+  });
 });
 
 test.describe("team", () => {
@@ -85,7 +99,7 @@ test.describe("team", () => {
     await cook.getByLabel("Your name").fill(COOK.name);
     await cook.getByLabel("Choose a password", { exact: true }).fill(COOK.password);
     await cook.getByRole("button", { name: "Create my account and join" }).click();
-    await expect(cook.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await expect(cook.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await cook.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "You" }).click();
     await expect(cook.getByText("Cook (no prices)")).toBeVisible();
     await expect(cook.getByRole("link", { name: "Team" })).toHaveCount(0);
@@ -136,7 +150,7 @@ test.describe("team", () => {
     const temporary = (await owner.locator(".fc-code").innerText()).trim();
     await owner.getByRole("button", { name: "Done" }).click();
     const cook = await signIn(browser, COOK.email, temporary);
-    await expect(cook.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await expect(cook.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await cook.context().close();
   });
 
@@ -158,7 +172,7 @@ test.describe("team", () => {
     await page.getByLabel("Email").fill(COOK.email);
     await page.getByLabel("Password", { exact: true }).fill("my own new long password");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     // The link works once.
     await page.goto(link);
     await page.getByLabel("New password", { exact: true }).fill("a second long password");
@@ -365,7 +379,7 @@ test.describe("signing in", () => {
     await expect(owner.getByText("Your password is changed.")).toBeVisible();
     OWNER.password = NEW_PASSWORD;
     const again = await signIn(browser, OWNER.email, NEW_PASSWORD);
-    await expect(again.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await expect(again.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await again.context().close();
   });
 
@@ -392,7 +406,7 @@ test.describe("signing in", () => {
     await phone.getByRole("button", { name: "Lost your phone? Use a backup code" }).click();
     await phone.getByLabel("One of your backup codes").fill(codes[0]!);
     await phone.getByRole("button", { name: "Check code" }).click();
-    await expect(phone.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await expect(phone.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await phone.context().close();
 
     await owner.getByRole("link", { name: "2FA", exact: true }).click();

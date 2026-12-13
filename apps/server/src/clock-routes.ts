@@ -13,6 +13,7 @@ import {
   lateMinutes,
   listAbsences,
   markAbsence,
+  myHome,
   rangeOf,
   reopenWeek,
   setLateMinutes,
@@ -64,6 +65,22 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
         const tasksOn = (await getCompanyApps(s, startApp)).tasks;
         const open = tasksOn && status.day ? await openTasksOf(s, person.id, status.day, await viewerOf(c, s, person.id)) : [];
         return { me: person, status, sites, openTasks: open.length, canClock: allowed(c, "clock", "use") };
+      }),
+    );
+  });
+  /** Home: the person's own next shift, clock and hours, and the tasks still open today. No id comes from the request. */
+  app.get("/my/home", async (c) => {
+    const server = today();
+    const said = c.req.query("today") ?? "";
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(said) && Math.abs(Date.parse(said) - Date.parse(server)) <= 86_400_000 ? said : server;
+    return c.json(
+      await run(c, async (s) => {
+        const person = await staffOfUser(s, c.get("member").userId);
+        if (!person) return { me: null };
+        const home = await myHome(s, person.id, { today: day });
+        const tasksOn = (await getCompanyApps(s, startApp)).tasks;
+        const open = tasksOn ? await openTasksOf(s, person.id, day, await viewerOf(c, s, person.id)) : [];
+        return { me: person, ...home, canClock: allowed(c, "clock", "use"), tasks: tasksOn ? { open: open.length } : null };
       }),
     );
   });

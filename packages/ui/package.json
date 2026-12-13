@@ -8,7 +8,8 @@
     "./styles.css": "./src/styles.css",
     "./fonts/*": "./src/fonts/*",
     "./tokens.css": "./src/tokens.css",
-    "./scanner": "./src/scanner.tsx"
+    "./scanner": "./src/scanner.tsx",
+    "./home": "./src/home.tsx"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
