@@ -1,0 +1,16 @@
+{
+  "packs.title": "Other pack sizes",
+  "packs.intro": "If the supplier also sells this in other sizes, add them. When you order, the app picks the packs that cover what you need with the least over, and the fewest packs if that ties.",
+  "packs.none": "No other sizes. Orders use the pack above.",
+  "packs.remove": "Remove",
+  "packs.removePack": "Remove the pack of {{size}}",
+  "packs.firstPack": "First pack: {{size}}",
+  "packs.size": "How much is in the pack",
+  "packs.unit": "Unit",
+  "packs.price": "Price of this pack (optional)",
+  "packs.add": "Add this size",
+  "packs.adding": "Adding…",
+  "packs.enterSize": "Enter how much is in the pack, like 5.",
+  "packs.enterPrice": "Enter a price like 12.50.",
+  "packs.wentWrong": "Something went wrong."
+}

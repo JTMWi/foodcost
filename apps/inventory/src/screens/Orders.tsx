@@ -68,7 +68,10 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
         method: "POST",
         body: {
           vendorId: g.vendorId,
-          lines: g.lines.map((l) => ({ ingredientId: l.ingredientId, packs: l.packs, packQty: l.packQty, packUnit: l.packUnit })),
+          // One order line per pack size.
+          lines: g.lines.flatMap((l) =>
+            l.picks.map((p) => ({ ingredientId: l.ingredientId, packs: p.packs, packQty: p.packQty, packUnit: p.packUnit })),
+          ),
         },
       });
       go(`order/${o.id}`);
@@ -120,9 +123,14 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
                   })}
                   value={
                     <>
-                      {packText(l.packs, l.packQty, l.packUnit)}
-                      {l.packPriceCents != null ? (
-                        <span className="fc-block fc-muted">{money(l.packPriceCents * l.packs, company.currency)}</span>
+                      {l.picks.map((p) => packText(p.packs, p.packQty, p.packUnit)).join(" + ")}
+                      {l.picks.some((p) => p.packPriceCents != null) ? (
+                        <span className="fc-block fc-muted">
+                          {money(
+                            l.picks.reduce((total, p) => total + (p.packPriceCents ?? 0) * p.packs, 0),
+                            company.currency,
+                          )}
+                        </span>
                       ) : null}
                     </>
                   }

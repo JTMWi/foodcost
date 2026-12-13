@@ -57,6 +57,7 @@ export {
   sweepImages,
   type ImageMime,
 } from "./images.ts";
+export { addPack, deletePack, listPacks, type ExtraPackInput, type ExtraPackView } from "./packs.ts";
 export { addBarcode, cleanCode, codeVariants, deleteBarcode, ean13, findBarcode, listBarcodes, type BarcodeView } from "./barcodes.ts";
 export { priceChangeImpact, withPacks, type Delta, type Impact, type PriceChangeIn } from "./impact.ts";
 export {

@@ -767,6 +767,20 @@ export interface BarcodesTable {
   created_at: number;
 }
 
+/**
+ * An extra pack size an ingredient is sold in (ADR 0030): flour per 1 kg, 5 kg or 10 kg. The ingredient's own `pack_qty`/`pack_unit`/
+ * `pack_price_cents` stays the first pack and keeps pricing recipes; these are for ordering only, and their prices are not in the price history.
+ */
+export interface IngredientPacksTable {
+  id: string;
+  company_id: string;
+  ingredient_id: string;
+  qty: number;
+  unit: string;
+  price_cents: number | null;
+  created_at: number;
+}
+
 /** One line of a recipe: exactly one of ingredient, group or sub-recipe (a database check enforces it). */
 export interface RecipeLinesTable {
   id: string;
@@ -1000,6 +1014,7 @@ export interface Database {
   recipes: RecipesTable;
   images: ImagesTable;
   barcodes: BarcodesTable;
+  ingredient_packs: IngredientPacksTable;
   invoices: InvoicesTable;
   invoice_matches: InvoiceMatchesTable;
   recipe_lines: RecipeLinesTable;

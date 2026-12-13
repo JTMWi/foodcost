@@ -336,7 +336,7 @@ export async function updateIngredient(
 /** Refuses while a recipe still uses the ingredient, so no recipe silently loses a line. */
 /**
  * Takes an ingredient off the price list. Refused while a recipe or dish uses it. When stock,
- * barcodes, invoices or orders name it, it is archived instead of deleted (with its stock items),
+ * barcodes, other pack sizes, invoices or orders name it, it is archived instead of deleted (with its stock items),
  * so their history stays; either way it is one undoable save.
  */
 export async function deleteIngredient(scope: CompanyScope, ctx: ChangeContext, id: string): Promise<{ archived: boolean } | null> {
@@ -362,6 +362,7 @@ export async function deleteIngredient(scope: CompanyScope, ctx: ChangeContext, 
     scope.selectFrom("barcodes").select("id").where("ingredient_id", "=", id).executeTakeFirst(),
     scope.selectFrom("invoice_matches").select("id").where("ingredient_id", "=", id).executeTakeFirst(),
     scope.selectFrom("purchase_order_lines").select("id").where("ingredient_id", "=", id).executeTakeFirst(),
+    scope.selectFrom("ingredient_packs").select("id").where("ingredient_id", "=", id).executeTakeFirst(),
   ]);
   const [stockItems, ...others] = named;
   if (stockItems.length || others.some(Boolean)) {
