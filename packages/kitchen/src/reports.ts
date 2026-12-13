@@ -145,6 +145,7 @@ export function allergenReport(list: IngredientListItem[], people: Map<string, s
       ["checkedOn", "Checked on"],
       ["source", "Where the list came from"],
       ["recheck", "Re-check"],
+      ["proposedBy", "Says contains none, not confirmed"],
     ],
     rows: list.map((i) => {
       const a = i.allergens;
@@ -160,6 +161,7 @@ export function allergenReport(list: IngredientListItem[], people: Map<string, s
         checkedOn: day(c?.at),
         source: c?.source ?? "",
         recheck: !!c?.recheckAt,
+        proposedBy: i.proposal ? (i.proposal.byUserId ? (people.get(i.proposal.byUserId) ?? "someone") : "someone") : "",
       };
     }),
   };

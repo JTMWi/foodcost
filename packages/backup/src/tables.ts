@@ -49,6 +49,8 @@ export const COLUMNS = {
     allergens_at: true,
     allergens_source: true,
     allergens_recheck_at: true,
+    allergens_proposed_by: true,
+    allergens_proposed_at: true,
     nutrition: true,
     kind: true,
     archived_at: true,

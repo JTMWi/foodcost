@@ -11,6 +11,7 @@ DELETE /backups/locations/:id/files/:name: owner admin
 DELETE /barcodes/:id: owner admin manager
 DELETE /import/learned: owner admin manager
 DELETE /ingredients/:id: owner admin manager
+DELETE /ingredients/:id/allergen-proposal: owner admin manager
 DELETE /menu/:id: owner admin manager
 DELETE /my/availability/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /my/calendar: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -179,6 +180,7 @@ POST /import/commit: owner admin manager
 POST /import/mealie/test: owner admin manager
 POST /import/preview: owner admin manager
 POST /ingredients: owner admin manager cook kitchen_help chef
+POST /ingredients/:id/allergen-proposal: owner admin manager cook kitchen_help chef
 POST /invoices/apply: owner admin manager
 POST /invoices/preview: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /mail/test: owner admin

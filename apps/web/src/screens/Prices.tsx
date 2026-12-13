@@ -17,7 +17,7 @@ import {
   useRecord,
   unitShort,
 } from "@foodcost/ui";
-import { api, ApiError, editsPrices, errorText, seesCosts } from "../api.ts";
+import { api, ApiError, confirmsAllergens, editsPrices, errorText, seesCosts } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
 import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
@@ -57,6 +57,8 @@ export interface Ingredient {
   allergens: AllergenInfo | null;
   /** Only while the business has the allergen display on (ADR 0028). */
   allergenCheck?: { by: string | null; at: number | null; source: string | null; recheckAt: number | null } | null;
+  /** Someone said "contains none" for an ingredient nobody checked (ADR 0028). */
+  proposal?: { by: string | null; at: number } | null;
   nutrition: Nutrition | null;
 }
 
@@ -230,6 +232,7 @@ function IngredientFormBody({
   // A list accepted from a suggestion, and where it came from; the source is sent only while the list is still that one.
   const [accepted, setAccepted] = useState<{ source: string; key: string } | null>(null);
   const [recheck, setRecheck] = useState<number | null>(i?.allergenCheck?.recheckAt ?? null);
+  const [proposal, setProposal] = useState(i?.proposal ?? null);
   const [nutri, setNutri] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       NUTRITION_FIELDS()
@@ -350,6 +353,38 @@ function IngredientFormBody({
             ]}
           />
           {checked === "yes" && i?.allergenCheck ? <p className="fc-lead">{checkedLine(i.allergenCheck)}</p> : null}
+          {id && proposal && checked === "no" ? (
+            <>
+              <Notice>{proposal.by ? t("prices.proposalNoticeBy", { by: proposal.by }) : t("prices.proposalNotice")}</Notice>
+              {confirmsAllergens(role) ? (
+                <Actions>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setChecked("yes");
+                      setContains([]);
+                      setMayContain([]);
+                    }}
+                  >
+                    {t("prices.proposalConfirm")}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={async () => {
+                      try {
+                        await api(`/kitchen/ingredients/${id}/allergen-proposal`, { method: "DELETE" });
+                        setProposal(null);
+                      } catch (err) {
+                        setErrors({ form: errorText(err) });
+                      }
+                    }}
+                  >
+                    {t("prices.proposalTurnDown")}
+                  </Button>
+                </Actions>
+              ) : null}
+            </>
+          ) : null}
           {id && recheck ? (
             <>
               <Notice>{t("prices.recheckNotice")}</Notice>

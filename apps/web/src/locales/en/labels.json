@@ -22,6 +22,8 @@
   "labels.missingTitle": "Ingredients with gaps",
   "labels.missingLead": "Allergens not checked means nobody has confirmed its allergens on the price list. Nutrition missing means it is left out of the numbers above.",
   "labels.tagAllergens": "Allergens not checked",
+  "labels.proposeNone": "I checked the label: {{name}} contains none",
+  "labels.proposedWaiting": "Waiting for a manager to confirm",
   "labels.tagNutrition": "Nutrition missing: {{why}}",
   "labels.mayContainShort": "May contain {{list}}",
   "labels.lineNone": "No allergens",

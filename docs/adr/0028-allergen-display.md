@@ -51,8 +51,7 @@ and his answers are in the doc "Allergen display and food data storage: plan". T
   appears then; a scheduled refresh is not built.
 
 ## Not done
-The Open Food Facts snapshot (phase 5, second half): decision 1 says only if offline or heavy use asks for it. CIQUAL: its licence for the current file is unconfirmed. Cooks proposing a "none" for a manager to confirm
-is not built: a cook cannot save it, and says so. Phase 0's measurements (the Belgian share of the OFF export, which OFF fields carry
+The Open Food Facts snapshot (phase 5, second half): decision 1 says only if offline or heavy use asks for it. CIQUAL: its licence for the current file is unconfirmed. Phase 0's measurements (the Belgian share of the OFF export, which OFF fields carry
 allergens) could not be taken: the OFF download host was not reachable from the build environment.
 
 ## Phase 4: the list
@@ -70,3 +69,12 @@ list names it as its source.
 (`builtin-foods.ts`). It answers with USDA's switch: searches list it first and drop a live hit for the same food, `/nutrition/detail`
 answers from it without calling USDA, and `guessNutrition` falls back on it last. It carries no allergens by design. To refresh it, download
 the Foundation Foods CSV from fdc.nal.usda.gov, unzip, run the script with the folder and the publication date, and commit the result.
+
+## Cook proposals
+
+A role without `allergen confirm` still cannot save "contains none" (it is refused, as before). It can say, with `POST /ingredients/:id/allergen-proposal`
+(`recipe write`), that an unchecked ingredient contains none: `ingredients.allergens_proposed_by/at` (migration 0039). The list itself stays empty,
+so the ingredient is still "Not checked" everywhere and nothing is said to guests. It is refused while the display is off and for an ingredient that
+already has a list; saying it twice keeps the first note. Someone who may confirm opens the ingredient and saves the list (which clears the
+note) or turns it down (`DELETE`, `allergen confirm`). Shown on the recipe's "Ingredients with gaps", the ingredient form, the allergen list
+("To confirm") and the allergen file (last column). Not verified: how a real kitchen uses it; the wording is new and needs John's review.

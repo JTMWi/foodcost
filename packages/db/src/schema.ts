@@ -671,6 +671,9 @@ export interface IngredientsTable {
   allergens_source: string | null;
   /** Set when a changed record at the source lists an allergen the saved list lacks; the saved list stays until a person looks (ADR 0028). */
   allergens_recheck_at: number | null;
+  /** A cook's note "contains none, please check" on an ingredient nobody has checked: who (a user id) and when; cleared when the list is saved (ADR 0028). */
+  allergens_proposed_by: string | null;
+  allergens_proposed_at: number | null;
   /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
   nutrition: string | null;
   /**

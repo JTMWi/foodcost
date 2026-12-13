@@ -37,7 +37,7 @@ const list = [
       allergenCheck: { by: "Sam", at: Date.UTC(2026, 11, 2), source: null, recheckAt: null },
     },
   ),
-  ing("c", "Mystery sauce", null),
+  ing("c", "Mystery sauce", null, { proposal: { by: "Sam", at: 7 } }),
   ing(
     "d",
     "Flour",
@@ -65,6 +65,17 @@ describe("the allergen list", () => {
     expect(screen.getByText(/Based on what your business entered/)).toBeTruthy();
     // Source of an accepted Open Food Facts list is credited.
     expect(screen.getByText(/openfoodfacts\.org/)).toBeTruthy();
+  });
+
+  it("shows a note that someone says an unchecked ingredient contains none, which stays not checked", async () => {
+    server();
+    render(<AllergenList role="manager" go={() => {}} />);
+    await screen.findByText("Butter");
+    expect(screen.getByText(/Sam says it contains none, not confirmed/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "To confirm" }));
+    expect(screen.getByText("Mystery sauce")).toBeTruthy();
+    expect(screen.queryByText("Butter")).toBeNull();
+    expect(screen.getByText("? Not checked", { selector: ".fc-line__value" })).toBeTruthy();
   });
 
   it("filters by status and by allergen; checked-without leaves out what nobody checked", async () => {

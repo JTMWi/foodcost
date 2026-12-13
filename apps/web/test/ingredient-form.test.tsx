@@ -113,6 +113,7 @@ describe("allergen suggestions from a barcode (ADR 0028)", () => {
       "GET /kitchen/ingredients": { body: [{ ...flour, ...item }] },
       "GET /kitchen/ingredients/flour/allergen-suggestions": { body: { off: false, hasBarcode: true, suggestions, errors: [], ...extra } },
       "PATCH /kitchen/ingredients/flour": { body: { batchId: "b" } },
+      "DELETE /kitchen/ingredients/flour/allergen-proposal": { body: { batchId: "b" } },
     });
     render(<IngredientForm id="flour" currency="EUR" role="owner" go={() => {}} />);
     await screen.findByLabelText(/^Name/);
@@ -184,5 +185,27 @@ describe("allergen suggestions from a barcode (ADR 0028)", () => {
     fireEvent.click(screen.getByRole("button", { name: "I checked it, keep my list" }));
     await waitFor(() => expect(screen.queryByText(/now lists an allergen/)).toBeNull());
     expect(server.sent("/kitchen/ingredients/flour").at(-1)!.body).toEqual({ allergenRecheckDone: true });
+  });
+
+  it("shows a note that someone says it contains none; a manager can turn it down, or confirm it with Save", async () => {
+    const server = await open({ allergens: null, allergenCheck: null, proposal: { by: "Sam", at: 7 } }, []);
+    expect(await screen.findByText(/Sam says this contains none of the 14 allergens/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "I checked the label: it contains none" }));
+    expect(screen.queryByText(/Sam says this contains none/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/ingredients/flour").some((c) => c.method === "PATCH")).toBe(true));
+    expect((server.sent("/kitchen/ingredients/flour").find((c) => c.method === "PATCH")!.body as { allergens: unknown }).allergens).toEqual(
+      {
+        contains: [],
+        mayContain: [],
+        diet: [],
+      },
+    );
+    cleanup();
+    const again = await open({ allergens: null, allergenCheck: null, proposal: { by: "Sam", at: 7 } }, []);
+    fireEvent.click(await screen.findByRole("button", { name: "Not confirmed, ignore the note" }));
+    await waitFor(() => expect(again.sent("/kitchen/ingredients/flour/allergen-proposal")).toHaveLength(1));
+    expect(again.sent("/kitchen/ingredients/flour/allergen-proposal")[0]!.method).toBe("DELETE");
+    expect(screen.queryByText(/Sam says this contains none/)).toBeNull();
   });
 });

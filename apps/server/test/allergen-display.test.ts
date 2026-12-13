@@ -326,3 +326,47 @@ describe("the tab each person opens the app on (Home dashboard plan, phase 5)", 
     expect(APP_ONLY.test("/open-on")).toBe(true);
   });
 });
+
+describe('a cook proposes "contains none" (ADR 0028)', () => {
+  let pepper: string;
+  let flourId: string;
+  const proposalOf = async (who: string, id: string) =>
+    (await (await call("/ingredients", who)).json()).find((i: { id: string }) => i.id === id);
+
+  it("is only a note on an ingredient nobody checked, and says who wrote it", async () => {
+    await call("/options", owner, "PUT", { allergenDisplay: true });
+    pepper = (await (await call("/ingredients", owner, "POST", { name: "Pepper" })).json()).id;
+    flourId = (await (await call("/ingredients", owner)).json()).find((i: { name: string }) => i.name === "Flour").id;
+    expect((await call(`/ingredients/${pepper}/allergen-proposal`, cook, "POST")).status).toBe(201);
+    const row = await proposalOf(manager, pepper);
+    expect(row.allergens).toBeNull();
+    expect(row.proposal).toMatchObject({ by: "Cook" });
+    // Saying it again keeps the first note.
+    const first = row.proposal.at;
+    expect((await call(`/ingredients/${pepper}/allergen-proposal`, manager, "POST")).status).toBe(201);
+    expect((await proposalOf(manager, pepper)).proposal).toMatchObject({ by: "Cook", at: first });
+    // The file for managers shows it as still not confirmed.
+    const rep = await (await call("/reports/allergens", manager)).json();
+    expect(rep.rows.find((x: { name: string }) => x.name === "Pepper")).toMatchObject({ status: "Not checked", proposedBy: "Cook" });
+  });
+
+  it("is refused for an ingredient that already has a list, and while the display is off", async () => {
+    expect((await call(`/ingredients/${flourId}/allergen-proposal`, cook, "POST")).status).toBe(400);
+    await call("/options", owner, "PUT", { allergenDisplay: false });
+    expect((await call(`/ingredients/${pepper}/allergen-proposal`, cook, "POST")).status).toBe(400);
+    expect((await proposalOf(cook, pepper)).proposal).toBeUndefined();
+    await call("/options", owner, "PUT", { allergenDisplay: true });
+  });
+
+  it("is turned down only by someone who may confirm, and a saved list answers it", async () => {
+    expect((await call(`/ingredients/${pepper}/allergen-proposal`, cook, "DELETE")).status).toBe(403);
+    expect((await call(`/ingredients/${pepper}/allergen-proposal`, manager, "DELETE")).status).toBe(200);
+    expect((await proposalOf(manager, pepper)).proposal).toBeNull();
+    await call(`/ingredients/${pepper}/allergen-proposal`, cook, "POST");
+    const none = { allergens: { contains: [], mayContain: [], diet: [] } };
+    expect((await call(`/ingredients/${pepper}`, manager, "PATCH", none)).status).toBe(200);
+    const row = await proposalOf(manager, pepper);
+    expect(row.proposal).toBeNull();
+    expect(row.allergens.contains).toEqual([]);
+  });
+});
