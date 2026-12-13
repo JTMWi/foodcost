@@ -11,7 +11,15 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
   then the fewest packs, then the lowest price. Needing 6 kg of flour gives one 5 kg and one 1 kg, not a 10 kg bag. Making an order from the
   suggestion gives one line per size.
 
-## Earlier: the back office (ADR 0029, phase 1)
+## Earlier: built-in list of generic foods (allergen plan, phase 5)
+
+- Looking up an ingredient now also searches a list of 324 generic foods that comes with the app (USDA FoodData Central, Foundation
+  Foods, published 2025-12-18, public domain). It works without internet, a key or a request limit, shows first and says it is built in,
+  and gives grams per ml and per piece where USDA weighed them. When both online services are off or down, the guess made after a recipe
+  import falls back on it. It holds nutrition only: no allergens, so it can never make an ingredient "contain none". Not built, on purpose:
+  a monthly Open Food Facts snapshot (only if offline use or heavy use asks for it) and CIQUAL (its licence is unconfirmed).
+
+## Next: the back office (ADR 0029, phase 1)
 
 - A new place for running the business at `/admin/`: a sidebar and wide pages on a desk, a wrapping menu on a phone. It holds Team, Roles,
   Business options, Apps, the security log, Backups and Server settings, which moved there from the last tab of the phone app; People,

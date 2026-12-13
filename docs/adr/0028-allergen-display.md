@@ -51,7 +51,7 @@ and his answers are in the doc "Allergen display and food data storage: plan". T
   appears then; a scheduled refresh is not built.
 
 ## Not done
-Bundled generic data (phase 5). Cooks proposing a "none" for a manager to confirm
+The Open Food Facts snapshot (phase 5, second half): decision 1 says only if offline or heavy use asks for it. CIQUAL: its licence for the current file is unconfirmed. Cooks proposing a "none" for a manager to confirm
 is not built: a cook cannot save it, and says so. Phase 0's measurements (the Belgian share of the OFF export, which OFF fields carry
 allergens) could not be taken: the OFF download host was not reachable from the build environment.
 
@@ -62,3 +62,11 @@ cost reports) is `allergenReport` in `packages/kitchen/src/reports.ts`. The scre
 offered on the recipe list only while the display is on. "Checked, without X" means checked and not containing X: unchecked ingredients
 appear only under "Not checked". Nutrition per 100 g follows the person's setting (phase 2). Open Food Facts is credited when any saved
 list names it as its source.
+
+## Phase 5: the built-in USDA list
+
+`packages/importer/src/data/usda-foundation.json` (324 Foundation Foods with an energy value, about 65 KB, USDA FoodData Central of
+2025-12-18, CC0; cited in the lookup text) is built by `scripts/build-usda-foundation.mjs` from USDA's download and read on first use
+(`builtin-foods.ts`). It answers with USDA's switch: searches list it first and drop a live hit for the same food, `/nutrition/detail`
+answers from it without calling USDA, and `guessNutrition` falls back on it last. It carries no allergens by design. To refresh it, download
+the Foundation Foods CSV from fdc.nal.usda.gov, unzip, run the script with the folder and the publication date, and commit the result.
