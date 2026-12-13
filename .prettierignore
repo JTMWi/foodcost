@@ -8,3 +8,4 @@ packages/ui/src/tokens.css
 .turbo/
 test-results/
 playwright-report/
+packages/importer/src/data/usda-foundation.json
