@@ -37,8 +37,22 @@ export function connect(config: DbConfig): Db {
       oid === INT8 || oid === NUMERIC ? (v: string) => Number(v) : pg.types.getTypeParser(oid, format)) as typeof pg.types.getTypeParser,
   };
   const pool = new pg.Pool({ connectionString: config.url, max: config.maxConnections ?? 10, types });
+  watchPool(pool);
   const kysely = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
   return { kind: "postgres", kysely, close: () => kysely.destroy() };
+}
+
+/**
+ * An idle connection that the database or the network drops makes the pool emit "error". With no listener Node
+ * treats that as an uncaught exception and the server stops. The pool throws the dead connection away and opens a
+ * new one when a query needs it, so all that is left to do is to say so in the log (the message only: it can name
+ * the host, never the password).
+ */
+export function watchPool(
+  pool: { on(event: "error", listener: (err: Error) => void): unknown },
+  log: (line: string) => void = console.error,
+): void {
+  pool.on("error", (err) => log(`Database: an idle connection was lost (${err.message}). A new one is opened when needed.`));
 }
 
 /**
