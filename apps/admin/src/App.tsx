@@ -28,6 +28,7 @@ const BusinessOptions = later(() => import("./screens/BusinessOptions.tsx").then
 const RolesScreen = later(() => import("./screens/Roles.tsx").then((m) => m.RolesScreen));
 const SecurityLog = later(() => import("./screens/SecurityLog.tsx").then((m) => m.SecurityLog));
 const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").then((m) => m.ServerSettingsScreen));
+const ScreensScreen = later(() => import("./screens/Screens.tsx").then((m) => m.ScreensScreen));
 const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
 
 type Company = NonNullable<Me["activeCompany"]>;
@@ -46,6 +47,7 @@ const words = () => ({
   group: {
     access: t("app.group_access"),
     staff: t("app.group_staff"),
+    screens: t("app.group_screens"),
     business: t("app.group_business"),
     integrations: t("app.group_integrations"),
     security: t("app.group_security"),
@@ -57,6 +59,7 @@ const words = () => ({
     people: [t("app.people"), t("app.peopleHint")],
     positions: [t("app.positions"), t("app.positionsHint")],
     sites: [t("app.sites"), t("app.sitesHint")],
+    screens: [t("app.screens"), t("app.screensHint")],
     business: [t("app.business"), t("app.businessHint")],
     apps: [t("app.apps"), t("app.appsHint")],
     apiTokens: [t("app.apiTokens"), t("app.apiTokensHint")],
@@ -174,7 +177,8 @@ export function App() {
           </Body>
         </>
       );
-    } else if (section === "apps") screen = <AppsScreen onChanged={() => void load()} />;
+    } else if (section === "screens") screen = <ScreensScreen role={company.role} go={go} />;
+    else if (section === "apps") screen = <AppsScreen onChanged={() => void load()} />;
     else if (section === "security") screen = <SecurityLog />;
     else if (section === "server") screen = <ServerSettingsScreen go={go} />;
     else if (section === "backups") {

@@ -18,6 +18,8 @@ const BUDGETS = [
   { app: "apps/shifts", kB: 100 },
   // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
   { app: "apps/admin", kB: 95 },
+  // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
+  { app: "apps/screen", kB: 92 },
 ];
 
 let failed = false;

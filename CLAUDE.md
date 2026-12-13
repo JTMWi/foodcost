@@ -199,8 +199,16 @@ its code is in git history. Tests that compared against it now compare against r
   asks its own permission, and `hub.ts` (`groupsFor`) lists what a role sees. Moved here from the phone app, as they were: Team, Roles,
   Business options, Backups, Server settings, the security log; Apps is new there. Not moved, linked: People, Positions, Sites (Shifty),
   API tokens, Changes, Password and 2FA (the phone app). It imports no food costing code (`shifts-alone.test.ts`), every screen but the
-  overview is `later(...)`, and old `#account/team|roles|backups|security|server` links go to `/admin/#...`. Planned there: Screens and
-  clock settings (ADR 0029, phases 2 to 4).
+  overview is `later(...)`, and old `#account/team|roles|backups|security|server` links go to `/admin/#...`. Screens (pair, name, choose what each shows) is there too; clock
+  settings are planned (ADR 0029, phases 3 and 4).
+- `apps/screen`: the paired screens (ADR 0029, phase 2; React + Vite, base `/screen/`, served from `SCREEN_ROOT`). A screen has no sign-in: unpaired it
+  shows a six-character code (`POST /api/screen/pair`, polled with a secret); an owner/admin types the code in the back office (Screens,
+  `POST /kitchen/screens`, `screens-routes.ts`, `device read|write`, managers too) which makes a device (`packages/auth/src/devices.ts`:
+  `startPairing`, `claimPairing`, `collectPairing`; `device_pairings` holds the token for at most 15 minutes until the screen collects it) and
+  the token reaches the screen only as an HttpOnly cookie (`fc_screen`, path `/api/screen`), never in a body. `devices.mode` and `config`
+  (JSON, `cleanConfig`) say what it shows: kitchen display = kind `kds` mode `kitchen`, the others kind `other`; the kind check was not widened.
+  Routes in `apps/server/src/screen-routes.ts` (`GET /config`, `/kitchen`, `/display`, `/today`; each answers only its mode) are cookie-only and
+  named in `SHARED`; the kitchen answer never has prices, costs or totals (ADR 0013, tested). The app imports no food costing code.
 - `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
   roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,
   `Asks.tsx` for the planners' answers, `Checks.tsx`, `Dimona.tsx`, `Papers.tsx`), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their
@@ -291,7 +299,6 @@ with John first, not a side effect of other work.
   `DimonaModePeriod`) and `packages/till` (the `TillAdapter` contract, ADR 0006): nothing uses them.
 - Columns of people that no screen asks for yet: the sealed bank account and address on `staff`, and
   `hourly_wage_cents` on `employment_contracts` (wages stay out of the app, ADR 0017).
-- Device tokens (`packages/auth/src/devices.ts`): `/api/device/whoami` checks one, but no screen or route makes one.
 - The till ADRs (0006, 0010, 0011, 0013) still describe where this is going; they are plans, not work in progress.
 `apps/server/test/reserved.test.ts` fails when a feature starts using one of these: take it off this list and that
 test's list in the same change.

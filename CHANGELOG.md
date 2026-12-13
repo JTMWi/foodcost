@@ -3,13 +3,23 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
-## Next: built-in list of generic foods (allergen plan, phase 5)
+## Next: paired screens (ADR 0029, phase 2)
+
+- A TV, monitor or tablet opens `/screen/`, shows a six-character code, and is set up once in the back office under Screens: choose its site,
+  a name and what it shows. It never signs in; it holds a token only the browser's own storage can send. Remove it there and it goes back to a code.
+- Three things a screen can show: a kitchen display (today's tasks, "waiting for orders"; never prices or totals), an in-store display (opening
+  hours, a notice, today's special, an allergen reminder, in turn) and a page for the staff room (who is working today, or a notice).
+- Managers may now see and pair screens (`device` read and write). Owners and admins already could.
+
+## Earlier: built-in list of generic foods (allergen plan, phase 5)
 
 - Looking up an ingredient now also searches a list of 324 generic foods that comes with the app (USDA FoodData Central, Foundation
   Foods, published 2025-12-18, public domain). It works without internet, a key or a request limit, shows first and says it is built in,
   and gives grams per ml and per piece where USDA weighed them. When both online services are off or down, the guess made after a recipe
   import falls back on it. It holds nutrition only: no allergens, so it can never make an ingredient "contain none". Not built, on purpose:
   a monthly Open Food Facts snapshot (only if offline use or heavy use asks for it) and CIQUAL (its licence is unconfirmed).
+
+## Earlier: the back office (ADR 0029, phase 1)
 
 ## Next: a Home tab
 

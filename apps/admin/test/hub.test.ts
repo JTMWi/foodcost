@@ -11,6 +11,7 @@ describe("what the back office offers", () => {
     const all = [
       "access: team, roles",
       "staff: people, positions, sites",
+      "screens: screens",
       "business: business, apps",
       "integrations: apiTokens, nutrition, invoiceReaders, barcodeServices",
       "security: password, security",
@@ -22,14 +23,21 @@ describe("what the back office offers", () => {
   });
 
   it("shows a manager only people, sites, their own tokens, their own sign-in and the changes", () => {
-    rememberAccess("manager", ["staff.read", "cost.read", "settings.read", "backoffice.enter"]);
-    expect(ids("manager")).toEqual(["staff: people, positions, sites", "integrations: apiTokens", "security: password", "data: changes"]);
+    rememberAccess("manager", ["staff.read", "cost.read", "settings.read", "backoffice.enter", "device.read"]);
+    expect(ids("manager")).toEqual([
+      "staff: people, positions, sites",
+      "screens: screens",
+      "integrations: apiTokens",
+      "security: password",
+      "data: changes",
+    ]);
   });
 
   it("leaves out food costing's settings and the changes without food costing, and the staff group without shift planning", () => {
     expect(ids("owner", { kitchen: false, inventory: false, shifts: true, tasks: false })).toEqual([
       "access: team, roles",
       "staff: people, positions, sites",
+      "screens: screens",
       "business: business, apps",
       "integrations: apiTokens",
       "security: password, security",

@@ -1,0 +1,8 @@
+{
+  "kitchen.offline": "No connection. Showing the last answer.",
+  "kitchen.waitingForOrders": "Waiting for orders",
+  "kitchen.tasksToday": "Tasks today",
+  "kitchen.noTasks": "No tasks for today.",
+  "kitchen.minutes_one": "{{count}} minute",
+  "kitchen.minutes_other": "{{count}} minutes"
+}
