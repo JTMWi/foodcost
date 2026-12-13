@@ -4,6 +4,7 @@ import { withCompany, type CompanyScope, type Db, type Sealer } from "@foodcost/
 import {
   getNutritionSettings,
   nutritionConfig,
+  builtinDetail,
   searchNutrition,
   setNutritionSettings,
   testNutritionSource,
@@ -54,6 +55,9 @@ export function nutritionRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h
   app.get("/nutrition/detail", async (c) => {
     if (!looksUp(c)) return h.refuse(c);
     if (c.req.query("source") !== "usda") return c.json({ gramsPerMl: null, gramsPerPiece: null, note: "" });
+    // A food of the built-in list is answered from it, without a call to USDA.
+    const own = builtinDetail(c.req.query("id") ?? "");
+    if (own) return c.json(own);
     const cfg = await config(c);
     try {
       return c.json(await usdaDetail(c.req.query("id") ?? "", { key: cfg.usda.key }));

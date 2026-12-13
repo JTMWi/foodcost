@@ -154,7 +154,9 @@ describe("lookups against stand-in servers", () => {
 
   it("keeps one database's failure from hiding the other's results", async () => {
     const r = await searchNutrition({ usda: { enabled: true, key: "BAD" }, off: { enabled: true } }, "flour");
-    expect(r.data.map((x) => x.source)).toEqual(["off", "off"]);
+    // The refused key hides nothing: Open Food Facts answers, and so does the list built into the app.
+    expect(r.data.filter((x) => x.source === "off")).toHaveLength(2);
+    expect(r.data.filter((x) => x.type === "Foundation (built in)").length).toBeGreaterThan(0);
     expect(r.errors).toEqual([{ source: "usda", error: "USDA refused the API key." }]);
     await expect(searchNutrition({ usda: { enabled: false, key: "" }, off: { enabled: false } }, "flour")).rejects.toThrow(/switched off/);
   });
