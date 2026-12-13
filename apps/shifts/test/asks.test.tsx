@@ -10,6 +10,7 @@ const d10 = addDays(now, 10);
 const d12 = addDays(now, 12);
 const days = `${dateName(d10)} to ${dateName(d12)}`;
 const base = {
+  "GET /kitchen/swaps": { body: { taken: [], open: [] } },
   "GET /kitchen/sites": {
     body: [
       { id: "s1", name: "Main" },

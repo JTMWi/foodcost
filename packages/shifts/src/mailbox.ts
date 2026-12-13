@@ -81,7 +81,7 @@ export interface QueuedMail {
   to: string;
   subject: string;
   body: string;
-  kind: "published" | "timeoff" | "test";
+  kind: "published" | "timeoff" | "swap" | "test";
   /** Queuing the same key again is a no-op. */
   key: string;
 }
@@ -290,4 +290,42 @@ export async function pruneOutbox(scope: CompanyScope, now = Date.now()): Promis
     .executeTakeFirst();
   const b = await scope.deleteFrom("mail_outbox").where("status", "=", "queued").where("created_at", "<", stale).executeTakeFirst();
   return Number(a?.numDeletedRows ?? 0) + Number(b?.numDeletedRows ?? 0);
+}
+
+/** A planner said no to a swap: both people hear it. (A yes needs no extra mail: the publish tells everyone.) */
+export async function queueSwapRefusedMail(
+  scope: CompanyScope,
+  input: { id: string; staffIds: string[]; answer: string | null },
+  productName: string,
+  now = Date.now(),
+): Promise<number> {
+  const settings = await mailSettings(scope);
+  if (!settings.enabled || !settings.published) return 0;
+  let queued = 0;
+  for (const staffId of input.staffIds) {
+    const who = await recipient(scope, staffId, new Set(settings.optOut));
+    if (!who) continue;
+    const body = [
+      `Hello ${who.name},`,
+      "",
+      "Your manager did not approve the shift swap. Nothing changed on the roster.",
+      ...(input.answer ? ["", `Your manager wrote: ${input.answer}`] : []),
+    ].join("\n");
+    if (
+      await queueMail(
+        scope,
+        {
+          staffId,
+          to: who.email,
+          subject: `${productName}: shift swap not approved`,
+          body: body + FOOT,
+          kind: "swap",
+          key: `swap:${input.id}:${staffId}`,
+        },
+        now,
+      )
+    )
+      queued++;
+  }
+  return queued;
 }

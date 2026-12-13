@@ -3,7 +3,15 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import { accountExists, invitationInfo, verifyDeviceToken, type Auth, type DeviceIdentity, type StartApp } from "@foodcost/auth";
+import {
+  accountExists,
+  getCompanyApps,
+  invitationInfo,
+  verifyDeviceToken,
+  type Auth,
+  type DeviceIdentity,
+  type StartApp,
+} from "@foodcost/auth";
 import { withCompany, type Db, type Sealer } from "@foodcost/db";
 import { INVOICE_MAX_BYTES } from "@foodcost/importer";
 import { getNumberFormat, IMAGE_MAX_BYTES } from "@foodcost/kitchen";
@@ -12,7 +20,7 @@ import type { ServerSettings } from "./server-routes.ts";
 import { apiV1 } from "./api-v1.ts";
 import type { BackupSettings } from "./backup-routes.ts";
 import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
-import { MAX_FILE_BYTES } from "@foodcost/roster";
+import { calendarOf, MAX_FILE_BYTES, splitToken } from "@foodcost/roster";
 import { staticFiles } from "./static.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
 import type { AppVersion } from "./version.ts";
@@ -235,6 +243,31 @@ export function createApp({
     const info = await invitationInfo(db, c.req.param("id"));
     if (!info) return c.json({ error: "This invitation link has expired or was already used. Ask for a new one." }, 404);
     return c.json({ ...info, hasAccount: await accountExists(db, info.email) });
+  });
+
+  // A private calendar address (ADR 0026). The secret in the address is the key: an unknown, replaced or removed one
+  // gets the same plain 404, and one address may ask only so often, so guessing gets nowhere.
+  const feedAsks = new Map<string, { at: number; n: number }>();
+  app.get("/api/calendar/:file", async (c) => {
+    const miss = () => c.text("This calendar address is not valid. Make a new one in the app.", 404, { "Cache-Control": "no-store" });
+    const ip = clientIp(c, trustedProxies) ?? "unknown";
+    const now = Date.now();
+    const seen = feedAsks.get(ip);
+    if (!seen || now - seen.at > 60_000) feedAsks.set(ip, { at: now, n: 1 });
+    else if (++seen.n > 30) return c.text("Too many requests. Try again in a minute.", 429, { "Retry-After": "60" });
+    if (feedAsks.size > 5000) for (const [k, v] of feedAsks) if (now - v.at > 60_000) feedAsks.delete(k);
+    const token = splitToken(c.req.param("file").replace(/\.ics$/, ""));
+    if (!token) return miss();
+    const found = await withCompany(db, token.companyId, async (s) =>
+      (await getCompanyApps(s, startApp)).shifts ? calendarOf(s, token.secret, now) : null,
+    ).catch(() => null);
+    if (!found) return miss();
+    return c.body(found.ics, 200, {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Cache-Control": "private, max-age=300",
+      "Referrer-Policy": "no-referrer",
+      "X-Robots-Tag": "noindex",
+    });
   });
 
   app.get("/api/me", async (c) => {
