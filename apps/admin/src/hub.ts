@@ -36,6 +36,7 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
       id: "staff",
       entries: staff ? [away("people", "/shifts/#people"), away("positions", "/shifts/#positions"), away("sites", "/shifts/#sites")] : [],
     },
+    { id: "screens", entries: may("device", "read") ? [here("screens")] : [] },
     { id: "business", entries: manages ? [here("business"), here("apps")] : [] },
     {
       id: "integrations",
