@@ -102,7 +102,8 @@ describe("pendingMigrations", () => {
         "0036-menu-display",
         "0037-production-plans",
         "0038-plan-person",
-        "0039-allergen-proposal",
+        "0039-staff-pins",
+        "0040-allergen-proposal",
       ],
       isNew: false,
       unknown: [],
@@ -299,7 +300,7 @@ for (const target of TARGETS) {
           allergens_source: null,
           // 0033: nothing asks for a re-check of an ingredient that existed before.
           allergens_recheck_at: null,
-          // 0039: nobody has proposed anything for an ingredient that existed before.
+          // 0040: nobody has proposed anything for an ingredient that existed before.
           allergens_proposed_by: null,
           allergens_proposed_at: null,
         },
@@ -347,6 +348,11 @@ for (const target of TARGETS) {
         "device_pairings",
       ])
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
+      // 0039: nobody has a PIN yet, and a screen that was there has told nothing about unsent punches.
+      expect(await db.selectFrom("staff_pins").select("staff_id").where("company_id", "=", "up").execute()).toEqual([]);
+      expect(await db.selectFrom("devices").select(["id", "queue_count", "queue_oldest"]).where("company_id", "=", "up").execute()).toEqual(
+        [{ id: "d1", queue_count: null, queue_oldest: null }],
+      );
       // 0034: a screen that was there keeps its kind and has no mode or options; no pairing is waiting.
       expect(await db.selectFrom("devices").select(["id", "kind", "mode", "config"]).where("company_id", "=", "up").execute()).toEqual([
         { id: "d1", kind: "kds", mode: null, config: null },

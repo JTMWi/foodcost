@@ -137,6 +137,9 @@ its code is in git history. Tests that compared against it now compare against r
   sender's `eventId` makes a resend a no-op), `board.ts` (day board, `lateMinutes`), `absences.ts` (`shift_absences`), `timesheets.ts`
   (`timesheets`: a week approved by `clock correct`, never one's own unless `roster override`; approved weeks refuse corrections),
   `attendance.ts` (counts only, no ranking), `hours-export.ts` (approved weeks, CSV), `local.ts` (site-local day and minute).
+  `pin.ts` (ADR 0029, phase 3): a person's clock-in PIN, only a salted PBKDF2 verifier in `staff_pins` (never readable, `NOT_BACKED_UP`); `checkPin` returns its answer (never throws, so the
+  count of wrong tries is kept) and locks a person at every kiosk for 10 minutes after 5; `weakPin`; `giveOneTimePin` (no login only, `must_change`); `offlineEntries` (check value = SHA-256 of the verifier, only 5+ digits and not one-time) and
+  `punchSignatureOk` (HMAC under the verifier over `eventId|staffId|action|at`). `PIN_SETTINGS.iterations` (600,000) is lowered only in tests. `clockAction` takes `madeAt` for a queued punch (event `at`; `recorded_at` stays when it arrived).
   Routes: `apps/server/src/clock-routes.ts` (`/my/clock` is `APP_ONLY`); `confirmClockOut` in `@foodcost/tasks`. No payroll, no Dimona filing.
   ADR 0020: `checks.ts` (`runChecks`, pure: block or warn per `CHECKS`; a new check goes there with its level and a
   hand-worked case in `test/checks.test.ts`), `rules.ts` (rule values per country in code, each with source, date
@@ -205,7 +208,7 @@ its code is in git history. Tests that compared against it now compare against r
   Business options, Backups, Server settings, the security log; Apps is new there. Not moved, linked: People, Positions, Sites (Shifty),
   API tokens, Changes, Password and 2FA (the phone app). It imports no food costing code (`shifts-alone.test.ts`), every screen but the
   overview is `later(...)`, and old `#account/team|roles|backups|security|server` links go to `/admin/#...`. Screens (pair, name, choose what each shows) is there too; clock
-  settings are planned (ADR 0029, phases 3 and 4).
+  settings are planned (ADR 0029, phase 4); the clock kiosk's offline switch and how to lock the tablet are on the Screens form.
 - `apps/screen`: the paired screens (ADR 0029, phase 2; React + Vite, base `/screen/`, served from `SCREEN_ROOT`). A screen has no sign-in: unpaired it
   shows a six-character code (`POST /api/screen/pair`, polled with a secret); an owner/admin types the code in the back office (Screens,
   `POST /kitchen/screens`, `screens-routes.ts`, `device read|write`, managers too) which makes a device (`packages/auth/src/devices.ts`:
@@ -221,6 +224,10 @@ its code is in git history. Tests that compared against it now compare against r
   "Sent back by a guest" and `sentBackOf` naming the sold entry. Switches `order read|sendback` (owner, admin, manager and kitchen staff; the ready-made role `front_of_house` has them with
   menu, recipes and stock to read and clock-in, and no prices; other roles can get them through the preset `handle_orders`). Real till orders will join the same list.
   Menu items carry `customer_description`, `hidden_from_display`, `sold_out` (`setSoldOut` is one undoable tap, `PUT /menu/:id/sold-out`, `menu write`).
+  Clock kiosk (ADR 0029, phase 3; mode `clock`, config `offline`): `screen-clock-routes.ts` (`GET /screen/clock/people`, `POST /clock/punch`, `/clock/change-pin`, `/clock/sync`; imports shift code only, registered by `screenRoutes`)
+  is an allow list; names are today's told shifts at its site plus whoever is clocked in there; a punch is `source: "kiosk"` with the device id. Own PIN: `/my/pin` (APP_ONLY); managers (`clock correct`): `/clock/pins` (list, clear, one-time).
+  Offline (`apps/screen/src/modes/clock/offline.ts`, https only): non-extractable AES key in IndexedDB encrypts the saved list and queue; the PIN is checked by hashing what PBKDF2 derives against the check value, and each queued punch is
+  signed with that key; the server checks the signature again on `/clock/sync` (max 200, nothing older than 72 h, nothing in the future). The tablet wipes itself when the server says it is not paired. `public/sw.js` loads the page without a connection.
 - `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
   roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,
   `Asks.tsx` for the planners' answers, `Checks.tsx`, `Dimona.tsx`, `Papers.tsx`), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their

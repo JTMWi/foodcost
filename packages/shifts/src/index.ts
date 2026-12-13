@@ -29,3 +29,4 @@ export * from "./scope.ts";
 export * from "./calendar.ts";
 export * from "./home.ts";
 export * from "./home-planner.ts";
+export * from "./pin.ts";

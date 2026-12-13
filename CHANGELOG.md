@@ -18,6 +18,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - The menu screen for customers now says "Might contain: ...", like the allergen lookup.
 
+## Next: the clock-in kiosk (ADR 0029, phase 3)
+
+- A new screen mode, "Clock-in kiosk": a shared tablet shows today's names for its site (first name and initial). A person taps their name, chooses clock in, break or clock out, and types a PIN on a large number pad. It shows no hours and no pay.
+- PINs: each person chooses their own (4 to 6 digits, under My shifts); one that is easy to guess (1111, 1234) is refused. Managers can clear a PIN and give a one-time PIN to someone with no login, who must change it at the kiosk. Nobody can read a PIN: only a salted check value is kept, and it is not in backups.
+- Five wrong tries lock a person at every kiosk for 10 minutes; each kiosk is also limited per minute. Both are in the security log, without the PIN.
+- Optional per screen, on https only: the tablet keeps a check value for each person at its site, saves times while the connection is down (at most 200, at most 3 days old) and sends them when it is back. Each saved time is signed with what the right PIN gives, so the server can tell it was not edited or invented. Offline use needs 5 or 6 digit PINs and stops 48 hours after the last contact. The back office shows how many times each kiosk holds unsent.
+
 ## Next: allergen wording, second review
 
 - Two sentences changed after John's review: the barcode lookup says "Might contain: ...", and the refusal for a role that cannot confirm says "Only someone who can confirm allergens can say an ingredient contains none."

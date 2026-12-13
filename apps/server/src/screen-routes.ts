@@ -13,6 +13,7 @@ import { InputError, withCompany, type Db } from "@foodcost/db";
 import { listGiven } from "@foodcost/tasks";
 import { localOf, readTold, shiftRows } from "@foodcost/roster";
 import { DAYS, listSites } from "@foodcost/staff";
+import { clockKiosk } from "./screen-clock-routes.ts";
 
 /**
  * What a paired screen reads (ADR 0029). A screen has no sign-in: it shows a code, an owner types it in the back office, and the
@@ -171,6 +172,7 @@ export function screenRoutes(
     return c.json({ people });
   });
 
+  clockKiosk(app, { need, appOn }, { db, startApp: opts.startApp, now, over, ip: opts.ip, shortName });
   opts.extras?.(app, { need, appOn });
   return app;
 }
