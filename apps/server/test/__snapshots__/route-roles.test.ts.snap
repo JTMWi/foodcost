@@ -87,6 +87,7 @@ GET /nutrition/detail: owner admin manager
 GET /nutrition/search: owner admin manager
 GET /nutrition/settings: owner admin manager
 GET /options: owner admin manager cook kitchen_help chef viewer
+GET /orders/history: owner admin manager cook kitchen_help chef
 GET /packs: owner admin manager cook kitchen_help chef viewer
 GET /people: owner admin manager chef viewer
 GET /people/:id: owner admin manager chef viewer
@@ -189,6 +190,7 @@ POST /my/swaps/:id/decline: owner admin manager cook kitchen_help chef viewer
 POST /my/swaps/:id/take: owner admin manager cook kitchen_help chef viewer
 POST /my/time-off: owner admin manager cook kitchen_help chef viewer
 POST /nutrition/test: owner admin manager
+POST /orders/:id/sent-back: owner admin manager cook kitchen_help chef
 POST /packs: owner admin manager
 POST /people: owner admin
 POST /people/:id/contracts: owner admin

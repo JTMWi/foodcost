@@ -231,6 +231,7 @@ export const BODY = {
     reason: str,
     eventId: str,
   }),
+  "POST /orders/:id/sent-back": obj({ qty: num, eventId: str }),
   "POST /stock/moved": obj({ itemId: str, fromLocationId: str, toLocationId: str, qty: num, unit: str, note: str, eventId: str }),
   "PUT /stock/waste-reasons": obj({ reasons: any }),
 

@@ -1,6 +1,7 @@
 import { textsOf } from "@foodcost/ui";
 import type { Config } from "../api.ts";
 import { hhmm, useAnswer, useClock } from "./poll.ts";
+import { OrderHistory } from "./OrderHistory.tsx";
 import en from "../locales/en/kitchen.json";
 
 const t = textsOf("screen", en);
@@ -36,6 +37,7 @@ export function Kitchen({ config }: { config: Config }) {
           </li>
         ))}
       </ul>
+      <OrderHistory />
     </main>
   );
 }
