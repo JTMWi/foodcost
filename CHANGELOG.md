@@ -3,7 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
-## Next: allergen display, phase 3: suggestions from Open Food Facts
+## Next: allergen display, phase 4: the list of allergens
+
+- With the allergen display on, Recipes has an "Allergens of ingredients" button. It lists every ingredient with its status (contains,
+  checked and contains none, or not checked), who checked it and when, and where the list came from. Filter by status, or by an
+  allergen ("contains milk", "checked, without gluten": an ingredient nobody checked is never "without"). Managers can open an
+  ingredient to fix it; whoever may read reports can download the same list as a file. Nutrition per 100 g follows the person's own choice.
+
+## Earlier: allergen display, phase 3: suggestions from Open Food Facts
 
 - With the allergen display on, an ingredient with a product barcode has a "Look up allergens by barcode" button. It shows what Open Food
   Facts lists for that barcode (and says where it came from); "Use this list" only fills the form, and the list is saved, with its

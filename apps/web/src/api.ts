@@ -114,6 +114,9 @@ export interface Me {
  * Before /me has answered, and in screen tests, the guess from the role name is used.
  */
 export const seesCosts = (role: string) => mayDo(role, "cost", "read", () => role !== "cook" && role !== "kitchen_help" && role !== "chef");
+/** Who may download reports (the allergen file among them). */
+export const readsReports = (role: string) =>
+  mayDo(role, "report", "read", () => role !== "cook" && role !== "kitchen_help" && role !== "chef");
 export const editsPrices = (role: string) =>
   mayDo(role, "price", "write", () => role === "owner" || role === "admin" || role === "manager");
 export const editsRecipes = (role: string) => mayDo(role, "recipe", "write", () => role !== "viewer");

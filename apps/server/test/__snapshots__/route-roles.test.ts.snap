@@ -96,6 +96,7 @@ GET /price-changes: owner admin manager viewer
 GET /recipes: owner admin manager cook kitchen_help chef viewer
 GET /recipes/:id: owner admin manager cook kitchen_help chef viewer
 GET /recipes/:id/cost-trend: owner admin manager viewer
+GET /reports/allergens: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
 GET /roles: owner admin
 GET /roster: owner admin manager chef viewer

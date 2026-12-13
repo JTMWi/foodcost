@@ -51,7 +51,14 @@ and his answers are in the doc "Allergen display and food data storage: plan". T
   appears then; a scheduled refresh is not built.
 
 ## Not done
-Suggestions from OFF by barcode with a cache and the "re-check" mark (phase 3), the
-ingredient reference list and its CSV (phase 4), bundled generic data (phase 5). Cooks proposing a "none" for a manager to confirm
+Bundled generic data (phase 5). Cooks proposing a "none" for a manager to confirm
 is not built: a cook cannot save it, and says so. Phase 0's measurements (the Belgian share of the OFF export, which OFF fields carry
 allergens) could not be taken: the OFF download host was not reachable from the build environment.
+
+## Phase 4: the list
+
+`GET /kitchen/reports/allergens` (needs `report read` and `recipe read`; 404 with a message while the display is off; JSON or CSV like the
+cost reports) is `allergenReport` in `packages/kitchen/src/reports.ts`. The screen is `#recipes/allergens` (`AllergenList.tsx`, lazy),
+offered on the recipe list only while the display is on. "Checked, without X" means checked and not containing X: unchecked ingredients
+appear only under "Not checked". Nutrition per 100 g follows the person's setting (phase 2). Open Food Facts is credited when any saved
+list names it as its source.
