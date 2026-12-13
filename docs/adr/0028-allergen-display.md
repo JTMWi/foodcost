@@ -1,6 +1,6 @@
 # 0028 Allergen display: who checked, three states, and a database never says "none"
 
-Date: 2026-12-13 · Status: accepted (phase 1 built; phases 2 to 5 follow)
+Date: 2026-12-13 · Status: accepted (phases 1 and 2 built; phases 3 to 5 follow)
 
 ## Context
 John wants allergens shown clearly to every role, including cooks, without ever claiming more than the business knows. The plan
@@ -30,8 +30,16 @@ and his answers are in the doc "Allergen display and food data storage: plan". T
   `recipeBreakdown` and `partsBreakdown` in `packages/costing/src/allergens.ts`, next to the summary the labels already used.
 - **Sent to every role.** Allergens were never hidden from cooks and still are not; costs stay hidden as before.
 
-## Not done in this phase
-Per-person nutrition choice (phase 2), suggestions from OFF by barcode with a cache and the "re-check" mark (phase 3), the
+- **A person's nutrition choice (phase 2, D3, D5).** `person_settings` (company_id, user_id, key, value) holds what one person chose for
+  themselves in one business, per person and not per phone; the only key so far is `recipe.showNutrition`. `GET/PUT
+  /kitchen/person-settings` read and write the signed-in person's own row (never an id from the request); the route is `APP_ONLY`. The
+  server says what to draw (`effective`): the choice, else off for someone who does not see costs (cooks, kitchen help, chefs) and on for
+  everyone else. Like the rest it applies only while the allergen display is on; off, everyone sees nutrition and nothing is offered.
+  The screens show a Show/Hide nutrition button under the allergens and a select among the personal settings; hidden nutrition takes its
+  gaps with it, allergens are never part of the choice. The table is not in the backup (logins are not in it either).
+
+## Not done
+Suggestions from OFF by barcode with a cache and the "re-check" mark (phase 3), the
 ingredient reference list and its CSV (phase 4), bundled generic data (phase 5). Cooks proposing a "none" for a manager to confirm
 is not built: a cook cannot save it, and says so. Phase 0's measurements (the Belgian share of the OFF export, which OFF fields carry
 allergens) could not be taken: the OFF download host was not reachable from the build environment.

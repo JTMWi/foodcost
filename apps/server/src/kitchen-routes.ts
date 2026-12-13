@@ -29,6 +29,7 @@ import { reportRoutes } from "./report-routes.ts";
 import type { Env, Kit, Resource } from "./route-kit.ts";
 import { checkShape, shapeFor } from "./schemas.ts";
 import { optionRoutes } from "./option-routes.ts";
+import { personRoutes } from "./person-routes.ts";
 import { peopleRoutes } from "./people-routes.ts";
 import { rosterRoutes } from "./roster-routes.ts";
 import { leaveRoutes } from "./leave-routes.ts";
@@ -211,6 +212,8 @@ export function kitchenRoutes(
   historyRoutes(app, kit);
 
   optionRoutes(app, kit, { historyKeepMonths: opts.historyKeepMonths ?? 12 });
+
+  personRoutes(app, kit);
 
   app.onError((err, c) => {
     if (err instanceof BackupOpenError)

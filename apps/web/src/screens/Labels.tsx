@@ -1,7 +1,8 @@
 import { ALLERGEN_NAMES, NUTRIENT_LABELS, NUTRIENTS, type Allergen, type Diet, type Nutrient } from "@foodcost/costing";
-import { Line, Notice, textsOf } from "@foodcost/ui";
+import { Actions, Line, Notice, textsOf } from "@foodcost/ui";
 import { qty } from "../format.ts";
 import en from "../locales/en/labels.json";
+import { NutritionToggle, usePersonSettings } from "../personal.tsx";
 
 const t = textsOf("web", en);
 
@@ -60,9 +61,14 @@ const yesNo = (v: boolean | null) => (v == null ? t("labels.canTTellYet") : v ? 
 
 /** Allergens and nutrition for one serving or portion. Unknown is never shown as free of anything. */
 export function Labels({ labels, per, go }: { labels: LabelView; per: "serving" | "portion"; go?: (path: string) => void }) {
+  const { settings, choose } = usePersonSettings();
   const a = labels.allergens;
   const unsure = a.notChecked.length > 0;
-  const n = labels.nutrition;
+  // A person who chose not to see nutrition gets none of it: not the numbers and not its gaps. Allergens are never hidden.
+  const n = settings.effective ? labels.nutrition : null;
+  const incomplete = settings.effective
+    ? labels.incomplete
+    : labels.incomplete.filter((m) => m.allergens).map((m) => ({ ...m, nutrition: null }));
   const d = a.detail;
   return (
     <>
@@ -114,6 +120,11 @@ export function Labels({ labels, per, go }: { labels: LabelView; per: "serving" 
       {!d && a.mayContain.length ? <Line label={t("labels.mayContain")} value={list(a.mayContain)} /> : null}
       <Line label={t("labels.vegetarian")} value={yesNo(a.diet.vegetarian)} />
       <Line label={t("labels.vegan")} value={yesNo(a.diet.vegan)} />
+      {settings.canChoose ? (
+        <Actions>
+          <NutritionToggle settings={settings} choose={choose} />
+        </Actions>
+      ) : null}
       {n ? (
         <>
           <h2 className="fc-h2">
@@ -133,12 +144,12 @@ export function Labels({ labels, per, go }: { labels: LabelView; per: "serving" 
           })}
         </>
       ) : null}
-      {labels.incomplete.length ? (
+      {incomplete.length ? (
         <>
           <h2 className="fc-h2">{t("labels.missingTitle")}</h2>
           <p className="fc-lead">{t("labels.missingLead")}</p>
           <ul className="fc-gaps">
-            {labels.incomplete.map((m) => {
+            {incomplete.map((m) => {
               const path = `${m.recipe ? "recipes" : "prices"}/${m.id}`;
               return (
                 <li key={m.id} className="fc-gaps__row">

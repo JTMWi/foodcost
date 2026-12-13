@@ -51,7 +51,9 @@ its code is in git history. Tests that compared against it now compare against r
   Allergen display (ADR 0028): company switch `allergens.display` (`getAllergenDisplay`, off by default; off sends no new data and applies
   no new rule); `ingredients.allergens_by/at/source` stamped only when the list changes; `allergen.confirm` is who may save "contains none"
   (`mayConfirm` on `createIngredient`/`updateIngredient`); per-line `allergens` and `labels.allergens.detail` come from `lineAllergens` and
-  `recipeBreakdown`/`partsBreakdown`. A database result never sets "none" (suggestions only).
+  `recipeBreakdown`/`partsBreakdown`. A database result never sets "none" (suggestions only). `person_settings` (per person and business, key
+  `recipe.showNutrition`; `getPersonSetting`/`setPersonSetting` in `@foodcost/auth`, routes `person-routes.ts`, not in the backup): the cook's
+  own choice to see nutrition; only offered while the display is on.
 - `packages/stock`: stock locations per site, tracked ingredients (pack name + size), counts (each count is a
   `stock.counted` event; a late count keeps its `at`, stock moved since is applied on top, a later count wins, the
   sender's `eventId` makes a resend a no-op) and stocktakes (`stocktake.ts`: events, no table; ADR 0009).

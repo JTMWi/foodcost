@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: allergen display, phase 2: each person's choice to see nutrition
+
+- While the allergen display is on, everyone chooses for themselves whether recipes and dishes show nutrition: a Show/Hide nutrition
+  button under the allergens, and a choice among the personal settings on the last tab. The choice is kept per person, so it follows them
+  to every phone. Until they choose, people who see costs get nutrition and cooks and kitchen help do not. Allergens are always shown.
+  With the display off nothing changes.
+
 ## Next: allergen display, phase 1 (off until you turn it on)
 
 - New switch under Admin, Business options: Allergen display. It is off, and while it is off nothing on any screen changes. When it is

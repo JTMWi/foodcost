@@ -95,6 +95,7 @@ describe("pendingMigrations", () => {
         "0029-company-roles",
         "0030-role-plan-reach",
         "0031-allergen-check",
+        "0032-person-settings",
       ],
       isNew: false,
       unknown: [],
