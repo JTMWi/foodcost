@@ -3,6 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: plan purchases from planned production (ADR 0031, phase 1)
+
+- On a recipe, "Plan to make this": how many servings, on which day. What the recipe needs and you do not have is added to the suggested
+  orders, together with what is low, up to seven days ahead. A plan that is past its day and not made still counts, and says so.
+- In the suggested orders every line says why it is there: low stock, planned production, or both, and lists the plans under it. A filter
+  shows one kind. Whole packs and several pack sizes work the same for both.
+- A plan only plans. It takes nothing out of stock, and you cancel it from the recipe. A recipe with an open plan cannot be deleted.
+
 ## Next: several pack sizes (ADR 0030)
 
 - An ingredient can be sold in more than one pack size. Under the ingredient, "Other pack sizes" lists them (flour per 1 kg, 5 kg, 10 kg),

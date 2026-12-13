@@ -32,6 +32,10 @@ const flour: Suggestion = {
         { packs: 1, packQty: 1, packUnit: "kg", packLabel: "1 kg", packPriceCents: 120 },
       ],
       over: 0,
+      kind: "low_stock",
+      lowQty: 6,
+      productionQty: 0,
+      plans: [],
     },
   ],
 };

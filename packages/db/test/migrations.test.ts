@@ -100,6 +100,7 @@ describe("pendingMigrations", () => {
         "0034-screens",
         "0035-ingredient-packs",
         "0036-menu-display",
+        "0037-production-plans",
       ],
       isNew: false,
       unknown: [],
@@ -298,6 +299,8 @@ for (const target of TARGETS) {
       ]);
       // 0035: an ingredient that existed before has no other pack sizes.
       expect(await db.selectFrom("ingredient_packs").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0037: no plan to make anything exists before anyone makes one.
+      expect(await db.selectFrom("production_plans").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0016 only adds indexes: the saved change is still there.
       expect(
         await db.selectFrom("changes").select(["id", "batch_id", "entity_id", "label"]).where("company_id", "=", "up").execute(),

@@ -238,6 +238,9 @@ export const BODY = {
   "PUT /stock/orders/:id": obj({ note: str, lines: orderLines.optional() }),
   "POST /stock/orders/:id/receive": obj({ lines: list(obj({ lineId: str, packs: num })).nullish(), close: flag, receiptId: str }),
 
+  "POST /stock/production": obj({ recipeId: str, siteId: str, day: str, servings: num, note: str }),
+  "PUT /stock/production/:id": obj({ siteId: str, day: str, servings: num, note: str }),
+
   "POST /packs": obj({ ingredientId: str, qty: num, unit: str, priceCents: num }),
   "POST /barcodes": obj({ ingredientId: str, code: str, label: str, create: ingredient.nullish() }),
   "PUT /barcodes/services": obj({ services: list(barcodeService, 50) }),
