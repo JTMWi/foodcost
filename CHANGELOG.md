@@ -3,6 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: several pack sizes (ADR 0030)
+
+- An ingredient can be sold in more than one pack size. Under the ingredient, "Other pack sizes" lists them (flour per 1 kg, 5 kg, 10 kg),
+  each with its own price if you want. The pack above stays the one that prices your recipes.
+- What to order is always in whole packs, and for several sizes the app picks the packs that cover what you need with the least over,
+  then the fewest packs, then the lowest price. Needing 6 kg of flour gives one 5 kg and one 1 kg, not a 10 kg bag. Making an order from the
+  suggestion gives one line per size.
+
 ## Next: paired screens (ADR 0029, phase 2)
 
 - A TV, monitor or tablet opens `/screen/`, shows a six-character code, and is set up once in the back office under Screens: choose its site,

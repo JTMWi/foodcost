@@ -17,6 +17,7 @@ DELETE /my/calendar: owner admin manager cook kitchen_help chef viewer
 DELETE /my/shift-requests/:id: owner admin manager cook kitchen_help chef viewer
 DELETE /my/swaps/:id: owner admin manager cook kitchen_help chef viewer
 DELETE /my/time-off/:id: owner admin manager cook kitchen_help chef viewer
+DELETE /packs/:id: owner admin manager
 DELETE /people/:id/contracts/:contractId: owner admin
 DELETE /people/:id/documents/:documentId: owner admin
 DELETE /people/:id/documents/:documentId/file: owner admin
@@ -85,6 +86,7 @@ GET /nutrition/detail: owner admin manager
 GET /nutrition/search: owner admin manager
 GET /nutrition/settings: owner admin manager
 GET /options: owner admin manager cook kitchen_help chef viewer
+GET /packs: owner admin manager cook kitchen_help chef viewer
 GET /people: owner admin manager chef viewer
 GET /people/:id: owner admin manager chef viewer
 GET /people/:id/documents: owner admin
@@ -185,6 +187,7 @@ POST /my/swaps/:id/decline: owner admin manager cook kitchen_help chef viewer
 POST /my/swaps/:id/take: owner admin manager cook kitchen_help chef viewer
 POST /my/time-off: owner admin manager cook kitchen_help chef viewer
 POST /nutrition/test: owner admin manager
+POST /packs: owner admin manager
 POST /people: owner admin
 POST /people/:id/contracts: owner admin
 POST /people/:id/documents: owner admin
