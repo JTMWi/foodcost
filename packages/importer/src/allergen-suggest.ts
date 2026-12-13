@@ -1,6 +1,6 @@
 import { withCompany, type CompanyScope, type Db } from "@foodcost/db";
 import { ALLERGENS, DIETS, type Allergen, type Diet } from "@foodcost/costing";
-import { listBarcodes } from "@foodcost/kitchen";
+import { getAllergenDisplay, listBarcodes } from "@foodcost/kitchen";
 import { safeGet } from "./fetch.ts";
 
 /**
@@ -179,4 +179,81 @@ export async function allergenSuggestions(
     }
   }
   return out;
+}
+
+export interface RefreshResult {
+  /** Records asked for. */
+  asked: number;
+  /** Ingredients that now carry the re-check mark because of it. */
+  marked: number;
+  /** Records the service could not give; the kept answer stays. */
+  failed: number;
+}
+
+/**
+ * The scheduled look at the records behind a business's checked ingredients (ADR 0028): barcodes of ingredients that have a saved
+ * allergen list and whose kept record is missing or older than 30 days, oldest first, at most `limit` per run and a pause between
+ * two questions so the service is never hurried. It does what "Look again" does and nothing more: a changed record that lists an
+ * allergen the saved list lacks puts the re-check mark on the ingredient; no list is ever changed, and nothing is told to guests.
+ * Stops at once when the service asks to slow down. Run it only for a business with the allergen display on (`refreshAllAllergens`).
+ */
+export async function refreshAllergenRecords(
+  db: Db,
+  companyId: string,
+  opts: { now?: number; limit?: number; pauseMs?: number; timeoutMs?: number } = {},
+): Promise<RefreshResult> {
+  const now = opts.now ?? Date.now();
+  const limit = opts.limit ?? 25;
+  const out: RefreshResult = { asked: 0, marked: 0, failed: 0 };
+  const due = await withCompany(db, companyId, async (s) => {
+    const rows = await s
+      .selectFrom("barcodes")
+      .innerJoin("ingredients", "ingredients.id", "barcodes.ingredient_id")
+      .select("barcodes.code as code")
+      .where("barcodes.internal", "=", 0)
+      .where("ingredients.archived_at", "is", null)
+      .where("ingredients.allergens", "is not", null)
+      .execute();
+    const seen = new Map(
+      (await s.selectFrom("food_lookups").select(["code", "fetched_at"]).where("source", "=", "off").execute()).map((r) => [
+        r.code,
+        r.fetched_at,
+      ]),
+    );
+    return [...new Set(rows.map((r) => r.code))]
+      .map((code) => ({ code, at: seen.get(code) ?? 0 }))
+      .filter((r) => now - r.at >= FRESH_MS)
+      .sort((a, b) => a.at - b.at || a.code.localeCompare(b.code))
+      .slice(0, limit);
+  });
+  for (const { code } of due) {
+    if (out.asked && opts.pauseMs) await new Promise((r) => setTimeout(r, opts.pauseMs));
+    out.asked++;
+    try {
+      const old = await withCompany(db, companyId, (s) => kept(s, code));
+      const fresh = await fetchOffAllergens(code, now, opts.timeoutMs);
+      await withCompany(db, companyId, (s) => keep(s, fresh, old, now));
+    } catch (e) {
+      out.failed++;
+      if (/slow down/.test(String((e as Error).message))) break;
+    }
+  }
+  if (out.asked)
+    out.marked = (
+      await withCompany(db, companyId, (s) => s.selectFrom("ingredients").select("id").where("allergens_recheck_at", "=", now).execute())
+    ).length;
+  return out;
+}
+
+/** The scheduled look for every business that has the allergen display on. A business that has it off is never asked about. */
+export async function refreshAllAllergens(
+  db: Db,
+  opts: { now?: number; limit?: number; pauseMs?: number; timeoutMs?: number } = {},
+): Promise<Record<string, RefreshResult>> {
+  const result: Record<string, RefreshResult> = {};
+  for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
+    if (!(await withCompany(db, id, (s) => getAllergenDisplay(s)))) continue;
+    result[id] = await refreshAllergenRecords(db, id, opts);
+  }
+  return result;
 }

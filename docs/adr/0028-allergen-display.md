@@ -47,8 +47,8 @@ and his answers are in the doc "Allergen display and food data storage: plan". T
 - **Re-check mark.** A refresh that finds the record changed, and now listing an allergen the ingredient's saved list lacks, sets
   `ingredients.allergens_recheck_at` and changes nothing else. Only a changed record counts, so a person who kept their list is not asked
   again until the source changes. The mark is cleared by changing the list or by "I checked it, keep my list" (`allergenRecheckDone`).
-  Nothing refreshes by itself: a record is fetched again when someone looks (30 days after the last time, or "Look again"), so the mark
-  appears then; a scheduled refresh is not built.
+  A record is fetched again when someone looks (30 days after the last time, or "Look again"); the scheduled refresh below does the same on
+  its own.
 
 ## Not done
 The Open Food Facts snapshot (phase 5, second half): decision 1 says only if offline or heavy use asks for it. CIQUAL: its licence for the current file is unconfirmed. Phase 0's measurements (the Belgian share of the OFF export, which OFF fields carry
@@ -78,3 +78,12 @@ so the ingredient is still "Not checked" everywhere and nothing is said to guest
 already has a list; saying it twice keeps the first note. Someone who may confirm opens the ingredient and saves the list (which clears the
 note) or turns it down (`DELETE`, `allergen confirm`). Shown on the recipe's "Ingredients with gaps", the ingredient form, the allergen list
 ("To confirm") and the allergen file (last column). Not verified: how a real kitchen uses it; the wording is new and needs John's review.
+
+## Scheduled record check
+
+`refreshAllAllergens` / `refreshAllergenRecords` (`packages/importer/src/allergen-suggest.ts`, started by `apps/server/src/allergen-refresh.ts`):
+every six hours (the first run twenty minutes after the start), for each business with the display on, the barcodes of ingredients that have a
+saved list and whose kept record is missing or 30 days old, oldest first, 25 per run, 1.5 s apart, through `safeGet`. It stops at once on
+"slow down". Same effect as "Look again": a kept record, and the re-check mark when a changed record lists an allergen the list lacks; no list is
+changed and nothing reaches guests. A missing record is fetched once as the baseline, which marks nothing. Only barcodes leave the server,
+as with a hand look-up. Not verified: against the real service (tests use a stand-in), and how many records a real menu has.
