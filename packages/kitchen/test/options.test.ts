@@ -101,6 +101,7 @@ for (const target of TARGETS) {
           timeZone: "Europe/Brussels",
           numberFormat: "",
           allergenDisplay: false,
+          lookAheadDays: 7,
         });
         expect(await getOptions(s, { historyKeepMonths: 0 })).toMatchObject({ historyKeepMonths: 0 });
       });

@@ -188,8 +188,8 @@ export const BODY = {
 
   "POST /ingredients": ingredient,
   "PATCH /ingredients/:id": ingredient,
-  "POST /vendors": obj({ name: str, contact: str, notes: str }),
-  "PATCH /vendors/:id": obj({ name: str, contact: str, notes: str, archived: flag }),
+  "POST /vendors": obj({ name: str, contact: str, notes: str, leadTimeDays: num }),
+  "PATCH /vendors/:id": obj({ name: str, contact: str, notes: str, leadTimeDays: num, archived: flag }),
   "PUT /price-alerts/threshold": obj({ percent: num }),
 
   "POST /recipes": recipe,
@@ -303,7 +303,14 @@ export const BODY = {
   "PUT /backups/keep": obj({ keep: num }),
   "PUT /person-settings": obj({ showNutrition: flag }),
   "PUT /open-on": obj({ openOn: str }),
-  "PUT /options": obj({ historyKeepMonths: num, timeZone: str, vatNumber: str, numberFormat: str, allergenDisplay: flag }),
+  "PUT /options": obj({
+    historyKeepMonths: num,
+    timeZone: str,
+    vatNumber: str,
+    numberFormat: str,
+    allergenDisplay: flag,
+    lookAheadDays: num,
+  }),
   "POST /backups/locations": backupLocation,
   "POST /backups/locations/test": backupLocation,
   "POST /backups/locations/:id/copy": obj({ file: any }),

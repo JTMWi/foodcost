@@ -66,6 +66,9 @@ export { addBarcode, cleanCode, codeVariants, deleteBarcode, ean13, findBarcode,
 export { priceChangeImpact, withPacks, type Delta, type Impact, type PriceChangeIn } from "./impact.ts";
 export {
   getAllergenDisplay,
+  getLookAheadDays,
+  LOOK_AHEAD_DEFAULT,
+  LOOK_AHEAD_MAX,
   getNumberFormat,
   getOptions,
   NUMBER_FORMATS,

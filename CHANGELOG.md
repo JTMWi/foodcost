@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: order-by dates for planned production
+
+- Business options has "Plan purchases ahead" (3 to 30 days, 7 until chosen): how far ahead a planned recipe adds its ingredients to the suggested order
+  list. A vendor can say how many days it needs to deliver; a line for planned production then says by which day to order, or that the day has already
+  passed. The database gets one column on vendors (migration 0041).
+
 ## Next: a cook can say "contains none" for a manager to confirm
 
 - With the allergen display on, a cook who may not confirm allergens can say, under Ingredients with gaps on a recipe or dish, that they

@@ -17,11 +17,15 @@ const base = {
   packUnit: "kg",
   packLabel: "1 kg",
   over: 0,
+  neededBy: null,
+  orderBy: null,
+  late: false,
 };
 const list: Suggestion[] = [
   {
     vendorId: "v1",
     vendorName: "Mill Co",
+    leadTimeDays: 2,
     lines: [
       {
         ...base,
@@ -34,6 +38,9 @@ const list: Suggestion[] = [
         kind: "both",
         lowQty: 3500,
         productionQty: 2000,
+        neededBy: "2026-12-13",
+        orderBy: "2026-12-11",
+        late: true,
         plans: [
           { id: "p1", recipeId: "r", recipeName: "Pasta", day: "2026-12-13", servings: 4, qty: 400, overdue: true },
           { id: "p2", recipeId: "r", recipeName: "Pasta", day: "2026-12-16", servings: 12, qty: 1600, overdue: false },
@@ -65,6 +72,8 @@ const list: Suggestion[] = [
         kind: "production",
         lowQty: 0,
         productionQty: 50,
+        neededBy: "2026-12-16",
+        orderBy: "2026-12-14",
         plans: [{ id: "p3", recipeId: "r", recipeName: "Pasta", day: "2026-12-16", servings: 8, qty: 200, overdue: false }],
       },
     ],
@@ -99,6 +108,9 @@ describe("order suggestions by reason", () => {
     // The plans that take an ingredient are listed, an overdue one marked.
     expect(screen.getByText(/Pasta × 4, .* \(overdue\): 400 g/)).toBeTruthy();
     expect(screen.getByText(/Pasta × 12, .*: 1,?600 g/)).toBeTruthy();
+    // A line says by when to order when the supplier's lead time is known, and when that day has already gone by.
+    expect(screen.getAllByText(/Should have been ordered by .*: order now, it will come late/)).toHaveLength(1);
+    expect(screen.getAllByText(/Order by .* to have it in time/)).toHaveLength(1);
     // A line with no minimum says what the plans need instead of an empty "up to".
     expect(screen.getByText(/150 g here; plans need 200 g/)).toBeTruthy();
 

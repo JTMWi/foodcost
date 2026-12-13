@@ -841,8 +841,14 @@ describe("inventory app API", () => {
       vatNumber: "",
       numberFormat: "",
       allergenDisplay: false,
+      lookAheadDays: 7,
     });
     expect((await call("/options", cook, "PUT", { historyKeepMonths: 1 })).status).toBe(403);
+    // The days planned production looks ahead: a whole number from 1 to 30.
+    expect((await call("/options", cook, "PUT", { lookAheadDays: 14 })).status).toBe(403);
+    expect((await call("/options", owner, "PUT", { lookAheadDays: 31 })).status).toBe(400);
+    expect((await (await call("/options", owner, "PUT", { lookAheadDays: 14 })).json()).lookAheadDays).toBe(14);
+    expect((await (await call("/options", owner, "PUT", { lookAheadDays: 7 })).json()).lookAheadDays).toBe(7);
     expect((await call("/options", owner, "PUT", { historyKeepMonths: "1" })).status).toBe(400);
     const bad = await call("/options", owner, "PUT", { timeZone: "Brussels" });
     expect(bad.status).toBe(400);
@@ -853,6 +859,7 @@ describe("inventory app API", () => {
       vatNumber: "",
       numberFormat: "",
       allergenDisplay: false,
+      lookAheadDays: 7,
     });
     // Only what is named changes.
     expect(await (await call("/options", owner, "PUT", { timeZone: "Europe/Amsterdam" })).json()).toEqual({
@@ -861,6 +868,7 @@ describe("inventory app API", () => {
       vatNumber: "",
       numberFormat: "",
       allergenDisplay: false,
+      lookAheadDays: 7,
     });
     expect(await (await call("/options", cook)).json()).toEqual({
       historyKeepMonths: 24,
@@ -868,6 +876,7 @@ describe("inventory app API", () => {
       vatNumber: "",
       numberFormat: "",
       allergenDisplay: false,
+      lookAheadDays: 7,
     });
     // How prices are written: a choice from the list, kept per business, handed to every app with the person's details.
     const wrong = await call("/options", owner, "PUT", { numberFormat: "de" });

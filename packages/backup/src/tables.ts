@@ -29,7 +29,15 @@ export const COLUMNS = {
     staff_see_colleagues: true,
   }),
   stations: c<"stations">({ id: true, site_id: true, name: true, sort_order: true, archived_at: true }),
-  vendors: c<"vendors">({ id: true, name: true, contact: true, notes: true, archived_at: true, created_at: true }),
+  vendors: c<"vendors">({
+    id: true,
+    name: true,
+    contact: true,
+    notes: true,
+    lead_time_days: true,
+    archived_at: true,
+    created_at: true,
+  }),
   ingredient_groups: c<"ingredient_groups">({ id: true, name: true, name_key: true, default_ingredient_id: true, created_at: true }),
   ingredients: c<"ingredients">({
     id: true,
@@ -418,6 +426,7 @@ export const BACKED_UP_SETTINGS = [
   "apps.tasks",
   "stock.wasteReasons",
   "roster.checksOff",
+  "production.lookAheadDays",
 ];
 
 /** Staff columns sealed with context "staff.<column>:<staff id>". */

@@ -153,6 +153,10 @@ export interface SuggestedLine {
   productionQty: number;
   /** The plans that take it, soonest first; `qty` is what one takes, in the stock unit. */
   plans: { id: string; recipeId: string; recipeName: string; day: string; servings: number; qty: number; overdue: boolean }[];
+  /** The day the first plan needs it; the day to order by when the supplier's lead time is known; true when that day has passed. */
+  neededBy: string | null;
+  orderBy: string | null;
+  late: boolean;
 }
 export interface SuggestedPick {
   packs: number;
@@ -164,6 +168,7 @@ export interface SuggestedPick {
 export interface Suggestion {
   vendorId: string | null;
   vendorName: string;
+  leadTimeDays: number | null;
   lines: SuggestedLine[];
   totalCents?: number;
 }

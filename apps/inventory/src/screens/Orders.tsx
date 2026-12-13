@@ -183,6 +183,11 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
                         })}
                       </p>
                     ))}
+                    {l.orderBy ? (
+                      <p className={l.late ? "inv-plan inv-plan--overdue" : "inv-plan"}>
+                        {l.late ? t("orders.orderByLate", { day: planDay(l.orderBy) }) : t("orders.orderBy", { day: planDay(l.orderBy) })}
+                      </p>
+                    ) : null}
                   </div>
                 ))}
                 {manager ? (

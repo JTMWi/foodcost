@@ -8,6 +8,7 @@ const company = { id: "co1", name: "Bistro", role: "manager", currency: "EUR" };
 const flour: Suggestion = {
   vendorId: "v1",
   vendorName: "Mill Co",
+  leadTimeDays: null,
   totalCents: 620,
   lines: [
     {
@@ -36,6 +37,9 @@ const flour: Suggestion = {
       lowQty: 6,
       productionQty: 0,
       plans: [],
+      neededBy: null,
+      orderBy: null,
+      late: false,
     },
   ],
 };
