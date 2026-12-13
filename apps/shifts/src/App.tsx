@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Actions, Body, BottomNav, ButtonLink, install, Notice, productName, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
-import { api, ApiError, changesPeople, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
-import { isDay, today } from "./days.ts";
+import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
+import { isDay, mondayOf, today } from "./days.ts";
 import { VIEWS } from "./roster.ts";
 import { Home } from "./screens/Home.tsx";
 import { Roster } from "./screens/Roster.tsx";
@@ -33,6 +33,12 @@ const RecipePlan = later(() => import("./screens/RecipePlan.tsx").then((m) => m.
 const GiveForm = later(() => import("./screens/TaskLibrary.tsx").then((m) => m.GiveForm));
 const Papers = later(() => import("./screens/Papers.tsx").then((m) => m.Papers));
 const SiteList = later(() => import("./screens/Sites.tsx").then((m) => m.SiteList));
+const ClockBoard = later(() => import("./screens/Clock.tsx").then((m) => m.ClockBoard));
+const ClockPerson = later(() => import("./screens/Clock.tsx").then((m) => m.ClockPerson));
+const TimesheetList = later(() => import("./screens/Timesheets.tsx").then((m) => m.TimesheetList));
+const TimesheetDetail = later(() => import("./screens/Timesheets.tsx").then((m) => m.TimesheetDetail));
+const MyHours = later(() => import("./screens/Timesheets.tsx").then((m) => m.MyHours));
+const AttendanceScreen = later(() => import("./screens/Attendance.tsx").then((m) => m.AttendanceScreen));
 const SiteForm = later(() => import("./screens/Sites.tsx").then((m) => m.SiteForm));
 
 export type Company = NonNullable<Me["activeCompany"]>;
@@ -144,9 +150,25 @@ export function App() {
     const [asked = "home", id, sub, subId] = path.split("/");
     // Ordinary staff have their own shifts and nothing under Roster, People, Positions or Sites.
     const tasksOn = state.apps.tasks;
-    const section = seesPeople(role) || asked === "my" || (asked === "tasks" && tasksOn) ? asked : "home";
+    const clocks = correctsClock(role) && ["clock", "timesheets", "attendance"].includes(asked);
+    const section = seesPeople(role) || asked === "my" || (asked === "tasks" && tasksOn) || clocks ? asked : "home";
     let screen;
-    if (section === "my")
+    if (section === "my" && id === "hours")
+      screen = <MyHours key={id + (sub ?? "")} week={isDay(sub) ? mondayOf(sub) : mondayOf(today())} go={go} />;
+    else if (section === "clock" && correctsClock(role))
+      screen = sub ? (
+        <ClockPerson key={`${id}/${sub}`} day={isDay(id) ? id : today()} staffId={sub} go={go} />
+      ) : (
+        <ClockBoard key={id ?? "today"} day={isDay(id) ? id : today()} go={go} />
+      );
+    else if (section === "timesheets" && correctsClock(role))
+      screen = sub ? (
+        <TimesheetDetail key={`${id}/${sub}`} week={isDay(id) ? mondayOf(id) : mondayOf(today())} staffId={sub} role={role} go={go} />
+      ) : (
+        <TimesheetList key={id ?? "week"} week={isDay(id) ? mondayOf(id) : mondayOf(today())} go={go} />
+      );
+    else if (section === "attendance" && correctsClock(role)) screen = <AttendanceScreen from={id ?? ""} role={role} go={go} />;
+    else if (section === "my")
       screen = id === "times" ? <TimesForm key="mine" staffId={null} go={go} /> : <MyShifts company={company} go={go} tasksOn={tasksOn} />;
     else if (section === "tasks" && id === "task" && sub) screen = <TaskDetail key={sub} id={sub} company={company} go={go} />;
     else if (section === "tasks" && id === "library" && sub && plansRoster(role))

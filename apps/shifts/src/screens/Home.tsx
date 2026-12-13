@@ -1,6 +1,16 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Body, LinkLine, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
-import { api, changesPeople, plansRoster, seesPeople, type Apps, type PeopleList, type Position, type Site } from "../api.ts";
+import {
+  api,
+  changesPeople,
+  correctsClock,
+  plansRoster,
+  seesPeople,
+  type Apps,
+  type PeopleList,
+  type Position,
+  type Site,
+} from "../api.ts";
 import { appName, type Company } from "../App.tsx";
 import en from "../locales/en/home.json";
 
@@ -28,6 +38,18 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         <LinkLine href="#my" label={t("home.myShifts")} sub={t("home.myShiftsSub")} value="" onOpen={() => go("my")} />
+        {correctsClock(company.role) ? (
+          <>
+            <LinkLine href="#clock" label={t("home.today")} sub={t("home.todaySub")} value="" onOpen={() => go("clock")} />
+            <LinkLine
+              href="#timesheets"
+              label={t("home.timesheets")}
+              sub={t("home.timesheetsSub")}
+              value=""
+              onOpen={() => go("timesheets")}
+            />
+          </>
+        ) : null}
         {!sees ? null : (
           <>
             {plansRoster(company.role) ? (

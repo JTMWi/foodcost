@@ -71,5 +71,6 @@
   "unit.gal.name_other": "gallons",
   "unit.each.short": "pc.",
   "unit.each.name_one": "piece",
-  "unit.each.name_other": "pieces"
+  "unit.each.name_other": "pieces",
+  "toast.dismiss": "Dismiss this message"
 }

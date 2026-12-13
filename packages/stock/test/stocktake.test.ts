@@ -108,7 +108,9 @@ for (const target of TARGETS) {
       const now = Date.now();
       await a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, qty: 10, userId: "u1", at: now - 120_000 }));
       // 1 kg thrown away 30 s ago: 9 kg left.
-      await a((s) => recordUsage(s, { kind: "wasted", ingredientId: ids.rice!, qty: 1, unit: "kg", userId: "u1", at: now - 30_000 }));
+      await a((s) =>
+        recordUsage(s, { kind: "wasted", ingredientId: ids.rice!, qty: 1, unit: "kg", userId: "u1", reason: "Other", at: now - 30_000 }),
+      );
       expect(await level("riceItem", "dry")).toBe(9);
       // Counted 12 kg a minute ago, without signal; sent now. The 1 kg thrown away since still comes off.
       const late = await a((s) => recordCount(s, { itemId: ids.riceItem!, locationId: ids.dry!, qty: 12, userId: "u2", at: now - 60_000 }));
@@ -124,7 +126,7 @@ for (const target of TARGETS) {
       const first = await a((s) =>
         recordCount(s, { itemId: ids.cupItem!, locationId: ids.dry!, packs: 4, qty: 10, userId: "u1", eventId }),
       );
-      await a((s) => recordUsage(s, { kind: "wasted", ingredientId: ids.cups!, qty: 10, unit: "each", userId: "u1" }));
+      await a((s) => recordUsage(s, { kind: "wasted", ingredientId: ids.cups!, qty: 10, unit: "each", userId: "u1", reason: "Other" }));
       const again = await a((s) =>
         recordCount(s, { itemId: ids.cupItem!, locationId: ids.dry!, packs: 4, qty: 10, userId: "u1", eventId }),
       );

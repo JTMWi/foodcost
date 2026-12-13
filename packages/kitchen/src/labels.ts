@@ -23,20 +23,42 @@ export interface LabelView {
     notChecked: string[];
     diet: Record<Diet, boolean | null>;
   };
+  /**
+   * Every ingredient (or recipe) that is missing something, once, whatever the number of lines that use it:
+   * `allergens` when nobody checked it, `nutrition` with the reason its numbers are left out.
+   */
+  incomplete: { id: string; name: string; recipe: boolean; allergens: boolean; nutrition: NutritionMissing | null }[];
   /** Null when no ingredient in it has nutrition data. */
   nutrition: {
     values: Partial<Record<Nutrient, number>>;
     /** Some ingredient with data doesn't give this one, so the value is too low. */
     partial: Nutrient[];
-    missing: { name: string; why: NutritionMissing }[];
     grams: number;
   } | null;
+}
+
+/** One entry per ingredient, with what is missing for it. */
+export function incompleteOf(book: KitchenBook, unchecked: string[], missing: NutritionTotals["missing"]): LabelView["incomplete"] {
+  const byId = new Map<string, LabelView["incomplete"][number]>();
+  const entry = (id: string) => {
+    let e = byId.get(id);
+    if (!e)
+      byId.set(id, (e = { id, name: book.name(id) || "A missing recipe", recipe: !!book.recipe(id), allergens: false, nutrition: null }));
+    return e;
+  };
+  for (const id of unchecked) entry(id).allergens = true;
+  for (const m of missing) {
+    const e = entry(m.ref);
+    e.nutrition ??= m.why;
+  }
+  return [...byId.values()];
 }
 
 function view(book: KitchenBook, a: AllergenSummary, n: NutritionTotals, divide: number): LabelView {
   const values: Partial<Record<Nutrient, number>> = {};
   for (const k of NUTRIENTS) if (n.total[k] != null) values[k] = n.total[k]! / divide;
   return {
+    incomplete: incompleteOf(book, a.unknown, n.missing),
     allergens: {
       contains: a.contains,
       mayContain: a.mayContain,
@@ -47,10 +69,6 @@ function view(book: KitchenBook, a: AllergenSummary, n: NutritionTotals, divide:
       ? {
           values,
           partial: n.partial,
-          missing: n.missing.map((m) => ({
-            name: [m.via ? book.name(m.via) : "", book.name(m.ref)].filter(Boolean).join(": "),
-            why: m.why,
-          })),
           grams: n.grams / divide,
         }
       : null,

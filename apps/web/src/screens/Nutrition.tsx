@@ -220,8 +220,12 @@ export function NutritionSettingsForm({ go }: { go: (path: string) => void }) {
           )
         ) : (
           <form onSubmit={save} noValidate>
-            {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
-            {status ? <Notice>{status}</Notice> : null}
+            {errors.form ? (
+              <Notice tone="error" toast>
+                {errors.form}
+              </Notice>
+            ) : null}
+            {status ? <Notice toast>{status}</Notice> : null}
             <SelectField label={t("nutrition.usdaFooddataCentral")} value={usda} onChange={setUsda} options={onOff} />
             {s.editable ? (
               <TextField

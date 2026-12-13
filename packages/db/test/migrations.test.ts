@@ -89,6 +89,7 @@ describe("pendingMigrations", () => {
         "0023-tasks",
         "0024-recipe-tasks",
         "0025-recipe-task-parts",
+        "0026-clock-and-timesheets",
       ],
       isNew: false,
       unknown: [],
@@ -273,7 +274,16 @@ for (const target of TARGETS) {
       expect(await db.selectFrom("sites").select(["id", "staff_see_colleagues"]).where("company_id", "=", "up").execute()).toEqual([
         { id: "s1", staff_see_colleagues: 1 },
       ]);
-      for (const table of ["shifts", "shift_series", "staffing_needs", "availability", "time_off", "shift_requests"])
+      for (const table of [
+        "shifts",
+        "shift_series",
+        "staffing_needs",
+        "availability",
+        "time_off",
+        "shift_requests",
+        "shift_absences",
+        "timesheets",
+      ])
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
       // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
       expect(
