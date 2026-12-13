@@ -308,7 +308,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
   );
 }
 
-/** Records that the recipe was made (mep): the amount starts at what the page shows and can be changed; the server takes the ingredients off stock. */
+/** Records that the recipe was made (prepped): the amount starts at what the page shows and can be changed; the server takes the ingredients off stock. */
 function MepForm({ id, servings }: { id: string; servings: number }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");

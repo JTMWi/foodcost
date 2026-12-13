@@ -102,7 +102,7 @@ describe("scaling a recipe", () => {
   });
 });
 
-describe("recording a recipe as mep", () => {
+describe("recording a recipe as prepped", () => {
   it("starts at the servings shown, sends the edited amount once, and says what came off", async () => {
     const server = fakeServer({
       "GET /kitchen/recipes/soup": { body: soup },
@@ -118,10 +118,10 @@ describe("recording a recipe as mep", () => {
       },
     });
     render(<RecipeDetail id="soup" currency="EUR" role="cook" go={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Record as mep" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record as prepped" }));
     expect((screen.getByLabelText("Servings made") as HTMLInputElement).value).toBe("4");
     fireEvent.change(screen.getByLabelText("Servings made"), { target: { value: "8" } });
-    fireEvent.click(screen.getByRole("button", { name: "Record mep" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record prepped" }));
     expect(await screen.findByText(/Taken off: .*Carrot.*Cooler/)).toBeTruthy();
     expect(screen.getByText(/Not enough in stock for 4 .*Egg/)).toBeTruthy();
     const sent = server.sent("/kitchen/stock/used");
@@ -135,6 +135,6 @@ describe("recording a recipe as mep", () => {
     fakeServer({ "GET /kitchen/recipes/soup": { body: soup } });
     render(<RecipeDetail id="soup" currency="EUR" role="viewer" go={() => {}} />);
     await screen.findByText("Soup");
-    expect(screen.queryByRole("button", { name: "Record as mep" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Record as prepped" })).toBeNull();
   });
 });

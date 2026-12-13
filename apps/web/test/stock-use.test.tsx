@@ -58,14 +58,14 @@ describe("taking stock off", () => {
     await waitFor(() => expect(server.sent("/kitchen/stock/used")).toHaveLength(1));
   });
 
-  it("offers recipes for mep, menu items for Sold, and either for Thrown away", async () => {
+  it("offers recipes for Prepped, menu items for Sold, and either for Thrown away", async () => {
     fakeServer({
       ...base,
       "GET /kitchen/menu": { body: [{ id: "m1", name: "Pizza" }] },
     });
     render(<StockUse role="owner" go={() => {}} />);
     const option = (label: string) => screen.queryByRole("option", { name: label });
-    expect(await screen.findByRole("button", { name: "mep" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Prepped" })).toBeTruthy();
     expect(await screen.findByRole("option", { name: "Dough" })).toBeTruthy();
     expect(option("Pizza")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Sold" }));

@@ -79,15 +79,15 @@
   "recipes.times": "× {{factor}}",
   "recipes.backToTheSavedAmounts": "Back to the saved amounts",
   "recipes.piecesRounded": "Whole pieces are rounded to the nearest quarter. Check them before you cook.",
-  "recipes.mepOpen": "Record as mep",
+  "recipes.mepOpen": "Record as prepped",
   "recipes.mepServings": "Servings made",
   "recipes.mepHint": "Starts at the servings shown above. Change it if you made more or less. The ingredients come off stock.",
   "recipes.mepNote": "Note (optional)",
-  "recipes.mepRecord": "Record mep",
+  "recipes.mepRecord": "Record prepped",
   "recipes.mepSaving": "Saving…",
   "recipes.mepCancel": "Cancel",
   "recipes.mepNeedsNumber": "Enter a number above 0.",
   "recipes.mepFailed": "Something went wrong. Nothing was recorded.",
-  "recipes.mepDone_one": "Mep recorded: {{servings}} serving",
-  "recipes.mepDone_other": "Mep recorded: {{servings}} servings"
+  "recipes.mepDone_one": "Prepped recorded: {{servings}} serving",
+  "recipes.mepDone_other": "Prepped recorded: {{servings}} servings"
 }
