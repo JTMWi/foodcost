@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { InputError, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { giveTask, removeAssignment } from "@foodcost/tasks";
-import { cancelPlan, createPlan, getPlan, listPlans, setPlanAssignment, updatePlan, type PlanInput } from "@foodcost/stock";
+import { cancelPlan, createPlan, finishPlan, getPlan, listPlans, setPlanAssignment, updatePlan, type PlanInput } from "@foodcost/stock";
 import { ensureTask, loadRecipe } from "./task-recipe-routes.ts";
 import type { Env, Kit } from "./route-kit.ts";
 
@@ -98,5 +98,16 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
       await cancelPlan(s, ctx, c.req.param("id"));
     });
     return c.json({ batchId: ctx.batchId });
+  });
+  // Finishing is for whoever counts stock (cooks too): "record" books the servings as made, the other way only closes the plan. The task given for it is left to the person.
+  app.post("/stock/production/:id/finish", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const input = await body<{ record?: unknown }>(c);
+    const ctx = changeContext(c);
+    const out = await run(c, async (s) => {
+      const usage = await finishPlan(s, ctx, c.req.param("id"), { record: input.record === true, userId: c.get("member").userId });
+      return usage;
+    });
+    return c.json({ usage: out, batchId: ctx.batchId });
   });
 }

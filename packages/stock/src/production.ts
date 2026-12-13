@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { businessDate, createRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { convertVia, ingredientAmounts, type Bridge, type Held, type IngredientAmount } from "@foodcost/costing";
 import { InputError, loadPriceBook } from "@foodcost/kitchen";
 import { siteOf } from "./stock.ts";
+import { recordUsage, type UsageResult } from "./usage.ts";
 
 /**
  * Production plans (ADR 0031): "make this recipe, this many servings, at this site on this day". An open plan is demand: the order
@@ -281,4 +283,46 @@ export function useInUnit(use: PlanUse, unit: string, nutrition: Bridge | null):
     total += c;
   }
   return total;
+}
+
+/** The id of the "made" event of a plan: the same plan always gives the same one, so recording it twice is recorded once. */
+export function planEventId(planId: string): string {
+  const h = createHash("sha1").update(`production-plan-made:${planId}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/**
+ * Finishes a plan. Two explicit ways, never an automatic stock-off: `record` books the servings as made at the plan's site through
+ * `recordUsage` (the ingredients come off stock, a recipe kept ready-made goes into its own), with an event id derived from the plan;
+ * otherwise the plan is closed as it is, for what was already recorded by hand. Either way the plan stops counting as demand.
+ */
+export async function finishPlan(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  id: string,
+  opts: { record: boolean; userId: string | null },
+): Promise<UsageResult | null> {
+  const row = await openPlan(scope, id);
+  const plan = await getPlan(scope, id);
+  let result: UsageResult | null = null;
+  if (opts.record) {
+    result = await recordUsage(scope, {
+      kind: "made",
+      recipeId: plan.recipeId,
+      qty: plan.servings,
+      siteId: plan.siteId,
+      eventId: planEventId(id),
+      note: plan.note,
+      userId: opts.userId,
+    });
+  }
+  await updateRow(
+    scope,
+    ctx,
+    "production_plans",
+    id,
+    { status: "done", closed_at: ctx.now ?? Date.now() },
+    `${opts.record ? "Prepped" : "Finish"} the plan for ${row.name}`,
+  );
+  return result;
 }

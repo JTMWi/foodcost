@@ -182,6 +182,12 @@ const OPS: Op[] = [
   ],
   ["put", "/stock/production/{id}", "Change an open plan's day, servings, site or note", "Stock"],
   ["post", "/stock/production/{id}/cancel", "Cancel a plan nobody will make", "Stock"],
+  [
+    "post",
+    "/stock/production/{id}/finish",
+    "Finish a plan: record: true books the servings as made, otherwise it only closes the plan",
+    "Stock",
+  ],
   ["get", "/packs", "Other pack sizes of ingredients (?ingredientId=)", "Stock"],
   ["get", "/barcodes", "Barcodes on ingredients", "Stock"],
   ["get", "/barcodes/lookup", "Find the ingredient for a barcode (?code=)", "Stock"],
