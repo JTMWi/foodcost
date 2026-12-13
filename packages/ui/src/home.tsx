@@ -1,6 +1,6 @@
 import { Figure, Line, LinkLine, Notice } from "./components";
 import { t } from "./texts";
-import type { HomeData, PlannerData } from "./greeting";
+import type { HomeData, KitchenData, PlannerData } from "./greeting";
 
 /*
  * The personal part of Home: a greeting, the next shift, the clock and the hours clocked this week, month and
@@ -146,6 +146,42 @@ export function PlannerTiles({ data, links }: { data: PlannerData; links: { cloc
             papers: reminders.expiring,
             blocked: reminders.blocked,
           })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * What the kitchen has going: what runs low, what waits for delivery, and the dishes written down as sold today. Names and counts only,
+ * never a price (ADR 0013). A part with nothing in it is not drawn.
+ */
+export function KitchenTiles({ data, links }: { data: KitchenData; links: { stock: string; orders: string; sold: string } }) {
+  const { low, orders, sold } = data;
+  return (
+    <>
+      {low && low.count > 0 ? (
+        <LinkLine
+          href={links.stock}
+          label={t("home.runningLow", { count: low.count })}
+          value=""
+          sub={low.names.join(", ") + (low.count > low.names.length ? t("home.andMore") : "")}
+        />
+      ) : null}
+      {orders && orders.waiting + orders.drafts > 0 ? (
+        <LinkLine
+          href={links.orders}
+          label={t("home.ordersWaiting", { count: orders.waiting })}
+          value=""
+          sub={orders.drafts > 0 ? t("home.ordersDrafts", { count: orders.drafts }) : t("home.ordersWaitingSub")}
+        />
+      ) : null}
+      {sold ? (
+        <LinkLine
+          href={links.sold}
+          label={t("home.soldToday", { count: sold.dishes })}
+          value=""
+          sub={t("home.soldTodaySub", { count: sold.entries })}
         />
       ) : null}
     </>

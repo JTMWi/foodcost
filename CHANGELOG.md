@@ -7,6 +7,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Stock tab: the button to the Stock app (counting) now reads "Take stock" (it said "Stocktake in the Inventory app"), and "Take stock off" is now "Reduce stock".
 
+## Next: kitchen tiles on Home
+
+- Home shows what runs low (with the first names), how many orders are on their way and how many are made but not sent, and how many dishes
+  were written down as sold today. Names and counts only, no prices. Each tile shows only for someone who may open the screen behind it, and
+  the sold tile stays away until a dish has been written down.
+
 ## Next: planner tiles on Home
 
 - A planner's Home also shows who is in right now (and how many are late or did not come), how many answers wait for them (time off, shift swaps,
