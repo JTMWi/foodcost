@@ -1,4 +1,4 @@
-export { configFromEnv, connect, isolationWarning, type Db, type DbConfig, type DbKind } from "./connect.ts";
+export { configFromEnv, connect, isolationWarning, watchPool, type Db, type DbConfig, type DbKind } from "./connect.ts";
 export {
   allOrNothing,
   migrateTo,
