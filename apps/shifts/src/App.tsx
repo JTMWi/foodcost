@@ -38,6 +38,7 @@ const ClockPerson = later(() => import("./screens/Clock.tsx").then((m) => m.Cloc
 const TimesheetList = later(() => import("./screens/Timesheets.tsx").then((m) => m.TimesheetList));
 const TimesheetDetail = later(() => import("./screens/Timesheets.tsx").then((m) => m.TimesheetDetail));
 const MyHours = later(() => import("./screens/Timesheets.tsx").then((m) => m.MyHours));
+const EmailScreen = later(() => import("./screens/Email.tsx").then((m) => m.EmailScreen));
 const AttendanceScreen = later(() => import("./screens/Attendance.tsx").then((m) => m.AttendanceScreen));
 const SiteForm = later(() => import("./screens/Sites.tsx").then((m) => m.SiteForm));
 
@@ -150,7 +151,8 @@ export function App() {
     const [asked = "home", id, sub, subId] = path.split("/");
     // Ordinary staff have their own shifts and nothing under Roster, People, Positions or Sites.
     const tasksOn = state.apps.tasks;
-    const clocks = correctsClock(role) && ["clock", "timesheets", "attendance"].includes(asked);
+    const clocks =
+      (correctsClock(role) && ["clock", "timesheets", "attendance"].includes(asked)) || (changesPeople(role) && asked === "email");
     const section = seesPeople(role) || asked === "my" || (asked === "tasks" && tasksOn) || clocks ? asked : "home";
     let screen;
     if (section === "my" && id === "hours")
@@ -167,6 +169,7 @@ export function App() {
       ) : (
         <TimesheetList key={id ?? "week"} week={isDay(id) ? mondayOf(id) : mondayOf(today())} go={go} />
       );
+    else if (section === "email" && changesPeople(role)) screen = <EmailScreen go={go} />;
     else if (section === "attendance" && correctsClock(role)) screen = <AttendanceScreen from={id ?? ""} role={role} go={go} />;
     else if (section === "my")
       screen = id === "times" ? <TimesForm key="mine" staffId={null} go={go} /> : <MyShifts company={company} go={go} tasksOn={tasksOn} />;

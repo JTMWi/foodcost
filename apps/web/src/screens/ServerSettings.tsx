@@ -25,6 +25,8 @@ export interface ServerSettingsAnswer {
 const hints = (): Record<string, string> => ({
   SESSION_IDLE_HOURS: t("serverSettings.idleHoursHint"),
   SESSION_MAX_DAYS: t("serverSettings.maxDaysHint"),
+  SMTP_HOST: t("serverSettings.mailHostHint"),
+  SMTP_SECURE: t("serverSettings.mailSecureHint"),
 });
 /** What each setting is, in people's words. A list made when the screen is drawn. */
 const labels = (): Record<string, string> => ({
@@ -40,6 +42,12 @@ const labels = (): Record<string, string> => ({
   SQLITE_PATH: t("serverSettings.sqliteFile"),
   BACKUP_DIR: t("serverSettings.backupFolder"),
   TZ: t("serverSettings.serverTimeZone"),
+  SMTP_HOST: t("serverSettings.mailHost"),
+  SMTP_PORT: t("serverSettings.mailPort"),
+  SMTP_SECURE: t("serverSettings.mailSecure"),
+  SMTP_USER: t("serverSettings.mailUser"),
+  SMTP_FROM: t("serverSettings.mailFrom"),
+  SMTP_PASSWORD: t("serverSettings.mailPassword"),
   BETTER_AUTH_SECRET: t("serverSettings.signInSecret"),
   FOODCOST_SEAL_KEY: t("serverSettings.sealKey"),
   DATABASE_URL: t("serverSettings.postgresqlAddress"),

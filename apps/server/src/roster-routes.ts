@@ -88,7 +88,9 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     const userId = c.get("member").userId;
     const { country } = await company(c);
     // A shift a check blocks stops the publish until it is changed or let through (ADR 0020).
-    return c.json(await run(c, async (s) => publishChecked(s, input, { userId, country, today: await todayOf(s) })));
+    return c.json(
+      await run(c, async (s) => publishChecked(s, input, { userId, country, today: await todayOf(s), productName: k.productName })),
+    );
   });
   app.post("/roster/copy-week", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
@@ -158,7 +160,7 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
         const told = await publishChecked(
           s,
           { siteId: rows[0]!.siteId, from: days[0], to: days.at(-1), only: made.ids },
-          { userId, country, today: await todayOf(s) },
+          { userId, country, today: await todayOf(s), productName: k.productName },
         );
         return { ...made, published: { blocked: 0, told: told.new }, why: null };
       } catch (e) {

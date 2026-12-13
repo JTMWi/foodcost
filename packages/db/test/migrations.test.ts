@@ -90,6 +90,7 @@ describe("pendingMigrations", () => {
         "0024-recipe-tasks",
         "0025-recipe-task-parts",
         "0026-clock-and-timesheets",
+        "0027-mail-outbox",
       ],
       isNew: false,
       unknown: [],
@@ -283,6 +284,7 @@ for (const target of TARGETS) {
         "shift_requests",
         "shift_absences",
         "timesheets",
+        "mail_outbox",
       ])
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
       // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.

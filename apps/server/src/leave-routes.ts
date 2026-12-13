@@ -64,7 +64,10 @@ export function leaveRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "roster", "write")) return refuse(c);
     const input = await body<{ approve?: unknown; answer?: unknown }>(c);
     const ctx = changeContext(c);
-    return c.json({ ...(await run(c, (s) => decideTimeOff(s, ctx, c.req.param("id"), input))), batchId: ctx.batchId });
+    return c.json({
+      ...(await run(c, (s) => decideTimeOff(s, ctx, c.req.param("id"), input, Date.now(), k.productName))),
+      batchId: ctx.batchId,
+    });
   });
   app.delete("/time-off/:id", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);

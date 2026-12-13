@@ -305,6 +305,24 @@ export interface ShiftAbsencesTable {
 }
 
 /** One person's week, Monday to Sunday: their remark and, once a manager approved it, a copy of its lines (ADR 0024). */
+/** A mail waiting to go out, sent, or given up on (ADR 0025). */
+export interface MailOutboxTable {
+  id: string;
+  company_id: string;
+  staff_id: string | null;
+  to_email: string;
+  subject: string;
+  body: string;
+  kind: string;
+  key: string;
+  status: "queued" | "sent" | "failed";
+  attempts: number;
+  next_try_at: number;
+  last_error: string | null;
+  created_at: number;
+  sent_at: number | null;
+}
+
 export interface TimesheetsTable {
   id: string;
   company_id: string;
@@ -857,6 +875,7 @@ export interface Database {
   shift_requests: ShiftRequestsTable;
   shift_absences: ShiftAbsencesTable;
   timesheets: TimesheetsTable;
+  mail_outbox: MailOutboxTable;
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;
   student_years: StudentYearsTable;

@@ -4,6 +4,7 @@ import { api, problemOf } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dateName, dayName, today } from "../days.ts";
 import { ClockCard } from "./ClockCard.tsx";
+import { MailChoice } from "./MailChoice.tsx";
 import { clock, lookAhead, tellOf, timesOf, type MyRoster, type ToldShift } from "../mine.ts";
 import type { Given as MyTask } from "../tasks.ts";
 import en from "../locales/en/mine.json";
@@ -201,6 +202,7 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
           </>
         ) : null}
 
+        <MailChoice />
         <Actions>
           <Button variant="secondary" onClick={() => go("my/times")}>
             {t("mine.timesAndDaysOff")}

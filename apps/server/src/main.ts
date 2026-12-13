@@ -7,7 +7,9 @@ import { parseBackupTime, startNightlyBackups } from "@foodcost/backup";
 import { configFromEnv, connect, isolationWarning, sealerFromKey, withCompany } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
 import { pruneOldChanges, sweepImages } from "@foodcost/kitchen";
+import { createMailer, mailConfigOf, type Mailer } from "@foodcost/mail";
 import { createApp } from "./app.ts";
+import { startMailSender } from "./mail-service.ts";
 import { parseTrustedProxies } from "./client-ip.ts";
 import { dataFolderProblem } from "./data-folder.ts";
 import { mergeSettings, readSettingsFile, settingsPath, writeSettingsFile, type Env, type Source } from "./settings-file.ts";
@@ -170,6 +172,15 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     console.error(e.message);
     process.exit(1);
   }
+  // Mail (ADR 0025): off until a mail host is set. A wrong value stops the start with what to change.
+  let mailer: Mailer | null = null;
+  try {
+    const config = mailConfigOf(env);
+    mailer = config ? createMailer(config) : null;
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
   const authConfig: AuthConfig = {
     db,
     secret,
@@ -177,6 +188,22 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     breachedPasswordCheck: env.BREACHED_PASSWORD_CHECK === "true",
     sessionIdleHours,
     productName,
+    // An invitation is mailed when a mail host is set; the link on the screen stays either way.
+    ...(mailer
+      ? {
+          sendInvitation: async (inv) => {
+            try {
+              await mailer.send({
+                to: inv.email,
+                subject: `${productName}: ${inv.inviterName} invited you to ${inv.companyName}`,
+                text: `${inv.inviterName} invited you to join ${inv.companyName} on ${productName}.\n\nOpen this link to set up your account:\n${inv.url}\n\nIf you did not expect this, you can ignore this mail.`,
+              });
+            } catch (e) {
+              log("warning", `The invitation mail could not be sent: ${(e as Error).message.slice(0, 200)}`);
+            }
+          },
+        }
+      : {}),
     ...(env.DEFAULT_TIME_ZONE ? { defaultTimeZone: env.DEFAULT_TIME_ZONE } : {}),
   };
   await migrateAuth(authConfig);
@@ -241,8 +268,10 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     ...(hasShifts ? { shiftsRoot } : {}),
     startApp,
     productName,
+    mailer,
     serverSettings: { file, env, source, replaced },
   });
+  if (mailer) startMailSender(db, mailer, log);
   startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
   // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
   async function sweepAllImages() {

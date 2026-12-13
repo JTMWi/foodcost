@@ -139,6 +139,8 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `PORT` | no | Default 3000 |
 | `BREACHED_PASSWORD_CHECK` | no | `true` to refuse passwords found in known breaches (needs internet) |
 | `BACKUP_DIR` | no | Where backups are kept, one folder per company (default `backups` next to the SQLite file, or `data/backups` with PostgreSQL) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_FROM` | no | The mail host that sends invitations and Shifty's roster mail. Empty `SMTP_HOST`: no mail. Port defaults to 587 (465 with `SMTP_SECURE=true`). `SMTP_FROM` is an address or `Name <address>`; a wrong value stops the start. Can also be set under Admin, Server settings |
+| `SMTP_PASSWORD` | no | The mail host's password; only in `.env`, never shown or backed up |
 | `BACKUP_TIME` | no | Time of the nightly backup of every company, server time (default `02:30`; `off` turns it off) |
 | `SESSION_IDLE_HOURS` | no | Signed out after this many hours without using the app (default 24, 1 to 720) |
 | `SESSION_MAX_DAYS` | no | How long a sign-in lasts at most: after this many days a person types their password again, however busy (default 14, 1 to 90) |
