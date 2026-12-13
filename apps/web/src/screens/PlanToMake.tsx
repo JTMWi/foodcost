@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import { parseNumber, qty } from "../format.ts";
+import { UsageNotice, type UsageResult } from "../usage-notice.tsx";
 import en from "../locales/en/plan.json";
 import { offerUndo } from "../undo.tsx";
 
@@ -32,7 +33,21 @@ const tomorrow = () => {
  * "Plan to make" on a recipe (ADR 0031): servings and a day. An open plan adds what the recipe needs to the suggested orders; it records
  * nothing in stock. The plans still to be made are listed under the button, each can be cancelled.
  */
-export function PlanToMake({ id, servings, canGive = false }: { id: string; servings: number; canGive?: boolean }) {
+export function PlanToMake({
+  id,
+  servings,
+  canGive = false,
+  canPlan = true,
+  canFinish = true,
+}: {
+  id: string;
+  servings: number;
+  canGive?: boolean;
+  /** May make and cancel plans. */
+  canPlan?: boolean;
+  /** May finish a plan (whoever counts stock). */
+  canFinish?: boolean;
+}) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -41,6 +56,7 @@ export function PlanToMake({ id, servings, canGive = false }: { id: string; serv
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [booked, setBooked] = useState<{ what: string; r: UsageResult } | null>(null);
   const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const [site, setSite] = useState("");
@@ -113,6 +129,24 @@ export function PlanToMake({ id, servings, canGive = false }: { id: string; serv
     }
   }
 
+  /** Finishing is explicit: record it as prepped (the ingredients come off stock), or only close a plan that was recorded by hand. */
+  async function finish(p: Plan, record: boolean) {
+    setError(null);
+    setBooked(null);
+    setSaid(null);
+    try {
+      const out = await api<{ usage: UsageResult | null }>(`/kitchen/stock/production/${p.id}/finish`, {
+        method: "POST",
+        body: { record },
+      });
+      if (out.usage) setBooked({ what: t("plan.recorded", { servings: qty(p.servings) }), r: out.usage });
+      else setSaid(t("plan.finished"));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("plan.finishFailed"));
+    }
+  }
+
   async function cancel(p: Plan) {
     setError(null);
     try {
@@ -136,21 +170,46 @@ export function PlanToMake({ id, servings, canGive = false }: { id: string; serv
                   <strong>{lineText(p)}</strong>
                   {p.note ? <span className="fc-muted">{p.note}</span> : null}
                 </div>
-                <button
-                  type="button"
-                  className="fc-photos__btn"
-                  onClick={() => void cancel(p)}
-                  aria-label={t("plan.cancelThis", { day: dayText(p.day) })}
-                >
-                  {t("plan.cancelPlan")}
-                </button>
+                {canFinish ? (
+                  <>
+                    <button
+                      type="button"
+                      className="fc-photos__btn"
+                      onClick={() => void finish(p, true)}
+                      aria-label={t("plan.recordLabel", { day: dayText(p.day) })}
+                    >
+                      {t("plan.record")}
+                    </button>
+                    <button
+                      type="button"
+                      className="fc-photos__btn"
+                      onClick={() => void finish(p, false)}
+                      aria-label={t("plan.justFinishLabel", { day: dayText(p.day) })}
+                    >
+                      {t("plan.justFinish")}
+                    </button>
+                  </>
+                ) : null}
+                {canPlan ? (
+                  <button
+                    type="button"
+                    className="fc-photos__btn"
+                    onClick={() => void cancel(p)}
+                    aria-label={t("plan.cancelThis", { day: dayText(p.day) })}
+                  >
+                    {t("plan.cancelPlan")}
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
         </>
       ) : null}
+      {canFinish && plans?.length ? <p className="fc-muted">{t("plan.finishHint")}</p> : null}
+      {error && !open ? <Notice tone="error">{error}</Notice> : null}
       {said ? <Notice>{said}</Notice> : null}
-      {open ? (
+      {booked ? <UsageNotice what={booked.what} r={booked.r} where={() => ""} /> : null}
+      {!canPlan ? null : open ? (
         <form onSubmit={submit} noValidate>
           <h2 className="fc-h2">{t("plan.title")}</h2>
           <p className="fc-muted">{t("plan.intro")}</p>

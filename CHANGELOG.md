@@ -65,7 +65,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Next: built-in list of generic foods (allergen plan, phase 5)
 
-## Next: give a planned batch to a person (ADR 0031, phase 2)
+## Next: finish a planned batch (ADR 0031, phase 3)
+
+- A plan on the recipe card has two buttons. "Record as prepped" books it as prepped (the ingredients come off stock, once, even if you tap twice). "Already recorded, just finish"
+  closes a plan you recorded yourself. Nothing comes off stock unless you press the first one. A finished plan stops counting in the suggested orders.
+- Cooks can finish a plan; only people who plan can make or cancel one.
+
+## Earlier: give a planned batch to a person (ADR 0031, phase 2)
 
 - On "Plan to make this" you can choose where it is made (when the business has more than one place) and, where tasks are switched on, who makes it. They get the
   recipe as a task for that day. Changing the day or amount moves the task; cancelling the plan takes it away. A finished task stays.

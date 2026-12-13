@@ -38,6 +38,12 @@ is marked (D9). Giving a plan to a person, finishing it, lead times, the "Not co
   already finished stays as the record. Without the add-on a plan still plans and orders; giving it to a person is refused with a message.
 - Not done: giving the parts of a recipe that rests to different people (the existing "plan a recipe over time" does that for tasks alone).
 
+## Phase 3: finishing a plan
+- `POST /stock/production/:id/finish` (`stock count`, so cooks too) with two explicit ways, never an automatic stock-off: `record: true` books the plan's servings as
+  "made" at its site through `recordUsage`, with an event id derived from the plan (`planEventId`, a fixed UUID from the plan id), so a retry is recorded once;
+  `record: false` only closes it, for what was already recorded by hand. Either way the plan becomes `done` and stops counting as demand.
+- The task given for the plan is left alone: the person finishes it themselves. A finished plan can't be finished again.
+
 ## Not decided here
-Finishing a plan with "record as made" (phase 3), look-ahead and lead
+Look-ahead and lead
 times as options (phase 4), the hint for a kept-in-stock recipe that is short (phase 5), the central kitchen (phase 6).

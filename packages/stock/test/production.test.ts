@@ -4,6 +4,10 @@ import { TARGETS } from "@foodcost/db/testing";
 import { addPack, createIngredient, deleteRecipe, saveRecipe } from "@foodcost/kitchen";
 import {
   cancelPlan,
+  finishPlan,
+  getStock,
+  planEventId,
+  recordUsage,
   createLocation,
   createOrder,
   createPlan,
@@ -189,6 +193,40 @@ for (const target of TARGETS) {
       await a((s) => addPack(s, ctx(), { ingredientId: ids.flour, qty: 5, unit: "kg", priceCents: 400 }));
       // Flour 3000 g, 2000 g planned: 1000 short of the minimum, up to 5000 is 4000 g: one 5 kg bag is 1000 over, four 1 kg bags are exact.
       expect(await line("Flour")).toMatchObject({ need: 4000, over: 0, picks: [{ packs: 4, packLabel: "1 kg" }] });
+    });
+
+    it("finishes a plan in two explicit ways: booked as made once, or only closed", async () => {
+      const levelOf = async (item: string) => (await a((s) => getStock(s))).items.find((i) => i.id === ids[item])!.total;
+      // Start from a known count, then plan 4 servings: 400 g flour and 100 g butter.
+      await a((s) => recordCount(s, { itemId: ids.flourItem!, locationId: ids.cooler!, qty: 3000, userId: "u1" }));
+      await a((s) => recordCount(s, { itemId: ids.butterItem!, locationId: ids.cooler!, qty: 500, userId: "u1" }));
+      const open = await a((s) => listPlans(s, { open: true, now: NOW }));
+      for (const p of open) await a((s) => cancelPlan(s, ctx(), p.id));
+      const p1 = await a((s) => createPlan(s, ctx(), { recipeId: ids.pasta, day: day(1), servings: 4 }));
+      // Record as prepped: the ingredients come off stock and the plan stops being demand.
+      const out = await a((s) => finishPlan(s, ctx(), p1.id, { record: true, userId: "u1" }));
+      expect(out!.moves.map((m) => [m.name, m.qty])).toEqual(
+        expect.arrayContaining([
+          ["Flour", 400],
+          ["Butter", 100],
+        ]),
+      );
+      expect([await levelOf("flourItem"), await levelOf("butterItem")]).toEqual([2600, 400]);
+      expect(await a((s) => listPlans(s, { open: true, now: NOW }))).toEqual([]);
+      // The same plan sends the same event id, so booking it again changes nothing.
+      const again = await a((s) =>
+        recordUsage(s, { kind: "made", recipeId: ids.pasta, qty: 4, siteId: "site-a", eventId: planEventId(p1.id), userId: "u1" }),
+      );
+      expect(again.duplicate).toBe(true);
+      expect(await levelOf("flourItem")).toBe(2600);
+      await expect(a((s) => finishPlan(s, ctx(), p1.id, { record: true, userId: "u1" }))).rejects.toThrow(/already closed/);
+      // Already recorded by hand: only closed, nothing taken off.
+      const p2 = await a((s) => createPlan(s, ctx(), { recipeId: ids.pasta, day: day(1), servings: 8 }));
+      expect(await a((s) => finishPlan(s, ctx(), p2.id, { record: false, userId: "u1" }))).toBeNull();
+      expect(await levelOf("flourItem")).toBe(2600);
+      expect(await a((s) => listPlans(s, { open: true, now: NOW }))).toEqual([]);
+      // Leave an open plan for the next test.
+      await a((s) => createPlan(s, ctx(), { recipeId: ids.pasta, day: day(2), servings: 2 }));
     });
 
     it("does not delete a recipe while a plan to make it is open", async () => {

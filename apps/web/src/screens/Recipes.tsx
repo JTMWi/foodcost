@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import {
   useLeaveWarning,
   Actions,
@@ -26,7 +26,6 @@ import { isUnit, scaleAmount, scaleFactor, UNITS as UNIT_SIZES } from "@foodcost
 import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { LineMark, Labels, type LabelView, type LineAllergens } from "./Labels.tsx";
-import { PlanToMake } from "./PlanToMake.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import { UsageNotice, type UsageResult } from "../usage-notice.tsx";
@@ -286,7 +285,17 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           </>
         ) : null}
         {countsStock(role) ? <MepForm id={id} servings={servingsNow} /> : null}
-        {plansProduction(role) ? <PlanToMake id={id} servings={servingsNow} canGive={givesTasks(role)} /> : null}
+        {plansProduction(role) || countsStock(role) ? (
+          <Suspense fallback={null}>
+            <PlanToMake
+              id={id}
+              servings={servingsNow}
+              canGive={givesTasks(role)}
+              canPlan={plansProduction(role)}
+              canFinish={countsStock(role)}
+            />
+          </Suspense>
+        ) : null}
         {editsRecipes(role) ? (
           <Actions>
             <Button onClick={() => go(`recipes/${id}/edit`)}>{t("recipes.editRecipe")}</Button>
@@ -307,6 +316,9 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
     </>
   );
 }
+
+// Planning a batch is used now and then, so it is fetched when a recipe is opened, not with the first script.
+const PlanToMake = lazy(() => import("./PlanToMake.tsx").then((m) => ({ default: m.PlanToMake })));
 
 /** Records that the recipe was made (prepped): the amount starts at what the page shows and can be changed; the server takes the ingredients off stock. */
 function MepForm({ id, servings }: { id: string; servings: number }) {

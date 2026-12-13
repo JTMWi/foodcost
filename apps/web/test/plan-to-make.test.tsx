@@ -102,3 +102,56 @@ describe("plan to make, on a recipe", () => {
     expect(screen.queryByLabelText("Give it to")).toBeNull();
   });
 });
+
+describe("finishing a plan", () => {
+  const plan = { id: "p1", day: "2026-12-16", servings: 8, note: null, overdue: false };
+  it("records it as prepped only when asked, and shows what came off stock", async () => {
+    let plans = [plan];
+    const server = fakeServer({
+      "GET /kitchen/stock/production": () => ({ body: plans }),
+      "POST /kitchen/stock/production/p1/finish": () => {
+        plans = [];
+        return {
+          body: {
+            usage: {
+              moves: [{ name: "Flour", locationId: "l", qty: 800, unit: "g" }],
+              short: [],
+              skipped: [],
+              problems: [],
+              duplicate: false,
+            },
+            batchId: "b",
+          },
+        };
+      },
+    });
+    render(<PlanToMake id="r1" servings={4} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Record the plan for .* as prepped$/ }));
+    expect(await screen.findByText(/Prepped recorded: 8 servings/)).toBeTruthy();
+    expect(server.sent("/kitchen/stock/production/p1/finish")[0]!.body).toEqual({ record: true });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Record the plan for/ })).toBeNull());
+  });
+
+  it("closes a plan that was recorded by hand without recording anything", async () => {
+    let plans = [plan];
+    const server = fakeServer({
+      "GET /kitchen/stock/production": () => ({ body: plans }),
+      "POST /kitchen/stock/production/p1/finish": () => {
+        plans = [];
+        return { body: { usage: null, batchId: "b" } };
+      },
+    });
+    render(<PlanToMake id="r1" servings={4} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Finish the plan for .*, already recorded$/ }));
+    expect(await screen.findByText("Plan finished")).toBeTruthy();
+    expect(server.sent("/kitchen/stock/production/p1/finish")[0]!.body).toEqual({ record: false });
+  });
+
+  it("gives someone who only counts stock the finish buttons and no way to plan or cancel", async () => {
+    fakeServer({ "GET /kitchen/stock/production": { body: [plan] } });
+    render(<PlanToMake id="r1" servings={4} canPlan={false} />);
+    await screen.findByRole("button", { name: /^Record the plan for/ });
+    expect(screen.queryByRole("button", { name: "Plan to make this" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Cancel the plan for/ })).toBeNull();
+  });
+});

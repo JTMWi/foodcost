@@ -223,6 +223,7 @@ POST /stock/orders/:id/ordered: owner admin manager
 POST /stock/orders/:id/receive: owner admin manager cook kitchen_help chef
 POST /stock/production: owner admin manager
 POST /stock/production/:id/cancel: owner admin manager
+POST /stock/production/:id/finish: owner admin manager cook kitchen_help chef
 POST /stock/used: owner admin manager cook kitchen_help chef
 POST /stocktakes: owner admin manager cook kitchen_help chef
 POST /stocktakes/:id/cancel: owner admin manager
