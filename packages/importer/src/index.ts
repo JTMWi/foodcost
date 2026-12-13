@@ -7,6 +7,7 @@ export * from "./fetch.ts";
 export * from "./mealie.ts";
 export * from "./store.ts";
 export * from "./pictures.ts";
+export * from "./builtin-foods.ts";
 export * from "./nutrition.ts";
 export * from "./barcode.ts";
 export * from "./zip.ts";

@@ -3,7 +3,15 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
-## Next: allergen display, phase 4: the list of allergens
+## Next: built-in list of generic foods (allergen plan, phase 5)
+
+- Looking up an ingredient now also searches a list of 324 generic foods that comes with the app (USDA FoodData Central, Foundation
+  Foods, published 2025-12-18, public domain). It works without internet, a key or a request limit, shows first and says it is built in,
+  and gives grams per ml and per piece where USDA weighed them. When both online services are off or down, the guess made after a recipe
+  import falls back on it. It holds nutrition only: no allergens, so it can never make an ingredient "contain none". Not built, on purpose:
+  a monthly Open Food Facts snapshot (only if offline use or heavy use asks for it) and CIQUAL (its licence is unconfirmed).
+
+## Earlier: allergen display, phase 4: the list of allergens
 
 - With the allergen display on, Recipes has an "Allergens of ingredients" button. It lists every ingredient with its status (contains,
   checked and contains none, or not checked), who checked it and when, and where the list came from. Filter by status, or by an

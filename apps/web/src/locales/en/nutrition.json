@@ -16,7 +16,7 @@
   "nutrition.donTUseIt": "Don't use it",
   "nutrition.priceList": "Price list",
   "nutrition.nutritionLookups": "Nutrition lookups",
-  "nutrition.lookingUpAnIngredientFillsIn": "Looking up an ingredient fills in its nutrition per 100 g from USDA FoodData Central (plain foods) or Open Food Facts (packaged products). Check the numbers against the pack when you have it.",
+  "nutrition.lookingUpAnIngredientFillsIn": "Looking up an ingredient fills in its nutrition per 100 g from USDA FoodData Central (plain foods, with a short list built into the app that works without internet) or Open Food Facts (packaged products). USDA FoodData Central is public domain and is cited here as the source. Check the numbers against the pack when you have it.",
   "nutrition.loading": "Loading…",
   "nutrition.usdaFooddataCentral": "USDA FoodData Central",
   "nutrition.usdaApiKeyOptional": "USDA API key (optional)",
