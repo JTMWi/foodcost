@@ -19,6 +19,7 @@ export const COLUMNS = {
     has_registered_till: true,
     business_day_starts_minute: true,
     opening_hours: true,
+    clock_rules: true,
     archived_at: true,
     created_at: true,
     fiscal_mode: true,

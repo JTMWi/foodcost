@@ -92,6 +92,11 @@ export interface SitesTable {
    * Null: not filled in. Read and written through packages/staff (`openingHours`).
    */
   opening_hours: string | null;
+  /**
+   * Where a signed-in person may clock in on their own phone (ADR 0029, phase 4), as JSON: `own` (anywhere, place, off), the `methods` that count,
+   * `outside` (block or flag), the address list and the circle. Null: anywhere. Holds no secret; read and written through packages/shifts (`place.ts`).
+   */
+  clock_rules: string | null;
   archived_at: number | null;
   created_at: number;
 }

@@ -13,7 +13,11 @@ export interface MyClock {
   /** Null when this login isn't linked to anyone in the staff list. */
   me: { id: string; name: string } | null;
   status?: ClockStatus;
-  sites?: { id: string; name: string }[];
+  sites?: {
+    id: string;
+    name: string;
+    place?: { own: "anywhere" | "place" | "off"; circle: boolean; code: boolean; tag: boolean; ip: boolean };
+  }[];
   openTasks?: number;
   canClock?: boolean;
 }
@@ -30,7 +34,7 @@ export interface BoardRow {
   fromDay: string | null;
   noShift: boolean;
   absence: string | null;
-  events: { id: string; type: string; at: number; corrected: boolean }[];
+  events: { id: string; type: string; at: number; corrected: boolean; source?: string; outside?: boolean }[];
 }
 export interface DayLine {
   day: string;

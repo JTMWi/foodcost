@@ -15,7 +15,7 @@ type Env = { Variables: { member: Member; apiToken?: { id: string; name: string 
 
 /** Paths a token never reaches: they hold or change keys, passwords or whole-business data. */
 export const APP_ONLY =
-  /^\/(team|roles|backups|options|person-settings|open-on|server-settings|backoffice|screens|confirm-password|security-log|api-tokens|import\/(settings|learned|mealie)|nutrition\/(settings|test)|barcodes\/services|invoices\/settings|people\/[^/]+\/(documents\/[^/]+\/file|national-number)|home|my\/(clock|home|pin)|clock\/pins|mail|my\/mail|my\/swaps|my\/calendar|swaps|tasks\/(media|library\/[^/]+\/media))(\/|$)/;
+  /^\/(team|roles|backups|options|person-settings|open-on|server-settings|backoffice|screens|confirm-password|security-log|api-tokens|import\/(settings|learned|mealie)|nutrition\/(settings|test)|barcodes\/services|invoices\/settings|people\/[^/]+\/(documents\/[^/]+\/file|national-number)|home|my\/(clock|home|pin)|clock\/(pins|rules|my-address)|mail|my\/mail|my\/swaps|my\/calendar|swaps|tasks\/(media|library\/[^/]+\/media))(\/|$)/;
 
 /** Requests per token per minute, and bad-token tries per address per minute. */
 export const API_LIMITS = { perToken: 300, badTokensPerAddress: 20, windowMs: 60_000 };

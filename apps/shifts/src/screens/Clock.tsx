@@ -103,6 +103,7 @@ export function ClockBoard({ day, go }: { day: string; go: (path: string) => voi
             r.shift ? t("clock.shiftTimes", { times: `${clock(r.shift.startMin)}–${clock(r.shift.endMin)}` }) : t("clock.noShift"),
             r.stillIn ? t("clock.stillIn") : null,
             r.fromDay ? t("clock.fromDay", { day: dateName(r.fromDay) }) : null,
+            r.events.some((e) => e.outside) ? t("clock.outsideNote") : null,
           ]
             .filter(Boolean)
             .join(" · ");
@@ -228,7 +229,19 @@ export function ClockPerson({ day, staffId, go }: { day: string; staffId: string
           const key = e.id;
           return (
             <div key={key} className="sh-template">
-              <Line label={what} sub={e.corrected ? t("clock.moved") : undefined} value={time} />
+              <Line
+                label={what}
+                sub={
+                  [
+                    e.corrected ? t("clock.moved") : null,
+                    e.outside ? t("clock.outsideNote") : null,
+                    e.source === "phone" ? t("clock.viaPhone") : e.source === "kiosk" ? t("clock.viaKiosk") : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || undefined
+                }
+                value={time}
+              />
               <TextField
                 label={t("clock.newTime", { what })}
                 type="time"

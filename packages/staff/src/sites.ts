@@ -107,6 +107,7 @@ export async function addSite(scope: CompanyScope, ctx: ChangeContext, input: Si
       receipt_language: null,
       till_cash: 1,
       business_day_starts_minute: 300,
+      clock_rules: null,
       opening_hours: storeHours(parseHours(input.hours)),
       staff_see_colleagues: input.staffSeeColleagues === false ? 0 : 1,
       archived_at: null,

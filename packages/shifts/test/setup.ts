@@ -37,6 +37,7 @@ export async function world(target: (typeof TARGETS)[number]) {
           establishment_number: null,
           has_registered_till: 0,
           business_day_starts_minute: 300,
+          clock_rules: null,
           archived_at: site === "closed" ? 5 : null,
           created_at: 1,
         })
