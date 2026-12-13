@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: ingredient lines with words like "constructor"
+
+- An ingredient line whose name is a word such as constructor or __proto__ could stop the recipe import. It is now read as a plain name.
+
 ## Next: a lost database connection no longer stops the server
 
 - On PostgreSQL, an idle connection that the database or the network drops used to stop the server. It is now written to the log and a new connection is opened when needed.
