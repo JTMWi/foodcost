@@ -4,9 +4,16 @@ import { TeamScreen } from "../src/screens/Team.tsx";
 import { fakeServer } from "./server.ts";
 
 /* Sending an invitation link where the browser won't copy (plain http). */
-const team = { members: [], invitations: [], roles: ["cook", "manager"] };
+const team = {
+  members: [],
+  invitations: [],
+  roles: [
+    { key: "cook", name: null, builtIn: true, canGive: true },
+    { key: "manager", name: null, builtIn: true, canGive: true },
+  ],
+};
 const link = "http://192.168.1.5:3000/#join/inv1";
-const invitation = { id: "inv1", email: "ana@example.com", role: "cook", expiresAt: Date.now() + 86_400_000, link };
+const invitation = { id: "inv1", email: "ana@example.com", role: "cook", roles: ["cook"], expiresAt: Date.now() + 86_400_000, link };
 
 afterEach(() => {
   cleanup();
@@ -46,7 +53,16 @@ describe("sending an invitation link without copy", () => {
 
 describe("reset link for a person", () => {
   it("is shown once, selected, with a way to copy it", async () => {
-    const member = { id: "m2", userId: "u2", name: "Sam", email: "sam@example.com", role: "cook", you: false, joinedAt: 0 };
+    const member = {
+      id: "m2",
+      userId: "u2",
+      name: "Sam",
+      email: "sam@example.com",
+      role: "cook",
+      roles: ["cook"],
+      you: false,
+      joinedAt: 0,
+    };
     const resetLink = "http://192.168.1.5:3000/#reset/tok";
     const server = fakeServer({
       "GET /kitchen/team": { body: { ...team, members: [member] } },

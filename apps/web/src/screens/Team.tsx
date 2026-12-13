@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, copyText, productName, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, ToggleChips, copyText, productName, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { shortDate } from "../format.ts";
 import en from "../locales/en/team.json";
@@ -31,6 +31,7 @@ interface Person {
   name: string;
   email: string;
   role: string;
+  roles: string[];
   joinedAt: number;
   you: boolean;
 }
@@ -38,14 +39,25 @@ interface Invitation {
   id: string;
   email: string;
   role: string;
+  roles: string[];
   expiresAt: number;
   link: string;
 }
 interface Team {
   members: Person[];
   invitations: Invitation[];
-  roles: string[];
+  roles: { key: string; name: string | null; builtIn: boolean; canGive: boolean }[];
 }
+
+/** The name of a role, ready-made or the business's own. */
+const nameOf = (team: Team, key: string) => ROLE_NAMES()[key] ?? team.roles.find((r) => r.key === key)?.name ?? key;
+const namesOf = (team: Team, keys: string[]) => keys.map((k) => nameOf(team, k)).join(", ");
+
+/** The roles to choose from: those this person may give, and any they hold now that they may not. */
+const roleOptions = (team: Team, holds: string[]) =>
+  team.roles
+    .filter((r) => r.canGive || holds.includes(r.key))
+    .map((r) => ({ value: r.key, label: nameOf(team, r.key), disabled: !r.canGive }));
 
 /** Copies the link, or opens the phone's share sheet where there is one. */
 async function shareLink(link: string, company: string, show: () => void): Promise<string> {
@@ -85,7 +97,7 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("cook");
+  const [role, setRole] = useState<string[]>(["cook"]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [made, setMade] = useState<Invitation | null>(null);
@@ -96,7 +108,7 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
     else if (reset) selectText(document.getElementById("reset-link"));
   }, [made, reset, note]);
   const [open, setOpen] = useState<string | null>(null);
-  const [newRole, setNewRole] = useState("");
+  const [newRole, setNewRole] = useState<string[]>([]);
   const [sure, setSure] = useState<string | null>(null);
   const [temp, setTemp] = useState<{ name: string; password: string } | null>(null);
 
@@ -124,7 +136,7 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
     setBusy("invite");
     setError(null);
     try {
-      const inv = await api<Invitation>("/kitchen/team/invitations", { method: "POST", body: { email, role } });
+      const inv = await api<Invitation>("/kitchen/team/invitations", { method: "POST", body: { email, roles: role } });
       setMade(inv);
       setEmail("");
       await load();
@@ -200,27 +212,29 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
                 </strong>
               }
               sub={t("team.since", { email: p.email, joinedAt: shortDate(p.joinedAt) })}
-              value={ROLE_NAMES()[p.role] ?? p.role}
+              value={namesOf(team, p.roles)}
             />
             {p.you ? null : open === p.id ? (
               <div className="team-panel">
-                <SelectField
-                  label={t("team.roleFor", { name: p.name })}
+                <ToggleChips
+                  label={t("team.rolesFor", { name: p.name })}
+                  options={roleOptions(team, p.roles)}
                   value={newRole}
                   onChange={setNewRole}
-                  options={(team.roles.includes(p.role) ? team.roles : [p.role, ...team.roles]).map((r) => ({
-                    value: r,
-                    label: ROLE_NAMES()[r] ?? r,
-                  }))}
                 />
-                <p className="fc-line__sub">{ROLE_HINT()[newRole] ?? ""}</p>
+                <p className="fc-line__sub">
+                  {newRole
+                    .map((r) => ROLE_HINT()[r])
+                    .filter(Boolean)
+                    .join(" ")}
+                </p>
                 <Actions>
                   <Button
-                    disabled={busy != null || newRole === p.role}
+                    disabled={busy != null || newRole.length === 0 || newRole.join() === p.roles.join()}
                     onClick={() =>
                       act(`role-${p.id}`, async () => {
-                        await api(`/kitchen/team/members/${p.id}`, { method: "PATCH", body: { role: newRole } });
-                        setNote(t("team.isNow", { name: p.name, toLowerCase: (ROLE_NAMES()[newRole] ?? newRole).toLowerCase() }));
+                        await api(`/kitchen/team/members/${p.id}`, { method: "PATCH", body: { roles: newRole } });
+                        setNote(t("team.isNow", { name: p.name, toLowerCase: namesOf(team, newRole).toLowerCase() }));
                         setOpen(null);
                         await load();
                       })
@@ -294,7 +308,7 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
                 variant="secondary"
                 onClick={() => {
                   setOpen(p.id);
-                  setNewRole(p.role);
+                  setNewRole(p.roles);
                   setSure(null);
                 }}
               >
@@ -335,14 +349,14 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
               error={fieldErrors.email}
               required
             />
-            <SelectField
-              label={t("team.role")}
-              value={role}
-              onChange={setRole}
-              error={fieldErrors.role}
-              options={team.roles.map((r) => ({ value: r, label: ROLE_NAMES()[r] ?? r }))}
-            />
-            <p className="fc-line__sub">{ROLE_HINT()[role]}</p>
+            <ToggleChips label={t("team.role")} options={roleOptions(team, [])} value={role} onChange={setRole} />
+            {fieldErrors.roles ? <Notice tone="error">{fieldErrors.roles}</Notice> : null}
+            <p className="fc-line__sub">
+              {role
+                .map((r) => ROLE_HINT()[r])
+                .filter(Boolean)
+                .join(" ")}
+            </p>
             <Actions>
               <Button type="submit" disabled={busy != null}>
                 {busy === "invite" ? t("team.makingTheLink") : t("team.makeAnInvitationLink")}
@@ -359,7 +373,7 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
                 <Line
                   label={<strong>{i.email}</strong>}
                   sub={t("team.linkWorksUntil", { expiresAt: shortDate(i.expiresAt) })}
-                  value={ROLE_NAMES()[i.role] ?? i.role}
+                  value={namesOf(team, i.roles)}
                 />
                 <Actions>
                   <Button variant="secondary" onClick={async () => setNote(await shareLink(i.link, company, () => setMade(i)))}>

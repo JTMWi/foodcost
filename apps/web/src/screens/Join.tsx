@@ -9,6 +9,7 @@ const t = textsOf("web", en);
 interface InvitationInfo {
   email: string;
   role: string;
+  roleNames?: Record<string, string>;
   companyName: string;
   inviterName: string;
   expiresAt: number;
@@ -127,7 +128,10 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
       </Body>
     );
 
-  const role = ROLE_NAMES()[info.role] ?? info.role;
+  const role = info.role
+    .split(",")
+    .map((r) => ROLE_NAMES()[r] ?? info.roleNames?.[r] ?? r)
+    .join(", ");
   const otherAccount = me && me.user.email.toLowerCase() !== info.email.toLowerCase();
   return (
     <>

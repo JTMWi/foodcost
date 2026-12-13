@@ -1,0 +1,365 @@
+import { useCallback, useEffect, useState } from "react";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf } from "@foodcost/ui";
+import { api, ApiError } from "../api.ts";
+import en from "../locales/en/roles.json";
+
+const t = textsOf("web", en);
+
+const SWITCH_WORDS = (): Record<string, string> => ({
+  "recipe.read": t("roles.switch_recipeRead"),
+  "recipe.write": t("roles.switch_recipeWrite"),
+  "recipe.delete": t("roles.switch_recipeDelete"),
+  "cost.read": t("roles.switch_costRead"),
+  "price.read": t("roles.switch_priceRead"),
+  "price.write": t("roles.switch_priceWrite"),
+  "menu.read": t("roles.switch_menuRead"),
+  "menu.write": t("roles.switch_menuWrite"),
+  "stock.read": t("roles.switch_stockRead"),
+  "stock.count": t("roles.switch_stockCount"),
+  "stock.setup": t("roles.switch_stockSetup"),
+  "report.read": t("roles.switch_reportRead"),
+  "staff.read": t("roles.switch_staffRead"),
+  "staff.write": t("roles.switch_staffWrite"),
+  "device.read": t("roles.switch_deviceRead"),
+  "device.write": t("roles.switch_deviceWrite"),
+  "settings.read": t("roles.switch_settingsRead"),
+  "settings.write": t("roles.switch_settingsWrite"),
+  "hr.read": t("roles.switch_hrRead"),
+  "hr.write": t("roles.switch_hrWrite"),
+  "roster.read": t("roles.switch_rosterRead"),
+  "roster.write": t("roles.switch_rosterWrite"),
+  "roster.publish": t("roles.switch_rosterPublish"),
+  "roster.override": t("roles.switch_rosterOverride"),
+  "roster.compliance": t("roles.switch_rosterCompliance"),
+  "task.read": t("roles.switch_taskRead"),
+  "task.write": t("roles.switch_taskWrite"),
+  "clock.use": t("roles.switch_clockUse"),
+  "clock.correct": t("roles.switch_clockCorrect"),
+  "roles.read": t("roles.switch_rolesRead"),
+  "roles.write": t("roles.switch_rolesWrite"),
+});
+const PRESET_WORDS = (): Record<string, string> => ({
+  admin: t("roles.preset_admin"),
+  manager: t("roles.preset_manager"),
+  chef: t("roles.preset_chef"),
+  cook: t("roles.preset_cook"),
+  kitchen_help: t("roles.preset_kitchenHelp"),
+  viewer: t("roles.preset_viewer"),
+  see_costs: t("roles.preset_seeCosts"),
+  change_prices: t("roles.preset_changePrices"),
+  no_prices: t("roles.preset_noPrices"),
+  count_stock: t("roles.preset_countStock"),
+  set_up_stock: t("roles.preset_setUpStock"),
+  plan_roster: t("roles.preset_planRoster"),
+  publish_roster: t("roles.preset_publishRoster"),
+  see_people: t("roles.preset_seePeople"),
+  correct_clock: t("roles.preset_correctClock"),
+  give_tasks: t("roles.preset_giveTasks"),
+  see_compliance: t("roles.preset_seeCompliance"),
+});
+const LEVEL_WORDS = (): Record<string, string> => ({
+  staff: t("roles.level_staff"),
+  cook: t("roles.level_cook"),
+  chef: t("roles.level_chef"),
+  manager: t("roles.level_manager"),
+  owner: t("roles.level_owner"),
+});
+const BUILT_WORDS = (): Record<string, string> => ({
+  owner: t("roles.built_owner"),
+  admin: t("roles.built_admin"),
+  manager: t("roles.built_manager"),
+  chef: t("roles.built_chef"),
+  cook: t("roles.built_cook"),
+  kitchen_help: t("roles.built_kitchenHelp"),
+  viewer: t("roles.built_viewer"),
+});
+const AREA_WORDS = (): Record<string, string> => ({
+  recipe: t("roles.area_recipes"),
+  cost: t("roles.area_costsAndPrices"),
+  price: t("roles.area_costsAndPrices"),
+  menu: t("roles.area_menu"),
+  stock: t("roles.area_stock"),
+  report: t("roles.area_reports"),
+  staff: t("roles.area_people"),
+  device: t("roles.area_devices"),
+  settings: t("roles.area_settings"),
+  hr: t("roles.area_contractsAndPapers"),
+  roster: t("roles.area_roster"),
+  task: t("roles.area_tasks"),
+  clock: t("roles.area_clock"),
+  roles: t("roles.area_roles"),
+});
+const WORDS = <T extends string>(map: Record<string, string>, key: T) => map[key] ?? key;
+
+interface Role {
+  key: string;
+  name: string | null;
+  builtIn: boolean;
+  locked: boolean;
+  saved: boolean;
+  switches: string[];
+  taskLevel: string;
+  preset: string | null;
+  presetSwitches: string[] | null;
+  changed: { on: string[]; off: string[] } | null;
+  holders: number;
+  invited: number;
+}
+interface Preset {
+  key: string;
+  whole: boolean;
+  on: string[];
+  off: string[];
+}
+interface RolesAnswer {
+  roles: Role[];
+  presets: Preset[];
+  switches: string[];
+  levels: string[];
+  you: { switches: string[]; taskLevel: string };
+}
+
+const roleName = (r: Role) => r.name ?? WORDS(BUILT_WORDS(), r.key);
+
+/** What a preset does to a list of switches: its "on" ones go on, its "off" ones go off, all others stay. */
+export function applyPreset(current: readonly string[], p: Pick<Preset, "on" | "off">): string[] {
+  const set = new Set(current);
+  for (const s of p.on) set.add(s);
+  for (const s of p.off) set.delete(s);
+  return [...set];
+}
+
+/** Owners: make roles, change what they allow, and see who holds them. Admins see them. */
+export function RolesScreen({ company, go, canWrite }: { company: string; go: (path: string) => void; canWrite: boolean }) {
+  const [data, setData] = useState<RolesAnswer | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [switches, setSwitches] = useState<string[]>([]);
+  const [level, setLevel] = useState("staff");
+  const [preset, setPreset] = useState<string | null>(null);
+  const [before, setBefore] = useState<{ preset: string; switches: string[] } | null>(null);
+  const [sure, setSure] = useState<"delete" | "reset" | null>(null);
+
+  const load = useCallback(() => api<RolesAnswer>("/kitchen/roles").then(setData, (e: Error) => setError(e.message)), []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!data) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("roles.loading")}</p>}</Body>;
+  const role = open && open !== "new" ? data.roles.find((r) => r.key === open) : null;
+  const editing = open != null && (open === "new" || (role != null && !role.locked));
+  const wholePresets = data.presets.filter((p) => p.whole);
+  const smallPresets = data.presets.filter((p) => !p.whole);
+  const mine = new Set(data.you.switches);
+
+  function start(r: Role | null) {
+    setOpen(r ? r.key : "new");
+    setName(r?.name ?? "");
+    setSwitches(r?.switches ?? []);
+    setLevel(r?.taskLevel ?? "staff");
+    setPreset(r?.preset ?? null);
+    setBefore(null);
+    setSure(null);
+    setFieldErrors({});
+    setError(null);
+    setNote(null);
+  }
+  function choose(p: Preset) {
+    setBefore({ preset: p.key, switches });
+    setSwitches(applyPreset(switches, p));
+    if (p.whole) setPreset(p.key);
+  }
+  /** What differs from the preset the role started from. */
+  const base = preset ? data.presets.find((p) => p.key === preset) : null;
+  const diff = base
+    ? {
+        on: switches.filter((s) => !base.on.includes(s)),
+        off: base.on.filter((s) => !switches.includes(s)),
+      }
+    : null;
+  const list = (xs: string[]) => xs.map((s) => WORDS(SWITCH_WORDS(), s).toLowerCase()).join(", ");
+
+  async function run(fn: () => Promise<string>) {
+    setBusy(true);
+    setError(null);
+    setFieldErrors({});
+    try {
+      setNote(await fn());
+      await load();
+    } catch (e) {
+      if (e instanceof ApiError && e.field) setFieldErrors({ [e.field]: e.message });
+      else setError(e instanceof Error ? e.message : t("roles.needsName"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const body = () => ({ name: role?.builtIn ? undefined : name, switches, preset: role?.builtIn ? undefined : preset, taskLevel: level });
+  const save = () =>
+    run(async () => {
+      await api<{ key: string }>(open === "new" ? "/kitchen/roles" : `/kitchen/roles/${open}`, {
+        method: open === "new" ? "POST" : "PUT",
+        body: body(),
+      });
+      setOpen(null);
+      return t("roles.saved2", { name: role ? roleName(role) : name });
+    });
+  const remove = () =>
+    run(async () => {
+      const out = await api<{ reset: boolean }>(`/kitchen/roles/${open}`, { method: "DELETE" });
+      const label = role ? roleName(role) : name;
+      setOpen(null);
+      setSure(null);
+      return t(out.reset ? "roles.reset" : "roles.deleted", { name: label });
+    });
+
+  const groups: [string, string[]][] = [];
+  for (const s of data.switches) {
+    const area = s.split(".")[0]!;
+    const groupName = ["cost", "price"].includes(area) ? "cost" : area;
+    const found = groups.find((g) => g[0] === groupName);
+    if (found) found[1].push(s);
+    else groups.push([groupName, [s]]);
+  }
+
+  return (
+    <>
+      <ScreenHeader kicker={company} title={t("roles.title")} />
+      <Body>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        {note ? <Notice>{note}</Notice> : null}
+        <p className="fc-line__sub">{t("roles.intro")}</p>
+        {data.roles.map((r) => (
+          <div key={r.key} className="team-person">
+            <Line
+              label={<strong>{roleName(r)}</strong>}
+              sub={[
+                r.holders ? t("roles.holders", { count: r.holders }) : t("roles.nobody"),
+                r.invited ? t("roles.invited", { count: r.invited }) : "",
+                r.locked ? t("roles.locked") : r.saved ? t("roles.saved") : "",
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              value={r.changed && (r.changed.on.length || r.changed.off.length) ? t("roles.modified") : ""}
+            />
+            <Button variant="secondary" onClick={() => (open === r.key ? setOpen(null) : start(r))}>
+              {t("roles.open", { name: roleName(r) })}
+            </Button>
+          </div>
+        ))}
+        {canWrite && open !== "new" ? (
+          <Actions>
+            <Button onClick={() => start(null)}>{t("roles.newRole")}</Button>
+          </Actions>
+        ) : null}
+
+        {open && !editing && role ? (
+          <div className="team-panel">
+            <p className="fc-line__sub">{t("roles.locked")}</p>
+            <ul>
+              {role.switches.map((s) => (
+                <li key={s}>{WORDS(SWITCH_WORDS(), s)}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {editing ? (
+          <div className="team-panel">
+            {role?.builtIn ? (
+              <h2 className="fc-h2">{roleName(role)}</h2>
+            ) : (
+              <TextField label={t("roles.name")} value={name} onChange={setName} error={fieldErrors.name} required />
+            )}
+            <SelectField
+              label={t("roles.level")}
+              value={level}
+              onChange={setLevel}
+              error={fieldErrors.taskLevel}
+              options={data.levels.map((l) => ({ value: l, label: WORDS(LEVEL_WORDS(), l) }))}
+            />
+            <p className="fc-line__sub">{t("roles.levelHint")}</p>
+            {open === "new" ? (
+              <SelectField
+                label={t("roles.startFrom")}
+                value={preset ?? ""}
+                onChange={(k) => {
+                  const p = wholePresets.find((x) => x.key === k);
+                  if (p) choose(p);
+                }}
+                options={[{ value: "", label: "" }, ...wholePresets.map((p) => ({ value: p.key, label: WORDS(PRESET_WORDS(), p.key) }))]}
+              />
+            ) : null}
+            <p className="fc-line__sub">{t("roles.startFromHint")}</p>
+            <div className="fc-chips" role="group" aria-label={t("roles.addOn")}>
+              {smallPresets.map((p) => (
+                <button key={p.key} type="button" className="fc-chip" onClick={() => choose(p)}>
+                  {WORDS(PRESET_WORDS(), p.key)}
+                </button>
+              ))}
+            </div>
+            {before ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSwitches(before.switches);
+                  setBefore(null);
+                }}
+              >
+                {t("roles.undoPreset", { name: WORDS(PRESET_WORDS(), before.preset) })}
+              </Button>
+            ) : null}
+            {groups.map(([area, list2]) => (
+              <ToggleChips
+                key={area}
+                label={WORDS(AREA_WORDS(), area)}
+                options={list2.map((s) => ({ value: s, label: WORDS(SWITCH_WORDS(), s), disabled: !mine.has(s) && !switches.includes(s) }))}
+                value={switches.filter((s) => list2.includes(s))}
+                onChange={(v) => setSwitches([...switches.filter((s) => !list2.includes(s)), ...v])}
+              />
+            ))}
+            {fieldErrors.switches ? <Notice tone="error">{fieldErrors.switches}</Notice> : null}
+            {diff && (diff.on.length || diff.off.length) ? (
+              <p className="fc-line__sub">
+                {t("roles.differences", {
+                  preset: WORDS(PRESET_WORDS(), preset ?? ""),
+                  on: diff.on.length,
+                  off: diff.off.length,
+                })}{" "}
+                {diff.on.length ? t("roles.differencesOn", { list: list(diff.on) }) : ""}{" "}
+                {diff.off.length ? t("roles.differencesOff", { list: list(diff.off) }) : ""}
+              </p>
+            ) : null}
+            <Actions>
+              <Button disabled={busy} onClick={save}>
+                {busy ? t("roles.saving") : t("roles.save")}
+              </Button>
+              {open !== "new" && role && (role.builtIn ? role.saved : true) ? (
+                sure ? (
+                  <Button disabled={busy} onClick={remove}>
+                    {sure === "reset" ? t("roles.resetSure", { name: roleName(role) }) : t("roles.deleteSure", { name: roleName(role) })}
+                  </Button>
+                ) : (
+                  <Button variant="secondary" onClick={() => setSure(role.builtIn ? "reset" : "delete")}>
+                    {role.builtIn ? t("roles.resetToReadyMade") : t("roles.delete")}
+                  </Button>
+                )
+              ) : null}
+              <Button variant="secondary" onClick={() => setOpen(null)}>
+                {t("roles.cancel")}
+              </Button>
+            </Actions>
+          </div>
+        ) : null}
+        <Actions>
+          <Button variant="secondary" onClick={() => go("account")}>
+            {t("roles.back")}
+          </Button>
+        </Actions>
+      </Body>
+    </>
+  );
+}

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
+import { Body, BottomNav, install, mayDo, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
 import { runsBusiness, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
@@ -25,6 +25,7 @@ const BackupLocationForm = later(() => import("./screens/Backups.tsx").then((m) 
 const BackupScreen = later(() => import("./screens/Backups.tsx").then((m) => m.BackupScreen));
 const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
+const RolesScreen = later(() => import("./screens/Roles.tsx").then((m) => m.RolesScreen));
 const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
 const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").then((m) => m.ServerSettingsScreen));
@@ -270,6 +271,8 @@ export function App() {
       screen = <ApiTokens />;
     } else if (section === "account" && id === "team") {
       screen = <TeamScreen company={me.activeCompany.name} go={go} />;
+    } else if (section === "account" && id === "roles") {
+      screen = <RolesScreen company={me.activeCompany.name} go={go} canWrite={mayDo(role, "roles", "write", () => role === "owner")} />;
     } else if (section === "account" && id === "password") {
       screen = <PasswordScreen go={go} />;
     } else if (section === "account" && id === "two-step") {
