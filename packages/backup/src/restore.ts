@@ -583,6 +583,8 @@ export interface RestoreResult {
   priceChanges: number;
   /** Rows of the roster (shifts, needs, templates, availability, time off) that were gone and are back. */
   shifts: number;
+  /** Purchase orders that were gone and are back. */
+  orders: number;
   skipped: string[];
   batchId: string;
 }
@@ -610,6 +612,7 @@ export async function applyBackup(
     events: 0,
     priceChanges: 0,
     shifts: 0,
+    orders: 0,
     skipped: [],
     batchId: ctx.batchId,
   };
@@ -868,6 +871,7 @@ export async function applyBackup(
       })
       .execute();
     ordersBack.add(String(r.id));
+    result.orders++;
   }
   for (const r of p.bak.purchase_order_lines) {
     if (!ordersBack.has(String(r.order_id)) || !present.get("ingredients")!.has(String(r.ingredient_id))) continue;
@@ -948,7 +952,16 @@ export async function applyBackup(
       .execute();
     result.events++;
   }
-  if (!write.length && !remove.length && !result.pictures && !result.events && !result.shifts && !result.priceChanges && !result.kept)
+  if (
+    !write.length &&
+    !remove.length &&
+    !result.pictures &&
+    !result.events &&
+    !result.shifts &&
+    !result.orders &&
+    !result.priceChanges &&
+    !result.kept
+  )
     throw new InputError("Everything in this backup is already here. Nothing was changed.");
   return result;
 }

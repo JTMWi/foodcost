@@ -16,7 +16,7 @@ import {
   setAlertPercent,
   updateIngredient,
 } from "@foodcost/kitchen";
-import { createLocation, recordCount, trackItem } from "@foodcost/stock";
+import { createLocation, createOrder, getOrder, markOrdered, recordCount, trackItem } from "@foodcost/stock";
 import {
   analyseBackup,
   applyBackup,
@@ -639,6 +639,55 @@ for (const target of TARGETS) {
       delete old.priceHistory;
       await withCompany(db, "b", (s) => applyBackup(s, ctx(), old, {}, otherSealer)).catch((e: unknown) => {
         expect(String((e as Error).message)).toMatch(/already here/);
+      });
+    });
+
+    it("carries purchase orders and puts back an order that is gone, with its lines and where it stood", async () => {
+      const orderId = await withCompany(db, "a", async (s) => {
+        const id = await createOrder(s, {
+          siteId: "site-a",
+          note: "For Friday",
+          lines: [
+            { ingredientId: ids.flour!, packs: 2 },
+            { ingredientId: ids.butter!, packs: 3 },
+          ],
+          userId: "u1",
+        });
+        await markOrdered(s, id, { userId: "u1" });
+        return id;
+      });
+      const before = await withCompany(db, "a", (s) => getOrder(s, orderId, { withPrices: true }));
+      const b = await backupOf("a");
+      expect(b.tables.purchase_orders.map((r) => [r.id, r.status])).toEqual([[orderId, "ordered"]]);
+      expect(b.tables.purchase_order_lines).toHaveLength(2);
+
+      // The order is lost.
+      await withCompany(db, "a", async (s) => {
+        await s.deleteFrom("purchase_order_lines").where("order_id", "=", orderId).execute();
+        await s.deleteFrom("purchase_orders").where("id", "=", orderId).execute();
+      });
+      await withCompany(db, "a", async (s) => {
+        expect(await s.selectFrom("purchase_orders").select("id").execute()).toEqual([]);
+      });
+      const restored = await withCompany(db, "a", (s) => applyBackup(s, ctx(), b, { mode: "merge" }, sealer));
+      expect(restored.orders).toBe(1);
+      const after = await withCompany(db, "a", (s) => getOrder(s, orderId, { withPrices: true }));
+      expect(after).toEqual(before);
+      expect(after.status).toBe("ordered");
+      expect(after.lines.map((l) => [l.name, l.packs]).sort()).toEqual([
+        ["Butter", 3],
+        ["Flour", 2],
+      ]);
+
+      // A second restore adds nothing, and the other business never gets the order.
+      await expect(withCompany(db, "a", (s) => applyBackup(s, ctx(), b, { mode: "merge" }, sealer))).rejects.toThrow(/already here/);
+      await withCompany(db, "a", async (s) => {
+        expect(await s.selectFrom("purchase_orders").select("id").execute()).toHaveLength(1);
+        expect(await s.selectFrom("purchase_order_lines").select("id").execute()).toHaveLength(2);
+      });
+      await withCompany(db, "b", async (s) => {
+        await applyBackup(s, ctx(), b, { mode: "merge" }, otherSealer).catch(() => null);
+        expect(await s.selectFrom("purchase_orders").select("id").execute()).toEqual([]);
       });
     });
   });
