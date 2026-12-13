@@ -126,6 +126,8 @@ export const setsUpStock = (role: string) => mayDo(role, "stock", "setup", () =>
 export const plansProduction = (role: string) =>
   mayDo(role, "stock", "setup", () => editsPricesGuess(role)) || mayDo(role, "task", "write", () => editsPricesGuess(role));
 export const countsStock = (role: string) => mayDo(role, "stock", "count", () => role !== "viewer");
+export const seesOrders = (role: string) => mayDo(role, "order", "read", () => role !== "viewer");
+export const sendsBack = (role: string) => mayDo(role, "order", "sendback", () => role !== "viewer");
 const editsPricesGuess = (role: string) => role === "owner" || role === "admin" || role === "manager";
 
 /** Where to download a cost report. Spreadsheets set to a decimal comma (as in Belgium) want semicolons. */

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import { fakeServer } from "./server.ts";
@@ -48,6 +48,37 @@ describe("a paired screen", () => {
     });
     const { container } = render(<App />);
     expect(await screen.findByText("Cut the onions")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/€|\$|total|price/i);
+  });
+
+  it("lists today's orders on the kitchen display and marks a dish sent back by a guest in two taps", async () => {
+    let back = 0;
+    const server = fakeServer({
+      "GET /config": config("kitchen"),
+      "GET /kitchen": { body: { waitingForOrders: true, orders: [], tasks: [] } },
+      "GET /orders": () => ({
+        body: {
+          orders: [
+            { id: "e1", at: Date.now() - 60_000, name: "Leek soup", qty: 2, sentBackQty: back, sentBackAt: back ? Date.now() : null },
+          ],
+        },
+      }),
+      "POST /orders/e1/sent-back": () => {
+        back += 1;
+        return { status: 201, body: { ok: true } };
+      },
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText(/2 × Leek soup/)).toBeTruthy();
+    // One tap only asks; nothing is sent until the second.
+    fireEvent.click(screen.getByRole("button", { name: "Sent back by guest" }));
+    expect(server.sent("/orders/e1/sent-back")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Yes, one was sent back" }));
+    await waitFor(() => expect(server.sent("/orders/e1/sent-back")).toHaveLength(1));
+    const sent = server.sent("/orders/e1/sent-back")[0]!.body as { qty: number; eventId: string };
+    expect(sent.qty).toBe(1);
+    expect(sent.eventId).toMatch(/[0-9a-f-]{20,}/);
+    expect(await screen.findByText(/1 sent back by a guest/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/€|\$|total|price/i);
   });
 

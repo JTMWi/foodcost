@@ -21,7 +21,7 @@ import {
   unitShort,
   useStockGroup,
 } from "@foodcost/ui";
-import { api, ApiError, countsStock, setsUpStock } from "../api.ts";
+import { api, ApiError, countsStock, seesOrders, setsUpStock } from "../api.ts";
 import { parseNumber, qty, unitOptions } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
@@ -261,6 +261,11 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
           {view.items.length && countsStock(role) ? (
             <Button variant={inventory ? "secondary" : "primary"} onClick={() => go("stock/used")}>
               {t("stock.takeStockOff")}
+            </Button>
+          ) : null}
+          {seesOrders(role) ? (
+            <Button variant="secondary" onClick={() => go("stock/orders")}>
+              {t("stock.orderHistory")}
             </Button>
           ) : null}
           {countsStock(role) ? (
