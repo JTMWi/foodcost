@@ -53,14 +53,15 @@ describe("unpacking limits", () => {
     expect(bomb.length).toBeLessThan(8 * 1024 * 1024);
     const before = process.memoryUsage().rss;
     const started = Date.now();
-    const stopped = await parsePdf(bomb, { ms: 20_000, growBytes: 300 * 1024 * 1024 }).catch((e: unknown) => e);
+    const stopped = await parsePdf(bomb, { ms: 50_000, growBytes: 300 * 1024 * 1024 }).catch((e: unknown) => e);
     expect(stopped).toBeInstanceOf(PdfTooHeavyError);
-    // The memory watch, or the reading thread running out by itself: either way not the clock.
+    // The memory watch, or the reading thread running out by itself: either way not the clock. The clock is
+    // set well beyond what a slow shared runner needs to fill 300 MB, which once ran out first at 20 s.
     expect(["memory", "ended"]).toContain((stopped as PdfTooHeavyError).why);
-    expect(Date.now() - started).toBeLessThan(25_000);
+    expect(Date.now() - started).toBeLessThan(55_000);
     // Stopped long before the 4 GB were unpacked.
     expect(process.memoryUsage().rss - before).toBeLessThan(1024 * 1024 * 1024);
-  }, 60_000);
+  }, 120_000);
 
   it("gives up on a PDF that takes too long", async () => {
     const pdf = pdfWith(deflateSync(Buffer.from("BT /F1 12 Tf 40 800 Td (Flour) Tj ET")));
