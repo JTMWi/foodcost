@@ -192,3 +192,15 @@ describe("reading recipes", () => {
     expect(units).toMatchSnapshot();
   });
 });
+
+describe("words that are also names of object members", () => {
+  for (const word of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"]) {
+    it(`reads "2 ${word}" and "${word}" as plain names`, () => {
+      expect(() => parseLine(`2 ${word}`)).not.toThrow();
+      expect(() => parseLine(`1 cup ${word}`)).not.toThrow();
+      expect(() => parseLine(word)).not.toThrow();
+      expect(parseLine(`1 cup ${word}`)).toMatchObject({ q: 1, u: "cup", name: word });
+      expect(parseLine(`2 ${word}`)).toMatchObject({ q: 2, u: "each", name: word });
+    });
+  }
+});

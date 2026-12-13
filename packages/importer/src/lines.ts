@@ -7,7 +7,8 @@ import { clean, decode, r4 } from "./text.ts";
  */
 
 /** Unit words -> [app unit, factor]. */
-export const UNIT_WORDS: Record<string, [string, number]> = {};
+// No prototype: a word such as "constructor" or "__proto__" must not find an inherited member.
+export const UNIT_WORDS: Record<string, [string, number]> = Object.create(null);
 const W = (u: string, f: number, ...words: string[]) => {
   for (const w of words) UNIT_WORDS[w] = [u, f];
 };
