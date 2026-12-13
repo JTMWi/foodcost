@@ -67,6 +67,8 @@ its code is in git history. Tests that compared against it now compare against r
   the first to its count in the second; made/sold/wasted include `short`), waste per reason; `*Table` gives CSV rows.
   `orders.ts`: what to order (below the minimum counting what is on order, up to `par_qty`, whole supplier packs), purchase
   orders draft → ordered → received/cancelled, receiving through `recordUsage` (a delivery id makes a resend a no-op).
+  Several pack sizes (ADR 0030): `ingredient_packs` (extra sizes, ordering only; `addPack`/`deletePack` in `packages/kitchen/src/packs.ts`) and `choosePacks`
+  (`packages/stock/src/packs.ts`, pure): least over, then fewest packs, then lowest price; `orderSuggestions` returns `picks`, an order gets one line per size.
   Orders go out by hand (`sent_via` "manual"); a sender such as email is a new `ORDER_SENDERS` value, nothing else.
   A new movement event type must be added to `MOVES` in `stock.ts`; one amount is at most `QUANTITY_MAX` (10,000,000). Ingredients of kind `supply` never go into recipes.
   ADR 0016: a recipe is kept in stock through an ingredient row of kind `prep` (`recipes.prep_ingredient_id`, `trackItem`

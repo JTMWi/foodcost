@@ -56,6 +56,7 @@ export const COLUMNS = {
     updated_at: true,
   }),
   barcodes: c<"barcodes">({ id: true, code: true, ingredient_id: true, label: true, internal: true, created_at: true }),
+  ingredient_packs: c<"ingredient_packs">({ id: true, ingredient_id: true, qty: true, unit: true, price_cents: true, created_at: true }),
   images: c<"images">({ id: true, mime: true, size: true, data: true, created_by: true, created_at: true }),
   recipes: c<"recipes">({
     id: true,

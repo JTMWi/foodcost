@@ -21,6 +21,7 @@ import { api, ApiError, editsPrices, errorText, seesCosts } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
 import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
+import { OtherPacks } from "./OtherPacks.tsx";
 import { PriceAlertNotice, PriceHistoryBlock } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import {
@@ -459,6 +460,14 @@ function IngredientFormBody({
             </Button>
           </Actions>
         </form>
+        {id ? (
+          <OtherPacks
+            ingredientId={id}
+            first={{ qty: i?.pack?.qty ?? null, unit: i?.pack?.unit ?? null }}
+            currency={currency}
+            canEdit={editsPrices(role)}
+          />
+        ) : null}
         {id ? <IngredientBarcodes ingredientId={id} /> : null}
         {id ? <PriceHistoryBlock id={id} currency={currency} /> : null}
         {id && name && editsPrices(role) ? (
