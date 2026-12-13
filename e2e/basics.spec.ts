@@ -404,6 +404,37 @@ test.describe("business options", () => {
   });
 });
 
+test.describe("allergen display", () => {
+  test("the owner turns it on, the list says what was checked and what was not, and the file matches", async () => {
+    await owner.goto("/admin/#business");
+    await expect(owner.getByRole("heading", { name: "Business options" })).toBeVisible();
+    await owner.getByLabel("Allergen display").selectOption({ label: "On: marks on recipe lines, a fold-out list, who checked" });
+    await owner.getByRole("button", { name: "Save options" }).click();
+    await expect(owner.getByText("Saved.")).toBeVisible();
+
+    // The owner may confirm "contains none"; a name nobody checked stays "Not checked".
+    const post = (name: string, allergens: object | null) =>
+      owner.request.post("/api/kitchen/ingredients", { data: allergens ? { name, allergens } : { name } });
+    expect((await post("Rye", { contains: ["gluten"], mayContain: [], diet: [] })).ok()).toBe(true);
+    expect((await post("Sugar", { contains: [], mayContain: [], diet: [] })).ok()).toBe(true);
+    expect((await post("Pepper", null)).ok()).toBe(true);
+
+    await owner.goto("/#recipes");
+    await owner.getByRole("button", { name: "Allergens of ingredients" }).click();
+    await expect(owner.getByText("Based on what your business entered.")).toBeVisible();
+    await owner.getByLabel("Find an ingredient").fill("Rye");
+    await expect(owner.getByText(/Rye/)).toBeVisible();
+    await expect(owner.getByText(/Sugar/)).toHaveCount(0);
+
+    const csv = await owner.request.get("/api/kitchen/reports/allergens?format=csv&sep=semicolon");
+    expect(csv.ok()).toBe(true);
+    const text = await csv.text();
+    expect(text).toContain("Rye;Contains allergens");
+    expect(text).toContain("Sugar;Contains none (checked)");
+    expect(text).toContain("Pepper;Not checked");
+  });
+});
+
 test.describe("signing in", () => {
   test("the owner changes the password, and the new one works", async ({ browser }) => {
     await owner.goto("/#account");

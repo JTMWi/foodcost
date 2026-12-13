@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: browser test for the allergen display
+
+- A new step in the browser walk-through turns the allergen display on, opens the ingredient list and downloads the allergen file. No change for people using the app.
+
 ## Next: customer menu screen wording
 
 - The menu screen for customers now says "Might contain: ...", like the allergen lookup.
