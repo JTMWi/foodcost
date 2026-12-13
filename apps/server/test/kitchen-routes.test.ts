@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
 import { recordLastRun } from "@foodcost/backup";
+import { builtinFoods } from "@foodcost/importer";
 import { connect, createRow, migrateToLatest, withCompany, type Db } from "@foodcost/db";
 import { vi } from "vitest";
 import { createApp } from "../src/app.ts";
@@ -312,6 +313,11 @@ describe("kitchen API", () => {
     expect((await key.json()).field).toBe("usda.key");
     expect((await call("/nutrition/search?q=f", owner)).status).toBe(400);
     expect((await call("/nutrition/detail?source=usda&id=../x", owner)).status).toBe(400);
+  });
+  it("answers the details of a built-in food without asking USDA, for price editors only", async () => {
+    const food = builtinFoods().foods.find((f) => f.gramsPerMl != null)!;
+    expect(await (await call(`/nutrition/detail?source=usda&id=${food.id}`, owner)).json()).toMatchObject({ gramsPerMl: food.gramsPerMl });
+    expect((await call(`/nutrition/detail?source=usda&id=${food.id}`, cook)).status).toBe(403);
   });
   it("links barcodes for price editors, lets cooks scan, and keeps services to admins", async () => {
     const made = await call("/barcodes", owner, "POST", {

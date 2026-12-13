@@ -9,6 +9,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
   come shown lighter beside them, and a warning when those together are close to or past the limit (unless a planner accepted going past it).
   Someone on an extra contract sees the days they worked or are planned this year against the days allowed. Only your own are shown.
 
+## Next: built-in list of generic foods (allergen plan, phase 5)
+
+- Looking up an ingredient now also searches a list of 324 generic foods that comes with the app (USDA FoodData Central, Foundation
+  Foods, published 2025-12-18, public domain). It works without internet, a key or a request limit, shows first and says it is built in,
+  and gives grams per ml and per piece where USDA weighed them. When both online services are off or down, the guess made after a recipe
+  import falls back on it. It holds nutrition only: no allergens, so it can never make an ingredient "contain none". Not built, on purpose:
+  a monthly Open Food Facts snapshot (only if offline use or heavy use asks for it) and CIQUAL (its licence is unconfirmed).
+
 ## Next: a Home tab
 
 - The phone app now opens on Home, with a greeting and, where shift planning is on, your next shift, whether you are clocked in, and the
