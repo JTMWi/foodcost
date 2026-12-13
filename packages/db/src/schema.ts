@@ -816,6 +816,12 @@ export interface MenuItemsTable {
   /** 1: the price is typed at the till (dish of the day). */
   open_price: Generated<number>;
   kind: Generated<MenuItemKind>;
+  /** Written for guests, shown on a menu display (ADR 0029). */
+  customer_description: string | null;
+  /** 1: kept off menu displays. */
+  hidden_from_display: Generated<number>;
+  /** 1: a menu display shows it as sold out. */
+  sold_out: Generated<number>;
   archived_at: number | null;
   created_at: number;
   updated_at: number;

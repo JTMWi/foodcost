@@ -43,5 +43,20 @@
   "screens.reallyRemove": "Yes, remove it",
   "screens.saved": "{{name}} is saved. The screen follows within a minute.",
   "screens.paired": "{{name}} is paired. It opens within a few seconds.",
-  "screens.removed": "{{name}} is removed. The screen goes back to showing a code."
+  "screens.removed": "{{name}} is removed. The screen goes back to showing a code.",
+  "screens.modeMenu": "Menu display",
+  "screens.modeHintMenu": "The live menu for guests: dishes by category with a description, price and allergens. A dish marked sold out says so within a minute.",
+  "screens.channel": "Prices for",
+  "screens.channelDineIn": "Dine in",
+  "screens.channelTakeaway": "Takeaway",
+  "screens.channelDelivery": "Delivery",
+  "screens.categories": "Categories to show",
+  "screens.categoriesHint": "Separated by commas, in the order to show them. Leave empty for all.",
+  "screens.textSize": "Text size",
+  "screens.small": "Small",
+  "screens.medium": "Medium",
+  "screens.large": "Large",
+  "screens.showPrices": "Show prices",
+  "screens.showAllergens": "Show allergens",
+  "screens.menuAwake": "On a secure (https) address the screen stays awake and keeps the last menu through a short gap in the connection. On plain http, set the TV's own sleep timer off."
 }
