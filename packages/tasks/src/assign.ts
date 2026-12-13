@@ -305,6 +305,33 @@ export async function openTasksOf(scope: CompanyScope, staffId: string, day: str
   return (await listGiven(scope, { from: day, to: day }, { ...viewer, staffId })).filter((g) => g.mine && g.completedAt == null);
 }
 
+/**
+ * At clock-out the person says whether the tasks still open for the day were carried out. "Yes" is written on each
+ * of those assignments (`clock_out_confirmed_at`); "no" writes nothing and the tasks stay open for a manager to see.
+ * Returns how many assignments it was written on.
+ */
+export async function confirmClockOut(
+  scope: CompanyScope,
+  staffId: string,
+  day: string,
+  viewer: Viewer,
+  now = Date.now(),
+): Promise<number> {
+  const open = await openTasksOf(scope, staffId, day, viewer);
+  const unmarked = open.filter((t) => t.clockOutConfirmedAt == null);
+  if (unmarked.length === 0) return 0;
+  await scope
+    .updateTable("task_assignments")
+    .set({ clock_out_confirmed_at: now })
+    .where(
+      "id",
+      "in",
+      unmarked.map((t) => t.id),
+    )
+    .execute();
+  return unmarked.length;
+}
+
 /** Whether a picture or video of this task may be opened: the viewer's level reaches it, or it is given to them. */
 export async function mayOpenMedia(scope: CompanyScope, taskId: string, viewer: Viewer): Promise<boolean> {
   const task = await scope.selectFrom("tasks").select("level").where("id", "=", taskId).executeTakeFirst();

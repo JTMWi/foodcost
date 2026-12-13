@@ -117,4 +117,6 @@ export interface PeopleList {
 export const seesPeople = (role: string) => role === "owner" || role === "admin" || role === "manager" || role === "viewer";
 /** Planning and publishing the roster: owners, admins and managers. Viewers read it. */
 export const plansRoster = (role: string) => role === "owner" || role === "admin" || role === "manager";
+/** Today's clock, timesheets and attendance: owners, admins and managers (`clock correct`). */
+export const correctsClock = (role: string) => role === "owner" || role === "admin" || role === "manager";
 export const changesPeople = (role: string) => role === "owner" || role === "admin";

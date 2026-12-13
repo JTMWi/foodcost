@@ -31,6 +31,7 @@ import { optionRoutes } from "./option-routes.ts";
 import { peopleRoutes } from "./people-routes.ts";
 import { rosterRoutes } from "./roster-routes.ts";
 import { leaveRoutes } from "./leave-routes.ts";
+import { clockRoutes } from "./clock-routes.ts";
 import { myRoutes } from "./my-routes.ts";
 import { taskRecipeRoutes } from "./task-recipe-routes.ts";
 import { taskRoutes } from "./task-routes.ts";
@@ -142,6 +143,7 @@ export function kitchenRoutes(
   rosterRoutes(app, kit);
   leaveRoutes(app, kit);
   myRoutes(app, kit);
+  clockRoutes(app, kit, opts.startApp ?? "kitchen");
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);

@@ -27,6 +27,7 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0020](0020-checks-papers-and-the-dimona-list.md) | Checks on the roster, a person's papers and the Dimona list | Accepted |
 | [0021](0021-the-shift-form-templates-and-dimona-views.md) | The shift form, day and month templates, and the Dimona list in more places | Accepted |
 | [0022](0022-tasks-add-on.md) | Tasks: an add-on of shift planning, levels and the Chef role | Accepted |
+| [0024](0024-clock-and-timesheets.md) | Clock-in, timesheets and attendance, as events and two tables | Accepted |
 
 ## Parked
 

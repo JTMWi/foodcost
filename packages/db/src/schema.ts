@@ -287,6 +287,38 @@ export interface TimeOffTable {
   created_at: number;
 }
 
+/** A manager's mark on a shift a person did not work: cancelled by the person, a no-show, sick or other (ADR 0024). */
+export interface ShiftAbsencesTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  site_id: string;
+  /** The shift it was marked on; null once that shift is gone from the roster. */
+  shift_id: string | null;
+  day: string;
+  start_min: number;
+  kind: "cancelled" | "no_show" | "sick" | "other";
+  /** Never kept for a sick day. */
+  note: string | null;
+  marked_by: string | null;
+  created_at: number;
+}
+
+/** One person's week, Monday to Sunday: their remark and, once a manager approved it, a copy of its lines (ADR 0024). */
+export interface TimesheetsTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  week_start: string;
+  remark: string | null;
+  status: "open" | "approved";
+  approved_by: string | null;
+  approved_at: number | null;
+  /** JSON: the days of the week as they were when it was approved. */
+  lines: string | null;
+  created_at: number;
+}
+
 /** A person asking for an open shift. */
 export interface ShiftRequestsTable {
   id: string;
@@ -823,6 +855,8 @@ export interface Database {
   availability: AvailabilityTable;
   time_off: TimeOffTable;
   shift_requests: ShiftRequestsTable;
+  shift_absences: ShiftAbsencesTable;
+  timesheets: TimesheetsTable;
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;
   student_years: StudentYearsTable;

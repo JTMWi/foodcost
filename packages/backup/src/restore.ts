@@ -167,6 +167,8 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   time_off: { staff_id: "staff" },
   staff_documents: { staff_id: "staff" },
   student_years: { staff_id: "staff" },
+  shift_absences: { staff_id: "staff", site_id: "sites", shift_id: "shifts" },
+  timesheets: { staff_id: "staff" },
   task_steps: { task_id: "tasks" },
   task_assignments: { task_id: "tasks", site_id: "sites", shift_id: "shifts", staff_id: "staff" },
   events: { site_id: "sites" },
@@ -194,6 +196,8 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   time_off: ["staff_id"],
   staff_documents: ["staff_id"],
   student_years: ["staff_id"],
+  shift_absences: ["staff_id", "site_id"],
+  timesheets: ["staff_id"],
   task_steps: ["task_id"],
   task_assignments: ["task_id", "site_id"],
 };
@@ -216,6 +220,8 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "time_off",
   "staff_documents",
   "student_years",
+  "shift_absences",
+  "timesheets",
   "tasks",
   "task_steps",
   "task_assignments",
@@ -912,12 +918,20 @@ export async function applyBackup(
     ["time_off", "staff_id", "staff"],
     ["staff_documents", "staff_id", "staff"],
     ["student_years", "staff_id", "staff"],
+    ["shift_absences", "staff_id", "staff"],
+    ["timesheets", "staff_id", "staff"],
     ["task_steps", "task_id", "tasks"],
     ["task_assignments", "task_id", "tasks"],
   ] as const) {
     for (const r of p.bak[t]) {
       if (present.get(t)!.has(String(r.id)) || !has(target, r[col])) continue;
       // Given out for a site, a shift or a person that is gone: it comes back for the day, open.
+      // A mark on a shift that is gone from the roster stays: it keeps its day and start.
+      if (t === "shift_absences") {
+        if (!has("sites", r.site_id)) continue;
+        await q.insertInto(t, { ...r, shift_id: has("shifts", r.shift_id) }).execute();
+        continue;
+      }
       if (t === "task_assignments") {
         if (!has("sites", r.site_id)) continue;
         await q.insertInto(t, { ...r, shift_id: has("shifts", r.shift_id), staff_id: has("staff", r.staff_id) }).execute();
