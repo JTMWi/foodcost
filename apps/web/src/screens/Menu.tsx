@@ -64,6 +64,9 @@ interface MenuItemView {
   name: string;
   category: string | null;
   ownTargetPercent: number | null;
+  customerDescription: string | null;
+  hidden: boolean;
+  soldOut: boolean;
   targetPercent: number;
   components: {
     id: string;
@@ -257,6 +260,29 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
             <Labels labels={m.labels} per="portion" go={go} />
           </>
         )}
+        {m.hidden ? <p className="fc-line__sub">{t("menu.hiddenFromScreens")}</p> : null}
+        {editsMenu(role) ? (
+          <Actions>
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                const out = await api<{ batchId: string }>(`/kitchen/menu/${id}/sold-out`, {
+                  method: "PUT",
+                  body: { soldOut: !m.soldOut },
+                });
+                setM({ ...m, soldOut: !m.soldOut });
+                offerUndo(
+                  m.soldOut ? t("menu.backOnTheMenu", { name: m.name }) : t("menu.markedSoldOut", { name: m.name }),
+                  out.batchId,
+                  `menu/${id}`,
+                );
+              }}
+            >
+              {m.soldOut ? t("menu.backOnTheMenuButton") : t("menu.markSoldOut")}
+            </Button>
+          </Actions>
+        ) : null}
+        {m.soldOut ? <Notice>{t("menu.soldOutNotice")}</Notice> : null}
         {editsMenu(role) ? (
           <Actions>
             <Button onClick={() => go(`menu/${id}/edit`)}>{t("menu.editDish")}</Button>
@@ -305,6 +331,8 @@ function MenuEditorForm({
   const [name, setName] = useState(m?.name ?? "");
   const [category, setCategory] = useState(m?.category ?? "");
   const [target, setTarget] = useState(m?.ownTargetPercent == null ? "" : String(m.ownTargetPercent));
+  const [description, setDescription] = useState(m?.customerDescription ?? "");
+  const [hidden, setHidden] = useState(m?.hidden ?? false);
   const [prices, setPrices] = useState<PriceDraft>(() => {
     const draft = Object.fromEntries(CHANNELS.map((c) => [c, { price: "", vat: String(settings.vat[c]) }])) as PriceDraft;
     for (const p of m?.prices ?? []) draft[p.channel] = { price: decimal(p.priceCents), vat: String(p.vatPercent) };
@@ -365,7 +393,15 @@ function MenuEditorForm({
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
-    const body = { name, category: category || null, targetPercent: wanted, prices: priceList, components };
+    const body = {
+      name,
+      category: category || null,
+      targetPercent: wanted,
+      customerDescription: description.trim() || null,
+      hidden,
+      prices: priceList,
+      components,
+    };
     try {
       if (id) {
         await api(`/kitchen/menu/${id}`, { method: "PUT", body });
@@ -410,6 +446,21 @@ function MenuEditorForm({
             inputMode="decimal"
             error={errors.targetPercent}
             hint={t("menu.leaveEmptyToUseYourUsual", { targetPercent: settings.targetPercent })}
+          />
+          <TextField
+            label={t("menu.descriptionForGuests")}
+            value={description}
+            onChange={setDescription}
+            hint={t("menu.descriptionForGuestsHint")}
+          />
+          <FilterChips
+            label={t("menu.showOnMenuScreens")}
+            value={hidden ? "no" : "yes"}
+            onChange={(v) => setHidden(v === "no")}
+            options={[
+              { value: "yes", label: t("menu.yes") },
+              { value: "no", label: t("menu.no") },
+            ]}
           />
           <h2 className="fc-h2">{t("menu.prices")}</h2>
           <p className="fc-line__sub">

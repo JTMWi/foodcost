@@ -3,6 +3,7 @@ import { productName, textsOf } from "@foodcost/ui";
 import { ask, Offline, Unpaired, type Config } from "./api.ts";
 import { Display } from "./modes/Display.tsx";
 import { Kitchen } from "./modes/Kitchen.tsx";
+import { Menu } from "./modes/Menu.tsx";
 import { Today } from "./modes/Today.tsx";
 import en from "./locales/en/app.json";
 
@@ -130,6 +131,8 @@ export function App() {
     <>
       {config.mode === "kitchen" ? (
         <Kitchen config={config} />
+      ) : config.mode === "menu" ? (
+        <Menu config={config} />
       ) : config.mode === "display" ? (
         <Display config={config} />
       ) : config.mode === "other" ? (

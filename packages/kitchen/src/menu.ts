@@ -71,6 +71,10 @@ export interface MenuItemInput {
   stationId?: string | null;
   /** Null or left out: the company's default target. */
   targetPercent?: number | null;
+  /** For a menu display (ADR 0029): left out, the saved value stays. */
+  customerDescription?: string | null;
+  hidden?: boolean;
+  soldOut?: boolean;
   /** Price as shown on the menu: VAT included when the company's prices include it. */
   prices: { channel: SalesChannel; priceCents: number; vatPercent: number }[];
   components: ComponentInput[];
@@ -134,7 +138,14 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
   const now = ctx.now ?? Date.now();
   const label = `Menu item ${name}`;
   const itemId = id ?? crypto.randomUUID();
-  const fields = { name, name_key: key, category, station_id: stationId, target_food_cost_percent: target, updated_at: now };
+  const display = {
+    ...(input.customerDescription === undefined
+      ? {}
+      : { customer_description: input.customerDescription ? String(input.customerDescription).trim().slice(0, 300) || null : null }),
+    ...(input.hidden === undefined ? {} : { hidden_from_display: input.hidden ? 1 : 0 }),
+    ...(input.soldOut === undefined ? {} : { sold_out: input.soldOut ? 1 : 0 }),
+  };
+  const fields = { name, name_key: key, category, station_id: stationId, target_food_cost_percent: target, updated_at: now, ...display };
 
   // Till details (ADR 0010) have no input here yet: a price or component that stays is updated in place, so they stay.
   const kept = { prices: new Set<string>(), parts: new Set<string>() };
@@ -147,6 +158,9 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
       "menu_items",
       {
         id: itemId,
+        customer_description: null,
+        hidden_from_display: 0,
+        sold_out: 0,
         ...fields,
         product_code: null,
         department_id: null,
@@ -210,6 +224,15 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
   return itemId;
 }
 
+/** One tap on the menu item: a menu display shows it as sold out (or not). Recorded, so it can be undone. */
+export async function setSoldOut(scope: CompanyScope, ctx: ChangeContext, id: string, soldOut: boolean): Promise<boolean> {
+  const m = await scope.selectFrom("menu_items").select(["name", "sold_out"]).where("id", "=", id).where("archived_at", "is", null).executeTakeFirst();
+  if (!m) return false;
+  if ((m.sold_out === 1) === soldOut) return true;
+  await updateRow(scope, ctx, "menu_items", id, { sold_out: soldOut ? 1 : 0, updated_at: ctx.now ?? Date.now() }, `Menu item ${m.name}`);
+  return true;
+}
+
 export async function deleteMenuItem(scope: CompanyScope, ctx: ChangeContext, id: string) {
   const m = await scope.selectFrom("menu_items").select("name").where("id", "=", id).executeTakeFirst();
   if (!m) return;
@@ -234,6 +257,9 @@ export interface MenuItemView {
   name: string;
   category: string | null;
   stationId: string | null;
+  customerDescription: string | null;
+  hidden: boolean;
+  soldOut: boolean;
   /** The item's own target; null means the company default (`targetPercent`). */
   ownTargetPercent: number | null;
   targetPercent: number;
@@ -327,6 +353,9 @@ export async function getMenuItem(
     name: m.name,
     category: m.category,
     stationId: m.station_id,
+    customerDescription: m.customer_description,
+    hidden: m.hidden_from_display === 1,
+    soldOut: m.sold_out === 1,
     ownTargetPercent: m.target_food_cost_percent,
     targetPercent: target,
     components: comps.map((c) => ({

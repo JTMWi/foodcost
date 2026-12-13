@@ -5,6 +5,7 @@ import {
   getMenuSettings,
   listMenuItems,
   saveMenuItem,
+  setSoldOut,
   setMenuSettings,
   type MenuItemInput,
   type MenuSettings,
@@ -52,6 +53,14 @@ export function menuRoutes(app: Hono<Env>, k: Kit) {
     const ctx = changeContext(c);
     await run(c, (s) => saveMenuItem(s, ctx, input, c.req.param("id")));
     return c.json({ batchId: ctx.batchId });
+  });
+  // One tap for a manager: the menu displays show the item as sold out (or again as available). It can be undone.
+  app.put("/menu/:id/sold-out", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<{ soldOut?: unknown }>(c);
+    const ctx = changeContext(c);
+    const found = await run(c, (s) => setSoldOut(s, ctx, c.req.param("id"), input.soldOut === true || input.soldOut === 1));
+    return found ? c.json({ batchId: ctx.batchId }) : c.json({ error: "That menu item doesn't exist." }, 404);
   });
   app.delete("/menu/:id", async (c) => {
     if (!allowed(c, "menu", "write")) return refuse(c);
