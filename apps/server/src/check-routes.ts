@@ -34,16 +34,34 @@ import { type Env, type Kit } from "./route-kit.ts";
 export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
   const { db, allowed, refuse, run, body, company, log } = k;
 
+  /** Checks whose sentences show papers, student hours, contract kind or age: shortened for someone without `hr read`. */
+  const PRIVATE_CHECKS = new Set<string>([
+    "no_contract",
+    "student_contract",
+    "student_enrolment",
+    "student_hours",
+    "student_hours_near",
+    "flexi_framework",
+    "flexi_ok",
+    "minor_late",
+    "minor_sundays",
+    "extra_third_day",
+    "extra_days_person",
+  ]);
+  const SHORT = "A rule about this person's papers, contract or age stops or warns about this shift. Ask an owner or admin to look at it.";
+
   app.get("/roster/checks", async (c) => {
     if (!allowed(c, "roster", "read")) return refuse(c);
     const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
     const siteId = c.req.query("siteId") || null;
     const { country } = await company(c);
+    const seesPapers = allowed(c, "hr", "read");
+    const out = await run(c, async (s) => ({
+      ...(await findingsFor(s, { country, from, to, siteId, today: await todayOf(s) })),
+      overrides: await overridesBetween(s, from, to),
+    }));
     return c.json(
-      await run(c, async (s) => ({
-        ...(await findingsFor(s, { country, from, to, siteId, today: await todayOf(s) })),
-        overrides: await overridesBetween(s, from, to),
-      })),
+      seesPapers ? out : { ...out, findings: out.findings.map((f) => (PRIVATE_CHECKS.has(f.check) ? { ...f, message: SHORT } : f)) },
     );
   });
   app.get("/roster/rules", async (c) => {

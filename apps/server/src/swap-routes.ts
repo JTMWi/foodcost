@@ -13,6 +13,7 @@ import {
   takeSwap,
   withdrawSwap,
 } from "@foodcost/roster";
+import { planGuard } from "./plan-guard.ts";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -22,6 +23,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  */
 export function swapRoutes(app: Hono<Env>, k: Kit) {
   const { allowed, refuse, changeContext, run, body, company, log } = k;
+  const guard = planGuard(k);
   const me = async (c: Context<Env>, s: CompanyScope) => {
     const person = await staffOfUser(s, c.get("member").userId);
     if (!person) throw new InputError("Your login isn't linked to a person in the staff list yet. Ask your manager to link it.", "me");
@@ -61,6 +63,8 @@ export function swapRoutes(app: Hono<Env>, k: Kit) {
   });
   app.post("/swaps/:id/answer", async (c) => {
     if (!allowed(c, "roster", "publish")) return refuse(c);
+    const out = await guard.swap(c, c.req.param("id"));
+    if (out) return out;
     const input = await body<{ approve?: unknown; answer?: unknown }>(c);
     const ctx = changeContext(c);
     const userId = c.get("member").userId;

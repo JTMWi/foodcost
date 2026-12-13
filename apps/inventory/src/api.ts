@@ -52,6 +52,7 @@ export interface Me {
     /** The roles one by one, and every switch they give, as the server worked it out. */
     roles?: string[];
     permissions?: string[];
+    plan?: { all: boolean; positions: string[]; sites: string[] };
     currency: string;
     numberFormat?: string;
   } | null;

@@ -25,6 +25,7 @@ import {
   type CorrectionInput,
 } from "@foodcost/roster";
 import { confirmClockOut, openTasksOf, type Viewer } from "@foodcost/tasks";
+import { planGuard } from "./plan-guard.ts";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -35,6 +36,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  */
 export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   const { allowed, refuse, changeContext, run, body, log } = k;
+  const guard = planGuard(k);
   const today = () => new Date().toISOString().slice(0, 10);
   const text = (v: unknown) => (v == null ? "" : String(v));
 
@@ -150,17 +152,23 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   app.post("/absences", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
     const input = await body<{ shiftId?: unknown; kind?: unknown; note?: unknown }>(c);
+    const out = await guard.shifts(c, typeof input.shiftId === "string" ? [input.shiftId] : []);
+    if (out) return out;
     const ctx = changeContext(c);
     return c.json({ absence: await run(c, (s) => markAbsence(s, ctx, input, { today: today() })), batchId: ctx.batchId }, 201);
   });
   app.delete("/absences/:id", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const out = await guard.absence(c, c.req.param("id"));
+    if (out) return out;
     const ctx = changeContext(c);
     await run(c, (s) => unmarkAbsence(s, ctx, c.req.param("id")));
     return c.json({ batchId: ctx.batchId });
   });
   app.get("/absences/candidates/:shiftId", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const out = await guard.shifts(c, [c.req.param("shiftId")]);
+    if (out) return out;
     return c.json({ candidates: await run(c, (s) => candidatesFor(s, c.req.param("shiftId"))) });
   });
 

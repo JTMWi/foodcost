@@ -13,6 +13,7 @@ import {
   withdrawTimeOff,
   type AvailabilityInput,
 } from "@foodcost/roster";
+import { planGuard } from "./plan-guard.ts";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -22,6 +23,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  */
 export function leaveRoutes(app: Hono<Env>, k: Kit) {
   const { allowed, refuse, changeContext, run, body } = k;
+  const guard = planGuard(k);
   const text = (v: unknown) => (v == null ? "" : String(v));
 
   app.get("/availability", async (c) => {
@@ -33,11 +35,15 @@ export function leaveRoutes(app: Hono<Env>, k: Kit) {
   app.post("/availability", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
     const input = await body<AvailabilityInput & { staffId?: unknown }>(c);
+    const out = await guard.people(c, [text(input.staffId)]);
+    if (out) return out;
     const ctx = changeContext(c);
     return c.json({ entry: await run(c, (s) => addAvailability(s, ctx, text(input.staffId), input)), batchId: ctx.batchId }, 201);
   });
   app.delete("/availability/:id", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const out = await guard.rowOf(c, "availability", c.req.param("id"));
+    if (out) return out;
     const ctx = changeContext(c);
     await run(c, (s) => removeAvailability(s, ctx, c.req.param("id")));
     return c.json({ batchId: ctx.batchId });
@@ -54,6 +60,8 @@ export function leaveRoutes(app: Hono<Env>, k: Kit) {
   app.post("/time-off", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
     const input = await body<{ staffId?: unknown; from?: unknown; to?: unknown; note?: unknown }>(c);
+    const out = await guard.people(c, [text(input.staffId)]);
+    if (out) return out;
     const ctx = changeContext(c);
     return c.json(
       { request: await run(c, (s) => askTimeOff(s, ctx, text(input.staffId), input, { approved: true })), batchId: ctx.batchId },
@@ -62,6 +70,8 @@ export function leaveRoutes(app: Hono<Env>, k: Kit) {
   });
   app.post("/time-off/:id/answer", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const out = await guard.rowOf(c, "time_off", c.req.param("id"));
+    if (out) return out;
     const input = await body<{ approve?: unknown; answer?: unknown }>(c);
     const ctx = changeContext(c);
     return c.json({
@@ -71,6 +81,8 @@ export function leaveRoutes(app: Hono<Env>, k: Kit) {
   });
   app.delete("/time-off/:id", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const out = await guard.rowOf(c, "time_off", c.req.param("id"));
+    if (out) return out;
     const ctx = changeContext(c);
     await run(c, (s) => withdrawTimeOff(s, ctx, c.req.param("id")));
     return c.json({ batchId: ctx.batchId });
@@ -98,6 +110,8 @@ export function leaveRoutes(app: Hono<Env>, k: Kit) {
   });
   app.post("/shift-requests/:id/answer", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const out = await guard.rowOf(c, "shift_requests", c.req.param("id"));
+    if (out) return out;
     const input = await body<{ accept?: unknown }>(c);
     const ctx = changeContext(c);
     return c.json({ ...(await run(c, (s) => answerRequest(s, ctx, c.req.param("id"), input))), batchId: ctx.batchId });

@@ -46,7 +46,7 @@ export function App() {
       if (!me.activeCompany) return setState({ kind: "nocompany" });
       setCompany(me.activeCompany.id, me.user.id);
       setNumberFormat(me.activeCompany.numberFormat);
-      rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles);
+      rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
       keep("all", LAST, me);
       const apps = await api<{ inventory: boolean }>("/kitchen/apps");
       keep(me.activeCompany.id, "apps", apps);
@@ -60,7 +60,7 @@ export function App() {
       if (e instanceof ApiError && e.status === 0 && me?.activeCompany) {
         setCompany(me.activeCompany.id, me.user.id);
         setNumberFormat(me.activeCompany.numberFormat);
-        rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles);
+        rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
         const apps = cached<{ inventory: boolean }>(me.activeCompany.id, "apps");
         return setState(
           apps?.inventory === false

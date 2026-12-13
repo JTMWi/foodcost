@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rememberAccess } from "@foodcost/ui";
 import { dayName } from "../src/days.ts";
 import type { Shift } from "../src/roster.ts";
 import { ShiftForm } from "../src/screens/Shift.tsx";
@@ -482,5 +483,31 @@ describe("a planned shift", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("That shift isn't on the roster any more.");
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(go).toHaveBeenCalledWith("roster/week/2027-01-04");
+  });
+});
+
+describe("a planner who plans only some people", () => {
+  it("is offered only the people, positions and sites in reach", async () => {
+    rememberAccess("chef", ["roster.write"], ["chef"], { all: false, positions: ["c1"], sites: ["s1"] });
+    fakeServer({
+      ...base,
+      "GET /kitchen/people": {
+        body: {
+          people: [
+            { id: "p1", name: "Ann", positionIds: ["c1"] },
+            { id: "p2", name: "Bob", positionIds: ["c1", "c2"] },
+            { id: "p3", name: "Cy", positionIds: [] },
+          ],
+        },
+      },
+    });
+    render(<ShiftForm id={null} day="2027-01-05" go={() => {}} role="chef" />);
+    expect(await screen.findByRole("button", { name: "Ann" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Bob" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cy" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Server" })).toBeNull();
+    expect(screen.getByRole("option", { name: "Cook" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Bar" })).toBeNull();
+    rememberAccess("chef", ["roster.write"], ["chef"], { all: true, positions: [], sites: [] });
   });
 });

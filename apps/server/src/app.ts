@@ -293,6 +293,7 @@ export function createApp({
               roles: access!.roles,
               permissions: [...access!.switches],
               taskLevel: access!.taskLevel,
+              plan: access!.plan,
               currency: (active as { currency?: string }).currency ?? "EUR",
               // How prices are written, as the business chose ("" = follow the app's language).
               numberFormat: await withCompany(db, active.id, (s) => getNumberFormat(s)),

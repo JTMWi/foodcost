@@ -97,7 +97,8 @@ export const roles = {
   }),
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),
-  chef: ac.newRole(kitchenStaff),
+  // A chef plans shifts only for the positions an owner lists (ADR 0027): `roster write` here plans nobody until then.
+  chef: ac.newRole({ ...kitchenStaff, roster: ["read", "write"], staff: ["read"] }),
   viewer: ac.newRole({
     recipe: ["read"],
     cost: ["read"],

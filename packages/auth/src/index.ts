@@ -12,7 +12,10 @@ export { ac, can, roles, ROLE_NAMES, statements, taskLevel, TASK_LEVELS, type Ro
 export {
   accessFor,
   bundleSwitches,
+  builtInPlan,
+  idsOf,
   isSwitch,
+  type PlanReach,
   loadAccess,
   loadStoredRoles,
   rolesOf,
