@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: planned production says what the order list can't
+
+- Under What to order now, two notes about planned production: "Not counted here" (ingredients the plans take that this place doesn't keep track of) and
+  "Kept ready, and short" (a recipe kept ready-made that the plans would use up: make more). A draft order made before the plans changed says so.
+
 ## Next: order-by dates for planned production
 
 - Business options has "Plan purchases ahead" (3 to 30 days, 7 until chosen): how far ahead a planned recipe adds its ingredients to the suggested order

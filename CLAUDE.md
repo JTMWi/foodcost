@@ -69,6 +69,7 @@ its code is in git history. Tests that compared against it now compare against r
   orders draft → ordered → received/cancelled, receiving through `recordUsage` (a delivery id makes a resend a no-op).
   Several pack sizes (ADR 0030): `ingredient_packs` (extra sizes, ordering only; `addPack`/`deletePack` in `packages/kitchen/src/packs.ts`) and `choosePacks`
   (`packages/stock/src/packs.ts`, pure): least over, then fewest packs, then lowest price; `orderSuggestions` returns `picks`, an order gets one line per size.
+  Phase 5: `planNotes` (`plan-notes.ts`, `GET /stock/orders/plan-notes`: `notCounted` = plan ingredients not tracked at the site, `prepShort` = kept-ready recipes short for the plans; neither adds to suggestions) and `Order.plansChanged` on drafts (plan changes in `changes` after the draft).
   Look-ahead and lead times (ADR 0031, phase 4): option `production.lookAheadDays` (`getLookAheadDays`, kitchen `options.ts`, default 7) and `vendors.lead_time_days`; suggestions carry `neededBy`/`orderBy`/`late` on production lines and `leadTimeDays` per vendor.
   Production plans (ADR 0031): `production_plans` (recipe, site, day, servings, status; `production.ts`, routes `/stock/production`, `stock setup` or `task write` to write) are demand:
   `orderSuggestions` nets what open plans within the look-ahead (7 days; overdue ones always) take, expanded like "made" (`planUses`), against stock plus what is on order;

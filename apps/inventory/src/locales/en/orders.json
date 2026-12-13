@@ -63,6 +63,13 @@
   "orders.tagBoth": "Low stock and production",
   "orders.hereForPlans": "{{total}} {{unit}} here{{value}}; plans need {{qty}} {{unit}}",
   "orders.planLine": "{{recipe}} × {{servings}}, {{day}}: {{qty}} {{unit}}",
+  "orders.keptReadyShort": "Kept ready, and short",
+  "orders.keptReadyShortHint": "Plans use these from what is kept ready here, so their ingredients are not on the list above. Make more before the plans.",
+  "orders.keptReadyLine": "{{have}} {{unit}} here, plans need {{need}} {{unit}}: make {{short}} {{unit}} more",
+  "orders.notCountedHere": "Not counted here",
+  "orders.notCountedHereHint": "Plans use these, but stock is not tracked for them here, so they are not on the list above. Check you have enough.",
+  "orders.plansChanged": "Production plans changed after this draft was made. Look at what to order now before you send it.",
+  "orders.plansChangedShort": "Plans changed since",
   "orders.orderBy": "Order by {{day}} to have it in time",
   "orders.orderByLate": "Should have been ordered by {{day}}: order now, it will come late",
   "orders.planLineOverdue": "{{recipe}} × {{servings}}, {{day}} (overdue): {{qty}} {{unit}}"

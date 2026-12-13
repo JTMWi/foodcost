@@ -19,7 +19,7 @@ import {
   unitShort,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
-import { api, ApiError, setsUpStock, type Order, type Suggestion, type SuggestedLine } from "../api.ts";
+import { api, ApiError, setsUpStock, type PlanNotes, type Order, type Suggestion, type SuggestedLine } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, qty } from "../format.ts";
 import en from "../locales/en/orders.json";
@@ -60,6 +60,11 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
   const manager = setsUpStock(company.role);
   const [group, setGroup] = useStockGroup("inventory");
   const [kind, setKind] = useState<KindChoice>("all");
+  const [notes, setNotes] = useState<PlanNotes | null>(null);
+  useEffect(() => {
+    // Extra notes about plans: the list works without them, so a failure says nothing.
+    api<PlanNotes>("/kitchen/stock/orders/plan-notes").then(setNotes, () => {});
+  }, []);
   useEffect(() => {
     api<Order[]>("/kitchen/stock/orders").then(setOrders, (e) => setError(errorText(e)));
   }, []);
@@ -106,7 +111,7 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
             onOpen={() => go(`order/${o.id}`)}
             status={o.status === "draft" ? "bad" : "good"}
             label={<strong>{supplier(o.vendorName)}</strong>}
-            sub={`${STATUS()[o.status]}, ${dayAndTime(o.orderedAt ?? o.createdAt)}`}
+            sub={`${STATUS()[o.status]}, ${dayAndTime(o.orderedAt ?? o.createdAt)}${o.plansChanged ? `. ${t("orders.plansChangedShort")}` : ""}`}
             value={o.totalCents != null ? money(o.totalCents, company.currency) : t("orders.nLines", { count: o.lines.length })}
           />
         ))}
@@ -204,6 +209,33 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
               </div>
             ))
         )}
+        {kind !== "low_stock" && notes?.prepShort.length ? (
+          <div className="inv-group inv-why inv-why--production">
+            <h3 className="fc-h2">{t("orders.keptReadyShort")}</h3>
+            <p className="fc-muted">{t("orders.keptReadyShortHint")}</p>
+            {notes.prepShort.map((p) => (
+              <p key={p.ingredientId}>
+                <strong>{p.name}</strong>
+                {": "}
+                {t("orders.keptReadyLine", { have: qty(p.have), need: qty(p.need), short: qty(p.short), unit: unitShort(p.unit) })}
+              </p>
+            ))}
+          </div>
+        ) : null}
+        {kind !== "low_stock" && notes?.notCounted.length ? (
+          <div className="inv-group inv-why inv-why--production">
+            <h3 className="fc-h2">{t("orders.notCountedHere")}</h3>
+            <p className="fc-muted">{t("orders.notCountedHereHint")}</p>
+            {notes.notCounted.map((n) => (
+              <p key={n.ingredientId}>
+                <strong>{n.name}</strong>
+                {": "}
+                {n.amounts.map((a) => `${qty(a.qty)} ${unitShort(a.unit)}`).join(", ")}
+                {n.vendorName ? ` (${n.vendorName})` : ""}
+              </p>
+            ))}
+          </div>
+        ) : null}
         <p className="fc-muted">{t("orders.suggestedWhenWhatIsHerePlus")}</p>
 
         {closed.length ? <h2 className="fc-h2">{t("orders.closedInTheLast60Days")}</h2> : null}
@@ -343,6 +375,7 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
       <Body>
         {done ? <Notice>{done}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
+        {draft && o.plansChanged ? <Notice>{t("orders.plansChanged")}</Notice> : null}
         <p className="inv-print-only">
           {site} · {dayAndTime(o.orderedAt ?? o.createdAt)}
         </p>

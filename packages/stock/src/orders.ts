@@ -4,6 +4,7 @@ import { convertQty, isUnit } from "@foodcost/costing";
 import { getLookAheadDays, InputError, type Report } from "@foodcost/kitchen";
 import { choosePacks, type PackOption } from "./packs.ts";
 import { siteOf, type StockGroup } from "./stock.ts";
+import { plansChangedAfter } from "./plan-notes.ts";
 import { addDays, planUses, siteToday, useInUnit, type PlanView } from "./production.ts";
 import { recordUsage } from "./usage.ts";
 
@@ -359,6 +360,8 @@ export interface Order {
   lines: OrderLine[];
   /** Only with prices: packs times pack price, lines without a price left out. */
   totalCents?: number;
+  /** On a draft: production plans were made, changed or cancelled after the draft was, so what it asks for may be out of date. */
+  plansChanged?: boolean;
 }
 export interface OrderLineInput {
   ingredientId: string;
@@ -647,7 +650,9 @@ function view(
 export async function getOrder(scope: CompanyScope, id: string, opts: { withPrices?: boolean } = {}): Promise<Order> {
   const o = await head(scope, id);
   const lines = await scope.selectFrom("purchase_order_lines").selectAll().where("order_id", "=", id).orderBy("position").execute();
-  return view(o, lines, opts.withPrices);
+  const order = view(o, lines, opts.withPrices);
+  if (o.status === "draft") order.plansChanged = (await plansChangedAfter(scope, o.created_at)).length > 0;
+  return order;
 }
 
 /** Orders at a site, newest first: drafts and sent ones always, closed ones from the last 60 days. */
@@ -676,13 +681,17 @@ export async function listOrders(
     )
     .orderBy("position")
     .execute();
-  return orders.map((o) =>
-    view(
+  const drafts = orders.filter((o) => o.status === "draft");
+  const changed = drafts.length ? await plansChangedAfter(scope, Math.min(...drafts.map((o) => o.created_at))) : [];
+  return orders.map((o) => {
+    const order = view(
       o,
       lines.filter((l) => l.order_id === o.id),
       opts.withPrices,
-    ),
-  );
+    );
+    if (o.status === "draft") order.plansChanged = changed.some((at) => at > o.created_at);
+    return order;
+  });
 }
 
 /** The order as rows for a spreadsheet; prices only when the order carries them. */

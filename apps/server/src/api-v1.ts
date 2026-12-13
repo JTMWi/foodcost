@@ -147,6 +147,12 @@ const OPS: Op[] = [
   ["get", "/stock/reports/usage", "Usage between two stocktakes (?from=&to= stocktake ids, default the last two; ?format=csv)", "Stock"],
   ["get", "/stock/reports/waste", "Stock thrown away per reason (?from=&to= dates; ?format=csv)", "Stock"],
   ["get", "/stock/orders/suggestions", "What to order now, per supplier, in whole packs", "Stock"],
+  [
+    "get",
+    "/stock/orders/plan-notes",
+    "What open production plans take that the suggestions cannot count: ingredients not tracked at the site, kept-ready recipes that are short",
+    "Stock",
+  ],
   ["get", "/stock/orders", "Orders: drafts, sent ones, and those closed in the last 60 days", "Stock"],
   ["post", "/stock/orders", "Make a draft order for one supplier", "Stock"],
   ["get", "/stock/orders/{id}", "One order (?format=csv for a spreadsheet)", "Stock"],

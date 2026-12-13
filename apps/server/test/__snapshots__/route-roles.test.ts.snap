@@ -132,6 +132,7 @@ GET /stock: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/items/:id/history: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/orders: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/orders/:id: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /stock/orders/plan-notes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/orders/suggestions: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/production: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/reports/usage: owner admin manager viewer

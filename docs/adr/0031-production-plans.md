@@ -52,5 +52,12 @@ is marked (D9). Giving a plan to a person, finishing it, lead times, the "Not co
   the lead time) and `late` (the order-by day is before today at the site). The Stock app says "Order by Tue 15 Dec to have it in time", or "Should have been
   ordered by ...: order now, it will come late". A low stock line has none of these: it is wanted now.
 
+## Phase 5: what the list cannot say
+- `planNotes` (`packages/stock/src/plan-notes.ts`, `GET /stock/orders/plan-notes`, `stock read`): **Not counted here** lists what open plans take of an
+  ingredient that is not tracked at the site (amounts as the recipes write them, nothing ordered for it); **Kept ready, and short** lists a recipe the
+  site keeps ready-made (kind `prep`) whose stock is below what the plans take. Its ingredients are never added to the suggestions: it is made, not ordered.
+- A draft order carries `plansChanged` when plans were made, changed or cancelled after the draft was (read from the change history; giving a plan to a
+  person does not count). The Stock app says so on the draft and in the list of orders. The draft is never changed by it.
+
 ## Not decided here
-The hint for a kept-in-stock recipe that is short (phase 5), the central kitchen (phase 6).
+The central kitchen (phase 6).

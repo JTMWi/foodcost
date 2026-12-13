@@ -196,4 +196,24 @@ export interface Order {
   closedAt: number | null;
   lines: OrderLine[];
   totalCents?: number;
+  /** On a draft: production plans changed after it was made. */
+  plansChanged?: boolean;
+}
+/** What open plans take that the suggestions cannot count (GET /kitchen/stock/orders/plan-notes). */
+export interface PlanNoteIssuePlan {
+  id: string;
+  recipeName: string;
+  day: string;
+  servings: number;
+  overdue: boolean;
+}
+export interface PlanNotes {
+  notCounted: {
+    ingredientId: string;
+    name: string;
+    vendorName: string | null;
+    amounts: { qty: number; unit: string }[];
+    plans: PlanNoteIssuePlan[];
+  }[];
+  prepShort: { ingredientId: string; name: string; unit: string; have: number; need: number; short: number; plans: PlanNoteIssuePlan[] }[];
 }
