@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Take stock
+
+- Stock tab: the button to the Stock app (counting) now reads "Take stock" (it said "Stocktake in the Inventory app").
+
 ## Next: planner tiles on Home
 
 - A planner's Home also shows who is in right now (and how many are late or did not come), how many answers wait for them (time off, shift swaps,

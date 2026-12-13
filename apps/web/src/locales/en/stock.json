@@ -15,7 +15,7 @@
   "stock.inAll": ", {{total}} in all",
   "stock.noIngredientsAreKeptTrackOf": "No ingredients are kept track of yet.",
   "stock.nothingHereWithThisFilter": "Nothing here with this filter.",
-  "stock.stocktakeInTheInventoryApp": "Stocktake in the Inventory app",
+  "stock.takeStock": "Take stock",
   "stock.takeStockOff": "Take stock off",
   "stock.scanABarcode": "Scan a barcode",
   "stock.keepTrackOfAnIngredient": "Start tracking an ingredient",
