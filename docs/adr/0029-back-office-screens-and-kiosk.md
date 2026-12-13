@@ -21,8 +21,8 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
   passed, or outside), and the address a phone connected from is never stored. The NFC tag stays planned. Everything else
   in ADR 0007 stands (events, five years, each person sees their own record).
 - **Device tokens are used (the parked item ends in phase 2).** A screen pairs with a six-character code typed in the back
-  office, gets a token as a cookie the page cannot read, and may call only the routes its kind is allowed. Kinds are widened
-  (table rebuild migration, tested inside the SQLite transaction). The kitchen display never receives prices or totals
+  office, gets a token as a cookie the page cannot read, and may call only the routes its kind is allowed. 
+  — **built differently in phase 2:** the `kind` check stays; a device gets `mode` and `config` columns instead (a kitchen display is kind `kds`, mode `kitchen`), so no table is rebuilt. The kitchen display never receives prices or totals
   (ADR 0013); the menu display has a route of its own with customer fields only.
 - **PIN kiosk (D5, D6, D7).** Name first, then a PIN the person sets; offline use is allowed (queue punches and check the
   PIN on the tablet) on https only, with the design in the plan: PBKDF2 verifier, check value on the tablet, signed punches,

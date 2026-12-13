@@ -1,0 +1,96 @@
+/* A screen on a wall: big type that scales with the screen, nothing to tap. Shared look lives in @foodcost/ui. */
+body {
+  margin: 0;
+}
+.sc {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 3vmin 4vmin;
+  background: var(--fc-paper);
+  color: var(--fc-ink);
+  font-size: clamp(18px, 2.4vmin, 40px);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5vmin;
+}
+.sc--center {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.sc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+  padding-bottom: 1vmin;
+}
+.sc h1,
+.sc h2 {
+  margin: 0;
+  font-family: var(--fc-font-display, inherit);
+}
+.sc h1 {
+  font-size: 1.6em;
+}
+.sc h2 {
+  font-size: 1.2em;
+}
+.sc-time {
+  font-size: 1.6em;
+  font-variant-numeric: tabular-nums;
+}
+.sc-big {
+  font-size: 1.8em;
+  margin: 0.3em 0;
+}
+.sc-small {
+  opacity: 0.75;
+  margin: 0;
+}
+.sc-code {
+  font: 700 clamp(48px, 14vmin, 200px) var(--fc-font-display, monospace);
+  letter-spacing: 0.1em;
+  margin: 0.2em 0;
+}
+.sc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1vmin;
+}
+.sc-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 2vmin;
+  padding: 1vmin 0;
+  border-bottom: 1px solid var(--fc-ink);
+}
+.sc-slide {
+  animation: sc-fade 0.6s ease;
+}
+.sc-stale {
+  position: fixed;
+  right: 2vmin;
+  bottom: 2vmin;
+  margin: 0;
+  padding: 0.4em 0.8em;
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+  font-size: 0.8em;
+}
+@keyframes sc-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-slide {
+    animation: none;
+  }
+}
