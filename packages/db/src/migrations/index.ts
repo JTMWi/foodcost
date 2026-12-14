@@ -51,6 +51,7 @@ import { menuLayoutBefore } from "./0047-menu-layout-before.ts";
 import { planTaskParts } from "./0048-plan-task-parts.ts";
 import { taskDepartment } from "./0049-task-department.ts";
 import { productionRequests } from "./0050-production-requests.ts";
+import { orderGroup } from "./0051-order-group.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -123,6 +124,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0048-plan-task-parts": planTaskParts(kind),
     "0049-task-department": taskDepartment(kind),
     "0050-production-requests": productionRequests(kind),
+    "0051-order-group": orderGroup(kind),
   });
 }
 

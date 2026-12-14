@@ -4,12 +4,15 @@ import {
   cleanGroup,
   createOrder,
   getOrder,
+  joinOrders,
+  leaveGroup,
   listOrders,
   markOrdered,
   orderSuggestions,
   orderTable,
   planNotes,
   receiveOrder,
+  togetherTable,
   updateOrder,
   type OrderInput,
 } from "@foodcost/stock";
@@ -50,7 +53,8 @@ export function orderRoutes(app: Hono<Env>, k: Kit) {
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "") || "supplier"
     }`;
-    return csvOr(c, o, orderTable(o), name);
+    // `together=1`: the orders of the other sites that go out with it, in the same file.
+    return csvOr(c, o, c.req.query("together") === "1" && o.together?.length ? togetherTable(o) : orderTable(o), name);
   });
   app.post("/stock/orders", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
@@ -86,6 +90,28 @@ export function orderRoutes(app: Hono<Env>, k: Kit) {
     return c.json(
       await run(c, async (s) => {
         await markOrdered(s, id, { userId: c.get("member").userId, via: "manual" });
+        return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
+      }),
+    );
+  });
+  // One order to a supplier for several sites: this draft and another site's draft for the same supplier go out together from now on.
+  app.post("/stock/orders/:id/join", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const b = await body<{ orderId?: unknown }>(c);
+    const id = c.req.param("id");
+    return c.json(
+      await run(c, async (s) => {
+        await joinOrders(s, id, typeof b.orderId === "string" ? b.orderId : "");
+        return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
+      }),
+    );
+  });
+  app.post("/stock/orders/:id/leave", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    const id = c.req.param("id");
+    return c.json(
+      await run(c, async (s) => {
+        await leaveGroup(s, id);
         return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
       }),
     );

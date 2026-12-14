@@ -76,6 +76,7 @@ const good = (): Record<string, unknown> => ({
   "POST /stock/moved": { itemId: ids.item, fromLocationId: ids.location, toLocationId: ids.location2, qty: 1 },
   "POST /stock/orders": { lines: [{ ingredientId: ids.ingredient, packs: 1, packQty: 25, packUnit: "kg" }] },
   "PUT /stock/orders/:id": { note: "Before Friday", lines: [{ ingredientId: ids.ingredient, packs: 2, packQty: 25, packUnit: "kg" }] },
+  "POST /stock/orders/:id/join": { orderId: "none" },
   "POST /stock/orders/:id/receive": { lines: [] },
   "PUT /price-alerts/threshold": { percent: 5 },
   "POST /stock/production": { recipeId: ids.recipe, day: "2031-01-05", servings: 4 },

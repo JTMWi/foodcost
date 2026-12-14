@@ -30,6 +30,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - "1 oz" in USDA's portions is no longer taken as the weight of one piece.
 - No database change.
 
+## Next: one order to a supplier for several sites
+
+- Stock app, Orders: a business with more than one site chooses the site the lists and a new order are for ("Site").
+- On a draft order: "Send together with the order for <site>" when another site has a draft for the same supplier. Each site keeps its own order and ticks off its own delivery; sharing gives one text with a part per site, "Download all sites (CSV)" one file with a "Deliver to" column, and "mark all sites as ordered" marks them together.
+- "Send this site's order on its own" takes a draft out again; a cancelled order leaves by itself.
+
 ## Next: a site asks another site for a batch
 
 - Central kitchen: on a recipe, "Ask another site to make this" (for a business with more than one site): which site needs it, which site is asked, servings, day and a note. An ask moves no stock and orders nothing.
