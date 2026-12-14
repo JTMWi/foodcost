@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: test the AI reader key
+
+- Invoice reader settings have a "Test the key" button. It tries the key in the field (before it is saved) or the saved key, with the provider and model chosen, and says whether it works or why not: a refused key, an unknown model, no way out to the internet. With Anthropic the test is one very short question (a fraction of a cent); with OpenAI it costs nothing. Nothing is saved by a test.
+- Choosing the other AI provider without typing a new key now removes the saved key, so a key is never sent to a company it was not made for. No database change.
+
 ## Next: move a shift on the roster by hand
 
 - On the roster's day and week view every shift has a grip (six dots). Drag it with the mouse or a finger to another day, or onto a name in the bar that appears, to give the shift to that person or to nobody yet.
@@ -29,6 +34,17 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - The built-in USDA Foundation list is now the release of 29 October 2026 (375 foods).
 - "1 oz" in USDA's portions is no longer taken as the weight of one piece.
 - No database change.
+
+## Next: one order to a supplier for several sites
+
+- Stock app, Orders: a business with more than one site chooses the site the lists and a new order are for ("Site").
+- On a draft order: "Send together with the order for <site>" when another site has a draft for the same supplier. Each site keeps its own order and ticks off its own delivery; sharing gives one text with a part per site, "Download all sites (CSV)" one file with a "Deliver to" column, and "mark all sites as ordered" marks them together.
+- "Send this site's order on its own" takes a draft out again; a cancelled order leaves by itself.
+
+## Next: a site asks another site for a batch
+
+- Central kitchen: on a recipe, "Ask another site to make this" (for a business with more than one site): which site needs it, which site is asked, servings, day and a note. An ask moves no stock and orders nothing.
+- The site that was asked sees it on the recipe list ("Sites asking for a batch") and on the recipe, and says "Yes, plan it" or "No". A yes puts the amount into that site's plan for the day (the plan gets bigger, or a new one is made) as a share for the site that asked; from there it is sent like any share. The site that asked can take an unanswered ask back.
 
 ## Next: tasks for a department, and changing who a task is for
 

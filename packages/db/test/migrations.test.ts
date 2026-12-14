@@ -113,6 +113,8 @@ describe("pendingMigrations", () => {
         "0047-menu-layout-before",
         "0048-plan-task-parts",
         "0049-task-department",
+        "0050-production-requests",
+        "0051-order-group",
       ],
       isNew: false,
       unknown: [],
@@ -316,6 +318,8 @@ for (const target of TARGETS) {
       ]);
       // 0035: an ingredient that existed before has no other pack sizes.
       expect(await db.selectFrom("ingredient_packs").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0050: no site has asked another for a batch before anyone does.
+      expect(await db.selectFrom("production_requests").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0049: a task given before departments existed has none.
       // 0048: a plan has no tasks split into parts before anyone asks.
       // 0038: nothing is given to anyone, so there are no plans to carry the new columns.

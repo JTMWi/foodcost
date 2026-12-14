@@ -151,6 +151,7 @@ GET /stock/orders/:id: owner admin manager front_of_house cook kitchen_help chef
 GET /stock/orders/plan-notes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/orders/suggestions: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/production: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /stock/production-asks: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/reports/usage: owner admin manager viewer
 GET /stock/reports/value: owner admin manager viewer
 GET /stock/reports/waste: owner admin manager viewer
@@ -207,6 +208,7 @@ POST /ingredients: owner admin manager cook kitchen_help chef
 POST /ingredients/:id/allergen-proposal: owner admin manager cook kitchen_help chef
 POST /invoices/apply: owner admin manager
 POST /invoices/preview: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /invoices/settings/test: owner admin
 POST /mail/test: owner admin
 POST /menu: owner admin manager
 POST /menu-schedules: owner admin manager
@@ -252,9 +254,15 @@ POST /stock/locations: owner admin manager
 POST /stock/moved: owner admin manager cook kitchen_help chef
 POST /stock/orders: owner admin manager
 POST /stock/orders/:id/cancel: owner admin manager
+POST /stock/orders/:id/join: owner admin manager
+POST /stock/orders/:id/leave: owner admin manager
 POST /stock/orders/:id/ordered: owner admin manager
 POST /stock/orders/:id/receive: owner admin manager cook kitchen_help chef
 POST /stock/production: owner admin manager
+POST /stock/production-asks: owner admin manager cook kitchen_help chef
+POST /stock/production-asks/:id/accept: owner admin manager
+POST /stock/production-asks/:id/refuse: owner admin manager
+POST /stock/production-asks/:id/withdraw: owner admin manager cook kitchen_help chef
 POST /stock/production/:id/cancel: owner admin manager
 POST /stock/production/:id/finish: owner admin manager cook kitchen_help chef
 POST /stock/production/:id/send: owner admin manager cook kitchen_help chef

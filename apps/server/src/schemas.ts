@@ -266,6 +266,7 @@ export const BODY = {
 
   "POST /stock/orders": obj({ siteId: str, vendorId: str, note: str, lines: orderLines }),
   "PUT /stock/orders/:id": obj({ note: str, lines: orderLines.optional() }),
+  "POST /stock/orders/:id/join": obj({ orderId: str }),
   "POST /stock/orders/:id/receive": obj({ lines: list(obj({ lineId: str, packs: num })).nullish(), close: flag, receiptId: str }),
 
   "POST /stock/production": obj({
@@ -289,6 +290,9 @@ export const BODY = {
   }),
   "POST /stock/production/:id/send": obj({ shareId: str }),
   "POST /stock/production/:id/take-back": obj({ shareId: str }),
+  "POST /stock/production-asks": obj({ recipeId: str, siteId: str, fromSiteId: str, day: str, servings: num, note: str.nullish() }),
+  "POST /stock/production-asks/:id/accept": obj({ day: str.nullish(), note: str.nullish() }),
+  "POST /stock/production-asks/:id/refuse": obj({ note: str.nullish() }),
 
   "POST /stock/production/:id/finish": obj({ record: flag }),
 
@@ -316,6 +320,7 @@ export const BODY = {
     autoNutrition: flag,
   }),
 
+  "POST /invoices/settings/test": obj({ provider: any, model: any, key: any }),
   "PUT /invoices/settings": obj({ ocr: any, ai: obj({ provider: any, model: any, key: any, clear: any }).nullish() }),
   "POST /invoices/apply": obj({
     id: str,

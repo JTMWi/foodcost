@@ -4,6 +4,7 @@ import { withCompany, type ChangeContext, type CompanyScope, type Db, type Seale
 import {
   applyInvoice,
   cleanFilename,
+  aiTestConfig,
   getInvoice,
   getInvoiceSettings,
   invoiceFile,
@@ -13,6 +14,7 @@ import {
   saveInvoicePreview,
   setInvoiceSettings,
   supplierPrices,
+  testAiKey,
   type ApplyInput,
   type ReaderId,
 } from "@foodcost/importer";
@@ -46,6 +48,14 @@ export function invoiceRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: 
     if (!h.allowed(c, "settings", "write")) return h.refuse(c);
     const input = await h.body<{ ocr?: unknown; ai?: { provider?: unknown; model?: unknown; key?: unknown; clear?: unknown } }>(c);
     return c.json({ ...(await run(c, (s) => setInvoiceSettings(s, sealer, input))), editable: true });
+  });
+
+  /** Tries the AI key: the one in the form if typed, else the saved one. Nothing is saved. */
+  app.post("/invoices/settings/test", async (c) => {
+    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
+    const input = await h.body<{ provider?: unknown; model?: unknown; key?: unknown }>(c);
+    const cfg = await run(c, (s) => aiTestConfig(s, sealer, input));
+    return c.json(await testAiKey(cfg));
   });
 
   /** Raw file body; ?reader=builtin|tesseract|ai&filename=&vendorId=&vendorName=. Nothing in the price list changes. */

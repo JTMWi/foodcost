@@ -73,5 +73,19 @@
   "orders.plansChangedShort": "Plans changed since",
   "orders.orderBy": "Order by {{day}} to have it in time",
   "orders.orderByLate": "Should have been ordered by {{day}}: order now, it will come late",
-  "orders.planLineOverdue": "{{recipe}} × {{servings}}, {{day}} (overdue): {{qty}} {{unit}}"
+  "orders.planLineOverdue": "{{recipe}} × {{servings}}, {{day}} (overdue): {{qty}} {{unit}}",
+  "orders.deliverTo": "For {{site}}:",
+  "orders.goesWith": "This goes to the supplier as one order with: {{sites}}. Sharing, the CSV and marking as ordered cover all of them; each site ticks off its own delivery.",
+  "orders.wentWith": "This went to the supplier as one order with: {{sites}}. Each site ticks off its own delivery.",
+  "orders.siteLines_one": "{{site}} ({{count}} line)",
+  "orders.siteLines_other": "{{site}} ({{count}} lines)",
+  "orders.downloadCsvAll": "Download all sites (CSV)",
+  "orders.itSSentMarkAllAsOrdered": "It's sent: mark all sites as ordered",
+  "orders.markedAllAsSent": "Marked as sent for every site. Each site ticks it off when its delivery comes.",
+  "orders.sendWith_one": "Send together with the order for {{site}} ({{count}} line)",
+  "orders.sendWith_other": "Send together with the order for {{site}} ({{count}} lines)",
+  "orders.joined": "The order for {{site}} now goes out with this one.",
+  "orders.leave": "Send this site's order on its own",
+  "orders.left": "This order goes out on its own again.",
+  "orders.site": "Site"
 }

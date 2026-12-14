@@ -29,6 +29,7 @@ export const INVOICE_MAX_BYTES = 12 * 1024 * 1024;
 export const INVOICE_STAGE_MS = 24 * 3600 * 1000;
 const MAX_LINES = 400;
 const KEY = "invoice.readers";
+const MODEL_NAME = /^[A-Za-z0-9._:-]+$/;
 const sealContext = (companyId: string) => `company_settings.value:${companyId}:${KEY}`;
 const clean = (s: unknown, max = 200) =>
   String(s == null ? "" : s)
@@ -139,12 +140,13 @@ export async function setInvoiceSettings(
       if (input.ai.provider !== undefined) {
         const p = String(input.ai.provider ?? "");
         if (p && !Object.hasOwn(AI_PROVIDERS, p)) throw new InputError("Choose Anthropic or OpenAI.", "ai.provider");
+        // A saved key was given for one company: it never follows a change to the other.
+        if (p !== s.ai.provider) Object.assign(s.ai, { key: "", hint: "" });
         s.ai.provider = p as AiProvider | "";
       }
       if (input.ai.model !== undefined) {
         const m = clean(input.ai.model, 80);
-        if (m && !/^[A-Za-z0-9._:-]+$/.test(m))
-          throw new InputError("A model name has only letters, digits, dots, dashes and colons.", "ai.model");
+        if (m && !MODEL_NAME.test(m)) throw new InputError("A model name has only letters, digits, dots, dashes and colons.", "ai.model");
         s.ai.model = m;
       }
       if (input.ai.key !== undefined) {
@@ -167,6 +169,34 @@ export async function setInvoiceSettings(
     .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: v, updated_at: now }))
     .execute();
   return getInvoiceSettings(scope);
+}
+
+/**
+ * Read inside the company transaction: what `testAiKey` (called after it, the
+ * provider is another host) should try. What the form holds wins over what is
+ * saved, so a key can be tried before it is kept; a saved key is only used for
+ * the provider it was saved for.
+ */
+export async function aiTestConfig(
+  scope: CompanyScope,
+  sealer: Sealer | null,
+  input: { provider?: unknown; model?: unknown; key?: unknown },
+): Promise<AiConfig> {
+  const s = await readRaw(scope);
+  const provider = input.provider === undefined || input.provider === null ? s.ai.provider : String(input.provider);
+  if (!provider || !Object.hasOwn(AI_PROVIDERS, provider)) throw new InputError("Choose Anthropic or OpenAI first.", "ai.provider");
+  const model = input.model === undefined || input.model === null ? (provider === s.ai.provider ? s.ai.model : "") : clean(input.model, 80);
+  if (model && !MODEL_NAME.test(model)) throw new InputError("A model name has only letters, digits, dots, dashes and colons.", "ai.model");
+  const typed = String(input.key ?? "").trim();
+  if (/\s/.test(typed) || typed.length > 400) throw new InputError("That doesn't look like an API key.", "ai.key");
+  let key = typed;
+  if (!key) {
+    if (!s.ai.key || provider !== s.ai.provider)
+      throw new InputError(`Type the API key from ${AI_PROVIDERS[provider as AiProvider].name} first.`, "ai.key");
+    key = sealer ? sealer.open(s.ai.key, sealContext(scope.companyId)) : "";
+    if (!key) throw new InputError("The saved AI key can't be opened on this server. Type it again and save.", "ai.key");
+  }
+  return { provider: provider as AiProvider, model, key };
 }
 
 /**

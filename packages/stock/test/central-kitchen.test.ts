@@ -8,7 +8,12 @@ import {
   finishPlan,
   getStock,
   itemHistory,
+  acceptRequest,
+  askForBatch,
+  closeRequest,
+  getRequest,
   listPlans,
+  listRequests,
   recordCount,
   sendShares,
   takeBackShare,
@@ -234,6 +239,51 @@ for (const target of TARGETS) {
       expect((await a((s) => listPlans(s))).find((p) => p.id === plan.id)!.shares.map((x) => x.servings)).toEqual([5]);
       await a((s) => updatePlan(s, ctx(), plan.id, { shares: [] }));
       expect((await a((s) => listPlans(s))).find((p) => p.id === plan.id)!.shares).toEqual([]);
+    });
+
+    it("lets a site ask for a batch: yes makes a plan with a share, a second yes makes that plan bigger, no changes nothing", async () => {
+      const ask = (over: Record<string, unknown> = {}) =>
+        a((s) => askForBatch(s, ctx(), { recipeId: ids.dough, siteId: "site-b", fromSiteId: "site-a", day: day(9), servings: 3, ...over }));
+      await expect(ask({ fromSiteId: "site-b" })).rejects.toThrow(/another site than the one that needs it/);
+      await expect(ask({ servings: 0 })).rejects.toThrow(/more than 0/);
+      await expect(ask({ recipeId: "nope" })).rejects.toThrow(/Choose a recipe/);
+      const first = await ask({ note: "for the weekend" });
+      expect(first).toMatchObject({ status: "asked", siteName: "Branch", fromSiteName: "Main", servings: 3, planId: null });
+      // An ask is no plan: nothing is planned for that day yet.
+      const plansOn = async () => (await a((s) => listPlans(s, { open: true }))).filter((p) => p.day === day(9));
+      expect(await plansOn()).toEqual([]);
+      const yes = await a((s) => acceptRequest(s, ctx(), first.id));
+      expect(yes.before).toBeNull();
+      expect(yes.plan).toMatchObject({ siteId: "site-a", day: day(9), servings: 3, note: "for the weekend" });
+      expect(yes.plan.shares.map((x) => [x.siteId, x.servings])).toEqual([["site-b", 3]]);
+      await expect(a((s) => acceptRequest(s, ctx(), first.id))).rejects.toThrow(/already answered/);
+      // A second ask for the same day goes into the same plan: 3 + 2 servings, all of it for the branch.
+      const second = await ask({ servings: 2 });
+      const more = await a((s) => acceptRequest(s, ctx(), second.id, { note: "fine" }));
+      expect(more.before?.servings).toBe(3);
+      expect([more.plan.id === yes.plan.id, more.plan.servings]).toEqual([true, 5]);
+      expect(more.plan.shares.map((x) => [x.siteId, x.servings])).toEqual([["site-b", 5]]);
+      expect((await plansOn()).length).toBe(1);
+      // No, and taken back: neither changes a plan.
+      const third = await ask({ servings: 4 });
+      await a((s) => closeRequest(s, ctx(), third.id, "refused", "no room in the oven"));
+      const fourth = await ask({ servings: 1 });
+      await a((s) => closeRequest(s, ctx(), fourth.id, "withdrawn"));
+      await expect(a((s) => closeRequest(s, ctx(), fourth.id, "refused"))).rejects.toThrow(/already answered/);
+      expect((await plansOn()).map((p) => p.servings)).toEqual([5]);
+      const list = await a((s) => listRequests(s, { siteId: "site-b" }));
+      expect(list.filter((r) => r.day === day(9)).map((r) => [r.servings, r.status, r.planDay, r.answerNote])).toEqual([
+        [3, "accepted", day(9), null],
+        [2, "accepted", day(9), "fine"],
+        [4, "refused", null, "no room in the oven"],
+        [1, "withdrawn", null, null],
+      ]);
+      expect(await a((s) => listRequests(s, { waiting: true }))).toEqual([]);
+      // Yes for another day than asked makes the plan on that day.
+      const fifth = await ask({ servings: 2 });
+      const moved = await a((s) => acceptRequest(s, ctx(), fifth.id, { day: day(10) }));
+      expect([moved.plan.day, moved.plan.servings]).toEqual([day(10), 2]);
+      expect((await a((s) => getRequest(s, fifth.id))).planDay).toBe(day(10));
     });
   });
 }
