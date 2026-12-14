@@ -1,0 +1,144 @@
+import type { Hono } from "hono";
+import { InputError } from "@foodcost/db";
+import { FONTS } from "@foodcost/media";
+import {
+  draftMenu,
+  getMenu,
+  listMenus,
+  listSchedules,
+  logoId,
+  logoPicture,
+  removeLogo,
+  removeMenu,
+  removeSchedule,
+  saveMenu,
+  saveSchedule,
+  setLogo,
+} from "@foodcost/media";
+import { builtAnswer, builtFromMenu } from "./built-menu.ts";
+import { type Env, type Kit } from "./route-kit.ts";
+import { servePicture } from "./slide-routes.ts";
+
+/**
+ * Built menus from the back office (ADR 0029, phase 6): named menus with a look, week schedules that pick one, the business's logo, the
+ * list of fonts with their licences, and a preview that is the same answer a screen gets. `device read` / `device write`, as the screens
+ * themselves, so managers may too. A screen's config names a menu or a schedule (`PATCH /screens/:id`).
+ */
+export function menuBuildRoutes(app: Hono<Env>, k: Kit) {
+  const { allowed, refuse, run, body, log, company } = k;
+  async function companyFacts(c: Parameters<typeof company>[0]) {
+    const co = await company(c);
+    const row = await k.db.kysely
+      .selectFrom("companies")
+      .select("currency")
+      .where("id", "=", c.get("member").companyId)
+      .executeTakeFirstOrThrow();
+    return { pricesIncludeTax: co.pricesIncludeTax, currency: row.currency };
+  }
+
+  app.get("/menus", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    return c.json(
+      await run(c, async (s) => {
+        const items = await s.selectFrom("menu_items").select("category").where("archived_at", "is", null).execute();
+        return {
+          menus: await listMenus(s),
+          schedules: await listSchedules(s),
+          logo: await logoId(s),
+          // Categories of the live menu, to choose from.
+          categories: [...new Set(items.map((i) => i.category).filter((n): n is string => !!n))].sort((a, b) => a.localeCompare(b)),
+          fonts: FONTS,
+        };
+      }),
+    );
+  });
+  app.post("/menus", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ name?: unknown; channel?: unknown; categories?: unknown; look?: unknown }>(c);
+    const menu = await run(c, (s) => saveMenu(s, null, input));
+    await log(c, "menus.changed", { id: menu.id, made: 1 });
+    return c.json({ menu }, 201);
+  });
+  app.put("/menus/:id", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ name?: unknown; channel?: unknown; categories?: unknown; look?: unknown }>(c);
+    const menu = await run(c, (s) => saveMenu(s, c.req.param("id"), input));
+    await log(c, "menus.changed", { id: menu.id });
+    return c.json({ menu });
+  });
+  app.delete("/menus/:id", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    if (!(await run(c, (s) => removeMenu(s, c.req.param("id"))))) return c.json({ error: "That menu isn't here any more." }, 404);
+    await log(c, "menus.changed", { id: c.req.param("id"), removed: 1 });
+    return c.json({ ok: true });
+  });
+  /** The answer for a look that is not saved yet, so the owner sees a change (and a refusal, such as a colour that can't be read) while typing. */
+  app.post("/menus/preview", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    const input = await body<{ name?: unknown; channel?: unknown; categories?: unknown; look?: unknown }>(c);
+    const co = await companyFacts(c);
+    return c.json(await run(c, (s) => builtFromMenu(s, draftMenu(input), co)));
+  });
+  /** What a screen would show for this menu now: the same answer as the screen's own route. */
+  app.get("/menus/:id/preview", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    const co = await companyFacts(c);
+    const answer = await run(c, (s) => builtAnswer(s, { menuId: c.req.param("id"), siteId: "", at: Date.now(), ...co }));
+    if (!answer) return c.json({ error: "That menu isn't here any more." }, 404);
+    return c.json(answer);
+  });
+  /** What a screen at a site would show on this schedule at a moment (`at`, epoch ms; default now): to check a plan without waiting for it. */
+  app.get("/menu-schedules/:id/preview", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    const co = await companyFacts(c);
+    const at = c.req.query("at") ? Number(c.req.query("at")) : Date.now();
+    if (!Number.isFinite(at)) throw new InputError("That isn't a moment in time.", "at");
+    const answer = await run(c, async (s) => {
+      const site = c.req.query("site") || (await s.selectFrom("sites").select("id").orderBy("created_at").executeTakeFirst())?.id || "";
+      return builtAnswer(s, { scheduleId: c.req.param("id"), siteId: site, at, ...co });
+    });
+    if (!answer) return c.json({ error: "That schedule isn't here any more." }, 404);
+    return c.json(answer);
+  });
+
+  app.post("/menu-schedules", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ name?: unknown; entries?: unknown; outside?: unknown }>(c);
+    const schedule = await run(c, (s) => saveSchedule(s, null, input));
+    await log(c, "menus.schedule", { id: schedule.id, made: 1 });
+    return c.json({ schedule }, 201);
+  });
+  app.put("/menu-schedules/:id", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ name?: unknown; entries?: unknown; outside?: unknown }>(c);
+    const schedule = await run(c, (s) => saveSchedule(s, c.req.param("id"), input));
+    await log(c, "menus.schedule", { id: schedule.id });
+    return c.json({ schedule });
+  });
+  app.delete("/menu-schedules/:id", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    if (!(await run(c, (s) => removeSchedule(s, c.req.param("id"))))) return c.json({ error: "That schedule isn't here any more." }, 404);
+    await log(c, "menus.schedule", { id: c.req.param("id"), removed: 1 });
+    return c.json({ ok: true });
+  });
+
+  app.put("/menu-logo", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    if (bytes.length === 0) throw new InputError("Choose a file first.", "file");
+    const id = await run(c, (s) => setLogo(s, bytes, c.get("member").userId));
+    await log(c, "menus.logo", { set: 1 });
+    return c.json({ logo: id });
+  });
+  app.delete("/menu-logo", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    await run(c, (s) => removeLogo(s));
+    await log(c, "menus.logo", { removed: 1 });
+    return c.json({ ok: true });
+  });
+  app.get("/menu-logo", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    const picture = await run(c, (s) => logoPicture(s));
+    return picture ? servePicture(c, picture) : c.json({ error: "There is no logo." }, 404);
+  });
+}

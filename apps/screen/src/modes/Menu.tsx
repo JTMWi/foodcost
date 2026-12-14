@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { numberFormatter, secureConnection, textsOf } from "@foodcost/ui";
+import type { BuiltMenuData } from "@foodcost/ui/menu-display";
 import type { Config } from "../api.ts";
 import { useAnswer } from "./poll.ts";
 import en from "../locales/en/menu.json";
 
 const t = textsOf("screen", en);
+const BuiltScreen = lazy(() => import("./BuiltScreen.tsx").then((m) => ({ default: m.BuiltScreen })));
 
 interface Item {
   id: string;
@@ -19,6 +21,9 @@ interface Answer {
   categories: { name: string | null; items: Item[] }[];
   version: string;
 }
+/** A screen set to a built menu or a schedule gets this instead (phase 6); `BuiltScreen` draws it. */
+export type BuiltAnswer =
+  ({ kind: "built"; version: string } & BuiltMenuData) | { kind: "outside"; notice: string | null; version: string };
 const KEPT = "foodcost.screen.menu";
 
 const ALLERGEN = (): Record<string, string> => ({
@@ -40,9 +45,9 @@ const ALLERGEN = (): Record<string, string> => ({
 const list = (names: string[]) => names.map((n) => ALLERGEN()[n] ?? n).join(", ");
 
 /** Last good menu: a short gap in the connection shows the old menu, not an error. */
-function kept(): Answer | null {
+function kept(): Answer | BuiltAnswer | null {
   try {
-    return JSON.parse(localStorage.getItem(KEPT) ?? "null") as Answer | null;
+    return JSON.parse(localStorage.getItem(KEPT) ?? "null") as Answer | BuiltAnswer | null;
   } catch {
     return null;
   }
@@ -73,7 +78,7 @@ function useAwake() {
 /** The menu display, style "List": columns by category, text only. Customer fields only; asks every 30 seconds (the browser answers "unchanged" from its own copy). */
 export function Menu({ config }: { config: Config }) {
   const o = config.config as { textSize?: number; showPrices?: boolean; showAllergens?: boolean };
-  const { data, offline } = useAnswer<Answer>("/menu", 30_000);
+  const { data, offline } = useAnswer<Answer | BuiltAnswer>("/menu", 30_000);
   const [old] = useState(kept);
   useAwake();
   useEffect(() => {
@@ -85,7 +90,14 @@ export function Menu({ config }: { config: Config }) {
       }
     }
   }, [data]);
-  const menu = data ?? old;
+  const shown = data ?? old;
+  if (shown && "kind" in shown)
+    return (
+      <Suspense fallback={null}>
+        <BuiltScreen answer={shown} config={config} offlineNote={offline ? t("menu.offline") : null} />
+      </Suspense>
+    );
+  const menu = shown;
   const size = Math.min(3, Math.max(1, o.textSize ?? 2));
   const money = (cents: number) => numberFormatter({ style: "currency", currency: menu?.currency ?? "EUR" }).format(cents / 100);
   return (

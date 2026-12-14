@@ -175,6 +175,9 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       textSize: whole(o.textSize, 1, 3, 2),
       showPrices: flag(o.showPrices, true),
       showAllergens: flag(o.showAllergens, true),
+      // A built menu (phase 6) or a schedule that picks one; a schedule wins. Neither: the plain list above.
+      menuId: o.scheduleId ? null : text(o.menuId, 64) || null,
+      scheduleId: text(o.scheduleId, 64) || null,
     };
   if (mode === "display")
     return {

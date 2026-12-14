@@ -111,3 +111,11 @@ body {
   object-fit: contain;
   background: #000;
 }
+
+.bo-logo {
+  display: block;
+  max-width: 14rem;
+  max-height: 6rem;
+  object-fit: contain;
+  margin: 0.5rem 0;
+}

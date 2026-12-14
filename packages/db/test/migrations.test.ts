@@ -108,6 +108,7 @@ describe("pendingMigrations", () => {
         "0042-clock-rules",
         "0043-plan-shares",
         "0044-display-slides",
+        "0045-built-menus",
       ],
       isNew: false,
       unknown: [],

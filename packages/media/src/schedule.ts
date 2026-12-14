@@ -1,0 +1,105 @@
+import { InputError } from "@foodcost/db";
+
+/**
+ * Which built menu a screen shows now (ADR 0029, phase 6). A schedule is a list of entries; the first entry whose day and window
+ * hold the moment wins. Windows are typed like opening hours ("11:30-14:30, 18:00-23:00"); a window that ends at or before its start
+ * ends the next day, so "18:00-02:00" on Friday also holds early Saturday. Times are the site's own wall clock, so a daylight-saving
+ * day needs no special case: the hour that does not exist is never in a window the owner can type for it, and the hour that happens
+ * twice shows the same menu both times. Pure: no database.
+ */
+export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Day = (typeof DAYS)[number];
+
+export interface Window {
+  from: number;
+  to: number;
+}
+export interface ScheduleEntry {
+  menuId: string;
+  days: Day[];
+  windows: string;
+}
+export interface Outside {
+  kind: "nothing" | "notice";
+  notice: string;
+}
+
+const minutes = (text: string): number | null => {
+  const m = /^(\d{1,2})(?:[:.h](\d{2}))?h?$/i.exec(text.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  if (min > 59 || h > 24 || (h === 24 && min > 0)) return null;
+  return (h * 60 + min) % 1440;
+};
+
+/** "11:30-14:30, 18:00-23:00" as minutes; an empty text is the whole day. */
+export function parseWindows(text: unknown, field = "windows"): Window[] {
+  const raw = String(text ?? "").trim();
+  if (!raw) return [{ from: 0, to: 1440 }];
+  const parts = raw
+    .split(/[,;]|\band\b/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length > 4) throw new InputError("Give at most 4 times for one entry.", field);
+  return parts.map((part) => {
+    const sides = part.split(/\s*(?:-|–|—|\bto\b|\buntil\b)\s*/i);
+    const from = sides.length === 2 ? minutes(sides[0]!) : null;
+    const to = sides.length === 2 ? minutes(sides[1]!) : null;
+    if (from === null || to === null)
+      throw new InputError(`"${part}" isn't a time. Write it like 11:30-14:30, 18:00-23:00, or leave it empty for the whole day.`, field);
+    return { from, to: to === 0 && from > 0 ? 1440 : to };
+  });
+}
+
+export function cleanEntries(input: unknown, menuIds: ReadonlySet<string>): ScheduleEntry[] {
+  if (!Array.isArray(input)) throw new InputError("Add at least one line to the schedule.", "entries");
+  if (input.length > 20) throw new InputError("A schedule has at most 20 lines.", "entries");
+  return input.map((raw, i) => {
+    const e = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    const menuId = String(e.menuId ?? "");
+    if (!menuIds.has(menuId)) throw new InputError(`Line ${i + 1}: choose one of your menus.`, "entries");
+    const days = Array.isArray(e.days) ? DAYS.filter((d) => (e.days as unknown[]).includes(d)) : [];
+    if (days.length === 0) throw new InputError(`Line ${i + 1}: choose at least one day.`, "entries");
+    const windows = String(e.windows ?? "").trim();
+    parseWindows(windows, "entries");
+    return { menuId, days, windows };
+  });
+}
+
+export function cleanOutside(input: unknown): Outside {
+  const o = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  const notice = String(o.notice ?? "").trim();
+  if (notice.length > 200) throw new InputError("Keep the notice to 200 characters.", "notice");
+  return o.kind === "notice" && notice ? { kind: "notice", notice } : { kind: "nothing", notice: "" };
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+/** Weekday (0 = Monday) and minute of the day on the site's wall clock. */
+export function wallClock(at: number, timeZone: string): { day: number; minute: number } {
+  let f = formatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short", hourCycle: "h23", hour: "2-digit", minute: "2-digit" });
+    formatters.set(timeZone, f);
+  }
+  const parts: Record<string, string> = {};
+  for (const p of f.formatToParts(new Date(at))) parts[p.type] = p.value;
+  const day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(parts.weekday!);
+  return { day, minute: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+/** The menu to show at `at`, or null when no entry holds the moment. */
+export function pickMenu(entries: ScheduleEntry[], at: number, timeZone: string): string | null {
+  const now = wallClock(at, timeZone);
+  const yesterday = (now.day + 6) % 7;
+  for (const e of entries) {
+    const days = e.days.map((d) => DAYS.indexOf(d));
+    const windows = parseWindows(e.windows);
+    for (const w of windows) {
+      const overnight = w.to <= w.from;
+      if (days.includes(now.day) && (overnight ? now.minute >= w.from : now.minute >= w.from && now.minute < w.to)) return e.menuId;
+      if (overnight && days.includes(yesterday) && now.minute < w.to) return e.menuId;
+    }
+  }
+  return null;
+}
