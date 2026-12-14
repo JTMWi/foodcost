@@ -1,12 +1,27 @@
+import { lazy, Suspense } from "react";
 import { BuiltMenuView } from "@foodcost/ui/menu-display";
 import type { Config } from "../api.ts";
 import type { BuiltAnswer } from "./Menu.tsx";
 import "./built.css";
 
-/** A built menu on a screen (phase 6), or what a schedule shows between its windows: a notice, or nothing. Loaded only when a screen names a built menu. */
+// The owner's artwork with boxes on it: only a screen that shows a picture menu fetches this.
+const PictureMenuView = lazy(() => import("@foodcost/ui/picture-menu").then((m) => ({ default: m.PictureMenuView })));
+
+/** A built menu on a screen (phase 6), a picture menu, or what a schedule shows between its windows: a notice, or nothing. Loaded only when a screen names a built menu. */
 export function BuiltScreen({ answer, config, offlineNote }: { answer: BuiltAnswer; config: Config; offlineNote: string | null }) {
   if (answer.kind === "outside")
     return <main className="sc sc-outside">{answer.notice ? <p className="sc-outside-notice">{answer.notice}</p> : null}</main>;
+  if (answer.kind === "picture")
+    return (
+      <Suspense fallback={null}>
+        <PictureMenuView
+          data={answer}
+          pictureSrc={answer.picture ? `/api/screen/menu-picture/${encodeURIComponent(answer.picture.id)}` : null}
+          fontsBase="/screen/fonts/"
+          notice={offlineNote}
+        />
+      </Suspense>
+    );
   return (
     <BuiltMenuView
       data={answer}

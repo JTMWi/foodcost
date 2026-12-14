@@ -10,7 +10,8 @@
     "./tokens.css": "./src/tokens.css",
     "./scanner": "./src/scanner.tsx",
     "./home": "./src/home.tsx",
-    "./menu-display": "./src/menu-display.tsx"
+    "./menu-display": "./src/menu-display.tsx",
+    "./picture-menu": "./src/picture-menu.tsx"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

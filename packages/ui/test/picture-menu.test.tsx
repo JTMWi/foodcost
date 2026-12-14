@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { boxText, PictureMenuView, shrinkFor, stageSize, type PictureBox, type PictureMenuData } from "../src/picture-menu";
+
+/* A picture menu drawn from its answer: where the picture fits, what each box says, and when text is made smaller. */
+const box = (id: string, kind: PictureBox["kind"], itemId: string, extra: Partial<PictureBox> = {}): PictureBox => ({
+  id,
+  kind,
+  itemId,
+  x: 0.7,
+  y: 0.2,
+  w: 0.2,
+  h: 0.05,
+  font: null,
+  size: 0.04,
+  color: "#ffffff",
+  bold: false,
+  align: "right",
+  patch: null,
+  ...extra,
+});
+const opts = { soldOut: "words" as const, money: (cents: number) => `€ ${(cents / 100).toFixed(2)}`, soldOutWords: "Sold out" };
+const soup = { name: "Tomato soup", priceCents: 750, soldOut: false };
+const gone = { name: "Steak", priceCents: 2400, soldOut: true };
+
+describe("where the picture fits", () => {
+  it("fills a screen of its own shape", () => {
+    expect(stageSize(1920, 1080, 3840, 2160)).toEqual({ width: 1920, height: 1080 });
+  });
+  it("leaves bars at the sides for a standing picture on a lying screen", () => {
+    // Height decides: 1080 / 1920 = 0.5625; width 1080 x 0.5625 = 607.5.
+    expect(stageSize(1920, 1080, 1080, 1920)).toEqual({ width: 607.5, height: 1080 });
+  });
+  it("leaves bars above and below for a wide picture in a narrow room", () => {
+    // Width decides: 800 / 1600 = 0.5; height 900 x 0.5 = 450.
+    expect(stageSize(800, 1000, 1600, 900)).toEqual({ width: 800, height: 450 });
+  });
+  it("is nothing while the room or the picture has no size", () => {
+    expect(stageSize(0, 0, 1920, 1080)).toEqual({ width: 0, height: 0 });
+  });
+});
+
+describe("text that has to fit", () => {
+  it("stays as it is when it fits", () => {
+    expect(shrinkFor(180, 200)).toBe(1);
+    expect(shrinkFor(200, 200)).toBe(1);
+  });
+  it("is made smaller by what is missing, rounded down so it surely fits", () => {
+    // 200 px of room for 250 px of text: 0.8.
+    expect(shrinkFor(250, 200)).toBe(0.8);
+    // 200 / 230 = 0.8695…: 0.86, not 0.87.
+    expect(shrinkFor(230, 200)).toBe(0.86);
+  });
+  it("is never under six tenths of its size", () => {
+    expect(shrinkFor(1000, 200)).toBe(0.6);
+  });
+});
+
+describe("what a box says", () => {
+  it("a price box: the price, or the words for a sold-out dish, or nothing when the menu says so", () => {
+    expect(boxText(box("a", "price", "s"), soup, opts)).toEqual({ text: "€ 7.50", dim: false });
+    expect(boxText(box("a", "price", "s"), gone, opts)).toEqual({ text: "Sold out", dim: false });
+    expect(boxText(box("a", "price", "s"), gone, { ...opts, soldOut: "nothing" })).toEqual({ text: "", dim: false });
+    expect(boxText(box("a", "price", "s"), { ...soup, priceCents: null }, opts)).toEqual({ text: "", dim: false });
+  });
+  it("a name box: the name, dimmed while the dish is sold out", () => {
+    expect(boxText(box("a", "name", "s"), soup, opts)).toEqual({ text: "Tomato soup", dim: false });
+    expect(boxText(box("a", "name", "s"), gone, opts)).toEqual({ text: "Steak", dim: true });
+  });
+  it("a sold-out mark: only while the dish is sold out", () => {
+    expect(boxText(box("a", "soldout", "s"), soup, opts)).toEqual({ text: "", dim: false });
+    expect(boxText(box("a", "soldout", "s"), gone, opts)).toEqual({ text: "Sold out", dim: false });
+  });
+  it("nothing at all for a dish that is gone", () => {
+    for (const kind of ["price", "name", "soldout"] as const)
+      expect(boxText(box("a", kind, "s"), undefined, opts)).toEqual({ text: "", dim: false });
+  });
+});
+
+describe("the menu as drawn", () => {
+  const data: PictureMenuData = {
+    menuName: "Board",
+    currency: "EUR",
+    picture: { id: "img1", width: 1920, height: 1080 },
+    bars: "#101010",
+    soldOut: "words",
+    boxes: [
+      box("b1", "price", "soup", { font: "lora", patch: "#222222", bold: true }),
+      box("b2", "name", "steak", { align: "left" }),
+      box("b3", "price", "steak"),
+      box("b4", "price", "removed"),
+    ],
+    dishes: { soup, steak: gone },
+    fontStacks: { lora: '"Lora", Georgia, serif' },
+  };
+
+  it("places each box as a share of the picture, with its colour, patch and font, and text as text", () => {
+    const html = renderToStaticMarkup(
+      <PictureMenuView data={data} pictureSrc="/api/screen/menu-picture/img1" fontsBase="/screen/fonts/" />,
+    );
+    expect(html).toContain('src="/api/screen/menu-picture/img1"');
+    expect(html).toContain('alt="Board"');
+    expect(html).toContain(
+      "left:70%;top:20%;width:20%;height:5%;color:#ffffff;background:#222222;font-family:&quot;Lora&quot;, Georgia, serif",
+    );
+    expect(html).toContain("pm-box--name pm-box--left pm-box--dim");
+    expect(html).toContain("<span>Steak</span>");
+    expect(html).toContain("<span>Sold out</span>");
+    // The removed dish's box is there and empty.
+    expect(html).toMatch(/data-box="b4"><span><\/span>/);
+    expect(html).not.toContain("2400");
+  });
+
+  it("shows only the bars while there is no picture, and the editor's grey words for an empty box", () => {
+    const none = renderToStaticMarkup(<PictureMenuView data={{ ...data, picture: null }} pictureSrc={null} fontsBase="/f/" />);
+    expect(none).not.toContain("pm-stage");
+    expect(none).toContain("background:#101010");
+    const ghost = renderToStaticMarkup(
+      <PictureMenuView data={data} pictureSrc="/p" fontsBase="/f/" fill="frame" ghostText={() => "No dish"} notice="No connection" />,
+    );
+    expect(ghost).toMatch(/pm-box--ghost" [^>]*data-box="b4"><span>No dish<\/span>/);
+    expect(ghost).toContain('<p class="pm-note">No connection</p>');
+    expect(ghost).toContain('class="pm"');
+  });
+});

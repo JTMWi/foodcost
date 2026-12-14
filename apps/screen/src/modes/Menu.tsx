@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { numberFormatter, secureConnection, textsOf } from "@foodcost/ui";
 import type { BuiltMenuData } from "@foodcost/ui/menu-display";
+import type { PictureMenuData } from "@foodcost/ui/picture-menu";
 import type { Config } from "../api.ts";
 import { useAnswer } from "./poll.ts";
 import en from "../locales/en/menu.json";
@@ -23,7 +24,9 @@ interface Answer {
 }
 /** A screen set to a built menu or a schedule gets this instead (phase 6); `BuiltScreen` draws it. */
 export type BuiltAnswer =
-  ({ kind: "built"; version: string } & BuiltMenuData) | { kind: "outside"; notice: string | null; version: string };
+  | ({ kind: "built"; version: string } & BuiltMenuData)
+  | ({ kind: "picture"; version: string } & PictureMenuData)
+  | { kind: "outside"; notice: string | null; version: string };
 const KEPT = "foodcost.screen.menu";
 
 const ALLERGEN = (): Record<string, string> => ({
