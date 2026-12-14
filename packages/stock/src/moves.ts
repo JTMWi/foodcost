@@ -142,7 +142,10 @@ export async function moveStock(
 /* ---------------- waste reasons ---------------- */
 
 const REASONS_KEY = "stock.wasteReasons";
-export const DEFAULT_WASTE_REASONS = ["Past its date", "Spoiled", "Dropped or broken", "Staff meal", "Sent back by a guest", "Other"];
+export const DEFAULT_WASTE_REASONS = ["Expired", "Spoiled", "Dropped or broken", "Staff meal", "Sent back by a guest", "Other"];
+
+/** What the first default reason was called before it became "Expired": a screen or queued count made earlier may still send it. */
+export const OLD_EXPIRED_REASON = "Past its date";
 
 /** The reasons offered when stock is thrown away, in the company's order. */
 export async function wasteReasons(scope: CompanyScope): Promise<string[]> {
@@ -183,6 +186,7 @@ const TYPE_KIND: Record<string, HistoryKind> = {
   "stock.counted": "counted",
   "stock.received": "received",
   "stock.moved": "moved",
+  "stock.transferred": "moved",
   "stock.wasted": "wasted",
   "production.made": "made",
   "sale.recorded": "sold",

@@ -28,6 +28,26 @@ export interface CompaniesTable {
   // Better Auth adds createdAt, logo and metadata (see packages/auth).
 }
 
+/** One thing a person chose for themselves in a business, such as whether to see nutrition (ADR 0028). Keys are listed in `@foodcost/auth`. */
+export interface PersonSettingsTable {
+  company_id: string;
+  user_id: string;
+  key: string;
+  value: string;
+  updated_at: number;
+}
+
+/** What an outside food database said about a product, kept as a cache and to see a changed record (ADR 0028). Never read as a fact about the business's own ingredient. */
+export interface FoodLookupsTable {
+  company_id: string;
+  /** "off": Open Food Facts. */
+  source: string;
+  code: string;
+  fetched_at: number;
+  /** JSON: the suggestion that was made from the record. */
+  payload: string;
+}
+
 export interface CompanySettingsTable {
   company_id: string;
   key: string;
@@ -72,6 +92,11 @@ export interface SitesTable {
    * Null: not filled in. Read and written through packages/staff (`openingHours`).
    */
   opening_hours: string | null;
+  /**
+   * Where a signed-in person may clock in on their own phone (ADR 0029, phase 4), as JSON: `own` (anywhere, place, off), the `methods` that count,
+   * `outside` (block or flag), the address list and the circle. Null: anywhere. Holds no secret; read and written through packages/shifts (`place.ts`).
+   */
+  clock_rules: string | null;
   archived_at: number | null;
   created_at: number;
 }
@@ -287,6 +312,108 @@ export interface TimeOffTable {
   created_at: number;
 }
 
+/** A manager's mark on a shift a person did not work: cancelled by the person, a no-show, sick or other (ADR 0024). */
+export interface ShiftAbsencesTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  site_id: string;
+  /** The shift it was marked on; null once that shift is gone from the roster. */
+  shift_id: string | null;
+  day: string;
+  start_min: number;
+  kind: "cancelled" | "no_show" | "sick" | "other";
+  /** Never kept for a sick day. */
+  note: string | null;
+  marked_by: string | null;
+  created_at: number;
+}
+
+/** What a role a business can edit allows (ADR 0027). No row for a role name: the ready-made role in code. */
+export interface CompanyRolesTable {
+  id: string;
+  company_id: string;
+  /** What memberships hold: a built-in name ("chef") or "r_..." for a role the business made. One per business. */
+  key: string;
+  name: string;
+  /** JSON list of "area.action" the role has on. */
+  switches: string;
+  /** The ready-made role it started from, and what that set then (JSON list): a copy, not a link. */
+  preset: string | null;
+  preset_snapshot: string | null;
+  /** staff, cook, chef, manager or owner (ADR 0022). */
+  task_level: string;
+  created_at: number;
+  archived_at: number | null;
+  /** 1: plans everyone. Otherwise only people whose positions are all on `plan_positions`, at `plan_sites` (ADR 0027). */
+  plans_all: Generated<number>;
+  /** JSON list of position ids. */
+  plan_positions: Generated<string>;
+  /** JSON list of site ids; empty means every site. */
+  plan_sites: Generated<string>;
+}
+
+/** A person's offer of a shift to give away or swap (ADR 0026). */
+export interface ShiftSwapsTable {
+  id: string;
+  company_id: string;
+  shift_id: string;
+  from_staff_id: string;
+  /** Named colleague; null for anyone who can do the shift. */
+  to_staff_id: string | null;
+  /** The colleague's shift in return; null for a give-away. */
+  swap_shift_id: string | null;
+  /** The colleague who said yes. */
+  taker_staff_id: string | null;
+  status: "open" | "taken" | "approved" | "refused" | "withdrawn" | "expired";
+  note: string | null;
+  answer: string | null;
+  decided_by: string | null;
+  decided_at: number | null;
+  created_at: number;
+}
+/** A person's private calendar address; only a hash of its secret is kept. */
+export interface CalendarFeedsTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  secret_hash: string;
+  created_at: number;
+}
+
+/** A mail waiting to go out, sent, or given up on (ADR 0025). */
+export interface MailOutboxTable {
+  id: string;
+  company_id: string;
+  staff_id: string | null;
+  to_email: string;
+  subject: string;
+  body: string;
+  kind: string;
+  key: string;
+  status: "queued" | "sent" | "failed";
+  attempts: number;
+  next_try_at: number;
+  last_error: string | null;
+  created_at: number;
+  sent_at: number | null;
+}
+
+/** One person's week, Monday to Sunday: their remark and, once a manager approved it, a copy of its lines (ADR 0024). */
+export interface TimesheetsTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  week_start: string;
+  remark: string | null;
+  status: "open" | "approved";
+  approved_by: string | null;
+  approved_at: number | null;
+  /** JSON: the days of the week as they were when it was approved. */
+  lines: string | null;
+  created_at: number;
+}
+
 /** A person asking for an open shift. */
 export interface ShiftRequestsTable {
   id: string;
@@ -426,6 +553,98 @@ export interface DevicesTable {
   created_at: number;
   last_seen_at: number | null;
   revoked_at: number | null;
+  /** What a paired screen shows (ADR 0029): menu, display, clock or other; null for a kitchen display (kind "kds") and older rows. */
+  mode: string | null;
+  /** The options of that mode, JSON text. */
+  config: string | null;
+  /** What a clock kiosk last said it holds unsent (offline use): how many punches and when the oldest was made. */
+  queue_count: number | null;
+  queue_oldest: number | null;
+}
+
+/**
+ * A screen waiting to be paired, or paired and waiting to collect its token (ADR 0029). Shared on purpose: the screen has no
+ * company until an owner types its code. Only SHA-256 hashes of the code and of the screen's secret are kept.
+ */
+/** A named built menu (ADR 0029, phase 6): its look and the categories of the live menu it shows, as JSON text. */
+export interface MenusTable {
+  id: string;
+  company_id: string;
+  name: string;
+  channel: SalesChannel;
+  /** JSON list of category names; empty = all. */
+  categories: string;
+  /** JSON: style, theme, brand colour, fonts, text size, switches (`@foodcost/media` `cleanLook`). */
+  look: string;
+  /** `built` (laid out from the look) or `picture` (the owner's artwork with boxes on it). */
+  kind: Generated<string>;
+  /** The artwork of a picture menu, a row of `images`; null for a built menu and until one is uploaded. */
+  image_id: string | null;
+  /** The artwork's size in pixels, read from its bytes. */
+  picture_w: number | null;
+  picture_h: number | null;
+  /** JSON: the boxes of a picture menu and how it is shown (`@foodcost/media` `cleanLayout`). */
+  layout: Generated<string>;
+  /** JSON: the layout before the last save that changed it, to put back; null until then. */
+  layout_before: string | null;
+  created_at: number;
+  updated_at: number;
+}
+/** A week plan that picks a menu by day and time (JSON `entries`), and what to show outside every window (JSON `outside`). */
+export interface MenuSchedulesTable {
+  id: string;
+  company_id: string;
+  name: string;
+  entries: string;
+  outside: string;
+  created_at: number;
+  updated_at: number;
+}
+/** A picture shown on a paired screen (ADR 0029, phase 5): the picture is a row of `images`, this says how it is shown. */
+export interface DisplaySlidesTable {
+  id: string;
+  company_id: string;
+  device_id: string;
+  image_id: string;
+  seconds: number;
+  /** "whole" shows all of the picture, "fill" covers the screen and may crop. */
+  fit: "whole" | "fill";
+  /** First and last day it shows (ISO dates, the screen's site's days), null for no limit. */
+  show_from: string | null;
+  show_until: string | null;
+  sort: number;
+  created_at: number;
+}
+
+/**
+ * A person's clock-in PIN (ADR 0029, phase 3). Only a salted PBKDF2-HMAC-SHA256 value is kept (`verifier`, base64), never the PIN; it is also
+ * the key a kiosk signs queued punches with. A secret, so never in a backup. `locked_until`: wrong tries lock the person at every kiosk.
+ */
+export interface StaffPinsTable {
+  company_id: string;
+  staff_id: string;
+  salt: string;
+  verifier: string;
+  iterations: number;
+  /** How many digits the PIN has: offline kiosks need 5 or more. */
+  digits: number;
+  /** A one-time PIN from a manager: the person must choose their own at the next use. */
+  must_change: number;
+  set_at: number;
+  failed_count: number;
+  locked_until: number | null;
+}
+
+export interface DevicePairingsTable {
+  id: string;
+  code_hash: string;
+  secret_hash: string;
+  created_at: number;
+  expires_at: number;
+  company_id: string | null;
+  device_id: string | null;
+  /** The token made at the claim, until the screen collects it once; then null. */
+  token: string | null;
 }
 
 /**
@@ -488,6 +707,8 @@ export interface VendorsTable {
   name: string;
   contact: string | null;
   notes: string | null;
+  /** Days from order to delivery, when the supplier says (order-by dates for planned production). */
+  lead_time_days: number | null;
   archived_at: number | null;
   created_at: number;
 }
@@ -523,6 +744,15 @@ export interface IngredientsTable {
   allergens: string | null;
   may_contain: string | null;
   diet: string | null;
+  /** Who last saved the allergen list (a user id), when (epoch ms) and where it came from ("typed by hand", ...); null: not recorded (ADR 0028). */
+  allergens_by: string | null;
+  allergens_at: number | null;
+  allergens_source: string | null;
+  /** Set when a changed record at the source lists an allergen the saved list lacks; the saved list stays until a person looks (ADR 0028). */
+  allergens_recheck_at: number | null;
+  /** A cook's note "contains none, please check" on an ingredient nobody has checked: who (a user id) and when; cleared when the list is saved (ADR 0028). */
+  allergens_proposed_by: string | null;
+  allergens_proposed_at: number | null;
   /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
   nutrition: string | null;
   /**
@@ -619,6 +849,56 @@ export interface BarcodesTable {
   created_at: number;
 }
 
+/**
+ * An extra pack size an ingredient is sold in (ADR 0030): flour per 1 kg, 5 kg or 10 kg. The ingredient's own `pack_qty`/`pack_unit`/
+ * `pack_price_cents` stays the first pack and keeps pricing recipes; these are for ordering only, and their prices are not in the price history.
+ */
+export interface IngredientPacksTable {
+  id: string;
+  company_id: string;
+  ingredient_id: string;
+  qty: number;
+  unit: string;
+  price_cents: number | null;
+  created_at: number;
+}
+
+/**
+ * "Make this recipe, this many servings, at this site on this day" (ADR 0031). An open plan (`planned`) is demand for the order
+ * suggestions; nothing here moves stock. `done` and `cancelled` plans are kept as a record and no longer count.
+ */
+export interface ProductionPlansTable {
+  id: string;
+  company_id: string;
+  recipe_id: string;
+  site_id: string;
+  /** ISO date of the day it is to be made. */
+  day: string;
+  servings: number;
+  status: string;
+  note: string | null;
+  created_at: number;
+  created_by: string | null;
+  closed_at: number | null;
+  /** Who it is given to, and the task given for it (plain data: stock does not know tasks). Null: not given to anyone. */
+  staff_id: string | null;
+  assignment_id: string | null;
+  /** The recipe split into tasks, each for a person, day and time (JSON text, plain data; phase 7). Null: none made this way. */
+  task_parts: string | null;
+}
+
+/** What part of a plan's batch goes to another site (ADR 0031, phase 6). Moves no stock until sent. */
+export interface ProductionPlanSharesTable {
+  id: string;
+  company_id: string;
+  plan_id: string;
+  site_id: string;
+  servings: number;
+  sent_at: number | null;
+  sent_by: string | null;
+  created_at: number;
+}
+
 /** One line of a recipe: exactly one of ingredient, group or sub-recipe (a database check enforces it). */
 export interface RecipeLinesTable {
   id: string;
@@ -654,6 +934,12 @@ export interface MenuItemsTable {
   /** 1: the price is typed at the till (dish of the day). */
   open_price: Generated<number>;
   kind: Generated<MenuItemKind>;
+  /** Written for guests, shown on a menu display (ADR 0029). */
+  customer_description: string | null;
+  /** 1: kept off menu displays. */
+  hidden_from_display: Generated<number>;
+  /** 1: a menu display shows it as sold out. */
+  sold_out: Generated<number>;
   archived_at: number | null;
   created_at: number;
   updated_at: number;
@@ -809,6 +1095,8 @@ export interface StockLevelsTable {
 export interface Database {
   companies: CompaniesTable;
   company_settings: CompanySettingsTable;
+  person_settings: PersonSettingsTable;
+  food_lookups: FoodLookupsTable;
   sites: SitesTable;
   stations: StationsTable;
   events: EventsTable;
@@ -823,6 +1111,12 @@ export interface Database {
   availability: AvailabilityTable;
   time_off: TimeOffTable;
   shift_requests: ShiftRequestsTable;
+  shift_absences: ShiftAbsencesTable;
+  timesheets: TimesheetsTable;
+  mail_outbox: MailOutboxTable;
+  shift_swaps: ShiftSwapsTable;
+  calendar_feeds: CalendarFeedsTable;
+  company_roles: CompanyRolesTable;
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;
   student_years: StudentYearsTable;
@@ -833,6 +1127,7 @@ export interface Database {
   dimona_declarations: DimonaDeclarationsTable;
   devices: DevicesTable;
   device_tokens: DeviceTokensTable;
+  device_pairings: DevicePairingsTable;
   api_tokens: ApiTokensTable;
   changes: ChangesTable;
   vendors: VendorsTable;
@@ -843,6 +1138,13 @@ export interface Database {
   recipes: RecipesTable;
   images: ImagesTable;
   barcodes: BarcodesTable;
+  ingredient_packs: IngredientPacksTable;
+  production_plans: ProductionPlansTable;
+  production_plan_shares: ProductionPlanSharesTable;
+  staff_pins: StaffPinsTable;
+  display_slides: DisplaySlidesTable;
+  menus: MenusTable;
+  menu_schedules: MenuSchedulesTable;
   invoices: InvoicesTable;
   invoice_matches: InvoiceMatchesTable;
   recipe_lines: RecipeLinesTable;
@@ -893,6 +1195,7 @@ export interface SignInFailuresTable {
 export const SHARED_TABLES = [
   "companies",
   "device_tokens",
+  "device_pairings",
   "api_tokens",
   "users",
   "sessions",

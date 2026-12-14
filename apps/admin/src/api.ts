@@ -1,0 +1,133 @@
+import { mayDo, productName, textsOf } from "@foodcost/ui";
+import en from "./locales/en/api.json";
+
+const t = textsOf("admin", en);
+/** Talks to the server. Errors carry the server's plain message and, for form errors, the field. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly field: string | null;
+  /** Better Auth's error code (for example INVALID_PASSWORD), when the sign-in service sent one. */
+  readonly code: string | null;
+  /** The business asks for two-step sign-in to enter the back office, and this person has none. */
+  readonly twoStepNeeded: boolean;
+  constructor(status: number, message: string, field: string | null = null, code: string | null = null, twoStepNeeded = false) {
+    super(message);
+    this.twoStepNeeded = twoStepNeeded;
+    this.status = status;
+    this.field = field;
+    this.code = code;
+  }
+}
+
+/**
+ * Asks the person for their password (the PasswordPrompt on screen); resolves with what they typed,
+ * or null when they cancel. `problem` is the reason the last try failed.
+ */
+export type PasswordAsker = (problem: string | null) => Promise<string | null>;
+let askPassword: PasswordAsker | null = null;
+export function setPasswordAsker(asker: PasswordAsker | null) {
+  askPassword = asker;
+}
+
+/** Has the person type their password again (some actions need it within the last 10 minutes). False if they cancel. */
+export async function confirmPassword(): Promise<boolean> {
+  let problem: string | null = null;
+  for (;;) {
+    const password = askPassword ? await askPassword(problem) : null;
+    if (password === null) return false;
+    try {
+      await api("/kitchen/confirm-password", { method: "POST", body: { password } });
+      return true;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 400) {
+        problem = e.message;
+        continue;
+      }
+      throw e;
+    }
+  }
+}
+
+/** Downloads a file that needs the password again (backups): asks for it first when needed. */
+export async function downloadWithPassword(href: string): Promise<void> {
+  const { recent } = await api<{ recent: boolean }>("/kitchen/confirm-password");
+  if (!recent && !(await confirmPassword())) return;
+  window.location.assign(href);
+}
+
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; retried?: boolean; headers?: Record<string, string> } = {},
+): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method: init.method ?? "GET",
+      credentials: "same-origin",
+      headers: { ...(init.body !== undefined ? { "content-type": "application/json" } : {}), ...init.headers },
+      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+    });
+  } catch {
+    throw new ApiError(0, t("api.canTReachTheServerCheck"));
+  }
+  const text = await res.text();
+  let data: Record<string, unknown>;
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    // Not from foodcost (a proxy's error page, a captive portal): say so instead of a parser error.
+    throw new ApiError(res.status, t("api.theServerGaveAnAnswerFoodcost", { product: productName() }));
+  }
+  if (res.status === 403 && data.reauth === true && !init.retried) {
+    // The server wants the password again: ask, then send the same request once more.
+    if (await confirmPassword()) return api<T>(path, { ...init, retried: true });
+    throw new ApiError(403, t("api.notDoneThisNeedsYourPassword"));
+  }
+  if (!res.ok) {
+    const message = String(data.error ?? data.message ?? t("api.somethingWentWrongTryAgain"));
+    throw new ApiError(
+      res.status,
+      message,
+      typeof data.field === "string" ? data.field : null,
+      typeof data.code === "string" ? data.code : null,
+      data.twoStepNeeded === true,
+    );
+  }
+  return data as T;
+}
+
+export interface Me {
+  user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
+  companies: { id: string; name: string }[];
+  activeCompany: {
+    id: string;
+    name: string;
+    /** What the membership holds: one role, or several with commas between (ADR 0027). */
+    role: string;
+    /** The roles one by one, and every switch they give, as the server worked it out. */
+    roles?: string[];
+    permissions?: string[];
+    plan?: { all: boolean; positions: string[]; sites: string[] };
+    currency: string;
+    numberFormat?: string;
+  } | null;
+}
+
+/** What a person's roles allow, by what /me said (`rememberAccess` in `@foodcost/ui`); the server's `can()` is what decides. */
+/** Who may open the back office at all (ADR 0029); each screen then asks for its own permission. */
+export const entersBackOffice = (role: string) =>
+  mayDo(role, "backoffice", "enter", () => role === "owner" || role === "admin" || role === "manager");
+export const may = (role: string, area: string, action: string) => mayDo(role, area, action, () => role === "owner" || role === "admin");
+
+/** Where a person turns two-step sign-in on for their own account: the phone app. */
+export const TWO_STEP_SETUP = "/#account/two-step";
+
+export const errorText = (e: unknown) => (e instanceof Error ? e.message : t("api.somethingWentWrongTryAgain"));
+
+/** Which apps the business uses (ADR 0017): food costing, the Stock app, shift planning and the tasks add-on. */
+export interface Apps {
+  kitchen: boolean;
+  inventory: boolean;
+  shifts: boolean;
+  tasks: boolean;
+}

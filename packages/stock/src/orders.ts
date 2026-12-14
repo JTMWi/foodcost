@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
 import type { CompanyScope, PurchaseOrderStatus } from "@foodcost/db";
 import { convertQty, isUnit } from "@foodcost/costing";
-import { InputError, type Report } from "@foodcost/kitchen";
-import { siteOf } from "./stock.ts";
+import { getLookAheadDays, InputError, type Report } from "@foodcost/kitchen";
+import { choosePacks, type PackOption } from "./packs.ts";
+import { siteOf, type StockGroup } from "./stock.ts";
+import { plansChangedAfter } from "./plan-notes.ts";
+import { addDays, planUses, siteToday, useInUnit, type PlanView } from "./production.ts";
 import { recordUsage } from "./usage.ts";
 
 /**
@@ -13,6 +16,12 @@ import { recordUsage } from "./usage.ts";
  * below its minimum (or below "order up to" when it has no minimum); enough
  * is suggested to reach "order up to" (or the minimum), rounded up to whole
  * packs. Receiving an order puts the packs into stock through recordUsage.
+ *
+ * Open production plans (ADR 0031) are demand: what the plans due within the look-ahead take of an ingredient comes off what is there
+ * before it is compared with the minimum. A line says why it is there: `low_stock`, `production` or `both`, and which plans.
+ *
+ * An ingredient sold in several pack sizes (ADR 0030) gets the packs that cover the need with the least over, then the fewest packs,
+ * then the lowest price: see `choosePacks`. `picks` lists them; the older single-pack fields describe the first pick.
  *
  * An order goes out by hand today (shared, printed or downloaded):
  * `markOrdered` records how in `sent_via`. A sender such as email would be a
@@ -37,7 +46,42 @@ export interface SuggestedLine {
   parQty: number | null;
   /** How much is needed to reach the target, in the stock unit. */
   need: number;
-  /** What to order: whole packs of packQty packUnit ("loose" when there is no pack: then packQty is 1). */
+  /** What to order: whole packs of packQty packUnit ("loose" when there is no pack: then packQty is 1). The first pick. */
+  packs: number;
+  packQty: number;
+  packUnit: string;
+  packLabel: string;
+  /** Only with prices. */
+  packPriceCents?: number | null;
+  /** All the packs to order, largest first; one when the ingredient has one pack size. */
+  picks: SuggestedPick[];
+  /** What the picks hold beyond the need, in the stock unit. */
+  over: number;
+  /** Why the line is here: the stock is low, open production plans need it, or both. */
+  kind: SuggestionKind;
+  /** The part of `need` that is for low stock and the part that is for production plans, in the stock unit (they add up to `need`). */
+  lowQty: number;
+  productionQty: number;
+  /** The plans that take it, soonest first. */
+  plans: SuggestedPlan[];
+  /** The day the first plan needs it (null for a low stock line), and the day to order by when the supplier's lead time is known. */
+  neededBy: string | null;
+  orderBy: string | null;
+  /** True when the day to order by has passed (order now: it will come after the plan day). */
+  late: boolean;
+}
+export type SuggestionKind = "low_stock" | "production" | "both";
+export interface SuggestedPlan {
+  id: string;
+  recipeId: string;
+  recipeName: string;
+  day: string;
+  servings: number;
+  /** What this plan takes of the ingredient, in the stock unit. */
+  qty: number;
+  overdue: boolean;
+}
+export interface SuggestedPick {
   packs: number;
   packQty: number;
   packUnit: string;
@@ -48,6 +92,8 @@ export interface SuggestedLine {
 export interface Suggestion {
   vendorId: string | null;
   vendorName: string;
+  /** Days the supplier needs from order to delivery, when it said. */
+  leadTimeDays: number | null;
   lines: SuggestedLine[];
   totalCents?: number;
 }
@@ -84,6 +130,27 @@ function packFor(
   return { packQty: 1, packUnit: item.unit, label: item.unit, priceCents: null, inStock: 1, loose: true };
 }
 
+function planOf(p: PlanView, qty: number): SuggestedPlan {
+  return { id: p.id, recipeId: p.recipeId, recipeName: p.recipeName, day: p.day, servings: p.servings, qty, overdue: p.overdue };
+}
+
+/** Every pack the ingredient is bought in that converts to the stock unit: its own pack and the other sizes saved for it. */
+function packOptions(
+  ing: { pack_qty: number | null; pack_unit: string | null; pack_price_cents: number | null },
+  extras: { id: string; qty: number; unit: string; price_cents: number | null }[],
+  unit: string,
+): (PackOption & Pack)[] {
+  const out: (PackOption & Pack)[] = [];
+  const add = (key: string, qty: number, packUnit: string, priceCents: number | null) => {
+    const inStock = convertQty(qty, packUnit, unit);
+    if (inStock && inStock > 0)
+      out.push({ key, size: inStock, priceCents, packQty: qty, packUnit, label: `${r4(qty)} ${packUnit}`, inStock, loose: false });
+  };
+  if (ing.pack_qty && ing.pack_unit) add("main", ing.pack_qty, ing.pack_unit, ing.pack_price_cents);
+  for (const e of extras) add(e.id, e.qty, e.unit, e.price_cents);
+  return out;
+}
+
 /** Amounts still to come in on orders sent and not closed, per ingredient, in `unit`. */
 async function onOrder(scope: CompanyScope, siteId: string): Promise<{ ingredientId: string; qty: number; unit: string }[]> {
   const rows = await scope
@@ -105,9 +172,14 @@ async function onOrder(scope: CompanyScope, siteId: string): Promise<{ ingredien
 /** What to order now, grouped by supplier (items without one last). */
 export async function orderSuggestions(
   scope: CompanyScope,
-  opts: { siteId?: string | null; withPrices?: boolean } = {},
+  opts: { siteId?: string | null; withPrices?: boolean; group?: StockGroup | null; lookAheadDays?: number; now?: number } = {},
 ): Promise<Suggestion[]> {
   const site = await siteOf(scope, opts.siteId);
+  const production = await planUses(scope, site.id, {
+    lookAheadDays: opts.lookAheadDays ?? (await getLookAheadDays(scope)),
+    now: opts.now,
+  });
+  const today = siteToday(site, opts.now);
   const items = await scope
     .selectFrom("stock_items")
     .innerJoin("ingredients", "ingredients.id", "stock_items.ingredient_id")
@@ -128,11 +200,14 @@ export async function orderSuggestions(
       "ingredients.pack_price_cents",
       "ingredients.vendor_id",
       "vendors.name as vendor_name",
+      "vendors.lead_time_days as lead_time_days",
     ])
     .where("stock_items.site_id", "=", site.id)
     .where("stock_items.archived_at", "is", null)
     // What the kitchen makes itself is made, not ordered.
     .where("ingredients.kind", "!=", "prep")
+    .$if(opts.group === "food", (q) => q.where("ingredients.kind", "!=", "supply"))
+    .$if(opts.group === "nonfood", (q) => q.where("ingredients.kind", "=", "supply"))
     .orderBy("ingredients.name_key")
     .execute();
   const ids = items.map((i) => i.id);
@@ -146,23 +221,80 @@ export async function orderSuggestions(
         .execute()
     : [];
   const coming = await onOrder(scope, site.id);
+  const extraPacks = items.length
+    ? await scope
+        .selectFrom("ingredient_packs")
+        .select(["id", "ingredient_id", "qty", "unit", "price_cents"])
+        .where(
+          "ingredient_id",
+          "in",
+          items.map((i) => i.ingredient_id),
+        )
+        .execute()
+    : [];
   const groups = new Map<string, Suggestion>();
   for (const i of items) {
     const point = i.min_qty ?? i.par_qty;
     const target = i.par_qty ?? i.min_qty;
-    if (point == null || target == null) continue;
     const total = r4(levels.filter((l) => l.stock_item_id === i.id).reduce((t, l) => t + l.qty, 0));
     const ordered = r4(
       coming.filter((c) => c.ingredientId === i.ingredient_id).reduce((t, c) => t + (convertQty(c.qty, c.unit, i.unit) ?? 0), 0),
     );
-    if (total + ordered >= point) continue;
-    const need = r4(target - total - ordered);
+    // What the open plans take of it, per plan, in the stock unit. A plan whose unit cannot be turned into it is left out.
+    const taken: SuggestedPlan[] = [];
+    for (const u of production.uses.filter((x) => x.ingredientId === i.ingredient_id)) {
+      const qty = useInUnit(u, i.unit, production.nutrition(i.ingredient_id));
+      if (qty != null && qty > 0) taken.push(planOf(u.plan, r4(qty)));
+    }
+    const demand = r4(taken.reduce((t, p) => t + p.qty, 0));
+    // With neither a minimum nor "order up to" an item is only ordered for plans, and only what they lack.
+    if (point == null && target == null && demand <= 0) continue;
+    const have = r4(total + ordered);
+    const projected = r4(have - demand);
+    const low = point != null && have < point;
+    if (projected >= (point ?? 0)) continue;
+    const need = r4((target ?? 0) - projected);
     if (need <= 0) continue;
-    const pack = packFor(i, i);
-    const packs = pack.loose ? need : Math.ceil(need / pack.inStock - 1e-9);
+    const lowQty = low ? r4(Math.min(need, (target ?? 0) - have)) : 0;
+    const productionQty = r4(need - lowQty);
+    const kind: SuggestionKind = lowQty > 0 && productionQty > 0 ? "both" : lowQty > 0 ? "low_stock" : "production";
+    const options = packOptions(
+      i,
+      extraPacks.filter((p) => p.ingredient_id === i.ingredient_id),
+      i.unit,
+    );
+    const priced = (p: Pack, n: number): SuggestedPick => ({
+      packs: n,
+      packQty: p.packQty,
+      packUnit: p.packUnit,
+      packLabel: p.label,
+      ...(opts.withPrices ? { packPriceCents: p.priceCents } : {}),
+    });
+    let picks: SuggestedPick[];
+    let over: number;
+    const choice = options.length ? choosePacks(need, options) : null;
+    if (choice) {
+      picks = choice.picks.map((c) =>
+        priced(
+          options.find((o) => o.key === c.key)!,
+          c.count,
+        ),
+      );
+      over = r4(choice.over);
+    } else {
+      const pack = packFor(i, i);
+      const n = pack.loose ? need : Math.ceil(need / pack.inStock - 1e-9);
+      picks = [priced(pack, n)];
+      over = r4(n * pack.inStock - need);
+    }
+    const first = picks[0]!;
     const key = i.vendor_id ?? "";
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { vendorId: i.vendor_id, vendorName: i.vendor_name ?? "", lines: [] }));
+    if (!g)
+      groups.set(key, (g = { vendorId: i.vendor_id, vendorName: i.vendor_name ?? "", leadTimeDays: i.lead_time_days ?? null, lines: [] }));
+    const sorted = taken.sort((a, b) => a.day.localeCompare(b.day) || a.recipeName.localeCompare(b.recipeName));
+    const neededBy = productionQty > 0 ? (sorted[0]?.day ?? null) : null;
+    const orderBy = neededBy && g.leadTimeDays != null ? addDays(neededBy, -g.leadTimeDays) : null;
     g.lines.push({
       ingredientId: i.ingredient_id,
       itemId: i.id,
@@ -174,15 +306,26 @@ export async function orderSuggestions(
       minQty: i.min_qty,
       parQty: i.par_qty,
       need,
-      packs,
-      packQty: pack.packQty,
-      packUnit: pack.packUnit,
-      packLabel: pack.label,
-      ...(opts.withPrices ? { packPriceCents: pack.priceCents } : {}),
+      packs: first.packs,
+      packQty: first.packQty,
+      packUnit: first.packUnit,
+      packLabel: first.packLabel,
+      ...(opts.withPrices ? { packPriceCents: first.packPriceCents } : {}),
+      picks,
+      over,
+      kind,
+      lowQty,
+      productionQty,
+      plans: sorted,
+      neededBy,
+      orderBy,
+      late: orderBy != null && orderBy < today,
     });
   }
   const out = [...groups.values()].sort((a, b) => (a.vendorId ? 0 : 1) - (b.vendorId ? 0 : 1) || a.vendorName.localeCompare(b.vendorName));
-  if (opts.withPrices) for (const g of out) g.totalCents = Math.round(g.lines.reduce((t, l) => t + (l.packPriceCents ?? 0) * l.packs, 0));
+  if (opts.withPrices)
+    for (const g of out)
+      g.totalCents = Math.round(g.lines.reduce((t, l) => t + l.picks.reduce((u, p) => u + (p.packPriceCents ?? 0) * p.packs, 0), 0));
   return out;
 }
 
@@ -217,6 +360,8 @@ export interface Order {
   lines: OrderLine[];
   /** Only with prices: packs times pack price, lines without a price left out. */
   totalCents?: number;
+  /** On a draft: production plans were made, changed or cancelled after the draft was, so what it asks for may be out of date. */
+  plansChanged?: boolean;
 }
 export interface OrderLineInput {
   ingredientId: string;
@@ -244,6 +389,7 @@ async function cleanLines(scope: CompanyScope, lines: unknown): Promise<Omit<Ord
         .execute()
     ).map((i) => [i.id, i]),
   );
+  const extras = await scope.selectFrom("ingredient_packs").select(["ingredient_id", "qty", "unit", "price_cents"]).execute();
   return lines.map((raw: OrderLineInput, n) => {
     const ing = ings.get(String(raw?.ingredientId ?? ""));
     if (!ing) throw new InputError(`Line ${n + 1}: choose an ingredient from the price list.`, `lines.${n}.ingredientId`);
@@ -257,8 +403,9 @@ async function cleanLines(scope: CompanyScope, lines: unknown): Promise<Omit<Ord
     }
     if (!(packQty > 0 && packQty < 1_000_000)) throw new InputError(`Line ${n + 1}: the pack size is more than 0.`, `lines.${n}.packQty`);
     if (!isUnit(packUnit)) throw new InputError(`Line ${n + 1}: choose a unit from the list.`, `lines.${n}.packUnit`);
-    // The price list's price holds only for the price list's pack.
+    // The price list's price holds only for the price list's pack; another pack size has the price saved with it.
     const samePack = ing.pack_qty === packQty && ing.pack_unit === packUnit;
+    const other = samePack ? undefined : extras.find((e) => e.ingredient_id === ing.id && e.qty === packQty && e.unit === packUnit);
     return {
       ingredientId: ing.id,
       name: ing.name,
@@ -266,7 +413,7 @@ async function cleanLines(scope: CompanyScope, lines: unknown): Promise<Omit<Ord
       packs: r4(packs),
       packQty,
       packUnit,
-      packPriceCents: samePack ? ing.pack_price_cents : null,
+      packPriceCents: samePack ? ing.pack_price_cents : (other?.price_cents ?? null),
     };
   });
 }
@@ -503,7 +650,9 @@ function view(
 export async function getOrder(scope: CompanyScope, id: string, opts: { withPrices?: boolean } = {}): Promise<Order> {
   const o = await head(scope, id);
   const lines = await scope.selectFrom("purchase_order_lines").selectAll().where("order_id", "=", id).orderBy("position").execute();
-  return view(o, lines, opts.withPrices);
+  const order = view(o, lines, opts.withPrices);
+  if (o.status === "draft") order.plansChanged = (await plansChangedAfter(scope, o.created_at)).length > 0;
+  return order;
 }
 
 /** Orders at a site, newest first: drafts and sent ones always, closed ones from the last 60 days. */
@@ -532,13 +681,17 @@ export async function listOrders(
     )
     .orderBy("position")
     .execute();
-  return orders.map((o) =>
-    view(
+  const drafts = orders.filter((o) => o.status === "draft");
+  const changed = drafts.length ? await plansChangedAfter(scope, Math.min(...drafts.map((o) => o.created_at))) : [];
+  return orders.map((o) => {
+    const order = view(
       o,
       lines.filter((l) => l.order_id === o.id),
       opts.withPrices,
-    ),
-  );
+    );
+    if (o.status === "draft") order.plansChanged = changed.some((at) => at > o.created_at);
+    return order;
+  });
 }
 
 /** The order as rows for a spreadsheet; prices only when the order carries them. */

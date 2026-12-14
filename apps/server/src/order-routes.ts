@@ -1,12 +1,14 @@
 import type { Hono } from "hono";
 import {
   cancelOrder,
+  cleanGroup,
   createOrder,
   getOrder,
   listOrders,
   markOrdered,
   orderSuggestions,
   orderTable,
+  planNotes,
   receiveOrder,
   updateOrder,
   type OrderInput,
@@ -21,8 +23,19 @@ export function orderRoutes(app: Hono<Env>, k: Kit) {
   app.get("/stock/orders/suggestions", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);
     return c.json(
-      await run(c, (s) => orderSuggestions(s, { siteId: c.req.query("site") ?? null, withPrices: allowed(c, "cost", "read") })),
+      await run(c, (s) =>
+        orderSuggestions(s, {
+          siteId: c.req.query("site") ?? null,
+          withPrices: allowed(c, "cost", "read"),
+          group: cleanGroup(c.req.query("group")),
+        }),
+      ),
     );
+  });
+  // What the suggestions cannot say about open plans: ingredients not tracked here, and kept-ready recipes that are short.
+  app.get("/stock/orders/plan-notes", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    return c.json(await run(c, (s) => planNotes(s, { siteId: c.req.query("site") ?? null })));
   });
   app.get("/stock/orders", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);

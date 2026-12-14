@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, productName, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Me } from "../api.ts";
-import { ROLE_NAMES } from "./Team.tsx";
+import { ROLE_NAMES } from "../roleNames.ts";
 import en from "../locales/en/join.json";
 
 const t = textsOf("web", en);
@@ -9,6 +9,7 @@ const t = textsOf("web", en);
 interface InvitationInfo {
   email: string;
   role: string;
+  roleNames?: Record<string, string>;
   companyName: string;
   inviterName: string;
   expiresAt: number;
@@ -127,7 +128,10 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
       </Body>
     );
 
-  const role = ROLE_NAMES()[info.role] ?? info.role;
+  const role = info.role
+    .split(",")
+    .map((r) => ROLE_NAMES()[r] ?? info.roleNames?.[r] ?? r)
+    .join(", ");
   const otherAccount = me && me.user.email.toLowerCase() !== info.email.toLowerCase();
   return (
     <>

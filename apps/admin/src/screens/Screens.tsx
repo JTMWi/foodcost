@@ -1,0 +1,478 @@
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  Actions,
+  Body,
+  Button,
+  FilterChips,
+  Line,
+  Notice,
+  RecordGate,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  ToggleChips,
+  textsOf,
+  useRecord,
+} from "@foodcost/ui";
+import { api, errorText, may, ApiError } from "../api.ts";
+import { Slides } from "./Slides.tsx";
+import en from "../locales/en/screens.json";
+
+const t = textsOf("admin", en);
+
+type Mode = "kitchen" | "menu" | "display" | "clock" | "pictures" | "other";
+interface Screen {
+  id: string;
+  name: string;
+  siteId: string;
+  mode: string | null;
+  /** A clock kiosk's own report of punches it holds unsent. */
+  unsent?: { count: number; oldest: number | null } | null;
+  config: Record<string, unknown>;
+  lastSeenAt: number | null;
+}
+interface Site {
+  id: string;
+  name: string;
+}
+interface Loaded {
+  screens: Screen[];
+  sites: Site[];
+}
+
+const MODES = (): { value: Mode; label: string; hint: string }[] => [
+  { value: "kitchen", label: t("screens.modeKitchen"), hint: t("screens.modeHintKitchen") },
+  { value: "menu", label: t("screens.modeMenu"), hint: t("screens.modeHintMenu") },
+  { value: "display", label: t("screens.modeDisplay"), hint: t("screens.modeHintDisplay") },
+  { value: "clock", label: t("screens.modeClock"), hint: t("screens.modeHintClock") },
+  { value: "pictures", label: t("screens.modePictures"), hint: t("screens.modeHintPictures") },
+  { value: "other", label: t("screens.modeOther"), hint: t("screens.modeHintOther") },
+];
+/** What a clock kiosk said about the punches it holds unsent: how many, and how long the oldest has waited. */
+const unsentText = (u: Screen["unsent"]) =>
+  u && u.count > 0
+    ? ` · ${t("screens.unsent", { count: u.count })}${u.oldest ? ` ${t("screens.unsentOldest", { hours: Math.max(1, Math.round((Date.now() - u.oldest) / 3_600_000)) })}` : ""}`
+    : "";
+const modeName = (mode: string | null) => MODES().find((m) => m.value === mode)?.label ?? t("screens.modeUnknown");
+
+function seen(at: number | null, now: number): string {
+  if (at == null) return t("screens.neverSeen");
+  const min = Math.max(0, Math.round((now - at) / 60_000));
+  if (min < 2) return t("screens.seenJustNow");
+  if (min < 120) return t("screens.seenMinutes", { count: min });
+  return t("screens.seenHours", { count: Math.round(min / 60) });
+}
+
+/** Pair a screen with the code it shows, say what it shows, change that later, or remove it. Managers see the list; owners and admins change it. */
+export function ScreensScreen({ role, go }: { role: string; go: (path: string) => void }) {
+  const [reload, setReload] = useState(0);
+  const record = useRecord<Loaded>(
+    () =>
+      Promise.all([api<{ screens: Screen[] }>("/kitchen/screens"), api<Site[]>("/kitchen/sites")]).then(([a, sites]) => ({
+        screens: a.screens,
+        sites,
+      })),
+    `screens-${reload}`,
+  );
+  const [editing, setEditing] = useState<string | "new" | null>(null);
+  const canWrite = may(role, "device", "write");
+  const [message, setMessage] = useState<string | null>(null);
+  const done = (text: string) => {
+    setEditing(null);
+    setMessage(text);
+    setReload((n) => n + 1);
+  };
+  return (
+    <>
+      <ScreenHeader kicker={t("screens.backOffice")} title={t("screens.screens")} />
+      <Body>
+        {message ? <Notice tone="info">{message}</Notice> : null}
+        <RecordGate record={record}>
+          {(loaded) => {
+            const data = loaded!;
+            const edited = editing && editing !== "new" ? data.screens.find((s) => s.id === editing) : undefined;
+            return (
+              <>
+                <p className="fc-line__sub">{t("screens.intro")}</p>
+                {editing && canWrite ? (
+                  <ScreenForm key={editing} sites={data.sites} screen={edited ?? null} onDone={done} onCancel={() => setEditing(null)} />
+                ) : (
+                  <>
+                    {data.screens.length === 0 ? <p>{t("screens.none")}</p> : null}
+                    {data.screens.map((s) => (
+                      <div key={s.id} className="bo-screen">
+                        <Line
+                          label={s.name}
+                          sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${seen(s.lastSeenAt, Date.now())}${unsentText(s.unsent)}`}
+                          value={modeName(s.mode)}
+                        />
+                        {canWrite ? (
+                          <Actions>
+                            <Button variant="secondary" onClick={() => setEditing(s.id)} label={t("screens.changeNamed", { name: s.name })}>
+                              {t("screens.change")}
+                            </Button>
+                          </Actions>
+                        ) : null}
+                      </div>
+                    ))}
+                    {canWrite ? (
+                      <Actions>
+                        <Button onClick={() => setEditing("new")}>{t("screens.add")}</Button>
+                      </Actions>
+                    ) : null}
+                    <Actions>
+                      <Button variant="secondary" onClick={() => go("home")}>
+                        {t("screens.back")}
+                      </Button>
+                    </Actions>
+                  </>
+                )}
+              </>
+            );
+          }}
+        </RecordGate>
+      </Body>
+    </>
+  );
+}
+
+function ScreenForm({
+  sites,
+  screen,
+  onDone,
+  onCancel,
+}: {
+  sites: Site[];
+  screen: Screen | null;
+  onDone: (message: string) => void;
+  onCancel: () => void;
+}) {
+  const [code, setCode] = useState("");
+  const [name, setName] = useState(screen?.name ?? "");
+  const [siteId, setSiteId] = useState(screen?.siteId ?? sites[0]?.id ?? "");
+  const [mode, setMode] = useState<Mode>((screen?.mode as Mode | null) ?? "display");
+  const cfg = screen?.config ?? {};
+  const [notice, setNotice] = useState(String(cfg.notice ?? ""));
+  const [special, setSpecial] = useState(String(cfg.special ?? ""));
+  const [showHours, setShowHours] = useState(cfg.showHours !== false);
+  const [reminder, setReminder] = useState(cfg.showAllergenReminder === true);
+  const [channel, setChannel] = useState(String(cfg.channel ?? "dine_in"));
+  const [categories, setCategories] = useState(Array.isArray(cfg.categories) ? (cfg.categories as string[]).join(", ") : "");
+  const [textSize, setTextSize] = useState(String(cfg.textSize ?? 2));
+  const [showPrices, setShowPrices] = useState(cfg.showPrices !== false);
+  const [showAllergens, setShowAllergens] = useState(cfg.showAllergens !== false);
+  // What a menu screen shows: the plain list set here, a built menu, or a schedule that picks one (phase 6).
+  const [source, setSource] = useState<"plain" | "menu" | "turn" | "schedule">(
+    cfg.scheduleId ? "schedule" : Array.isArray(cfg.menuIds) && cfg.menuIds.length >= 2 ? "turn" : cfg.menuId ? "menu" : "plain",
+  );
+  // Several menus in turn: in the order they were tapped.
+  const [menuIds, setMenuIds] = useState<string[]>(Array.isArray(cfg.menuIds) ? (cfg.menuIds as string[]) : []);
+  const [turnSeconds, setTurnSeconds] = useState(String(cfg.turnSeconds ?? 20));
+  const [menuId, setMenuId] = useState(String(cfg.menuId ?? ""));
+  const [scheduleId, setScheduleId] = useState(String(cfg.scheduleId ?? ""));
+  const [built, setBuilt] = useState<{ menus: { id: string; name: string }[]; schedules: { id: string; name: string }[] }>({
+    menus: [],
+    schedules: [],
+  });
+  useEffect(() => {
+    if (mode !== "menu") return;
+    api<typeof built>("/kitchen/menus").then(
+      (r) => {
+        setBuilt({ menus: r.menus, schedules: r.schedules });
+        setMenuId((id) => id || r.menus[0]?.id || "");
+        setScheduleId((id) => id || r.schedules[0]?.id || "");
+      },
+      () => {},
+    );
+  }, [mode]);
+  const [offline, setOffline] = useState(cfg.offline === true);
+  const [placeCode, setPlaceCode] = useState(cfg.placeCode === true);
+  const [page, setPage] = useState<"whoWorks" | "notice">(cfg.page === "notice" ? "notice" : "whoWorks");
+  const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState(false);
+
+  const config = () => ({ ...modeConfig(), placeCode });
+  const modeConfig = () =>
+    mode === "menu"
+      ? {
+          channel,
+          categories: categories
+            .split(",")
+            .map((c) => c.trim())
+            .filter(Boolean),
+          textSize: Number(textSize),
+          showPrices,
+          showAllergens,
+          menuId: source === "menu" ? menuId : null,
+          scheduleId: source === "schedule" ? scheduleId : null,
+          menuIds: source === "turn" ? menuIds : [],
+          turnSeconds: Number(turnSeconds) || 20,
+        }
+      : mode === "display"
+        ? { notice, special, showHours, showAllergenReminder: reminder }
+        : mode === "clock"
+          ? { offline }
+          : mode === "other"
+            ? { page, notice }
+            : {};
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      if (screen) {
+        await api(`/kitchen/screens/${screen.id}`, { method: "PATCH", body: { name, mode, config: config() } });
+        onDone(t("screens.saved", { name }));
+      } else {
+        await api("/kitchen/screens", { method: "POST", body: { code, siteId, name, mode, config: config() } });
+        onDone(t("screens.paired", { name }));
+      }
+    } catch (err) {
+      setError({ field: err instanceof ApiError ? err.field : null, message: errorText(err) });
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function remove() {
+    if (!screen) return;
+    try {
+      await api(`/kitchen/screens/${screen.id}`, { method: "DELETE" });
+      onDone(t("screens.removed", { name: screen.name }));
+    } catch (err) {
+      setError({ field: null, message: errorText(err) });
+    }
+  }
+  const bad = (field: string) => (error?.field === field ? error.message : null);
+  return (
+    <form onSubmit={save} noValidate>
+      {error && !error.field ? <Notice tone="error">{error.message}</Notice> : null}
+      {screen ? null : (
+        <TextField
+          label={t("screens.code")}
+          value={code}
+          onChange={setCode}
+          hint={t("screens.codeHint")}
+          error={bad("code")}
+          autoComplete="off"
+        />
+      )}
+      <TextField label={t("screens.name")} value={name} onChange={setName} hint={t("screens.nameHint")} error={bad("name")} />
+      {screen ? null : (
+        <SelectField
+          label={t("screens.site")}
+          value={siteId}
+          onChange={setSiteId}
+          options={sites.map((s) => ({ value: s.id, label: s.name }))}
+        />
+      )}
+      <FilterChips
+        label={t("screens.shows")}
+        value={mode}
+        onChange={setMode}
+        options={MODES().map((m) => ({ value: m.value, label: m.label }))}
+      />
+      <p className="fc-line__sub">{MODES().find((m) => m.value === mode)?.hint}</p>
+      {mode === "menu" ? (
+        <>
+          <FilterChips
+            label={t("screens.menuSource")}
+            value={source}
+            onChange={setSource}
+            options={[
+              { value: "plain", label: t("screens.sourcePlain") },
+              { value: "menu", label: t("screens.sourceMenu"), disabled: built.menus.length === 0 },
+              { value: "turn", label: t("screens.sourceTurn"), disabled: built.menus.length < 2 },
+              { value: "schedule", label: t("screens.sourceSchedule"), disabled: built.schedules.length === 0 },
+            ]}
+          />
+          {source === "menu" ? (
+            <SelectField
+              label={t("screens.builtMenu")}
+              value={menuId}
+              onChange={setMenuId}
+              options={built.menus.map((m) => ({ value: m.id, label: m.name }))}
+            />
+          ) : null}
+          {source === "turn" ? (
+            <>
+              <ToggleChips
+                label={t("screens.turnMenus")}
+                value={menuIds.filter((id) => built.menus.some((m) => m.id === id))}
+                onChange={setMenuIds}
+                options={built.menus.map((m) => ({ value: m.id, label: m.name }))}
+              />
+              <p className="fc-line__sub">
+                {menuIds.length < 2
+                  ? t("screens.turnChooseTwo")
+                  : t("screens.turnOrder", {
+                      names: menuIds
+                        .map((id) => built.menus.find((m) => m.id === id)?.name ?? "")
+                        .filter(Boolean)
+                        .join(", "),
+                    })}
+              </p>
+              <TextField
+                label={t("screens.turnSeconds")}
+                value={turnSeconds}
+                onChange={setTurnSeconds}
+                inputMode="numeric"
+                hint={t("screens.turnSecondsHint")}
+              />
+            </>
+          ) : null}
+          {source === "schedule" ? (
+            <SelectField
+              label={t("screens.builtSchedule")}
+              value={scheduleId}
+              onChange={setScheduleId}
+              options={built.schedules.map((m) => ({ value: m.id, label: m.name }))}
+            />
+          ) : null}
+          {source === "plain" ? (
+            <>
+              <FilterChips
+                label={t("screens.channel")}
+                value={channel}
+                onChange={setChannel}
+                options={[
+                  { value: "dine_in", label: t("screens.channelDineIn") },
+                  { value: "takeaway", label: t("screens.channelTakeaway") },
+                  { value: "delivery", label: t("screens.channelDelivery") },
+                ]}
+              />
+              <TextField label={t("screens.categories")} value={categories} onChange={setCategories} hint={t("screens.categoriesHint")} />
+              <FilterChips
+                label={t("screens.textSize")}
+                value={textSize}
+                onChange={setTextSize}
+                options={[
+                  { value: "1", label: t("screens.small") },
+                  { value: "2", label: t("screens.medium") },
+                  { value: "3", label: t("screens.large") },
+                ]}
+              />
+              <FilterChips
+                label={t("screens.showPrices")}
+                value={showPrices ? "on" : "off"}
+                onChange={(v) => setShowPrices(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <FilterChips
+                label={t("screens.showAllergens")}
+                value={showAllergens ? "on" : "off"}
+                onChange={(v) => setShowAllergens(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.menuAwake")}</p>
+            </>
+          ) : (
+            <p className="fc-line__sub">{t("screens.builtHint")}</p>
+          )}
+          <p className="fc-line__sub">{t("screens.menuAwake")}</p>
+        </>
+      ) : null}
+      {mode === "display" ? (
+        <>
+          <TextField label={t("screens.notice")} value={notice} onChange={setNotice} hint={t("screens.noticeHint")} />
+          <TextField label={t("screens.special")} value={special} onChange={setSpecial} />
+          <FilterChips
+            label={t("screens.showHours")}
+            value={showHours ? "on" : "off"}
+            onChange={(v) => setShowHours(v === "on")}
+            options={[
+              { value: "on", label: t("screens.on") },
+              { value: "off", label: t("screens.off") },
+            ]}
+          />
+          <FilterChips
+            label={t("screens.allergenReminder")}
+            value={reminder ? "on" : "off"}
+            onChange={(v) => setReminder(v === "on")}
+            options={[
+              { value: "on", label: t("screens.on") },
+              { value: "off", label: t("screens.off") },
+            ]}
+          />
+        </>
+      ) : null}
+      {mode === "clock" ? (
+        <>
+          <FilterChips
+            label={t("screens.offlineUse")}
+            value={offline ? "on" : "off"}
+            onChange={(v) => setOffline(v === "on")}
+            options={[
+              { value: "on", label: t("screens.on") },
+              { value: "off", label: t("screens.off") },
+            ]}
+          />
+          <p className="fc-line__sub">{t("screens.offlineHint")}</p>
+          <h3>{t("screens.lockTitle")}</h3>
+          <ul>
+            <li>{t("screens.lockAndroid")}</li>
+            <li>{t("screens.lockIpad")}</li>
+            <li>{t("screens.lockWindows")}</li>
+            <li>{t("screens.lockChrome")}</li>
+          </ul>
+        </>
+      ) : null}
+      {mode === "pictures" ? (
+        screen && screen.mode === "pictures" ? (
+          <Slides screenId={screen.id} />
+        ) : (
+          <p className="fc-line__sub">{t("screens.savePicturesFirst")}</p>
+        )
+      ) : null}
+      {mode === "other" ? (
+        <>
+          <FilterChips
+            label={t("screens.page")}
+            value={page}
+            onChange={setPage}
+            options={[
+              { value: "whoWorks", label: t("screens.pageWhoWorks") },
+              { value: "notice", label: t("screens.pageNotice") },
+            ]}
+          />
+          {page === "notice" ? <TextField label={t("screens.notice")} value={notice} onChange={setNotice} /> : null}
+        </>
+      ) : null}
+      <FilterChips
+        label={t("screens.placeCode")}
+        value={placeCode ? "on" : "off"}
+        onChange={(v) => setPlaceCode(v === "on")}
+        options={[
+          { value: "on", label: t("screens.on") },
+          { value: "off", label: t("screens.off") },
+        ]}
+      />
+      <p className="fc-line__sub">{t("screens.placeCodeHint")}</p>
+      <Actions>
+        <Button type="submit" disabled={saving}>
+          {screen ? t("screens.save") : t("screens.pair")}
+        </Button>
+        <Button variant="secondary" onClick={onCancel}>
+          {t("screens.cancel")}
+        </Button>
+        {screen ? (
+          removing ? (
+            <Button variant="secondary" onClick={() => void remove()}>
+              {t("screens.reallyRemove")}
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => setRemoving(true)}>
+              {t("screens.remove")}
+            </Button>
+          )
+        ) : null}
+      </Actions>
+    </form>
+  );
+}

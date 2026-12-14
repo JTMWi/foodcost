@@ -174,6 +174,8 @@ describe("the roster of a week", () => {
     fakeServer(routes());
     const first = render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText("Position"), { target: { value: "c1" } });
+    // The filters show before the week's shifts have come; wait for them, not for luck.
+    await waitFor(() => expect(dayOf("2027-01-04").getAllByRole("link", { name: /–/ }).length).toBeGreaterThan(0));
     expect(dayOf("2027-01-05").getByText("No shifts fit the filters")).toBeTruthy();
     expect(dayOf("2027-01-04").getAllByRole("link", { name: /–/ })).toHaveLength(1);
     fireEvent.change(screen.getByLabelText("Person"), { target: { value: "p2" } });

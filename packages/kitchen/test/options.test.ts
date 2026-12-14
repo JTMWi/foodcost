@@ -67,6 +67,7 @@ for (const target of TARGETS) {
       establishment_number: null,
       has_registered_till: 0,
       business_day_starts_minute: 300,
+      clock_rules: null,
       archived_at: archived ? NOW : null,
       created_at: NOW,
     });
@@ -96,7 +97,13 @@ for (const target of TARGETS) {
 
     it("gives what the server was started with until the business chooses", async () => {
       await withCompany(db, "o1", async (s) => {
-        expect(await getOptions(s, SERVER)).toEqual({ historyKeepMonths: 12, timeZone: "Europe/Brussels", numberFormat: "" });
+        expect(await getOptions(s, SERVER)).toEqual({
+          historyKeepMonths: 12,
+          timeZone: "Europe/Brussels",
+          numberFormat: "",
+          allergenDisplay: false,
+          lookAheadDays: 7,
+        });
         expect(await getOptions(s, { historyKeepMonths: 0 })).toMatchObject({ historyKeepMonths: 0 });
       });
     });

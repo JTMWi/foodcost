@@ -26,5 +26,13 @@
   "join.typeTheCode": "Type the 6 numbers your authenticator app shows.",
   "join.typeYourName": "Type your name.",
   "join.typeYourPassword": "Type your password.",
-  "join.atLeast12CharactersFew": "Use at least 12 characters. You have {{value}} so far."
+  "join.atLeast12CharactersFew": "Use at least 12 characters. You have {{value}} so far.",
+  "join.role_owner": "Owner",
+  "join.role_admin": "Admin",
+  "join.role_manager": "Manager",
+  "join.role_cook": "Cook (no prices)",
+  "join.role_kitchen_help": "Kitchen help (no prices)",
+  "join.role_chef": "Chef (no prices)",
+  "join.role_viewer": "Viewer (read only)",
+  "join.role_front_of_house": "Front of house (no prices)"
 }

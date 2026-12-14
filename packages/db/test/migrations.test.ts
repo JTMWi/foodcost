@@ -89,6 +89,29 @@ describe("pendingMigrations", () => {
         "0023-tasks",
         "0024-recipe-tasks",
         "0025-recipe-task-parts",
+        "0026-clock-and-timesheets",
+        "0027-mail-outbox",
+        "0028-swaps-and-calendar",
+        "0029-company-roles",
+        "0030-role-plan-reach",
+        "0031-allergen-check",
+        "0032-person-settings",
+        "0033-food-lookups",
+        "0034-screens",
+        "0035-ingredient-packs",
+        "0036-menu-display",
+        "0037-production-plans",
+        "0038-plan-person",
+        "0039-staff-pins",
+        "0040-allergen-proposal",
+        "0041-vendor-lead-time",
+        "0042-clock-rules",
+        "0043-plan-shares",
+        "0044-display-slides",
+        "0045-built-menus",
+        "0046-picture-menus",
+        "0047-menu-layout-before",
+        "0048-plan-task-parts",
       ],
       isNew: false,
       unknown: [],
@@ -215,6 +238,14 @@ for (const target of TARGETS) {
         .execute();
       await db.insertInto("staff").values({ id: "p1", company_id: "up", display_name: "Ann", created_at: at }).execute();
       await db
+        .insertInto("devices")
+        .values({ id: "d1", company_id: "up", site_id: "s1", kind: "kds", name: "Pass", created_at: at })
+        .execute();
+      await db
+        .insertInto("menu_items")
+        .values({ id: "mi1", company_id: "up", name: "Soup", name_key: "soup", created_at: at, updated_at: at })
+        .execute();
+      await db
         .insertInto("employment_contracts")
         .values({
           id: "e1",
@@ -247,10 +278,47 @@ for (const target of TARGETS) {
       expect(
         await db
           .selectFrom("ingredients")
-          .select(["id", "name", "pack_price_cents", "pack_qty", "pack_unit", "kind"])
+          .select([
+            "id",
+            "name",
+            "pack_price_cents",
+            "pack_qty",
+            "pack_unit",
+            "kind",
+            "allergens_by",
+            "allergens_at",
+            "allergens_source",
+            "allergens_recheck_at",
+            "allergens_proposed_by",
+            "allergens_proposed_at",
+          ])
           .where("company_id", "=", "up")
           .execute(),
-      ).toEqual([{ id: "i1", name: "Flour", pack_price_cents: 120, pack_qty: 1, pack_unit: "kg", kind: "food" }]);
+      ).toEqual([
+        // 0031: nobody is recorded as having checked the allergens of an ingredient that existed before.
+        {
+          id: "i1",
+          name: "Flour",
+          pack_price_cents: 120,
+          pack_qty: 1,
+          pack_unit: "kg",
+          kind: "food",
+          allergens_by: null,
+          allergens_at: null,
+          allergens_source: null,
+          // 0033: nothing asks for a re-check of an ingredient that existed before.
+          allergens_recheck_at: null,
+          // 0040: nobody has proposed anything for an ingredient that existed before.
+          allergens_proposed_by: null,
+          allergens_proposed_at: null,
+        },
+      ]);
+      // 0035: an ingredient that existed before has no other pack sizes.
+      expect(await db.selectFrom("ingredient_packs").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0048: a plan has no tasks split into parts before anyone asks.
+      // 0038: nothing is given to anyone, so there are no plans to carry the new columns.
+      // 0037: no plan to make anything exists before anyone makes one.
+      expect(await db.selectFrom("production_plans").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0016 only adds indexes: the saved change is still there.
       expect(
         await db.selectFrom("changes").select(["id", "batch_id", "entity_id", "label"]).where("company_id", "=", "up").execute(),
@@ -273,8 +341,43 @@ for (const target of TARGETS) {
       expect(await db.selectFrom("sites").select(["id", "staff_see_colleagues"]).where("company_id", "=", "up").execute()).toEqual([
         { id: "s1", staff_see_colleagues: 1 },
       ]);
-      for (const table of ["shifts", "shift_series", "staffing_needs", "availability", "time_off", "shift_requests"])
+      for (const table of [
+        "shifts",
+        "shift_series",
+        "staffing_needs",
+        "availability",
+        "time_off",
+        "shift_requests",
+        "shift_absences",
+        "timesheets",
+        "mail_outbox",
+        "shift_swaps",
+        "calendar_feeds",
+        "company_roles",
+        "device_pairings",
+      ])
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
+      // 0042: a site that was there has no clock rule, so its people clock in from anywhere as before.
+      expect(
+        (await db.selectFrom("sites").select("clock_rules").where("company_id", "=", "up").execute()).every((r) => r.clock_rules === null),
+      ).toBe(true);
+      // 0039: nobody has a PIN yet, and a screen that was there has told nothing about unsent punches.
+      expect(await db.selectFrom("staff_pins").select("staff_id").where("company_id", "=", "up").execute()).toEqual([]);
+      expect(await db.selectFrom("devices").select(["id", "queue_count", "queue_oldest"]).where("company_id", "=", "up").execute()).toEqual(
+        [{ id: "d1", queue_count: null, queue_oldest: null }],
+      );
+      // 0034: a screen that was there keeps its kind and has no mode or options; no pairing is waiting.
+      expect(await db.selectFrom("devices").select(["id", "kind", "mode", "config"]).where("company_id", "=", "up").execute()).toEqual([
+        { id: "d1", kind: "kds", mode: null, config: null },
+      ]);
+      // 0036: a dish that was there has no description for guests, shows on menu displays and is not sold out.
+      expect(
+        await db
+          .selectFrom("menu_items")
+          .select(["id", "customer_description", "hidden_from_display", "sold_out"])
+          .where("company_id", "=", "up")
+          .execute(),
+      ).toEqual([{ id: "mi1", customer_description: null, hidden_from_display: 0, sold_out: 0 }]);
       // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
       expect(
         await db
@@ -286,6 +389,33 @@ for (const target of TARGETS) {
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
       // 0015 makes the table again, empty, on purpose: a lock in force at the upgrade is lifted.
       expect(await db.selectFrom("sign_in_failures").selectAll().execute()).toEqual([]);
+    });
+
+    it("keeps a built menu through 0046 and 0047: it stays a built menu, with no picture, no boxes and no earlier layout", async () => {
+      await migrateTo(admin, "0045-built-menus");
+      const db = any(admin);
+      await db
+        .insertInto("menus")
+        .values({
+          id: "bm1",
+          company_id: "up",
+          name: "Lunch",
+          channel: "dine_in",
+          categories: "[]",
+          look: "{}",
+          created_at: 1,
+          updated_at: 1,
+        })
+        .execute();
+      await migrateToLatest(admin);
+      expect(
+        await db
+          .selectFrom("menus")
+          .select(["id", "name", "kind", "image_id", "picture_w", "picture_h", "layout", "layout_before"])
+          .execute(),
+      ).toEqual([
+        { id: "bm1", name: "Lunch", kind: "built", image_id: null, picture_w: null, picture_h: null, layout: "{}", layout_before: null },
+      ]);
     });
   });
 }

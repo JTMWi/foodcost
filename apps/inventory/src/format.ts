@@ -1,4 +1,4 @@
-import { numberFormatter } from "@foodcost/ui";
+import { numberFormatter, unitShort } from "@foodcost/ui";
 
 /** Prices and amounts are written the way the business chose (setNumberFormat), else by the app's language, else the browser. */
 export function money(cents: number | null | undefined, currency: string): string {
@@ -12,11 +12,11 @@ export const signedMoney = (cents: number, currency: string) =>
 
 /** "3 cases + 2 l", "20 l", "1 case". */
 export function packsAndLoose(total: number, unit: string, packName: string | null, packSize: number | null): string {
-  if (!packName || !packSize) return `${qty(total)} ${unit}`;
+  if (!packName || !packSize) return `${qty(total)} ${unitShort(unit)}`;
   const packs = Math.floor((total + 1e-9) / packSize);
   const loose = Math.round((total - packs * packSize) * 1000) / 1000;
   const p = packs ? `${packs} ${packs === 1 ? packName : plural(packName)}` : "";
-  const l = loose || !packs ? `${qty(loose)} ${unit}` : "";
+  const l = loose || !packs ? `${qty(loose)} ${unitShort(unit)}` : "";
   return [p, l].filter(Boolean).join(" + ");
 }
 

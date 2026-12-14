@@ -22,7 +22,9 @@ test("sign up, create a business, add an ingredient", async ({ page }) => {
   await page.getByLabel("Business name").fill("Smoke Kitchen");
   await page.getByRole("button", { name: "Start" }).click();
 
-  // Signed in: the recipe list, still empty.
+  // Signed in: Home greets, then the recipe list, still empty.
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Recipes" }).click();
   await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
   await expect(page.getByText("No recipes yet.")).toBeVisible();
 

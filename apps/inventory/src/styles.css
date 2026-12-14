@@ -158,6 +158,53 @@ body {
 .inv-group {
   margin: 0 0 20px;
 }
+/* Why a suggested line is there: a word (always), and the edge: solid for low stock, dashed for planned production, double for both. */
+.inv-why {
+  border-left: 4px solid var(--fc-ink);
+  padding-left: 10px;
+  margin: 6px 0;
+}
+.inv-why--production {
+  border-left-style: dashed;
+  border-left-color: var(--fc-action);
+}
+.inv-why--both {
+  border-left-style: double;
+  border-left-width: 6px;
+  border-left-color: var(--fc-action);
+}
+.inv-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--fc-ink);
+  border: 1px solid var(--fc-ink);
+  border-radius: 4px;
+  padding: 0 6px;
+}
+.inv-tag--production,
+.inv-tag--both {
+  border-style: dashed;
+  border-color: var(--fc-action);
+}
+.inv-tag--low_stock::before {
+  content: "▼ ";
+}
+.inv-tag--production::before {
+  content: "▶ ";
+}
+.inv-tag--both::before {
+  content: "▼▶ ";
+}
+.inv-plan {
+  margin: 0 0 2px;
+  font-size: 0.875rem;
+}
+.inv-plan--overdue {
+  font-weight: 600;
+}
 .inv-order-line {
   padding: 10px 0;
   border-bottom: 1px dashed var(--fc-rule, currentColor);

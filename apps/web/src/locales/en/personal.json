@@ -1,0 +1,19 @@
+{
+  "personal.couldnTSaveTryAgain": "Couldn't save. Try again.",
+  "personal.hideNutrition": "Hide nutrition",
+  "personal.showNutrition": "Show nutrition",
+  "personal.onRecipes": "On recipes",
+  "personal.nutrition": "Nutrition",
+  "personal.usual": "As usual for my role",
+  "personal.show": "Always show",
+  "personal.hide": "Never show",
+  "personal.hint": "Only for you, on every phone you use. Allergens are always shown.",
+  "personal.openOn": "When the app opens",
+  "personal.openOnLabel": "Open on",
+  "personal.openOnHome": "Home (usual)",
+  "personal.openOnRecipes": "Recipes",
+  "personal.openOnPrices": "Prices",
+  "personal.openOnMenu": "Menu",
+  "personal.openOnStock": "Stock",
+  "personal.openOnHint": "Only for you, on every phone you use. A link to a screen still opens that screen."
+}

@@ -219,6 +219,43 @@ importers:
         specifier: 8.75.0
         version: 8.75.0(@typescript/typescript6@6.0.2)(eslint@10.16.0)
 
+  apps/admin:
+    dependencies:
+      '@foodcost/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@testing-library/dom':
+        specifier: 10.4.2
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: 16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.1
+        version: 6.3.1(vite@8.4.2(@types/node@24.19.4))
+      jsdom:
+        specifier: 31.0.1
+        version: 31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0)
+      vite:
+        specifier: 8.4.2
+        version: 8.4.2(@types/node@24.19.4)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+
   apps/inventory:
     dependencies:
       '@foodcost/ui':
@@ -248,13 +285,13 @@ importers:
         version: 6.3.1(vite@8.4.2(@types/node@24.19.4))
       jsdom:
         specifier: 31.0.1
-        version: 31.0.1(@noble/hashes@2.5.0)
+        version: 31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0)
       vite:
         specifier: 8.4.2
         version: 8.4.2(@types/node@24.19.4)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   apps/preview:
     dependencies:
@@ -281,6 +318,160 @@ importers:
         specifier: 8.4.2
         version: 8.4.2(@types/node@24.19.4)
 
+  apps/screen:
+    dependencies:
+      '@foodcost/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      qrcode-generator:
+        specifier: 2.0.4
+        version: 2.0.4
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@fontsource/abril-fatface':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/alfa-slab-one':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/anton':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/archivo-narrow':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/arvo':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/barlow-condensed':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/bebas-neue':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/bitter':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/caveat':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/cormorant-garamond':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/crimson-text':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/dancing-script':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/dm-sans':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/eb-garamond':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/fredoka':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/great-vibes':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/inter':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource/lato':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/libre-baskerville':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/lobster':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/lora':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/merriweather':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/montserrat':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/nunito':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/open-sans':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/oswald':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/pacifico':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/playfair-display':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/poppins':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/quicksand':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/raleway':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/righteous':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/sacramento':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/saira-condensed':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/source-sans-3':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource/varela-round':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/work-sans':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/zilla-slab':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@testing-library/dom':
+        specifier: 10.4.2
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: 16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.1
+        version: 6.3.1(vite@8.4.2(@types/node@24.19.4))
+      jsdom:
+        specifier: 31.0.1
+        version: 31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0)
+      vite:
+        specifier: 8.4.2
+        version: 8.4.2(@types/node@24.19.4)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+
   apps/server:
     dependencies:
       '@foodcost/auth':
@@ -298,6 +489,12 @@ importers:
       '@foodcost/kitchen':
         specifier: workspace:*
         version: link:../../packages/kitchen
+      '@foodcost/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
+      '@foodcost/media':
+        specifier: workspace:*
+        version: link:../../packages/media
       '@foodcost/roster':
         specifier: workspace:*
         version: link:../../packages/shifts
@@ -322,7 +519,7 @@ importers:
     devDependencies:
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   apps/shifts:
     dependencies:
@@ -353,13 +550,13 @@ importers:
         version: 6.3.1(vite@8.4.2(@types/node@24.19.4))
       jsdom:
         specifier: 31.0.1
-        version: 31.0.1(@noble/hashes@2.5.0)
+        version: 31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0)
       vite:
         specifier: 8.4.2
         version: 8.4.2(@types/node@24.19.4)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   apps/web:
     dependencies:
@@ -396,13 +593,13 @@ importers:
         version: 6.3.1(vite@8.4.2(@types/node@24.19.4))
       jsdom:
         specifier: 31.0.1
-        version: 31.0.1(@noble/hashes@2.5.0)
+        version: 31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0)
       vite:
         specifier: 8.4.2
         version: 8.4.2(@types/node@24.19.4)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/auth:
     dependencies:
@@ -411,14 +608,14 @@ importers:
         version: link:../db
       better-auth:
         specifier: 1.7.30
-        version: 1.7.30(@opentelemetry/api@1.10.0)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)))
+        version: 1.7.30(@opentelemetry/api@1.10.0)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)))
       kysely:
         specifier: 0.29.9
         version: 0.29.9
     devDependencies:
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/backup:
     dependencies:
@@ -437,13 +634,13 @@ importers:
         version: link:../stock
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/costing:
     devDependencies:
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/db:
     dependencies:
@@ -459,7 +656,7 @@ importers:
         version: 8.23.1
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/importer:
     dependencies:
@@ -485,18 +682,18 @@ importers:
         specifier: 1.0.0
         version: 1.0.0
       read-excel-file:
-        specifier: 9.3.20
-        version: 9.3.20
+        specifier: 9.3.24
+        version: 9.3.24
       tesseract.js:
         specifier: 7.0.0
         version: 7.0.0
       unpdf:
         specifier: 2.2.3
-        version: 2.2.3
+        version: 2.2.3(@napi-rs/canvas@1.2.1)
     devDependencies:
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/kitchen:
     dependencies:
@@ -512,7 +709,36 @@ importers:
     devDependencies:
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+
+  packages/mail:
+    dependencies:
+      nodemailer:
+        specifier: 10.6.6
+        version: 10.6.6
+    devDependencies:
+      '@types/nodemailer':
+        specifier: 8.0.2
+        version: 8.0.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+
+  packages/media:
+    dependencies:
+      '@foodcost/db':
+        specifier: workspace:*
+        version: link:../db
+      '@napi-rs/canvas':
+        specifier: 1.2.1
+        version: 1.2.1
+      unpdf:
+        specifier: 2.2.3
+        version: 2.2.3(@napi-rs/canvas@1.2.1)
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/shifts:
     dependencies:
@@ -522,7 +748,7 @@ importers:
     devDependencies:
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/staff:
     dependencies:
@@ -532,7 +758,7 @@ importers:
     devDependencies:
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/stock:
     dependencies:
@@ -548,7 +774,7 @@ importers:
     devDependencies:
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/tasks:
     dependencies:
@@ -561,13 +787,13 @@ importers:
     devDependencies:
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/till:
     devDependencies:
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/ui:
     dependencies:
@@ -593,8 +819,8 @@ importers:
         specifier: 0.23.0
         version: 0.23.0
       i18next:
-        specifier: 27.2.10
-        version: 27.2.10(@typescript/typescript6@6.0.2)
+        specifier: 27.2.11
+        version: 27.2.11(@typescript/typescript6@6.0.2)
     devDependencies:
       '@types/react':
         specifier: 19.3.3
@@ -610,7 +836,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
 packages:
 
@@ -836,8 +1062,122 @@ packages:
   '@fontsource-variable/newsreader@5.3.1':
     resolution: {integrity: sha512-4Q0C5ZKVhL2s6H89ZGsbqdSkA7mc4mcbjw1281TLggSU5ukNrCmF4Ut+4FQmirV/uXzqJ8bw68oe6xRs+tDf3A==}
 
+  '@fontsource/abril-fatface@5.3.1':
+    resolution: {integrity: sha512-YpdrHgEDl2vhUW5hfylpkHvqzAAchMdVEIp8vUm4OGMsSW+CoIM8Mkv9W09O2WkSTPleJ8VxDYlCnjyC6V3Faw==}
+
+  '@fontsource/alfa-slab-one@5.3.1':
+    resolution: {integrity: sha512-AlL+zOtjrykuaWlHPSFcyS3ULHhqc4FzoQCCfz/DqJ7gM9VzgGK16jt3jT8aG48nggLgyg+Ve71jXeQjWxdkdg==}
+
+  '@fontsource/anton@5.3.1':
+    resolution: {integrity: sha512-pwBxmiujC534yqy9tn2AXtBTavn9tXFADurVOSJmcu6W3QFTNr4A9r+u/BP50dJBDljkByH+neXr7ISteKt0Fg==}
+
+  '@fontsource/archivo-narrow@5.3.1':
+    resolution: {integrity: sha512-rDO24NM0kQkuKJ662fPsoz+o9SGX4zUybOmyFw/DiQu8UkHJ6lcxofVwJFyzfq/EtrX1ZaHStcTp3UHDNwXNjQ==}
+
+  '@fontsource/arvo@5.3.1':
+    resolution: {integrity: sha512-OKG6g9colfeh7OcUthJiR+dh5UNfsjsgK2KpsxO5W112ktH8lgsYZnthplx21PpZ+/T+GP9/JzOyvbvCblIoRQ==}
+
+  '@fontsource/barlow-condensed@5.3.1':
+    resolution: {integrity: sha512-SEowCWoitdlMlYn4zSME7DcmpLwU5KFOnoyetqwJ7FowreqvUlBVIF1vD4csKU8zEcRMOlcE8yBmf0nuJKXBrg==}
+
+  '@fontsource/bebas-neue@5.3.1':
+    resolution: {integrity: sha512-HGNIidfZwrosUnhuajVMR76AsXsvCXqIAs4/dHcNri/kWXmKBKu08304SgqAIx3FVhLAimwpioSsBgNQGEFC8w==}
+
+  '@fontsource/bitter@5.3.1':
+    resolution: {integrity: sha512-1W3jWjjZ/fELGhwpdgWOfjqe58svSqs+H8uLsXplknoYbJgEsixlgLgQ0d7kcBnBJtZhEYKoiuzboTs4tcMn8w==}
+
+  '@fontsource/caveat@5.3.1':
+    resolution: {integrity: sha512-iLWolDy4/kxYfQBOOfiTDNqTCKuGon5sU29GDXPyYJbR3FZABOpjQf+FTnEFhv7yCIY6klQZ1ex6oBi3umnSsQ==}
+
+  '@fontsource/cormorant-garamond@5.3.1':
+    resolution: {integrity: sha512-p4s1hwOL1LRi3yttsa53gytDm1PwcBI7ImJ5K/IRtLOxajZCCaQKLsNPE6VBs4e2YL3WkB6vEMon5ocHqPeO6w==}
+
+  '@fontsource/crimson-text@5.3.1':
+    resolution: {integrity: sha512-lmXEP7OUFimlNlNfXdlc0Q1BZB2a6+uaosjAH6lolLo+JatT3QpN4K0qARplX6JD+B2FeIM2w8lqhetcNDHn9Q==}
+
+  '@fontsource/dancing-script@5.3.1':
+    resolution: {integrity: sha512-BwWzi5Q+zNZkjrGdO0Ttwjnp5VgM6O3tSyeiyZzZFhTmXI2l2CLC3cpqYwBnstcCYezylbgK6dJPbwur6NkW2Q==}
+
+  '@fontsource/dm-sans@5.3.1':
+    resolution: {integrity: sha512-qe5M3z4+aqz7XsfqUCCNnLDnjb1K/NbejQMdgtEECgT2skQLzFpStZrJFPkNRUoNhZaejt6xba57uA+FRyEzJg==}
+
+  '@fontsource/eb-garamond@5.3.1':
+    resolution: {integrity: sha512-rKimc2/mIGE1pYiEr9AlORAUh53rpw1xFcbE98BDNnFo8b8J6mofOwxO+fdtTxmCQEX2Kj6JI5vRCMAhLZjdog==}
+
+  '@fontsource/fredoka@5.3.1':
+    resolution: {integrity: sha512-SlxQ/5ycMIup/ydXYrXJylo2b1Mw9h4efFKtbJQc2HsKtJDz0229qr5wY7McOiwIxpY5xJKBk6y+sLyOAf1E+g==}
+
+  '@fontsource/great-vibes@5.3.1':
+    resolution: {integrity: sha512-5EebbH7ArbGPjQUjbrJso1LmLyVC/ONpDKc3+C3GT3mfgfWfMu94KbuoyEcnbRCx2ti/LkksmSCHnri3ZhE27A==}
+
+  '@fontsource/inter@5.3.2':
+    resolution: {integrity: sha512-I+pXQo1WKffhFiryhbijhnUhoTYAy5WXaAXrRWe7VzMFEKUyQEnSrbNB3IogsYpw1rD0RUNm5SzrV5CCuBMQ7w==}
+
+  '@fontsource/lato@5.3.1':
+    resolution: {integrity: sha512-3fCexcl0jgsXaKforqhq4OW8R+Fumi0hJMwQGFfbr6yOBWpKhv8HF5DeLnNMB2LKGbTnh8Mv2jvXIXSsEeZHGg==}
+
+  '@fontsource/libre-baskerville@5.3.1':
+    resolution: {integrity: sha512-U+fZ5mF52rvVFLKxrijvwPV6PBgZ2h5eD1ULvzc16RXnv0d6zX935qkTx0b684VuF04dN/t20WQXGHdr4F4Onw==}
+
+  '@fontsource/lobster@5.3.1':
+    resolution: {integrity: sha512-y4FQ0t0JMO/F8ay9NzqGhHDS506x66YAV8LdDaMR39xwPIcDlZ24ZOx2ql/XsIViYNKUv8XaAxewlPGC8Yk7PQ==}
+
+  '@fontsource/lora@5.3.1':
+    resolution: {integrity: sha512-0hXt42iaD/kCVHxBi5Txxc09vHsaAvOAaaFkVNmEYRcrccfdbYyJjBts2A6HjTuD+2MkThQM3O7UVAoIBR3nXg==}
+
+  '@fontsource/merriweather@5.3.1':
+    resolution: {integrity: sha512-pdgsIA85WYDkEGRhnquVIo6xZ8VC0idOmvprCmy6mb1FTDEdsIxelaXG2jSf+EYrtiAr/Me6/Gz3fUFo6nYeTQ==}
+
+  '@fontsource/montserrat@5.3.1':
+    resolution: {integrity: sha512-VdIu3cnNYsyqT7MNt6IV9vLdSjFnoI+ZoZwSoY6Rs28fWKsd9kZ76JcwE2i9ONC98Tkadvrhjy838WMnGa+NwQ==}
+
+  '@fontsource/nunito@5.3.1':
+    resolution: {integrity: sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA==}
+
+  '@fontsource/open-sans@5.3.1':
+    resolution: {integrity: sha512-wlDkPKQM9qrD98W/7UfeAMv3fBcBX8WZo+EqhFK4ePRCvEAe1LELSz6KJ1UQYa44x9fTXMBOolQZ8lsGx4Q5Rw==}
+
+  '@fontsource/oswald@5.3.1':
+    resolution: {integrity: sha512-O361rZh0GFNCui7R9o8i2meojQS0u5INNqZdSk5hQ0lRRmoz5Ua4Q8qu2Bl2F97R7rz7oupTsQPeUW4rEwFPSw==}
+
+  '@fontsource/pacifico@5.3.1':
+    resolution: {integrity: sha512-t6Eh849ji8bdklgZONk3s2ycykL5cBwzFInPBtAgoEOBZDwzRxj44xw93nP8FfORqc5k3GNIJe/8N1rMNVKPuQ==}
+
   '@fontsource/permanent-marker@5.3.1':
     resolution: {integrity: sha512-SFmKIu0K0K5kV1nXKgkQy/xvWv9bxaTu4+Dtylo9tbE0PQZYgyR2L1Q5au0jX8oou+YK81hpwILA9z7/fgSy5w==}
+
+  '@fontsource/playfair-display@5.3.1':
+    resolution: {integrity: sha512-PiMKXAJBm2zIICOFnOMVF/RR4i3ebwyrS/YSMq6w1qLEkQchKAJjHuDG73ikB0VPQ5yZk/h2K6tUxX+oFrubiQ==}
+
+  '@fontsource/poppins@5.3.1':
+    resolution: {integrity: sha512-sH7ktN6Hs8VatX6SgvQCVDXk3HonZZNMPhjJT3PaY/4qhzDWKDcqydQG/550sqbjiSLrEqHTsr0EnAT+zcgq/A==}
+
+  '@fontsource/quicksand@5.3.1':
+    resolution: {integrity: sha512-F8a4vSpx7CSpdvo/mMDs8cw3fki45Na0/SuEM8nctk2vz2Q1DtrYCZW9lnEONMD4AL8Kbfd29Q2zSnJ4VTlDRg==}
+
+  '@fontsource/raleway@5.3.1':
+    resolution: {integrity: sha512-DD+vark8UwlwxrG0J5Ish9v+6JqCfE8WxqM1iVIWrsnV72Bes7TTDc4v/kavZU+KL4xEJnNmA4rVpfCisWSYbw==}
+
+  '@fontsource/righteous@5.3.1':
+    resolution: {integrity: sha512-fVbPFYEW2YjmaV2x87wdT42JaC1247ok3FAEi6SiXpJJh32N5gAMIbLQp1ML5wk/4ocmMCychUr9Ht4bFTKSOA==}
+
+  '@fontsource/sacramento@5.3.1':
+    resolution: {integrity: sha512-qlwbeO2Dd+AaC+o8MDK8Fr1vi+x8Vdlqv1MDr9MsJHO1buSYb2Oo5aRfi+Vvdw4Z2P9zldiBwCah0dZyGjcA4A==}
+
+  '@fontsource/saira-condensed@5.3.1':
+    resolution: {integrity: sha512-wLoIr2uA0RN34A68F3iMm2eH+ut5KmrgI289wHuljowuCCztBa67Vceg91AiyLucbO4ya6+3ih1IAhxUKOJ2eQ==}
+
+  '@fontsource/source-sans-3@5.3.2':
+    resolution: {integrity: sha512-outzgu8IAX3zQ/YI5IxjDQ1Ibg7ksY/2lsqF2IoLWcy7awDHm6SuPVJCoqpLak8RIQbWvzqJqcx0b9tY8PSQKg==}
+
+  '@fontsource/varela-round@5.3.1':
+    resolution: {integrity: sha512-hjaPScNemIqr8WtI0yjIaHwU685uxT1sAw61E9h/rEGi29O5y4lVdMHHXs2brfx0lTFVZ2m1bO59CUi6fY8emQ==}
+
+  '@fontsource/work-sans@5.3.1':
+    resolution: {integrity: sha512-2bYoPZx4c6sN6gX3BpvUB/Qf0RCiI0doaTAFgrrifIww1p+mt3rV6HcKG3YF9DN79+BmxDDZ3I9brPfsridelg==}
+
+  '@fontsource/zilla-slab@5.3.1':
+    resolution: {integrity: sha512-RHiTkpkMUeO1wOKJdg6RyKcvHQdTsQoovzdnJFDTpJxmF8Qq7zmRgsEPkLAC39Ye7IASnqDckhLU41EZ3PdF0Q==}
 
   '@hono/node-server@2.1.11':
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
@@ -892,6 +1232,81 @@ packages:
 
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
+
+  '@napi-rs/canvas-android-arm64@1.2.1':
+    resolution: {integrity: sha512-CtM+0Xieqc8jMyIm6sPLbnvDut4/BmSAP+HQnbbwPcw3ZG+bY1NhwndtpOzAPcNbIPyWuiShSF99/Ja7vYeXbw==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [android]
+
+  '@napi-rs/canvas-darwin-arm64@1.2.1':
+    resolution: {integrity: sha512-DazlaWwTa1xIdROpA8e95ttU4yNedl6brXbqBm+upoQ/1WIpmDu4zwanYp6ftGIbrjMld/OjJK15kFrDPWLoEQ==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@napi-rs/canvas-darwin-x64@1.2.1':
+    resolution: {integrity: sha512-XU9zFjeRusfeP49/Dk4CNqvMzxOiBtrl6Qoyndp2Wxk0LhJxgiUhhSMGLIripipZZKfKJOo1h/k8FswMVk0PuA==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@napi-rs/canvas-linux-arm-gnueabihf@1.2.1':
+    resolution: {integrity: sha512-24R1MI8ZcWSrqU5rD+hRelWsoExMc4Bo8vRbIIge4f5X97P4pvrPMIMV0e5szSyU9y5aF8gA+CCXwWWRwFthYg==}
+    engines: {node: '>= 10'}
+    cpu: [arm]
+    os: [linux]
+
+  '@napi-rs/canvas-linux-arm64-gnu@1.2.1':
+    resolution: {integrity: sha512-2pxxAlQ3wTYxqZnuqXhQbE4sTvLC1/dYkuPpudggCgvQXRb6KYm6K01UAL2kWqpkTqFmy6kHfIjLJ/86vQhOnQ==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/canvas-linux-arm64-musl@1.2.1':
+    resolution: {integrity: sha512-+Ksk8ilbmbA4oMu+BfOL/WZMeDY0Z40TblthqS8Ssr6K7MFXh9707O1H3uJcVx3H7plXWsDuycGai20FBRO0sg==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@napi-rs/canvas-linux-riscv64-gnu@1.2.1':
+    resolution: {integrity: sha512-B7Y0cljUn/kTmDiSJ7q94axEvQMJLoJZX8FDf8+JdvAkQiUR2tHnDomGIxtHsvXGmzf3UE736YdtvNLEfCDjdg==}
+    engines: {node: '>= 10'}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/canvas-linux-x64-gnu@1.2.1':
+    resolution: {integrity: sha512-1/7y8Yx589PcQE8Xuvc0ZLRwEsjA1FonfV+ZWUS4s+pwI6Aa5i+VHUhAv+pR1692A+mIjuaH5FpH89+CFK0Nng==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/canvas-linux-x64-musl@1.2.1':
+    resolution: {integrity: sha512-fiO90vFdt9Kq3v+sPHSczzbpRi2CTMx6NQdfD31zfJFeouXVR8EeiGyHpXuV5wwE6ui7IQLmVTHq7Uz3V0xq/w==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@napi-rs/canvas-win32-arm64-msvc@1.2.1':
+    resolution: {integrity: sha512-COZrzxhGGpWwP+3xMtppDz3J7ycLKsIZfClKxAmJRZFR5sVmiujy+ShnMyzmQtzTzpFInxkzQ35maAxYjR88kA==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@napi-rs/canvas-win32-x64-msvc@1.2.1':
+    resolution: {integrity: sha512-oPzPLrFlox/NAcqVVT8mHaXF0FsQ2XXX3nWy/l5yV/NksxBf9V/nnCes+O5fz+xzzwDNVjL5EOk7+siz5HmfCA==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [win32]
+
+  '@napi-rs/canvas@1.2.1':
+    resolution: {integrity: sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA==}
+    engines: {node: '>= 10'}
 
   '@noble/ciphers@2.4.0':
     resolution: {integrity: sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw==}
@@ -954,36 +1369,42 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-arm64-musl@1.4.0':
     resolution: {integrity: sha512-m82cq/8eVjEwNHiqY50PWlMUH7H41PJVuj4B5i6oHjRLvst5uelqfE4ssd+pOcRW0bFn4cyzZ50gXimZghlwSg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@rolldown/binding-linux-ppc64-gnu@1.4.0':
     resolution: {integrity: sha512-PE0c4F0YSFEu8Ce0QnCoI63gtFQqT2WrJM2PGN3lcR0iXL6CNLMx9h2NrGf4nOWurIvjKBUx8SJ0ol11jNvj+Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ppc64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-s390x-gnu@1.4.0':
     resolution: {integrity: sha512-dZdyz6Jopus+HPoGUnFu+y2zJoBdueWw+WV1B3nOaKi//sUnxp6gjLNYlb/srfPnFR/aSX4n3JbdhclzZgDRDA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [s390x]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-x64-gnu@1.4.0':
     resolution: {integrity: sha512-ORhO42q6+vHmpu9jns2WB3WoBYGLJLJYqtFJLRow0J+WqdGls0W6WTfYIPS6U0/j4JRzkcdH/KEAi1Pa83mcjQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@rolldown/binding-linux-x64-musl@1.4.0':
     resolution: {integrity: sha512-7vfFdVAExGFf2Kh9RDJKtID/M/p/BDohXjWXHonANmFu+cPgYqpTFjsm7KgBkKnBo1LYcz4yTn1QISl+W9GGzw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@rolldown/binding-openharmony-arm64@1.4.0':
     resolution: {integrity: sha512-xR9cPk5OrPYlvVfbnI9VdomeeGweeuVAlcZ+KepplkhRkmG3+ySWW7tAvdPCfH0qXprZUSYUrK5zeGH8/YsyEw==}
@@ -1092,6 +1513,9 @@ packages:
 
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
+
+  '@types/nodemailer@8.0.2':
+    resolution: {integrity: sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA==}
 
   '@types/pg@8.23.1':
     resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
@@ -1662,8 +2086,8 @@ packages:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
     engines: {node: ^22.13.0 || >=24.0.0}
 
-  i18next@27.2.10:
-    resolution: {integrity: sha512-v2hQPOZ4yvfhK5CNyXevVjneTX85rDxgTKSV96tftmp89yrF1MEFIDV0i6jYKEnzR3lnWDe62HktDFy6624/UQ==}
+  i18next@27.2.11:
+    resolution: {integrity: sha512-eVp93JFGHkDvTGnshSzDC+R3Vj1xx4F1Zj8q18CDbt9jeh/chIpKMTQ9Ho8oQTs0gJfJRkQtySk/eUVD2PsooQ==}
     engines: {node: '>=22'}
     peerDependencies:
       typescript: ^5 || ^6 || ^7
@@ -1793,24 +2217,28 @@ packages:
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   lightningcss-linux-arm64-musl@1.33.0:
     resolution: {integrity: sha512-yiO5ROMuYQgXbC60yjZU5CYSFZGKXL0HFATXt9mHJn1+zW55oCtMI9NfcVhYLMFDL7gV7oBPon/EmMMGg2OvtQ==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   lightningcss-linux-x64-gnu@1.33.0:
     resolution: {integrity: sha512-ar+Ju7LmcN0Jo4FpL4hpFybwNG9/3A/Br5KW2n2jyODg3MEZXaDYADdemoNS+BDNfMgKvylJLj4S5tyRActuAg==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   lightningcss-linux-x64-musl@1.33.0:
     resolution: {integrity: sha512-RYiYbkokw0trfKqqzfF55lginwEPrD3OJDfTuJzFs1MK6iFnDenaz1fqLLtX4ITG3OktJQXOeTaw1awrBAlZPw==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   lightningcss-win32-arm64-msvc@1.33.0:
     resolution: {integrity: sha512-1K+MPfLSFVpphzpdbfkhlWk6wBrTObBzS2T6db10PNOZgR9GoVsAWzwNyuhUYYbTp23j+4RrncfujZ4uAzXvwA==}
@@ -1886,6 +2314,10 @@ packages:
   node-releases@2.0.68:
     resolution: {integrity: sha512-lZJDB8ekFEoJtlzAyNZnUXcMYT+bXeLvC4IwVJf4J1rCUfDlMPphEVPzj9b7ysEJqIglwP5qS92CXFqDCg5VxA==}
     engines: {node: '>=18'}
+
+  nodemailer@10.6.6:
+    resolution: {integrity: sha512-ExGtgSByaI7csV6iLLlyFGMRo8c9xvVR+p8zvnguI4/ndjIHpAiSlA3mK7G6GGzl6IkCUvdt2ibUnf4SBDOHoA==}
+    engines: {node: '>=20.0.0'}
 
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
@@ -2028,8 +2460,8 @@ packages:
     resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
     engines: {node: '>=0.10.0'}
 
-  read-excel-file@9.3.20:
-    resolution: {integrity: sha512-vRWkVDwHBzlrc2ic4AdQq43fZLpm/7iAD0vW6Ejmkw66hW90BxZ7zXhLmGSOeNSGKDG6c8Wu9WVecJ1qcpM6XQ==}
+  read-excel-file@9.3.24:
+    resolution: {integrity: sha512-tawhQkK2k5WQ3N/KF/dl9VFWMBb/ILP3CjSbSCCLi7Zk7D/4om1HdaW5H5gu5w4bl92i9powTKHpS4DnMFo3vw==}
     engines: {node: '>=18'}
 
   regenerator-runtime@0.13.11:
@@ -2572,7 +3004,83 @@ snapshots:
 
   '@fontsource-variable/newsreader@5.3.1': {}
 
+  '@fontsource/abril-fatface@5.3.1': {}
+
+  '@fontsource/alfa-slab-one@5.3.1': {}
+
+  '@fontsource/anton@5.3.1': {}
+
+  '@fontsource/archivo-narrow@5.3.1': {}
+
+  '@fontsource/arvo@5.3.1': {}
+
+  '@fontsource/barlow-condensed@5.3.1': {}
+
+  '@fontsource/bebas-neue@5.3.1': {}
+
+  '@fontsource/bitter@5.3.1': {}
+
+  '@fontsource/caveat@5.3.1': {}
+
+  '@fontsource/cormorant-garamond@5.3.1': {}
+
+  '@fontsource/crimson-text@5.3.1': {}
+
+  '@fontsource/dancing-script@5.3.1': {}
+
+  '@fontsource/dm-sans@5.3.1': {}
+
+  '@fontsource/eb-garamond@5.3.1': {}
+
+  '@fontsource/fredoka@5.3.1': {}
+
+  '@fontsource/great-vibes@5.3.1': {}
+
+  '@fontsource/inter@5.3.2': {}
+
+  '@fontsource/lato@5.3.1': {}
+
+  '@fontsource/libre-baskerville@5.3.1': {}
+
+  '@fontsource/lobster@5.3.1': {}
+
+  '@fontsource/lora@5.3.1': {}
+
+  '@fontsource/merriweather@5.3.1': {}
+
+  '@fontsource/montserrat@5.3.1': {}
+
+  '@fontsource/nunito@5.3.1': {}
+
+  '@fontsource/open-sans@5.3.1': {}
+
+  '@fontsource/oswald@5.3.1': {}
+
+  '@fontsource/pacifico@5.3.1': {}
+
   '@fontsource/permanent-marker@5.3.1': {}
+
+  '@fontsource/playfair-display@5.3.1': {}
+
+  '@fontsource/poppins@5.3.1': {}
+
+  '@fontsource/quicksand@5.3.1': {}
+
+  '@fontsource/raleway@5.3.1': {}
+
+  '@fontsource/righteous@5.3.1': {}
+
+  '@fontsource/sacramento@5.3.1': {}
+
+  '@fontsource/saira-condensed@5.3.1': {}
+
+  '@fontsource/source-sans-3@5.3.2': {}
+
+  '@fontsource/varela-round@5.3.1': {}
+
+  '@fontsource/work-sans@5.3.1': {}
+
+  '@fontsource/zilla-slab@5.3.1': {}
 
   '@hono/node-server@2.1.11(hono@5.0.0)':
     dependencies:
@@ -2622,6 +3130,53 @@ snapshots:
       keyv: 5.6.0
 
   '@keyv/serialize@1.1.1': {}
+
+  '@napi-rs/canvas-android-arm64@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-darwin-arm64@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-darwin-x64@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-arm-gnueabihf@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-arm64-gnu@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-arm64-musl@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-riscv64-gnu@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-x64-gnu@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-x64-musl@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-win32-arm64-msvc@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-win32-x64-msvc@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas@1.2.1':
+    optionalDependencies:
+      '@napi-rs/canvas-android-arm64': 1.2.1
+      '@napi-rs/canvas-darwin-arm64': 1.2.1
+      '@napi-rs/canvas-darwin-x64': 1.2.1
+      '@napi-rs/canvas-linux-arm-gnueabihf': 1.2.1
+      '@napi-rs/canvas-linux-arm64-gnu': 1.2.1
+      '@napi-rs/canvas-linux-arm64-musl': 1.2.1
+      '@napi-rs/canvas-linux-riscv64-gnu': 1.2.1
+      '@napi-rs/canvas-linux-x64-gnu': 1.2.1
+      '@napi-rs/canvas-linux-x64-musl': 1.2.1
+      '@napi-rs/canvas-win32-arm64-msvc': 1.2.1
+      '@napi-rs/canvas-win32-x64-msvc': 1.2.1
 
   '@noble/ciphers@2.4.0': {}
 
@@ -2752,6 +3307,10 @@ snapshots:
   '@types/node@24.19.4':
     dependencies:
       undici-types: 7.24.6
+
+  '@types/nodemailer@8.0.2':
+    dependencies:
+      '@types/node': 24.19.4
 
   '@types/pg@8.23.1':
     dependencies:
@@ -2992,7 +3551,7 @@ snapshots:
       is-alphanumerical: 2.0.1
       is-decimal: 2.0.1
 
-  better-auth@1.7.30(@opentelemetry/api@1.10.0)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))):
+  better-auth@1.7.30(@opentelemetry/api@1.10.0)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))):
     dependencies:
       '@better-auth/core': 1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5)
       '@better-auth/drizzle-adapter': 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.2)
@@ -3015,7 +3574,7 @@ snapshots:
       pg: 8.23.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -3244,7 +3803,7 @@ snapshots:
     transitivePeerDependencies:
       - '@noble/hashes'
 
-  i18next@27.2.10(@typescript/typescript6@6.0.2):
+  i18next@27.2.11(@typescript/typescript6@6.0.2):
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
@@ -3281,7 +3840,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  jsdom@31.0.1(@noble/hashes@2.5.0):
+  jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0):
     dependencies:
       '@exodus/bytes': 1.16.0(@noble/hashes@2.5.0)
       bcp-47: 2.1.2
@@ -3301,6 +3860,8 @@ snapshots:
       whatwg-mimetype: 5.0.0
       whatwg-url: 17.3.1(@noble/hashes@2.5.0)
       xml-name-validator: 5.0.0
+    optionalDependencies:
+      '@napi-rs/canvas': 1.2.1
     transitivePeerDependencies:
       - '@noble/hashes'
 
@@ -3416,6 +3977,8 @@ snapshots:
   node-int64@0.4.0: {}
 
   node-releases@2.0.68: {}
+
+  nodemailer@10.6.6: {}
 
   obug@3.0.0: {}
 
@@ -3538,7 +4101,7 @@ snapshots:
 
   react@19.3.1: {}
 
-  read-excel-file@9.3.20:
+  read-excel-file@9.3.24:
     dependencies:
       fflate: 0.8.4
       saxen: 11.2.0
@@ -3705,7 +4268,9 @@ snapshots:
 
   undici@8.14.1: {}
 
-  unpdf@2.2.3: {}
+  unpdf@2.2.3(@napi-rs/canvas@1.2.1):
+    optionalDependencies:
+      '@napi-rs/canvas': 1.2.1
 
   unzipper-esm@0.13.3:
     dependencies:
@@ -3734,7 +4299,7 @@ snapshots:
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
 
-  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)):
+  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.2(@types/node@24.19.4))
@@ -3753,7 +4318,7 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
       '@types/node': 24.19.4
-      jsdom: 31.0.1(@noble/hashes@2.5.0)
+      jsdom: 31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0)
     transitivePeerDependencies:
       - msw
 

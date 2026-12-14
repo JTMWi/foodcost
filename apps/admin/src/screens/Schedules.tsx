@@ -1,0 +1,212 @@
+import { useState } from "react";
+import { Actions, Button, FilterChips, Line, Notice, SelectField, TextField, textsOf, ToggleChips } from "@foodcost/ui";
+import { api, ApiError, errorText } from "../api.ts";
+import type { Menu } from "./Menus.tsx";
+import en from "../locales/en/menus.json";
+
+const t = textsOf("admin", en);
+
+type Day = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+const DAYS: Day[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const dayName = (d: Day) =>
+  ({
+    mon: t("menus.mon"),
+    tue: t("menus.tue"),
+    wed: t("menus.wed"),
+    thu: t("menus.thu"),
+    fri: t("menus.fri"),
+    sat: t("menus.sat"),
+    sun: t("menus.sun"),
+  })[d];
+
+interface Entry {
+  menuId: string;
+  days: Day[];
+  windows: string;
+}
+export interface Schedule {
+  id: string;
+  name: string;
+  entries: Entry[];
+  outside: { kind: "nothing" | "notice"; notice: string };
+}
+
+/** Week plans that pick a menu by day and time (ADR 0029, phase 6). The first line that holds the moment wins. */
+export function Schedules({
+  menus,
+  schedules,
+  canWrite,
+  onDone,
+}: {
+  menus: Menu[];
+  schedules: Schedule[];
+  canWrite: boolean;
+  onDone: (message: string) => void;
+}) {
+  const [editing, setEditing] = useState<string | "new" | null>(null);
+  const edited = editing && editing !== "new" ? schedules.find((s) => s.id === editing) : undefined;
+  if (editing && canWrite && menus.length > 0)
+    return (
+      <ScheduleForm
+        key={editing}
+        menus={menus}
+        schedule={edited ?? null}
+        onDone={(m) => {
+          setEditing(null);
+          onDone(m);
+        }}
+        onCancel={() => setEditing(null)}
+      />
+    );
+  return (
+    <section aria-label={t("menus.schedulesTitle")}>
+      <h3>{t("menus.schedulesTitle")}</h3>
+      <p className="fc-line__sub">{t("menus.schedulesIntro")}</p>
+      {schedules.length === 0 ? <p>{t("menus.schedulesNone")}</p> : null}
+      {schedules.map((s) => (
+        <div key={s.id}>
+          <Line label={s.name} value={t("menus.scheduleLines", { count: s.entries.length })} />
+          {canWrite ? (
+            <Actions>
+              <Button variant="secondary" onClick={() => setEditing(s.id)} label={t("menus.changeNamed", { name: s.name })}>
+                {t("menus.change")}
+              </Button>
+            </Actions>
+          ) : null}
+        </div>
+      ))}
+      {canWrite ? (
+        menus.length === 0 ? (
+          <p className="fc-line__sub">{t("menus.needMenu")}</p>
+        ) : (
+          <Actions>
+            <Button onClick={() => setEditing("new")}>{t("menus.scheduleAdd")}</Button>
+          </Actions>
+        )
+      ) : null}
+    </section>
+  );
+}
+
+function ScheduleForm({
+  menus,
+  schedule,
+  onDone,
+  onCancel,
+}: {
+  menus: Menu[];
+  schedule: Schedule | null;
+  onDone: (m: string) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(schedule?.name ?? "");
+  const [entries, setEntries] = useState<Entry[]>(schedule?.entries ?? [{ menuId: menus[0]!.id, days: [...DAYS], windows: "" }]);
+  const [outside, setOutside] = useState<Schedule["outside"]>(schedule?.outside ?? { kind: "nothing", notice: "" });
+  const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const change = (i: number, patch: Partial<Entry>) => setEntries((all) => all.map((e, j) => (j === i ? { ...e, ...patch } : e)));
+  async function save() {
+    setError(null);
+    try {
+      const body = { name, entries, outside };
+      if (schedule) await api(`/kitchen/menu-schedules/${schedule.id}`, { method: "PUT", body });
+      else await api("/kitchen/menu-schedules", { method: "POST", body });
+      onDone(t("menus.scheduleSaved", { name }));
+    } catch (e) {
+      setError({ field: e instanceof ApiError ? e.field : null, message: errorText(e) });
+    }
+  }
+  async function remove() {
+    if (!schedule) return;
+    try {
+      await api(`/kitchen/menu-schedules/${schedule.id}`, { method: "DELETE" });
+      onDone(t("menus.scheduleRemoved", { name: schedule.name }));
+    } catch (e) {
+      setError({ field: null, message: errorText(e) });
+      setRemoving(false);
+    }
+  }
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      noValidate
+    >
+      {error ? <Notice tone="error">{error.message}</Notice> : null}
+      <TextField label={t("menus.scheduleName")} value={name} onChange={setName} error={error?.field === "name" ? error.message : null} />
+      {entries.map((e, i) => (
+        <fieldset key={i}>
+          <SelectField
+            label={t("menus.lineMenu", { n: i + 1 })}
+            value={e.menuId}
+            onChange={(menuId) => change(i, { menuId })}
+            options={menus.map((m) => ({ value: m.id, label: m.name }))}
+          />
+          <ToggleChips
+            label={t("menus.lineDays", { n: i + 1 })}
+            value={e.days}
+            onChange={(days) => change(i, { days })}
+            options={DAYS.map((d) => ({ value: d, label: dayName(d) }))}
+          />
+          <TextField
+            label={t("menus.lineTimes", { n: i + 1 })}
+            value={e.windows}
+            onChange={(windows) => change(i, { windows })}
+            hint={t("menus.lineTimesHint")}
+          />
+          {entries.length > 1 ? (
+            <Button
+              variant="secondary"
+              onClick={() => setEntries((all) => all.filter((_, j) => j !== i))}
+              label={t("menus.lineRemove", { n: i + 1 })}
+            >
+              {t("menus.remove")}
+            </Button>
+          ) : null}
+        </fieldset>
+      ))}
+      <Actions>
+        <Button variant="secondary" onClick={() => setEntries((all) => [...all, { menuId: menus[0]!.id, days: [...DAYS], windows: "" }])}>
+          {t("menus.lineAdd")}
+        </Button>
+      </Actions>
+      <FilterChips
+        label={t("menus.outside")}
+        value={outside.kind}
+        onChange={(kind) => setOutside((o) => ({ ...o, kind }))}
+        options={[
+          { value: "nothing", label: t("menus.outsideNothing") },
+          { value: "notice", label: t("menus.outsideNotice") },
+        ]}
+      />
+      {outside.kind === "notice" ? (
+        <TextField
+          label={t("menus.outsideNoticeField")}
+          value={outside.notice}
+          onChange={(notice) => setOutside((o) => ({ ...o, notice }))}
+          hint={t("menus.outsideNoticeHint")}
+          error={error?.field === "notice" ? error.message : null}
+        />
+      ) : null}
+      <Actions>
+        <Button type="submit">{t("menus.save")}</Button>
+        <Button variant="secondary" onClick={onCancel}>
+          {t("menus.cancel")}
+        </Button>
+        {schedule ? (
+          removing ? (
+            <Button variant="secondary" onClick={() => void remove()}>
+              {t("menus.reallyRemove")}
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => setRemoving(true)}>
+              {t("menus.remove")}
+            </Button>
+          )
+        ) : null}
+      </Actions>
+    </form>
+  );
+}

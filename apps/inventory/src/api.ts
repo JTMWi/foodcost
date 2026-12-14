@@ -1,4 +1,4 @@
-import { textsOf } from "@foodcost/ui";
+import { mayDo, textsOf } from "@foodcost/ui";
 import en from "./locales/en/api.json";
 
 const t = textsOf("inventory", en);
@@ -44,7 +44,18 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 
 export interface Me {
   user: { id: string; name: string };
-  activeCompany: { id: string; name: string; role: string; currency: string; numberFormat?: string } | null;
+  activeCompany: {
+    id: string;
+    name: string;
+    /** What the membership holds: one role, or several with commas between (ADR 0027). */
+    role: string;
+    /** The roles one by one, and every switch they give, as the server worked it out. */
+    roles?: string[];
+    permissions?: string[];
+    plan?: { all: boolean; positions: string[]; sites: string[] };
+    currency: string;
+    numberFormat?: string;
+  } | null;
 }
 
 export interface StockItem {
@@ -109,10 +120,12 @@ export interface Barcode {
   ingredient: string;
 }
 
-/** Mirrors can() on the server, which is what really decides; these only hide buttons. */
-export const countsStock = (role: string) => role !== "viewer";
-export const setsUpStock = (role: string) => role === "owner" || role === "admin" || role === "manager";
-export const seesNumbers = (role: string) => role === "owner" || role === "admin" || role === "manager" || role === "viewer";
+/** What /me said the person's roles allow (`rememberAccess`), else a guess from the role name; the server's can() decides. */
+export const countsStock = (role: string) => mayDo(role, "stock", "count", () => role !== "viewer");
+export const setsUpStock = (role: string) =>
+  mayDo(role, "stock", "setup", () => role === "owner" || role === "admin" || role === "manager");
+export const seesNumbers = (role: string) =>
+  mayDo(role, "price", "read", () => role === "owner" || role === "admin" || role === "manager" || role === "viewer");
 
 export interface SuggestedLine {
   ingredientId: string;
@@ -130,10 +143,32 @@ export interface SuggestedLine {
   packUnit: string;
   packLabel: string;
   packPriceCents?: number | null;
+  /** All the packs to order (several when the ingredient is sold in several sizes), largest first. */
+  picks: SuggestedPick[];
+  /** What the packs hold beyond the need. */
+  over: number;
+  /** Why the line is here: low stock, planned production, or both (`lowQty` and `productionQty` add up to `need`). */
+  kind: "low_stock" | "production" | "both";
+  lowQty: number;
+  productionQty: number;
+  /** The plans that take it, soonest first; `qty` is what one takes, in the stock unit. */
+  plans: { id: string; recipeId: string; recipeName: string; day: string; servings: number; qty: number; overdue: boolean }[];
+  /** The day the first plan needs it; the day to order by when the supplier's lead time is known; true when that day has passed. */
+  neededBy: string | null;
+  orderBy: string | null;
+  late: boolean;
+}
+export interface SuggestedPick {
+  packs: number;
+  packQty: number;
+  packUnit: string;
+  packLabel: string;
+  packPriceCents?: number | null;
 }
 export interface Suggestion {
   vendorId: string | null;
   vendorName: string;
+  leadTimeDays: number | null;
   lines: SuggestedLine[];
   totalCents?: number;
 }
@@ -161,4 +196,24 @@ export interface Order {
   closedAt: number | null;
   lines: OrderLine[];
   totalCents?: number;
+  /** On a draft: production plans changed after it was made. */
+  plansChanged?: boolean;
+}
+/** What open plans take that the suggestions cannot count (GET /kitchen/stock/orders/plan-notes). */
+export interface PlanNoteIssuePlan {
+  id: string;
+  recipeName: string;
+  day: string;
+  servings: number;
+  overdue: boolean;
+}
+export interface PlanNotes {
+  notCounted: {
+    ingredientId: string;
+    name: string;
+    vendorName: string | null;
+    amounts: { qty: number; unit: string }[];
+    plans: PlanNoteIssuePlan[];
+  }[];
+  prepShort: { ingredientId: string; name: string; unit: string; have: number; need: number; short: number; plans: PlanNoteIssuePlan[] }[];
 }

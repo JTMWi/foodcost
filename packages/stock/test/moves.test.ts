@@ -155,5 +155,20 @@ for (const target of TARGETS) {
       expect(await a((s) => itemHistory(s, ids.milkItem!, { limit: 2 }))).toHaveLength(2);
       await expect(withCompany(db, "b", (s) => itemHistory(s, ids.milkItem!))).rejects.toThrow(/no longer/);
     });
+
+    it("takes the old word for the first default reason and records it as Expired", async () => {
+      // The first default reason was "Past its date": a stale screen or a queued count may still send it.
+      await a((s) => setWasteReasons(s, DEFAULT_WASTE_REASONS));
+      await a((s) =>
+        recordUsage(s, { kind: "wasted", ingredientId: ids.milk!, qty: 0.5, unit: "l", reason: "Past its date", userId: "u1" }),
+      );
+      expect((await a((s) => itemHistory(s, ids.milkItem!, { limit: 1 })))[0]).toMatchObject({ kind: "wasted", reason: "Expired" });
+      // A business that kept "Past its date" in its own list keeps it as it is.
+      await a((s) => setWasteReasons(s, ["Past its date", "Expired"]));
+      await a((s) =>
+        recordUsage(s, { kind: "wasted", ingredientId: ids.milk!, qty: 0.5, unit: "l", reason: "Past its date", userId: "u1" }),
+      );
+      expect((await a((s) => itemHistory(s, ids.milkItem!, { limit: 1 })))[0]).toMatchObject({ reason: "Past its date" });
+    });
   });
 }

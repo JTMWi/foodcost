@@ -1,5 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { isAddress } from "@foodcost/mail";
 
 /*
  * The server's own settings file (plan: "Set-up wizard"). The set-up wizard and the server settings screen write
@@ -174,6 +175,36 @@ export const CHANGEABLE: SettingRule[] = [
     },
   },
   {
+    name: "SMTP_HOST",
+    clean(raw) {
+      if (raw !== "" && (/\s/.test(raw) || raw.length > 253)) throw new Error("Give the mail host as a name or address, without spaces.");
+      return raw;
+    },
+  },
+  { name: "SMTP_PORT", clean: whole("Mail port", 1, 65535) },
+  {
+    name: "SMTP_SECURE",
+    clean(raw) {
+      if (raw !== "" && raw !== "true" && raw !== "false") throw new Error('Choose "true" or "false".');
+      return raw;
+    },
+  },
+  {
+    name: "SMTP_USER",
+    clean(raw) {
+      if (raw.length > 200) throw new Error("Keep the mail user name to 200 characters.");
+      return raw;
+    },
+  },
+  {
+    name: "SMTP_FROM",
+    clean(raw) {
+      if (raw !== "" && (raw.length > 200 || !isAddress(/<([^>]+)>\s*$/.exec(raw)?.[1] ?? raw)))
+        throw new Error("Give the sender as an address such as noreply@example.com, or Name <noreply@example.com>.");
+      return raw;
+    },
+  },
+  {
     name: "TZ",
     clean(raw) {
       if (raw === "") return "";
@@ -186,6 +217,13 @@ export const CHANGEABLE: SettingRule[] = [
   },
 ];
 /** Shown as set or not set, never in full. */
-export const SECRETS = ["BETTER_AUTH_SECRET", "FOODCOST_SEAL_KEY", "DATABASE_URL", "POSTGRES_APP_PASSWORD", "POSTGRES_ADMIN_PASSWORD"];
+export const SECRETS = [
+  "SMTP_PASSWORD",
+  "BETTER_AUTH_SECRET",
+  "FOODCOST_SEAL_KEY",
+  "DATABASE_URL",
+  "POSTGRES_APP_PASSWORD",
+  "POSTGRES_ADMIN_PASSWORD",
+];
 /** Shown, with where they come from, but only changed in .env or the compose file. */
 export const READ_ONLY = ["TRUSTED_PROXIES", "PORT", "SQLITE_PATH", "BACKUP_DIR"];

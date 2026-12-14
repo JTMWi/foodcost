@@ -23,16 +23,26 @@ beforeAll(async () => {
   writeFileSync(join(dir, "assets", "app-abc123.js"), "console.log(1)");
   writeFileSync(join(dir, "assets", "big-def456.js"), BIG);
   writeFileSync(join(dir, "assets", "font-1.woff2"), Buffer.alloc(4096, 7));
-  writeFileSync(join(dir, "notes.txt"), "not served");
+  writeFileSync(join(dir, "notes.md"), "not served");
   writeFileSync(join(outside, "secret.html"), "outside the web folder");
   mkdirSync(join(outside, "inventory", "assets"), { recursive: true });
-  writeFileSync(join(outside, "inventory", "index.html"), "<!doctype html><title>Inventory</title>");
+  writeFileSync(join(outside, "inventory", "index.html"), "<!doctype html><title>Stock</title>");
   writeFileSync(join(outside, "inventory", "assets", "inv-1.js"), "console.log(2)");
+  mkdirSync(join(outside, "admin", "assets"), { recursive: true });
+  writeFileSync(join(outside, "admin", "index.html"), "<!doctype html><title>Back office</title>");
+  writeFileSync(join(outside, "admin", "assets", "bo-1.js"), "console.log(3)");
   db = connect({ kind: "sqlite", path: ":memory:" });
   await migrateToLatest(db);
   const cfg: AuthConfig = { db, secret: "x".repeat(40), baseURL: BASE };
   await migrateAuth(cfg);
-  app = createApp({ db, auth: createAuth(cfg), baseURL: BASE, webRoot: dir, inventoryRoot: join(outside, "inventory") });
+  app = createApp({
+    db,
+    auth: createAuth(cfg),
+    baseURL: BASE,
+    webRoot: dir,
+    inventoryRoot: join(outside, "inventory"),
+    adminRoot: join(outside, "admin"),
+  });
 });
 afterAll(async () => {
   await db.close();
@@ -40,6 +50,21 @@ afterAll(async () => {
 });
 
 const req = (path: string) => app.request(`${BASE}${path}`);
+
+describe("back office files", () => {
+  it("serves the back office under /admin/, with the same strict headers, and sends /admin to /admin/", async () => {
+    expect((await req("/admin")).status).toBe(301);
+    const page = await req("/admin/");
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain("Back office");
+    expect(page.headers.get("content-security-policy")).toContain("script-src 'self'");
+    expect((await req("/admin/assets/bo-1.js")).headers.get("cache-control")).toContain("immutable");
+  });
+
+  it("answers the door only for a signed-in person who may enter", async () => {
+    expect((await req("/api/kitchen/backoffice")).status).toBe(401);
+  });
+});
 
 describe("phone app files", () => {
   it("serves the page fresh and hashed assets for a year, with the same strict headers", async () => {
@@ -97,7 +122,7 @@ describe("phone app files", () => {
       "/../secret.html",
       "/%2e%2e/secret.html",
       "/assets/%2e%2e%2f%2e%2e/secret.html",
-      "/notes.txt",
+      "/notes.md",
       "/missing.js",
       "/%E0%A4%A",
     ]) {
@@ -111,10 +136,10 @@ describe("phone app files", () => {
     const bare = await req("/inventory");
     expect([bare.status, bare.headers.get("location")]).toEqual([301, "/inventory/"]);
     const page = await req("/inventory/");
-    expect(await page.text()).toContain("Inventory");
+    expect(await page.text()).toContain("Stock");
     expect(page.headers.get("cache-control")).toBe("no-cache");
     expect((await req("/inventory/assets/inv-1.js")).headers.get("cache-control")).toContain("immutable");
-    for (const p of ["/inventory/../secret.html", "/inventory/%2e%2e/secret.html", "/inventory/%2e%2e/dist/notes.txt"]) {
+    for (const p of ["/inventory/../secret.html", "/inventory/%2e%2e/secret.html", "/inventory/%2e%2e/dist/notes.md"]) {
       const res = await req(p);
       expect(res.status, p).toBe(404);
       expect(await res.text()).not.toContain("outside the web folder");

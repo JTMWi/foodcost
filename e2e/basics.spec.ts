@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // The everyday basics on a phone-sized screen, against their own server and empty database (port 3101):
@@ -54,7 +55,21 @@ test.beforeAll(async ({ browser }) => {
   await owner.getByRole("button", { name: "Create my account" }).click();
   await owner.getByLabel("Business name").fill("Basics Bistro");
   await owner.getByRole("button", { name: "Start" }).click();
-  await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
+  await expect(owner.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
+});
+
+test.describe("home", () => {
+  test("opens on Home with a greeting, and the tab bar leads on to the recipes", async () => {
+    // The owner has no staff record, so Home greets and has no personal numbers to show.
+    await owner.goto("/");
+    await expect(
+      owner.getByRole("heading", { name: new RegExp(`^Good (morning|afternoon|evening), ${OWNER.name.split(" ")[0]}\\.$`) }),
+    ).toBeVisible();
+    const tabs = owner.getByRole("navigation", { name: "Main" });
+    await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    await tabs.getByRole("link", { name: "Recipes" }).click();
+    await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
+  });
 });
 
 test.describe("team", () => {
@@ -62,11 +77,13 @@ test.describe("team", () => {
 
   test("the owner invites a cook and gets a link to send", async () => {
     await owner.goto("/#account");
-    await owner.getByRole("link", { name: "Team" }).click();
+    await owner.getByRole("link", { name: "Open the back office" }).click();
+    await expect(owner.getByRole("heading", { name: "Back office" })).toBeVisible();
+    await owner.getByRole("navigation", { name: "Back office menu" }).getByRole("link", { name: "Team" }).click();
     await expect(owner.getByRole("heading", { name: "Team" })).toBeVisible();
     await expect(owner.getByText("People (1)")).toBeVisible();
     await owner.getByLabel("Their email").fill(COOK.email);
-    await owner.getByLabel("Role").selectOption("cook");
+    await expect(owner.getByRole("button", { name: "Cook (no prices)" })).toHaveAttribute("aria-pressed", "true");
     await expect(owner.getByText("Never sees prices or costs.")).toBeVisible();
     await owner.getByRole("button", { name: "Make an invitation link" }).click();
     await expect(owner.getByText(`Invitation ready for ${COOK.email}`)).toBeVisible();
@@ -85,10 +102,13 @@ test.describe("team", () => {
     await cook.getByLabel("Your name").fill(COOK.name);
     await cook.getByLabel("Choose a password", { exact: true }).fill(COOK.password);
     await cook.getByRole("button", { name: "Create my account and join" }).click();
-    await expect(cook.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await expect(cook.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await cook.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "You" }).click();
     await expect(cook.getByText("Cook (no prices)")).toBeVisible();
     await expect(cook.getByRole("link", { name: "Team" })).toHaveCount(0);
+    await expect(cook.getByRole("link", { name: "Open the back office" })).toHaveCount(0);
+    await cook.goto("/admin/");
+    await expect(cook.getByText("Your role can't open the back office. Ask an owner or admin if you need it.")).toBeVisible();
     await cook.context().close();
   });
 
@@ -103,10 +123,30 @@ test.describe("team", () => {
     await owner.reload();
     await expect(owner.getByText("People (2)")).toBeVisible();
     await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
-    await owner.getByLabel(`Role for ${COOK.name}`).selectOption("manager");
+    const panel = owner.locator(".team-panel");
+    await panel.getByRole("button", { name: "Manager", exact: true }).click();
+    await panel.getByRole("button", { name: "Cook (no prices)" }).click();
     await owner.getByRole("button", { name: "Change role" }).click();
     await passwordAgain(owner);
     await expect(owner.getByText(`${COOK.name} is now manager.`)).toBeVisible();
+  });
+
+  test("the owner makes a role from a preset and gives it next to another", async () => {
+    await owner.goto("/admin/#roles");
+    await expect(owner.getByRole("heading", { name: "Roles" })).toBeVisible();
+    await owner.getByRole("button", { name: "Make a new role" }).click();
+    await owner.getByLabel("Name").fill("Pastry");
+    await owner.getByLabel("Start from").selectOption("cook");
+    await owner.getByRole("button", { name: "Can see costs" }).click();
+    await expect(owner.getByRole("button", { name: "See costs", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await owner.getByRole("button", { name: "Save role" }).click();
+    await expect(owner.getByText("Pastry is saved.")).toBeVisible();
+    await owner.goto("/admin/#team");
+    await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
+    await owner.locator(".team-panel").getByRole("button", { name: "Pastry", exact: true }).click();
+    // The password was typed a minute ago, so it isn't asked again.
+    await owner.getByRole("button", { name: "Change role" }).click();
+    await expect(owner.getByText(`${COOK.name} is now manager, pastry.`)).toBeVisible();
   });
 
   test("a temporary password lets someone back in", async ({ browser }) => {
@@ -116,7 +156,7 @@ test.describe("team", () => {
     const temporary = (await owner.locator(".fc-code").innerText()).trim();
     await owner.getByRole("button", { name: "Done" }).click();
     const cook = await signIn(browser, COOK.email, temporary);
-    await expect(cook.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await expect(cook.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await cook.context().close();
   });
 
@@ -138,7 +178,7 @@ test.describe("team", () => {
     await page.getByLabel("Email").fill(COOK.email);
     await page.getByLabel("Password", { exact: true }).fill("my own new long password");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     // The link works once.
     await page.goto(link);
     await page.getByLabel("New password", { exact: true }).fill("a second long password");
@@ -267,7 +307,7 @@ test.describe("stock set-up", () => {
       await owner.getByRole("button", { name: "Add location" }).click();
       await expect(owner.getByRole("heading", { name: "Stock" })).toBeVisible();
     }
-    await owner.getByRole("button", { name: "Keep track of an ingredient" }).click();
+    await owner.getByRole("button", { name: "Start tracking an ingredient" }).click();
     await owner.getByLabel("Ingredient").selectOption({ label: "Saffron" });
     await owner.getByLabel("Counted in").selectOption("g");
     await owner.getByRole("button", { name: "Start counting it" }).click();
@@ -275,11 +315,14 @@ test.describe("stock set-up", () => {
 
     await owner.getByRole("button", { name: "Change places and items" }).click();
     await owner.getByRole("link", { name: /Dry store/ }).click();
+    await expect(owner.getByRole("heading", { name: "Dry store" })).toBeVisible();
+    await expect(owner.getByText("Nothing is kept track of in this place yet.")).toBeVisible();
+    await owner.getByRole("link", { name: "Edit place" }).click();
     await expect(owner.getByLabel("Name")).toHaveValue("Dry store");
     await owner.getByLabel("Name").fill("Dry store 2");
     await owner.getByRole("button", { name: "Save" }).click();
-    await owner.getByRole("link", { name: /Dry store 2/ }).click();
     await expect(owner.getByRole("heading", { name: "Dry store 2" })).toBeVisible();
+    await owner.getByRole("link", { name: "Edit place" }).click();
     await owner.getByRole("button", { name: "Stop using this place" }).click();
     await owner.getByRole("button", { name: "Yes, stop using Dry store 2" }).click();
     await expect(owner.locator(".fc-undo")).toContainText("Stopped using Dry store 2.");
@@ -298,9 +341,285 @@ test.describe("stock set-up", () => {
   });
 });
 
+/** A real PNG of one colour, to upload as a menu design. */
+function solidPng(width: number, height: number, rgb: [number, number, number]): Buffer {
+  const row = Buffer.alloc(1 + width * 3);
+  for (let x = 0; x < width; x++) row.set(rgb, 1 + x * 3);
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+    const out = Buffer.alloc(8 + data.length + 4);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), 8 + data.length);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.concat(Array.from({ length: height }, () => row)))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+test.describe("screens", () => {
+  test("a screen shows a code, the owner pairs it in the back office, and it then shows what was chosen", async ({ browser }) => {
+    const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+    await tv.goto("/screen/");
+    const codeBox = tv.getByLabel("Pairing code");
+    await expect(codeBox).toHaveText(/^[A-Z0-9]{3} [A-Z0-9]{3}$/);
+    const code = ((await codeBox.textContent()) ?? "").replace(/\s/g, "");
+
+    await owner.goto("/admin/#screens");
+    await expect(owner.getByRole("heading", { name: "Screens" })).toBeVisible();
+    await owner.getByRole("button", { name: "Add a screen" }).click();
+    await owner.getByLabel("Code on the screen").fill(code);
+    await owner.getByLabel("Name", { exact: true }).fill("Front window");
+    await owner.getByLabel("Notice").fill("Closed on Monday");
+    await owner.getByRole("button", { name: "Pair the screen" }).click();
+    await expect(owner.getByText("Front window is paired.")).toBeVisible();
+
+    // The screen asks every few seconds; it needs no sign-in and shows the notice.
+    await expect(tv.getByText("Closed on Monday")).toBeVisible({ timeout: 15_000 });
+    // Still paired after a reload (the slides turn every ten seconds, hours first).
+    await tv.reload();
+    await expect(tv.getByText("Closed on Monday")).toBeVisible({ timeout: 15_000 });
+
+    // Removing it sends the screen back to a code.
+    await owner.getByRole("button", { name: "Change Front window" }).click();
+    await owner.getByRole("button", { name: "Remove this screen" }).click();
+    await owner.getByRole("button", { name: "Yes, remove it" }).click();
+    await expect(owner.getByText("Front window is removed.")).toBeVisible();
+    await tv.reload();
+    await expect(tv.getByLabel("Pairing code")).toBeVisible();
+    await tv.close();
+  });
+
+  test("a built menu: the owner chooses a look, a colour that can't be read is refused, and the TV shows it in that font", async ({
+    browser,
+  }) => {
+    const dish = await owner.request.post("/api/kitchen/menu", {
+      data: { name: "Onion soup", category: "Starters", prices: [{ channel: "dine_in", priceCents: 750, vatPercent: 12 }], components: [] },
+    });
+    expect(dish.ok()).toBe(true);
+
+    await owner.goto("/admin/#menus");
+    await expect(owner.getByRole("heading", { name: "Menus on screens" })).toBeVisible();
+    await owner.getByRole("button", { name: "Add a menu" }).click();
+    await owner.getByLabel("Name", { exact: true }).fill("Lunch");
+    await owner.getByRole("button", { name: "Cards" }).click();
+    await owner.getByLabel("Heading font").selectOption({ label: "Lora (classic serif)" });
+    await owner.getByLabel("Title").fill("Today at the bistro");
+    // Pale yellow on white: the preview says so before anything is saved.
+    await owner.getByLabel("Brand colour").fill("#ffff99");
+    await expect(owner.getByText(/That colour is hard to read on the white background/)).toBeVisible();
+    await owner.getByLabel("Brand colour").fill("#b4472a");
+    await expect(owner.getByRole("heading", { name: "Today at the bistro" })).toBeVisible();
+    await expect(owner.getByText("Onion soup")).toBeVisible();
+    await owner.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(owner.getByText("Saved “Lunch”.")).toBeVisible();
+
+    const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+    const refused: string[] = [];
+    tv.on("console", (m) => {
+      if (/Content Security Policy/i.test(m.text())) refused.push(m.text());
+    });
+    await tv.goto("/screen/");
+    await expect(tv.getByLabel("Pairing code")).toHaveText(/^[A-Z0-9]{3} [A-Z0-9]{3}$/);
+    const code = ((await tv.getByLabel("Pairing code").textContent()) ?? "").replace(/\s/g, "");
+    await owner.goto("/admin/#screens");
+    await owner.getByRole("button", { name: "Add a screen" }).click();
+    await owner.getByLabel("Code on the screen").fill(code);
+    await owner.getByLabel("Name", { exact: true }).fill("Counter TV");
+    await owner.getByRole("button", { name: "Menu display" }).click();
+    await owner.getByRole("button", { name: "One of your menus" }).click();
+    await owner.getByLabel("Menu", { exact: true }).selectOption({ label: "Lunch" });
+    await owner.getByRole("button", { name: "Pair the screen" }).click();
+    await expect(owner.getByText("Counter TV is paired.")).toBeVisible();
+
+    await expect(tv.getByRole("heading", { name: "Today at the bistro" })).toBeVisible({ timeout: 15_000 });
+    await expect(tv.getByText("Onion soup")).toBeVisible();
+    await expect(tv.getByText("€7.50")).toBeVisible();
+    // The font is one of the bundled families, fetched from this server and really used for the heading.
+    await tv.evaluate(() => document.fonts.ready);
+    await expect.poll(() => tv.evaluate(() => document.fonts.check('700 20px "Lora"'))).toBe(true);
+    expect(await tv.evaluate(() => getComputedStyle(document.querySelector("h1")!).fontFamily)).toContain("Lora");
+    expect(refused).toEqual([]);
+    expect((await tv.request.get("/screen/fonts/lora/LICENSE.txt")).ok()).toBe(true);
+    await tv.close();
+  });
+
+  test("a picture menu: the owner uploads a design, drags a price onto it, and the TV shows the live price at that spot", async ({
+    browser,
+  }) => {
+    await owner.goto("/admin/#menus");
+    await owner.getByRole("button", { name: "Add a picture menu" }).click();
+    await owner.getByLabel("Name", { exact: true }).fill("Board");
+    await owner
+      .getByLabel("The design (PNG, JPG or PDF)")
+      .setInputFiles({ name: "board.png", mimeType: "image/png", buffer: solidPng(1600, 900, [24, 40, 60]) });
+    await owner.getByRole("button", { name: "Make the menu" }).click();
+    const frame = owner.getByRole("group", { name: "The picture with its boxes" });
+    await expect(frame).toBeVisible();
+    await expect(owner.getByText("The picture is 1600 by 900 pixels.")).toBeVisible();
+
+    await owner.getByRole("button", { name: "Add a price" }).click();
+    await owner.getByLabel("Dish", { exact: true }).selectOption({ label: "Starters: Onion soup" });
+    const handle = frame.getByRole("button", { name: "Price of Onion soup" });
+    await expect(handle).toBeVisible();
+    // A new box has dark text, and the design is dark blue: the editor read the picture and says the text is hard to read.
+    await expect(owner.getByText(/hard to read on the picture behind it/)).toBeVisible();
+    // A colour picked from the picture is the design's own colour (24, 40, 60).
+    await owner.getByRole("button", { name: "Pick the patch colour from the picture" }).click();
+    await owner.getByRole("button", { name: "Click the colour you want in the picture" }).click({ position: { x: 20, y: 20 } });
+    await expect(owner.getByLabel("Patch colour behind the text")).toHaveValue("#18283c");
+    await owner.getByLabel("Patch colour behind the text").fill("");
+    await owner.getByLabel("Text colour").fill("#ffffff");
+    await expect(owner.getByText(/hard to read/)).toHaveCount(0);
+    await owner.getByLabel("Font", { exact: true }).selectOption({ label: "Lora (classic serif)" });
+    // Prices without the currency sign, as this design has its own.
+    await owner.getByRole("button", { name: "12.00 and 12.50", exact: true }).click();
+    // A new box is in the middle: (100 - 12) / 2 = 44 % from the left. Dragging it 60 pixels left moves it by 60 / the picture's width.
+    await expect(owner.getByLabel("From the left (%)")).toHaveValue("44");
+    await handle.scrollIntoViewIfNeeded();
+    const stage = (await frame.locator(".pm-stage").boundingBox())!;
+    const at = (await handle.boundingBox())!;
+    // Held by its left part: the round grip at the bottom right corner sizes the box instead.
+    const hold = { x: at.x + at.width / 4, y: at.y + at.height / 2 };
+    await owner.mouse.move(hold.x, hold.y);
+    await owner.mouse.down();
+    await owner.mouse.move(hold.x - 30, hold.y - 20, { steps: 3 });
+    await owner.mouse.move(hold.x - 60, hold.y - 40, { steps: 3 });
+    await owner.mouse.up();
+    const left = Number(await owner.getByLabel("From the left (%)").inputValue());
+    expect(Math.abs(left - (44 - (60 / stage.width) * 100))).toBeLessThan(0.2);
+    const top = Number(await owner.getByLabel("From the top (%)").inputValue());
+    expect(Math.abs(top - (47 - (40 / stage.height) * 100))).toBeLessThan(0.2);
+    // The editor shows the live price in the box while it is placed.
+    await expect(frame.locator(".pm-box--price")).toHaveText("7.50");
+    // A note is the owner's own words, on the picture like any box.
+    await owner.getByRole("button", { name: "Add a note" }).click();
+    await owner.getByLabel("Words of the note").fill("Soup of the day");
+    await expect(frame.locator(".pm-box--note")).toHaveText("Soup of the day");
+    // A header for a price column: the word for the menu's kind of price, or its icon.
+    await owner.getByRole("button", { name: "Add a column header" }).click();
+    await expect(frame.locator(".pm-box--channel")).toHaveText("Dine in");
+    await owner.getByRole("button", { name: "An icon (table, bag, scooter)" }).click();
+    await expect(frame.locator('.pm-box--channel svg[data-channel="dine_in"]')).toBeVisible();
+    await owner.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(owner.getByText("Saved “Board”.")).toBeVisible();
+    await expect(owner.getByText("Your picture, 3 boxes")).toBeVisible();
+
+    const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+    const refused: string[] = [];
+    tv.on("console", (m) => {
+      if (/Content Security Policy/i.test(m.text())) refused.push(m.text());
+    });
+    await tv.goto("/screen/");
+    await expect(tv.getByLabel("Pairing code")).toHaveText(/^[A-Z0-9]{3} [A-Z0-9]{3}$/);
+    const code = ((await tv.getByLabel("Pairing code").textContent()) ?? "").replace(/\s/g, "");
+    await owner.goto("/admin/#screens");
+    await owner.getByRole("button", { name: "Add a screen" }).click();
+    await owner.getByLabel("Code on the screen").fill(code);
+    await owner.getByLabel("Name", { exact: true }).fill("Board TV");
+    await owner.getByRole("button", { name: "Menu display" }).click();
+    await owner.getByRole("button", { name: "One of your menus" }).click();
+    await owner.getByLabel("Menu", { exact: true }).selectOption({ label: "Board" });
+    await owner.getByRole("button", { name: "Pair the screen" }).click();
+    await expect(owner.getByText("Board TV is paired.")).toBeVisible();
+
+    const box = tv.locator(".pm-box--price");
+    await expect(box).toHaveText("7.50", { timeout: 15_000 });
+    await expect(tv.locator(".pm-box--note")).toHaveText("Soup of the day");
+    await expect(tv.locator('.pm-box--channel svg[aria-label="Dine in"]')).toBeVisible();
+    // The picture has the TV's shape (16:9), so it fills the screen, and the box sits at the same share of it as in the editor.
+    await expect
+      .poll(() => tv.evaluate(() => (document.querySelector("img.pm-picture") as HTMLImageElement | null)?.naturalWidth))
+      .toBe(1600);
+    const tvStage = (await tv.locator(".pm-stage").boundingBox())!;
+    expect(Math.round(tvStage.width)).toBe(1280);
+    expect(Math.round(tvStage.height)).toBe(720);
+    const tvBox = (await box.boundingBox())!;
+    expect(Math.abs((tvBox.x / 1280) * 100 - left)).toBeLessThan(0.2);
+    expect(Math.abs((tvBox.y / 720) * 100 - top)).toBeLessThan(0.2);
+    // Text is 4 % of the picture's height: 28.8 pixels on this TV, in the chosen font and colour.
+    await tv.evaluate(() => document.fonts.ready);
+    const style = await box.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { size: parseFloat(cs.fontSize), family: cs.fontFamily, color: cs.color };
+    });
+    expect(Math.abs(style.size - 28.8)).toBeLessThan(0.1);
+    expect(style.family).toContain("Lora");
+    expect(style.color).toBe("rgb(255, 255, 255)");
+    expect(refused).toEqual([]);
+
+    // A sold-out dish reaches the TV without anyone touching the menu.
+    const items = (await (await owner.request.get("/api/kitchen/menu")).json()) as { id: string; name: string }[];
+    const soup = items.find((i) => i.name === "Onion soup")!;
+    expect((await owner.request.put(`/api/kitchen/menu/${soup.id}/sold-out`, { data: { soldOut: true } })).ok()).toBe(true);
+    // The screen asks again every 30 seconds; opening it again asks now.
+    await tv.reload();
+    await expect(box).toHaveText("Sold out", { timeout: 15_000 });
+    expect((await owner.request.put(`/api/kitchen/menu/${soup.id}/sold-out`, { data: { soldOut: false } })).ok()).toBe(true);
+    await tv.close();
+  });
+
+  test("a clock kiosk: a person tapped by name clocks in with a one-time PIN they must change, and the back office sees it", async ({
+    browser,
+  }) => {
+    // A person with a shift today (written through the API: the roster screens are Shifty's), and a one-time PIN from the owner.
+    expect((await owner.request.put("/api/kitchen/apps", { data: { shifts: true } })).ok()).toBeTruthy();
+    const sites = (await (await owner.request.get("/api/kitchen/sites")).json()) as { id: string }[];
+    const made = await owner.request.post("/api/kitchen/people", { data: { name: "Dora Diaz" } });
+    expect(made.ok()).toBeTruthy();
+    const dora = ((await made.json()) as { id: string }).id;
+    const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" });
+    const shift = await owner.request.post("/api/kitchen/shifts", {
+      data: { siteId: sites[0]!.id, staffId: dora, day, start: "01:00", end: "16:00", publish: true },
+    });
+    expect(shift.ok(), await shift.text()).toBeTruthy();
+    const one = await owner.request.post(`/api/kitchen/clock/pins/${dora}/one-time`);
+    const pin = ((await one.json()) as { pin: string }).pin;
+
+    const tablet = await (await browser.newContext({ viewport: { width: 1024, height: 768 } })).newPage();
+    await tablet.goto("/screen/");
+    await expect(tablet.getByLabel("Pairing code")).toHaveText(/^[A-Z0-9]{3} [A-Z0-9]{3}$/);
+    const code = ((await tablet.getByLabel("Pairing code").textContent()) ?? "").replace(/\s/g, "");
+    await owner.goto("/admin/#screens");
+    await owner.getByRole("button", { name: "Add a screen" }).click();
+    await owner.getByLabel("Code on the screen").fill(code);
+    await owner.getByLabel("Name", { exact: true }).fill("Staff door");
+    await owner.getByRole("button", { name: "Clock-in kiosk" }).click();
+    await expect(owner.getByText(/Android: turn on Screen pinning/)).toBeVisible();
+    await owner.getByRole("button", { name: "Pair the screen" }).click();
+    await expect(owner.getByText("Staff door is paired.")).toBeVisible();
+
+    await tablet.getByRole("button", { name: /Dora D\./ }).click({ timeout: 15_000 });
+    await tablet.getByRole("button", { name: "Clock in" }).click();
+    for (const d of pin) await tablet.getByRole("button", { name: `Digit ${d}`, exact: true }).click();
+    await tablet.getByRole("button", { name: "OK" }).click();
+    // A one-time PIN is changed first, typed twice.
+    await expect(tablet.getByText("This is a one-time PIN. Choose your own PIN of 4 to 6 digits.")).toBeVisible();
+    for (let again = 0; again < 2; again++) {
+      for (const d of "718305") await tablet.getByRole("button", { name: `Digit ${d}`, exact: true }).click();
+      await tablet.getByRole("button", { name: "OK" }).click();
+    }
+    await expect(tablet.getByText("Dora D., you are clocked in.")).toBeVisible();
+    // The page never shows a PIN, and the next person sees her as in.
+    await expect(tablet.getByRole("button", { name: /Dora D\./ })).toContainText("In", { timeout: 15_000 });
+    await expect(tablet.locator("body")).not.toContainText("718305");
+    await tablet.close();
+    // Shift planning goes back off, as the rest of the walk-through expects.
+    expect((await owner.request.put("/api/kitchen/apps", { data: { shifts: false } })).ok()).toBeTruthy();
+  });
+});
+
 test.describe("business options", () => {
   test("the owner sets the time zone and how long changes are kept, and they stay after opening the app again", async () => {
-    await owner.goto("/#account");
+    await owner.goto("/admin/#business");
     await expect(owner.getByRole("heading", { name: "Business options" })).toBeVisible();
     await expect(owner.getByRole("button", { name: "Save options" })).toBeDisabled();
     await owner.getByLabel("Time zone").selectOption("Europe/Amsterdam");
@@ -314,17 +633,48 @@ test.describe("business options", () => {
   });
 
   test("the owner chooses how many nightly backups are kept", async () => {
-    await owner.goto("/#account/backups");
+    await owner.goto("/admin/#backups");
     const keep = owner.getByLabel("Nightly backups to keep on this server");
     await expect(keep).toHaveValue("14");
     await keep.fill("many");
     await owner.getByRole("button", { name: "Save the number" }).click();
-    await expect(owner.getByText("Enter how many nightly backups to keep, as a number.")).toBeVisible();
+    await expect(owner.getByText("Enter how many nightly backups to keep, as a number.").first()).toBeVisible();
     await keep.fill("7");
     await owner.getByRole("button", { name: "Save the number" }).click();
-    await expect(owner.getByText("From the next backup, 7 nightly backups are kept.")).toBeVisible();
+    await expect(owner.getByText("From the next backup, 7 nightly backups are kept.").first()).toBeVisible();
     await owner.reload();
     await expect(owner.getByLabel("Nightly backups to keep on this server")).toHaveValue("7");
+  });
+});
+
+test.describe("allergen display", () => {
+  test("the owner turns it on, the list says what was checked and what was not, and the file matches", async () => {
+    await owner.goto("/admin/#business");
+    await expect(owner.getByRole("heading", { name: "Business options" })).toBeVisible();
+    await owner.getByLabel("Allergen display").selectOption({ label: "On: marks on recipe lines, a fold-out list, who checked" });
+    await owner.getByRole("button", { name: "Save options" }).click();
+    await expect(owner.getByText("Saved.")).toBeVisible();
+
+    // The owner may confirm "contains none"; a name nobody checked stays "Not checked".
+    const post = (name: string, allergens: object | null) =>
+      owner.request.post("/api/kitchen/ingredients", { data: allergens ? { name, allergens } : { name } });
+    expect((await post("Rye", { contains: ["gluten"], mayContain: [], diet: [] })).ok()).toBe(true);
+    expect((await post("Sugar", { contains: [], mayContain: [], diet: [] })).ok()).toBe(true);
+    expect((await post("Pepper", null)).ok()).toBe(true);
+
+    await owner.goto("/#recipes");
+    await owner.getByRole("button", { name: "Allergens of ingredients" }).click();
+    await expect(owner.getByText("Based on what your business entered.")).toBeVisible();
+    await owner.getByLabel("Find an ingredient").fill("Rye");
+    await expect(owner.getByText(/Rye/)).toBeVisible();
+    await expect(owner.getByText(/Sugar/)).toHaveCount(0);
+
+    const csv = await owner.request.get("/api/kitchen/reports/allergens?format=csv&sep=semicolon");
+    expect(csv.ok()).toBe(true);
+    const text = await csv.text();
+    expect(text).toContain("Rye;Contains allergens");
+    expect(text).toContain("Sugar;Contains none (checked)");
+    expect(text).toContain("Pepper;Not checked");
   });
 });
 
@@ -342,7 +692,7 @@ test.describe("signing in", () => {
     await expect(owner.getByText("Your password is changed.")).toBeVisible();
     OWNER.password = NEW_PASSWORD;
     const again = await signIn(browser, OWNER.email, NEW_PASSWORD);
-    await expect(again.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await expect(again.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await again.context().close();
   });
 
@@ -369,7 +719,7 @@ test.describe("signing in", () => {
     await phone.getByRole("button", { name: "Lost your phone? Use a backup code" }).click();
     await phone.getByLabel("One of your backup codes").fill(codes[0]!);
     await phone.getByRole("button", { name: "Check code" }).click();
-    await expect(phone.getByRole("heading", { name: "Recipes" })).toBeVisible();
+    await expect(phone.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await phone.context().close();
 
     await owner.getByRole("link", { name: "2FA", exact: true }).click();

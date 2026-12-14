@@ -127,7 +127,15 @@ for (const target of TARGETS) {
       await withCompany(db, "a", async (s) => {
         const made = await recordUsage(s, { kind: "made", recipeId: ids.base!, qty: 2, userId: "u1" });
         expect(made.moves).toEqual([expect.objectContaining({ name: "Flour", locationId: ids.dry, qty: 0.5 })]);
-        await recordUsage(s, { kind: "wasted", ingredientId: ids.flour!, qty: 300, unit: "g", note: "Damp bag", userId: "u1" });
+        await recordUsage(s, {
+          kind: "wasted",
+          ingredientId: ids.flour!,
+          qty: 300,
+          unit: "g",
+          note: "Damp bag",
+          userId: "u1",
+          reason: "Other",
+        });
         await recordUsage(s, { kind: "sold", menuItemId: ids.pizza!, qty: 4, userId: "u1", training: true });
       });
       expect(await level("flourItem", "dry")).toBe(8);
@@ -169,13 +177,17 @@ for (const target of TARGETS) {
         await expect(recordUsage(s, { kind: "made", menuItemId: ids.pizza!, qty: 1, userId: "u1" })).rejects.toThrow(
           /recipe that was made/,
         );
+        await expect(recordUsage(s, { kind: "sold", recipeId: ids.base!, qty: 1, userId: "u1" })).rejects.toThrow(/dish that was sold/);
         await expect(recordUsage(s, { kind: "sold", menuItemId: ids.pizza!, qty: 0, userId: "u1" })).rejects.toThrow(/above 0/);
-        await expect(
-          recordUsage(s, { kind: "wasted", ingredientId: ids.flour!, recipeId: ids.base!, qty: 1, userId: "u1" }),
-        ).rejects.toThrow(/one recipe/);
-        await expect(recordUsage(s, { kind: "wasted", ingredientId: ids.flour!, qty: 1, unit: "bag", userId: "u1" })).rejects.toThrow(
-          /unit/,
+        await expect(recordUsage(s, { kind: "wasted", ingredientId: ids.flour!, qty: 1, userId: "u1" })).rejects.toThrow(
+          /why it was thrown away/,
         );
+        await expect(
+          recordUsage(s, { kind: "wasted", ingredientId: ids.flour!, recipeId: ids.base!, qty: 1, userId: "u1", reason: "Other" }),
+        ).rejects.toThrow(/one recipe/);
+        await expect(
+          recordUsage(s, { kind: "wasted", ingredientId: ids.flour!, qty: 1, unit: "bag", userId: "u1", reason: "Other" }),
+        ).rejects.toThrow(/unit/);
         await expect(recordUsage(s, { kind: "sold", menuItemId: ids.pizza!, qty: 1, userId: "u1", eventId: "x" })).rejects.toThrow(
           /not valid/,
         );
@@ -189,7 +201,9 @@ for (const target of TARGETS) {
       await withCompany(db, "a", (s) => recordCount(s, { itemId: ids.eggItem!, locationId: ids.cooler!, qty: 30, userId: "u1" }));
       await Promise.all(
         Array.from({ length: 10 }, () =>
-          withCompany(db, "a", (s) => recordUsage(s, { kind: "wasted", ingredientId: ids.eggs!, qty: 1, unit: "each", userId: "u1" })),
+          withCompany(db, "a", (s) =>
+            recordUsage(s, { kind: "wasted", ingredientId: ids.eggs!, qty: 1, unit: "each", userId: "u1", reason: "Other" }),
+          ),
         ),
       );
       expect(await level("eggItem", "cooler")).toBe(20);
@@ -197,7 +211,7 @@ for (const target of TARGETS) {
       const twice = await Promise.all(
         [1, 2].map(() =>
           withCompany(db, "a", (s) =>
-            recordUsage(s, { kind: "wasted", ingredientId: ids.eggs!, qty: 1, unit: "each", userId: "u1", eventId }),
+            recordUsage(s, { kind: "wasted", ingredientId: ids.eggs!, qty: 1, unit: "each", userId: "u1", reason: "Other", eventId }),
           ),
         ),
       );

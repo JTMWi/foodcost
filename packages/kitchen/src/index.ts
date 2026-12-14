@@ -5,7 +5,9 @@ export {
   createVendor,
   deleteIngredient,
   listVendors,
+  proposeNone,
   setGroupDefault,
+  turnDownProposal,
   updateIngredient,
   updateVendor,
   type IngredientInput,
@@ -14,12 +16,13 @@ export {
 } from "./catalog.ts";
 export { loadPriceBook, packOfRow, type KitchenBook } from "./pricebook.ts";
 export { prepIngredientFor } from "./prep.ts";
-export { dishLabels, recipeLabels, type LabelView } from "./labels.ts";
+export { dishLabels, recipeLabels, type AllergenDetail, type LabelView, type LineAllergens } from "./labels.ts";
 export { deleteRecipe, getRecipe, saveRecipe, type LineInput, type RecipeInput, type RecipeView } from "./recipes.ts";
 export { listIngredients, listRecipes, type IngredientListItem, type RecipeListItem } from "./lists.ts";
 export {
   CHANNELS,
   deleteMenuItem,
+  setSoldOut,
   getMenuItem,
   getMenuSettings,
   listMenuItems,
@@ -32,6 +35,7 @@ export {
   type MenuListItem,
   type MenuSettings,
 } from "./menu.ts";
+export { menuForDisplay, type DisplayCategory, type DisplayItem, type DisplayMenu } from "./display.ts";
 export {
   getAlertPercent,
   menuCostTrend,
@@ -44,7 +48,7 @@ export {
   type PricePoint,
   type TrendPoint,
 } from "./prices.ts";
-export { menuReport, recipeReport, toCsv, type Report, type ReportRow } from "./reports.ts";
+export { allergenReport, menuReport, recipeReport, toCsv, type Report, type ReportRow } from "./reports.ts";
 export {
   checkImages,
   getImage,
@@ -57,9 +61,14 @@ export {
   sweepImages,
   type ImageMime,
 } from "./images.ts";
+export { addPack, deletePack, listPacks, type ExtraPackInput, type ExtraPackView } from "./packs.ts";
 export { addBarcode, cleanCode, codeVariants, deleteBarcode, ean13, findBarcode, listBarcodes, type BarcodeView } from "./barcodes.ts";
 export { priceChangeImpact, withPacks, type Delta, type Impact, type PriceChangeIn } from "./impact.ts";
 export {
+  getAllergenDisplay,
+  getLookAheadDays,
+  LOOK_AHEAD_DEFAULT,
+  LOOK_AHEAD_MAX,
   getNumberFormat,
   getOptions,
   NUMBER_FORMATS,

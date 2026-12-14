@@ -3,8 +3,335 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a production plan can make several tasks
+
+- "Plan to make" has a box "Make tasks for this plan". When it is ticked, the recipe is split where it rests (and after any step you choose); each part is a task for a person, with a day and a start time that follow the rests and that you can change by hand. The old "Give it to" field is part of this now.
+
+## Next: two-step sign-in to enter the back office (optional)
+
+- A new choice in the back office, under Security, Two-step sign-in: ask for two-step sign-in from everyone who enters the back office. It is off until an owner or admin switches it on, and switching it asks for the password again.
+- While it is on, someone without two-step sign-in can't open the back office or use what only the back office does (team, roles, screens, backups, server settings and the like). They are told why, with a button to the place where they turn it on for themselves. The phone app and shift planning stay open to them.
+- You can only switch it on once you have two-step sign-in yourself, so nobody locks themselves out. The screen lists who it would keep out.
+- No database change.
+
+## Earlier: food cost % in the recipe list
+
+- A recipe that is sold as a dish by itself (a menu item whose only part is that recipe) shows its food cost % under the cost per serving. It uses the price with the highest VAT %, which gives the lowest margin; with several such dishes, the highest %. Cooks see no figure.
+
+## Earlier: dine in, takeaway and delivery prices side by side on menus
+
+- A picture menu's kind of price can be changed after it was made: three buttons in its editor (Dine in, Takeaway, Delivery).
+- One price box can show its own kind of price ("Price for"), so one picture can have a column for the table, one for takeaway and one for delivery. A dish that is not sold that way shows nothing in that box.
+- A new kind of box, the column header: the word (Dine in, Takeaway, Delivery) or a small icon in the text's colour (a set table, a bag, a scooter with a delivery box).
+- Built menus (List, Cards, Board) can show two or three price columns: choose them under "Price columns" and whether words or icons head them. With none chosen a menu shows one price, as before.
+- Nothing changes for menus already made, and no database change is needed.
+
+## Earlier: picture menus, part 3 (more boxes, menus in turn, layout file)
+
+- Three more kinds of box on a picture menu: a dish's description, its allergens ("Contains: …", "Might contain: …", or "Ask our staff about allergens" while an ingredient was never checked; never "free of"), and a note with your own words (up to 200 characters) that belongs to no dish.
+- A menu screen can show several menus in turn (Screens, change the screen, "Several menus in turn"): choose two to eight menus in the order you want and how many seconds each stays. Built menus and picture menus can be mixed.
+- "Put back the layout from before the last save" in the picture menu editor: one step back, and pressing it again undoes that. The database gets one column on `menus` (migration 0047).
+- A layout can be downloaded as a file and loaded on another menu or in another business with the same dishes: boxes find their dish by id, then by name, and a box whose dish is not there is left out and counted. The file holds no picture and no prices. Loading shows the layout in the editor; nothing is saved until you press Save.
+
+## Next: picture menus, part 2 (column tool, colours from the picture, price format, designer brief)
+
+- A picture menu says how its prices are written: with the currency sign (€ 12,50), the number alone (12,50), or short (12 and 12,50), for a design that has its own sign or none.
+- "A whole column" on a box makes the same box for each next dish of the category, straight under each other, with the space between rows you type. It says when it stopped at the last dish or at the bottom of the picture.
+- A text colour, a patch colour and the colour beside the picture can be picked from the picture with one click. The editor warns when a text is hard to read on what is behind it (under 3 to 1), in the box and in the list of boxes.
+- The list of menus says how many boxes of a picture menu show nothing because their dish is gone.
+- "Brief for your designer" under Menus on screens: what to tell whoever makes the design (shape, size, file, empty price spots, calm background), with a button to copy it. No change to the database.
+
+## Next: your own menu design with live prices (picture menus, part 1)
+
+- In the back office, "Menus on screens", "Add a picture menu": upload your own design (PNG, JPG or one page of a PDF) and put boxes on it for a dish's price, its name or a sold-out mark. Drag a box to move it, drag its round corner to size it, or use the arrow keys and the number fields. Boxes snap to each other so a column is straight, and "Same again below" adds the next dish of the category one row down.
+- The boxes follow the live menu: a new price or a sold-out dish shows on the screen within half a minute. A sold-out dish shows "Sold out" in place of its price (or nothing, as you choose) and its name is dimmed. A box whose dish was removed shows nothing, and the editor says which boxes those are.
+- A box has a font from the 38 bundled ones, a text size, a colour, bold or not, left, centre or right, and an optional patch colour that covers what is printed underneath. Places and sizes are shares of the picture, so one layout is right on any size of TV. A new picture keeps every box.
+- A picture menu is chosen on a menu screen or in a schedule like any other menu. It is not a design tool: no layers, shapes or picture editing, and no PSD or AI files. The database gets five columns on `menus` (migration 0046). Like the other menus, layouts are kept by the nightly copy of the whole database, not by the backup file.
+
+## Next: menus built for a screen (ADR 0029, phase 6)
+
+- In the back office, "Menus on screens": make a menu (Lunch, Dinner, Drinks) from your dishes and choose how it looks: List, Cards or Board, light, dark or high contrast, one colour of your own, a font for headings and one for text (38 to choose from, grouped by feel), your logo, a title, and whether prices and allergens show. A preview shows it as the TV will. Prices and dishes follow the live menu by themselves.
+- A colour that can't be read on the background is refused, and the message says whether to go darker or lighter.
+- A schedule shows one menu at lunch and another in the evening, per weekday, typed like opening hours ("11:30-14:30"). Outside those times the screen shows a notice you type, or nothing.
+- On a menu screen (Screens, change the screen) you choose a menu or a schedule. A screen that has neither keeps the plain list it showed before. The database gets two tables (migration 0045). These menus are not in the backup file yet; the nightly copy of the whole database has them.
+
+## Next: pictures on a screen (ADR 0029, phase 5)
+
+- A screen can be set to "Pictures": it shows a menu, poster or notice you made elsewhere, full screen, several in turn. In the back office, Screens, change the screen, add a PNG, JPG or PDF (a PDF becomes a picture a page, up to 20 pages), say how long each shows and between which days, and put them in order.
+- A picture does not follow price changes: upload a new one when something changes. Nothing is installed or changed for existing screens. The database gets one table (migration 0044).
+
+## Next: clock in from your own phone only where you are (ADR 0029, phase 4)
+
+- Owners and managers can say, site by site, where people may clock in from their own phone: anywhere (as before), only at the site, or not at all. At the site can mean the site's internet address, a six-digit code on a screen (with a square code to scan), a tag at the door, or the phone's location. Someone outside is turned away with plain words, or let through and shown to a manager. The new screen is Clock rules in the back office.
+- A screen can show the clock-in code in a corner (Screens, "Show the clock-in code on this screen").
+- Clocking in is checked; breaks and clocking out work from anywhere. Nothing about a phone's location or address is kept, only which way passed.
+
+## Next: a central kitchen can send a batch to other sites
+
+- On "Plan to make", with several sites, you can say how many of the servings are for another site. Once the batch is made, "Send to sites" moves them out of
+  the making site's stock of the recipe and into the other site's, and each site's history shows it as moved. The recipe has to be kept in stock at both sites.
+  The database gets one table (migration 0043).
+
+## Next: planned production says what the order list can't
+
+- Under What to order now, two notes about planned production: "Not counted here" (ingredients the plans take that this place doesn't keep track of) and
+  "Kept ready, and short" (a recipe kept ready-made that the plans would use up: make more). A draft order made before the plans changed says so.
+## Next: order-by dates for planned production
+
+- Business options has "Plan purchases ahead" (3 to 30 days, 7 until chosen): how far ahead a planned recipe adds its ingredients to the suggested order
+  list. A vendor can say how many days it needs to deliver; a line for planned production then says by which day to order, or that the day has already
+  passed. The database gets one column on vendors (migration 0041).
+## Next: allergen records checked on a schedule
+
+- With the allergen display on, the server looks every six hours at the Open Food Facts records of checked ingredients that have a barcode
+  and were last looked at 30 or more days ago, a few at a time. If a record now lists an allergen your list lacks, the ingredient gets the
+  same "check it again" mark as before. Your lists are never changed by it. Nothing happens while the display is off.
+
+## Next: a cook can say "contains none" for a manager to confirm
+
+- With the allergen display on, a cook who may not confirm allergens can say, under Ingredients with gaps on a recipe or dish, that they
+  checked the label and an unchecked ingredient contains none. It stays "Not checked" and guests are told nothing new until a manager or
+  owner opens the ingredient and confirms it, or turns the note down. The allergen list has a "To confirm" filter and the allergen file a
+  column for it. Nothing changes while the display is off. The database gets two columns on ingredients (migration 0040).
+
+## Next: browser test for the allergen display
+
+- A new step in the browser walk-through turns the allergen display on, opens the ingredient list and downloads the allergen file. No change for people using the app.
+
+## Next: customer menu screen wording
+
+- The menu screen for customers now says "Might contain: ...", like the allergen lookup.
+
+## Next: the clock-in kiosk (ADR 0029, phase 3)
+
+- A new screen mode, "Clock-in kiosk": a shared tablet shows today's names for its site (first name and initial). A person taps their name, chooses clock in, break or clock out, and types a PIN on a large number pad. It shows no hours and no pay.
+- PINs: each person chooses their own (4 to 6 digits, under My shifts); one that is easy to guess (1111, 1234) is refused. Managers can clear a PIN and give a one-time PIN to someone with no login, who must change it at the kiosk. Nobody can read a PIN: only a salted check value is kept, and it is not in backups.
+- Five wrong tries lock a person at every kiosk for 10 minutes; each kiosk is also limited per minute. Both are in the security log, without the PIN.
+- Optional per screen, on https only: the tablet keeps a check value for each person at its site, saves times while the connection is down (at most 200, at most 3 days old) and sends them when it is back. Each saved time is signed with what the right PIN gives, so the server can tell it was not edited or invented. Offline use needs 5 or 6 digit PINs and stops 48 hours after the last contact. The back office shows how many times each kiosk holds unsent.
+
+## Next: allergen wording, second review
+
+- Two sentences changed after John's review: the barcode lookup says "Might contain: ...", and the refusal for a role that cannot confirm says "Only someone who can confirm allergens can say an ingredient contains none."
+
+## Next: a front-of-house role
+
+- A ready-made role "Front of house": sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent back by a guest, and clocks in. Never sees prices or costs, and doesn't count stock. Pick it in Team or copy it in Roles.
+
+## Next: "mep" is called "Prepped"
+
+- On Reduce stock the option "mep" is now "Prepped", and the recipe page button reads "Record as prepped". It does the same as before.
+
+## Next: choose which tab the app opens on
+
+- On the last tab, "When the app opens" lets you choose Home (as before), Recipes, Prices, Menu or Stock. The choice is yours alone and follows you to every
+  phone you use. A link to a screen, or a phone that already shows one, is never moved.
+
+## Next: Take stock
+
+- Stock tab: the button to the Stock app (counting) now reads "Take stock" (it said "Stocktake in the Inventory app"), and "Take stock off" is now "Reduce stock".
+
+## Next: kitchen tiles on Home
+
+- Home shows what runs low (with the first names), how many orders are on their way and how many are made but not sent, and how many dishes
+  were written down as sold today. Names and counts only, no prices. Each tile shows only for someone who may open the screen behind it, and
+  the sold tile stays away until a dish has been written down.
+
+## Next: planner tiles on Home
+
+- A planner's Home also shows who is in right now (and how many are late or did not come), how many answers wait for them (time off, shift swaps,
+  requests for open shifts) and what is due soon (declarations, flexi-job OKs, papers running out, shifts a check blocks). Only counts and links,
+  never a name, and only for the people and positions they plan for. Each part appears only for someone who may open the screen behind it.
+
+## Next: student hours and extra days on Home
+
+- A student's Home shows the hours used this year against the limit (650): hours clocked plus hours used with other employers, with shifts still to
+  come shown lighter beside them, and a warning when those together are close to or past the limit (unless a planner accepted going past it).
+  Someone on an extra contract sees the days they worked or are planned this year against the days allowed. Only your own are shown.
+
+## Next: a Home tab
+
+- The phone app now opens on Home, with a greeting and, where shift planning is on, your next shift, whether you are clocked in, and the
+  hours you clocked this week, this month and this year (with how many are not yet approved by a manager) and any tasks still open today.
+  The same numbers sit at the top of the shift planning app's Home. Nobody else's hours are shown. The student limit and, for managers,
+  stock and orders follow in the next updates.
+
+## Next: Food and Non-food
+
+- The two kinds of stock items are called "Food" and "Non-food" (they were "Stock (food)" and "Inventory (non-food)").
+
+## Next: allergen display, phase 4: the list of allergens
+
+## Next: built-in list of generic foods (allergen plan, phase 5)
+
+## Next: finish a planned batch (ADR 0031, phase 3)
+
+- A plan on the recipe card has two buttons. "Record as prepped" books it as prepped (the ingredients come off stock, once, even if you tap twice). "Already recorded, just finish"
+  closes a plan you recorded yourself. Nothing comes off stock unless you press the first one. A finished plan stops counting in the suggested orders.
+- Cooks can finish a plan; only people who plan can make or cancel one.
+
+## Earlier: give a planned batch to a person (ADR 0031, phase 2)
+
+- On "Plan to make this" you can choose where it is made (when the business has more than one place) and, where tasks are switched on, who makes it. They get the
+  recipe as a task for that day. Changing the day or amount moves the task; cancelling the plan takes it away. A finished task stays.
+
+## Earlier: plan purchases from planned production (ADR 0031, phase 1)
+
+- On a recipe, "Plan to make this": how many servings, on which day. What the recipe needs and you do not have is added to the suggested
+  orders, together with what is low, up to seven days ahead. A plan that is past its day and not made still counts, and says so.
+- In the suggested orders every line says why it is there: low stock, planned production, or both, and lists the plans under it. A filter
+  shows one kind. Whole packs and several pack sizes work the same for both.
+- A plan only plans. It takes nothing out of stock, and you cancel it from the recipe. A recipe with an open plan cannot be deleted.
+
+## Next: several pack sizes (ADR 0030)
+
+- An ingredient can be sold in more than one pack size. Under the ingredient, "Other pack sizes" lists them (flour per 1 kg, 5 kg, 10 kg),
+  each with its own price if you want. The pack above stays the one that prices your recipes.
+- What to order is always in whole packs, and for several sizes the app picks the packs that cover what you need with the least over,
+  then the fewest packs, then the lowest price. Needing 6 kg of flour gives one 5 kg and one 1 kg, not a 10 kg bag. Making an order from the
+  suggestion gives one line per size.
+
+## Next: a front-of-house role
+
+- A ready-made role "Front of house": sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent back by a guest, and clocks in. Never sees prices or costs, and doesn't count stock. Pick it in Team or copy it in Roles.
+
+## Earlier: paired screens (ADR 0029, phase 2)
+
+- A TV, monitor or tablet opens `/screen/`, shows a six-character code, and is set up once in the back office under Screens: choose its site,
+  a name and what it shows. It never signs in; it holds a token only the browser's own storage can send. Remove it there and it goes back to a code.
+- Three things a screen can show: a kitchen display (today's tasks, "waiting for orders"; never prices or totals), an in-store display (opening
+  hours, a notice, today's special, an allergen reminder, in turn) and a page for the staff room (who is working today, or a notice).
+- A fourth mode, the menu display: the live menu for guests, by category, with a description, the price for dine in, takeaway or delivery, and the
+  allergens that are known (a dish with an unchecked ingredient says "Ask our staff", never "free of"). Menu items get a description for guests,
+  a switch to keep them off screens, and a one-tap "Mark as sold out" for managers. It follows a change within a minute and keeps the last menu
+  through a short gap in the connection.
+- The kitchen display has an Order history: what was sold today (dish, amount, time; never a price), and a button "Sent back by guest" that books the dish as
+  thrown away with that reason, linked to the entry. The same list is in the app under Stock, Order history, for front of house too: two new switches,
+  "See what was sold today" and "Mark a dish as sent back by a guest", which owners, admins, managers and kitchen staff have, and any role of your own can be given.
+- Managers may now see and pair screens (`device` read and write). Owners and admins already could.
+
+## Earlier: built-in list of generic foods (allergen plan, phase 5)
+
+- Looking up an ingredient now also searches a list of 324 generic foods that comes with the app (USDA FoodData Central, Foundation
+  Foods, published 2025-12-18, public domain). It works without internet, a key or a request limit, shows first and says it is built in,
+  and gives grams per ml and per piece where USDA weighed them. When both online services are off or down, the guess made after a recipe
+  import falls back on it. It holds nutrition only: no allergens, so it can never make an ingredient "contain none". Not built, on purpose:
+  a monthly Open Food Facts snapshot (only if offline use or heavy use asks for it) and CIQUAL (its licence is unconfirmed).
+
+## Earlier: the back office (ADR 0029, phase 1)
+
+- Allergen words follow John's review: "Incomplete" and "No allergens" in the fold-out row, "Not confirmed" on an unconfirmed line, "Not sure" for the diet lines, "not been checked for allergens yet" notices, "packaging" in the pack hints.
+- A new place for running the business at `/admin/`: a sidebar and wide pages on a desk, a wrapping menu on a phone. It holds Team, Roles,
+  Business options, Apps, the security log, Backups and Server settings, which moved there from the last tab of the phone app; People,
+  Positions and Sites open in shift planning, and API tokens, the nutrition and invoice settings and Changes open where they were.
+  Old links such as `#account/team` go to the new place. What you see depends on what your role may do.
+- A new switch "Open the back office" (`backoffice enter`) is on for owners, admins and managers, and can be given to a role of your own.
+  A manager sees only people, sites, their own tokens and sign-in, and the changes. The server decides, not the page.
+- The last tab keeps what is yours: your account, password and 2FA, the look of the app, and a button to the back office.
+
+## Earlier: allergen display, phase 4: the list of allergens
+
+- With the allergen display on, Recipes has an "Allergens of ingredients" button. It lists every ingredient with its status (contains,
+  checked and contains none, or not checked), who checked it and when, and where the list came from. Filter by status, or by an
+  allergen ("contains milk", "checked, without gluten": an ingredient nobody checked is never "without"). Managers can open an
+  ingredient to fix it; whoever may read reports can download the same list as a file. Nutrition per 100 g follows the person's own choice.
+
+## Earlier: allergen display, phase 3: suggestions from Open Food Facts
+
+- With the allergen display on, an ingredient with a product barcode has a "Look up allergens by barcode" button. It shows what Open Food
+  Facts lists for that barcode (and says where it came from); "Use this list" only fills the form, and the list is saved, with its
+  source, when you save the ingredient. A product without allergen entries reads "no allergens are listed there", never "none".
+  Answers are kept for 30 days and used, marked old, when Open Food Facts cannot be reached.
+- When a refreshed record lists an allergen your saved list lacks, the ingredient shows "allergens to re-check" and keeps your list
+  until you look.
+
+## Next: allergen display, phase 2: each person's choice to see nutrition
+
+- While the allergen display is on, everyone chooses for themselves whether recipes and dishes show nutrition: a Show/Hide nutrition
+  button under the allergens, and a choice among the personal settings on the last tab. The choice is kept per person, so it follows them
+  to every phone. Until they choose, people who see costs get nutrition and cooks and kitchen help do not. Allergens are always shown.
+  With the display off nothing changes.
+
+## Next: allergen display, phase 1 (off until you turn it on)
+
+- New switch under Admin, Business options: Allergen display. It is off, and while it is off nothing on any screen changes. When it is
+  on: each recipe line shows whether it contains allergens, only may contain traces, was checked and has none, or was not checked; the
+  allergens of a recipe or dish are one folded list that opens to show which ingredient brings each one in; and an ingredient says who
+  checked its allergens, when, and where the list came from.
+- A new permission, "Confirm that an ingredient contains no allergens", is held by owners, admins and managers and can be given to any
+  role. While the display is on, only people with it can save an ingredient as containing none; anyone who may write recipes can still
+  list what an ingredient contains. A list that was saved earlier says that who and when was not recorded.
+- Read the allergen wording on the recipe and dish pages before turning it on.
+
+## Next: restoring a lost purchase order
+
+- Restoring a backup into a business that had lost only a purchase order said "Everything in this backup is already here" and put nothing back. It now puts the order back with its lines.
+
+## Next: ingredient lines with words like "constructor"
+
+- An ingredient line whose name is a word such as constructor or __proto__ could stop the recipe import. It is now read as a plain name.
+
+## Next: a lost database connection no longer stops the server
+
+- On PostgreSQL, an idle connection that the database or the network drops used to stop the server. It is now written to the log and a new connection is opened when needed.
+
+## Next: record mep from the recipe
+
+- A recipe's page has a "Record as mep" button for anyone who may count stock. The servings start at what the page shows (scaled or
+  not) and can be changed; recording takes the ingredients off stock exactly as Take stock off does, and says what could not come off.
+
+## Next: the Inventory app is called Stock, Prices buttons at the top
+
+- The Inventory app is now called Stock (its heading, the phone's home-screen name, the switch under Admin, Apps). Its
+  address `/inventory/` stays the same.
+- Stock tab: "Keep track of an ingredient" now reads "Start tracking an ingredient" (and "Keep track of it" on Scan, "Start tracking it").
+- Prices: Add an ingredient, Import an invoice, Vendors and Price changes sit under the title, no longer at the bottom of the list.
+
+## Next: waste reason "Expired"
+
+- The first reason offered when stock is thrown away is now "Expired" (was "Past its date"). A business that saved its own list keeps it; old records keep their words.
+
+## Next: Back on an item's history page
+
+- Inventory: the page with an item's history has a Back button at the top and the bottom. It returns to the screen the person came from, such as "A delivery came in".
+
+## Next: clearer "Take stock off"
+
+- Take stock off: "Made" is now called "mep" and offers recipes only; "Sold" offers menu items only; "Thrown away" still offers
+  ingredients, recipes or menu items. The server refuses a recipe as sold and a menu item as made. The warning about
+  recording the same food twice now sits right under the choices.
+
+## Next: shift swaps and a calendar in Shifty
+
+- Shifty: people can offer a shift to anyone who can do it, to a named colleague, or swap it for a colleague's; a colleague says
+  yes, a manager agrees (and the checks still apply). Everyone gets a private calendar address to show their shifts in their
+  phone's calendar; making a new one stops the old one.
+
+## Next: email in Shifty
+
+- Shifty can mail people when their roster changes and when days off are answered. An owner switches it on under Email,
+  and each person can turn it off on My shifts. Needs a mail host (`SMTP_HOST` and the other `SMTP_` settings); invitations
+  are mailed too when one is set. Mail that can't be sent is tried again, then listed for the owner.
+
+## Next: clock-in and timesheets in Shifty
+
+- Shifty: people clock in, break and clock out from their phone (My shifts); managers see a day board, correct times with a
+  reason, mark absences, approve each week's hours and download approved hours as CSV; attendance counts per person.
+
+## Next: fixes from the test guide
+
+- A damaged picture read with Tesseract is an error for that picture; it no longer stops the server.
+- A CSV invoice with `1.250` in Qty and `kg` in Unit is read as one and a quarter kilos, not 1250.
+- Stock thrown away needs a reason on the server too, not only on the screens.
+- A file with no invoice lines says so in the preview instead of showing an empty list.
+- Barcode services: Test says "Testing…" and shows the result next to its own button (and as a pop-up); Up and Down are now "Ask earlier" and "Ask later", with a line saying the services are asked from the top down.
+- Saving on the barcode, nutrition, backup and server settings pages now also shows its message as a pop-up, so it is seen when Save is at the bottom.
+- Keeping track of an ingredient: the step of the plus and minus buttons is under "More options".
+- The name of an item in the stock list opens its form (owners and admins), and saving returns to the list. A place in Places and items opens its items, with a pen to edit the place.
+
 ## 0.2.0: hardening
 
+- A recipe page can be scaled: type the servings you need and the amounts, cost and what it makes follow; nothing is saved.
+- A counted thing is shown as "piece" ("pc.") instead of "each"; what is stored is unchanged. Unit names can be translated one by one (README, "Translating").
 - Updates keep a copy of the database first, and a failed update leaves nothing half done (phase 1).
 - Backups say when they failed, and a backup is never made without the encryption a business chose (phase 1).
 - A cook can add an ingredient by name; forms don't open before their data is there; a stock movement that is sent

@@ -1,0 +1,9 @@
+{
+  "app.loading": "Loading…",
+  "app.pairIntro": "This screen is not set up yet. Open the back office in {{product}} and add a screen with this code.",
+  "app.codeLabel": "Pairing code",
+  "app.pairHow": "In the back office, choose Screens, then Add a screen, and type the code. It works for 15 minutes.",
+  "app.offline": "No connection to the server. Trying again.",
+  "app.nothingToShow": "{{name}} has nothing to show yet. Choose what it shows in the back office.",
+  "app.mayBeOutOfDate": "This screen may be out of date."
+}

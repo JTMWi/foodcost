@@ -7,8 +7,10 @@ import { type Env, type Kit } from "./route-kit.ts";
  * that is switched off answers 403, so an install that only plans shifts gives out no recipe, price or stock,
  * whatever the screens show. What every app shares (account, team, sites, backups, history, options) is always open.
  */
-const SHARED = /^\/(apps|options|team|confirm-password|security-log|api-tokens|history|backups|sites|server-settings)(\/|$)/;
-const SHIFTS = /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona)(\/|$)/;
+const SHARED =
+  /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|screens|server-settings|backoffice)(\/|$)/;
+const SHIFTS =
+  /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona|clock|mail|swaps|absences|timesheets|attendance|hours-export)(\/|$)/;
 /** The tasks add-on (ADR 0022): needs shift planning too, which a path of its own already asks for. */
 const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
 
@@ -19,10 +21,10 @@ export function appOfPath(path: string): keyof CompanyApps | null {
 }
 
 const OFF: Record<keyof CompanyApps, string> = {
-  kitchen: "Food costing is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
-  inventory: "The inventory app is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
-  shifts: "Shift planning is switched off for this business. An owner or admin can switch it on under Admin, Apps.",
-  tasks: "Tasks are switched off for this business. An owner or admin can switch them on under Admin, Apps.",
+  kitchen: "Food costing is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  inventory: "The Stock app is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  shifts: "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  tasks: "Tasks are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
 };
 
 export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {

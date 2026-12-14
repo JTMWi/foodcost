@@ -13,6 +13,15 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * - viewer: reads everything except HR data, changes nothing
  * HR data (national numbers, bank accounts, contracts, wages, Dimona) is its
  * own permission, held only by owners and admins.
+ * Roster `compliance` (ADR 0027) is what a planner needs for the legal side: the Dimona list, hour counters, reminders and
+ * the contract details beside shifts. It was part of `roster write`; owners, admins and managers have both, so nothing moved.
+ * `allergen confirm` (ADR 0028) is who may say an ingredient "contains no allergens": owners, admins and managers, and any
+ * role a business gives the switch. Anyone who may write recipes may still record what an ingredient contains.
+ * `order` (ADR 0029): `read` lists what was sold today (no prices) and `sendback` marks a dish a guest sent back; owners, admins, managers and
+ * kitchen staff have both, and a business gives them to front of house staff through a role of its own.
+ * `backoffice enter` (ADR 0029) opens the back office at /admin/ for owners, admins and managers; every screen in it still asks
+ * its own permission, so entering shows a manager only what they may use.
+ * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
  * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a
  * block with a reason), `task` (see and set tasks) and `clock` (clock in and out; correct someone's times).
  * A person's own shifts, tasks and clock times come with their staff record, not with a permission. In an
@@ -31,14 +40,18 @@ export const statements = {
   device: ["read", "write"],
   settings: ["read", "write"],
   hr: ["read", "write"],
-  roster: ["read", "write", "publish", "override"],
+  roster: ["read", "write", "publish", "override", "compliance"],
   task: ["read", "write"],
   clock: ["use", "correct"],
+  roles: ["read", "write"],
+  allergen: ["confirm"],
+  backoffice: ["enter"],
+  order: ["read", "sendback"],
 } as const;
 
 export const ac = createAccessControl(statements);
 
-const everything = {
+const adminRights = {
   recipe: ["read", "write", "delete"],
   cost: ["read"],
   price: ["read", "write"],
@@ -49,9 +62,13 @@ const everything = {
   device: ["read", "write"],
   settings: ["read", "write"],
   hr: ["read", "write"],
-  roster: ["read", "write", "publish", "override"],
+  roster: ["read", "write", "publish", "override", "compliance"],
   task: ["read", "write"],
   clock: ["use", "correct"],
+  roles: ["read"],
+  allergen: ["confirm"],
+  backoffice: ["enter"],
+  order: ["read", "sendback"],
 } as const;
 
 const kitchenStaff = {
@@ -59,18 +76,20 @@ const kitchenStaff = {
   menu: ["read"],
   stock: ["read", "count"],
   clock: ["use"],
+  order: ["read", "sendback"],
 } as const;
 
 export const roles = {
   owner: ac.newRole({
-    ...everything,
+    ...adminRights,
+    roles: ["read", "write"],
     organization: ["update", "delete"],
     member: ["create", "update", "delete"],
     invitation: ["create", "cancel"],
     ac: ["create", "read", "update", "delete"],
   }),
   admin: ac.newRole({
-    ...everything,
+    ...adminRights,
     organization: ["update"],
     member: ["create", "update", "delete"],
     invitation: ["create", "cancel"],
@@ -83,15 +102,28 @@ export const roles = {
     stock: ["read", "count", "setup"],
     report: ["read"],
     staff: ["read"],
-    device: ["read"],
+    device: ["read", "write"],
     settings: ["read"],
-    roster: ["read", "write", "publish"],
+    roster: ["read", "write", "publish", "compliance"],
     task: ["read", "write"],
     clock: ["use", "correct"],
+    allergen: ["confirm"],
+    backoffice: ["enter"],
+    order: ["read", "sendback"],
+  }),
+  // Front of house (John, 2026-12-13): serves guests. Sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent
+  // back, clocks in. No prices, costs or stock counts.
+  front_of_house: ac.newRole({
+    recipe: ["read"],
+    menu: ["read"],
+    stock: ["read"],
+    clock: ["use"],
+    order: ["read", "sendback"],
   }),
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),
-  chef: ac.newRole(kitchenStaff),
+  // A chef plans shifts only for the positions an owner lists (ADR 0027): `roster write` here plans nobody until then.
+  chef: ac.newRole({ ...kitchenStaff, roster: ["read", "write"], staff: ["read"] }),
   viewer: ac.newRole({
     recipe: ["read"],
     cost: ["read"],
@@ -112,11 +144,15 @@ export const ROLE_NAMES = Object.keys(roles) as RoleName[];
 type Resource = Exclude<keyof typeof statements, keyof typeof defaultStatements>;
 type ActionOf<R extends Resource> = (typeof statements)[R][number];
 
-/** True when `role` may do `action` on `resource`. Unknown roles may do nothing. */
+/**
+ * True when `role` may do `action` on `resource`. Unknown roles may do nothing. A membership can hold several roles
+ * ("manager,cook"); then any of them is enough. Roles a business saved for itself are in `access.ts`.
+ */
 export function can<R extends Resource>(role: string, resource: R, action: ActionOf<R>): boolean {
-  if (!Object.hasOwn(roles, role)) return false;
-  const r = roles[role as RoleName];
-  return r.authorize({ [resource]: [action] } as never).success;
+  return role.split(",").some((one) => {
+    const name = one.trim();
+    return Object.hasOwn(roles, name) && roles[name as RoleName].authorize({ [resource]: [action] } as never).success;
+  });
 }
 
 /**
@@ -128,6 +164,7 @@ export const TASK_LEVELS = ["staff", "cook", "chef", "manager", "owner"] as cons
 export type TaskLevel = (typeof TASK_LEVELS)[number];
 const LEVEL_OF: Record<RoleName, TaskLevel> = {
   kitchen_help: "staff",
+  front_of_house: "staff",
   cook: "cook",
   chef: "chef",
   manager: "manager",
@@ -136,5 +173,11 @@ const LEVEL_OF: Record<RoleName, TaskLevel> = {
   owner: "owner",
 };
 export function taskLevel(role: string): TaskLevel {
-  return Object.hasOwn(LEVEL_OF, role) ? LEVEL_OF[role as RoleName] : "staff";
+  let best: TaskLevel = "staff";
+  for (const one of role.split(",")) {
+    const name = one.trim();
+    const level = Object.hasOwn(LEVEL_OF, name) ? LEVEL_OF[name as RoleName] : "staff";
+    if (TASK_LEVELS.indexOf(level) > TASK_LEVELS.indexOf(best)) best = level;
+  }
+  return best;
 }

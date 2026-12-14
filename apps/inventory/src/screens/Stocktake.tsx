@@ -1,6 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
-import { Actions, Body, Button, FilterChips, Notice, productName, ScreenHeader, StatusMark, Stepper, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  FilterChips,
+  inStockGroup,
+  Notice,
+  productName,
+  ScreenHeader,
+  StatusMark,
+  Stepper,
+  textsOf,
+  unitShort,
+  useStockGroup,
+} from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
+import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, type Barcode, type StockItem, type StockView, type StocktakeView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { packsAndLoose, plural, qty, time } from "../format.ts";
@@ -24,6 +39,7 @@ const core = (code: string) => code.trim().replace(/^0+/, "");
 export function Stocktake({ id, company, go }: { id: string; company: Company; go: (path: string) => void }) {
   const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
   const [take, setTake] = useState<StocktakeView | null>(() => cached(company.id, `take.${id}`));
+  const [group, setGroup] = useStockGroup("inventory");
   const [barcodes, setBarcodes] = useState<Barcode[]>(() => cached(company.id, "barcodes") ?? []);
   const [loc, setLoc] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -121,7 +137,7 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
 
   const locations = stock.locations;
   const here = loc && locations.some((l) => l.id === loc) ? loc : (locations[0]?.id ?? null);
-  const itemsAt = (l: string) => stock.items.filter((i) => l in i.levels);
+  const itemsAt = (l: string) => stock.items.filter((i) => l in i.levels && inStockGroup(i.supply, group));
   const done = (l: string) => itemsAt(l).filter((i) => counted.has(key(i.id, l))).length;
   const places = locations.reduce((sum, l) => sum + itemsAt(l.id).length, 0);
   const countedPlaces = locations.reduce((sum, l) => sum + done(l.id), 0);
@@ -165,6 +181,7 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
       />
       <Body>
         <SyncBar />
+        <GroupChips value={group} onChange={setGroup} both={stock.items.some((i) => i.supply) && stock.items.some((i) => !i.supply)} />
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
         {locations.length > 1 ? (
           <FilterChips
@@ -280,7 +297,7 @@ function CountPanel({
         <div className="inv-panel__row">
           <span>
             {plural(item.packName!)}{" "}
-            <span className="fc-muted">{t("stocktake.of", { packSize: qty(item.packSize!), unit: item.unit })}</span>
+            <span className="fc-muted">{t("stocktake.of", { packSize: qty(item.packSize!), unit: unitShort(item.unit) })}</span>
           </span>
           <Stepper
             label={`${item.name}, ${plural(item.packName!)}`}
@@ -292,16 +309,16 @@ function CountPanel({
         </div>
       ) : null}
       <div className="inv-panel__row">
-        <span>{hasPacks ? t("stocktake.loose", { unit: item.unit }) : item.unit}</span>
+        <span>{hasPacks ? t("stocktake.loose", { unit: unitShort(item.unit) }) : unitShort(item.unit)}</span>
         <Stepper
-          label={`${item.name}, ${hasPacks ? t("stocktake.loose2") : ""}${item.unit}`}
+          label={`${item.name}, ${hasPacks ? t("stocktake.loose2") : ""}${unitShort(item.unit)}`}
           value={loose}
           step={item.step}
           onChange={setLoose}
           format={qty}
         />
       </div>
-      {hasPacks ? <p className="fc-muted">{t("stocktake.inAll", { total: qty(total), unit: item.unit })}</p> : null}
+      {hasPacks ? <p className="fc-muted">{t("stocktake.inAll", { total: qty(total), unit: unitShort(item.unit) })}</p> : null}
       <Button onClick={() => onSave(hasPacks ? packs : null, loose)}>{t("stocktake.saveCount")}</Button>
     </div>
   );

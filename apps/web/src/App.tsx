@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, install, Notice, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
+import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
 import { runsBusiness, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
+import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
@@ -11,7 +12,7 @@ import { SignIn } from "./screens/SignIn.tsx";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
 import { UndoBar } from "./undo.tsx";
 import { StockUse } from "./screens/StockUse.tsx";
-import { LocationForm, StockCount, StockSetup, TrackForm } from "./screens/Stock.tsx";
+import { LocationForm, LocationItems, StockCount, StockSetup, TrackForm } from "./screens/Stock.tsx";
 import en from "./locales/en/app.json";
 
 const t = textsOf("web", en);
@@ -21,18 +22,15 @@ const t = textsOf("web", en);
  * The four tabs, sign-in and the recipe and price forms stay in the first file.
  */
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
-const BackupLocationForm = later(() => import("./screens/Backups.tsx").then((m) => m.BackupLocationForm));
-const BackupScreen = later(() => import("./screens/Backups.tsx").then((m) => m.BackupScreen));
 const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
-const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
-const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").then((m) => m.ServerSettingsScreen));
 const ChangesScreen = later(() => import("./screens/Changes.tsx").then((m) => m.ChangesScreen));
+const OrderHistoryScreen = later(() => import("./screens/OrderHistory.tsx").then((m) => m.OrderHistoryScreen));
 const PasswordScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.PasswordScreen));
 const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.TwoStepScreen));
-const SecurityLog = later(() => import("./screens/SecurityLog.tsx").then((m) => m.SecurityLog));
 const ApiTokens = later(() => import("./screens/ApiTokens.tsx").then((m) => m.ApiTokens));
+const AllergenList = later(() => import("./screens/AllergenList.tsx").then((m) => m.AllergenList));
 const ImportScreen = later(() => import("./screens/Import.tsx").then((m) => m.ImportScreen));
 const VendorForm = later(() => import("./screens/Vendors.tsx").then((m) => m.VendorForm));
 const VendorList = later(() => import("./screens/Vendors.tsx").then((m) => m.VendorList));
@@ -58,6 +56,7 @@ const SHIFTS = "/shifts/";
 const NAV = (apps: Apps, role: string) => [
   ...(apps.kitchen
     ? [
+        { id: "home", label: t("app.home"), href: "#home" },
         { id: "recipes", label: t("app.recipes"), href: "#recipes" },
         { id: "prices", label: t("app.prices"), href: "#prices" },
         { id: "menu", label: t("app.menu"), href: "#menu" },
@@ -72,7 +71,7 @@ const NAV = (apps: Apps, role: string) => [
 ];
 
 const LAST_COMPANY = "foodcost.company";
-const readHash = () => window.location.hash.replace(/^#\/?/, "") || "recipes";
+const readHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
 
 /** Shown for the moment it takes to fetch a screen that isn't in the first file. */
 const Loading = () => (
@@ -96,6 +95,7 @@ export function App() {
         me = await api<Me>("/me");
       }
       if (me.activeCompany) {
+        rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
         try {
           localStorage.setItem(LAST_COMPANY, me.activeCompany.id);
         } catch {
@@ -107,6 +107,17 @@ export function App() {
       const apps = await api<Apps>("/kitchen/apps");
       // An install for shift planning opens its own app; a link to a screen here (#account, #join/...) stays here.
       if (install().startApp === "shifts" && apps.shifts && !window.location.hash) return window.location.replace(SHIFTS);
+      // A phone opened with no address in it goes to the tab this person chose to open on (their choice, on every phone).
+      if (apps.kitchen && !window.location.hash) {
+        const chosen = await api<{ openOn: string | null }>("/kitchen/open-on").then(
+          (r) => r.openOn,
+          () => null,
+        );
+        if (chosen && chosen !== "home" && !window.location.hash) {
+          window.location.hash = chosen;
+          setPath(readHash());
+        }
+      }
       setState({ kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps });
     } catch (e) {
       // A server that is not set up yet answers 503 to everything but its wizard.
@@ -130,6 +141,12 @@ export function App() {
   useEffect(() => {
     void load();
   }, [load]);
+  // Team, roles, backups, the security log and the server's settings moved to the back office (ADR 0029): old links go there.
+  const [, , id0, action0] = path.match(/^(account)\/(team|roles|security|server|backups)(?:\/([^/]+))?/) ?? [];
+  const movedTo = id0 ? `/admin/#${id0}${action0 ? `/${action0}` : ""}` : null;
+  useEffect(() => {
+    if (movedTo) window.location.replace(movedTo);
+  }, [movedTo]);
   useEffect(() => {
     const onHash = () => {
       setPath(readHash());
@@ -177,7 +194,15 @@ export function App() {
       return (
         <Screen>
           <Suspense fallback={<Loading />}>
-            <Join id={path.slice(5)} me={state.kind === "signin" ? null : state.me} onDone={() => void load()} />
+            <Join
+              id={path.slice(5)}
+              me={state.kind === "signin" ? null : state.me}
+              onDone={() => {
+                // The invitation's address has done its work: the person starts on Home.
+                go("home");
+                void load();
+              }}
+            />
           </Suspense>
         </Screen>
       );
@@ -203,14 +228,22 @@ export function App() {
         </Screen>
       );
 
+    if (movedTo)
+      return (
+        <Body>
+          <p>{t("app.loading")}</p>
+        </Body>
+      );
     const { me, apps } = state;
     const { role, currency } = me.activeCompany;
-    const [asked = "recipes", id, action] = path.split("/");
+    const [asked = "home", id, action, from] = path.split("/");
     // Without food costing its screens don't exist here: every other address shows You.
     const section = apps.kitchen ? asked : "account";
     const isNew = id === "new";
     let screen;
-    if (section === "prices" && id === "vendors") {
+    if (section === "home") {
+      screen = <Home key={me.activeCompany.id} me={me} apps={apps} />;
+    } else if (section === "prices" && id === "vendors") {
       screen = action ? <VendorForm key={action} id={action === "new" ? null : action} go={go} /> : <VendorList role={role} go={go} />;
     } else if (section === "prices" && id === "nutrition") {
       screen = <NutritionSettingsForm go={go} />;
@@ -248,46 +281,50 @@ export function App() {
         ) : id === "setup" ? (
           <StockSetup go={go} />
         ) : id === "locations" ? (
-          <LocationForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} />
+          !action || action === "new" || from === "edit" ? (
+            <LocationForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} />
+          ) : (
+            <LocationItems key={action} id={action} go={go} />
+          )
         ) : id === "items" ? (
-          <TrackForm key={action ?? "new"} id={!action || action === "new" ? null : action} go={go} />
+          <TrackForm
+            key={action ?? "new"}
+            id={!action || action === "new" ? null : action}
+            back={from === "count" ? "stock" : from?.startsWith("in-") ? `stock/locations/${from.slice(3)}` : "stock/setup"}
+            go={go}
+          />
         ) : id === "used" ? (
           <StockUse role={role} go={go} />
+        ) : id === "orders" ? (
+          <OrderHistoryScreen role={role} go={go} />
         ) : (
           <StockCount role={role} go={go} />
         );
     } else if (section === "account" && id === "api-tokens") {
       screen = <ApiTokens />;
-    } else if (section === "account" && id === "team") {
-      screen = <TeamScreen company={me.activeCompany.name} go={go} />;
     } else if (section === "account" && id === "password") {
       screen = <PasswordScreen go={go} />;
     } else if (section === "account" && id === "two-step") {
       screen = <TwoStepScreen me={me} onChanged={() => void load()} go={go} />;
     } else if (section === "account" && id === "changes") {
       screen = <ChangesScreen role={role} />;
-    } else if (section === "account" && id === "security") {
-      screen = <SecurityLog />;
-    } else if (section === "account" && id === "server") {
-      screen = <ServerSettingsScreen go={go} />;
-    } else if (section === "account" && id === "backups") {
-      screen = action ? <BackupLocationForm key={action} id={action === "new" ? null : action} go={go} /> : <BackupScreen go={go} />;
     } else if (section === "account") {
       screen = (
         <Account
           me={me}
           apps={apps}
-          onApps={() => void load()}
           onSignedOut={() => {
-            go("recipes");
+            go("home");
             void load();
           }}
           onSwitched={() => {
-            go("recipes");
+            go("home");
             void load();
           }}
         />
       );
+    } else if (id === "allergens") {
+      screen = <AllergenList role={role} go={go} />;
     } else if (id === "import") {
       screen = <ImportScreen go={go} />;
     } else if (id && (isNew || action === "edit")) {

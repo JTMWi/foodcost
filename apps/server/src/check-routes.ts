@@ -34,16 +34,34 @@ import { type Env, type Kit } from "./route-kit.ts";
 export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
   const { db, allowed, refuse, run, body, company, log } = k;
 
+  /** Checks whose sentences show papers, student hours, contract kind or age: shortened for someone without `hr read`. */
+  const PRIVATE_CHECKS = new Set<string>([
+    "no_contract",
+    "student_contract",
+    "student_enrolment",
+    "student_hours",
+    "student_hours_near",
+    "flexi_framework",
+    "flexi_ok",
+    "minor_late",
+    "minor_sundays",
+    "extra_third_day",
+    "extra_days_person",
+  ]);
+  const SHORT = "A rule about this person's papers, contract or age stops or warns about this shift. Ask an owner or admin to look at it.";
+
   app.get("/roster/checks", async (c) => {
     if (!allowed(c, "roster", "read")) return refuse(c);
     const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
     const siteId = c.req.query("siteId") || null;
     const { country } = await company(c);
+    const seesPapers = allowed(c, "hr", "read");
+    const out = await run(c, async (s) => ({
+      ...(await findingsFor(s, { country, from, to, siteId, today: await todayOf(s) })),
+      overrides: await overridesBetween(s, from, to),
+    }));
     return c.json(
-      await run(c, async (s) => ({
-        ...(await findingsFor(s, { country, from, to, siteId, today: await todayOf(s) })),
-        overrides: await overridesBetween(s, from, to),
-      })),
+      seesPapers ? out : { ...out, findings: out.findings.map((f) => (PRIVATE_CHECKS.has(f.check) ? { ...f, message: SHORT } : f)) },
     );
   });
   app.get("/roster/rules", async (c) => {
@@ -66,7 +84,7 @@ export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     return c.json({ off });
   });
   app.get("/roster/counters", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const { country } = await company(c);
     return c.json(
       await run(c, async (s) => {
@@ -77,12 +95,12 @@ export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     );
   });
   app.get("/roster/reminders", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const { country } = await company(c);
     return c.json({ reminders: await run(c, async (s) => reminders(s, { country, today: await todayOf(s) })) });
   });
   app.get("/roster/late", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
     const { country } = await company(c);
     return c.json({ late: await run(c, (s) => lateChanges(s, { country, from, to, siteId: c.req.query("siteId") || null })) });
@@ -107,7 +125,7 @@ export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
   });
 
   app.get("/dimona", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
     const hr = allowed(c, "hr", "read");
     const csv = c.req.query("format") === "csv";
@@ -140,14 +158,14 @@ export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     );
   });
   app.post("/dimona/filed", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const input = await body<{ key?: unknown; number?: unknown; from?: unknown; to?: unknown }>(c);
     const { from, to } = rangeOf(input.from, input.to);
     const userId = c.get("member").userId;
     return c.json({ line: await run(c, (s) => markFiled(s, { key: input.key, number: input.number, from, to, userId })) }, 201);
   });
   app.post("/dimona/unfiled", async (c) => {
-    if (!allowed(c, "roster", "write")) return refuse(c);
+    if (!allowed(c, "roster", "compliance")) return refuse(c);
     const input = await body<{ key?: unknown }>(c);
     await run(c, (s) => unmarkFiled(s, typeof input.key === "string" ? input.key : ""));
     return c.json({ ok: true });

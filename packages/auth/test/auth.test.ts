@@ -60,11 +60,13 @@ describe("roles", () => {
     expect(can("kitchen_help", "cost", "read")).toBe(false);
   });
 
-  it("gives a chef exactly what a cook has, and puts the roles in order for tasks", () => {
+  it("gives a chef what a cook has plus planning and the people list, and puts the roles in order for tasks", () => {
+    // The two extras (ADR 0027): `roster write` plans nobody until an owner lists positions for the chef.
+    const extra = ["staff.read", "roster.read", "roster.write"];
     for (const [resource, actions] of Object.entries(statements))
       for (const action of actions)
         expect(can("chef", resource as never, action as never), `${resource} ${action}`).toBe(
-          can("cook", resource as never, action as never),
+          extra.includes(`${resource}.${action}`) || can("cook", resource as never, action as never),
         );
     expect(["kitchen_help", "cook", "chef", "manager", "admin", "owner", "viewer", "nonsense"].map(taskLevel)).toEqual([
       "staff",
@@ -399,6 +401,7 @@ for (const target of TARGETS) {
             establishment_number: null,
             has_registered_till: 0,
             business_day_starts_minute: 300,
+            clock_rules: null,
             archived_at: null,
             created_at: 0,
           })
@@ -421,3 +424,29 @@ for (const target of TARGETS) {
     });
   });
 }
+
+describe("front of house", () => {
+  it("serves guests: menu, recipes, stock and orders to read, sent back, clock in; no prices, costs or counts", () => {
+    expect(ROLE_NAMES).toContain("front_of_house");
+    for (const [r, a] of [
+      ["menu", "read"],
+      ["recipe", "read"],
+      ["stock", "read"],
+      ["order", "read"],
+      ["order", "sendback"],
+      ["clock", "use"],
+    ] as const)
+      expect(can("front_of_house", r, a), `${r} ${a}`).toBe(true);
+    for (const [r, a] of [
+      ["price", "read"],
+      ["cost", "read"],
+      ["menu", "write"],
+      ["stock", "count"],
+      ["recipe", "write"],
+      ["report", "read"],
+      ["roster", "write"],
+    ] as const)
+      expect(can("front_of_house", r, a), `${r} ${a}`).toBe(false);
+    expect(taskLevel("front_of_house")).toBe("staff");
+  });
+});

@@ -4,10 +4,11 @@ import { type Env, type Kit } from "./route-kit.ts";
 
 /** Recipes and their pictures. */
 export function recipeRoutes(app: Hono<Env>, k: Kit) {
-  const { allowed, refuse, changeContext, run, body } = k;
+  const { allowed, refuse, changeContext, run, body, company } = k;
   app.get("/recipes", async (c) => {
     if (!allowed(c, "recipe", "read")) return refuse(c);
-    return c.json(await run(c, (s) => listRecipes(s, { withCosts: allowed(c, "cost", "read") })));
+    const co = await company(c);
+    return c.json(await run(c, (s) => listRecipes(s, { withCosts: allowed(c, "cost", "read"), pricesIncludeTax: co.pricesIncludeTax })));
   });
   app.get("/recipes/:id", async (c) => {
     if (!allowed(c, "recipe", "read")) return refuse(c);

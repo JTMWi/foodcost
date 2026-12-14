@@ -78,10 +78,16 @@ const good = (): Record<string, unknown> => ({
   "PUT /stock/orders/:id": { note: "Before Friday", lines: [{ ingredientId: ids.ingredient, packs: 2, packQty: 25, packUnit: "kg" }] },
   "POST /stock/orders/:id/receive": { lines: [] },
   "PUT /price-alerts/threshold": { percent: 5 },
+  "POST /stock/production": { recipeId: ids.recipe, day: "2031-01-05", servings: 4 },
+  "PUT /stock/production/:id": { day: "2031-01-06", servings: 6, note: "Friday" },
+  "POST /stock/production/:id/send": { shareId: "none" },
+  "POST /stock/production/:id/finish": { record: false },
+  "POST /packs": { ingredientId: ids.ingredient, qty: 5, unit: "kg", priceCents: 500 },
   "POST /barcodes": { ingredientId: ids.ingredient, code: "5412345000013" },
   "POST /import/commit": { drafts: [] },
   "POST /invoices/apply": { id: randomUUID(), lines: [] },
   "PUT /apps": { shifts: true },
+  "PUT /backoffice/two-step": { twoStep: false },
   "PUT /server-settings": { values: { PRODUCT_NAME: "Bistro" } },
   "POST /sites": { name: "Terrace", hours: { mon: "9-17" } },
   "PATCH /sites/:id": { name: "Bar", hours: { fri: "17-2" } },
@@ -107,6 +113,7 @@ const fill = (route: string) =>
     .replace("/stock/locations/:id", `/stock/locations/${ids.location}`)
     .replace("/stock/items/:id", `/stock/items/${ids.item}`)
     .replace("/stock/orders/:id", `/stock/orders/${ids.order}`)
+    .replace("/stock/production/:id", `/stock/production/${ids.plan}`)
     .replace("/sites/:id", `/sites/${ids.site}`)
     .replace("/tasks/library/:id", `/tasks/library/${ids.task}`)
     .replace("/people/:id", `/people/${ids.person}`)
@@ -156,6 +163,7 @@ beforeAll(async () => {
   ids.location2 = await made("/stock/locations", { name: "Kitchen" });
   ids.item = await made("/stock/items", { ingredientId: ids.ingredient, unit: "kg", locationIds: [ids.location, ids.location2] });
   ids.order = await made("/stock/orders", { lines: [{ ingredientId: ids.ingredient, packs: 1, packQty: 25, packUnit: "kg" }] });
+  ids.plan = await made("/stock/production", { recipeId: ids.recipe, day: "2031-01-04", servings: 2 });
   // Shift planning is off in an install for food costing until the business switches it on.
   expect((await call("PUT", "/apps", { shifts: true, tasks: true })).status).toBe(200);
   ids.site = await made("/sites", { name: "Second" });

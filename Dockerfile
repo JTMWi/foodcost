@@ -1,7 +1,7 @@
-# The new foodcost app: the API server plus the built phone, inventory and shift planning apps, in one image.
+# The new foodcost app: the API server plus the built phone, inventory, shift planning and back office apps, in one image.
 # The server's packages run as TypeScript source (Node 24 strips the types), so the
 # workspace keeps its layout and only production dependencies are installed.
-ARG NODE_IMAGE=node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+ARG NODE_IMAGE=node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
 FROM ${NODE_IMAGE} AS build
 WORKDIR /src
 RUN corepack enable
@@ -10,6 +10,8 @@ COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY apps/inventory/package.json apps/inventory/
 COPY apps/shifts/package.json apps/shifts/
+COPY apps/admin/package.json apps/admin/
+COPY apps/screen/package.json apps/screen/
 COPY apps/preview/package.json apps/preview/
 COPY packages/auth/package.json packages/auth/
 COPY packages/backup/package.json packages/backup/
@@ -21,13 +23,16 @@ COPY packages/staff/package.json packages/staff/
 COPY packages/shifts/package.json packages/shifts/
 COPY packages/tasks/package.json packages/tasks/
 COPY packages/stock/package.json packages/stock/
+COPY packages/mail/package.json packages/mail/
+COPY packages/media/package.json packages/media/
 COPY packages/till/package.json packages/till/
 COPY packages/ui/package.json packages/ui/
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json turbo.json ./
+COPY scripts/copy-fonts.mjs scripts/
 COPY apps ./apps
 COPY packages ./packages
-RUN pnpm --filter @foodcost/web --filter @foodcost/inventory --filter @foodcost/shifts build
+RUN pnpm --filter @foodcost/web --filter @foodcost/inventory --filter @foodcost/shifts --filter @foodcost/admin --filter @foodcost/screen build
 
 FROM ${NODE_IMAGE}
 ARG BUILD_SHA=""
@@ -47,6 +52,8 @@ COPY --from=build /src/packages/staff/package.json packages/staff/
 COPY --from=build /src/packages/shifts/package.json packages/shifts/
 COPY --from=build /src/packages/tasks/package.json packages/tasks/
 COPY --from=build /src/packages/stock/package.json packages/stock/
+COPY --from=build /src/packages/mail/package.json packages/mail/
+COPY --from=build /src/packages/media/package.json packages/media/
 COPY --from=build /src/packages/till/package.json packages/till/
 COPY --from=build /src/packages/ui/package.json packages/ui/
 # Better Auth lists test and front-end tools as optional peers (vitest with its bundler and CSS
@@ -69,11 +76,15 @@ COPY --from=build /src/packages/staff/src packages/staff/src
 COPY --from=build /src/packages/shifts/src packages/shifts/src
 COPY --from=build /src/packages/tasks/src packages/tasks/src
 COPY --from=build /src/packages/stock/src packages/stock/src
+COPY --from=build /src/packages/mail/src packages/mail/src
+COPY --from=build /src/packages/media/src packages/media/src
 COPY --from=build /src/packages/till/src packages/till/src
 COPY --from=build /src/packages/ui/src packages/ui/src
 COPY --from=build /src/apps/web/dist apps/web/dist
 COPY --from=build /src/apps/inventory/dist apps/inventory/dist
 COPY --from=build /src/apps/shifts/dist apps/shifts/dist
+COPY --from=build /src/apps/admin/dist apps/admin/dist
+COPY --from=build /src/apps/screen/dist apps/screen/dist
 
 # The SQLite database and backups live here; mount a volume to keep them.
 RUN mkdir -p /data && chown node:node /data
@@ -82,6 +93,8 @@ ENV SQLITE_PATH=/data/foodcost.db \
     WEB_ROOT=/app/apps/web/dist \
     INVENTORY_ROOT=/app/apps/inventory/dist \
     SHIFTS_ROOT=/app/apps/shifts/dist \
+    ADMIN_ROOT=/app/apps/admin/dist \
+    SCREEN_ROOT=/app/apps/screen/dist \
     PORT=3000
 
 EXPOSE 3000

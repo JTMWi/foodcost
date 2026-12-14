@@ -22,6 +22,19 @@ its code is in git history. Tests that compared against it now compare against r
   `apps.inventory`, `apps.shifts`, `apps.tasks` (an add-on, true only while shifts is on) in `company_settings`; what it gets before it chooses follows `START_APP`). `team.ts`: invitation details for the join page
   (`#join/<id>`, public `GET /api/invitations/:id`), temporary passwords set by an owner/admin (refused for someone
   who also works in another company). Team routes are `apps/server/src/team-routes.ts`.
+  `access.ts` (ADR 0027): a person holds one or more roles (`memberships.role`, commas between); what they allow is a list of
+  switches "area.action". A role the business saved is a row in `company_roles` (its own switches and task level); a role with no
+  row is the ready-made one in `roles.ts`. `loadAccess` gives the person's `Access` (union of switches, highest task level,
+  `isOwner`); routes ask `allowed(c, area, action)`, which reads `c.get("member").access`. A name nobody knows allows nothing.
+  The sign-in library refuses role names it does not know, so custom roles are written by our own code (`test/library-roles.test.ts`).
+  `presets.ts`: whole-role and small presets as lists of switches with on/off values. `role-admin.ts`: `listRoles`, `saveRole`,
+  `removeRole` (read `holdersOf` first, never query `db.kysely` inside `withCompany` on SQLite), `checkGive` (a giver gives only
+  switches they hold; `big` asks for the password again), `setMemberRoles`/`setInvitationRoles` (our own SQL). Routes:
+  `apps/server/src/role-routes.ts` (`/roles`, owners write, admins read) and `team-routes.ts` (`roles` list per person). Screen: `apps/web` Roles (lazy).
+  Whom a role plans shifts for (`plans_all`, `plan_positions`, `plan_sites` on `company_roles`; `Access.plan`; `/api/me` `plan`): the Chef
+  role has `roster write` but plans nobody until an owner lists positions. Every route that writes a shift, time off, availability, a
+  swap answer or an absence asks `planGuard` (`apps/server/src/plan-guard.ts`, rules in `packages/shifts/src/scope.ts`); a new roster
+  write route needs a guard call, and week-wide actions use `everyoneOnly`. `plansForPositions`/`plansSite` (`@foodcost/ui`) only shorten lists.
 - `packages/costing`: pure costing rules, money in cents as floats until display. Amounts cross between weight,
   volume and pieces only through what the ingredient weighs (`convertVia`; `gramsPerMl` and `gramsPerPiece`, kept in the
   ingredient's `nutrition` JSON and put on its `Pack`): costing, stock use and nutrition all use that one rule. A recipe
@@ -35,6 +48,14 @@ its code is in git history. Tests that compared against it now compare against r
   `field` for the input). `getRecipe(..., { withCosts })`: pass `can(role, "cost", "read")`.
   `deleteIngredient` archives instead of deleting when stock items, barcodes, invoice wording or order lines name it
   (their cascade would not come back on undo).
+  Allergen display (ADR 0028): company switch `allergens.display` (`getAllergenDisplay`, off by default; off sends no new data and applies
+  no new rule); `ingredients.allergens_by/at/source` stamped only when the list changes; `allergen.confirm` is who may save "contains none"
+  (`mayConfirm` on `createIngredient`/`updateIngredient`); per-line `allergens` and `labels.allergens.detail` come from `lineAllergens` and
+  `recipeBreakdown`/`partsBreakdown`. A database result never sets "none" (suggestions only). `person_settings` (per person and business, key
+  `recipe.showNutrition`; `getPersonSetting`/`setPersonSetting` in `@foodcost/auth`, routes `person-routes.ts`, not in the backup): the cook's
+  own choice to see nutrition; only offered while the display is on. Phase 3: `allergen-suggest.ts` in `packages/importer` (OFF by barcode through
+  `safeGet`, cache `food_lookups`, `allergens_recheck_at` set only when a changed record lists an allergen the saved list lacks), route
+  `allergen-routes.ts`; a suggestion never saves itself and an empty record is never "none"; `refreshAllAllergens` (started by `allergen-refresh.ts`) is the scheduled look: only the re-check mark, only while the display is on. Phase 4: `allergenReport` (`reports.ts`), `GET /reports/allergens`, screen `#recipes/allergens`. Cook proposals: `POST`/`DELETE /ingredients/:id/allergen-proposal` (`proposeNone`/`turnDownProposal` in `catalog.ts`, columns `allergens_proposed_by/at`): a note on an unchecked ingredient, never a list; saving any list clears it. Phase 5: the built-in USDA Foundation list `packages/importer/src/builtin-foods.ts` (data from `scripts/build-usda-foundation.mjs`, nutrition only, never allergens) joins nutrition search, detail and guess.
 - `packages/stock`: stock locations per site, tracked ingredients (pack name + size), counts (each count is a
   `stock.counted` event; a late count keeps its `at`, stock moved since is applied on top, a later count wins, the
   sender's `eventId` makes a resend a no-op) and stocktakes (`stocktake.ts`: events, no table; ADR 0009).
@@ -46,11 +67,22 @@ its code is in git history. Tests that compared against it now compare against r
   the first to its count in the second; made/sold/wasted include `short`), waste per reason; `*Table` gives CSV rows.
   `orders.ts`: what to order (below the minimum counting what is on order, up to `par_qty`, whole supplier packs), purchase
   orders draft → ordered → received/cancelled, receiving through `recordUsage` (a delivery id makes a resend a no-op).
+  Several pack sizes (ADR 0030): `ingredient_packs` (extra sizes, ordering only; `addPack`/`deletePack` in `packages/kitchen/src/packs.ts`) and `choosePacks`
+  (`packages/stock/src/packs.ts`, pure): least over, then fewest packs, then lowest price; `orderSuggestions` returns `picks`, an order gets one line per size.
+  Phase 6 (central kitchen): `production_plan_shares` (a plan's `servings` is the whole batch; shares for other sites, `setShares` in `production.ts`), `sendShares`/`POST /stock/production/:id/send` (`stock count`) and `transferRecipe` (`transfer.ts`): two `stock.transferred` events (one per site, ids from the share via `transferEventId`, signed moves; in `MOVES`, reports and item history as moved). A recipe must be kept ready-made at every site involved.
+  Phase 7 (tasks from a plan): `production_plans.task_parts` (JSON: `PlanPart` from/to step, person, day, start, assignment id; `setPlanParts`); body `tasks` `{ start, split, parts: [{ staffId, day, start }] }` on `POST`/`PUT /stock/production` (`null` takes them away), made by `giveParts` in `production-routes.ts` through `planOf` (exported from `task-recipe-routes.ts`); a plan moved without `tasks` moves its parts by the same days; the single `staffId` way still works and replaces the parts.
+  Phase 5: `planNotes` (`plan-notes.ts`, `GET /stock/orders/plan-notes`: `notCounted` = plan ingredients not tracked at the site, `prepShort` = kept-ready recipes short for the plans; neither adds to suggestions) and `Order.plansChanged` on drafts (plan changes in `changes` after the draft).
+  Look-ahead and lead times (ADR 0031, phase 4): option `production.lookAheadDays` (`getLookAheadDays`, kitchen `options.ts`, default 7) and `vendors.lead_time_days`; suggestions carry `neededBy`/`orderBy`/`late` on production lines and `leadTimeDays` per vendor.
+  Production plans (ADR 0031): `production_plans` (recipe, site, day, servings, status; `production.ts`, routes `/stock/production`, `stock setup` or `task write` to write) are demand:
+  `orderSuggestions` nets what open plans within the look-ahead (7 days; overdue ones always) take, expanded like "made" (`planUses`), against stock plus what is on order;
+  a line has `kind` (`low_stock`/`production`/`both`), `lowQty`/`productionQty` and `plans`, and the pack rule runs on the whole need. A plan moves no stock. A plan can be given to a person (`staff_id`, `assignment_id`, plain data): `production-routes.ts` makes and removes the recipe's task (`ensureTask`) and is the one place joining plans and tasks. `finishPlan` (`POST /stock/production/:id/finish`, `stock count`): `record` books "made" through `recordUsage` with `planEventId(plan)`, otherwise only closes; never automatic.
   Orders go out by hand (`sent_via` "manual"); a sender such as email is a new `ORDER_SENDERS` value, nothing else.
   A new movement event type must be added to `MOVES` in `stock.ts`; one amount is at most `QUANTITY_MAX` (10,000,000). Ingredients of kind `supply` never go into recipes.
   ADR 0016: a recipe is kept in stock through an ingredient row of kind `prep` (`recipes.prep_ingredient_id`, `trackItem`
   with `recipeId`), worth what its recipe costs, filled by "made" (a negative move in `production.made`) and used
   instead of its ingredients where the site keeps it; a new list of ingredients for people leaves `prep` rows out.
+  Stock is shown in two groups, "Food" and "Non-food" (ADR 0009): `group=food|nonfood` on `getStock`,
+  the stock reports and order suggestions (`cleanGroup`, `inGroup`), a view of `ingredients.kind` (`prep` is food), nothing stored.
   Every move, short amount and count on an event carries `unitCents` (the price of one unit then): money about the
   past is `valueThen`, money about stock now is `stockValue` with a pack from `loadPacks`, never a pack built by hand
   (`packOfRow` is the one place that builds one).
@@ -105,6 +137,14 @@ its code is in git history. Tests that compared against it now compare against r
   ADR 0021: `addShifts` is the save of the shift form (several people, weekdays); `publish`/`publishChecked` take `only`;
   `hide_end` and `available` are part of `Told`, and every answer for staff goes through `forStaff` (no end for an
   open-ended shift).
+  ADR 0024 (clock): `clock.ts` (clock events in `events`, no table; `sessionsOf` folds `clock.corrected` over them; server time,
+  sender's `eventId` makes a resend a no-op), `board.ts` (day board, `lateMinutes`), `absences.ts` (`shift_absences`), `timesheets.ts`
+  (`timesheets`: a week approved by `clock correct`, never one's own unless `roster override`; approved weeks refuse corrections),
+  `attendance.ts` (counts only, no ranking), `hours-export.ts` (approved weeks, CSV), `local.ts` (site-local day and minute).
+  `pin.ts` (ADR 0029, phase 3): a person's clock-in PIN, only a salted PBKDF2 verifier in `staff_pins` (never readable, `NOT_BACKED_UP`); `checkPin` returns its answer (never throws, so the
+  count of wrong tries is kept) and locks a person at every kiosk for 10 minutes after 5; `weakPin`; `giveOneTimePin` (no login only, `must_change`); `offlineEntries` (check value = SHA-256 of the verifier, only 5+ digits and not one-time) and
+  `punchSignatureOk` (HMAC under the verifier over `eventId|staffId|action|at`). `PIN_SETTINGS.iterations` (600,000) is lowered only in tests. `clockAction` takes `madeAt` for a queued punch (event `at`; `recorded_at` stays when it arrived).
+  Routes: `apps/server/src/clock-routes.ts` (`/my/clock` is `APP_ONLY`); `confirmClockOut` in `@foodcost/tasks`. No payroll, no Dimona filing.
   ADR 0020: `checks.ts` (`runChecks`, pure: block or warn per `CHECKS`; a new check goes there with its level and a
   hand-worked case in `test/checks.test.ts`), `rules.ts` (rule values per country in code, each with source, date
   read and `doubt`; never a number in a check), `findings.ts` (loads the world, `overrideShift`, `publishChecked`:
@@ -122,6 +162,15 @@ its code is in git history. Tests that compared against it now compare against r
   `chef` is a cook for permissions. Routes: `apps/server/src/task-routes.ts`, closed by the `TASKS` pattern in `app-routes.ts`.
   Recipe steps carry `handsOnMin`/`restMin`; `tasks.recipe_id` (and `recipe_from_step`..`recipe_to_step` for a part) is plain data, and `task-recipe-routes.ts` is the one place that reads a
   recipe for a task (hands-on minutes + 10 %; `recipe-parts.ts` splits a recipe at rests, `planStarts` in `plan.ts` times the parts), outside the shift files on purpose.
+- Swaps and calendar (ADR 0026): `packages/shifts/src/swaps.ts` (`shift_swaps`: offer, yes, planner's answer moves the shifts and
+  publishes only those through `publishChecked`; offers end at the shift's start) and `calendar.ts` (`calendar_feeds`: a secret
+  address per person, only its hash kept, served by `app.ts` at `/api/calendar/<token>.ics` without a sign-in, same 404 for
+  anything not live, 30 asks a minute). Routes: `apps/server/src/swap-routes.ts`. Neither table is in the backup file.
+- `packages/mail` (`@foodcost/mail`, ADR 0025): the one SMTP transport (nodemailer, pinned) and `mailConfigOf(env)` (`SMTP_*`; no host =
+  no mail). No company data. Roster mail is decided in `packages/shifts/src/mailbox.ts` (queued inside the transaction of a
+  publish or a time-off answer into `mail_outbox`, off until an owner switches it on, `mail.optOut` per person) and sent by
+  `apps/server/src/mail-service.ts` between transactions (3 tries; the table is `NOT_BACKED_UP`). `mail-routes.ts`: settings, test mail
+  (password again), `/my/mail`. Mail is English. `SMTP_PASSWORD` is a secret (`.env` only).
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
@@ -149,13 +198,46 @@ its code is in git history. Tests that compared against it now compare against r
   the environment sets can be changed there too: the file then holds the value and names it in `SET_ON_SCREEN`,
   and `mergeSettings` takes the file's value for those names only (never a secret, the database, a folder, the port
   or the proxies). A new server-wide setting goes into `CHANGEABLE`, `READ_ONLY` or `SECRETS` there.
-- `apps/web`: the phone app (React + Vite, hash routes `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
+- `apps/web`: the phone app (React + Vite, hash routes `#home` (the default), `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
+  Home (ADR 0032): `GET /my/home` and `/my/home/planner` (`myHome`, `plannerHome` in `@foodcost/roster`, shift routes, app only) drawn by `PersonalHome`, `PlannerTiles`, `KitchenTiles` (`@foodcost/ui/home`; `GET /kitchen/home`, `kitchenHome` in `@foodcost/stock`, lazy, shared with Shifty's Home); tiles follow permissions, a new one is a new route per app, never a role name.
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
   Admin, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in
   `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).
 - `apps/inventory`: the inventory app (React + Vite, base `/inventory/`, served by `apps/server` from `INVENTORY_ROOT`,
   hidden when the company setting `apps.inventory` is "0"). Offline: `public/sw.js` keeps the files, `src/offline.ts`
   keeps the last answers and queues counts for `POST /stock/counts` (each count names who made it and is sent only under that person's sign-in; an answer that will never change, a 4xx other than 401/408/429, moves the counts to the problems list). The phone app's stock steppers save one tap after another per item and place, and a failed save puts back only its own cell. Barcode reading is `@foodcost/ui/scanner`.
+- `apps/admin`: the back office (ADR 0029; React + Vite, base `/admin/`, served from `ADMIN_ROOT`): a sidebar hub for owners, admins and
+  managers. Entry is the permission `backoffice enter` (`GET /kitchen/backoffice` answers 403 for the rest); every screen and route still
+  asks its own permission, and `hub.ts` (`groupsFor`) lists what a role sees. Moved here from the phone app, as they were: Team, Roles,
+  Business options, Backups, Server settings, the security log; Apps is new there. Not moved, linked: People, Positions, Sites (Shifty),
+  API tokens, Changes, Password and 2FA (the phone app). It imports no food costing code (`shifts-alone.test.ts`), every screen but the
+  overview is `later(...)`, and old `#account/team|roles|backups|security|server` links go to `/admin/#...`. Optional: the company setting `backoffice.twoStep` (`packages/auth/src/backoffice.ts`, off by default; back office, Security, Two-step sign-in) refuses people without two-step sign-in at the door and on the routes `behindTheDoor` names (`apps/server/src/backoffice-routes.ts`: a new route only the back office uses is added there); switching it on needs two-step sign-in oneself. Screens (pair, name, choose what each shows) is there too; clock
+  settings are planned (ADR 0029, phase 4); the clock kiosk's offline switch and how to lock the tablet are on the Screens form.
+- `apps/screen`: the paired screens (ADR 0029, phase 2; React + Vite, base `/screen/`, served from `SCREEN_ROOT`). A screen has no sign-in: unpaired it
+  shows a six-character code (`POST /api/screen/pair`, polled with a secret); an owner/admin types the code in the back office (Screens,
+  `POST /kitchen/screens`, `screens-routes.ts`, `device read|write`, managers too) which makes a device (`packages/auth/src/devices.ts`:
+  `startPairing`, `claimPairing`, `collectPairing`; `device_pairings` holds the token for at most 15 minutes until the screen collects it) and
+  the token reaches the screen only as an HttpOnly cookie (`fc_screen`, path `/api/screen`), never in a body. `devices.mode` and `config`
+  (JSON, `cleanConfig`) say what it shows: kitchen display = kind `kds` mode `kitchen`, the others kind `other`; the kind check was not widened.
+  Routes in `apps/server/src/screen-routes.ts` (`GET /config`, `/kitchen`, `/display`, `/today`; each answers only its mode) are cookie-only and
+  named in `SHARED`; the kitchen answer never has prices, costs or totals (ADR 0013, tested). The app imports no food costing code.
+  The menu mode (`GET /screen/menu`, `screen-menu-routes.ts`, added to `screenRoutes` through `extras` because it needs `@foodcost/kitchen`) answers
+  `menuForDisplay` (`packages/kitchen/src/display.ts`): customer fields only, a test lists the JSON keys; an `ETag` makes the screen's 30-second ask cheap.
+  Order History (`packages/stock/src/order-history.ts`, `GET /kitchen/orders/history`, `POST /kitchen/orders/:id/sent-back`, and `/screen/orders` for a kitchen
+  screen via `screen-orders-routes.ts`): the sold entries of today, newest first, with no price; `sendBack` books a `stock.wasted` event of the dish with the reason
+  "Sent back by a guest" and `sentBackOf` naming the sold entry. Switches `order read|sendback` (owner, admin, manager and kitchen staff; the ready-made role `front_of_house` has them with
+  menu, recipes and stock to read and clock-in, and no prices; other roles can get them through the preset `handle_orders`). Real till orders will join the same list.
+  Menu items carry `customer_description`, `hidden_from_display`, `sold_out` (`setSoldOut` is one undoable tap, `PUT /menu/:id/sold-out`, `menu write`).
+  Place rules for own phones (ADR 0029, phase 4): `packages/shifts/src/place.ts` (pure: `cleanRules`, `evaluate`, address ranges, circle, `codeFor`/`codeMatches`, `tagToken`), `sites.clock_rules` (null = anywhere), `apps/server/src/place-routes.ts`
+  (`/clock/rules`, `/clock/my-address`, new tag; `clock correct`, APP_ONLY; the check is the `placeCheck` of `clockAction`, only at clock in; records `place` and never coordinates or addresses; the tag key is the company setting `clock.nfcKey:<site>`). A screen shows the code when its config has `placeCode`
+  (`GET /screen/place-code`, key from its token in `packages/auth/src/devices.ts`, `placeKeysBySite` read before the transaction). Shifty: `here.ts` (`#here/<code>`, `#tag/<site>.<token>`), `ClockCard`; back office: Clock rules.
+  Pictures (ADR 0029, phase 5): screen mode `pictures`; `packages/media` (`@foodcost/media`, on `@foodcost/db` only: `sniffPicture`, limits, `drawPdf` on a guarded thread, the second and last file importing `unpdf` is `pdf-pages.ts`; `slides.ts`: `prepareUpload` before the transaction, `addSlides`, `updateSlide`, `moveSlide`, `removeSlide`, `activeSlides`) and table `display_slides` (NOT_BACKED_UP; pictures are rows of `images`, which `sweepImages` keeps while a slide uses them). Back office routes `apps/server/src/slide-routes.ts` (`/screens/:id/slides`, `device write`, upload needs Content-Length, 20 MB), the screen reads `GET /screen/slides` and `/screen/slides/:id/picture`.
+  Built menus (ADR 0029, phase 6): tables `menus` and `menu_schedules` (NOT_BACKED_UP), all in `packages/media`: `look.ts` (`cleanLook`: style, theme, brand colour refused under 4.5 to 1, fonts only from the list), `fonts.ts` (`FONTS`, 38 OFL families by mood; a new family is a line there and a pinned `@fontsource` package in `apps/screen/package.json`), `schedule.ts` (`pickMenu` on the site's wall clock), `menus.ts` (save, remove unless a screen or schedule names it, the logo in `images` under the setting `menus.logo`). `scripts/copy-fonts.mjs` runs before the screen app's build and fills `apps/screen/public/fonts` (ignored by git). Back office routes `apps/server/src/menu-build-routes.ts` (`/menus`, `/menu-schedules`, `/menu-logo`, previews; `device read|write`, APP_ONLY); `apps/server/src/built-menu.ts` (`builtAnswer`) is the one answer for `GET /screen/menu` (when the screen's config has `menuId` or `scheduleId`) and for the preview, drawn by `BuiltMenuView` (`@foodcost/ui/menu-display`) in both places. Back office: Menus on screens, schedules, Fonts and licences.
+  Picture menus (ADR 0029, amendment "picture menus"): a menu of `kind` `picture` is the owner's artwork with live boxes on it (migration 0046 on `menus`). `packages/media`: `boxes.ts` (`cleanLayout`, `readLayout`; places and text sizes are fractions of the picture, never pixels; a new box kind is a value of `BOX_KINDS` and a case in `boxText`), `size.ts` (`pictureSize` from the bytes), `menus.ts` (`prepareMenuPicture` before the transaction, `setMenuPicture`, `menuPicture`). Routes in `menu-build-routes.ts` (`PUT`/`GET /menus/:id/picture`, `GET /menus/:id/dishes`; boxes are saved with the menu as `layout`); a screen gets kind `picture` from `builtAnswer` with only the dishes its boxes name, and the artwork from `GET /screen/menu-picture/:imageId`. `PictureMenuView` (`@foodcost/ui/picture-menu`) draws it on the TV and in the editor (`apps/admin/src/screens/PictureMenu.tsx`, sums in `picture-boxes.ts`); it is not a design tool and gets no layers, shapes or file imports (D13). Part 2: the layout's `price` (`symbol`/`plain`/`short`, written by `priceText`), and in the editor `columnBelow`, `pixelAt`, `hardToRead` (contrast under 3 to 1 warns, never refuses; colours read once by `picture-pixels.ts`), `gone` on `GET /menus` (`goneBoxes`), and `DesignerBrief.tsx`. Part 3: box kinds `description`, `allergens` (never "free of") and `note` (own `text`, no dish: every "dish is gone" check skips it); `menus.layout_before` (migration 0047, `putBackLayout`, `POST /menus/:id/layout-back`: one step, the two swap); `layout-file.ts` (`layoutFile`, `readLayoutFile`: by id then name, never saves; `GET`/`POST /menus/:id/layout-file`); a menu screen's `menuIds` + `turnSeconds` (`cleanConfig`): the screen asks `GET /screen/menu?n=<place>` and the answer carries `turn`. Prices per kind of sale: a price box may name its own `channel` (null = the menu's, which the editor can change), box kind `channel` is a column header (word or `icon`; names no dish, `noDish`), `ChannelIcon`/`channelWords` (`packages/ui/src/channel-icon.tsx`) draw it for both kinds of menu; a built menu's look has `priceColumns` and `priceHeaders`, and either answer carries `prices` per dish only for the kinds asked for.
+  Clock kiosk (ADR 0029, phase 3; mode `clock`, config `offline`): `screen-clock-routes.ts` (`GET /screen/clock/people`, `POST /clock/punch`, `/clock/change-pin`, `/clock/sync`; imports shift code only, registered by `screenRoutes`)
+  is an allow list; names are today's told shifts at its site plus whoever is clocked in there; a punch is `source: "kiosk"` with the device id. Own PIN: `/my/pin` (APP_ONLY); managers (`clock correct`): `/clock/pins` (list, clear, one-time).
+  Offline (`apps/screen/src/modes/clock/offline.ts`, https only): non-extractable AES key in IndexedDB encrypts the saved list and queue; the PIN is checked by hashing what PBKDF2 derives against the check value, and each queued punch is
+  signed with that key; the server checks the signature again on `/clock/sync` (max 200, nothing older than 72 h, nothing in the future). The tablet wipes itself when the server says it is not paired. `public/sw.js` loads the page without a connection.
 - `apps/shifts`: the shift planning app (React + Vite, base `/shifts/`, served from `SHIFTS_ROOT`; ADR 0017): the
   roster (`screens/Roster.tsx` by day and week, `RosterOverview.tsx` by month and quarter, `Shift.tsx`, `Needs.tsx`,
   `Asks.tsx` for the planners' answers, `Checks.tsx`, `Dimona.tsx`, `Papers.tsx`), My shifts for everyone (`Mine.tsx`, `Times.tsx`), people with their
@@ -171,7 +253,10 @@ its code is in git history. Tests that compared against it now compare against r
 - Company data only through `withCompany(db, companyId, fn)` and its helpers. A new company table needs a
   `company_id` column and, on PostgreSQL, `enableCompanyIsolation` in its migration (ADR 0001). Tables without
   company_id must be listed in `SHARED_TABLES` with a reason. Tests enforce both.
-- Permissions only through `can(role, resource, action)` (`packages/auth/src/roles.ts`). The role `kitchen_help` is `cook`
+- Permissions only through `can(role, resource, action)` (`packages/auth/src/roles.ts`, built-in roles; list-aware) or, in routes,
+  `allowed(c, ...)` (`Access`, which also knows roles a business saved). Never `role === "..."`, and never a role name in a
+  screen: front-end helpers ask `mayDo` (`@foodcost/ui`, filled from `/api/me`'s `permissions`). `test/permissions-matrix.test.ts` and
+  `apps/server/test/route-roles.test.ts` record who may do what and reach which route; a change there is a change of rights. The role `kitchen_help` is `cook`
   under another name (one definition, `kitchenStaff`): a rule for cooks is a rule for both, so screens ask a helper
   such as `seesCosts(role)`, never `role === "cook"`. Cooks never receive
   prices or costs; HR data (contracts) needs the `hr` permission, so a manager's list of people carries none.
@@ -243,7 +328,6 @@ with John first, not a side effect of other work.
   `DimonaModePeriod`) and `packages/till` (the `TillAdapter` contract, ADR 0006): nothing uses them.
 - Columns of people that no screen asks for yet: the sealed bank account and address on `staff`, and
   `hourly_wage_cents` on `employment_contracts` (wages stay out of the app, ADR 0017).
-- Device tokens (`packages/auth/src/devices.ts`): `/api/device/whoami` checks one, but no screen or route makes one.
 - The till ADRs (0006, 0010, 0011, 0013) still describe where this is going; they are plans, not work in progress.
 `apps/server/test/reserved.test.ts` fails when a feature starts using one of these: take it off this list and that
 test's list in the same change.
@@ -276,8 +360,8 @@ test's list in the same change.
   throwaway database and a normal role, so row-level security is really applied).
 - UI copy: plain, specific, no jargon; say what happened and what to do next.
 - The last tab (`#account`) is called "Admin" for owners and admins and "You" for everyone else (`runsBusiness` in
-  `apps/web/src/api.ts`): a text only they read says "under Admin, Team"; one that anyone may read names the
-  screen without the tab ("under Password, on the last tab of the app").
+  `apps/web/src/api.ts`). The business is run in the back office at `/admin/`: a text only owners, admins and managers read says "in the back
+  office, Team"; one that anyone may read names the screen without the tab ("under Password, on the last tab of the app").
 - Words on a screen are never written in the screen (ADR 0015): they are in `src/locales/en/<screen>.json` (shared
   components: `packages/ui/src/locales/en.json`) and read with `t("screen.name", { values })`, where
   `const t = textsOf("<app>", en)` (`@foodcost/ui`; only `packages/ui/src/i18n.ts` imports i18next). One and many are

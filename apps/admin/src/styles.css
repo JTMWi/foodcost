@@ -1,0 +1,188 @@
+/* Back office layout: a sidebar and a wide page on a desk, a wrapping menu above the page on a phone. Shared look lives in @foodcost/ui. */
+body {
+  margin: 0;
+}
+.fc-screen {
+  max-width: 1120px;
+}
+.fc-lead {
+  margin-top: 0;
+}
+.fc-h2 {
+  font: 700 15px var(--fc-font-display, inherit);
+  letter-spacing: 0.02em;
+  margin: 20px 0 8px;
+}
+.fc-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.fc-actions .fc-button + .fc-button {
+  margin-top: 10px;
+}
+.bo {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.bo-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+}
+.bo-nav a {
+  display: block;
+  padding: 8px 10px;
+  color: var(--fc-ink);
+  text-decoration: none;
+  border-radius: var(--fc-radius-control);
+}
+.bo-nav a[aria-current="page"] {
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+  font-weight: 700;
+}
+.bo-nav a:hover {
+  text-decoration: underline;
+}
+.bo-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bo-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.bo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  color: var(--fc-ink);
+  text-decoration: none;
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-field);
+}
+.bo-card:hover {
+  text-decoration: underline;
+}
+@media (min-width: 860px) {
+  .bo {
+    flex-direction: row;
+  }
+  .bo-nav {
+    flex: 0 0 210px;
+    border-right: var(--fc-border) solid var(--fc-ink);
+  }
+  .bo-nav ul {
+    flex-direction: column;
+    border-bottom: 0;
+    position: sticky;
+    top: 0;
+  }
+  .fc-body {
+    max-width: 760px;
+  }
+}
+
+/* Pictures on a screen: a small preview next to each slide's settings. */
+.bo-slide {
+  border-top: 1px solid var(--fc-line, #ccc);
+  padding: 0.75rem 0;
+}
+.bo-slide__thumb {
+  display: block;
+  max-width: 12rem;
+  max-height: 8rem;
+  object-fit: contain;
+  background: #000;
+}
+
+.bo-logo {
+  display: block;
+  max-width: 14rem;
+  max-height: 6rem;
+  object-fit: contain;
+  margin: 0.5rem 0;
+}
+
+/* The picture menu editor: the artwork in its own shape, a handle over each box, and a round grip to size the chosen one. */
+.pe-frame {
+  width: 100%;
+  max-height: 80vh;
+  border: 1px solid #8884;
+  border-radius: 0.4rem;
+  overflow: hidden;
+}
+.pe-handle {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 1px dashed #fff;
+  outline: 1px dashed #000;
+  outline-offset: -2px;
+  background: transparent;
+  cursor: move;
+  touch-action: none;
+}
+.pe-handle[aria-pressed="true"] {
+  border: 2px solid #fff;
+  outline: 2px solid #1d4ed8;
+  outline-offset: 0;
+  z-index: 1;
+}
+.pe-handle:focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 0;
+}
+/* Centred on the corner, so it never covers the middle of a small box (a price on a phone is a few millimetres high). */
+.pe-grip {
+  position: absolute;
+  right: -0.55rem;
+  bottom: -0.55rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid #1d4ed8;
+  border-radius: 50%;
+  background: #fff;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.pe-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.pe-panel {
+  border-top: 1px solid var(--fc-line, #ccc);
+  margin-top: 1rem;
+}
+/* Over the whole picture while a colour is being picked: the next click is the colour, not a box. */
+.pe-pick {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 3px solid #f59e0b;
+  background: transparent;
+  cursor: crosshair;
+}

@@ -52,7 +52,7 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
 
   async function keeper(c: Context<Env>): Promise<boolean> {
     const m = c.get("member");
-    if (m.role !== "owner" || c.get("apiToken")) return false;
+    if (!m.access.isOwner || c.get("apiToken")) return false;
     const first = (await db.kysely
       .selectFrom("companies")
       .select("id")

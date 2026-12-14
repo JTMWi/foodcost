@@ -10,7 +10,7 @@ import {
   type UsageProblem,
 } from "@foodcost/costing";
 import { InputError, loadPriceBook } from "@foodcost/kitchen";
-import { wasteReasons } from "./moves.ts";
+import { OLD_EXPIRED_REASON, wasteReasons } from "./moves.ts";
 import { unitCentsNow } from "./stock.ts";
 
 /**
@@ -67,7 +67,12 @@ export interface UsageInput {
   at?: number;
   /** Training orders are recorded but never move stock. */
   training?: boolean;
+  /** wasted, of a dish: the sold entry a guest sent back (order-history.ts). The reason is then "Sent back by a guest", whatever the list says. */
+  sentBackOf?: string | null;
 }
+
+/** The waste reason of a dish a guest sent back; `sentBack` in order-history.ts books it. */
+export const SENT_BACK_REASON = "Sent back by a guest";
 
 export interface UsageResult {
   eventId: string;
@@ -99,10 +104,14 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   if (input.eventId != null && !ID.test(input.eventId)) throw new InputError("The event id is not valid.", "eventId");
 
   let reason: string | null = null;
-  if (input.reason != null && String(input.reason).trim()) {
+  if (input.sentBackOf) {
+    if (input.kind !== "wasted" || !input.menuItemId) throw new InputError("Only a dish that was sold can be sent back.", "sentBackOf");
+    reason = SENT_BACK_REASON;
+  } else if (input.reason != null && String(input.reason).trim()) {
     if (input.kind !== "wasted") throw new InputError("A reason is only for stock thrown away.", "reason");
     reason = String(input.reason).trim();
   }
+  if (input.kind === "wasted" && !reason) throw new InputError("Choose why it was thrown away.", "reason");
 
   const eventId = input.eventId ?? crypto.randomUUID();
   if (input.eventId) {
@@ -112,7 +121,12 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     if (seen) return { eventId, duplicate: true, moves: [], short: [], skipped: [], problems: [] };
   }
 
-  if (reason && !(await wasteReasons(scope)).includes(reason)) throw new InputError("Choose a reason from the list.", "reason");
+  if (reason && !input.sentBackOf) {
+    const allowed = await wasteReasons(scope);
+    // The default "Past its date" is now "Expired": a stale screen or queued count still gets through, and is recorded under the new word.
+    if (reason === OLD_EXPIRED_REASON && !allowed.includes(reason) && allowed.includes("Expired")) reason = "Expired";
+    if (!allowed.includes(reason)) throw new InputError("Choose a reason from the list.", "reason");
+  }
 
   const siteQ = scope.selectFrom("sites").select(["id", "time_zone", "business_day_starts_minute"]).where("archived_at", "is", null);
   const site = input.siteId
@@ -329,6 +343,7 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
         stationId: input.stationId ?? null,
         note: input.note?.slice(0, 500) || undefined,
         reason: reason ?? undefined,
+        sentBackOf: input.sentBackOf ?? undefined,
         moves: training
           ? []
           : [

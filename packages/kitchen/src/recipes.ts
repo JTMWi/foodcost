@@ -12,7 +12,8 @@ import {
 } from "@foodcost/costing";
 import { cleanName, InputError } from "./errors.ts";
 import { loadPriceBook, SERVING } from "./pricebook.ts";
-import { recipeLabels, type LabelView } from "./labels.ts";
+import { getAllergenDisplay } from "./options.ts";
+import { lineAllergens, recipeLabels, type LabelView, type LineAllergens } from "./labels.ts";
 import { checkImages, MAX_PHOTOS } from "./images.ts";
 import { deleteIngredient } from "./catalog.ts";
 import { prepStockUnits, renamePrep } from "./prep.ts";
@@ -281,12 +282,16 @@ export async function deleteRecipe(scope: CompanyScope, ctx: ChangeContext, id: 
   const r = await scope.selectFrom("recipes").select(["name", "prep_ingredient_id"]).where("id", "=", id).executeTakeFirst();
   if (!r) return;
   const label = `Recipe ${r.name}`;
+  // A plan still to be made is demand for orders: it is cancelled or finished first. Closed ones go with the recipe, and come back on undo.
+  const plans = await scope.selectFrom("production_plans").select(["id", "status"]).where("recipe_id", "=", id).execute();
+  if (plans.some((p) => p.status === "planned")) throw new InputError("A plan to make this recipe is still open. Cancel it first.");
   if (r.prep_ingredient_id) {
     if ((await prepStockUnits(scope, r.prep_ingredient_id)).length)
       throw new InputError("This recipe is kept track of in stock. Stop keeping track of it there first.");
     // Its stock history stays: the row it went by is put away with it (and comes back on undo).
     await deleteIngredient(scope, ctx, r.prep_ingredient_id);
   }
+  for (const p of plans) await deleteRow(scope, ctx, "production_plans", p.id, label);
   const lines = await scope.selectFrom("recipe_lines").select("id").where("recipe_id", "=", id).execute();
   for (const l of lines) await deleteRow(scope, ctx, "recipe_lines", l.id, label);
   await deleteRow(scope, ctx, "recipes", id, label);
@@ -316,6 +321,8 @@ export interface RecipeView {
     /** Left out for roles that may not see costs. */
     costCents?: number | null;
     problem?: CostProblem;
+    /** Only while the allergen display is switched on (ADR 0028). Shown to every role. */
+    allergens?: LineAllergens;
   }[];
   /** Left out for roles that may not see costs. */
   totals?: RecipeTotals;
@@ -337,6 +344,7 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
       for (const row of await scope.selectFrom(t).select(["id", "name"]).where("id", "in", ids).execute()) names.set(row.id, row.name);
   }
   const book = await loadPriceBook(scope);
+  const detail = await getAllergenDisplay(scope);
   const view: RecipeView = {
     id: r.id,
     name: r.name,
@@ -355,8 +363,16 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
       yieldPercent: l.yield_percent,
       note: l.note,
     })),
-    labels: recipeLabels(book, id),
+    labels: recipeLabels(book, id, { detail }),
   };
+  if (detail) {
+    const recipe = book.recipe(id)!;
+    view.lines.forEach((vl, i) => {
+      const line = recipe.lines[i]!;
+      // A line the book could not read (no ingredient, no recipe) is not checked, whatever it is.
+      vl.allergens = line.kind === "recipe" ? lineAllergens(book, { recipeId: line.recipeId }) : lineAllergens(book, { ref: line.ref });
+    });
+  }
   if (!opts.withCosts) return view;
   const recipe = book.recipe(id)!;
   view.totals = recipeTotals(book, recipe);

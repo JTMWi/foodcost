@@ -75,6 +75,7 @@ for (const target of TARGETS) {
             establishment_number: null,
             has_registered_till: 0,
             business_day_starts_minute: 300,
+            clock_rules: null,
             archived_at: null,
             created_at: 1,
           })

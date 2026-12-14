@@ -26,6 +26,29 @@ import { shiftForm } from "./0022-shift-form.ts";
 import { tasks } from "./0023-tasks.ts";
 import { recipeTasks } from "./0024-recipe-tasks.ts";
 import { recipeTaskParts } from "./0025-recipe-task-parts.ts";
+import { clockAndTimesheets } from "./0026-clock-and-timesheets.ts";
+import { mailOutbox } from "./0027-mail-outbox.ts";
+import { swapsAndCalendar } from "./0028-swaps-and-calendar.ts";
+import { companyRoles } from "./0029-company-roles.ts";
+import { rolePlanReach } from "./0030-role-plan-reach.ts";
+import { allergenCheck } from "./0031-allergen-check.ts";
+import { personSettings } from "./0032-person-settings.ts";
+import { foodLookups } from "./0033-food-lookups.ts";
+import { screens } from "./0034-screens.ts";
+import { ingredientPacks } from "./0035-ingredient-packs.ts";
+import { menuDisplay } from "./0036-menu-display.ts";
+import { productionPlans } from "./0037-production-plans.ts";
+import { planPerson } from "./0038-plan-person.ts";
+import { staffPins } from "./0039-staff-pins.ts";
+import { allergenProposal } from "./0040-allergen-proposal.ts";
+import { vendorLeadTime } from "./0041-vendor-lead-time.ts";
+import { clockRules } from "./0042-clock-rules.ts";
+import { planShares } from "./0043-plan-shares.ts";
+import { displaySlides } from "./0044-display-slides.ts";
+import { builtMenus } from "./0045-built-menus.ts";
+import { pictureMenus } from "./0046-picture-menus.ts";
+import { menuLayoutBefore } from "./0047-menu-layout-before.ts";
+import { planTaskParts } from "./0048-plan-task-parts.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -73,6 +96,29 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0023-tasks": tasks(kind),
     "0024-recipe-tasks": recipeTasks(kind),
     "0025-recipe-task-parts": recipeTaskParts(kind),
+    "0026-clock-and-timesheets": clockAndTimesheets(kind),
+    "0027-mail-outbox": mailOutbox(kind),
+    "0028-swaps-and-calendar": swapsAndCalendar(kind),
+    "0029-company-roles": companyRoles(kind),
+    "0030-role-plan-reach": rolePlanReach(),
+    "0031-allergen-check": allergenCheck(),
+    "0032-person-settings": personSettings(kind),
+    "0033-food-lookups": foodLookups(kind),
+    "0034-screens": screens(kind),
+    "0035-ingredient-packs": ingredientPacks(kind),
+    "0036-menu-display": menuDisplay(kind),
+    "0037-production-plans": productionPlans(kind),
+    "0038-plan-person": planPerson(kind),
+    "0039-staff-pins": staffPins(kind),
+    "0040-allergen-proposal": allergenProposal(),
+    "0041-vendor-lead-time": vendorLeadTime(kind),
+    "0042-clock-rules": clockRules(kind),
+    "0043-plan-shares": planShares(kind),
+    "0044-display-slides": displaySlides(kind),
+    "0045-built-menus": builtMenus(kind),
+    "0046-picture-menus": pictureMenus(kind),
+    "0047-menu-layout-before": menuLayoutBefore(kind),
+    "0048-plan-task-parts": planTaskParts(kind),
   });
 }
 

@@ -1,0 +1,119 @@
+# 0029 Back office, paired screens, the PIN kiosk and place rules
+
+Date: 2026-12-13 · Status: accepted (phase 0 written; phases 1 to 6 follow, one pull request each)
+
+## Context
+John wants a desk-sized back office, company screens (kitchen display, menu display, in-store display, clock-in kiosk) and a
+way to clock in that is limited to the place. The plan and his thirteen answers are in the doc "Plan: back office, PIN
+clock-in, own-device clock-in, menu display, screen modes". ADR 0007 said "no GPS trail, no shared kiosk, no biometrics";
+ADR 0024 already built the clock core (events, sessions, timesheets), so the kiosk is a screen on top of it.
+
+## Decision
+- **Order (D1).** Back office, then paired screens with the menu display, then the PIN kiosk, then own-device place rules,
+  then menu pictures and built menus (phases 1 to 6). One pull request per phase into `next`. Stop after phase 6 (D13): no
+  full template editor, no PSD or AI import.
+- **The back office is its own front end (D2)**: `apps/admin`, base `/admin/`, served from `ADMIN_ROOT`, same sign-in. A new
+  permission `backoffice enter` (owner, admin, manager) opens the door; every screen and route still asks its own
+  permission (D4: managers see People, Sites, Screens and Clock settings; owners and admins everything). It imports no food
+  costing code and its paths are named in `SHARED` in `app-routes.ts`.
+- **ADR 0007 is changed in two places (D3).** A shared kiosk and a location check are allowed, with limits: no biometrics,
+  no photo at clock-in, a location is read once at the moment of clock-in, never stored (only the result: which method
+  passed, or outside), and the address a phone connected from is never stored. The NFC tag stays planned. Everything else
+  in ADR 0007 stands (events, five years, each person sees their own record).
+- **Device tokens are used (the parked item ends in phase 2).** A screen pairs with a six-character code typed in the back
+  office, gets a token as a cookie the page cannot read, and may call only the routes its kind is allowed. 
+  — **built differently in phase 2:** the `kind` check stays; a device gets `mode` and `config` columns instead (a kitchen display is kind `kds`, mode `kitchen`), so no table is rebuilt. The kitchen display never receives prices or totals
+  (ADR 0013); the menu display has a route of its own with customer fields only.
+- **PIN kiosk (D5, D6, D7).** Name first, then a PIN the person sets; offline use is allowed (queue punches and check the
+  PIN on the tablet) on https only, with the design in the plan: PBKDF2 verifier, check value on the tablet, signed punches,
+  lockouts, 48-hour expiry, a switch per screen.
+- **Place rules (D8).** Per site, any of: public address list, circle on the map, rotating code on a screen, signed NFC tag.
+  Own-device clock-in is off until a site switches it on; outside the place it blocks, or allows and flags.
+- **Menu display (D9).** Follows the live menu through one function; three new fields on menu items (customer
+  description, hidden, sold out).
+- **Kitchen display before a till (D10).** The mode is offered; it shows today's tasks and the prep list.
+- **Pictures and fonts (D11, D12).** PDFs become pictures on the server in a new `packages/media`; ADR 0014 gets an
+  amendment then. Built menus use 30 to 40 bundled open-licence font families, fetched only when used.
+
+## Consequences
+- ADR 0007 points here for the two bans it no longer holds. `CLAUDE.md` takes device tokens off the reserved list when the
+  first route makes one (phase 2), and `reserved.test.ts` changes in the same pull request.
+- Nothing in this record changes a screen or a table by itself.
+
+## Amendments
+
+- **Phase 3 (clock kiosk), as built.** The mode is `clock` on `devices.mode` (the `kind` check still was not widened; kind `other`). One table, `staff_pins`;
+  `devices.queue_count` and `queue_oldest` hold what a kiosk last said about punches it keeps unsent. A one-time PIN (given by a manager) is left out of
+  the offline list, so it can only be changed at a kiosk that is online. A queued punch that arrives after a later punch of the same person is refused with a plain message
+  and shown on the kiosk, not guessed into order. A kiosk lists today's told shifts at its site and whoever is clocked in there; a person who is on neither
+  cannot clock in at the kiosk until a shift is told or a manager writes the time in (the offline list also holds everyone with a contract at the site, for the PIN check only).
+  Clocking out at a kiosk does not ask about open tasks (the question belongs to the person's own phone).
+- **Phase 4 (own-device place rules), as built.** One nullable column, `sites.clock_rules` (JSON: `own` anywhere / place / off, the ways, outside block or flag, address list, circle).
+  **Null means "anywhere", not "off":** the plan said own-device clock-in starts off, but that would have stopped every business that already clocks in on phones, so a site with no rule behaves
+  as before and a manager switches the check on. Checked only at clock **in**: a break or a clock-out works from anywhere, so nobody is stuck clocked in. The four ways: the connection's address
+  (read through `TRUSTED_PROXIES`; saving the address way is refused behind a proxy nobody named; an IPv6 phone is known by its /64), a circle read once at the tap (https; the server gets the numbers,
+  uses them and drops them), a rotating six-digit code a screen shows (HMAC over a 30-second step under a key made from that screen's token; this and the previous step are accepted; ten wrong codes
+  in ten minutes lock one login out for a while), and a tag at the door. The tag is a **static** address (`/shifts/#tag/<site>.<token>`, token an HMAC under a per-site key in `company_settings`, so it
+  never reaches a backup): anyone who learns it can copy the tag, a new address makes the old one useless, and the back office says so. A screen of any mode can show the code (config `placeCode`) with a
+  square code (`qrcode-generator`, only fetched by a screen that shows it). The clock event records only `place`: `{method}` or `{method: "outside", flagged: true}`; no coordinates, no address. A phone
+  that was let through from outside is marked on the day board and a person's day. `Permissions-Policy` now allows geolocation for the app's own pages (it was blocked). Managers may set the rules (`clock correct`, D4).
+- **Phase 5 (menu pictures), as built.** A new screen mode `pictures` (kind `other`; `config` only has `placeCode`). One table, `display_slides` (migration 0044: picture in `images`, seconds 5 to 60,
+  whole or fill, first and last day, order); it is not in the backup file because screens are paired again after a restore (the pictures are, with the other images, and are swept when nothing uses
+  them). The business may keep 200 MB of slide pictures and a screen 40. Files are PNG, JPG or PDF, read from the bytes; 5 MB a picture, 20 MB a PDF. A PDF becomes one JPEG a page on the server
+  (`packages/media`, ADR 0014 amendment) and is not kept. `sweepImages` counts slide pictures as in use. Picture slides fill the whole screen of a `pictures` screen; mixing them into the in-store
+  display mode (opening hours, notice) is left out. Pictures reach a screen only through `GET /screen/slides` and `/screen/slides/:id/picture` (the screen's own cookie, its own pictures).
+- **Phase 6 (built menus), as built.** The last phase (D13: no editor, no PSD or AI import). Two tables (migration 0045): `menus` (name, sales channel, the categories shown, and a `look` as JSON) and
+  `menu_schedules` (lines of menu, weekdays and times typed like opening hours, and what shows outside every line). A menu screen's config names a menu or a schedule (`menuId`, `scheduleId`; a schedule wins);
+  a screen that names neither keeps the plain list of phase 2. The look is chosen, never drawn: style List, Cards or Board, theme light, dark or high contrast, one brand colour, a heading and a text font,
+  a title, three text sizes, and switches for prices, allergens and the logo. A brand colour under 4.5 to 1 against the theme's background is refused with words that say whether to go darker or lighter
+  (`cleanLook` in `packages/media/src/look.ts`); a saved look that no longer passes falls back to the default, so an old row never breaks a screen. Fonts (D12): 38 families under the SIL Open Font License in
+  seven moods (`packages/media/src/fonts.ts`), copied at build time from pinned `@fontsource` packages into the screen app's static folder by `scripts/copy-fonts.mjs` (Latin and Latin Extended, regular, bold
+  and italic where the family has them, with each family's licence text; a package that is not OFL stops the build; nothing is committed). A page loads only the style sheets of the families its menu uses;
+  the back office lists all of them with their licences. Owners cannot upload fonts. The logo is one PNG or JPG of at most 2 MB in `images`, named by the company setting `menus.logo` and kept by
+  `sweepImages`. The schedule is read on the site's own wall clock (`pickMenu`: first line that holds the moment wins; a window that ends at or before its start runs into the next day). One component,
+  `BuiltMenuView` (`@foodcost/ui/menu-display`), draws the answer of `builtAnswer` on the TV and in the back office preview, so the two cannot differ; the answer has customer fields only.
+  **Different from the plan:** outside every line a screen shows a notice you type or nothing, not a picture slide (slides belong to a `pictures` screen); and `menus` and `menu_schedules` are not in the
+  backup file (a schedule names menus by id inside JSON, which a restore into another business would have to rewrite; the nightly copy of the whole database keeps them). A business has at most 20 menus.
+- **Picture menus, part 1 (after phase 6; John's decisions P1 to P7 of 14 December 2026).** D13 stands: no full editor, no PSD or AI import. What is added is narrower: the owner's own artwork with
+  live boxes on it. **A picture menu is a third kind of menu (P1)**, a row of `menus` with `kind = 'picture'` (migration 0046: `kind`, `image_id`, `picture_w`, `picture_h`, `layout`), so a screen's
+  `menuId`, a schedule line and "a menu in use is not removed" work unchanged; boxes on the slides of a `pictures` screen were turned down because slides live on the side shift planning may use and
+  may not read the menu. The sentence above, "the look is chosen, never drawn", still holds for built menus. The artwork is a PNG, JPG or WebP, or one page of a PDF (`prepareMenuPicture`, drawn before the
+  transaction), kept in `images` with its pixel size read from the bytes (`size.ts`); it shares the 200 MB total with slides, `sweepImages` keeps it, and replacing it keeps the boxes. **A box**
+  (`boxes.ts`, pure) is a place and size as fractions of the picture, a text size as a fraction of the picture's height, a font from the list (P3: no font uploads), a colour, bold, left/centre/right and
+  an optional patch colour; kinds in this part are price, name and sold-out mark (P2). At most 150 a menu. Every value is checked on the server; a box naming a dish that is not the business's is
+  refused; a saved box that no longer passes is left out when read, so an old row never blanks a screen. **The answer** of `GET /screen/menu` gets kind `picture`: the picture's id and size, the boxes,
+  and of the live menu (`menuForDisplay`) only the dishes the boxes name, each as name, price and sold out; a test lists the keys. One component, `PictureMenuView` (`@foodcost/ui/picture-menu`), fills the
+  boxes on the TV and in the back office editor, measures the room it has and sets pixel sizes in script (no container units, for older TV browsers), and shrinks a text that does not fit down to 60 %.
+  **Sold out (P4):** the price box says "Sold out" or, by a switch on the menu, nothing; the name is dimmed; a sold-out mark box appears. A dish that is archived, hidden from displays or removed shows
+  nothing and the editor lists such boxes. **The editor** (`apps/admin`, `PictureMenu.tsx`, sums in `picture-boxes.ts`) is plain pointer events: move, size, snap to other boxes' lines, arrow keys,
+  number fields, "Same again below". **Different from the plan:** the server sends the dishes and the page writes the price (in the browser's number format, as built menus do) instead of sending ready
+  text; and a menu's sales channel is chosen when it is made and not changed in the editor. **Still to come:** part 3 (description, allergen and note boxes, several menus in turn on one screen, a layout file to download and load (P5)).
+- **Picture menus, part 2.** No new table or column: the layout JSON gains `price` (P6: `symbol`, `plain` or `short`; a row saved before reads as `symbol`), the screen answer gains `priceFormat`, and
+  `priceText` in `@foodcost/ui/picture-menu` writes the price on the TV and in the editor. The editor reads the picture's colours once from a small copy on a canvas (`picture-pixels.ts`; the picture comes
+  from this server, so the canvas is readable) and, in `picture-boxes.ts` (pure, checked by hand): the column tool (`columnBelow`), the colour at a clicked spot (`pixelAt`), and the reading warning
+  (`hardToRead`: WCAG contrast of the text colour against the patch, or else against the average of the picture under the box, under 3 to 1 because menu text is large). A browser that gives no canvas gets no
+  picking and no warning, and everything else works. The warning never refuses a save: the owner sees the picture, the sum sees an average. `GET /menus` gains `gone` (per picture menu, how many boxes name
+  a dish a screen no longer gets). The designer brief is a page of words with a copy button.
+- **Picture menus, part 3.** **Box kinds** `description`, `allergens` and `note` join `BOX_KINDS`. A note carries its own `text` (one line, at most 200 characters, only ever drawn as text) and no dish, so the
+  checks for "the business's own dish" and "dish is gone" skip it. A dish in the answer gains `description` and `allergens` (`known`, `contains`, `mayContain`, as `menuForDisplay` gives them): an allergens box
+  says what the dish contains, or "ask our staff" while `known` is false, and stays empty for a checked dish with none; it never says "free of" (ADR 0028). **Several menus in turn:** a menu screen's config
+  gains `menuIds` (two to eight, in order; a schedule wins over them, they win over `menuId`) and `turnSeconds` (5 to 600, 20 when not said). The screen asks `GET /screen/menu?n=<place>` and the answer carries
+  `turn: { count, seconds }`; the screen moves to the next place itself, so no menu's data is sent before its turn and each keeps its own ETag. A menu named in a turn counts as in use. **Put back (one step):**
+  `menus.layout_before` (migration 0047) holds the layout from before the last save that changed it; `POST /menus/:id/layout-back` swaps the two, so putting back can be put back. Not a history: one step, as
+  asked. **Layout file (P5):** `GET /menus/:id/layout-file` gives `{ foodcostLayout: 1, name, picture size, layout, dishes: id to name }` as a download, and `POST /menus/:id/layout-file` reads one for this
+  business without saving (`readLayoutFile`, pure: by id, then by a name exactly one dish on the menu has, else left out and counted; every value checked as on a save). No picture and no price is in the file.
+  This is on top of the nightly copy of the whole database, which stays the backup of menus.
+- **Prices per kind of sale on menus (after part 3, asked by John on 14 December 2026).** A picture menu's `channel` can now be changed in its editor (it was fixed when the menu was made). A price box may
+  name its own kind of price (`channel` on the box, null = the menu's), and a new box kind `channel` is the header of such a column: the word, or with `icon` a small drawing in the text's colour (a set
+  table, a bag, a scooter with a delivery box; `ChannelIcon` in `@foodcost/ui`, inline SVG, no file fetched). A header names no dish (`noDish`), like a note. The answer for a picture menu carries its
+  `channel` and, per dish, `prices` for only the kinds a price box names. A built menu's look gains `priceColumns` (kinds shown side by side, always in the order dine in, takeaway, delivery; empty = one
+  price, as before) and `priceHeaders` (`words` or `icons`); its answer then carries `prices` per dish for those kinds. Both live in JSON that was already there (`menus.layout`, `menus.look`), so there is
+  no migration, and an older row reads back as before. Still customer fields only: a price a guest pays, never a cost. The plain menu list of a screen without a built menu is unchanged.
+- **Two-step sign-in to enter (the optional setting phase 1 left out; 14 December 2026).** A business may ask for two-step sign-in from everyone who enters the back office: company setting
+  `backoffice.twoStep`, off until an owner or admin switches it on (back office, Security, Two-step sign-in; password again; `GET`/`PUT /backoffice/two-step`). While it is on, someone who may enter
+  but whose account has no two-step sign-in gets 403 with `twoStepNeeded` at the door and on every route only the back office uses (`behindTheDoor` in `apps/server/src/backoffice-routes.ts`: team, roles,
+  screens, menus on screens, security log, server settings, clock rules, backups except the health line, and changes to options and apps), so the rule holds whatever the page shows. The phone app and
+  Shifty stay open to them, and so does the way to turn two-step sign-in on (`/#account/two-step`), which the refusal page links to. Whoever switches it on must have two-step sign-in themselves, and
+  switching it off is behind the same door, so the setting can't lock everyone out and can't be undone by someone it keeps out. The screen lists who it would keep out. The setting is not in the backup
+  file (a restore into another business must not close its back office). What it does not do: it looks at whether the account has two-step sign-in, not at how this sign-in was made, and asks for no
+  new code at the door; a personal API token is checked the same way as its owner.

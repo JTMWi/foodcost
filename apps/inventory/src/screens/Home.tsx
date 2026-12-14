@@ -11,7 +11,11 @@ import {
   ScreenHeader,
   secureConnection,
   textsOf,
+  inStockGroup,
+  unitShort,
+  useStockGroup,
 } from "@foodcost/ui";
+import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, countsStock, seesNumbers, type StockView, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, packsAndLoose, qty } from "../format.ts";
@@ -64,7 +68,8 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
     }
   }
 
-  const low = stock?.items.filter((i) => i.low) ?? [];
+  const [group, setGroup] = useStockGroup("inventory");
+  const low = stock?.items.filter((i) => i.low && inStockGroup(i.supply, group)) ?? [];
   const finished = takes?.recent.filter((take) => take.status === "finished") ?? [];
   return (
     <>
@@ -159,6 +164,11 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
             )}
 
             <h2 className="fc-h2">{t("home.belowTheMinimum")}</h2>
+            <GroupChips
+              value={group}
+              onChange={setGroup}
+              both={!!stock && stock.items.some((i) => i.supply) && stock.items.some((i) => !i.supply)}
+            />
             {low.length === 0 ? (
               <p className="fc-muted">{t("home.nothingEverythingIsAtOrAbove")}</p>
             ) : (
@@ -169,7 +179,7 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
                   onOpen={() => go(`item/${i.id}`)}
                   status="bad"
                   label={<strong>{i.name}</strong>}
-                  sub={t("home.keep", { minQty: qty(i.minQty!), unit: i.unit })}
+                  sub={t("home.keep", { minQty: qty(i.minQty!), unit: unitShort(i.unit) })}
                   value={packsAndLoose(i.total, i.unit, i.packName, i.packSize)}
                 />
               ))

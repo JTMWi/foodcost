@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
-const PARTS = ["apps/web/src", "apps/inventory/src", "apps/shifts/src", "packages/ui/src"];
+const PARTS = ["apps/web/src", "apps/admin/src", "apps/screen/src", "apps/inventory/src", "apps/shifts/src", "packages/ui/src"];
 const problems = [];
 const notes = [];
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -56,7 +56,9 @@ for (const part of PARTS) {
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");
   for (const key of Object.keys(english)) {
-    if (!code.includes(`"${base(key)}"`)) problems.push(`${part}: "${key}" is not used by any screen. Take it out of the catalogue.`);
+    // Unit names are looked up by the unit ("unit.each.short"), so no screen writes the whole key.
+    if (!key.startsWith("unit.") && !code.includes(`"${base(key)}"`))
+      problems.push(`${part}: "${key}" is not used by any screen. Take it out of the catalogue.`);
     if (key.endsWith("_one") && !(`${base(key)}_other` in english)) problems.push(`${part}: "${key}" has no "${base(key)}_other"`);
   }
   for (const [language, texts] of Object.entries(all)) {

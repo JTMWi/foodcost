@@ -81,7 +81,10 @@ const KINDS: KindSpec[] = [
   {
     kind: "ingredient",
     table: "ingredients",
-    children: [{ table: "barcodes", fk: "ingredient_id", label: "barcodes" }],
+    children: [
+      { table: "barcodes", fk: "ingredient_id", label: "barcodes" },
+      { table: "ingredient_packs", fk: "ingredient_id", label: "pack sizes" },
+    ],
     natural: (r) => low(r.name_key),
     unique: true,
     removable: true,
@@ -146,6 +149,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   ingredient_groups: { default_ingredient_id: "ingredients" },
   ingredients: { group_id: "ingredient_groups", vendor_id: "vendors" },
   barcodes: { ingredient_id: "ingredients" },
+  ingredient_packs: { ingredient_id: "ingredients" },
   recipes: { prep_ingredient_id: "ingredients" },
   recipe_lines: { recipe_id: "recipes", ingredient_id: "ingredients", group_id: "ingredient_groups", sub_recipe_id: "recipes" },
   menu_items: { station_id: "stations", department_id: "departments" },
@@ -155,6 +159,8 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   stock_items: { site_id: "sites", ingredient_id: "ingredients" },
   stock_levels: { stock_item_id: "stock_items", location_id: "stock_locations" },
   invoice_matches: { ingredient_id: "ingredients" },
+  production_plans: { recipe_id: "recipes", site_id: "sites" },
+  production_plan_shares: { plan_id: "production_plans", site_id: "sites" },
   purchase_orders: { site_id: "sites", vendor_id: "vendors" },
   purchase_order_lines: { order_id: "purchase_orders", ingredient_id: "ingredients" },
   employment_contracts: { staff_id: "staff", site_id: "sites" },
@@ -167,6 +173,8 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   time_off: { staff_id: "staff" },
   staff_documents: { staff_id: "staff" },
   student_years: { staff_id: "staff" },
+  shift_absences: { staff_id: "staff", site_id: "sites", shift_id: "shifts" },
+  timesheets: { staff_id: "staff" },
   task_steps: { task_id: "tasks" },
   task_assignments: { task_id: "tasks", site_id: "sites", shift_id: "shifts", staff_id: "staff" },
   events: { site_id: "sites" },
@@ -175,6 +183,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
 const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   stations: ["site_id"],
   barcodes: ["ingredient_id"],
+  ingredient_packs: ["ingredient_id"],
   recipe_lines: ["recipe_id"],
   menu_item_prices: ["menu_item_id"],
   menu_item_components: ["menu_item_id"],
@@ -182,6 +191,8 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   stock_items: ["site_id", "ingredient_id"],
   stock_levels: ["stock_item_id", "location_id"],
   invoice_matches: ["ingredient_id"],
+  production_plans: ["recipe_id", "site_id"],
+  production_plan_shares: ["plan_id", "site_id"],
   purchase_orders: ["site_id"],
   purchase_order_lines: ["order_id", "ingredient_id"],
   employment_contracts: ["staff_id"],
@@ -194,6 +205,8 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   time_off: ["staff_id"],
   staff_documents: ["staff_id"],
   student_years: ["staff_id"],
+  shift_absences: ["staff_id", "site_id"],
+  timesheets: ["staff_id"],
   task_steps: ["task_id"],
   task_assignments: ["task_id", "site_id"],
 };
@@ -206,6 +219,8 @@ const ONE_OF: Partial<Record<BackupTable, string[]>> = {
 const SAME_BUSINESS_ONLY: BackupTable[] = [
   "events",
   "dimona_declarations",
+  "production_plans",
+  "production_plan_shares",
   "purchase_orders",
   "purchase_order_lines",
   "shift_series",
@@ -216,6 +231,8 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "time_off",
   "staff_documents",
   "student_years",
+  "shift_absences",
+  "timesheets",
   "tasks",
   "task_steps",
   "task_assignments",
@@ -577,6 +594,8 @@ export interface RestoreResult {
   priceChanges: number;
   /** Rows of the roster (shifts, needs, templates, availability, time off) that were gone and are back. */
   shifts: number;
+  /** Purchase orders that were gone and are back. */
+  orders: number;
   skipped: string[];
   batchId: string;
 }
@@ -604,6 +623,7 @@ export async function applyBackup(
     events: 0,
     priceChanges: 0,
     shifts: 0,
+    orders: 0,
     skipped: [],
     batchId: ctx.batchId,
   };
@@ -862,6 +882,7 @@ export async function applyBackup(
       })
       .execute();
     ordersBack.add(String(r.id));
+    result.orders++;
   }
   for (const r of p.bak.purchase_order_lines) {
     if (!ordersBack.has(String(r.order_id)) || !present.get("ingredients")!.has(String(r.ingredient_id))) continue;
@@ -912,12 +933,20 @@ export async function applyBackup(
     ["time_off", "staff_id", "staff"],
     ["staff_documents", "staff_id", "staff"],
     ["student_years", "staff_id", "staff"],
+    ["shift_absences", "staff_id", "staff"],
+    ["timesheets", "staff_id", "staff"],
     ["task_steps", "task_id", "tasks"],
     ["task_assignments", "task_id", "tasks"],
   ] as const) {
     for (const r of p.bak[t]) {
       if (present.get(t)!.has(String(r.id)) || !has(target, r[col])) continue;
       // Given out for a site, a shift or a person that is gone: it comes back for the day, open.
+      // A mark on a shift that is gone from the roster stays: it keeps its day and start.
+      if (t === "shift_absences") {
+        if (!has("sites", r.site_id)) continue;
+        await q.insertInto(t, { ...r, shift_id: has("shifts", r.shift_id) }).execute();
+        continue;
+      }
       if (t === "task_assignments") {
         if (!has("sites", r.site_id)) continue;
         await q.insertInto(t, { ...r, shift_id: has("shifts", r.shift_id), staff_id: has("staff", r.staff_id) }).execute();
@@ -934,7 +963,16 @@ export async function applyBackup(
       .execute();
     result.events++;
   }
-  if (!write.length && !remove.length && !result.pictures && !result.events && !result.shifts && !result.priceChanges && !result.kept)
+  if (
+    !write.length &&
+    !remove.length &&
+    !result.pictures &&
+    !result.events &&
+    !result.shifts &&
+    !result.orders &&
+    !result.priceChanges &&
+    !result.kept
+  )
     throw new InputError("Everything in this backup is already here. Nothing was changed.");
   return result;
 }

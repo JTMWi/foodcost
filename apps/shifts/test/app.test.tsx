@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import { setInstall } from "@foodcost/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
+import { today } from "../src/days.ts";
 import { fakeServer } from "./server.ts";
 
 /* What each role gets from the app, and what it is called in an install that only plans shifts. */
@@ -75,9 +76,35 @@ describe("the shift planning app", () => {
       expect(
         server.calls.map((c) => c.path),
         hash,
-      ).toEqual(["/me", "/kitchen/apps"]);
+      ).toEqual(["/me", "/kitchen/apps", `/kitchen/my/home?today=${today()}`, `/kitchen/my/home/planner?today=${today()}`]);
       cleanup();
     }
+  });
+
+  it("greets a person on Home and shows their own hours, from what the server worked out", async () => {
+    fakeServer({
+      "GET /me": { body: me("cook") },
+      "GET /kitchen/apps": { body: { kitchen: false, inventory: false, shifts: true } },
+      "GET /kitchen/my/home": {
+        body: {
+          me: { id: "p1", name: "Ana Smet" },
+          next: null,
+          clock: { status: "in", since: Date.UTC(2026, 11, 13, 9, 0), todayMin: 90 },
+          week: { from: "2026-12-07", to: "2026-12-13", workedMin: 600, unapprovedMin: 0, plannedMin: 0 },
+          month: { workedMin: 2400, unapprovedMin: 0 },
+          year: { year: 2026, workedMin: 60, unapprovedMin: 0 },
+          tasks: null,
+        },
+      },
+    });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: /^Good (morning|afternoon|evening), Ana\.$/ })).toBeTruthy();
+    // 600 min = 10 h, 2400 min = 40 h, 60 min = 1 h; 90 minutes worked today = 1 h 30 min.
+    expect(await screen.findByText("10 h")).toBeTruthy();
+    expect(screen.getByText("40 h")).toBeTruthy();
+    expect(screen.getByText("1 h")).toBeTruthy();
+    expect(screen.getByText(/1 h 30 min worked today/)).toBeTruthy();
+    expect(screen.getByText(/Nothing planned for you yet/)).toBeTruthy();
   });
 
   it("opens a person's own shifts and their times for any role", async () => {

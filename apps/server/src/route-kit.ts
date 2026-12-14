@@ -1,10 +1,12 @@
+import type { Mailer } from "@foodcost/mail";
 import type { Context } from "hono";
-import type { can, SecurityEvent } from "@foodcost/auth";
+import type { Access, can, SecurityEvent } from "@foodcost/auth";
 import type { ChangeContext, CompanyScope, Db } from "@foodcost/db";
 import { toCsv } from "@foodcost/kitchen";
 import type { PasswordConfirmations, SessionVars } from "./session.ts";
 
-export type Member = { userId: string; companyId: string; role: string };
+/** `role` is what the membership holds (one or more roles, commas between); `access` is what those roles allow now (ADR 0027). */
+export type Member = { userId: string; companyId: string; role: string; access: Access };
 export type Env = { Variables: { member: Member; apiToken?: { id: string; name: string } } & SessionVars };
 export type Resource = Parameters<typeof can>[1];
 
@@ -29,6 +31,12 @@ export interface Kit {
   log(c: Context<Env>, kind: string, detail?: SecurityEvent["detail"]): Promise<void>;
   /** Read before opening the company transaction: SQLite has one connection. */
   company(c: Context<Env>): Promise<{ pricesIncludeTax: boolean; country: string }>;
+  /** What mails and screens call the install. */
+  productName: string;
+  /** Sends mail; null when no mail host is set (SMTP_HOST). */
+  mailer: Mailer | null;
+  /** The address people open (BASE_URL); empty in tests that set none. */
+  baseURL: string;
 }
 
 /** JSON, or a CSV download with ?format=csv (&sep=semicolon for a decimal comma). */

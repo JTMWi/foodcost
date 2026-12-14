@@ -1,7 +1,19 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, numberFormatter, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  Line,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  numberFormatter,
+  textsOf,
+  unitShort,
+} from "@foodcost/ui";
 import { api, ApiError, countsStock } from "../api.ts";
-import { money, parseNumber, qty, shortDate, signedPercent, UNITS } from "../format.ts";
+import { money, parseNumber, qty, shortDate, signedPercent, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import en from "../locales/en/invoices.json";
 
@@ -485,7 +497,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                       {[
                         l.sku ? t("invoices.article", { sku: l.sku }) : "",
                         l.quantity != null
-                          ? `${qty(l.quantity)}${l.quantityUnit ? ` ${l.quantityUnit}` : ""} × ${money(l.invoiceUnitPriceCents, currency)}`
+                          ? `${qty(l.quantity)}${l.quantityUnit ? ` ${unitShort(l.quantityUnit)}` : ""} × ${money(l.invoiceUnitPriceCents, currency)}`
                           : money(l.invoiceUnitPriceCents, currency),
                         showList && l.invoiceListPriceCents
                           ? t("invoices.listPrice", { price: money(l.invoiceListPriceCents, currency) })
@@ -509,7 +521,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                               ? c.name || t("invoices.newIngredient")
                               : (options.find((o) => o.value === c.target)?.label ?? ""),
                           price: c.price,
-                          size: `${c.packQty} ${c.packUnit}`,
+                          size: `${c.packQty} ${unitShort(c.packUnit)}`,
                         })}
                       </span>
                       <button
@@ -562,7 +574,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                           label={t("invoices.unit")}
                           value={c.packUnit}
                           onChange={(v) => setChoice(i, { packUnit: v })}
-                          options={UNITS.map((u) => ({ value: u, label: u }))}
+                          options={unitOptions()}
                         />
                       </div>
                       <p className="fc-muted">
@@ -576,7 +588,9 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                               priceCents: money(l.old.priceCents, currency),
                               packQty: qty(l.old.packQty),
                               packUnit: l.old.packUnit,
-                              value: l.old.unitPrice ? ` (${money(l.old.unitPrice.cents, currency)} / ${l.old.unitPrice.per})` : "",
+                              value: l.old.unitPrice
+                                ? ` (${money(l.old.unitPrice.cents, currency)} / ${unitShort(l.old.unitPrice.per)})`
+                                : "",
                             })
                           : ""}
                       </p>
@@ -593,7 +607,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                             label={t("invoices.unit")}
                             value={c.inUnit}
                             onChange={(v) => setChoice(i, { inUnit: v })}
-                            options={UNITS.map((u) => ({ value: u, label: u }))}
+                            options={unitOptions()}
                           />
                         </div>
                       ) : null}
@@ -700,7 +714,7 @@ function StockResult({ stock }: { stock: NonNullable<Impact["stock"]> }) {
     <>
       <h2 className="fc-h2">{t("invoices.intoStock")}</h2>
       {stock.received.map((r, i) => (
-        <Line key={`${r.ingredientId}-${i}`} label={<strong>{r.name}</strong>} value={`+${qty(r.qty)} ${r.unit}`} />
+        <Line key={`${r.ingredientId}-${i}`} label={<strong>{r.name}</strong>} value={`+${qty(r.qty)} ${unitShort(r.unit)}`} />
       ))}
       {stock.received.length === 0 ? <p className="fc-muted">{t("invoices.nothingWentIntoStock")}</p> : null}
       {stock.skipped.length ? (
@@ -758,8 +772,12 @@ function ImpactView({ impact, currency }: { impact: Impact; currency: string }) 
             x.created
               ? t("invoices.newIngredient3")
               : x.unitChange
-                ? `${arrow(x.unitChange, m)} / ${x.unitChange.per}`
-                : t("invoices.for", { priceCents: m(x.after.priceCents), packQty: qty(x.after.packQty), packUnit: x.after.packUnit })
+                ? `${arrow(x.unitChange, m)} / ${unitShort(x.unitChange.per)}`
+                : t("invoices.for", {
+                    priceCents: m(x.after.priceCents),
+                    packQty: qty(x.after.packQty),
+                    packUnit: unitShort(x.after.packUnit),
+                  })
           }
           value={x.unitChange?.percent != null ? signedPercent(x.unitChange.percent) : ""}
         />
@@ -908,7 +926,7 @@ export function SupplierComparison({ currency, go }: { currency: string; go: (pa
                   packUnit: s.packUnit,
                   at: shortDate(s.at),
                 })}
-                value={`${money(s.unitCents, currency)} / ${r.per}`}
+                value={`${money(s.unitCents, currency)} / ${unitShort(r.per)}`}
               />
             ))}
           </div>

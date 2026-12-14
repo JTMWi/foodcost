@@ -1,4 +1,4 @@
-import { productName, textsOf } from "@foodcost/ui";
+import { mayDo, productName, textsOf } from "@foodcost/ui";
 import en from "./locales/en/api.json";
 
 const t = textsOf("web", en);
@@ -95,16 +95,45 @@ export async function api<T>(
 export interface Me {
   user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
   companies: { id: string; name: string }[];
-  activeCompany: { id: string; name: string; role: string; currency: string; numberFormat?: string } | null;
+  activeCompany: {
+    id: string;
+    name: string;
+    /** What the membership holds: one role, or several with commas between (ADR 0027). */
+    role: string;
+    /** The roles one by one, and every switch they give, as the server worked it out. */
+    roles?: string[];
+    permissions?: string[];
+    plan?: { all: boolean; positions: string[]; sites: string[] };
+    currency: string;
+    numberFormat?: string;
+  } | null;
 }
 
-/** Roles that may see prices and costs; mirrors can(role, "cost", "read") on the server, which is what really decides. */
-export const seesCosts = (role: string) => role !== "cook" && role !== "kitchen_help" && role !== "chef";
-export const editsPrices = (role: string) => role === "owner" || role === "admin" || role === "manager";
-export const editsRecipes = (role: string) => role !== "viewer";
-export const editsMenu = editsPrices;
-export const setsUpStock = editsPrices;
-export const countsStock = editsRecipes;
+/**
+ * What a person's roles allow, by what /me said (`rememberAccess` in `@foodcost/ui`); the server's `can()` is what decides.
+ * Before /me has answered, and in screen tests, the guess from the role name is used.
+ */
+export const seesCosts = (role: string) => mayDo(role, "cost", "read", () => role !== "cook" && role !== "kitchen_help" && role !== "chef");
+/** Who may download reports (the allergen file among them). */
+export const readsReports = (role: string) =>
+  mayDo(role, "report", "read", () => role !== "cook" && role !== "kitchen_help" && role !== "chef");
+export const editsPrices = (role: string) =>
+  mayDo(role, "price", "write", () => role === "owner" || role === "admin" || role === "manager");
+/** May say an ingredient contains none (ADR 0028); the server decides, this only shows or hides the button. */
+export const confirmsAllergens = (role: string) =>
+  mayDo(role, "allergen", "confirm", () => role === "owner" || role === "admin" || role === "manager");
+export const editsRecipes = (role: string) => mayDo(role, "recipe", "write", () => role !== "viewer");
+export const editsMenu = (role: string) => mayDo(role, "menu", "write", () => editsPricesGuess(role));
+export const setsUpStock = (role: string) => mayDo(role, "stock", "setup", () => editsPricesGuess(role));
+/** Who may plan production: the people who order, or who give tasks. */
+export const plansProduction = (role: string) =>
+  mayDo(role, "stock", "setup", () => editsPricesGuess(role)) || mayDo(role, "task", "write", () => editsPricesGuess(role));
+/** Who may give tasks to people. */
+export const givesTasks = (role: string) => mayDo(role, "task", "write", () => editsPricesGuess(role));
+export const countsStock = (role: string) => mayDo(role, "stock", "count", () => role !== "viewer");
+export const seesOrders = (role: string) => mayDo(role, "order", "read", () => role !== "viewer");
+export const sendsBack = (role: string) => mayDo(role, "order", "sendback", () => role !== "viewer");
+const editsPricesGuess = (role: string) => role === "owner" || role === "admin" || role === "manager";
 
 /** Where to download a cost report. Spreadsheets set to a decimal comma (as in Belgium) want semicolons. */
 export function costReportHref(of: "recipes" | "menu"): string {
@@ -123,4 +152,8 @@ export interface Apps {
 }
 
 /** Owners and admins run the business: their last tab is called "Admin", everyone else's "You". */
-export const runsBusiness = (role: string) => role === "owner" || role === "admin";
+export const runsBusiness = (role: string) => mayDo(role, "settings", "write", () => role === "owner" || role === "admin");
+
+/** Who may open the back office at /admin/ (ADR 0029); the server decides, this shows the button. */
+export const entersBackOffice = (role: string) =>
+  mayDo(role, "backoffice", "enter", () => role === "owner" || role === "admin" || role === "manager");

@@ -9,7 +9,15 @@ import { describe, expect, it } from "vitest";
  */
 const root = join(import.meta.dirname, "..", "..", "..");
 /** Everything that is shift planning: its app, its packages, and its route files on the server. */
-const SHIFT_DIRS = ["apps/shifts/src", "packages/staff/src", "packages/shifts/src", "packages/tasks/src"];
+const SHIFT_DIRS = [
+  "apps/shifts/src",
+  "apps/admin/src",
+  "apps/screen/src",
+  "packages/staff/src",
+  "packages/shifts/src",
+  "packages/tasks/src",
+  "packages/media/src",
+];
 const SHIFT_FILES = [
   "apps/server/src/people-routes.ts",
   "apps/server/src/site-routes.ts",
@@ -17,8 +25,17 @@ const SHIFT_FILES = [
   "apps/server/src/roster-routes.ts",
   "apps/server/src/check-routes.ts",
   "apps/server/src/document-routes.ts",
+  "apps/server/src/slide-routes.ts",
 ];
-const SHIFT_PACKAGES = ["apps/shifts", "packages/staff", "packages/shifts", "packages/tasks"];
+const SHIFT_PACKAGES = [
+  "apps/shifts",
+  "apps/admin",
+  "apps/screen",
+  "packages/staff",
+  "packages/shifts",
+  "packages/tasks",
+  "packages/media",
+];
 const FOOD_COSTING = ["@foodcost/kitchen", "@foodcost/costing", "@foodcost/stock", "@foodcost/importer", "@foodcost/till"];
 
 function sources(dir: string): string[] {

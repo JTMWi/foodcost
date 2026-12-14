@@ -13,12 +13,27 @@ export interface BusinessOptions {
   timeZone: string;
   /** How prices and amounts are written: "" follows the app's language, else "nl" (€ 1,50), "fr" (1,50 €) or "en" (€1.50). */
   numberFormat: NumberFormat;
+  /** The allergen display of ADR 0028 (marks on recipe lines, the fold-out list, who checked). Off until the wording is reviewed. */
+  allergenDisplay: boolean;
+  /** Days ahead that planned production adds its ingredients to the suggested order list (ADR 0031). */
+  lookAheadDays: number;
 }
 export const NUMBER_FORMATS = ["", "nl", "fr", "en"] as const;
 export type NumberFormat = (typeof NUMBER_FORMATS)[number];
 const NUMBER_KEY = "format.numbers";
 const HISTORY_KEY = "history.keepMonths";
+const ALLERGEN_KEY = "allergens.display";
+const LOOK_AHEAD_KEY = "production.lookAheadDays";
 export const HISTORY_KEEP_MAX = 120;
+export const LOOK_AHEAD_DEFAULT = 7;
+export const LOOK_AHEAD_MAX = 30;
+
+/** Days ahead that planned production counts for orders: the business's choice, else 7. */
+export async function getLookAheadDays(scope: CompanyScope): Promise<number> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", LOOK_AHEAD_KEY).executeTakeFirst();
+  const n = row ? Number(row.value) : NaN;
+  return Number.isInteger(n) && n >= 1 && n <= LOOK_AHEAD_MAX ? n : LOOK_AHEAD_DEFAULT;
+}
 
 /** The business's own choice, or `fallback` (what the server was started with) when it made none. */
 export async function historyKeepMonths(scope: CompanyScope, fallback: number): Promise<number> {
@@ -96,12 +111,20 @@ export async function getNumberFormat(scope: CompanyScope): Promise<NumberFormat
   return NUMBER_FORMATS.find((f) => f === row?.value) ?? "";
 }
 
+/** True when the business switched the allergen display on (ADR 0028). Off for a business that never chose. */
+export async function getAllergenDisplay(scope: CompanyScope): Promise<boolean> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", ALLERGEN_KEY).executeTakeFirst();
+  return row?.value === "1";
+}
+
 export async function getOptions(scope: CompanyScope, defaults: { historyKeepMonths: number }): Promise<BusinessOptions> {
   const [first] = await sitesOf(scope);
   return {
     historyKeepMonths: await historyKeepMonths(scope, defaults.historyKeepMonths),
     timeZone: first?.time_zone ?? "Europe/Brussels",
     numberFormat: await getNumberFormat(scope),
+    allergenDisplay: await getAllergenDisplay(scope),
+    lookAheadDays: await getLookAheadDays(scope),
   };
 }
 
@@ -109,7 +132,7 @@ export async function getOptions(scope: CompanyScope, defaults: { historyKeepMon
 export async function setOptions(
   scope: CompanyScope,
   ctx: ChangeContext,
-  input: { historyKeepMonths?: unknown; timeZone?: unknown; numberFormat?: unknown },
+  input: { historyKeepMonths?: unknown; timeZone?: unknown; numberFormat?: unknown; allergenDisplay?: unknown; lookAheadDays?: unknown },
   defaults: { historyKeepMonths: number },
   now = Date.now(),
 ): Promise<BusinessOptions> {
@@ -122,6 +145,15 @@ export async function setOptions(
       .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: String(n), updated_at: now }))
       .execute();
   }
+  if (input.lookAheadDays != null) {
+    const n = Number(input.lookAheadDays);
+    if (!Number.isInteger(n) || n < 1 || n > LOOK_AHEAD_MAX)
+      throw new InputError(`Choose a whole number of days from 1 to ${LOOK_AHEAD_MAX}.`, "lookAheadDays");
+    await scope
+      .insertInto("company_settings", { key: LOOK_AHEAD_KEY, value: String(n), updated_at: now })
+      .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: String(n), updated_at: now }))
+      .execute();
+  }
   if (input.numberFormat != null) {
     const choice = NUMBER_FORMATS.find((f) => f === input.numberFormat);
     if (choice === undefined) throw new InputError("Choose one of the number formats in the list.", "numberFormat");
@@ -131,6 +163,14 @@ export async function setOptions(
         .insertInto("company_settings", { key: NUMBER_KEY, value: choice, updated_at: now })
         .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: choice, updated_at: now }))
         .execute();
+  }
+  if (input.allergenDisplay != null) {
+    if (typeof input.allergenDisplay !== "boolean") throw new InputError("Choose on or off.", "allergenDisplay");
+    const value = input.allergenDisplay ? "1" : "0";
+    await scope
+      .insertInto("company_settings", { key: ALLERGEN_KEY, value, updated_at: now })
+      .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value, updated_at: now }))
+      .execute();
   }
   if (input.timeZone != null) {
     const zone = String(input.timeZone).trim();

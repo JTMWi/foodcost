@@ -1,9 +1,9 @@
 import { Hono, type Context } from "hono";
-import { logSecurity, verifyApiToken, type Auth, type StartApp } from "@foodcost/auth";
+import { loadAccess, logSecurity, verifyApiToken, type Access, type Auth, type StartApp } from "@foodcost/auth";
 import type { Db, Sealer } from "@foodcost/db";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 
-type Member = { userId: string; companyId: string; role: string };
+type Member = { userId: string; companyId: string; role: string; access: Access };
 type Env = { Variables: { member: Member; apiToken?: { id: string; name: string }; ip?: string | null } };
 
 /**
@@ -15,7 +15,7 @@ type Env = { Variables: { member: Member; apiToken?: { id: string; name: string 
 
 /** Paths a token never reaches: they hold or change keys, passwords or whole-business data. */
 export const APP_ONLY =
-  /^\/(team|backups|options|server-settings|confirm-password|security-log|api-tokens|import\/(settings|learned|mealie)|nutrition\/(settings|test)|barcodes\/services|invoices\/settings|people\/[^/]+\/(documents\/[^/]+\/file|national-number)|tasks\/(media|library\/[^/]+\/media))(\/|$)/;
+  /^\/(team|roles|backups|options|person-settings|open-on|server-settings|backoffice|screens|menus|menu-schedules|menu-logo|confirm-password|security-log|api-tokens|import\/(settings|learned|mealie)|nutrition\/(settings|test)|barcodes\/services|invoices\/settings|people\/[^/]+\/(documents\/[^/]+\/file|national-number)|home|my\/(clock|home|pin)|clock\/(pins|rules|my-address)|mail|my\/mail|my\/swaps|my\/calendar|swaps|tasks\/(media|library\/[^/]+\/media))(\/|$)/;
 
 /** Requests per token per minute, and bad-token tries per address per minute. */
 export const API_LIMITS = { perToken: 300, badTokensPerAddress: 20, windowMs: 60_000 };
@@ -97,7 +97,8 @@ export function apiV1(
         429,
       );
     }
-    c.set("member", { userId: who.userId, companyId: who.companyId, role: who.role });
+    const access = await loadAccess(db, who.companyId, who.role);
+    c.set("member", { userId: who.userId, companyId: who.companyId, role: who.role, access });
     c.set("apiToken", { id: who.tokenId, name: who.tokenName });
     await next();
   });
@@ -146,6 +147,12 @@ const OPS: Op[] = [
   ["get", "/stock/reports/usage", "Usage between two stocktakes (?from=&to= stocktake ids, default the last two; ?format=csv)", "Stock"],
   ["get", "/stock/reports/waste", "Stock thrown away per reason (?from=&to= dates; ?format=csv)", "Stock"],
   ["get", "/stock/orders/suggestions", "What to order now, per supplier, in whole packs", "Stock"],
+  [
+    "get",
+    "/stock/orders/plan-notes",
+    "What open production plans take that the suggestions cannot count: ingredients not tracked at the site, kept-ready recipes that are short",
+    "Stock",
+  ],
   ["get", "/stock/orders", "Orders: drafts, sent ones, and those closed in the last 60 days", "Stock"],
   ["post", "/stock/orders", "Make a draft order for one supplier", "Stock"],
   ["get", "/stock/orders/{id}", "One order (?format=csv for a spreadsheet)", "Stock"],
@@ -172,6 +179,28 @@ const OPS: Op[] = [
   ["get", "/positions", "Positions a shift needs and a person can do", "People"],
   ["post", "/positions", "Add a position", "People"],
   ["patch", "/positions/{id}", "Rename a position, or archive it", "People"],
+  ["get", "/stock/production", "Plans to make a recipe (?site=, ?recipeId=, ?open=1)", "Stock"],
+  [
+    "post",
+    "/stock/production",
+    "Plan to make a recipe: servings, day, site and optionally a person (staffId, needs tasks); its ingredients join the suggested orders",
+    "Stock",
+  ],
+  ["put", "/stock/production/{id}", "Change an open plan's day, servings, site or note", "Stock"],
+  ["post", "/stock/production/{id}/cancel", "Cancel a plan nobody will make", "Stock"],
+  [
+    "post",
+    "/stock/production/{id}/send",
+    "Send the shares of a plan to the other sites (shareId for one): the batch moves out of this site's stock of the recipe into theirs",
+    "Stock",
+  ],
+  [
+    "post",
+    "/stock/production/{id}/finish",
+    "Finish a plan: record: true books the servings as made, otherwise it only closes the plan",
+    "Stock",
+  ],
+  ["get", "/packs", "Other pack sizes of ingredients (?ingredientId=)", "Stock"],
   ["get", "/barcodes", "Barcodes on ingredients", "Stock"],
   ["get", "/barcodes/lookup", "Find the ingredient for a barcode (?code=)", "Stock"],
   ["get", "/invoices", "Imported invoices", "Invoices"],

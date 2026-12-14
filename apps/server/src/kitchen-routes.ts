@@ -1,6 +1,7 @@
+import type { Mailer } from "@foodcost/mail";
 import { Hono, type Context } from "hono";
 import { routePath } from "hono/route";
-import { ApiTokenError, can, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
+import { ApiTokenError, loadAccess, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
 import {
   ConflictError,
   InputError,
@@ -12,7 +13,9 @@ import {
   type Sealer,
 } from "@foodcost/db";
 import { BackupOpenError, RemoteError } from "@foodcost/backup";
+import { backofficeRoutes } from "./backoffice-routes.ts";
 import { accountRoutes } from "./account-routes.ts";
+import { allergenRoutes } from "./allergen-routes.ts";
 import { appRoutes } from "./app-routes.ts";
 import { backupRoutes, type BackupSettings } from "./backup-routes.ts";
 import { barcodeRoutes } from "./barcode-routes.ts";
@@ -20,17 +23,28 @@ import { historyRoutes } from "./history-routes.ts";
 import { importRoutes } from "./import-routes.ts";
 import { invoiceRoutes } from "./invoice-routes.ts";
 import { menuRoutes } from "./menu-routes.ts";
+import { homeRoutes } from "./home-routes.ts";
+import { orderHistoryRoutes } from "./order-history-routes.ts";
 import { nutritionRoutes } from "./nutrition-routes.ts";
 import { orderRoutes } from "./order-routes.ts";
+import { productionRoutes } from "./production-routes.ts";
+import { packRoutes } from "./pack-routes.ts";
 import { priceRoutes } from "./price-routes.ts";
 import { recipeRoutes } from "./recipe-routes.ts";
 import { reportRoutes } from "./report-routes.ts";
 import type { Env, Kit, Resource } from "./route-kit.ts";
 import { checkShape, shapeFor } from "./schemas.ts";
 import { optionRoutes } from "./option-routes.ts";
+import { personRoutes } from "./person-routes.ts";
 import { peopleRoutes } from "./people-routes.ts";
 import { rosterRoutes } from "./roster-routes.ts";
 import { leaveRoutes } from "./leave-routes.ts";
+import { clockRoutes } from "./clock-routes.ts";
+import { slideRoutes } from "./slide-routes.ts";
+import { menuBuildRoutes } from "./menu-build-routes.ts";
+import type { BlockList } from "node:net";
+import { mailRoutes } from "./mail-routes.ts";
+import { swapRoutes } from "./swap-routes.ts";
 import { myRoutes } from "./my-routes.ts";
 import { taskRecipeRoutes } from "./task-recipe-routes.ts";
 import { taskRoutes } from "./task-routes.ts";
@@ -38,8 +52,10 @@ import { checkRoutes } from "./check-routes.ts";
 import { documentRoutes } from "./document-routes.ts";
 import { needPassword, passwordConfirmations, securityLog, type PasswordConfirmations } from "./session.ts";
 import { serverRoutes, type ServerSettings } from "./server-routes.ts";
+import { screensRoutes } from "./screens-routes.ts";
 import { siteRoutes } from "./site-routes.ts";
 import { stockRoutes } from "./stock-routes.ts";
+import { roleRoutes } from "./role-routes.ts";
 import { teamRoutes } from "./team-routes.ts";
 import { trendRoutes } from "./trend-routes.ts";
 
@@ -64,6 +80,11 @@ export function kitchenRoutes(
     startApp?: StartApp;
     /** The server's own settings, for the settings screen; without it that screen's routes don't exist. */
     serverSettings?: ServerSettings;
+    productName?: string;
+    /** Sends mail (SMTP_*); null or missing when no mail host is set. */
+    mailer?: Mailer | null;
+    /** TRUSTED_PROXIES, so a place rule by address can tell whether the visitor's address is known. */
+    trustedProxies?: BlockList | null;
   } = {},
 ) {
   const app = new Hono<Env>();
@@ -91,11 +112,12 @@ export function kitchenRoutes(
       const session = await auth.api.getSession({ headers: c.req.raw.headers });
       return session ? c.json({ error: "Choose a company first." }, 409) : c.json({ error: "Sign in first." }, 401);
     }
-    c.set("member", { userId: member.userId, companyId: member.organizationId, role: member.role });
+    const access = await loadAccess(db, member.organizationId, member.role);
+    c.set("member", { userId: member.userId, companyId: member.organizationId, role: member.role, access });
     await next();
   });
 
-  const allowed = (c: Context<Env>, resource: Resource, action: string) => can(c.get("member").role, resource as never, action as never);
+  const allowed = (c: Context<Env>, resource: Resource, action: string) => c.get("member").access.has(resource, action);
   const refuse = (c: Context<Env>) => {
     void log(c, "access.refused", { role: c.get("member").role, method: c.req.method, path: c.req.path });
     return c.json({ error: "Your role can't do this. Ask an admin if you need it." }, 403);
@@ -132,21 +154,43 @@ export function kitchenRoutes(
       .executeTakeFirstOrThrow();
     return { pricesIncludeTax: co.prices_include_tax === 1, country: co.country };
   }
-  const kit: Kit = { db, confirmations, allowed, refuse, passwordAgain, changeContext, run, body, log, company };
+  const kit: Kit = {
+    db,
+    confirmations,
+    allowed,
+    refuse,
+    passwordAgain,
+    changeContext,
+    run,
+    body,
+    log,
+    company,
+    productName: opts.productName ?? (opts.startApp === "shifts" ? "Shifty" : "Foodcost"),
+    mailer: opts.mailer ?? null,
+    baseURL: opts.baseURL ?? "",
+  };
 
   // First: the gate that closes the routes of an app that is switched off.
+  backofficeRoutes(app, kit);
   appRoutes(app, kit, opts.startApp ?? "kitchen");
   accountRoutes(app, kit);
   siteRoutes(app, kit);
+  screensRoutes(app, kit);
+  slideRoutes(app, kit);
+  menuBuildRoutes(app, kit);
   peopleRoutes(app, kit);
   rosterRoutes(app, kit);
   leaveRoutes(app, kit);
   myRoutes(app, kit);
+  clockRoutes(app, kit, opts.startApp ?? "kitchen", opts.trustedProxies ?? null);
+  mailRoutes(app, kit);
+  swapRoutes(app, kit);
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);
   documentRoutes(app, kit, opts.sealer ?? null);
   serverRoutes(app, kit, opts.serverSettings);
+  roleRoutes(app, kit);
   teamRoutes(app, db, auth, opts.baseURL ?? "", {
     allowed,
     refuse,
@@ -162,8 +206,12 @@ export function kitchenRoutes(
   menuRoutes(app, kit);
 
   stockRoutes(app, kit);
+  orderHistoryRoutes(app, kit);
+  homeRoutes(app, kit);
 
   orderRoutes(app, kit);
+  productionRoutes(app, kit, opts.startApp ?? "kitchen");
+  packRoutes(app, kit);
 
   importRoutes(app, db, opts.sealer ?? null, {
     allowed,
@@ -184,6 +232,10 @@ export function kitchenRoutes(
   historyRoutes(app, kit);
 
   optionRoutes(app, kit, { historyKeepMonths: opts.historyKeepMonths ?? 12 });
+
+  personRoutes(app, kit);
+
+  allergenRoutes(app, kit);
 
   app.onError((err, c) => {
     if (err instanceof BackupOpenError)

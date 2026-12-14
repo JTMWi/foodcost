@@ -38,3 +38,12 @@ replace. Not needed: writing files, drawing pages, old `.xls` files.
 - `unpdf` goes a year without a release: point it at `pdfjs-dist` (one line, `definePDFJSModule`) or use
   `pdfjs-dist` directly; only `pdf-read.ts` changes.
 - Suppliers send `.xls` or `.ods` files often enough to matter: SheetJS reads both.
+
+## Amendment: drawing PDF pages (ADR 0029, phase 5)
+
+Menus and posters are uploaded as PDFs and shown as pictures, so drawing pages is now needed, which this ADR first said it was not. The drawing is done by
+`unpdf`'s page renderer with `@napi-rs/canvas`, which ships prebuilt binaries for Linux (glibc and musl, so the Alpine image) and Windows; no native build runs
+on install. This is the one place a native canvas is accepted, and it is used only for drawing pages. It lives in the new `packages/media`, which depends on
+`@foodcost/db` only (shift-only installs need it), in `src/pdf-pages.ts`, the second and last file that imports `unpdf` (the other is the importer's `pdf-read.ts`).
+The drawing runs on a thread of its own that is stopped after 30 seconds or 512 MB of growth, never inside a company transaction; at most 20 pages, the long edge
+2160 pixels and at most 12 million pixels a page; a locked PDF gets the same plain message as the invoice reader. A test lists the files that import `unpdf` in both packages.

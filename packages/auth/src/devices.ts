@@ -1,5 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
-import { withCompany, type Db } from "@foodcost/db";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { InputError, withCompany, type Db } from "@foodcost/db";
 
 /**
  * Kitchen screens, till tablets and terminals sign in with a long random
@@ -9,12 +9,20 @@ import { withCompany, type Db } from "@foodcost/db";
  */
 export type DeviceKind = "kds" | "pos" | "terminal" | "other";
 
+/** What a paired screen shows (ADR 0029). A kitchen display is a device of kind "kds"; every other mode is kind "other". */
+export const SCREEN_MODES = ["kitchen", "menu", "display", "clock", "pictures", "other"] as const;
+export type ScreenMode = (typeof SCREEN_MODES)[number];
+
 export interface DeviceIdentity {
   companyId: string;
   deviceId: string;
   siteId: string;
   kind: DeviceKind;
   name: string;
+  /** Null for a device made before screens had modes. */
+  mode: ScreenMode | null;
+  /** The mode's options, already cleaned. */
+  config: Record<string, unknown>;
 }
 
 const PREFIX = "fcd_";
@@ -23,11 +31,11 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
 export async function addDevice(
   db: Db,
   companyId: string,
-  input: { siteId: string; kind: DeviceKind; name: string },
+  input: { siteId: string; kind: DeviceKind; name: string; mode?: ScreenMode; config?: Record<string, unknown> },
   now: number = Date.now(),
 ): Promise<{ deviceId: string; token: string }> {
   const name = input.name.trim();
-  if (!name || name.length > 80) throw new Error("Give the device a name of 1 to 80 characters.");
+  if (!name || name.length > 80) throw new InputError("Give the device a name of 1 to 80 characters.");
   const deviceId = crypto.randomUUID();
   const token = PREFIX + randomBytes(32).toString("base64url");
   await withCompany(db, companyId, async (s) => {
@@ -43,6 +51,10 @@ export async function addDevice(
         created_at: now,
         last_seen_at: null,
         revoked_at: null,
+        mode: input.mode ?? null,
+        config: input.config ? JSON.stringify(input.config) : null,
+        queue_count: null,
+        queue_oldest: null,
       })
       .execute();
   });
@@ -60,6 +72,32 @@ export async function addDevice(
   return { deviceId, token };
 }
 
+const placeKey = (tokenHash: string) => createHmac("sha256", tokenHash).update("place-code").digest("hex");
+/** The key behind the clock-in code a screen shows, made from its own token: only that screen (and the server, from the hash) can make it. */
+export const placeKeyOfToken = (token: string): string => placeKey(hash(token));
+/**
+ * The keys of every screen of a business that shows a clock-in code, by site. Read before the company transaction, never inside it
+ * (the token hashes are not company data). A revoked screen's key is gone with its token.
+ */
+export async function placeKeysBySite(db: Db, companyId: string): Promise<Map<string, string[]>> {
+  const tokens = await db.kysely
+    .selectFrom("device_tokens")
+    .select(["device_id", "token_hash"])
+    .where("company_id", "=", companyId)
+    .where("revoked_at", "is", null)
+    .execute();
+  const out = new Map<string, string[]>();
+  if (tokens.length === 0) return out;
+  const devices = await withCompany(db, companyId, (s) =>
+    s.selectFrom("devices").select(["id", "site_id", "config"]).where("revoked_at", "is", null).execute(),
+  );
+  for (const d of devices) {
+    if (parseConfig(d.config).placeCode !== true) continue;
+    for (const t of tokens) if (t.device_id === d.id) out.set(d.site_id, [...(out.get(d.site_id) ?? []), placeKey(t.token_hash)]);
+  }
+  return out;
+}
+
 /** Finds the device a token belongs to, or null for unknown or revoked tokens. */
 export async function verifyDeviceToken(db: Db, token: string, now: number = Date.now()): Promise<DeviceIdentity | null> {
   if (!token.startsWith(PREFIX) || token.length > 100) return null;
@@ -73,13 +111,21 @@ export async function verifyDeviceToken(db: Db, token: string, now: number = Dat
   return withCompany(db, row.company_id, async (s) => {
     const device = await s
       .selectFrom("devices")
-      .select(["id", "site_id", "kind", "name"])
+      .select(["id", "site_id", "kind", "name", "mode", "config"])
       .where("id", "=", row.device_id)
       .where("revoked_at", "is", null)
       .executeTakeFirst();
     if (!device) return null;
     await s.updateTable("devices").set({ last_seen_at: now }).where("id", "=", device.id).execute();
-    return { companyId: row.company_id, deviceId: device.id, siteId: device.site_id, kind: device.kind, name: device.name };
+    return {
+      companyId: row.company_id,
+      deviceId: device.id,
+      siteId: device.site_id,
+      kind: device.kind,
+      name: device.name,
+      mode: (SCREEN_MODES as readonly string[]).includes(device.mode ?? "") ? (device.mode as ScreenMode) : null,
+      config: parseConfig(device.config),
+    };
   });
 }
 
@@ -95,4 +141,228 @@ export async function revokeDevice(db: Db, companyId: string, deviceId: string, 
     .where("device_id", "=", deviceId)
     .execute();
   return true;
+}
+
+function parseConfig(text: string | null): Record<string, unknown> {
+  try {
+    const v: unknown = text ? JSON.parse(text) : {};
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+const CHANNELS = ["dine_in", "takeaway", "delivery"];
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const flag = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
+const whole = (v: unknown, min: number, max: number, fallback: number) =>
+  typeof v === "number" && Number.isInteger(v) ? Math.min(max, Math.max(min, v)) : fallback;
+
+/** Keeps only the options a mode knows, in range. A screen's page never takes an address to open (the page policy allows only this server). */
+export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, unknown> {
+  const o = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  const placeCode = flag(o.placeCode, false);
+  if (mode === "menu") {
+    // Several menus shown in turn (a schedule wins over them, and they win over one menu); fewer than two is not a turn.
+    const turn = Array.isArray(o.menuIds) ? [...new Set(o.menuIds.map((m) => text(m, 64)).filter(Boolean))].slice(0, 8) : [];
+    const inTurn = !o.scheduleId && turn.length >= 2;
+    return {
+      placeCode,
+      channel: CHANNELS.includes(String(o.channel)) ? o.channel : "dine_in",
+      categories: Array.isArray(o.categories)
+        ? o.categories
+            .map((c) => text(c, 60))
+            .filter(Boolean)
+            .slice(0, 30)
+        : [],
+      textSize: whole(o.textSize, 1, 3, 2),
+      showPrices: flag(o.showPrices, true),
+      showAllergens: flag(o.showAllergens, true),
+      // A built menu (phase 6) or a schedule that picks one; a schedule wins. Neither: the plain list above.
+      menuId: o.scheduleId || inTurn ? null : text(o.menuId, 64) || null,
+      scheduleId: text(o.scheduleId, 64) || null,
+      menuIds: inTurn ? turn : [],
+      turnSeconds: whole(o.turnSeconds, 5, 600, 20),
+    };
+  }
+  if (mode === "display")
+    return {
+      placeCode,
+      notice: text(o.notice, 300),
+      special: text(o.special, 200),
+      showHours: flag(o.showHours, true),
+      showAllergenReminder: flag(o.showAllergenReminder, false),
+      seconds: whole(o.seconds, 5, 60, 10),
+    };
+  // A clock kiosk: whether it may keep a copy of the check values and queue punches while the connection is down (https only).
+  if (mode === "clock") return { offline: flag(o.offline, false), placeCode };
+  if (mode === "other") return { page: o.page === "notice" ? "notice" : "whoWorks", notice: text(o.notice, 300), placeCode };
+  return { placeCode };
+}
+
+export interface ScreenRow {
+  id: string;
+  name: string;
+  siteId: string;
+  mode: ScreenMode | null;
+  config: Record<string, unknown>;
+  lastSeenAt: number | null;
+  createdAt: number;
+  /** A clock kiosk's own report: punches it holds unsent and when the oldest was made. Null until it has said. */
+  unsent: { count: number; oldest: number | null } | null;
+}
+
+/** What a clock kiosk says about the punches it holds unsent; shown in the back office. */
+export async function reportUnsent(db: Db, companyId: string, deviceId: string, count: number, oldest: number | null): Promise<void> {
+  const n = Number.isInteger(count) && count >= 0 ? Math.min(count, 100_000) : 0;
+  await withCompany(db, companyId, (s) =>
+    s
+      .updateTable("devices")
+      .set({ queue_count: n, queue_oldest: n > 0 && Number.isFinite(oldest) ? oldest : null })
+      .where("id", "=", deviceId)
+      .execute(),
+  );
+}
+
+/** The screens of a business that are still paired, newest first. */
+export async function listScreens(db: Db, companyId: string): Promise<ScreenRow[]> {
+  const rows = await withCompany(db, companyId, (s) =>
+    s.selectFrom("devices").selectAll().where("revoked_at", "is", null).orderBy("created_at", "desc").execute(),
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    siteId: r.site_id,
+    mode: (SCREEN_MODES as readonly string[]).includes(r.mode ?? "") ? (r.mode as ScreenMode) : null,
+    config: parseConfig(r.config),
+    lastSeenAt: r.last_seen_at,
+    createdAt: r.created_at,
+    unsent: r.queue_count == null ? null : { count: r.queue_count, oldest: r.queue_oldest == null ? null : Number(r.queue_oldest) },
+  }));
+}
+
+/** Changes a screen's name, mode or options; it follows within a minute. Returns false for one that is gone. */
+export async function updateScreen(
+  db: Db,
+  companyId: string,
+  id: string,
+  input: { name?: unknown; mode?: unknown; config?: unknown },
+): Promise<boolean> {
+  const current = (await listScreens(db, companyId)).find((r) => r.id === id);
+  if (!current) return false;
+  const name = input.name === undefined ? current.name : String(input.name).trim();
+  if (!name || name.length > 80) throw new InputError("Give the screen a name of 1 to 80 characters.");
+  const mode = input.mode === undefined ? current.mode : (input.mode as ScreenMode);
+  if (!mode || !SCREEN_MODES.includes(mode)) throw new InputError("Choose what the screen shows.");
+  const config = cleanConfig(mode, input.config === undefined && mode === current.mode ? current.config : input.config);
+  await withCompany(db, companyId, (s) =>
+    s
+      .updateTable("devices")
+      .set({ name, mode, kind: mode === "kitchen" ? "kds" : "other", config: JSON.stringify(config) })
+      .where("id", "=", id)
+      .where("revoked_at", "is", null)
+      .execute(),
+  );
+  return true;
+}
+
+const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const PAIRING_MINUTES = 15;
+
+function newCode(): string {
+  const bytes = randomBytes(6);
+  return Array.from(bytes, (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join("");
+}
+const normalCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** A screen that is not paired shows this code; `secret` stays on the screen and is how it collects its token. Old rows are swept. */
+export async function startPairing(db: Db, now: number = Date.now()): Promise<{ code: string; secret: string; expiresAt: number }> {
+  await db.kysely.deleteFrom("device_pairings").where("expires_at", "<", now).execute();
+  const secret = randomBytes(32).toString("base64url");
+  const expiresAt = now + PAIRING_MINUTES * 60_000;
+  for (let tries = 0; tries < 5; tries++) {
+    const code = newCode();
+    try {
+      await db.kysely
+        .insertInto("device_pairings")
+        .values({
+          id: crypto.randomUUID(),
+          code_hash: hash(code),
+          secret_hash: hash(secret),
+          created_at: now,
+          expires_at: expiresAt,
+          company_id: null,
+          device_id: null,
+          token: null,
+        })
+        .execute();
+      return { code, secret, expiresAt };
+    } catch {
+      // A code in use: make another.
+    }
+  }
+  throw new InputError("Couldn't make a pairing code. Try again.");
+}
+
+/** An owner or admin types the code: the screen is made, and its token waits for the screen to collect it. */
+export async function claimPairing(
+  db: Db,
+  companyId: string,
+  input: { code: string; siteId: string; name: string; mode: ScreenMode; config?: unknown },
+  now: number = Date.now(),
+): Promise<{ deviceId: string }> {
+  if (!SCREEN_MODES.includes(input.mode)) throw new InputError("Choose what the screen shows.");
+  const row = await db.kysely
+    .selectFrom("device_pairings")
+    .select(["id", "device_id"])
+    .where("code_hash", "=", hash(normalCode(input.code)))
+    .where("expires_at", ">", now)
+    .executeTakeFirst();
+  if (!row || row.device_id)
+    throw new InputError("That code isn't on a screen right now. Check the code, or reload the screen to get a new one.");
+  const { deviceId, token } = await addDevice(
+    db,
+    companyId,
+    {
+      siteId: input.siteId,
+      kind: input.mode === "kitchen" ? "kds" : "other",
+      name: input.name,
+      mode: input.mode,
+      config: cleanConfig(input.mode, input.config),
+    },
+    now,
+  );
+  // Only one claim wins: the row must still be unclaimed.
+  const won = await db.kysely
+    .updateTable("device_pairings")
+    .set({ company_id: companyId, device_id: deviceId, token })
+    .where("id", "=", row.id)
+    .where("device_id", "is", null)
+    .executeTakeFirst();
+  if (Number(won.numUpdatedRows) === 0) {
+    await revokeDevice(db, companyId, deviceId, now);
+    throw new InputError("That code was just used for another screen.");
+  }
+  return { deviceId };
+}
+
+/** The screen asks with its secret: "waiting", gone (code ran out), or its token, handed over once. */
+export async function collectPairing(
+  db: Db,
+  secret: string,
+  now: number = Date.now(),
+): Promise<{ state: "waiting" } | { state: "expired" } | { state: "paired"; token: string }> {
+  if (typeof secret !== "string" || secret.length < 20 || secret.length > 100) return { state: "expired" };
+  const row = await db.kysely
+    .selectFrom("device_pairings")
+    .select(["id", "token", "expires_at"])
+    .where("secret_hash", "=", hash(secret))
+    .executeTakeFirst();
+  if (!row) return { state: "expired" };
+  if (row.token) {
+    // Handed over once: the row goes with it.
+    await db.kysely.deleteFrom("device_pairings").where("id", "=", row.id).execute();
+    return { state: "paired", token: row.token };
+  }
+  return row.expires_at < now ? { state: "expired" } : { state: "waiting" };
 }

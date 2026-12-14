@@ -13,12 +13,16 @@ import {
   ScreenHeader,
   SelectField,
   Stepper,
+  StockGroupChips,
   TextField,
+  inStockGroup,
   textsOf,
   useRecord,
+  unitShort,
+  useStockGroup,
 } from "@foodcost/ui";
-import { api, ApiError, countsStock, setsUpStock } from "../api.ts";
-import { parseNumber, qty, UNITS } from "../format.ts";
+import { api, ApiError, countsStock, seesOrders, setsUpStock } from "../api.ts";
+import { parseNumber, qty, unitOptions } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import en from "../locales/en/stock.json";
@@ -43,6 +47,8 @@ interface StockView {
     low: boolean;
     /** The recipe it is made from, for what the kitchen makes itself. */
     recipeId?: string | null;
+    /** Cleaning products, packaging and the like rather than food. */
+    supply?: boolean;
   }[];
 }
 
@@ -76,6 +82,7 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
   const [error, setError] = useState<string | null>(null);
   const [where, setWhere] = useState<string[]>(savedLocations);
   const [filter, setFilter] = useState<"all" | "low">("all");
+  const [group, setGroup] = useStockGroup("stock");
   const [inventory, setInventory] = useState(false);
   useEffect(() => {
     api<{ inventory: boolean }>("/kitchen/apps").then(
@@ -141,7 +148,9 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
   const one = shownLocations.length === 1 && view.locations.length > 1 ? shownLocations[0]! : null;
   const lowCount = view.items.filter((i) => i.low).length;
   const rows = shownLocations.flatMap((l) =>
-    view.items.filter((i) => l.id in i.levels && (filter === "all" || i.low)).map((i) => ({ item: i, location: l })),
+    view.items
+      .filter((i) => l.id in i.levels && inStockGroup(!!i.supply, group) && (filter === "all" || i.low))
+      .map((i) => ({ item: i, location: l })),
   );
   rows.sort((a, b) => a.item.name.localeCompare(b.item.name) || a.location.name.localeCompare(b.location.name));
 
@@ -149,7 +158,11 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
     <>
       <ScreenHeader kicker={t("stock.countingNow", { name: view.site.name })} title={one ? one.name : t("stock.stock")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {view.locations.length === 0 ? (
           <p>{setup ? t("stock.addThePlacesWhereYouKeep") : t("stock.nobodyHasSetUpStockLocations")}</p>
         ) : (
@@ -163,6 +176,17 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
                 options={view.locations.map((l) => ({ value: l.id, label: l.name }))}
               />
             ) : null}
+            <StockGroupChips
+              words={{
+                label: t("stock.kindOfItems"),
+                all: t("stock.everything"),
+                food: t("stock.stockFood"),
+                nonfood: t("stock.inventoryNonFood"),
+              }}
+              value={group}
+              onChange={setGroup}
+              both={view.items.some((i) => i.supply) && view.items.some((i) => !i.supply)}
+            />
             {lowCount ? (
               <FilterChips
                 label={t("stock.show")}
@@ -178,13 +202,31 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
               <Line
                 key={`${item.id}:${location.id}`}
                 status={item.low ? "bad" : "good"}
-                label={<strong>{item.name}</strong>}
+                label={
+                  setup ? (
+                    <a
+                      className="fc-namelink"
+                      href={`#stock/items/${item.id}/count`}
+                      aria-label={t("stock.editItem", { name: item.name })}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        go(`stock/items/${item.id}/count`);
+                      }}
+                    >
+                      <strong>{item.name}</strong>
+                    </a>
+                  ) : (
+                    <strong>{item.name}</strong>
+                  )
+                }
                 sub={
                   <>
                     {item.low ? (
-                      <span className="fc-delta--bad">{t("stock.belowOrderNow", { minQty: qty(item.minQty!), unit: item.unit })}</span>
+                      <span className="fc-delta--bad">
+                        {t("stock.belowOrderNow", { minQty: qty(item.minQty!), unit: unitShort(item.unit) })}
+                      </span>
                     ) : (
-                      `${item.unit}${item.minQty != null ? t("stock.keep", { minQty: qty(item.minQty) }) : ""}`
+                      `${unitShort(item.unit)}${item.minQty != null ? t("stock.keep", { minQty: qty(item.minQty) }) : ""}`
                     )}
                     {one ? null : (
                       <span className="fc-block">
@@ -213,12 +255,17 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
         <Actions>
           {inventory ? (
             <ButtonLink href="/inventory/" variant="primary">
-              {t("stock.stocktakeInTheInventoryApp")}
+              {t("stock.takeStock")}
             </ButtonLink>
           ) : null}
           {view.items.length && countsStock(role) ? (
             <Button variant={inventory ? "secondary" : "primary"} onClick={() => go("stock/used")}>
               {t("stock.takeStockOff")}
+            </Button>
+          ) : null}
+          {seesOrders(role) ? (
+            <Button variant="secondary" onClick={() => go("stock/orders")}>
+              {t("stock.orderHistory")}
             </Button>
           ) : null}
           {countsStock(role) ? (
@@ -287,8 +334,10 @@ export function StockSetup({ go }: { go: (path: string) => void }) {
             href={`#stock/items/${i.id}`}
             onOpen={() => go(`stock/items/${i.id}`)}
             label={i.name}
-            sub={[where(i), i.minQty != null ? `keep ${qty(i.minQty)} ${i.unit}` : null].filter(Boolean).join(" · ")}
-            value={i.packName ? t("stock.of", { packName: i.packName, packSize: qty(i.packSize!), unit: i.unit }) : i.unit}
+            sub={[where(i), i.minQty != null ? `keep ${qty(i.minQty)} ${unitShort(i.unit)}` : null].filter(Boolean).join(" · ")}
+            value={
+              i.packName ? t("stock.of", { packName: i.packName, packSize: qty(i.packSize!), unit: unitShort(i.unit) }) : unitShort(i.unit)
+            }
           />
         ))}
         <Actions>
@@ -297,6 +346,75 @@ export function StockSetup({ go }: { go: (path: string) => void }) {
           </Button>
           <Button variant="secondary" onClick={() => go("stock")}>
             {t("stock.backToCounting")}
+          </Button>
+        </Actions>
+      </Body>
+    </>
+  );
+}
+
+/** Stock > Change places and items > a place: the items counted there, each opening its form, and a pen for the place itself. */
+export function LocationItems({ id, go }: { id: string; go: (path: string) => void }) {
+  const [view, setView] = useState<StockView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<StockView>("/kitchen/stock").then(setView, (e: Error) => setError(e.message));
+  }, []);
+  if (!view) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("stock.loading")}</p>}</Body>;
+  const place = view.locations.find((l) => l.id === id);
+  if (!place)
+    return (
+      <Body>
+        <Notice tone="error">{t("stock.thatLocationDoesnTExistAny")}</Notice>
+        <Actions>
+          <Button variant="secondary" onClick={() => go("stock/setup")}>
+            {t("stock.backToPlacesAndItems")}
+          </Button>
+        </Actions>
+      </Body>
+    );
+  const items = view.items.filter((i) => id in i.levels).sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <>
+      <ScreenHeader
+        kicker={t("stock.place")}
+        title={place.name}
+        action={
+          <a
+            className="fc-iconlink"
+            href={`#stock/locations/${id}/edit`}
+            aria-label={t("stock.editPlace")}
+            onClick={(e) => {
+              e.preventDefault();
+              go(`stock/locations/${id}/edit`);
+            }}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M12 20h9" strokeLinecap="round" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" strokeLinejoin="round" />
+            </svg>
+          </a>
+        }
+      />
+      <Body>
+        {items.length === 0 ? <p>{t("stock.nothingIsKeptTrackOfHereYet")}</p> : null}
+        {items.map((i) => (
+          <LinkLine
+            key={i.id}
+            href={`#stock/items/${i.id}/in-${id}`}
+            onOpen={() => go(`stock/items/${i.id}/in-${id}`)}
+            label={i.name}
+            sub={i.minQty != null ? t("stock.keepAtLeast", { minQty: qty(i.minQty), unit: unitShort(i.unit) }) : undefined}
+            value={`${qty(i.levels[id]!)} ${unitShort(i.unit)}`}
+            status={i.low ? "bad" : undefined}
+          />
+        ))}
+        <Actions>
+          <Button variant="secondary" onClick={() => go("stock/items/new")}>
+            {t("stock.keepTrackOfAnIngredient")}
+          </Button>
+          <Button variant="secondary" onClick={() => go("stock/setup")}>
+            {t("stock.backToPlacesAndItems")}
           </Button>
         </Actions>
       </Body>
@@ -329,7 +447,7 @@ function LocationFormBody({ id, go, was }: { id: string | null; go: (path: strin
     try {
       if (id) {
         await api(`/kitchen/stock/locations/${id}`, { method: "PATCH", body: { name } });
-        go("stock/setup");
+        go(`stock/locations/${id}`);
       } else {
         await api("/kitchen/stock/locations", { method: "POST", body: { name } });
         go("stock");
@@ -357,7 +475,7 @@ function LocationFormBody({ id, go, was }: { id: string | null; go: (path: strin
             <Button type="submit" disabled={busy}>
               {busy ? t("stock.saving") : id ? t("stock.save") : t("stock.addLocation")}
             </Button>
-            <Button variant="secondary" onClick={() => go(id ? "stock/setup" : "stock")}>
+            <Button variant="secondary" onClick={() => go(id ? `stock/locations/${id}` : "stock")}>
               {t("stock.cancel")}
             </Button>
           </Actions>
@@ -378,17 +496,18 @@ function LocationFormBody({ id, go, was }: { id: string | null; go: (path: strin
   );
 }
 
-export function TrackForm({ id, go }: { id: string | null; go: (path: string) => void }) {
+/** `back` is where saving, cancelling and stopping go: the count list when the item was opened from it, else the setup list. */
+export function TrackForm({ id, go, back = "stock/setup" }: { id: string | null; go: (path: string) => void; back?: string }) {
   // The stock is loaded before the form is drawn, so an item can't be saved empty over the real one (hardening plan 2.2).
   const record = useRecord(async () => {
     const view = await api<StockView>("/kitchen/stock");
     if (id && !view.items.some((i) => i.id === id)) throw new Error(t("stock.thisItemIsnTKeptTrack"));
     return view;
   }, id ?? "new");
-  return <RecordGate record={record}>{(view) => <TrackFormBody id={id} go={go} view={view!} />}</RecordGate>;
+  return <RecordGate record={record}>{(view) => <TrackFormBody id={id} go={go} back={back} view={view!} />}</RecordGate>;
 }
 
-function TrackFormBody({ id, go, view }: { id: string | null; go: (path: string) => void; view: StockView }) {
+function TrackFormBody({ id, go, back, view }: { id: string | null; go: (path: string) => void; back: string; view: StockView }) {
   const item = id ? (view.items.find((i) => i.id === id) ?? null) : null;
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   // Recipes that say how much they make can be kept in stock too: what the kitchen makes itself.
@@ -445,7 +564,7 @@ function TrackFormBody({ id, go, view }: { id: string | null; go: (path: string)
       };
       if (id) {
         await api(`/kitchen/stock/items/${id}`, { method: "PATCH", body: settings });
-        go("stock/setup");
+        go(back);
       } else {
         const what = ingredientId.startsWith("r:") ? { recipeId: ingredientId.slice(2) } : { ingredientId };
         await api("/kitchen/stock/items", { method: "POST", body: { ...what, unit, ...settings } });
@@ -463,7 +582,11 @@ function TrackFormBody({ id, go, view }: { id: string | null; go: (path: string)
       <ScreenHeader kicker={t("stock.stock")} title={id ? name || t("stock.item") : t("stock.keepTrackOfAnIngredient")} />
       <Body>
         <form onSubmit={submit} noValidate>
-          {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {errors.form ? (
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
+          ) : null}
           {id ? null : (
             <SelectField
               label={t("stock.ingredient")}
@@ -484,20 +607,24 @@ function TrackFormBody({ id, go, view }: { id: string | null; go: (path: string)
             {id ? (
               <div className="fc-field">
                 <span className="fc-field__label">{t("stock.countedIn")}</span>
-                <strong className="fc-field__fixed">{unit}</strong>
+                <strong className="fc-field__fixed">{unitShort(unit)}</strong>
                 <span className="fc-field__hint">{t("stock.fixedOnceCountingStarts")}</span>
               </div>
             ) : (
-              <SelectField
-                label={t("stock.countedIn")}
-                value={unit}
-                onChange={setUnit}
-                error={errors.unit}
-                options={UNITS.map((u) => ({ value: u, label: u }))}
-              />
+              <SelectField label={t("stock.countedIn")} value={unit} onChange={setUnit} error={errors.unit} options={unitOptions()} />
             )}
-            <TextField label={t("stock.buttonsChangeItBy")} value={step} onChange={setStep} inputMode="decimal" error={errors.step} />
           </div>
+          <details className="fc-details" open={!!errors.step}>
+            <summary>{t("stock.moreOptions")}</summary>
+            <TextField
+              label={t("stock.plusAndMinusMoveItBy")}
+              value={step}
+              onChange={setStep}
+              inputMode="decimal"
+              error={errors.step}
+              hint={t("stock.plusAndMinusHint")}
+            />
+          </details>
           <div className="fc-row">
             <TextField
               label={t("stock.boughtInOptional")}
@@ -507,7 +634,7 @@ function TrackFormBody({ id, go, view }: { id: string | null; go: (path: string)
               hint={t("stock.forExampleCaseBoxOrSack")}
             />
             <TextField
-              label={t("stock.inOne", { unit })}
+              label={t("stock.inOne", { unit: unitShort(unit) })}
               value={packSize}
               onChange={setPackSize}
               inputMode="decimal"
@@ -548,7 +675,7 @@ function TrackFormBody({ id, go, view }: { id: string | null; go: (path: string)
             <Button type="submit" disabled={busy || !ingredientId}>
               {busy ? t("stock.saving") : id ? t("stock.save") : t("stock.startCountingIt")}
             </Button>
-            <Button variant="secondary" onClick={() => go(id ? "stock/setup" : "stock")}>
+            <Button variant="secondary" onClick={() => go(id ? back : "stock")}>
               {t("stock.cancel")}
             </Button>
           </Actions>
@@ -560,7 +687,7 @@ function TrackFormBody({ id, go, view }: { id: string | null; go: (path: string)
             onDelete={async () => {
               const out = await api<{ batchId: string }>(`/kitchen/stock/items/${id}`, { method: "DELETE" });
               offerUndo(t("stock.stoppedCountingItsCountsAreKept", { name }), out.batchId, `stock/items/${id}`);
-              go("stock/setup");
+              go(back);
             }}
           />
         ) : null}

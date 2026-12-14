@@ -1,0 +1,445 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { api, ApiError, errorText } from "../api.ts";
+import { parseNumber, qty } from "../format.ts";
+import { UsageNotice, type UsageResult } from "../usage-notice.tsx";
+import en from "../locales/en/plan.json";
+import { offerUndo } from "../undo.tsx";
+
+const t = textsOf("web", en);
+
+interface Plan {
+  id: string;
+  siteId?: string;
+  staffId?: string | null;
+  day: string;
+  servings: number;
+  note: string | null;
+  overdue: boolean;
+  status?: "planned" | "done" | "cancelled";
+  /** The tasks made for it, one per part of the recipe (a plan can have several). */
+  parts?: { from: number; to: number; staffId: string | null; day: string; start: string | null }[];
+  /** Parts of the batch that go on to other sites (a central kitchen). */
+  shares?: { id: string; siteId: string; siteName: string; servings: number; sentAt: number | null }[];
+}
+
+/** How the recipe falls into tasks for a day and a start, as the server works it out. */
+interface Preview {
+  steps: string[];
+  parts: { from: number; to: number; title: string; restAfter: number; day?: string; start?: string }[];
+}
+interface PartEdit {
+  staffId: string;
+  day: string;
+  start: string;
+}
+
+const dayText = (iso: string) =>
+  new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${iso}T00:00:00Z`),
+  );
+/** Tomorrow on this device's clock, as an ISO date. */
+const tomorrow = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/**
+ * "Plan to make" on a recipe (ADR 0031): servings and a day. An open plan adds what the recipe needs to the suggested orders; it records
+ * nothing in stock. The plans still to be made are listed under the button, each can be cancelled.
+ */
+export function PlanToMake({
+  id,
+  servings,
+  canGive = false,
+  canPlan = true,
+  canFinish = true,
+}: {
+  id: string;
+  servings: number;
+  canGive?: boolean;
+  /** May make and cancel plans. */
+  canPlan?: boolean;
+  /** May finish a plan (whoever counts stock). */
+  canFinish?: boolean;
+}) {
+  const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [day, setDay] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [booked, setBooked] = useState<{ what: string; r: UsageResult } | null>(null);
+  const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
+  const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
+  const [site, setSite] = useState("");
+  const [makeTasks, setMakeTasks] = useState(false);
+  const [taskStart, setTaskStart] = useState("08:00");
+  const [splitAfter, setSplitAfter] = useState<number[]>([]);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [edits, setEdits] = useState<PartEdit[]>([]);
+  const [shares, setShares] = useState<Record<string, string>>({});
+  // The places, and (where tasks are on and this person may give them) the people a plan can be given to.
+  useEffect(() => {
+    void api<{ id: string; name: string }[]>("/kitchen/sites").then(setSites, () => setSites([]));
+    if (!canGive) return;
+    void api<{ tasks: boolean }>("/kitchen/apps").then(
+      (apps) =>
+        apps.tasks
+          ? api<{ people: { id: string; name: string; displayName?: string }[] }>("/kitchen/people").then(
+              (r) => setPeople(r.people.map((p) => ({ id: p.id, name: p.displayName ?? p.name }))),
+              () => setPeople([]),
+            )
+          : undefined,
+      () => undefined,
+    );
+  }, [canGive]);
+  // The tasks the plan would make: asked of the server whenever the day, the start or the places to split change. What was typed for a
+  // part's person is kept; its day and time start again from the suggestion.
+  useEffect(() => {
+    if (!open || !makeTasks || !day || !/^\d{2}:\d{2}$/.test(taskStart)) return;
+    let current = true;
+    const split = splitAfter.length ? `&split=${splitAfter.join(",")}` : "";
+    void api<Preview>(`/kitchen/tasks/recipes/${encodeURIComponent(id)}/plan?day=${day}&start=${taskStart}${split}`).then(
+      (p) => {
+        if (!current) return;
+        setPreview(p);
+        setEdits((cur) => p.parts.map((x, i) => ({ staffId: cur[i]?.staffId ?? "", day: x.day ?? day, start: x.start ?? taskStart })));
+      },
+      () => current && setPreview(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [open, makeTasks, day, taskStart, splitAfter, id]);
+  const load = useCallback(
+    () => api<Plan[]>(`/kitchen/stock/production?recipeId=${encodeURIComponent(id)}&open=1&owing=1`).then(setPlans, () => setPlans([])),
+    [id],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const siteName = (sid?: string) => (sites.length > 1 ? sites.find((x) => x.id === sid)?.name : undefined);
+  const lineText = (p: Plan) => {
+    const v = {
+      servings: qty(p.servings),
+      day: dayText(p.day),
+      site: siteName(p.siteId) ?? "",
+      name: people.find((x) => x.id === p.staffId)?.name ?? "",
+    };
+    const late = p.overdue;
+    if (v.site && v.name) return late ? t("plan.lineAtForOverdue", v) : t("plan.lineAtFor", v);
+    if (v.site) return late ? t("plan.lineAtOverdue", v) : t("plan.lineAt", v);
+    if (v.name) return late ? t("plan.lineForOverdue", v) : t("plan.lineFor", v);
+    return late ? t("plan.lineOverdue", v) : t("plan.line", v);
+  };
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const n = parseNumber(amount);
+    if (n == null || n <= 0) return setError(t("plan.needsNumber"));
+    if (!day) return setError(t("plan.needsDay"));
+    if (makeTasks && !preview) return setError(t("plan.needsTasks"));
+    const sent: { siteId: string; servings: number }[] = [];
+    for (const [siteId, text] of Object.entries(shares)) {
+      if (!text.trim() || siteId === (site || sites[0]?.id)) continue;
+      const v = parseNumber(text);
+      if (v == null || v <= 0) return setError(t("plan.needsShare"));
+      sent.push({ siteId, servings: v });
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/kitchen/stock/production", {
+        method: "POST",
+        body: {
+          recipeId: id,
+          servings: n,
+          day,
+          note: note || null,
+          ...(site ? { siteId: site } : {}),
+          ...(makeTasks && preview
+            ? {
+                tasks: {
+                  start: taskStart,
+                  split: splitAfter,
+                  parts: edits.map((x) => ({ staffId: x.staffId, day: x.day, start: x.start })),
+                },
+              }
+            : {}),
+          ...(sent.length ? { shares: sent } : {}),
+        },
+      });
+      setSaid(t("plan.saved", { servings: qty(n), day: dayText(day) }));
+      setOpen(false);
+      setNote("");
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 0 ? errorText(err) : err instanceof Error ? err.message : t("plan.failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Finishing is explicit: record it as prepped (the ingredients come off stock), or only close a plan that was recorded by hand. */
+  async function finish(p: Plan, record: boolean) {
+    setError(null);
+    setBooked(null);
+    setSaid(null);
+    try {
+      const out = await api<{ usage: UsageResult | null }>(`/kitchen/stock/production/${p.id}/finish`, {
+        method: "POST",
+        body: { record },
+      });
+      if (out.usage) setBooked({ what: t("plan.recorded", { servings: qty(p.servings) }), r: out.usage });
+      else setSaid(t("plan.finished"));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("plan.finishFailed"));
+    }
+  }
+
+  /** Sends the shares for other sites: the batch moves out of this site's stock of the recipe into theirs. */
+  async function send(p: Plan) {
+    setError(null);
+    setBooked(null);
+    setSaid(null);
+    try {
+      const out = await api<{ sent: { siteName: string; result: { out: { qty: number; unit: string } } }[] }>(
+        `/kitchen/stock/production/${p.id}/send`,
+        { method: "POST", body: {} },
+      );
+      setSaid(t("plan.sentTo", { join: out.sent.map((x) => `${x.siteName} ${qty(x.result.out.qty)} ${x.result.out.unit}`).join(", ") }));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("plan.sendFailed"));
+    }
+  }
+
+  async function cancel(p: Plan) {
+    setError(null);
+    try {
+      const out = await api<{ batchId: string }>(`/kitchen/stock/production/${p.id}/cancel`, { method: "POST", body: {} });
+      offerUndo(t("plan.cancelled"), out.batchId);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("plan.cancelFailed"));
+    }
+  }
+
+  return (
+    <>
+      {plans?.length ? (
+        <>
+          <h2 className="fc-h2">{t("plan.planned")}</h2>
+          <ul className="fc-barcodes__list">
+            {plans.map((p) => (
+              <li key={p.id}>
+                <div>
+                  <strong>{lineText(p)}</strong>
+                  {p.note ? <span className="fc-muted">{p.note}</span> : null}
+                  {(p.parts ?? []).length > 1 || (p.parts ?? []).some((x) => x.start)
+                    ? (p.parts ?? []).map((x, i) => (
+                        <span key={i} className="fc-muted">
+                          {t("plan.partLine", {
+                            n: i + 1,
+                            count: (p.parts ?? []).length,
+                            name: people.find((q) => q.id === x.staffId)?.name ?? t("plan.nobody"),
+                            day: dayText(x.day),
+                            start: x.start ?? "",
+                          })}
+                        </span>
+                      ))
+                    : null}
+                  {p.status === "done" ? <span className="fc-muted">{t("plan.madeAlready")}</span> : null}
+                  {(p.shares ?? []).map((x) => (
+                    <span key={x.id} className="fc-muted">
+                      {t(x.sentAt ? "plan.shareSent" : "plan.shareWaiting", { site: x.siteName, servings: qty(x.servings) })}
+                    </span>
+                  ))}
+                </div>
+                {canFinish && (p.shares ?? []).some((x) => !x.sentAt) ? (
+                  <button
+                    type="button"
+                    className="fc-photos__btn"
+                    onClick={() => void send(p)}
+                    aria-label={t("plan.sendLabel", { day: dayText(p.day) })}
+                  >
+                    {t("plan.send")}
+                  </button>
+                ) : null}
+                {canFinish && p.status !== "done" ? (
+                  <>
+                    <button
+                      type="button"
+                      className="fc-photos__btn"
+                      onClick={() => void finish(p, true)}
+                      aria-label={t("plan.recordLabel", { day: dayText(p.day) })}
+                    >
+                      {t("plan.record")}
+                    </button>
+                    <button
+                      type="button"
+                      className="fc-photos__btn"
+                      onClick={() => void finish(p, false)}
+                      aria-label={t("plan.justFinishLabel", { day: dayText(p.day) })}
+                    >
+                      {t("plan.justFinish")}
+                    </button>
+                  </>
+                ) : null}
+                {canPlan && p.status !== "done" ? (
+                  <button
+                    type="button"
+                    className="fc-photos__btn"
+                    onClick={() => void cancel(p)}
+                    aria-label={t("plan.cancelThis", { day: dayText(p.day) })}
+                  >
+                    {t("plan.cancelPlan")}
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {canFinish && plans?.length ? <p className="fc-muted">{t("plan.finishHint")}</p> : null}
+      {error && !open ? <Notice tone="error">{error}</Notice> : null}
+      {said ? <Notice>{said}</Notice> : null}
+      {booked ? <UsageNotice what={booked.what} r={booked.r} where={() => ""} /> : null}
+      {!canPlan ? null : open ? (
+        <form onSubmit={submit} noValidate>
+          <h2 className="fc-h2">{t("plan.title")}</h2>
+          <p className="fc-muted">{t("plan.intro")}</p>
+          {error ? <Notice tone="error">{error}</Notice> : null}
+          <TextField label={t("plan.servings")} value={amount} onChange={setAmount} inputMode="decimal" />
+          <TextField label={t("plan.day")} type="date" value={day} onChange={setDay} />
+          {sites.length > 1 ? (
+            <SelectField
+              label={t("plan.site")}
+              value={site}
+              onChange={setSite}
+              options={sites.map((x) => ({ value: x.id, label: x.name }))}
+            />
+          ) : null}
+          {sites.length > 1
+            ? sites
+                .filter((x) => x.id !== (site || sites[0]?.id))
+                .map((x) => (
+                  <TextField
+                    key={x.id}
+                    label={t("plan.shareFor", { site: x.name })}
+                    value={shares[x.id] ?? ""}
+                    onChange={(v) => setShares((cur) => ({ ...cur, [x.id]: v }))}
+                    inputMode="decimal"
+                    hint={t("plan.shareHint")}
+                  />
+                ))
+            : null}
+          {people.length ? (
+            <>
+              <label className="fc-check">
+                <input type="checkbox" checked={makeTasks} onChange={(e) => setMakeTasks(e.target.checked)} /> {t("plan.makeTasks")}
+              </label>
+              {makeTasks ? (
+                <fieldset>
+                  <legend>{t("plan.tasksTitle")}</legend>
+                  <p className="fc-muted">{t("plan.tasksHint")}</p>
+                  <TextField label={t("plan.startsAt")} type="time" value={taskStart} onChange={setTaskStart} />
+                  {preview && preview.steps.length > 1 ? (
+                    <ol>
+                      {preview.steps.map((text, i) => {
+                        const n = i + 1;
+                        const resting = preview.parts.some((x) => x.to === i && x.restAfter > 0);
+                        if (i === preview.steps.length - 1) return <li key={i}>{text}</li>;
+                        return (
+                          <li key={i}>
+                            {text}{" "}
+                            <label className="fc-check">
+                              <input
+                                type="checkbox"
+                                checked={resting || splitAfter.includes(n)}
+                                disabled={resting}
+                                onChange={(e) =>
+                                  setSplitAfter((cur) =>
+                                    e.target.checked ? [...cur, n].sort((x, y) => x - y) : cur.filter((x) => x !== n),
+                                  )
+                                }
+                              />{" "}
+                              {t(resting ? "plan.splitRest" : "plan.splitAfter", { n })}
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  ) : null}
+                  {preview
+                    ? preview.parts.map((part, i) => (
+                        <div key={`${part.from}-${part.to}`}>
+                          <p>
+                            <strong>{part.title}</strong>
+                          </p>
+                          <SelectField
+                            label={t("plan.partPerson", { n: i + 1 })}
+                            value={edits[i]?.staffId ?? ""}
+                            onChange={(v) => setEdits((cur) => cur.map((x, j) => (j === i ? { ...x, staffId: v } : x)))}
+                            options={[{ value: "", label: t("plan.nobody") }, ...people.map((x) => ({ value: x.id, label: x.name }))]}
+                          />
+                          <TextField
+                            label={t("plan.partDay", { n: i + 1 })}
+                            type="date"
+                            value={edits[i]?.day ?? ""}
+                            onChange={(v) => setEdits((cur) => cur.map((x, j) => (j === i ? { ...x, day: v } : x)))}
+                          />
+                          <TextField
+                            label={t("plan.partStart", { n: i + 1 })}
+                            type="time"
+                            value={edits[i]?.start ?? ""}
+                            onChange={(v) => setEdits((cur) => cur.map((x, j) => (j === i ? { ...x, start: v } : x)))}
+                          />
+                        </div>
+                      ))
+                    : null}
+                </fieldset>
+              ) : null}
+            </>
+          ) : null}
+          <TextField label={t("plan.note")} value={note} onChange={setNote} />
+          <Actions>
+            <Button type="submit" disabled={busy}>
+              {busy ? t("plan.saving") : t("plan.save")}
+            </Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              {t("plan.cancelForm")}
+            </Button>
+          </Actions>
+        </form>
+      ) : (
+        <Actions>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setAmount(qty(servings));
+              setDay(tomorrow());
+              setSite((cur) => cur || sites[0]?.id || "");
+              setMakeTasks(false);
+              setSplitAfter([]);
+              setPreview(null);
+              setEdits([]);
+              setShares({});
+              setError(null);
+              setSaid(null);
+              setOpen(true);
+            }}
+          >
+            {t("plan.open")}
+          </Button>
+        </Actions>
+      )}
+    </>
+  );
+}

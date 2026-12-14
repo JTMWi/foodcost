@@ -24,10 +24,12 @@ import {
   updateShift,
   weekHours,
   dayOf,
+  mayPlan,
   type ShiftInput,
 } from "@foodcost/roster";
 import { ConflictError } from "@foodcost/db";
 import { todayOf } from "@foodcost/staff";
+import { planGuard } from "./plan-guard.ts";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -37,6 +39,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  */
 export function rosterRoutes(app: Hono<Env>, k: Kit) {
   const { allowed, refuse, changeContext, run, body, company } = k;
+  const guard = planGuard(k);
 
   app.get("/roster", async (c) => {
     if (!allowed(c, "roster", "read")) return refuse(c);
@@ -72,7 +75,7 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
   app.get("/roster/hours", async (c) => {
     if (!allowed(c, "roster", "read")) return refuse(c);
     const day = dayOf(c.req.query("day"), "day");
-    const withContract = allowed(c, "roster", "write");
+    const withContract = allowed(c, "roster", "compliance");
     return c.json(await run(c, (s) => weekHours(s, day, { withContract })));
   });
   /** What a publish of these days would tell staff. */
@@ -87,11 +90,30 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<{ siteId?: unknown; from?: unknown; to?: unknown }>(c);
     const userId = c.get("member").userId;
     const { country } = await company(c);
-    // A shift a check blocks stops the publish until it is changed or let through (ADR 0020).
-    return c.json(await run(c, async (s) => publishChecked(s, input, { userId, country, today: await todayOf(s) })));
+    const reach = c.get("member").access.plan;
+    // A shift a check blocks stops the publish until it is changed or let through (ADR 0020). Someone who plans only some
+    // people publishes only the changes in their reach.
+    return c.json(
+      await run(c, async (s) => {
+        let only: string[] | undefined;
+        if (!reach.all) {
+          const { from, to } = rangeOf(input.from, input.to);
+          const changes = await pendingChanges(s, { siteId: String(input.siteId ?? ""), from, to });
+          only = [];
+          for (const ch of changes) if (await mayPlan(s, reach, ch.shift)) only.push(ch.shift.id);
+        }
+        return publishChecked(
+          s,
+          { ...input, ...(only ? { only } : {}) },
+          { userId, country, today: await todayOf(s), productName: k.productName },
+        );
+      }),
+    );
   });
   app.post("/roster/copy-week", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const only = guard.everyoneOnly(c);
+    if (only) return only;
     const input = await body<{ siteId?: unknown; from?: unknown; to?: unknown }>(c);
     const ctx = changeContext(c);
     return c.json({ ...(await run(c, (s) => copyWeek(s, ctx, input))), batchId: ctx.batchId }, 201);
@@ -107,6 +129,8 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
   });
   app.put("/roster/needs", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const only = guard.everyoneOnly(c);
+    if (only) return only;
     const input = await body<{ siteId?: unknown; needs?: unknown }>(c);
     const ctx = changeContext(c);
     return c.json({ needs: await run(c, (s) => setNeeds(s, ctx, input)), batchId: ctx.batchId });
@@ -122,18 +146,24 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
   });
   app.post("/roster/templates", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const only = guard.everyoneOnly(c);
+    if (only) return only;
     const input = await body<{ siteId?: unknown; name?: unknown; from?: unknown; kind?: unknown }>(c);
     const ctx = changeContext(c);
     return c.json(await run(c, (s) => saveTemplate(s, ctx, input)), 201);
   });
   app.post("/roster/templates/:id/use", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const only = guard.everyoneOnly(c);
+    if (only) return only;
     const input = await body<{ to?: unknown }>(c);
     const ctx = changeContext(c);
     return c.json({ ...(await run(c, (s) => useTemplate(s, ctx, c.req.param("id"), input))), batchId: ctx.batchId }, 201);
   });
   app.delete("/roster/templates/:id", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const only = guard.everyoneOnly(c);
+    if (only) return only;
     const ctx = changeContext(c);
     await run(c, (s) => removeTemplate(s, ctx, c.req.param("id")));
     return c.json({ batchId: ctx.batchId });
@@ -145,6 +175,16 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     // "Publish on save" tells staff at once, so it needs the right to publish, not only to plan.
     const publishNow = input.publish === true;
     if (publishNow && !allowed(c, "roster", "publish")) return refuse(c);
+    const named = [...(Array.isArray(input.staffIds) ? input.staffIds : []), input.staffId].filter(
+      (x): x is string => typeof x === "string" && !!x,
+    );
+    const site = guard.text(input.siteId);
+    const position = guard.text(input.positionId);
+    const out = await guard.targets(
+      c,
+      named.length ? named.map((staffId) => ({ siteId: site, positionId: position, staffId })) : [{ siteId: site, positionId: position }],
+    );
+    if (out) return out;
     const ctx = changeContext(c);
     const userId = c.get("member").userId;
     const { country } = await company(c);
@@ -158,7 +198,7 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
         const told = await publishChecked(
           s,
           { siteId: rows[0]!.siteId, from: days[0], to: days.at(-1), only: made.ids },
-          { userId, country, today: await todayOf(s) },
+          { userId, country, today: await todayOf(s), productName: k.productName },
         );
         return { ...made, published: { blocked: 0, told: told.new }, why: null };
       } catch (e) {
@@ -174,17 +214,36 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "roster", "write")) return refuse(c);
     const input = await body<ShiftInput & { scope?: unknown }>(c);
     const which = scopeOf(input.scope);
+    const before = await guard.shifts(c, [c.req.param("id")]);
+    if (before) return before;
+    if (!c.get("member").access.plan.all) {
+      // Where it goes must be in reach too: what the request changes, on top of what the shift has now.
+      const now = await run(c, (s) => getShift(s, c.req.param("id")));
+      const pick = (v: unknown, old: string | null) => (v === undefined ? old : guard.text(v));
+      const after = await guard.targets(c, [
+        {
+          siteId: pick(input.siteId, now.siteId),
+          positionId: pick(input.positionId, now.positionId),
+          staffId: pick(input.staffId, now.staffId),
+        },
+      ]);
+      if (after) return after;
+    }
     const ctx = changeContext(c);
     return c.json({ ...(await run(c, (s) => updateShift(s, ctx, c.req.param("id"), input, which))), batchId: ctx.batchId });
   });
   app.delete("/shifts/:id", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
     const which = scopeOf(c.req.query("scope"));
+    const out = await guard.shifts(c, [c.req.param("id")]);
+    if (out) return out;
     const ctx = changeContext(c);
     return c.json({ ...(await run(c, (s) => removeShift(s, ctx, c.req.param("id"), which))), batchId: ctx.batchId });
   });
   app.post("/shifts/:id/restore", async (c) => {
     if (!allowed(c, "roster", "write")) return refuse(c);
+    const out = await guard.shifts(c, [c.req.param("id")]);
+    if (out) return out;
     const ctx = changeContext(c);
     return c.json({ shift: await run(c, (s) => restoreShift(s, ctx, c.req.param("id"))), batchId: ctx.batchId });
   });

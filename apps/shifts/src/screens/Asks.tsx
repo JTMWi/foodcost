@@ -5,6 +5,7 @@ import { dateName, dayName, today } from "../days.ts";
 import { timesOf, type ShiftRequest, type TimeOff } from "../mine.ts";
 import { loadSite, saveSite, type Shift } from "../roster.ts";
 import en from "../locales/en/asks.json";
+import { SwapAnswers } from "./Swaps.tsx";
 
 const t = textsOf("shifts", en);
 interface Publish {
@@ -114,6 +115,8 @@ export function Asks({ go }: { go: (path: string) => void }) {
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {said ? <Notice>{said}</Notice> : null}
+
+        <SwapAnswers />
 
         <h2 className="fc-h2">{t("asks.daysOff")}</h2>
         {waiting.length === 0 ? <p className="fc-muted">{t("asks.noDaysOff")}</p> : null}

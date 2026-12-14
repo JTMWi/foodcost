@@ -8,11 +8,21 @@ import { gzipSync } from "node:zlib";
 const BUDGETS = [
   // 100 kB on 2026-12-10, with rarely used screens fetched on first use; 124 kB the same day with the words in
   // catalogues: i18next is about 15 kB of it, the names of the texts the rest (ADR 0015).
-  { app: "apps/web", kB: 132 },
+  // 134 kB on 2026-12-13: the place page, the pen and the barcode test results.
+  // 136 kB on 2026-12-13: the allergen marks and the fold-out list on recipes and dishes (ADR 0028).
+  // 138 kB on 2026-12-13: Home, the new first screen (the numbers on it are fetched after it, in their own file).
+  // 139 kB on 2026-12-13: the cook's "contains none" note on a recipe's gaps list (ADR 0028).
+  { app: "apps/web", kB: 139 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   { app: "apps/inventory", kB: 110 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
-  { app: "apps/shifts", kB: 100 },
+  // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
+  { app: "apps/shifts", kB: 102 },
+  // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
+  { app: "apps/admin", kB: 95 },
+  // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
+  // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
+  { app: "apps/screen", kB: 93 },
 ];
 
 let failed = false;

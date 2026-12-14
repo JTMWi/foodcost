@@ -4,18 +4,22 @@ import {
   Body,
   Button,
   ButtonLink,
+  FilterChips,
   Line,
   LinkLine,
   Notice,
   ScreenHeader,
   Stepper,
   TextField,
+  useStockGroup,
   copyText,
   couldNotTellIfSaved,
   useAttemptId,
   textsOf,
+  unitShort,
 } from "@foodcost/ui";
-import { api, ApiError, setsUpStock, type Order, type Suggestion } from "../api.ts";
+import { GroupChips } from "../GroupChips.tsx";
+import { api, ApiError, setsUpStock, type PlanNotes, type Order, type Suggestion, type SuggestedLine } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, qty } from "../format.ts";
 import en from "../locales/en/orders.json";
@@ -36,8 +40,16 @@ const STATUS = (): Record<Order["status"], string> => ({
   cancelled: t("orders.cancelled"),
 });
 const packText = (packs: number, packQty: number, packUnit: string) =>
-  packQty === 1 ? `${qty(packs)} ${packUnit}` : `${qty(packs)} × ${qty(packQty)} ${packUnit}`;
+  packQty === 1 ? `${qty(packs)} ${unitShort(packUnit)}` : `${qty(packs)} × ${qty(packQty)} ${unitShort(packUnit)}`;
 const csv = (id: string) => `/api/kitchen/stock/orders/${id}?format=csv${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`;
+
+type KindChoice = "all" | "low_stock" | "production";
+const planDay = (iso: string) =>
+  new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${iso}T00:00:00Z`),
+  );
+const kindTag = (k: SuggestedLine["kind"]) =>
+  k === "both" ? t("orders.tagBoth") : k === "production" ? t("orders.tagProduction") : t("orders.tagLow");
 
 /** What to order now, per supplier, and the orders made so far. */
 export function Orders({ company, go }: { company: Company; go: (path: string) => void }) {
@@ -46,10 +58,22 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const manager = setsUpStock(company.role);
+  const [group, setGroup] = useStockGroup("inventory");
+  const [kind, setKind] = useState<KindChoice>("all");
+  const [notes, setNotes] = useState<PlanNotes | null>(null);
   useEffect(() => {
-    api<Suggestion[]>("/kitchen/stock/orders/suggestions").then(setSuggestions, (e) => setError(errorText(e)));
+    // Extra notes about plans: the list works without them, so a failure says nothing.
+    api<PlanNotes>("/kitchen/stock/orders/plan-notes").then(setNotes, () => {});
+  }, []);
+  useEffect(() => {
     api<Order[]>("/kitchen/stock/orders").then(setOrders, (e) => setError(errorText(e)));
   }, []);
+  useEffect(() => {
+    setSuggestions(null);
+    api<Suggestion[]>(`/kitchen/stock/orders/suggestions${group === "all" ? "" : `?group=${group}`}`).then(setSuggestions, (e) =>
+      setError(errorText(e)),
+    );
+  }, [group]);
 
   async function make(g: Suggestion) {
     setBusy(g.vendorId ?? "");
@@ -59,7 +83,10 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
         method: "POST",
         body: {
           vendorId: g.vendorId,
-          lines: g.lines.map((l) => ({ ingredientId: l.ingredientId, packs: l.packs, packQty: l.packQty, packUnit: l.packUnit })),
+          // One order line per pack size.
+          lines: g.lines.flatMap((l) =>
+            l.picks.map((p) => ({ ingredientId: l.ingredientId, packs: p.packs, packQty: p.packQty, packUnit: p.packUnit })),
+          ),
         },
       });
       go(`order/${o.id}`);
@@ -84,54 +111,131 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
             onOpen={() => go(`order/${o.id}`)}
             status={o.status === "draft" ? "bad" : "good"}
             label={<strong>{supplier(o.vendorName)}</strong>}
-            sub={`${STATUS()[o.status]}, ${dayAndTime(o.orderedAt ?? o.createdAt)}`}
+            sub={`${STATUS()[o.status]}, ${dayAndTime(o.orderedAt ?? o.createdAt)}${o.plansChanged ? `. ${t("orders.plansChangedShort")}` : ""}`}
             value={o.totalCents != null ? money(o.totalCents, company.currency) : t("orders.nLines", { count: o.lines.length })}
           />
         ))}
 
         <h2 className="fc-h2">{t("orders.whatToOrderNow")}</h2>
+        <GroupChips value={group} onChange={setGroup} />
+        <FilterChips
+          label={t("orders.kindLabel")}
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: "all", label: t("orders.kindAll") },
+            { value: "low_stock", label: t("orders.kindLow") },
+            { value: "production", label: t("orders.kindProduction") },
+          ]}
+        />
         {!suggestions ? (
           <p>{t("orders.loading")}</p>
         ) : suggestions.length === 0 ? (
           <p className="fc-muted">{t("orders.nothingEverythingWithAMinimumIs")}</p>
         ) : (
-          suggestions.map((g) => (
-            <div key={g.vendorId ?? "none"} className="inv-group">
-              <Line total label={supplier(g.vendorName)} value={g.totalCents != null ? money(g.totalCents, company.currency) : ""} />
-              {g.lines.map((l) => (
-                <Line
-                  key={l.itemId}
-                  label={l.name}
-                  sub={t("orders.hereUpTo", {
-                    total: qty(l.total),
-                    unit: l.unit,
-                    value: l.onOrder ? t("orders.onOrder", { onOrder: qty(l.onOrder) }) : "",
-                    qty: qty(l.parQty ?? l.minQty ?? 0),
-                  })}
-                  value={
-                    <>
-                      {packText(l.packs, l.packQty, l.packUnit)}
-                      {l.packPriceCents != null ? (
-                        <span className="fc-block fc-muted">{money(l.packPriceCents * l.packs, company.currency)}</span>
-                      ) : null}
-                    </>
-                  }
-                />
-              ))}
-              {manager ? (
-                <Actions>
-                  <Button variant="secondary" onClick={() => void make(g)} disabled={busy != null}>
-                    {busy === (g.vendorId ?? "")
-                      ? t("orders.makingIt")
-                      : g.vendorName
-                        ? t("orders.makeAnOrderFor", { vendorName: g.vendorName })
-                        : t("orders.makeAnOrderWithoutASupplier")}
-                  </Button>
-                </Actions>
-              ) : null}
-            </div>
-          ))
+          suggestions
+            .map((g) => ({ ...g, lines: g.lines.filter((l) => kind === "all" || l.kind === "both" || l.kind === kind) }))
+            .filter((g) => g.lines.length)
+            .map((g) => (
+              <div key={g.vendorId ?? "none"} className="inv-group">
+                <Line total label={supplier(g.vendorName)} value={g.totalCents != null ? money(g.totalCents, company.currency) : ""} />
+                {g.lines.map((l) => (
+                  <div key={l.itemId} className={`inv-why inv-why--${l.kind}`}>
+                    <Line
+                      label={
+                        <>
+                          <span className={`inv-tag inv-tag--${l.kind}`}>{kindTag(l.kind)}</span>
+                          <span className="fc-block">{l.name}</span>
+                        </>
+                      }
+                      sub={
+                        l.plans.length
+                          ? t("orders.hereForPlans", {
+                              total: qty(l.total),
+                              unit: l.unit,
+                              value: l.onOrder ? t("orders.onOrder", { onOrder: qty(l.onOrder) }) : "",
+                              qty: qty(l.plans.reduce((n, p) => n + p.qty, 0)),
+                            })
+                          : t("orders.hereUpTo", {
+                              total: qty(l.total),
+                              unit: l.unit,
+                              value: l.onOrder ? t("orders.onOrder", { onOrder: qty(l.onOrder) }) : "",
+                              qty: qty(l.parQty ?? l.minQty ?? 0),
+                            })
+                      }
+                      value={
+                        <>
+                          {l.picks.map((p) => packText(p.packs, p.packQty, p.packUnit)).join(" + ")}
+                          {l.picks.some((p) => p.packPriceCents != null) ? (
+                            <span className="fc-block fc-muted">
+                              {money(
+                                l.picks.reduce((total, p) => total + (p.packPriceCents ?? 0) * p.packs, 0),
+                                company.currency,
+                              )}
+                            </span>
+                          ) : null}
+                        </>
+                      }
+                    />
+                    {l.plans.map((p) => (
+                      <p key={p.id} className={p.overdue ? "inv-plan inv-plan--overdue" : "inv-plan"}>
+                        {t(p.overdue ? "orders.planLineOverdue" : "orders.planLine", {
+                          recipe: p.recipeName,
+                          servings: qty(p.servings),
+                          day: planDay(p.day),
+                          qty: qty(p.qty),
+                          unit: unitShort(l.unit),
+                        })}
+                      </p>
+                    ))}
+                    {l.orderBy ? (
+                      <p className={l.late ? "inv-plan inv-plan--overdue" : "inv-plan"}>
+                        {l.late ? t("orders.orderByLate", { day: planDay(l.orderBy) }) : t("orders.orderBy", { day: planDay(l.orderBy) })}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+                {manager ? (
+                  <Actions>
+                    <Button variant="secondary" onClick={() => void make(g)} disabled={busy != null}>
+                      {busy === (g.vendorId ?? "")
+                        ? t("orders.makingIt")
+                        : g.vendorName
+                          ? t("orders.makeAnOrderFor", { vendorName: g.vendorName })
+                          : t("orders.makeAnOrderWithoutASupplier")}
+                    </Button>
+                  </Actions>
+                ) : null}
+              </div>
+            ))
         )}
+        {kind !== "low_stock" && notes?.prepShort.length ? (
+          <div className="inv-group inv-why inv-why--production">
+            <h3 className="fc-h2">{t("orders.keptReadyShort")}</h3>
+            <p className="fc-muted">{t("orders.keptReadyShortHint")}</p>
+            {notes.prepShort.map((p) => (
+              <p key={p.ingredientId}>
+                <strong>{p.name}</strong>
+                {": "}
+                {t("orders.keptReadyLine", { have: qty(p.have), need: qty(p.need), short: qty(p.short), unit: unitShort(p.unit) })}
+              </p>
+            ))}
+          </div>
+        ) : null}
+        {kind !== "low_stock" && notes?.notCounted.length ? (
+          <div className="inv-group inv-why inv-why--production">
+            <h3 className="fc-h2">{t("orders.notCountedHere")}</h3>
+            <p className="fc-muted">{t("orders.notCountedHereHint")}</p>
+            {notes.notCounted.map((n) => (
+              <p key={n.ingredientId}>
+                <strong>{n.name}</strong>
+                {": "}
+                {n.amounts.map((a) => `${qty(a.qty)} ${unitShort(a.unit)}`).join(", ")}
+                {n.vendorName ? ` (${n.vendorName})` : ""}
+              </p>
+            ))}
+          </div>
+        ) : null}
         <p className="fc-muted">{t("orders.suggestedWhenWhatIsHerePlus")}</p>
 
         {closed.length ? <h2 className="fc-h2">{t("orders.closedInTheLast60Days")}</h2> : null}
@@ -271,6 +375,7 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
       <Body>
         {done ? <Notice>{done}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
+        {draft && o.plansChanged ? <Notice>{t("orders.plansChanged")}</Notice> : null}
         <p className="inv-print-only">
           {site} · {dayAndTime(o.orderedAt ?? o.createdAt)}
         </p>
@@ -281,11 +386,11 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
                 <strong>{l.name}</strong>
                 <span className="fc-block fc-muted">
                   {l.packQty === 1
-                    ? t("orders.in", { packUnit: l.packUnit })
-                    : t("orders.packsOf", { packQty: qty(l.packQty), packUnit: l.packUnit })}
+                    ? t("orders.in", { packUnit: unitShort(l.packUnit) })
+                    : t("orders.packsOf", { packQty: qty(l.packQty), packUnit: unitShort(l.packUnit) })}
                   {l.sku ? t("orders.article", { sku: l.sku }) : ""}
                   {l.packPriceCents != null
-                    ? `, ${money(l.packPriceCents, company.currency)} ${l.packQty === 1 ? t("orders.per", { packUnit: l.packUnit }) : t("orders.aPack")}`
+                    ? `, ${money(l.packPriceCents, company.currency)} ${l.packQty === 1 ? t("orders.per", { packUnit: unitShort(l.packUnit) }) : t("orders.aPack")}`
                     : ""}
                 </span>
               </span>

@@ -1,6 +1,7 @@
 import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope, type IngredientKind } from "@foodcost/db";
 import { cleanAllergenInfo, cleanNutrition, isUnit, type AllergenInfo, type Nutrition } from "@foodcost/costing";
 import { cleanName, InputError, nameKey } from "./errors.ts";
+import { getAllergenDisplay } from "./options.ts";
 
 /** Vendors, ingredient groups and ingredients (the price list). Every write is recorded in history. */
 
@@ -19,6 +20,10 @@ export interface IngredientInput {
   pack?: PackInput;
   /** null: not checked yet (never shown as free of allergens). */
   allergens?: AllergenInfo | null;
+  /** Where the allergen list came from, e.g. "typed by hand" or "Open Food Facts 3017620422003" (ADR 0028). Kept only when the list changes. */
+  allergenSource?: string | null;
+  /** true: a person looked at the re-check mark and kept the list as it is (ADR 0028). A changed list clears it too. */
+  allergenRecheckDone?: boolean;
   /** Per 100 g; null: none entered. */
   nutrition?: Nutrition | null;
   /** "supply": bought and counted, never in a recipe (cleaning products, packaging). Default "food". */
@@ -47,6 +52,41 @@ export function labelColumns(input: { allergens?: unknown; nutrition?: unknown }
     out.nutrition = n.nutrition ? JSON.stringify(n.nutrition) : null;
   }
   return out;
+}
+
+/** Who and when, for a list that was just saved or changed (ADR 0028); all empty when the list is cleared. */
+function stamp(ctx: ChangeContext, cols: { allergens?: string | null }, source: unknown) {
+  if (cols.allergens == null)
+    return {
+      allergens_by: null,
+      allergens_at: null,
+      allergens_source: null,
+      allergens_recheck_at: null,
+      allergens_proposed_by: null,
+      allergens_proposed_at: null,
+    };
+  return {
+    allergens_by: ctx.userId,
+    allergens_at: ctx.now ?? Date.now(),
+    allergens_source: optionalText(source, 120) ?? "typed by hand",
+    allergens_recheck_at: null,
+    // A saved list answers any note that someone proposed "contains none".
+    allergens_proposed_by: null,
+    allergens_proposed_at: null,
+  };
+}
+
+/**
+ * "Contains no allergens" is a person's confirmation (ADR 0028): while the allergen display is on, a role without the
+ * `allergen confirm` switch may list what an ingredient contains, but not say it contains nothing.
+ */
+async function refuseUnconfirmedNone(scope: CompanyScope, cols: { allergens?: string | null }, opts: { mayConfirm?: boolean }) {
+  if (opts.mayConfirm !== false || cols.allergens == null || cols.allergens !== "[]") return;
+  if (!(await getAllergenDisplay(scope))) return;
+  throw new InputError(
+    "Only someone who can confirm allergens can say an ingredient contains none. Ask a manager to check the label.",
+    "allergens",
+  );
 }
 
 /** The stored columns back as allergen info; null when never checked. */
@@ -95,10 +135,20 @@ async function assertBelongs(scope: CompanyScope, table: "vendors" | "ingredient
   if (!row) throw new InputError("That choice no longer exists. Reload and try again.", field);
 }
 
+/** Days from order to delivery: empty means the supplier did not say; otherwise a whole number from 0 to 60. */
+export const LEAD_TIME_MAX = 60;
+function cleanLeadTime(v: number | null | undefined): number | null {
+  if (v == null) return null;
+  if (!Number.isInteger(v) || v < 0 || v > LEAD_TIME_MAX) {
+    throw new InputError(`Days to deliver is a whole number from 0 to ${LEAD_TIME_MAX}, or empty.`, "leadTimeDays");
+  }
+  return v;
+}
+
 export async function createVendor(
   scope: CompanyScope,
   ctx: ChangeContext,
-  input: { name: string; contact?: string | null; notes?: string | null },
+  input: { name: string; contact?: string | null; notes?: string | null; leadTimeDays?: number | null },
 ) {
   const id = crypto.randomUUID();
   const name = cleanName(input.name);
@@ -111,6 +161,7 @@ export async function createVendor(
       name,
       contact: optionalText(input.contact, 500),
       notes: optionalText(input.notes, 2000),
+      lead_time_days: cleanLeadTime(input.leadTimeDays),
       archived_at: null,
       created_at: ctx.now ?? Date.now(),
     },
@@ -123,14 +174,21 @@ export async function updateVendor(
   scope: CompanyScope,
   ctx: ChangeContext,
   id: string,
-  input: { name?: string; contact?: string | null; notes?: string | null; archived?: boolean },
+  input: { name?: string; contact?: string | null; notes?: string | null; leadTimeDays?: number | null; archived?: boolean },
 ) {
   const v = await scope.selectFrom("vendors").select(["name", "archived_at"]).where("id", "=", id).executeTakeFirst();
   if (!v) throw new InputError("That vendor no longer exists.");
-  const patch: { name?: string; contact?: string | null; notes?: string | null; archived_at?: number | null } = {};
+  const patch: {
+    name?: string;
+    contact?: string | null;
+    notes?: string | null;
+    lead_time_days?: number | null;
+    archived_at?: number | null;
+  } = {};
   if (input.name !== undefined) patch.name = cleanName(input.name);
   if (input.contact !== undefined) patch.contact = optionalText(input.contact, 500);
   if (input.notes !== undefined) patch.notes = optionalText(input.notes, 2000);
+  if (input.leadTimeDays !== undefined) patch.lead_time_days = cleanLeadTime(input.leadTimeDays);
   if (input.archived !== undefined) patch.archived_at = input.archived ? (v.archived_at ?? ctx.now ?? Date.now()) : null;
   return updateRow(scope, ctx, "vendors", id, patch, `Vendor ${patch.name ?? v.name}`);
 }
@@ -140,6 +198,7 @@ export interface VendorListItem {
   name: string;
   contact: string | null;
   notes: string | null;
+  leadTimeDays: number | null;
   archived: boolean;
   ingredients: number;
   withoutPrice: number;
@@ -163,6 +222,7 @@ export async function listVendors(scope: CompanyScope, opts: { includeArchived?:
       name: v.name,
       contact: v.contact,
       notes: v.notes,
+      leadTimeDays: v.lead_time_days,
       archived: v.archived_at != null,
       ingredients: mine.length,
       withoutPrice: mine.filter((i) => i.pack_price_cents == null).length,
@@ -200,12 +260,32 @@ export async function setGroupDefault(scope: CompanyScope, ctx: ChangeContext, g
   await updateRow(scope, ctx, "ingredient_groups", groupId, { default_ingredient_id: ingredientId }, `Group ${g.name}`);
 }
 
-export async function createIngredient(scope: CompanyScope, ctx: ChangeContext, input: IngredientInput) {
+export async function createIngredient(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  input: IngredientInput,
+  opts: { mayConfirm?: boolean } = {},
+) {
   const name = cleanName(input.name);
   await assertNameFree(scope, name);
   await assertBelongs(scope, "ingredient_groups", input.groupId, "groupId");
   await assertBelongs(scope, "vendors", input.vendorId, "vendorId");
-  const labels = { allergens: null, may_contain: null, diet: null, nutrition: null, ...labelColumns(input) };
+  const cols = labelColumns(input);
+  await refuseUnconfirmedNone(scope, cols, opts);
+  const labels = {
+    allergens: null,
+    may_contain: null,
+    diet: null,
+    nutrition: null,
+    allergens_by: null,
+    allergens_at: null,
+    allergens_source: null,
+    allergens_recheck_at: null,
+    allergens_proposed_by: null,
+    allergens_proposed_at: null,
+    ...cols,
+    ...(cols.allergens != null ? stamp(ctx, cols, input.allergenSource) : {}),
+  };
   const id = crypto.randomUUID();
   const now = ctx.now ?? Date.now();
   await createRow(
@@ -232,8 +312,18 @@ export async function createIngredient(scope: CompanyScope, ctx: ChangeContext, 
   return id;
 }
 
-export async function updateIngredient(scope: CompanyScope, ctx: ChangeContext, id: string, input: Partial<IngredientInput>) {
-  const current = await scope.selectFrom("ingredients").select(["name", "kind"]).where("id", "=", id).executeTakeFirst();
+export async function updateIngredient(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  id: string,
+  input: Partial<IngredientInput>,
+  opts: { mayConfirm?: boolean } = {},
+) {
+  const current = await scope
+    .selectFrom("ingredients")
+    .select(["name", "kind", "allergens", "may_contain", "diet"])
+    .where("id", "=", id)
+    .executeTakeFirst();
   if (!current) throw new InputError("That ingredient no longer exists.");
   if (current.kind === "prep") throw new InputError("This is made here and follows its recipe: change the recipe instead.");
   const patch: Record<string, unknown> = { updated_at: ctx.now ?? Date.now() };
@@ -261,14 +351,25 @@ export async function updateIngredient(scope: CompanyScope, ctx: ChangeContext, 
         throw new InputError("A recipe still uses this ingredient, so it can't be a supply. Remove it from those recipes first.", "kind");
     }
   }
-  Object.assign(patch, labelColumns(input));
+  const cols = labelColumns(input);
+  Object.assign(patch, cols);
+  if (input.allergenRecheckDone === true) patch.allergens_recheck_at = null;
+  // Saving the form again without touching the list is not a new check: only a changed list is stamped.
+  const same = (a: string | null | undefined, b: string | null) => (a ?? null) === (b ?? null);
+  if (
+    cols.allergens !== undefined &&
+    !(same(cols.allergens, current.allergens) && same(cols.may_contain, current.may_contain) && same(cols.diet, current.diet))
+  ) {
+    await refuseUnconfirmedNone(scope, cols, opts);
+    Object.assign(patch, stamp(ctx, cols, input.allergenSource));
+  }
   return updateRow(scope, ctx, "ingredients", id, patch, `Ingredient ${String(patch.name ?? current.name)}`);
 }
 
 /** Refuses while a recipe still uses the ingredient, so no recipe silently loses a line. */
 /**
  * Takes an ingredient off the price list. Refused while a recipe or dish uses it. When stock,
- * barcodes, invoices or orders name it, it is archived instead of deleted (with its stock items),
+ * barcodes, other pack sizes, invoices or orders name it, it is archived instead of deleted (with its stock items),
  * so their history stays; either way it is one undoable save.
  */
 export async function deleteIngredient(scope: CompanyScope, ctx: ChangeContext, id: string): Promise<{ archived: boolean } | null> {
@@ -294,6 +395,7 @@ export async function deleteIngredient(scope: CompanyScope, ctx: ChangeContext, 
     scope.selectFrom("barcodes").select("id").where("ingredient_id", "=", id).executeTakeFirst(),
     scope.selectFrom("invoice_matches").select("id").where("ingredient_id", "=", id).executeTakeFirst(),
     scope.selectFrom("purchase_order_lines").select("id").where("ingredient_id", "=", id).executeTakeFirst(),
+    scope.selectFrom("ingredient_packs").select("id").where("ingredient_id", "=", id).executeTakeFirst(),
   ]);
   const [stockItems, ...others] = named;
   if (stockItems.length || others.some(Boolean)) {
@@ -304,4 +406,38 @@ export async function deleteIngredient(scope: CompanyScope, ctx: ChangeContext, 
   }
   await deleteRow(scope, ctx, "ingredients", id, label);
   return { archived: false };
+}
+
+/**
+ * A person who may not confirm allergens says an ingredient nobody has checked contains none, so someone who may will look
+ * (ADR 0028). Only a note: the list stays "not checked" and nothing is said to guests. Refused while the display is off, and for an
+ * ingredient that already has a list. Saying it again keeps the first note.
+ */
+export async function proposeNone(scope: CompanyScope, ctx: ChangeContext, id: string) {
+  if (!(await getAllergenDisplay(scope))) throw new InputError("The allergen display is switched off.");
+  const row = await scope
+    .selectFrom("ingredients")
+    .select(["name", "kind", "allergens", "allergens_proposed_at"])
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (!row) throw new InputError("That ingredient no longer exists.");
+  if (row.kind === "prep") throw new InputError("This is made here and follows its recipe: change the recipe instead.");
+  if (row.allergens != null) throw new InputError("This ingredient already has an allergen list. Change that list instead.");
+  if (row.allergens_proposed_at != null) return;
+  await updateRow(
+    scope,
+    ctx,
+    "ingredients",
+    id,
+    { allergens_proposed_by: ctx.userId, allergens_proposed_at: ctx.now ?? Date.now() },
+    `Ingredient ${row.name}`,
+  );
+}
+
+/** Someone who may confirm allergens turns the note down: the ingredient stays "not checked". */
+export async function turnDownProposal(scope: CompanyScope, ctx: ChangeContext, id: string) {
+  const row = await scope.selectFrom("ingredients").select(["name", "allergens_proposed_at"]).where("id", "=", id).executeTakeFirst();
+  if (!row) throw new InputError("That ingredient no longer exists.");
+  if (row.allergens_proposed_at == null) return;
+  await updateRow(scope, ctx, "ingredients", id, { allergens_proposed_by: null, allergens_proposed_at: null }, `Ingredient ${row.name}`);
 }

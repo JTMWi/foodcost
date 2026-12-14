@@ -11,6 +11,8 @@ import {
   TextField,
   couldNotTellIfSaved,
   textsOf,
+  unitName,
+  unitShort,
   useAttemptId,
 } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
@@ -106,6 +108,10 @@ export function Movement({
       </Body>
     );
   const hasPacks = !!(it?.packName && it.packSize);
+  // "pc." alone doesn't say what is being counted: say pieces.
+  const pieces = it?.unit === "each";
+  const unitText = !it ? "" : pieces ? unitName("each", 2) : unitShort(it.unit);
+  const looseLabel = pieces ? t("movement.extraSinglePieces") : t("movement.loose", { unit: unitText });
   const amount = Math.round(((hasPacks ? packs * it!.packSize! : 0) + loose) * 10_000) / 10_000;
 
   function scanned(code: string) {
@@ -224,22 +230,16 @@ export function Movement({
                 <div className="inv-panel__row">
                   <span>
                     {plural(it.packName!)}{" "}
-                    <span className="fc-muted">{t("movement.of", { packSize: qty(it.packSize!), unit: it.unit })}</span>
+                    <span className="fc-muted">{t("movement.of", { packSize: qty(it.packSize!), unit: unitText })}</span>
                   </span>
                   <Stepper label={`${plural(it.packName!)}`} value={packs} onChange={(v) => setPacks(Math.round(v))} format={qty} />
                 </div>
               ) : null}
               <div className="inv-panel__row">
-                <span>{hasPacks ? t("movement.loose", { unit: it.unit }) : it.unit}</span>
-                <Stepper
-                  label={hasPacks ? t("movement.loose", { unit: it.unit }) : it.unit}
-                  value={loose}
-                  step={it.step}
-                  onChange={setLoose}
-                  format={qty}
-                />
+                <span>{hasPacks ? looseLabel : unitText}</span>
+                <Stepper label={hasPacks ? looseLabel : unitText} value={loose} step={it.step} onChange={setLoose} format={qty} />
               </div>
-              {hasPacks ? <p className="fc-muted">{t("movement.inAll", { amount: qty(amount), unit: it.unit })}</p> : null}
+              {hasPacks ? <p className="fc-muted">{t("movement.inAll", { amount: qty(amount), unit: unitText })}</p> : null}
             </div>
             {kind === "wasted" ? (
               <>

@@ -11,9 +11,11 @@ import {
   couldNotTellIfSaved,
   textsOf,
   useAttemptId,
+  useToast,
+  unitShort,
 } from "@foodcost/ui";
 import { api, ApiError, countsStock, editsPrices, setsUpStock } from "../api.ts";
-import { parseNumber, qty as fmtQty, UNITS } from "../format.ts";
+import { parseNumber, qty as fmtQty, unitOptions } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { BarcodeInput, Ean13 } from "./Scanner.tsx";
 import en from "../locales/en/barcodes.json";
@@ -217,6 +219,11 @@ function KnownCode({
   const [location, setLocation] = useState(stock?.locations.find((l) => item?.levels[l.id] != null)?.id ?? stock?.locations[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reasons, setReasons] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  useEffect(() => {
+    if (what === "wasted") api<string[]>("/kitchen/stock/waste-reasons").then(setReasons, () => {});
+  }, [what]);
   const attempt = useAttemptId();
   const where = (id: string) => stock?.locations.find((l) => l.id === id)?.name ?? "";
 
@@ -225,12 +232,20 @@ function KnownCode({
     const n = parseNumber(amount);
     if (n == null || n < 0 || (what !== "count" && n === 0))
       return setError(what === "count" ? t("barcodes.enterHowMuchThereIs0") : t("barcodes.enterAnAmountAbove0"));
+    if (what === "wasted" && !reason) return setError(t("barcodes.chooseWhyItWasThrownAway"));
     setBusy(true);
     setError(null);
     try {
       if (what === "count") {
         await api("/kitchen/stock/count", { method: "PUT", body: { itemId: item!.id, locationId: location, qty: n } });
-        onDone(t("barcodes.countedOfIn", { n: fmtQty(n), unit: item!.unit, ingredient: barcode.ingredient, location: where(location) }));
+        onDone(
+          t("barcodes.countedOfIn", {
+            n: fmtQty(n),
+            unit: unitShort(item!.unit),
+            ingredient: barcode.ingredient,
+            location: where(location),
+          }),
+        );
       } else {
         const sent = {
           kind: what,
@@ -238,6 +253,7 @@ function KnownCode({
           qty: n,
           unit,
           ...(what === "received" ? { locationId: location } : {}),
+          ...(what === "wasted" ? { reason } : {}),
         };
         const r = await api<{ moves: { qty: number; unit: string }[]; short: { qty: number; unit: string }[] }>("/kitchen/stock/used", {
           method: "POST",
@@ -247,13 +263,18 @@ function KnownCode({
         const moved = r.moves.reduce((a, m) => a + m.qty, 0);
         onDone(
           what === "received"
-            ? t("barcodes.addedOfTo", { moved: fmtQty(moved), unit: item!.unit, ingredient: barcode.ingredient, location: where(location) })
+            ? t("barcodes.addedOfTo", {
+                moved: fmtQty(moved),
+                unit: unitShort(item!.unit),
+                ingredient: barcode.ingredient,
+                location: where(location),
+              })
             : t("barcodes.tookOfOffStockAsThrown", {
                 moved: fmtQty(moved),
                 unit: item!.unit,
                 ingredient: barcode.ingredient,
                 value: r.short.length
-                  ? t("barcodes.moreThanTheStockSaidCount", { qty: fmtQty(r.short[0]!.qty), unit: r.short[0]!.unit })
+                  ? t("barcodes.moreThanTheStockSaidCount", { qty: fmtQty(r.short[0]!.qty), unit: unitShort(r.short[0]!.unit) })
                   : "",
               }),
         );
@@ -288,7 +309,7 @@ function KnownCode({
           {stock!.locations
             .filter((l) => item.levels[l.id] != null)
             .map((l) => (
-              <Line key={l.id} label={l.name} value={`${fmtQty(item.levels[l.id]!)} ${item.unit}`} />
+              <Line key={l.id} label={l.name} value={`${fmtQty(item.levels[l.id]!)} ${unitShort(item.unit)}`} />
             ))}
           {countsStock(role) ? (
             <form onSubmit={save} noValidate>
@@ -305,21 +326,23 @@ function KnownCode({
               />
               <div className="fc-row">
                 <TextField
-                  label={what === "count" ? t("barcodes.howMuchIsThere", { unit: item.unit }) : t("barcodes.amount")}
+                  label={what === "count" ? t("barcodes.howMuchIsThere", { unit: unitShort(item.unit) }) : t("barcodes.amount")}
                   value={amount}
                   onChange={setAmount}
                   inputMode="decimal"
                 />
                 {what === "count" ? null : (
-                  <SelectField
-                    label={t("barcodes.unit")}
-                    value={unit}
-                    onChange={setUnit}
-                    options={UNITS.map((u) => ({ value: u, label: u }))}
-                  />
+                  <SelectField label={t("barcodes.unit")} value={unit} onChange={setUnit} options={unitOptions()} />
                 )}
               </div>
-              {what === "wasted" ? null : (
+              {what === "wasted" ? (
+                <SelectField
+                  label={t("barcodes.why")}
+                  value={reason}
+                  onChange={setReason}
+                  options={[{ value: "", label: "" }, ...reasons.map((r) => ({ value: r, label: r }))]}
+                />
+              ) : (
                 <SelectField
                   label={t("barcodes.where")}
                   value={location}
@@ -450,12 +473,7 @@ function UnknownCode({
               />
               <div className="fc-row">
                 <TextField label={t("barcodes.howMuchIsInThePack")} value={packQty} onChange={setPackQty} inputMode="decimal" />
-                <SelectField
-                  label={t("barcodes.unit")}
-                  value={unit}
-                  onChange={setUnit}
-                  options={UNITS.map((u) => ({ value: u, label: u }))}
-                />
+                <SelectField label={t("barcodes.unit")} value={unit} onChange={setUnit} options={unitOptions()} />
               </div>
             </>
           )}
@@ -502,8 +520,12 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
   const [list, setList] = useState<Draft[] | null>(null);
   const [editable, setEditable] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [status, setStatus] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // What the last Test of each service said, shown beside its own button.
+  const [tests, setTests] = useState<Record<string, { ok: boolean; text: string }>>({});
+  const [testing, setTesting] = useState<string | null>(null);
+  const toast = useToast();
   const show = (r: { services: ServiceView[]; editable: boolean }) => {
     setList(r.services.map((s) => ({ ...s, key: "", headerValue: "" })));
     setEditable(r.editable);
@@ -531,10 +553,11 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
     e.preventDefault();
     setBusy(true);
     setErrors({});
-    setStatus(null);
+    setSaved(null);
     try {
       show(await api("/kitchen/barcodes/services", { method: "PUT", body: { services: list!.map(payload) } }));
-      setStatus("Saved.");
+      setSaved(t("barcodes.saved"));
+      toast.show(t("barcodes.saved"));
     } catch (err) {
       setErrors({ form: errorText(err) });
     } finally {
@@ -542,27 +565,33 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
     }
   }
   async function test(s: Draft) {
-    setBusy(true);
-    setStatus(null);
+    setTesting(s.id);
+    setTests((r) => Object.fromEntries(Object.entries(r).filter(([id]) => id !== s.id)));
     setErrors({});
+    const done = (ok: boolean, text: string) => {
+      setTests((r) => ({ ...r, [s.id]: { ok, text } }));
+      if (ok) toast.show(text);
+      else toast.error(text);
+    };
     try {
       const answer = await api<{ ok: boolean; ms: number; found?: boolean; product?: string; error?: string }>(
         `/kitchen/barcodes/services/${s.id}/test`,
         { method: "POST", body: payload(s) },
       );
-      setStatus(
+      done(
+        answer.ok,
         answer.ok
           ? t("barcodes.answeredInMs", {
               name: s.name,
               ms: answer.ms,
               value: answer.found ? t("barcodes.andKnowsTheTestCode", { product: answer.product }) : t("barcodes.butDoesnTKnowTheTest"),
             })
-          : t("barcodes.didnTWork", { name: s.name, error: answer.error }),
+          : t("barcodes.didnTWork", { name: s.name, error: answer.error ?? t("barcodes.somethingWentWrong") }),
       );
     } catch (err) {
-      setErrors({ form: errorText(err) });
+      done(false, t("barcodes.didnTWork", { name: s.name, error: errorText(err) }));
     } finally {
-      setBusy(false);
+      setTesting(null);
     }
   }
 
@@ -588,8 +617,12 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
           </>
         ) : (
           <form onSubmit={save} noValidate>
-            {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
-            {status ? <Notice>{status}</Notice> : null}
+            {errors.form ? (
+              <Notice tone="error" toast>
+                {errors.form}
+              </Notice>
+            ) : null}
+            <p className="fc-muted">{t("barcodes.orderHelp")}</p>
             {list.map((s, i) => (
               <fieldset key={s.id} className="fc-lineedit">
                 <legend>
@@ -670,12 +703,21 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
                   >
                     {t("barcodes.down")}
                   </button>
-                  <button type="button" className="fc-photos__btn" onClick={() => void test(s)} disabled={busy}>
-                    {t("barcodes.test")}
+                  <button
+                    type="button"
+                    className="fc-photos__btn"
+                    onClick={() => void test(s)}
+                    disabled={busy || testing !== null}
+                    aria-label={t("barcodes.testService", { name: s.name })}
+                  >
+                    {testing === s.id ? t("barcodes.testing") : t("barcodes.test")}
                   </button>
                 </div>
+                {testing === s.id ? <p className="fc-muted">{t("barcodes.testingWait", { name: s.name })}</p> : null}
+                {tests[s.id] ? <Notice tone={tests[s.id]!.ok ? "info" : "error"}>{tests[s.id]!.text}</Notice> : null}
               </fieldset>
             ))}
+            {saved ? <Notice>{saved}</Notice> : null}
             <Actions>
               <Button type="submit" disabled={busy}>
                 {busy ? t("barcodes.saving") : t("barcodes.save")}

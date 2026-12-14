@@ -13,6 +13,8 @@
     "@foodcost/backup": "workspace:*",
     "@foodcost/db": "workspace:*",
     "@foodcost/importer": "workspace:*",
+    "@foodcost/mail": "workspace:*",
+    "@foodcost/media": "workspace:*",
     "@foodcost/kitchen": "workspace:*",
     "@foodcost/roster": "workspace:*",
     "@foodcost/tasks": "workspace:*",

@@ -7,7 +7,10 @@ import { parseBackupTime, startNightlyBackups } from "@foodcost/backup";
 import { configFromEnv, connect, isolationWarning, sealerFromKey, withCompany } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
 import { pruneOldChanges, sweepImages } from "@foodcost/kitchen";
+import { createMailer, mailConfigOf, type Mailer } from "@foodcost/mail";
 import { createApp } from "./app.ts";
+import { startAllergenRefresh } from "./allergen-refresh.ts";
+import { startMailSender } from "./mail-service.ts";
 import { parseTrustedProxies } from "./client-ip.ts";
 import { dataFolderProblem } from "./data-folder.ts";
 import { mergeSettings, readSettingsFile, settingsPath, writeSettingsFile, type Env, type Source } from "./settings-file.ts";
@@ -110,7 +113,9 @@ function setUp(known: Env) {
 async function start(env: Env, source: Record<string, Source>, replaced: Record<string, string>) {
   // Changed on the settings screen although the server's own .env sets them: say so, or the .env looks ignored.
   if (Object.keys(replaced).length > 0)
-    console.log(`Used from ${file} instead of the environment (changed under Admin, Server settings): ${Object.keys(replaced).join(", ")}`);
+    console.log(
+      `Used from ${file} instead of the environment (changed in the back office, Server settings): ${Object.keys(replaced).join(", ")}`,
+    );
   // The time zone is the one setting Node reads from its own environment.
   if (source.TZ === "file" && env.TZ) process.env.TZ = env.TZ;
   function required(name: string): string {
@@ -170,6 +175,15 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     console.error(e.message);
     process.exit(1);
   }
+  // Mail (ADR 0025): off until a mail host is set. A wrong value stops the start with what to change.
+  let mailer: Mailer | null = null;
+  try {
+    const config = mailConfigOf(env);
+    mailer = config ? createMailer(config) : null;
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
   const authConfig: AuthConfig = {
     db,
     secret,
@@ -177,6 +191,22 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     breachedPasswordCheck: env.BREACHED_PASSWORD_CHECK === "true",
     sessionIdleHours,
     productName,
+    // An invitation is mailed when a mail host is set; the link on the screen stays either way.
+    ...(mailer
+      ? {
+          sendInvitation: async (inv) => {
+            try {
+              await mailer.send({
+                to: inv.email,
+                subject: `${productName}: ${inv.inviterName} invited you to ${inv.companyName}`,
+                text: `${inv.inviterName} invited you to join ${inv.companyName} on ${productName}.\n\nOpen this link to set up your account:\n${inv.url}\n\nIf you did not expect this, you can ignore this mail.`,
+              });
+            } catch (e) {
+              log("warning", `The invitation mail could not be sent: ${(e as Error).message.slice(0, 200)}`);
+            }
+          },
+        }
+      : {}),
     ...(env.DEFAULT_TIME_ZONE ? { defaultTimeZone: env.DEFAULT_TIME_ZONE } : {}),
   };
   await migrateAuth(authConfig);
@@ -193,6 +223,14 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   const shiftsRoot = resolve(env.SHIFTS_ROOT ?? resolve(import.meta.dirname, "../../shifts/dist"));
   const hasShifts = existsSync(resolve(shiftsRoot, "index.html"));
   if (!hasShifts) log("warning", `No shift planning app found in ${shiftsRoot}; /shifts/ is not served. Run pnpm build first.`);
+  // The back office, served under /admin/ (ADR 0029).
+  const adminRoot = resolve(env.ADMIN_ROOT ?? resolve(import.meta.dirname, "../../admin/dist"));
+  const hasAdmin = existsSync(resolve(adminRoot, "index.html"));
+  if (!hasAdmin) log("warning", `No back office found in ${adminRoot}; /admin/ is not served. Run pnpm build first.`);
+  // The screens app (TVs and tablets that are paired), served under /screen/ (ADR 0029).
+  const screenRoot = resolve(env.SCREEN_ROOT ?? resolve(import.meta.dirname, "../../screen/dist"));
+  const hasScreen = existsSync(resolve(screenRoot, "index.html"));
+  if (!hasScreen) log("warning", `No screens app found in ${screenRoot}; /screen/ is not served. Run pnpm build first.`);
   let sealer = null;
   try {
     sealer = env.FOODCOST_SEAL_KEY?.trim() ? sealerFromKey(env.FOODCOST_SEAL_KEY.trim()) : null;
@@ -239,10 +277,15 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     ...(hasWeb ? { webRoot } : {}),
     ...(hasInventory ? { inventoryRoot } : {}),
     ...(hasShifts ? { shiftsRoot } : {}),
+    ...(hasAdmin ? { adminRoot } : {}),
+    ...(hasScreen ? { screenRoot } : {}),
     startApp,
     productName,
+    mailer,
     serverSettings: { file, env, source, replaced },
   });
+  if (mailer) startMailSender(db, mailer, log);
+  startAllergenRefresh(db, log);
   startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
   // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
   async function sweepAllImages() {

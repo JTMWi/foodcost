@@ -278,6 +278,63 @@ label.fc-button {
   font-weight: 600;
 }
 
+/* Pop-up messages: above the bottom navigation, on the phone and on a wide screen alike */
+.fc-toasts {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  pointer-events: none;
+}
+.fc-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  max-width: 536px;
+  padding: 10px 6px 10px 14px;
+  border: var(--fc-border) solid var(--fc-ink);
+  border-left-width: 6px;
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-paper);
+  color: var(--fc-ink);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  animation: fc-toast-in 160ms ease-out;
+}
+.fc-toast--error {
+  border-color: var(--fc-bad);
+  font-weight: 600;
+}
+.fc-toast__text {
+  flex: 1;
+  padding-top: 2px;
+}
+.fc-toast__close {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+@keyframes fc-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 /* Rows that open something */
 .fc-linkline {
   display: block;
@@ -342,6 +399,15 @@ label.fc-button {
 .fc-meter__fill {
   height: 100%;
   background: var(--fc-ink);
+}
+.fc-meter__fill--planned {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0.35;
+}
+.fc-meter__track > .fc-meter__fill:not(.fc-meter__fill--planned) {
+  position: relative;
 }
 .fc-meter__fill--over {
   background: var(--fc-bad);
@@ -644,4 +710,105 @@ label.fc-button {
   display: inline-block;
   min-height: 44px;
   line-height: 44px;
+}
+
+/* Ingredients with gaps: one row each, a tag per kind of gap (shape and words, not colour alone) */
+.fc-gaps {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.fc-gaps__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--fc-rule);
+}
+.fc-gaps__row > a,
+.fc-gaps__row > :first-child {
+  font-weight: 600;
+  color: var(--fc-ink);
+  margin-right: 4px;
+}
+.fc-gap {
+  font-size: 13px;
+  padding: 2px 8px;
+  color: var(--fc-ink);
+  background: transparent;
+}
+.fc-gap--allergens {
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-pill);
+}
+.fc-gap--traces {
+  border: var(--fc-border) dotted var(--fc-ink);
+  border-radius: var(--fc-radius-pill);
+}
+.fc-gap--none {
+  border: var(--fc-border) solid var(--fc-rule);
+  border-radius: var(--fc-radius-control);
+}
+.fc-suggestion {
+  margin: 8px 0;
+  padding: 4px 0 4px 12px;
+  border-left: var(--fc-border) solid var(--fc-ink);
+}
+.fc-sub-h {
+  margin: 10px 0 2px;
+}
+.fc-gap--nutrition {
+  border: var(--fc-border) dashed var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+}
+
+/* The page's main buttons under its title: side by side and wrapping, not full width */
+.fc-header__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.fc-header__tools .fc-button {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 15px;
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+.fc-header__tools .fc-button:not(.fc-button--secondary) {
+  background: var(--fc-on-header);
+  color: var(--fc-header);
+  border-color: var(--fc-on-header);
+}
+[data-fc-theme="label"] .fc-header__tools {
+  order: 3;
+  margin-left: 6px;
+}
+[data-fc-theme="label"] .fc-header__tools .fc-button:not(.fc-button--secondary) {
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+  border-color: var(--fc-header);
+}
+
+/* A title with a small control beside it, such as the pen that edits a place */
+.fc-header__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fc-iconlink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  border-radius: 50%;
+}
+.fc-iconlink:hover {
+  background: var(--fc-surface-2, rgba(127, 127, 127, 0.15));
 }

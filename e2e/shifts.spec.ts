@@ -260,6 +260,12 @@ test("someone sees their published shifts, confirms them, asks for an open shift
   await expect(page.getByRole("region", { name: /changed for you$/ }).filter({ hasText: "19:00–23:00" })).toHaveCount(0);
   await expect(page.locator(".fc-line", { hasText: "19:00–23:00" })).toContainText("Bartender · Main");
 
+  // Bo clocks in from the phone, then out; the day board shows it.
+  await page.getByRole("button", { name: "Clock in" }).click();
+  await expect(page.getByText(/^Clocked in since /)).toBeVisible();
+  await page.getByRole("button", { name: "Clock out" }).click();
+  await expect(page.getByText("You are not clocked in.")).toBeVisible();
+
   await page.getByRole("button", { name: /^Ask for the shift on .*10:00–14:00$/ }).click();
   await expect(page.getByText("Asked. Your manager answers; you see the answer here.")).toBeVisible();
 
@@ -323,7 +329,7 @@ test("tasks are off until an owner switches them on, then a task is made and giv
 test("You is the account screen at the front door, where staff are called Staff", async () => {
   await page.getByRole("navigation").getByRole("link", { name: "Admin" }).click();
   await expect(page).toHaveURL(/\/#account$/);
-  await expect(page.getByRole("heading", { name: "Apps" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open the back office" })).toBeVisible();
   await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifts", "Admin"]);
 });
 

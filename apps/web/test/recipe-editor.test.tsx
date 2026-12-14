@@ -107,7 +107,7 @@ describe("recipe form", () => {
 
     choose(line(1).getByLabelText("Ingredient or recipe"), "Onion");
     fill(line(1).getByLabelText("Amount"), "3");
-    choose(line(1).getByLabelText("Unit"), "each");
+    choose(line(1).getByLabelText("Unit"), "pc.");
     fill(line(1).getByLabelText("Yield, % (optional)"), "90");
 
     fireEvent.click(screen.getByRole("button", { name: "Add a line" }));

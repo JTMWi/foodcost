@@ -27,7 +27,7 @@ test.beforeAll(async ({ browser }) => {
   await page.getByRole("button", { name: "Create my account" }).click();
   await page.getByLabel("Business name").fill("Cellar Bar");
   await page.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
 
   // Flour at 12.50 for 25 kg (0.50 a kg), counted in bags of 25 kg, in two places.
   const post = async (path: string, data: unknown) => {
@@ -40,6 +40,8 @@ test.beforeAll(async ({ browser }) => {
     timeZone: "America/Toronto",
     vatNumber: "",
     numberFormat: "",
+    allergenDisplay: false,
+    lookAheadDays: 7,
   });
   const flour = await post("/ingredients", { name: "Flour", pack: { priceCents: 1250, qty: 25, unit: "kg" } });
   const dry = await post("/stock/locations", { name: "Dry store" });
@@ -50,7 +52,7 @@ test.beforeAll(async ({ browser }) => {
 
 test("a delivery is put in stock", async () => {
   await page.goto("/inventory/");
-  await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stock", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "A delivery came in" }).click();
   await expect(page.getByRole("heading", { name: "A delivery came in" })).toBeVisible();
 

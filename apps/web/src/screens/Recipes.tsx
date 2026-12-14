@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import {
   useLeaveWarning,
   Actions,
@@ -16,15 +16,20 @@ import {
   TextField,
   textsOf,
   useRecord,
+  useAttemptId,
+  couldNotTellIfSaved,
+  unitShort,
+  numberFormatter,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
-import { api, ApiError, costReportHref, editsPrices, editsRecipes, seesCosts } from "../api.ts";
-import { isUnit, UNITS as UNIT_SIZES } from "@foodcost/costing";
-import { money, parseNumber, qty, UNITS } from "../format.ts";
+import { api, ApiError, costReportHref, countsStock, editsPrices, editsRecipes, givesTasks, plansProduction, seesCosts } from "../api.ts";
+import { isUnit, scaleAmount, scaleFactor, UNITS as UNIT_SIZES } from "@foodcost/costing";
+import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
-import { Labels, type LabelView } from "./Labels.tsx";
+import { LineMark, Labels, type LabelView, type LineAllergens } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
+import { UsageNotice, type UsageResult } from "../usage-notice.tsx";
 import en from "../locales/en/recipes.json";
 
 const t = textsOf("web", en);
@@ -36,6 +41,7 @@ interface RecipeSummary {
   yield: { qty: number; unit: string } | null;
   perServingCents?: number | null;
   incompleteLines?: number;
+  foodCostPercent?: number | null;
 }
 interface RecipeLineView {
   id: string;
@@ -49,6 +55,8 @@ interface RecipeLineView {
   note: string | null;
   costCents?: number | null;
   problem?: string;
+  /** Only while the business has the allergen display on. */
+  allergens?: LineAllergens;
 }
 interface RecipeView {
   id: string;
@@ -77,8 +85,14 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
   const [items, setItems] = useState<RecipeSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [allergenList, setAllergenList] = useState(false);
   useEffect(() => {
     api<RecipeSummary[]>("/kitchen/recipes").then(setItems, (e: Error) => setError(e.message));
+    // The allergen list is offered only while the business has the display on; a failed answer just leaves it out.
+    api<{ allergenDisplay?: boolean }>("/kitchen/options").then(
+      (o) => setAllergenList(!!o.allergenDisplay),
+      () => {},
+    );
   }, []);
   const shown = (items ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
@@ -88,7 +102,11 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
         title={t("recipes.recipes2")}
       />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <TextField label={t("recipes.findARecipe")} type="search" value={q} onChange={setQ} />
         {shown.map((r) => (
           <LinkLine
@@ -106,6 +124,11 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
                   <>
                     {money(r.perServingCents, currency)}
                     <span className="fc-line__sub">{t("recipes.perServing")}</span>
+                    {r.foodCostPercent != null ? (
+                      <span className="fc-line__sub">
+                        {t("recipes.foodCostPercent", { percent: numberFormatter({ maximumFractionDigits: 1 }).format(r.foodCostPercent) })}
+                      </span>
+                    ) : null}
                   </>
                 )
               ) : (
@@ -125,6 +148,13 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             ) : null}
           </Actions>
         ) : null}
+        {allergenList ? (
+          <Actions>
+            <Button variant="secondary" onClick={() => go("recipes/allergens")}>
+              {t("recipes.allergensOfIngredients")}
+            </Button>
+          </Actions>
+        ) : null}
         {seesCosts(role) && items?.length ? (
           <Actions>
             <ButtonLink href={costReportHref("recipes")} download>
@@ -140,13 +170,16 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
 export function RecipeDetail({ id, currency, role, go }: { id: string; currency: string; role: string; go: (path: string) => void }) {
   const [r, setR] = useState<RecipeView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [want, setWant] = useState("");
   useEffect(() => {
     api<RecipeView>(`/kitchen/recipes/${id}`).then(setR, (e: Error) => setError(e.message));
   }, [id]);
   if (error)
     return (
       <Body>
-        <Notice tone="error">{error}</Notice>
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
       </Body>
     );
   if (!r)
@@ -156,17 +189,51 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
       </Body>
     );
   const totals = r.totals;
+  // Scaling only changes what is shown here: the saved recipe stays as it is.
+  const wanted = parseNumber(want);
+  const factor = wanted == null ? null : scaleFactor(r.servings, wanted);
+  const f = factor ?? 1;
+  const scaled = factor != null && factor !== 1;
+  const servingsNow = r.servings * f;
+  let roughPieces = false;
+  const shownAmount = (n: number, unit: string) => {
+    const a = scaleAmount(n, unit, f);
+    if (a.roughPieces) roughPieces = true;
+    return a.qty;
+  };
   return (
     <>
       <ScreenHeader
         kicker={t("recipes.recipeServings", {
-          servings: qty(r.servings),
-          value: r.yield ? t("recipes.makes", { qty: qty(r.yield.qty), unit: r.yield.unit }) : "",
+          servings: qty(servingsNow),
+          value: r.yield ? t("recipes.makes", { qty: qty(r.yield.qty * f), unit: unitShort(r.yield.unit) }) : "",
         })}
         title={r.name}
       />
       <Body>
         <PhotoGallery ids={r.photos ?? []} />
+        <div className="fc-scale">
+          <TextField
+            label={t("recipes.servingsINeed")}
+            value={want}
+            onChange={setWant}
+            inputMode="decimal"
+            hint={
+              scaled
+                ? t("recipes.scaledHint", { servings: qty(r.servings), factor: qty(f) })
+                : t("recipes.scaleHint", { servings: qty(r.servings) })
+            }
+            error={want.trim() && factor == null ? t("recipes.scaleNeedsNumber") : undefined}
+          />
+          <Actions>
+            {[0.5, 2, 3].map((m) => (
+              <Button key={m} onClick={() => setWant(qty(r.servings * m))}>
+                {t("recipes.times", { factor: qty(m) })}
+              </Button>
+            ))}
+            {want ? <Button onClick={() => setWant("")}>{t("recipes.backToTheSavedAmounts")}</Button> : null}
+          </Actions>
+        </div>
         {totals ? (
           <Figure
             value={money(totals.perServingCents, currency)}
@@ -174,7 +241,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
               <>
                 {t("recipes.perServing")}
                 <br />
-                {t("recipes.forTheBatch", { totalCents: money(totals.totalCents, currency) })}
+                {t("recipes.forTheBatch", { totalCents: money(totals.totalCents * f, currency) })}
               </>
             }
           />
@@ -184,14 +251,23 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           <Line
             key={l.id}
             {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
-            label={`${qty(l.qty)} ${l.unit === SERVING ? t("recipes.servings2", { count: l.qty }) : l.unit} ${l.name}`}
-            {...(l.yieldPercent ? { sub: t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) }) } : {})}
+            label={`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}
+            {...(l.yieldPercent || l.allergens
+              ? {
+                  sub: (
+                    <>
+                      {l.yieldPercent ? t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) }) : null}
+                      {l.allergens ? <LineMark a={l.allergens} /> : null}
+                    </>
+                  ),
+                }
+              : {})}
             value={
               totals ? (
                 l.costCents == null ? (
                   <Missing>{PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice")}</Missing>
                 ) : (
-                  money(l.costCents, currency)
+                  money(l.costCents * f, currency)
                 )
               ) : (
                 ""
@@ -199,8 +275,9 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             }
           />
         ))}
+        {scaled && roughPieces ? <Notice>{t("recipes.piecesRounded")}</Notice> : null}
         {totals ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per={t("recipes.perServing")} /> : null}
-        <Labels labels={r.labels} per="serving" />
+        <Labels labels={r.labels} per="serving" go={go} role={role} />
         {r.steps.length ? (
           <>
             <h2 className="fc-h2">{t("recipes.method")}</h2>
@@ -213,6 +290,18 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
               ))}
             </ol>
           </>
+        ) : null}
+        {countsStock(role) ? <MepForm id={id} servings={servingsNow} /> : null}
+        {plansProduction(role) || countsStock(role) ? (
+          <Suspense fallback={null}>
+            <PlanToMake
+              id={id}
+              servings={servingsNow}
+              canGive={givesTasks(role)}
+              canPlan={plansProduction(role)}
+              canFinish={countsStock(role)}
+            />
+          </Suspense>
         ) : null}
         {editsRecipes(role) ? (
           <Actions>
@@ -231,6 +320,80 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           />
         ) : null}
       </Body>
+    </>
+  );
+}
+
+// Planning a batch is used now and then, so it is fetched when a recipe is opened, not with the first script.
+const PlanToMake = lazy(() => import("./PlanToMake.tsx").then((m) => ({ default: m.PlanToMake })));
+
+/** Records that the recipe was made (prepped): the amount starts at what the page shows and can be changed; the server takes the ingredients off stock. */
+function MepForm({ id, servings }: { id: string; servings: number }) {
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ what: string; r: UsageResult; places: { id: string; name: string }[] } | null>(null);
+  const attempt = useAttemptId();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const n = parseNumber(amount);
+    if (n == null || n <= 0) return setError(t("recipes.mepNeedsNumber"));
+    setBusy(true);
+    setError(null);
+    try {
+      const sent = { kind: "made", recipeId: id, qty: n, note: note || undefined };
+      const r = await api<UsageResult>("/kitchen/stock/used", { method: "POST", body: { ...sent, eventId: attempt.idFor(sent) } });
+      attempt.settled();
+      const places = await api<{ locations: { id: string; name: string }[] }>("/kitchen/stock").then(
+        (v) => v.locations,
+        () => [],
+      );
+      setDone({ what: t("recipes.mepDone", { servings: qty(n), count: n }), r, places });
+      setOpen(false);
+      setNote("");
+    } catch (err) {
+      // No answer: it may have been saved, and trying again is safe. Any answer ends this attempt's id.
+      if (err instanceof ApiError && err.status === 0) return setError(couldNotTellIfSaved());
+      attempt.settled();
+      setError(err instanceof Error ? err.message : t("recipes.mepFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {done ? <UsageNotice what={done.what} r={done.r} where={(l) => done.places.find((p) => p.id === l)?.name ?? ""} /> : null}
+      {open ? (
+        <form onSubmit={submit} noValidate>
+          {error ? <Notice tone="error">{error}</Notice> : null}
+          <TextField label={t("recipes.mepServings")} value={amount} onChange={setAmount} inputMode="decimal" hint={t("recipes.mepHint")} />
+          <TextField label={t("recipes.mepNote")} value={note} onChange={setNote} />
+          <Actions>
+            <Button type="submit" disabled={busy}>
+              {busy ? t("recipes.mepSaving") : t("recipes.mepRecord")}
+            </Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              {t("recipes.mepCancel")}
+            </Button>
+          </Actions>
+        </form>
+      ) : (
+        <Actions>
+          <Button
+            onClick={() => {
+              setAmount(qty(servings));
+              setError(null);
+              setOpen(true);
+            }}
+          >
+            {t("recipes.mepOpen")}
+          </Button>
+        </Actions>
+      )}
     </>
   );
 }
@@ -316,11 +479,11 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
   }
   /** A recipe can be used by servings, and by amount in the kind of unit it says it makes. */
   const unitsFor = (l: Draft) => {
-    if (!l.target.startsWith("r:")) return UNITS.map((u) => ({ value: u as string, label: u as string }));
+    if (!l.target.startsWith("r:")) return unitOptions();
     const made = recipes.find((r) => `r:${r.id}` === l.target)?.yield;
     return [
       { value: SERVING, label: t("recipes.servings4") },
-      ...(made ? sameKind(made.unit).map((u) => ({ value: u as string, label: u as string })) : []),
+      ...(made ? sameKind(made.unit).map((u) => ({ value: u as string, label: unitShort(u) })) : []),
     ];
   };
 
@@ -396,7 +559,11 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
       <ScreenHeader kicker={t("recipes.recipe2")} title={id ? t("recipes.editRecipe") : t("recipes.newRecipe")} />
       <Body>
         <form onSubmit={submit} noValidate {...leave}>
-          {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {errors.form ? (
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
+          ) : null}
           <TextField label={t("recipes.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField label={t("recipes.servings3")} value={servings} onChange={setServings} inputMode="decimal" error={errors.servings} />
           <div className="fc-row">
@@ -412,7 +579,7 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
               label={t("recipes.unitOfWhatItMakes")}
               value={makes.unit}
               onChange={(v) => setMakes((m) => ({ ...m, unit: v }))}
-              options={[{ value: "", label: t("recipes.notSaid") }, ...UNITS.map((u) => ({ value: u, label: u }))]}
+              options={[{ value: "", label: t("recipes.notSaid") }, ...unitOptions()]}
             />
           </div>
           <h2 className="fc-h2">{t("recipes.ingredients")}</h2>

@@ -3,6 +3,10 @@ import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, textsOf } 
 import { api, problemOf } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dateName, dayName, today } from "../days.ts";
+import { ClockCard } from "./ClockCard.tsx";
+import { MailChoice } from "./MailChoice.tsx";
+import { MyPinSection } from "./Pin.tsx";
+import { CalendarSection, SwapSection } from "./Swaps.tsx";
 import { clock, lookAhead, tellOf, timesOf, type MyRoster, type ToldShift } from "../mine.ts";
 import type { Given as MyTask } from "../tasks.ts";
 import en from "../locales/en/mine.json";
@@ -125,6 +129,8 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
           </section>
         ))}
 
+        <ClockCard />
+
         <h2 className="fc-h2">{t("mine.comingUp")}</h2>
         {data.shifts.length === 0 ? <p className="fc-muted">{t("mine.noShifts")}</p> : null}
         {[...data.shifts].sort(byDay).map((s) => (
@@ -156,6 +162,7 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
               ))}
           </>
         ) : null}
+        <SwapSection shifts={data.shifts} colleagues={data.colleagues} names={names.staff} />
         {data.colleagues.length > 0 ? (
           <details className="sh-filters">
             <summary>{t("mine.whoElse")}</summary>
@@ -198,9 +205,15 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
           </>
         ) : null}
 
+        <CalendarSection />
+        <MyPinSection />
+        <MailChoice />
         <Actions>
           <Button variant="secondary" onClick={() => go("my/times")}>
             {t("mine.timesAndDaysOff")}
+          </Button>
+          <Button variant="secondary" onClick={() => go("my/hours")}>
+            {t("mine.myHours")}
           </Button>
         </Actions>
       </Body>

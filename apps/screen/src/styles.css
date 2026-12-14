@@ -1,0 +1,317 @@
+/* A screen on a wall: big type that scales with the screen, nothing to tap. Shared look lives in @foodcost/ui. */
+body {
+  margin: 0;
+}
+.sc {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 3vmin 4vmin;
+  background: var(--fc-paper);
+  color: var(--fc-ink);
+  font-size: clamp(18px, 2.4vmin, 40px);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5vmin;
+}
+.sc--center {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.sc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+  padding-bottom: 1vmin;
+}
+.sc h1,
+.sc h2 {
+  margin: 0;
+  font-family: var(--fc-font-display, inherit);
+}
+.sc h1 {
+  font-size: 1.6em;
+}
+.sc h2 {
+  font-size: 1.2em;
+}
+.sc-time {
+  font-size: 1.6em;
+  font-variant-numeric: tabular-nums;
+}
+.sc-big {
+  font-size: 1.8em;
+  margin: 0.3em 0;
+}
+.sc-small {
+  opacity: 0.75;
+  margin: 0;
+}
+.sc-code {
+  font: 700 clamp(48px, 14vmin, 200px) var(--fc-font-display, monospace);
+  letter-spacing: 0.1em;
+  margin: 0.2em 0;
+}
+.sc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1vmin;
+}
+.sc-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 2vmin;
+  padding: 1vmin 0;
+  border-bottom: 1px solid var(--fc-ink);
+}
+.sc-slide {
+  animation: sc-fade 0.6s ease;
+}
+.sc-stale {
+  position: fixed;
+  right: 2vmin;
+  bottom: 2vmin;
+  margin: 0;
+  padding: 0.4em 0.8em;
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+  font-size: 0.8em;
+}
+@keyframes sc-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-slide {
+    animation: none;
+  }
+}
+
+/* Menu display, style List: columns by category; the text size steps scale the whole page. */
+.sc-menu--1 {
+  font-size: clamp(16px, 2vmin, 34px);
+}
+.sc-menu--3 {
+  font-size: clamp(22px, 3vmin, 50px);
+}
+.sc-menu-columns {
+  column-width: 28em;
+  column-gap: 4vmin;
+}
+.sc-menu-cat {
+  break-inside: avoid;
+  margin-bottom: 2vmin;
+}
+.sc-menu-cat h2 {
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+  margin-bottom: 0.5em;
+}
+.sc-menu-item {
+  margin-bottom: 0.8em;
+}
+.sc-menu-item--out .sc-menu-name,
+.sc-menu-item--out .sc-menu-desc {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.sc-menu-line {
+  display: flex;
+  gap: 1em;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.sc-menu-name {
+  font-weight: 700;
+}
+.sc-menu-price {
+  font-variant-numeric: tabular-nums;
+}
+.sc-menu-out {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.8em;
+}
+.sc-menu-desc,
+.sc-menu-allergens {
+  margin: 0.1em 0 0;
+}
+.sc-menu-desc {
+  opacity: 0.85;
+}
+.sc-menu-allergens {
+  font-size: 0.75em;
+  opacity: 0.75;
+}
+
+/* Buttons on a wall screen that may be touched: big, plain. */
+.sc-button {
+  font: inherit;
+  padding: 0.5em 1em;
+  min-height: 2.8em;
+  border: var(--fc-border) solid var(--fc-ink);
+  background: var(--fc-paper);
+  color: var(--fc-ink);
+  border-radius: 0;
+  cursor: pointer;
+}
+.sc-button--quiet {
+  opacity: 0.75;
+}
+.sc-actions {
+  display: flex;
+  gap: 1vmin;
+}
+
+/* Clock kiosk: a touch screen, so everything is large and nothing is closer together than a fingertip. */
+.sc--clock {
+  align-items: stretch;
+}
+.sc-names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11em, 1fr));
+  gap: 1.5vmin;
+}
+.sc-name,
+.sc-btn,
+.sc-key {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: var(--fc-border) solid var(--fc-ink);
+  cursor: pointer;
+  min-height: 2.6em;
+  padding: 0.4em 0.8em;
+}
+.sc-name {
+  width: 100%;
+  min-height: 3.4em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+}
+.sc-name--in,
+.sc-name--break {
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+}
+.sc-btn--big {
+  font-size: 1.3em;
+  min-width: 8em;
+}
+.sc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5vmin;
+}
+.sc-pad {
+  align-self: center;
+  width: min(100%, 22em);
+}
+.sc-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.7em;
+  margin: 0 0 0.8em;
+}
+.sc-dot {
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  border: var(--fc-border) solid var(--fc-ink);
+}
+.sc-dot--on {
+  background: var(--fc-ink);
+}
+.sc-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.2vmin;
+}
+.sc-key {
+  font-size: 1.6em;
+  min-height: 2.2em;
+}
+.sc-key--quiet {
+  opacity: 0.7;
+}
+.sc-key--ok {
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+}
+.sc-key:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.sc-strip,
+.sc-message {
+  margin: 0;
+  padding: 0.5em 0.8em;
+  border: var(--fc-border) solid var(--fc-ink);
+}
+.sc-strip--quiet {
+  opacity: 0.8;
+}
+.sc-strip--warn ul {
+  margin: 0.3em 0;
+}
+
+/* The clock-in code in a corner of any screen (ADR 0029, phase 4). */
+.sc-place {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  width: 11rem;
+  padding: 0.6rem;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #000;
+  text-align: center;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 20%);
+}
+.sc-place__qr {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sc-place__text {
+  margin: 0.3rem 0 0;
+  font-size: 0.7rem;
+}
+.sc-place__code {
+  margin: 0.1rem 0 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A picture on a screen (ADR 0029, phase 5): the whole screen, the picture whole or filling it. */
+.sc--pictures {
+  padding: 0;
+  display: block;
+  background: #000;
+}
+.sc-picture {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+.sc-picture--whole {
+  object-fit: contain;
+}
+.sc-picture--fill {
+  object-fit: cover;
+}

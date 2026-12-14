@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
 import { recordLastRun } from "@foodcost/backup";
+import { builtinFoods } from "@foodcost/importer";
 import { connect, createRow, migrateToLatest, withCompany, type Db } from "@foodcost/db";
 import { vi } from "vitest";
 import { createApp } from "../src/app.ts";
@@ -208,17 +209,25 @@ describe("kitchen API", () => {
     expect(view.items[0]).toMatchObject({ name: "Flour", total: 12.5, low: false });
     expect(JSON.stringify(view)).not.toMatch(/price|cents/i);
 
+    // Thrown away without saying why is refused here, not only on the screens.
+    const noReason = await call("/stock/used", cook, "POST", { kind: "wasted", ingredientId: flour, qty: 1, unit: "g" });
+    expect([noReason.status, (await noReason.json()).field]).toEqual([400, "reason"]);
     const wasted = await call("/stock/used", cook, "POST", {
       kind: "wasted",
       ingredientId: flour,
       qty: 500,
       unit: "g",
       userId: "someone-else",
+      reason: "Other",
       training: true,
     });
     expect(wasted.status).toBe(201);
     expect((await wasted.json()).moves[0]).toMatchObject({ qty: 0.5, unit: "kg" });
     expect((await (await call("/stock", cook)).json()).items[0].total).toBe(12);
+    // Stock can be asked for per group: flour is food, so the non-food side is empty.
+    expect((await (await call("/stock?group=food", cook)).json()).items).toHaveLength(1);
+    expect((await (await call("/stock?group=nonfood", cook)).json()).items).toEqual([]);
+    expect((await call("/stock?group=everything", cook)).status).toBe(400);
     expect((await call("/stock/used", cook, "POST", { kind: "sold", menuItemId: "x", qty: 1 })).status).toBe(403);
   });
 
@@ -304,6 +313,33 @@ describe("kitchen API", () => {
     expect((await key.json()).field).toBe("usda.key");
     expect((await call("/nutrition/search?q=f", owner)).status).toBe(400);
     expect((await call("/nutrition/detail?source=usda&id=../x", owner)).status).toBe(400);
+  });
+  it("keeps other pack sizes to price editors, shows prices only to those who see costs, and refuses a unit that measures something else", async () => {
+    const ing = await (
+      await call("/ingredients", owner, "POST", { name: "Pack flour", pack: { priceCents: 900, qty: 10, unit: "kg" } })
+    ).json();
+    const made = await call("/packs", owner, "POST", { ingredientId: ing.id, qty: 5, unit: "kg", priceCents: 500 });
+    expect(made.status).toBe(201);
+    expect((await call("/packs", cook, "POST", { ingredientId: ing.id, qty: 1, unit: "kg" })).status).toBe(403);
+    const wrong = await call("/packs", owner, "POST", { ingredientId: ing.id, qty: 1, unit: "l" });
+    expect(wrong.status).toBe(400);
+    expect((await wrong.json()).field).toBe("unit");
+    const seen = await (await call(`/packs?ingredientId=${ing.id}`, owner)).json();
+    expect(seen).toMatchObject([{ qty: 5, unit: "kg", priceCents: 500 }]);
+    // A cook sees the sizes, never the price.
+    const cooks = await (await call(`/packs?ingredientId=${ing.id}`, cook)).json();
+    expect(cooks).toHaveLength(1);
+    expect(JSON.stringify(cooks)).not.toMatch(/cents/i);
+    expect((await call(`/packs/${seen[0].id}`, cook, "DELETE")).status).toBe(403);
+    expect((await call(`/packs/${seen[0].id}`, owner, "DELETE")).status).toBe(200);
+    expect(await (await call(`/packs?ingredientId=${ing.id}`, owner)).json()).toEqual([]);
+    // Taken off again so the counts of the backup tests that follow stay as they were.
+    expect((await call(`/ingredients/${ing.id}`, owner, "DELETE")).status).toBe(200);
+  });
+  it("answers the details of a built-in food without asking USDA, for price editors only", async () => {
+    const food = builtinFoods().foods.find((f) => f.gramsPerMl != null)!;
+    expect(await (await call(`/nutrition/detail?source=usda&id=${food.id}`, owner)).json()).toMatchObject({ gramsPerMl: food.gramsPerMl });
+    expect((await call(`/nutrition/detail?source=usda&id=${food.id}`, cook)).status).toBe(403);
   });
   it("links barcodes for price editors, lets cooks scan, and keeps services to admins", async () => {
     const made = await call("/barcodes", owner, "POST", {
@@ -804,8 +840,15 @@ describe("inventory app API", () => {
       timeZone: "Europe/Brussels",
       vatNumber: "",
       numberFormat: "",
+      allergenDisplay: false,
+      lookAheadDays: 7,
     });
     expect((await call("/options", cook, "PUT", { historyKeepMonths: 1 })).status).toBe(403);
+    // The days planned production looks ahead: a whole number from 1 to 30.
+    expect((await call("/options", cook, "PUT", { lookAheadDays: 14 })).status).toBe(403);
+    expect((await call("/options", owner, "PUT", { lookAheadDays: 31 })).status).toBe(400);
+    expect((await (await call("/options", owner, "PUT", { lookAheadDays: 14 })).json()).lookAheadDays).toBe(14);
+    expect((await (await call("/options", owner, "PUT", { lookAheadDays: 7 })).json()).lookAheadDays).toBe(7);
     expect((await call("/options", owner, "PUT", { historyKeepMonths: "1" })).status).toBe(400);
     const bad = await call("/options", owner, "PUT", { timeZone: "Brussels" });
     expect(bad.status).toBe(400);
@@ -815,6 +858,8 @@ describe("inventory app API", () => {
       timeZone: "Europe/Brussels",
       vatNumber: "",
       numberFormat: "",
+      allergenDisplay: false,
+      lookAheadDays: 7,
     });
     // Only what is named changes.
     expect(await (await call("/options", owner, "PUT", { timeZone: "Europe/Amsterdam" })).json()).toEqual({
@@ -822,12 +867,16 @@ describe("inventory app API", () => {
       timeZone: "Europe/Amsterdam",
       vatNumber: "",
       numberFormat: "",
+      allergenDisplay: false,
+      lookAheadDays: 7,
     });
     expect(await (await call("/options", cook)).json()).toEqual({
       historyKeepMonths: 24,
       timeZone: "Europe/Amsterdam",
       vatNumber: "",
       numberFormat: "",
+      allergenDisplay: false,
+      lookAheadDays: 7,
     });
     // How prices are written: a choice from the list, kept per business, handed to every app with the person's details.
     const wrong = await call("/options", owner, "PUT", { numberFormat: "de" });
@@ -1052,6 +1101,13 @@ describe("inventory app API", () => {
     const waste = await (await call("/stock/reports/waste?from=2000-01-01&to=2100-01-01", manager)).json();
     expect(waste.reasons.map((r: { reason: string }) => r.reason)).toContain("Mouldy");
     expect((await call("/stock/reports/waste?from=yesterday&to=2100-01-01", manager)).status).toBe(400);
+    // Per group: lemons are food, so the non-food side of each report has none of them.
+    const food = await (await call("/stock/reports/usage?group=food", manager)).json();
+    expect(food.items.find((l: { name: string }) => l.name === "Lemons")).toBeTruthy();
+    expect((await (await call("/stock/reports/usage?group=nonfood", manager)).json()).items).toEqual([]);
+    expect((await (await call("/stock/reports/waste?from=2000-01-01&to=2100-01-01&group=nonfood", manager)).json()).reasons).toEqual([]);
+    for (const path of ["reports/value", "reports/usage", "reports/waste?from=2000-01-01&to=2100-01-01", "orders/suggestions"])
+      expect((await call(`/stock/${path}${path.includes("?") ? "&" : "?"}group=nope`, manager)).status).toBe(400);
     const csv = await call("/stock/reports/value?format=csv&sep=semicolon", manager);
     expect(csv.headers.get("content-disposition")).toMatch(/stock-value-\d{4}-\d{2}-\d{2}\.csv/);
     expect((await csv.text()).replace(/^\uFEFF/, "").split("\r\n")[0]).toBe("Site;Location;Item;Amount;Unit;Value");

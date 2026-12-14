@@ -7,7 +7,8 @@ import { clean, decode, r4 } from "./text.ts";
  */
 
 /** Unit words -> [app unit, factor]. */
-export const UNIT_WORDS: Record<string, [string, number]> = {};
+// No prototype: a word such as "constructor" or "__proto__" must not find an inherited member.
+export const UNIT_WORDS: Record<string, [string, number]> = Object.create(null);
 const W = (u: string, f: number, ...words: string[]) => {
   for (const w of words) UNIT_WORDS[w] = [u, f];
 };
@@ -282,6 +283,6 @@ export function unitFromMealie(name: string, q: number): { u: string; q: number;
     .trim()
     .replace(/\.$/, "");
   if (UNIT_WORDS[w]) return { u: UNIT_WORDS[w]![0], q: q * UNIT_WORDS[w]![1], approx: /pinch|dash|snuf|mespunt/.test(w) };
-  if (!w) return { u: "each", q, approx: false };
+  if (!w || PLAIN_COUNT.has(w) || w === "each" || w === "ea") return { u: "each", q, approx: false };
   return null;
 }

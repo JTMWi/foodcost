@@ -21,7 +21,13 @@ export function optionRoutes(app: Hono<Env>, k: Kit, defaults: { historyKeepMont
   });
   app.put("/options", async (c) => {
     if (!allowed(c, "settings", "write")) return refuse(c);
-    const input = await body<{ historyKeepMonths?: unknown; timeZone?: unknown; vatNumber?: unknown; numberFormat?: unknown }>(c);
+    const input = await body<{
+      historyKeepMonths?: unknown;
+      timeZone?: unknown;
+      vatNumber?: unknown;
+      numberFormat?: unknown;
+      lookAheadDays?: unknown;
+    }>(c);
     const company = await companyOf(c);
     // Checked before anything is saved, so a wrong number changes nothing.
     const vatNumber = input.vatNumber === undefined ? company.vat_number : cleanVatNumber(input.vatNumber, company.country);

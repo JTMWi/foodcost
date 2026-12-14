@@ -1,18 +1,32 @@
+import type { Mailer } from "@foodcost/mail";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import { accountExists, invitationInfo, verifyDeviceToken, type Auth, type DeviceIdentity, type StartApp } from "@foodcost/auth";
+import {
+  accountExists,
+  getCompanyApps,
+  invitationInfo,
+  loadAccess,
+  verifyDeviceToken,
+  type Auth,
+  type DeviceIdentity,
+  type StartApp,
+} from "@foodcost/auth";
 import { withCompany, type Db, type Sealer } from "@foodcost/db";
 import { INVOICE_MAX_BYTES } from "@foodcost/importer";
 import { getNumberFormat, IMAGE_MAX_BYTES } from "@foodcost/kitchen";
+import { LOGO_MAX_BYTES, PDF_MAX_BYTES } from "@foodcost/media";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 import type { ServerSettings } from "./server-routes.ts";
 import { apiV1 } from "./api-v1.ts";
 import type { BackupSettings } from "./backup-routes.ts";
 import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
-import { MAX_FILE_BYTES } from "@foodcost/roster";
+import { calendarOf, MAX_FILE_BYTES, splitToken } from "@foodcost/roster";
 import { staticFiles } from "./static.ts";
+import { screenRoutes } from "./screen-routes.ts";
+import { screenMenuRoutes } from "./screen-menu-routes.ts";
+import { screenOrdersRoutes } from "./screen-orders-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
 import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
@@ -30,8 +44,14 @@ export interface AppDeps {
   inventoryRoot?: string;
   /** Folder with the built shift planning app (apps/shifts/dist), served under /shifts/. */
   shiftsRoot?: string;
+  /** Folder with the built back office (apps/admin/dist), served under /admin/ (ADR 0029). */
+  adminRoot?: string;
+  /** Folder with the built screens app (apps/screen/dist), served under /screen/ (ADR 0029). */
+  screenRoot?: string;
   /** What the install is called on its screens (PRODUCT_NAME): "Foodcost", or "Shifty" where it only plans shifts. */
   productName?: string;
+  /** Sends mail (SMTP_*); null when no mail host is set. */
+  mailer?: Mailer | null;
   /** What the install is for (START_APP): the app the front page opens, and the apps a business uses when it has not chosen. */
   startApp?: StartApp;
   /** The server's own settings and where its settings file is (the server settings screen). */
@@ -90,9 +110,12 @@ export function createApp({
   webRoot,
   inventoryRoot,
   shiftsRoot,
+  adminRoot,
+  screenRoot,
   serverSettings,
   startApp = "kitchen",
   productName = startApp === "shifts" ? "Shifty" : "Foodcost",
+  mailer = null,
   sealer = null,
   backups = null,
   trustedProxies = null,
@@ -134,7 +157,7 @@ export function createApp({
       crossOriginResourcePolicy: "same-origin",
       xFrameOptions: "DENY",
       // Camera stays available to the app itself, for barcode and invoice scanning.
-      permissionsPolicy: { camera: ["self"], microphone: [], geolocation: [], payment: [], usb: [] },
+      permissionsPolicy: { camera: ["self"], microphone: [], geolocation: ["self"], payment: [], usb: [] },
     }),
   );
 
@@ -146,6 +169,14 @@ export function createApp({
   const tooLarge = (c: Context) => c.json({ error: "That upload is too large." }, 413);
   const jsonLimit = bodyLimit({ maxSize: 1024 * 1024, onError: tooLarge });
   const imageLimit = bodyLimit({ maxSize: IMAGE_MAX_BYTES, onError: tooLarge });
+  const slideLimit = bodyLimit({
+    maxSize: PDF_MAX_BYTES,
+    onError: (c) => c.json({ error: "That file is too large (20 MB at most)." }, 413),
+  });
+  const logoLimit = bodyLimit({
+    maxSize: LOGO_MAX_BYTES,
+    onError: (c) => c.json({ error: "That logo is too large (2 MB at most)." }, 413),
+  });
   const documentLimit = bodyLimit({ maxSize: MAX_FILE_BYTES, onError: tooLarge });
   const invoiceLimit = bodyLimit({
     maxSize: INVOICE_MAX_BYTES,
@@ -166,9 +197,13 @@ export function createApp({
           ? invoiceLimit
           : method === "PUT" && path === "/backups/upload"
             ? backupLimit
-            : method === "PUT" && /^\/people\/[^/]+\/documents\/[^/]+\/file$/.test(path)
-              ? documentLimit
-              : jsonLimit;
+            : (method === "POST" && /^\/screens\/[^/]+\/slides$/.test(path)) || (method === "PUT" && /^\/menus\/[^/]+\/picture$/.test(path))
+              ? slideLimit
+              : method === "PUT" && path === "/menu-logo"
+                ? logoLimit
+                : method === "PUT" && /^\/people\/[^/]+\/documents\/[^/]+\/file$/.test(path)
+                  ? documentLimit
+                  : jsonLimit;
     // Uploads must say their size up front, so the limit (and "one backup at a time") is checked
     // before the body is read; browsers always send it for a file. Without it the whole body would be
     // read into memory first.
@@ -233,6 +268,31 @@ export function createApp({
     return c.json({ ...info, hasAccount: await accountExists(db, info.email) });
   });
 
+  // A private calendar address (ADR 0026). The secret in the address is the key: an unknown, replaced or removed one
+  // gets the same plain 404, and one address may ask only so often, so guessing gets nowhere.
+  const feedAsks = new Map<string, { at: number; n: number }>();
+  app.get("/api/calendar/:file", async (c) => {
+    const miss = () => c.text("This calendar address is not valid. Make a new one in the app.", 404, { "Cache-Control": "no-store" });
+    const ip = clientIp(c, trustedProxies) ?? "unknown";
+    const now = Date.now();
+    const seen = feedAsks.get(ip);
+    if (!seen || now - seen.at > 60_000) feedAsks.set(ip, { at: now, n: 1 });
+    else if (++seen.n > 30) return c.text("Too many requests. Try again in a minute.", 429, { "Retry-After": "60" });
+    if (feedAsks.size > 5000) for (const [k, v] of feedAsks) if (now - v.at > 60_000) feedAsks.delete(k);
+    const token = splitToken(c.req.param("file").replace(/\.ics$/, ""));
+    if (!token) return miss();
+    const found = await withCompany(db, token.companyId, async (s) =>
+      (await getCompanyApps(s, startApp)).shifts ? calendarOf(s, token.secret, now) : null,
+    ).catch(() => null);
+    if (!found) return miss();
+    return c.body(found.ics, 200, {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Cache-Control": "private, max-age=300",
+      "Referrer-Policy": "no-referrer",
+      "X-Robots-Tag": "noindex",
+    });
+  });
+
   app.get("/api/me", async (c) => {
     const headers = c.req.raw.headers;
     const session = await auth.api.getSession({ headers });
@@ -241,6 +301,8 @@ export function createApp({
     const companies = await auth.api.listOrganizations({ headers });
     const member = session.session.activeOrganizationId ? await auth.api.getActiveMember({ headers }).catch(() => null) : null;
     const active = member ? companies.find((co) => co.id === member.organizationId) : undefined;
+    // What the person may do, from all their roles: the screens only hide buttons by it, the routes decide (ADR 0027).
+    const access = active && member ? await loadAccess(db, active.id, member.role) : null;
     return c.json({
       user: { id: user.id, name: user.name, email: user.email, twoFactorEnabled: Boolean(user.twoFactorEnabled) },
       companies: companies.map((co) => ({ id: co.id, name: co.name })),
@@ -250,6 +312,10 @@ export function createApp({
               id: active.id,
               name: active.name,
               role: member.role,
+              roles: access!.roles,
+              permissions: [...access!.switches],
+              taskLevel: access!.taskLevel,
+              plan: access!.plan,
               currency: (active as { currency?: string }).currency ?? "EUR",
               // How prices are written, as the business chose ("" = follow the app's language).
               numberFormat: await withCompany(db, active.id, (s) => getNumberFormat(s)),
@@ -267,11 +333,28 @@ export function createApp({
       baseURL,
       historyKeepMonths,
       startApp,
+      productName,
+      mailer,
+      trustedProxies,
       ...(serverSettings ? { serverSettings } : {}),
     }),
   );
   // The same API for scripts and other apps, with a personal API token (Authorization: Bearer fct_...).
   app.route("/api/v1", apiV1(db, auth, { sealer, baseURL, startApp, ip: (c) => clientIp(c, trustedProxies) }));
+
+  // Paired screens (ADR 0029): a code to pair, then a device cookie. Not a person's session, so outside /api/kitchen.
+  app.route(
+    "/api/screen",
+    screenRoutes(db, {
+      ip: (c) => clientIp(c, trustedProxies),
+      secure: baseURL.startsWith("https://"),
+      startApp: startApp ?? "kitchen",
+      extras: (a, k) => {
+        screenMenuRoutes(db)(a, k);
+        screenOrdersRoutes(db)(a, k);
+      },
+    }),
+  );
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
   app.use("/api/device/*", async (c, next) => {
@@ -291,6 +374,16 @@ export function createApp({
     const serve = staticFiles(inventoryRoot, "/inventory");
     app.on(["GET", "HEAD"], "/inventory", (c) => c.redirect("/inventory/", 301));
     app.on(["GET", "HEAD"], "/inventory/*", async (c, next) => (await serve(c)) ?? next());
+  }
+  if (screenRoot) {
+    const serve = staticFiles(screenRoot, "/screen");
+    app.on(["GET", "HEAD"], "/screen", (c) => c.redirect("/screen/", 301));
+    app.on(["GET", "HEAD"], "/screen/*", async (c, next) => (await serve(c)) ?? next());
+  }
+  if (adminRoot) {
+    const serve = staticFiles(adminRoot, "/admin");
+    app.on(["GET", "HEAD"], "/admin", (c) => c.redirect("/admin/", 301));
+    app.on(["GET", "HEAD"], "/admin/*", async (c, next) => (await serve(c)) ?? next());
   }
   if (shiftsRoot) {
     const serve = staticFiles(shiftsRoot, "/shifts");

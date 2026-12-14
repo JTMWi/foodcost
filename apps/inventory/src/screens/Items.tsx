@@ -1,5 +1,19 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  inStockGroup,
+  Line,
+  LinkLine,
+  Notice,
+  ScreenHeader,
+  TextField,
+  textsOf,
+  unitShort,
+  useStockGroup,
+} from "@foodcost/ui";
+import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, countsStock, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, packsAndLoose, qty } from "../format.ts";
@@ -11,6 +25,7 @@ const t = textsOf("inventory", en);
 export function Items({ company, go }: { company: Company; go: (path: string) => void }) {
   const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
   const [q, setQ] = useState("");
+  const [group, setGroup] = useStockGroup("inventory");
   useEffect(() => {
     api<StockView>("/kitchen/stock").then(
       (v) => {
@@ -26,11 +41,12 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
         <p>{t("items.loading")}</p>
       </Body>
     );
-  const shown = stock.items.filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = stock.items.filter((i) => inStockGroup(i.supply, group) && i.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
       <ScreenHeader kicker={stock.site.name} title={t("items.everythingInStock")} />
       <Body>
+        <GroupChips value={group} onChange={setGroup} />
         <TextField label={t("items.findAnItem")} type="search" value={q} onChange={setQ} />
         {shown.map((i) => (
           <LinkLine
@@ -40,8 +56,9 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
             status={i.low ? "bad" : "good"}
             label={<strong>{i.name}</strong>}
             sub={
-              [i.supply ? "supply" : null, i.minQty != null ? `keep ${qty(i.minQty)} ${i.unit}` : null].filter(Boolean).join(", ") ||
-              undefined
+              [i.supply ? t("items.nonFood") : null, i.minQty != null ? `keep ${qty(i.minQty)} ${unitShort(i.unit)}` : null]
+                .filter(Boolean)
+                .join(", ") || undefined
             }
             value={packsAndLoose(i.total, i.unit, i.packName, i.packSize)}
           />
@@ -81,7 +98,7 @@ const WHAT = (): Record<Entry["kind"], string> => ({
 });
 
 /** One item: how much is where, and what happened to it, newest first. */
-export function ItemDetail({ id, company, go }: { id: string; company: Company; go: (path: string) => void }) {
+export function ItemDetail({ id, company, go, back }: { id: string; company: Company; go: (path: string) => void; back: () => void }) {
   const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
   const [history, setHistory] = useState<Entry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +126,7 @@ export function ItemDetail({ id, company, go }: { id: string; company: Company; 
       <Body>
         <Notice tone="error">{t("items.thisItemIsNoLongerCounted")}</Notice>
         <Actions>
-          <Button onClick={() => go("items")}>{t("items.back")}</Button>
+          <Button onClick={back}>{t("items.back")}</Button>
         </Actions>
       </Body>
     );
@@ -119,6 +136,11 @@ export function ItemDetail({ id, company, go }: { id: string; company: Company; 
     <>
       <ScreenHeader kicker={t("items.stock")} title={it.name} />
       <Body>
+        <Actions>
+          <Button variant="secondary" onClick={back}>
+            {t("items.back")}
+          </Button>
+        </Actions>
         {stock.locations
           .filter((l) => l.id in it.levels)
           .map((l) => (
@@ -176,6 +198,9 @@ export function ItemDetail({ id, company, go }: { id: string; company: Company; 
           />
         ))}
         <Actions>
+          <Button variant="secondary" onClick={back}>
+            {t("items.back")}
+          </Button>
           <Button variant="secondary" onClick={() => go("items")}>
             {t("items.allItems")}
           </Button>

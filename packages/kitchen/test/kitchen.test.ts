@@ -188,7 +188,16 @@ for (const target of TARGETS) {
       await withCompany(db, "a", async (s) => {
         const list = await listVendors(s);
         expect(list).toEqual([
-          { id: ids.vendor, name: "Metro", contact: null, notes: null, archived: false, ingredients: 1, withoutPrice: 0 },
+          {
+            id: ids.vendor,
+            name: "Metro",
+            contact: null,
+            notes: null,
+            leadTimeDays: null,
+            archived: false,
+            ingredients: 1,
+            withoutPrice: 0,
+          },
         ]);
         await updateVendor(s, ctx(), ids.vendor!, { contact: "orders@metro.example", archived: true });
         expect(await listVendors(s)).toEqual([]);

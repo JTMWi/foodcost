@@ -1,4 +1,5 @@
 import { t } from "../texts";
+import { showToast, Toaster } from "../toast";
 import { productName } from "../install";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
@@ -19,11 +20,16 @@ export function Screen({ children }: { children: ReactNode }) {
         {t("components.skipToContent")}
       </button>
       {children}
+      <Toaster />
     </div>
   );
 }
 
-export function ScreenHeader({ kicker, title }: { kicker?: string; title: string }) {
+/**
+ * `action` is a small control beside the title, such as a pen that edits what the page is about.
+ * `tools` are the page's few main buttons, in a wrapping row under the title (Buttons, or links drawn as buttons).
+ */
+export function ScreenHeader({ kicker, title, action, tools }: { kicker?: string; title: string; action?: ReactNode; tools?: ReactNode }) {
   // The tab, the history and a screen reader name the page after what it shows: "Recipes · Foodcost".
   useEffect(() => {
     const was = document.title;
@@ -35,7 +41,15 @@ export function ScreenHeader({ kicker, title }: { kicker?: string; title: string
   return (
     <header className="fc-header">
       {kicker ? <div className="fc-header__kicker">{kicker}</div> : null}
-      <h1 className="fc-header__title">{title}</h1>
+      {action ? (
+        <div className="fc-header__row">
+          <h1 className="fc-header__title">{title}</h1>
+          {action}
+        </div>
+      ) : (
+        <h1 className="fc-header__title">{title}</h1>
+      )}
+      {tools ? <div className="fc-header__tools">{tools}</div> : null}
     </header>
   );
 }
@@ -306,8 +320,16 @@ export function SelectField<T extends string>({
   );
 }
 
-/** A message about the whole screen: an error (announced at once) or a plain note. */
-export function Notice({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "error" }) {
+/**
+ * A message about the whole screen: an error (announced at once) or a plain note. With `toast` the same words also pop
+ * up at the bottom of the screen for a while, for screens so long that the notice is out of sight when it appears.
+ */
+export function Notice({ children, tone = "info", toast = false }: { children: ReactNode; tone?: "info" | "error"; toast?: boolean }) {
+  const words = typeof children === "string" ? children : "";
+  useEffect(() => {
+    // The notice announces itself, so the pop-up stays quiet for screen readers.
+    if (toast && words) showToast(words, tone, { announce: false });
+  }, [toast, words, tone]);
   return (
     <p className={tone === "error" ? "fc-notice fc-notice--error" : "fc-notice"} role={tone === "error" ? "alert" : "status"}>
       {children}
@@ -350,6 +372,8 @@ export function LinkLine({
 export interface ChipOption<T extends string> {
   value: T;
   label: string;
+  /** Shown but not changeable. */
+  disabled?: boolean;
 }
 
 export function FilterChips<T extends string>({
@@ -371,6 +395,70 @@ export function FilterChips<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * Stock is shown in two groups: food ("Food": bought food and what the kitchen makes) and non-food
+ * ("Non-food": cleaning products, packaging, small equipment). It is only a view of an item's kind.
+ */
+export type StockGroupChoice = "all" | "food" | "nonfood";
+/** Does an item belong in the chosen group? `supply` is the item's flag from the stock list. */
+export const inStockGroup = (supply: boolean, group: StockGroupChoice) => group === "all" || (group === "nonfood") === supply;
+/** The choice for this device, kept like the theme. Not an API: the server takes `?group=food|nonfood`. */
+export function useStockGroup(app: string): [StockGroupChoice, (g: StockGroupChoice) => void] {
+  const key = `foodcost.${app}.stockGroup`;
+  const [group, set] = useState<StockGroupChoice>(() => {
+    try {
+      const v = localStorage.getItem(key);
+      return v === "food" || v === "nonfood" ? v : "all";
+    } catch {
+      return "all";
+    }
+  });
+  return [
+    group,
+    (g) => {
+      set(g);
+      try {
+        localStorage.setItem(key, g);
+      } catch {
+        /* private mode */
+      }
+    },
+  ];
+}
+/** Chips for the two groups; nothing at all when only one kind of item exists (`both` false). */
+/** The words on the chips: each app keeps them in its own catalogue, so an app that has no stock carries none. */
+export interface StockGroupWords {
+  label: string;
+  all: string;
+  food: string;
+  nonfood: string;
+}
+export function StockGroupChips({
+  value,
+  onChange,
+  words,
+  both = true,
+}: {
+  value: StockGroupChoice;
+  onChange: (g: StockGroupChoice) => void;
+  words: StockGroupWords;
+  both?: boolean;
+}) {
+  if (!both) return null;
+  return (
+    <FilterChips
+      label={words.label}
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: "all", label: words.all },
+        { value: "food", label: words.food },
+        { value: "nonfood", label: words.nonfood },
+      ]}
+    />
   );
 }
 
@@ -436,7 +524,14 @@ export function ToggleChips<T extends string>({
       <legend>{label}</legend>
       <div className="fc-chips">
         {options.map((o) => (
-          <button key={o.value} type="button" className="fc-chip" aria-pressed={value.includes(o.value)} onClick={() => toggle(o.value)}>
+          <button
+            key={o.value}
+            type="button"
+            className="fc-chip"
+            aria-pressed={value.includes(o.value)}
+            disabled={o.disabled}
+            onClick={() => toggle(o.value)}
+          >
             {o.label}
           </button>
         ))}

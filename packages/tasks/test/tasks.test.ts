@@ -4,6 +4,7 @@ import { TARGETS } from "@foodcost/db/testing";
 import { addShift, publish } from "@foodcost/roster";
 import {
   completeTask,
+  confirmClockOut,
   createTask,
   getGiven,
   giveTask,
@@ -226,6 +227,26 @@ for (const target of TARGETS) {
         expect(await removeTask(s, ctx(), "manager", lone.id)).toEqual({ archived: false });
         expect(await s.selectFrom("task_media").select("id").where("task_id", "=", lone.id).execute()).toHaveLength(0);
         expect(await s.selectFrom("task_steps").select("id").where("task_id", "=", lone.id).execute()).toHaveLength(0);
+      });
+    });
+
+    it("writes the clock-out answer on the tasks a person still has open that day, once", async () => {
+      await inA(async (s) => {
+        const task = await createTask(s, ctx(), "manager", { title: "Close the till", steps: ["Count", "Lock"] });
+        const mine = await giveTask(s, ctx(), { taskId: task.id, siteId: "main-a", day: "2027-02-01", staffId: "cy-a" });
+        const other = await giveTask(s, ctx(), { taskId: task.id, siteId: "main-a", day: "2027-02-01", staffId: "bob-a" });
+        const cy: Viewer = { level: "staff", staffId: "cy-a", plans: false };
+        expect(await confirmClockOut(s, "cy-a", "2027-02-01", cy, NOW)).toBe(1);
+        const stamped = async (id: string) =>
+          (await s.selectFrom("task_assignments").select("clock_out_confirmed_at").where("id", "=", id).executeTakeFirstOrThrow())
+            .clock_out_confirmed_at;
+        expect(Number(await stamped(mine))).toBe(NOW);
+        expect(await stamped(other)).toBeNull();
+        // Said once: asking again changes nothing.
+        expect(await confirmClockOut(s, "cy-a", "2027-02-01", cy, NOW + 1000)).toBe(0);
+        expect(Number(await stamped(mine))).toBe(NOW);
+        // Another day, nothing open.
+        expect(await confirmClockOut(s, "cy-a", "2027-02-02", cy, NOW)).toBe(0);
       });
     });
 
