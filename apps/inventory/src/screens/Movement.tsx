@@ -14,6 +14,7 @@ import {
   unitName,
   unitShort,
   useAttemptId,
+  useUnsavedEntry,
 } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockView } from "../api.ts";
@@ -63,6 +64,8 @@ export function Movement({
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const attempt = useAttemptId();
+  // A delivery that is typed in and not put in stock yet: going to another screen asks first.
+  const unsaved = useUnsavedEntry(kind === "received" && !!item && (packs > 0 || loose > 0 || note.trim() !== ""));
 
   useEffect(() => {
     api<StockView>("/kitchen/stock").then(
@@ -189,6 +192,17 @@ export function Movement({
       <Body>
         {done ? <Notice>{done}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
+        {unsaved.askedFor !== null ? (
+          <div className="inv-panel" role="alertdialog" aria-label={t("movement.notSavedYet")}>
+            <p>{t("movement.notSavedYet")}</p>
+            <Actions>
+              <Button onClick={unsaved.stay}>{t("movement.stayHere")}</Button>
+              <Button variant="secondary" onClick={() => go(unsaved.leave() ?? "home")}>
+                {t("movement.leaveWithoutSaving")}
+              </Button>
+            </Actions>
+          </div>
+        ) : null}
         <SelectField
           label={t("movement.item")}
           value={item}

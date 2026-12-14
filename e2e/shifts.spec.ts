@@ -37,6 +37,7 @@ test("food costing is closed behind the screens too", async () => {
     inventory: false,
     shifts: true,
     tasks: false,
+    dimona: true,
   });
   const recipes = await page.request.get("/api/kitchen/recipes");
   expect(recipes.status()).toBe(403);

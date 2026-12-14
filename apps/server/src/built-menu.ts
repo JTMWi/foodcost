@@ -4,11 +4,13 @@ import { menuForDisplay, type DisplayCategory } from "@foodcost/kitchen";
 import {
   type Box,
   FALLBACK,
+  fallbackMenu,
   fontById,
   getMenu,
   noDish,
   type BuiltMenu,
   getSchedule,
+  listSchedules,
   logoId,
   pickMenu,
   type MenuLook,
@@ -180,7 +182,11 @@ export async function builtAnswer(
     if (!schedule) return null;
     const site = await scope.selectFrom("sites").select("time_zone").where("id", "=", opts.siteId).executeTakeFirst();
     menuId = pickMenu(schedule.entries, opts.at, site?.time_zone || "Europe/Brussels");
+    // Nothing scheduled now: the schedule's fallback menu, or the one fallback the business set; a menu that is gone is no fallback.
     if (!menuId) {
+      const fallback = fallbackMenu(schedule, await listSchedules(scope));
+      const menu = fallback ? await getMenu(scope, fallback) : null;
+      if (menu) return builtFromMenu(scope, menu, opts);
       const body = { kind: "outside" as const, notice: schedule.outside.kind === "notice" ? schedule.outside.notice : null };
       return { ...body, version: versionOf(body) };
     }

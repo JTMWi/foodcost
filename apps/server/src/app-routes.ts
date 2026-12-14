@@ -25,6 +25,8 @@ const OFF: Record<keyof CompanyApps, string> = {
   inventory: "The Stock app is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   shifts: "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   tasks: "Tasks are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
+  // No path belongs to it (hiding the Dimona list closes nothing); the line keeps the list of apps whole.
+  dimona: "The Dimona list is hidden for this business. An owner or admin can show it again in the back office, Apps.",
 };
 
 export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {

@@ -934,7 +934,7 @@ describe("inventory app API", () => {
   });
 
   it("lets the owner turn the inventory app off", async () => {
-    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false, tasks: false });
+    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false, tasks: false, dimona: true });
     expect((await call("/apps", cook, "PUT", { inventory: false })).status).toBe(403);
     expect((await call("/apps", owner, "PUT", { inventory: "no" })).status).toBe(400);
     expect(await (await call("/apps", owner, "PUT", { inventory: false })).json()).toEqual({
@@ -942,8 +942,15 @@ describe("inventory app API", () => {
       inventory: false,
       shifts: false,
       tasks: false,
+      dimona: true,
     });
-    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: false, shifts: false, tasks: false });
+    expect(await (await call("/apps", cook)).json()).toEqual({
+      kitchen: true,
+      inventory: false,
+      shifts: false,
+      tasks: false,
+      dimona: true,
+    });
     await call("/apps", owner, "PUT", { inventory: true });
   });
 

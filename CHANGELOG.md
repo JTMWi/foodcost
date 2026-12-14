@@ -10,9 +10,18 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A move is the same save as on the shift form: someone who already works then, or has an approved day off, is refused with the reason, and a planner moves only what their role lets them plan. Right after a move the roster says what the checks think of the shift in its new place; publishing still stops on a block. "Undo the move" puts it back.
 - A moved shift is a draft like any other change: staff are told when you publish. No database change.
 
+## Next: a batch of small fixes
+
+- Stock app, "A delivery came in": leaving the form with an amount or a note filled in and not yet put in stock now asks first, with "Stay and finish" and "Leave without saving". This holds for the buttons on the form, the browser's Back, and closing or reloading the page.
+- Pop-up messages at the bottom of the screen, as on Recipes and Import, now also on Prices, Menu, Invoices, Vendors, Barcodes, the photo pickers, Team and Backups: an error or a "done" message is also shown there for a while, so it is seen on a long page.
+- Shift planning, Dimona list: each line to mark has a field for the RSZ declaration number. It may stay empty; a number that was kept is shown on the filed line and is in the CSV file.
+- Back office, Apps: a new switch "Dimona list (part of shift planning)". Off hides the list, its line on the first screen, its reminders and the check "Coming shift without a Dimona on record" for the business. Nothing is deleted, and it is on until someone turns it off.
+- Menus on screens, schedules: a schedule can name a menu to show when nothing is scheduled. A screen then shows that menu; when its schedule names none and your schedules name exactly one such menu between them, it shows that one; otherwise the notice or blank screen as before.
+
 ## Next: take back a share that was sent
 
 - Central kitchen: a share sent to another site by mistake can be taken back ("Take back from <site>" on the plan, for two days after the send). The same amount returns to the making site and the share waits to be sent again. It is refused when the other site no longer has that much.
+
 ## Next: more food tables built into the app
 
 - Looking up nutrition now also searches four more food tables that are kept on your own server and need no internet: Ciqual 2020 (France, also found by the French name), the Swiss Food Composition Database, CoFID 2021 (UK) and USDA's older SR Legacy list. Together with USDA Foundation Foods that is about 14,500 foods, and about 0.5 MB more in the install.

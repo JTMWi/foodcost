@@ -150,13 +150,28 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
     }
   }
 
-  if (!team) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("team.loading")}</p>}</Body>;
+  if (!team)
+    return (
+      <Body>
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : (
+          <p>{t("team.loading")}</p>
+        )}
+      </Body>
+    );
   return (
     <>
       <ScreenHeader kicker={company} title={t("team.team")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {note ? <Notice>{note}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {note ? <Notice toast>{note}</Notice> : null}
         {reset ? (
           <div className="fc-callout" role="status">
             <p>
