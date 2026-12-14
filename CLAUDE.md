@@ -137,6 +137,7 @@ its code is in git history. Tests that compared against it now compare against r
   ADR 0021: `addShifts` is the save of the shift form (several people, weekdays); `publish`/`publishChecked` take `only`;
   `hide_end` and `available` are part of `Told`, and every answer for staff goes through `forStaff` (no end for an
   open-ended shift).
+  Moving a shift by hand (ADR 0019, amendment): `apps/shifts/src/move.tsx` (`MoveHandle`: drag with pointer events, or pick up and put down with buttons; fetched by the roster after it is drawn, texts in `locales/en/move.json`) sends only `day` or only `staffId` to `PUT /shifts/:id`; no route of its own, so every refusal and guard is the form's, and the roster asks `/roster/checks` for the moved shift afterwards.
   ADR 0024 (clock): `clock.ts` (clock events in `events`, no table; `sessionsOf` folds `clock.corrected` over them; server time,
   sender's `eventId` makes a resend a no-op), `board.ts` (day board, `lateMinutes`), `absences.ts` (`shift_absences`), `timesheets.ts`
   (`timesheets`: a week approved by `clock correct`, never one's own unless `roster override`; approved weeks refuse corrections),

@@ -8,6 +8,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Invoice reader settings have a "Test the key" button. It tries the key in the field (before it is saved) or the saved key, with the provider and model chosen, and says whether it works or why not: a refused key, an unknown model, no way out to the internet. With Anthropic the test is one very short question (a fraction of a cent); with OpenAI it costs nothing. Nothing is saved by a test.
 - Choosing the other AI provider without typing a new key now removes the saved key, so a key is never sent to a company it was not made for. No database change.
 
+## Next: move a shift on the roster by hand
+
+- On the roster's day and week view every shift has a grip (six dots). Drag it with the mouse or a finger to another day, or onto a name in the bar that appears, to give the shift to that person or to nobody yet.
+- Without dragging: tap or click the grip, or press Enter on it. Every other day then shows "Move here", and the bar lists the people. Escape or Cancel lets go.
+- A move is the same save as on the shift form: someone who already works then, or has an approved day off, is refused with the reason, and a planner moves only what their role lets them plan. Right after a move the roster says what the checks think of the shift in its new place; publishing still stops on a block. "Undo the move" puts it back.
+- A moved shift is a draft like any other change: staff are told when you publish. No database change.
+
 ## Next: more food tables built into the app
 
 - Looking up nutrition now also searches four more food tables that are kept on your own server and need no internet: Ciqual 2020 (France, also found by the French name), the Swiss Food Composition Database, CoFID 2021 (UK) and USDA's older SR Legacy list. Together with USDA Foundation Foods that is about 14,500 foods, and about 0.5 MB more in the install.
@@ -103,11 +110,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Under What to order now, two notes about planned production: "Not counted here" (ingredients the plans take that this place doesn't keep track of) and
   "Kept ready, and short" (a recipe kept ready-made that the plans would use up: make more). A draft order made before the plans changed says so.
+
 ## Next: order-by dates for planned production
 
 - Business options has "Plan purchases ahead" (3 to 30 days, 7 until chosen): how far ahead a planned recipe adds its ingredients to the suggested order
   list. A vendor can say how many days it needs to deliver; a line for planned production then says by which day to order, or that the day has already
   passed. The database gets one column on vendors (migration 0041).
+
 ## Next: allergen records checked on a schedule
 
 - With the allergen display on, the server looks every six hours at the Open Food Facts records of checked ingredients that have a barcode
