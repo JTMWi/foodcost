@@ -86,6 +86,8 @@ GET /menu-settings: owner admin manager front_of_house cook kitchen_help chef vi
 GET /menu/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /menu/:id/cost-trend: owner admin manager viewer
 GET /menus: owner admin manager viewer
+GET /menus/:id/dishes: owner admin manager viewer
+GET /menus/:id/picture: owner admin manager viewer
 GET /menus/:id/preview: owner admin manager viewer
 GET /my/attendance: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/availability: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -285,6 +287,7 @@ PUT /menu-settings: owner admin manager
 PUT /menu/:id: owner admin manager
 PUT /menu/:id/sold-out: owner admin manager
 PUT /menus/:id: owner admin manager
+PUT /menus/:id/picture: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /my/mail: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /my/pin: owner admin manager front_of_house cook kitchen_help chef
 PUT /my/timesheet/remark: owner admin manager front_of_house cook kitchen_help chef viewer

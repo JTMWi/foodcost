@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { CompanyScope } from "@foodcost/db";
 import { menuForDisplay, type DisplayCategory } from "@foodcost/kitchen";
-import { FALLBACK, fontById, getMenu, type BuiltMenu, getSchedule, logoId, pickMenu, type MenuLook } from "@foodcost/media";
+import { type Box, FALLBACK, fontById, getMenu, type BuiltMenu, getSchedule, logoId, pickMenu, type MenuLook } from "@foodcost/media";
 
 /**
  * What a built menu shows (ADR 0029, phase 6): the look the owner chose and the live menu, so a price change appears by itself. Customer
@@ -20,7 +20,73 @@ export type BuiltAnswer =
       fontStacks: { heading: string | null; body: string | null };
       version: string;
     }
+  | PictureAnswer
   | { kind: "outside"; notice: string | null; version: string };
+
+/** What a dish gives a box: customer fields only. */
+export interface BoxDish {
+  name: string;
+  priceCents: number | null;
+  soldOut: boolean;
+}
+/**
+ * A picture menu (ADR 0029, amendment): the owner's artwork, the boxes on it, and the dishes those boxes name as they are now. A box whose
+ * dish is not in `dishes` (archived, hidden from displays, removed) draws nothing. One component fills the boxes on the TV and in the
+ * back office, from this same shape.
+ */
+export interface PictureAnswer {
+  kind: "picture";
+  menuName: string;
+  currency: string;
+  /** The artwork's id (changes when the picture does) and its size in pixels; null until one is uploaded. */
+  picture: { id: string; width: number; height: number } | null;
+  bars: string;
+  soldOut: "words" | "nothing";
+  boxes: Box[];
+  dishes: Record<string, BoxDish>;
+  /** CSS font-family lists by font id, with a fallback behind each family. */
+  fontStacks: Record<string, string>;
+  version: string;
+}
+
+/** Every dish a menu display may show on this channel, for the editor's list and for filling boxes. Customer fields only. */
+export async function dishesForBoxes(
+  scope: CompanyScope,
+  opts: { channel: BuiltMenu["channel"]; pricesIncludeTax: boolean },
+): Promise<{ id: string; category: string | null; name: string; priceCents: number | null; soldOut: boolean }[]> {
+  const live = await menuForDisplay(scope, { channel: opts.channel, categories: [], pricesIncludeTax: opts.pricesIncludeTax });
+  return live.categories.flatMap((cat) =>
+    cat.items.map((i) => ({ id: i.id, category: cat.name, name: i.name, priceCents: i.priceCents, soldOut: i.soldOut })),
+  );
+}
+
+async function pictureFromMenu(
+  scope: CompanyScope,
+  menu: BuiltMenu,
+  opts: { pricesIncludeTax: boolean; currency: string },
+): Promise<PictureAnswer> {
+  const named = new Set(menu.layout.boxes.map((b) => b.itemId));
+  const dishes: Record<string, BoxDish> = {};
+  for (const d of await dishesForBoxes(scope, { channel: menu.channel, pricesIncludeTax: opts.pricesIncludeTax }))
+    if (named.has(d.id)) dishes[d.id] = { name: d.name, priceCents: d.priceCents, soldOut: d.soldOut };
+  const fontStacks: Record<string, string> = {};
+  for (const b of menu.layout.boxes) {
+    const st = stack(b.font);
+    if (b.font && st) fontStacks[b.font] = st;
+  }
+  const body = {
+    kind: "picture" as const,
+    menuName: menu.name,
+    currency: opts.currency,
+    picture: menu.picture ? { id: menu.picture.imageId, width: menu.picture.width, height: menu.picture.height } : null,
+    bars: menu.layout.bars,
+    soldOut: menu.layout.soldOut,
+    boxes: menu.layout.boxes,
+    dishes,
+    fontStacks,
+  };
+  return { ...body, version: versionOf(body) };
+}
 
 const stack = (id: string | null): string | null => {
   const f = fontById(id);
@@ -53,6 +119,7 @@ export async function builtFromMenu(
   menu: BuiltMenu,
   opts: { pricesIncludeTax: boolean; currency: string },
 ): Promise<BuiltAnswer> {
+  if (menu.kind === "picture") return pictureFromMenu(scope, menu, opts);
   const live = await menuForDisplay(scope, { channel: menu.channel, categories: menu.categories, pricesIncludeTax: opts.pricesIncludeTax });
   const logo = menu.look.showLogo ? await logoId(scope) : null;
   const body = {

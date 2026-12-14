@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import { withCompany, type Db } from "@foodcost/db";
 import { menuForDisplay } from "@foodcost/kitchen";
 import type { SalesChannel } from "@foodcost/db";
-import { logoPicture } from "@foodcost/media";
+import { logoPicture, menuPicture } from "@foodcost/media";
 import { builtAnswer } from "./built-menu.ts";
 import { servePicture } from "./slide-routes.ts";
 import type { ScreenKit, Vars } from "./screen-routes.ts";
@@ -54,6 +54,11 @@ export function screenMenuRoutes(db: Db) {
     app.get("/menu-logo", kit.need("menu"), async (c) => {
       const picture = await withCompany(db, c.get("screen").companyId, (s) => logoPicture(s));
       return picture ? servePicture(c, picture) : c.json({ error: "There is no logo." }, 404);
+    });
+    // The artwork of a picture menu, by the id the menu answer gave: only a picture that is a menu's artwork in this business is served.
+    app.get("/menu-picture/:imageId", kit.need("menu"), async (c) => {
+      const picture = await withCompany(db, c.get("screen").companyId, (s) => menuPicture(s, { imageId: c.req.param("imageId") ?? "" }));
+      return picture ? servePicture(c, picture) : c.json({ error: "That picture isn't here." }, 404);
     });
   };
 }

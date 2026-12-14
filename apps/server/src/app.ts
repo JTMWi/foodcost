@@ -197,7 +197,7 @@ export function createApp({
           ? invoiceLimit
           : method === "PUT" && path === "/backups/upload"
             ? backupLimit
-            : method === "POST" && /^\/screens\/[^/]+\/slides$/.test(path)
+            : (method === "POST" && /^\/screens\/[^/]+\/slides$/.test(path)) || (method === "PUT" && /^\/menus\/[^/]+\/picture$/.test(path))
               ? slideLimit
               : method === "PUT" && path === "/menu-logo"
                 ? logoLimit
