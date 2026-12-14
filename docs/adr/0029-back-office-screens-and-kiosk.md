@@ -163,3 +163,23 @@ A task made from a recipe opens that recipe on the kitchen display.
 - The recipe's allergens are shown always (what it contains, what it may contain, how many ingredients were never checked),
   as a recipe's page shows them to every role; the per-line ones only while the allergen display is on (ADR 0028). Never
   "free of".
+
+## Amendment (2026-12-14): the prep display
+
+John asked for a screen type "prep display": the same as a kitchen display, but it never shows orders, with a quick button to
+start receiving them. Decided with him the same day:
+
+- A new mode `prep` (device kind `other`; the kind check was not widened). It uses the kitchen display's task routes
+  (`need` takes a list of modes), so tasks, ticking and the recipe in a task are the same code.
+- Receiving orders is a temporary help with a backlog. It is not an option of the form: `config.ordersUntil` is written only by
+  `setPrepOrders` (`packages/auth/src/devices.ts`), from `POST /screen/prep/orders` (the button on the screen) and
+  `POST /kitchen/screens/:id/orders` (the same button in the back office, `device write`). `cleanConfig` drops whatever a
+  form sends for it, and a change of name keeps it.
+- It lasts until "Stop orders" and never past the end of the site's day: the next start of its business day (`endOfDay`,
+  05:00 unless the site says otherwise), so a kitchen that runs past midnight is not cut off at 00:00. After that moment the
+  server refuses the order routes again by itself (`showsOf` compares with the clock); nothing has to run at that time.
+- While it receives, the screen shows the orders next to the tasks, the tapped one large and the other in view beside it,
+  under a bar that stays in view with "Stop orders". There is no flash or alarm: the orders are already on the page.
+- Without food costing there are no orders: the config answer says `canOrders: false`, the screen shows no button and the
+  server refuses the switch.
+- When stations exist (the next amendment), the tap will ask which station the screen helps.

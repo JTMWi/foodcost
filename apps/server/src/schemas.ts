@@ -143,6 +143,7 @@ export const BODY = {
 
   "POST /screens": obj({ code: any, siteId: any, name: any, mode: any, config: any }),
   "PATCH /screens/:id": obj({ name: any, mode: any, config: any }),
+  "POST /screens/:id/orders": obj({ on: any }),
   "POST /sites": site,
   "PATCH /sites/:id": site,
   "POST /people": person,

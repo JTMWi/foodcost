@@ -1,0 +1,8 @@
+{
+  "prep.start": "Start receiving orders",
+  "prep.receiving": "This screen is helping with orders until {{time}}.",
+  "prep.stop": "Stop orders",
+  "prep.failed": "That didn't work. Check the connection and try again.",
+  "prep.ordersLarger": "Show the orders larger",
+  "prep.tasksLarger": "Show the tasks larger"
+}

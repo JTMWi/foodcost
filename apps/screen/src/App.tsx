@@ -10,6 +10,7 @@ import en from "./locales/en/app.json";
 const t = textsOf("screen", en);
 // The clock kiosk is the biggest mode and the one least screens use: fetched when a screen is given that mode.
 const Pictures = lazy(() => import("./modes/Pictures.tsx").then((m) => ({ default: m.Pictures })));
+const Prep = lazy(() => import("./modes/Prep.tsx").then((m) => ({ default: m.Prep })));
 const Clock = lazy(() => import("./modes/clock/Clock.tsx").then((m) => ({ default: m.Clock })));
 
 interface Pairing {
@@ -134,6 +135,10 @@ export function App() {
     <>
       {config.mode === "kitchen" ? (
         <Kitchen config={config} />
+      ) : config.mode === "prep" ? (
+        <Suspense fallback={<main className="sc sc--center">{t("app.loading")}</main>}>
+          <Prep config={config} reload={() => void load()} />
+        </Suspense>
       ) : config.mode === "menu" ? (
         config.config.quarterTurn === "right" || config.config.quarterTurn === "left" ? (
           // A TV that stands up but can't turn its own picture: the whole page is turned a quarter, and the menu is laid out in that shape.

@@ -243,6 +243,7 @@ POST /roster/publish: owner admin manager
 POST /roster/templates: owner admin manager chef
 POST /roster/templates/:id/use: owner admin manager chef
 POST /screens: owner admin manager
+POST /screens/:id/orders: owner admin manager
 POST /screens/:id/slides: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /screens/:id/slides/:slideId/move: owner admin manager
 POST /shift-requests/:id/answer: owner admin manager chef

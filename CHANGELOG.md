@@ -60,6 +60,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A screen can open the recipe of a task it shows and the recipes inside it, nothing else, and never receives a cost, a price or a supplier. It needs food costing to be on; without it a task shows its own steps as before.
 - No database change.
 
+## Next: a prep display
+
+- Back office, Screens: a screen can now be a "Prep display". It shows today's tasks like a kitchen display set to tasks (open a task, tick its steps, finish it, see its recipe) and never shows orders by itself.
+- When the kitchen falls behind, tap "Start receiving orders" on the screen, or on the screen's line in the back office. The orders then stand next to the tasks. Tap either list to make it the large one; the other stays in view beside it.
+- That is meant as a temporary help: a bar at the top says until when, with "Stop orders". It ends by itself at the end of the day, which is when the site's day starts again (05:00 unless the site says otherwise), so a late service is not cut off at midnight.
+- A business without food costing gets the prep display with tasks only, and no orders button.
+- No database change.
+
 ## Next: a dish can take an amount of a recipe, and servings left of what is ready-made
 
 - A part of a dish that is a recipe can be taken in servings, as before, or as a weight or a volume of what the recipe makes: "150 g of the stew". The dish form offers servings and the units like the recipe's "Makes" (a recipe that makes 2 kg offers g, kg, oz, lb). The recipe has to say how much it makes; the form says so when it doesn't.
