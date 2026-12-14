@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: no more clock-in code on a screen
+
+- Clock rules no longer offers "Code on a screen" as a way to show someone is at the site, and Screens no longer has "Show the clock-in code on this screen". The ways left are the site's internet address, a tag at the door and the phone's location. A site that only accepted the code lets nobody clock in from a phone until its Clock rules are saved again with another way (the clock-in kiosk and a manager's entry still work). No database change.
+- The intro of Clock rules was reworded.
+
 ## Next: test the AI reader key
 
 - Invoice reader settings have a "Test the key" button. It tries the key in the field (before it is saved) or the saved key, with the provider and model chosen, and says whether it works or why not: a refused key, an unknown model, no way out to the internet. With Anthropic the test is one very short question (a fraction of a cent); with OpenAI it costs nothing. Nothing is saved by a test.
