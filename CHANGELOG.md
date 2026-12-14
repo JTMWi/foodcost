@@ -8,6 +8,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Invoice reader settings have a "Test the key" button. It tries the key in the field (before it is saved) or the saved key, with the provider and model chosen, and says whether it works or why not: a refused key, an unknown model, no way out to the internet. With Anthropic the test is one very short question (a fraction of a cent); with OpenAI it costs nothing. Nothing is saved by a test.
 - Choosing the other AI provider without typing a new key now removes the saved key, so a key is never sent to a company it was not made for. No database change.
 
+## Next: more food tables built into the app
+
+- Looking up nutrition now also searches four more food tables that are kept on your own server and need no internet: Ciqual 2020 (France, also found by the French name), the Swiss Food Composition Database, CoFID 2021 (UK) and USDA's older SR Legacy list. Together with USDA Foundation Foods that is about 14,500 foods, and about 0.5 MB more in the install.
+- Under Prices, Lookup settings, each table is shown with the credit its publisher asks for and its licence, and each has its own switch (USDA's two tables go with the USDA switch).
+- The built-in USDA Foundation list is now the release of 29 October 2026 (375 foods).
+- "1 oz" in USDA's portions is no longer taken as the weight of one piece.
+- No database change.
+
 ## Next: tasks for a department, and changing who a task is for
 
 - A task can be given to a department (Front of house, Back of house, or one you add under Tasks, Standard tasks, Departments), instead of a person or besides one. The day's list says "For Front of house".

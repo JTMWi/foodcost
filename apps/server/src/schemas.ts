@@ -341,7 +341,11 @@ export const BODY = {
     siteId: str,
   }),
 
-  "PUT /nutrition/settings": obj({ usda: obj({ enabled: flag, key: str }).nullish(), off: obj({ enabled: flag }).nullish() }),
+  "PUT /nutrition/settings": obj({
+    usda: obj({ enabled: flag, key: str }).nullish(),
+    off: obj({ enabled: flag }).nullish(),
+    lists: z.record(z.string(), flag).nullish(),
+  }),
   "POST /nutrition/test": obj({ source: str, key: str }),
 
   "POST /backups/files/:name/compare": obj({ passphrase: any }),
