@@ -206,6 +206,7 @@ describe("allergen suggestions from a barcode (ADR 0028)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Not confirmed, ignore the note" }));
     await waitFor(() => expect(again.sent("/kitchen/ingredients/flour/allergen-proposal")).toHaveLength(1));
     expect(again.sent("/kitchen/ingredients/flour/allergen-proposal")[0]!.method).toBe("DELETE");
-    expect(screen.queryByText(/Sam says this contains none/)).toBeNull();
+    // The note goes once the answer is in, which is a moment after the request was sent.
+    await waitFor(() => expect(screen.queryByText(/Sam says this contains none/)).toBeNull());
   });
 });
