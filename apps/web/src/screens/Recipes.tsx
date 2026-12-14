@@ -29,6 +29,7 @@ import type { Ingredient } from "./Prices.tsx";
 import { LineMark, Labels, type LabelView, type LineAllergens } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
+import { PutAwayField, readPlaces, type Places } from "../put-away.tsx";
 import { UsageNotice, type UsageResult } from "../usage-notice.tsx";
 import en from "../locales/en/recipes.json";
 
@@ -97,10 +98,7 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
   const shown = (items ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
-      <ScreenHeader
-        kicker={items ? `${items.length} ${t("recipes.recipes", { count: items.length })}` : t("recipes.loading")}
-        title={t("recipes.recipes2")}
-      />
+      <ScreenHeader kicker={items ? t("recipes.recipes", { count: items.length }) : t("recipes.loading")} title={t("recipes.recipes2")} />
       <Body>
         {error ? (
           <Notice tone="error" toast>
@@ -147,6 +145,11 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
               </Button>
             ) : null}
           </Actions>
+        ) : null}
+        {plansProduction(role) ? (
+          <Suspense fallback={null}>
+            <AsksWaiting go={go} />
+          </Suspense>
         ) : null}
         {allergenList ? (
           <Actions>
@@ -204,10 +207,11 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
   return (
     <>
       <ScreenHeader
-        kicker={t("recipes.recipeServings", {
-          servings: qty(servingsNow),
-          value: r.yield ? t("recipes.makes", { qty: qty(r.yield.qty * f), unit: unitShort(r.yield.unit) }) : "",
-        })}
+        kicker={
+          r.yield
+            ? t("recipes.makes", { servings: qty(servingsNow), qty: qty(r.yield.qty * f), unit: unitShort(r.yield.unit) })
+            : t("recipes.recipeServings", { servings: qty(servingsNow) })
+        }
         title={r.name}
       />
       <Body>
@@ -276,7 +280,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           />
         ))}
         {scaled && roughPieces ? <Notice>{t("recipes.piecesRounded")}</Notice> : null}
-        {totals ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per={t("recipes.perServing")} /> : null}
+        {totals ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per="serving" /> : null}
         <Labels labels={r.labels} per="serving" go={go} role={role} />
         {r.steps.length ? (
           <>
@@ -291,6 +295,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             </ol>
           </>
         ) : null}
+        {countsStock(role) ? <ReadyMade id={id} /> : null}
         {countsStock(role) ? <MepForm id={id} servings={servingsNow} /> : null}
         {plansProduction(role) || countsStock(role) ? (
           <Suspense fallback={null}>
@@ -325,9 +330,42 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
 }
 
 // Planning a batch is used now and then, so it is fetched when a recipe is opened, not with the first script.
+const AsksWaiting = lazy(() => import("./BatchAsks.tsx").then((m) => ({ default: m.AsksWaiting })));
 const PlanToMake = lazy(() => import("./PlanToMake.tsx").then((m) => ({ default: m.PlanToMake })));
 
 /** Records that the recipe was made (prepped): the amount starts at what the page shows and can be changed; the server takes the ingredients off stock. */
+/** Tells the "ready-made in stock" line that stock was just recorded, so it reads the amount again. */
+const STOCK_CHANGED = "fc-recipe-stock-changed";
+
+/**
+ * What is left of this recipe where the site keeps it ready-made: whole servings, rounded down, with the exact
+ * amount beside it. Nothing is shown for a recipe that is not kept in stock.
+ */
+function ReadyMade({ id }: { id: string }) {
+  const [left, setLeft] = useState<{ total: number; unit: string; servings?: number | null } | null>(null);
+  useEffect(() => {
+    const read = () =>
+      api<{ items?: { recipeId?: string | null; total: number; unit: string; servings?: number | null }[] }>("/kitchen/stock").then(
+        (v) => setLeft(v.items?.find((i) => i.recipeId === id) ?? null),
+        () => setLeft(null),
+      );
+    void read();
+    window.addEventListener(STOCK_CHANGED, read);
+    return () => window.removeEventListener(STOCK_CHANGED, read);
+  }, [id]);
+  if (!left) return null;
+  const exact = `${qty(left.total)} ${unitShort(left.unit)}`;
+  return left.servings == null ? (
+    <Line label={t("recipes.readyMade")} value={exact} />
+  ) : (
+    <Line
+      label={t("recipes.readyMade")}
+      sub={t("recipes.readyExact", { amount: exact })}
+      value={t("recipes.readyServings", { count: left.servings })}
+    />
+  );
+}
+
 function MepForm({ id, servings }: { id: string; servings: number }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -335,6 +373,9 @@ function MepForm({ id, servings }: { id: string; servings: number }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ what: string; r: UsageResult; places: { id: string; name: string }[] } | null>(null);
+  // Where it goes, for a recipe kept in stock ready-made at a site with more than one place.
+  const [choice, setChoice] = useState<Places | null>(null);
+  const [place, setPlace] = useState("");
   const attempt = useAttemptId();
 
   async function submit(e: FormEvent) {
@@ -344,7 +385,7 @@ function MepForm({ id, servings }: { id: string; servings: number }) {
     setBusy(true);
     setError(null);
     try {
-      const sent = { kind: "made", recipeId: id, qty: n, note: note || undefined };
+      const sent = { kind: "made", recipeId: id, qty: n, note: note || undefined, locationId: choice ? place || choice.first : undefined };
       const r = await api<UsageResult>("/kitchen/stock/used", { method: "POST", body: { ...sent, eventId: attempt.idFor(sent) } });
       attempt.settled();
       const places = await api<{ locations: { id: string; name: string }[] }>("/kitchen/stock").then(
@@ -352,6 +393,7 @@ function MepForm({ id, servings }: { id: string; servings: number }) {
         () => [],
       );
       setDone({ what: t("recipes.mepDone", { servings: qty(n), count: n }), r, places });
+      window.dispatchEvent(new Event(STOCK_CHANGED));
       setOpen(false);
       setNote("");
     } catch (err) {
@@ -371,6 +413,7 @@ function MepForm({ id, servings }: { id: string; servings: number }) {
         <form onSubmit={submit} noValidate>
           {error ? <Notice tone="error">{error}</Notice> : null}
           <TextField label={t("recipes.mepServings")} value={amount} onChange={setAmount} inputMode="decimal" hint={t("recipes.mepHint")} />
+          <PutAwayField places={choice} value={place} onChange={setPlace} />
           <TextField label={t("recipes.mepNote")} value={note} onChange={setNote} />
           <Actions>
             <Button type="submit" disabled={busy}>
@@ -388,6 +431,7 @@ function MepForm({ id, servings }: { id: string; servings: number }) {
               setAmount(qty(servings));
               setError(null);
               setOpen(true);
+              void readPlaces(id).then(setChoice);
             }}
           >
             {t("recipes.mepOpen")}

@@ -3,7 +3,9 @@ import {
   Actions,
   Body,
   Button,
+  ButtonLink,
   Line,
+  LinkLine,
   Notice,
   ScreenHeader,
   SelectField,
@@ -12,7 +14,8 @@ import {
   textsOf,
   unitShort,
 } from "@foodcost/ui";
-import { api, ApiError, countsStock } from "../api.ts";
+import { unitPrice } from "@foodcost/costing";
+import { api, ApiError, countsStock, editsPrices } from "../api.ts";
 import { money, parseNumber, qty, shortDate, signedPercent, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import en from "../locales/en/invoices.json";
@@ -23,9 +26,9 @@ type RowSize = "comfortable" | "compact";
 const ROW_SIZE_KEY = "foodcost.invoiceRows";
 function readRowSize(): RowSize {
   try {
-    return localStorage.getItem(ROW_SIZE_KEY) === "compact" ? "compact" : "comfortable";
+    return localStorage.getItem(ROW_SIZE_KEY) === "comfortable" ? "comfortable" : "compact";
   } catch {
-    return "comfortable";
+    return "compact";
   }
 }
 
@@ -127,7 +130,10 @@ interface Impact {
 }
 /** What the person decided for one line. */
 interface Choice {
-  skip: boolean;
+  /** Update this ingredient's price. */
+  updatePrice: boolean;
+  /** Put what came in into stock (only offered to someone who counts stock). */
+  addStock: boolean;
   target: string;
   name: string;
   price: string;
@@ -138,6 +144,16 @@ interface Choice {
 }
 
 const NEW = "__new__";
+/** What one kg, litre or piece costs at the price and pack size typed on a line; nothing when that is the pack itself. */
+function eachText(c: Choice, currency: string): string {
+  const price = parseNumber(c.price);
+  const packQty = parseNumber(c.packQty);
+  if (price == null || packQty == null || price <= 0 || packQty <= 0) return "";
+  const priceCents = Math.round(price * 100);
+  const u = unitPrice({ priceCents, packQty, packUnit: c.packUnit });
+  if (!u || Math.round(u.cents) === priceCents) return "";
+  return t("invoices.each", { price: money(u.cents, currency), per: unitShort(u.per) });
+}
 const errorText = (e: unknown) => (e instanceof Error ? e.message : t("invoices.somethingWentWrong"));
 const decimal = (cents: number) =>
   numberFormatter({ minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }).format(cents / 100);
@@ -212,7 +228,6 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [undone, setUndone] = useState(false);
-  const [toStock, setToStock] = useState(false);
   const [again, setAgain] = useState(false);
   const [showList, setShowList] = useState(false);
   // How much of each line is drawn: kept on this device, so a long invoice stays compact next time too.
@@ -273,7 +288,8 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
       setPreview(p);
       setChoices(
         p.lines.map((l) => ({
-          skip: false,
+          updatePrice: true,
+          addStock: false,
           target: l.match.ingredientId ?? NEW,
           name: l.suggestedName,
           price: decimal(l.new.priceCents),
@@ -298,22 +314,37 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
     setImpact(null);
   };
 
+  /** What a line is selected for: its price, what came in (only with the stock switch on), or nothing. */
+  const pricesOn = (c: Choice) => c.updatePrice;
+  const mayStock = countsStock(role);
+  const stockOn = (c: Choice) => mayStock && c.addStock;
+  const selected = (c: Choice) => pricesOn(c) || stockOn(c);
+  /** A master tickbox: every line gets, or loses, that one tick. */
+  const tickAll = (patch: Partial<Choice>) => {
+    setChoices((cs) => cs.map((c) => ({ ...c, ...patch })));
+    setImpact(null);
+  };
+
   function linesToSend(): { lines: unknown[] } | { problem: string } {
     const lines: unknown[] = [];
     for (const [i, c] of choices.entries()) {
       const l = preview!.lines[i]!;
-      if (c.skip) {
-        lines.push({ skip: true });
+      const n = i + 1;
+      const inQty = stockOn(c) && c.inQty.trim() ? parseNumber(c.inQty) : null;
+      if (stockOn(c) && c.inQty.trim() && (inQty == null || inQty <= 0)) return { problem: t("invoices.lineEnterHowMuchCameIn", { n }) };
+      const received = inQty != null ? { received: { qty: inQty, unit: c.inUnit } } : {};
+      if (!pricesOn(c)) {
+        // Only into stock: the price stays as it is, so the ingredient has to be one from the list.
+        if (inQty == null) lines.push({ skip: true });
+        else if (c.target === NEW) return { problem: t("invoices.lineNewNeedsPrice", { n }) };
+        else lines.push({ ingredientId: c.target, keepPrice: true, sku: l.sku, description: l.description, ...received });
         continue;
       }
       const price = parseNumber(c.price);
       const pq = parseNumber(c.packQty);
-      const n = i + 1;
       if (price == null || price <= 0) return { problem: t("invoices.lineEnterAPriceAbove0", { n }) };
       if (pq == null || pq <= 0) return { problem: t("invoices.lineEnterHowMuchIsIn", { n }) };
       if (c.target === NEW && !c.name.trim()) return { problem: t("invoices.lineNameTheNewIngredientOr", { n }) };
-      const inQty = toStock && c.inQty.trim() ? parseNumber(c.inQty) : null;
-      if (toStock && c.inQty.trim() && (inQty == null || inQty <= 0)) return { problem: t("invoices.lineEnterHowMuchCameIn", { n }) };
       lines.push({
         ...(c.target === NEW ? { name: c.name.trim(), create: true } : { ingredientId: c.target }),
         priceCents: Math.round(price * 100),
@@ -321,7 +352,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
         packUnit: c.packUnit,
         sku: l.sku,
         description: l.description,
-        ...(inQty != null ? { received: { qty: inQty, unit: c.inUnit } } : {}),
+        ...received,
       });
     }
     return { lines };
@@ -337,7 +368,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
       setImpact(
         await api<Impact>("/kitchen/invoices/apply", {
           method: "POST",
-          body: { id: preview!.id, ...vendor, lines: out.lines, dryRun, toStock: toStock && !dryRun, again },
+          body: { id: preview!.id, ...vendor, lines: out.lines, dryRun, toStock: !dryRun && choices.some(stockOn), again },
         }),
       );
     } catch (err) {
@@ -385,9 +416,11 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
   );
 
   if (impact && !impact.dryRun) {
+    // Nothing but a delivery into stock: there are no price changes to show or undo.
+    const stockOnly = impact.summary.ingredients === 0 && !!impact.stock;
     return (
       <>
-        <ScreenHeader kicker={t("invoices.invoice")} title={t("invoices.pricesUpdated")} />
+        <ScreenHeader kicker={t("invoices.invoice")} title={stockOnly ? t("invoices.addedToStock") : t("invoices.pricesUpdated")} />
         <Body>
           {error ? (
             <Notice tone="error" toast>
@@ -396,17 +429,18 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
           ) : null}
           {undone ? (
             <Notice>
-              {t("invoices.thePriceChangesWereUndoneThe")}
-              {impact.stock?.received.length ? t("invoices.theDeliveryStaysInStockTake") : ""}
+              {impact.stock?.received.length
+                ? `${t("invoices.thePriceChangesWereUndoneThe")} ${t("invoices.theDeliveryStaysInStockTake")}`
+                : t("invoices.thePriceChangesWereUndoneThe")}
             </Notice>
-          ) : (
+          ) : stockOnly ? null : (
             <Notice>{summaryText(impact)}</Notice>
           )}
           {impact.stock ? <StockResult stock={impact.stock} /> : null}
-          <ImpactView impact={impact} currency={currency} />
+          {stockOnly ? null : <ImpactView impact={impact} currency={currency} />}
           <Actions>
             <Button onClick={() => go("prices")}>{t("invoices.backToPrices")}</Button>
-            {!undone && impact.batchId ? (
+            {!undone && impact.batchId && !stockOnly ? (
               <Button variant="secondary" onClick={() => void undo()} disabled={busy != null}>
                 {busy === "undo" ? t("invoices.undoing") : t("invoices.undoThesePriceChanges")}
               </Button>
@@ -429,14 +463,18 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
   }
 
   if (preview) {
-    const active = choices.filter((c) => !c.skip).length;
+    const priced = choices.filter(pricesOn).length;
+    const stocked = choices.filter((c) => stockOn(c) && c.inQty.trim()).length;
+    const allPrices = choices.every((c) => c.updatePrice);
+    const allStock = choices.every((c) => c.addStock);
     return (
       <>
         <ScreenHeader kicker={t("invoices.invoice2", { value: preview.number || preview.file.name })} title={t("invoices.checkTheLines")} />
         <Body>
           <p className="fc-lead">
-            {t("invoices.linesWereRead", { count: preview.lines.length })}
-            {preview.date ? t("invoices.invoiceDate", { date: preview.date }) : ""}
+            {preview.date
+              ? t("invoices.invoiceDate", { count: preview.lines.length, date: preview.date })
+              : t("invoices.linesWereRead", { count: preview.lines.length })}{" "}
             {t("invoices.checkThatEachOnePointsAt")}
           </p>
           {preview.warnings.map((w) => (
@@ -453,10 +491,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
             </Notice>
           ) : null}
           {preview.duplicates.length ? (
-            <Notice>
-              {t("invoices.moreThanOneLineMatched")} {preview.duplicates.join(", ")}
-              {t("invoices.theLastOfThoseLinesSets")}
-            </Notice>
+            <Notice>{t("invoices.moreThanOneLineMatched", { names: preview.duplicates.join(", ") })}</Notice>
           ) : null}
           {error ? (
             <Notice tone="error" toast>
@@ -477,28 +512,32 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                 </button>
               ))}
             </div>
-            <Button variant="secondary" onClick={() => setChoices((cs) => cs.map((c) => ({ ...c, skip: true })))} disabled={active === 0}>
-              {t("invoices.skipAll")}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => setChoices((cs) => cs.map((c) => ({ ...c, skip: false })))}
-              disabled={active === choices.length}
-            >
-              {t("invoices.includeAll")}
-            </Button>
+            <label className="fc-check">
+              <input type="checkbox" checked={allPrices} onChange={(e) => tickAll({ updatePrice: e.target.checked })} />{" "}
+              {allPrices ? t("invoices.pricesDeselectAll") : t("invoices.pricesSelectAll")}
+            </label>
+            {mayStock ? (
+              <label className="fc-check">
+                <input type="checkbox" checked={allStock} onChange={(e) => tickAll({ addStock: e.target.checked })} />{" "}
+                {allStock ? t("invoices.stockDeselectAll") : t("invoices.stockSelectAll")}
+              </label>
+            ) : null}
           </div>
           <ol className={`fc-invoice${rowSize === "compact" ? " fc-invoice--compact" : ""}`}>
             {preview.lines.map((l, i) => {
               const c = choices[i]!;
               const expanded = rowSize === "comfortable" || open.has(i);
+              const on = selected(c);
+              const each = eachText(c, currency);
+              const ingredientName = () =>
+                c.target === NEW ? c.name || t("invoices.newIngredient") : (options.find((o) => o.value === c.target)?.label ?? "");
               const options = [
                 ...l.match.candidates.map((x) => ({ value: x.id, label: x.name })),
                 ...byName.filter((x) => !l.match.candidates.some((y) => y.id === x.id)).map((x) => ({ value: x.id, label: x.name })),
                 { value: NEW, label: t("invoices.newIngredient") },
               ];
               return (
-                <li key={l.i} className={`fc-invoice__line${c.skip ? " fc-invoice__line--skip" : ""}`}>
+                <li key={l.i} className={`fc-invoice__line${on ? "" : " fc-invoice__line--skip"}`}>
                   <div className="fc-invoice__head">
                     <strong>{l.description}</strong>
                     <span className="fc-muted">
@@ -516,21 +555,38 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                         .join(" · ")}
                     </span>
                   </div>
-                  <label className="fc-check">
-                    <input type="checkbox" checked={c.skip} onChange={(e) => setChoice(i, { skip: e.target.checked })} />{" "}
-                    {t("invoices.skipThisLine")}
-                  </label>
-                  {c.skip ? null : rowSize === "compact" ? (
+                  <div className="fc-invoice__picks">
+                    <label className="fc-check">
+                      <input type="checkbox" checked={c.updatePrice} onChange={(e) => setChoice(i, { updatePrice: e.target.checked })} />{" "}
+                      {t("invoices.updatePrice")}
+                    </label>
+                    {mayStock ? (
+                      <label className="fc-check">
+                        <input type="checkbox" checked={c.addStock} onChange={(e) => setChoice(i, { addStock: e.target.checked })} />{" "}
+                        {t("invoices.addToStock")}
+                      </label>
+                    ) : null}
+                  </div>
+                  {!on ? null : rowSize === "compact" ? (
                     <div className="fc-invoice__summary">
                       <span>
-                        {t("invoices.lineSummary", {
-                          ingredient:
-                            c.target === NEW
-                              ? c.name || t("invoices.newIngredient")
-                              : (options.find((o) => o.value === c.target)?.label ?? ""),
-                          price: c.price,
-                          size: `${c.packQty} ${unitShort(c.packUnit)}`,
-                        })}
+                        {!c.updatePrice
+                          ? t("invoices.lineSummaryPriceStays", { ingredient: ingredientName() })
+                          : each
+                            ? t("invoices.lineSummaryEach", {
+                                ingredient: ingredientName(),
+                                price: c.price,
+                                size: `${c.packQty} ${unitShort(c.packUnit)}`,
+                                each,
+                              })
+                            : t("invoices.lineSummary", {
+                                ingredient: ingredientName(),
+                                price: c.price,
+                                size: `${c.packQty} ${unitShort(c.packUnit)}`,
+                              })}
+                        {stockOn(c) && c.inQty.trim() ? (
+                          <span className="fc-muted"> · {t("invoices.intoStockQty", { qty: c.inQty, unit: unitShort(c.inUnit) })}</span>
+                        ) : null}
                       </span>
                       <button
                         type="button"
@@ -550,7 +606,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                       </button>
                     </div>
                   ) : null}
-                  {c.skip || !expanded ? null : (
+                  {!on || !expanded ? null : (
                     <>
                       <SelectField
                         label={t("invoices.ingredient")}
@@ -565,44 +621,58 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                           onChange={(v) => setChoice(i, { name: v })}
                         />
                       ) : null}
-                      <div className="fc-row">
-                        <TextField
-                          label={t("invoices.pricePerPack")}
-                          value={c.price}
-                          onChange={(v) => setChoice(i, { price: v })}
-                          inputMode="decimal"
-                        />
-                        <TextField
-                          label={t("invoices.packSize")}
-                          value={c.packQty}
-                          onChange={(v) => setChoice(i, { packQty: v })}
-                          inputMode="decimal"
-                        />
-                        <SelectField
-                          label={t("invoices.unit")}
-                          value={c.packUnit}
-                          onChange={(v) => setChoice(i, { packUnit: v })}
-                          options={unitOptions()}
-                        />
-                      </div>
-                      <p className="fc-muted">
-                        {l.new.assumed
-                          ? t("invoices.thePackSizeIsnTOn")
-                          : l.new.from === "description"
-                            ? t("invoices.packSizeReadFromTheDescription")
-                            : ""}
-                        {l.old && c.target === l.match.ingredientId
-                          ? t("invoices.nowFor", {
-                              priceCents: money(l.old.priceCents, currency),
-                              packQty: qty(l.old.packQty),
-                              packUnit: l.old.packUnit,
-                              value: l.old.unitPrice
-                                ? ` (${money(l.old.unitPrice.cents, currency)} / ${unitShort(l.old.unitPrice.per)})`
+                      {c.updatePrice ? (
+                        <>
+                          <div className="fc-row">
+                            <TextField
+                              label={t("invoices.pricePerPack")}
+                              value={c.price}
+                              onChange={(v) => setChoice(i, { price: v })}
+                              inputMode="decimal"
+                            />
+                            <TextField
+                              label={t("invoices.packSize")}
+                              value={c.packQty}
+                              onChange={(v) => setChoice(i, { packQty: v })}
+                              inputMode="decimal"
+                            />
+                            <SelectField
+                              label={t("invoices.unit")}
+                              value={c.packUnit}
+                              onChange={(v) => setChoice(i, { packUnit: v })}
+                              options={unitOptions()}
+                            />
+                          </div>
+                          <p className="fc-muted">
+                            {[
+                              each ? t("invoices.thatIsEach", { each }) : "",
+                              l.new.assumed
+                                ? t("invoices.thePackSizeIsnTOn")
+                                : l.new.from === "description"
+                                  ? t("invoices.packSizeReadFromTheDescription")
+                                  : "",
+                              l.old && c.target === l.match.ingredientId
+                                ? l.old.unitPrice
+                                  ? t("invoices.nowForEach", {
+                                      priceCents: money(l.old.priceCents, currency),
+                                      packQty: qty(l.old.packQty),
+                                      packUnit: l.old.packUnit,
+                                      unitPrice: money(l.old.unitPrice.cents, currency),
+                                      per: unitShort(l.old.unitPrice.per),
+                                    })
+                                  : t("invoices.nowFor", {
+                                      priceCents: money(l.old.priceCents, currency),
+                                      packQty: qty(l.old.packQty),
+                                      packUnit: l.old.packUnit,
+                                    })
                                 : "",
-                            })
-                          : ""}
-                      </p>
-                      {toStock ? (
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
+                          </p>
+                        </>
+                      ) : null}
+                      {stockOn(c) ? (
                         <div className="fc-row">
                           <TextField
                             label={t("invoices.cameIn")}
@@ -625,19 +695,6 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
               );
             })}
           </ol>
-          {countsStock(role) ? (
-            <label className="fc-check">
-              <input
-                type="checkbox"
-                checked={toStock}
-                onChange={(e) => {
-                  setToStock(e.target.checked);
-                  setImpact(null);
-                }}
-              />{" "}
-              {t("invoices.alsoPutWhatCameInInto")}
-            </label>
-          ) : null}
           {impact ? (
             <>
               <h2 className="fc-h2">{t("invoices.ifYouUpdateThePrices")}</h2>
@@ -646,12 +703,16 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
             </>
           ) : null}
           <div className="fc-invoice__bar" style={{ bottom: navHeight }}>
-            <Button onClick={() => void apply(false)} disabled={busy != null || !active}>
-              {busy === "apply" ? t("invoices.updating") : t("invoices.updatePrices", { count: active })}
+            <Button onClick={() => void apply(false)} disabled={busy != null || (!priced && !stocked)}>
+              {busy === "apply"
+                ? t("invoices.updating")
+                : !priced && stocked
+                  ? t("invoices.addItemsToStock", { count: stocked })
+                  : t("invoices.updatePrices", { count: priced })}
             </Button>
           </div>
           <Actions>
-            <Button variant="secondary" onClick={() => void apply(true)} disabled={busy != null || !active}>
+            <Button variant="secondary" onClick={() => void apply(true)} disabled={busy != null || !priced}>
               {busy === "check" ? t("invoices.workingItOut") : t("invoices.showTheEffectFirst")}
             </Button>
             <Button
@@ -730,9 +791,7 @@ function StockResult({ stock }: { stock: NonNullable<Impact["stock"]> }) {
       ))}
       {stock.received.length === 0 ? <p className="fc-muted">{t("invoices.nothingWentIntoStock")}</p> : null}
       {stock.skipped.length ? (
-        <p className="fc-muted">
-          {t("invoices.leftOut")} {stock.skipped.map((s) => `${s.name} (${why(s.reason)})`).join(", ")}.
-        </p>
+        <p className="fc-muted">{t("invoices.leftOut", { names: stock.skipped.map((s) => `${s.name} (${why(s.reason)})`).join(", ") })}</p>
       ) : null}
     </>
   );
@@ -765,7 +824,10 @@ function summaryText(i: Impact) {
         { count: s.menuItems },
       ),
     );
-  return `${i.dryRun ? t("invoices.thisWouldChange") : t("invoices.changed")} ${parts.join(", ")}.${!s.recipes && !s.menuItems ? t("invoices.noRecipeOrDishUsesThese") : ""}`;
+  const changed = i.dryRun
+    ? t("invoices.thisWouldChange", { parts: parts.join(", ") })
+    : t("invoices.changed", { parts: parts.join(", ") });
+  return !s.recipes && !s.menuItems ? `${changed} ${t("invoices.noRecipeOrDishUsesThese")}` : changed;
 }
 
 function ImpactView({ impact, currency }: { impact: Impact; currency: string }) {
@@ -810,10 +872,11 @@ function ImpactView({ impact, currency }: { impact: Impact; currency: string }) 
           key={d.id}
           status={(d.margin.change ?? 0) < 0 ? "bad" : "good"}
           label={<strong>{d.name}</strong>}
-          sub={t("invoices.cost", {
-            cost: arrow(d.cost, m),
-            value: d.margin.new != null ? t("invoices.margin", { margin: arrow(d.margin, m) }) : t("invoices.noPriceSet"),
-          })}
+          sub={
+            d.margin.new != null
+              ? t("invoices.margin", { cost: arrow(d.cost, m), margin: arrow(d.margin, m) })
+              : t("invoices.noPriceSet", { cost: arrow(d.cost, m) })
+          }
           value={
             d.marginPercent.old != null && d.marginPercent.new != null
               ? `${Math.round(d.marginPercent.old * 10) / 10}% → ${Math.round(d.marginPercent.new * 10) / 10}%`
@@ -863,7 +926,18 @@ export function InvoiceHistory({ go }: { go: (path: string) => void }) {
                 {x.number ? `, ${x.number}` : ""}
               </strong>
             }
-            sub={`${shortDate(x.appliedAt)} · ${t("invoices.nLines", { count: x.lines })}${x.summary ? t("invoices.andAffected", { recipes: t("invoices.nRecipes", { count: x.summary.recipes }), menuItems: t("invoices.nDishes", { count: x.summary.menuItems }) }) : ""}`}
+            sub={[
+              shortDate(x.appliedAt),
+              t("invoices.nLines", { count: x.lines }),
+              x.summary
+                ? t("invoices.andAffected", {
+                    recipes: t("invoices.nRecipes", { count: x.summary.recipes }),
+                    menuItems: t("invoices.nDishes", { count: x.summary.menuItems }),
+                  })
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             value={
               <a href={`/api/kitchen/invoices/${x.id}/file`} download>
                 {x.filename}
@@ -899,47 +973,172 @@ interface SupplierRow {
   current: { vendorName: string } | null;
 }
 
-export function SupplierComparison({ currency, go }: { currency: string; go: (path: string) => void }) {
-  const [all, setAll] = useState(false);
-  const [data, setData] = useState<{ invoices: number; data: SupplierRow[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+interface GroupRow {
+  groupId: string;
+  group: string;
+  per: string;
+  spreadPercent: number;
+  leftOut: number;
+  offers: {
+    vendorId: string;
+    vendorName: string;
+    ingredientId: string;
+    ingredient: string;
+    unitCents: number;
+    priceCents: number;
+    packQty: number;
+    packUnit: string;
+    cheapest: boolean;
+    used: boolean;
+  }[];
+}
+interface Comparison {
+  groups: GroupRow[];
+  invoices: number;
+  data: SupplierRow[];
+}
+
+/** Says that two ingredients are the same product from different suppliers: they are then compared from the price list. */
+function SameProductForm({ onSaved }: { onSaved: () => void }) {
+  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [name, setName] = useState("");
+  const [first, setFirst] = useState("");
+  const [second, setSecond] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
   useEffect(() => {
-    api<{ invoices: number; data: SupplierRow[] }>(`/kitchen/invoices/suppliers${all ? "?all=1" : ""}`).then(setData, (e) =>
-      setError(errorText(e)),
-    );
-  }, [all]);
+    api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {});
+  }, [round]);
+  const free = ingredients.filter((i) => !i.groupId);
+  const options = [{ value: "", label: t("invoices.chooseAnIngredient") }, ...free.map((i) => ({ value: i.id, label: i.name }))];
+  if (free.length < 2 && !saved) return null;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!name.trim()) errs.name = t("invoices.giveTheProductAName");
+    if (!first) errs.first = t("invoices.chooseAnIngredient");
+    if (!second || second === first) errs.second = t("invoices.chooseAnotherIngredient");
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setBusy(true);
+    setSaved(null);
+    try {
+      await api("/kitchen/groups", { method: "POST", body: { name, ingredientIds: [first, second] } });
+      setSaved(name.trim());
+      setName("");
+      setFirst("");
+      setSecond("");
+      setRound((n) => n + 1);
+      onSaved();
+    } catch (err) {
+      const text = errorText(err);
+      setErrors(err instanceof ApiError && err.field === "name" ? { name: text } : { second: text });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} noValidate aria-label={t("invoices.compareTwoIngredients")}>
+      <h2 className="fc-h2">{t("invoices.compareTwoIngredients")}</h2>
+      <p className="fc-line__sub">{t("invoices.compareTwoIngredientsHint")}</p>
+      {saved ? <Notice tone="info">{t("invoices.nowCompared", { name: saved })}</Notice> : null}
+      <TextField
+        label={t("invoices.productName")}
+        value={name}
+        onChange={setName}
+        error={errors.name}
+        hint={t("invoices.productNameHint")}
+      />
+      <SelectField label={t("invoices.firstIngredient")} value={first} onChange={setFirst} options={options} error={errors.first} />
+      <SelectField label={t("invoices.secondIngredient")} value={second} onChange={setSecond} options={options} error={errors.second} />
+      <Actions>
+        <Button type="submit" variant="secondary" disabled={busy}>
+          {t("invoices.compareThese")}
+        </Button>
+      </Actions>
+    </form>
+  );
+}
+
+/**
+ * The same product at two or more suppliers (supplier statistics, phase 2): interchangeable ingredients of a group from the
+ * price list, then what each supplier last charged for one ingredient on the invoices.
+ */
+export function SupplierComparison({ currency, role, go }: { currency: string; role: string; go: (path: string) => void }) {
+  const [all, setAll] = useState(false);
+  const [data, setData] = useState<Comparison | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    api<Comparison>(`/kitchen/reports/suppliers/compare${all ? "?all=1" : ""}`).then(setData, (e) => setError(errorText(e)));
+  }, [all, round]);
+  const groups = data?.groups ?? [];
+  const spread = (percent: number) =>
+    percent ? (
+      <span className="fc-muted">{` · ${t("invoices.betweenCheapestAndDearest", { spreadPercent: Math.round(percent) })}`}</span>
+    ) : null;
   return (
     <>
       <ScreenHeader kicker={t("invoices.prices")} title={t("invoices.compareSuppliers")} />
       <Body>
-        <p className="fc-lead">{t("invoices.theLatestPriceEachSupplierCharged")}</p>
+        <p className="fc-lead">{t("invoices.compareLead")}</p>
         {error ? (
           <Notice tone="error" toast>
             {error}
           </Notice>
         ) : null}
-        {data && !data.data.length ? (
-          <p>{data.invoices ? t("invoices.noIngredientWasBoughtFromTwo") : t("invoices.importInvoicesWithASupplierName")}</p>
-        ) : null}
+        {data && !groups.length && !data.data.length ? <p>{t("invoices.nothingToCompareYet")}</p> : null}
+        {groups.length ? <h2 className="fc-h2">{t("invoices.fromYourPriceList")}</h2> : null}
+        {groups.map((g) => (
+          <section key={g.groupId} className="fc-compare" aria-label={g.group}>
+            <h3 className="fc-h2">
+              {g.group}
+              {spread(g.spreadPercent)}
+            </h3>
+            {g.offers.map((o) => (
+              <LinkLine
+                key={o.vendorId}
+                href={`#prices/${o.ingredientId}`}
+                onOpen={() => go(`prices/${o.ingredientId}`)}
+                status={o.cheapest ? "good" : undefined}
+                label={[
+                  o.cheapest ? t("invoices.cheapest", { name: o.vendorName }) : o.vendorName,
+                  o.used ? t("invoices.usedInRecipes") : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                sub={t("invoices.offerOf", {
+                  ingredient: o.ingredient,
+                  priceCents: money(o.priceCents, currency),
+                  packQty: qty(o.packQty),
+                  packUnit: o.packUnit,
+                })}
+                value={`${money(o.unitCents, currency)} / ${unitShort(g.per)}`}
+              />
+            ))}
+            {g.leftOut ? <p className="fc-line__sub">{t("invoices.leftOut", { count: g.leftOut })}</p> : null}
+          </section>
+        ))}
+        {data?.data.length ? <h2 className="fc-h2">{t("invoices.fromYourInvoices")}</h2> : null}
+        {data?.data.length ? <p className="fc-line__sub">{t("invoices.theLatestPriceEachSupplierCharged")}</p> : null}
         {(data?.data ?? []).map((r) => (
-          <div key={r.ingredientId} className="fc-compare">
-            <h2 className="fc-h2">
+          <section key={r.ingredientId} className="fc-compare" aria-label={r.ingredient}>
+            <h3 className="fc-h2">
               {r.ingredient}
-              {r.spreadPercent ? (
-                <span className="fc-muted"> {t("invoices.betweenCheapestAndDearest", { spreadPercent: Math.round(r.spreadPercent) })}</span>
-              ) : null}
-            </h2>
+              {spread(r.spreadPercent)}
+            </h3>
             {r.suppliers.map((s) => (
               <Line
                 key={s.vendorName}
                 status={s.cheapest ? "good" : undefined}
-                label={
-                  <>
-                    {s.vendorName}
-                    {s.cheapest ? t("invoices.cheapest") : ""}
-                    {r.current?.vendorName === s.vendorName ? t("invoices.inYourPriceList") : ""}
-                  </>
-                }
+                label={[
+                  s.cheapest ? t("invoices.cheapest", { name: s.vendorName }) : s.vendorName,
+                  r.current?.vendorName === s.vendorName ? t("invoices.inYourPriceList") : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
                 sub={t("invoices.for2", {
                   priceCents: money(s.priceCents, currency),
                   packQty: qty(s.packQty),
@@ -949,14 +1148,26 @@ export function SupplierComparison({ currency, go }: { currency: string; go: (pa
                 value={`${money(s.unitCents, currency)} / ${unitShort(r.per)}`}
               />
             ))}
-          </div>
+          </section>
         ))}
+        {editsPrices(role) ? <SameProductForm onSaved={() => setRound((n) => n + 1)} /> : null}
         <Actions>
+          {data && (groups.length || data.data.length) ? (
+            <ButtonLink
+              href={`/api/kitchen/reports/suppliers/compare?format=csv${all ? "&all=1" : ""}${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`}
+              download
+            >
+              {t("invoices.downloadComparison")}
+            </ButtonLink>
+          ) : null}
           <Button variant="secondary" onClick={() => setAll((x) => !x)}>
             {all ? t("invoices.onlyIngredientsWithTwoOrMore") : t("invoices.alsoShowIngredientsFromOneSupplier")}
           </Button>
-          <Button variant="secondary" onClick={() => go("prices/invoices")}>
-            {t("invoices.importAnInvoice")}
+          <Button variant="secondary" onClick={() => go("prices/supplier-prices")}>
+            {t("invoices.supplierPriceChanges")}
+          </Button>
+          <Button variant="secondary" onClick={() => go("prices")}>
+            {t("invoices.backToPrices")}
           </Button>
         </Actions>
       </Body>
@@ -974,6 +1185,7 @@ export function InvoiceReaderSettings({ go }: { go: (path: string) => void }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
   const show = (x: Settings) => {
     setS(x);
     setOcr(x.ocr.enabled ? "on" : "off");
@@ -996,6 +1208,27 @@ export function InvoiceReaderSettings({ go }: { go: (path: string) => void }) {
       setErrors({ [err instanceof ApiError && err.field ? err.field : "form"]: errorText(err) });
     } finally {
       setBusy(false);
+    }
+  }
+  /** Tries the key in the form, or the saved one when none is typed. Nothing is saved. */
+  async function test() {
+    setBusy(true);
+    setTesting(true);
+    setErrors({});
+    setStatus(null);
+    try {
+      const answer = await api<{ ok: boolean; ms: number; model: string; error?: string }>("/kitchen/invoices/settings/test", {
+        method: "POST",
+        body: { provider, model, ...(key ? { key } : {}) },
+      });
+      const values = { name: chosen?.name ?? provider, model: answer.model, seconds: (answer.ms / 1000).toFixed(1) };
+      if (!answer.ok) setErrors({ form: t("invoices.theTestDidnTWork", { error: answer.error ?? "" }) });
+      else setStatus(key ? t("invoices.theKeyWorksSaveIt", values) : t("invoices.theKeyWorks", values));
+    } catch (err) {
+      setErrors({ [err instanceof ApiError && err.field ? err.field : "form"]: errorText(err) });
+    } finally {
+      setBusy(false);
+      setTesting(false);
     }
   }
   const submit = (e: FormEvent) => {
@@ -1062,17 +1295,27 @@ export function InvoiceReaderSettings({ go }: { go: (path: string) => void }) {
                   value={model}
                   onChange={setModel}
                   error={errors["ai.model"]}
-                  hint={t("invoices.leaveEmptyFor", {
-                    value: chosen?.defaultModel ?? t("invoices.theDefault"),
-                    value2: chosen && !chosen.pdf ? t("invoices.thisProviderReadsPhotosOnlyNot") : "",
-                  })}
+                  hint={[
+                    chosen?.defaultModel
+                      ? t("invoices.leaveEmptyFor", { model: chosen.defaultModel })
+                      : t("invoices.leaveEmptyForTheDefault"),
+                    chosen && !chosen.pdf ? t("invoices.thisProviderReadsPhotosOnlyNot") : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                 />
+                {s.editable ? <p className="fc-muted">{t("invoices.testingAsksOneShortQuestion")}</p> : null}
               </>
             ) : null}
             <Actions>
               {s.editable ? (
                 <Button type="submit" disabled={busy}>
-                  {busy ? t("invoices.saving") : t("invoices.save")}
+                  {busy && !testing ? t("invoices.saving") : t("invoices.save")}
+                </Button>
+              ) : null}
+              {s.editable && provider ? (
+                <Button variant="secondary" onClick={() => void test()} disabled={busy}>
+                  {testing ? t("invoices.testing") : t("invoices.testTheKey")}
                 </Button>
               ) : null}
               {s.editable && s.ai.keySet ? (

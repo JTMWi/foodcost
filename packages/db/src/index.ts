@@ -48,3 +48,4 @@ export {
 export { businessDate, isTimeZone } from "./business-day.ts";
 export { ConflictError, InputError } from "./errors.ts";
 export { copyDatabaseTo } from "./copy.ts";
+export { UNIT_COLUMNS, UNIT_NAMES, unitsAllowed } from "./units.ts";

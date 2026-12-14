@@ -24,29 +24,32 @@ const SKIPPED = (): Record<UsageResult["skipped"][number]["reason"], string> => 
 export function UsageNotice({ what, r, where }: { what: string; r: UsageResult; where: (locationId: string) => string }) {
   return (
     <Notice>
-      {what}.{" "}
-      {r.moves.length
-        ? t("stockUse.takenOff", {
-            join: r.moves.map((m) => `${qty(m.qty)} ${unitShort(m.unit)} ${m.name} (${where(m.locationId)})`).join(", "),
-          })
-        : t("stockUse.nothingCameOffStockNoneOf")}
-      {r.made
-        ? t("stockUse.putInStock", {
-            amount: `${qty(r.made.qty)} ${unitShort(r.made.unit)}`,
-            name: r.made.name,
-            where: where(r.made.locationId),
-          })
-        : ""}
-      {r.short.length
-        ? t("stockUse.notEnoughInStockForCount", {
-            join: r.short.map((s) => `${qty(s.qty)} ${unitShort(s.unit)} ${s.name}`).join(", "),
-          })
-        : ""}
-      {r.skipped
-        .filter((s) => s.reason !== "not_tracked")
-        .map((s) => t("stockUse.wasLeftOut", { name: s.name, SKIPPED: SKIPPED()[s.reason] }))
-        .join("")}
-      {r.problems.length ? t("stockUse.partOfTheRecipeCouldnT") : ""}
+      {[
+        `${what}.`,
+        r.moves.length
+          ? t("stockUse.takenOff", {
+              join: r.moves.map((m) => `${qty(m.qty)} ${unitShort(m.unit)} ${m.name} (${where(m.locationId)})`).join(", "),
+            })
+          : t("stockUse.nothingCameOffStockNoneOf"),
+        r.made
+          ? t("stockUse.putInStock", {
+              amount: `${qty(r.made.qty)} ${unitShort(r.made.unit)}`,
+              name: r.made.name,
+              where: where(r.made.locationId),
+            })
+          : "",
+        r.short.length
+          ? t("stockUse.notEnoughInStockForCount", {
+              join: r.short.map((s) => `${qty(s.qty)} ${unitShort(s.unit)} ${s.name}`).join(", "),
+            })
+          : "",
+        ...r.skipped
+          .filter((s) => s.reason !== "not_tracked")
+          .map((s) => t("stockUse.wasLeftOut", { name: s.name, SKIPPED: SKIPPED()[s.reason] })),
+        r.problems.length ? t("stockUse.partOfTheRecipeCouldnT") : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
     </Notice>
   );
 }

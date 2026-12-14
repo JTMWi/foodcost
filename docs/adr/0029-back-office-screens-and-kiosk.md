@@ -117,3 +117,69 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
   switching it off is behind the same door, so the setting can't lock everyone out and can't be undone by someone it keeps out. The screen lists who it would keep out. The setting is not in the backup
   file (a restore into another business must not close its back office). What it does not do: it looks at whether the account has two-step sign-in, not at how this sign-in was made, and asks for no
   new code at the door; a personal API token is checked the same way as its owner.
+
+## Amendment (2026-12-14): the code on a screen is taken out
+
+John found a six-digit code that changes every 30 seconds too much for clocking in, and chose to remove the method rather than
+slow it down. Place rules now know three ways: the site's public address, the tag at the door and the phone's location. Gone are the
+method `code`, `codeFor`/`codeMatches`, the screen option `placeCode`, `GET /screen/place-code`, the corner box on screens (and the
+`qrcode-generator` package in `apps/screen`), the `#here/<code>` link and the code field on the phone's clock card. Rules saved with
+`code` are read without it; a site that had only the code lets no phone clock in (or flags it, as its rules say) until the rules
+are saved again. Clock events already written with `place: {method: "code"}` stay as they are. Where the text above names the code,
+it describes what was built first.
+
+## Amendment (2026-12-14): tasks on the kitchen display
+
+John asked for a kitchen display that can be used for orders or for tasks. Decided with him the same day:
+
+- A kitchen display's `config` has `shows`: `orders`, `tasks` or `both` (what a screen paired earlier gets). With `both` the
+  screen draws one page at a time and has a switch; it is not the two lists under each other it was before.
+- With `both`, an order that comes in while the tasks are open flashes the screen and sounds an alarm (`flash`, `sound`,
+  `volume` in the same `config`, each changeable in the back office). The alarm is made in the browser (`alarm.ts`), so no
+  sound file is fetched; a browser plays nothing before a first touch, and the screen says so.
+- Tasks are ticked and finished on the screen with no name and no PIN, as "Sent back by a guest" works: the
+  `task.completed` event carries the device id and no user. `Viewer.ticksAll` in `@foodcost/tasks` is what lets a screen
+  tick a task that is given to one person; no person's sign-in ever has it.
+- The screen still sees only what the lowest level sees (John chose to keep that rule), only today and only its own
+  site, and every id it sends is looked up in that list. `screen-task-routes.ts` holds the routes and imports shift
+  planning code only, so a shift-only install has them too.
+- A screen set to `orders` is refused the task routes and one set to `tasks` the order routes, by the server.
+
+## Amendment (2026-12-14): the recipe in a task
+
+A task made from a recipe opens that recipe on the kitchen display.
+
+- `prepCard` (`packages/kitchen/src/prep-card.ts`) is the one answer: names, amounts for the batch, notes, steps with their
+  times, allergens, a picture. No cost, price, supplier or yield percentage; a test lists the keys, as it does for the menu
+  display (ADR 0013).
+- The batch is the plan's servings when the task was given by a production plan (`batchOfAssignment` in
+  `packages/stock/src/production.ts`), otherwise the recipe as written. Amounts are the written ones times batch over written
+  servings. A line that is a recipe carries the servings of it the batch takes (by the recipe's yield when the line is an
+  amount), and the screen asks for that recipe with that number.
+- A screen may open the task's own recipe and every recipe reachable from it (`recipeTree`, at most 200), and the pictures
+  of those; the task itself must be on the screen today. The servings the screen sends only scale the sums.
+- The routes need food costing, so they are in `screen-recipe-routes.ts`, added through `extras`. With food costing off the
+  answer is `{ recipe: null }` and the task shows its own steps.
+- The recipe's allergens are shown always (what it contains, what it may contain, how many ingredients were never checked),
+  as a recipe's page shows them to every role; the per-line ones only while the allergen display is on (ADR 0028). Never
+  "free of".
+
+## Amendment (2026-12-14): the prep display
+
+John asked for a screen type "prep display": the same as a kitchen display, but it never shows orders, with a quick button to
+start receiving them. Decided with him the same day:
+
+- A new mode `prep` (device kind `other`; the kind check was not widened). It uses the kitchen display's task routes
+  (`need` takes a list of modes), so tasks, ticking and the recipe in a task are the same code.
+- Receiving orders is a temporary help with a backlog. It is not an option of the form: `config.ordersUntil` is written only by
+  `setPrepOrders` (`packages/auth/src/devices.ts`), from `POST /screen/prep/orders` (the button on the screen) and
+  `POST /kitchen/screens/:id/orders` (the same button in the back office, `device write`). `cleanConfig` drops whatever a
+  form sends for it, and a change of name keeps it.
+- It lasts until "Stop orders" and never past the end of the site's day: the next start of its business day (`endOfDay`,
+  05:00 unless the site says otherwise), so a kitchen that runs past midnight is not cut off at 00:00. After that moment the
+  server refuses the order routes again by itself (`showsOf` compares with the clock); nothing has to run at that time.
+- While it receives, the screen shows the orders next to the tasks, the tapped one large and the other in view beside it,
+  under a bar that stays in view with "Stop orders". There is no flash or alarm: the orders are already on the page.
+- Without food costing there are no orders: the config answer says `canOrders: false`, the screen shows no button and the
+  server refuses the switch.
+- When stations exist (the next amendment), the tap will ask which station the screen helps.

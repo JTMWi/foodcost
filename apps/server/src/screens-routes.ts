@@ -1,7 +1,8 @@
 import type { Hono } from "hono";
-import { claimPairing, listScreens, revokeDevice, updateScreen, type ScreenMode } from "@foodcost/auth";
-import { InputError } from "@foodcost/db";
+import { claimPairing, listScreens, revokeDevice, setPrepOrders, updateScreen, type ScreenMode } from "@foodcost/auth";
+import { InputError, withCompany } from "@foodcost/db";
 import { type Env, type Kit } from "./route-kit.ts";
+import { endOfDay } from "./screen-prep-routes.ts";
 
 /**
  * Paired screens, from the back office (ADR 0029): an owner, admin or manager types the code a screen shows, names it, picks the
@@ -35,6 +36,20 @@ export function screensRoutes(app: Hono<Env>, k: Kit) {
     if (!done) return c.json({ error: "That screen isn't paired any more." }, 404);
     await log(c, "screen.changed", { id: c.req.param("id") });
     return c.json({ ok: true });
+  });
+  // A prep display helps with orders for the rest of the day, or stops: the same switch as the button on the screen itself.
+  app.post("/screens/:id/orders", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ on?: unknown }>(c);
+    if (typeof input.on !== "boolean") throw new InputError("Say whether the screen receives orders.", "on");
+    const companyId = c.get("member").companyId;
+    const screen = (await listScreens(db, companyId)).find((r) => r.id === c.req.param("id"));
+    if (!screen) return c.json({ error: "That screen isn't paired any more." }, 404);
+    if (screen.mode !== "prep") throw new InputError("Only a prep display can be switched to receive orders.");
+    const until = input.on ? await withCompany(db, companyId, (s) => endOfDay(s, screen.siteId, Date.now())) : null;
+    await setPrepOrders(db, companyId, screen.id, until);
+    await log(c, "screen.changed", { id: screen.id, orders: input.on ? "on" : "off" });
+    return c.json({ ordersUntil: until });
   });
   app.delete("/screens/:id", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);

@@ -1,7 +1,7 @@
 import type { CompanyScope } from "@foodcost/db";
 import { ingredientLineCost, ingredientRefs, recipeTotals, subRecipeCost, unitPrice, type Pack, type PriceBook } from "@foodcost/costing";
 import { InputError } from "./errors.ts";
-import { loadPriceBook } from "./pricebook.ts";
+import { loadPriceBook, partLine } from "./pricebook.ts";
 
 /**
  * Price history, price changes, price-rise alerts and cost trends, all read
@@ -60,7 +60,7 @@ const point = (s: Snap, at: number | null, userId: string | null, source: string
 });
 
 type Changes = Map<string, { at: number; op: string; before: Row | null; after: Row | null; userId: string | null; source: string }[]>;
-async function loadChanges(scope: CompanyScope, ids?: string[]): Promise<Changes> {
+export async function loadChanges(scope: CompanyScope, ids?: string[]): Promise<Changes> {
   let q = scope
     .selectFrom("changes")
     .select(["entity_id", "op", "before", "after", "user_id", "source", "at"])
@@ -86,7 +86,7 @@ async function loadChanges(scope: CompanyScope, ids?: string[]): Promise<Changes
   return by;
 }
 
-function pointsFor(changes: Changes, id: string, current: Row | null, now: number): PricePoint[] {
+export function pointsFor(changes: Changes, id: string, current: Row | null, now: number): PricePoint[] {
   const ev = changes.get(id) ?? [];
   const pts: PricePoint[] = [];
   const first = ev[0];
@@ -332,9 +332,8 @@ export async function menuCostTrend(scope: CompanyScope, menuItemId: string, opt
     let cents = 0;
     let incomplete = false;
     for (const c of comps) {
-      const r = c.recipe_id
-        ? subRecipeCost(b, { kind: "recipe", recipeId: c.recipe_id, servings: c.qty }, {}, [])
-        : ingredientLineCost(b, { kind: "ingredient", ref: c.ingredient_id!, qty: c.qty, unit: c.unit });
+      const line = partLine(c);
+      const r = line.kind === "recipe" ? subRecipeCost(b, line, {}, []) : ingredientLineCost(b, line);
       if (r.cents == null) incomplete = true;
       else {
         cents += r.cents;

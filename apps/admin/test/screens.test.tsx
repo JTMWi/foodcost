@@ -42,9 +42,38 @@ describe("the Screens screen", () => {
       siteId: "s1",
       name: "Front window",
       mode: "display",
-      config: { notice: "Closed on Monday", special: "", showHours: true, showAllergenReminder: false, placeCode: false },
+      config: { notice: "Closed on Monday", special: "", showHours: true, showAllergenReminder: false },
     });
     expect(await screen.findByText(/Front window is paired/)).toBeTruthy();
+  });
+
+  it("pairs a kitchen display that shows both, with the flash off and a loud alarm", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const server = fakeServer({
+      "GET /kitchen/screens": { body: { screens: [] } },
+      "GET /kitchen/sites": { body: [site] },
+      "POST /kitchen/screens": { status: 201, body: { id: "d9" } },
+    });
+    render(<ScreensScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a screen" }));
+    fireEvent.change(screen.getByLabelText(/Code on the screen/), { target: { value: "KDS234" } });
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Pass" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "What it shows" })).getByRole("button", { name: "Kitchen display" }));
+    // Tasks only: nothing to say about orders coming in.
+    fireEvent.click(within(screen.getByRole("group", { name: "Orders or tasks" })).getByRole("button", { name: "Tasks" }));
+    expect(screen.queryByRole("group", { name: "Flash when an order comes in" })).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Orders or tasks" })).getByRole("button", { name: "Both" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Flash when an order comes in" })).getByRole("button", { name: "Off" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "How loud" })).getByRole("button", { name: "Loud" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pair the screen" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens").some((c) => c.method === "POST")).toBe(true));
+    expect(server.sent("/kitchen/screens").find((c) => c.method === "POST")!.body).toEqual({
+      code: "KDS234",
+      siteId: "s1",
+      name: "Pass",
+      mode: "kitchen",
+      config: { shows: "both", flash: false, sound: true, volume: 100 },
+    });
   });
 
   it("pairs a menu display with its channel, categories in order, text size and switches", async () => {
@@ -114,6 +143,32 @@ describe("the Screens screen", () => {
     render(<ScreensScreen role="owner" go={() => {}} />);
     expect(await screen.findByText(/3 times not sent yet \(oldest about 5 h\)/)).toBeTruthy();
     expect(screen.queryAllByText(/not sent yet/)).toHaveLength(1);
+  });
+
+  it("starts and stops orders on a prep display, and says until when it is helping", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const until = new Date();
+    until.setHours(23, 30, 0, 0);
+    const at = until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const prep = { ...pass, id: "d7", name: "Prep corner", mode: "prep", config: { ordersUntil: null } };
+    const busy = { ...prep, id: "d8", name: "Cold side", config: { ordersUntil: until.getTime() + 24 * 3_600_000 } };
+    const server = fakeServer({
+      "GET /kitchen/screens": { body: { screens: [prep, busy, pass] } },
+      "GET /kitchen/sites": { body: [site] },
+      "POST /kitchen/screens/d7/orders": { body: { ordersUntil: 1 } },
+      "POST /kitchen/screens/d8/orders": { body: { ordersUntil: null } },
+    });
+    render(<ScreensScreen role="owner" go={() => {}} />);
+    expect(await screen.findByText("Prep corner")).toBeTruthy();
+    expect(screen.getAllByText("Prep display")).toHaveLength(2);
+    expect(screen.getByText(`Helping with orders until ${at}.`)).toBeTruthy();
+    // A kitchen display has no such button.
+    expect(screen.queryByRole("button", { name: "Start receiving orders on Kitchen pass" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Start receiving orders on Prep corner" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens/d7/orders").map((c) => c.body)).toEqual([{ on: true }]));
+    expect(await screen.findByText(/Prep corner now shows orders next to its tasks/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Stop orders on Cold side" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens/d8/orders").map((c) => c.body)).toEqual([{ on: false }]));
   });
 
   it("shows the server's message beside the code when it isn't on a screen", async () => {

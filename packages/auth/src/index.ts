@@ -30,8 +30,6 @@ export {
   collectPairing,
   reportUnsent,
   listScreens,
-  placeKeyOfToken,
-  placeKeysBySite,
   revokeDevice,
   SCREEN_MODES,
   startPairing,
@@ -41,6 +39,8 @@ export {
   type DeviceKind,
   type ScreenMode,
   type ScreenRow,
+  ordersUntilOf,
+  setPrepOrders,
 } from "./devices.ts";
 export {
   clearFailures,

@@ -24,6 +24,8 @@ export interface PlanPart {
   from: number;
   to: number;
   staffId: string | null;
+  /** The department the task is for (an id from the tasks add-on's list), if any. */
+  department?: string | null;
   day: string;
   start: string | null;
   assignmentId: string | null;
@@ -206,7 +208,13 @@ export async function listPlans(
               .selectFrom("production_plan_shares")
               .select("production_plan_shares.id")
               .whereRef("production_plan_shares.plan_id", "=", "production_plans.id")
-              .where("production_plan_shares.sent_at", "is", null),
+              // Still to send, or sent in the last two days: a send made by mistake can then be taken back from the list.
+              .where((sb) =>
+                sb.or([
+                  sb("production_plan_shares.sent_at", "is", null),
+                  sb("production_plan_shares.sent_at", ">", (opts.now ?? Date.now()) - 2 * 86_400_000),
+                ]),
+              ),
           ),
         ]),
       ]),
@@ -425,6 +433,27 @@ export async function setPlanParts(scope: CompanyScope, ctx: ChangeContext, id: 
   );
 }
 
+/**
+ * The servings of the batch a given task belongs to: the plan that was given as this task, whole or as one of its parts. Null for a
+ * task that comes from no plan. A screen uses it to show a recipe's amounts for the batch; plain data, it changes nothing.
+ */
+export async function batchOfAssignment(scope: CompanyScope, assignmentId: string): Promise<{ recipeId: string; servings: number } | null> {
+  const whole = await scope
+    .selectFrom("production_plans")
+    .select(["recipe_id", "servings"])
+    .where("assignment_id", "=", assignmentId)
+    .executeTakeFirst();
+  if (whole) return { recipeId: whole.recipe_id, servings: whole.servings };
+  // A plan given in parts keeps its assignment ids in a JSON list; the id is long and random, so a text match finds the few rows to read.
+  const rows = await scope
+    .selectFrom("production_plans")
+    .select(["recipe_id", "servings", "task_parts"])
+    .where("task_parts", "like", `%${assignmentId.replace(/[%_\\]/g, "")}%`)
+    .execute();
+  const found = rows.find((r) => readParts(r.task_parts ?? null).some((p) => p.assignmentId === assignmentId));
+  return found ? { recipeId: found.recipe_id, servings: found.servings } : null;
+}
+
 /** One plan as the routes need it to give it: what, where, when, to whom, and the task already given. */
 export async function getPlan(scope: CompanyScope, id: string): Promise<PlanView & { recipeName: string }> {
   const row = (await listPlans(scope)).find((p) => p.id === id);
@@ -529,7 +558,11 @@ export async function finishPlan(
   scope: CompanyScope,
   ctx: ChangeContext,
   id: string,
-  opts: { record: boolean; userId: string | null },
+  opts: {
+    record: boolean;
+    userId: string | null;
+    /** Where a recipe kept ready-made is put (default: its first place). */ locationId?: string | null;
+  },
 ): Promise<UsageResult | null> {
   const row = await openPlan(scope, id);
   const plan = await getPlan(scope, id);
@@ -540,6 +573,7 @@ export async function finishPlan(
       recipeId: plan.recipeId,
       qty: plan.servings,
       siteId: plan.siteId,
+      locationId: opts.locationId ?? null,
       eventId: planEventId(id),
       note: plan.note,
       userId: opts.userId,
@@ -554,4 +588,43 @@ export async function finishPlan(
     `${opts.record ? "Prepped" : "Finish"} the plan for ${row.name}`,
   );
   return result;
+}
+
+/**
+ * Takes a sent share back (the send was a mistake): the same amount goes from the receiving site back to the making site, as a second
+ * transfer with its own two events, and the share waits to be sent again under a new id (so a later send is a new transfer). Refused
+ * when the receiving site no longer has that much: it was used, and a count or a correction there comes first.
+ */
+export async function takeBackShare(
+  scope: CompanyScope,
+  id: string,
+  shareId: string,
+  opts: { userId: string | null; now?: number },
+): Promise<{ siteName: string; result: TransferResult }> {
+  const plan = await getPlan(scope, id);
+  const share = plan.shares.find((s) => s.id === shareId);
+  if (!share) throw new InputError("That share doesn't exist any more.", "shareId");
+  if (share.sentAt == null) throw new InputError("That share was not sent, so there is nothing to take back.", "shareId");
+  const result = await transferRecipe(scope, {
+    recipeId: plan.recipeId,
+    fromSiteId: share.siteId,
+    toSiteId: plan.siteId,
+    servings: share.servings,
+    shareId: `${share.id}:back`,
+    userId: opts.userId,
+    note: `Taken back: ${plan.recipeName}, plan of ${plan.day}`,
+  });
+  await scope.deleteFrom("production_plan_shares").where("id", "=", share.id).execute();
+  await scope
+    .insertInto("production_plan_shares", {
+      id: crypto.randomUUID(),
+      plan_id: plan.id,
+      site_id: share.siteId,
+      servings: share.servings,
+      sent_at: null,
+      sent_by: null,
+      created_at: opts.now ?? Date.now(),
+    })
+    .execute();
+  return { siteName: share.siteName, result };
 }

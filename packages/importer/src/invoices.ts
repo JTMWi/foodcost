@@ -29,6 +29,7 @@ export const INVOICE_MAX_BYTES = 12 * 1024 * 1024;
 export const INVOICE_STAGE_MS = 24 * 3600 * 1000;
 const MAX_LINES = 400;
 const KEY = "invoice.readers";
+const MODEL_NAME = /^[A-Za-z0-9._:-]+$/;
 const sealContext = (companyId: string) => `company_settings.value:${companyId}:${KEY}`;
 const clean = (s: unknown, max = 200) =>
   String(s == null ? "" : s)
@@ -139,12 +140,13 @@ export async function setInvoiceSettings(
       if (input.ai.provider !== undefined) {
         const p = String(input.ai.provider ?? "");
         if (p && !Object.hasOwn(AI_PROVIDERS, p)) throw new InputError("Choose Anthropic or OpenAI.", "ai.provider");
+        // A saved key was given for one company: it never follows a change to the other.
+        if (p !== s.ai.provider) Object.assign(s.ai, { key: "", hint: "" });
         s.ai.provider = p as AiProvider | "";
       }
       if (input.ai.model !== undefined) {
         const m = clean(input.ai.model, 80);
-        if (m && !/^[A-Za-z0-9._:-]+$/.test(m))
-          throw new InputError("A model name has only letters, digits, dots, dashes and colons.", "ai.model");
+        if (m && !MODEL_NAME.test(m)) throw new InputError("A model name has only letters, digits, dots, dashes and colons.", "ai.model");
         s.ai.model = m;
       }
       if (input.ai.key !== undefined) {
@@ -167,6 +169,34 @@ export async function setInvoiceSettings(
     .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: v, updated_at: now }))
     .execute();
   return getInvoiceSettings(scope);
+}
+
+/**
+ * Read inside the company transaction: what `testAiKey` (called after it, the
+ * provider is another host) should try. What the form holds wins over what is
+ * saved, so a key can be tried before it is kept; a saved key is only used for
+ * the provider it was saved for.
+ */
+export async function aiTestConfig(
+  scope: CompanyScope,
+  sealer: Sealer | null,
+  input: { provider?: unknown; model?: unknown; key?: unknown },
+): Promise<AiConfig> {
+  const s = await readRaw(scope);
+  const provider = input.provider === undefined || input.provider === null ? s.ai.provider : String(input.provider);
+  if (!provider || !Object.hasOwn(AI_PROVIDERS, provider)) throw new InputError("Choose Anthropic or OpenAI first.", "ai.provider");
+  const model = input.model === undefined || input.model === null ? (provider === s.ai.provider ? s.ai.model : "") : clean(input.model, 80);
+  if (model && !MODEL_NAME.test(model)) throw new InputError("A model name has only letters, digits, dots, dashes and colons.", "ai.model");
+  const typed = String(input.key ?? "").trim();
+  if (/\s/.test(typed) || typed.length > 400) throw new InputError("That doesn't look like an API key.", "ai.key");
+  let key = typed;
+  if (!key) {
+    if (!s.ai.key || provider !== s.ai.provider)
+      throw new InputError(`Type the API key from ${AI_PROVIDERS[provider as AiProvider].name} first.`, "ai.key");
+    key = sealer ? sealer.open(s.ai.key, sealContext(scope.companyId)) : "";
+    if (!key) throw new InputError("The saved AI key can't be opened on this server. Type it again and save.", "ai.key");
+  }
+  return { provider: provider as AiProvider, model, key };
 }
 
 /**
@@ -459,9 +489,11 @@ export interface ApplyLine {
   ingredientId?: string | null;
   name?: string;
   create?: boolean;
-  priceCents: number;
-  packQty: number;
-  packUnit: string;
+  /** Leave this ingredient's price as it is: the line only puts what came in into stock (it needs `ingredientId` and `received`). */
+  keepPrice?: boolean;
+  priceCents?: number;
+  packQty?: number;
+  packUnit?: string;
   sku?: string;
   description?: string;
   /** What came in, to put into stock when the input says `toStock`. */
@@ -482,13 +514,14 @@ interface Checked {
   ingredientId: string | null;
   name: string;
   create: boolean;
-  pack: Pack;
+  /** Null for a line that leaves the price alone and only goes into stock. */
+  pack: Pack | null;
   sku: string;
   description: string;
   received: { qty: number; unit: string } | null;
 }
 
-function checkLines(lines: unknown): Checked[] {
+function checkLines(lines: unknown, toStock: boolean): Checked[] {
   if (!Array.isArray(lines) || !lines.length || lines.length > MAX_LINES)
     throw new InputError(`Send from 1 to ${MAX_LINES} lines.`, "lines");
   const out: Checked[] = [];
@@ -496,13 +529,25 @@ function checkLines(lines: unknown): Checked[] {
     if (!raw || typeof raw !== "object") throw new InputError(`Line ${i + 1} is missing.`, `lines.${i}`);
     const l = raw as ApplyLine;
     if (l.skip === true) return;
-    const price = Number(l.priceCents);
-    const qty = Number(l.packQty);
-    if (!Number.isInteger(price) || price <= 0 || price > 100_000_000)
-      throw new InputError(`Line ${i + 1}: enter a price above 0.`, `lines.${i}.priceCents`);
-    if (!(qty > 0 && qty < 1_000_000))
-      throw new InputError(`Line ${i + 1}: enter how much is in the pack, more than 0.`, `lines.${i}.packQty`);
-    if (!isUnit(l.packUnit)) throw new InputError(`Line ${i + 1}: choose a unit from the list.`, `lines.${i}.packUnit`);
+    const keepPrice = l.keepPrice === true;
+    // A line that changes no price and brings nothing in has nothing to do.
+    if (keepPrice && (!toStock || l.received == null)) return;
+    if (keepPrice && !l.ingredientId)
+      throw new InputError(
+        `Line ${i + 1}: a new ingredient needs its price. Update the price too, or pick an ingredient from the list.`,
+        `lines.${i}.ingredientId`,
+      );
+    let pack: Pack | null = null;
+    if (!keepPrice) {
+      const price = Number(l.priceCents);
+      const qty = Number(l.packQty);
+      if (!Number.isInteger(price) || price <= 0 || price > 100_000_000)
+        throw new InputError(`Line ${i + 1}: enter a price above 0.`, `lines.${i}.priceCents`);
+      if (!(qty > 0 && qty < 1_000_000))
+        throw new InputError(`Line ${i + 1}: enter how much is in the pack, more than 0.`, `lines.${i}.packQty`);
+      if (!isUnit(l.packUnit)) throw new InputError(`Line ${i + 1}: choose a unit from the list.`, `lines.${i}.packUnit`);
+      pack = { priceCents: price, packQty: qty, packUnit: l.packUnit };
+    }
     const name = clean(l.name, 120);
     if (!l.ingredientId && !name) throw new InputError(`Line ${i + 1}: choose an ingredient, or name the new one.`, `lines.${i}.name`);
     let received: Checked["received"] = null;
@@ -516,7 +561,7 @@ function checkLines(lines: unknown): Checked[] {
       ingredientId: l.ingredientId ? String(l.ingredientId) : null,
       name,
       create: l.create === true,
-      pack: { priceCents: price, packQty: qty, packUnit: l.packUnit },
+      pack,
       sku: clean(l.sku, 60),
       description: clean(l.description, 200),
       received,
@@ -571,7 +616,7 @@ export async function applyInvoice(
         `An invoice like this one was already applied on ${new Date(twin.appliedAt).toISOString().slice(0, 10)}. If it is a different delivery, confirm that and apply again.`,
       );
   }
-  const lines = checkLines(input.lines);
+  const lines = checkLines(input.lines, input.toStock === true && !input.dryRun);
 
   let vendorId: string | null = null;
   let vendorName = "";
@@ -620,8 +665,9 @@ export async function applyInvoice(
   });
 
   // One change per ingredient; a later line wins.
-  const last = new Map<string, Checked>();
-  for (const c of resolved) last.set(c.ingredientId ?? `new:${nameKey(c.name)}`, c);
+  type Priced = Checked & { pack: Pack };
+  const last = new Map<string, Priced>();
+  for (const c of resolved) if (c.pack) last.set(c.ingredientId ?? `new:${nameKey(c.name)}`, { ...c, pack: c.pack });
   const changes: PriceChangeIn[] = [...last.values()].map((c) => {
     const r = c.ingredientId ? byId.get(c.ingredientId)! : null;
     return {
@@ -650,6 +696,8 @@ export async function applyInvoice(
   const writeCtx: ChangeContext = { ...ctx, source: "import", now };
   if (!vendorId && vendorName) vendorId = await createVendor(scope, writeCtx, { name: vendorName });
   const idOf = new Map<string, string>();
+  // A line that only goes into stock names an ingredient that is already here.
+  for (const c of resolved) if (c.ingredientId) idOf.set(c.ingredientId, c.ingredientId);
   for (const [k, c] of last) {
     if (c.ingredientId) {
       const r = byId.get(c.ingredientId)!;

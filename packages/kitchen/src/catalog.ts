@@ -260,6 +260,53 @@ export async function setGroupDefault(scope: CompanyScope, ctx: ChangeContext, g
   await updateRow(scope, ctx, "ingredient_groups", groupId, { default_ingredient_id: ingredientId }, `Group ${g.name}`);
 }
 
+export interface GroupListItem {
+  id: string;
+  name: string;
+  defaultIngredientId: string | null;
+  ingredients: { id: string; name: string }[];
+}
+
+/** The groups of ingredients that replace each other (the same product from two suppliers), each with its ingredients. */
+export async function listGroups(scope: CompanyScope): Promise<GroupListItem[]> {
+  const groups = await scope.selectFrom("ingredient_groups").select(["id", "name", "default_ingredient_id"]).orderBy("name_key").execute();
+  const members = await scope
+    .selectFrom("ingredients")
+    .select(["id", "name", "group_id"])
+    .where("group_id", "is not", null)
+    .where("archived_at", "is", null)
+    .orderBy("name_key")
+    .execute();
+  return groups.map((g) => ({
+    id: g.id,
+    name: g.name,
+    defaultIngredientId: g.default_ingredient_id,
+    ingredients: members.filter((m) => m.group_id === g.id).map((m) => ({ id: m.id, name: m.name })),
+  }));
+}
+
+/**
+ * Says that two or more ingredients are the same product (supplier statistics, phase 2): a new group with these ingredients
+ * in it, the first one being the one recipes use. One undoable save. An ingredient is in one group at most, so one that
+ * already is in a group is refused rather than moved without a word.
+ */
+export async function groupTogether(scope: CompanyScope, ctx: ChangeContext, input: { name: string; ingredientIds: string[] }) {
+  const ids = [...new Set((input.ingredientIds ?? []).filter(Boolean))];
+  if (ids.length < 2) throw new InputError("Pick two different ingredients.", "ingredientIds");
+  if (ids.length > 20) throw new InputError("A group takes 20 ingredients at most.", "ingredientIds");
+  const rows = await scope.selectFrom("ingredients").select(["id", "name", "group_id", "kind"]).where("id", "in", ids).execute();
+  for (const id of ids) {
+    const row = rows.find((r) => r.id === id);
+    if (!row) throw new InputError("One of these ingredients no longer exists.", "ingredientIds");
+    if (row.kind === "prep") throw new InputError(`${row.name} is made here, so it has no supplier to compare.`, "ingredientIds");
+    if (row.group_id) throw new InputError(`${row.name} is already in a group. Change that on the ingredient itself.`, "ingredientIds");
+  }
+  const groupId = await createGroup(scope, ctx, { name: input.name });
+  for (const id of ids) await updateIngredient(scope, ctx, id, { groupId });
+  await setGroupDefault(scope, ctx, groupId, ids[0]!);
+  return groupId;
+}
+
 export async function createIngredient(
   scope: CompanyScope,
   ctx: ChangeContext,

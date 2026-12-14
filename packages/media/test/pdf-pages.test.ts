@@ -136,9 +136,13 @@ describe("drawing a PDF", () => {
   });
 
   it("stops a PDF that makes the process grow too much", async () => {
-    const err = await drawPdf(makePdf(Array.from({ length: 20 }, () => [595, 842] as [number, number])), { growBytes: 1 }).catch(
-      (e: unknown) => e,
-    );
+    // The watch compares the process's memory with what it was when the drawing started. The tests before this one leave memory behind
+    // that the process may give back during the drawing, so the process can end up smaller than it started and a limit of 1 byte is
+    // then never passed: the 20 pages came back instead of the refusal, now and then. A limit below any change is passed at the
+    // watch's first look, whichever way the memory went.
+    const err = await drawPdf(makePdf(Array.from({ length: 20 }, () => [595, 842] as [number, number])), {
+      growBytes: Number.NEGATIVE_INFINITY,
+    }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(PdfTooHeavyError);
     expect((err as PdfTooHeavyError).why).toBe("memory");
   });

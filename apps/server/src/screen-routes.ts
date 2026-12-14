@@ -3,7 +3,6 @@ import { getCookie, setCookie } from "hono/cookie";
 import {
   collectPairing,
   getCompanyApps,
-  placeKeyOfToken,
   startPairing,
   verifyDeviceToken,
   type DeviceIdentity,
@@ -12,10 +11,12 @@ import {
 } from "@foodcost/auth";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 import { listGiven } from "@foodcost/tasks";
-import { CODE_SECONDS, codeFor, localOf, readTold, shiftRows, slotOf } from "@foodcost/roster";
+import { localOf, readTold, shiftRows } from "@foodcost/roster";
 import { DAYS, listSites } from "@foodcost/staff";
 import { activeSlides, slidePicture } from "@foodcost/media";
 import { clockKiosk } from "./screen-clock-routes.ts";
+import { prepOrders } from "./screen-prep-routes.ts";
+import { screenTasks } from "./screen-task-routes.ts";
 import { servePicture } from "./slide-routes.ts";
 
 /**
@@ -39,7 +40,9 @@ export function shortName(display: string): string {
 
 /** What a route added from outside (one that needs food costing, which this file may not import) gets to use. */
 export interface ScreenKit {
-  need: (mode: ScreenMode) => (c: Context<Vars>, next: () => Promise<void>) => Promise<Response | void>;
+  /** One mode, or a list of modes that share a route. */
+  need: (mode: ScreenMode | readonly ScreenMode[]) => (c: Context<Vars>, next: () => Promise<void>) => Promise<Response | void>;
+  now: () => number;
   appOn: (d: DeviceIdentity, name: "kitchen" | "shifts" | "tasks") => Promise<boolean>;
 }
 
@@ -94,8 +97,9 @@ export function screenRoutes(
     return c.json({ state: "paired" });
   });
 
+  // Everything registered below asks for the screen's token. The two pairing routes above answer before this runs, so no path
+  // is let through by how it is spelled.
   app.use("*", async (c, next) => {
-    if (c.req.path.endsWith("/pair") || c.req.path.endsWith("/pair/poll")) return next();
     const token = getCookie(c, COOKIE) ?? "";
     const screen = token ? await verifyDeviceToken(db, token, now()) : null;
     if (!screen) return c.json({ error: "This screen is not paired.", unpaired: true }, 401);
@@ -107,29 +111,15 @@ export function screenRoutes(
   app.get("/config", async (c) => {
     const d = c.get("screen");
     const site = await withCompany(db, d.companyId, async (s) => (await listSites(s)).find((x) => x.id === d.siteId) ?? null);
-    return c.json({ name: d.name, mode: d.mode, siteName: site?.name ?? "", config: d.config, now: now() });
+    // A prep display may offer "Start receiving orders" only where there are orders to receive.
+    const canOrders = d.mode === "prep" ? await appOn(d, "kitchen") : undefined;
+    return c.json({ name: d.name, mode: d.mode, siteName: site?.name ?? "", config: d.config, now: now(), canOrders });
   });
 
-  /**
-   * The code a screen shows for own-device clock-in (ADR 0029, phase 4): six digits that change every 30 seconds, made from a key that
-   * only this screen's token gives. Any mode may show it, once an owner switched it on for the screen. It says nothing about the business.
-   */
-  app.get("/place-code", async (c) => {
+  const need = (mode: ScreenMode | readonly ScreenMode[]) => async (c: Context<Vars>, next: () => Promise<void>) => {
     const d = c.get("screen");
-    if (d.config.placeCode !== true) return c.json({ error: "This screen does not show a clock-in code." }, 403);
-    const key = placeKeyOfToken(getCookie(c, COOKIE) ?? "");
-    const t = now();
-    const slot = slotOf(t);
-    return c.json({
-      code: codeFor(key, slot),
-      secondsLeft: Math.max(1, Math.ceil(((slot + 1) * CODE_SECONDS * 1000 - t) / 1000)),
-      seconds: CODE_SECONDS,
-    });
-  });
-
-  const need = (mode: ScreenMode) => async (c: Context<Vars>, next: () => Promise<void>) => {
-    const d = c.get("screen");
-    if (d.mode !== mode) return c.json({ error: "This screen shows something else." }, 403);
+    if (!d.mode || !(typeof mode === "string" ? [mode] : mode).includes(d.mode))
+      return c.json({ error: "This screen shows something else." }, 403);
     await next();
   };
   /** The app a mode belongs to must be on for the business. */
@@ -208,7 +198,10 @@ export function screenRoutes(
     return c.json({ people });
   });
 
-  clockKiosk(app, { need, appOn }, { db, startApp: opts.startApp, now, over, ip: opts.ip, shortName });
-  opts.extras?.(app, { need, appOn });
+  const kit: ScreenKit = { need, appOn, now };
+  clockKiosk(app, kit, { db, startApp: opts.startApp, now, over, ip: opts.ip, shortName });
+  screenTasks(app, kit, { db, now, shortName });
+  prepOrders(app, kit, { db });
+  opts.extras?.(app, kit);
   return app;
 }

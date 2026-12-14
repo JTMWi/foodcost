@@ -6,9 +6,11 @@ import en from "../locales/en/nutrition.json";
 
 const t = textsOf("web", en);
 
-/** Nutrition lookups in USDA FoodData Central and Open Food Facts (the server asks them; the phone can't). */
+/** Nutrition lookups in the lists built into the app, USDA FoodData Central and Open Food Facts (the server asks them; the phone can't). */
 interface Hit {
-  source: "usda" | "off";
+  /** "usda", "off", or a built-in list of another publisher, which then names itself in `sourceName`. */
+  source: string;
+  sourceName?: string;
   id: string;
   name: string;
   brand: string;
@@ -19,9 +21,23 @@ interface Hit {
 interface Settings {
   usda: { enabled: boolean; keySet: boolean; usingDemoKey: boolean };
   off: { enabled: boolean };
+  lists: BuiltInList[];
   editable: boolean;
 }
+/** A food list that ships with the app: its name, the publisher's credit and licence, and whether this business uses it. */
+interface BuiltInList {
+  key: string;
+  name: string;
+  credit: string;
+  licence: string;
+  url: string;
+  published: string;
+  foods: number;
+  follows: "usda" | null;
+  enabled: boolean;
+}
 const DB_NAME = () => ({ usda: "USDA", off: t("nutrition.openFoodFacts") }) as const;
+const nameOf = (h: Hit) => h.sourceName ?? (h.source === "off" ? DB_NAME().off : DB_NAME().usda);
 const errorText = (e: unknown) => (e instanceof Error ? e.message : t("nutrition.somethingWentWrong"));
 
 /**
@@ -76,7 +92,11 @@ export function NutritionLookup({
       }
     }
     setBusy(null);
-    onPick({ ...h.nutrition, ...extra, source: { name: h.name, database: h.source, id: h.id } }, `${h.name} (${DB_NAME()[h.source]})`);
+    // A built-in list of another publisher is saved under its own name, which is also its credit on the ingredient.
+    onPick(
+      { ...h.nutrition, ...extra, source: { name: h.name, database: h.sourceName ?? h.source, id: h.id } },
+      `${h.name} (${nameOf(h)})`,
+    );
     setHits(null);
   }
 
@@ -115,7 +135,7 @@ export function NutritionLookup({
                 <span className="fc-muted">
                   {[
                     h.brand,
-                    DB_NAME()[h.source],
+                    nameOf(h),
                     h.nutrition.energyKcal != null ? t("nutrition.kcalPer100G", { energyKcal: Math.round(h.nutrition.energyKcal) }) : "",
                   ]
                     .filter(Boolean)
@@ -150,6 +170,7 @@ export function NutritionSettingsForm({ go }: { go: (path: string) => void }) {
   const [s, setS] = useState<Settings | null>(null);
   const [usda, setUsda] = useState<"on" | "off">("on");
   const [off, setOff] = useState<"on" | "off">("on");
+  const [lists, setLists] = useState<Record<string, "on" | "off">>({});
   const [key, setKey] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<string | null>(null);
@@ -158,6 +179,7 @@ export function NutritionSettingsForm({ go }: { go: (path: string) => void }) {
     setS(x);
     setUsda(x.usda.enabled ? "on" : "off");
     setOff(x.off.enabled ? "on" : "off");
+    setLists(Object.fromEntries(x.lists.filter((l) => !l.follows).map((l) => [l.key, l.enabled ? "on" : "off"])));
   };
   useEffect(() => {
     api<Settings>("/kitchen/nutrition/settings").then(show, (e) => setErrors({ form: errorText(e) }));
@@ -171,7 +193,11 @@ export function NutritionSettingsForm({ go }: { go: (path: string) => void }) {
     try {
       const x = await api<Settings>("/kitchen/nutrition/settings", {
         method: "PUT",
-        body: { usda: { enabled: usda === "on", ...(key ? { key } : {}) }, off: { enabled: off === "on" } },
+        body: {
+          usda: { enabled: usda === "on", ...(key ? { key } : {}) },
+          off: { enabled: off === "on" },
+          lists: Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v === "on"])),
+        },
       });
       setKey("");
       show(x);
@@ -238,6 +264,36 @@ export function NutritionSettingsForm({ go }: { go: (path: string) => void }) {
               />
             ) : null}
             <SelectField label={t("nutrition.openFoodFacts")} value={off} onChange={setOff} options={onOff} />
+            {s.lists.length ? (
+              <>
+                <h2 className="fc-h2">{t("nutrition.builtInLists")}</h2>
+                <p className="fc-muted">{t("nutrition.builtInListsLead")}</p>
+                {s.lists.map((l) => (
+                  <div key={l.key}>
+                    {l.follows ? (
+                      <p>
+                        <strong>{l.name}</strong>
+                        <br />
+                        <span className="fc-muted">{t("nutrition.usedWithUsda")}</span>
+                      </p>
+                    ) : (
+                      <SelectField
+                        label={l.name}
+                        value={lists[l.key] ?? "on"}
+                        onChange={(v) => setLists((x) => ({ ...x, [l.key]: v }))}
+                        options={onOff}
+                      />
+                    )}
+                    <p className="fc-muted">
+                      {t("nutrition.listCredit", { credit: l.credit, licence: l.licence, published: l.published, count: l.foods })}{" "}
+                      <a href={l.url} target="_blank" rel="noreferrer" aria-label={t("nutrition.publisherOf", { name: l.name })}>
+                        {t("nutrition.publisher")}
+                      </a>
+                    </p>
+                  </div>
+                ))}
+              </>
+            ) : null}
             <Actions>
               {s.editable ? (
                 <Button type="submit" disabled={busy}>

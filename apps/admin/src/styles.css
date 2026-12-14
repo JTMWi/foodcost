@@ -186,3 +186,86 @@ body {
   background: transparent;
   cursor: crosshair;
 }
+
+/* A choice of chips with its name in sight: above the chips, or after them for a plain Show/Hide. */
+.bo-choice {
+  margin: 0.75rem 0;
+}
+.bo-choice__name {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.bo-choice--row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.bo-hint-close {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+/* Clock rules: the heading of a group of choices in the quiet colour of the hint under it. */
+.ad-quiet-legend legend {
+  color: var(--fc-ink-muted);
+}
+
+/* A file field that takes a dropped file: a dashed edge that lights up while a file is held over it. */
+.pe-drop {
+  border: 2px dashed #8886;
+  border-radius: 0.4rem;
+  padding: 0.75rem;
+}
+.pe-drop--over {
+  border-color: #1d4ed8;
+  background: #1d4ed814;
+}
+
+/* Guide lines over the picture in the editor: a wide strip to take hold of, a thin line in its middle. */
+.pe-guide {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+}
+.pe-guide::after {
+  content: "";
+  position: absolute;
+  background: #ff2fb3;
+  box-shadow: 0 0 0 1px #fff8;
+}
+.pe-guide--down {
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  margin-left: -5px;
+  cursor: ew-resize;
+}
+.pe-guide--down::after {
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 1px;
+}
+.pe-guide--across {
+  left: 0;
+  right: 0;
+  height: 11px;
+  margin-top: -5px;
+  cursor: ns-resize;
+}
+.pe-guide--across::after {
+  left: 0;
+  right: 0;
+  top: 5px;
+  height: 1px;
+}
+.pe-guide:focus-visible {
+  outline: 2px solid #f59e0b;
+}

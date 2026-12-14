@@ -49,7 +49,9 @@ const ALLERGEN = (): Record<string, string> => ({
   lupin: t("menu.allergen.lupin"),
   molluscs: t("menu.allergen.molluscs"),
 });
-const list = (names: string[]) => names.map((n) => ALLERGEN()[n] ?? n).join(", ");
+/** Allergens by the names a guest or a cook reads, with commas between. */
+export const allergenList = (names: string[]) => names.map((n) => ALLERGEN()[n] ?? n).join(", ");
+const list = allergenList;
 
 /** Last good menu: a short gap in the connection shows the old menu, not an error. */
 function kept(): Answer | BuiltAnswer | null {

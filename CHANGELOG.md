@@ -3,6 +3,128 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the same product at two suppliers
+
+- Prices, Compare suppliers now also compares from your price list: say that two ingredients are the same product ("Compare two ingredients" on that page, or "Same product as" on an ingredient) and the page shows each supplier's price per kg, litre or piece, the cheapest first, the one your recipes use, and the difference in percent. Biggest difference first.
+- The page is open to everyone who reads reports and sees prices (owner, admin, manager, viewer), as before to whoever imports invoices, and never to cooks. It can be downloaded as a spreadsheet (CSV).
+- What each supplier last charged on an invoice is still there, under "From your invoices".
+- Ingredients priced per something else (per piece where the others are per kg), without a price or without a supplier are left out, and the page says how many.
+- Database change: none.
+
+## Next: menus on a screen that stands up
+
+- A built menu on a standing screen now has text large enough to read: the sizes follow the narrow width. Nothing to set when the TV or its stick turns the picture itself.
+- Back office, Screens, a menu screen: "A screen that stands up" turns the page a quarter to the right or the left, for a TV that stands up but can't turn its own picture. It works for built menus, menus from an image and the plain list.
+- Back office, Menus on screens: the preview can be shown for a TV on its side or standing up.
+- Database change: none.
+
+## Next: a menu from an image is easier to make
+
+- Back office, Menus on screens: "Add a picture menu" is now "Turn an image into a menu", its page is called "New menu from image", and the brief for the designer is "Advice for menu design", with shorter advice. Any screen shape works: the advice now says so.
+- The design can be dropped on the file field, for a new menu and for a new picture of an existing one.
+- Prices for dine in, takeaway and delivery: choose one, two or all three when making the menu, and "Add a price" puts a box for each on the picture, side by side. The choice can be changed above the "Add" buttons.
+- Removing a box: "Remove this box" is now the first button under the picture once a box is chosen, and the Delete key removes the chosen box.
+- Guide lines: add lines down and across over the picture, drag each one where it is needed, and a dragged box jumps onto a line that is near. They are kept in the browser, per menu, and never show on a screen.
+- Database change: none.
+
+## Next: Menus on screens is easier to read, and the Fonts and licences page is gone
+
+- Back office, Menus on screens: every choice now has its name in sight (Prices for, Style, Colours, Text size), and each Show/Hide says what it shows or hides (prices, allergens, logo). The hint under "Categories to show" stands with the categories and no longer reads as if it belonged to List, Cards and Board.
+- Icons above price columns stand in the middle of their column. The button is called "Icons".
+- The back office page "Fonts and licences" is removed, with its place in the sidebar and the buttons that led to it. The licence text of each font still comes with the server, next to the font files.
+- Database change: none.
+
+## Next: supplier price changes
+
+- Prices has a new screen, "Supplier price changes" (also linked from the back office under Data): per supplier, how much its prices went up or down on average over the last 30 days, 90 days, 12 months or this year, with last year beside it. A bar per supplier makes them comparable by eye, and each supplier opens to its products with the price before and after.
+- Prices are compared per kg, litre or piece, so a new pack size at the same price per kg is no change. A product that moved to another supplier counts for neither supplier on that step, and a price typed wrong and put back ends at 0 %. Each figure says how many price changes it stands on.
+- For people who read reports and see prices (owner, admin, manager, viewer, or a role you gave "reports, read"); never for cooks. The same figures download as a spreadsheet (CSV), and `GET /reports/suppliers/prices` is in the API. Everything is read from the price history that was already kept: no database change.
+
+## Next: choose where a prepped recipe is stored
+
+- A recipe that is kept in stock ready-made can now be put in the place you choose when you record it as prepped, like a delivery of an ingredient: "Put it in" on the recipe's "Record as prepped", on Stock, "Take stock off" (Prepped), and when a plan is recorded as prepped (the plan asks before it records). It starts at the place the recipe is already kept in, and any place of the site can be chosen.
+- The question only shows when there is something to choose: the recipe is kept in stock at the site and the site has more than one place. Without a choice it goes where it went before.
+- Moving it to another place later was already possible and stays the same: Move stock in the Stock app, as for an ingredient.
+- No database change.
+
+## Next: no more clock-in code on a screen
+
+- Clock rules no longer offers "Code on a screen" as a way to show someone is at the site, and Screens no longer has "Show the clock-in code on this screen". The ways left are the site's internet address, a tag at the door and the phone's location. A site that only accepted the code lets nobody clock in from a phone until its Clock rules are saved again with another way (the clock-in kiosk and a manager's entry still work). No database change.
+- The texts on Clock rules were reworded, and the question about someone who is not at the site is now shown above its two choices.
+
+## Next: a kitchen display for orders, tasks or both
+
+- Screens in the back office: a kitchen display now has "Orders or tasks". Orders shows the orders of today, Tasks shows today's tasks at the site, and Both shows one page at a time with a switch on the screen. A kitchen display that was already paired shows Both.
+- On the tasks page a task opens with its instructions, pictures or videos and steps. A step is ticked with one tap and the task finished with one more; nobody signs in on a wall screen, so the record says which screen finished it. Finishing a task never moves stock.
+- With Both, an order that comes in while the tasks are open flashes the screen and sounds an alarm. Each can be switched off, and the alarm has three levels. A browser plays no sound until someone has touched the page once, so the screen asks for one tap after it is switched on.
+- The screen lists the tasks the lowest level sees, as before: a task of a higher level (one made from a recipe is "cook" unless changed) does not appear on it.
+- No database change.
+
+## Next: the recipe inside a task on a kitchen display
+
+- A task that was made from a recipe now shows that recipe when it is opened on a kitchen display: the ingredients with their amounts, what it contains (allergens, and how many ingredients were never checked) and the recipe's picture.
+- When the task comes from a production plan the amounts are for the planned batch: a recipe written for 8 servings and planned for 20 shows everything 2.5 times. A task given without a plan shows the recipe as written, and the screen says which of the two it is.
+- An ingredient that is itself a recipe can be tapped. It opens for the share the batch takes, with its own ingredients, steps and times, and a way back. This goes as deep as the recipes do.
+- A screen can open the recipe of a task it shows and the recipes inside it, nothing else, and never receives a cost, a price or a supplier. It needs food costing to be on; without it a task shows its own steps as before.
+- No database change.
+
+## Next: a prep display
+
+- Back office, Screens: a screen can now be a "Prep display". It shows today's tasks like a kitchen display set to tasks (open a task, tick its steps, finish it, see its recipe) and never shows orders by itself.
+- When the kitchen falls behind, tap "Start receiving orders" on the screen, or on the screen's line in the back office. The orders then stand next to the tasks. Tap either list to make it the large one; the other stays in view beside it.
+- That is meant as a temporary help: a bar at the top says until when, with "Stop orders". It ends by itself at the end of the day, which is when the site's day starts again (05:00 unless the site says otherwise), so a late service is not cut off at midnight.
+- A business without food costing gets the prep display with tasks only, and no orders button.
+- No database change.
+
+## Next: a dish can take an amount of a recipe, and servings left of what is ready-made
+
+- A part of a dish that is a recipe can be taken in servings, as before, or as a weight or a volume of what the recipe makes: "150 g of the stew". The dish form offers servings and the units like the recipe's "Makes" (a recipe that makes 2 kg offers g, kg, oz, lb). The recipe has to say how much it makes; the form says so when it doesn't.
+- Cost, food cost %, allergens, nutrition, cost over time and stock use all take that share: 150 g of a stew that makes 2 kg in 8 servings is 0.6 servings. The dish's page shows the amount and how many servings it is.
+- What is left of a recipe kept ready-made is shown in whole servings, rounded down, with the exact amount beside it: "6 whole servings left (1.55 kg)". In the Stock list of the app, in the inventory app's items, and on the recipe's page ("Ready-made in stock").
+- Database change: none of its own (the unit rules of migration 0052 already allow a unit on a dish's part).
+
+## Next: stock use that arrives late no longer comes off twice
+
+- A count says what is on the shelf at that moment. Use, waste, a sale or a delivery that happened before that count but reaches the server after it (a till that sends its sales in a batch, a phone without signal) no longer changes the figure of that place: the count had already seen it. Example: 2 kg used at 10:00, 8 kg counted at 12:00, the use sent at 13:00: the figure stays 8 kg.
+- The late entry is still kept, at its own time. It shows in the item's history with a line saying the figure stayed as counted, and the usage between two stocktakes counts it.
+- With several places: a place not counted since gives what it has as before; what is left to take is put on the first place that was counted since, and changes nothing there.
+- Nothing in the app sends use late today (it is sent right away), so nothing changes in daily use; the rule is there for till sales. A use can no longer be given a time in the future.
+- No database change.
+
+## Next: the database refuses a unit it does not know
+
+- Units (kg, l, tbsp, each and the rest) were checked by the app only. Now the database checks them too, on every unit column: an ingredient's pack and other pack sizes, a recipe's yield and lines, a dish's parts, stock items and order lines. A typo such as "kgs" can no longer get in another way and quietly drop out of costing and stock.
+- A wrong unit that is already in the database stays as it is until someone corrects it; the update changes no data.
+- A backup that holds a unit the app does not know is refused before anything is changed, with the row named.
+- Database change: migration 0052 (rules only, no new columns).
+
+## Next: a check of the stock figures
+
+- Stock, Numbers has a new tab, Check: every stock figure is worked out again from its counts, deliveries, moves and use, and compared with the figure the app shows. A figure that does not agree is listed with both amounts; counting that item there puts it right. The check changes nothing. For people who read reports (`GET /stock/reports/check`, amounts only).
+- Figures can differ after a backup was put back, because a restore writes figures and no movements.
+
+## Next: mail connection security and a mail test
+
+- Back office, Server settings: the mail settings have a part of their own, with a choice for the connection security: STARTTLS when the host offers it (as before, the default), STARTTLS always (a host that can't is refused, nothing is sent unencrypted), TLS from the start, or none. The new setting is `SMTP_SECURITY` (`starttls`, `tls` or `none`); the older `SMTP_SECURE=true` still means TLS where nothing is chosen.
+- "Test connection" tries the saved mail settings, also before the restart that would use them: it connects, protects the connection the chosen way and signs in, and says why when that fails (wrong port for the chosen security, no STARTTLS, a certificate that does not check out, a refused user name or password, nothing answering). "Send me a test mail" also sends one to your own address. Both ask for your password first.
+- "Mail status" shows whether the running server sends mail and through which host, what a restart would change, how the last test went and how the last mail went.
+- The mail password can be typed on that screen when the server's `.env` sets none. It is kept in the settings file, never shown again, and removed when you save another mail host (type it again then).
+- The part of that screen that lists what it can't change is now called "Foodcost's master settings" and says they are configured in the `.env` file for the Docker container.
+- The port shown there is the one on the machine (`FOODCOST_PORT`, 8081 unless you changed it), not the one inside the container. This needs the new `FOODCOST_PORT` line in `docker-compose.yml`; without it the screen shows "Port inside the container".
+- Mail settings that would stop the next start (a mail host without a sender address) are refused when you save, with the reason under the field. No database change.
+
+## Next: test the AI reader key
+
+- Invoice reader settings have a "Test the key" button. It tries the key in the field (before it is saved) or the saved key, with the provider and model chosen, and says whether it works or why not: a refused key, an unknown model, no way out to the internet. With Anthropic the test is one very short question (a fraction of a cent); with OpenAI it costs nothing. Nothing is saved by a test.
+- Choosing the other AI provider without typing a new key now removes the saved key, so a key is never sent to a company it was not made for. No database change.
+
+## Next: move a shift on the roster by hand
+
+- On the roster's day and week view every shift has a grip (six dots). Drag it with the mouse or a finger to another day, or onto a name in the bar that appears, to give the shift to that person or to nobody yet.
+- Without dragging: tap or click the grip, or press Enter on it. Every other day then shows "Move here", and the bar lists the people. Escape or Cancel lets go.
+- A move is the same save as on the shift form: someone who already works then, or has an approved day off, is refused with the reason, and a planner moves only what their role lets them plan. Right after a move the roster says what the checks think of the shift in its new place; publishing still stops on a block. "Undo the move" puts it back.
+- A moved shift is a draft like any other change: staff are told when you publish. No database change.
+
 ## Next: a batch of small fixes
 
 - Stock app, "A delivery came in": leaving the form with an amount or a note filled in and not yet put in stock now asks first, with "Stay and finish" and "Leave without saving". This holds for the buttons on the form, the browser's Back, and closing or reloading the page.
@@ -10,7 +132,40 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Shift planning, Dimona list: each line to mark has a field for the RSZ declaration number. It may stay empty; a number that was kept is shown on the filed line and is in the CSV file.
 - Back office, Apps: a new switch "Dimona list (part of shift planning)". Off hides the list, its line on the first screen, its reminders and the check "Coming shift without a Dimona on record" for the business. Nothing is deleted, and it is on until someone turns it off.
 - Menus on screens, schedules: a schedule can name a menu to show when nothing is scheduled. A screen then shows that menu; when its schedule names none and your schedules name exactly one such menu between them, it shows that one; otherwise the notice or blank screen as before.
+
+## Next: take back a share that was sent
+
+- Central kitchen: a share sent to another site by mistake can be taken back ("Take back from <site>" on the plan, for two days after the send). The same amount returns to the making site and the share waits to be sent again. It is refused when the other site no longer has that much.
+
+## Next: more food tables built into the app
+
+- Looking up nutrition now also searches four more food tables that are kept on your own server and need no internet: Ciqual 2020 (France, also found by the French name), the Swiss Food Composition Database, CoFID 2021 (UK) and USDA's older SR Legacy list. Together with USDA Foundation Foods that is about 14,500 foods, and about 0.5 MB more in the install.
+- Under Prices, Lookup settings, each table is shown with the credit its publisher asks for and its licence, and each has its own switch (USDA's two tables go with the USDA switch).
+- The built-in USDA Foundation list is now the release of 29 October 2026 (375 foods).
+- "1 oz" in USDA's portions is no longer taken as the weight of one piece.
 - No database change.
+
+## Next: one order to a supplier for several sites
+
+- Stock app, Orders: a business with more than one site chooses the site the lists and a new order are for ("Site").
+- On a draft order: "Send together with the order for <site>" when another site has a draft for the same supplier. Each site keeps its own order and ticks off its own delivery; sharing gives one text with a part per site, "Download all sites (CSV)" one file with a "Deliver to" column, and "mark all sites as ordered" marks them together.
+- "Send this site's order on its own" takes a draft out again; a cancelled order leaves by itself.
+
+## Next: a site asks another site for a batch
+
+- Central kitchen: on a recipe, "Ask another site to make this" (for a business with more than one site): which site needs it, which site is asked, servings, day and a note. An ask moves no stock and orders nothing.
+- The site that was asked sees it on the recipe list ("Sites asking for a batch") and on the recipe, and says "Yes, plan it" or "No". A yes puts the amount into that site's plan for the day (the plan gets bigger, or a new one is made) as a share for the site that asked; from there it is sent like any share. The site that asked can take an unanswered ask back.
+
+## Next: tasks for a department, and changing who a task is for
+
+- A task can be given to a department (Front of house, Back of house, or one you add under Tasks, Standard tasks, Departments), instead of a person or besides one. The day's list says "For Front of house".
+- A planner can change who a given task is for and when it starts, on the task itself: person, department, start time. A task with no start time stays on its day's list, after the timed ones.
+- In "Plan to make", each part of the recipe can also get a department.
+
+## Next: texts ready for translation
+
+- About 80 texts that the screens put together from pieces (", encrypted", " and 2 more", " (optional)") are now whole sentences in the text files, so another language can use its own word order. Nothing is translated yet and the English on the screens is the same. No database change.
+
 ## Next: change a production plan
 
 - A plan under a recipe has a Change button: the same form opens with what the plan says (servings, day, site, shares, note and its tasks), and saving changes the plan in place. Before, a plan could only be cancelled and made again.
@@ -88,11 +243,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Under What to order now, two notes about planned production: "Not counted here" (ingredients the plans take that this place doesn't keep track of) and
   "Kept ready, and short" (a recipe kept ready-made that the plans would use up: make more). A draft order made before the plans changed says so.
+
 ## Next: order-by dates for planned production
 
 - Business options has "Plan purchases ahead" (3 to 30 days, 7 until chosen): how far ahead a planned recipe adds its ingredients to the suggested order
   list. A vendor can say how many days it needs to deliver; a line for planned production then says by which day to order, or that the day has already
   passed. The database gets one column on vendors (migration 0041).
+
 ## Next: allergen records checked on a schedule
 
 - With the allergen display on, the server looks every six hours at the Open Food Facts records of checked ingredients that have a barcode

@@ -11,7 +11,6 @@ import type { SetupNeeds } from "./screens/ServerSetup.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
 import { UndoBar } from "./undo.tsx";
-import { StockUse } from "./screens/StockUse.tsx";
 import { LocationForm, LocationItems, StockCount, StockSetup, TrackForm } from "./screens/Stock.tsx";
 import en from "./locales/en/app.json";
 
@@ -22,6 +21,7 @@ const t = textsOf("web", en);
  * The four tabs, sign-in and the recipe and price forms stay in the first file.
  */
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const StockUse = later(() => import("./screens/StockUse.tsx").then((m) => m.StockUse));
 const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
@@ -41,6 +41,7 @@ const ScanScreen = later(() => import("./screens/Barcodes.tsx").then((m) => m.Sc
 const InvoiceHistory = later(() => import("./screens/Invoices.tsx").then((m) => m.InvoiceHistory));
 const InvoiceImport = later(() => import("./screens/Invoices.tsx").then((m) => m.InvoiceImport));
 const InvoiceReaderSettings = later(() => import("./screens/Invoices.tsx").then((m) => m.InvoiceReaderSettings));
+const SupplierStats = later(() => import("./screens/SupplierStats.tsx").then((m) => m.SupplierStats));
 const SupplierComparison = later(() => import("./screens/Invoices.tsx").then((m) => m.SupplierComparison));
 
 type State =
@@ -249,8 +250,10 @@ export function App() {
       screen = <NutritionSettingsForm go={go} />;
     } else if (section === "prices" && id === "invoices") {
       screen = action === "history" ? <InvoiceHistory go={go} /> : <InvoiceImport currency={currency} role={role} go={go} />;
+    } else if (section === "prices" && id === "supplier-prices") {
+      screen = <SupplierStats currency={currency} role={role} go={go} />;
     } else if (section === "prices" && id === "suppliers") {
-      screen = <SupplierComparison currency={currency} go={go} />;
+      screen = <SupplierComparison currency={currency} role={role} go={go} />;
     } else if (section === "prices" && id === "invoice-readers") {
       screen = <InvoiceReaderSettings go={go} />;
     } else if (section === "prices" && id === "changes") {

@@ -65,7 +65,7 @@ const count = obj({ itemId: str, locationId: str, qty: num, packs: num, at: num,
 const planTasks = obj({
   start: str,
   split: list(num, 100).nullish(),
-  parts: list(obj({ staffId: str, day: str, start: str }), 100).nullish(),
+  parts: list(obj({ staffId: str, day: str, start: str, department: str }), 100).nullish(),
 });
 const orderLines = list(obj({ ingredientId: str, packs: num, packQty: num, packUnit: str }));
 const barcodeService = obj({
@@ -136,12 +136,14 @@ export const BODY = {
   "PATCH /team/members/:id": obj({ role: any, roles: any }),
   "POST /roles": obj({ name: any, switches: any, preset: any, taskLevel: any, plan: any }),
   "PUT /roles/:key": obj({ name: any, switches: any, preset: any, taskLevel: any, plan: any }),
-  "PUT /server-settings": obj({ values: z.record(z.string(), any).nullish() }),
+  "PUT /server-settings": obj({ values: z.record(z.string(), any).nullish(), mailPassword: str }),
+  "POST /server-settings/mail-test": obj({ send: any }),
   "PUT /apps": obj({ kitchen: any, inventory: any, shifts: any, tasks: any, dimona: any }),
   "PUT /backoffice/two-step": obj({ twoStep: any }),
 
   "POST /screens": obj({ code: any, siteId: any, name: any, mode: any, config: any }),
   "PATCH /screens/:id": obj({ name: any, mode: any, config: any }),
+  "POST /screens/:id/orders": obj({ on: any }),
   "POST /sites": site,
   "PATCH /sites/:id": site,
   "POST /people": person,
@@ -166,7 +168,18 @@ export const BODY = {
   "PUT /roster/needs": obj({ siteId: any, needs: any }),
   "POST /tasks/library": obj({ title: any, instructions: any, level: any, minutes: any, steps: any }),
   "PUT /tasks/library/:id": obj({ title: any, instructions: any, level: any, minutes: any, steps: any }),
-  "POST /tasks/assignments": obj({ taskId: any, siteId: any, day: any, staffId: any, shiftId: any, start: any, note: any }),
+  "POST /tasks/assignments": obj({
+    taskId: any,
+    siteId: any,
+    day: any,
+    staffId: any,
+    shiftId: any,
+    start: any,
+    note: any,
+    department: any,
+  }),
+  "PUT /tasks/assignments/:id": obj({ staffId: any, department: any, start: any }),
+  "PUT /tasks/departments": obj({ departments: any }),
   "POST /tasks/recipes/:id/plan": obj({ siteId: any, day: any, start: any, split: any, staff: any, notes: any, level: any }),
   "POST /tasks/library/from-recipe": obj({ recipeId: any, level: any }),
   "PUT /tasks/assignments/:id/steps/:stepId": obj({ done: any }),
@@ -207,6 +220,7 @@ export const BODY = {
   "PATCH /ingredients/:id": ingredient,
   "POST /vendors": obj({ name: str, contact: str, notes: str, leadTimeDays: num }),
   "PATCH /vendors/:id": obj({ name: str, contact: str, notes: str, leadTimeDays: num, archived: flag }),
+  "POST /groups": obj({ name: str, ingredientIds: strings }),
   "PUT /price-alerts/threshold": obj({ percent: num }),
 
   "POST /recipes": recipe,
@@ -255,6 +269,7 @@ export const BODY = {
 
   "POST /stock/orders": obj({ siteId: str, vendorId: str, note: str, lines: orderLines }),
   "PUT /stock/orders/:id": obj({ note: str, lines: orderLines.optional() }),
+  "POST /stock/orders/:id/join": obj({ orderId: str }),
   "POST /stock/orders/:id/receive": obj({ lines: list(obj({ lineId: str, packs: num })).nullish(), close: flag, receiptId: str }),
 
   "POST /stock/production": obj({
@@ -277,8 +292,12 @@ export const BODY = {
     tasks: planTasks.nullish(),
   }),
   "POST /stock/production/:id/send": obj({ shareId: str }),
+  "POST /stock/production/:id/take-back": obj({ shareId: str }),
+  "POST /stock/production-asks": obj({ recipeId: str, siteId: str, fromSiteId: str, day: str, servings: num, note: str.nullish() }),
+  "POST /stock/production-asks/:id/accept": obj({ day: str.nullish(), note: str.nullish() }),
+  "POST /stock/production-asks/:id/refuse": obj({ note: str.nullish() }),
 
-  "POST /stock/production/:id/finish": obj({ record: flag }),
+  "POST /stock/production/:id/finish": obj({ record: flag, locationId: str }),
 
   "POST /packs": obj({ ingredientId: str, qty: num, unit: str, priceCents: num }),
   "POST /barcodes": obj({ ingredientId: str, code: str, label: str, create: ingredient.nullish() }),
@@ -304,6 +323,7 @@ export const BODY = {
     autoNutrition: flag,
   }),
 
+  "POST /invoices/settings/test": obj({ provider: any, model: any, key: any }),
   "PUT /invoices/settings": obj({ ocr: any, ai: obj({ provider: any, model: any, key: any, clear: any }).nullish() }),
   "POST /invoices/apply": obj({
     id: str,
@@ -315,6 +335,7 @@ export const BODY = {
         ingredientId: str,
         name: str,
         create: flag,
+        keepPrice: flag,
         priceCents: num,
         packQty: num,
         packUnit: str,
@@ -329,7 +350,11 @@ export const BODY = {
     siteId: str,
   }),
 
-  "PUT /nutrition/settings": obj({ usda: obj({ enabled: flag, key: str }).nullish(), off: obj({ enabled: flag }).nullish() }),
+  "PUT /nutrition/settings": obj({
+    usda: obj({ enabled: flag, key: str }).nullish(),
+    off: obj({ enabled: flag }).nullish(),
+    lists: z.record(z.string(), flag).nullish(),
+  }),
   "POST /nutrition/test": obj({ source: str, key: str }),
 
   "POST /backups/files/:name/compare": obj({ passphrase: any }),

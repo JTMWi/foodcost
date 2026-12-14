@@ -38,19 +38,23 @@ export function ScreenHeader({ kicker, title, action, tools }: { kicker?: string
       document.title = was;
     };
   }, [title]);
+  // The page's main buttons are a bar of their own under the header: it stays at the top while the page scrolls,
+  // so the title scrolls away and the buttons are always in reach.
   return (
-    <header className="fc-header">
-      {kicker ? <div className="fc-header__kicker">{kicker}</div> : null}
-      {action ? (
-        <div className="fc-header__row">
+    <>
+      <header className={tools ? "fc-header fc-header--tools" : "fc-header"}>
+        {kicker ? <div className="fc-header__kicker">{kicker}</div> : null}
+        {action ? (
+          <div className="fc-header__row">
+            <h1 className="fc-header__title">{title}</h1>
+            {action}
+          </div>
+        ) : (
           <h1 className="fc-header__title">{title}</h1>
-          {action}
-        </div>
-      ) : (
-        <h1 className="fc-header__title">{title}</h1>
-      )}
+        )}
+      </header>
       {tools ? <div className="fc-header__tools">{tools}</div> : null}
-    </header>
+    </>
   );
 }
 
@@ -96,6 +100,30 @@ export function Line({
       <span className="fc-line__leader" aria-hidden="true" />
       <span className="fc-line__value">{value}</span>
     </div>
+  );
+}
+
+/**
+ * A bar for a change in percent: from the middle to the right for a rise, to the left for a fall, as long as `value` is of
+ * `max`. Drawn with SVG attributes (no inline style, the CSP allows none) and hidden from screen readers: the number beside it
+ * says the same.
+ */
+export function ChangeBar({ value, max }: { value: number; max: number }) {
+  const half = max > 0 ? Math.min(50, (Math.abs(value) / max) * 50) : 0;
+  return (
+    <svg className="fc-changebar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <rect className="fc-changebar__track" x="0" y="2.5" width="100" height="1" />
+      {half > 0 ? (
+        <rect
+          className={value > 0 ? "fc-changebar__up" : "fc-changebar__down"}
+          x={value > 0 ? 50 : 50 - half}
+          y="0"
+          width={half}
+          height="6"
+        />
+      ) : null}
+      <rect className="fc-changebar__zero" x="49.5" y="0" width="1" height="6" />
+    </svg>
   );
 }
 

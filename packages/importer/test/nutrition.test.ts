@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sealerFromKey, withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import {
+  foodLists,
   getNutritionSettings,
   guessNutrition,
   nutritionConfig,
@@ -16,6 +17,19 @@ import {
 } from "../src/index.ts";
 
 const sealer = sealerFromKey(Buffer.alloc(32, 9).toString("base64"));
+const ALL_LISTS = foodLists().map((l) => l.key);
+const listsAs = (enabled: (key: string) => boolean) =>
+  foodLists().map((l) => ({
+    key: l.key,
+    name: l.name,
+    credit: l.credit,
+    licence: l.licence,
+    url: l.url,
+    published: l.published,
+    foods: l.foods,
+    follows: l.follows,
+    enabled: enabled(l.key),
+  }));
 
 const FLOUR = {
   fdcId: 790018,
@@ -158,7 +172,9 @@ describe("lookups against stand-in servers", () => {
     expect(r.data.filter((x) => x.source === "off")).toHaveLength(2);
     expect(r.data.filter((x) => x.type === "Foundation (built in)").length).toBeGreaterThan(0);
     expect(r.errors).toEqual([{ source: "usda", error: "USDA refused the API key." }]);
-    await expect(searchNutrition({ usda: { enabled: false, key: "" }, off: { enabled: false } }, "flour")).rejects.toThrow(/switched off/);
+    await expect(
+      searchNutrition({ usda: { enabled: false, key: "" }, off: { enabled: false }, listsOff: ALL_LISTS }, "flour"),
+    ).rejects.toThrow(/switched off/);
   });
 
   it("guesses only when every word of the name matches", async () => {
@@ -200,6 +216,7 @@ for (const target of TARGETS) {
       expect(await withCompany(db, "a", getNutritionSettings)).toEqual({
         usda: { enabled: true, keySet: false, usingDemoKey: true },
         off: { enabled: true },
+        lists: listsAs(() => true),
       });
       expect((await withCompany(db, "a", (s) => nutritionConfig(s, sealer))).usda.key).toBe("DEMO_KEY");
       await expect(withCompany(db, "a", (s) => setNutritionSettings(s, null, { usda: { key: "abc" } }))).rejects.toMatchObject({
@@ -211,7 +228,11 @@ for (const target of TARGETS) {
       const out = await withCompany(db, "a", (s) =>
         setNutritionSettings(s, sealer, { usda: { key: "my-key_1" }, off: { enabled: false } }),
       );
-      expect(out).toEqual({ usda: { enabled: true, keySet: true, usingDemoKey: false }, off: { enabled: false } });
+      expect(out).toEqual({
+        usda: { enabled: true, keySet: true, usingDemoKey: false },
+        off: { enabled: false },
+        lists: listsAs(() => true),
+      });
       const raw = await withCompany(db, "a", (s) =>
         s.selectFrom("company_settings").select("value").where("key", "=", "nutrition.lookups").executeTakeFirstOrThrow(),
       );
@@ -219,7 +240,25 @@ for (const target of TARGETS) {
       expect(await withCompany(db, "a", (s) => nutritionConfig(s, sealer))).toEqual({
         usda: { enabled: true, key: "my-key_1" },
         off: { enabled: false },
+        listsOff: [],
       });
+    });
+
+    it("switches a built-in list off and on per business; a USDA list follows the USDA switch", async () => {
+      const own = foodLists().find((l) => !l.follows);
+      if (!own) return; // every list that is not USDA's was taken out of the app
+      const off = await withCompany(db, "a", (s) =>
+        setNutritionSettings(s, sealer, { lists: { [own.key]: false, "usda-foundation": false, "no-such-list": false } }),
+      );
+      // Only the list's own switch moved: a USDA list has none, and a name that is no list is not kept.
+      expect(off.lists).toEqual(listsAs((k) => k !== own.key));
+      expect((await withCompany(db, "a", (s) => nutritionConfig(s, sealer))).listsOff).toEqual([own.key]);
+      expect((await withCompany(db, "b", getNutritionSettings)).lists).toEqual(listsAs(() => true));
+      const usdaOff = await withCompany(db, "a", (s) =>
+        setNutritionSettings(s, sealer, { usda: { enabled: false }, lists: { [own.key]: true } }),
+      );
+      expect(usdaOff.lists).toEqual(listsAs((k) => !foodLists().find((l) => l.key === k)!.follows));
+      await withCompany(db, "a", (s) => setNutritionSettings(s, sealer, { usda: { enabled: true } }));
     });
   });
 }

@@ -12,9 +12,7 @@ const LINES = () => [
   t("designerBrief.empty"),
   t("designerBrief.room"),
   t("designerBrief.calm"),
-  t("designerBrief.names"),
   t("designerBrief.soldOut"),
-  t("designerBrief.fonts"),
   t("designerBrief.edges"),
   t("designerBrief.season"),
 ];
@@ -23,7 +21,7 @@ const LINES = () => [
  * What to tell the designer of a picture menu (ADR 0029, amendment "picture menus", part 2): a page to read and to copy into a mail.
  * Words only; it sends nothing and asks the server nothing.
  */
-export function DesignerBrief({ onBack, onFonts }: { onBack: () => void; onFonts: () => void }) {
+export function DesignerBrief({ onBack }: { onBack: () => void }) {
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
   const lines = LINES();
   async function copy() {
@@ -43,9 +41,6 @@ export function DesignerBrief({ onBack, onFonts }: { onBack: () => void; onFonts
       {copied === "no" ? <Notice tone="error">{t("designerBrief.notCopied")}</Notice> : null}
       <Actions>
         <Button onClick={() => void copy()}>{t("designerBrief.copy")}</Button>
-        <Button variant="secondary" onClick={onFonts}>
-          {t("designerBrief.fontsLink")}
-        </Button>
         <Button variant="secondary" onClick={onBack}>
           {t("designerBrief.back")}
         </Button>

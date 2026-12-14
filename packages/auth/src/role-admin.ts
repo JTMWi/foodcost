@@ -7,6 +7,7 @@ import {
   idsOf,
   isSwitch,
   loadStoredRoles,
+  LOCKED_ROLES,
   rolesOf,
   SWITCHES,
   type Access,
@@ -25,8 +26,7 @@ import { ROLE_NAMES, TASK_LEVELS, taskLevel, type RoleName, type TaskLevel } fro
  * - At least one person always holds Owner.
  */
 
-/** Roles whose switches are fixed. */
-export const LOCKED_ROLES: readonly string[] = ["owner", "admin"];
+export { LOCKED_ROLES };
 const isBuiltIn = (key: string): key is RoleName => (ROLE_NAMES as readonly string[]).includes(key);
 /** The built-in roles in the order the screens list them. */
 const SHOWN_ORDER: readonly RoleName[] = ["owner", "admin", "manager", "chef", "cook", "kitchen_help", "front_of_house", "viewer"];
@@ -147,7 +147,8 @@ async function savedRows(db: Db, companyId: string): Promise<Row[]> {
 export async function listRoles(db: Db, companyId: string): Promise<RoleView[]> {
   const rows = await savedRows(db, companyId);
   const { people, invited } = await counts(db, companyId);
-  const byKey = new Map(rows.map((r) => [r.key, r]));
+  // A row for Owner or Admin is never read (see LOCKED_ROLES): the list shows the ready-made role, as access uses it.
+  const byKey = new Map(rows.filter((r) => !LOCKED_ROLES.includes(r.key)).map((r) => [r.key, r]));
   const keys = [...SHOWN_ORDER, ...rows.map((r) => r.key).filter((k) => !isBuiltIn(k))];
   return keys.map((k) => view(k, byKey.get(k), people.get(k) ?? 0, invited.get(k) ?? 0));
 }

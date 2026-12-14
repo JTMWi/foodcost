@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 
 /**
@@ -10,7 +10,7 @@ import { InputError, withCompany, type Db } from "@foodcost/db";
 export type DeviceKind = "kds" | "pos" | "terminal" | "other";
 
 /** What a paired screen shows (ADR 0029). A kitchen display is a device of kind "kds"; every other mode is kind "other". */
-export const SCREEN_MODES = ["kitchen", "menu", "display", "clock", "pictures", "other"] as const;
+export const SCREEN_MODES = ["kitchen", "prep", "menu", "display", "clock", "pictures", "other"] as const;
 export type ScreenMode = (typeof SCREEN_MODES)[number];
 
 export interface DeviceIdentity {
@@ -70,32 +70,6 @@ export async function addDevice(
     })
     .execute();
   return { deviceId, token };
-}
-
-const placeKey = (tokenHash: string) => createHmac("sha256", tokenHash).update("place-code").digest("hex");
-/** The key behind the clock-in code a screen shows, made from its own token: only that screen (and the server, from the hash) can make it. */
-export const placeKeyOfToken = (token: string): string => placeKey(hash(token));
-/**
- * The keys of every screen of a business that shows a clock-in code, by site. Read before the company transaction, never inside it
- * (the token hashes are not company data). A revoked screen's key is gone with its token.
- */
-export async function placeKeysBySite(db: Db, companyId: string): Promise<Map<string, string[]>> {
-  const tokens = await db.kysely
-    .selectFrom("device_tokens")
-    .select(["device_id", "token_hash"])
-    .where("company_id", "=", companyId)
-    .where("revoked_at", "is", null)
-    .execute();
-  const out = new Map<string, string[]>();
-  if (tokens.length === 0) return out;
-  const devices = await withCompany(db, companyId, (s) =>
-    s.selectFrom("devices").select(["id", "site_id", "config"]).where("revoked_at", "is", null).execute(),
-  );
-  for (const d of devices) {
-    if (parseConfig(d.config).placeCode !== true) continue;
-    for (const t of tokens) if (t.device_id === d.id) out.set(d.site_id, [...(out.get(d.site_id) ?? []), placeKey(t.token_hash)]);
-  }
-  return out;
 }
 
 /** Finds the device a token belongs to, or null for unknown or revoked tokens. */
@@ -161,13 +135,11 @@ const whole = (v: unknown, min: number, max: number, fallback: number) =>
 /** Keeps only the options a mode knows, in range. A screen's page never takes an address to open (the page policy allows only this server). */
 export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, unknown> {
   const o = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
-  const placeCode = flag(o.placeCode, false);
   if (mode === "menu") {
     // Several menus shown in turn (a schedule wins over them, and they win over one menu); fewer than two is not a turn.
     const turn = Array.isArray(o.menuIds) ? [...new Set(o.menuIds.map((m) => text(m, 64)).filter(Boolean))].slice(0, 8) : [];
     const inTurn = !o.scheduleId && turn.length >= 2;
     return {
-      placeCode,
       channel: CHANNELS.includes(String(o.channel)) ? o.channel : "dine_in",
       categories: Array.isArray(o.categories)
         ? o.categories
@@ -183,11 +155,23 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       scheduleId: text(o.scheduleId, 64) || null,
       menuIds: inTurn ? turn : [],
       turnSeconds: whole(o.turnSeconds, 5, 600, 20),
+      // A TV that stands up but can't turn its own picture: the page is turned a quarter for it. "none" for every other screen.
+      quarterTurn: o.quarterTurn === "right" || o.quarterTurn === "left" ? o.quarterTurn : "none",
     };
   }
+  // A kitchen display: orders, tasks, or both with a switch; with both, a new order flashes and sounds while the tasks are open.
+  if (mode === "kitchen")
+    return {
+      shows: o.shows === "orders" || o.shows === "tasks" ? o.shows : "both",
+      flash: flag(o.flash, true),
+      sound: flag(o.sound, true),
+      volume: whole(o.volume, 1, 100, 60),
+    };
+  // A prep display shows tasks and never orders, until someone switches orders on for the rest of the day. That switch is not an
+  // option of the form: `setPrepOrders` writes it, and nothing typed in the back office can.
+  if (mode === "prep") return { ordersUntil: null };
   if (mode === "display")
     return {
-      placeCode,
       notice: text(o.notice, 300),
       special: text(o.special, 200),
       showHours: flag(o.showHours, true),
@@ -195,9 +179,9 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       seconds: whole(o.seconds, 5, 60, 10),
     };
   // A clock kiosk: whether it may keep a copy of the check values and queue punches while the connection is down (https only).
-  if (mode === "clock") return { offline: flag(o.offline, false), placeCode };
-  if (mode === "other") return { page: o.page === "notice" ? "notice" : "whoWorks", notice: text(o.notice, 300), placeCode };
-  return { placeCode };
+  if (mode === "clock") return { offline: flag(o.offline, false) };
+  if (mode === "other") return { page: o.page === "notice" ? "notice" : "whoWorks", notice: text(o.notice, 300) };
+  return {};
 }
 
 export interface ScreenRow {
@@ -255,10 +239,35 @@ export async function updateScreen(
   const mode = input.mode === undefined ? current.mode : (input.mode as ScreenMode);
   if (!mode || !SCREEN_MODES.includes(mode)) throw new InputError("Choose what the screen shows.");
   const config = cleanConfig(mode, input.config === undefined && mode === current.mode ? current.config : input.config);
+  // A prep display that is helping with orders keeps doing so when its name is changed.
+  if (mode === "prep" && current.mode === "prep") config.ordersUntil = ordersUntilOf(current.config);
   await withCompany(db, companyId, (s) =>
     s
       .updateTable("devices")
       .set({ name, mode, kind: mode === "kitchen" ? "kds" : "other", config: JSON.stringify(config) })
+      .where("id", "=", id)
+      .where("revoked_at", "is", null)
+      .execute(),
+  );
+  return true;
+}
+
+/** Until when a prep display receives orders, as its settings say; null when it does not. */
+export const ordersUntilOf = (config: Record<string, unknown>): number | null =>
+  typeof config.ordersUntil === "number" && Number.isFinite(config.ordersUntil) && config.ordersUntil > 0 ? config.ordersUntil : null;
+
+/**
+ * Switches orders on a prep display on until a moment, or off (null). It is a temporary help with a backlog, so the caller never
+ * passes a moment past the end of the day. Returns false for a screen that is gone or is not a prep display.
+ */
+export async function setPrepOrders(db: Db, companyId: string, id: string, until: number | null): Promise<boolean> {
+  const current = (await listScreens(db, companyId)).find((r) => r.id === id);
+  if (!current || current.mode !== "prep") return false;
+  const config = { ...cleanConfig("prep", current.config), ordersUntil: until != null && until > 0 ? Math.floor(until) : null };
+  await withCompany(db, companyId, (s) =>
+    s
+      .updateTable("devices")
+      .set({ config: JSON.stringify(config) })
       .where("id", "=", id)
       .where("revoked_at", "is", null)
       .execute(),

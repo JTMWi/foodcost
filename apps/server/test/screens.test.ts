@@ -155,7 +155,7 @@ describe("changing and removing a screen", () => {
     expect(changed.status).toBe(200);
     const now = (await (await call("/screen/config", cookie)).json()) as { mode: string; config: Record<string, unknown> };
     expect(now.mode).toBe("other");
-    expect(now.config).toEqual({ page: "notice", notice: "Back at 3", placeCode: false });
+    expect(now.config).toEqual({ page: "notice", notice: "Back at 3" });
     expect((await call(`/kitchen/screens/${id}`, owner, "DELETE")).status).toBe(200);
     const gone = await call("/screen/config", cookie);
     expect(gone.status).toBe(401);
@@ -170,6 +170,16 @@ describe("names on the wall", () => {
     expect(shortName("  Jan   van der Berg ")).toBe("Jan V.");
     expect(shortName("Madonna")).toBe("Madonna");
     expect(shortName("")).toBe("");
+  });
+});
+
+describe("a path that only looks like pairing", () => {
+  it("is asked for the screen's token like every other", async () => {
+    for (const path of ["/screen/menu-picture/pair", "/screen/slides/pair", "/screen/config/pair/poll"]) {
+      const res = await call(path, "");
+      expect(res.status, path).toBe(401);
+      expect(((await res.json()) as { unpaired: boolean }).unpaired).toBe(true);
+    }
   });
 });
 

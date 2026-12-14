@@ -27,11 +27,12 @@ describe("an unpaired screen", () => {
         paired = true;
         return answer;
       },
-      "GET /kitchen": { body: { waitingForOrders: true, orders: [], tasks: [] } },
+      "GET /tasks": { body: { tasks: [] } },
+      "GET /orders": { body: { orders: [] } },
     });
     render(<App />);
     await waitFor(() => expect(screen.getByLabelText("Pairing code").textContent).toBe("ABC 234"));
-    expect(await screen.findByText("Waiting for orders", {}, { timeout: 6000 })).toBeTruthy();
+    expect(await screen.findByText("No tasks for today.", {}, { timeout: 6000 })).toBeTruthy();
     // The secret goes to the server only in the body of the poll, never into the page's address or storage.
     expect(server.sent("/pair/poll")[0]!.body).toEqual({ secret: "s".repeat(30) });
     expect(sessionStorage.getItem("foodcost.screen.pairing")).toBeNull();
@@ -39,23 +40,10 @@ describe("an unpaired screen", () => {
 });
 
 describe("a paired screen", () => {
-  it("shows today's tasks on the kitchen display, with no price or total anywhere", async () => {
-    fakeServer({
-      "GET /config": config("kitchen"),
-      "GET /kitchen": {
-        body: { waitingForOrders: true, orders: [], tasks: [{ id: "t1", title: "Cut the onions", minutes: 20, startMin: 540 }] },
-      },
-    });
-    const { container } = render(<App />);
-    expect(await screen.findByText("Cut the onions")).toBeTruthy();
-    expect(container.textContent).not.toMatch(/€|\$|total|price/i);
-  });
-
   it("lists today's orders on the kitchen display and marks a dish sent back by a guest in two taps", async () => {
     let back = 0;
     const server = fakeServer({
-      "GET /config": config("kitchen"),
-      "GET /kitchen": { body: { waitingForOrders: true, orders: [], tasks: [] } },
+      "GET /config": config("kitchen", { shows: "orders" }),
       "GET /orders": () => ({
         body: {
           orders: [
@@ -174,6 +162,18 @@ describe("a paired screen", () => {
     render(<App />);
     expect(await screen.findByText("Leek soup")).toBeTruthy();
     expect(await screen.findByText("No connection. Showing the last menu.")).toBeTruthy();
+  });
+
+  it("turns the page a quarter for a standing TV that can't turn its own picture, and leaves other screens as they are", async () => {
+    const menu = { body: { currency: "EUR", version: "v1", categories: [] } };
+    fakeServer({ "GET /config": config("menu", { quarterTurn: "left" }), "GET /menu": menu });
+    const turned = render(<App />);
+    await waitFor(() => expect(turned.container.querySelector(".sc-turn.sc-turn--left.mb-turned .sc-menu")).toBeTruthy());
+    cleanup();
+    fakeServer({ "GET /config": config("menu", { quarterTurn: "none" }), "GET /menu": menu });
+    const plain = render(<App />);
+    await waitFor(() => expect(plain.container.querySelector(".sc-menu")).toBeTruthy());
+    expect(plain.container.querySelector(".sc-turn")).toBeNull();
   });
 
   it("goes back to a code when the server no longer knows it", async () => {

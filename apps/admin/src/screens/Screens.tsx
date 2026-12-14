@@ -20,7 +20,7 @@ import en from "../locales/en/screens.json";
 
 const t = textsOf("admin", en);
 
-type Mode = "kitchen" | "menu" | "display" | "clock" | "pictures" | "other";
+type Mode = "kitchen" | "prep" | "menu" | "display" | "clock" | "pictures" | "other";
 interface Screen {
   id: string;
   name: string;
@@ -42,6 +42,7 @@ interface Loaded {
 
 const MODES = (): { value: Mode; label: string; hint: string }[] => [
   { value: "kitchen", label: t("screens.modeKitchen"), hint: t("screens.modeHintKitchen") },
+  { value: "prep", label: t("screens.modePrep"), hint: t("screens.modeHintPrep") },
   { value: "menu", label: t("screens.modeMenu"), hint: t("screens.modeHintMenu") },
   { value: "display", label: t("screens.modeDisplay"), hint: t("screens.modeHintDisplay") },
   { value: "clock", label: t("screens.modeClock"), hint: t("screens.modeHintClock") },
@@ -51,8 +52,12 @@ const MODES = (): { value: Mode; label: string; hint: string }[] => [
 /** What a clock kiosk said about the punches it holds unsent: how many, and how long the oldest has waited. */
 const unsentText = (u: Screen["unsent"]) =>
   u && u.count > 0
-    ? ` · ${t("screens.unsent", { count: u.count })}${u.oldest ? ` ${t("screens.unsentOldest", { hours: Math.max(1, Math.round((Date.now() - u.oldest) / 3_600_000)) })}` : ""}`
+    ? ` · ${u.oldest ? t("screens.unsentOldest", { count: u.count, hours: Math.max(1, Math.round((Date.now() - u.oldest) / 3_600_000)) }) : t("screens.unsent", { count: u.count })}`
     : "";
+/** Until when a prep display is helping with orders; null when it is not. */
+const helpingUntil = (s: Screen, now: number): number | null =>
+  s.mode === "prep" && typeof s.config.ordersUntil === "number" && s.config.ordersUntil > now ? s.config.ordersUntil : null;
+const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const modeName = (mode: string | null) => MODES().find((m) => m.value === mode)?.label ?? t("screens.modeUnknown");
 
 function seen(at: number | null, now: number): string {
@@ -82,11 +87,23 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
     setMessage(text);
     setReload((n) => n + 1);
   };
+  const [failed, setFailed] = useState<string | null>(null);
+  /** A prep display starts or stops helping with orders: the same switch as the button on the screen itself. */
+  async function orders(s: Screen, on: boolean) {
+    setFailed(null);
+    try {
+      await api(`/kitchen/screens/${s.id}/orders`, { method: "POST", body: { on } });
+      done(on ? t("screens.prepStarted", { name: s.name }) : t("screens.prepStopped", { name: s.name }));
+    } catch (e) {
+      setFailed(e instanceof Error && e.message ? e.message : t("screens.prepFailed"));
+    }
+  }
   return (
     <>
       <ScreenHeader kicker={t("screens.backOffice")} title={t("screens.screens")} />
       <Body>
         {message ? <Notice tone="info">{message}</Notice> : null}
+        {failed ? <Notice tone="error">{failed}</Notice> : null}
         <RecordGate record={record}>
           {(loaded) => {
             const data = loaded!;
@@ -99,22 +116,41 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
                 ) : (
                   <>
                     {data.screens.length === 0 ? <p>{t("screens.none")}</p> : null}
-                    {data.screens.map((s) => (
-                      <div key={s.id} className="bo-screen">
-                        <Line
-                          label={s.name}
-                          sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${seen(s.lastSeenAt, Date.now())}${unsentText(s.unsent)}`}
-                          value={modeName(s.mode)}
-                        />
-                        {canWrite ? (
-                          <Actions>
-                            <Button variant="secondary" onClick={() => setEditing(s.id)} label={t("screens.changeNamed", { name: s.name })}>
-                              {t("screens.change")}
-                            </Button>
-                          </Actions>
-                        ) : null}
-                      </div>
-                    ))}
+                    {data.screens.map((s) => {
+                      const helping = helpingUntil(s, Date.now());
+                      return (
+                        <div key={s.id} className="bo-screen">
+                          <Line
+                            label={s.name}
+                            sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${seen(s.lastSeenAt, Date.now())}${unsentText(s.unsent)}`}
+                            value={modeName(s.mode)}
+                          />
+                          {helping ? <p className="fc-line__sub">{t("screens.prepHelping", { time: clock(helping) })}</p> : null}
+                          {canWrite ? (
+                            <Actions>
+                              {s.mode === "prep" ? (
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => void orders(s, !helping)}
+                                  label={
+                                    helping ? t("screens.prepStopNamed", { name: s.name }) : t("screens.prepStartNamed", { name: s.name })
+                                  }
+                                >
+                                  {helping ? t("screens.prepStop") : t("screens.prepStart")}
+                                </Button>
+                              ) : null}
+                              <Button
+                                variant="secondary"
+                                onClick={() => setEditing(s.id)}
+                                label={t("screens.changeNamed", { name: s.name })}
+                              >
+                                {t("screens.change")}
+                              </Button>
+                            </Actions>
+                          ) : null}
+                        </div>
+                      );
+                    })}
                     {canWrite ? (
                       <Actions>
                         <Button onClick={() => setEditing("new")}>{t("screens.add")}</Button>
@@ -168,6 +204,9 @@ function ScreenForm({
   // Several menus in turn: in the order they were tapped.
   const [menuIds, setMenuIds] = useState<string[]>(Array.isArray(cfg.menuIds) ? (cfg.menuIds as string[]) : []);
   const [turnSeconds, setTurnSeconds] = useState(String(cfg.turnSeconds ?? 20));
+  const [quarterTurn, setQuarterTurn] = useState<"none" | "right" | "left">(
+    cfg.quarterTurn === "right" || cfg.quarterTurn === "left" ? cfg.quarterTurn : "none",
+  );
   const [menuId, setMenuId] = useState(String(cfg.menuId ?? ""));
   const [scheduleId, setScheduleId] = useState(String(cfg.scheduleId ?? ""));
   const [built, setBuilt] = useState<{ menus: { id: string; name: string }[]; schedules: { id: string; name: string }[] }>({
@@ -186,14 +225,17 @@ function ScreenForm({
     );
   }, [mode]);
   const [offline, setOffline] = useState(cfg.offline === true);
-  const [placeCode, setPlaceCode] = useState(cfg.placeCode === true);
+  // A kitchen display: orders, tasks, or both with a switch; with both, what a new order does while the tasks are open.
+  const [shows, setShows] = useState<"orders" | "tasks" | "both">(cfg.shows === "orders" || cfg.shows === "tasks" ? cfg.shows : "both");
+  const [flash, setFlash] = useState(cfg.flash !== false);
+  const [sound, setSound] = useState(cfg.sound !== false);
+  const [volume, setVolume] = useState(typeof cfg.volume === "number" ? (cfg.volume <= 35 ? "30" : cfg.volume >= 85 ? "100" : "60") : "60");
   const [page, setPage] = useState<"whoWorks" | "notice">(cfg.page === "notice" ? "notice" : "whoWorks");
   const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
 
-  const config = () => ({ ...modeConfig(), placeCode });
-  const modeConfig = () =>
+  const config = () =>
     mode === "menu"
       ? {
           channel,
@@ -208,6 +250,7 @@ function ScreenForm({
           scheduleId: source === "schedule" ? scheduleId : null,
           menuIds: source === "turn" ? menuIds : [],
           turnSeconds: Number(turnSeconds) || 20,
+          quarterTurn,
         }
       : mode === "display"
         ? { notice, special, showHours, showAllergenReminder: reminder }
@@ -215,7 +258,9 @@ function ScreenForm({
           ? { offline }
           : mode === "other"
             ? { page, notice }
-            : {};
+            : mode === "kitchen"
+              ? { shows, flash, sound, volume: Number(volume) }
+              : {};
   async function save(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -329,6 +374,22 @@ function ScreenForm({
               options={built.schedules.map((m) => ({ value: m.id, label: m.name }))}
             />
           ) : null}
+          <div className="bo-choice">
+            <span className="bo-choice__name" aria-hidden="true">
+              {t("screens.quarterTurn")}
+            </span>
+            <FilterChips
+              label={t("screens.quarterTurn")}
+              value={quarterTurn}
+              onChange={setQuarterTurn}
+              options={[
+                { value: "none", label: t("screens.quarterTurnNone") },
+                { value: "right", label: t("screens.quarterTurnRight") },
+                { value: "left", label: t("screens.quarterTurnLeft") },
+              ]}
+            />
+          </div>
+          <p className="fc-line__sub">{t("screens.quarterTurnHint")}</p>
           {source === "plain" ? (
             <>
               <FilterChips
@@ -402,6 +463,68 @@ function ScreenForm({
           />
         </>
       ) : null}
+      {mode === "kitchen" ? (
+        <>
+          <FilterChips
+            label={t("screens.kitchenShows")}
+            value={shows}
+            onChange={setShows}
+            options={[
+              { value: "orders", label: t("screens.kitchenOrders") },
+              { value: "tasks", label: t("screens.kitchenTasks") },
+              { value: "both", label: t("screens.kitchenBoth") },
+            ]}
+          />
+          <p className="fc-line__sub">
+            {shows === "orders"
+              ? t("screens.kitchenOrdersHint")
+              : shows === "tasks"
+                ? t("screens.kitchenTasksHint")
+                : t("screens.kitchenBothHint")}
+          </p>
+          {shows === "both" ? (
+            <>
+              <p className="fc-line__label">{t("screens.kitchenFlash")}</p>
+              <FilterChips
+                label={t("screens.kitchenFlash")}
+                value={flash ? "on" : "off"}
+                onChange={(v) => setFlash(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.kitchenFlashHint")}</p>
+              <p className="fc-line__label">{t("screens.kitchenSound")}</p>
+              <FilterChips
+                label={t("screens.kitchenSound")}
+                value={sound ? "on" : "off"}
+                onChange={(v) => setSound(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.kitchenSoundHint")}</p>
+              {sound ? (
+                <>
+                  <p className="fc-line__label">{t("screens.kitchenVolume")}</p>
+                  <FilterChips
+                    label={t("screens.kitchenVolume")}
+                    value={volume}
+                    onChange={setVolume}
+                    options={[
+                      { value: "30", label: t("screens.kitchenQuiet") },
+                      { value: "60", label: t("screens.kitchenNormal") },
+                      { value: "100", label: t("screens.kitchenLoud") },
+                    ]}
+                  />
+                </>
+              ) : null}
+            </>
+          ) : null}
+        </>
+      ) : null}
       {mode === "clock" ? (
         <>
           <FilterChips
@@ -444,16 +567,6 @@ function ScreenForm({
           {page === "notice" ? <TextField label={t("screens.notice")} value={notice} onChange={setNotice} /> : null}
         </>
       ) : null}
-      <FilterChips
-        label={t("screens.placeCode")}
-        value={placeCode ? "on" : "off"}
-        onChange={(v) => setPlaceCode(v === "on")}
-        options={[
-          { value: "on", label: t("screens.on") },
-          { value: "off", label: t("screens.off") },
-        ]}
-      />
-      <p className="fc-line__sub">{t("screens.placeCodeHint")}</p>
       <Actions>
         <Button type="submit" disabled={saving}>
           {screen ? t("screens.save") : t("screens.pair")}

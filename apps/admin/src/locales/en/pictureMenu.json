@@ -1,7 +1,7 @@
 {
-  "pictureMenu.newTitle": "New picture menu",
+  "pictureMenu.newTitle": "New menu from image",
   "pictureMenu.newIntro": "A picture menu is your own artwork with live boxes on it. Upload the design, then put a box on each spot where a price or a dish name belongs. The boxes follow your menu, so a new price or a sold-out dish shows on the screen within half a minute.",
-  "pictureMenu.brief": "For the designer: export a PNG, JPG or PDF in the shape of the screen (16:9 for a TV on its side, 9:16 for one standing up), 1920 by 1080 or larger, and leave the price spots empty.",
+  "pictureMenu.brief": "For the designer: export a PNG, JPG or PDF in the shape of the screen (any shape works, such as 16:9 for a TV on its side or 9:16 for one standing up), 1920 by 1080 or larger, and leave the space open where text or prices go.",
   "pictureMenu.name": "Name",
   "pictureMenu.nameHint": "For example Lunch board or Drinks. Guests don't see it.",
   "pictureMenu.channel": "Prices for",
@@ -43,7 +43,7 @@
   "pictureMenu.soldOutWords": "“Sold out”",
   "pictureMenu.soldOutNothing": "Nothing",
   "pictureMenu.stage": "The picture with its boxes",
-  "pictureMenu.stageHint": "Drag a box to move it and drag its round corner to size it. With the keyboard: choose a box and use the arrow keys (hold Shift for bigger steps).",
+  "pictureMenu.stageHint": "Drag a box to move it and drag its round corner to size it. With the keyboard: choose a box and use the arrow keys (hold Shift for bigger steps); Delete removes it. Removing a box is also the first button under the picture once a box is chosen.",
   "pictureMenu.addPrice": "Add a price",
   "pictureMenu.addName": "Add a dish name",
   "pictureMenu.addSoldOut": "Add a sold-out mark",
@@ -153,5 +153,18 @@
   "pictureMenu.layoutDropped_one": "{{count}} box was left out: its dish is not on your menu.",
   "pictureMenu.layoutDropped_other": "{{count}} boxes were left out: their dishes are not on your menu.",
   "pictureMenu.putBack": "Put back the layout from before the last save",
-  "pictureMenu.putBackDone": "The layout from before the last save is back, and screens show it. Press the button again to undo that."
+  "pictureMenu.putBackDone": "The layout from before the last save is back, and screens show it. Press the button again to undo that.",
+  "pictureMenu.kinds": "Prices to show",
+  "pictureMenu.kindsHint": "Choose one, two or all three. With more than one, “Add a price” puts a box for each on the picture, side by side.",
+  "pictureMenu.addKinds": "“Add a price” adds a box for",
+  "pictureMenu.addKindsHint": "Choose one, two or all three to get a box for each, side by side. With none chosen, the box shows the menu’s own kind of price.",
+  "pictureMenu.drop": "Drop the file here, or choose it with the button.",
+  "pictureMenu.dropChosen": "Chosen: {{name}}",
+  "pictureMenu.dropOne": "Drop one file at a time.",
+  "pictureMenu.guideAddDown": "Add a guide line down",
+  "pictureMenu.guideAddAcross": "Add a guide line across",
+  "pictureMenu.guideClear": "Remove all guide lines",
+  "pictureMenu.guideDown": "Guide line down, {{at}} % from the left",
+  "pictureMenu.guideAcross": "Guide line across, {{at}} % from the top",
+  "pictureMenu.guideHint": "A guide line starts in the middle: drag it where you want it, or choose it and use the arrow keys. A box you drag jumps onto a line that is near. Double-click a line, or press Delete on it, to remove it. The lines are only a help here: they are kept in this browser and never show on a screen."
 }

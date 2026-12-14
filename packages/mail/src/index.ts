@@ -7,8 +7,8 @@ import { createTransport } from "nodemailer";
 export interface MailConfig {
   host: string;
   port: number;
-  /** true: TLS from the first byte (port 465). false: plain, upgraded with STARTTLS when the server offers it. */
-  secure: boolean;
+  /** How the connection is protected, see `MAIL_SECURITY`. */
+  security: MailSecurity;
   user: string | null;
   password: string | null;
   /** The sender address, "Name <address>" or just the address. */
@@ -19,9 +19,27 @@ export interface Mail {
   subject: string;
   text: string;
 }
+/** How the last mail this server tried to send went; nothing since the start is null. */
+export interface LastMail {
+  at: number;
+  ok: boolean;
+  /** Why it failed, in a sentence (`explainMailError`). */
+  reason: string | null;
+}
 export interface Mailer {
   send(mail: Mail): Promise<void>;
+  /** Missing on a stand-in that keeps no record. */
+  last?(): LastMail | null;
 }
+
+/**
+ * The choices for `SMTP_SECURITY`. "starttls": connect plain and switch to an encrypted connection before anything
+ * else, refusing a host that can't (usual on port 587). "tls": encrypted from the first byte (usual on port 465).
+ * "none": never encrypted, also when the host offers it. Not chosen is "auto": STARTTLS when the host offers it,
+ * plain when it doesn't, which is what the server did before there was a choice.
+ */
+export const MAIL_SECURITY = ["starttls", "tls", "none"] as const;
+export type MailSecurity = (typeof MAIL_SECURITY)[number] | "auto";
 
 const ADDRESS = /^[^\s@<>,;"()[\]\\]+@[^\s@<>,;"()[\]\\]+\.[^\s@<>,;"()[\]\\]+$/;
 export function isAddress(raw: unknown): raw is string {
@@ -33,16 +51,20 @@ const nameOf = (from: string) => (/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(from)
 export function mailConfigOf(env: Record<string, string | undefined>): MailConfig | null {
   const host = env.SMTP_HOST?.trim();
   if (!host) return null;
-  const secure = env.SMTP_SECURE?.trim().toLowerCase() === "true";
+  // SMTP_SECURITY is the choice; the older SMTP_SECURE=true still means "tls" where nothing was chosen.
+  const chosen = env.SMTP_SECURITY?.trim().toLowerCase() ?? "";
+  if (chosen && !(MAIL_SECURITY as readonly string[]).includes(chosen))
+    throw new Error('SMTP_SECURITY must be "starttls", "tls" or "none" (or empty).');
+  const security: MailSecurity = chosen ? (chosen as MailSecurity) : env.SMTP_SECURE?.trim().toLowerCase() === "true" ? "tls" : "auto";
   const portText = env.SMTP_PORT?.trim();
-  const port = portText ? Number(portText) : secure ? 465 : 587;
+  const port = portText ? Number(portText) : security === "tls" ? 465 : 587;
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("SMTP_PORT must be a whole number from 1 to 65535.");
   if (/\s/.test(host)) throw new Error("SMTP_HOST must be a host name, without spaces.");
   const from = env.SMTP_FROM?.trim() ?? "";
   if (!isAddress(nameOf(from))) throw new Error("SMTP_FROM must be an address such as noreply@example.com, or Name <noreply@example.com>.");
   if (/[\r\n]/.test(from)) throw new Error("SMTP_FROM must be on one line.");
   const user = env.SMTP_USER?.trim() || null;
-  return { host, port, secure, user, password: user ? (env.SMTP_PASSWORD ?? "") : null, from };
+  return { host, port, security, user, password: user ? (env.SMTP_PASSWORD ?? "") : null, from };
 }
 
 /** One line only: a line break in a subject or address is how a mail gets extra headers. */
@@ -52,13 +74,20 @@ export const oneLine = (s: string) =>
     .trim()
     .slice(0, 200);
 
+/** For tests: a certificate to trust besides the usual ones. */
+export interface MailExtras {
+  ca?: string;
+}
+
 /** What a mail host may be: the configured one only, so a private address is fine here (like the Mealie host). */
-export function createMailer(config: MailConfig): Mailer {
-  const transport = createTransport({
+function transportOf(config: MailConfig, extras: MailExtras) {
+  return createTransport({
     host: config.host,
     port: config.port,
-    secure: config.secure,
-    requireTLS: false,
+    secure: config.security === "tls",
+    requireTLS: config.security === "starttls",
+    ignoreTLS: config.security === "none",
+    ...(extras.ca ? { tls: { ca: extras.ca } } : {}),
     ...(config.user ? { auth: { user: config.user, pass: config.password ?? "" } } : {}),
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,
@@ -66,10 +95,113 @@ export function createMailer(config: MailConfig): Mailer {
     disableFileAccess: true,
     disableUrlAccess: true,
   });
+}
+
+export function createMailer(config: MailConfig, extras: MailExtras = {}): Mailer {
+  const transport = transportOf(config, extras);
+  let last: LastMail | null = null;
   return {
     async send(mail) {
       if (!isAddress(mail.to)) throw new Error("That is not an email address.");
-      await transport.sendMail({ from: config.from, to: mail.to, subject: oneLine(mail.subject), text: mail.text });
+      try {
+        await transport.sendMail({ from: config.from, to: mail.to, subject: oneLine(mail.subject), text: mail.text });
+        last = { at: Date.now(), ok: true, reason: null };
+      } catch (e) {
+        last = { at: Date.now(), ok: false, reason: explainMailError(e, config).reason };
+        throw e;
+      }
     },
+    last: () => last,
   };
+}
+
+/**
+ * Connects, protects the connection the chosen way and signs in, then hangs up: no mail is sent. Throws what the
+ * mail library threw (`explainMailError` turns it into a sentence).
+ */
+export async function checkMail(config: MailConfig, extras: MailExtras = {}): Promise<void> {
+  const transport = transportOf(config, extras);
+  try {
+    await transport.verify();
+  } finally {
+    transport.close();
+  }
+}
+
+export interface MailProblem {
+  /** What went wrong and what to change, for the person who set the mail host. */
+  reason: string;
+  /** What the mail host or the connection said, on one line. Never a password: the library does not repeat one. */
+  detail: string;
+}
+
+/* The mail library keeps Node's sentence and drops its code, so both are looked for. */
+const CERTIFICATE: [RegExp, string][] = [
+  [/DEPTH_ZERO_SELF_SIGNED_CERT|self[- ]signed certificate(?! in)/i, "it signed its certificate itself"],
+  [
+    /SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT|self[- ]signed certificate in|unable to verify the first|unable to get (local )?issuer/i,
+    "its certificate comes from an authority this server does not know",
+  ],
+  [/CERT_HAS_EXPIRED|certificate has expired/i, "its certificate has expired"],
+  [/CERT_NOT_YET_VALID|certificate is not yet valid/i, "its certificate is not valid yet (check this server's clock)"],
+  [/ERR_TLS_CERT_ALTNAME_INVALID|altnames/i, "its certificate is for another name than the one given as mail host"],
+];
+
+/** Why a connection, a sign-in or a mail failed, as a sentence that says what to change. */
+export function explainMailError(error: unknown, config: Pick<MailConfig, "host" | "port" | "security" | "user">): MailProblem {
+  const e = (error ?? {}) as {
+    message?: unknown;
+    code?: unknown;
+    command?: unknown;
+    response?: unknown;
+    responseCode?: unknown;
+    cause?: unknown;
+  };
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const detail = oneLine(text(e.response) || text(e.message) || "No reason given.");
+  const all = `${text(e.code)} ${text(e.message)} ${text(e.response)} ${text((e.cause as { code?: unknown } | undefined)?.code)}`;
+  const at = `${config.host}, port ${config.port}`;
+  const code = text(e.code);
+  const reply = typeof e.responseCode === "number" ? e.responseCode : 0;
+  const is = (r: RegExp) => r.test(all);
+  let reason: string;
+
+  const certificate = CERTIFICATE.find(([sign]) => sign.test(all));
+  if (certificate || is(/certificate/i))
+    reason = `The mail host's certificate was not accepted: ${certificate ? certificate[1] : "it could not be checked"}. Mail is only sent to a host whose certificate checks out.`;
+  else if (is(/wrong version number|packet length too long|unknown protocol|ERR_SSL/i))
+    reason =
+      config.security === "tls"
+        ? `${at} does not start with an encrypted connection. Choose STARTTLS (usual on port 587), or use the port your mail host gives for TLS (usually 465).`
+        : `The encrypted connection to ${at} could not be set up. Check the port and the connection security your mail host asks for.`;
+  else if (is(/STARTTLS/i) && (code === "ETLS" || code === "ECONNECTION" || text(e.command) === "STARTTLS" || reply === 530))
+    reason =
+      config.security === "none"
+        ? `The mail host wants an encrypted connection first. Choose STARTTLS instead of no encryption.`
+        : `The mail host at ${at} does not offer STARTTLS. Check the port (usually 587); on port 465 choose TLS.`;
+  else if (code === "EDNS" || is(/ENOTFOUND|EAI_AGAIN/))
+    reason = `The mail host "${config.host}" was not found. Check the name for typing mistakes.`;
+  else if (is(/ECONNREFUSED/)) reason = `Nothing answers at ${at}. Check the host and the port (usually 587 for STARTTLS, 465 for TLS).`;
+  else if (is(/EHOSTUNREACH|ENETUNREACH/)) reason = `This server can't reach ${config.host}. Check the address and the server's network.`;
+  else if (code === "ETIMEDOUT" || is(/timeout|timed out|never received/i))
+    reason =
+      config.security !== "tls" && config.port === 465
+        ? `${at} did not answer in time. Port 465 usually wants TLS from the start: choose TLS, or use port 587 with STARTTLS.`
+        : config.security === "tls" && config.port !== 465
+          ? `${at} did not answer in time. This port may not start with TLS: choose STARTTLS, or use port 465.`
+          : `${at} did not answer in time. Check the host and the port, and that a firewall lets this server send mail there.`;
+  else if (code === "EAUTH")
+    reason = config.user
+      ? `The mail host refused the user name or the password. Check the mail user name and the mail password.`
+      : `The mail host refused the sign-in.`;
+  else if (reply === 530 || is(/authentication (is )?required|must authenticate/i))
+    reason = config.user
+      ? `The mail host wants a sign-in it did not get. Check the user name and the password.`
+      : `The mail host wants a user name and a password. Give the mail user name and the mail password.`;
+  else if (text(e.command) === "MAIL FROM") reason = `The mail host refused the sender address. Check the mail sender address.`;
+  else if (text(e.command) === "RCPT TO") reason = `The mail host refused the address the mail was for.`;
+  else if (is(/ECONNRESET|closed unexpectedly|closed the connection/i))
+    reason = `The mail host at ${at} hung up. Check the port and the connection security your mail host asks for.`;
+  else reason = `The mail host did not accept this.`;
+  return { reason, detail };
 }

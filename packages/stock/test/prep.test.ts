@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type CompanyScope, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { createIngredient, deleteRecipe, listIngredients, saveMenuItem, saveRecipe, updateIngredient } from "@foodcost/kitchen";
 import {
   createLocation,
@@ -82,7 +83,13 @@ for (const target of TARGETS) {
         ids.soup = await saveRecipe(s, ctx(), { name: "Soup", servings: 4, lines: [{ ingredientId: ids.flour!, qty: 10, unit: "g" }] });
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("values stock counted in litres of something bought by the kilo", async () => {
       ids.oilItem = await a((s) => trackItem(s, ctx(), { ingredientId: ids.oil!, unit: "l", locationIds: [ids.dry!] }));

@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MyClock } from "../src/clocking.ts";
-import { forgetPlace, keptCode, keptTag, takePlaceLink } from "../src/here.ts";
+import { forgetPlace, keptTag, takePlaceLink } from "../src/here.ts";
 import { ClockCard } from "../src/screens/ClockCard.tsx";
 import { fakeServer } from "./server.ts";
 
-/* Own-device clock-in (ADR 0029, phase 4): what the clock card asks for, what it sends, and the links from a screen and a tag. */
+/* Own-device clock-in (ADR 0029, phase 4): what the clock card asks for, what it sends, and the link from a tag. */
 beforeEach(() => {
   sessionStorage.clear();
   window.location.hash = "";
@@ -17,23 +17,14 @@ afterEach(() => {
 const card = (place: object): MyClock => ({
   me: { id: "p1", name: "Ann" },
   status: { status: "out", since: null, siteId: null, shiftId: null, day: null, workedMin: 0, todayMin: 0, forgotten: false },
-  sites: [
-    { id: "site-main-1", name: "Main", place: { own: "place", circle: false, code: false, tag: false, ip: false, ...place } as never },
-  ],
+  sites: [{ id: "site-main-1", name: "Main", place: { own: "place", circle: false, tag: false, ip: false, ...place } as never }],
   openTasks: 0,
   canClock: true,
 });
 const posted = (server: ReturnType<typeof fakeServer>) =>
   server.sent("/kitchen/my/clock").find((c) => c.method === "POST")!.body as Record<string, unknown>;
 
-describe("links from a screen and a tag", () => {
-  it("keeps the code of a screen's square code, and goes on to My shifts", () => {
-    window.location.hash = "#here/482913";
-    expect(takePlaceLink(1000)).toBe(true);
-    expect(window.location.hash).toBe("#my");
-    expect(keptCode(2000)).toBe("482913");
-    expect(keptCode(1000 + 3 * 60_000 + 1)).toBe("");
-  });
+describe("the link from a tag", () => {
   it("keeps a tag for its own site only, for half an hour", () => {
     window.location.hash = "#tag/site-main-1.AbCdEfGh12345678";
     expect(takePlaceLink(1000)).toBe(true);
@@ -43,8 +34,8 @@ describe("links from a screen and a tag", () => {
     forgetPlace();
     expect(keptTag("site-main-1", 2000)).toBeNull();
   });
-  it("leaves every other address alone, and refuses a code that is not six digits", () => {
-    for (const h of ["#my", "#here/12", "#here/12345a", "#tag/x.y", ""]) {
+  it("leaves every other address alone, the old link from a screen's code too", () => {
+    for (const h of ["#my", "#here/482913", "#tag/x.y", ""]) {
       window.location.hash = h;
       expect(takePlaceLink()).toBe(false);
     }
@@ -52,32 +43,15 @@ describe("links from a screen and a tag", () => {
 });
 
 describe("the clock card at a site with place rules", () => {
-  it("asks for no code and no position where the site asks for nothing", async () => {
+  it("asks for no position where the site asks for nothing", async () => {
     const server = fakeServer({
       "GET /kitchen/my/clock": { body: card({ own: "anywhere" }) },
       "POST /kitchen/my/clock": { body: { status: {} } },
     });
     render(<ClockCard />);
-    expect(screen.queryByLabelText("Code from the screen at the site")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Clock in" }));
     await waitFor(() => expect(server.sent("/kitchen/my/clock").some((c) => c.method === "POST")).toBe(true));
     expect(posted(server)).not.toHaveProperty("place");
-  });
-
-  it("shows a code field filled from the screen's link, and sends it", async () => {
-    window.location.hash = "#here/482913";
-    takePlaceLink();
-    const server = fakeServer({
-      "GET /kitchen/my/clock": { body: card({ code: true }) },
-      "POST /kitchen/my/clock": { body: { status: {} } },
-    });
-    render(<ClockCard />);
-    const field = (await screen.findByLabelText("Code from the screen at the site")) as HTMLInputElement;
-    expect(field.value).toBe("482913");
-    fireEvent.change(field, { target: { value: "111222" } });
-    fireEvent.click(screen.getByRole("button", { name: "Clock in" }));
-    await waitFor(() => expect(server.sent("/kitchen/my/clock").some((c) => c.method === "POST")).toBe(true));
-    expect(posted(server).place).toEqual({ code: "111222" });
   });
 
   it("sends a kept tag with its site, and says it was read", async () => {

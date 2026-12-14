@@ -362,6 +362,12 @@ export interface Order {
   totalCents?: number;
   /** On a draft: production plans were made, changed or cancelled after the draft was, so what it asks for may be out of date. */
   plansChanged?: boolean;
+  /** The site's name; set where one order is read (`getOrder`). */
+  siteName?: string;
+  /** The orders of other sites that go out with this one as one order to the supplier (same `group_id`), each with its lines. */
+  together?: (Order & { siteName: string })[];
+  /** On a draft: drafts for the same supplier at other sites that could go out with this one. */
+  canJoin?: { id: string; siteId: string; siteName: string; lines: number }[];
 }
 export interface OrderLineInput {
   ingredientId: string;
@@ -467,6 +473,7 @@ export async function createOrder(scope: CompanyScope, input: OrderInput & { use
       ordered_by: null,
       closed_at: null,
       closed_by: null,
+      group_id: null,
     })
     .execute();
   await writeLines(scope, id, lines);
@@ -493,18 +500,70 @@ export async function updateOrder(scope: CompanyScope, id: string, input: { note
       .execute();
 }
 
-/** The order went out. `via` says how; only "manual" (shared, printed or downloaded) exists today. */
+/**
+ * The order went out. `via` says how; only "manual" (shared, printed or downloaded) exists today. An order that goes out together with
+ * other sites' orders takes them along: they were one message to the supplier, so every draft of the group is marked.
+ */
 export async function markOrdered(scope: CompanyScope, id: string, input: { userId: string | null; via?: string | null }) {
   await scope.lock(`order:${id}`);
   const o = await head(scope, id);
   if (o.status !== "draft") throw new InputError("This order was already sent.");
   const via = (input.via ?? "manual") as OrderSender;
   if (!ORDER_SENDERS.includes(via)) throw new InputError("Choose how the order went out.", "via");
-  await scope
+  let q = scope
     .updateTable("purchase_orders")
     .set({ status: "ordered", sent_via: via, ordered_at: Date.now(), ordered_by: input.userId })
-    .where("id", "=", id)
+    .where("status", "=", "draft");
+  q = o.group_id ? q.where("group_id", "=", o.group_id) : q.where("id", "=", id);
+  await q.execute();
+}
+
+/**
+ * One order to a supplier for several sites: the draft `id` and the draft `otherId` (another site, the same supplier) go out together
+ * from now on. Each stays its own order, with its own lines and its own delivery; what they share is the message to the supplier and
+ * "ordered". Joining an order that is already in a group joins the whole group.
+ */
+export async function joinOrders(scope: CompanyScope, id: string, otherId: string): Promise<void> {
+  if (id === otherId) throw new InputError("Choose the order of another site.", "orderId");
+  // Always locked in the same order, so two people joining the same pair the other way round can't block each other.
+  for (const x of [id, otherId].sort()) await scope.lock(`order:${x}`);
+  const a = await head(scope, id);
+  const b = await scope.selectFrom("purchase_orders").selectAll().where("id", "=", otherId).executeTakeFirst();
+  if (!b) throw new InputError("That order doesn't exist.", "orderId");
+  if (a.status !== "draft" || b.status !== "draft")
+    throw new InputError("Only orders that were not sent yet can go out together.", "orderId");
+  if (!a.vendor_id || a.vendor_id !== b.vendor_id)
+    throw new InputError("Orders go out together only when they are for the same supplier.", "orderId");
+  const mine = a.group_id
+    ? await scope.selectFrom("purchase_orders").select(["id", "site_id"]).where("group_id", "=", a.group_id).execute()
+    : [a];
+  const theirs = b.group_id
+    ? await scope.selectFrom("purchase_orders").select(["id", "site_id"]).where("group_id", "=", b.group_id).execute()
+    : [b];
+  if (a.group_id && a.group_id === b.group_id) return;
+  if (mine.some((x) => theirs.some((y) => y.site_id === x.site_id)))
+    throw new InputError("There is already an order for that site in this one. Put the lines in one order for the site first.", "orderId");
+  const groupId = a.group_id ?? b.group_id ?? crypto.randomUUID();
+  await scope
+    .updateTable("purchase_orders")
+    .set({ group_id: groupId })
+    .where(
+      "id",
+      "in",
+      [...mine, ...theirs].map((x) => x.id),
+    )
     .execute();
+}
+
+/** Takes a draft out of the orders it goes out with. The last one left is an order on its own again. */
+export async function leaveGroup(scope: CompanyScope, id: string): Promise<void> {
+  await scope.lock(`order:${id}`);
+  const o = await head(scope, id);
+  if (!o.group_id) return;
+  if (o.status !== "draft") throw new InputError("This order has been sent, so it stays with the orders it went out with.");
+  await scope.updateTable("purchase_orders").set({ group_id: null }).where("id", "=", id).execute();
+  const left = await scope.selectFrom("purchase_orders").select("id").where("group_id", "=", o.group_id).execute();
+  if (left.length === 1) await scope.updateTable("purchase_orders").set({ group_id: null }).where("group_id", "=", o.group_id).execute();
 }
 
 /** A draft, or a sent order with nothing received yet, is cancelled. */
@@ -521,9 +580,14 @@ export async function cancelOrder(scope: CompanyScope, id: string, input: { user
   if (got) throw new InputError("Part of this order came in, so it can't be cancelled. Close it instead.");
   await scope
     .updateTable("purchase_orders")
-    .set({ status: "cancelled", closed_at: Date.now(), closed_by: input.userId })
+    .set({ status: "cancelled", closed_at: Date.now(), closed_by: input.userId, group_id: null })
     .where("id", "=", id)
     .execute();
+  // A cancelled order no longer goes out with the others; one left alone is an order on its own again.
+  if (o.group_id) {
+    const left = await scope.selectFrom("purchase_orders").select("id").where("group_id", "=", o.group_id).execute();
+    if (left.length === 1) await scope.updateTable("purchase_orders").set({ group_id: null }).where("group_id", "=", o.group_id).execute();
+  }
 }
 
 /** An id for one line of one delivery, so sending the same delivery twice receives it once. */
@@ -651,7 +715,71 @@ export async function getOrder(scope: CompanyScope, id: string, opts: { withPric
   const o = await head(scope, id);
   const lines = await scope.selectFrom("purchase_order_lines").selectAll().where("order_id", "=", id).orderBy("position").execute();
   const order = view(o, lines, opts.withPrices);
-  if (o.status === "draft") order.plansChanged = (await plansChangedAfter(scope, o.created_at)).length > 0;
+  const siteNames = new Map((await scope.selectFrom("sites").select(["id", "name"]).execute()).map((x) => [x.id, x.name]));
+  order.siteName = siteNames.get(o.site_id) ?? "";
+  if (o.group_id) {
+    const others = await scope
+      .selectFrom("purchase_orders")
+      .selectAll()
+      .where("group_id", "=", o.group_id)
+      .where("id", "!=", id)
+      .orderBy("created_at")
+      .orderBy("id")
+      .execute();
+    const theirLines = others.length
+      ? await scope
+          .selectFrom("purchase_order_lines")
+          .selectAll()
+          .where(
+            "order_id",
+            "in",
+            others.map((x) => x.id),
+          )
+          .orderBy("position")
+          .execute()
+      : [];
+    order.together = others.map((x) => ({
+      ...view(
+        x,
+        theirLines.filter((l) => l.order_id === x.id),
+        opts.withPrices,
+      ),
+      siteName: siteNames.get(x.site_id) ?? "",
+    }));
+  }
+  if (o.status === "draft") {
+    order.plansChanged = (await plansChangedAfter(scope, o.created_at)).length > 0;
+    if (o.vendor_id) {
+      const taken = new Set([o.site_id, ...(order.together ?? []).map((x) => x.siteId)]);
+      const drafts = await scope
+        .selectFrom("purchase_orders")
+        .select(["id", "site_id", "group_id"])
+        .where("status", "=", "draft")
+        .where("vendor_id", "=", o.vendor_id)
+        .where("id", "!=", id)
+        .orderBy("created_at")
+        .orderBy("id")
+        .execute();
+      const open = drafts.filter((x) => !taken.has(x.site_id) && (!x.group_id || x.group_id !== o.group_id));
+      if (open.length) {
+        const counts = await scope
+          .selectFrom("purchase_order_lines")
+          .select("order_id")
+          .where(
+            "order_id",
+            "in",
+            open.map((x) => x.id),
+          )
+          .execute();
+        order.canJoin = open.map((x) => ({
+          id: x.id,
+          siteId: x.site_id,
+          siteName: siteNames.get(x.site_id) ?? "",
+          lines: counts.filter((l) => l.order_id === x.id).length,
+        }));
+      }
+    }
+  }
   return order;
 }
 
@@ -692,6 +820,16 @@ export async function listOrders(
     if (o.status === "draft") order.plansChanged = changed.some((at) => at > o.created_at);
     return order;
   });
+}
+
+/** The orders that go out together as rows for one spreadsheet: the same columns as one order, with the site each line is for in front. */
+export function togetherTable(o: Order): Report {
+  const all = [o, ...(o.together ?? [])];
+  const one = orderTable(o);
+  return {
+    columns: [["site", "Deliver to"], ...one.columns],
+    rows: all.flatMap((x) => orderTable(x).rows.map((r) => ({ site: x.siteName ?? "", ...r }))),
+  };
 }
 
 /** The order as rows for a spreadsheet; prices only when the order carries them. */

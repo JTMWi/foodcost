@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
 import { recordLastRun } from "@foodcost/backup";
-import { builtinFoods } from "@foodcost/importer";
+import { builtinFoods, foodLists } from "@foodcost/importer";
 import { connect, createRow, migrateToLatest, withCompany, type Db } from "@foodcost/db";
 import { vi } from "vitest";
 import { createApp } from "../src/app.ts";
@@ -306,6 +306,17 @@ describe("kitchen API", () => {
     expect(await (await call("/nutrition/settings", owner)).json()).toEqual({
       usda: { enabled: true, keySet: false, usingDemoKey: true },
       off: { enabled: true },
+      lists: foodLists().map((l) => ({
+        key: l.key,
+        name: l.name,
+        credit: l.credit,
+        licence: l.licence,
+        url: l.url,
+        published: l.published,
+        foods: l.foods,
+        follows: l.follows,
+        enabled: true,
+      })),
       editable: true,
     });
     const key = await call("/nutrition/settings", owner, "PUT", { usda: { key: "abc" } });
@@ -337,7 +348,7 @@ describe("kitchen API", () => {
     expect((await call(`/ingredients/${ing.id}`, owner, "DELETE")).status).toBe(200);
   });
   it("answers the details of a built-in food without asking USDA, for price editors only", async () => {
-    const food = builtinFoods().foods.find((f) => f.gramsPerMl != null)!;
+    const food = builtinFoods("usda-foundation").find((f) => f.gramsPerMl != null)!;
     expect(await (await call(`/nutrition/detail?source=usda&id=${food.id}`, owner)).json()).toMatchObject({ gramsPerMl: food.gramsPerMl });
     expect((await call(`/nutrition/detail?source=usda&id=${food.id}`, cook)).status).toBe(403);
   });
@@ -407,6 +418,9 @@ describe("kitchen API", () => {
     expect((await call("/invoices/settings", owner)).status).toBe(200);
     expect((await call("/invoices/settings", cook)).status).toBe(403);
     expect((await call("/invoices/settings", owner, "PUT", { ocr: "yes" })).status).toBe(400);
+    expect((await call("/invoices/settings/test", cook, "POST", {})).status).toBe(403);
+    const noKey = await call("/invoices/settings/test", owner, "POST", { provider: "anthropic" });
+    expect([noKey.status, (await noKey.json()).field]).toEqual([400, "ai.key"]);
   });
 
   it("makes, downloads, compares and restores backups for owners and admins only", async () => {
@@ -606,6 +620,50 @@ describe("audit scenarios", () => {
     expect(alerts.thresholdPercent).toBe(15);
     expect(alerts.ingredients.map((x: { name: string }) => x.name)).toContain("Sea salt");
     expect((await call(`/ingredients/${salt}/price-history`, cook)).status).toBe(403);
+  });
+
+  it("sums price changes per supplier for people who read reports, never for cooks", async () => {
+    expect((await call("/reports/suppliers/prices", cook)).status).toBe(403);
+    expect((await call("/reports/suppliers/prices?period=7", owner)).status).toBe(400);
+    const r = await (await call("/reports/suppliers/prices?period=30", manager)).json();
+    expect(r.period).toBe("30");
+    // Sea salt went from 2.10 (the invoice from Metro) to 3.00 in the test above: 42.8571 %.
+    const metro = r.suppliers.find((v: { name: string }) => v.name === "Metro");
+    expect(metro.items.find((i: { name: string }) => i.name === "Sea salt")).toMatchObject({ percent: 42.8571, changes: 1 });
+    const csv = await call("/reports/suppliers/prices?period=year&format=csv&sep=semicolon", owner);
+    expect(csv.headers.get("content-disposition")).toMatch(/^attachment; filename="supplier-prices-\d{4}-\d{2}-\d{2}\.csv"$/);
+    expect(await csv.text()).toMatch(/Metro;Sea salt;2,1;3;kg;42,86;1;/);
+  });
+
+  it("compares suppliers for people who read reports and for whoever imports invoices, never for cooks", async () => {
+    expect((await call("/reports/suppliers/compare", cook)).status).toBe(403);
+    const r = await (await call("/reports/suppliers/compare?all=1", manager)).json();
+    expect(Array.isArray(r.groups)).toBe(true);
+    // The Metro invoice above priced sea salt at 2.10 a kg.
+    const salt = r.data.find((x: { ingredient: string }) => x.ingredient === "Sea salt");
+    expect(salt.suppliers[0]).toMatchObject({ vendorName: "Metro", unitCents: 210 });
+    const csv = await call("/reports/suppliers/compare?all=1&format=csv&sep=semicolon", owner);
+    expect(csv.headers.get("content-disposition")).toMatch(/^attachment; filename="supplier-comparison-/);
+    expect(await csv.text()).toMatch(/Invoices;Sea salt;Metro;Sea salt;2,1;kg;no;0/);
+  });
+
+  it("lets whoever edits prices say that two ingredients are the same product", async () => {
+    const make = async (name: string, priceCents: number) =>
+      (await (await call("/ingredients", owner, "POST", { name, pack: { priceCents, qty: 1, unit: "kg" } })).json()).id as string;
+    const a = await make("Capers jar", 1200);
+    const b = await make("Capers tub", 1000);
+    expect((await call("/groups", cook)).status).toBe(403);
+    expect((await call("/groups", cook, "POST", { name: "Capers, any", ingredientIds: [a, b] })).status).toBe(403);
+    expect((await call("/groups", manager, "POST", { name: "Capers, any", ingredientIds: [a] })).status).toBe(400);
+    expect((await call("/groups", manager, "POST", { name: "Capers, any", ingredientIds: [a, b] })).status).toBe(201);
+    const groups = await (await call("/groups", manager)).json();
+    expect(groups.find((g: { name: string }) => g.name === "Capers, any")).toMatchObject({ defaultIngredientId: a });
+    const groupOf = async (id: string) =>
+      (await (await call("/ingredients", manager)).json()).find((i: { id: string }) => i.id === id).groupId;
+    expect(await groupOf(b)).toBeTruthy();
+    // Taken out again on the ingredient itself.
+    expect((await call(`/ingredients/${b}`, manager, "PATCH", { groupId: null })).status).toBe(200);
+    expect(await groupOf(b)).toBeNull();
   });
 
   it("restores item by item: merge keeps what you choose, replace also removes what the backup lacks", async () => {
@@ -1101,8 +1159,12 @@ describe("inventory app API", () => {
       expect((await call("/stock/count", cook, "PUT", { itemId, locationId: crate, qty, stocktakeId: take })).status).toBe(200);
       expect((await call(`/stocktakes/${take}/finish`, cook, "POST")).status).toBe(200);
     }
-    for (const r of ["value", "usage", "waste?from=2000-01-01&to=2100-01-01"])
+    for (const r of ["value", "usage", "waste?from=2000-01-01&to=2100-01-01", "check"])
       expect((await call(`/stock/reports/${r}`, cook)).status).toBe(403);
+    // Every figure worked out again from its counts and movements: after all this file did, none is off.
+    const check = await (await call("/stock/reports/check", manager)).json();
+    expect(check.differences).toEqual([]);
+    expect(check.checked).toBeGreaterThan(0);
     const usage = await (await call("/stock/reports/usage", manager)).json();
     expect(usage.items.find((l: { name: string }) => l.name === "Lemons")).toMatchObject({ opening: 26, closing: 20, used: 6 });
     const waste = await (await call("/stock/reports/waste?from=2000-01-01&to=2100-01-01", manager)).json();

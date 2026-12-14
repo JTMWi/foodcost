@@ -11,8 +11,8 @@
   "stock.everything": "Everything",
   "stock.belowMinimum": "Below minimum ({{lowCount}})",
   "stock.belowOrderNow": "Below {{minQty}} {{unit}}, order now",
-  "stock.keep": ", keep {{minQty}}",
-  "stock.inAll": ", {{total}} in all",
+  "stock.keep": "{{unit}}, keep {{minQty}}",
+  "stock.inAll": "{{place}}, {{total}} in all",
   "stock.noIngredientsAreKeptTrackOf": "No ingredients are kept track of yet.",
   "stock.nothingHereWithThisFilter": "Nothing here with this filter.",
   "stock.takeStock": "Take stock",
@@ -77,5 +77,7 @@
   "stock.nothingIsKeptTrackOfHereYet": "Nothing is kept track of in this place yet.",
   "stock.keepAtLeast": "keep {{minQty}} {{unit}}",
   "stock.backToPlacesAndItems": "Back to places and items",
-  "stock.orderHistory": "Order history"
+  "stock.orderHistory": "Order history",
+  "stock.servingsLeft_one": "{{count}} whole serving left ({{total}} {{unit}})",
+  "stock.servingsLeft_other": "{{count}} whole servings left ({{total}} {{unit}})"
 }

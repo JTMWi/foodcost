@@ -62,13 +62,26 @@ offered on the recipe list only while the display is on. "Checked, without X" me
 appear only under "Not checked". Nutrition per 100 g follows the person's setting (phase 2). Open Food Facts is credited when any saved
 list names it as its source.
 
-## Phase 5: the built-in USDA list
+## Phase 5: the built-in food lists
 
-`packages/importer/src/data/usda-foundation.json` (324 Foundation Foods with an energy value, about 65 KB, USDA FoodData Central of
-2025-12-18, CC0; cited in the lookup text) is built by `scripts/build-usda-foundation.mjs` from USDA's download and read on first use
-(`builtin-foods.ts`). It answers with USDA's switch: searches list it first and drop a live hit for the same food, `/nutrition/detail`
-answers from it without calling USDA, and `guessNutrition` falls back on it last. It carries no allergens by design. To refresh it, download
-the Foundation Foods CSV from fdc.nal.usda.gov, unzip, run the script with the folder and the publication date, and commit the result.
+First one list (USDA Foundation Foods, 13 December 2026), then five (14 December 2026, on the owner's decision to bundle the tables
+that could be downloaded): Ciqual 2020 (ANSES, with French names), the Swiss Food Composition Database 7.1, CoFID 2021 (UK), USDA
+Foundation Foods and USDA SR Legacy. About 14,500 foods, about 0.5 MB packed, about 4 MB in memory once a search has read them.
+
+Each list is a folder under `packages/importer/src/foods/` (`about.json`, `foods.json.gz`, `build.mjs`), and `builtin-foods.ts` reads
+whatever folders are there on first use. That is how a list stays removable: deleting its folder takes it out of the search, the
+settings screen and the tests, and nothing else names it. The README in that folder says where each file comes from and how to
+make it again. NEVO, the Canadian file and the German BLS are not in the app: they could not be fetched, and NEVO's terms need a
+request of its own.
+
+Every list is shown with its publisher's credit and licence under Prices, Lookup settings (`lists` on `GET /nutrition/settings`).
+A list of another publisher has its own switch per business (`listsOff` in the setting `nutrition.lookups`, so a list added by an
+update is on); the two USDA lists answer with USDA's switch, as USDA (`follows`), so a live hit for the same food is dropped and
+`/nutrition/detail` answers from them without calling USDA. A search shows at most four foods per list, built-in lists first;
+`guessNutrition` falls back on them last. A saved ingredient keeps the list's short name as its source. No list carries allergens,
+by design. CoFID's licence is read two ways by its own publisher (Open Government Licence on GOV.UK, non-commercial in an API
+document): it is in on the owner's decision, credited under the Open Government Licence, and is the first folder to delete if that
+turns out wrong.
 
 ## Cook proposals
 

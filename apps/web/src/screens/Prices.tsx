@@ -17,7 +17,7 @@ import {
   useRecord,
   unitShort,
 } from "@foodcost/ui";
-import { api, ApiError, confirmsAllergens, editsPrices, errorText, seesCosts } from "../api.ts";
+import { api, ApiError, confirmsAllergens, editsPrices, errorText, readsReports, seesCosts, seesPrices } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
 import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
@@ -87,7 +87,9 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
   useEffect(() => {
     api<Ingredient[]>("/kitchen/ingredients").then(setItems, (e: Error) => setError(e.message));
   }, []);
-  const missing = items?.filter((i) => i.pack?.priceCents == null).length ?? 0;
+  // Someone who gets no prices sees the names only: nothing is "missing" for them, and nothing is marked.
+  const prices = seesPrices(role);
+  const missing = prices ? (items?.filter((i) => i.pack?.priceCents == null).length ?? 0) : 0;
   const shown = useMemo(
     () =>
       (items ?? [])
@@ -100,7 +102,9 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
       <ScreenHeader
         kicker={
           items
-            ? `${items.length} ${t("prices.ingredients", { count: items.length })}${missing ? t("prices.withoutAPrice", { missing }) : ""}`
+            ? missing
+              ? t("prices.withoutAPrice", { count: items.length, missing })
+              : t("prices.ingredients", { count: items.length })
             : t("prices.loading")
         }
         title={t("prices.prices")}
@@ -120,6 +124,11 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
                 {t("prices.priceChanges")}
               </Button>
             ) : null}
+            {seesCosts(role) && seesPrices(role) && readsReports(role) ? (
+              <Button variant="secondary" onClick={() => go("prices/supplier-prices")}>
+                {t("prices.supplierPriceChanges")}
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -131,49 +140,53 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
         ) : null}
         {seesCosts(role) ? <PriceAlertNotice go={go} /> : null}
         <TextField label={t("prices.findAnIngredient")} type="search" value={q} onChange={setQ} />
-        <FilterChips
-          label={t("prices.show")}
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "all", label: t("prices.all") },
-            { value: "missing", label: t("prices.noPrice", { missing }) },
-          ]}
-        />
-        {shown.map((i) => (
-          <LinkLine
-            key={i.id}
-            href={`#prices/${i.id}`}
-            onOpen={() => go(`prices/${i.id}`)}
-            status={i.pack?.priceCents == null ? "attention" : "good"}
-            label={<strong>{i.name}</strong>}
-            sub={
-              [
-                i.kind === "supply" ? "supply" : null,
-                i.pack?.qty && i.pack.unit ? `${qty(i.pack.qty)} ${unitShort(i.pack.unit)}` : null,
-                i.vendorName,
-                i.category,
-                i.allergenCheck?.recheckAt ? t("prices.recheckTag") : null,
-              ]
-                .filter(Boolean)
-                .join(", ") || undefined
-            }
-            value={
-              i.pack?.priceCents == null ? (
-                <Missing>{t("prices.noPriceYet")}</Missing>
-              ) : (
-                <>
-                  {money(i.pack.priceCents, currency)}
-                  {i.unitPrice ? (
-                    <span className="fc-line__sub">
-                      {money(i.unitPrice.cents, currency)} / {unitShort(i.unitPrice.per)}
-                    </span>
-                  ) : null}
-                </>
-              )
-            }
+        {prices ? (
+          <FilterChips
+            label={t("prices.show")}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: t("prices.all") },
+              { value: "missing", label: t("prices.noPrice", { missing }) },
+            ]}
           />
-        ))}
+        ) : null}
+        <div className="fc-list--tight">
+          {shown.map((i) => (
+            <LinkLine
+              key={i.id}
+              href={`#prices/${i.id}`}
+              onOpen={() => go(`prices/${i.id}`)}
+              {...(prices ? { status: i.pack?.priceCents == null ? ("attention" as const) : ("good" as const) } : {})}
+              label={<strong>{i.name}</strong>}
+              sub={
+                [
+                  i.kind === "supply" ? "supply" : null,
+                  i.pack?.qty && i.pack.unit ? `${qty(i.pack.qty)} ${unitShort(i.pack.unit)}` : null,
+                  i.vendorName,
+                  i.category,
+                  i.allergenCheck?.recheckAt ? t("prices.recheckTag") : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ") || undefined
+              }
+              value={
+                !prices ? null : i.pack?.priceCents == null ? (
+                  <Missing>{t("prices.noPriceYet")}</Missing>
+                ) : (
+                  <>
+                    {money(i.pack.priceCents, currency)}
+                    {i.unitPrice ? (
+                      <span className="fc-line__sub">
+                        {money(i.unitPrice.cents, currency)} / {unitShort(i.unitPrice.per)}
+                      </span>
+                    ) : null}
+                  </>
+                )
+              }
+            />
+          ))}
+        </div>
         {items && shown.length === 0 ? (
           <p>{items.length === 0 ? t("prices.noIngredientsYetAddTheFirst") : t("prices.nothingMatchesTryFewerLetters", { q })}</p>
         ) : null}
@@ -229,6 +242,8 @@ function IngredientFormBody({
   const [kind, setKind] = useState<"food" | "supply">(i?.kind ?? "food");
   const [vendorId, setVendorId] = useState(i?.vendorId ?? "");
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
+  const [groupId, setGroupId] = useState(i?.groupId ?? "");
+  const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
   const [checked, setChecked] = useState<"no" | "yes">(i?.allergens ? "yes" : "no");
   const [contains, setContains] = useState<Allergen[]>(i?.allergens?.contains ?? []);
   const [mayContain, setMayContain] = useState<Allergen[]>(i?.allergens?.mayContain ?? []);
@@ -251,6 +266,7 @@ function IngredientFormBody({
 
   useEffect(() => {
     api<{ id: string; name: string }[]>("/kitchen/vendors").then(setVendors, () => {});
+    api<{ id: string; name: string }[]>("/kitchen/groups").then(setGroups, () => {});
   }, []);
 
   async function submit(e: FormEvent) {
@@ -277,6 +293,7 @@ function IngredientFormBody({
       name,
       category: category || null,
       vendorId: vendorId || null,
+      ...(groups.length ? { groupId: groupId || null } : {}),
       kind,
       pack: { priceCents: p == null ? null : Math.round(p * 100), qty: q, unit: price.trim() || packQty.trim() ? unit : null },
       allergens: checked === "yes" ? { contains, mayContain: mayContain.filter((k) => !contains.includes(k)), diet } : null,
@@ -332,6 +349,15 @@ function IngredientFormBody({
             onChange={setVendorId}
             options={[{ value: "", label: t("prices.noVendor") }, ...vendors.map((v) => ({ value: v.id, label: v.name }))]}
           />
+          {groups.length ? (
+            <SelectField
+              label={t("prices.sameProductAs")}
+              value={groupId}
+              onChange={setGroupId}
+              options={[{ value: "", label: t("prices.noOtherSupplier") }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
+              hint={t("prices.sameProductHint")}
+            />
+          ) : null}
           <TextField
             label={t("prices.categoryOptional")}
             value={category}
@@ -477,9 +503,11 @@ function IngredientFormBody({
               <Notice>{t("prices.filledInFromCheckTheNumbers", { filled })}</Notice>
             ) : source ? (
               <p className="fc-muted">
-                {t("prices.from", { name: source.name })}
-                {source.database === "usda" ? t("prices.usda") : source.database === "off" ? t("prices.openFoodFacts") : source.database}
-                ).
+                {t("prices.from", {
+                  name: source.name,
+                  database:
+                    source.database === "usda" ? t("prices.usda") : source.database === "off" ? t("prices.openFoodFacts") : source.database,
+                })}
               </p>
             ) : null}
             {NUTRITION_FIELDS().map((f) => (

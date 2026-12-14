@@ -5,7 +5,7 @@ import en from "../locales/en/clockRules.json";
 
 const t = textsOf("admin", en);
 
-type Method = "ip" | "code" | "tag" | "circle";
+type Method = "ip" | "tag" | "circle";
 interface Rules {
   own: "anywhere" | "place" | "off";
   methods: Method[];
@@ -22,7 +22,6 @@ interface SiteRules {
 
 const methodOptions = (): { value: Method; label: string }[] => [
   { value: "ip", label: t("clockRules.methodIp") },
-  { value: "code", label: t("clockRules.methodCode") },
   { value: "tag", label: t("clockRules.methodTag") },
   { value: "circle", label: t("clockRules.methodCircle") },
 ];
@@ -50,14 +49,15 @@ export function ClockRulesScreen() {
         ) : sites.length === 0 ? (
           <p>{t("clockRules.none")}</p>
         ) : (
-          sites.map((s) => <SiteForm key={s.id} site={s} />)
+          sites.map((s) => <SiteForm key={s.id} site={s} only={sites.length === 1} />)
         )}
       </Body>
     </>
   );
 }
 
-function SiteForm({ site }: { site: SiteRules }) {
+/** `only`: the business has one site, so the heading need not name it. */
+function SiteForm({ site, only }: { site: SiteRules; only: boolean }) {
   const r = site.rules;
   const [own, setOwn] = useState(r.own);
   const [methods, setMethods] = useState<Method[]>(r.methods);
@@ -94,7 +94,7 @@ function SiteForm({ site }: { site: SiteRules }) {
         },
       });
       setTagUrl(saved.tagUrl);
-      setNote(t("clockRules.saved", { site: site.name }));
+      setNote(t("clockRules.saved"));
     } catch (err) {
       fail(err);
     } finally {
@@ -153,9 +153,10 @@ function SiteForm({ site }: { site: SiteRules }) {
     setNote((await copyText(tagUrl)) ? t("clockRules.copied") : t("clockRules.copyFailed"));
   }
 
+  const heading = only ? t("clockRules.own") : t("clockRules.ownAt", { site: site.name });
   return (
     <form onSubmit={save} noValidate aria-label={site.name}>
-      <h2 className="fc-h2">{site.name}</h2>
+      <h2 className="fc-h2">{heading}</h2>
       {error && error.field !== "ips" && error.field !== "circle" ? <Notice tone="error">{error.message}</Notice> : null}
       {note ? <Notice>{note}</Notice> : null}
       <FilterChips
@@ -171,7 +172,9 @@ function SiteForm({ site }: { site: SiteRules }) {
       {own === "off" ? <p className="fc-line__sub">{t("clockRules.ownOffHint")}</p> : null}
       {own === "place" ? (
         <>
-          <ToggleChips label={t("clockRules.methods")} options={methodOptions()} value={methods} onChange={setMethods} />
+          <div className="ad-quiet-legend">
+            <ToggleChips label={t("clockRules.methods")} options={methodOptions()} value={methods} onChange={setMethods} />
+          </div>
           <p className="fc-line__sub">{t("clockRules.methodHint")}</p>
           {methods.includes("ip") ? (
             <>
@@ -197,7 +200,6 @@ function SiteForm({ site }: { site: SiteRules }) {
               </Actions>
             </>
           ) : null}
-          {methods.includes("code") ? <p className="fc-line__sub">{t("clockRules.codeHint")}</p> : null}
           {methods.includes("tag") ? (
             <>
               <h3>{t("clockRules.tag")}</h3>
@@ -221,6 +223,7 @@ function SiteForm({ site }: { site: SiteRules }) {
               </Actions>
             </>
           ) : null}
+          <p className="fc-line__sub">{t("clockRules.outside")}</p>
           <FilterChips
             label={t("clockRules.outside")}
             value={outside}
@@ -234,7 +237,7 @@ function SiteForm({ site }: { site: SiteRules }) {
       ) : null}
       <Actions>
         <Button type="submit" disabled={busy}>
-          {t("clockRules.save", { site: site.name })}
+          {t("clockRules.save")}
         </Button>
       </Actions>
     </form>

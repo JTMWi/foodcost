@@ -15,6 +15,7 @@ import {
 } from "@foodcost/ui";
 import { api, ApiError, setsUpStock } from "../api.ts";
 import { parseNumber, qty, unitOptions } from "../format.ts";
+import { PutAwayField, placesOf, type PlacesView } from "../put-away.tsx";
 import { UsageNotice, type UsageResult as Result } from "../usage-notice.tsx";
 import en from "../locales/en/stockUse.json";
 
@@ -32,6 +33,9 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
   const [target, setTarget] = useState<Target>("recipe");
   const [lists, setLists] = useState<{ recipe: Named[]; menu: Named[]; ingredient: Named[] }>({ recipe: [], menu: [], ingredient: [] });
   const [locations, setLocations] = useState<Named[]>([]);
+  const [stock, setStock] = useState<PlacesView | null>(null);
+  /** Where a prepped recipe goes; "" until the person chooses: its first place. */
+  const [place, setPlace] = useState("");
   const [chosen, setChosen] = useState("");
   const [amount, setAmount] = useState("1");
   const [unit, setUnit] = useState("kg");
@@ -56,8 +60,11 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
       (ingredient) => setLists((l) => ({ ...l, ingredient })),
       () => {},
     );
-    api<{ locations: Named[] }>("/kitchen/stock").then(
-      (v) => setLocations(v.locations),
+    api<PlacesView & { locations: Named[] }>("/kitchen/stock").then(
+      (v) => {
+        setLocations(v.locations);
+        setStock(v);
+      },
       () => {},
     );
     api<string[]>("/kitchen/stock/waste-reasons").then(setReasons, () => {});
@@ -72,6 +79,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
     setKind(k);
     setTarget(k === "made" ? "recipe" : k === "sold" ? "menu" : "ingredient");
     setChosen("");
+    setPlace("");
     setErrors({});
   };
   const pickTarget = (picked: Target) => {
@@ -79,6 +87,12 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
     setChosen("");
   };
   const list = lists[target];
+  const pickChosen = (id: string) => {
+    setChosen(id);
+    setPlace("");
+  };
+  // A prepped recipe that is kept in stock goes to a place, like a delivery: offered when the site has more than one.
+  const places = kind === "made" && chosen ? placesOf(stock, chosen) : null;
   const amountLabel = target === "recipe" ? t("stockUse.servings") : target === "menu" ? t("stockUse.portions") : t("stockUse.amount");
 
   async function submit(e: FormEvent) {
@@ -95,6 +109,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
         [field]: chosen,
         qty: n,
         unit: target === "ingredient" ? unit : undefined,
+        locationId: places ? place || places.first : undefined,
         reason: kind === "wasted" ? reason : undefined,
         note: note || undefined,
       };
@@ -102,10 +117,14 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
       attempt.settled();
       const name = list.find((x) => x.id === chosen)?.name ?? "";
       setResult({
-        what: `${kind === "made" ? t("stockUse.madeDone") : kind === "sold" ? t("stockUse.sold") : t("stockUse.threwAway")} ${qty(n)}${target === "ingredient" ? ` ${unitShort(unit)}` : ""} ${name}`,
+        what: t(kind === "made" ? "stockUse.madeDone" : kind === "sold" ? "stockUse.soldDone" : "stockUse.threwAway", {
+          amount: `${qty(n)}${target === "ingredient" ? ` ${unitShort(unit)}` : ""}`,
+          name,
+        }),
         r,
       });
       setChosen("");
+      setPlace("");
       setAmount("1");
       setNote("");
       setReason("");
@@ -146,7 +165,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
           <SelectField
             label={target === "recipe" ? t("stockUse.recipe") : target === "menu" ? t("stockUse.dish") : t("stockUse.ingredient")}
             value={chosen}
-            onChange={setChosen}
+            onChange={pickChosen}
             error={errors.recipeId ?? errors.menuItemId ?? errors.ingredientId ?? errors.target}
             options={[{ value: "", label: t("stockUse.choose") }, ...list.map((x) => ({ value: x.id, label: x.name }))]}
           />
@@ -158,6 +177,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
           ) : (
             <TextField label={amountLabel} value={amount} onChange={setAmount} inputMode="decimal" error={errors.qty} />
           )}
+          <PutAwayField places={places} value={place} onChange={setPlace} error={errors.locationId} />
           {kind === "wasted" ? (
             <>
               <FilterChips

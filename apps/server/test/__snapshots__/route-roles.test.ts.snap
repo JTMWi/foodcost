@@ -64,6 +64,7 @@ GET /clock/rules: owner admin manager
 GET /clock/settings: owner admin manager chef viewer
 GET /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /dimona: owner admin manager
+GET /groups: owner admin manager viewer
 GET /history: owner admin manager viewer
 GET /history/saves: owner admin manager viewer
 GET /home: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -125,6 +126,8 @@ GET /recipes/:id: owner admin manager front_of_house cook kitchen_help chef view
 GET /recipes/:id/cost-trend: owner admin manager viewer
 GET /reports/allergens: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
+GET /reports/suppliers/compare: owner admin manager viewer
+GET /reports/suppliers/prices: owner admin manager viewer
 GET /roles: owner admin
 GET /roster: owner admin manager chef viewer
 GET /roster/checks: owner admin manager chef viewer
@@ -151,6 +154,8 @@ GET /stock/orders/:id: owner admin manager front_of_house cook kitchen_help chef
 GET /stock/orders/plan-notes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/orders/suggestions: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/production: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /stock/production-asks: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /stock/reports/check: owner admin manager viewer
 GET /stock/reports/usage: owner admin manager viewer
 GET /stock/reports/value: owner admin manager viewer
 GET /stock/reports/waste: owner admin manager viewer
@@ -160,6 +165,7 @@ GET /stocktakes/:id: owner admin manager front_of_house cook kitchen_help chef v
 GET /swaps: owner admin manager chef
 GET /tasks/assignments/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /tasks/day: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /tasks/departments: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /tasks/library: owner admin manager
 GET /tasks/media/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /tasks/recipes: owner admin manager
@@ -197,6 +203,7 @@ POST /clock/rules/:siteId/new-tag: owner admin manager
 POST /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /dimona/filed: owner admin manager
 POST /dimona/unfiled: owner admin manager
+POST /groups: owner admin manager
 POST /history/:batchId/undo: owner admin manager
 POST /images: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /import/commit: owner admin manager
@@ -206,6 +213,7 @@ POST /ingredients: owner admin manager cook kitchen_help chef
 POST /ingredients/:id/allergen-proposal: owner admin manager cook kitchen_help chef
 POST /invoices/apply: owner admin manager
 POST /invoices/preview: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /invoices/settings/test: owner admin
 POST /mail/test: owner admin
 POST /menu: owner admin manager
 POST /menu-schedules: owner admin manager
@@ -238,6 +246,7 @@ POST /roster/publish: owner admin manager
 POST /roster/templates: owner admin manager chef
 POST /roster/templates/:id/use: owner admin manager chef
 POST /screens: owner admin manager
+POST /screens/:id/orders: owner admin manager
 POST /screens/:id/slides: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /screens/:id/slides/:slideId/move: owner admin manager
 POST /shift-requests/:id/answer: owner admin manager chef
@@ -251,12 +260,19 @@ POST /stock/locations: owner admin manager
 POST /stock/moved: owner admin manager cook kitchen_help chef
 POST /stock/orders: owner admin manager
 POST /stock/orders/:id/cancel: owner admin manager
+POST /stock/orders/:id/join: owner admin manager
+POST /stock/orders/:id/leave: owner admin manager
 POST /stock/orders/:id/ordered: owner admin manager
 POST /stock/orders/:id/receive: owner admin manager cook kitchen_help chef
 POST /stock/production: owner admin manager
+POST /stock/production-asks: owner admin manager cook kitchen_help chef
+POST /stock/production-asks/:id/accept: owner admin manager
+POST /stock/production-asks/:id/refuse: owner admin manager
+POST /stock/production-asks/:id/withdraw: owner admin manager cook kitchen_help chef
 POST /stock/production/:id/cancel: owner admin manager
 POST /stock/production/:id/finish: owner admin manager cook kitchen_help chef
 POST /stock/production/:id/send: owner admin manager cook kitchen_help chef
+POST /stock/production/:id/take-back: owner admin manager cook kitchen_help chef
 POST /stock/used: owner admin manager cook kitchen_help chef
 POST /stocktakes: owner admin manager cook kitchen_help chef
 POST /stocktakes/:id/cancel: owner admin manager
@@ -316,7 +332,9 @@ PUT /stock/count: owner admin manager cook kitchen_help chef
 PUT /stock/orders/:id: owner admin manager
 PUT /stock/production/:id: owner admin manager
 PUT /stock/waste-reasons: owner admin manager
+PUT /tasks/assignments/:id: owner admin manager
 PUT /tasks/assignments/:id/steps/:stepId: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /tasks/departments: owner admin manager
 PUT /tasks/library/:id: owner admin manager
 PUT /tasks/library/:id/media: owner admin manager"
 `;

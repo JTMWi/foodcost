@@ -11,22 +11,22 @@ describe("what the back office offers", () => {
     const all = [
       "access: team, roles",
       "staff: people, positions, sites",
-      "screens: screens, menus, fonts, clockRules",
+      "screens: screens, menus, clockRules",
       "business: business, apps",
       "integrations: apiTokens, nutrition, invoiceReaders, barcodeServices",
       "security: password, twoStep, security",
-      "data: backups, changes",
+      "data: backups, changes, supplierPrices",
     ];
     expect(ids("owner")).toEqual(all);
     expect(ids("admin")).toEqual(all);
-    expect(ids("owner", apps, true).at(-1)).toBe("data: backups, changes, server");
+    expect(ids("owner", apps, true).at(-1)).toBe("data: backups, changes, supplierPrices, server");
   });
 
   it("shows a manager only people, sites, their own tokens, their own sign-in and the changes", () => {
     rememberAccess("manager", ["staff.read", "cost.read", "settings.read", "backoffice.enter", "device.read"]);
     expect(ids("manager")).toEqual([
       "staff: people, positions, sites",
-      "screens: screens, menus, fonts",
+      "screens: screens, menus",
       "integrations: apiTokens",
       "security: password",
       "data: changes",

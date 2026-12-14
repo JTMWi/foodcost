@@ -195,6 +195,7 @@ export const COLUMNS = {
     ordered_by: true,
     closed_at: true,
     closed_by: true,
+    group_id: true,
   }),
   purchase_order_lines: c<"purchase_order_lines">({
     id: true,
@@ -315,6 +316,7 @@ export const COLUMNS = {
     staff_id: true,
     day: true,
     start_min: true,
+    department: true,
     note: true,
     done_steps: true,
     completed_at: true,
@@ -408,6 +410,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   staff_files:
     "an uploaded paper is sealed with this server's key and would not open elsewhere; the nightly copy of the whole database keeps it, and the document's kind and dates are in the backup",
   shift_swaps: "offers end at the shift's start and the roster itself is in the backup, so an old offer is not worth bringing back",
+  production_requests: "an ask from one site to another is answered within days, and the plan and share it became are in the backup",
   display_slides:
     "a slide belongs to a paired screen, and screens are paired again after a restore; the pictures themselves are in the backup with the other images and are swept when nothing uses them",
   menus:
@@ -444,6 +447,7 @@ export const BACKED_UP_SETTINGS = [
   "stock.wasteReasons",
   "roster.checksOff",
   "production.lookAheadDays",
+  "tasks.departments",
 ];
 
 /** Staff columns sealed with context "staff.<column>:<staff id>". */

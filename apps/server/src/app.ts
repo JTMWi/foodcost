@@ -27,6 +27,7 @@ import { staticFiles } from "./static.ts";
 import { screenRoutes } from "./screen-routes.ts";
 import { screenMenuRoutes } from "./screen-menu-routes.ts";
 import { screenOrdersRoutes } from "./screen-orders-routes.ts";
+import { screenRecipeRoutes } from "./screen-recipe-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
 import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
@@ -352,6 +353,7 @@ export function createApp({
       extras: (a, k) => {
         screenMenuRoutes(db)(a, k);
         screenOrdersRoutes(db)(a, k);
+        screenRecipeRoutes(db)(a, k);
       },
     }),
   );

@@ -1,6 +1,9 @@
 export { cleanName, ConflictError, InputError, nameKey } from "./errors.ts";
 export {
   createGroup,
+  groupTogether,
+  listGroups,
+  type GroupListItem,
   createIngredient,
   createVendor,
   deleteIngredient,
@@ -14,7 +17,7 @@ export {
   type PackInput,
   type VendorListItem,
 } from "./catalog.ts";
-export { loadPriceBook, packOfRow, type KitchenBook } from "./pricebook.ts";
+export { labelPart, loadPriceBook, packOfRow, partLine, partServings, SERVING, type KitchenBook, type PartRow } from "./pricebook.ts";
 export { prepIngredientFor } from "./prep.ts";
 export { dishLabels, recipeLabels, type AllergenDetail, type LabelView, type LineAllergens } from "./labels.ts";
 export { deleteRecipe, getRecipe, saveRecipe, type LineInput, type RecipeInput, type RecipeView } from "./recipes.ts";
@@ -36,6 +39,7 @@ export {
   type MenuSettings,
 } from "./menu.ts";
 export { menuForDisplay, type DisplayCategory, type DisplayItem, type DisplayMenu } from "./display.ts";
+export { prepCard, recipeTree, type PrepCard, type PrepLine, type PrepStep } from "./prep-card.ts";
 export {
   getAlertPercent,
   menuCostTrend,
@@ -48,6 +52,21 @@ export {
   type PricePoint,
   type TrendPoint,
 } from "./prices.ts";
+export {
+  comparisonTable,
+  groupComparison,
+  SUPPLIER_PERIODS,
+  type GroupComparison,
+  type GroupOffer,
+  supplierPriceChanges,
+  supplierPriceReport,
+  yearStart,
+  type SupplierPeriod,
+  supplierPricesTable,
+  type SupplierItem,
+  type SupplierPriceReport,
+  type SupplierPrices,
+} from "./supplier-prices.ts";
 export { allergenReport, menuReport, recipeReport, toCsv, type Report, type ReportRow } from "./reports.ts";
 export {
   checkImages,

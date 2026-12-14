@@ -192,7 +192,7 @@ test.describe("team", () => {
     await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
     await owner.getByRole("button", { name: "Remove from the team" }).click();
     await owner.getByRole("button", { name: `Yes, remove ${COOK.name}` }).click();
-    await expect(owner.getByText(`${COOK.name} was removed`)).toBeVisible();
+    await expect(owner.getByText(`${COOK.name} was removed`).first()).toBeVisible();
     await expect(owner.getByText("People (1)")).toBeVisible();
   });
 });
@@ -295,6 +295,51 @@ test.describe("change history", () => {
     await expect(owner.getByText(/^Undone:/)).toBeVisible();
     const names = (await (await owner.request.get("/api/kitchen/ingredients")).json()).map((i: { name: string }) => i.name);
     expect(names).toContain("Saffron");
+  });
+});
+
+test.describe("supplier price changes", () => {
+  test("a supplier's price rise shows as a percentage, with the product it comes from", async () => {
+    const post = async (path: string, data: object) =>
+      (await (await owner.request.post(`/api/kitchen/${path}`, { data })).json()).id as string;
+    const vendor = await post("vendors", { name: "Olive & Co" });
+    const oil = await post("ingredients", { name: "Olive oil", vendorId: vendor, pack: { priceCents: 800, qty: 1, unit: "l" } });
+    // The price goes from 8.00 to 10.00 a litre on the ingredient's own form.
+    await owner.goto(`/#prices/${oil}`);
+    await owner.getByLabel("Price of one pack").fill("10.00");
+    await owner.getByRole("button", { name: "Save" }).click();
+    await expect(owner.getByRole("heading", { name: "Prices", exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Supplier price changes" }).click();
+    const supplier = owner.getByRole("region", { name: "Olive & Co" });
+    await expect(supplier.getByText("+25% on average")).toBeVisible();
+    await expect(supplier.getByText(/1 product: 1 up, 0 down, 0 unchanged\. Worked out from 1 price change\./)).toBeVisible();
+    await supplier.getByText("Products of Olive & Co").click();
+    await expect(supplier.getByRole("link", { name: /Olive oil/ })).toContainText("+25%");
+    await expect(owner.getByRole("link", { name: /Download as a spreadsheet/ })).toBeVisible();
+  });
+});
+
+test.describe("compare suppliers", () => {
+  test("two ingredients are said to be the same product, and the cheaper supplier is named", async () => {
+    const post = async (path: string, data: object) =>
+      (await (await owner.request.post(`/api/kitchen/${path}`, { data })).json()).id as string;
+    const metro = await post("vendors", { name: "Metro Gent" });
+    const farm = await post("vendors", { name: "De Hoeve" });
+    await post("ingredients", { name: "Leek Metro", vendorId: metro, pack: { priceCents: 300, qty: 1, unit: "kg" } });
+    await post("ingredients", { name: "Leek De Hoeve", vendorId: farm, pack: { priceCents: 1250, qty: 5, unit: "kg" } });
+    await owner.goto("/#prices/supplier-prices");
+    await owner.getByRole("button", { name: "Compare suppliers on the same product" }).click();
+    const form = owner.getByRole("form", { name: "Compare two ingredients" });
+    await form.getByLabel("What is the product").fill("Leek, any supplier");
+    await form.getByLabel("First ingredient").selectOption({ label: "Leek Metro" });
+    await form.getByLabel("Second ingredient").selectOption({ label: "Leek De Hoeve" });
+    await form.getByRole("button", { name: "Compare these" }).click();
+    // 3.00 against 2.50 a kg: 20 % between the two.
+    const leek = owner.getByRole("region", { name: "Leek, any supplier" });
+    await expect(leek.getByText("20% between cheapest and dearest")).toBeVisible();
+    await expect(leek.getByRole("link").first()).toContainText("De Hoeve (cheapest)");
+    await expect(leek.getByRole("link").nth(1)).toContainText("Metro Gent · used in recipes");
+    await expect(owner.getByRole("link", { name: /Download as a spreadsheet/ })).toBeVisible();
   });
 });
 
@@ -456,7 +501,7 @@ test.describe("screens", () => {
     browser,
   }) => {
     await owner.goto("/admin/#menus");
-    await owner.getByRole("button", { name: "Add a picture menu" }).click();
+    await owner.getByRole("button", { name: "Turn an image into a menu" }).click();
     await owner.getByLabel("Name", { exact: true }).fill("Board");
     await owner
       .getByLabel("The design (PNG, JPG or PDF)")

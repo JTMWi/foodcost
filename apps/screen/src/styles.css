@@ -268,36 +268,6 @@ body {
   margin: 0.3em 0;
 }
 
-/* The clock-in code in a corner of any screen (ADR 0029, phase 4). */
-.sc-place {
-  position: fixed;
-  left: 1rem;
-  bottom: 1rem;
-  width: 11rem;
-  padding: 0.6rem;
-  border-radius: 0.75rem;
-  background: #fff;
-  color: #000;
-  text-align: center;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 20%);
-}
-.sc-place__qr {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.sc-place__text {
-  margin: 0.3rem 0 0;
-  font-size: 0.7rem;
-}
-.sc-place__code {
-  margin: 0.1rem 0 0;
-  font-size: 1.4rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  font-variant-numeric: tabular-nums;
-}
-
 /* A picture on a screen (ADR 0029, phase 5): the whole screen, the picture whole or filling it. */
 .sc--pictures {
   padding: 0;
@@ -314,4 +284,243 @@ body {
 }
 .sc-picture--fill {
   object-fit: cover;
+}
+
+/* The page turned a quarter for a standing TV that shows its picture lying: as wide as the window is high, turned about its corner. */
+.sc-turn {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vh;
+  height: 100vw;
+  overflow: hidden;
+  transform-origin: top left;
+}
+.sc-turn--right {
+  transform: rotate(90deg) translateY(-100%);
+}
+.sc-turn--left {
+  transform: rotate(-90deg) translateX(-100%);
+}
+.sc-turn .sc {
+  min-height: 100vw;
+}
+.sc-turn .pm--screen {
+  width: 100vh;
+  height: 100vw;
+}
+.sc-turn .sc-outside-notice {
+  font-size: 4vh;
+}
+
+/* The kitchen display: the switch between orders and tasks, the alert for a new order, a task opened. */
+.sc-tabs {
+  display: flex;
+  gap: 1vmin;
+}
+.sc-tabs .sc-button {
+  flex: 1;
+}
+.sc-button[aria-pressed="true"],
+.sc-button--main {
+  background: var(--fc-ink);
+  color: var(--fc-paper);
+}
+.sc-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.sc-alert {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2vmin;
+  margin: 0;
+  padding: 1vmin 2vmin;
+  border: calc(var(--fc-border) * 2) solid var(--fc-ink);
+  font-size: 1.3em;
+  font-weight: 700;
+}
+.sc--flash {
+  animation: sc-flash 0.8s steps(1) 8;
+}
+@keyframes sc-flash {
+  0% {
+    filter: invert(1);
+  }
+  50% {
+    filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc--flash {
+    animation: none;
+  }
+}
+.sc-row {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.6vmin 0;
+  width: 100%;
+  min-height: 2.8em;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2vmin;
+  text-align: left;
+  cursor: pointer;
+}
+.sc-task h3 {
+  margin: 0.6em 0 0.2em;
+  font-size: 1em;
+}
+.sc-text {
+  margin: 0.4em 0;
+  white-space: pre-wrap;
+}
+.sc-media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5vmin;
+}
+.sc-media img,
+.sc-media video {
+  max-height: 34vh;
+  max-width: 100%;
+}
+.sc-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1vmin;
+}
+.sc-step {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid var(--fc-ink);
+  width: 100%;
+  min-height: 2.8em;
+  padding: 0.5em 0.8em;
+  display: flex;
+  align-items: center;
+  gap: 1.5vmin;
+  text-align: left;
+  cursor: pointer;
+}
+.sc-step[aria-checked="true"] {
+  opacity: 0.6;
+}
+.sc-tick {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  border: var(--fc-border) solid var(--fc-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+/* The recipe inside a task: amounts in a column that lines up, a picture beside the list where there is room. */
+.sc-recipe {
+  border-top: 1px solid var(--fc-ink);
+  border-bottom: 1px solid var(--fc-ink);
+  padding: 1vmin 0 1.5vmin;
+  margin: 1vmin 0;
+}
+.sc-recipe h4 {
+  margin: 0.6em 0 0.2em;
+  font-size: 1em;
+}
+.sc-recipe-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3vmin;
+  align-items: flex-start;
+}
+.sc-recipe-body > div {
+  flex: 1 1 24em;
+}
+.sc-recipe-photo {
+  flex: 0 1 auto;
+  max-width: 34vw;
+  max-height: 40vh;
+}
+.sc-list--tight {
+  gap: 0;
+}
+.sc-list--tight li {
+  padding: 0.5vmin 0;
+  align-items: center;
+}
+.sc-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sc-link {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 2em;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sc-recipe-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 1vmin;
+}
+.sc-recipe-steps img {
+  display: block;
+  max-height: 30vh;
+  max-width: 100%;
+  margin-top: 0.5vmin;
+}
+
+/* The prep display while it helps with orders: the bar stays in view, the tapped list is large and the other stays beside it. */
+.sc-prep__bar {
+  background: var(--fc-paper);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.sc-prep__start {
+  margin: 1.5vmin 0 0;
+  text-align: right;
+}
+.sc-prep {
+  display: flex;
+  gap: 3vmin;
+  align-items: flex-start;
+}
+.sc-prep__main {
+  flex: 3;
+  min-width: 0;
+}
+.sc-prep__side {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.7em;
+  border-left: var(--fc-border) solid var(--fc-ink);
+  padding-left: 2vmin;
+  cursor: pointer;
+}
+.sc-prep__side:first-child {
+  border-left: 0;
+  border-right: var(--fc-border) solid var(--fc-ink);
+  padding-left: 0;
+  padding-right: 2vmin;
+}
+.sc-prep__larger {
+  width: 100%;
+  margin-top: 1.5vmin;
 }

@@ -1,5 +1,6 @@
 import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope, type SalesChannel } from "@foodcost/db";
 import {
+  convertQty,
   ingredientLineCost,
   isUnit,
   menuFigures,
@@ -11,7 +12,7 @@ import {
 } from "@foodcost/costing";
 import { cleanName, InputError, nameKey } from "./errors.ts";
 import { getAllergenDisplay } from "./options.ts";
-import { loadPriceBook } from "./pricebook.ts";
+import { labelPart, loadPriceBook, partLine, partServings, SERVING } from "./pricebook.ts";
 import { dishLabels, type LabelView } from "./labels.ts";
 
 export const CHANNELS: readonly SalesChannel[] = ["dine_in", "takeaway", "delivery"];
@@ -63,7 +64,11 @@ export async function setMenuSettings(scope: CompanyScope, input: MenuSettings, 
   return clean;
 }
 
-export type ComponentInput = { recipeId: string; qty: number } | { ingredientId: string; qty: number; unit: string };
+/**
+ * A part of a dish. A recipe: `qty` servings of it, or with a `unit` (a weight or a volume) that amount of what the
+ * recipe makes. An ingredient: `qty` in `unit`.
+ */
+export type ComponentInput = { recipeId: string; qty: number; unit?: string | null } | { ingredientId: string; qty: number; unit: string };
 
 export interface MenuItemInput {
   name: string;
@@ -88,9 +93,25 @@ async function cleanComponents(scope: CompanyScope, list: ComponentInput[]) {
     const field = `components.${i}`;
     if (!(Number(c.qty) > 0 && Number(c.qty) < 1_000_000)) throw new InputError("Enter an amount more than 0.", `${field}.qty`);
     if ("recipeId" in c) {
-      const ok = await scope.selectFrom("recipes").select("id").where("id", "=", c.recipeId).executeTakeFirst();
+      const ok = await scope
+        .selectFrom("recipes")
+        .select(["id", "name", "yield_qty", "yield_unit"])
+        .where("id", "=", c.recipeId)
+        .executeTakeFirst();
       if (!ok) throw new InputError("That recipe no longer exists.", field);
-      out.push({ position: i, recipe_id: c.recipeId, ingredient_id: null, qty: Number(c.qty), unit: "serving" });
+      const unit = c.unit == null || c.unit === "" || c.unit === SERVING ? SERVING : c.unit;
+      if (unit !== SERVING) {
+        // An amount is a share of what the recipe makes, so the recipe must say how much that is, in a unit of the same kind.
+        if (!isUnit(unit)) throw new InputError("Choose servings or a unit from the list.", `${field}.unit`);
+        if (!(Number(ok.yield_qty) > 0) || !ok.yield_unit)
+          throw new InputError(
+            `${ok.name} doesn't say how much it makes. Add that to the recipe ("Makes"), or take servings of it.`,
+            `${field}.unit`,
+          );
+        if (convertQty(1, unit, ok.yield_unit) == null)
+          throw new InputError(`${ok.name} makes an amount in ${ok.yield_unit}; choose a unit like that, or servings.`, `${field}.unit`);
+      }
+      out.push({ position: i, recipe_id: c.recipeId, ingredient_id: null, qty: Number(c.qty), unit });
     } else {
       if (!isUnit(c.unit)) throw new InputError("Choose a unit from the list.", `${field}.unit`);
       const ok = await scope.selectFrom("ingredients").select(["id", "name", "kind"]).where("id", "=", c.ingredientId).executeTakeFirst();
@@ -273,8 +294,11 @@ export interface MenuItemView {
     recipeId: string | null;
     ingredientId: string | null;
     name: string;
+    /** A recipe part: servings when `unit` is "serving", else an amount of what the recipe makes in `unit`. */
     qty: number;
     unit: string;
+    /** A recipe part taken by amount: how many servings that is (null when the recipe no longer says what it makes). */
+    servings?: number | null;
     costCents?: number | null;
     problem?: CostProblem;
     incomplete?: boolean;
@@ -321,9 +345,8 @@ async function costAll(scope: CompanyScope, ids: string[]) {
     { total: number; incomplete: number; lines: Map<string, { cents: number | null; problem?: CostProblem; incomplete?: boolean }> }
   >();
   for (const r of rows) {
-    const c = r.recipe_id
-      ? subRecipeCost(book, { kind: "recipe", recipeId: r.recipe_id, servings: r.qty }, {}, [])
-      : ingredientLineCost(book, { kind: "ingredient", ref: r.ingredient_id!, qty: r.qty, unit: r.unit });
+    const line = partLine(r);
+    const c = line.kind === "recipe" ? subRecipeCost(book, line, {}, []) : ingredientLineCost(book, line);
     const acc = per.get(r.menu_item_id) ?? { total: 0, incomplete: 0, lines: new Map() };
     if (c.cents != null) acc.total += c.cents;
     if (c.cents == null || ("incomplete" in c && c.incomplete)) acc.incomplete += 1;
@@ -346,6 +369,7 @@ export async function getMenuItem(
   const m = await scope.selectFrom("menu_items").selectAll().where("id", "=", id).executeTakeFirst();
   if (!m) return null;
   const comps = await scope.selectFrom("menu_item_components").selectAll().where("menu_item_id", "=", id).orderBy("position").execute();
+  const book = await loadPriceBook(scope);
   const names = new Map<string, string>();
   for (const t of ["recipes", "ingredients"] as const) {
     const ids = comps.map((c) => (t === "recipes" ? c.recipe_id : c.ingredient_id)).filter((x): x is string => !!x);
@@ -370,10 +394,11 @@ export async function getMenuItem(
       name: names.get((c.recipe_id ?? c.ingredient_id)!) ?? "",
       qty: c.qty,
       unit: c.unit,
+      ...(c.recipe_id && c.unit !== SERVING ? { servings: partServings(book, c).servings } : {}),
     })),
     labels: dishLabels(
-      await loadPriceBook(scope),
-      comps.map((c) => (c.recipe_id ? { recipeId: c.recipe_id, qty: c.qty } : { ref: c.ingredient_id!, qty: c.qty, unit: c.unit })),
+      book,
+      comps.map((c) => labelPart(book, c)),
       { detail: await getAllergenDisplay(scope) },
     ),
   };

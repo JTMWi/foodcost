@@ -9,9 +9,8 @@ import en from "./locales/en/app.json";
 
 const t = textsOf("screen", en);
 // The clock kiosk is the biggest mode and the one least screens use: fetched when a screen is given that mode.
-// The clock-in code and its square code are only fetched by a screen that was told to show them (and bring their own small library).
-const PlaceCode = lazy(() => import("./PlaceCode.tsx").then((m) => ({ default: m.PlaceCode })));
 const Pictures = lazy(() => import("./modes/Pictures.tsx").then((m) => ({ default: m.Pictures })));
+const Prep = lazy(() => import("./modes/Prep.tsx").then((m) => ({ default: m.Prep })));
 const Clock = lazy(() => import("./modes/clock/Clock.tsx").then((m) => ({ default: m.Clock })));
 
 interface Pairing {
@@ -136,8 +135,19 @@ export function App() {
     <>
       {config.mode === "kitchen" ? (
         <Kitchen config={config} />
+      ) : config.mode === "prep" ? (
+        <Suspense fallback={<main className="sc sc--center">{t("app.loading")}</main>}>
+          <Prep config={config} reload={() => void load()} />
+        </Suspense>
       ) : config.mode === "menu" ? (
-        <Menu config={config} />
+        config.config.quarterTurn === "right" || config.config.quarterTurn === "left" ? (
+          // A TV that stands up but can't turn its own picture: the whole page is turned a quarter, and the menu is laid out in that shape.
+          <div className={`sc-turn sc-turn--${config.config.quarterTurn} mb-turned`}>
+            <Menu config={config} />
+          </div>
+        ) : (
+          <Menu config={config} />
+        )
       ) : config.mode === "display" ? (
         <Display config={config} />
       ) : config.mode === "clock" ? (
@@ -155,11 +165,6 @@ export function App() {
           <p className="sc-small">{t("app.nothingToShow", { name: config.name })}</p>
         </main>
       )}
-      {config.config.placeCode === true ? (
-        <Suspense fallback={null}>
-          <PlaceCode />
-        </Suspense>
-      ) : null}
       {stale ? <p className="sc-stale">{t("app.mayBeOutOfDate")}</p> : null}
     </>
   );

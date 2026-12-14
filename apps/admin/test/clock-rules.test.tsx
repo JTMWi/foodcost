@@ -19,12 +19,12 @@ describe("the Clock rules screen", () => {
       "PUT /kitchen/clock/rules/s1": { body: { rules: none, tagUrl: null } },
     });
     render(<ClockRulesScreen />);
-    expect(await screen.findByRole("heading", { name: "Main" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Clock in on phone" })).toBeTruthy();
     expect(screen.queryByText("What shows someone is at the site")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Save Main" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(server.sent("/kitchen/clock/rules/s1")).toHaveLength(1));
     expect(put(server)).toEqual({ own: "anywhere", methods: [], outside: "block", ips: [], circle: null });
-    expect(await screen.findByText("Saved the rules for Main.")).toBeTruthy();
+    expect(await screen.findByText("Saved the rules for phone clocking.")).toBeTruthy();
   });
 
   it("sends the chosen ways, the addresses as a list and the circle as numbers", async () => {
@@ -36,12 +36,13 @@ describe("the Clock rules screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Only at the site" }));
     fireEvent.click(screen.getByRole("button", { name: "The site's internet address" }));
     fireEvent.click(screen.getByRole("button", { name: "Phone location" }));
-    fireEvent.click(screen.getByRole("button", { name: "Clocks in, and you are shown it" }));
+    expect(screen.getByText("Allowed to clock in if none of the above condition(s) are met?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clocks staff in, manager is notified" }));
     fireEvent.change(screen.getByLabelText("Internet addresses of the site"), { target: { value: "203.0.113.7, 198.51.100.0/24" } });
     fireEvent.change(screen.getByLabelText("Latitude"), { target: { value: "50.85" } });
     fireEvent.change(screen.getByLabelText("Longitude"), { target: { value: "4.35" } });
     fireEvent.change(screen.getByLabelText("Radius in metres"), { target: { value: "120" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Main" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(server.sent("/kitchen/clock/rules/s1")).toHaveLength(1));
     expect(put(server)).toEqual({
       own: "place",
@@ -82,7 +83,7 @@ describe("the Clock rules screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Make a new tag address" }));
     expect(await screen.findByText("https://shop.example/shifts/#tag/s1.NEW")).toBeTruthy();
     expect(screen.getByText(/Tags with the old one stop working/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Save Main" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Pick at least one way to tell someone is at the site.")).toBeTruthy();
   });
 

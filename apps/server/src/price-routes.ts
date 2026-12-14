@@ -4,6 +4,8 @@ import {
   deleteIngredient,
   listIngredients,
   listVendors,
+  groupTogether,
+  listGroups,
   getAllergenDisplay,
   updateIngredient,
   createVendor,
@@ -107,5 +109,18 @@ export function priceRoutes(app: Hono<Env>, k: Kit) {
     const ctx = changeContext(c);
     await run(c, (s) => updateVendor(s, ctx, c.req.param("id"), input));
     return c.json({ batchId: ctx.batchId });
+  });
+
+  // Ingredients that are the same product from different suppliers (supplier statistics, phase 2).
+  app.get("/groups", async (c) => {
+    if (!allowed(c, "price", "read")) return refuse(c);
+    return c.json(await run(c, (s) => listGroups(s)));
+  });
+  app.post("/groups", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const input = await body<{ name: string; ingredientIds: string[] }>(c);
+    const ctx = changeContext(c);
+    const id = await run(c, (s) => groupTogether(s, ctx, input));
+    return c.json({ id, batchId: ctx.batchId }, 201);
   });
 }

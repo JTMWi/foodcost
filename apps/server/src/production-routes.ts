@@ -4,18 +4,24 @@ import { InputError, type ChangeContext, type CompanyScope } from "@foodcost/db"
 import { isDay, parseTime } from "@foodcost/roster";
 import { giveTask, removeAssignment } from "@foodcost/tasks";
 import {
+  acceptRequest,
   addDays,
+  askForBatch,
   cancelPlan,
+  closeRequest,
   createPlan,
   finishPlan,
   getPlan,
   listPlans,
+  listRequests,
   sendShares,
   setPlanAssignment,
   setPlanParts,
+  takeBackShare,
   updatePlan,
   type PlanInput,
   type PlanPart,
+  type RequestInput,
 } from "@foodcost/stock";
 import { ensureTask, loadRecipe, planOf } from "./task-recipe-routes.ts";
 import type { Env, Kit } from "./route-kit.ts";
@@ -84,7 +90,9 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     const start = spec.start == null || spec.start === "" ? null : String(spec.start);
     if (start) parseTime(start, "start");
     const suggested = planOf(recipe, spec.split ?? [], plan.day, start);
-    const asked = Array.isArray(spec.parts) ? (spec.parts as { staffId?: unknown; day?: unknown; start?: unknown }[]) : [];
+    const asked = Array.isArray(spec.parts)
+      ? (spec.parts as { staffId?: unknown; day?: unknown; start?: unknown; department?: unknown }[])
+      : [];
     if (asked.length > suggested.length) throw new InputError("There are more people listed than parts of the recipe.", "tasks");
     const finished = await clearParts(s, ctx, plan);
     const parts: PlanPart[] = [];
@@ -95,6 +103,7 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
       const at = mine.start === undefined ? (p.start ?? null) : mine.start === "" || mine.start === null ? null : String(mine.start);
       if (at) parseTime(at, "start");
       const staffId = typeof mine.staffId === "string" && mine.staffId ? mine.staffId : null;
+      const department = typeof mine.department === "string" && mine.department ? mine.department : null;
       const done = finished.find((f) => f.from === p.from && f.to === p.to);
       if (done) {
         parts.push(done);
@@ -117,9 +126,10 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
         day,
         start: at,
         staffId,
+        department,
         note: `Make ${plan.servings} servings${plan.note ? `: ${plan.note}` : ""}`,
       });
-      parts.push({ from: p.from, to: p.to, staffId, day, start: at, assignmentId });
+      parts.push({ from: p.from, to: p.to, staffId, department, day, start: at, assignmentId });
     }
     await setPlanParts(s, ctx, planId, parts);
   }
@@ -127,7 +137,7 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   const specOf = (parts: PlanPart[], days: number): TaskSpec => ({
     start: parts[0]?.start ?? null,
     split: parts.slice(0, -1).map((p) => p.to + 1),
-    parts: parts.map((p) => ({ staffId: p.staffId, day: addDays(p.day, days), start: p.start })),
+    parts: parts.map((p) => ({ staffId: p.staffId, department: p.department ?? null, day: addDays(p.day, days), start: p.start })),
   });
   const wantsTasks = (input: { tasks?: unknown }) => input.tasks !== undefined;
 
@@ -245,13 +255,73 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     );
     return c.json(out);
   });
+  // A send made by mistake is taken back: the same amount returns to the making site and the share waits again. Moves stock, like the send.
+  app.post("/stock/production/:id/take-back", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const input = await body<{ shareId?: unknown }>(c);
+    const userId = c.get("member").userId;
+    const out = await run(c, (s) => takeBackShare(s, c.req.param("id"), String(input.shareId ?? ""), { userId }));
+    return c.json(out);
+  });
+  // A site asks another to make a batch for it (central kitchen). Asking is for whoever counts stock at the site that needs it; the answer is the
+  // planner's, because a yes makes or grows a plan. An ask moves no stock and is no demand until it is a plan.
+  app.get("/stock/production-asks", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    return c.json(
+      await run(c, (s) =>
+        listRequests(s, {
+          siteId: c.req.query("site") ?? null,
+          recipeId: c.req.query("recipeId") ?? null,
+          waiting: c.req.query("waiting") === "1",
+        }),
+      ),
+    );
+  });
+  app.post("/stock/production-asks", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const input = await body<RequestInput>(c);
+    const ctx = changeContext(c);
+    const ask = await run(c, (s) => askForBatch(s, ctx, input));
+    return c.json({ ...ask, batchId: ctx.batchId }, 201);
+  });
+  app.post("/stock/production-asks/:id/accept", async (c) => {
+    if (!mayPlan(c)) return refuse(c);
+    const input = await body<{ day?: unknown; note?: unknown }>(c);
+    const ctx = changeContext(c);
+    const level = c.get("member").access.taskLevel;
+    const plan = await run(c, async (s) => {
+      const { plan, before } = await acceptRequest(s, ctx, c.req.param("id"), input);
+      // A plan that was already there got bigger: its tasks say how much to make, so they are made again with the new amount.
+      if (before?.parts.length) await giveParts(s, ctx, level, plan.id, specOf(before.parts, 0));
+      else if (before?.assignmentId) await syncTask(s, ctx, level, plan.id);
+      return getPlan(s, plan.id);
+    });
+    return c.json({ plan, batchId: ctx.batchId });
+  });
+  app.post("/stock/production-asks/:id/refuse", async (c) => {
+    if (!mayPlan(c)) return refuse(c);
+    const input = await body<{ note?: unknown }>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => closeRequest(s, ctx, c.req.param("id"), "refused", input.note));
+    return c.json({ batchId: ctx.batchId });
+  });
+  app.post("/stock/production-asks/:id/withdraw", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => closeRequest(s, ctx, c.req.param("id"), "withdrawn"));
+    return c.json({ batchId: ctx.batchId });
+  });
   // Finishing is for whoever counts stock (cooks too): "record" books the servings as made, the other way only closes the plan. The task given for it is left to the person.
   app.post("/stock/production/:id/finish", async (c) => {
     if (!allowed(c, "stock", "count")) return refuse(c);
-    const input = await body<{ record?: unknown }>(c);
+    const input = await body<{ record?: unknown; locationId?: string | null }>(c);
     const ctx = changeContext(c);
     const out = await run(c, async (s) => {
-      const usage = await finishPlan(s, ctx, c.req.param("id"), { record: input.record === true, userId: c.get("member").userId });
+      const usage = await finishPlan(s, ctx, c.req.param("id"), {
+        record: input.record === true,
+        userId: c.get("member").userId,
+        locationId: input.locationId || null,
+      });
       return usage;
     });
     return c.json({ usage: out, batchId: ctx.batchId });
