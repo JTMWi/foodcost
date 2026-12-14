@@ -10,7 +10,7 @@ its code is in git history. Tests that compared against it now compare against r
   screens' words (`src/i18n.ts`: `textsOf`, `startLanguage`, `chooseLanguage`).
   After editing tokens run `pnpm --filter @foodcost/ui tokens`; a test fails if `tokens.css` is stale.
   `TextField` with `type="password"` gets its Show/Hide button by itself (e2e: `getByLabel("Password", { exact: true })`);
-  `ScreenHeader` sets the page title; `useLeaveWarning` (spread on a `<form>`) asks before a reload or close once the form was changed; `useUnsavedEntry` with `heldBack` (asked by an app's router) also asks before another screen of the app, used by the stock app's delivery form; `focusFirstInvalid` (called in each app's `main.tsx`) focuses the first `aria-invalid` field after a submit; `Screen` has the skip link.
+  `ScreenHeader` sets the page title, and its `tools` (the page's main buttons) are a bar of their own under the header that stays at the top while the page scrolls (`.fc-header__tools`, sticky, no script); `useLeaveWarning` (spread on a `<form>`) asks before a reload or close once the form was changed; `useUnsavedEntry` with `heldBack` (asked by an app's router) also asks before another screen of the app, used by the stock app's delivery form; `focusFirstInvalid` (called in each app's `main.tsx`) focuses the first `aria-invalid` field after a submit; `Screen` has the skip link.
 - `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). On SQLite each migration runs in a
   transaction of its own (`allOrNothing`), so none may switch `PRAGMA foreign_keys`; `pendingMigrations` says what a
@@ -101,7 +101,7 @@ its code is in git history. Tests that compared against it now compare against r
   imports either library; checked against recorded results in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
   `FOODCOST_OCR=tesseract`), `invoice-ai.ts` (company's own Anthropic or OpenAI key, sealed; Anthropic through the
   official SDK; `testAiKey` after `aiTestConfig`, `POST /invoices/settings/test`, tries a typed or the saved key and saves nothing), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
-  through history with source "import" in one batch; an invoice that repeats an applied one — same supplier and number, or same file — is refused unless `again` is sent; `readInvoice` leaves out deposits, transport and credit lines and says so in `warnings`). `times.ts`: durations and the waiting a step's words ask for, shown
+  through history with source "import" in one batch; an invoice that repeats an applied one — same supplier and number, or same file — is refused unless `again` is sent; `readInvoice` leaves out deposits, transport and credit lines and says so in `warnings`). On the import screen each line is ticked for its price (`updatePrice`), for the stock (`addStock`, only for someone who counts stock) or both, with a master tickbox for each above the list; a line for the stock alone is sent as `keepPrice` with `ingredientId` and `received`, changes no price and is refused for a new ingredient. `times.ts`: durations and the waiting a step's words ask for, shown
   as guesses on the import screen and saved only as the person sends them back (`stepTimes`, ADR 0022). The effect on recipes and dishes is `priceChangeImpact` in
   `packages/kitchen/src/impact.ts`. Files are read between two company transactions, never inside one.
 - `packages/backup`: company backups (`bundle.ts`: every company table in `tables.ts`, which must list every column;
@@ -172,10 +172,10 @@ its code is in git history. Tests that compared against it now compare against r
   address per person, only its hash kept, served by `app.ts` at `/api/calendar/<token>.ics` without a sign-in, same 404 for
   anything not live, 30 asks a minute). Routes: `apps/server/src/swap-routes.ts`. Neither table is in the backup file.
 - `packages/mail` (`@foodcost/mail`, ADR 0025): the one SMTP transport (nodemailer, pinned) and `mailConfigOf(env)` (`SMTP_*`; no host =
-  no mail). No company data. Roster mail is decided in `packages/shifts/src/mailbox.ts` (queued inside the transaction of a
+  no mail; `SMTP_SECURITY` `starttls`/`tls`/`none`, empty = STARTTLS when offered, the older `SMTP_SECURE=true` = `tls`). `checkMail` connects and signs in without sending, `explainMailError` turns a failure into a sentence; `server-routes.ts` uses both for `POST /server-settings/mail-test` (the saved settings, before a restart) and the `mail` status in `GET /server-settings`. The test host is `test/fake-smtp.ts` (its certificate in `test/fixtures` protects nothing). No company data. Roster mail is decided in `packages/shifts/src/mailbox.ts` (queued inside the transaction of a
   publish or a time-off answer into `mail_outbox`, off until an owner switches it on, `mail.optOut` per person) and sent by
   `apps/server/src/mail-service.ts` between transactions (3 tries; the table is `NOT_BACKED_UP`). `mail-routes.ts`: settings, test mail
-  (password again), `/my/mail`. Mail is English. `SMTP_PASSWORD` is a secret (`.env` only).
+  (password again), `/my/mail`. Mail is English. `SMTP_PASSWORD` is a secret: from `.env`, or, where that sets none, typed on Server settings (`mailPassword` on `PUT /server-settings`, kept in the settings file, never sent back, dropped when `SMTP_HOST` changes there).
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.

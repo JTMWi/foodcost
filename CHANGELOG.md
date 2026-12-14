@@ -30,6 +30,16 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Stock, Numbers has a new tab, Check: every stock figure is worked out again from its counts, deliveries, moves and use, and compared with the figure the app shows. A figure that does not agree is listed with both amounts; counting that item there puts it right. The check changes nothing. For people who read reports (`GET /stock/reports/check`, amounts only).
 - Figures can differ after a backup was put back, because a restore writes figures and no movements.
 
+## Next: mail connection security and a mail test
+
+- Back office, Server settings: the mail settings have a part of their own, with a choice for the connection security: STARTTLS when the host offers it (as before, the default), STARTTLS always (a host that can't is refused, nothing is sent unencrypted), TLS from the start, or none. The new setting is `SMTP_SECURITY` (`starttls`, `tls` or `none`); the older `SMTP_SECURE=true` still means TLS where nothing is chosen.
+- "Test connection" tries the saved mail settings, also before the restart that would use them: it connects, protects the connection the chosen way and signs in, and says why when that fails (wrong port for the chosen security, no STARTTLS, a certificate that does not check out, a refused user name or password, nothing answering). "Send me a test mail" also sends one to your own address. Both ask for your password first.
+- "Mail status" shows whether the running server sends mail and through which host, what a restart would change, how the last test went and how the last mail went.
+- The mail password can be typed on that screen when the server's `.env` sets none. It is kept in the settings file, never shown again, and removed when you save another mail host (type it again then).
+- The part of that screen that lists what it can't change is now called "Foodcost's master settings" and says they are configured in the `.env` file for the Docker container.
+- The port shown there is the one on the machine (`FOODCOST_PORT`, 8081 unless you changed it), not the one inside the container. This needs the new `FOODCOST_PORT` line in `docker-compose.yml`; without it the screen shows "Port inside the container".
+- Mail settings that would stop the next start (a mail host without a sender address) are refused when you save, with the reason under the field. No database change.
+
 ## Next: test the AI reader key
 
 - Invoice reader settings have a "Test the key" button. It tries the key in the field (before it is saved) or the saved key, with the provider and model chosen, and says whether it works or why not: a refused key, an unknown model, no way out to the internet. With Anthropic the test is one very short question (a fraction of a cent); with OpenAI it costs nothing. Nothing is saved by a test.

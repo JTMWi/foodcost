@@ -462,6 +462,22 @@ body {
 .fc-invoice--compact .fc-check {
   min-height: 36px;
 }
+.fc-invoice--compact .fc-invoice__head {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin-bottom: 0;
+}
+.fc-invoice--compact .fc-invoice__head .fc-muted {
+  font-size: 14px;
+}
+/* What a line is selected for: its price, the stock, or both */
+.fc-invoice__picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
 .fc-invoice__summary {
   display: flex;
   justify-content: space-between;
