@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a production plan can make several tasks
+
+- "Plan to make" has a box "Make tasks for this plan". When it is ticked, the recipe is split where it rests (and after any step you choose); each part is a task for a person, with a day and a start time that follow the rests and that you can change by hand. The old "Give it to" field is part of this now.
+
 ## Next: two-step sign-in to enter the back office (optional)
 
 - A new choice in the back office, under Security, Two-step sign-in: ask for two-step sign-in from everyone who enters the back office. It is off until an owner or admin switches it on, and switching it asks for the password again.

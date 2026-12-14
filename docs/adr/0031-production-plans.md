@@ -72,5 +72,18 @@ is marked (D9). Giving a plan to a person, finishing it, lead times, the "Not co
   is not demand. Sending is not in the change history (stock has moved), so undoing the plan's creation later would not bring it back.
 - Not included: a site asking the central kitchen for a batch, and one supplier order for several sites.
 
+## Phase 7: a plan makes several tasks
+
+A plan can make tasks, and only when its maker ticks "Make tasks for this plan" (the tasks add-on and `task write` are needed). The recipe is
+split into parts with the rules the recipe task planner already has (`planOf`: after every step that rests, and after any step the person
+chooses). Each part is one task, given to a person (or left open) on a day and time. The first part starts at the time the person gives; the
+others follow after the work and the rests, and any part's day and time can be changed by hand.
+
+The parts are plain data on the plan (`production_plans.task_parts`, JSON: steps `from`/`to`, person, day, start, assignment id), kept by
+`production-routes.ts`, the one place that joins plans and tasks. Saving asks again for all parts at once: the tasks made before are taken away
+(a finished one stays as the record) and the new ones made. When a plan moves without new tasks being asked for, its parts move by the same days.
+Unticking, cancelling or giving the plan to one person (the older `staffId` way, still accepted by the API) takes the parts away. Servings, stock
+and orders do not change: a split plan is still one batch. A plan made before this phase keeps its single task.
+
 ## Not decided here
 Nothing is left open in this ADR.

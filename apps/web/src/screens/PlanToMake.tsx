@@ -17,8 +17,21 @@ interface Plan {
   note: string | null;
   overdue: boolean;
   status?: "planned" | "done" | "cancelled";
+  /** The tasks made for it, one per part of the recipe (a plan can have several). */
+  parts?: { from: number; to: number; staffId: string | null; day: string; start: string | null }[];
   /** Parts of the batch that go on to other sites (a central kitchen). */
   shares?: { id: string; siteId: string; siteName: string; servings: number; sentAt: number | null }[];
+}
+
+/** How the recipe falls into tasks for a day and a start, as the server works it out. */
+interface Preview {
+  steps: string[];
+  parts: { from: number; to: number; title: string; restAfter: number; day?: string; start?: string }[];
+}
+interface PartEdit {
+  staffId: string;
+  day: string;
+  start: string;
 }
 
 const dayText = (iso: string) =>
@@ -63,7 +76,11 @@ export function PlanToMake({
   const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const [site, setSite] = useState("");
-  const [person, setPerson] = useState("");
+  const [makeTasks, setMakeTasks] = useState(false);
+  const [taskStart, setTaskStart] = useState("08:00");
+  const [splitAfter, setSplitAfter] = useState<number[]>([]);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [edits, setEdits] = useState<PartEdit[]>([]);
   const [shares, setShares] = useState<Record<string, string>>({});
   // The places, and (where tasks are on and this person may give them) the people a plan can be given to.
   useEffect(() => {
@@ -80,6 +97,24 @@ export function PlanToMake({
       () => undefined,
     );
   }, [canGive]);
+  // The tasks the plan would make: asked of the server whenever the day, the start or the places to split change. What was typed for a
+  // part's person is kept; its day and time start again from the suggestion.
+  useEffect(() => {
+    if (!open || !makeTasks || !day || !/^\d{2}:\d{2}$/.test(taskStart)) return;
+    let current = true;
+    const split = splitAfter.length ? `&split=${splitAfter.join(",")}` : "";
+    void api<Preview>(`/kitchen/tasks/recipes/${encodeURIComponent(id)}/plan?day=${day}&start=${taskStart}${split}`).then(
+      (p) => {
+        if (!current) return;
+        setPreview(p);
+        setEdits((cur) => p.parts.map((x, i) => ({ staffId: cur[i]?.staffId ?? "", day: x.day ?? day, start: x.start ?? taskStart })));
+      },
+      () => current && setPreview(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [open, makeTasks, day, taskStart, splitAfter, id]);
   const load = useCallback(
     () => api<Plan[]>(`/kitchen/stock/production?recipeId=${encodeURIComponent(id)}&open=1&owing=1`).then(setPlans, () => setPlans([])),
     [id],
@@ -108,6 +143,7 @@ export function PlanToMake({
     const n = parseNumber(amount);
     if (n == null || n <= 0) return setError(t("plan.needsNumber"));
     if (!day) return setError(t("plan.needsDay"));
+    if (makeTasks && !preview) return setError(t("plan.needsTasks"));
     const sent: { siteId: string; servings: number }[] = [];
     for (const [siteId, text] of Object.entries(shares)) {
       if (!text.trim() || siteId === (site || sites[0]?.id)) continue;
@@ -126,7 +162,15 @@ export function PlanToMake({
           day,
           note: note || null,
           ...(site ? { siteId: site } : {}),
-          ...(person ? { staffId: person } : {}),
+          ...(makeTasks && preview
+            ? {
+                tasks: {
+                  start: taskStart,
+                  split: splitAfter,
+                  parts: edits.map((x) => ({ staffId: x.staffId, day: x.day, start: x.start })),
+                },
+              }
+            : {}),
           ...(sent.length ? { shares: sent } : {}),
         },
       });
@@ -198,6 +242,19 @@ export function PlanToMake({
                 <div>
                   <strong>{lineText(p)}</strong>
                   {p.note ? <span className="fc-muted">{p.note}</span> : null}
+                  {(p.parts ?? []).length > 1 || (p.parts ?? []).some((x) => x.start)
+                    ? (p.parts ?? []).map((x, i) => (
+                        <span key={i} className="fc-muted">
+                          {t("plan.partLine", {
+                            n: i + 1,
+                            count: (p.parts ?? []).length,
+                            name: people.find((q) => q.id === x.staffId)?.name ?? t("plan.nobody"),
+                            day: dayText(x.day),
+                            start: x.start ?? "",
+                          })}
+                        </span>
+                      ))
+                    : null}
                   {p.status === "done" ? <span className="fc-muted">{t("plan.madeAlready")}</span> : null}
                   {(p.shares ?? []).map((x) => (
                     <span key={x.id} className="fc-muted">
@@ -284,13 +341,72 @@ export function PlanToMake({
                 ))
             : null}
           {people.length ? (
-            <SelectField
-              label={t("plan.person")}
-              value={person}
-              onChange={setPerson}
-              hint={t("plan.personHint")}
-              options={[{ value: "", label: t("plan.nobody") }, ...people.map((x) => ({ value: x.id, label: x.name }))]}
-            />
+            <>
+              <label className="fc-check">
+                <input type="checkbox" checked={makeTasks} onChange={(e) => setMakeTasks(e.target.checked)} /> {t("plan.makeTasks")}
+              </label>
+              {makeTasks ? (
+                <fieldset>
+                  <legend>{t("plan.tasksTitle")}</legend>
+                  <p className="fc-muted">{t("plan.tasksHint")}</p>
+                  <TextField label={t("plan.startsAt")} type="time" value={taskStart} onChange={setTaskStart} />
+                  {preview && preview.steps.length > 1 ? (
+                    <ol>
+                      {preview.steps.map((text, i) => {
+                        const n = i + 1;
+                        const resting = preview.parts.some((x) => x.to === i && x.restAfter > 0);
+                        if (i === preview.steps.length - 1) return <li key={i}>{text}</li>;
+                        return (
+                          <li key={i}>
+                            {text}{" "}
+                            <label className="fc-check">
+                              <input
+                                type="checkbox"
+                                checked={resting || splitAfter.includes(n)}
+                                disabled={resting}
+                                onChange={(e) =>
+                                  setSplitAfter((cur) =>
+                                    e.target.checked ? [...cur, n].sort((x, y) => x - y) : cur.filter((x) => x !== n),
+                                  )
+                                }
+                              />{" "}
+                              {t(resting ? "plan.splitRest" : "plan.splitAfter", { n })}
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  ) : null}
+                  {preview
+                    ? preview.parts.map((part, i) => (
+                        <div key={`${part.from}-${part.to}`}>
+                          <p>
+                            <strong>{part.title}</strong>
+                          </p>
+                          <SelectField
+                            label={t("plan.partPerson", { n: i + 1 })}
+                            value={edits[i]?.staffId ?? ""}
+                            onChange={(v) => setEdits((cur) => cur.map((x, j) => (j === i ? { ...x, staffId: v } : x)))}
+                            options={[{ value: "", label: t("plan.nobody") }, ...people.map((x) => ({ value: x.id, label: x.name }))]}
+                          />
+                          <TextField
+                            label={t("plan.partDay", { n: i + 1 })}
+                            type="date"
+                            value={edits[i]?.day ?? ""}
+                            onChange={(v) => setEdits((cur) => cur.map((x, j) => (j === i ? { ...x, day: v } : x)))}
+                          />
+                          <TextField
+                            label={t("plan.partStart", { n: i + 1 })}
+                            type="time"
+                            value={edits[i]?.start ?? ""}
+                            onChange={(v) => setEdits((cur) => cur.map((x, j) => (j === i ? { ...x, start: v } : x)))}
+                          />
+                        </div>
+                      ))
+                    : null}
+                </fieldset>
+              ) : null}
+            </>
           ) : null}
           <TextField label={t("plan.note")} value={note} onChange={setNote} />
           <Actions>
@@ -310,7 +426,10 @@ export function PlanToMake({
               setAmount(qty(servings));
               setDay(tomorrow());
               setSite((cur) => cur || sites[0]?.id || "");
-              setPerson("");
+              setMakeTasks(false);
+              setSplitAfter([]);
+              setPreview(null);
+              setEdits([]);
               setShares({});
               setError(null);
               setSaid(null);

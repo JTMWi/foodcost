@@ -81,6 +81,7 @@ export const COLUMNS = {
     closed_at: true,
     staff_id: true,
     assignment_id: true,
+    task_parts: true,
   }),
   production_plan_shares: c<"production_plan_shares">({
     id: true,

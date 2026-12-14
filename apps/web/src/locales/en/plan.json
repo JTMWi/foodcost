@@ -20,9 +20,7 @@
   "plan.cancelFailed": "The plan could not be cancelled. Try again.",
   "plan.cancelPlan": "Cancel plan",
   "plan.site": "Where it is made",
-  "plan.person": "Give it to",
   "plan.nobody": "Nobody yet",
-  "plan.personHint": "They get the recipe as a task for that day.",
   "plan.lineFor": "{{servings}} servings, {{day}}, for {{name}}",
   "plan.lineForOverdue": "{{servings}} servings, {{day}} (overdue), for {{name}}",
   "plan.lineAt": "{{servings}} servings, {{day}}, at {{site}}",
@@ -46,5 +44,16 @@
   "plan.send": "Send to sites",
   "plan.sendLabel": "Send the shares of the plan for {{day}} to their sites",
   "plan.sentTo": "Sent: {{join}}.",
-  "plan.sendFailed": "The shares could not be sent. Nothing was moved."
+  "plan.sendFailed": "The shares could not be sent. Nothing was moved.",
+  "plan.makeTasks": "Make tasks for this plan",
+  "plan.tasksTitle": "Tasks",
+  "plan.tasksHint": "The recipe is split where it rests. You can split it after other steps too. Each part is a task for a person, on a day and time you can change.",
+  "plan.startsAt": "First part starts at",
+  "plan.splitAfter": "Split after step {{n}}",
+  "plan.splitRest": "It rests here, so the task ends after step {{n}}",
+  "plan.partPerson": "Part {{n}} is for",
+  "plan.partDay": "Part {{n}}: day",
+  "plan.partStart": "Part {{n}}: starts at",
+  "plan.needsTasks": "The tasks could not be worked out yet. Check the day and the start time.",
+  "plan.partLine": "Part {{n}} of {{count}}: {{name}}, {{day}} {{start}}"
 }

@@ -19,6 +19,16 @@ export const DEFAULT_LOOK_AHEAD_DAYS = 7;
 export const PLAN_STATUSES = ["planned", "done", "cancelled"] as const;
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 
+/** One task of a plan (phase 7): steps `from` to `to` of the recipe (counted from 0), for a person, on a day and time. Plain data kept by the route that gives plans. */
+export interface PlanPart {
+  from: number;
+  to: number;
+  staffId: string | null;
+  day: string;
+  start: string | null;
+  assignmentId: string | null;
+}
+
 export interface PlanView {
   id: string;
   recipeId: string;
@@ -31,6 +41,8 @@ export interface PlanView {
   /** Who it is given to, and the task given for it: set by the route that gives a plan (tasks add-on); stock only keeps them. */
   staffId: string | null;
   assignmentId: string | null;
+  /** The tasks made for the plan by splitting its recipe (phase 7); empty when none were made that way. */
+  parts: PlanPart[];
   /** An open plan whose day is past. It still counts, and is marked. */
   overdue: boolean;
   /** Parts of the batch that go on to other sites (central kitchen, phase 6). `servings` is the whole batch, these included. */
@@ -84,6 +96,16 @@ function cleanDay(v: unknown): string {
   return v;
 }
 
+function readParts(text: string | null): PlanPart[] {
+  if (!text) return [];
+  try {
+    const list = JSON.parse(text) as unknown;
+    return Array.isArray(list) ? (list as PlanPart[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 function view(
   r: {
     id: string;
@@ -95,6 +117,7 @@ function view(
     note: string | null;
     staff_id: string | null;
     assignment_id: string | null;
+    task_parts?: string | null;
   },
   name: string,
   today: string,
@@ -112,6 +135,7 @@ function view(
     note: r.note,
     staffId: r.staff_id,
     assignmentId: r.assignment_id,
+    parts: readParts(r.task_parts ?? null),
     overdue: status === "planned" && r.day < today,
     shares,
   };
@@ -163,6 +187,7 @@ export async function listPlans(
       "production_plans.note",
       "production_plans.staff_id",
       "production_plans.assignment_id",
+      "production_plans.task_parts",
       "recipes.name",
       "sites.time_zone",
       "sites.business_day_starts_minute",
@@ -215,6 +240,7 @@ export async function createPlan(scope: CompanyScope, ctx: ChangeContext, input:
     closed_at: null,
     staff_id: await cleanStaff(scope, input.staffId),
     assignment_id: null,
+    task_parts: null,
   };
   await createRow(scope, ctx, "production_plans", row, `Plan to make ${recipe.name}`);
   if (input.shares !== undefined) await setShares(scope, ctx, row.id, input.shares);
@@ -385,6 +411,18 @@ export async function sendShares(
 /** The task given for a plan (or none): kept by the route that gives plans, which is the one place that knows tasks. */
 export async function setPlanAssignment(scope: CompanyScope, ctx: ChangeContext, id: string, assignmentId: string | null): Promise<void> {
   await updateRow(scope, ctx, "production_plans", id, { assignment_id: assignmentId }, "Task given for a plan");
+}
+
+/** The tasks made for a plan, or none (null): kept by the route that gives plans, like the single task above. */
+export async function setPlanParts(scope: CompanyScope, ctx: ChangeContext, id: string, parts: PlanPart[] | null): Promise<void> {
+  await updateRow(
+    scope,
+    ctx,
+    "production_plans",
+    id,
+    { task_parts: parts?.length ? JSON.stringify(parts) : null },
+    "Task given for a plan",
+  );
 }
 
 /** One plan as the routes need it to give it: what, where, when, to whom, and the task already given. */
