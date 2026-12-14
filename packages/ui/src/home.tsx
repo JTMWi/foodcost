@@ -50,11 +50,7 @@ export function PersonalHome({ data, links }: { data: HomeData; links: { shifts:
       />
       <Figure
         value={hoursText(week.workedMin)}
-        caption={
-          week.plannedMin > 0
-            ? `${t("home.hoursWeek")}, ${t("home.hoursWeekPlanned", { planned: hoursText(week.plannedMin) })}`
-            : t("home.hoursWeek")
-        }
+        caption={week.plannedMin > 0 ? t("home.hoursWeekPlanned", { planned: hoursText(week.plannedMin) }) : t("home.hoursWeek")}
       />
       {week.unapprovedMin > 0 ? <p className="fc-lead">{waiting(week.unapprovedMin)}</p> : null}
       <Line label={t("home.hoursMonth")} sub={waiting(month.unapprovedMin)} value={hoursText(month.workedMin)} />
@@ -165,7 +161,7 @@ export function KitchenTiles({ data, links }: { data: KitchenData; links: { stoc
           href={links.stock}
           label={t("home.runningLow", { count: low.count })}
           value=""
-          sub={low.names.join(", ") + (low.count > low.names.length ? t("home.andMore") : "")}
+          sub={low.count > low.names.length ? t("home.andMore", { names: low.names.join(", ") }) : low.names.join(", ")}
         />
       ) : null}
       {orders && orders.waiting + orders.drafts > 0 ? (

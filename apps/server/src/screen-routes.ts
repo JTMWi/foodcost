@@ -94,8 +94,9 @@ export function screenRoutes(
     return c.json({ state: "paired" });
   });
 
+  // Everything registered below asks for the screen's token. The two pairing routes above answer before this runs, so no path
+  // is let through by how it is spelled.
   app.use("*", async (c, next) => {
-    if (c.req.path.endsWith("/pair") || c.req.path.endsWith("/pair/poll")) return next();
     const token = getCookie(c, COOKIE) ?? "";
     const screen = token ? await verifyDeviceToken(db, token, now()) : null;
     if (!screen) return c.json({ error: "This screen is not paired.", unpaired: true }, 401);

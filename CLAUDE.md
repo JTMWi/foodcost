@@ -367,7 +367,8 @@ test's list in the same change.
 - Words on a screen are never written in the screen (ADR 0015): they are in `src/locales/en/<screen>.json` (shared
   components: `packages/ui/src/locales/en.json`) and read with `t("screen.name", { values })`, where
   `const t = textsOf("<app>", en)` (`@foodcost/ui`; only `packages/ui/src/i18n.ts` imports i18next). One and many are
-  `name_one` / `name_other` with `count`; write whole sentences, not pieces to join. Call `t` when the screen is drawn,
+  `name_one` / `name_other` with `count`; write whole sentences, not pieces to join (a case that adds words is a text of its
+  own, `pnpm texts` refuses a text that starts with a comma or a space). Call `t` when the screen is drawn,
   not when the file loads (a list of labels is a function). ESLint refuses words in JSX and text props; `pnpm texts`
   (in `pnpm check`) fails for a text nobody uses. Another language is a folder next to `en`; server messages are
   still English only.

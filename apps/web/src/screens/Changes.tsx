@@ -29,14 +29,11 @@ const when = (ms: number) =>
 function what(s: Save): string {
   const first = s.labels[0] ?? t("changes.something");
   const others = s.labels.length - 1;
-  const verb = s.isUndo
-    ? t("changes.undidAChangeTo")
-    : s.op === "create"
-      ? t("changes.added")
-      : s.op === "delete"
-        ? t("changes.deleted")
-        : t("changes.changed");
-  return `${verb} ${first}${others > 0 ? t("changes.andMore", { others }) : ""}`;
+  const more = others > 0;
+  if (s.isUndo) return more ? t("changes.undidAChangeToAndMore", { first, others }) : t("changes.undidAChangeTo", { first });
+  if (s.op === "create") return more ? t("changes.addedAndMore", { first, others }) : t("changes.added", { first });
+  if (s.op === "delete") return more ? t("changes.deletedAndMore", { first, others }) : t("changes.deleted", { first });
+  return more ? t("changes.changedAndMore", { first, others }) : t("changes.changed", { first });
 }
 
 const HOW = (): Record<string, string> => ({

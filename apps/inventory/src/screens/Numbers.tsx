@@ -215,7 +215,6 @@ function Usage({ currency, group }: { currency: string; group: StockGroupChoice 
             caption={
               <>
                 {u.gapCents < 0 ? t("numbers.moreLeftThanTheRecordsSay") : t("numbers.goneWithoutARecord")}
-                {t("numbers.atTodaySPrices")}
                 <span className="fc-block fc-muted">
                   {t("numbers.usedRecipesAndSalesAccountFor", {
                     usedCents: money(u.usedCents, currency),
@@ -232,13 +231,22 @@ function Usage({ currency, group }: { currency: string; group: StockGroupChoice 
               key={l.itemId}
               status={l.gap > 0 ? "bad" : "good"}
               label={<strong>{l.name}</strong>}
-              sub={t("numbers.usedRecipesAndSalesThrownAway", {
-                used: qty(l.used),
-                unit: l.unit,
-                expected: qty(l.expected),
-                wasted: qty(l.wasted),
-                value: l.placesLeftOut ? t("numbers.placesCountedOnce", { count: l.placesLeftOut }) : "",
-              })}
+              sub={
+                l.placesLeftOut
+                  ? t("numbers.placesCountedOnce", {
+                      used: qty(l.used),
+                      unit: l.unit,
+                      expected: qty(l.expected),
+                      wasted: qty(l.wasted),
+                      count: l.placesLeftOut,
+                    })
+                  : t("numbers.usedRecipesAndSalesThrownAway", {
+                      used: qty(l.used),
+                      unit: l.unit,
+                      expected: qty(l.expected),
+                      wasted: qty(l.wasted),
+                    })
+              }
               value={
                 <>
                   {signedQty(-l.gap)} {unitShort(l.unit)}
@@ -249,9 +257,7 @@ function Usage({ currency, group }: { currency: string; group: StockGroupChoice 
           ))}
           {u.items.length === 0 ? <p className="fc-muted">{t("numbers.noItemWasCountedInBoth")}</p> : null}
           {u.notInBoth.length ? (
-            <p className="fc-muted">
-              {t("numbers.countedInOnlyOneOfThe")} {u.notInBoth.map((x) => x.name).join(", ")}.
-            </p>
+            <p className="fc-muted">{t("numbers.countedInOnlyOneOfThe", { names: u.notInBoth.map((x) => x.name).join(", ") })}</p>
           ) : null}
           <Actions>
             <ButtonLink href={csv(t("numbers.usageFromTo", { from, to }), group)} download>

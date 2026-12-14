@@ -169,7 +169,7 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
     setScanning(false);
     setMessage({
       tone: "info",
-      text: `${item.name}${where !== here ? t("stocktake.in", { name: locations.find((l) => l.id === where)?.name }) : ""}`,
+      text: where !== here ? t("stocktake.in", { name: item.name, place: locations.find((l) => l.id === where)?.name }) : item.name,
     });
   }
 
@@ -311,7 +311,7 @@ function CountPanel({
       <div className="inv-panel__row">
         <span>{hasPacks ? t("stocktake.loose", { unit: unitShort(item.unit) }) : unitShort(item.unit)}</span>
         <Stepper
-          label={`${item.name}, ${hasPacks ? t("stocktake.loose2") : ""}${unitShort(item.unit)}`}
+          label={`${item.name}, ${hasPacks ? t("stocktake.loose", { unit: unitShort(item.unit) }) : unitShort(item.unit)}`}
           value={loose}
           step={item.step}
           onChange={setLoose}
