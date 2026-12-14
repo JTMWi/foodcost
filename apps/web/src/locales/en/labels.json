@@ -15,7 +15,7 @@
   "labels.vegan": "Vegan",
   "labels.nutritionPer": "Nutrition per {{per}}",
   "labels.noneOfThe14": "No allergens",
-  "labels.atLeast": "at least ",
+  "labels.atLeast": "at least {{amount}}",
   "labels.unknownUnit": "Unknown unit",
   "labels.notKnownYet": "Not known yet",
   "labels.fixIngredient": "Fix {{name}}",

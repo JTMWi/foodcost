@@ -8,7 +8,7 @@
   "stocktake.back": "Back",
   "stocktake.noItemHasBarcodeLinkIt": "No item has barcode {{code}}. Link it to an ingredient in {{product}}, under Stock > Scan.",
   "stocktake.isnTCountedAtThisSite": "{{ingredient}} isn't counted at this site. Add it in {{product}}, under Stock.",
-  "stocktake.in": ", in {{name}}",
+  "stocktake.in": "{{name}}, in {{place}}",
   "stocktake.stocktakeSinceOfCounted": "Stocktake since {{startedAt}}, {{countedPlaces}} of {{places}} counted",
   "stocktake.stocktake": "Stocktake",
   "stocktake.location": "Location",
@@ -25,6 +25,5 @@
   "stocktake.loose": "loose {{unit}}",
   "stocktake.inAll": "{{total}} {{unit}} in all",
   "stocktake.saveCount": "Save count",
-  "stocktake.in2": "{{name}} in {{value}}",
-  "stocktake.loose2": "loose "
+  "stocktake.in2": "{{name}} in {{value}}"
 }

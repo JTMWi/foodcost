@@ -55,5 +55,11 @@
   "plan.partDay": "Part {{n}}: day",
   "plan.partStart": "Part {{n}}: starts at",
   "plan.needsTasks": "The tasks could not be worked out yet. Check the day and the start time.",
-  "plan.partLine": "Part {{n}} of {{count}}: {{name}}, {{day}} {{start}}"
+  "plan.partLine": "Part {{n}} of {{count}}: {{name}}, {{day}} {{start}}",
+  "plan.change": "Change",
+  "plan.changeThis": "Change the plan for {{day}}",
+  "plan.changeTitle": "Change the plan",
+  "plan.changed": "Plan changed. The suggested orders follow it.",
+  "plan.partDepartment": "Part {{n}}: department",
+  "plan.noDepartment": "No department"
 }

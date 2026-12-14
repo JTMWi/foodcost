@@ -159,7 +159,7 @@ its code is in git history. Tests that compared against it now compare against r
   (library: task, steps saved by id, level), `assign.ts` (`giveTask`, `listGiven`: planners read the live shift, staff
   `told`; `tickStep`, `completeTask` writes a `task.completed` event, `clock_out_confirmed_at` waits for Phase 4),
   `media.ts` (pictures and videos in `task_media`, type from the bytes, never in the change history or the backup file),
-  `levels.ts`. Levels staff < cook < chef < manager < owner come from `taskLevel(role)` in `@foodcost/auth`; the role
+  `departments.ts` (company setting `tasks.departments`, a list of `{ id, name }`, front and back of house to start with; `task_assignments.department` is such an id; `GET`/`PUT /tasks/departments`; `changeAssignment`, `PUT /tasks/assignments/:id`: person, department, start), `levels.ts`. Levels staff < cook < chef < manager < owner come from `taskLevel(role)` in `@foodcost/auth`; the role
   `chef` is a cook for permissions. Routes: `apps/server/src/task-routes.ts`, closed by the `TASKS` pattern in `app-routes.ts`.
   Recipe steps carry `handsOnMin`/`restMin`; `tasks.recipe_id` (and `recipe_from_step`..`recipe_to_step` for a part) is plain data, and `task-recipe-routes.ts` is the one place that reads a
   recipe for a task (hands-on minutes + 10 %; `recipe-parts.ts` splits a recipe at rests, `planStarts` in `plan.ts` times the parts), outside the shift files on purpose.
@@ -368,7 +368,8 @@ test's list in the same change.
 - Words on a screen are never written in the screen (ADR 0015): they are in `src/locales/en/<screen>.json` (shared
   components: `packages/ui/src/locales/en.json`) and read with `t("screen.name", { values })`, where
   `const t = textsOf("<app>", en)` (`@foodcost/ui`; only `packages/ui/src/i18n.ts` imports i18next). One and many are
-  `name_one` / `name_other` with `count`; write whole sentences, not pieces to join. Call `t` when the screen is drawn,
+  `name_one` / `name_other` with `count`; write whole sentences, not pieces to join (a case that adds words is a text of its
+  own, `pnpm texts` refuses a text that starts with a comma or a space). Call `t` when the screen is drawn,
   not when the file loads (a list of labels is a function). ESLint refuses words in JSX and text props; `pnpm texts`
   (in `pnpm check`) fails for a text nobody uses. Another language is a folder next to `en`; server messages are
   still English only.

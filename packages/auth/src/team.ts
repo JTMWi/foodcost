@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { sql } from "kysely";
 import type { Db } from "@foodcost/db";
 import type { Auth } from "./auth.ts";
-import { loadStoredRoles, rolesOf } from "./access.ts";
+import { accessFor, loadStoredRoles, rolesOf } from "./access.ts";
 import { ROLE_NAMES } from "./roles.ts";
 
 /** Roles a person can be given in the app. Only an owner hands out "owner". */
@@ -140,7 +140,16 @@ async function resetTarget(
   const target = rows[0];
   if (!target) throw new TeamError("That person isn't in this business any more.", 404);
   if (target.userId === input.actorUserId) throw new TeamError("Change your own password under Admin, Password.", 400);
-  if (target.role === "owner" && input.actorRole !== "owner") throw new TeamError("Only an owner can reset an owner's password.", 403);
+  // A person may hold several roles ("owner,chef"), so the roles are read one by one, never compared as one text.
+  const targetRoles = rolesOf(target.role);
+  const actorRoles = rolesOf(input.actorRole);
+  if (targetRoles.includes("owner") && !actorRoles.includes("owner"))
+    throw new TeamError("Only an owner can reset an owner's password.", 403);
+  // A new password is a way into the account: nobody gets into an account that may do more than their own (ADR 0027).
+  const stored = await loadStoredRoles(db, input.companyId, [...new Set([...targetRoles, ...actorRoles])]);
+  const mine = accessFor(input.actorRole, stored).switches;
+  if ([...accessFor(target.role, stored).switches].some((s) => !mine.has(s)))
+    throw new TeamError("This person has rights you don't have yourself, so you can't reset their password. Ask an owner.", 403);
   const { rows: others } = await sql<{ n: number | string }>`
     select count(*) as n from memberships where "userId" = ${target.userId} and "organizationId" <> ${input.companyId}`.execute(db.kysely);
   if (Number(others[0]?.n ?? 0) > 0) {

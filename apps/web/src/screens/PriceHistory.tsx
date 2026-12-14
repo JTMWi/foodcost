@@ -54,17 +54,16 @@ export function PriceAlertNotice({ go }: { go: (path: string) => void }) {
     .slice(0, 3)
     .map((x) => `${x.name} (${signedPercent(x.percent!)})`)
     .join(", ");
-  const reach = [
-    a.recipes.length ? t("priceHistory.nRecipes", { count: a.recipes.length }) : "",
-    a.menuItems.length ? t("priceHistory.nDishes", { count: a.menuItems.length }) : "",
-  ]
-    .filter(Boolean)
-    .join(t("priceHistory.and"));
+  const recipes = a.recipes.length ? t("priceHistory.nRecipes", { count: a.recipes.length }) : "";
+  const dishes = a.menuItems.length ? t("priceHistory.nDishes", { count: a.menuItems.length }) : "";
+  const reach = recipes && dishes ? t("priceHistory.and", { recipes, dishes }) : recipes || dishes;
+  const about = { thresholdPercent: a.thresholdPercent, windowDays: a.windowDays, names };
   return (
     <Notice>
-      {t("priceHistory.upOrMoreInTheLast", { thresholdPercent: a.thresholdPercent, windowDays: a.windowDays, names })}
-      {a.ingredients.length > 3 ? t("priceHistory.andMore", { value: a.ingredients.length - 3 }) : ""}.
-      {reach ? t("priceHistory.costMoreBecauseOfIt", { reach, count: a.recipes.length + a.menuItems.length }) : ""}{" "}
+      {a.ingredients.length > 3
+        ? t("priceHistory.andMore", { ...about, more: a.ingredients.length - 3 })
+        : t("priceHistory.upOrMoreInTheLast", about)}{" "}
+      {reach ? `${t("priceHistory.costMoreBecauseOfIt", { reach, count: a.recipes.length + a.menuItems.length })} ` : ""}
       <a
         href="#prices/changes"
         onClick={(e) => {
@@ -195,7 +194,7 @@ export function PriceHistoryBlock({ id, currency }: { id: string; currency: stri
 }
 
 /** On a recipe or dish: what it cost at the start of the period and now. */
-export function CostTrend({ path, currency, per }: { path: string; currency: string; per: string }) {
+export function CostTrend({ path, currency, per }: { path: string; currency: string; per: "serving" | "portion" }) {
   const [trend, setTrend] = useState<Trend | null>(null);
   useEffect(() => {
     api<Trend>(path).then(setTrend, () => {});
@@ -211,7 +210,10 @@ export function CostTrend({ path, currency, per }: { path: string; currency: str
       <h2 className="fc-h2">{t("priceHistory.costOverDays", { days: trend.days })}</h2>
       <Line
         status={last.cents > first.cents ? "bad" : "good"}
-        label={`${money(first.cents, currency)} → ${money(last.cents, currency)} ${per}`}
+        label={t(per === "serving" ? "priceHistory.fromToPerServing" : "priceHistory.fromToPerPortion", {
+          from: money(first.cents, currency),
+          to: money(last.cents, currency),
+        })}
         {...(mover
           ? {
               sub: t("priceHistory.movedMostBy", {

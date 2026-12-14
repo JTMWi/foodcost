@@ -173,6 +173,16 @@ describe("names on the wall", () => {
   });
 });
 
+describe("a path that only looks like pairing", () => {
+  it("is asked for the screen's token like every other", async () => {
+    for (const path of ["/screen/menu-picture/pair", "/screen/slides/pair", "/screen/config/pair/poll"]) {
+      const res = await call(path, "");
+      expect(res.status, path).toBe(401);
+      expect(((await res.json()) as { unpaired: boolean }).unpaired).toBe(true);
+    }
+  });
+});
+
 /* Last: it uses up this address's asks for the minute. */
 describe("limits", () => {
   it("a wrong secret learns nothing, and asking for codes is limited", async () => {

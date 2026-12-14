@@ -9,6 +9,18 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Without dragging: tap or click the grip, or press Enter on it. Every other day then shows "Move here", and the bar lists the people. Escape or Cancel lets go.
 - A move is the same save as on the shift form: someone who already works then, or has an approved day off, is refused with the reason, and a planner moves only what their role lets them plan. Right after a move the roster says what the checks think of the shift in its new place; publishing still stops on a block. "Undo the move" puts it back.
 - A moved shift is a draft like any other change: staff are told when you publish. No database change.
+## Next: tasks for a department, and changing who a task is for
+
+- A task can be given to a department (Front of house, Back of house, or one you add under Tasks, Standard tasks, Departments), instead of a person or besides one. The day's list says "For Front of house".
+- A planner can change who a given task is for and when it starts, on the task itself: person, department, start time. A task with no start time stays on its day's list, after the timed ones.
+- In "Plan to make", each part of the recipe can also get a department.
+## Next: texts ready for translation
+
+- About 80 texts that the screens put together from pieces (", encrypted", " and 2 more", " (optional)") are now whole sentences in the text files, so another language can use its own word order. Nothing is translated yet and the English on the screens is the same. No database change.
+
+## Next: change a production plan
+
+- A plan under a recipe has a Change button: the same form opens with what the plan says (servings, day, site, shares, note and its tasks), and saving changes the plan in place. Before, a plan could only be cancelled and made again.
 
 ## Next: a production plan can make several tasks
 

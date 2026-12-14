@@ -22,7 +22,7 @@
   "team.giveItToThemInPerson": "Give it to them in person or by phone, not in a group chat. They're signed out everywhere and sign in with it; ask them to change it under Password, on the last tab of the app. It isn't shown again.",
   "team.done": "Done",
   "team.people": "People ({{length}})",
-  "team.you": " (you)",
+  "team.you": "{{name}} (you)",
   "team.since": "{{email}}, since {{joinedAt}}",
   "team.isNow": "{{name}} is now {{toLowerCase}}.",
   "team.saving": "Saving…",

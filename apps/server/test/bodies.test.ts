@@ -101,6 +101,8 @@ const good = (): Record<string, unknown> => ({
   "PUT /tasks/library/:id": { title: "Wipe down well", steps: ["Spray", "Wipe", "Dry"] },
   "POST /tasks/assignments": { taskId: ids.task, siteId: ids.site, day: "2027-01-05" },
   "PUT /tasks/assignments/:id/steps/:stepId": { done: true },
+  "PUT /tasks/assignments/:id": { start: "09:00" },
+  "PUT /tasks/departments": { departments: [{ name: "Bar" }] },
   "PATCH /positions/:id": { name: "Chef" },
 });
 /** The row a route with an id in its path works on. */

@@ -33,6 +33,13 @@ export function rolesOf(text: string): string[] {
 
 const isBuiltIn = (key: string): key is RoleName => Object.hasOwn(roles, key);
 
+/**
+ * Roles whose switches are fixed: always the ready-made ones in `roles.ts`. A `company_roles` row with one of these keys
+ * (only a restored backup or an undo could bring one) is never read, so nobody takes rights from every owner, or gives
+ * every admin more, by writing such a row.
+ */
+export const LOCKED_ROLES: readonly string[] = ["owner", "admin"];
+
 /** The switches of a ready-made role, read from its definition in `roles.ts` (one definition, never copied). */
 export function bundleSwitches(name: RoleName): string[] {
   const own = roles[name].statements as Record<string, readonly string[]>;
@@ -91,7 +98,7 @@ export function accessFor(roleText: string, stored: ReadonlyMap<string, StoredRo
   const plan: PlanReach = { all: false, positions: [], sites: [] };
   let everySite = false;
   for (const key of keys) {
-    const own = stored.get(key);
+    const own = LOCKED_ROLES.includes(key) ? undefined : stored.get(key);
     let mine: readonly string[];
     let mineLevel: TaskLevel;
     if (own) {
@@ -156,16 +163,18 @@ export async function loadStoredRoles(db: Db, companyId: string, keys: string[])
       .execute(),
   );
   return new Map(
-    rows.map((r) => [
-      r.key,
-      {
-        key: r.key,
-        name: r.name,
-        switches: switchesOf(r.switches),
-        taskLevel: levelOf(r.task_level),
-        plan: { all: r.plans_all === 1, positions: idsOf(r.plan_positions), sites: idsOf(r.plan_sites) },
-      },
-    ]),
+    rows
+      .filter((r) => !LOCKED_ROLES.includes(r.key))
+      .map((r) => [
+        r.key,
+        {
+          key: r.key,
+          name: r.name,
+          switches: switchesOf(r.switches),
+          taskLevel: levelOf(r.task_level),
+          plan: { all: r.plans_all === 1, positions: idsOf(r.plan_positions), sites: idsOf(r.plan_sites) },
+        },
+      ]),
   );
 }
 

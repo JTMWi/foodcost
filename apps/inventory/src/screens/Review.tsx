@@ -78,7 +78,7 @@ export function Review({ id, company, go }: { id: string; company: Company; go: 
         {error ? <Notice tone="error">{error}</Notice> : null}
         <p className="fc-lead">
           {t("review.ofPlacesCounted", { counted: take.counted, places: take.places })}
-          {take.notCounted.length && open ? t("review.placesYouDonTCountKeep") : ""}
+          {take.notCounted.length && open ? ` ${t("review.placesYouDonTCountKeep")}` : ""}
         </p>
         {take.differenceCents != null ? (
           <Figure
@@ -90,10 +90,10 @@ export function Review({ id, company, go }: { id: string; company: Company; go: 
                   : take.differenceCents > 0
                     ? t("review.moreThanExpected")
                     : t("review.difference")}
-                {t("review.atTodaySPrices")}
                 <span className="fc-block fc-muted">
-                  {t("review.stockNowWorth", { money: money(take.valueCents ?? 0, company.currency) })}
-                  {take.unpriced ? t("review.withoutAPriceLeftOut", { unpriced: take.unpriced }) : ""}
+                  {take.unpriced
+                    ? t("review.withoutAPriceLeftOut", { money: money(take.valueCents ?? 0, company.currency), unpriced: take.unpriced })
+                    : t("review.stockNowWorth", { money: money(take.valueCents ?? 0, company.currency) })}
                 </span>
               </>
             }
