@@ -248,3 +248,115 @@ describe("a production plan given to a person", () => {
     expect((await call("/stock/production", owner, "POST", { recipeId: ids.recipe, day: "2027-03-01", servings: 4 })).status).toBe(201);
   });
 });
+
+describe("a production plan that makes several tasks", () => {
+  type Part = { from: number; to: number; staffId: string | null; day: string; start: string | null; assignmentId: string | null };
+  const plans = async (open = true) =>
+    json<{ id: string; recipeId: string; parts: Part[]; staffId: string | null; assignmentId: string | null }[]>(
+      await both.call(`/stock/production${open ? "?open=1" : ""}`, both.owner),
+    );
+  const onDay = async (from: string, to = from) =>
+    (
+      await json<{ tasks: { title: string; staffId: string | null; startMin: number | null; day: string }[] }>(
+        await both.call(`/tasks/day?from=${from}&to=${to}`, both.owner),
+      )
+    ).tasks;
+  let site = "";
+  let person = "";
+  let plan = "";
+
+  it("splits the recipe after every rest and after the step asked for, and gives each part its person, day and time", async () => {
+    const { call, owner } = both;
+    expect((await call("/apps", owner, "PUT", { tasks: true })).status).toBe(200);
+    site = (await json<{ id: string }[]>(await call("/sites", owner)))[0]!.id;
+    person = (await json<{ people: { id: string }[] }>(await call("/people", owner))).people[0]!.id;
+    const made = await call("/recipes", owner, "POST", {
+      name: "Brioche",
+      servings: 8,
+      lines: [],
+      steps: [
+        { text: "Mix", handsOnMin: 10, restMin: 60 },
+        { text: "Shape", handsOnMin: 20 },
+        { text: "Bake", handsOnMin: 5 },
+      ],
+    });
+    ids.brioche = (await json<{ id: string }>(made)).id;
+    const res = await call("/stock/production", owner, "POST", {
+      recipeId: ids.brioche,
+      siteId: site,
+      day: "2027-04-05",
+      servings: 8,
+      tasks: { start: "08:00", split: [2], parts: [{ staffId: person }, { staffId: person }, {}] },
+    });
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(201);
+    const made1 = await json<{ id: string; parts: Part[]; staffId: string | null; assignmentId: string | null }>(res);
+    plan = made1.id;
+    expect(made1.staffId).toBeNull();
+    expect(made1.assignmentId).toBeNull();
+    // Hands-on 10 + 10 % = 11 min, then the hour's rest: part 2 at 09:11; part 2 takes 22 min: part 3 at 09:33.
+    expect(made1.parts.map((p) => [p.from, p.to, p.day, p.start, p.staffId === person])).toEqual([
+      [0, 0, "2027-04-05", "08:00", true],
+      [1, 1, "2027-04-05", "09:11", true],
+      [2, 2, "2027-04-05", "09:33", false],
+    ]);
+    expect(made1.parts.every((p) => p.assignmentId)).toBe(true);
+    const tasks = await onDay("2027-04-05");
+    expect(tasks.map((t) => [t.title, t.startMin])).toEqual([
+      ["Brioche: part 1 of 3", 480],
+      ["Brioche: part 2 of 3", 551],
+      ["Brioche: part 3 of 3", 573],
+    ]);
+  });
+
+  it("lets a part have its own day and time instead of the suggestion", async () => {
+    const { call, owner } = both;
+    const res = await call(`/stock/production/${plan}`, owner, "PUT", {
+      tasks: {
+        start: "08:00",
+        split: [2],
+        parts: [{ staffId: person }, { staffId: person, day: "2027-04-06", start: "06:30" }, { staffId: person }],
+      },
+    });
+    expect(res.status).toBe(200);
+    const mine = (await plans()).find((p) => p.id === plan)!;
+    expect(mine.parts.map((p) => [p.day, p.start])).toEqual([
+      ["2027-04-05", "08:00"],
+      ["2027-04-06", "06:30"],
+      ["2027-04-05", "09:33"],
+    ]);
+    expect((await onDay("2027-04-05", "2027-04-06")).map((t) => [t.title, t.day, t.startMin])).toEqual([
+      ["Brioche: part 1 of 3", "2027-04-05", 480],
+      ["Brioche: part 3 of 3", "2027-04-05", 573],
+      ["Brioche: part 2 of 3", "2027-04-06", 390],
+    ]);
+  });
+
+  it("moves every part with the plan, and takes them all away when tasks are unticked or the plan is cancelled", async () => {
+    const { call, owner } = both;
+    expect((await call(`/stock/production/${plan}`, owner, "PUT", { day: "2027-04-07" })).status).toBe(200);
+    expect((await plans()).find((p) => p.id === plan)!.parts.map((p) => p.day)).toEqual(["2027-04-07", "2027-04-08", "2027-04-07"]);
+    expect(await onDay("2027-04-05")).toEqual([]);
+    expect((await call(`/stock/production/${plan}`, owner, "PUT", { tasks: null })).status).toBe(200);
+    expect((await plans()).find((p) => p.id === plan)!.parts).toEqual([]);
+    expect(await onDay("2027-04-07", "2027-04-08")).toEqual([]);
+    expect(
+      (await call(`/stock/production/${plan}`, owner, "PUT", { tasks: { start: "08:00", parts: [{ staffId: person }] } })).status,
+    ).toBe(200);
+    expect((await onDay("2027-04-07")).length).toBeGreaterThan(0);
+    expect((await call(`/stock/production/${plan}/cancel`, owner, "POST", {})).status).toBe(200);
+    expect(await onDay("2027-04-07", "2027-04-09")).toEqual([]);
+  });
+
+  it("refuses wrong splits, times and days, and needs the right to give tasks", async () => {
+    const { call, owner, cook } = both;
+    const base = { recipeId: ids.brioche, siteId: site, day: "2027-05-03", servings: 4 };
+    for (const tasks of [{ split: [3] }, { split: [0] }, { start: "5pm" }, { parts: [{}, {}, {}, {}] }, { parts: [{ day: "soon" }] }])
+      expect((await call("/stock/production", owner, "POST", { ...base, tasks })).status, JSON.stringify(tasks)).toBe(400);
+    // Nothing was saved by the refused tries.
+    expect((await plans()).filter((p) => p.recipeId === ids.brioche && p.id !== plan)).toEqual([]);
+    expect((await call("/stock/production", cook, "POST", { ...base, tasks: { start: "08:00" } })).status).toBe(403);
+    expect((await call("/apps", owner, "PUT", { tasks: false })).status).toBe(200);
+    expect((await call("/stock/production", owner, "POST", { ...base, tasks: { start: "08:00" } })).status).toBe(400);
+    expect((await call("/apps", owner, "PUT", { tasks: true })).status).toBe(200);
+  });
+});

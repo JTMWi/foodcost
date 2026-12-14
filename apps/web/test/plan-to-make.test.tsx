@@ -77,7 +77,6 @@ describe("plan to make, on a recipe", () => {
     render(<PlanToMake id="r1" servings={4} canGive />);
     fireEvent.click(await screen.findByRole("button", { name: "Plan to make this" }));
     fireEvent.change(await screen.findByLabelText("Where it is made"), { target: { value: "s2" } });
-    fireEvent.change(await screen.findByLabelText("Give it to"), { target: { value: "p1" } });
     fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2026-12-16" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the plan" }));
     await waitFor(() => expect(server.sent("/kitchen/stock/production").some((c) => c.method === "POST")).toBe(true));
@@ -87,7 +86,60 @@ describe("plan to make, on a recipe", () => {
       day: "2026-12-16",
       note: null,
       siteId: "s2",
-      staffId: "p1",
+    });
+  });
+
+  it("makes tasks only when asked: the recipe is split where it rests, each part has a person, a day and a time, all can be changed", async () => {
+    const preview = (split: string) => ({
+      steps: ["Mix", "Shape", "Bake"],
+      parts: [
+        { from: 0, to: 0, title: "Brioche: part 1 of " + (split ? 3 : 2), restAfter: 60, day: "2026-12-16", start: "08:00" },
+        ...(split
+          ? [
+              { from: 1, to: 1, title: "Brioche: part 2 of 3", restAfter: 0, day: "2026-12-16", start: "09:11" },
+              { from: 2, to: 2, title: "Brioche: part 3 of 3", restAfter: 0, day: "2026-12-16", start: "09:33" },
+            ]
+          : [{ from: 1, to: 2, title: "Brioche: part 2 of 2", restAfter: 0, day: "2026-12-16", start: "09:11" }]),
+      ],
+    });
+    const server = fakeServer({
+      "GET /kitchen/stock/production": { body: [] },
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/apps": { body: { kitchen: true, inventory: true, shifts: true, tasks: true } },
+      "GET /kitchen/people": { body: { people: [{ id: "p1", name: "Cora" }] } },
+      "GET /kitchen/tasks/recipes/r1/plan": (call) => ({ body: preview(call.path.includes("split=2") ? "yes" : "") }),
+      "POST /kitchen/stock/production": { status: 201, body: { id: "x" } },
+    });
+    render(<PlanToMake id="r1" servings={8} canGive />);
+    fireEvent.click(await screen.findByRole("button", { name: "Plan to make this" }));
+    // Nothing about tasks until the box is ticked.
+    expect(screen.queryByLabelText("First part starts at")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2026-12-16" } });
+    fireEvent.click(await screen.findByLabelText("Make tasks for this plan"));
+    expect(await screen.findByText("Brioche: part 2 of 2")).toBeTruthy();
+    // The first step rests, so its split is fixed; the second can be chosen.
+    expect((screen.getByLabelText("It rests here, so the task ends after step 1") as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Split after step 2"));
+    expect(await screen.findByText("Brioche: part 3 of 3")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Part 1 is for"), { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("Part 2: starts at"), { target: { value: "06:30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the plan" }));
+    await waitFor(() => expect(server.sent("/kitchen/stock/production").some((c) => c.method === "POST")).toBe(true));
+    expect(server.sent("/kitchen/stock/production").find((c) => c.method === "POST")!.body).toEqual({
+      recipeId: "r1",
+      servings: 8,
+      day: "2026-12-16",
+      note: null,
+      siteId: "s1",
+      tasks: {
+        start: "08:00",
+        split: [2],
+        parts: [
+          { staffId: "p1", day: "2026-12-16", start: "08:00" },
+          { staffId: "", day: "2026-12-16", start: "06:30" },
+          { staffId: "", day: "2026-12-16", start: "09:33" },
+        ],
+      },
     });
   });
 

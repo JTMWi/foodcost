@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a production plan can make several tasks
+
+- "Plan to make" has a box "Make tasks for this plan". When it is ticked, the recipe is split where it rests (and after any step you choose); each part is a task for a person, with a day and a start time that follow the rests and that you can change by hand. The old "Give it to" field is part of this now.
+
 ## Next: food cost % in the recipe list
 
 - A recipe that is sold as a dish by itself (a menu item whose only part is that recipe) shows its food cost % under the cost per serving. It uses the price with the highest VAT %, which gives the lowest margin; with several such dishes, the highest %. Cooks see no figure.

@@ -883,6 +883,8 @@ export interface ProductionPlansTable {
   /** Who it is given to, and the task given for it (plain data: stock does not know tasks). Null: not given to anyone. */
   staff_id: string | null;
   assignment_id: string | null;
+  /** The recipe split into tasks, each for a person, day and time (JSON text, plain data; phase 7). Null: none made this way. */
+  task_parts: string | null;
 }
 
 /** What part of a plan's batch goes to another site (ADR 0031, phase 6). Moves no stock until sent. */

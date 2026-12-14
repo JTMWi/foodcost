@@ -61,6 +61,12 @@ const menuItem = obj({
   components: list(obj({ recipeId: str, ingredientId: str, qty: num, unit: str })),
 });
 const count = obj({ itemId: str, locationId: str, qty: num, packs: num, at: num, stocktakeId: str, eventId: str });
+/** The tasks a production plan makes (phase 7): start time, steps to split after, and per part a person, a day and a time. */
+const planTasks = obj({
+  start: str,
+  split: list(num, 100).nullish(),
+  parts: list(obj({ staffId: str, day: str, start: str }), 100).nullish(),
+});
 const orderLines = list(obj({ ingredientId: str, packs: num, packQty: num, packUnit: str }));
 const barcodeService = obj({
   id: str,
@@ -258,6 +264,7 @@ export const BODY = {
     note: str,
     staffId: str,
     shares: list(obj({ siteId: str, servings: num }), 50).nullish(),
+    tasks: planTasks.nullish(),
   }),
   "PUT /stock/production/:id": obj({
     siteId: str,
@@ -266,6 +273,7 @@ export const BODY = {
     note: str,
     staffId: str,
     shares: list(obj({ siteId: str, servings: num }), 50).nullish(),
+    tasks: planTasks.nullish(),
   }),
   "POST /stock/production/:id/send": obj({ shareId: str }),
 

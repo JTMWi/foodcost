@@ -52,6 +52,23 @@ export async function loadRecipe(s: CompanyScope, id: unknown, startApp: StartAp
 }
 
 /**
+ * How a recipe falls into tasks, and when each would start: a break after every step that rests, and after any
+ * step the person chose (`split`, step numbers from 1) when the recipe says nothing about resting.
+ */
+export const planOf = (recipe: { name: string; steps: RecipeStep[] }, splitAfter: unknown, day: string | null, start: string | null) => {
+  const parts = splitRecipe(recipe.steps, splitAfter);
+  const times = parts.map((p) => ({ minutes: minutesFromHandsOn(p.handsOnMin), restAfter: p.restAfter }));
+  if (day != null && !isDay(day)) throw new InputError("Choose a day.", "day");
+  const starts = day && start ? planStarts(times, day, parseTime(start, "start")) : null;
+  return parts.map((p, i) => ({
+    ...p,
+    title: parts.length === 1 ? recipe.name : `${recipe.name}: part ${i + 1} of ${parts.length}`,
+    minutes: times[i]!.minutes,
+    ...(starts ? { day: starts[i]!.day, start: formatTime(starts[i]!.startMin) } : {}),
+  }));
+};
+
+/**
  * Tasks made from recipes (ADR 0022, stage 2). The tasks package knows no recipes; this file is the one place that
  * reads a recipe and hands the tasks package a title, steps, a plain recipe id and minutes. It is outside shift
  * planning's files on purpose (`shifts-alone.test.ts`) and works only where food costing is on too.
@@ -100,20 +117,6 @@ export function taskRecipeRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     return c.json({ ...out, batchId: ctx.batchId }, out.made ? 201 : 200);
   });
 
-  // How a recipe falls into tasks, and when each would start: a break after every step that rests, and after any
-  // step the person chose (`split`, step numbers from 1) when the recipe says nothing about resting.
-  const planOf = (recipe: { name: string; steps: RecipeStep[] }, splitAfter: unknown, day: string | null, start: string | null) => {
-    const parts = splitRecipe(recipe.steps, splitAfter);
-    const times = parts.map((p) => ({ minutes: minutesFromHandsOn(p.handsOnMin), restAfter: p.restAfter }));
-    if (day != null && !isDay(day)) throw new InputError("Choose a day.", "day");
-    const starts = day && start ? planStarts(times, day, parseTime(start, "start")) : null;
-    return parts.map((p, i) => ({
-      ...p,
-      title: parts.length === 1 ? recipe.name : `${recipe.name}: part ${i + 1} of ${parts.length}`,
-      minutes: times[i]!.minutes,
-      ...(starts ? { day: starts[i]!.day, start: formatTime(starts[i]!.startMin) } : {}),
-    }));
-  };
   const splitOf = (raw: string | undefined) => (raw ? raw.split(",").map((x) => Number(x)) : []);
 
   app.get("/tasks/recipes/:id/plan", async (c) => {
