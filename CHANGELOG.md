@@ -3,6 +3,15 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: delivery conditions and order advice
+
+- Prices, Vendors: a supplier can have delivery conditions: minimum order, delivery cost, the amount from which delivery is free, delivery days, by when to order, and days to pay. All optional. The list of vendors shows them in one line.
+- A draft order to that supplier says how far it is under the minimum order, and how much more makes delivery free. It only tells you: the order can always be sent.
+- Under one of those amounts, the draft suggests what to add from the same supplier: what is running low at the site first, then what keeps longest. One tap adds one pack; nothing is added by itself.
+- An ingredient can say how many days it keeps (optional). Only what keeps 30 days or more is suggested for that reason.
+- This advice is shown to people who see prices, never to cooks.
+- Database change: new optional columns on suppliers and one on ingredients (migration 0053). They are in the backup file.
+
 ## Next: the same product at two suppliers
 
 - Prices, Compare suppliers now also compares from your price list: say that two ingredients are the same product ("Compare two ingredients" on that page, or "Same product as" on an ingredient) and the page shows each supplier's price per kg, litre or piece, the cheapest first, the one your recipes use, and the difference in percent. Biggest difference first.

@@ -4,6 +4,7 @@ export * from "./stocktake.ts";
 export * from "./moves.ts";
 export * from "./reports.ts";
 export * from "./orders.ts";
+export * from "./order-advice.ts";
 export * from "./packs.ts";
 export * from "./production.ts";
 export * from "./plan-notes.ts";

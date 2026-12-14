@@ -666,6 +666,48 @@ describe("audit scenarios", () => {
     expect(await groupOf(b)).toBeNull();
   });
 
+  it("keeps a supplier's delivery conditions, and tells a draft order how far it is from them, never to a cook", async () => {
+    const made = await call("/vendors", manager, "POST", {
+      name: "Terms & Co",
+      minOrderCents: 5000,
+      freeDeliveryCents: 15000,
+      deliveryCostCents: 1500,
+      deliveryDays: ["thu", "mon"],
+      orderDeadline: "the day before, 14:00",
+      paymentDays: 30,
+    });
+    expect(made.status).toBe(201);
+    const vendorId = (await made.json()).id as string;
+    expect((await call("/vendors", manager, "POST", { name: "Wrong", deliveryDays: ["someday"] })).status).toBe(400);
+    expect((await call(`/vendors/${vendorId}`, manager, "PATCH", { paymentDays: 400 })).status).toBe(400);
+    const listed = (await (await call("/vendors", manager)).json()).find((v: { id: string }) => v.id === vendorId);
+    expect(listed.conditions).toEqual({
+      minOrderCents: 5000,
+      deliveryCostCents: 1500,
+      freeDeliveryCents: 15000,
+      deliveryDays: ["mon", "thu"],
+      orderDeadline: "the day before, 14:00",
+      paymentDays: 30,
+    });
+    const make = async (name: string, priceCents: number, shelfLifeDays: number | null) =>
+      (
+        await (
+          await call("/ingredients", owner, "POST", { name, vendorId, shelfLifeDays, pack: { priceCents, qty: 1, unit: "kg" } })
+        ).json()
+      ).id as string;
+    const truffle = await make("Truffle oil", 4000, null);
+    await make("Dried beans", 700, 540);
+    expect((await call("/ingredients", owner, "POST", { name: "Bad keeper", shelfLifeDays: 0 })).status).toBe(400);
+    // One pack at 40.00: 10.00 under the minimum of 50.00, 110.00 from free delivery at 150.00; beans keep 540 days.
+    const order = await (await call("/stock/orders", manager, "POST", { vendorId, lines: [{ ingredientId: truffle, packs: 1 }] })).json();
+    expect(order.advice).toMatchObject({ totalCents: 4000, underMinimumCents: 1000, toFreeDeliveryCents: 11000 });
+    expect(order.advice.topUps).toMatchObject([{ name: "Dried beans", reason: "keeps", shelfLifeDays: 540, packPriceCents: 700 }]);
+    // A cook reads orders without prices, so without the advice, which is all amounts.
+    const forCook = await (await call(`/stock/orders/${order.id}`, cook)).json();
+    expect(forCook.advice).toBeUndefined();
+    expect(JSON.stringify(forCook)).not.toMatch(/Cents/);
+  });
+
   it("restores item by item: merge keeps what you choose, replace also removes what the backup lacks", async () => {
     const file = await (await call("/backups", owner, "POST")).json();
     const flour = await ingredient("Flour");

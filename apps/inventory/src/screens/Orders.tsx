@@ -20,7 +20,17 @@ import {
   unitShort,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
-import { api, ApiError, setsUpStock, type PlanNotes, type Order, type Suggestion, type SuggestedLine } from "../api.ts";
+import {
+  api,
+  ApiError,
+  setsUpStock,
+  type PlanNotes,
+  type Order,
+  type OrderAdvice,
+  type TopUp,
+  type Suggestion,
+  type SuggestedLine,
+} from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, qty } from "../format.ts";
 import en from "../locales/en/orders.json";
@@ -297,6 +307,102 @@ function orderText(o: Order, site: string) {
 }
 
 /** One order: edit and send a draft, or tick off a delivery for a sent one. */
+const DAY_NAMES = (): Record<string, string> => ({
+  mon: t("orders.mon"),
+  tue: t("orders.tue"),
+  wed: t("orders.wed"),
+  thu: t("orders.thu"),
+  fri: t("orders.fri"),
+  sat: t("orders.sat"),
+  sun: t("orders.sun"),
+});
+
+/**
+ * What the supplier's delivery conditions say about a draft (supplier statistics, phase 3): how far it is under the minimum
+ * or from free delivery, and what could be added. Advice only: the order can always be sent, and nothing is added by itself.
+ */
+function DeliveryAdvice({
+  advice: a,
+  vendorName,
+  currency,
+  stale,
+  onAdd,
+  busy,
+}: {
+  advice: OrderAdvice;
+  vendorName: string;
+  currency: string;
+  stale: boolean;
+  onAdd: ((x: TopUp) => void) | null;
+  busy: boolean;
+}) {
+  const c = a.conditions;
+  const facts = [
+    c.deliveryDays.length ? t("orders.deliversOn", { days: c.deliveryDays.map((d) => DAY_NAMES()[d] ?? d).join(", ") }) : "",
+    c.orderDeadline ? t("orders.supplierOrderBy", { when: c.orderDeadline }) : "",
+  ].filter(Boolean);
+  const cost = c.deliveryCostCents != null ? money(c.deliveryCostCents, currency) : null;
+  return (
+    <section className="inv-noprint" aria-label={t("orders.deliveryConditions")}>
+      {facts.length ? <p className="fc-muted">{facts.join(" · ")}</p> : null}
+      {stale && (a.underMinimumCents != null || a.toFreeDeliveryCents != null) ? (
+        <p className="fc-muted">{t("orders.adviceAfterSaving")}</p>
+      ) : null}
+      {!stale && a.underMinimumCents != null ? (
+        <Notice>
+          {t("orders.underMinimum", {
+            vendorName,
+            short: money(a.underMinimumCents, currency),
+            minimum: money(c.minOrderCents ?? 0, currency),
+          })}
+        </Notice>
+      ) : null}
+      {!stale && a.toFreeDeliveryCents != null ? (
+        <Notice>
+          {cost
+            ? t("orders.toFreeDeliveryWithCost", {
+                short: money(a.toFreeDeliveryCents, currency),
+                from: money(c.freeDeliveryCents ?? 0, currency),
+                cost,
+              })
+            : t("orders.toFreeDelivery", {
+                short: money(a.toFreeDeliveryCents, currency),
+                from: money(c.freeDeliveryCents ?? 0, currency),
+              })}
+        </Notice>
+      ) : null}
+      {!stale && a.topUps.length ? (
+        <>
+          <h2 className="fc-h2">{t("orders.couldAdd")}</h2>
+          <p className="fc-muted">{t("orders.couldAddHint")}</p>
+          {a.topUps.map((x) => (
+            <div key={x.ingredientId} className="inv-panel__row inv-order-line">
+              <span>
+                <strong>{x.name}</strong>
+                <span className="fc-block fc-muted">
+                  {[
+                    x.reason === "low" ? t("orders.runningLow") : t("orders.keepsDays", { count: x.shelfLifeDays ?? 0 }),
+                    t("orders.onePackFor", {
+                      packQty: qty(x.packQty),
+                      packUnit: unitShort(x.packUnit),
+                      price: money(x.packPriceCents, currency),
+                    }),
+                  ].join(" · ")}
+                </span>
+              </span>
+              {onAdd ? (
+                <Button variant="secondary" onClick={() => onAdd(x)} disabled={busy}>
+                  {t("orders.addOnePack", { name: x.name })}
+                </Button>
+              ) : null}
+            </div>
+          ))}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 export function OrderDetail({ id, company, go }: { id: string; company: Company; go: (path: string) => void }) {
   const [o, setO] = useState<Order | null>(null);
   const [site, setSite] = useState("");
@@ -346,6 +452,20 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
         lines: o.lines
           .filter((l) => (packs[l.id] ?? 0) > 0)
           .map((l) => ({ ingredientId: l.ingredientId, packs: packs[l.id], packQty: l.packQty, packUnit: l.packUnit })),
+      },
+    });
+  // One pack of something else from the same supplier, saved with whatever was changed on the screen.
+  const addTopUp = (x: TopUp) =>
+    api<Order>(`/kitchen/stock/orders/${id}`, {
+      method: "PUT",
+      body: {
+        note,
+        lines: [
+          ...o.lines
+            .filter((l) => (packs[l.id] ?? 0) > 0)
+            .map((l) => ({ ingredientId: l.ingredientId, packs: packs[l.id], packQty: l.packQty, packUnit: l.packUnit })),
+          { ingredientId: x.ingredientId, packs: 1, packQty: x.packQty, packUnit: x.packUnit },
+        ],
       },
     });
   async function share() {
@@ -487,6 +607,16 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
               draft ? Math.round(o.lines.reduce((sum, l) => sum + (l.packPriceCents ?? 0) * (packs[l.id] ?? 0), 0)) : o.totalCents,
               company.currency,
             )}
+          />
+        ) : null}
+        {draft && o.advice ? (
+          <DeliveryAdvice
+            advice={o.advice}
+            vendorName={supplier(o.vendorName)}
+            currency={company.currency}
+            stale={changed}
+            onAdd={manager ? (x) => void act(() => addTopUp(x), t("orders.addedOnePack", { name: x.name })) : null}
+            busy={busy}
           />
         ) : null}
         {draft && manager ? (

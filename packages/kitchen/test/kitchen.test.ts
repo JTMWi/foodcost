@@ -194,6 +194,15 @@ for (const target of TARGETS) {
             contact: null,
             notes: null,
             leadTimeDays: null,
+            // Nothing is assumed about a supplier whose terms nobody typed.
+            conditions: {
+              minOrderCents: null,
+              deliveryCostCents: null,
+              freeDeliveryCents: null,
+              deliveryDays: [],
+              orderDeadline: null,
+              paymentDays: null,
+            },
             archived: false,
             ingredients: 1,
             withoutPrice: 0,

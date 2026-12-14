@@ -1,6 +1,10 @@
 export { cleanName, ConflictError, InputError, nameKey } from "./errors.ts";
 export {
+  conditionsOf,
   createGroup,
+  WEEKDAYS,
+  type VendorConditions,
+  type Weekday,
   groupTogether,
   listGroups,
   type GroupListItem,

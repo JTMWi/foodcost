@@ -343,6 +343,37 @@ test.describe("compare suppliers", () => {
   });
 });
 
+test.describe("delivery conditions", () => {
+  test("a supplier gets a minimum order and free delivery, and a draft order says how far it is from them", async () => {
+    const post = async (path: string, data: object) =>
+      (await (await owner.request.post(`/api/kitchen/${path}`, { data })).json()).id as string;
+    await owner.goto("/#prices/vendors/new");
+    await owner.getByLabel("Name").fill("Horeca Totaal");
+    await owner.getByLabel("Minimum order (optional)").fill("50");
+    await owner.getByLabel("Delivery cost (optional)").fill("15");
+    await owner.getByLabel("Free delivery from (optional)").fill("150");
+    await owner.getByRole("button", { name: "Thursday" }).click();
+    await owner.getByRole("button", { name: "Save" }).click();
+    const row = owner.getByRole("link", { name: /Horeca Totaal/ });
+    await expect(row).toContainText("Minimum order");
+    await expect(row).toContainText("Delivers on Thursday");
+    const vendorId = (await (await owner.request.get("/api/kitchen/vendors")).json()).find(
+      (v: { name: string }) => v.name === "Horeca Totaal",
+    ).id;
+    const oil = await post("ingredients", { name: "Truffle oil", vendorId, pack: { priceCents: 4000, qty: 1, unit: "l" } });
+    await post("ingredients", { name: "Dried beans", vendorId, shelfLifeDays: 540, pack: { priceCents: 700, qty: 5, unit: "kg" } });
+    // One bottle at 40.00: 10.00 under the minimum of 50.00, and 110.00 from free delivery at 150.00.
+    const order = await post("stock/orders", { vendorId, lines: [{ ingredientId: oil, packs: 1 }] });
+    await owner.goto(`/inventory/#order/${order}`);
+    const box = owner.getByRole("region", { name: "Delivery conditions" });
+    await expect(box.getByText(/10\.00 under the minimum order of .*50\.00 at Horeca Totaal/)).toBeVisible();
+    await expect(box.getByText(/110\.00 more and delivery is free/)).toBeVisible();
+    await box.getByRole("button", { name: "Add 1 pack of Dried beans" }).click();
+    // 47.00 now: 3.00 under the minimum.
+    await expect(box.getByText(/3\.00 under the minimum order/)).toBeVisible();
+  });
+});
+
 test.describe("stock set-up", () => {
   test("places are added, renamed and stopped; items are changed and stopped", async () => {
     for (const name of ["Walk-in cooler", "Dry store"]) {

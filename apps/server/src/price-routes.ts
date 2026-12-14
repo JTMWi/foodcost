@@ -92,20 +92,14 @@ export function priceRoutes(app: Hono<Env>, k: Kit) {
   });
   app.post("/vendors", async (c) => {
     if (!allowed(c, "price", "write")) return refuse(c);
-    const input = await body<{ name: string; contact?: string | null; notes?: string | null; leadTimeDays?: number | null }>(c);
+    const input = await body<Parameters<typeof createVendor>[2]>(c);
     const ctx = changeContext(c);
     const id = await run(c, (s) => createVendor(s, ctx, input));
     return c.json({ id, batchId: ctx.batchId }, 201);
   });
   app.patch("/vendors/:id", async (c) => {
     if (!allowed(c, "price", "write")) return refuse(c);
-    const input = await body<{
-      name?: string;
-      contact?: string | null;
-      notes?: string | null;
-      leadTimeDays?: number | null;
-      archived?: boolean;
-    }>(c);
+    const input = await body<Parameters<typeof updateVendor>[3]>(c);
     const ctx = changeContext(c);
     await run(c, (s) => updateVendor(s, ctx, c.req.param("id"), input));
     return c.json({ batchId: ctx.batchId });
