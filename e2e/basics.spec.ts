@@ -319,6 +319,30 @@ test.describe("supplier price changes", () => {
   });
 });
 
+test.describe("compare suppliers", () => {
+  test("two ingredients are said to be the same product, and the cheaper supplier is named", async () => {
+    const post = async (path: string, data: object) =>
+      (await (await owner.request.post(`/api/kitchen/${path}`, { data })).json()).id as string;
+    const metro = await post("vendors", { name: "Metro Gent" });
+    const farm = await post("vendors", { name: "De Hoeve" });
+    await post("ingredients", { name: "Leek Metro", vendorId: metro, pack: { priceCents: 300, qty: 1, unit: "kg" } });
+    await post("ingredients", { name: "Leek De Hoeve", vendorId: farm, pack: { priceCents: 1250, qty: 5, unit: "kg" } });
+    await owner.goto("/#prices/supplier-prices");
+    await owner.getByRole("button", { name: "Compare suppliers on the same product" }).click();
+    const form = owner.getByRole("form", { name: "Compare two ingredients" });
+    await form.getByLabel("What is the product").fill("Leek, any supplier");
+    await form.getByLabel("First ingredient").selectOption({ label: "Leek Metro" });
+    await form.getByLabel("Second ingredient").selectOption({ label: "Leek De Hoeve" });
+    await form.getByRole("button", { name: "Compare these" }).click();
+    // 3.00 against 2.50 a kg: 20 % between the two.
+    const leek = owner.getByRole("region", { name: "Leek, any supplier" });
+    await expect(leek.getByText("20% between cheapest and dearest")).toBeVisible();
+    await expect(leek.getByRole("link").first()).toContainText("De Hoeve (cheapest)");
+    await expect(leek.getByRole("link").nth(1)).toContainText("Metro Gent · used in recipes");
+    await expect(owner.getByRole("link", { name: /Download as a spreadsheet/ })).toBeVisible();
+  });
+});
+
 test.describe("stock set-up", () => {
   test("places are added, renamed and stopped; items are changed and stopped", async () => {
     for (const name of ["Walk-in cooler", "Dry store"]) {

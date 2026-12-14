@@ -3,7 +3,9 @@ import {
   Actions,
   Body,
   Button,
+  ButtonLink,
   Line,
+  LinkLine,
   Notice,
   ScreenHeader,
   SelectField,
@@ -13,7 +15,7 @@ import {
   unitShort,
 } from "@foodcost/ui";
 import { unitPrice } from "@foodcost/costing";
-import { api, ApiError, countsStock } from "../api.ts";
+import { api, ApiError, countsStock, editsPrices } from "../api.ts";
 import { money, parseNumber, qty, shortDate, signedPercent, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import en from "../locales/en/invoices.json";
@@ -971,36 +973,162 @@ interface SupplierRow {
   current: { vendorName: string } | null;
 }
 
-export function SupplierComparison({ currency, go }: { currency: string; go: (path: string) => void }) {
-  const [all, setAll] = useState(false);
-  const [data, setData] = useState<{ invoices: number; data: SupplierRow[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+interface GroupRow {
+  groupId: string;
+  group: string;
+  per: string;
+  spreadPercent: number;
+  leftOut: number;
+  offers: {
+    vendorId: string;
+    vendorName: string;
+    ingredientId: string;
+    ingredient: string;
+    unitCents: number;
+    priceCents: number;
+    packQty: number;
+    packUnit: string;
+    cheapest: boolean;
+    used: boolean;
+  }[];
+}
+interface Comparison {
+  groups: GroupRow[];
+  invoices: number;
+  data: SupplierRow[];
+}
+
+/** Says that two ingredients are the same product from different suppliers: they are then compared from the price list. */
+function SameProductForm({ onSaved }: { onSaved: () => void }) {
+  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [name, setName] = useState("");
+  const [first, setFirst] = useState("");
+  const [second, setSecond] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
   useEffect(() => {
-    api<{ invoices: number; data: SupplierRow[] }>(`/kitchen/invoices/suppliers${all ? "?all=1" : ""}`).then(setData, (e) =>
-      setError(errorText(e)),
-    );
-  }, [all]);
+    api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {});
+  }, [round]);
+  const free = ingredients.filter((i) => !i.groupId);
+  const options = [{ value: "", label: t("invoices.chooseAnIngredient") }, ...free.map((i) => ({ value: i.id, label: i.name }))];
+  if (free.length < 2 && !saved) return null;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!name.trim()) errs.name = t("invoices.giveTheProductAName");
+    if (!first) errs.first = t("invoices.chooseAnIngredient");
+    if (!second || second === first) errs.second = t("invoices.chooseAnotherIngredient");
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setBusy(true);
+    setSaved(null);
+    try {
+      await api("/kitchen/groups", { method: "POST", body: { name, ingredientIds: [first, second] } });
+      setSaved(name.trim());
+      setName("");
+      setFirst("");
+      setSecond("");
+      setRound((n) => n + 1);
+      onSaved();
+    } catch (err) {
+      const text = errorText(err);
+      setErrors(err instanceof ApiError && err.field === "name" ? { name: text } : { second: text });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} noValidate aria-label={t("invoices.compareTwoIngredients")}>
+      <h2 className="fc-h2">{t("invoices.compareTwoIngredients")}</h2>
+      <p className="fc-line__sub">{t("invoices.compareTwoIngredientsHint")}</p>
+      {saved ? <Notice tone="info">{t("invoices.nowCompared", { name: saved })}</Notice> : null}
+      <TextField
+        label={t("invoices.productName")}
+        value={name}
+        onChange={setName}
+        error={errors.name}
+        hint={t("invoices.productNameHint")}
+      />
+      <SelectField label={t("invoices.firstIngredient")} value={first} onChange={setFirst} options={options} error={errors.first} />
+      <SelectField label={t("invoices.secondIngredient")} value={second} onChange={setSecond} options={options} error={errors.second} />
+      <Actions>
+        <Button type="submit" variant="secondary" disabled={busy}>
+          {t("invoices.compareThese")}
+        </Button>
+      </Actions>
+    </form>
+  );
+}
+
+/**
+ * The same product at two or more suppliers (supplier statistics, phase 2): interchangeable ingredients of a group from the
+ * price list, then what each supplier last charged for one ingredient on the invoices.
+ */
+export function SupplierComparison({ currency, role, go }: { currency: string; role: string; go: (path: string) => void }) {
+  const [all, setAll] = useState(false);
+  const [data, setData] = useState<Comparison | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    api<Comparison>(`/kitchen/reports/suppliers/compare${all ? "?all=1" : ""}`).then(setData, (e) => setError(errorText(e)));
+  }, [all, round]);
+  const groups = data?.groups ?? [];
+  const spread = (percent: number) =>
+    percent ? (
+      <span className="fc-muted">{` · ${t("invoices.betweenCheapestAndDearest", { spreadPercent: Math.round(percent) })}`}</span>
+    ) : null;
   return (
     <>
       <ScreenHeader kicker={t("invoices.prices")} title={t("invoices.compareSuppliers")} />
       <Body>
-        <p className="fc-lead">{t("invoices.theLatestPriceEachSupplierCharged")}</p>
+        <p className="fc-lead">{t("invoices.compareLead")}</p>
         {error ? (
           <Notice tone="error" toast>
             {error}
           </Notice>
         ) : null}
-        {data && !data.data.length ? (
-          <p>{data.invoices ? t("invoices.noIngredientWasBoughtFromTwo") : t("invoices.importInvoicesWithASupplierName")}</p>
-        ) : null}
+        {data && !groups.length && !data.data.length ? <p>{t("invoices.nothingToCompareYet")}</p> : null}
+        {groups.length ? <h2 className="fc-h2">{t("invoices.fromYourPriceList")}</h2> : null}
+        {groups.map((g) => (
+          <section key={g.groupId} className="fc-compare" aria-label={g.group}>
+            <h3 className="fc-h2">
+              {g.group}
+              {spread(g.spreadPercent)}
+            </h3>
+            {g.offers.map((o) => (
+              <LinkLine
+                key={o.vendorId}
+                href={`#prices/${o.ingredientId}`}
+                onOpen={() => go(`prices/${o.ingredientId}`)}
+                status={o.cheapest ? "good" : undefined}
+                label={[
+                  o.cheapest ? t("invoices.cheapest", { name: o.vendorName }) : o.vendorName,
+                  o.used ? t("invoices.usedInRecipes") : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                sub={t("invoices.offerOf", {
+                  ingredient: o.ingredient,
+                  priceCents: money(o.priceCents, currency),
+                  packQty: qty(o.packQty),
+                  packUnit: o.packUnit,
+                })}
+                value={`${money(o.unitCents, currency)} / ${unitShort(g.per)}`}
+              />
+            ))}
+            {g.leftOut ? <p className="fc-line__sub">{t("invoices.leftOut", { count: g.leftOut })}</p> : null}
+          </section>
+        ))}
+        {data?.data.length ? <h2 className="fc-h2">{t("invoices.fromYourInvoices")}</h2> : null}
+        {data?.data.length ? <p className="fc-line__sub">{t("invoices.theLatestPriceEachSupplierCharged")}</p> : null}
         {(data?.data ?? []).map((r) => (
-          <div key={r.ingredientId} className="fc-compare">
-            <h2 className="fc-h2">
+          <section key={r.ingredientId} className="fc-compare" aria-label={r.ingredient}>
+            <h3 className="fc-h2">
               {r.ingredient}
-              {r.spreadPercent ? (
-                <span className="fc-muted">{` · ${t("invoices.betweenCheapestAndDearest", { spreadPercent: Math.round(r.spreadPercent) })}`}</span>
-              ) : null}
-            </h2>
+              {spread(r.spreadPercent)}
+            </h3>
             {r.suppliers.map((s) => (
               <Line
                 key={s.vendorName}
@@ -1020,14 +1148,26 @@ export function SupplierComparison({ currency, go }: { currency: string; go: (pa
                 value={`${money(s.unitCents, currency)} / ${unitShort(r.per)}`}
               />
             ))}
-          </div>
+          </section>
         ))}
+        {editsPrices(role) ? <SameProductForm onSaved={() => setRound((n) => n + 1)} /> : null}
         <Actions>
+          {data && (groups.length || data.data.length) ? (
+            <ButtonLink
+              href={`/api/kitchen/reports/suppliers/compare?format=csv${all ? "&all=1" : ""}${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`}
+              download
+            >
+              {t("invoices.downloadComparison")}
+            </ButtonLink>
+          ) : null}
           <Button variant="secondary" onClick={() => setAll((x) => !x)}>
             {all ? t("invoices.onlyIngredientsWithTwoOrMore") : t("invoices.alsoShowIngredientsFromOneSupplier")}
           </Button>
-          <Button variant="secondary" onClick={() => go("prices/invoices")}>
-            {t("invoices.importAnInvoice")}
+          <Button variant="secondary" onClick={() => go("prices/supplier-prices")}>
+            {t("invoices.supplierPriceChanges")}
+          </Button>
+          <Button variant="secondary" onClick={() => go("prices")}>
+            {t("invoices.backToPrices")}
           </Button>
         </Actions>
       </Body>

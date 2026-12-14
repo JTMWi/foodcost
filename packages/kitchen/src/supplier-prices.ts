@@ -1,4 +1,5 @@
 import { businessDate, type CompanyScope } from "@foodcost/db";
+import { unitPrice } from "@foodcost/costing";
 import { InputError } from "./errors.ts";
 import { loadChanges, pointsFor, type PricePoint } from "./prices.ts";
 import type { Report } from "./reports.ts";
@@ -194,5 +195,139 @@ export function supplierPricesTable(report: SupplierPriceReport): Report {
         supplierAverage: Math.round(s.averagePercent * 100) / 100,
       })),
     ),
+  };
+}
+
+/* ---------------- the same product at two suppliers (phase 2) ---------------- */
+
+export interface GroupOffer {
+  vendorId: string;
+  vendorName: string;
+  ingredientId: string;
+  ingredient: string;
+  unitCents: number;
+  priceCents: number;
+  packQty: number;
+  packUnit: string;
+  cheapest: boolean;
+  /** The one recipes are costed with today (the group's default). */
+  used: boolean;
+}
+export interface GroupComparison {
+  groupId: string;
+  group: string;
+  per: "kg" | "l" | "each";
+  offers: GroupOffer[];
+  /** How much dearer the dearest is than the cheapest, in percent. */
+  spreadPercent: number;
+  /** Members left out: no price, no supplier, or priced per something else (kg against pieces). */
+  leftOut: number;
+}
+
+/**
+ * Interchangeable ingredients (a group such as "Tomato") that come from two or more suppliers, with each supplier's price per
+ * kg, l or piece from the price list. One offer per supplier (its cheapest in the group); only prices per the same thing are
+ * compared, the kind most members are priced in. Biggest difference first.
+ */
+export async function groupComparison(scope: CompanyScope): Promise<GroupComparison[]> {
+  const groups = await scope.selectFrom("ingredient_groups").select(["id", "name", "default_ingredient_id"]).execute();
+  if (!groups.length) return [];
+  const vendors = new Map((await scope.selectFrom("vendors").select(["id", "name"]).execute()).map((v) => [v.id, v.name]));
+  const ings = await scope
+    .selectFrom("ingredients")
+    .select(["id", "name", "group_id", "vendor_id", "pack_price_cents", "pack_qty", "pack_unit"])
+    .where("group_id", "is not", null)
+    .where("archived_at", "is", null)
+    .execute();
+  const out: GroupComparison[] = [];
+  for (const g of groups) {
+    const members = ings.filter((i) => i.group_id === g.id);
+    const priced = members.flatMap((i) => {
+      const u =
+        i.vendor_id && vendors.has(i.vendor_id) && i.pack_price_cents != null && i.pack_qty && i.pack_unit
+          ? unitPrice({ priceCents: i.pack_price_cents, packQty: i.pack_qty, packUnit: i.pack_unit })
+          : null;
+      return u && u.cents > 0 ? [{ i, u }] : [];
+    });
+    const count = (per: string) => priced.filter((x) => x.u.per === per).length;
+    const per = (["kg", "l", "each"] as const).reduce((best, k) => (count(k) > count(best) ? k : best), "kg" as "kg" | "l" | "each");
+    const bySupplier = new Map<string, (typeof priced)[number]>();
+    for (const x of priced.filter((x) => x.u.per === per).sort((a, b) => a.u.cents - b.u.cents || a.i.name.localeCompare(b.i.name)))
+      if (!bySupplier.has(x.i.vendor_id!)) bySupplier.set(x.i.vendor_id!, x);
+    if (bySupplier.size < 2) continue;
+    const list = [...bySupplier.values()];
+    const lo = list[0]!.u.cents;
+    const hi = list.at(-1)!.u.cents;
+    out.push({
+      groupId: g.id,
+      group: g.name,
+      per,
+      offers: list.map((x) => ({
+        vendorId: x.i.vendor_id!,
+        vendorName: vendors.get(x.i.vendor_id!)!,
+        ingredientId: x.i.id,
+        ingredient: x.i.name,
+        unitCents: x.u.cents,
+        priceCents: x.i.pack_price_cents!,
+        packQty: x.i.pack_qty!,
+        packUnit: x.i.pack_unit!,
+        cheapest: x.u.cents === lo,
+        used: x.i.id === g.default_ingredient_id,
+      })),
+      spreadPercent: r4(((hi - lo) / lo) * 100),
+      leftOut: members.length - priced.filter((x) => x.u.per === per).length,
+    });
+  }
+  return out.sort((a, b) => b.spreadPercent - a.spreadPercent || a.group.localeCompare(b.group));
+}
+
+/** One row per product and supplier, for the CSV download: the groups first, then what invoices say (rows the caller adds). */
+export function comparisonTable(
+  groups: GroupComparison[],
+  invoices: {
+    ingredient: string;
+    per: string;
+    spreadPercent: number;
+    suppliers: { vendorName: string; unitCents: number; cheapest: boolean }[];
+  }[],
+): Report {
+  const per = (p: string) => PER[p as keyof typeof PER] ?? p;
+  return {
+    columns: [
+      ["from", "From"],
+      ["product", "Product"],
+      ["supplier", "Supplier"],
+      ["ingredient", "Ingredient"],
+      ["price", "Price"],
+      ["per", "Per"],
+      ["cheapest", "Cheapest"],
+      ["spread", "Dearest above cheapest %"],
+    ],
+    rows: [
+      ...groups.flatMap((g) =>
+        g.offers.map((o) => ({
+          from: "Price list",
+          product: g.group,
+          supplier: o.vendorName,
+          ingredient: o.ingredient,
+          price: euros(o.unitCents),
+          per: per(g.per),
+          cheapest: o.cheapest,
+          spread: Math.round(g.spreadPercent * 100) / 100,
+        })),
+      ),
+      ...invoices.flatMap((r) =>
+        r.suppliers.map((s) => ({
+          from: "Invoices",
+          product: r.ingredient,
+          supplier: s.vendorName,
+          ingredient: r.ingredient,
+          price: euros(s.unitCents),
+          per: per(r.per),
+          cheapest: s.cheapest,
+          spread: Math.round(r.spreadPercent * 100) / 100,
+        })),
+      ),
+    ],
   };
 }

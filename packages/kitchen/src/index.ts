@@ -1,6 +1,9 @@
 export { cleanName, ConflictError, InputError, nameKey } from "./errors.ts";
 export {
   createGroup,
+  groupTogether,
+  listGroups,
+  type GroupListItem,
   createIngredient,
   createVendor,
   deleteIngredient,
@@ -50,7 +53,11 @@ export {
   type TrendPoint,
 } from "./prices.ts";
 export {
+  comparisonTable,
+  groupComparison,
   SUPPLIER_PERIODS,
+  type GroupComparison,
+  type GroupOffer,
   supplierPriceChanges,
   supplierPriceReport,
   yearStart,

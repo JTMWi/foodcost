@@ -253,7 +253,7 @@ export function App() {
     } else if (section === "prices" && id === "supplier-prices") {
       screen = <SupplierStats currency={currency} role={role} go={go} />;
     } else if (section === "prices" && id === "suppliers") {
-      screen = <SupplierComparison currency={currency} go={go} />;
+      screen = <SupplierComparison currency={currency} role={role} go={go} />;
     } else if (section === "prices" && id === "invoice-readers") {
       screen = <InvoiceReaderSettings go={go} />;
     } else if (section === "prices" && id === "changes") {

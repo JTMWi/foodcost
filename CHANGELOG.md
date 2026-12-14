@@ -3,6 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the same product at two suppliers
+
+- Prices, Compare suppliers now also compares from your price list: say that two ingredients are the same product ("Compare two ingredients" on that page, or "Same product as" on an ingredient) and the page shows each supplier's price per kg, litre or piece, the cheapest first, the one your recipes use, and the difference in percent. Biggest difference first.
+- The page is open to everyone who reads reports and sees prices (owner, admin, manager, viewer), as before to whoever imports invoices, and never to cooks. It can be downloaded as a spreadsheet (CSV).
+- What each supplier last charged on an invoice is still there, under "From your invoices".
+- Ingredients priced per something else (per piece where the others are per kg), without a price or without a supplier are left out, and the page says how many.
+- Database change: none.
+
 ## Next: menus on a screen that stands up
 
 - A built menu on a standing screen now has text large enough to read: the sizes follow the narrow width. Nothing to set when the TV or its stick turns the picture itself.

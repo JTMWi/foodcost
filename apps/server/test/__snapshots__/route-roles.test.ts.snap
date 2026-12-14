@@ -64,6 +64,7 @@ GET /clock/rules: owner admin manager
 GET /clock/settings: owner admin manager chef viewer
 GET /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /dimona: owner admin manager
+GET /groups: owner admin manager viewer
 GET /history: owner admin manager viewer
 GET /history/saves: owner admin manager viewer
 GET /home: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -125,6 +126,7 @@ GET /recipes/:id: owner admin manager front_of_house cook kitchen_help chef view
 GET /recipes/:id/cost-trend: owner admin manager viewer
 GET /reports/allergens: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
+GET /reports/suppliers/compare: owner admin manager viewer
 GET /reports/suppliers/prices: owner admin manager viewer
 GET /roles: owner admin
 GET /roster: owner admin manager chef viewer
@@ -201,6 +203,7 @@ POST /clock/rules/:siteId/new-tag: owner admin manager
 POST /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /dimona/filed: owner admin manager
 POST /dimona/unfiled: owner admin manager
+POST /groups: owner admin manager
 POST /history/:batchId/undo: owner admin manager
 POST /images: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /import/commit: owner admin manager

@@ -2,6 +2,8 @@ import type { Hono } from "hono";
 import { memberNames } from "@foodcost/auth";
 import {
   allergenReport,
+  comparisonTable,
+  groupComparison,
   getAllergenDisplay,
   getMenuSettings,
   listIngredients,
@@ -11,6 +13,7 @@ import {
   supplierPricesTable,
   toCsv,
 } from "@foodcost/kitchen";
+import { supplierPrices } from "@foodcost/importer";
 import { csvOr, type Env, type Kit } from "./route-kit.ts";
 
 /** Cost reports (JSON or CSV). */
@@ -58,5 +61,19 @@ export function reportRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "report", "read") || !allowed(c, "price", "read") || !allowed(c, "cost", "read")) return refuse(c);
     const report = await run(c, (s) => supplierPriceReport(s, c.req.query("period") ?? "30"));
     return csvOr(c, report, supplierPricesTable(report), "supplier-prices");
+  });
+  /**
+   * The same product at two or more suppliers: interchangeable ingredients of a group from the price list (`groups`), and what
+   * each supplier last charged for one ingredient on the invoices (`data`, as `GET /invoices/suppliers` gives it; `?all=1` also
+   * lists ingredients one supplier priced). For people who read reports and see prices, and for whoever imports invoices.
+   */
+  app.get("/reports/suppliers/compare", async (c) => {
+    const reads = allowed(c, "report", "read") && allowed(c, "price", "read") && allowed(c, "cost", "read");
+    if (!reads && !(allowed(c, "price", "write") && allowed(c, "cost", "read"))) return refuse(c);
+    const answer = await run(c, async (s) => ({
+      groups: await groupComparison(s),
+      ...(await supplierPrices(s, { all: c.req.query("all") === "1" })),
+    }));
+    return csvOr(c, answer, comparisonTable(answer.groups, answer.data), "supplier-comparison");
   });
 }
