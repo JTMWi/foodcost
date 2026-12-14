@@ -58,7 +58,7 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
           : []),
       ],
     },
-    { id: "security", entries: [away("password", "/#account"), ...(manages ? [here("security")] : [])] },
+    { id: "security", entries: [away("password", "/#account"), ...(manages ? [here("twoStep"), here("security")] : [])] },
     {
       id: "data",
       entries: [

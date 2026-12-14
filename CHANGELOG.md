@@ -8,10 +8,18 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - "Plan to make" has a box "Make tasks for this plan". When it is ticked, the recipe is split where it rests (and after any step you choose); each part is a task for a person, with a day and a start time that follow the rests and that you can change by hand. The old "Give it to" field is part of this now.
 
 ## Next: food cost % in the recipe list
+## Next: two-step sign-in to enter the back office (optional)
+
+- A new choice in the back office, under Security, Two-step sign-in: ask for two-step sign-in from everyone who enters the back office. It is off until an owner or admin switches it on, and switching it asks for the password again.
+- While it is on, someone without two-step sign-in can't open the back office or use what only the back office does (team, roles, screens, backups, server settings and the like). They are told why, with a button to the place where they turn it on for themselves. The phone app and shift planning stay open to them.
+- You can only switch it on once you have two-step sign-in yourself, so nobody locks themselves out. The screen lists who it would keep out.
+- No database change.
+
+## Earlier: food cost % in the recipe list
 
 - A recipe that is sold as a dish by itself (a menu item whose only part is that recipe) shows its food cost % under the cost per serving. It uses the price with the highest VAT %, which gives the lowest margin; with several such dishes, the highest %. Cooks see no figure.
 
-## Next: dine in, takeaway and delivery prices side by side on menus
+## Earlier: dine in, takeaway and delivery prices side by side on menus
 
 - A picture menu's kind of price can be changed after it was made: three buttons in its editor (Dine in, Takeaway, Delivery).
 - One price box can show its own kind of price ("Price for"), so one picture can have a column for the table, one for takeaway and one for delivery. A dish that is not sold that way shows nothing in that box.

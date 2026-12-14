@@ -109,3 +109,11 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
   `channel` and, per dish, `prices` for only the kinds a price box names. A built menu's look gains `priceColumns` (kinds shown side by side, always in the order dine in, takeaway, delivery; empty = one
   price, as before) and `priceHeaders` (`words` or `icons`); its answer then carries `prices` per dish for those kinds. Both live in JSON that was already there (`menus.layout`, `menus.look`), so there is
   no migration, and an older row reads back as before. Still customer fields only: a price a guest pays, never a cost. The plain menu list of a screen without a built menu is unchanged.
+- **Two-step sign-in to enter (the optional setting phase 1 left out; 14 December 2026).** A business may ask for two-step sign-in from everyone who enters the back office: company setting
+  `backoffice.twoStep`, off until an owner or admin switches it on (back office, Security, Two-step sign-in; password again; `GET`/`PUT /backoffice/two-step`). While it is on, someone who may enter
+  but whose account has no two-step sign-in gets 403 with `twoStepNeeded` at the door and on every route only the back office uses (`behindTheDoor` in `apps/server/src/backoffice-routes.ts`: team, roles,
+  screens, menus on screens, security log, server settings, clock rules, backups except the health line, and changes to options and apps), so the rule holds whatever the page shows. The phone app and
+  Shifty stay open to them, and so does the way to turn two-step sign-in on (`/#account/two-step`), which the refusal page links to. Whoever switches it on must have two-step sign-in themselves, and
+  switching it off is behind the same door, so the setting can't lock everyone out and can't be undone by someone it keeps out. The screen lists who it would keep out. The setting is not in the backup
+  file (a restore into another business must not close its back office). What it does not do: it looks at whether the account has two-step sign-in, not at how this sign-in was made, and asks for no
+  new code at the door; a personal API token is checked the same way as its owner.
