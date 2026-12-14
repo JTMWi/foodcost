@@ -499,10 +499,14 @@ test.describe("screens", () => {
     const top = Number(await owner.getByLabel("From the top (%)").inputValue());
     expect(Math.abs(top - (47 - (40 / stage.height) * 100))).toBeLessThan(0.2);
     // The editor shows the live price in the box while it is placed.
-    await expect(frame.locator(".pm-box")).toHaveText("7.50");
+    await expect(frame.locator(".pm-box--price")).toHaveText("7.50");
+    // A note is the owner's own words, on the picture like any box.
+    await owner.getByRole("button", { name: "Add a note" }).click();
+    await owner.getByLabel("Words of the note").fill("Soup of the day");
+    await expect(frame.locator(".pm-box--note")).toHaveText("Soup of the day");
     await owner.getByRole("button", { name: "Save", exact: true }).click();
     await expect(owner.getByText("Saved “Board”.")).toBeVisible();
-    await expect(owner.getByText("Your picture, 1 box")).toBeVisible();
+    await expect(owner.getByText("Your picture, 2 boxes")).toBeVisible();
 
     const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
     const refused: string[] = [];
@@ -522,8 +526,9 @@ test.describe("screens", () => {
     await owner.getByRole("button", { name: "Pair the screen" }).click();
     await expect(owner.getByText("Board TV is paired.")).toBeVisible();
 
-    const box = tv.locator(".pm-box");
+    const box = tv.locator(".pm-box--price");
     await expect(box).toHaveText("7.50", { timeout: 15_000 });
+    await expect(tv.locator(".pm-box--note")).toHaveText("Soup of the day");
     // The picture has the TV's shape (16:9), so it fills the screen, and the box sits at the same share of it as in the editor.
     await expect
       .poll(() => tv.evaluate(() => (document.querySelector("img.pm-picture") as HTMLImageElement | null)?.naturalWidth))
