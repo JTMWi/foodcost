@@ -2,8 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import {
+  comparisonTable,
+  createGroup,
   createIngredient,
   createVendor,
+  groupComparison,
+  groupTogether,
+  listGroups,
+  setGroupDefault,
   supplierPriceChanges,
   supplierPriceReport,
   supplierPricesTable,
@@ -130,6 +136,73 @@ for (const target of TARGETS) {
       expect(lines[0]).toContain("Supplier;Product;Price before;Price at the end;Per;Change %;Price changes;Supplier average %");
       expect(lines).toContain("Metro;Butter;9;10;kg;11,11;1;3,22");
       expect(lines).toContain("No supplier;Eggs;0,3;0,25;piece;-16,67;1;-16,67");
+    });
+
+    it("compares suppliers on the interchangeable ingredients of a group, per kg", async () => {
+      await withCompany(db, "a", async (s) => {
+        const tomato = await createGroup(s, at(2), { name: "Tomato" });
+        const onion = await createGroup(s, at(2), { name: "Onion" });
+        const add = (name: string, vendorId: string | null, groupId: string, p: ReturnType<typeof pack>) =>
+          createIngredient(s, at(2), { name, vendorId, groupId, ...p });
+        ids.tomatoMetro = await add("Tomato Metro", ids.metro!, tomato, pack(300)); // 3.00 a kg
+        await add("Tomato Bio crate", ids.bio!, tomato, pack(1500, 6)); // 2.50 a kg
+        await add("Tomato Bio loose", ids.bio!, tomato, pack(280)); // dearer than Bio's crate: not Bio's offer
+        await add("Tomato by the piece", ids.metro!, tomato, pack(50, 1, "each")); // per piece: can't be compared with per kg
+        await add("Tomato from the garden", null, tomato, pack(100)); // no supplier
+        await setGroupDefault(s, at(2), tomato, ids.tomatoMetro);
+        await add("Onion Metro", ids.metro!, onion, pack(120)); // one supplier only: nothing to compare
+      });
+      const list = await withCompany(db, "a", groupComparison);
+      expect(list).toHaveLength(1);
+      const g = list[0]!;
+      // (3.00 - 2.50) / 2.50 = 20 %
+      expect(g).toMatchObject({ group: "Tomato", per: "kg", spreadPercent: 20, leftOut: 2 });
+      expect(g.offers.map((o) => [o.vendorName, o.ingredient, o.unitCents, o.cheapest, o.used])).toEqual([
+        ["Bio", "Tomato Bio crate", 250, true, false],
+        ["Metro", "Tomato Metro", 300, false, true],
+      ]);
+      const csv = toCsv(
+        comparisonTable(list, [
+          { ingredient: "Salt", per: "kg", spreadPercent: 10, suppliers: [{ vendorName: "Bio", unitCents: 110, cheapest: false }] },
+        ]),
+        true,
+      );
+      expect(csv).toContain("Price list;Tomato;Bio;Tomato Bio crate;2,5;kg;yes;20");
+      expect(csv).toContain("Invoices;Salt;Bio;Salt;1,1;kg;no;10");
+    });
+
+    it("puts two ingredients in a new group in one save, and refuses one that is in a group already", async () => {
+      const made = await withCompany(db, "a", async (s) => {
+        const a = await createIngredient(s, at(3), { name: "Butter Metro", vendorId: ids.metro!, ...pack(900) });
+        const b = await createIngredient(s, at(3), { name: "Butter Bio", vendorId: ids.bio!, ...pack(990) });
+        const groupId = await groupTogether(s, at(3), { name: "Butter, any", ingredientIds: [a, b] });
+        return { a, b, groupId };
+      });
+      const groups = await withCompany(db, "a", listGroups);
+      expect(groups.find((g) => g.id === made.groupId)).toMatchObject({
+        name: "Butter, any",
+        defaultIngredientId: made.a,
+        ingredients: [
+          { id: made.b, name: "Butter Bio" },
+          { id: made.a, name: "Butter Metro" },
+        ],
+      });
+      // (9.90 - 9.00) / 9.00 = 10 %
+      const butter = (await withCompany(db, "a", groupComparison)).find((g) => g.groupId === made.groupId)!;
+      expect(butter.spreadPercent).toBe(10);
+      expect(butter.offers.map((o) => [o.vendorName, o.unitCents, o.used])).toEqual([
+        ["Metro", 900, true],
+        ["Bio", 990, false],
+      ]);
+      await expect(
+        withCompany(db, "a", async (s) => {
+          const c = await createIngredient(s, at(3), { name: "Butter salted", ...pack(950) });
+          return groupTogether(s, at(3), { name: "Butter again", ingredientIds: [made.a, c] });
+        }),
+      ).rejects.toThrow("Butter Metro is already in a group");
+      await expect(withCompany(db, "a", (s) => groupTogether(s, at(3), { name: "One", ingredientIds: [made.a, made.a] }))).rejects.toThrow(
+        "Pick two different ingredients.",
+      );
     });
   });
 }

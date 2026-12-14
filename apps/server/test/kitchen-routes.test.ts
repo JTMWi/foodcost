@@ -635,6 +635,37 @@ describe("audit scenarios", () => {
     expect(await csv.text()).toMatch(/Metro;Sea salt;2,1;3;kg;42,86;1;/);
   });
 
+  it("compares suppliers for people who read reports and for whoever imports invoices, never for cooks", async () => {
+    expect((await call("/reports/suppliers/compare", cook)).status).toBe(403);
+    const r = await (await call("/reports/suppliers/compare?all=1", manager)).json();
+    expect(Array.isArray(r.groups)).toBe(true);
+    // The Metro invoice above priced sea salt at 2.10 a kg.
+    const salt = r.data.find((x: { ingredient: string }) => x.ingredient === "Sea salt");
+    expect(salt.suppliers[0]).toMatchObject({ vendorName: "Metro", unitCents: 210 });
+    const csv = await call("/reports/suppliers/compare?all=1&format=csv&sep=semicolon", owner);
+    expect(csv.headers.get("content-disposition")).toMatch(/^attachment; filename="supplier-comparison-/);
+    expect(await csv.text()).toMatch(/Invoices;Sea salt;Metro;Sea salt;2,1;kg;no;0/);
+  });
+
+  it("lets whoever edits prices say that two ingredients are the same product", async () => {
+    const make = async (name: string, priceCents: number) =>
+      (await (await call("/ingredients", owner, "POST", { name, pack: { priceCents, qty: 1, unit: "kg" } })).json()).id as string;
+    const a = await make("Capers jar", 1200);
+    const b = await make("Capers tub", 1000);
+    expect((await call("/groups", cook)).status).toBe(403);
+    expect((await call("/groups", cook, "POST", { name: "Capers, any", ingredientIds: [a, b] })).status).toBe(403);
+    expect((await call("/groups", manager, "POST", { name: "Capers, any", ingredientIds: [a] })).status).toBe(400);
+    expect((await call("/groups", manager, "POST", { name: "Capers, any", ingredientIds: [a, b] })).status).toBe(201);
+    const groups = await (await call("/groups", manager)).json();
+    expect(groups.find((g: { name: string }) => g.name === "Capers, any")).toMatchObject({ defaultIngredientId: a });
+    const groupOf = async (id: string) =>
+      (await (await call("/ingredients", manager)).json()).find((i: { id: string }) => i.id === id).groupId;
+    expect(await groupOf(b)).toBeTruthy();
+    // Taken out again on the ingredient itself.
+    expect((await call(`/ingredients/${b}`, manager, "PATCH", { groupId: null })).status).toBe(200);
+    expect(await groupOf(b)).toBeNull();
+  });
+
   it("restores item by item: merge keeps what you choose, replace also removes what the backup lacks", async () => {
     const file = await (await call("/backups", owner, "POST")).json();
     const flour = await ingredient("Flour");

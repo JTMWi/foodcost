@@ -242,6 +242,8 @@ function IngredientFormBody({
   const [kind, setKind] = useState<"food" | "supply">(i?.kind ?? "food");
   const [vendorId, setVendorId] = useState(i?.vendorId ?? "");
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
+  const [groupId, setGroupId] = useState(i?.groupId ?? "");
+  const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
   const [checked, setChecked] = useState<"no" | "yes">(i?.allergens ? "yes" : "no");
   const [contains, setContains] = useState<Allergen[]>(i?.allergens?.contains ?? []);
   const [mayContain, setMayContain] = useState<Allergen[]>(i?.allergens?.mayContain ?? []);
@@ -264,6 +266,7 @@ function IngredientFormBody({
 
   useEffect(() => {
     api<{ id: string; name: string }[]>("/kitchen/vendors").then(setVendors, () => {});
+    api<{ id: string; name: string }[]>("/kitchen/groups").then(setGroups, () => {});
   }, []);
 
   async function submit(e: FormEvent) {
@@ -290,6 +293,7 @@ function IngredientFormBody({
       name,
       category: category || null,
       vendorId: vendorId || null,
+      ...(groups.length ? { groupId: groupId || null } : {}),
       kind,
       pack: { priceCents: p == null ? null : Math.round(p * 100), qty: q, unit: price.trim() || packQty.trim() ? unit : null },
       allergens: checked === "yes" ? { contains, mayContain: mayContain.filter((k) => !contains.includes(k)), diet } : null,
@@ -345,6 +349,15 @@ function IngredientFormBody({
             onChange={setVendorId}
             options={[{ value: "", label: t("prices.noVendor") }, ...vendors.map((v) => ({ value: v.id, label: v.name }))]}
           />
+          {groups.length ? (
+            <SelectField
+              label={t("prices.sameProductAs")}
+              value={groupId}
+              onChange={setGroupId}
+              options={[{ value: "", label: t("prices.noOtherSupplier") }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
+              hint={t("prices.sameProductHint")}
+            />
+          ) : null}
           <TextField
             label={t("prices.categoryOptional")}
             value={category}
