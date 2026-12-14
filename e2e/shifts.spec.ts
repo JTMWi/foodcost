@@ -37,6 +37,7 @@ test("food costing is closed behind the screens too", async () => {
     inventory: false,
     shifts: true,
     tasks: false,
+    dimona: true,
   });
   const recipes = await page.request.get("/api/kitchen/recipes");
   expect(recipes.status()).toBe(403);
@@ -301,6 +302,68 @@ test("someone sees their published shifts, confirms them, asks for an open shift
   });
   expect(refused.status()).toBe(400);
   expect(((await refused.json()) as { error: string }).error).toContain("approved time off");
+});
+
+test("a shift is moved by hand: with the keyboard, by dragging, to a person, and back", async () => {
+  // A quiet week three weeks on: one open shift on its Monday, 09:00 to 12:00.
+  const here = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date());
+  const weekday = (new Date(`${here}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const at = (days: number) => new Date(Date.parse(`${here}T00:00:00Z`) + (21 - weekday + days) * 86_400_000).toISOString().slice(0, 10);
+  const name = (day: string) =>
+    new Intl.DateTimeFormat("en-US", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+      new Date(`${day}T00:00:00Z`),
+    );
+  const siteId = (await (await page.request.get("/api/kitchen/sites")).json())[0].id as string;
+  const made = await page.request.post("/api/kitchen/shifts", { data: { siteId, day: at(0), start: "09:00", end: "12:00" } });
+  expect(made.status()).toBe(201);
+  await page.goto(`/shifts/#roster/week/${at(0)}`);
+  const day = (n: number) => page.getByRole("region", { name: name(at(n)), exact: true });
+  const handle = page.getByRole("button", { name: "Move 09:00–12:00, Open shift" });
+
+  // Keys only: Enter picks it up, the places are buttons, Escape lets go.
+  await handle.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Move a shift" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "Move a shift" })).toHaveCount(0);
+  await expect(handle).toBeFocused();
+  await page.keyboard.press("Space");
+  await day(2)
+    .getByRole("button", { name: /^Move to/ })
+    .focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(`09:00–12:00, Open shift moved to ${name(at(2))}.`)).toBeVisible();
+  await expect(day(2).getByRole("link", { name: /^09:00–12:00/ })).toBeVisible();
+  await expect(handle).toBeFocused();
+
+  // Dragged with the pointer to the day above it.
+  await handle.scrollIntoViewIfNeeded();
+  const from = (await handle.boundingBox())!;
+  const to = (await day(1).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 - 20, { steps: 3 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await expect(day(1)).toHaveClass(/sh-daycol--over/);
+  await page.mouse.up();
+  await expect(page.getByText(`09:00–12:00, Open shift moved to ${name(at(1))}.`)).toBeVisible();
+  await expect(day(1).getByRole("link", { name: /^09:00–12:00/ })).toBeVisible();
+
+  // Given to Bo, and taken back.
+  await handle.click();
+  await page.getByRole("button", { name: "Give to Bo" }).click();
+  await expect(page.getByText(`09:00–12:00 on ${name(at(1))} is now Bo's.`)).toBeVisible();
+  await expect(day(1).getByRole("link", { name: /^09:00–12:00/ })).toContainText("Bo");
+  await page.getByRole("button", { name: "Undo the move" }).click();
+  await expect(page.getByText("The shift is back where it was.")).toBeVisible();
+  await expect(day(1).getByRole("link", { name: /^09:00–12:00/ })).toContainText("Open shift");
+
+  // Nothing sideways on a phone while a shift is held, and every place is big enough for a finger.
+  await handle.click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  for (const box of await page.locator(".sh-place, .sh-grip").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))
+    expect(box).toBeGreaterThanOrEqual(44);
+  await page.getByRole("button", { name: "Cancel" }).click();
 });
 
 test("tasks are off until an owner switches them on, then a task is made and given and fits a 375 px phone", async () => {

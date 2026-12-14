@@ -33,5 +33,8 @@
   "movement.moveIt": "Move it",
   "movement.throwItAway": "Throw it away",
   "movement.see": "See {{name}}",
-  "movement.back": "Back"
+  "movement.back": "Back",
+  "movement.notSavedYet": "This delivery is not in stock yet. If you leave now, what you filled in is lost.",
+  "movement.stayHere": "Stay and finish",
+  "movement.leaveWithoutSaving": "Leave without saving"
 }

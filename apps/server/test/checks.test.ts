@@ -299,6 +299,33 @@ describe("the check routes", () => {
     ]);
   });
 
+  it("hide the Dimona list for a business: no reminder, no Dimona check, and back again", async () => {
+    const { call, manager, owner, viewer } = alone;
+    interface Rules {
+      checks: { id: string }[];
+    }
+    const ids = async () => (await json<Rules>(await call("/roster/rules", viewer))).checks.map((x) => x.id);
+    const unfiled = async () =>
+      (await json<{ findings: { check: string }[] }>(await call(`/roster/checks?${week}`, manager))).findings.filter(
+        (f) => f.check === "dimona_unfiled",
+      ).length;
+    expect(await json(await call("/apps", viewer))).toMatchObject({ dimona: true });
+    expect(await ids()).toContain("dimona_unfiled");
+    const shown = await unfiled();
+    expect((await call("/apps", manager, "PUT", { dimona: false })).status).toBe(403);
+    expect((await call("/apps", owner, "PUT", { dimona: "no" })).status).toBe(400);
+    expect(await json(await call("/apps", owner, "PUT", { dimona: false }))).toMatchObject({ shifts: true, dimona: false });
+    expect(await logged(alone, "apps.changed")).toContainEqual({ dimona: false });
+    expect(await ids()).not.toContain("dimona_unfiled");
+    expect(await unfiled()).toBe(0);
+    expect(await json(await call("/roster/reminders", manager))).toMatchObject({ reminders: { dimona: [] } });
+    // Hidden, not closed: the list still answers, and nothing that was marked is gone.
+    expect((await call(`/dimona?${week}`, manager)).status).toBe(200);
+    expect(await json(await call("/apps", owner, "PUT", { dimona: true }))).toMatchObject({ dimona: true });
+    expect(await ids()).toContain("dimona_unfiled");
+    expect(await unfiled()).toBe(shown);
+  });
+
   it("answer the reminders and what was told late", async () => {
     const { call, manager } = alone;
     expect(await json(await call("/roster/reminders", manager))).toMatchObject({ reminders: { dimona: [], flexiOk: [], expiring: [] } });

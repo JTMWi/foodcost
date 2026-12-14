@@ -59,5 +59,12 @@
   "plan.change": "Change",
   "plan.changeThis": "Change the plan for {{day}}",
   "plan.changeTitle": "Change the plan",
-  "plan.changed": "Plan changed. The suggested orders follow it."
+  "plan.changed": "Plan changed. The suggested orders follow it.",
+  "plan.partDepartment": "Part {{n}}: department",
+  "plan.noDepartment": "No department",
+  "plan.takeBack": "Take back from {{site}}",
+  "plan.takeBackLabel": "Take back what was sent to {{site}} for the plan of {{day}}",
+  "plan.tookBack": "Taken back from {{site}}: {{qty}} {{unit}}. The share waits to be sent again.",
+  "plan.takeBackFailed": "It could not be taken back. Nothing was moved.",
+  "plan.madeSent": "Made and sent. A send made by mistake can be taken back for two days."
 }

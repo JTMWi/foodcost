@@ -230,4 +230,37 @@ describe("the roster routes", () => {
     expect((await call(`/history/${done.batchId}/undo`, manager, "POST")).status).toBe(200);
     expect((await json<{ shifts: Shift[] }>(await call(next, manager))).shifts).toEqual([]);
   });
+
+  it("take a move by hand: only the day, or only the person, with the same refusals and checks as the form", async () => {
+    const { call, manager, cook } = alone;
+    const make = async (body: Record<string, unknown>) =>
+      (await json<{ shift: Shift }>(await call("/shifts", manager, "POST", { siteId: ids.site, ...body }))).shift.id;
+    // 1 March 2027 is a Monday. Ann works that evening until 23:00, and Thursday morning from 06:00.
+    await make({ staffId: ids.ann, day: "2027-03-01", start: "18:00", end: "23:00" });
+    const early = await make({ staffId: ids.ann, day: "2027-03-04", start: "06:00", end: "10:00" });
+    const bobs = await make({ staffId: ids.bob, day: "2027-03-02", start: "06:00", end: "10:00" });
+
+    // Dropped on Tuesday: the times, the person and the site stay.
+    const moved = await json<{ shift: Shift; changed: number }>(await call(`/shifts/${early}`, manager, "PUT", { day: "2027-03-02" }));
+    expect(moved).toMatchObject({ changed: 1, shift: { day: "2027-03-02", start: "06:00", end: "10:00", staffId: ids.ann } });
+    // 23:00 to 06:00 is 7 hours of rest: the check says so about the moved shift at once, before any publish.
+    const found = await json<{ findings: { check: string; shiftId: string; level: string }[] }>(
+      await call(`/roster/checks?from=2027-03-02&to=2027-03-02&siteId=${ids.site}`, manager),
+    );
+    expect(found.findings.filter((f) => f.shiftId === early).map((f) => [f.check, f.level])).toContainEqual(["rest_daily", "warn"]);
+
+    // Dropped on a person who works then: refused, and nothing changed.
+    const busy = await call(`/shifts/${bobs}`, manager, "PUT", { staffId: ids.ann });
+    expect(busy.status).toBe(400);
+    expect(await json(busy)).toMatchObject({ field: "staffId", error: expect.stringContaining("Ann already works on 2027-03-02") });
+    expect(await json(await call(`/shifts/${bobs}`, manager))).toMatchObject({ staffId: ids.bob, day: "2027-03-02" });
+    // Dropped on "nobody yet", then on a day where Bob is free.
+    expect(await json(await call(`/shifts/${bobs}`, manager, "PUT", { staffId: null }))).toMatchObject({ shift: { staffId: null } });
+    expect(await json(await call(`/shifts/${bobs}`, manager, "PUT", { staffId: ids.bob }))).toMatchObject({ shift: { staffId: ids.bob } });
+    expect(await json(await call(`/shifts/${bobs}`, manager, "PUT", { day: "2027-03-05" }))).toMatchObject({
+      shift: { day: "2027-03-05", staffId: ids.bob },
+    });
+    expect((await call(`/shifts/${early}`, manager, "PUT", { day: "next week" })).status).toBe(400);
+    expect((await call(`/shifts/${early}`, cook, "PUT", { day: "2027-03-03" })).status).toBe(403);
+  });
 });

@@ -387,6 +387,100 @@ describe("giving a task", () => {
   });
 });
 
+describe("tasks for a department", () => {
+  const departments = {
+    "GET /kitchen/tasks/departments": {
+      body: {
+        departments: [
+          { id: "foh", name: "Front of house" },
+          { id: "boh", name: "Back of house" },
+        ],
+      },
+    },
+  };
+  it("gives a task to a department, with no person and no start time", async () => {
+    const server = fakeServer({
+      "GET /kitchen/tasks/library": { body: { level: "manager", tasks: library } },
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/people": { body: { people: [{ id: "p1", name: "Ann" }] } },
+      ...departments,
+      "POST /kitchen/tasks/assignments": { status: 201, body: { id: "g1" } },
+    });
+    const go = vi.fn();
+    render(<GiveForm day={day} company={managerCo} go={go} />);
+    fireEvent.change(await screen.findByLabelText("Task"), { target: { value: "t1" } });
+    fireEvent.change(await screen.findByLabelText("Department"), { target: { value: "foh" } });
+    fireEvent.click(screen.getByRole("button", { name: "Give the task" }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith(`tasks/${day}`));
+    expect(server.sent("/kitchen/tasks/assignments")[0]!.body).toEqual({
+      taskId: "t1",
+      siteId: "s1",
+      day,
+      staffId: null,
+      start: null,
+      note: "",
+      department: "foh",
+    });
+  });
+
+  it("shows a task with no start time on the day, with the department it is for", async () => {
+    fakeServer({
+      "GET /kitchen/tasks/day": answer("staff", [
+        given("d1", {
+          title: "Polish glasses",
+          staffId: null,
+          staffName: null,
+          startMin: null,
+          department: "foh",
+          departmentName: "Front of house",
+          mine: false,
+        }),
+      ]),
+    });
+    render(<TasksDay company={staffCo} day={day} go={vi.fn()} />);
+    const line = (await screen.findByText("Polish glasses")).closest("a")!;
+    expect(within(line).getByText(/For Front of house/)).toBeTruthy();
+  });
+
+  it("lets a planner change who a given task is for and when it starts", async () => {
+    let task = given("m1", {
+      staffId: null,
+      staffName: null,
+      startMin: null,
+      department: "foh",
+      departmentName: "Front of house",
+      mine: false,
+    });
+    const server = fakeServer({
+      "GET /kitchen/tasks/assignments/m1": () => ({ body: { task } }),
+      "GET /kitchen/people": { body: { people: [{ id: "p1", name: "Ann" }] } },
+      ...departments,
+      "PUT /kitchen/tasks/assignments/m1": () => {
+        task = { ...task, staffId: "p1", staffName: "Ann", startMin: 870, department: "boh", departmentName: "Back of house" };
+        return { body: { ok: true } };
+      },
+    });
+    render(<TaskDetail id="m1" company={managerCo} go={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText("For"), { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "boh" } });
+    fireEvent.change(screen.getByLabelText("Start"), { target: { value: "14:30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save who it is for" }));
+    expect(await screen.findByText(/For Ann, Back of house/)).toBeTruthy();
+    expect(server.sent("/kitchen/tasks/assignments/m1").find((c) => c.method === "PUT")!.body).toEqual({
+      staffId: "p1",
+      department: "boh",
+      start: "14:30",
+    });
+  });
+
+  it("offers staff no way to change who a task is for", async () => {
+    fakeServer({ "GET /kitchen/tasks/assignments/m1": { body: { task: given("m1") } } });
+    render(<TaskDetail id="m1" company={staffCo} go={vi.fn()} />);
+    await screen.findByText("Lights on");
+    expect(screen.queryByRole("button", { name: "Save who it is for" })).toBeNull();
+  });
+});
+
 describe("the tasks of a shift", () => {
   const sites = {
     "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },

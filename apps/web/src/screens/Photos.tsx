@@ -143,7 +143,11 @@ export function PhotoEditor({ photos, onChange }: { photos: string[]; onChange: 
       ) : (
         <p className="fc-muted">{t("photos.noPhotosYet")}</p>
       )}
-      {status ? <Notice tone={status.bad ? "error" : "info"}>{status.text}</Notice> : null}
+      {status ? (
+        <Notice tone={status.bad ? "error" : "info"} toast>
+          {status.text}
+        </Notice>
+      ) : null}
       <PickFiles
         label={busy ? t("photos.uploading") : t("photos.addPhotos")}
         multiple
@@ -265,7 +269,11 @@ export function StepsEditor({ steps, onChange }: { steps: StepDraft[]; onChange:
           </li>
         ))}
       </ol>
-      {status ? <Notice tone={status.bad ? "error" : "info"}>{status.text}</Notice> : null}
+      {status ? (
+        <Notice tone={status.bad ? "error" : "info"} toast>
+          {status.text}
+        </Notice>
+      ) : null}
       <Button variant="secondary" onClick={() => onChange([...steps, newStep()])}>
         {t("photos.addAStep")}
       </Button>

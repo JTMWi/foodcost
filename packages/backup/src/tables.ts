@@ -315,6 +315,7 @@ export const COLUMNS = {
     staff_id: true,
     day: true,
     start_min: true,
+    department: true,
     note: true,
     done_steps: true,
     completed_at: true,
@@ -440,9 +441,11 @@ export const BACKED_UP_SETTINGS = [
   "apps.kitchen",
   "apps.shifts",
   "apps.tasks",
+  "apps.dimona",
   "stock.wasteReasons",
   "roster.checksOff",
   "production.lookAheadDays",
+  "tasks.departments",
 ];
 
 /** Staff columns sealed with context "staff.<column>:<staff id>". */

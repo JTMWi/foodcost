@@ -16,15 +16,20 @@ export interface CompanyApps {
   shifts: boolean;
   /** An add-on of shift planning (ADR 0022): standard tasks, assigned to people and shifts. Off until chosen. */
   tasks: boolean;
+  /**
+   * The Dimona list of shift planning (what to declare, and what was marked as filed). On until a business that
+   * does not use it hides it; hiding closes nothing and deletes nothing.
+   */
+  dimona: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
 export type StartApp = "kitchen" | "shifts";
 
-export const APP_NAMES = ["kitchen", "inventory", "shifts", "tasks"] as const;
+export const APP_NAMES = ["kitchen", "inventory", "shifts", "tasks", "dimona"] as const;
 export const appDefaults = (start: StartApp): CompanyApps =>
   start === "shifts"
-    ? { kitchen: false, inventory: false, shifts: true, tasks: false }
-    : { kitchen: true, inventory: true, shifts: false, tasks: false };
+    ? { kitchen: false, inventory: false, shifts: true, tasks: false, dimona: true }
+    : { kitchen: true, inventory: true, shifts: false, tasks: false, dimona: true };
 
 async function chosen(scope: CompanyScope, start: StartApp): Promise<CompanyApps> {
   const rows = await scope
@@ -45,6 +50,7 @@ export async function getCompanyApps(scope: CompanyScope, start: StartApp = "kit
   const apps = await chosen(scope, start);
   // The inventory app counts what food costing keeps: without food costing there is nothing to count.
   // Tasks hang on the roster: without shift planning there is nothing to hang them on.
+  // `dimona` only says whether the list is hidden, so it is given as chosen.
   return { ...apps, inventory: apps.inventory && apps.kitchen, tasks: apps.tasks && apps.shifts };
 }
 

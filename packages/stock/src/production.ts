@@ -24,6 +24,8 @@ export interface PlanPart {
   from: number;
   to: number;
   staffId: string | null;
+  /** The department the task is for (an id from the tasks add-on's list), if any. */
+  department?: string | null;
   day: string;
   start: string | null;
   assignmentId: string | null;
@@ -206,7 +208,13 @@ export async function listPlans(
               .selectFrom("production_plan_shares")
               .select("production_plan_shares.id")
               .whereRef("production_plan_shares.plan_id", "=", "production_plans.id")
-              .where("production_plan_shares.sent_at", "is", null),
+              // Still to send, or sent in the last two days: a send made by mistake can then be taken back from the list.
+              .where((sb) =>
+                sb.or([
+                  sb("production_plan_shares.sent_at", "is", null),
+                  sb("production_plan_shares.sent_at", ">", (opts.now ?? Date.now()) - 2 * 86_400_000),
+                ]),
+              ),
           ),
         ]),
       ]),
@@ -554,4 +562,43 @@ export async function finishPlan(
     `${opts.record ? "Prepped" : "Finish"} the plan for ${row.name}`,
   );
   return result;
+}
+
+/**
+ * Takes a sent share back (the send was a mistake): the same amount goes from the receiving site back to the making site, as a second
+ * transfer with its own two events, and the share waits to be sent again under a new id (so a later send is a new transfer). Refused
+ * when the receiving site no longer has that much: it was used, and a count or a correction there comes first.
+ */
+export async function takeBackShare(
+  scope: CompanyScope,
+  id: string,
+  shareId: string,
+  opts: { userId: string | null; now?: number },
+): Promise<{ siteName: string; result: TransferResult }> {
+  const plan = await getPlan(scope, id);
+  const share = plan.shares.find((s) => s.id === shareId);
+  if (!share) throw new InputError("That share doesn't exist any more.", "shareId");
+  if (share.sentAt == null) throw new InputError("That share was not sent, so there is nothing to take back.", "shareId");
+  const result = await transferRecipe(scope, {
+    recipeId: plan.recipeId,
+    fromSiteId: share.siteId,
+    toSiteId: plan.siteId,
+    servings: share.servings,
+    shareId: `${share.id}:back`,
+    userId: opts.userId,
+    note: `Taken back: ${plan.recipeName}, plan of ${plan.day}`,
+  });
+  await scope.deleteFrom("production_plan_shares").where("id", "=", share.id).execute();
+  await scope
+    .insertInto("production_plan_shares", {
+      id: crypto.randomUUID(),
+      plan_id: plan.id,
+      site_id: share.siteId,
+      servings: share.servings,
+      sent_at: null,
+      sent_by: null,
+      created_at: opts.now ?? Date.now(),
+    })
+    .execute();
+  return { siteName: share.siteName, result };
 }

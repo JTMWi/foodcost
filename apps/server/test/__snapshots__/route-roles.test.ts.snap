@@ -160,6 +160,7 @@ GET /stocktakes/:id: owner admin manager front_of_house cook kitchen_help chef v
 GET /swaps: owner admin manager chef
 GET /tasks/assignments/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /tasks/day: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /tasks/departments: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /tasks/library: owner admin manager
 GET /tasks/media/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /tasks/recipes: owner admin manager
@@ -257,6 +258,7 @@ POST /stock/production: owner admin manager
 POST /stock/production/:id/cancel: owner admin manager
 POST /stock/production/:id/finish: owner admin manager cook kitchen_help chef
 POST /stock/production/:id/send: owner admin manager cook kitchen_help chef
+POST /stock/production/:id/take-back: owner admin manager cook kitchen_help chef
 POST /stock/used: owner admin manager cook kitchen_help chef
 POST /stocktakes: owner admin manager cook kitchen_help chef
 POST /stocktakes/:id/cancel: owner admin manager
@@ -316,7 +318,9 @@ PUT /stock/count: owner admin manager cook kitchen_help chef
 PUT /stock/orders/:id: owner admin manager
 PUT /stock/production/:id: owner admin manager
 PUT /stock/waste-reasons: owner admin manager
+PUT /tasks/assignments/:id: owner admin manager
 PUT /tasks/assignments/:id/steps/:stepId: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /tasks/departments: owner admin manager
 PUT /tasks/library/:id: owner admin manager
 PUT /tasks/library/:id/media: owner admin manager"
 `;

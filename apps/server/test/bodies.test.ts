@@ -81,6 +81,7 @@ const good = (): Record<string, unknown> => ({
   "POST /stock/production": { recipeId: ids.recipe, day: "2031-01-05", servings: 4 },
   "PUT /stock/production/:id": { day: "2031-01-06", servings: 6, note: "Friday" },
   "POST /stock/production/:id/send": { shareId: "none" },
+  "POST /stock/production/:id/take-back": { shareId: "none" },
   "POST /stock/production/:id/finish": { record: false },
   "POST /packs": { ingredientId: ids.ingredient, qty: 5, unit: "kg", priceCents: 500 },
   "POST /barcodes": { ingredientId: ids.ingredient, code: "5412345000013" },
@@ -101,6 +102,8 @@ const good = (): Record<string, unknown> => ({
   "PUT /tasks/library/:id": { title: "Wipe down well", steps: ["Spray", "Wipe", "Dry"] },
   "POST /tasks/assignments": { taskId: ids.task, siteId: ids.site, day: "2027-01-05" },
   "PUT /tasks/assignments/:id/steps/:stepId": { done: true },
+  "PUT /tasks/assignments/:id": { start: "09:00" },
+  "PUT /tasks/departments": { departments: [{ name: "Bar" }] },
   "PATCH /positions/:id": { name: "Chef" },
 });
 /** The row a route with an id in its path works on. */

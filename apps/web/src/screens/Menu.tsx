@@ -124,7 +124,11 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
         title={t("menu.menu")}
       />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <TextField label={t("menu.findADish")} type="search" value={q} onChange={setQ} />
         {costs && overCount ? (
           <FilterChips
@@ -196,7 +200,9 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
   if (error)
     return (
       <Body>
-        <Notice tone="error">{error}</Notice>
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
       </Body>
     );
   if (!m)
@@ -437,7 +443,11 @@ function MenuEditorForm({
       <ScreenHeader kicker={t("menu.menu")} title={id ? t("menu.editDish") : t("menu.newDish")} />
       <Body>
         <form onSubmit={submit} noValidate {...leave}>
-          {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {errors.form ? (
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
+          ) : null}
           <TextField label={t("menu.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField
             label={t("menu.categoryOptional")}
@@ -570,7 +580,11 @@ export function MenuSettingsForm({ go }: { go: (path: string) => void }) {
       <ScreenHeader kicker={t("menu.menu")} title={t("menu.targetAndVat")} />
       <Body>
         <form onSubmit={submit} noValidate>
-          {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {errors.form ? (
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
+          ) : null}
           <TextField
             label={t("menu.usualFoodCostTarget")}
             value={target}

@@ -18,7 +18,7 @@ interface Plan {
   overdue: boolean;
   status?: "planned" | "done" | "cancelled";
   /** The tasks made for it, one per part of the recipe (a plan can have several). */
-  parts?: { from: number; to: number; staffId: string | null; day: string; start: string | null }[];
+  parts?: { from: number; to: number; staffId: string | null; department?: string | null; day: string; start: string | null }[];
   /** Parts of the batch that go on to other sites (a central kitchen). */
   shares?: { id: string; siteId: string; siteName: string; servings: number; sentAt: number | null }[];
 }
@@ -30,6 +30,8 @@ interface Preview {
 }
 interface PartEdit {
   staffId: string;
+  /** The department the part is for, besides or instead of a person. */
+  department: string;
   day: string;
   start: string;
 }
@@ -75,6 +77,7 @@ export function PlanToMake({
   const [booked, setBooked] = useState<{ what: string; r: UsageResult } | null>(null);
   const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
   const [site, setSite] = useState("");
   /** The plan being changed; null while the form makes a new one. */
   const [editing, setEditing] = useState<Plan | null>(null);
@@ -94,7 +97,14 @@ export function PlanToMake({
       (apps) =>
         apps.tasks
           ? api<{ people: { id: string; name: string; displayName?: string }[] }>("/kitchen/people").then(
-              (r) => setPeople(r.people.map((p) => ({ id: p.id, name: p.displayName ?? p.name }))),
+              (r) => {
+                setPeople(r.people.map((p) => ({ id: p.id, name: p.displayName ?? p.name })));
+                // The departments are an extra: a part can always go to a person or to nobody.
+                void api<{ departments: { id: string; name: string }[] }>("/kitchen/tasks/departments").then(
+                  (d) => setDepartments(d.departments),
+                  () => setDepartments([]),
+                );
+              },
               () => setPeople([]),
             )
           : undefined,
@@ -114,7 +124,15 @@ export function PlanToMake({
         const kept = seed.current;
         seed.current = null;
         if (kept && kept.length === p.parts.length) setEdits(kept);
-        else setEdits((cur) => p.parts.map((x, i) => ({ staffId: cur[i]?.staffId ?? "", day: x.day ?? day, start: x.start ?? taskStart })));
+        else
+          setEdits((cur) =>
+            p.parts.map((x, i) => ({
+              staffId: cur[i]?.staffId ?? "",
+              department: cur[i]?.department ?? "",
+              day: x.day ?? day,
+              start: x.start ?? taskStart,
+            })),
+          );
       },
       () => current && setPreview(null),
     );
@@ -163,7 +181,16 @@ export function PlanToMake({
     try {
       const tasks =
         makeTasks && preview
-          ? { start: taskStart, split: splitAfter, parts: edits.map((x) => ({ staffId: x.staffId, day: x.day, start: x.start })) }
+          ? {
+              start: taskStart,
+              split: splitAfter,
+              parts: edits.map((x) => ({
+                staffId: x.staffId,
+                day: x.day,
+                start: x.start,
+                ...(x.department ? { department: x.department } : {}),
+              })),
+            }
           : null;
       if (editing) {
         // A change sends the whole plan again; the tasks are taken away when the box was unticked.
@@ -252,15 +279,32 @@ export function PlanToMake({
     setTaskStart(parts[0]?.start ?? "08:00");
     setSplitAfter(parts.slice(0, -1).map((x) => x.to + 1));
     seed.current = parts.length
-      ? parts.map((x) => ({ staffId: x.staffId ?? "", day: x.day, start: x.start ?? "" }))
+      ? parts.map((x) => ({ staffId: x.staffId ?? "", department: x.department ?? "", day: x.day, start: x.start ?? "" }))
       : p.staffId
-        ? [{ staffId: p.staffId, day: p.day, start: "" }]
+        ? [{ staffId: p.staffId, department: "", day: p.day, start: "" }]
         : null;
     setPreview(null);
     setEdits([]);
     setError(null);
     setSaid(null);
     setOpen(true);
+  }
+
+  /** A send made by mistake: the amount comes back from the other site and the share waits again. */
+  async function takeBack(p: Plan, shareId: string) {
+    setError(null);
+    setBooked(null);
+    setSaid(null);
+    try {
+      const out = await api<{ siteName: string; result: { in: { qty: number; unit: string } } }>(
+        `/kitchen/stock/production/${p.id}/take-back`,
+        { method: "POST", body: { shareId } },
+      );
+      setSaid(t("plan.tookBack", { site: out.siteName, qty: qty(out.result.in.qty), unit: out.result.in.unit }));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("plan.takeBackFailed"));
+    }
   }
 
   async function cancel(p: Plan) {
@@ -298,7 +342,9 @@ export function PlanToMake({
                         </span>
                       ))
                     : null}
-                  {p.status === "done" ? <span className="fc-muted">{t("plan.madeAlready")}</span> : null}
+                  {p.status === "done" ? (
+                    <span className="fc-muted">{(p.shares ?? []).some((x) => !x.sentAt) ? t("plan.madeAlready") : t("plan.madeSent")}</span>
+                  ) : null}
                   {(p.shares ?? []).map((x) => (
                     <span key={x.id} className="fc-muted">
                       {t(x.sentAt ? "plan.shareSent" : "plan.shareWaiting", { site: x.siteName, servings: qty(x.servings) })}
@@ -335,6 +381,21 @@ export function PlanToMake({
                     </button>
                   </>
                 ) : null}
+                {canFinish
+                  ? (p.shares ?? [])
+                      .filter((x) => x.sentAt)
+                      .map((x) => (
+                        <button
+                          key={x.id}
+                          type="button"
+                          className="fc-photos__btn"
+                          onClick={() => void takeBack(p, x.id)}
+                          aria-label={t("plan.takeBackLabel", { site: x.siteName, day: dayText(p.day) })}
+                        >
+                          {t("plan.takeBack", { site: x.siteName })}
+                        </button>
+                      ))
+                  : null}
                 {canPlan && p.status !== "done" ? (
                   <button
                     type="button"
@@ -442,6 +503,17 @@ export function PlanToMake({
                             onChange={(v) => setEdits((cur) => cur.map((x, j) => (j === i ? { ...x, staffId: v } : x)))}
                             options={[{ value: "", label: t("plan.nobody") }, ...people.map((x) => ({ value: x.id, label: x.name }))]}
                           />
+                          {departments.length ? (
+                            <SelectField
+                              label={t("plan.partDepartment", { n: i + 1 })}
+                              value={edits[i]?.department ?? ""}
+                              onChange={(v) => setEdits((cur) => cur.map((x, j) => (j === i ? { ...x, department: v } : x)))}
+                              options={[
+                                { value: "", label: t("plan.noDepartment") },
+                                ...departments.map((x) => ({ value: x.id, label: x.name })),
+                              ]}
+                            />
+                          ) : null}
                           <TextField
                             label={t("plan.partDay", { n: i + 1 })}
                             type="date"

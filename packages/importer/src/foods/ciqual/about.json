@@ -1,0 +1,11 @@
+{
+  "name": "Ciqual 2020, the French food composition table",
+  "short": "Ciqual, ANSES",
+  "type": "Built in",
+  "credit": "Anses. 2020. Ciqual French food composition table.",
+  "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+  "url": "https://zenodo.org/records/4770202",
+  "published": "2020",
+  "order": 10,
+  "foods": 2298
+}

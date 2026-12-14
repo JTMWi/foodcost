@@ -28,7 +28,8 @@ export interface Schedule {
   id: string;
   name: string;
   entries: Entry[];
-  outside: { kind: "nothing" | "notice"; notice: string };
+  /** `menuId`: the fallback menu, shown when no line fits the time; it comes before the notice. */
+  outside: { kind: "nothing" | "notice"; notice: string; menuId?: string };
 }
 
 /** Week plans that pick a menu by day and time (ADR 0029, phase 6). The first line that holds the moment wins. */
@@ -108,7 +109,8 @@ function ScheduleForm({
   async function save() {
     setError(null);
     try {
-      const body = { name, entries, outside };
+      const { menuId, ...shown } = outside;
+      const body = { name, entries, outside: menuId ? { ...shown, menuId } : shown };
       if (schedule) await api(`/kitchen/menu-schedules/${schedule.id}`, { method: "PUT", body });
       else await api("/kitchen/menu-schedules", { method: "POST", body });
       onDone(t("menus.scheduleSaved", { name }));
@@ -172,24 +174,36 @@ function ScheduleForm({
           {t("menus.lineAdd")}
         </Button>
       </Actions>
-      <FilterChips
-        label={t("menus.outside")}
-        value={outside.kind}
-        onChange={(kind) => setOutside((o) => ({ ...o, kind }))}
-        options={[
-          { value: "nothing", label: t("menus.outsideNothing") },
-          { value: "notice", label: t("menus.outsideNotice") },
-        ]}
+      <SelectField
+        label={t("menus.fallback")}
+        value={outside.menuId ?? ""}
+        onChange={(menuId) => setOutside((o) => ({ ...o, menuId }))}
+        options={[{ value: "", label: t("menus.fallbackNone") }, ...menus.map((m) => ({ value: m.id, label: m.name }))]}
+        hint={t("menus.fallbackHint")}
+        error={error?.field === "outside" ? error.message : null}
       />
-      {outside.kind === "notice" ? (
-        <TextField
-          label={t("menus.outsideNoticeField")}
-          value={outside.notice}
-          onChange={(notice) => setOutside((o) => ({ ...o, notice }))}
-          hint={t("menus.outsideNoticeHint")}
-          error={error?.field === "notice" ? error.message : null}
-        />
-      ) : null}
+      {outside.menuId ? null : (
+        <>
+          <FilterChips
+            label={t("menus.outside")}
+            value={outside.kind}
+            onChange={(kind) => setOutside((o) => ({ ...o, kind }))}
+            options={[
+              { value: "nothing", label: t("menus.outsideNothing") },
+              { value: "notice", label: t("menus.outsideNotice") },
+            ]}
+          />
+          {outside.kind === "notice" ? (
+            <TextField
+              label={t("menus.outsideNoticeField")}
+              value={outside.notice}
+              onChange={(notice) => setOutside((o) => ({ ...o, notice }))}
+              hint={t("menus.outsideNoticeHint")}
+              error={error?.field === "notice" ? error.message : null}
+            />
+          ) : null}
+        </>
+      )}
       <Actions>
         <Button type="submit">{t("menus.save")}</Button>
         <Button variant="secondary" onClick={onCancel}>

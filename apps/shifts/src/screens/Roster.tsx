@@ -1,9 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, SelectField, textsOf } from "@foodcost/ui";
 import { api, plansRoster, problemOf, type ContractKind, type PeopleList, type Person, type Position, type Site } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { addDays, dateName, dayName, hoursOf, monthName, today } from "../days.ts";
 import { TwoTap } from "../form.tsx";
+import type * as Move from "../move.tsx";
+import type { Change, Drop, Moving } from "../move.tsx";
 import {
   anchorOf,
   applyFilters,
@@ -35,6 +37,8 @@ const t = textsOf("shifts", en);
 const TemplatesPanel = lazy(() => import("./Templates.tsx").then((m) => ({ default: m.TemplatesPanel })));
 const ChecksLine = lazy(() => import("./Checks.tsx").then((m) => ({ default: m.ChecksLine })));
 // The month and the quarter are looked at now and then; they are fetched when first opened.
+/** Moving a shift by hand is fetched once the roster is there: the grips appear a moment after the shifts. */
+type Mover = typeof Move;
 const RosterOverview = lazy(async () => ({ default: (await import("./RosterOverview.tsx")).RosterOverview }));
 
 /** 930 minutes as "15 h 30". */
@@ -77,7 +81,20 @@ const keptKind = (view: View): view is "day" | "week" | "month" => view === "day
  * with what is waiting to be published. Planners add, change and publish here; someone who only reads gets
  * the same view without the buttons.
  */
-export function Roster({ company, view, day, go }: { company: Company; view: View; day: string; go: (path: string) => void }) {
+export function Roster({
+  company,
+  view,
+  day,
+  go,
+  dimona = true,
+}: {
+  company: Company;
+  view: View;
+  day: string;
+  go: (path: string) => void;
+  /** False when the business hides the Dimona list: a publish then says nothing about declarations. */
+  dimona?: boolean;
+}) {
   const [base, setBase] = useState<Base | null>(null);
   const [siteId, setSiteId] = useState(loadSite);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -89,6 +106,15 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
   /** After a publish: how many Dimona lines are to file or change for the days just published. */
   const [dimonaTodo, setDimonaTodo] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The shift that is being moved: dragged, or picked up to be put down with a button. */
+  const [moving, setMoving] = useState<Moving | null>(null);
+  const [mover, setMover] = useState<Mover | null>(null);
+  /** The place a dragged shift is over. */
+  const [over, setOver] = useState<string | null>(null);
+  /** What puts the last move back. */
+  const [undo, setUndo] = useState<{ id: string; back: Change } | null>(null);
+  /** The shift whose handle gets the focus back once the roster is drawn again. */
+  const refocus = useRef<string | null>(null);
   const plans = plansRoster(company.role);
   const span = spanOf(view, day);
   const grid = gridOf(view, day);
@@ -139,6 +165,22 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
     void load();
   }, [load]);
 
+  useEffect(() => {
+    // Without it the roster is as it was before: every shift still opens its form.
+    if (plans)
+      void import("../move.tsx").then(
+        (m) => setMover(m),
+        () => undefined,
+      );
+  }, [plans]);
+  useEffect(() => {
+    // After a move or a cancel the keyboard is where it was: on the shift's handle.
+    // A moved shift is drawn anew in its new place, so this waits until the roster was read again.
+    if (moving || busy || !refocus.current) return;
+    document.querySelector<HTMLElement>(`[data-move="${refocus.current}"]`)?.focus();
+    refocus.current = null;
+  }, [moving, loaded, busy]);
+
   function filter(patch: Partial<Filters>) {
     const next = { ...filters, ...patch };
     setFilters(next);
@@ -149,6 +191,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
     setBusy(true);
     setSaid(null);
     setError(null);
+    setUndo(null);
     try {
       setSaid(await run());
       await load();
@@ -169,7 +212,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       setDimonaTodo(null);
       const done = await api<{ staffIds: string[] }>("/kitchen/roster/publish", { method: "POST", body: { siteId, from, to } });
       // What has to be declared now: a failure here changes nothing about the publish, so it is left out.
-      if (done.staffIds.length > 0)
+      if (dimona && done.staffIds.length > 0)
         await api<{ lines: { status: string; draft: boolean }[] }>(`/kitchen/dimona?from=${from}&to=${to}`).then(
           (r) => setDimonaTodo(r.lines.filter((l) => l.status !== "filed" && !l.draft).length),
           () => undefined,
@@ -268,6 +311,32 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       { text: said("available") && t("roster.canWork", { names: said("available") }), away: false },
     ].filter((x) => !!x.text);
   };
+  /** Lets a held shift go on a day or a person; where it already is, or nowhere, changes nothing. */
+  function moveTo(shift: Shift, drop: Drop | null) {
+    setMoving(null);
+    setOver(null);
+    refocus.current = shift.id;
+    const moved = drop && mover ? mover.changeOf(shift, drop) : null;
+    if (!moved || !mover) return;
+    void act(async () => {
+      const told = await mover.sendMove(shift, moved.change, who);
+      setUndo({ id: shift.id, back: moved.back });
+      return told;
+    });
+  }
+  const undoMove = () => {
+    if (!undo || !mover) return;
+    const { id, back } = undo;
+    refocus.current = id;
+    void act(() => mover.sendBack(id, back));
+  };
+  const cancelMove = () => {
+    if (moving) refocus.current = moving.shift.id;
+    setMoving(null);
+    setOver(null);
+  };
+  const places = { over, busy, onDrop: (drop: Drop) => moving && moveTo(moving.shift, drop), onCancel: cancelMove };
+
   /** A planned shift for someone who said they can't work then: the planner knows, and the shift says so. */
   const clashes = (s: Shift) =>
     s.staffId !== null &&
@@ -286,6 +355,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {said ? <Notice>{said}</Notice> : null}
+        {undo && said && mover ? <mover.UndoMove busy={busy} onUndo={undoMove} /> : null}
         {dimonaTodo ? (
           <>
             <Notice>{t("roster.dimonaAfterPublish", { count: dimonaTodo })}</Notice>
@@ -415,8 +485,16 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                   const list = shown.filter((s) => s.day === d);
                   const hidden = shifts.some((s) => s.day === d) && list.length === 0;
                   const holiday = loaded.holidays.find((h) => h.day === d);
+                  const dayKey = `day:${d}`;
+                  const target = moving !== null && moving.shift.day !== d;
+                  const classes = ["sh-daycol", d === now ? "sh-daycol--today" : "", target && over === dayKey ? "sh-daycol--over" : ""];
                   return (
-                    <section key={d} className={d === now ? "sh-daycol sh-daycol--today" : "sh-daycol"} aria-label={dayName(d)}>
+                    <section
+                      key={d}
+                      className={classes.filter(Boolean).join(" ")}
+                      aria-label={dayName(d)}
+                      {...(target ? { "data-drop": dayKey } : {})}
+                    >
                       <h3 className="sh-daycol__name">{dayName(d)}</h3>
                       {holiday ? <p className="sh-mark">{holiday.name}</p> : null}
                       {loaded.short
@@ -442,7 +520,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                         const clash = clashes(s);
                         const status = s.state === "same" && !clash ? {} : { status: "attention" as const };
                         const note = [states[s.state], clash ? t("roster.saidCantWork") : ""].filter(Boolean).join(" · ");
-                        return plans ? (
+                        const link = (
                           <LinkLine
                             key={s.id}
                             href={`#roster/shift/${s.id}`}
@@ -452,11 +530,33 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                             {...status}
                             onOpen={() => go(`roster/shift/${s.id}`)}
                           />
-                        ) : (
-                          <Line key={s.id} label={label} sub={sub} value={note} {...status} />
                         );
+                        // A shift that was taken off is put back first; it has nothing to move.
+                        if (mover && s.state !== "removed") {
+                          const picked = moving?.shift.id === s.id;
+                          return (
+                            <div key={s.id} className={picked ? "sh-shiftrow sh-shiftrow--moving" : "sh-shiftrow"}>
+                              {link}
+                              <mover.MoveHandle
+                                id={s.id}
+                                who={who(s.staffId)}
+                                times={label}
+                                picked={picked}
+                                onPick={() => (picked ? cancelMove() : setMoving({ shift: s, dragged: false }))}
+                                drag={{
+                                  start: () => setMoving({ shift: s, dragged: true }),
+                                  over: setOver,
+                                  drop: (key) => moveTo(s, mover.dropOf(key)),
+                                }}
+                              />
+                            </div>
+                          );
+                        }
+                        return plans ? link : <Line key={s.id} label={label} sub={sub} value={note} {...status} />;
                       })}
-                      {plans ? (
+                      {moving && mover ? (
+                        <mover.DayPlace day={d} moving={moving} {...places} />
+                      ) : plans ? (
                         <a
                           className="sh-add sh-noprint"
                           aria-label={t("roster.addAShiftOn", { day: dayName(d) })}
@@ -474,6 +574,10 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
                 })}
               </div>
             )}
+
+            {moving && mover ? (
+              <mover.MoveBar moving={moving} view={view} role={company.role} people={base.people} who={who} {...places} />
+            ) : null}
 
             {byDay && hours.length > 0 ? (
               <>
