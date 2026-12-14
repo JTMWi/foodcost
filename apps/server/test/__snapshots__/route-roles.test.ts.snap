@@ -208,6 +208,7 @@ POST /ingredients: owner admin manager cook kitchen_help chef
 POST /ingredients/:id/allergen-proposal: owner admin manager cook kitchen_help chef
 POST /invoices/apply: owner admin manager
 POST /invoices/preview: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /invoices/settings/test: owner admin
 POST /mail/test: owner admin
 POST /menu: owner admin manager
 POST /menu-schedules: owner admin manager

@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: test the AI reader key
+
+- Invoice reader settings have a "Test the key" button. It tries the key in the field (before it is saved) or the saved key, with the provider and model chosen, and says whether it works or why not: a refused key, an unknown model, no way out to the internet. With Anthropic the test is one very short question (a fraction of a cent); with OpenAI it costs nothing. Nothing is saved by a test.
+- Choosing the other AI provider without typing a new key now removes the saved key, so a key is never sent to a company it was not made for. No database change.
+
 ## Next: move a shift on the roster by hand
 
 - On the roster's day and week view every shift has a grip (six dots). Drag it with the mouse or a finger to another day, or onto a name in the bar that appears, to give the shift to that person or to nobody yet.

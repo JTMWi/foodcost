@@ -994,6 +994,7 @@ export function InvoiceReaderSettings({ go }: { go: (path: string) => void }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
   const show = (x: Settings) => {
     setS(x);
     setOcr(x.ocr.enabled ? "on" : "off");
@@ -1016,6 +1017,27 @@ export function InvoiceReaderSettings({ go }: { go: (path: string) => void }) {
       setErrors({ [err instanceof ApiError && err.field ? err.field : "form"]: errorText(err) });
     } finally {
       setBusy(false);
+    }
+  }
+  /** Tries the key in the form, or the saved one when none is typed. Nothing is saved. */
+  async function test() {
+    setBusy(true);
+    setTesting(true);
+    setErrors({});
+    setStatus(null);
+    try {
+      const answer = await api<{ ok: boolean; ms: number; model: string; error?: string }>("/kitchen/invoices/settings/test", {
+        method: "POST",
+        body: { provider, model, ...(key ? { key } : {}) },
+      });
+      const values = { name: chosen?.name ?? provider, model: answer.model, seconds: (answer.ms / 1000).toFixed(1) };
+      if (!answer.ok) setErrors({ form: t("invoices.theTestDidnTWork", { error: answer.error ?? "" }) });
+      else setStatus(key ? t("invoices.theKeyWorksSaveIt", values) : t("invoices.theKeyWorks", values));
+    } catch (err) {
+      setErrors({ [err instanceof ApiError && err.field ? err.field : "form"]: errorText(err) });
+    } finally {
+      setBusy(false);
+      setTesting(false);
     }
   }
   const submit = (e: FormEvent) => {
@@ -1091,12 +1113,18 @@ export function InvoiceReaderSettings({ go }: { go: (path: string) => void }) {
                     .filter(Boolean)
                     .join(" ")}
                 />
+                {s.editable ? <p className="fc-muted">{t("invoices.testingAsksOneShortQuestion")}</p> : null}
               </>
             ) : null}
             <Actions>
               {s.editable ? (
                 <Button type="submit" disabled={busy}>
-                  {busy ? t("invoices.saving") : t("invoices.save")}
+                  {busy && !testing ? t("invoices.saving") : t("invoices.save")}
+                </Button>
+              ) : null}
+              {s.editable && provider ? (
+                <Button variant="secondary" onClick={() => void test()} disabled={busy}>
+                  {testing ? t("invoices.testing") : t("invoices.testTheKey")}
                 </Button>
               ) : null}
               {s.editable && s.ai.keySet ? (
