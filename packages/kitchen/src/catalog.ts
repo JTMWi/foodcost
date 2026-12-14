@@ -26,6 +26,8 @@ export interface IngredientInput {
   allergenRecheckDone?: boolean;
   /** Per 100 g; null: none entered. */
   nutrition?: Nutrition | null;
+  /** How many days it keeps; optional, only used to suggest what to add to an order. */
+  shelfLifeDays?: number | null;
   /** "supply": bought and counted, never in a recipe (cleaning products, packaging). Default "food". */
   kind?: IngredientKind;
 }
@@ -145,10 +147,90 @@ function cleanLeadTime(v: number | null | undefined): number | null {
   return v;
 }
 
+/** A supplier's delivery conditions (supplier statistics, phase 3). Every one is optional; null is "not said". */
+export interface VendorConditions {
+  /** The smallest order the supplier takes, in cents. */
+  minOrderCents: number | null;
+  /** What a delivery costs, in cents. */
+  deliveryCostCents: number | null;
+  /** From this order amount delivery is free, in cents. */
+  freeDeliveryCents: number | null;
+  /** The weekdays the supplier delivers, Monday first. */
+  deliveryDays: Weekday[];
+  /** By when to order, in the supplier's words. */
+  orderDeadline: string | null;
+  /** Days to pay an invoice. */
+  paymentDays: number | null;
+}
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+const AMOUNT_MAX = 100_000_000; // a million euro, in cents
+
+function cleanAmount(v: unknown, field: keyof VendorConditions, what: string): number | null {
+  if (v == null || v === "") return null;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > AMOUNT_MAX) {
+    throw new InputError(`${what} is an amount of 0 or more, or empty.`, field);
+  }
+  return v;
+}
+function cleanDays(v: unknown): string | null {
+  if (v == null) return null;
+  if (!Array.isArray(v) || v.some((d) => !WEEKDAYS.includes(d)))
+    throw new InputError("Choose the delivery days from the list.", "deliveryDays");
+  return WEEKDAYS.filter((d) => v.includes(d)).join(",") || null;
+}
+function cleanPaymentDays(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 365) {
+    throw new InputError("Days to pay is a whole number from 0 to 365, or empty.", "paymentDays");
+  }
+  return v;
+}
+/** The condition columns for the fields that were sent; a field left out is left as it is. */
+function conditionColumns(input: Partial<VendorConditions>) {
+  const out: {
+    min_order_cents?: number | null;
+    delivery_cost_cents?: number | null;
+    free_delivery_cents?: number | null;
+    delivery_days?: string | null;
+    order_deadline?: string | null;
+    payment_days?: number | null;
+  } = {};
+  if (input.minOrderCents !== undefined) out.min_order_cents = cleanAmount(input.minOrderCents, "minOrderCents", "The minimum order");
+  if (input.deliveryCostCents !== undefined) {
+    out.delivery_cost_cents = cleanAmount(input.deliveryCostCents, "deliveryCostCents", "The delivery cost");
+  }
+  if (input.freeDeliveryCents !== undefined) {
+    out.free_delivery_cents = cleanAmount(input.freeDeliveryCents, "freeDeliveryCents", "Free delivery from");
+  }
+  if (input.deliveryDays !== undefined) out.delivery_days = cleanDays(input.deliveryDays);
+  if (input.orderDeadline !== undefined) out.order_deadline = optionalText(input.orderDeadline, 120);
+  if (input.paymentDays !== undefined) out.payment_days = cleanPaymentDays(input.paymentDays);
+  return out;
+}
+export function conditionsOf(v: {
+  min_order_cents: number | null;
+  delivery_cost_cents: number | null;
+  free_delivery_cents: number | null;
+  delivery_days: string | null;
+  order_deadline: string | null;
+  payment_days: number | null;
+}): VendorConditions {
+  const days = (v.delivery_days ?? "").split(",");
+  return {
+    minOrderCents: v.min_order_cents,
+    deliveryCostCents: v.delivery_cost_cents,
+    freeDeliveryCents: v.free_delivery_cents,
+    deliveryDays: WEEKDAYS.filter((d) => days.includes(d)),
+    orderDeadline: v.order_deadline,
+    paymentDays: v.payment_days,
+  };
+}
+
 export async function createVendor(
   scope: CompanyScope,
   ctx: ChangeContext,
-  input: { name: string; contact?: string | null; notes?: string | null; leadTimeDays?: number | null },
+  input: { name: string; contact?: string | null; notes?: string | null; leadTimeDays?: number | null } & Partial<VendorConditions>,
 ) {
   const id = crypto.randomUUID();
   const name = cleanName(input.name);
@@ -162,6 +244,13 @@ export async function createVendor(
       contact: optionalText(input.contact, 500),
       notes: optionalText(input.notes, 2000),
       lead_time_days: cleanLeadTime(input.leadTimeDays),
+      min_order_cents: null,
+      delivery_cost_cents: null,
+      free_delivery_cents: null,
+      delivery_days: null,
+      order_deadline: null,
+      payment_days: null,
+      ...conditionColumns(input),
       archived_at: null,
       created_at: ctx.now ?? Date.now(),
     },
@@ -174,7 +263,13 @@ export async function updateVendor(
   scope: CompanyScope,
   ctx: ChangeContext,
   id: string,
-  input: { name?: string; contact?: string | null; notes?: string | null; leadTimeDays?: number | null; archived?: boolean },
+  input: {
+    name?: string;
+    contact?: string | null;
+    notes?: string | null;
+    leadTimeDays?: number | null;
+    archived?: boolean;
+  } & Partial<VendorConditions>,
 ) {
   const v = await scope.selectFrom("vendors").select(["name", "archived_at"]).where("id", "=", id).executeTakeFirst();
   if (!v) throw new InputError("That vendor no longer exists.");
@@ -184,7 +279,7 @@ export async function updateVendor(
     notes?: string | null;
     lead_time_days?: number | null;
     archived_at?: number | null;
-  } = {};
+  } & ReturnType<typeof conditionColumns> = conditionColumns(input);
   if (input.name !== undefined) patch.name = cleanName(input.name);
   if (input.contact !== undefined) patch.contact = optionalText(input.contact, 500);
   if (input.notes !== undefined) patch.notes = optionalText(input.notes, 2000);
@@ -199,6 +294,7 @@ export interface VendorListItem {
   contact: string | null;
   notes: string | null;
   leadTimeDays: number | null;
+  conditions: VendorConditions;
   archived: boolean;
   ingredients: number;
   withoutPrice: number;
@@ -223,6 +319,7 @@ export async function listVendors(scope: CompanyScope, opts: { includeArchived?:
       contact: v.contact,
       notes: v.notes,
       leadTimeDays: v.lead_time_days,
+      conditions: conditionsOf(v),
       archived: v.archived_at != null,
       ingredients: mine.length,
       withoutPrice: mine.filter((i) => i.pack_price_cents == null).length,
@@ -307,6 +404,14 @@ export async function groupTogether(scope: CompanyScope, ctx: ChangeContext, inp
   return groupId;
 }
 
+function cleanShelfLife(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 3650) {
+    throw new InputError("How long it keeps is a whole number of days from 1 to 3650, or empty.", "shelfLifeDays");
+  }
+  return v;
+}
+
 export async function createIngredient(
   scope: CompanyScope,
   ctx: ChangeContext,
@@ -349,6 +454,7 @@ export async function createIngredient(
       sku: optionalText(input.sku, 60),
       ...cleanPack(input.pack),
       ...labels,
+      shelf_life_days: cleanShelfLife(input.shelfLifeDays),
       kind: cleanKind(input.kind),
       archived_at: null,
       created_at: now,
@@ -390,6 +496,7 @@ export async function updateIngredient(
     patch.vendor_id = input.vendorId || null;
   }
   if (input.pack !== undefined) Object.assign(patch, cleanPack(input.pack));
+  if (input.shelfLifeDays !== undefined) patch.shelf_life_days = cleanShelfLife(input.shelfLifeDays);
   if (input.kind !== undefined) {
     patch.kind = cleanKind(input.kind);
     if (patch.kind === "supply") {

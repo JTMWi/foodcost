@@ -47,6 +47,7 @@ export interface Ingredient {
   name: string;
   category: string | null;
   groupId: string | null;
+  shelfLifeDays?: number | null;
   /** "supply": counted in stock, never in recipes (cleaning products, packaging). */
   kind: "food" | "supply";
   vendorId?: string | null;
@@ -243,6 +244,7 @@ function IngredientFormBody({
   const [vendorId, setVendorId] = useState(i?.vendorId ?? "");
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
   const [groupId, setGroupId] = useState(i?.groupId ?? "");
+  const [shelfLife, setShelfLife] = useState(i?.shelfLifeDays != null ? String(i.shelfLifeDays) : "");
   const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
   const [checked, setChecked] = useState<"no" | "yes">(i?.allergens ? "yes" : "no");
   const [contains, setContains] = useState<Allergen[]>(i?.allergens?.contains ?? []);
@@ -286,6 +288,8 @@ function IngredientFormBody({
       else nutrition[f.key] = v;
     }
     if (source && Object.keys(nutrition).length) nutrition.source = source;
+    const keeps = shelfLife.trim() === "" ? null : Number(shelfLife);
+    if (keeps != null && (!Number.isInteger(keeps) || keeps < 1 || keeps > 3650)) errs.shelfLifeDays = t("prices.keepsForError");
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -294,6 +298,7 @@ function IngredientFormBody({
       category: category || null,
       vendorId: vendorId || null,
       ...(groups.length ? { groupId: groupId || null } : {}),
+      shelfLifeDays: keeps,
       kind,
       pack: { priceCents: p == null ? null : Math.round(p * 100), qty: q, unit: price.trim() || packQty.trim() ? unit : null },
       allergens: checked === "yes" ? { contains, mayContain: mayContain.filter((k) => !contains.includes(k)), diet } : null,
@@ -358,6 +363,14 @@ function IngredientFormBody({
               hint={t("prices.sameProductHint")}
             />
           ) : null}
+          <TextField
+            label={t("prices.keepsFor")}
+            value={shelfLife}
+            onChange={setShelfLife}
+            error={errors.shelfLifeDays}
+            hint={t("prices.keepsForHint")}
+            inputMode="numeric"
+          />
           <TextField
             label={t("prices.categoryOptional")}
             value={category}

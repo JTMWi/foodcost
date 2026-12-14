@@ -245,7 +245,11 @@ export function App() {
     if (section === "home") {
       screen = <Home key={me.activeCompany.id} me={me} apps={apps} />;
     } else if (section === "prices" && id === "vendors") {
-      screen = action ? <VendorForm key={action} id={action === "new" ? null : action} go={go} /> : <VendorList role={role} go={go} />;
+      screen = action ? (
+        <VendorForm key={action} id={action === "new" ? null : action} go={go} />
+      ) : (
+        <VendorList role={role} currency={currency} go={go} />
+      );
     } else if (section === "prices" && id === "nutrition") {
       screen = <NutritionSettingsForm go={go} />;
     } else if (section === "prices" && id === "invoices") {

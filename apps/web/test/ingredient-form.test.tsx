@@ -44,6 +44,7 @@ describe("the ingredient form", () => {
       name: "Saffron",
       category: null,
       vendorId: null,
+      shelfLifeDays: null,
       kind: "food",
       pack: { priceCents: null, qty: null, unit: null },
       allergens: null,

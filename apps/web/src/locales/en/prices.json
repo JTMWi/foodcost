@@ -77,5 +77,8 @@
   "prices.recheckDone": "I checked it, keep my list",
   "prices.sameProductAs": "Same product as (optional)",
   "prices.noOtherSupplier": "Nothing",
-  "prices.sameProductHint": "Choose a product you also buy from another supplier: the two are then compared under Compare suppliers."
+  "prices.sameProductHint": "Choose a product you also buy from another supplier: the two are then compared under Compare suppliers.",
+  "prices.keepsFor": "Keeps for, in days (optional)",
+  "prices.keepsForHint": "How long it keeps unopened. What keeps a month or more is suggested when an order is just under the supplier's amount for free delivery.",
+  "prices.keepsForError": "Give a whole number of days from 1 to 3650, or leave it empty."
 }

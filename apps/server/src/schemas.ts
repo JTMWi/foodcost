@@ -25,6 +25,14 @@ const strings = list(z.string()).nullish();
 const pack = obj({ priceCents: num, qty: num, unit: str }).nullish();
 const allergens = obj({ contains: strings, mayContain: strings, diet: strings }).nullish();
 const nutrition = z.record(z.string(), any).nullish();
+const conditions = {
+  minOrderCents: num,
+  deliveryCostCents: num,
+  freeDeliveryCents: num,
+  deliveryDays: strings,
+  orderDeadline: str,
+  paymentDays: num,
+};
 const ingredient = obj({
   name: str,
   category: str,
@@ -36,6 +44,7 @@ const ingredient = obj({
   allergenSource: str,
   allergenRecheckDone: flag,
   nutrition,
+  shelfLifeDays: num,
   kind: str,
 });
 const recipeLine = obj({ ingredientId: str, groupId: str, subRecipeId: str, qty: num, unit: str, yieldPercent: num, note: str });
@@ -222,8 +231,8 @@ export const BODY = {
 
   "POST /ingredients": ingredient,
   "PATCH /ingredients/:id": ingredient,
-  "POST /vendors": obj({ name: str, contact: str, notes: str, leadTimeDays: num }),
-  "PATCH /vendors/:id": obj({ name: str, contact: str, notes: str, leadTimeDays: num, archived: flag }),
+  "POST /vendors": obj({ name: str, contact: str, notes: str, leadTimeDays: num, ...conditions }),
+  "PATCH /vendors/:id": obj({ name: str, contact: str, notes: str, leadTimeDays: num, archived: flag, ...conditions }),
   "POST /groups": obj({ name: str, ingredientIds: strings }),
   "PUT /price-alerts/threshold": obj({ percent: num }),
 

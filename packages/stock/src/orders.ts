@@ -1,3 +1,4 @@
+import { orderAdvice, type OrderAdvice } from "./order-advice.ts";
 import { createHash } from "node:crypto";
 import type { CompanyScope, PurchaseOrderStatus } from "@foodcost/db";
 import { convertQty, isUnit } from "@foodcost/costing";
@@ -366,6 +367,8 @@ export interface Order {
   siteName?: string;
   /** The orders of other sites that go out with this one as one order to the supplier (same `group_id`), each with its lines. */
   together?: (Order & { siteName: string })[];
+  /** On a draft with a supplier, only with prices: what the supplier's delivery conditions say about it. Advice, never a block. */
+  advice?: OrderAdvice;
   /** On a draft: drafts for the same supplier at other sites that could go out with this one. */
   canJoin?: { id: string; siteId: string; siteName: string; lines: number }[];
 }
@@ -749,6 +752,17 @@ export async function getOrder(scope: CompanyScope, id: string, opts: { withPric
   }
   if (o.status === "draft") {
     order.plansChanged = (await plansChangedAfter(scope, o.created_at)).length > 0;
+    // What the supplier's conditions say about it: only for whoever sees prices, since it is all amounts.
+    if (o.vendor_id && opts.withPrices) {
+      const advice = await orderAdvice(scope, {
+        id,
+        siteId: o.site_id,
+        vendorId: o.vendor_id,
+        totalCents: (order.totalCents ?? 0) + (order.together ?? []).reduce((t, x) => t + (x.totalCents ?? 0), 0),
+        ingredientIds: lines.map((l) => l.ingredient_id),
+      });
+      if (advice) order.advice = advice;
+    }
     if (o.vendor_id) {
       const taken = new Set([o.site_id, ...(order.together ?? []).map((x) => x.siteId)]);
       const drafts = await scope

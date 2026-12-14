@@ -118,6 +118,7 @@ describe("pendingMigrations", () => {
         "0051-order-group",
         "0052-unit-rules",
         "0053-dish-stations",
+        "0054-vendor-conditions",
       ],
       isNew: false,
       unknown: [],
@@ -222,6 +223,7 @@ for (const target of TARGETS) {
           updated_at: at,
         })
         .execute();
+      await db.insertInto("vendors").values({ id: "v1", company_id: "up", name: "Mill", created_at: at }).execute();
       await db
         .insertInto("recipes")
         .values({ id: "r1", company_id: "up", name: "Bread", servings: 8, steps: "Knead.", created_at: at, updated_at: at })
@@ -297,6 +299,7 @@ for (const target of TARGETS) {
             "allergens_recheck_at",
             "allergens_proposed_by",
             "allergens_proposed_at",
+            "shelf_life_days",
           ])
           .where("company_id", "=", "up")
           .execute(),
@@ -317,6 +320,38 @@ for (const target of TARGETS) {
           // 0040: nobody has proposed anything for an ingredient that existed before.
           allergens_proposed_by: null,
           allergens_proposed_at: null,
+          // 0054: nobody said how long an ingredient that existed before keeps.
+          shelf_life_days: null,
+        },
+      ]);
+      // 0041 and 0054: a supplier that existed before has no lead time and no delivery conditions.
+      expect(
+        await db
+          .selectFrom("vendors")
+          .select([
+            "id",
+            "name",
+            "lead_time_days",
+            "min_order_cents",
+            "delivery_cost_cents",
+            "free_delivery_cents",
+            "delivery_days",
+            "order_deadline",
+            "payment_days",
+          ])
+          .where("company_id", "=", "up")
+          .execute(),
+      ).toEqual([
+        {
+          id: "v1",
+          name: "Mill",
+          lead_time_days: null,
+          min_order_cents: null,
+          delivery_cost_cents: null,
+          free_delivery_cents: null,
+          delivery_days: null,
+          order_deadline: null,
+          payment_days: null,
         },
       ]);
       // 0035: an ingredient that existed before has no other pack sizes.

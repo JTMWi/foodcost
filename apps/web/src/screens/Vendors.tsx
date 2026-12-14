@@ -1,6 +1,20 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, LinkLine, Missing, Notice, RecordGate, ScreenHeader, TextField, textsOf, useRecord } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  LinkLine,
+  Missing,
+  Notice,
+  RecordGate,
+  ScreenHeader,
+  TextField,
+  textsOf,
+  ToggleChips,
+  useRecord,
+} from "@foodcost/ui";
 import { api, ApiError, editsPrices } from "../api.ts";
+import { money, parseNumber } from "../format.ts";
 import en from "../locales/en/vendors.json";
 
 const t = textsOf("web", en);
@@ -12,12 +26,54 @@ export interface Vendor {
   notes: string | null;
   /** Days from order to delivery, when the supplier said; used for order-by dates on planned production. */
   leadTimeDays?: number | null;
+  conditions?: Conditions;
   archived: boolean;
   ingredients: number;
   withoutPrice: number;
 }
+type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+/** A supplier's delivery conditions: each one is empty until someone types the supplier's terms. */
+interface Conditions {
+  minOrderCents: number | null;
+  deliveryCostCents: number | null;
+  freeDeliveryCents: number | null;
+  deliveryDays: Weekday[];
+  orderDeadline: string | null;
+  paymentDays: number | null;
+}
+const DAYS = (): [Weekday, string][] => [
+  ["mon", t("vendors.mon")],
+  ["tue", t("vendors.tue")],
+  ["wed", t("vendors.wed")],
+  ["thu", t("vendors.thu")],
+  ["fri", t("vendors.fri")],
+  ["sat", t("vendors.sat")],
+  ["sun", t("vendors.sun")],
+];
 
-export function VendorList({ role, go }: { role: string; go: (path: string) => void }) {
+/** The conditions in one line, only what is known: "Minimum order € 50.00 · Delivery € 15.00 · …". */
+export function conditionsLine(c: Conditions | undefined, currency: string): string {
+  if (!c) return "";
+  return [
+    c.minOrderCents != null ? t("vendors.minimumOf", { amount: money(c.minOrderCents, currency) }) : "",
+    c.deliveryCostCents != null ? t("vendors.deliveryOf", { amount: money(c.deliveryCostCents, currency) }) : "",
+    c.freeDeliveryCents != null ? t("vendors.freeFrom", { amount: money(c.freeDeliveryCents, currency) }) : "",
+    c.deliveryDays.length
+      ? t("vendors.deliversOn", {
+          days: DAYS()
+            .filter(([d]) => c.deliveryDays.includes(d))
+            .map(([, name]) => name)
+            .join(", "),
+        })
+      : "",
+    c.orderDeadline ? t("vendors.orderBy", { when: c.orderDeadline }) : "",
+    c.paymentDays != null ? t("vendors.payWithin", { count: c.paymentDays }) : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function VendorList({ role, currency, go }: { role: string; currency: string; go: (path: string) => void }) {
   const [items, setItems] = useState<Vendor[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -39,7 +95,7 @@ export function VendorList({ role, go }: { role: string; go: (path: string) => v
             onOpen={() => go(`prices/vendors/${v.id}`)}
             status={v.withoutPrice ? "attention" : "good"}
             label={<strong>{v.name}</strong>}
-            sub={v.contact ?? ""}
+            sub={[v.contact ?? "", conditionsLine(v.conditions, currency)].filter(Boolean).join(" · ")}
             value={
               <>
                 {t("vendors.items", { count: v.ingredients })}
@@ -80,6 +136,13 @@ function VendorFormBody({ id, go, initial: v }: { id: string | null; go: (path: 
   const [contact, setContact] = useState(v?.contact ?? "");
   const [notes, setNotes] = useState(v?.notes ?? "");
   const [lead, setLead] = useState(v?.leadTimeDays != null ? String(v.leadTimeDays) : "");
+  const euros = (cents: number | null | undefined) => (cents != null ? (cents / 100).toFixed(2) : "");
+  const [minOrder, setMinOrder] = useState(euros(v?.conditions?.minOrderCents));
+  const [deliveryCost, setDeliveryCost] = useState(euros(v?.conditions?.deliveryCostCents));
+  const [freeFrom, setFreeFrom] = useState(euros(v?.conditions?.freeDeliveryCents));
+  const [days, setDays] = useState<Weekday[]>(v?.conditions?.deliveryDays ?? []);
+  const [deadline, setDeadline] = useState(v?.conditions?.orderDeadline ?? "");
+  const [payment, setPayment] = useState(v?.conditions?.paymentDays != null ? String(v.conditions.paymentDays) : "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   async function save(body: Record<string, unknown>) {
@@ -98,12 +161,38 @@ function VendorFormBody({ id, go, initial: v }: { id: string | null; go: (path: 
   }
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const days = lead.trim() === "" ? null : Number(lead);
-    if (days != null && (!Number.isInteger(days) || days < 0 || days > 60)) {
-      setErrors({ leadTimeDays: t("vendors.daysToDeliverError") });
-      return;
+    const leadDays = lead.trim() === "" ? null : Number(lead);
+    const errs: Record<string, string> = {};
+    if (leadDays != null && (!Number.isInteger(leadDays) || leadDays < 0 || leadDays > 60))
+      errs.leadTimeDays = t("vendors.daysToDeliverError");
+    // An amount typed as "50" or "50,00" is sent in cents; an empty field says "not known".
+    const cents = (text: string, field: string) => {
+      if (!text.trim()) return null;
+      const n = parseNumber(text);
+      if (n == null || n < 0) errs[field] = t("vendors.amountError");
+      return n == null ? null : Math.round(n * 100);
+    };
+    const minOrderCents = cents(minOrder, "minOrderCents");
+    const deliveryCostCents = cents(deliveryCost, "deliveryCostCents");
+    const freeDeliveryCents = cents(freeFrom, "freeDeliveryCents");
+    const paymentDays = payment.trim() === "" ? null : Number(payment);
+    if (paymentDays != null && (!Number.isInteger(paymentDays) || paymentDays < 0 || paymentDays > 365)) {
+      errs.paymentDays = t("vendors.daysToPayError");
     }
-    void save({ name, contact: contact || null, notes: notes || null, leadTimeDays: days });
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    void save({
+      name,
+      contact: contact || null,
+      notes: notes || null,
+      leadTimeDays: leadDays,
+      minOrderCents,
+      deliveryCostCents,
+      freeDeliveryCents,
+      deliveryDays: days,
+      orderDeadline: deadline || null,
+      paymentDays,
+    });
   };
   return (
     <>
@@ -136,6 +225,44 @@ function VendorFormBody({ id, go, initial: v }: { id: string | null; go: (path: 
             hint={t("vendors.daysToDeliverHint")}
             inputMode="numeric"
           />
+          <h2 className="fc-h2">{t("vendors.deliveryConditions")}</h2>
+          <p className="fc-line__sub">{t("vendors.deliveryConditionsHint")}</p>
+          <TextField
+            label={t("vendors.minimumOrder")}
+            value={minOrder}
+            onChange={setMinOrder}
+            error={errors.minOrderCents}
+            inputMode="decimal"
+          />
+          <TextField
+            label={t("vendors.deliveryCost")}
+            value={deliveryCost}
+            onChange={setDeliveryCost}
+            error={errors.deliveryCostCents}
+            inputMode="decimal"
+          />
+          <TextField
+            label={t("vendors.freeDeliveryFrom")}
+            value={freeFrom}
+            onChange={setFreeFrom}
+            error={errors.freeDeliveryCents}
+            hint={t("vendors.freeDeliveryHint")}
+            inputMode="decimal"
+          />
+          <ToggleChips
+            label={t("vendors.deliveryDays")}
+            options={DAYS().map(([value, label]) => ({ value, label }))}
+            value={days}
+            onChange={setDays}
+          />
+          <TextField
+            label={t("vendors.orderDeadline")}
+            value={deadline}
+            onChange={setDeadline}
+            error={errors.orderDeadline}
+            hint={t("vendors.orderDeadlineHint")}
+          />
+          <TextField label={t("vendors.daysToPay")} value={payment} onChange={setPayment} error={errors.paymentDays} inputMode="numeric" />
           <Actions>
             <Button type="submit" disabled={busy}>
               {busy ? t("vendors.saving") : t("vendors.save")}

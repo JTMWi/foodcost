@@ -711,6 +711,16 @@ export interface VendorsTable {
   notes: string | null;
   /** Days from order to delivery, when the supplier says (order-by dates for planned production). */
   lead_time_days: number | null;
+  /** Delivery conditions (supplier statistics, phase 3): each is empty until the supplier's terms are typed in. */
+  min_order_cents: number | null;
+  delivery_cost_cents: number | null;
+  /** From this order amount the supplier delivers for free. */
+  free_delivery_cents: number | null;
+  /** Weekdays the supplier delivers, as "mon,thu". */
+  delivery_days: string | null;
+  /** By when to order, in the supplier's own words ("the day before, 14:00"). */
+  order_deadline: string | null;
+  payment_days: number | null;
   archived_at: number | null;
   created_at: number;
 }
@@ -755,6 +765,8 @@ export interface IngredientsTable {
   /** A cook's note "contains none, please check" on an ingredient nobody has checked: who (a user id) and when; cleared when the list is saved (ADR 0028). */
   allergens_proposed_by: string | null;
   allergens_proposed_at: number | null;
+  /** How many days it keeps, when someone said: only used to suggest what to add to an order. */
+  shelf_life_days: number | null;
   /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
   nutrition: string | null;
   /**
