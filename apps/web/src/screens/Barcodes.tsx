@@ -277,14 +277,14 @@ function KnownCode({
                 ingredient: barcode.ingredient,
                 location: where(location),
               })
-            : t("barcodes.tookOfOffStockAsThrown", {
-                moved: fmtQty(moved),
-                unit: item!.unit,
-                ingredient: barcode.ingredient,
-                value: r.short.length
+            : [
+                t("barcodes.tookOfOffStockAsThrown", { moved: fmtQty(moved), unit: item!.unit, ingredient: barcode.ingredient }),
+                r.short.length
                   ? t("barcodes.moreThanTheStockSaidCount", { qty: fmtQty(r.short[0]!.qty), unit: unitShort(r.short[0]!.unit) })
                   : "",
-              }),
+              ]
+                .filter(Boolean)
+                .join(" "),
         );
       }
     } catch (err) {
@@ -446,8 +446,9 @@ function UnknownCode({
         </p>
       ) : (
         <p className="fc-lead">
-          {t("barcodes.isnTOnAnyIngredient", { code: lookup.code })}
-          {lookup.tried.length ? t("barcodes.andTheBarcodeServicesDonT") : ""}.
+          {lookup.tried.length
+            ? t("barcodes.andTheBarcodeServicesDonT", { code: lookup.code })
+            : t("barcodes.isnTOnAnyIngredient", { code: lookup.code })}
         </p>
       )}
       {failed.length ? (
@@ -597,11 +598,9 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
       done(
         answer.ok,
         answer.ok
-          ? t("barcodes.answeredInMs", {
-              name: s.name,
-              ms: answer.ms,
-              value: answer.found ? t("barcodes.andKnowsTheTestCode", { product: answer.product }) : t("barcodes.butDoesnTKnowTheTest"),
-            })
+          ? answer.found
+            ? t("barcodes.andKnowsTheTestCode", { name: s.name, ms: answer.ms, product: answer.product })
+            : t("barcodes.butDoesnTKnowTheTest", { name: s.name, ms: answer.ms })
           : t("barcodes.didnTWork", { name: s.name, error: answer.error ?? t("barcodes.somethingWentWrong") }),
       );
     } catch (err) {
@@ -658,7 +657,7 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
                 />
                 {"keySet" in s ? (
                   <TextField
-                    label={t("barcodes.apiKey", { value: s.needsKey ? "" : t("barcodes.optional") })}
+                    label={s.needsKey ? t("barcodes.apiKey") : t("barcodes.optional")}
                     type="password"
                     value={s.key}
                     onChange={(v) => set(s.id, { key: v })}

@@ -51,7 +51,7 @@ const MODES = (): { value: Mode; label: string; hint: string }[] => [
 /** What a clock kiosk said about the punches it holds unsent: how many, and how long the oldest has waited. */
 const unsentText = (u: Screen["unsent"]) =>
   u && u.count > 0
-    ? ` · ${t("screens.unsent", { count: u.count })}${u.oldest ? ` ${t("screens.unsentOldest", { hours: Math.max(1, Math.round((Date.now() - u.oldest) / 3_600_000)) })}` : ""}`
+    ? ` · ${u.oldest ? t("screens.unsentOldest", { count: u.count, hours: Math.max(1, Math.round((Date.now() - u.oldest) / 3_600_000)) }) : t("screens.unsent", { count: u.count })}`
     : "";
 const modeName = (mode: string | null) => MODES().find((m) => m.value === mode)?.label ?? t("screens.modeUnknown");
 

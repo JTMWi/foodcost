@@ -148,21 +148,18 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
                           <span className="fc-block">{l.name}</span>
                         </>
                       }
-                      sub={
+                      sub={((v: { total: string; unit: string; qty: string }) =>
                         l.plans.length
-                          ? t("orders.hereForPlans", {
-                              total: qty(l.total),
-                              unit: l.unit,
-                              value: l.onOrder ? t("orders.onOrder", { onOrder: qty(l.onOrder) }) : "",
-                              qty: qty(l.plans.reduce((n, p) => n + p.qty, 0)),
-                            })
-                          : t("orders.hereUpTo", {
-                              total: qty(l.total),
-                              unit: l.unit,
-                              value: l.onOrder ? t("orders.onOrder", { onOrder: qty(l.onOrder) }) : "",
-                              qty: qty(l.parQty ?? l.minQty ?? 0),
-                            })
-                      }
+                          ? l.onOrder
+                            ? t("orders.hereOnOrderForPlans", { ...v, onOrder: qty(l.onOrder) })
+                            : t("orders.hereForPlans", v)
+                          : l.onOrder
+                            ? t("orders.hereOnOrderUpTo", { ...v, onOrder: qty(l.onOrder) })
+                            : t("orders.hereUpTo", v))({
+                        total: qty(l.total),
+                        unit: l.unit,
+                        qty: qty(l.plans.length ? l.plans.reduce((n, p) => n + p.qty, 0) : (l.parQty ?? l.minQty ?? 0)),
+                      })}
                       value={
                         <>
                           {l.picks.map((p) => packText(p.packs, p.packQty, p.packUnit)).join(" + ")}
@@ -385,13 +382,19 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
               <span>
                 <strong>{l.name}</strong>
                 <span className="fc-block fc-muted">
-                  {l.packQty === 1
-                    ? t("orders.in", { packUnit: unitShort(l.packUnit) })
-                    : t("orders.packsOf", { packQty: qty(l.packQty), packUnit: unitShort(l.packUnit) })}
-                  {l.sku ? t("orders.article", { sku: l.sku }) : ""}
-                  {l.packPriceCents != null
-                    ? `, ${money(l.packPriceCents, company.currency)} ${l.packQty === 1 ? t("orders.per", { packUnit: unitShort(l.packUnit) }) : t("orders.aPack")}`
-                    : ""}
+                  {[
+                    l.packQty === 1
+                      ? t("orders.in", { packUnit: unitShort(l.packUnit) })
+                      : t("orders.packsOf", { packQty: qty(l.packQty), packUnit: unitShort(l.packUnit) }),
+                    l.sku ? t("orders.article", { sku: l.sku }) : "",
+                    l.packPriceCents == null
+                      ? ""
+                      : l.packQty === 1
+                        ? t("orders.per", { price: money(l.packPriceCents, company.currency), packUnit: unitShort(l.packUnit) })
+                        : t("orders.aPack", { price: money(l.packPriceCents, company.currency) }),
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
                 </span>
               </span>
               <Stepper

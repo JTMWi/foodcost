@@ -137,7 +137,9 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
           method: "POST",
         });
         if (!about.ok) throw new Error(about.error ?? t("import.theConnectionFailed"));
-        connected = t("import.connectedToMealieAs", { value: about.version ?? "", value2: about.user || t("import.you") });
+        connected = about.user
+          ? t("import.connectedToMealieAs", { version: about.version ?? "", user: about.user })
+          : t("import.connectedToMealieAsYou", { version: about.version ?? "" });
       }
       // One recipe per request, three at a time, so the number of recipes read so far is real.
       const parts: ({ drafts: Draft[]; errors: { ref: string; error: string }[] } | null)[] = jobs.map(() => null);
@@ -487,16 +489,13 @@ function DraftEditor({
               { value: "new", label: t("import.newIngredient", { value: e.newName || l.from || t("import.unnamed") }) },
               ...l.candidates.map((c) => ({
                 value: `${c.kind}:${c.id}`,
-                label: `${c.name}${c.kind === "group" ? t("import.group") : ""}`,
+                label: c.kind === "group" ? t("import.group", { name: c.name }) : c.name,
               })),
               ...others.filter((o) => !seen.has(`ingredient:${o.id}`)).map((o) => ({ value: `ingredient:${o.id}`, label: o.name })),
             ];
             return (
               <fieldset key={i} className="fc-lineedit">
-                <legend>
-                  {l.text}
-                  {l.approx ? t("import.roughly") : ""}
-                </legend>
+                <legend>{l.approx ? t("import.roughly", { text: l.text }) : l.text}</legend>
                 <div className="fc-row">
                   <TextField
                     label={t("import.amount")}
@@ -516,10 +515,7 @@ function DraftEditor({
           })}
           {d.images?.length ? (
             <fieldset className="fc-pickphoto">
-              <legend>
-                {t("import.photo")}
-                {d.images.length > 1 && !edit.image ? t("import.pickOne") : ""}
-              </legend>
+              <legend>{d.images.length > 1 && !edit.image ? t("import.pickOne") : t("import.photo")}</legend>
               {d.images.map((im, k) => (
                 <label key={im.id} className="fc-pickphoto__option">
                   <input
@@ -580,8 +576,9 @@ function DraftEditor({
           ) : null}
           {d.steps.length ? (
             <p className="fc-lead">
-              {t("import.stepsInTheMethod", { count: d.steps.length })}
-              {d.nutrition ? t("import.andTheNutritionTheSourceStates") : ""}.
+              {d.nutrition
+                ? t("import.andTheNutritionTheSourceStates", { count: d.steps.length })
+                : t("import.stepsInTheMethod", { count: d.steps.length })}
             </p>
           ) : null}
         </>
@@ -666,7 +663,9 @@ function MealieSettings({ current, onSaved }: { current?: Settings; onSaved: (s:
       });
       setStatus(
         answer.ok
-          ? t("import.connectedToMealieAs", { value: answer.version ?? "", value2: answer.user || t("import.you") })
+          ? answer.user
+            ? t("import.connectedToMealieAs", { version: answer.version ?? "", user: answer.user })
+            : t("import.connectedToMealieAsYou", { version: answer.version ?? "" })
           : t("import.savedButTheConnectionFailed", { error: answer.error }),
       );
       onSaved(s);

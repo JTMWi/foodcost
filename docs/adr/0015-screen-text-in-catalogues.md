@@ -39,13 +39,17 @@ apps stay small on a phone. Not wanted yet: a second language, a language picker
 ## Consequences
 - The first script grew: phone app 100 → 124 kB gzipped, inventory app 83 → 103 kB. About 15 kB is i18next, the
   rest the names of the texts. The budgets in `scripts/bundle-budget.mjs` were raised to 132 and 110 kB.
-- The texts were moved by a script and reviewed, not rewritten. About 60 of them are pieces of a sentence that the
-  code still joins (", encrypted", " and {{n}} more"). They translate, but a language with another word order will
-  want some of them merged into whole sentences; do that with the first real translation.
+- The texts were moved by a script and reviewed, not rewritten. About 60 of them were pieces of a sentence that the
+  code joined (", encrypted", " and {{n}} more"). On 2026-12-14 they were merged into whole sentences, one text per
+  case ("{{what}}, encrypted"; "Added {{first}}" and "Added {{first}} and {{others}} more"), with the English on the
+  screens unchanged; `pnpm texts` now refuses a text that starts with a comma or a space or ends with a space. Still
+  joined in code, on purpose: whole sentences one after another (a space between), lists of names (", "), tags on one
+  line (" · "), a count phrase put into a sentence ("{{recipes}} and {{menuItems}} affected"), an amount with its unit
+  and name ("2 kg Flour"), and "of 6 l" beside a pack name in the inventory app, which has its own style.
 - Not translated: messages the server sends (decision 8: later), units ("kg", "tbsp"), what people typed themselves,
   the English plural of a pack name in the inventory app ("bags"), and CSV column names.
 - Numbers, money and dates follow the device's region as before, not the chosen language.
 
 ## Revisit when
-The first translation is added (merge sentence pieces, add a language picker under You), or the server's messages
+The first translation is added (add a language picker under You), or the server's messages
 need translating (the server would then send a name and values instead of a sentence).

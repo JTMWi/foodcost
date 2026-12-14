@@ -194,7 +194,13 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
       const r = await api<BackupFile & { copies: { name: string; ok: boolean; error: string }[] }>("/kitchen/backups", { method: "POST" });
       const failed = r.copies.filter((c) => !c.ok);
       setStatus(
-        `Backup ${r.name} is ready.${r.copies.length ? t("backups.copiedToOfLocations", { value: r.copies.length - failed.length, length: r.copies.length }) : ""}${failed.map((f) => ` ${f.name}: ${f.error}`).join("")}`,
+        [
+          t("backups.backupIsReady", { name: r.name }),
+          r.copies.length ? t("backups.copiedToOfLocations", { value: r.copies.length - failed.length, length: r.copies.length }) : "",
+          ...failed.map((f) => `${f.name}: ${f.error}`),
+        ]
+          .filter(Boolean)
+          .join(" "),
       );
       await load();
     });
@@ -302,7 +308,11 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
             {o.files.length ? (
               o.files.map((f) => (
                 <div key={f.name} className="fc-invoice-line">
-                  <Line label={when(f.at)} sub={`${KIND()[f.kind]}${f.encrypted ? t("backups.encrypted") : ""}`} value={size(f.size)} />
+                  <Line
+                    label={when(f.at)}
+                    sub={f.encrypted ? t("backups.encrypted", { what: KIND()[f.kind] }) : KIND()[f.kind]}
+                    value={size(f.size)}
+                  />
                   <p className="fc-links">
                     <a
                       href={`/api/kitchen/backups/files/${encodeURIComponent(f.name)}`}
@@ -443,7 +453,7 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
               <Line
                 key={l.id}
                 label={<a href={`#backups/${l.id}`}>{l.name}</a>}
-                sub={`${o.types[l.type]}${l.auto ? t("backups.everyNewBackupIsCopiedHere") : ""}`}
+                sub={l.auto ? t("backups.everyNewBackupIsCopiedHere", { type: o.types[l.type] }) : o.types[l.type]}
                 value={
                   l.last
                     ? l.last.ok
@@ -548,9 +558,13 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
           ) : (
             <>
               <Notice>
-                {changed.length ? changed.join(" ") : t("backups.nothingNeededToChange")}
-                {done.kept ? t("backups.keptAsTheyWereHere", { kept: done.kept }) : ""}
-                {done.pictures ? t("backups.picturesCameBack", { pictures: done.pictures }) : ""}
+                {[
+                  changed.length ? changed.join(" ") : t("backups.nothingNeededToChange"),
+                  done.kept ? t("backups.keptAsTheyWereHere", { kept: done.kept }) : "",
+                  done.pictures ? t("backups.picturesCameBack", { pictures: done.pictures }) : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
               </Notice>
               {done.skipped.map((s) => (
                 <p key={s} className="fc-muted">
@@ -584,9 +598,11 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
         ) : null}
         <p className="fc-muted">{cmp.name}</p>
         <p className="fc-lead">
-          {t("backups.made", { createdAt: when(cmp.info.createdAt) })}
-          {cmp.info.sameBusiness ? "" : t("backups.by", { value: cmp.info.company || t("backups.anotherBusiness") })}
-          {t("backups.itemsAreTheSameAsHere", { identical: cmp.identical })}
+          {cmp.info.sameBusiness
+            ? t("backups.madeSame", { createdAt: when(cmp.info.createdAt), identical: cmp.identical })
+            : cmp.info.company
+              ? t("backups.madeBySame", { createdAt: when(cmp.info.createdAt), company: cmp.info.company, identical: cmp.identical })
+              : t("backups.madeByAnotherSame", { createdAt: when(cmp.info.createdAt), identical: cmp.identical })}
         </p>
         {cmp.notes.map((n) => (
           <Notice key={n}>{n}</Notice>
@@ -649,7 +665,9 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
               ? t("backups.restoring")
               : mode === "replace"
                 ? t("backups.replaceWithTheBackup")
-                : t("backups.restore", { value: fromBackup ? t("backups.fromTheBackup", { fromBackup }) : "" })}
+                : fromBackup
+                  ? t("backups.restoreFromTheBackup", { fromBackup })
+                  : t("backups.restore")}
           </Button>
           <Button variant="secondary" onClick={onDone}>
             {t("backups.cancel")}
@@ -851,7 +869,11 @@ export function BackupLocationForm({ id, go }: { id: string | null; go: (path: s
               files.length ? (
                 files.map((f) => (
                   <div key={f.name} className="fc-invoice-line">
-                    <Line label={when(f.at || 0)} sub={`${f.name}${f.encrypted ? t("backups.encrypted") : ""}`} value={size(f.size)} />
+                    <Line
+                      label={when(f.at || 0)}
+                      sub={f.encrypted ? t("backups.encrypted", { what: f.name }) : f.name}
+                      value={size(f.size)}
+                    />
                     <p className="fc-links">
                       <a
                         href={`/api/kitchen/backups/locations/${l.id}/files/${encodeURIComponent(f.name)}`}

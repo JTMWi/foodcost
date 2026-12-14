@@ -100,7 +100,9 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
       <ScreenHeader
         kicker={
           items
-            ? `${items.length} ${t("prices.ingredients", { count: items.length })}${missing ? t("prices.withoutAPrice", { missing }) : ""}`
+            ? missing
+              ? t("prices.withoutAPrice", { count: items.length, missing })
+              : t("prices.ingredients", { count: items.length })
             : t("prices.loading")
         }
         title={t("prices.prices")}
@@ -477,9 +479,11 @@ function IngredientFormBody({
               <Notice>{t("prices.filledInFromCheckTheNumbers", { filled })}</Notice>
             ) : source ? (
               <p className="fc-muted">
-                {t("prices.from", { name: source.name })}
-                {source.database === "usda" ? t("prices.usda") : source.database === "off" ? t("prices.openFoodFacts") : source.database}
-                ).
+                {t("prices.from", {
+                  name: source.name,
+                  database:
+                    source.database === "usda" ? t("prices.usda") : source.database === "off" ? t("prices.openFoodFacts") : source.database,
+                })}
               </p>
             ) : null}
             {NUTRITION_FIELDS().map((f) => (

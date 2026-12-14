@@ -116,7 +116,9 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
       <ScreenHeader
         kicker={
           items
-            ? `${items.length} ${t("menu.dishes", { count: items.length })}${costs && overCount ? t("menu.overTarget", { overCount }) : ""}`
+            ? costs && overCount
+              ? t("menu.overTarget", { count: items.length, overCount })
+              : t("menu.dishes", { count: items.length })
             : t("menu.loading")
         }
         title={t("menu.menu")}
@@ -231,7 +233,11 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
         {f && cost ? (
           <>
             <Line
-              label={t("menu.priceOnTheMenu", { value: m.channels!.length === 1 ? `, ${CHANNEL_NAME()[f.channel].toLowerCase()}` : "" })}
+              label={
+                m.channels!.length === 1
+                  ? t("menu.priceOnTheMenuFor", { channel: CHANNEL_NAME()[f.channel].toLowerCase() })
+                  : t("menu.priceOnTheMenu")
+              }
               value={money(f.grossCents, currency)}
             />
             <Line label={t("menu.vat", { vatPercent: pct(f.vatPercent) })} value={money(f.grossCents - f.netCents, currency)} />
@@ -262,7 +268,7 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
           <p>{t("menu.nothingOnThePlateYet")}</p>
         ) : (
           <>
-            {cost ? <CostTrend path={`/kitchen/menu/${id}/cost-trend`} currency={currency} per={t("menu.perPortion")} /> : null}
+            {cost ? <CostTrend path={`/kitchen/menu/${id}/cost-trend`} currency={currency} per="portion" /> : null}
             <Labels labels={m.labels} per="portion" go={go} role={role} />
           </>
         )}

@@ -1,9 +1,9 @@
 {
   "priceHistory.noPrice": "no price",
-  "priceHistory.upOrMoreInTheLast": "Up {{thresholdPercent}}% or more in the last {{windowDays}} days: {{names}}",
-  "priceHistory.andMore": " and {{value}} more",
-  "priceHistory.costMoreBecauseOfIt_one": " {{reach}} costs more because of it.",
-  "priceHistory.costMoreBecauseOfIt_other": " {{reach}} cost more because of it.",
+  "priceHistory.upOrMoreInTheLast": "Up {{thresholdPercent}}% or more in the last {{windowDays}} days: {{names}}.",
+  "priceHistory.andMore": "Up {{thresholdPercent}}% or more in the last {{windowDays}} days: {{names}} and {{more}} more.",
+  "priceHistory.costMoreBecauseOfIt_one": "{{reach}} costs more because of it.",
+  "priceHistory.costMoreBecauseOfIt_other": "{{reach}} cost more because of it.",
   "priceHistory.seeAllPriceChanges": "See all price changes",
   "priceHistory.enterAPercentageAbove0For": "Enter a percentage above 0, for example 10.",
   "priceHistory.savedRisesOfOrMoreAre": "Saved. Rises of {{thresholdPercent}}% or more are flagged.",
@@ -31,5 +31,7 @@
   "priceHistory.nRecipes_other": "{{count}} recipes",
   "priceHistory.nDishes_one": "{{count}} dish",
   "priceHistory.nDishes_other": "{{count}} dishes",
-  "priceHistory.and": " and "
+  "priceHistory.and": "{{recipes}} and {{dishes}}",
+  "priceHistory.fromToPerServing": "{{from}} → {{to}} per serving",
+  "priceHistory.fromToPerPortion": "{{from}} → {{to}} per portion"
 }

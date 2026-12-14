@@ -97,10 +97,7 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
   const shown = (items ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
-      <ScreenHeader
-        kicker={items ? `${items.length} ${t("recipes.recipes", { count: items.length })}` : t("recipes.loading")}
-        title={t("recipes.recipes2")}
-      />
+      <ScreenHeader kicker={items ? t("recipes.recipes", { count: items.length }) : t("recipes.loading")} title={t("recipes.recipes2")} />
       <Body>
         {error ? (
           <Notice tone="error" toast>
@@ -204,10 +201,11 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
   return (
     <>
       <ScreenHeader
-        kicker={t("recipes.recipeServings", {
-          servings: qty(servingsNow),
-          value: r.yield ? t("recipes.makes", { qty: qty(r.yield.qty * f), unit: unitShort(r.yield.unit) }) : "",
-        })}
+        kicker={
+          r.yield
+            ? t("recipes.makes", { servings: qty(servingsNow), qty: qty(r.yield.qty * f), unit: unitShort(r.yield.unit) })
+            : t("recipes.recipeServings", { servings: qty(servingsNow) })
+        }
         title={r.name}
       />
       <Body>
@@ -276,7 +274,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           />
         ))}
         {scaled && roughPieces ? <Notice>{t("recipes.piecesRounded")}</Notice> : null}
-        {totals ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per={t("recipes.perServing")} /> : null}
+        {totals ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per="serving" /> : null}
         <Labels labels={r.labels} per="serving" go={go} role={role} />
         {r.steps.length ? (
           <>
