@@ -59,5 +59,7 @@
   "plan.change": "Change",
   "plan.changeThis": "Change the plan for {{day}}",
   "plan.changeTitle": "Change the plan",
-  "plan.changed": "Plan changed. The suggested orders follow it."
+  "plan.changed": "Plan changed. The suggested orders follow it.",
+  "plan.partDepartment": "Part {{n}}: department",
+  "plan.noDepartment": "No department"
 }

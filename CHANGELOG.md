@@ -12,6 +12,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Menus on screens, schedules: a schedule can name a menu to show when nothing is scheduled. A screen then shows that menu; when its schedule names none and your schedules name exactly one such menu between them, it shows that one; otherwise the notice or blank screen as before.
 - No database change.
 
+## Next: tasks for a department, and changing who a task is for
+
+- A task can be given to a department (Front of house, Back of house, or one you add under Tasks, Standard tasks, Departments), instead of a person or besides one. The day's list says "For Front of house".
+- A planner can change who a given task is for and when it starts, on the task itself: person, department, start time. A task with no start time stays on its day's list, after the timed ones.
+- In "Plan to make", each part of the recipe can also get a department.
 ## Next: texts ready for translation
 
 - About 80 texts that the screens put together from pieces (", encrypted", " and 2 more", " (optional)") are now whole sentences in the text files, so another language can use its own word order. Nothing is translated yet and the English on the screens is the same. No database change.
