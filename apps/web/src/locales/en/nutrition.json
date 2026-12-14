@@ -2,7 +2,7 @@
   "nutrition.openFoodFacts": "Open Food Facts",
   "nutrition.somethingWentWrong": "Something went wrong.",
   "nutrition.typeAtLeast2Letters": "Type at least 2 letters.",
-  "nutrition.lookUpInUsdaAndOpen": "Look up in USDA and Open Food Facts",
+  "nutrition.lookUpInUsdaAndOpen": "Look up nutrition",
   "nutrition.lookingUp": "Looking up…",
   "nutrition.lookUp": "Look up",
   "nutrition.nothingFoundTryAShorterOr": "Nothing found. Try a shorter or more general name, like \"flour\" instead of \"organic spelt flour\".",
@@ -16,7 +16,7 @@
   "nutrition.donTUseIt": "Don't use it",
   "nutrition.priceList": "Price list",
   "nutrition.nutritionLookups": "Nutrition lookups",
-  "nutrition.lookingUpAnIngredientFillsIn": "Looking up an ingredient fills in its nutrition per 100 g from USDA FoodData Central (plain foods, with a short list built into the app that works without internet) or Open Food Facts (packaged products). USDA FoodData Central is public domain and is cited here as the source. Check the numbers against the pack when you have it.",
+  "nutrition.lookingUpAnIngredientFillsIn": "Looking up an ingredient fills in its nutrition per 100 g. The lists built into the app answer first and need no internet. USDA FoodData Central (plain foods) and Open Food Facts (packaged products) are asked over the internet. Check the numbers against the pack when you have it.",
   "nutrition.loading": "Loading…",
   "nutrition.usdaFooddataCentral": "USDA FoodData Central",
   "nutrition.usdaApiKeyOptional": "USDA API key (optional)",
@@ -27,5 +27,11 @@
   "nutrition.testUsda": "Test USDA",
   "nutrition.testOpenFoodFacts": "Test Open Food Facts",
   "nutrition.backToPrices": "Back to prices",
-  "nutrition.onlyOwnersAndAdminsCanChange": "Only owners and admins can change these settings."
+  "nutrition.onlyOwnersAndAdminsCanChange": "Only owners and admins can change these settings.",
+  "nutrition.builtInLists": "Lists built into the app",
+  "nutrition.builtInListsLead": "Food tables from public institutes, kept on your own server. Each is shown with the credit its publisher asks for.",
+  "nutrition.usedWithUsda": "Used while USDA FoodData Central is in use.",
+  "nutrition.listCredit": "{{credit}} Licence: {{licence}}. Version {{published}}, {{count}} foods.",
+  "nutrition.publisher": "Publisher's page",
+  "nutrition.publisherOf": "Publisher's page of {{name}}"
 }

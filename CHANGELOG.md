@@ -10,6 +10,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Shift planning, Dimona list: each line to mark has a field for the RSZ declaration number. It may stay empty; a number that was kept is shown on the filed line and is in the CSV file.
 - Back office, Apps: a new switch "Dimona list (part of shift planning)". Off hides the list, its line on the first screen, its reminders and the check "Coming shift without a Dimona on record" for the business. Nothing is deleted, and it is on until someone turns it off.
 - Menus on screens, schedules: a schedule can name a menu to show when nothing is scheduled. A screen then shows that menu; when its schedule names none and your schedules name exactly one such menu between them, it shows that one; otherwise the notice or blank screen as before.
+
+## Next: more food tables built into the app
+
+- Looking up nutrition now also searches four more food tables that are kept on your own server and need no internet: Ciqual 2020 (France, also found by the French name), the Swiss Food Composition Database, CoFID 2021 (UK) and USDA's older SR Legacy list. Together with USDA Foundation Foods that is about 14,500 foods, and about 0.5 MB more in the install.
+- Under Prices, Lookup settings, each table is shown with the credit its publisher asks for and its licence, and each has its own switch (USDA's two tables go with the USDA switch).
+- The built-in USDA Foundation list is now the release of 29 October 2026 (375 foods).
+- "1 oz" in USDA's portions is no longer taken as the weight of one piece.
 - No database change.
 
 ## Next: tasks for a department, and changing who a task is for

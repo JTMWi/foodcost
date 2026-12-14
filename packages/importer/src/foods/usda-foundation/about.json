@@ -1,0 +1,12 @@
+{
+  "name": "USDA FoodData Central, Foundation Foods",
+  "short": "USDA",
+  "type": "Foundation (built in)",
+  "follows": "usda",
+  "credit": "U.S. Department of Agriculture, Agricultural Research Service. FoodData Central, Foundation Foods. fdc.nal.usda.gov.",
+  "licence": "Public domain (CC0 1.0)",
+  "url": "https://fdc.nal.usda.gov/download-datasets",
+  "published": "2026-10-29",
+  "order": 40,
+  "foods": 375
+}

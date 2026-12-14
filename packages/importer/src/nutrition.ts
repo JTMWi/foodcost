@@ -3,7 +3,7 @@ import { hasNutrition, UNITS, type Nutrition } from "@foodcost/costing";
 import { InputError } from "@foodcost/kitchen";
 import { safeGet } from "./fetch.ts";
 import { clean } from "./text.ts";
-import { builtinFood, searchBuiltin, type BuiltinFood } from "./builtin-foods.ts";
+import { builtinFood, foodLists, searchBuiltin, type BuiltinHit, type FoodListAbout } from "./builtin-foods.ts";
 
 /**
  * Nutrition lookups in USDA FoodData Central and Open Food Facts, ported
@@ -25,7 +25,10 @@ const compact = (o: Record<string, number | null>): Nutrition =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v != null)) as Nutrition;
 
 export interface FoodHit {
-  source: "usda" | "off";
+  /** "usda", "off", or the key of a built-in list that is not USDA's. */
+  source: string;
+  /** For a built-in list: the few words that name it on screen and on the saved ingredient. */
+  sourceName?: string;
   id: string;
   name: string;
   brand: string;
@@ -146,6 +149,8 @@ export function portionWeights(portions: unknown[]): { gramsPerMl: number | null
     const unit = clean(p.measureUnit?.name || p.measureUnit?.abbreviation, 200).toLowerCase();
     const mod = clean(p.modifier, 200).toLowerCase();
     const vol = VOL_ML[unit] ?? VOL_ML[(/^(fl oz|tablespoon|teaspoon|cup|tbsp|tsp|ml)/.exec(mod) ?? [])[1] ?? ""];
+    // "1 oz" or "1 lb" says what an ounce weighs, not what a piece of the food weighs.
+    if (!vol && /^(oz|ounces?|lbs?|pounds?|g|grams?|kg)\b/.test(mod)) continue;
     if (vol && gml == null) gml = gw / (amt * vol);
     else if (
       !vol &&
@@ -227,18 +232,32 @@ export async function offSearch(q: string, o: { limit: number }): Promise<FoodHi
 /* ---------- settings per company ---------- */
 const KEY = "nutrition.lookups";
 const sealContext = (companyId: string) => `company_settings.value:${companyId}:${KEY}`;
+/** A built-in list as the settings screen shows it: what it is, its credit and licence, and whether this business uses it. */
+export type ListSetting = Pick<FoodListAbout, "key" | "name" | "credit" | "licence" | "url" | "published" | "foods" | "follows"> & {
+  enabled: boolean;
+};
 export interface NutritionSettings {
   usda: { enabled: boolean; keySet: boolean; usingDemoKey: boolean };
   off: { enabled: boolean };
+  lists: ListSetting[];
 }
 export interface NutritionConfig {
   usda: { enabled: boolean; key: string };
   off: { enabled: boolean };
+  /** Built-in lists this business switched off, by key. A list that is USDA's follows `usda.enabled` instead. */
+  listsOff?: string[];
 }
+const listOn = (cfg: Pick<NutritionConfig, "usda" | "listsOff">, l: FoodListAbout) =>
+  l.follows === "usda" ? cfg.usda.enabled : !(cfg.listsOff ?? []).includes(l.key);
 
-async function readRaw(scope: CompanyScope): Promise<{ usda: { enabled: boolean; key: string }; off: { enabled: boolean } }> {
+interface Raw {
+  usda: { enabled: boolean; key: string };
+  off: { enabled: boolean };
+  listsOff: string[];
+}
+async function readRaw(scope: CompanyScope): Promise<Raw> {
   const row = await scope.selectFrom("company_settings").select("value").where("key", "=", KEY).executeTakeFirst();
-  let v: { usda?: { enabled?: unknown; key?: unknown }; off?: { enabled?: unknown } } = {};
+  let v: { usda?: { enabled?: unknown; key?: unknown }; off?: { enabled?: unknown }; listsOff?: unknown } = {};
   try {
     v = row ? JSON.parse(row.value) : {};
   } catch {
@@ -247,22 +266,48 @@ async function readRaw(scope: CompanyScope): Promise<{ usda: { enabled: boolean;
   return {
     usda: { enabled: v.usda?.enabled !== false, key: typeof v.usda?.key === "string" ? v.usda.key : "" },
     off: { enabled: v.off?.enabled !== false },
+    // Only "off" is kept, so a list added by an update is on, and the name of a list that was taken out of the app does no harm.
+    listsOff: Array.isArray(v.listsOff) ? v.listsOff.filter((k): k is string => typeof k === "string").slice(0, 50) : [],
   };
 }
 
 export async function getNutritionSettings(scope: CompanyScope): Promise<NutritionSettings> {
   const s = await readRaw(scope);
   const keySet = !!s.usda.key || !!process.env.USDA_API_KEY?.trim();
-  return { usda: { enabled: s.usda.enabled, keySet, usingDemoKey: !keySet }, off: { enabled: s.off.enabled } };
+  return {
+    usda: { enabled: s.usda.enabled, keySet, usingDemoKey: !keySet },
+    off: { enabled: s.off.enabled },
+    lists: foodLists().map((l) => ({
+      key: l.key,
+      name: l.name,
+      credit: l.credit,
+      licence: l.licence,
+      url: l.url,
+      published: l.published,
+      foods: l.foods,
+      follows: l.follows,
+      enabled: listOn(s, l),
+    })),
+  };
 }
 
-/** `usda.key`: undefined keeps the saved one, "" removes it. */
+/** `usda.key`: undefined keeps the saved one, "" removes it. `lists`: built-in lists by key, true to use one; a list not named stays as it is. */
 export async function setNutritionSettings(
   scope: CompanyScope,
   sealer: Sealer | null,
-  input: { usda?: { enabled?: boolean; key?: string }; off?: { enabled?: boolean } },
+  input: { usda?: { enabled?: boolean; key?: string }; off?: { enabled?: boolean }; lists?: Record<string, boolean> | null },
 ): Promise<NutritionSettings> {
   const s = await readRaw(scope);
+  if (input.lists) {
+    const off = new Set(s.listsOff);
+    for (const l of foodLists()) {
+      const want = input.lists[l.key];
+      if (want === undefined || l.follows) continue;
+      if (want === true) off.delete(l.key);
+      else off.add(l.key);
+    }
+    s.listsOff = [...off].sort();
+  }
   if (input.usda?.enabled !== undefined) s.usda.enabled = input.usda.enabled === true;
   if (input.off?.enabled !== undefined) s.off.enabled = input.off.enabled === true;
   if (input.usda?.key !== undefined) {
@@ -288,18 +333,26 @@ export async function setNutritionSettings(
 export async function nutritionConfig(scope: CompanyScope, sealer: Sealer | null): Promise<NutritionConfig> {
   const s = await readRaw(scope);
   const saved = s.usda.key && sealer ? sealer.open(s.usda.key, sealContext(scope.companyId)) : "";
-  return { usda: { enabled: s.usda.enabled, key: saved || process.env.USDA_API_KEY?.trim() || "DEMO_KEY" }, off: s.off };
+  return {
+    usda: { enabled: s.usda.enabled, key: saved || process.env.USDA_API_KEY?.trim() || "DEMO_KEY" },
+    off: s.off,
+    listsOff: s.listsOff,
+  };
 }
 
-const BUILTIN_NOTE = "From the list built into the app (USDA Foundation Foods): no internet needed.";
-const builtinHit = (f: BuiltinFood): FoodHit => ({
-  source: "usda",
+/**
+ * A food of a built-in list as a search result. A USDA list answers as USDA (its weights come from the detail route, like a live
+ * result); any other list names itself and brings what it knows about the food's weight along.
+ */
+const builtinHit = ({ list, food: f }: BuiltinHit): FoodHit => ({
+  source: list.follows ?? list.key,
+  ...(list.follows ? {} : { sourceName: list.short }),
   id: f.id,
   name: f.name,
   brand: "",
-  type: "Foundation (built in)",
-  nutrition: f.nutrition,
-  note: BUILTIN_NOTE,
+  type: list.type,
+  nutrition: list.follows ? f.nutrition : { ...f.nutrition, ...(f.gramsPerMl ? { gramsPerMl: f.gramsPerMl } : {}) },
+  note: [`From a list built into the app (${list.name}): no internet needed.`, list.note].filter(Boolean).join(" "),
 });
 
 /** Searches the databases that are switched on; one failing doesn't hide the other's results. */
@@ -316,10 +369,13 @@ export async function searchNutrition(
   if ((source === "all" || source === "usda") && cfg.usda.enabled)
     jobs.push(["usda", () => usdaSearch(text, { key: cfg.usda.key, limit: 12, branded: !!opts.branded })]);
   if ((source === "all" || source === "off") && cfg.off.enabled) jobs.push(["off", () => offSearch(text, { limit: 12 })]);
-  if (!jobs.length) throw new InputError("Both nutrition databases are switched off in the settings.", "source");
+  // The built-in lists need no key and no network, and show first. USDA's own answer with USDA's switch, the others with their own
+  // (and only when every database is asked). A live hit for a food that a built-in list already gave is dropped.
+  const usdaAsked = jobs.some(([s]) => s === "usda");
+  const inUse = (l: FoodListAbout) => listOn(cfg, l) && (l.follows === "usda" ? usdaAsked : source === "all");
+  if (!jobs.length && !foodLists().some(inUse)) throw new InputError("Every nutrition database is switched off in the settings.", "source");
   const res = await Promise.allSettled(jobs.map(([, fn]) => fn()));
-  // The built-in list answers with USDA's switch: it needs no key and no network, and shows first. A live hit for the same food is dropped.
-  const built = jobs.some(([s]) => s === "usda") ? searchBuiltin(text, 8).map(builtinHit) : [];
+  const built = searchBuiltin(text, 12, inUse).map(builtinHit);
   const data: FoodHit[] = [...built];
   const errors: { source: string; error: string }[] = [];
   res.forEach((r, i) => {
@@ -414,21 +470,25 @@ export async function guessNutrition(
       /* none */
     }
   }
-  // Last: the built-in list, which works when both services are off, down or out of requests.
-  const f = (cfg.usda.enabled ? searchBuiltin(name, 15) : []).find((b) => {
-    const d = words(b.name);
-    return want.every((t) => d.includes(t));
-  });
-  if (f)
+  // Last: the built-in lists, which work when both services are off, down or out of requests.
+  const hit = searchBuiltin(name, 20, (l) => listOn(cfg, l)).find(({ food }) =>
+    [food.name, ...(food.alt ?? [])].some((n) => {
+      const d = words(n);
+      return want.every((t) => d.includes(t));
+    }),
+  );
+  if (hit) {
+    const { list, food: f } = hit;
     return {
       from: f.name,
-      database: "USDA",
+      database: list.short,
       nutrition: {
         ...f.nutrition,
         ...(f.gramsPerMl ? { gramsPerMl: f.gramsPerMl } : {}),
         ...(f.gramsPerPiece ? { gramsPerPiece: f.gramsPerPiece } : {}),
-        source: { name: f.name, database: "usda", id: f.id },
+        source: { name: f.name, database: list.follows ?? list.short, id: f.id },
       },
     };
+  }
   return null;
 }
