@@ -1,6 +1,7 @@
 import { useEffect, type CSSProperties } from "react";
 import { numberFormatter } from "./numbers";
 import { t } from "./texts";
+import { allergenNames as names } from "./allergen-words";
 import "./menu-display.css";
 
 /*
@@ -38,24 +39,6 @@ export interface BuiltMenuData {
   /** CSS font-family lists for the headings and the text, with a fallback behind the chosen family. */
   fontStacks?: { heading: string | null; body: string | null };
 }
-
-const ALLERGEN = (): Record<string, string> => ({
-  gluten: t("menuDisplay.allergen.gluten"),
-  crustaceans: t("menuDisplay.allergen.crustaceans"),
-  eggs: t("menuDisplay.allergen.eggs"),
-  fish: t("menuDisplay.allergen.fish"),
-  peanuts: t("menuDisplay.allergen.peanuts"),
-  soy: t("menuDisplay.allergen.soy"),
-  milk: t("menuDisplay.allergen.milk"),
-  nuts: t("menuDisplay.allergen.nuts"),
-  celery: t("menuDisplay.allergen.celery"),
-  mustard: t("menuDisplay.allergen.mustard"),
-  sesame: t("menuDisplay.allergen.sesame"),
-  sulphites: t("menuDisplay.allergen.sulphites"),
-  lupin: t("menuDisplay.allergen.lupin"),
-  molluscs: t("menuDisplay.allergen.molluscs"),
-});
-const names = (list: string[]) => list.map((n) => ALLERGEN()[n] ?? n).join(", ");
 
 /** Loads the style sheet of a font family once (served by this server, next to the page). */
 function useFonts(base: string, ids: (string | null)[]) {

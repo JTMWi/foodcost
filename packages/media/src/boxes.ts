@@ -7,7 +7,9 @@ import { fontById } from "./fonts.ts";
  * size is a fraction of the picture's height, never pixels, so one layout is right on a small preview, a full HD TV and a 4K TV.
  * Pure: no database. Nothing here is free text that reaches a page as anything but text.
  */
-export const BOX_KINDS = ["price", "name", "soldout"] as const;
+export const BOX_KINDS = ["price", "name", "soldout", "description", "allergens", "note"] as const;
+/** A note is the owner's own words and names no dish; every other kind shows something of its dish. */
+export const NOTE_MAX = 200;
 export type BoxKind = (typeof BOX_KINDS)[number];
 export const BOX_ALIGN = ["left", "center", "right"] as const;
 export type BoxAlign = (typeof BOX_ALIGN)[number];
@@ -27,8 +29,10 @@ export const TEXT_MAX = 0.5;
 export interface Box {
   id: string;
   kind: BoxKind;
-  /** The dish (a menu item's id). */
+  /** The dish (a menu item's id); empty for a note. */
   itemId: string;
+  /** The words of a note; empty for every other kind. */
+  text: string;
   x: number;
   y: number;
   w: number;
@@ -78,9 +82,16 @@ export function cleanBox(input: unknown, n: number): Box {
   const id = typeof o.id === "string" ? o.id.trim() : "";
   if (!id || id.length > 64) throw new InputError(`${where} has no id. Remove it and add it again.`, "boxes");
   const kind = BOX_KINDS.find((k) => k === o.kind);
-  if (!kind) throw new InputError(`${where}: choose price, name or sold-out mark.`, "boxes");
-  const itemId = typeof o.itemId === "string" ? o.itemId.trim() : "";
-  if (!itemId || itemId.length > 64) throw new InputError(`${where}: choose a dish.`, "boxes");
+  if (!kind) throw new InputError(`${where}: choose price, name, sold-out mark, description, allergens or note.`, "boxes");
+  let itemId = typeof o.itemId === "string" ? o.itemId.trim() : "";
+  let text = "";
+  if (kind === "note") {
+    itemId = "";
+    // One line of plain words: line breaks and tabs become spaces. It reaches a page only as text.
+    text = (typeof o.text === "string" ? o.text : "").replace(/\s+/g, " ").trim();
+    if (!text) throw new InputError(`${where}: type the words of the note, or remove the box.`, "boxes");
+    if (text.length > NOTE_MAX) throw new InputError(`${where}: a note has at most ${NOTE_MAX} characters.`, "boxes");
+  } else if (!itemId || itemId.length > 64) throw new InputError(`${where}: choose a dish.`, "boxes");
   const w = fraction(o.w, BOX_MIN, 1, "boxes", `${where}: the width`);
   const h = fraction(o.h, BOX_MIN, 1, "boxes", `${where}: the height`);
   const x = fraction(o.x, 0, 1, "boxes", `${where}: the place from the left`);
@@ -98,6 +109,7 @@ export function cleanBox(input: unknown, n: number): Box {
     id,
     kind,
     itemId,
+    text,
     x,
     y,
     w,
@@ -129,7 +141,7 @@ export function cleanLayout(input: unknown, before: Layout = EMPTY_LAYOUT, itemI
     for (const [i, b] of boxes.entries()) {
       if (seen.has(b.id)) throw new InputError(`Box ${i + 1} is there twice. Remove one of the two.`, "boxes");
       seen.add(b.id);
-      if (itemIds && !itemIds.has(b.itemId))
+      if (itemIds && b.kind !== "note" && !itemIds.has(b.itemId))
         throw new InputError(
           `Box ${i + 1} names a dish that isn't yours any more. Choose another dish for it, or remove the box.`,
           "boxes",

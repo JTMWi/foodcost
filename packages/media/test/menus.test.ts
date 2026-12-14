@@ -12,6 +12,7 @@ import {
   logoPicture,
   menuPicture,
   prepareMenuPicture,
+  putBackLayout,
   removeLogo,
   removeMenu,
   removeSchedule,
@@ -226,6 +227,18 @@ for (const target of TARGETS) {
       await expect(a((s) => saveMenu(s, board.id, { layout: { boxes: [{ ...box, itemId: "soup-b" }] } }))).rejects.toThrow(
         /Box 1 names a dish that isn't yours/,
       );
+      // The layout from before that save (no boxes, "Sold out" in words) can be put back, and putting back can be put back.
+      expect(board.canPutBack).toBe(false);
+      expect(saved.canPutBack).toBe(true);
+      const back = await a((s) => putBackLayout(s, board.id));
+      expect(back.layout).toMatchObject({ soldOut: "words", boxes: [] });
+      expect(back.canPutBack).toBe(true);
+      expect((await a((s) => putBackLayout(s, board.id))).layout).toMatchObject({ soldOut: "nothing", boxes: [{ id: "b1" }] });
+      // A save that changes nothing of the layout keeps the earlier one as it was.
+      await a((s) => saveMenu(s, board.id, { name: "Board" }));
+      expect((await a((s) => putBackLayout(s, board.id))).layout.boxes).toEqual([]);
+      await a((s) => putBackLayout(s, board.id));
+      await expect(b((s) => putBackLayout(s, board.id))).rejects.toThrow("isn't here any more");
       // A new picture: the old one is gone, the box is where it was.
       const tall = (await prepareMenuPicture(wide(1080, 1920))).picture;
       const again = await a((s) => setMenuPicture(s, board.id, tall, { userId: null }));

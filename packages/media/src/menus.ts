@@ -27,6 +27,8 @@ export interface BuiltMenu {
   picture: { imageId: string; width: number; height: number } | null;
   /** A picture menu's boxes and how it is shown; empty for a built menu. */
   layout: Layout;
+  /** True when the layout from before the last save that changed it is kept, so it can be put back. */
+  canPutBack: boolean;
 }
 export interface Schedule {
   id: string;
@@ -47,7 +49,19 @@ function list(text: string): string[] {
     return [];
   }
 }
-const COLUMNS = ["id", "name", "channel", "categories", "look", "kind", "image_id", "picture_w", "picture_h", "layout"] as const;
+const COLUMNS = [
+  "id",
+  "name",
+  "channel",
+  "categories",
+  "look",
+  "kind",
+  "image_id",
+  "picture_w",
+  "picture_h",
+  "layout",
+  "layout_before",
+] as const;
 const toMenu = (r: {
   id: string;
   name: string;
@@ -59,6 +73,7 @@ const toMenu = (r: {
   picture_w: number | null;
   picture_h: number | null;
   layout: string;
+  layout_before: string | null;
 }): BuiltMenu => {
   const kind: MenuKind = r.kind === "picture" ? "picture" : "built";
   return {
@@ -73,6 +88,7 @@ const toMenu = (r: {
         ? { imageId: r.image_id, width: Number(r.picture_w), height: Number(r.picture_h) }
         : null,
     layout: kind === "picture" ? readLayout(r.layout) : EMPTY_LAYOUT,
+    canPutBack: kind === "picture" && r.layout_before != null,
   };
 };
 
@@ -124,6 +140,7 @@ export function draftMenu(input: MenuInput, before?: BuiltMenu, itemIds?: Readon
     picture: before?.picture ?? null,
     layout:
       kind === "picture" && input.layout != null ? cleanLayout(input.layout, before?.layout, itemIds) : (before?.layout ?? EMPTY_LAYOUT),
+    canPutBack: before?.canPutBack ?? false,
     id: before?.id ?? "",
     name: input.name === undefined && before ? before.name : cleanName(input.name ?? "Preview"),
     channel,
@@ -141,17 +158,44 @@ export async function saveMenu(scope: CompanyScope, id: string | null, input: Me
   const itemIds =
     input.layout != null ? new Set((await scope.selectFrom("menu_items").select("id").execute()).map((m) => m.id)) : undefined;
   const menu = { ...draftMenu(input, before ?? undefined, itemIds), id: id ?? crypto.randomUUID() };
+  const layout = JSON.stringify(menu.kind === "picture" ? menu.layout : {});
   const row = {
     name: menu.name,
     channel: menu.channel,
     categories: JSON.stringify(menu.categories),
     look: JSON.stringify(menu.look),
-    layout: JSON.stringify(menu.kind === "picture" ? menu.layout : {}),
+    layout,
     updated_at: now,
   };
-  if (before) await scope.updateTable("menus").set(row).where("id", "=", menu.id).execute();
+  // A save that changes a picture menu's layout keeps the one before it, so it can be put back once.
+  const was = before && before.kind === "picture" ? JSON.stringify(before.layout) : null;
+  if (before && was !== null && was !== layout) {
+    await scope
+      .updateTable("menus")
+      .set({ ...row, layout_before: was })
+      .where("id", "=", menu.id)
+      .execute();
+    menu.canPutBack = true;
+  } else if (before) await scope.updateTable("menus").set(row).where("id", "=", menu.id).execute();
   else await scope.insertInto("menus", { id: menu.id, ...row, kind: menu.kind, created_at: now }).execute();
   return menu;
+}
+
+/**
+ * Puts back the layout a picture menu had before its last save that changed it. The two change places, so putting back can itself be
+ * put back. Boxes of the older layout whose dish is gone since stay and show nothing, as any such box does.
+ */
+export async function putBackLayout(scope: CompanyScope, id: string, now: number = Date.now()): Promise<BuiltMenu> {
+  const row = await scope.selectFrom("menus").select(["kind", "layout", "layout_before"]).where("id", "=", id).executeTakeFirst();
+  if (!row) throw new InputError("That menu isn't here any more.", "menu");
+  if (row.kind !== "picture" || row.layout_before == null)
+    throw new InputError("There is no earlier layout to put back. One is kept from the next save that changes the boxes.", "boxes");
+  await scope
+    .updateTable("menus")
+    .set({ layout: row.layout_before, layout_before: row.layout, updated_at: now })
+    .where("id", "=", id)
+    .execute();
+  return (await getMenu(scope, id))!;
 }
 
 /** One page of an upload as a picture menu's artwork: a PNG, JPG or WebP as it is, or the chosen page of a PDF. No database. */
@@ -226,8 +270,10 @@ export async function menuPicture(
 /** Who names a menu: screens (their config) and schedules. A menu in use is not removed; the message says where. */
 export async function menuUsedBy(scope: CompanyScope, id: string): Promise<string[]> {
   const used: string[] = [];
-  for (const d of await scope.selectFrom("devices").select(["name", "config"]).where("revoked_at", "is", null).execute())
-    if ((JSON.parse(d.config || "{}") as { menuId?: unknown }).menuId === id) used.push(`the screen "${d.name}"`);
+  for (const d of await scope.selectFrom("devices").select(["name", "config"]).where("revoked_at", "is", null).execute()) {
+    const config = JSON.parse(d.config || "{}") as { menuId?: unknown; menuIds?: unknown };
+    if (config.menuId === id || (Array.isArray(config.menuIds) && config.menuIds.includes(id))) used.push(`the screen "${d.name}"`);
+  }
   for (const s of await listSchedules(scope)) if (s.entries.some((e) => e.menuId === id)) used.push(`the schedule "${s.name}"`);
   return used;
 }

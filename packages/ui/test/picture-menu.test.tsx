@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { setNumberFormat } from "../src/numbers";
-import { boxText, PictureMenuView, priceText, shrinkFor, stageSize, type PictureBox, type PictureMenuData } from "../src/picture-menu";
+import {
+  allergenText,
+  boxText,
+  PictureMenuView,
+  priceText,
+  shrinkFor,
+  stageSize,
+  type PictureBox,
+  type PictureMenuData,
+} from "../src/picture-menu";
 
 /* A picture menu drawn from its answer: where the picture fits, what each box says, and when text is made smaller. */
 const box = (id: string, kind: PictureBox["kind"], itemId: string, extra: Partial<PictureBox> = {}): PictureBox => ({
@@ -91,6 +100,26 @@ describe("what a box says", () => {
     expect(boxText(box("a", "soldout", "s"), soup, opts)).toEqual({ text: "", dim: false });
     expect(boxText(box("a", "soldout", "s"), gone, opts)).toEqual({ text: "Sold out", dim: false });
   });
+  it("a description and allergens of the dish, and a note's own words whatever the dish", () => {
+    const allergens = (a: { known: boolean; contains: string[] }) => (a.known ? `Contains: ${a.contains.join(", ")}` : "Ask");
+    const full = { ...soup, description: "With basil", allergens: { known: true, contains: ["celery"], mayContain: [] } };
+    expect(boxText(box("a", "description", "s"), full, opts)).toEqual({ text: "With basil", dim: false });
+    expect(boxText(box("a", "description", "s"), soup, opts)).toEqual({ text: "", dim: false });
+    expect(boxText(box("a", "allergens", "s"), full, { ...opts, allergens })).toEqual({ text: "Contains: celery", dim: false });
+    // A dish from an older answer has no allergens with it: the box stays empty, it never guesses.
+    expect(boxText(box("a", "allergens", "s"), soup, { ...opts, allergens })).toEqual({ text: "", dim: false });
+    expect(boxText(box("a", "note", "", { text: "Soup of the day" }), undefined, opts)).toEqual({ text: "Soup of the day", dim: false });
+  });
+
+  it("says what a dish contains and might contain, asks to ask staff while something was never checked, and never says free of", () => {
+    expect(allergenText({ known: true, contains: ["milk", "eggs"], mayContain: ["nuts"] })).toBe(
+      "Contains: milk, eggs. Might contain: tree nuts",
+    );
+    expect(allergenText({ known: true, contains: [], mayContain: ["nuts"] })).toBe("Might contain: tree nuts");
+    expect(allergenText({ known: false, contains: ["milk"], mayContain: [] })).toBe("Ask our staff about allergens");
+    expect(allergenText({ known: true, contains: [], mayContain: [] })).toBe("");
+  });
+
   it("nothing at all for a dish that is gone", () => {
     for (const kind of ["price", "name", "soldout"] as const)
       expect(boxText(box("a", kind, "s"), undefined, opts)).toEqual({ text: "", dim: false });
