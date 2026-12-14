@@ -1,19 +1,17 @@
 import { randomBytes } from "node:crypto";
 import type { Context, Hono } from "hono";
-import { placeKeysBySite } from "@foodcost/auth";
 import { InputError, type CompanyScope } from "@foodcost/db";
-import { cleanRules, codeMatches, evaluate, outsideMessage, readRules, tagMatches, tagToken, type PlaceRules } from "@foodcost/roster";
+import { cleanRules, evaluate, outsideMessage, readRules, tagMatches, tagToken, type PlaceRules } from "@foodcost/roster";
 import { behindUntrustedProxy } from "./client-ip.ts";
 import type { Env, Kit } from "./route-kit.ts";
 import type { BlockList } from "node:net";
 
 /**
  * Where a person may clock in from their own phone (ADR 0029, phase 4). The rules of a site are in `sites.clock_rules`; what a phone
- * brings (its address, a code read from a screen, a tag, a position read once at the tap) is checked and dropped. The clock event
+ * brings (its address, a tag, a position read once at the tap) is checked and dropped. The clock event
  * records which way passed, never coordinates or an address. The tag's key is a company setting, so it is never in a backup.
  */
 const NFC_KEY = (siteId: string) => `clock.nfcKey:${siteId}`;
-const WRONG_CODES = { windowMs: 10 * 60_000, max: 10 };
 
 async function nfcKey(scope: CompanyScope, siteId: string, make: boolean): Promise<string | null> {
   const row = await scope.selectFrom("company_settings").select("value").where("key", "=", NFC_KEY(siteId)).executeTakeFirst();
@@ -32,7 +30,6 @@ async function setNfcKey(scope: CompanyScope, siteId: string): Promise<string> {
 
 export function placeRoutes(app: Hono<Env>, k: Kit, trustedProxies: BlockList | null) {
   const { allowed, refuse, run, body, log, baseURL } = k;
-  const wrong = new Map<string, { at: number; n: number }>();
 
   const tagUrl = (siteId: string, key: string) => `${baseURL.replace(/\/$/, "")}/shifts/#tag/${siteId}.${tagToken(key, siteId)}`;
 
@@ -44,7 +41,6 @@ export function placeRoutes(app: Hono<Env>, k: Kit, trustedProxies: BlockList | 
     return {
       ip: c.get("ip") ?? null,
       position: lat !== null && lng !== null ? { lat, lng } : null,
-      code: typeof o.code === "string" ? o.code.trim().slice(0, 12) : null,
       tag: typeof o.tag === "string" ? o.tag.slice(0, 64) : null,
       tagSite: typeof o.tagSite === "string" ? o.tagSite.slice(0, 64) : null,
     };
@@ -52,12 +48,11 @@ export function placeRoutes(app: Hono<Env>, k: Kit, trustedProxies: BlockList | 
 
   /**
    * The `placeCheck` of a clock-in: reads the site's rules, tests what the phone brought, and returns what is recorded or refuses in
-   * plain words. `keys` are the clock-in code keys of the screens at each site, read before the transaction.
+   * plain words.
    */
-  function checker(c: Context<Env>, place: unknown, keys: Map<string, string[]>) {
+  function checker(c: Context<Env>, place: unknown) {
     const ev = evidenceOf(c, place);
-    const who = c.get("member").userId;
-    return async (s: CompanyScope, siteId: string, now: number) => {
+    return async (s: CompanyScope, siteId: string) => {
       const row = await s.selectFrom("sites").select("clock_rules").where("id", "=", siteId).executeTakeFirst();
       const rules = readRules(row?.clock_rules ?? null);
       if (rules.own === "anywhere") return null;
@@ -66,33 +61,19 @@ export function placeRoutes(app: Hono<Env>, k: Kit, trustedProxies: BlockList | 
           "This place doesn't take clock-ins from your own phone. Use the tablet here, or ask a manager to add your time.",
           "place",
         );
-      let codeOk = false;
-      if (ev.code && rules.methods.includes("code")) {
-        const w = wrong.get(who);
-        if (w && now - w.at < WRONG_CODES.windowMs && w.n >= WRONG_CODES.max)
-          throw new InputError("Too many wrong codes. Wait a few minutes, then try again.", "place");
-        codeOk = codeMatches(keys.get(siteId) ?? [], ev.code, now);
-        if (!codeOk) {
-          const seen = wrong.get(who);
-          if (!seen || now - seen.at >= WRONG_CODES.windowMs) wrong.set(who, { at: now, n: 1 });
-          else seen.n += 1;
-          if (wrong.size > 5000) for (const [key, v] of wrong) if (now - v.at > WRONG_CODES.windowMs) wrong.delete(key);
-        }
-      }
       let tagOk = false;
       if (ev.tag && ev.tagSite === siteId && rules.methods.includes("tag"))
         tagOk = tagMatches(await nfcKey(s, siteId, false), siteId, ev.tag);
-      const verdict = evaluate(rules, { ip: ev.ip, position: ev.position, codeOk, tagOk });
+      const verdict = evaluate(rules, { ip: ev.ip, position: ev.position, tagOk });
       if (!verdict.ok) throw new InputError(outsideMessage(rules), "place");
       return verdict.place;
     };
   }
 
-  /** What the phone's clock card needs to know about each site: whether to ask for a position or a code. No address, no circle, no key. */
+  /** What the phone's clock card needs to know about each site: whether to ask for a position. No address, no circle, no key. */
   const summaryOf = (rules: PlaceRules) => ({
     own: rules.own,
     circle: rules.own === "place" && rules.methods.includes("circle"),
-    code: rules.own === "place" && rules.methods.includes("code"),
     tag: rules.own === "place" && rules.methods.includes("tag"),
     ip: rules.own === "place" && rules.methods.includes("ip"),
   });
@@ -150,8 +131,6 @@ export function placeRoutes(app: Hono<Env>, k: Kit, trustedProxies: BlockList | 
   });
 
   return {
-    /** Keys of the clock-in codes on screens, by site. Call before `run`. */
-    keysOf: (companyId: string) => placeKeysBySite(k.db, companyId),
     checker,
     summaryOf,
   };

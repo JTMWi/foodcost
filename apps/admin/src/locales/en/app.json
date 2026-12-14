@@ -56,7 +56,7 @@
   "app.screens": "Screens",
   "app.screensHint": "TVs and tablets that show the kitchen, the shop or who is working. Pair one with the code it shows.",
   "app.clockRules": "Clock rules",
-  "app.clockRulesHint": "Where people may clock in from their own phone: the site's WiFi, a code on a screen, a tag at the door or the phone's location.",
+  "app.clockRulesHint": "Where people may clock in from their own phone: the site's WiFi, a tag at the door or the phone's location.",
   "app.menus": "Menus on screens",
   "app.menusHint": "Lay out your menu for a TV: a style, colours, a font and your logo, with times for lunch and dinner.",
   "app.fonts": "Fonts and licences",

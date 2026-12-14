@@ -186,3 +186,8 @@ body {
   background: transparent;
   cursor: crosshair;
 }
+
+/* Clock rules: the heading of a group of choices in the quiet colour of the hint under it. */
+.ad-quiet-legend legend {
+  color: var(--fc-ink-muted);
+}

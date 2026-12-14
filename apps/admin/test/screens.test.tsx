@@ -42,7 +42,7 @@ describe("the Screens screen", () => {
       siteId: "s1",
       name: "Front window",
       mode: "display",
-      config: { notice: "Closed on Monday", special: "", showHours: true, showAllergenReminder: false, placeCode: false },
+      config: { notice: "Closed on Monday", special: "", showHours: true, showAllergenReminder: false },
     });
     expect(await screen.findByText(/Front window is paired/)).toBeTruthy();
   });
