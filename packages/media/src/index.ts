@@ -10,3 +10,7 @@ export {
   PdfUnreadableError,
 } from "./pdf-pages.ts";
 export * from "./slides.ts";
+export * from "./fonts.ts";
+export * from "./look.ts";
+export * from "./schedule.ts";
+export * from "./menus.ts";

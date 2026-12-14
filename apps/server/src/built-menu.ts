@@ -1,0 +1,68 @@
+import { createHash } from "node:crypto";
+import type { CompanyScope } from "@foodcost/db";
+import { menuForDisplay, type DisplayCategory } from "@foodcost/kitchen";
+import { FALLBACK, fontById, getMenu, type BuiltMenu, getSchedule, logoId, pickMenu, type MenuLook } from "@foodcost/media";
+
+/**
+ * What a built menu shows (ADR 0029, phase 6): the look the owner chose and the live menu, so a price change appears by itself. Customer
+ * fields only, as `menuForDisplay`. One answer for the paired screen and for the back office preview, so the two can't differ.
+ */
+export type BuiltAnswer =
+  | {
+      kind: "built";
+      menuName: string;
+      look: MenuLook;
+      currency: string;
+      /** The logo's picture id, which changes when the logo does; null when there is none. */
+      logo: string | null;
+      categories: DisplayCategory[];
+      /** CSS font-family lists with a fallback behind the chosen family, so the text shows while a font loads. */
+      fontStacks: { heading: string | null; body: string | null };
+      version: string;
+    }
+  | { kind: "outside"; notice: string | null; version: string };
+
+const stack = (id: string | null): string | null => {
+  const f = fontById(id);
+  return f ? `"${f.name}", ${FALLBACK[f.mood]}` : null;
+};
+const versionOf = (body: object) => createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 16);
+
+export async function builtAnswer(
+  scope: CompanyScope,
+  opts: { menuId?: string | null; scheduleId?: string | null; siteId: string; at: number; pricesIncludeTax: boolean; currency: string },
+): Promise<BuiltAnswer | null> {
+  let menuId = opts.menuId ?? null;
+  if (opts.scheduleId) {
+    const schedule = await getSchedule(scope, opts.scheduleId);
+    if (!schedule) return null;
+    const site = await scope.selectFrom("sites").select("time_zone").where("id", "=", opts.siteId).executeTakeFirst();
+    menuId = pickMenu(schedule.entries, opts.at, site?.time_zone || "Europe/Brussels");
+    if (!menuId) {
+      const body = { kind: "outside" as const, notice: schedule.outside.kind === "notice" ? schedule.outside.notice : null };
+      return { ...body, version: versionOf(body) };
+    }
+  }
+  const menu = menuId ? await getMenu(scope, menuId) : null;
+  return menu ? builtFromMenu(scope, menu, opts) : null;
+}
+
+/** The answer for a menu as it is, saved or not (the back office preview draws an unsaved look the same way). */
+export async function builtFromMenu(
+  scope: CompanyScope,
+  menu: BuiltMenu,
+  opts: { pricesIncludeTax: boolean; currency: string },
+): Promise<BuiltAnswer> {
+  const live = await menuForDisplay(scope, { channel: menu.channel, categories: menu.categories, pricesIncludeTax: opts.pricesIncludeTax });
+  const logo = menu.look.showLogo ? await logoId(scope) : null;
+  const body = {
+    kind: "built" as const,
+    menuName: menu.name,
+    look: menu.look,
+    currency: opts.currency,
+    logo,
+    categories: live.categories,
+    fontStacks: { heading: stack(menu.look.headingFont), body: stack(menu.look.bodyFont) },
+  };
+  return { ...body, version: versionOf(body) };
+}

@@ -75,5 +75,12 @@
   "screens.placeCodeHint": "On: a small box in the corner shows six digits that change every 30 seconds, with a square code a phone can scan. People clock in from their own phone with it. Set what each site accepts under Clock rules.",
   "screens.modePictures": "Pictures",
   "screens.modeHintPictures": "A menu, poster or notice you made elsewhere (PNG, JPG or PDF), shown full screen. Add the pictures after saving.",
-  "screens.savePicturesFirst": "Save this screen first, then add its pictures."
+  "screens.savePicturesFirst": "Save this screen first, then add its pictures.",
+  "screens.menuSource": "Look of the menu",
+  "screens.sourcePlain": "Plain list",
+  "screens.sourceMenu": "A built menu",
+  "screens.sourceSchedule": "A schedule",
+  "screens.builtMenu": "Menu",
+  "screens.builtSchedule": "Schedule",
+  "screens.builtHint": "The menu or schedule decides the style, colours, fonts and what is shown. Make them under Menus on screens."
 }

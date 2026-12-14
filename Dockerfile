@@ -29,6 +29,7 @@ COPY packages/till/package.json packages/till/
 COPY packages/ui/package.json packages/ui/
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json turbo.json ./
+COPY scripts/copy-fonts.mjs scripts/
 COPY apps ./apps
 COPY packages ./packages
 RUN pnpm --filter @foodcost/web --filter @foodcost/inventory --filter @foodcost/shifts --filter @foodcost/admin --filter @foodcost/screen build

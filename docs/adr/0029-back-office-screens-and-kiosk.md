@@ -62,3 +62,15 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
   them). The business may keep 200 MB of slide pictures and a screen 40. Files are PNG, JPG or PDF, read from the bytes; 5 MB a picture, 20 MB a PDF. A PDF becomes one JPEG a page on the server
   (`packages/media`, ADR 0014 amendment) and is not kept. `sweepImages` counts slide pictures as in use. Picture slides fill the whole screen of a `pictures` screen; mixing them into the in-store
   display mode (opening hours, notice) is left out. Pictures reach a screen only through `GET /screen/slides` and `/screen/slides/:id/picture` (the screen's own cookie, its own pictures).
+- **Phase 6 (built menus), as built.** The last phase (D13: no editor, no PSD or AI import). Two tables (migration 0045): `menus` (name, sales channel, the categories shown, and a `look` as JSON) and
+  `menu_schedules` (lines of menu, weekdays and times typed like opening hours, and what shows outside every line). A menu screen's config names a menu or a schedule (`menuId`, `scheduleId`; a schedule wins);
+  a screen that names neither keeps the plain list of phase 2. The look is chosen, never drawn: style List, Cards or Board, theme light, dark or high contrast, one brand colour, a heading and a text font,
+  a title, three text sizes, and switches for prices, allergens and the logo. A brand colour under 4.5 to 1 against the theme's background is refused with words that say whether to go darker or lighter
+  (`cleanLook` in `packages/media/src/look.ts`); a saved look that no longer passes falls back to the default, so an old row never breaks a screen. Fonts (D12): 38 families under the SIL Open Font License in
+  seven moods (`packages/media/src/fonts.ts`), copied at build time from pinned `@fontsource` packages into the screen app's static folder by `scripts/copy-fonts.mjs` (Latin and Latin Extended, regular, bold
+  and italic where the family has them, with each family's licence text; a package that is not OFL stops the build; nothing is committed). A page loads only the style sheets of the families its menu uses;
+  the back office lists all of them with their licences. Owners cannot upload fonts. The logo is one PNG or JPG of at most 2 MB in `images`, named by the company setting `menus.logo` and kept by
+  `sweepImages`. The schedule is read on the site's own wall clock (`pickMenu`: first line that holds the moment wins; a window that ends at or before its start runs into the next day). One component,
+  `BuiltMenuView` (`@foodcost/ui/menu-display`), draws the answer of `builtAnswer` on the TV and in the back office preview, so the two cannot differ; the answer has customer fields only.
+  **Different from the plan:** outside every line a screen shows a notice you type or nothing, not a picture slide (slides belong to a `pictures` screen); and `menus` and `menu_schedules` are not in the
+  backup file (a schedule names menus by id inside JSON, which a restore into another business would have to rewrite; the nightly copy of the whole database keeps them). A business has at most 20 menus.

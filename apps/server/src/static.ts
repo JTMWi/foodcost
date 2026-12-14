@@ -15,10 +15,12 @@ const TYPES: Record<string, string> = {
   ".ico": "image/x-icon",
   ".webmanifest": "application/manifest+json",
   ".json": "application/json",
+  // The licence texts of the menu fonts (`/screen/fonts/<family>/LICENSE.txt`).
+  ".txt": "text/plain; charset=utf-8",
 };
 
 /** Text shrinks to about a third; fonts and pictures are packed already. */
-const PACKS = new Set([".html", ".js", ".css", ".svg", ".webmanifest", ".json"]);
+const PACKS = new Set([".html", ".js", ".css", ".svg", ".webmanifest", ".json", ".txt"]);
 const MIN_TO_PACK = 1024;
 const pack = {
   br: (b: Buffer) =>

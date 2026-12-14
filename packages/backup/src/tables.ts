@@ -409,6 +409,9 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   shift_swaps: "offers end at the shift's start and the roster itself is in the backup, so an old offer is not worth bringing back",
   display_slides:
     "a slide belongs to a paired screen, and screens are paired again after a restore; the pictures themselves are in the backup with the other images and are swept when nothing uses them",
+  menus:
+    "the look of a built menu is kept by the nightly copy of the whole database; a restore from the file brings back the dishes and prices, and the menu is set up again in a few taps",
+  menu_schedules: "a week plan names built menus, which are not in the file; it is kept by the nightly copy of the whole database",
   staff_pins:
     "a PIN is a secret kept only as a salted check value; after a restore people choose their PIN again and nobody can read the old one",
   calendar_feeds: "a calendar address is a secret that was handed out; after a restore people make a new one",

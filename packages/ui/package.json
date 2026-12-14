@@ -9,7 +9,8 @@
     "./fonts/*": "./src/fonts/*",
     "./tokens.css": "./src/tokens.css",
     "./scanner": "./src/scanner.tsx",
-    "./home": "./src/home.tsx"
+    "./home": "./src/home.tsx",
+    "./menu-display": "./src/menu-display.tsx"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

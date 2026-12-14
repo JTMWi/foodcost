@@ -45,6 +45,7 @@ import { vendorLeadTime } from "./0041-vendor-lead-time.ts";
 import { clockRules } from "./0042-clock-rules.ts";
 import { planShares } from "./0043-plan-shares.ts";
 import { displaySlides } from "./0044-display-slides.ts";
+import { builtMenus } from "./0045-built-menus.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -111,6 +112,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0042-clock-rules": clockRules(kind),
     "0043-plan-shares": planShares(kind),
     "0044-display-slides": displaySlides(kind),
+    "0045-built-menus": builtMenus(kind),
   });
 }
 

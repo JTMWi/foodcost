@@ -2,6 +2,9 @@ import type { Hono } from "hono";
 import { withCompany, type Db } from "@foodcost/db";
 import { menuForDisplay } from "@foodcost/kitchen";
 import type { SalesChannel } from "@foodcost/db";
+import { logoPicture } from "@foodcost/media";
+import { builtAnswer } from "./built-menu.ts";
+import { servePicture } from "./slide-routes.ts";
 import type { ScreenKit, Vars } from "./screen-routes.ts";
 
 /**
@@ -14,13 +17,31 @@ export function screenMenuRoutes(db: Db) {
     app.get("/menu", kit.need("menu"), async (c) => {
       const d = c.get("screen");
       if (!(await kit.appOn(d, "kitchen"))) return c.json({ error: "Food costing is switched off, so there is no menu to show." }, 403);
-      const o = d.config as { channel?: SalesChannel; categories?: string[] };
+      const o = d.config as { channel?: SalesChannel; categories?: string[]; menuId?: string; scheduleId?: string };
       const co = await db.kysely
         .selectFrom("companies")
         .select(["prices_include_tax", "currency"])
         .where("id", "=", d.companyId)
         .executeTakeFirstOrThrow();
       const includeTax = co.prices_include_tax === 1;
+      // A screen that names a built menu or a schedule shows that look; one that names neither keeps the plain list.
+      if (o.menuId || o.scheduleId) {
+        const answer = await withCompany(db, d.companyId, (s) =>
+          builtAnswer(s, {
+            menuId: o.menuId,
+            scheduleId: o.scheduleId,
+            siteId: d.siteId,
+            at: Date.now(),
+            pricesIncludeTax: includeTax,
+            currency: co.currency,
+          }),
+        );
+        c.header("Cache-Control", "no-cache");
+        if (!answer) return c.json({ kind: "outside", notice: null, version: "none" });
+        c.header("ETag", `"${answer.version}"`);
+        if (c.req.header("if-none-match") === `"${answer.version}"`) return c.body(null, 304);
+        return c.json(answer);
+      }
       const menu = await withCompany(db, d.companyId, (s) =>
         menuForDisplay(s, { channel: o.channel ?? "dine_in", categories: o.categories ?? [], pricesIncludeTax: includeTax }),
       );
@@ -28,6 +49,11 @@ export function screenMenuRoutes(db: Db) {
       c.header("Cache-Control", "no-cache");
       if (c.req.header("if-none-match") === `"${menu.version}"`) return c.body(null, 304);
       return c.json({ ...menu, currency: co.currency });
+    });
+    // The business's logo, for a screen that shows a built menu. The address carries the picture's id, so a changed logo is a new address.
+    app.get("/menu-logo", kit.need("menu"), async (c) => {
+      const picture = await withCompany(db, c.get("screen").companyId, (s) => logoPicture(s));
+      return picture ? servePicture(c, picture) : c.json({ error: "There is no logo." }, 404);
     });
   };
 }
