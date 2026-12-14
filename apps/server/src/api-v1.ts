@@ -196,6 +196,12 @@ const OPS: Op[] = [
   ],
   [
     "post",
+    "/stock/production/{id}/take-back",
+    "Take a sent share back (shareId): the same amount returns from the other site, and the share waits to be sent again",
+    "Stock",
+  ],
+  [
+    "post",
     "/stock/production/{id}/finish",
     "Finish a plan: record: true books the servings as made, otherwise it only closes the plan",
     "Stock",

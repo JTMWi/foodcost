@@ -13,6 +13,7 @@ import {
   sendShares,
   setPlanAssignment,
   setPlanParts,
+  takeBackShare,
   updatePlan,
   type PlanInput,
   type PlanPart,
@@ -247,6 +248,14 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     const out = await run(c, (s) =>
       sendShares(s, c.req.param("id"), { onlyShareId: typeof input.shareId === "string" && input.shareId ? input.shareId : null, userId }),
     );
+    return c.json(out);
+  });
+  // A send made by mistake is taken back: the same amount returns to the making site and the share waits again. Moves stock, like the send.
+  app.post("/stock/production/:id/take-back", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const input = await body<{ shareId?: unknown }>(c);
+    const userId = c.get("member").userId;
+    const out = await run(c, (s) => takeBackShare(s, c.req.param("id"), String(input.shareId ?? ""), { userId }));
     return c.json(out);
   });
   // Finishing is for whoever counts stock (cooks too): "record" books the servings as made, the other way only closes the plan. The task given for it is left to the person.
