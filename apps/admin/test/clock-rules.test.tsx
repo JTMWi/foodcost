@@ -19,7 +19,7 @@ describe("the Clock rules screen", () => {
       "PUT /kitchen/clock/rules/s1": { body: { rules: none, tagUrl: null } },
     });
     render(<ClockRulesScreen />);
-    expect(await screen.findByRole("heading", { name: "Main" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Clock in on phone" })).toBeTruthy();
     expect(screen.queryByText("What shows someone is at the site")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save Main" }));
     await waitFor(() => expect(server.sent("/kitchen/clock/rules/s1")).toHaveLength(1));
@@ -36,7 +36,8 @@ describe("the Clock rules screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Only at the site" }));
     fireEvent.click(screen.getByRole("button", { name: "The site's internet address" }));
     fireEvent.click(screen.getByRole("button", { name: "Phone location" }));
-    fireEvent.click(screen.getByRole("button", { name: "Clocks in, and you are shown it" }));
+    expect(screen.getByText("Allowed to clock in if none of the above condition(s) are met?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clocks staff in, manager is notified" }));
     fireEvent.change(screen.getByLabelText("Internet addresses of the site"), { target: { value: "203.0.113.7, 198.51.100.0/24" } });
     fireEvent.change(screen.getByLabelText("Latitude"), { target: { value: "50.85" } });
     fireEvent.change(screen.getByLabelText("Longitude"), { target: { value: "4.35" } });

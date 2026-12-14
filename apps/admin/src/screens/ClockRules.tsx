@@ -49,14 +49,15 @@ export function ClockRulesScreen() {
         ) : sites.length === 0 ? (
           <p>{t("clockRules.none")}</p>
         ) : (
-          sites.map((s) => <SiteForm key={s.id} site={s} />)
+          sites.map((s) => <SiteForm key={s.id} site={s} only={sites.length === 1} />)
         )}
       </Body>
     </>
   );
 }
 
-function SiteForm({ site }: { site: SiteRules }) {
+/** `only`: the business has one site, so the heading need not name it. */
+function SiteForm({ site, only }: { site: SiteRules; only: boolean }) {
   const r = site.rules;
   const [own, setOwn] = useState(r.own);
   const [methods, setMethods] = useState<Method[]>(r.methods);
@@ -152,9 +153,10 @@ function SiteForm({ site }: { site: SiteRules }) {
     setNote((await copyText(tagUrl)) ? t("clockRules.copied") : t("clockRules.copyFailed"));
   }
 
+  const heading = only ? t("clockRules.own") : t("clockRules.ownAt", { site: site.name });
   return (
     <form onSubmit={save} noValidate aria-label={site.name}>
-      <h2 className="fc-h2">{site.name}</h2>
+      <h2 className="fc-h2">{heading}</h2>
       {error && error.field !== "ips" && error.field !== "circle" ? <Notice tone="error">{error.message}</Notice> : null}
       {note ? <Notice>{note}</Notice> : null}
       <FilterChips
@@ -170,7 +172,9 @@ function SiteForm({ site }: { site: SiteRules }) {
       {own === "off" ? <p className="fc-line__sub">{t("clockRules.ownOffHint")}</p> : null}
       {own === "place" ? (
         <>
-          <ToggleChips label={t("clockRules.methods")} options={methodOptions()} value={methods} onChange={setMethods} />
+          <div className="ad-quiet-legend">
+            <ToggleChips label={t("clockRules.methods")} options={methodOptions()} value={methods} onChange={setMethods} />
+          </div>
           <p className="fc-line__sub">{t("clockRules.methodHint")}</p>
           {methods.includes("ip") ? (
             <>
@@ -219,6 +223,7 @@ function SiteForm({ site }: { site: SiteRules }) {
               </Actions>
             </>
           ) : null}
+          <p className="fc-line__sub">{t("clockRules.outside")}</p>
           <FilterChips
             label={t("clockRules.outside")}
             value={outside}
