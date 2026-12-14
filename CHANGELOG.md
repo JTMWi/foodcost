@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: menus on a screen that stands up
+
+- A built menu on a standing screen now has text large enough to read: the sizes follow the narrow width. Nothing to set when the TV or its stick turns the picture itself.
+- Back office, Screens, a menu screen: "A screen that stands up" turns the page a quarter to the right or the left, for a TV that stands up but can't turn its own picture. It works for built menus, menus from an image and the plain list.
+- Back office, Menus on screens: the preview can be shown for a TV on its side or standing up.
+- Database change: none.
+
 ## Next: a menu from an image is easier to make
 
 - Back office, Menus on screens: "Add a picture menu" is now "Turn an image into a menu", its page is called "New menu from image", and the brief for the designer is "Advice for menu design", with shorter advice. Any screen shape works: the advice now says so.

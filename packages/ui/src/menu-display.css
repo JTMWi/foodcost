@@ -199,6 +199,44 @@
   --mb-unit: 2cqw;
 }
 
+/* A standing screen is narrow: the same text sizes would be too small to read from a counter, so the unit is a larger share of the width.
+   On a screen that turns its own picture the browser says so (orientation); `.mb-turned` is the page turned for a TV that can't, where
+   the width of the menu is the height of the window; the back office preview has its standing box. */
+@media (orientation: portrait) {
+  .mb {
+    --mb-unit: 2.6vw;
+  }
+  .mb--size1 {
+    --mb-unit: 2.1vw;
+  }
+  .mb--size3 {
+    --mb-unit: 3.2vw;
+  }
+}
+.mb-turned .mb {
+  --mb-unit: 2.6vh;
+  min-height: 100vw;
+}
+.mb-turned .mb--size1 {
+  --mb-unit: 2.1vh;
+}
+.mb-turned .mb--size3 {
+  --mb-unit: 3.2vh;
+}
+.mb-frame--standing {
+  aspect-ratio: 9 / 16;
+  max-width: 26rem;
+}
+.mb-frame.mb-frame--standing .mb {
+  --mb-unit: 2.6cqw;
+}
+.mb-frame.mb-frame--standing .mb--size1 {
+  --mb-unit: 2.1cqw;
+}
+.mb-frame.mb-frame--standing .mb--size3 {
+  --mb-unit: 3.2cqw;
+}
+
 /* Price columns: the kinds of price side by side, each under its header (a word or an icon), the same width on every line. */
 .mb-prices {
   display: grid;

@@ -285,3 +285,30 @@ body {
 .sc-picture--fill {
   object-fit: cover;
 }
+
+/* The page turned a quarter for a standing TV that shows its picture lying: as wide as the window is high, turned about its corner. */
+.sc-turn {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vh;
+  height: 100vw;
+  overflow: hidden;
+  transform-origin: top left;
+}
+.sc-turn--right {
+  transform: rotate(90deg) translateY(-100%);
+}
+.sc-turn--left {
+  transform: rotate(-90deg) translateX(-100%);
+}
+.sc-turn .sc {
+  min-height: 100vw;
+}
+.sc-turn .pm--screen {
+  width: 100vh;
+  height: 100vw;
+}
+.sc-turn .sc-outside-notice {
+  font-size: 4vh;
+}

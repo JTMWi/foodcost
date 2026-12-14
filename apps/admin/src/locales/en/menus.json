@@ -56,7 +56,7 @@
   "menus.cancel": "Cancel",
   "menus.remove": "Remove",
   "menus.reallyRemove": "Yes, remove it",
-  "menus.preview": "Preview at TV size",
+  "menus.preview": "Preview",
   "menus.logoTitle": "Logo",
   "menus.logoIntro": "One logo for the business, shown at the top of your menus. PNG or JPG up to 2 MB.",
   "menus.logoNone": "No logo yet.",
@@ -111,5 +111,8 @@
   "menus.briefLink": "Advice for menu design",
   "menus.showPricesAfter": "prices",
   "menus.showAllergensAfter": "allergens",
-  "menus.showLogoAfter": "logo"
+  "menus.showLogoAfter": "logo",
+  "menus.previewShape": "Preview for a TV",
+  "menus.previewLying": "On its side",
+  "menus.previewStanding": "Standing up"
 }

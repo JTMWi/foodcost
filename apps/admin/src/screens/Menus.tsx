@@ -295,6 +295,7 @@ function MenuForm({
   const [removing, setRemoving] = useState(false);
   const [preview, setPreview] = useState<BuiltMenuData | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [standing, setStanding] = useState(false);
   const set = (change: Partial<Look>) => setLook((l) => ({ ...l, ...change }));
   const fontOptions = [
     { value: "", label: t("menus.fontDefault") },
@@ -502,8 +503,22 @@ function MenuForm({
       </div>
       <h3>{t("menus.preview")}</h3>
       {previewError && !error ? <Notice tone="error">{previewError}</Notice> : null}
+      <div className="bo-choice">
+        <span className="bo-choice__name" aria-hidden="true">
+          {t("menus.previewShape")}
+        </span>
+        <FilterChips
+          label={t("menus.previewShape")}
+          value={standing ? "standing" : "lying"}
+          onChange={(v) => setStanding(v === "standing")}
+          options={[
+            { value: "lying", label: t("menus.previewLying") },
+            { value: "standing", label: t("menus.previewStanding") },
+          ]}
+        />
+      </div>
       {preview ? (
-        <div className="mb-frame">
+        <div className={standing ? "mb-frame mb-frame--standing" : "mb-frame"}>
           <BuiltMenuView
             data={preview}
             fallbackTitle={name}

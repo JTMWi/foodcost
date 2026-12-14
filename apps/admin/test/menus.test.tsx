@@ -154,6 +154,11 @@ describe("menus on screens", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Change Lunch" }));
     expect(await screen.findByText("Tomato soup")).toBeTruthy();
     expect(container.querySelector(".mb-frame .mb")).toBeTruthy();
+    // The preview can be seen as a TV standing up: the same menu in a 9:16 box.
+    expect(container.querySelector(".mb-frame--standing")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Standing up" }));
+    expect(container.querySelector(".mb-frame.mb-frame--standing .mb")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "On its side" }));
     const first = server.sent("/kitchen/menus/preview")[0]!.body as { look: { style: string } };
     expect(first.look.style).toBe("cards");
     refuse = true;
@@ -335,10 +340,12 @@ describe("the screens form", () => {
     fireEvent.click(within(group).getByRole("button", { name: names[0]! }));
     expect(screen.getByText(new RegExp(`Shown in this order: ${names[1]}, ${names[0]}\\.`))).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Seconds each menu stays"), { target: { value: "30" } });
+    // A standing TV that can't turn its own picture gets the page turned.
+    fireEvent.click(screen.getByRole("button", { name: "Turn the page to the right" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(server.sent("/kitchen/screens/d1").some((c) => c.method === "PATCH")).toBe(true));
     const config = (server.sent("/kitchen/screens/d1").find((c) => c.method === "PATCH")!.body as { config: { menuIds: string[] } }).config;
-    expect(config).toMatchObject({ menuId: null, scheduleId: null, turnSeconds: 30 });
+    expect(config).toMatchObject({ menuId: null, scheduleId: null, turnSeconds: 30, quarterTurn: "right" });
     expect(config.menuIds).toHaveLength(2);
   });
 
