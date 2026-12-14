@@ -301,6 +301,47 @@ describe("finishing a plan", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Record the plan for/ })).toBeNull());
   });
 
+  it("asks where the batch goes when the recipe is kept in stock at a site with several places", async () => {
+    let plans = [{ ...plan, siteId: "s1" }];
+    const server = fakeServer({
+      "GET /kitchen/stock/production": () => ({ body: plans }),
+      "GET /kitchen/stock": {
+        body: {
+          locations: [
+            { id: "cooler", name: "Cooler" },
+            { id: "freezer", name: "Freezer" },
+          ],
+          items: [{ recipeId: "r1", levels: { cooler: 0 } }],
+        },
+      },
+      "POST /kitchen/stock/production/p1/finish": () => {
+        plans = [];
+        return {
+          body: {
+            usage: {
+              moves: [],
+              made: { name: "Dough", locationId: "freezer", qty: 4, unit: "kg" },
+              short: [],
+              skipped: [],
+              problems: [],
+            },
+          },
+        };
+      },
+    });
+    render(<PlanToMake id="r1" servings={4} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Record the plan for .* as prepped$/ }));
+    // Nothing is recorded until the place is confirmed; it starts at the place the recipe is kept in.
+    const place = (await screen.findByLabelText("Put it in")) as HTMLSelectElement;
+    expect(place.value).toBe("cooler");
+    expect(server.sent("/kitchen/stock/production/p1/finish")).toHaveLength(0);
+    fireEvent.change(place, { target: { value: "freezer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record as prepped" }));
+    expect(await screen.findByText(/Put in stock: 4 kg Dough \(Freezer\)/)).toBeTruthy();
+    expect(server.sent("/kitchen/stock/production/p1/finish")[0]!.body).toEqual({ record: true, locationId: "freezer" });
+    expect(screen.queryByLabelText("Put it in")).toBeNull();
+  });
+
   it("closes a plan that was recorded by hand without recording anything", async () => {
     let plans = [plan];
     const server = fakeServer({

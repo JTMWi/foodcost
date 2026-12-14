@@ -47,6 +47,35 @@ describe("the Screens screen", () => {
     expect(await screen.findByText(/Front window is paired/)).toBeTruthy();
   });
 
+  it("pairs a kitchen display that shows both, with the flash off and a loud alarm", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const server = fakeServer({
+      "GET /kitchen/screens": { body: { screens: [] } },
+      "GET /kitchen/sites": { body: [site] },
+      "POST /kitchen/screens": { status: 201, body: { id: "d9" } },
+    });
+    render(<ScreensScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a screen" }));
+    fireEvent.change(screen.getByLabelText(/Code on the screen/), { target: { value: "KDS234" } });
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Pass" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "What it shows" })).getByRole("button", { name: "Kitchen display" }));
+    // Tasks only: nothing to say about orders coming in.
+    fireEvent.click(within(screen.getByRole("group", { name: "Orders or tasks" })).getByRole("button", { name: "Tasks" }));
+    expect(screen.queryByRole("group", { name: "Flash when an order comes in" })).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Orders or tasks" })).getByRole("button", { name: "Both" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Flash when an order comes in" })).getByRole("button", { name: "Off" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "How loud" })).getByRole("button", { name: "Loud" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pair the screen" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens").some((c) => c.method === "POST")).toBe(true));
+    expect(server.sent("/kitchen/screens").find((c) => c.method === "POST")!.body).toEqual({
+      code: "KDS234",
+      siteId: "s1",
+      name: "Pass",
+      mode: "kitchen",
+      config: { shows: "both", flash: false, sound: true, volume: 100 },
+    });
+  });
+
   it("pairs a menu display with its channel, categories in order, text size and switches", async () => {
     rememberAccess("owner", ["device.read", "device.write"]);
     const server = fakeServer({

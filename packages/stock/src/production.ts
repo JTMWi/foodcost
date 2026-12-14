@@ -433,6 +433,27 @@ export async function setPlanParts(scope: CompanyScope, ctx: ChangeContext, id: 
   );
 }
 
+/**
+ * The servings of the batch a given task belongs to: the plan that was given as this task, whole or as one of its parts. Null for a
+ * task that comes from no plan. A screen uses it to show a recipe's amounts for the batch; plain data, it changes nothing.
+ */
+export async function batchOfAssignment(scope: CompanyScope, assignmentId: string): Promise<{ recipeId: string; servings: number } | null> {
+  const whole = await scope
+    .selectFrom("production_plans")
+    .select(["recipe_id", "servings"])
+    .where("assignment_id", "=", assignmentId)
+    .executeTakeFirst();
+  if (whole) return { recipeId: whole.recipe_id, servings: whole.servings };
+  // A plan given in parts keeps its assignment ids in a JSON list; the id is long and random, so a text match finds the few rows to read.
+  const rows = await scope
+    .selectFrom("production_plans")
+    .select(["recipe_id", "servings", "task_parts"])
+    .where("task_parts", "like", `%${assignmentId.replace(/[%_\\]/g, "")}%`)
+    .execute();
+  const found = rows.find((r) => readParts(r.task_parts ?? null).some((p) => p.assignmentId === assignmentId));
+  return found ? { recipeId: found.recipe_id, servings: found.servings } : null;
+}
+
 /** One plan as the routes need it to give it: what, where, when, to whom, and the task already given. */
 export async function getPlan(scope: CompanyScope, id: string): Promise<PlanView & { recipeName: string }> {
   const row = (await listPlans(scope)).find((p) => p.id === id);
@@ -537,7 +558,11 @@ export async function finishPlan(
   scope: CompanyScope,
   ctx: ChangeContext,
   id: string,
-  opts: { record: boolean; userId: string | null },
+  opts: {
+    record: boolean;
+    userId: string | null;
+    /** Where a recipe kept ready-made is put (default: its first place). */ locationId?: string | null;
+  },
 ): Promise<UsageResult | null> {
   const row = await openPlan(scope, id);
   const plan = await getPlan(scope, id);
@@ -548,6 +573,7 @@ export async function finishPlan(
       recipeId: plan.recipeId,
       qty: plan.servings,
       siteId: plan.siteId,
+      locationId: opts.locationId ?? null,
       eventId: planEventId(id),
       note: plan.note,
       userId: opts.userId,

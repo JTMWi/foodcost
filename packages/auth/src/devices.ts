@@ -159,6 +159,14 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       quarterTurn: o.quarterTurn === "right" || o.quarterTurn === "left" ? o.quarterTurn : "none",
     };
   }
+  // A kitchen display: orders, tasks, or both with a switch; with both, a new order flashes and sounds while the tasks are open.
+  if (mode === "kitchen")
+    return {
+      shows: o.shows === "orders" || o.shows === "tasks" ? o.shows : "both",
+      flash: flag(o.flash, true),
+      sound: flag(o.sound, true),
+      volume: whole(o.volume, 1, 100, 60),
+    };
   if (mode === "display")
     return {
       notice: text(o.notice, 300),

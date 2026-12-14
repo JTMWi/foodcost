@@ -40,10 +40,33 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Prices are compared per kg, litre or piece, so a new pack size at the same price per kg is no change. A product that moved to another supplier counts for neither supplier on that step, and a price typed wrong and put back ends at 0 %. Each figure says how many price changes it stands on.
 - For people who read reports and see prices (owner, admin, manager, viewer, or a role you gave "reports, read"); never for cooks. The same figures download as a spreadsheet (CSV), and `GET /reports/suppliers/prices` is in the API. Everything is read from the price history that was already kept: no database change.
 
+## Next: choose where a prepped recipe is stored
+
+- A recipe that is kept in stock ready-made can now be put in the place you choose when you record it as prepped, like a delivery of an ingredient: "Put it in" on the recipe's "Record as prepped", on Stock, "Take stock off" (Prepped), and when a plan is recorded as prepped (the plan asks before it records). It starts at the place the recipe is already kept in, and any place of the site can be chosen.
+- The question only shows when there is something to choose: the recipe is kept in stock at the site and the site has more than one place. Without a choice it goes where it went before.
+- Moving it to another place later was already possible and stays the same: Move stock in the Stock app, as for an ingredient.
+- No database change.
+
 ## Next: no more clock-in code on a screen
 
 - Clock rules no longer offers "Code on a screen" as a way to show someone is at the site, and Screens no longer has "Show the clock-in code on this screen". The ways left are the site's internet address, a tag at the door and the phone's location. A site that only accepted the code lets nobody clock in from a phone until its Clock rules are saved again with another way (the clock-in kiosk and a manager's entry still work). No database change.
 - The texts on Clock rules were reworded, and the question about someone who is not at the site is now shown above its two choices.
+
+## Next: a kitchen display for orders, tasks or both
+
+- Screens in the back office: a kitchen display now has "Orders or tasks". Orders shows the orders of today, Tasks shows today's tasks at the site, and Both shows one page at a time with a switch on the screen. A kitchen display that was already paired shows Both.
+- On the tasks page a task opens with its instructions, pictures or videos and steps. A step is ticked with one tap and the task finished with one more; nobody signs in on a wall screen, so the record says which screen finished it. Finishing a task never moves stock.
+- With Both, an order that comes in while the tasks are open flashes the screen and sounds an alarm. Each can be switched off, and the alarm has three levels. A browser plays no sound until someone has touched the page once, so the screen asks for one tap after it is switched on.
+- The screen lists the tasks the lowest level sees, as before: a task of a higher level (one made from a recipe is "cook" unless changed) does not appear on it.
+- No database change.
+
+## Next: the recipe inside a task on a kitchen display
+
+- A task that was made from a recipe now shows that recipe when it is opened on a kitchen display: the ingredients with their amounts, what it contains (allergens, and how many ingredients were never checked) and the recipe's picture.
+- When the task comes from a production plan the amounts are for the planned batch: a recipe written for 8 servings and planned for 20 shows everything 2.5 times. A task given without a plan shows the recipe as written, and the screen says which of the two it is.
+- An ingredient that is itself a recipe can be tapped. It opens for the share the batch takes, with its own ingredients, steps and times, and a way back. This goes as deep as the recipes do.
+- A screen can open the recipe of a task it shows and the recipes inside it, nothing else, and never receives a cost, a price or a supplier. It needs food costing to be on; without it a task shows its own steps as before.
+- No database change.
 
 ## Next: a dish can take an amount of a recipe, and servings left of what is ready-made
 

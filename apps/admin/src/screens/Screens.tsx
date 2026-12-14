@@ -189,6 +189,11 @@ function ScreenForm({
     );
   }, [mode]);
   const [offline, setOffline] = useState(cfg.offline === true);
+  // A kitchen display: orders, tasks, or both with a switch; with both, what a new order does while the tasks are open.
+  const [shows, setShows] = useState<"orders" | "tasks" | "both">(cfg.shows === "orders" || cfg.shows === "tasks" ? cfg.shows : "both");
+  const [flash, setFlash] = useState(cfg.flash !== false);
+  const [sound, setSound] = useState(cfg.sound !== false);
+  const [volume, setVolume] = useState(typeof cfg.volume === "number" ? (cfg.volume <= 35 ? "30" : cfg.volume >= 85 ? "100" : "60") : "60");
   const [page, setPage] = useState<"whoWorks" | "notice">(cfg.page === "notice" ? "notice" : "whoWorks");
   const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -217,7 +222,9 @@ function ScreenForm({
           ? { offline }
           : mode === "other"
             ? { page, notice }
-            : {};
+            : mode === "kitchen"
+              ? { shows, flash, sound, volume: Number(volume) }
+              : {};
   async function save(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -418,6 +425,68 @@ function ScreenForm({
               { value: "off", label: t("screens.off") },
             ]}
           />
+        </>
+      ) : null}
+      {mode === "kitchen" ? (
+        <>
+          <FilterChips
+            label={t("screens.kitchenShows")}
+            value={shows}
+            onChange={setShows}
+            options={[
+              { value: "orders", label: t("screens.kitchenOrders") },
+              { value: "tasks", label: t("screens.kitchenTasks") },
+              { value: "both", label: t("screens.kitchenBoth") },
+            ]}
+          />
+          <p className="fc-line__sub">
+            {shows === "orders"
+              ? t("screens.kitchenOrdersHint")
+              : shows === "tasks"
+                ? t("screens.kitchenTasksHint")
+                : t("screens.kitchenBothHint")}
+          </p>
+          {shows === "both" ? (
+            <>
+              <p className="fc-line__label">{t("screens.kitchenFlash")}</p>
+              <FilterChips
+                label={t("screens.kitchenFlash")}
+                value={flash ? "on" : "off"}
+                onChange={(v) => setFlash(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.kitchenFlashHint")}</p>
+              <p className="fc-line__label">{t("screens.kitchenSound")}</p>
+              <FilterChips
+                label={t("screens.kitchenSound")}
+                value={sound ? "on" : "off"}
+                onChange={(v) => setSound(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.kitchenSoundHint")}</p>
+              {sound ? (
+                <>
+                  <p className="fc-line__label">{t("screens.kitchenVolume")}</p>
+                  <FilterChips
+                    label={t("screens.kitchenVolume")}
+                    value={volume}
+                    onChange={setVolume}
+                    options={[
+                      { value: "30", label: t("screens.kitchenQuiet") },
+                      { value: "60", label: t("screens.kitchenNormal") },
+                      { value: "100", label: t("screens.kitchenLoud") },
+                    ]}
+                  />
+                </>
+              ) : null}
+            </>
+          ) : null}
         </>
       ) : null}
       {mode === "clock" ? (
