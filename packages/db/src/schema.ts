@@ -1084,6 +1084,8 @@ export interface PurchaseOrdersTable {
   /** Received in full, closed with part of it missing, or cancelled. */
   closed_at: number | null;
   closed_by: string | null;
+  /** Orders to one supplier for several sites that go out as one share this id; null: an order on its own. */
+  group_id: string | null;
 }
 
 export interface PurchaseOrderLinesTable {

@@ -198,6 +198,11 @@ export interface Order {
   totalCents?: number;
   /** On a draft: production plans changed after it was made. */
   plansChanged?: boolean;
+  siteName?: string;
+  /** The orders of other sites that go out with this one as one order to the supplier. */
+  together?: (Order & { siteName: string })[];
+  /** On a draft: drafts for the same supplier at other sites that could go out with it. */
+  canJoin?: { id: string; siteId: string; siteName: string; lines: number }[];
 }
 /** What open plans take that the suggestions cannot count (GET /kitchen/stock/orders/plan-notes). */
 export interface PlanNoteIssuePlan {

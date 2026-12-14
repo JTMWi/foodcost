@@ -114,6 +114,7 @@ describe("pendingMigrations", () => {
         "0048-plan-task-parts",
         "0049-task-department",
         "0050-production-requests",
+        "0051-order-group",
       ],
       isNew: false,
       unknown: [],
