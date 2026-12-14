@@ -8,8 +8,11 @@ export class ApiError extends Error {
   readonly field: string | null;
   /** Better Auth's error code (for example INVALID_PASSWORD), when the sign-in service sent one. */
   readonly code: string | null;
-  constructor(status: number, message: string, field: string | null = null, code: string | null = null) {
+  /** The business asks for two-step sign-in to enter the back office, and this person has none. */
+  readonly twoStepNeeded: boolean;
+  constructor(status: number, message: string, field: string | null = null, code: string | null = null, twoStepNeeded = false) {
     super(message);
+    this.twoStepNeeded = twoStepNeeded;
     this.status = status;
     this.field = field;
     this.code = code;
@@ -87,6 +90,7 @@ export async function api<T>(
       message,
       typeof data.field === "string" ? data.field : null,
       typeof data.code === "string" ? data.code : null,
+      data.twoStepNeeded === true,
     );
   }
   return data as T;
@@ -114,6 +118,9 @@ export interface Me {
 export const entersBackOffice = (role: string) =>
   mayDo(role, "backoffice", "enter", () => role === "owner" || role === "admin" || role === "manager");
 export const may = (role: string, area: string, action: string) => mayDo(role, area, action, () => role === "owner" || role === "admin");
+
+/** Where a person turns two-step sign-in on for their own account: the phone app. */
+export const TWO_STEP_SETUP = "/#account/two-step";
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : t("api.somethingWentWrongTryAgain"));
 

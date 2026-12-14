@@ -1,0 +1,17 @@
+{
+  "twoStep.backOffice": "Back office",
+  "twoStep.title": "Two-step sign-in",
+  "twoStep.intro": "With two-step sign-in a person signs in with their password and a code from an app on their phone. You can ask for it from everyone who enters the back office.",
+  "twoStep.ask": "Ask for two-step sign-in to enter the back office",
+  "twoStep.on": "On",
+  "twoStep.off": "Off",
+  "twoStep.hint": "While this is on, someone without two-step sign-in can't open the back office until they turn it on for themselves. The apps for the kitchen and the roster stay open to them.",
+  "twoStep.youFirst": "You have no two-step sign-in yourself. Turn it on for your own account first: you can only switch this on once you could still enter afterwards.",
+  "twoStep.turnOnMine": "Turn on my two-step sign-in",
+  "twoStep.savedOn": "Saved. The back office now asks for two-step sign-in.",
+  "twoStep.savedOff": "Saved. The back office no longer asks for two-step sign-in.",
+  "twoStep.keptOut": "Who can't enter now",
+  "twoStep.wouldBeKeptOut": "Who couldn't enter if you switch this on",
+  "twoStep.everyoneHasIt": "Nobody: everyone who may enter the back office has two-step sign-in.",
+  "twoStep.withoutHint": "These people may enter the back office and have no two-step sign-in. Each turns it on for themselves, under Two-step sign-in on the last tab of the app."
+}

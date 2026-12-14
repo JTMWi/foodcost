@@ -13,6 +13,7 @@ import {
   type Sealer,
 } from "@foodcost/db";
 import { BackupOpenError, RemoteError } from "@foodcost/backup";
+import { backofficeRoutes } from "./backoffice-routes.ts";
 import { accountRoutes } from "./account-routes.ts";
 import { allergenRoutes } from "./allergen-routes.ts";
 import { appRoutes } from "./app-routes.ts";
@@ -170,6 +171,7 @@ export function kitchenRoutes(
   };
 
   // First: the gate that closes the routes of an app that is switched off.
+  backofficeRoutes(app, kit);
   appRoutes(app, kit, opts.startApp ?? "kitchen");
   accountRoutes(app, kit);
   siteRoutes(app, kit);

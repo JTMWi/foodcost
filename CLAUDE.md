@@ -210,7 +210,7 @@ its code is in git history. Tests that compared against it now compare against r
   asks its own permission, and `hub.ts` (`groupsFor`) lists what a role sees. Moved here from the phone app, as they were: Team, Roles,
   Business options, Backups, Server settings, the security log; Apps is new there. Not moved, linked: People, Positions, Sites (Shifty),
   API tokens, Changes, Password and 2FA (the phone app). It imports no food costing code (`shifts-alone.test.ts`), every screen but the
-  overview is `later(...)`, and old `#account/team|roles|backups|security|server` links go to `/admin/#...`. Screens (pair, name, choose what each shows) is there too; clock
+  overview is `later(...)`, and old `#account/team|roles|backups|security|server` links go to `/admin/#...`. Optional: the company setting `backoffice.twoStep` (`packages/auth/src/backoffice.ts`, off by default; back office, Security, Two-step sign-in) refuses people without two-step sign-in at the door and on the routes `behindTheDoor` names (`apps/server/src/backoffice-routes.ts`: a new route only the back office uses is added there); switching it on needs two-step sign-in oneself. Screens (pair, name, choose what each shows) is there too; clock
   settings are planned (ADR 0029, phase 4); the clock kiosk's offline switch and how to lock the tablet are on the Screens form.
 - `apps/screen`: the paired screens (ADR 0029, phase 2; React + Vite, base `/screen/`, served from `SCREEN_ROOT`). A screen has no sign-in: unpaired it
   shows a six-character code (`POST /api/screen/pair`, polled with a secret); an owner/admin types the code in the back office (Screens,
