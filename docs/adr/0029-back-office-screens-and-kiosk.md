@@ -127,3 +127,22 @@ method `code`, `codeFor`/`codeMatches`, the screen option `placeCode`, `GET /scr
 `code` are read without it; a site that had only the code lets no phone clock in (or flags it, as its rules say) until the rules
 are saved again. Clock events already written with `place: {method: "code"}` stay as they are. Where the text above names the code,
 it describes what was built first.
+
+## Amendment (2026-12-14): tasks on the kitchen display
+
+John asked for a kitchen display that can be used for orders or for tasks. Decided with him the same day:
+
+- A kitchen display's `config` has `shows`: `orders`, `tasks` or `both` (what a screen paired earlier gets). With `both` the
+  screen draws one page at a time and has a switch; it is not the two lists under each other it was before.
+- With `both`, an order that comes in while the tasks are open flashes the screen and sounds an alarm (`flash`, `sound`,
+  `volume` in the same `config`, each changeable in the back office). The alarm is made in the browser (`alarm.ts`), so no
+  sound file is fetched; a browser plays nothing before a first touch, and the screen says so.
+- Tasks are ticked and finished on the screen with no name and no PIN, as "Sent back by a guest" works: the
+  `task.completed` event carries the device id and no user. `Viewer.ticksAll` in `@foodcost/tasks` is what lets a screen
+  tick a task that is given to one person; no person's sign-in ever has it.
+- The screen still sees only what the lowest level sees (John chose to keep that rule), only today and only its own
+  site, and every id it sends is looked up in that list. `screen-task-routes.ts` holds the routes and imports shift
+  planning code only, so a shift-only install has them too.
+- A screen set to `orders` is refused the task routes and one set to `tasks` the order routes, by the server.
+
+Still to come from the same plan: the recipe inside a task, a "prep display" type, and stations with courses.

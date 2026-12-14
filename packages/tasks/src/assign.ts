@@ -17,6 +17,8 @@ export interface Viewer {
   staffId: string | null;
   /** Planners (`task write`): see tasks on shifts not published yet and may tick for anyone. */
   plans: boolean;
+  /** A shared screen in the kitchen (ADR 0029): it may tick and finish whatever it is shown, also a task given to one person. */
+  ticksAll?: boolean;
 }
 export interface GivenTask {
   id: string;
@@ -237,7 +239,7 @@ export async function listGiven(
     const done = new Set(doneOf(r.done_steps));
     const steps = stepsRows.filter((s) => s.task_id === r.task_id).map((s) => ({ id: s.id, text: s.text, done: done.has(s.id) }));
     const open = r.completed_at == null;
-    const canTick = open && (viewer.plans || mine || staffId == null);
+    const canTick = open && (viewer.plans || mine || staffId == null || viewer.ticksAll === true);
     out.push({
       id: r.id,
       taskId: r.task_id,
@@ -305,7 +307,7 @@ export async function tickStep(
 /** Finishes a task once every step is ticked, and writes it to the log (a `task.completed` event). */
 export async function completeTask(
   scope: CompanyScope,
-  input: { id: string; userId: string | null },
+  input: { id: string; userId: string | null; deviceId?: string | null },
   viewer: Viewer,
   now = Date.now(),
 ): Promise<GivenTask> {
@@ -318,7 +320,8 @@ export async function completeTask(
     .insertInto("events", {
       id: crypto.randomUUID(),
       site_id: g.siteId,
-      device_id: null,
+      // A task finished on a wall screen names the screen: nobody is signed in there.
+      device_id: input.deviceId ?? null,
       device_seq: null,
       user_id: input.userId,
       type: "task.completed",
