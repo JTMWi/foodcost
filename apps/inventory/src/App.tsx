@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   Actions,
   Body,
@@ -19,9 +19,11 @@ import { Stocktake } from "./screens/Stocktake.tsx";
 import { Review } from "./screens/Review.tsx";
 import { Movement, type MoveKind } from "./screens/Movement.tsx";
 import { ItemDetail, Items } from "./screens/Items.tsx";
-import { Numbers } from "./screens/Numbers.tsx";
 import { OrderDetail, Orders } from "./screens/Orders.tsx";
 import en from "./locales/en/app.json";
+
+// The reports are opened rarely and need the server anyway: fetched on first use, so the first script stays small.
+const Numbers = lazy(async () => ({ default: (await import("./screens/Numbers.tsx")).Numbers }));
 
 const t = textsOf("inventory", en);
 
@@ -169,7 +171,12 @@ export function App() {
       return <Movement key={path} kind={id as MoveKind} itemId={action} company={company} go={go} />;
     if (section === "orders") return <Orders company={company} go={go} />;
     if (section === "order" && id) return <OrderDetail key={id} id={id} company={company} go={go} />;
-    if (section === "numbers") return <Numbers company={company} go={go} />;
+    if (section === "numbers")
+      return (
+        <Suspense fallback={null}>
+          <Numbers company={company} go={go} />
+        </Suspense>
+      );
     if (section === "items") return <Items company={company} go={go} />;
     if (section === "item" && id) return <ItemDetail key={id} id={id} company={company} go={go} back={back} />;
     return <Home company={company} go={go} />;

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type CompanyScope, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { createIngredient, saveRecipe } from "@foodcost/kitchen";
 import {
   cancelPlan,
@@ -83,7 +84,13 @@ for (const target of TARGETS) {
         });
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("says nothing when no plan is open", async () => {
       expect(await a((s) => planNotes(s, { now: NOW }))).toEqual({ notCounted: [], prepShort: [] });

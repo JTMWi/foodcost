@@ -90,5 +90,9 @@
   "recipes.mepNeedsNumber": "Enter a number above 0.",
   "recipes.mepFailed": "Something went wrong. Nothing was recorded.",
   "recipes.mepDone_one": "Prepped recorded: {{servings}} serving",
-  "recipes.mepDone_other": "Prepped recorded: {{servings}} servings"
+  "recipes.mepDone_other": "Prepped recorded: {{servings}} servings",
+  "recipes.readyMade": "Ready-made in stock",
+  "recipes.readyServings_one": "{{count}} serving",
+  "recipes.readyServings_other": "{{count}} servings",
+  "recipes.readyExact": "{{amount}} exactly. Servings are rounded down to whole ones."
 }

@@ -179,6 +179,21 @@ for (const target of TARGETS) {
       await expect(withCompany(db, "a", (s) => applyBackup(s, ctx(), b, {}, sealer))).rejects.toThrow(/already here/);
     });
 
+    it("refuses a backup that holds a unit the app does not know, and names the row", async () => {
+      const b = await backupOf("a");
+      const flour = b.tables.ingredients.find((r) => r.name === "Flour")!;
+      flour.pack_unit = "kgs";
+      await expect(withCompany(db, "a", (s) => analyseBackup(s, b, sealer, { pricesIncludeTax: true }))).rejects.toThrow(
+        /unit the app does not know: "kgs" in ingredients \(Flour\)/,
+      );
+      await expect(withCompany(db, "a", (s) => applyBackup(s, ctx(), b, { mode: "replace" }, sealer))).rejects.toThrow(
+        /Nothing was changed/,
+      );
+      // A share of a recipe is a unit on a recipe line, never on a pack.
+      flour.pack_unit = "serving";
+      await expect(withCompany(db, "a", (s) => applyBackup(s, ctx(), b, { mode: "replace" }, sealer))).rejects.toThrow(/"serving"/);
+    });
+
     it("compares item by item and restores only what was chosen, undoable in one step", async () => {
       const b = await backupOf("a");
       await withCompany(db, "a", async (s) => {

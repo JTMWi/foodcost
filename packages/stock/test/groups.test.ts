@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { createIngredient, createVendor } from "@foodcost/kitchen";
 import {
   cleanGroup,
@@ -93,7 +94,13 @@ for (const target of TARGETS) {
         await recordUsage(s, { kind: "wasted", ingredientId: ids.soap!, qty: 0.5, unit: "l", reason: "Spilled", userId: "u1" });
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("lists each side of the stock on its own, and everything without a group", async () => {
       expect(names((await a((s) => getStock(s))).items)).toEqual(["Dish soap", "Oat milk"]);

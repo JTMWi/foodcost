@@ -1,7 +1,7 @@
 import type { CompanyScope } from "@foodcost/db";
 import { ingredientLineCost, ingredientRefs, recipeTotals, subRecipeCost, unitPrice, type Pack, type PriceBook } from "@foodcost/costing";
 import { InputError } from "./errors.ts";
-import { loadPriceBook } from "./pricebook.ts";
+import { loadPriceBook, partLine } from "./pricebook.ts";
 
 /**
  * Price history, price changes, price-rise alerts and cost trends, all read
@@ -332,9 +332,8 @@ export async function menuCostTrend(scope: CompanyScope, menuItemId: string, opt
     let cents = 0;
     let incomplete = false;
     for (const c of comps) {
-      const r = c.recipe_id
-        ? subRecipeCost(b, { kind: "recipe", recipeId: c.recipe_id, servings: c.qty }, {}, [])
-        : ingredientLineCost(b, { kind: "ingredient", ref: c.ingredient_id!, qty: c.qty, unit: c.unit });
+      const line = partLine(c);
+      const r = line.kind === "recipe" ? subRecipeCost(b, line, {}, []) : ingredientLineCost(b, line);
       if (r.cents == null) incomplete = true;
       else {
         cents += r.cents;

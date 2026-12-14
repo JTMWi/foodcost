@@ -133,6 +133,23 @@ export function subServings(
   return { servings: (inYieldUnit / sub.yield.qty) * sub.servings };
 }
 
+/**
+ * How many whole servings an amount of what a recipe makes still is: 1.7 kg of a recipe that makes 2 kg in 8
+ * servings (250 g each) is 6 servings, with 200 g over. Always rounded down, never up: a part of a serving is not
+ * one to sell. Null when the recipe does not say how much it makes in a unit like that. The exact amount stays
+ * with the caller, to show beside it.
+ */
+export function wholeServings(
+  amount: { qty: number; unit: string },
+  recipe: { servings: number; yield?: { qty: number; unit: string } | null } | null | undefined,
+): number | null {
+  if (!recipe?.yield || !(recipe.yield.qty > 0) || !(recipe.servings > 0)) return null;
+  const inYieldUnit = convertQty(amount.qty, amount.unit, recipe.yield.unit);
+  if (inYieldUnit == null) return null;
+  // Amounts are kept to 4 decimals: 1.9999999 servings from rounding is 2, never 1.
+  return Math.max(0, Math.floor((inYieldUnit / recipe.yield.qty) * recipe.servings + 1e-6));
+}
+
 /** True for a line that takes nothing (no servings and no amount): left out of totals. */
 export const emptySubLine = (line: Extract<RecipeLine, { kind: "recipe" }>) => (line.amount ? !line.amount.qty : !line.servings);
 
