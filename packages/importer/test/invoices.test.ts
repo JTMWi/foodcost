@@ -491,6 +491,51 @@ for (const target of TARGETS) {
           );
         }),
       ).rejects.toThrow(/how much came in/);
+
+      // A line can go into stock and leave its price alone: 5 l more oil, the price stays at 26.00 for 5 l.
+      const only = await withCompany(db, "a", async (s) => {
+        const q = await saveInvoicePreview(s, { bytes: Buffer.from(CSV), read, filename: "only.csv", vendorName: "Metro", userId: "u1" });
+        return applyInvoice(
+          s,
+          ctx(),
+          {
+            id: q.id,
+            toStock: true,
+            again: true,
+            lines: [
+              { ingredientId: ids.oil!, keepPrice: true, received: { qty: 5, unit: "l" } },
+              // No price and nothing that came in: the line does nothing.
+              { ingredientId: ids.butter!, keepPrice: true },
+            ],
+          },
+          { pricesIncludeTax: false },
+        );
+      });
+      expect(only.summary.ingredients).toBe(0);
+      expect(only.stock).toEqual({ received: [{ ingredientId: ids.oil, name: "Olive oil", qty: 5, unit: "l" }], skipped: [] });
+      const after = await withCompany(db, "a", async (s) => ({
+        level: await s
+          .selectFrom("stock_levels")
+          .select("qty")
+          .where("stock_item_id", "=", item)
+          .where("location_id", "=", cellar)
+          .executeTakeFirstOrThrow(),
+        oil: await s.selectFrom("ingredients").select("pack_price_cents").where("id", "=", ids.oil!).executeTakeFirstOrThrow(),
+      }));
+      expect(after.level.qty).toBe(15);
+      expect(after.oil.pack_price_cents).toBe(2600);
+      // Without the stock switch such lines have nothing to do, and a new ingredient can't come in without a price.
+      const refused = (lines: ApplyLine[], toStock: boolean) =>
+        withCompany(db, "a", async (s) => {
+          const q = await saveInvoicePreview(s, { bytes: Buffer.from(CSV), read, filename: "no.csv", vendorName: "Metro", userId: "u1" });
+          return applyInvoice(s, ctx(), { id: q.id, toStock, again: true, lines }, { pricesIncludeTax: false });
+        });
+      await expect(refused([{ ingredientId: ids.oil!, keepPrice: true, received: { qty: 5, unit: "l" } }], false)).rejects.toThrow(
+        /Every line is skipped/,
+      );
+      await expect(refused([{ name: "Capers", create: true, keepPrice: true, received: { qty: 1, unit: "kg" } }], true)).rejects.toThrow(
+        /needs its price/,
+      );
     });
 
     it("applies an invoice once when Apply is pressed twice at the same moment", async () => {

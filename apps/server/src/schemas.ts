@@ -333,6 +333,7 @@ export const BODY = {
         ingredientId: str,
         name: str,
         create: flag,
+        keepPrice: flag,
         priceCents: num,
         packQty: num,
         packUnit: str,
