@@ -50,5 +50,26 @@ Belgian part-time rules count the days of notice from that moment.
 - `toldShifts` reads every told shift and filters by day; a `told_day` column is the fix when a business has years
   of roster.
 - Requests for open shifts are not in backups (they are about one moment); the rest of the roster is.
-- Not built: drag and drop on the roster, shift swaps between colleagues, and push or email notices (web push needs
-  https and a subscription per device; email is phase 6). A person sees what changed when they open My shifts.
+- Not built then: drag and drop on the roster (built later, see below), shift swaps between colleagues (ADR 0026), and
+  push or email notices (web push needs https and a subscription per device; email is ADR 0025). A person sees what
+  changed when they open My shifts.
+
+## Amendment (2026-12-14): moving a shift by hand
+John asked for drag and drop on the roster: a shift moved to another day or to another person, by mouse, finger and
+keyboard, with the permissions and the checks as they are.
+- **One handle, three ways.** Each shift on the day and week view has a grip (`MoveHandle`, `apps/shifts/src/move.tsx`).
+  Dragged (pointer events, so a mouse and a finger are the same code) it is let go over a day or over a name. Tapped,
+  clicked or pressed with Enter or Space it is picked up: every other day shows "Move here" where "Add a shift" was,
+  and a bar lists the people, "nobody yet" and Cancel; Escape cancels. Dragging is never the only way (WCAG 2.5.7).
+  The roster fetches the file after it is drawn, so the app's first script stays within its budget.
+- **No new route and no new rule.** A move sends only the day or only the person to `PUT /shifts/:id`, for this one
+  shift: the shift form's save. So `refuseBusy` refuses two shifts at once and approved days off, `planGuard` refuses
+  what is outside a planner's reach, and the change is a draft until the next publish, with its place in the history.
+  A moved shift of a repeat leaves its repeat, as it does on the form with "only this one".
+- **The checks answer at once.** After a move the screen asks `GET /roster/checks` for the day the shift is now on and
+  says what blocks or warns about it. Nothing about the publish changed: `publishChecked` still stops on a block.
+- **Undo is the move back.** The button sends the old day or person again. It does not put a shift back into its
+  repeat; the change history does.
+- **Not built:** dropping on another week (go to the day view, or open the shift), moving several shifts at once, and
+  a grid with a row per person. The handle is hidden for someone who can't plan; the lists of people follow
+  `plansForPositions`, and the server decides.
