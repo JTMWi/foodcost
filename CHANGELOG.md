@@ -6,6 +6,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: take back a share that was sent
 
 - Central kitchen: a share sent to another site by mistake can be taken back ("Take back from <site>" on the plan, for two days after the send). The same amount returns to the making site and the share waits to be sent again. It is refused when the other site no longer has that much.
+## Next: more food tables built into the app
+
+- Looking up nutrition now also searches four more food tables that are kept on your own server and need no internet: Ciqual 2020 (France, also found by the French name), the Swiss Food Composition Database, CoFID 2021 (UK) and USDA's older SR Legacy list. Together with USDA Foundation Foods that is about 14,500 foods, and about 0.5 MB more in the install.
+- Under Prices, Lookup settings, each table is shown with the credit its publisher asks for and its licence, and each has its own switch (USDA's two tables go with the USDA switch).
+- The built-in USDA Foundation list is now the release of 29 October 2026 (375 foods).
+- "1 oz" in USDA's portions is no longer taken as the weight of one piece.
+- No database change.
 
 ## Next: tasks for a department, and changing who a task is for
 
