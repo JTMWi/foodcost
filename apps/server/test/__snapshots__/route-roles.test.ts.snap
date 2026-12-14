@@ -42,6 +42,7 @@ DELETE /tasks/media/:id: owner admin manager
 DELETE /team/invitations/:id: owner admin
 DELETE /team/members/:id: owner admin
 DELETE /time-off/:id: owner admin manager chef
+DELETE /vendor-papers/:id: owner admin manager
 GET /absences: owner admin manager chef viewer
 GET /absences/candidates/:shiftId: owner admin manager chef
 GET /api-tokens: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -128,6 +129,7 @@ GET /recipes/:id/cost-trend: owner admin manager viewer
 GET /reports/allergens: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
 GET /reports/suppliers/compare: owner admin manager viewer
+GET /reports/suppliers/overview: owner admin manager viewer
 GET /reports/suppliers/prices: owner admin manager viewer
 GET /roles: owner admin
 GET /roster: owner admin manager chef viewer
@@ -176,7 +178,9 @@ GET /team: owner admin
 GET /time-off: owner admin manager chef viewer
 GET /timesheets: owner admin manager
 GET /timesheets/:staffId: owner admin manager
+GET /vendor-papers/:id/file: owner admin manager viewer
 GET /vendors: owner admin manager viewer
+GET /vendors/:id/papers: owner admin manager viewer
 PATCH /ingredients/:id: owner admin manager
 PATCH /positions/:id: owner admin
 PATCH /screens/:id: owner admin manager
@@ -295,6 +299,7 @@ POST /time-off/:id/answer: owner admin manager chef
 POST /timesheets/:staffId/approve: owner admin manager
 POST /timesheets/:staffId/reopen: owner admin
 POST /vendors: owner admin manager
+POST /vendors/:id/papers: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /apps: owner admin
 PUT /backoffice/two-step: owner admin
 PUT /backups/encryption: owner admin

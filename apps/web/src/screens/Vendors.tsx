@@ -15,6 +15,7 @@ import {
 } from "@foodcost/ui";
 import { api, ApiError, editsPrices } from "../api.ts";
 import { money, parseNumber } from "../format.ts";
+import { VendorPapers } from "./VendorPapers.tsx";
 import en from "../locales/en/vendors.json";
 
 const t = textsOf("web", en);
@@ -116,7 +117,7 @@ export function VendorList({ role, currency, go }: { role: string; currency: str
   );
 }
 
-export function VendorForm({ id, go }: { id: string | null; go: (path: string) => void }) {
+export function VendorForm({ id, role, go }: { id: string | null; role: string; go: (path: string) => void }) {
   // The vendor is loaded before the form is drawn, so it can't be saved empty over the real one (hardening plan 2.2).
   const record = useRecord(
     id
@@ -128,10 +129,20 @@ export function VendorForm({ id, go }: { id: string | null; go: (path: string) =
       : null,
     id ?? "new",
   );
-  return <RecordGate record={record}>{(v) => <VendorFormBody id={id} go={go} initial={v} />}</RecordGate>;
+  return <RecordGate record={record}>{(v) => <VendorFormBody id={id} role={role} go={go} initial={v} />}</RecordGate>;
 }
 
-function VendorFormBody({ id, go, initial: v }: { id: string | null; go: (path: string) => void; initial: Vendor | null }) {
+function VendorFormBody({
+  id,
+  role,
+  go,
+  initial: v,
+}: {
+  id: string | null;
+  role: string;
+  go: (path: string) => void;
+  initial: Vendor | null;
+}) {
   const [name, setName] = useState(v?.name ?? "");
   const [contact, setContact] = useState(v?.contact ?? "");
   const [notes, setNotes] = useState(v?.notes ?? "");
@@ -277,6 +288,7 @@ function VendorFormBody({ id, go, initial: v }: { id: string | null; go: (path: 
             </Button>
           </Actions>
         </form>
+        {id ? <VendorPapers vendorId={id} mayAdd={editsPrices(role)} /> : null}
       </Body>
     </>
   );

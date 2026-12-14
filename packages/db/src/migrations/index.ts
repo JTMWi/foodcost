@@ -55,6 +55,7 @@ import { orderGroup } from "./0051-order-group.ts";
 import { unitRules } from "./0052-unit-rules.ts";
 import { dishStations } from "./0053-dish-stations.ts";
 import { vendorConditions } from "./0054-vendor-conditions.ts";
+import { supplierPapers } from "./0055-supplier-papers.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -131,6 +132,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0052-unit-rules": unitRules(kind),
     "0053-dish-stations": dishStations(kind),
     "0054-vendor-conditions": vendorConditions(kind),
+    "0055-supplier-papers": supplierPapers(kind),
   });
 }
 

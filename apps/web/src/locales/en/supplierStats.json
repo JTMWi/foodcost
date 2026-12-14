@@ -22,7 +22,20 @@
   "supplierStats.fromTo": "{{from}} → {{to}} per {{per}}",
   "supplierStats.unchanged": "{{price}} per {{per}}, unchanged",
   "supplierStats.nothingYet": "No ingredient has a price yet. Add prices under Prices, or import an invoice, and the changes will show here.",
-  "supplierStats.download": "Download as a spreadsheet (CSV)",
+  "supplierStats.download": "Download the price changes (CSV)",
   "supplierStats.compare": "Compare suppliers on the same product",
-  "supplierStats.backToPrices": "Back to prices"
+  "supplierStats.backToPrices": "Back to prices",
+  "supplierStats.bought_one": "Bought: {{amount}} on {{count}} invoice.",
+  "supplierStats.bought_other": "Bought: {{amount}} on {{count}} invoices.",
+  "supplierStats.charges": "Delivery and other charges: {{amount}}.",
+  "supplierStats.weighted": "Weighted by what you bought: {{percent}} (over {{amount}} of it).",
+  "supplierStats.ordersReceived_one": "{{count}} order received.",
+  "supplierStats.ordersReceived_other": "{{count}} orders received.",
+  "supplierStats.cameIn": "{{percent}}% of the packs came in.",
+  "supplierStats.linesShort_one": "{{count}} line came short.",
+  "supplierStats.linesShort_other": "{{count}} lines came short.",
+  "supplierStats.daysToDeliver_one": "{{count}} day from order to delivery on average.",
+  "supplierStats.daysToDeliver_other": "{{count}} days from order to delivery on average.",
+  "supplierStats.alsoBoughtFrom": "Also bought from",
+  "supplierStats.downloadOverview": "Download what was bought and delivered (CSV)"
 }

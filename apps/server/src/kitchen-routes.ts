@@ -33,6 +33,7 @@ import { packRoutes } from "./pack-routes.ts";
 import { priceRoutes } from "./price-routes.ts";
 import { recipeRoutes } from "./recipe-routes.ts";
 import { reportRoutes } from "./report-routes.ts";
+import { supplierRoutes } from "./supplier-routes.ts";
 import type { Env, Kit, Resource } from "./route-kit.ts";
 import { checkShape, shapeFor } from "./schemas.ts";
 import { optionRoutes } from "./option-routes.ts";
@@ -230,6 +231,7 @@ export function kitchenRoutes(
   trendRoutes(app, kit);
 
   reportRoutes(app, kit);
+  supplierRoutes(app, kit);
 
   historyRoutes(app, kit);
 

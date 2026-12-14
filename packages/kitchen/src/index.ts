@@ -76,6 +76,7 @@ export {
   type GroupOffer,
   supplierPriceChanges,
   supplierPriceReport,
+  supplierPeriodRange,
   yearStart,
   type SupplierPeriod,
   supplierPricesTable,

@@ -3,6 +3,16 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: what you bought from each supplier, how it was delivered, and kept papers
+
+- Prices, Supplier price changes now also says per supplier what you bought in the period (from the invoices you imported), the delivery and other charges, and the price change weighted by what you bought, beside the plain average. A supplier whose dearer products you hardly buy weighs less.
+- It also says how the supplier's orders came in: how many were received, the share of packs that came in, how many lines came short, and the days from ordering to delivery. A second download has these figures (CSV).
+- Transport, deposit and other charge lines on an invoice are now kept with the invoice (they were left out with a warning). They still change no price. Invoices imported before this update have no charges recorded.
+- Prices, Vendors, a supplier: "Kept papers" keeps a copy of a delivery note, contract, price list or credit note (PDF, photo, CSV or Excel, 12 MB at most). A paper stays until someone removes it, which asks for the password and is written in the security log. Imported invoices were already kept with the import.
+- Amounts are the invoice lines as printed, so without VAT where the invoice lists prices without it.
+- Kept papers, like invoice files, are in the nightly copy of the whole database, not in the business backup file.
+- Database change: a new table for the papers and one new column on invoices (migration 0055).
+
 ## Next: delivery conditions and order advice
 
 - Prices, Vendors: a supplier can have delivery conditions: minimum order, delivery cost, the amount from which delivery is free, delivery days, by when to order, and days to pay. All optional. The list of vendors shows them in one line.

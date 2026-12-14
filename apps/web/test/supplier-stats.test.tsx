@@ -75,6 +75,47 @@ describe("supplier price changes", () => {
     expect(server.calls.map((c) => c.path)).toContain("/kitchen/reports/suppliers/prices?period=year");
   });
 
+  it("shows what was bought, the weighted change and how orders came in, and lists who else was bought from", async () => {
+    fakeServer({
+      "GET /kitchen/reports/suppliers/prices": { body: { period: "30", suppliers: [metro], previous: null } },
+      "GET /kitchen/reports/suppliers/overview": {
+        body: {
+          period: "30",
+          suppliers: [
+            {
+              vendorId: "m",
+              name: "Metro",
+              spend: { invoices: 2, goodsCents: 40000, chargesCents: 1500 },
+              weighted: { percent: 2.7778, coveredCents: 40000 },
+              averagePercent: 5.5556,
+              reliability: { orders: 1, lines: 2, linesShort: 1, fillPercent: 86.7, averageDays: 2 },
+            },
+            {
+              vendorId: null,
+              name: "Market stall",
+              spend: { invoices: 1, goodsCents: 1250, chargesCents: 0 },
+              weighted: null,
+              averagePercent: null,
+              reliability: null,
+            },
+          ],
+        },
+      },
+    });
+    render(<SupplierStats currency="EUR" role="viewer" go={() => {}} />);
+    const m = await screen.findByRole("region", { name: "Metro" });
+    expect(await within(m).findByText(/Bought: €\s?400\.00 on 2 invoices\. Delivery and other charges: €\s?15\.00\./)).toBeTruthy();
+    expect(within(m).getByText(/Weighted by what you bought: \+2\.8% \(over €\s?400\.00 of it\)\./)).toBeTruthy();
+    expect(
+      within(m).getByText("1 order received. 86.7% of the packs came in. 1 line came short. 2 days from order to delivery on average."),
+    ).toBeTruthy();
+    const stall = screen.getByRole("region", { name: "Market stall" });
+    expect(within(stall).getByText(/Bought: €\s?12\.50 on 1 invoice\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Download what was bought and delivered (CSV)" }).getAttribute("href")).toMatch(
+      /^\/api\/kitchen\/reports\/suppliers\/overview\?period=30&format=csv/,
+    );
+  });
+
   it("says what to do when no price is known yet", async () => {
     fakeServer({ "GET /kitchen/reports/suppliers/prices": { body: { period: "30", suppliers: [], previous: null } } });
     render(<SupplierStats currency="EUR" role="viewer" go={() => {}} />);
