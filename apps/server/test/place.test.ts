@@ -12,17 +12,6 @@ import { BASE, install, type Install } from "./shift-install.ts";
 let alone: Install;
 let siteId = "";
 const json = async <T = Record<string, any>>(r: Response) => (await r.json()) as T; // eslint-disable-line @typescript-eslint/no-explicit-any
-const cookies = (h: Headers) =>
-  h
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
-const screen = (path: string, cookie: string, method = "GET", body?: unknown) =>
-  alone.app.request(`${BASE}/api/screen${path}`, {
-    method,
-    headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
 const rules = (body: object) => alone.call(`/clock/rules/${siteId}`, alone.manager, "PUT", body);
 const clock = (action: string, place?: object, who = alone.cook) =>
   alone.call("/my/clock", who, "POST", { action, ...(place ? { place } : {}) });
@@ -90,10 +79,10 @@ describe("the rules of a site", () => {
     const row = () => alone.db.kysely.selectFrom("sites").select("clock_rules").where("id", "=", siteId).executeTakeFirstOrThrow();
     expect((await row()).clock_rules).toBeNull();
     expect(
-      (await rules({ own: "place", methods: ["circle", "code"], circle: { lat: 50.85, lng: 4.35, radius: 200 }, outside: "block" })).status,
+      (await rules({ own: "place", methods: ["circle", "tag"], circle: { lat: 50.85, lng: 4.35, radius: 200 }, outside: "block" })).status,
     ).toBe(200);
     const mine = await json(await call("/my/clock", cook));
-    expect(mine.sites[0]).toMatchObject({ id: siteId, place: { own: "place", circle: true, code: true, tag: false, ip: false } });
+    expect(mine.sites[0]).toMatchObject({ id: siteId, place: { own: "place", circle: true, tag: true, ip: false } });
     // No coordinates, no address list and no key in what a phone is sent.
     expect(JSON.stringify(mine)).not.toMatch(/50\.85|radius|ips|clock_rules/);
   });
@@ -101,13 +90,13 @@ describe("the rules of a site", () => {
 
 describe("clocking in from a phone", () => {
   it("is refused outside the place with words that name only what the site accepts, and records nothing", async () => {
-    await rules({ own: "place", methods: ["circle", "code"], circle: { lat: 50.85, lng: 4.35, radius: 200 }, outside: "block" });
+    await rules({ own: "place", methods: ["circle", "tag"], circle: { lat: 50.85, lng: 4.35, radius: 200 }, outside: "block" });
     const far = await clock("in", { lat: 51.5, lng: 4.35 });
     expect(far.status).toBe(400);
     const e = await json(far);
     expect(e.field).toBe("place");
     expect(e.error).toContain("allow your location");
-    expect(e.error).toContain("scan the code");
+    expect(e.error).toContain("touch the tag");
     expect(e.error).not.toContain("WiFi");
     expect((await clock("in")).status).toBe(400);
     expect(await placeOf()).toEqual([]);
@@ -121,45 +110,6 @@ describe("clocking in from a phone", () => {
     const all = JSON.stringify(await alone.db.kysely.selectFrom("events").selectAll().execute());
     expect(all).not.toContain("50.85");
     await out();
-  });
-
-  it("passes with the code a screen shows, but not with a wrong or old one", async () => {
-    const { owner } = alone;
-    const p = await json<{ code: string; secret: string }>(await screen("/pair", "", "POST"));
-    const made = await alone.call("/screens", owner, "POST", {
-      code: p.code,
-      siteId,
-      name: "Door",
-      mode: "display",
-      config: { placeCode: true },
-    });
-    expect(made.status).toBe(201);
-    const cookie = cookies((await screen("/pair/poll", "", "POST", { secret: p.secret })).headers);
-    const shown = await json<{ code: string; secondsLeft: number }>(await screen("/place-code", cookie));
-    expect(shown.code).toMatch(/^\d{6}$/);
-    expect(shown.secondsLeft).toBeGreaterThan(0);
-    expect(shown.secondsLeft).toBeLessThanOrEqual(30);
-
-    expect((await clock("in", { code: shown.code === "000000" ? "111111" : "000000" })).status).toBe(400);
-    const good = await clock("in", { code: shown.code });
-    expect(good.status).toBe(200);
-    expect((await placeOf())[0]!.place).toEqual({ method: "code" });
-    await out();
-
-    // A screen that does not show a code says so, and a code of another time is refused.
-    const keyless = await json<{ code: string; secret: string }>(await screen("/pair", "", "POST"));
-    await alone.call("/screens", owner, "POST", { code: keyless.code, siteId, name: "Plain", mode: "display", config: {} });
-    const plain = cookies((await screen("/pair/poll", "", "POST", { secret: keyless.secret })).headers);
-    expect((await screen("/place-code", plain)).status).toBe(403);
-    expect((await screen("/place-code", "")).status).toBe(401);
-  });
-
-  it("locks out guessing: ten wrong codes in a row stop even a right one for a while", async () => {
-    await out();
-    for (let i = 0; i < 10; i++) await clock("in", { code: String(100000 + i) });
-    const r = await clock("in", { code: "123456" });
-    expect(r.status).toBe(400);
-    expect((await json(r)).error).toContain("Too many wrong codes");
   });
 });
 
@@ -189,7 +139,7 @@ describe("the tag at the door", () => {
 
 describe("outside the place", () => {
   it("lets the person through and marks it when the site says flag", async () => {
-    await rules({ own: "place", methods: ["code"], outside: "flag" });
+    await rules({ own: "place", methods: ["tag"], outside: "flag" });
     expect((await clock("in")).status).toBe(200);
     expect((await placeOf())[0]!.place).toEqual({ method: "outside", flagged: true });
     // A manager's board shows it, marked, and a person who came in the proper way is not.
@@ -211,10 +161,10 @@ describe("outside the place", () => {
     await out();
   });
   it("lets a person clock out and take a break wherever they are, so nobody is stuck in", async () => {
-    await rules({ own: "place", methods: ["code"], outside: "block" });
+    await rules({ own: "place", methods: ["tag"], outside: "block" });
     await rules({ own: "anywhere" });
     expect((await clock("in")).status).toBe(200);
-    await rules({ own: "place", methods: ["code"], outside: "block" });
+    await rules({ own: "place", methods: ["tag"], outside: "block" });
     expect((await clock("break_start")).status).toBe(200);
     expect((await clock("break_end")).status).toBe(200);
     expect((await clock("out")).status).toBe(200);
