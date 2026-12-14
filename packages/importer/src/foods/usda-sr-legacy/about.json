@@ -1,0 +1,12 @@
+{
+  "name": "USDA FoodData Central, SR Legacy",
+  "short": "USDA",
+  "type": "SR Legacy (built in)",
+  "follows": "usda",
+  "credit": "U.S. Department of Agriculture, Agricultural Research Service. FoodData Central, SR Legacy. fdc.nal.usda.gov.",
+  "licence": "Public domain (CC0 1.0)",
+  "url": "https://fdc.nal.usda.gov/download-datasets",
+  "published": "2018-04",
+  "order": 50,
+  "foods": 7793
+}

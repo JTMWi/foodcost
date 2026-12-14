@@ -37,7 +37,11 @@ export function nutritionRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h
   });
   app.put("/nutrition/settings", async (c) => {
     if (!h.allowed(c, "settings", "write")) return h.refuse(c);
-    const input = await h.body<{ usda?: { enabled?: boolean; key?: string }; off?: { enabled?: boolean } }>(c);
+    const input = await h.body<{
+      usda?: { enabled?: boolean; key?: string };
+      off?: { enabled?: boolean };
+      lists?: Record<string, boolean> | null;
+    }>(c);
     return c.json({ ...(await run(c, (s) => setNutritionSettings(s, sealer, input))), editable: true });
   });
   app.post("/nutrition/test", async (c) => {

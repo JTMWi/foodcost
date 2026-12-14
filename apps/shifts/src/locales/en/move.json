@@ -1,0 +1,22 @@
+{
+  "move.shiftOf": "{{times}}, {{who}}",
+  "move.move": "Move {{shift}}",
+  "move.movingAShift": "Move a shift",
+  "move.moving": "Moving {{shift}}. Choose \"Move here\" on a day, or the person who takes it. Escape cancels.",
+  "move.movingDay": "Moving {{shift}}. Choose another day, or the person who takes it. Escape cancels.",
+  "move.movingDragged": "Moving {{shift}}. Let go on a day, or on the person who takes it.",
+  "move.moveHere": "Move here",
+  "move.moveToDay": "Move to {{day}}",
+  "move.leaveItHere": "Leave it here",
+  "move.giveTo": "Give to {{name}}",
+  "move.nobodyYet": "Nobody yet (open shift)",
+  "move.cancelMove": "Cancel",
+  "move.movedToDay": "{{shift}} moved to {{day}}.",
+  "move.givenTo": "{{times}} on {{day}} is now {{name}}'s.",
+  "move.madeOpen": "{{shift}} is now an open shift.",
+  "move.leftRepeat": "It no longer follows its repeat.",
+  "move.moveBlocked": "It can't be published like this: {{message}}",
+  "move.moveWarned": "Mind: {{message}}",
+  "move.undoMove": "Undo the move",
+  "move.moveUndone": "The shift is back where it was."
+}

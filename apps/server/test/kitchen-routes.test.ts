@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
 import { recordLastRun } from "@foodcost/backup";
-import { builtinFoods } from "@foodcost/importer";
+import { builtinFoods, foodLists } from "@foodcost/importer";
 import { connect, createRow, migrateToLatest, withCompany, type Db } from "@foodcost/db";
 import { vi } from "vitest";
 import { createApp } from "../src/app.ts";
@@ -306,6 +306,17 @@ describe("kitchen API", () => {
     expect(await (await call("/nutrition/settings", owner)).json()).toEqual({
       usda: { enabled: true, keySet: false, usingDemoKey: true },
       off: { enabled: true },
+      lists: foodLists().map((l) => ({
+        key: l.key,
+        name: l.name,
+        credit: l.credit,
+        licence: l.licence,
+        url: l.url,
+        published: l.published,
+        foods: l.foods,
+        follows: l.follows,
+        enabled: true,
+      })),
       editable: true,
     });
     const key = await call("/nutrition/settings", owner, "PUT", { usda: { key: "abc" } });
@@ -337,7 +348,7 @@ describe("kitchen API", () => {
     expect((await call(`/ingredients/${ing.id}`, owner, "DELETE")).status).toBe(200);
   });
   it("answers the details of a built-in food without asking USDA, for price editors only", async () => {
-    const food = builtinFoods().foods.find((f) => f.gramsPerMl != null)!;
+    const food = builtinFoods("usda-foundation").find((f) => f.gramsPerMl != null)!;
     expect(await (await call(`/nutrition/detail?source=usda&id=${food.id}`, owner)).json()).toMatchObject({ gramsPerMl: food.gramsPerMl });
     expect((await call(`/nutrition/detail?source=usda&id=${food.id}`, cook)).status).toBe(403);
   });

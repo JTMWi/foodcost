@@ -127,7 +127,10 @@ describe("the picture menu editor", () => {
     expect(container.querySelector('[data-box="b2"]')?.textContent).toBe("Sold out");
     // A sold-out mark of a dish that is not sold out shows nothing on a TV; here it is grey, so it can be placed.
     expect(container.querySelector('[data-box="b3"]')?.className).toContain("pm-box--ghost");
-    expect(document.head.querySelector('link[data-menu-font="lora"]')?.getAttribute("href")).toBe("/screen/fonts/lora/faces.css");
+    // The font's sheet is added after the menu is drawn.
+    await waitFor(() =>
+      expect(document.head.querySelector('link[data-menu-font="lora"]')?.getAttribute("href")).toBe("/screen/fonts/lora/faces.css"),
+    );
     expect(screen.getByText("The picture is 1920 by 1080 pixels.")).toBeTruthy();
     expect(within(stage()).getByRole("button", { name: "Price of Tomato soup" })).toBeTruthy();
     expect(within(stage()).getByRole("button", { name: "Sold-out mark of Tomato soup" })).toBeTruthy();

@@ -1,0 +1,11 @@
+{
+  "name": "Swiss Food Composition Database",
+  "short": "Swiss Food Composition Database",
+  "type": "Built in",
+  "credit": "Federal Food Safety and Veterinary Office (FSVO), Swiss Food Composition Database, version 7.1, www.naehrwertdaten.ch.",
+  "licence": "Free to use, also commercially, when the source is named",
+  "url": "https://www.naehrwertdaten.ch/en/downloads/",
+  "published": "2026-07-01",
+  "order": 20,
+  "foods": 1216
+}
