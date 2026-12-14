@@ -104,5 +104,17 @@
   "tasks.shiftPick": "Tasks for this shift",
   "tasks.shiftRemove": "Take {{title}} off this shift",
   "tasks.shiftHint": "People see the tasks of a shift once it is published.",
-  "tasks.shiftNoLibrary": "There are no tasks in the library yet."
+  "tasks.shiftNoLibrary": "There are no tasks in the library yet.",
+  "tasks.forDepartment": "For {{department}}",
+  "tasks.forWhoAndDepartment": "For {{name}}, {{department}}",
+  "tasks.whoFor": "Who it is for",
+  "tasks.giveDepartment": "Department",
+  "tasks.noDepartment": "No department",
+  "tasks.saveWhoFor": "Save who it is for",
+  "tasks.departments": "Departments",
+  "tasks.departmentsHint": "A task can be given to a department instead of a person, or to both. Removing a department leaves its tasks; they then show no department.",
+  "tasks.removeDepartment": "Remove {{name}}",
+  "tasks.yesRemoveDepartment": "Yes, remove {{name}}",
+  "tasks.newDepartment": "New department",
+  "tasks.addDepartment": "Add department"
 }

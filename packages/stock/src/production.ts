@@ -24,6 +24,8 @@ export interface PlanPart {
   from: number;
   to: number;
   staffId: string | null;
+  /** The department the task is for (an id from the tasks add-on's list), if any. */
+  department?: string | null;
   day: string;
   start: string | null;
   assignmentId: string | null;

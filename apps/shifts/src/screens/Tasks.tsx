@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
-import { api, problemOf, plansRoster } from "../api.ts";
+import { Actions, Body, Button, LinkLine, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { api, problemOf, plansRoster, type PeopleList, type Person } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { addDays, dateName, dayName, today } from "../days.ts";
 import { Check, TwoTap } from "../form.tsx";
-import { clock, loadHideLower, mediaSrc, saveHideLower, shownTasks, type DayAnswer, type Given, type Level } from "../tasks.ts";
+import {
+  clock,
+  loadHideLower,
+  mediaSrc,
+  saveHideLower,
+  shownTasks,
+  type DayAnswer,
+  type Department,
+  type Given,
+  type Level,
+} from "../tasks.ts";
 import en from "../locales/en/tasks.json";
 
 const t = textsOf("shifts", en);
@@ -18,12 +28,17 @@ export const levelName = (level: Level): string =>
     owner: t("tasks.level_owner"),
   })[level];
 
+/** Who a task is for: a person, a department, both, or anyone at its level. */
+const whoOf = (g: Given) =>
+  g.staffName && g.departmentName
+    ? t("tasks.forWhoAndDepartment", { name: g.staffName, department: g.departmentName })
+    : g.staffName
+      ? t("tasks.forWho", { name: g.staffName })
+      : g.departmentName
+        ? t("tasks.forDepartment", { department: g.departmentName })
+        : t("tasks.forWhoOpen");
 const aboutOf = (g: Given) =>
-  [
-    g.staffName ? t("tasks.forWho", { name: g.staffName }) : t("tasks.forWhoOpen"),
-    g.startMin != null ? clock(g.startMin) : null,
-    g.minutes ? t("tasks.minutes", { count: g.minutes }) : null,
-  ]
+  [whoOf(g), g.startMin != null ? clock(g.startMin) : null, g.minutes ? t("tasks.minutes", { count: g.minutes }) : null]
     .filter(Boolean)
     .join(" · ");
 const progressOf = (g: Given) =>
@@ -121,6 +136,65 @@ export function TasksDay({ company, day, go }: { company: Company; day: string; 
   );
 }
 
+/** For planners, on a task that is not finished: who it is for (a person, a department, both or neither) and when it starts. */
+function WhoFor({ task, onSaved }: { task: Given; onSaved: (task: Given) => void }) {
+  const [base, setBase] = useState<{ people: Person[]; departments: Department[] } | null>(null);
+  const [staffId, setStaffId] = useState(task.staffId ?? "");
+  const [department, setDepartment] = useState(task.department ?? "");
+  const [start, setStart] = useState(task.startMin != null ? clock(task.startMin) : "");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    Promise.all([api<PeopleList>("/kitchen/people"), api<{ departments: Department[] }>("/kitchen/tasks/departments")]).then(
+      ([people, d]) => setBase({ people: people.people, departments: d.departments }),
+      () => setBase(null),
+    );
+  }, []);
+  if (!base) return null;
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/kitchen/tasks/assignments/${task.id}`, {
+        method: "PUT",
+        // A task on a shift goes to whoever has the shift, so its person is not sent.
+        body: { ...(task.shiftId ? {} : { staffId }), department, start },
+      });
+      onSaved((await api<{ task: Given }>(`/kitchen/tasks/assignments/${task.id}`)).task);
+    } catch (e) {
+      setError(problemOf(e).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <h2 className="fc-h2">{t("tasks.whoFor")}</h2>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {task.shiftId ? null : (
+        <SelectField
+          label={t("tasks.giveWho")}
+          value={staffId}
+          onChange={setStaffId}
+          options={[{ value: "", label: t("tasks.giveOpen") }, ...base.people.map((p) => ({ value: p.id, label: p.name }))]}
+        />
+      )}
+      <SelectField
+        label={t("tasks.giveDepartment")}
+        value={department}
+        onChange={setDepartment}
+        options={[{ value: "", label: t("tasks.noDepartment") }, ...base.departments.map((d) => ({ value: d.id, label: d.name }))]}
+      />
+      <TextField label={t("tasks.giveStart")} type="time" value={start} onChange={setStart} />
+      <Actions>
+        <Button variant="secondary" disabled={busy} onClick={() => void save()}>
+          {t("tasks.saveWhoFor")}
+        </Button>
+      </Actions>
+    </>
+  );
+}
+
 /** One task given for a day: its instructions and pictures, the steps to tick and the button that completes it. */
 export function TaskDetail({ id, company, go }: { id: string; company: Company; go: (path: string) => void }) {
   const [task, setTask] = useState<Given | null>(null);
@@ -177,7 +251,7 @@ export function TaskDetail({ id, company, go }: { id: string; company: Company; 
               day: dayName(task.day),
               time: task.startMin != null ? clock(task.startMin) : "",
             }),
-            task.staffName ? t("tasks.forWho", { name: task.staffName }) : t("tasks.forWhoOpen"),
+            whoOf(task),
             task.minutes ? t("tasks.minutes", { count: task.minutes }) : null,
             t("tasks.level", { level: levelName(task.level) }),
           ]
@@ -237,6 +311,7 @@ export function TaskDetail({ id, company, go }: { id: string; company: Company; 
             ) : null}
           </>
         )}
+        {plans && !done ? <WhoFor task={task} onSaved={setTask} /> : null}
         <Actions>
           <Button variant="secondary" onClick={() => back(task.day)}>
             {t("tasks.back")}

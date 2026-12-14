@@ -1,5 +1,6 @@
-import { createRow, deleteRow, InputError, type ChangeContext, type CompanyScope } from "@foodcost/db";
+import { createRow, deleteRow, InputError, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { addDays, isDay, parseTime, readTold } from "@foodcost/roster";
+import { cleanDepartment, getDepartments } from "./departments.ts";
 import { levelOf, seesLevel, type Level } from "./levels.ts";
 import { mediaOf, type MediaView } from "./media.ts";
 import type { Step } from "./tasks.ts";
@@ -30,6 +31,9 @@ export interface GivenTask {
   staffName: string | null;
   day: string;
   startMin: number | null;
+  /** The department it is for (an id of the business's list), or null. */
+  department: string | null;
+  departmentName: string | null;
   note: string | null;
   steps: (Step & { done: boolean })[];
   media: MediaView[];
@@ -50,6 +54,7 @@ export interface GiveInput {
   shiftId?: unknown;
   start?: unknown;
   note?: unknown;
+  department?: unknown;
 }
 
 const doneOf = (json: string): string[] => {
@@ -110,6 +115,7 @@ export async function giveTask(scope: CompanyScope, ctx: ChangeContext, input: G
       staff_id: staffId as string | null,
       day,
       start_min: startMin,
+      department: await cleanDepartment(scope, input.department),
       note,
       done_steps: "[]",
       completed_at: null,
@@ -126,6 +132,37 @@ export async function removeAssignment(scope: CompanyScope, ctx: ChangeContext, 
   const row = await scope.selectFrom("task_assignments").select(["id", "day"]).where("id", "=", id).executeTakeFirst();
   if (!row) throw new InputError("That task isn't given for that day any more.", "id");
   await deleteRow(scope, ctx, "task_assignments", id, `Task given on ${row.day}`);
+}
+
+/**
+ * Changes who a task that was given is for, and when it starts: a person, a department, both or neither. Left-out fields stay. A task
+ * on a shift keeps the shift's person; a finished task can't change.
+ */
+export async function changeAssignment(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  id: string,
+  input: { staffId?: unknown; department?: unknown; start?: unknown },
+): Promise<void> {
+  const row = await scope.selectFrom("task_assignments").selectAll().where("id", "=", id).executeTakeFirst();
+  if (!row) throw new InputError("That task isn't given for that day any more.", "id");
+  if (row.completed_at != null) throw new InputError("That task is already finished.", "id");
+  const patch: { staff_id?: string | null; department?: string | null; start_min?: number | null } = {};
+  if (input.staffId !== undefined) {
+    if (row.shift_id) throw new InputError("This task is on a shift and goes to whoever has the shift.", "staffId");
+    if (input.staffId == null || input.staffId === "") patch.staff_id = null;
+    else {
+      const person =
+        typeof input.staffId === "string"
+          ? await scope.selectFrom("staff").select("id").where("id", "=", input.staffId).where("archived_at", "is", null).executeTakeFirst()
+          : undefined;
+      if (!person) throw new InputError("Choose someone from the staff list.", "staffId");
+      patch.staff_id = person.id;
+    }
+  }
+  if (input.department !== undefined) patch.department = await cleanDepartment(scope, input.department);
+  if (input.start !== undefined) patch.start_min = input.start == null || input.start === "" ? null : parseTime(input.start, "start");
+  await updateRow(scope, ctx, "task_assignments", id, patch, `Task given on ${row.day}`);
 }
 
 /**
@@ -167,6 +204,7 @@ export async function listGiven(
   const media = await mediaOf(scope, [...taskOf.keys()]);
   const people = await scope.selectFrom("staff").select(["id", "display_name"]).execute();
   const nameOf = new Map(people.map((p) => [p.id, p.display_name]));
+  const departments = new Map((await getDepartments(scope)).map((d) => [d.id, d.name]));
 
   const out: GivenTask[] = [];
   for (const r of rows) {
@@ -213,6 +251,8 @@ export async function listGiven(
       staffName: staffId ? (nameOf.get(staffId) ?? null) : null,
       day,
       startMin: start,
+      department: r.department,
+      departmentName: r.department ? (departments.get(r.department) ?? null) : null,
       note: r.note,
       steps,
       media: media.get(r.task_id) ?? [],
