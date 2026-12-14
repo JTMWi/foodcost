@@ -6,7 +6,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: no more clock-in code on a screen
 
 - Clock rules no longer offers "Code on a screen" as a way to show someone is at the site, and Screens no longer has "Show the clock-in code on this screen". The ways left are the site's internet address, a tag at the door and the phone's location. A site that only accepted the code lets nobody clock in from a phone until its Clock rules are saved again with another way (the clock-in kiosk and a manager's entry still work). No database change.
-- The intro of Clock rules was reworded.
+- Three texts on Clock rules were reworded.
 
 ## Next: test the AI reader key
 
