@@ -15,6 +15,7 @@ import { localOf, readTold, shiftRows } from "@foodcost/roster";
 import { DAYS, listSites } from "@foodcost/staff";
 import { activeSlides, slidePicture } from "@foodcost/media";
 import { clockKiosk } from "./screen-clock-routes.ts";
+import { screenTasks } from "./screen-task-routes.ts";
 import { servePicture } from "./slide-routes.ts";
 
 /**
@@ -192,6 +193,7 @@ export function screenRoutes(
   });
 
   clockKiosk(app, { need, appOn }, { db, startApp: opts.startApp, now, over, ip: opts.ip, shortName });
+  screenTasks(app, { need, appOn }, { db, now, shortName });
   opts.extras?.(app, { need, appOn });
   return app;
 }

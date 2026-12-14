@@ -312,3 +312,116 @@ body {
 .sc-turn .sc-outside-notice {
   font-size: 4vh;
 }
+
+/* The kitchen display: the switch between orders and tasks, the alert for a new order, a task opened. */
+.sc-tabs {
+  display: flex;
+  gap: 1vmin;
+}
+.sc-tabs .sc-button {
+  flex: 1;
+}
+.sc-button[aria-pressed="true"],
+.sc-button--main {
+  background: var(--fc-ink);
+  color: var(--fc-paper);
+}
+.sc-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.sc-alert {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2vmin;
+  margin: 0;
+  padding: 1vmin 2vmin;
+  border: calc(var(--fc-border) * 2) solid var(--fc-ink);
+  font-size: 1.3em;
+  font-weight: 700;
+}
+.sc--flash {
+  animation: sc-flash 0.8s steps(1) 8;
+}
+@keyframes sc-flash {
+  0% {
+    filter: invert(1);
+  }
+  50% {
+    filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc--flash {
+    animation: none;
+  }
+}
+.sc-row {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.6vmin 0;
+  width: 100%;
+  min-height: 2.8em;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2vmin;
+  text-align: left;
+  cursor: pointer;
+}
+.sc-task h3 {
+  margin: 0.6em 0 0.2em;
+  font-size: 1em;
+}
+.sc-text {
+  margin: 0.4em 0;
+  white-space: pre-wrap;
+}
+.sc-media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5vmin;
+}
+.sc-media img,
+.sc-media video {
+  max-height: 34vh;
+  max-width: 100%;
+}
+.sc-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1vmin;
+}
+.sc-step {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid var(--fc-ink);
+  width: 100%;
+  min-height: 2.8em;
+  padding: 0.5em 0.8em;
+  display: flex;
+  align-items: center;
+  gap: 1.5vmin;
+  text-align: left;
+  cursor: pointer;
+}
+.sc-step[aria-checked="true"] {
+  opacity: 0.6;
+}
+.sc-tick {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  border: var(--fc-border) solid var(--fc-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}

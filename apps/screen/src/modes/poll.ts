@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
 import { ask, Unpaired } from "../api.ts";
 
-/** Reads one answer now and every `everyMs`; keeps the last good one when the connection drops. A removed screen reloads to its code. */
+/**
+ * Reads one answer now and every `everyMs`; keeps the last good one when the connection drops. A removed screen reloads to its code.
+ * An empty path asks nothing (for an answer only wanted some of the time).
+ */
 export function useAnswer<T>(path: string, everyMs: number): { data: T | null; offline: boolean; refresh: () => void } {
   const [data, setData] = useState<T | null>(null);
   const [again, setAgain] = useState(0);
   const [offline, setOffline] = useState(false);
   useEffect(() => {
+    if (!path) {
+      setData(null);
+      return;
+    }
     let stop = false;
     const read = async () => {
       try {

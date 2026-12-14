@@ -44,6 +44,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Clock rules no longer offers "Code on a screen" as a way to show someone is at the site, and Screens no longer has "Show the clock-in code on this screen". The ways left are the site's internet address, a tag at the door and the phone's location. A site that only accepted the code lets nobody clock in from a phone until its Clock rules are saved again with another way (the clock-in kiosk and a manager's entry still work). No database change.
 - The texts on Clock rules were reworded, and the question about someone who is not at the site is now shown above its two choices.
 
+## Next: a kitchen display for orders, tasks or both
+
+- Screens in the back office: a kitchen display now has "Orders or tasks". Orders shows the orders of today, Tasks shows today's tasks at the site, and Both shows one page at a time with a switch on the screen. A kitchen display that was already paired shows Both.
+- On the tasks page a task opens with its instructions, pictures or videos and steps. A step is ticked with one tap and the task finished with one more; nobody signs in on a wall screen, so the record says which screen finished it. Finishing a task never moves stock.
+- With Both, an order that comes in while the tasks are open flashes the screen and sounds an alarm. Each can be switched off, and the alarm has three levels. A browser plays no sound until someone has touched the page once, so the screen asks for one tap after it is switched on.
+- The screen lists the tasks the lowest level sees, as before: a task of a higher level (one made from a recipe is "cook" unless changed) does not appear on it.
+- No database change.
+
 ## Next: a dish can take an amount of a recipe, and servings left of what is ready-made
 
 - A part of a dish that is a recipe can be taken in servings, as before, or as a weight or a volume of what the recipe makes: "150 g of the stew". The dish form offers servings and the units like the recipe's "Makes" (a recipe that makes 2 kg offers g, kg, oz, lb). The recipe has to say how much it makes; the form says so when it doesn't.

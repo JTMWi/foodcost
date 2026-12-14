@@ -1,8 +1,10 @@
 {
-  "kitchen.offline": "No connection. Showing the last answer.",
-  "kitchen.waitingForOrders": "Waiting for orders",
-  "kitchen.tasksToday": "Tasks today",
-  "kitchen.noTasks": "No tasks for today.",
-  "kitchen.minutes_one": "{{count}} minute",
-  "kitchen.minutes_other": "{{count}} minutes"
+  "kitchen.switch": "What this screen shows",
+  "kitchen.orders": "Orders",
+  "kitchen.tasks": "Tasks",
+  "kitchen.newOrders_one": "A new order came in.",
+  "kitchen.newOrders_other": "{{count}} new orders came in.",
+  "kitchen.showOrders": "Show orders",
+  "kitchen.tapForSound": "Tap the screen once so the alarm can sound when an order comes in.",
+  "kitchen.loading": "Loading…"
 }

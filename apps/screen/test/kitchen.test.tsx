@@ -1,0 +1,172 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "../src/App.tsx";
+import { fakeServer } from "./server.ts";
+
+/*
+ * The kitchen display set to orders, tasks or both: what each shows, a task opened, ticked and finished, and what a new order does
+ * while the tasks are open. Never a price.
+ */
+beforeEach(() => sessionStorage.clear());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const config = (extra: object = {}) => ({ body: { name: "Pass", mode: "kitchen", siteName: "Main", config: extra, now: Date.now() } });
+const line = {
+  id: "a1",
+  title: "Cut the onions",
+  minutes: 20,
+  startMin: 540,
+  who: "Cora C.",
+  department: "Kitchen",
+  steps: 2,
+  stepsDone: 0,
+};
+const whole = (done: string[], completed = false) => ({
+  ...line,
+  stepsDone: done.length,
+  instructions: "Use the big board.",
+  note: null,
+  stepList: [
+    { id: "s1", text: "Peel", done: done.includes("s1") },
+    { id: "s2", text: "Slice thin", done: done.includes("s2") },
+  ],
+  media: [{ id: "m1", kind: "picture" }],
+  canComplete: done.length === 2 && !completed,
+  completed,
+});
+const order = (id: string, name: string) => ({ id, at: Date.now() - 60_000, name, qty: 1, sentBackQty: 0, sentBackAt: null });
+
+describe("a kitchen display", () => {
+  it("set to tasks: lists today's tasks, with who, when and how far, and asks for no orders", async () => {
+    const server = fakeServer({ "GET /config": config({ shows: "tasks" }), "GET /tasks": { body: { tasks: [line] } } });
+    const { container } = render(<App />);
+    expect(await screen.findByText("Cut the onions")).toBeTruthy();
+    expect(screen.getByText(/Cora C\. · Kitchen/)).toBeTruthy();
+    expect(screen.getByText("09:00 · 20 minutes · 0 of 2 steps done")).toBeTruthy();
+    // One thing to show: no switch, and the orders are never asked for.
+    expect(screen.queryByRole("button", { name: "Orders" })).toBeNull();
+    expect(server.sent("/orders")).toHaveLength(0);
+    expect(container.textContent).not.toMatch(/€|\$|total|price/i);
+  });
+
+  it("set to orders: shows the orders and asks for no tasks", async () => {
+    const server = fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /orders": { body: { orders: [order("e1", "Leek soup")] } },
+    });
+    render(<App />);
+    expect(await screen.findByText(/1 × Leek soup/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Tasks" })).toBeNull();
+    expect(server.sent("/tasks")).toHaveLength(0);
+  });
+
+  it("opens a task, ticks its steps and finishes it, each with one tap", async () => {
+    let done: string[] = [];
+    let completed = false;
+    const server = fakeServer({
+      "GET /config": config({ shows: "tasks" }),
+      "GET /tasks": () => ({ body: { tasks: completed ? [] : [line] } }),
+      "GET /tasks/a1": () => ({ body: { task: whole(done, completed) } }),
+      "PUT /tasks/a1/steps/s1": (call) => {
+        done = (call.body as { done: boolean }).done ? [...done, "s1"] : done.filter((x) => x !== "s1");
+        return { body: { task: whole(done) } };
+      },
+      "PUT /tasks/a1/steps/s2": () => {
+        done = [...done, "s2"];
+        return { body: { task: whole(done) } };
+      },
+      "POST /tasks/a1/complete": () => {
+        completed = true;
+        return { body: { task: whole(done, true) } };
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open Cut the onions" }));
+    expect(await screen.findByText("Use the big board.")).toBeTruthy();
+    expect(screen.getByAltText("Picture 1 of Cut the onions").getAttribute("src")).toBe("/api/screen/task-media/m1");
+    // Nothing to finish until every step is ticked.
+    expect((screen.getByRole("button", { name: "Finish the task" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Peel" }));
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Peel" }).getAttribute("aria-checked")).toBe("true"));
+    expect(server.sent("/tasks/a1/steps/s1")[0]!.body).toEqual({ done: true });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Slice thin" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Finish the task" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Finish the task" }));
+    // Back at the list, which says what was finished and no longer has it.
+    expect(await screen.findByText("Finished: Cut the onions")).toBeTruthy();
+    expect(await screen.findByText("No tasks for today.")).toBeTruthy();
+    expect(server.sent("/tasks/a1/complete")).toHaveLength(1);
+  });
+
+  it("says what the server said when a tick is refused, and keeps the task open", async () => {
+    fakeServer({
+      "GET /config": config({ shows: "tasks" }),
+      "GET /tasks": { body: { tasks: [line] } },
+      "GET /tasks/a1": { body: { task: whole([]) } },
+      "PUT /tasks/a1/steps/s1": { status: 400, body: { error: "That task is complete. Its steps can't be changed." } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open Cut the onions" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Peel" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("That task is complete. Its steps can't be changed.");
+    expect(screen.getByText("Slice thin")).toBeTruthy();
+  });
+
+  it("set to both: one page at a time with a switch, and a new order flashes the screen while the tasks are open", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let orders = [order("e1", "Leek soup")];
+    fakeServer({
+      "GET /config": config({ shows: "both", flash: true, sound: false }),
+      "GET /tasks": { body: { tasks: [line] } },
+      "GET /orders": () => ({ body: { orders } }),
+    });
+    const { container } = render(<App />);
+    // It starts on the tasks; the order that was already there is no news.
+    expect(await screen.findByText("Cut the onions")).toBeTruthy();
+    expect(screen.queryByText(/Leek soup/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Tasks" }).getAttribute("aria-pressed")).toBe("true");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(container.querySelector(".sc--flash")).toBeNull();
+    // Two orders come in.
+    orders = [order("e3", "Tiramisu"), order("e2", "Steak"), ...orders];
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    expect(screen.getByRole("alert").textContent).toContain("2 new orders came in.");
+    expect(container.querySelector(".sc--flash")).not.toBeNull();
+    // The alert leads to the orders; back on the tasks nothing flashes any more.
+    fireEvent.click(screen.getByRole("button", { name: "Show orders" }));
+    expect(await screen.findByText(/1 × Tiramisu/)).toBeTruthy();
+    expect(screen.queryByText("Cut the onions")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
+    expect(await screen.findByText("Cut the onions")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(container.querySelector(".sc--flash")).toBeNull();
+  });
+
+  it("does not flash when the back office switched the flash off, and says how to let the alarm sound", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let orders: ReturnType<typeof order>[] = [];
+    fakeServer({
+      "GET /config": config({ shows: "both", flash: false, sound: true }),
+      "GET /tasks": { body: { tasks: [] } },
+      "GET /orders": () => ({ body: { orders } }),
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText("No tasks for today.")).toBeTruthy();
+    expect(screen.getByText("Tap the screen once so the alarm can sound when an order comes in.")).toBeTruthy();
+    orders = [order("e9", "Soup")];
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    expect(screen.getByRole("alert").textContent).toContain("A new order came in.");
+    expect(container.querySelector(".sc--flash")).toBeNull();
+  });
+});

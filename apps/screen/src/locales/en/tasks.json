@@ -1,0 +1,19 @@
+{
+  "tasks.title": "Tasks today",
+  "tasks.offline": "No connection. Showing the last answer.",
+  "tasks.none": "No tasks for today.",
+  "tasks.minutes_one": "{{count}} minute",
+  "tasks.minutes_other": "{{count}} minutes",
+  "tasks.stepsDone": "{{done}} of {{count}} steps done",
+  "tasks.open": "Open {{title}}",
+  "tasks.back": "Back to the tasks",
+  "tasks.steps": "Steps",
+  "tasks.noSteps": "This task has no steps. Tap Finish when it is done.",
+  "tasks.finish": "Finish the task",
+  "tasks.finishHint": "Tick every step first.",
+  "tasks.finished": "Finished: {{title}}",
+  "tasks.failed": "That didn't go through. Try again.",
+  "tasks.gone": "That task isn't on this screen any more.",
+  "tasks.picture": "Picture {{n}} of {{title}}",
+  "tasks.video": "Video {{n}} of {{title}}"
+}
