@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rememberAccess } from "@foodcost/ui";
-import { FontsScreen } from "../src/screens/Fonts.tsx";
 import { MenusScreen } from "../src/screens/Menus.tsx";
 import { ScreensScreen } from "../src/screens/Screens.tsx";
 import { fakeServer } from "./server.ts";
@@ -128,7 +127,10 @@ describe("menus on screens", () => {
     const columns = screen.getByRole("group", { name: "Price columns" });
     fireEvent.click(within(columns).getByRole("button", { name: "Dine in" }));
     fireEvent.click(within(columns).getByRole("button", { name: "Delivery" }));
-    fireEvent.click(screen.getByRole("button", { name: "Icons (table, bag, scooter)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Icons" }));
+    // Every Show/Hide says what it shows or hides, and the hint about categories names categories.
+    for (const word of ["prices", "allergens", "logo", "Style", "Colours", "Text size"]) expect(screen.getByText(word)).toBeTruthy();
+    expect(screen.getByText("Tap the categories this menu shows. With none chosen, it shows every category.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(server.sent("/kitchen/menus").some((c) => c.method === "POST")).toBe(true));
     expect((server.sent("/kitchen/menus").find((c) => c.method === "POST")!.body as { look: object }).look).toEqual({
@@ -299,19 +301,6 @@ describe("the logo", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remove the logo" }));
     expect(await screen.findByText("The logo is removed.")).toBeTruthy();
     expect(server.sent("/kitchen/menu-logo")).toHaveLength(1);
-  });
-});
-
-describe("fonts and licences", () => {
-  it("lists every font by feel with a link to its licence text, served by this server", async () => {
-    fakeServer({ "GET /kitchen/menus": { body: loaded() } });
-    render(<FontsScreen go={() => {}} />);
-    expect(await screen.findByText("Lora")).toBeTruthy();
-    expect(screen.getByText("Classic serif")).toBeTruthy();
-    expect(screen.getByText("Script and handwritten")).toBeTruthy();
-    const link = screen.getByRole("link", { name: "Licence text of Lora" });
-    expect(link.getAttribute("href")).toBe("/screen/fonts/lora/LICENSE.txt");
-    expect(screen.getByText(/SIL Open Font License/)).toBeTruthy();
   });
 });
 

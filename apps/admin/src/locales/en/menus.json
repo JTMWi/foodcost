@@ -20,7 +20,7 @@
   "menus.channelTakeaway": "Takeaway",
   "menus.channelDelivery": "Delivery",
   "menus.categories": "Categories to show",
-  "menus.categoriesHint": "Choose none to show every category of the menu.",
+  "menus.categoriesHint": "Tap the categories this menu shows. With none chosen, it shows every category.",
   "menus.noCategories": "Your dishes have no categories yet.",
   "menus.style": "Style",
   "menus.styleList": "List",
@@ -36,7 +36,6 @@
   "menus.bodyFont": "Text font",
   "menus.fontDefault": "Standard",
   "menus.fontOption": "{{name}} ({{mood}})",
-  "menus.fontsLink": "Fonts and licences",
   "menus.titleField": "Title",
   "menus.titleHint": "The line at the top. Empty shows the name of the site.",
   "menus.textSize": "Text size",
@@ -48,7 +47,7 @@
   "menus.priceColumnsHint": "Choose none for one price, the one chosen under “Prices for”. Choose two or three to show them side by side, each under its own header.",
   "menus.priceHeaders": "Above the price columns",
   "menus.priceHeadersWords": "Words",
-  "menus.priceHeadersIcons": "Icons (table, bag, scooter)",
+  "menus.priceHeadersIcons": "Icons",
   "menus.showAllergens": "Allergens",
   "menus.showLogo": "Logo",
   "menus.on": "Show",
@@ -109,5 +108,8 @@
   "menus.moodCondensed": "condensed",
   "menus.pictureGoneLine_one": "Your picture, {{boxes}} boxes. {{count}} box shows nothing: its dish is no longer on the menu.",
   "menus.pictureGoneLine_other": "Your picture, {{boxes}} boxes. {{count}} boxes show nothing: their dishes are no longer on the menu.",
-  "menus.briefLink": "Brief for your designer"
+  "menus.briefLink": "Brief for your designer",
+  "menus.showPricesAfter": "prices",
+  "menus.showAllergensAfter": "allergens",
+  "menus.showLogoAfter": "logo"
 }

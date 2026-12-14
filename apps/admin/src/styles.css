@@ -186,3 +186,24 @@ body {
   background: transparent;
   cursor: crosshair;
 }
+
+/* A choice of chips with its name in sight: above the chips, or after them for a plain Show/Hide. */
+.bo-choice {
+  margin: 0.75rem 0;
+}
+.bo-choice__name {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.bo-choice--row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.bo-hint-close {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}

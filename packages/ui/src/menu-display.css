@@ -224,6 +224,10 @@
   font-size: 0.7em;
   line-height: 1.2;
 }
+/* An icon stands in the middle of its column; a word ends where the prices end. */
+.mb-line--head .mb-col--icon {
+  justify-content: center;
+}
 .mb-line--head .pm-icon {
   width: 1.9em;
   height: 1.9em;

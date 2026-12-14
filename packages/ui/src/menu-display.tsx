@@ -101,7 +101,7 @@ export function BuiltMenuView(props: {
                 <span className="mb-name" />
                 <span className="mb-prices">
                   {columns.map((channel) => (
-                    <span key={channel} className="mb-col">
+                    <span key={channel} className={look.priceHeaders === "icons" ? "mb-col mb-col--icon" : "mb-col"}>
                       {head(channel)}
                     </span>
                   ))}

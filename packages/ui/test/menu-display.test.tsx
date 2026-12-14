@@ -158,6 +158,9 @@ describe("a menu of any length", () => {
     const icons = draw(menu({ priceColumns: ["dine_in", "takeaway"], priceHeaders: "icons" }));
     expect(icons).toMatch(/mb-line--head.*?<svg[^>]*aria-label="Dine in"[^>]*data-channel="dine_in"/);
     expect(icons).toMatch(/<svg[^>]*aria-label="Takeaway"/);
+    // An icon stands in the middle of its column; a word keeps the prices' right edge.
+    expect(icons).toContain('<span class="mb-col mb-col--icon">');
+    expect(html).not.toContain("mb-col--icon");
     expect(icons).not.toContain('<span class="mb-col">Dine in</span>');
 
     // No columns chosen: one price and no header, as before. Prices off: neither.

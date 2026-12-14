@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Menus on screens is easier to read, and the Fonts and licences page is gone
+
+- Back office, Menus on screens: every choice now has its name in sight (Prices for, Style, Colours, Text size), and each Show/Hide says what it shows or hides (prices, allergens, logo). The hint under "Categories to show" stands with the categories and no longer reads as if it belonged to List, Cards and Board.
+- Icons above price columns stand in the middle of their column. The button is called "Icons".
+- The back office page "Fonts and licences" is removed, with its place in the sidebar and the buttons that led to it. The licence text of each font still comes with the server, next to the font files.
+- Database change: none.
+
 ## Next: a dish can take an amount of a recipe, and servings left of what is ready-made
 
 - A part of a dish that is a recipe can be taken in servings, as before, or as a weight or a volume of what the recipe makes: "150 g of the stew". The dish form offers servings and the units like the recipe's "Makes" (a recipe that makes 2 kg offers g, kg, oz, lb). The recipe has to say how much it makes; the form says so when it doesn't.

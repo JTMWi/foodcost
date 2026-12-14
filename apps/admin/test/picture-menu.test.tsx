@@ -109,8 +109,8 @@ describe("a picture menu in the list", () => {
     expect(await screen.findByText("Copied. Paste it into a mail to your designer.")).toBeTruthy();
     expect(copied[0]).toContain("- Leave every price spot empty.");
     expect(copied[0]!.split("\n")[0]).toBe("Brief for the designer of a menu screen");
-    fireEvent.click(screen.getByRole("button", { name: "Fonts and licences" }));
-    expect(went).toEqual(["fonts"]);
+    expect(screen.queryByRole("button", { name: "Fonts and licences" })).toBeNull();
+    expect(went).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Back to menus" }));
     expect(screen.getByRole("button", { name: "Add a picture menu" })).toBeTruthy();
   });
