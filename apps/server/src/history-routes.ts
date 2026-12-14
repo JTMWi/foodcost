@@ -42,6 +42,7 @@ export function historyRoutes(app: Hono<Env>, k: Kit) {
     task_steps: ["task", "write"],
     task_assignments: ["task", "write"],
     stations: ["settings", "write"],
+    menu_item_stations: ["device", "write"],
     devices: ["device", "write"],
     company_roles: ["roles", "write"],
   };

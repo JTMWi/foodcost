@@ -40,7 +40,7 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
       id: "screens",
       entries: [
         ...(may("device", "read") ? [here("screens")] : []),
-        ...(may("device", "read") && apps.kitchen ? [here("menus")] : []),
+        ...(may("device", "read") && apps.kitchen ? [here("stations"), here("menus")] : []),
         ...(may("clock", "correct") && apps.shifts ? [here("clockRules")] : []),
       ],
     },

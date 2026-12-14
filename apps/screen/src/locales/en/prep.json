@@ -1,5 +1,8 @@
 {
   "prep.start": "Start receiving orders",
+  "prep.which": "Which station does this screen help?",
+  "prep.all": "All stations",
+  "prep.cancel": "Cancel",
   "prep.receiving": "This screen is helping with orders until {{time}}.",
   "prep.stop": "Stop orders",
   "prep.failed": "That didn't work. Check the connection and try again.",

@@ -1,5 +1,7 @@
 import type { Hono } from "hono";
 import { InputError, withCompany, type Db } from "@foodcost/db";
+import { stationsShown } from "@foodcost/auth";
+import { listStations, stationOfDishes } from "@foodcost/kitchen";
 import { orderHistory, sendBack } from "@foodcost/stock";
 
 import type { ScreenKit, Vars } from "./screen-routes.ts";
@@ -16,8 +18,27 @@ export function screenOrdersRoutes(db: Db) {
       const d = c.get("screen");
       if (showsOf(d, kit.now()) === "tasks") return c.json({ error: "This screen shows tasks only." }, 403);
       if (!(await kit.appOn(d, "kitchen"))) return c.json({ orders: [] });
-      const list = await withCompany(db, d.companyId, (s) => orderHistory(s, { siteId: d.siteId, hours: 12 }));
-      return c.json({ orders: list.map(({ userId: _who, ...e }) => e) });
+      const answer = await withCompany(db, d.companyId, async (s) => {
+        const list = await orderHistory(s, { siteId: d.siteId, hours: 12 });
+        // A screen set to some stations shows their dishes, and every dish that has no station here: nothing is ever shown nowhere.
+        const live = await listStations(s, d.siteId);
+        const mine = stationsShown(d.mode, d.config).filter((id) => live.some((x) => x.id === id));
+        if (!mine.length) return { list, stations: [] as string[] };
+        const of = await stationOfDishes(s, d.siteId);
+        const here = (dish: string | null) => {
+          const station = dish ? of.get(dish) : undefined;
+          return !station || mine.includes(station);
+        };
+        return { list: list.filter((e) => here(e.menuItemId)), stations: live.filter((x) => mine.includes(x.id)).map((x) => x.name) };
+      });
+      return c.json({ orders: answer.list.map(({ userId: _who, ...e }) => e), stations: answer.stations });
+    });
+    // The stations a prep display can be asked to help: names only.
+    app.get("/prep/stations", kit.need("prep"), async (c) => {
+      const d = c.get("screen");
+      if (!(await kit.appOn(d, "kitchen"))) return c.json({ stations: [] });
+      const stations = await withCompany(db, d.companyId, (s) => listStations(s, d.siteId));
+      return c.json({ stations: stations.map((x) => ({ id: x.id, name: x.name })) });
     });
     app.post("/orders/:id/sent-back", kit.need(KITCHEN_SCREENS), async (c) => {
       const d = c.get("screen");

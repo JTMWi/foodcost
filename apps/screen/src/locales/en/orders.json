@@ -1,5 +1,6 @@
 {
   "orders.title": "Order history",
+  "orders.forStations": "For {{stations}}, and the dishes that have no station.",
   "orders.none": "Nothing has been sold in the last 12 hours.",
   "orders.line": "{{qty}} × {{name}}",
   "orders.sentBack": "{{count}} sent back by a guest",
