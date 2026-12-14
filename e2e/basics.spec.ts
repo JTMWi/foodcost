@@ -192,7 +192,7 @@ test.describe("team", () => {
     await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
     await owner.getByRole("button", { name: "Remove from the team" }).click();
     await owner.getByRole("button", { name: `Yes, remove ${COOK.name}` }).click();
-    await expect(owner.getByText(`${COOK.name} was removed`)).toBeVisible();
+    await expect(owner.getByText(`${COOK.name} was removed`).first()).toBeVisible();
     await expect(owner.getByText("People (1)")).toBeVisible();
   });
 });
