@@ -46,7 +46,7 @@ describe("an install for food costing", () => {
       startApp: "kitchen",
       version: { version: "0.0.0", build: null },
     });
-    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false, tasks: false });
+    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false, tasks: false, dimona: true });
     expect((await call("/recipes", owner)).status).toBe(200);
     const off = await call("/people", owner);
     expect(off.status).toBe(403);
@@ -66,6 +66,7 @@ describe("an install for food costing", () => {
       inventory: true,
       shifts: true,
       tasks: false,
+      dimona: true,
     });
     expect((await call("/people", owner)).status).toBe(200);
   });
@@ -77,6 +78,7 @@ describe("an install for food costing", () => {
       inventory: false,
       shifts: true,
       tasks: false,
+      dimona: true,
     });
     for (const path of ["/recipes", "/ingredients", "/menu", "/stock", "/stocktakes", "/vendors", "/price-changes", "/invoices"]) {
       const res = await call(path, owner);
@@ -98,6 +100,7 @@ describe("an install for food costing", () => {
       inventory: true,
       shifts: true,
       tasks: false,
+      dimona: true,
     });
     expect((await call("/recipes", owner)).status).toBe(200);
     // Each switch is in the security log.
@@ -117,7 +120,13 @@ describe("an install for shift planning alone", () => {
       startApp: "shifts",
       version: { version: "0.0.0", build: null },
     });
-    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: false, inventory: false, shifts: true, tasks: false });
+    expect(await (await call("/apps", cook)).json()).toEqual({
+      kitchen: false,
+      inventory: false,
+      shifts: true,
+      tasks: false,
+      dimona: true,
+    });
     for (const who of [owner, manager, cook])
       for (const path of ["/recipes", "/ingredients", "/menu", "/stock", "/stocktakes", "/reports/costs", "/barcodes"])
         expect((await call(path, who)).status, path).toBe(403);

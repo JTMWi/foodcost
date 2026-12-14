@@ -137,7 +137,7 @@ export const BODY = {
   "POST /roles": obj({ name: any, switches: any, preset: any, taskLevel: any, plan: any }),
   "PUT /roles/:key": obj({ name: any, switches: any, preset: any, taskLevel: any, plan: any }),
   "PUT /server-settings": obj({ values: z.record(z.string(), any).nullish() }),
-  "PUT /apps": obj({ kitchen: any, inventory: any, shifts: any, tasks: any }),
+  "PUT /apps": obj({ kitchen: any, inventory: any, shifts: any, tasks: any, dimona: any }),
   "PUT /backoffice/two-step": obj({ twoStep: any }),
 
   "POST /screens": obj({ code: any, siteId: any, name: any, mode: any, config: any }),
@@ -288,6 +288,10 @@ export const BODY = {
     tasks: planTasks.nullish(),
   }),
   "POST /stock/production/:id/send": obj({ shareId: str }),
+  "POST /stock/production/:id/take-back": obj({ shareId: str }),
+  "POST /stock/production-asks": obj({ recipeId: str, siteId: str, fromSiteId: str, day: str, servings: num, note: str.nullish() }),
+  "POST /stock/production-asks/:id/accept": obj({ day: str.nullish(), note: str.nullish() }),
+  "POST /stock/production-asks/:id/refuse": obj({ note: str.nullish() }),
 
   "POST /stock/production/:id/finish": obj({ record: flag }),
 

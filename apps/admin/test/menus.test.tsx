@@ -240,6 +240,27 @@ describe("schedules", () => {
     });
     expect(await screen.findByText("Saved the schedule “Week”.")).toBeTruthy();
   });
+
+  it("names a menu to show when nothing is scheduled, which then takes the place of the notice", async () => {
+    owner();
+    const server = fakeServer({
+      "GET /kitchen/menus": { body: loaded() },
+      "POST /kitchen/menu-schedules": { status: 201, body: { schedule: { id: "s1" } } },
+    });
+    render(<MenusScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a schedule" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Week" } });
+    expect(screen.getByRole("group", { name: "Outside every time" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Menu to show when nothing is scheduled/), { target: { value: "m2" } });
+    expect(screen.queryByRole("group", { name: "Outside every time" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/menu-schedules").length).toBe(1));
+    expect((server.sent("/kitchen/menu-schedules")[0]!.body as { outside: unknown }).outside).toEqual({
+      kind: "nothing",
+      notice: "",
+      menuId: "m2",
+    });
+  });
 });
 
 describe("the logo", () => {

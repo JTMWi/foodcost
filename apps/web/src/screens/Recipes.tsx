@@ -145,6 +145,11 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             ) : null}
           </Actions>
         ) : null}
+        {plansProduction(role) ? (
+          <Suspense fallback={null}>
+            <AsksWaiting go={go} />
+          </Suspense>
+        ) : null}
         {allergenList ? (
           <Actions>
             <Button variant="secondary" onClick={() => go("recipes/allergens")}>
@@ -324,6 +329,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
 }
 
 // Planning a batch is used now and then, so it is fetched when a recipe is opened, not with the first script.
+const AsksWaiting = lazy(() => import("./BatchAsks.tsx").then((m) => ({ default: m.AsksWaiting })));
 const PlanToMake = lazy(() => import("./PlanToMake.tsx").then((m) => ({ default: m.PlanToMake })));
 
 /** Records that the recipe was made (prepped): the amount starts at what the page shows and can be changed; the server takes the ingredients off stock. */

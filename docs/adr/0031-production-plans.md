@@ -85,5 +85,15 @@ The parts are plain data on the plan (`production_plans.task_parts`, JSON: steps
 Unticking, cancelling or giving the plan to one person (the older `staffId` way, still accepted by the API) takes the parts away. Servings, stock
 and orders do not change: a split plan is still one batch. A plan made before this phase keeps its single task.
 
+## After phase 7: taking a send back, and a site asking for a batch
+
+A send made by mistake is taken back (`takeBackShare`): a second transfer the other way, and the share waits again under a new id. A finished
+plan stays listed for two days after a send so there is a place to do it.
+
+A site can ask another to make a batch (`production_requests`, `requests.ts`). An ask is only a question: it is no demand and moves nothing.
+Saying yes puts the amount into an open plan of that recipe at the making site on that day (the batch and the asker's share both grow by it),
+or makes a new plan; the tasks of a plan that grew are made again with the new amount. Saying no or taking the ask back only closes it. Asking
+needs what counting stock needs, answering what planning needs. Asks are not in the backup file: the plan and share they became are.
+
 ## Not decided here
 Nothing is left open in this ADR.

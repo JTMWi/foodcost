@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { heldBack } from "@foodcost/ui";
 import { Movement } from "../src/screens/Movement.tsx";
 import type { StockView } from "../src/api.ts";
 import { fakeServer } from "./server.ts";
@@ -105,5 +106,73 @@ describe("a count of pieces", () => {
     fireEvent.click(screen.getByRole("button", { name: "More cases" }));
     fireEvent.click(screen.getByRole("button", { name: /^More extra single pieces$/i }));
     expect(screen.getByText("13 pieces in all")).toBeTruthy();
+  });
+});
+
+/* A delivery that is typed in and not saved: leaving the form asks first, and nothing is lost by staying. */
+describe("leaving the delivery form", () => {
+  const answers = {
+    "GET /kitchen/stock": { body: stock },
+    "GET /kitchen/barcodes": { body: [] },
+    "GET /kitchen/stock/waste-reasons": { body: [] },
+    "POST /kitchen/stock/used": { body: { moves: [], short: [] } },
+  };
+  /** What the app's router does: it asks the screen on show before it goes anywhere. */
+  const router = () => {
+    const went = vi.fn();
+    return { went, go: (to: string) => void (heldBack(to) || went(to)) };
+  };
+
+  it("goes straight back while nothing is filled in", async () => {
+    fakeServer(answers);
+    const { went, go } = router();
+    render(<Movement kind="received" itemId="flour" company={company as never} go={go} />);
+    await screen.findByRole("button", { name: "More kg" });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(went).toHaveBeenCalledWith("home");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("asks with an amount filled in, keeps the entry on Stay and leaves on Leave without saving", async () => {
+    const server = fakeServer(answers);
+    const { went, go } = router();
+    render(<Movement kind="received" itemId="flour" company={company as never} go={go} />);
+    await screen.findByRole("button", { name: "More kg" });
+    fireEvent.click(screen.getByRole("button", { name: "More kg" }));
+    fireEvent.click(screen.getByRole("button", { name: "More kg" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(went).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog").textContent).toContain(
+      "This delivery is not in stock yet. If you leave now, what you filled in is lost.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Stay and finish" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    // The 2 kg are still there: saving sends them.
+    fireEvent.click(screen.getByRole("button", { name: "Put it in stock" }));
+    await waitFor(() => expect(server.sent("/kitchen/stock/used")).toHaveLength(1));
+    expect(server.sent("/kitchen/stock/used")[0]!.body).toMatchObject({ kind: "received", qty: 2, unit: "kg" });
+    // Saved: nothing is held back any more.
+    await screen.findByRole("status");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(went).toHaveBeenLastCalledWith("home");
+
+    // A new amount, and this time the person leaves.
+    went.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "More kg" }));
+    fireEvent.click(screen.getByRole("button", { name: "See Flour" }));
+    expect(went).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Leave without saving" }));
+    expect(went).toHaveBeenCalledWith("item/flour");
+    expect(server.sent("/kitchen/stock/used")).toHaveLength(1);
+  });
+
+  it("does not ask when stock is thrown away or moved", async () => {
+    fakeServer(answers);
+    const { went, go } = router();
+    render(<Movement kind="wasted" itemId="flour" company={company as never} go={go} />);
+    await screen.findByRole("button", { name: "More kg" });
+    fireEvent.click(screen.getByRole("button", { name: "More kg" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(went).toHaveBeenCalledWith("home");
   });
 });

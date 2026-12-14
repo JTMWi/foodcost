@@ -114,7 +114,8 @@ describe("pendingMigrations", () => {
         "0047-menu-layout-before",
         "0048-plan-task-parts",
         "0049-task-department",
-        "0050-unit-rules",
+        "0050-production-requests",
+        "0051-unit-rules",
       ],
       isNew: false,
       unknown: [],
@@ -318,6 +319,8 @@ for (const target of TARGETS) {
       ]);
       // 0035: an ingredient that existed before has no other pack sizes.
       expect(await db.selectFrom("ingredient_packs").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0050: no site has asked another for a batch before anyone does.
+      expect(await db.selectFrom("production_requests").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0049: a task given before departments existed has none.
       // 0048: a plan has no tasks split into parts before anyone asks.
       // 0038: nothing is given to anyone, so there are no plans to carry the new columns.
@@ -422,8 +425,8 @@ for (const target of TARGETS) {
       ]);
     });
 
-    it("refuses a unit it does not know from 0050 on, and leaves a wrong one that was already there", async () => {
-      await migrateTo(admin, "0049-task-department");
+    it("refuses a unit it does not know from 0051 on, and leaves a wrong one that was already there", async () => {
+      await migrateTo(admin, "0050-production-requests");
       const db = any(admin);
       const ingredient = (id: string, pack_unit: string | null) => ({
         id,

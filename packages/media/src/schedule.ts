@@ -22,6 +22,8 @@ export interface ScheduleEntry {
 export interface Outside {
   kind: "nothing" | "notice";
   notice: string;
+  /** The fallback: a menu to show when no line holds the moment. Left out when none is chosen; it comes before the notice. */
+  menuId?: string;
 }
 
 const minutes = (text: string): number | null => {
@@ -67,11 +69,26 @@ export function cleanEntries(input: unknown, menuIds: ReadonlySet<string>): Sche
   });
 }
 
-export function cleanOutside(input: unknown): Outside {
+/** With `menuIds` (a save) a fallback menu must be one of the business's menus; without (a read) it is kept as stored. */
+export function cleanOutside(input: unknown, menuIds?: ReadonlySet<string>): Outside {
   const o = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const notice = String(o.notice ?? "").trim();
   if (notice.length > 200) throw new InputError("Keep the notice to 200 characters.", "notice");
-  return o.kind === "notice" && notice ? { kind: "notice", notice } : { kind: "nothing", notice: "" };
+  const menuId = typeof o.menuId === "string" && o.menuId ? o.menuId : null;
+  if (menuId && menuIds && !menuIds.has(menuId))
+    throw new InputError("Choose one of your menus to show when nothing is scheduled, or none.", "outside");
+  const shown: Outside = o.kind === "notice" && notice ? { kind: "notice", notice } : { kind: "nothing", notice: "" };
+  return menuId ? { ...shown, menuId } : shown;
+}
+
+/**
+ * The menu to show when no line of `schedule` holds the moment: its own fallback, or, when it has none, the one fallback
+ * the business set on its schedules (two different ones are no answer). Null: show the schedule's notice or a blank screen.
+ */
+export function fallbackMenu(schedule: { outside: Outside }, all: { outside: Outside }[]): string | null {
+  if (schedule.outside.menuId) return schedule.outside.menuId;
+  const set = new Set(all.flatMap((s) => (s.outside.menuId ? [s.outside.menuId] : [])));
+  return set.size === 1 ? [...set][0]! : null;
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>();

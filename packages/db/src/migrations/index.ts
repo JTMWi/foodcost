@@ -50,7 +50,8 @@ import { pictureMenus } from "./0046-picture-menus.ts";
 import { menuLayoutBefore } from "./0047-menu-layout-before.ts";
 import { planTaskParts } from "./0048-plan-task-parts.ts";
 import { taskDepartment } from "./0049-task-department.ts";
-import { unitRules } from "./0050-unit-rules.ts";
+import { productionRequests } from "./0050-production-requests.ts";
+import { unitRules } from "./0051-unit-rules.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -122,7 +123,8 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0047-menu-layout-before": menuLayoutBefore(kind),
     "0048-plan-task-parts": planTaskParts(kind),
     "0049-task-department": taskDepartment(kind),
-    "0050-unit-rules": unitRules(kind),
+    "0050-production-requests": productionRequests(kind),
+    "0051-unit-rules": unitRules(kind),
   });
 }
 

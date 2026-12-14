@@ -8,7 +8,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A part of a dish that is a recipe can be taken in servings, as before, or as a weight or a volume of what the recipe makes: "150 g of the stew". The dish form offers servings and the units like the recipe's "Makes" (a recipe that makes 2 kg offers g, kg, oz, lb). The recipe has to say how much it makes; the form says so when it doesn't.
 - Cost, food cost %, allergens, nutrition, cost over time and stock use all take that share: 150 g of a stew that makes 2 kg in 8 servings is 0.6 servings. The dish's page shows the amount and how many servings it is.
 - What is left of a recipe kept ready-made is shown in whole servings, rounded down, with the exact amount beside it: "6 whole servings left (1.55 kg)". In the Stock list of the app, in the inventory app's items, and on the recipe's page ("Ready-made in stock").
-- Database change: none of its own (the unit rules of migration 0050 already allow a unit on a dish's part).
+- Database change: none of its own (the unit rules of migration 0051 already allow a unit on a dish's part).
 
 ## Next: stock use that arrives late no longer comes off twice
 
@@ -23,7 +23,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Units (kg, l, tbsp, each and the rest) were checked by the app only. Now the database checks them too, on every unit column: an ingredient's pack and other pack sizes, a recipe's yield and lines, a dish's parts, stock items and order lines. A typo such as "kgs" can no longer get in another way and quietly drop out of costing and stock.
 - A wrong unit that is already in the database stays as it is until someone corrects it; the update changes no data.
 - A backup that holds a unit the app does not know is refused before anything is changed, with the row named.
-- Database change: migration 0050 (rules only, no new columns).
+- Database change: migration 0051 (rules only, no new columns).
 
 ## Next: a check of the stock figures
 
@@ -36,6 +36,18 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A move is the same save as on the shift form: someone who already works then, or has an approved day off, is refused with the reason, and a planner moves only what their role lets them plan. Right after a move the roster says what the checks think of the shift in its new place; publishing still stops on a block. "Undo the move" puts it back.
 - A moved shift is a draft like any other change: staff are told when you publish. No database change.
 
+## Next: a batch of small fixes
+
+- Stock app, "A delivery came in": leaving the form with an amount or a note filled in and not yet put in stock now asks first, with "Stay and finish" and "Leave without saving". This holds for the buttons on the form, the browser's Back, and closing or reloading the page.
+- Pop-up messages at the bottom of the screen, as on Recipes and Import, now also on Prices, Menu, Invoices, Vendors, Barcodes, the photo pickers, Team and Backups: an error or a "done" message is also shown there for a while, so it is seen on a long page.
+- Shift planning, Dimona list: each line to mark has a field for the RSZ declaration number. It may stay empty; a number that was kept is shown on the filed line and is in the CSV file.
+- Back office, Apps: a new switch "Dimona list (part of shift planning)". Off hides the list, its line on the first screen, its reminders and the check "Coming shift without a Dimona on record" for the business. Nothing is deleted, and it is on until someone turns it off.
+- Menus on screens, schedules: a schedule can name a menu to show when nothing is scheduled. A screen then shows that menu; when its schedule names none and your schedules name exactly one such menu between them, it shows that one; otherwise the notice or blank screen as before.
+
+## Next: take back a share that was sent
+
+- Central kitchen: a share sent to another site by mistake can be taken back ("Take back from <site>" on the plan, for two days after the send). The same amount returns to the making site and the share waits to be sent again. It is refused when the other site no longer has that much.
+
 ## Next: more food tables built into the app
 
 - Looking up nutrition now also searches four more food tables that are kept on your own server and need no internet: Ciqual 2020 (France, also found by the French name), the Swiss Food Composition Database, CoFID 2021 (UK) and USDA's older SR Legacy list. Together with USDA Foundation Foods that is about 14,500 foods, and about 0.5 MB more in the install.
@@ -43,6 +55,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - The built-in USDA Foundation list is now the release of 29 October 2026 (375 foods).
 - "1 oz" in USDA's portions is no longer taken as the weight of one piece.
 - No database change.
+
+## Next: a site asks another site for a batch
+
+- Central kitchen: on a recipe, "Ask another site to make this" (for a business with more than one site): which site needs it, which site is asked, servings, day and a note. An ask moves no stock and orders nothing.
+- The site that was asked sees it on the recipe list ("Sites asking for a batch") and on the recipe, and says "Yes, plan it" or "No". A yes puts the amount into that site's plan for the day (the plan gets bigger, or a new one is made) as a share for the site that asked; from there it is sent like any share. The site that asked can take an unanswered ask back.
 
 ## Next: tasks for a department, and changing who a task is for
 

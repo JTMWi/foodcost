@@ -4,18 +4,24 @@ import { InputError, type ChangeContext, type CompanyScope } from "@foodcost/db"
 import { isDay, parseTime } from "@foodcost/roster";
 import { giveTask, removeAssignment } from "@foodcost/tasks";
 import {
+  acceptRequest,
   addDays,
+  askForBatch,
   cancelPlan,
+  closeRequest,
   createPlan,
   finishPlan,
   getPlan,
   listPlans,
+  listRequests,
   sendShares,
   setPlanAssignment,
   setPlanParts,
+  takeBackShare,
   updatePlan,
   type PlanInput,
   type PlanPart,
+  type RequestInput,
 } from "@foodcost/stock";
 import { ensureTask, loadRecipe, planOf } from "./task-recipe-routes.ts";
 import type { Env, Kit } from "./route-kit.ts";
@@ -248,6 +254,62 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
       sendShares(s, c.req.param("id"), { onlyShareId: typeof input.shareId === "string" && input.shareId ? input.shareId : null, userId }),
     );
     return c.json(out);
+  });
+  // A send made by mistake is taken back: the same amount returns to the making site and the share waits again. Moves stock, like the send.
+  app.post("/stock/production/:id/take-back", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const input = await body<{ shareId?: unknown }>(c);
+    const userId = c.get("member").userId;
+    const out = await run(c, (s) => takeBackShare(s, c.req.param("id"), String(input.shareId ?? ""), { userId }));
+    return c.json(out);
+  });
+  // A site asks another to make a batch for it (central kitchen). Asking is for whoever counts stock at the site that needs it; the answer is the
+  // planner's, because a yes makes or grows a plan. An ask moves no stock and is no demand until it is a plan.
+  app.get("/stock/production-asks", async (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    return c.json(
+      await run(c, (s) =>
+        listRequests(s, {
+          siteId: c.req.query("site") ?? null,
+          recipeId: c.req.query("recipeId") ?? null,
+          waiting: c.req.query("waiting") === "1",
+        }),
+      ),
+    );
+  });
+  app.post("/stock/production-asks", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const input = await body<RequestInput>(c);
+    const ctx = changeContext(c);
+    const ask = await run(c, (s) => askForBatch(s, ctx, input));
+    return c.json({ ...ask, batchId: ctx.batchId }, 201);
+  });
+  app.post("/stock/production-asks/:id/accept", async (c) => {
+    if (!mayPlan(c)) return refuse(c);
+    const input = await body<{ day?: unknown; note?: unknown }>(c);
+    const ctx = changeContext(c);
+    const level = c.get("member").access.taskLevel;
+    const plan = await run(c, async (s) => {
+      const { plan, before } = await acceptRequest(s, ctx, c.req.param("id"), input);
+      // A plan that was already there got bigger: its tasks say how much to make, so they are made again with the new amount.
+      if (before?.parts.length) await giveParts(s, ctx, level, plan.id, specOf(before.parts, 0));
+      else if (before?.assignmentId) await syncTask(s, ctx, level, plan.id);
+      return getPlan(s, plan.id);
+    });
+    return c.json({ plan, batchId: ctx.batchId });
+  });
+  app.post("/stock/production-asks/:id/refuse", async (c) => {
+    if (!mayPlan(c)) return refuse(c);
+    const input = await body<{ note?: unknown }>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => closeRequest(s, ctx, c.req.param("id"), "refused", input.note));
+    return c.json({ batchId: ctx.batchId });
+  });
+  app.post("/stock/production-asks/:id/withdraw", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => closeRequest(s, ctx, c.req.param("id"), "withdrawn"));
+    return c.json({ batchId: ctx.batchId });
   });
   // Finishing is for whoever counts stock (cooks too): "record" books the servings as made, the other way only closes the plan. The task given for it is left to the person.
   app.post("/stock/production/:id/finish", async (c) => {

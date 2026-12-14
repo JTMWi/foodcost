@@ -5,6 +5,7 @@ import { parseNumber, qty } from "../format.ts";
 import { UsageNotice, type UsageResult } from "../usage-notice.tsx";
 import en from "../locales/en/plan.json";
 import { offerUndo } from "../undo.tsx";
+import { BatchAsks } from "./BatchAsks.tsx";
 
 const t = textsOf("web", en);
 
@@ -290,6 +291,23 @@ export function PlanToMake({
     setOpen(true);
   }
 
+  /** A send made by mistake: the amount comes back from the other site and the share waits again. */
+  async function takeBack(p: Plan, shareId: string) {
+    setError(null);
+    setBooked(null);
+    setSaid(null);
+    try {
+      const out = await api<{ siteName: string; result: { in: { qty: number; unit: string } } }>(
+        `/kitchen/stock/production/${p.id}/take-back`,
+        { method: "POST", body: { shareId } },
+      );
+      setSaid(t("plan.tookBack", { site: out.siteName, qty: qty(out.result.in.qty), unit: out.result.in.unit }));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("plan.takeBackFailed"));
+    }
+  }
+
   async function cancel(p: Plan) {
     setError(null);
     try {
@@ -325,7 +343,9 @@ export function PlanToMake({
                         </span>
                       ))
                     : null}
-                  {p.status === "done" ? <span className="fc-muted">{t("plan.madeAlready")}</span> : null}
+                  {p.status === "done" ? (
+                    <span className="fc-muted">{(p.shares ?? []).some((x) => !x.sentAt) ? t("plan.madeAlready") : t("plan.madeSent")}</span>
+                  ) : null}
                   {(p.shares ?? []).map((x) => (
                     <span key={x.id} className="fc-muted">
                       {t(x.sentAt ? "plan.shareSent" : "plan.shareWaiting", { site: x.siteName, servings: qty(x.servings) })}
@@ -362,6 +382,21 @@ export function PlanToMake({
                     </button>
                   </>
                 ) : null}
+                {canFinish
+                  ? (p.shares ?? [])
+                      .filter((x) => x.sentAt)
+                      .map((x) => (
+                        <button
+                          key={x.id}
+                          type="button"
+                          className="fc-photos__btn"
+                          onClick={() => void takeBack(p, x.id)}
+                          aria-label={t("plan.takeBackLabel", { site: x.siteName, day: dayText(p.day) })}
+                        >
+                          {t("plan.takeBack", { site: x.siteName })}
+                        </button>
+                      ))
+                  : null}
                 {canPlan && p.status !== "done" ? (
                   <button
                     type="button"
@@ -388,6 +423,7 @@ export function PlanToMake({
         </>
       ) : null}
       {canFinish && plans?.length ? <p className="fc-muted">{t("plan.finishHint")}</p> : null}
+      <BatchAsks recipeId={id} servings={servings} sites={sites} canAsk={canFinish} canAnswer={canPlan} onChanged={() => void load()} />
       {error && !open ? <Notice tone="error">{error}</Notice> : null}
       {said ? <Notice>{said}</Notice> : null}
       {booked ? <UsageNotice what={booked.what} r={booked.r} where={() => ""} /> : null}

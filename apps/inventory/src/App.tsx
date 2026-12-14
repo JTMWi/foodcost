@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Actions,
   Body,
   ButtonLink,
+  heldBack,
   Notice,
   productName,
   rememberAccess,
@@ -41,6 +42,8 @@ let moved = false;
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [path, setPath] = useState(readHash);
+  /** The screen on show, for the listeners below. */
+  const shown = useRef(path);
 
   const load = useCallback(async () => {
     try {
@@ -79,14 +82,23 @@ export function App() {
   }, [load]);
   useEffect(() => {
     const onHash = () => {
+      const to = readHash();
+      if (to === shown.current) return;
+      // The browser's Back with a delivery typed in and not saved: stay, and the form asks.
+      if (heldBack(to)) {
+        window.location.hash = shown.current;
+        return;
+      }
       moved = true;
-      setPath(readHash());
+      shown.current = to;
+      setPath(to);
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const go = useCallback((p: string) => {
+    if (p !== shown.current && heldBack(p)) return;
     window.location.hash = p;
   }, []);
 

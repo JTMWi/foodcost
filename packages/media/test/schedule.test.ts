@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanEntries, cleanOutside, parseWindows, pickMenu, wallClock, type ScheduleEntry } from "../src/schedule.ts";
+import { cleanEntries, cleanOutside, fallbackMenu, parseWindows, pickMenu, wallClock, type ScheduleEntry } from "../src/schedule.ts";
 
 /* Which built menu a screen shows (ADR 0029, phase 6): by day and time on the site's own clock. */
 const TZ = "Europe/Brussels";
@@ -90,5 +90,28 @@ describe("what a schedule keeps", () => {
     expect(cleanOutside({ kind: "notice", notice: "" })).toEqual({ kind: "nothing", notice: "" });
     expect(cleanOutside(undefined)).toEqual({ kind: "nothing", notice: "" });
     expect(() => cleanOutside({ kind: "notice", notice: "x".repeat(201) })).toThrow(/200 characters/);
+  });
+  it("keeps a fallback menu beside the notice, and refuses one that is not the business's on a save", () => {
+    const ids = new Set(["lunch"]);
+    expect(cleanOutside({ kind: "notice", notice: "Closed", menuId: "lunch" }, ids)).toEqual({
+      kind: "notice",
+      notice: "Closed",
+      menuId: "lunch",
+    });
+    expect(cleanOutside({ kind: "nothing", menuId: "" }, ids)).toEqual({ kind: "nothing", notice: "" });
+    expect(() => cleanOutside({ menuId: "other" }, ids)).toThrow(/Choose one of your menus/);
+    // A stored row is read as it is.
+    expect(cleanOutside({ menuId: "other" })).toEqual({ kind: "nothing", notice: "", menuId: "other" });
+  });
+  it("falls back to the schedule's own menu, then to the one fallback the business set, then to nothing", () => {
+    const s = (menuId?: string) => ({ outside: { kind: "nothing" as const, notice: "", ...(menuId ? { menuId } : {}) } });
+    const mine = s();
+    expect(fallbackMenu(mine, [mine, s()])).toBeNull();
+    expect(fallbackMenu(mine, [mine, s("lunch")])).toBe("lunch");
+    // The same menu on two schedules is still one fallback; two different ones are no answer.
+    expect(fallbackMenu(mine, [mine, s("lunch"), s("lunch")])).toBe("lunch");
+    expect(fallbackMenu(mine, [mine, s("lunch"), s("dinner")])).toBeNull();
+    const own = s("dinner");
+    expect(fallbackMenu(own, [own, s("lunch"), s("brunch")])).toBe("dinner");
   });
 });

@@ -525,7 +525,7 @@ export interface Analysis {
 }
 
 /**
- * The database refuses a unit it does not know (migration 0050). A backup made before that rule, or changed by hand,
+ * The database refuses a unit it does not know (migration 0051). A backup made before that rule, or changed by hand,
  * may hold one: say which row, instead of a database error half-way through.
  */
 function refuseUnknownUnits(b: Bundle) {
