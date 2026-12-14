@@ -117,3 +117,13 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
   switching it off is behind the same door, so the setting can't lock everyone out and can't be undone by someone it keeps out. The screen lists who it would keep out. The setting is not in the backup
   file (a restore into another business must not close its back office). What it does not do: it looks at whether the account has two-step sign-in, not at how this sign-in was made, and asks for no
   new code at the door; a personal API token is checked the same way as its owner.
+
+## Amendment (2026-12-14): the code on a screen is taken out
+
+John found a six-digit code that changes every 30 seconds too much for clocking in, and chose to remove the method rather than
+slow it down. Place rules now know three ways: the site's public address, the tag at the door and the phone's location. Gone are the
+method `code`, `codeFor`/`codeMatches`, the screen option `placeCode`, `GET /screen/place-code`, the corner box on screens (and the
+`qrcode-generator` package in `apps/screen`), the `#here/<code>` link and the code field on the phone's clock card. Rules saved with
+`code` are read without it; a site that had only the code lets no phone clock in (or flags it, as its rules say) until the rules
+are saved again. Clock events already written with `place: {method: "code"}` stay as they are. Where the text above names the code,
+it describes what was built first.

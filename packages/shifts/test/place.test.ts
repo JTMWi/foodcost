@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   cleanRules,
-  codeFor,
-  codeMatches,
   distanceM,
   evaluate,
   inCircle,
@@ -10,7 +8,6 @@ import {
   NO_RULES,
   outsideMessage,
   readRules,
-  slotOf,
   tagMatches,
   tagToken,
   type PlaceRules,
@@ -18,7 +15,7 @@ import {
 
 /* Where a phone may clock in: worked by hand, with no database. */
 const rules = (r: Partial<PlaceRules>): PlaceRules => ({ ...NO_RULES, own: "place", ...r });
-const none = { ip: null, codeOk: false, tagOk: false };
+const none = { ip: null, tagOk: false };
 
 describe("addresses", () => {
   it("matches a single address, a range and a prefix", () => {
@@ -64,26 +61,7 @@ describe("the circle", () => {
   });
 });
 
-describe("the code on a screen and the tag at the door", () => {
-  it("is six digits that change every 30 seconds, and is the same for the same key", () => {
-    expect(codeFor("key-a", 100)).toMatch(/^\d{6}$/);
-    expect(codeFor("key-a", 100)).toBe(codeFor("key-a", 100));
-    expect(codeFor("key-a", 100)).not.toBe(codeFor("key-a", 101));
-    expect(codeFor("key-a", 100)).not.toBe(codeFor("key-b", 100));
-    expect(slotOf(29_999)).toBe(0);
-    expect(slotOf(30_000)).toBe(1);
-  });
-  it("is accepted in its own 30 seconds and the next, refused after that, and refused for the wrong key or shape", () => {
-    const t = 1_800_000_000_000;
-    const code = codeFor("key-a", slotOf(t));
-    expect(codeMatches(["key-a"], code, t)).toBe(true);
-    expect(codeMatches(["key-b", "key-a"], code, t + 30_000)).toBe(true);
-    expect(codeMatches(["key-a"], code, t + 60_000)).toBe(false);
-    expect(codeMatches(["key-b"], code, t)).toBe(false);
-    expect(codeMatches(["key-a"], code.slice(1), t)).toBe(false);
-    expect(codeMatches(["key-a"], 123456, t)).toBe(false);
-    expect(codeMatches([], code, t)).toBe(false);
-  });
+describe("the tag at the door", () => {
   it("gives a tag token that fits its site and its key only", () => {
     const token = tagToken("nfc-key", "site-1");
     expect(tagMatches("nfc-key", "site-1", token)).toBe(true);
@@ -99,21 +77,21 @@ describe("the decision", () => {
     expect(evaluate(NO_RULES, none)).toEqual({ ok: true, place: { method: "anywhere" } });
     expect(evaluate(rules({ own: "off" }), { ...none, ip: "203.0.113.7" })).toMatchObject({ ok: false, why: "off" });
   });
-  it("passes on the first method that holds, in the order address, code, tag, circle", () => {
-    const r = rules({ methods: ["ip", "code", "tag", "circle"], ips: ["203.0.113.0/24"], circle: { lat: 50, lng: 4, radius: 100 } });
-    const all = { ip: "203.0.113.9", position: { lat: 50, lng: 4 }, codeOk: true, tagOk: true };
+  it("passes on the first method that holds, in the order address, tag, circle", () => {
+    const r = rules({ methods: ["ip", "tag", "circle"], ips: ["203.0.113.0/24"], circle: { lat: 50, lng: 4, radius: 100 } });
+    const all = { ip: "203.0.113.9", position: { lat: 50, lng: 4 }, tagOk: true };
     expect(evaluate(r, all)).toEqual({ ok: true, place: { method: "ip" } });
-    expect(evaluate(r, { ...all, ip: "198.51.100.1" })).toEqual({ ok: true, place: { method: "code" } });
-    expect(evaluate(r, { ...all, ip: null, codeOk: false })).toEqual({ ok: true, place: { method: "tag" } });
-    expect(evaluate(r, { ...all, ip: null, codeOk: false, tagOk: false })).toEqual({ ok: true, place: { method: "circle" } });
-    expect(evaluate(r, { ...all, ip: null, codeOk: false, tagOk: false, position: { lat: 51, lng: 4 } })).toMatchObject({
+    expect(evaluate(r, { ...all, ip: "198.51.100.1" })).toEqual({ ok: true, place: { method: "tag" } });
+    expect(evaluate(r, { ...all, ip: null })).toEqual({ ok: true, place: { method: "tag" } });
+    expect(evaluate(r, { ...all, ip: null, tagOk: false })).toEqual({ ok: true, place: { method: "circle" } });
+    expect(evaluate(r, { ...all, ip: null, tagOk: false, position: { lat: 51, lng: 4 } })).toMatchObject({
       ok: false,
       why: "outside",
     });
   });
   it("ignores a way that is not switched on, even when its evidence is good", () => {
-    const r = rules({ methods: ["code"] });
-    expect(evaluate(r, { ip: "203.0.113.9", position: { lat: 50, lng: 4 }, codeOk: false, tagOk: true })).toMatchObject({ ok: false });
+    const r = rules({ methods: ["ip"], ips: ["198.51.100.1"] });
+    expect(evaluate(r, { ip: "203.0.113.9", position: { lat: 50, lng: 4 }, tagOk: true })).toMatchObject({ ok: false });
   });
   it("lets someone outside through and flags it when the site says so, recording no place", () => {
     const r = rules({ methods: ["ip"], ips: ["203.0.113.7"], outside: "flag" });
@@ -125,16 +103,25 @@ describe("the decision", () => {
     expect(outsideMessage(rules({ methods: ["ip"] }))).toBe(
       "You don't seem to be at the site. Please connect to the site's WiFi, then try again. Or ask a manager to add your time.",
     );
-    expect(outsideMessage(rules({ methods: ["ip", "circle", "code"] }))).toContain(
-      "connect to the site's WiFi, allow your location while you are at the site or scan the code on the screen at the site",
+    expect(outsideMessage(rules({ methods: ["ip", "circle", "tag"] }))).toContain(
+      "connect to the site's WiFi, allow your location while you are at the site or touch the tag at the door",
     );
   });
 });
 
 describe("what a manager types", () => {
   it("keeps what is valid and drops duplicates", () => {
-    const r = cleanRules({ own: "place", methods: ["code", "ip", "nope"], ips: [" 203.0.113.7 ", "203.0.113.7", ""], outside: "flag" });
-    expect(r).toEqual({ own: "place", methods: ["ip", "code"], outside: "flag", ips: ["203.0.113.7"], circle: null });
+    const r = cleanRules({ own: "place", methods: ["tag", "ip", "nope"], ips: [" 203.0.113.7 ", "203.0.113.7", ""], outside: "flag" });
+    expect(r).toEqual({ own: "place", methods: ["ip", "tag"], outside: "flag", ips: ["203.0.113.7"], circle: null });
+  });
+  it("drops the code on a screen, which is no longer a way, from rules saved before", () => {
+    const saved = JSON.stringify({ own: "place", methods: ["code", "ip"], ips: ["203.0.113.7"], outside: "block" });
+    expect(readRules(saved).methods).toEqual(["ip"]);
+    // A site that only took the code now lets nobody through from a phone until its rules are saved again.
+    const onlyCode = readRules(JSON.stringify({ own: "place", methods: ["code"], outside: "block" }));
+    expect(onlyCode.methods).toEqual([]);
+    expect(evaluate(onlyCode, { ...none, ip: "203.0.113.7" })).toMatchObject({ ok: false, why: "outside" });
+    expect(() => cleanRules({ own: "place", methods: ["code"] })).toThrow(/at least one way/);
   });
   it("refuses a place rule with nothing to check, a bad address, a circle that is too small and a missing circle", () => {
     expect(() => cleanRules({ own: "place", methods: [] })).toThrow(/at least one way/);

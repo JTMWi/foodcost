@@ -186,14 +186,12 @@ function ScreenForm({
     );
   }, [mode]);
   const [offline, setOffline] = useState(cfg.offline === true);
-  const [placeCode, setPlaceCode] = useState(cfg.placeCode === true);
   const [page, setPage] = useState<"whoWorks" | "notice">(cfg.page === "notice" ? "notice" : "whoWorks");
   const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
 
-  const config = () => ({ ...modeConfig(), placeCode });
-  const modeConfig = () =>
+  const config = () =>
     mode === "menu"
       ? {
           channel,
@@ -444,16 +442,6 @@ function ScreenForm({
           {page === "notice" ? <TextField label={t("screens.notice")} value={notice} onChange={setNotice} /> : null}
         </>
       ) : null}
-      <FilterChips
-        label={t("screens.placeCode")}
-        value={placeCode ? "on" : "off"}
-        onChange={(v) => setPlaceCode(v === "on")}
-        options={[
-          { value: "on", label: t("screens.on") },
-          { value: "off", label: t("screens.off") },
-        ]}
-      />
-      <p className="fc-line__sub">{t("screens.placeCodeHint")}</p>
       <Actions>
         <Button type="submit" disabled={saving}>
           {screen ? t("screens.save") : t("screens.pair")}

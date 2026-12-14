@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 
 /**
@@ -72,32 +72,6 @@ export async function addDevice(
   return { deviceId, token };
 }
 
-const placeKey = (tokenHash: string) => createHmac("sha256", tokenHash).update("place-code").digest("hex");
-/** The key behind the clock-in code a screen shows, made from its own token: only that screen (and the server, from the hash) can make it. */
-export const placeKeyOfToken = (token: string): string => placeKey(hash(token));
-/**
- * The keys of every screen of a business that shows a clock-in code, by site. Read before the company transaction, never inside it
- * (the token hashes are not company data). A revoked screen's key is gone with its token.
- */
-export async function placeKeysBySite(db: Db, companyId: string): Promise<Map<string, string[]>> {
-  const tokens = await db.kysely
-    .selectFrom("device_tokens")
-    .select(["device_id", "token_hash"])
-    .where("company_id", "=", companyId)
-    .where("revoked_at", "is", null)
-    .execute();
-  const out = new Map<string, string[]>();
-  if (tokens.length === 0) return out;
-  const devices = await withCompany(db, companyId, (s) =>
-    s.selectFrom("devices").select(["id", "site_id", "config"]).where("revoked_at", "is", null).execute(),
-  );
-  for (const d of devices) {
-    if (parseConfig(d.config).placeCode !== true) continue;
-    for (const t of tokens) if (t.device_id === d.id) out.set(d.site_id, [...(out.get(d.site_id) ?? []), placeKey(t.token_hash)]);
-  }
-  return out;
-}
-
 /** Finds the device a token belongs to, or null for unknown or revoked tokens. */
 export async function verifyDeviceToken(db: Db, token: string, now: number = Date.now()): Promise<DeviceIdentity | null> {
   if (!token.startsWith(PREFIX) || token.length > 100) return null;
@@ -161,13 +135,11 @@ const whole = (v: unknown, min: number, max: number, fallback: number) =>
 /** Keeps only the options a mode knows, in range. A screen's page never takes an address to open (the page policy allows only this server). */
 export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, unknown> {
   const o = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
-  const placeCode = flag(o.placeCode, false);
   if (mode === "menu") {
     // Several menus shown in turn (a schedule wins over them, and they win over one menu); fewer than two is not a turn.
     const turn = Array.isArray(o.menuIds) ? [...new Set(o.menuIds.map((m) => text(m, 64)).filter(Boolean))].slice(0, 8) : [];
     const inTurn = !o.scheduleId && turn.length >= 2;
     return {
-      placeCode,
       channel: CHANNELS.includes(String(o.channel)) ? o.channel : "dine_in",
       categories: Array.isArray(o.categories)
         ? o.categories
@@ -187,7 +159,6 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
   }
   if (mode === "display")
     return {
-      placeCode,
       notice: text(o.notice, 300),
       special: text(o.special, 200),
       showHours: flag(o.showHours, true),
@@ -195,9 +166,9 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       seconds: whole(o.seconds, 5, 60, 10),
     };
   // A clock kiosk: whether it may keep a copy of the check values and queue punches while the connection is down (https only).
-  if (mode === "clock") return { offline: flag(o.offline, false), placeCode };
-  if (mode === "other") return { page: o.page === "notice" ? "notice" : "whoWorks", notice: text(o.notice, 300), placeCode };
-  return { placeCode };
+  if (mode === "clock") return { offline: flag(o.offline, false) };
+  if (mode === "other") return { page: o.page === "notice" ? "notice" : "whoWorks", notice: text(o.notice, 300) };
+  return {};
 }
 
 export interface ScreenRow {
