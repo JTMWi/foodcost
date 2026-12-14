@@ -40,6 +40,6 @@
   "clockRules.copyFailed": "Could not copy. Select the address and copy it by hand.",
   "clockRules.newTag": "Make a new tag address",
   "clockRules.newTagDone": "A new address was made. Tags with the old one stop working.",
-  "clockRules.save": "Save {{site}}",
+  "clockRules.save": "Save",
   "clockRules.saved": "Saved the rules for {{site}}."
 }

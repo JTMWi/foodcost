@@ -237,7 +237,7 @@ function SiteForm({ site, only }: { site: SiteRules; only: boolean }) {
       ) : null}
       <Actions>
         <Button type="submit" disabled={busy}>
-          {t("clockRules.save", { site: site.name })}
+          {t("clockRules.save")}
         </Button>
       </Actions>
     </form>
