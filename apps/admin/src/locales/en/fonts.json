@@ -2,7 +2,6 @@
   "fonts.backOffice": "Back office",
   "fonts.title": "Fonts and licences",
   "fonts.intro": "Menus can use these fonts, grouped by feel. Every one is free to use under an open licence (the SIL Open Font License), and the licence text of each is kept here as the licence asks. The files come with this server, so a screen never loads a font from another site. Fonts you own can't be uploaded.",
-  "fonts.loading": "Loading…",
   "fonts.licence": "Licence text",
   "fonts.licenceFor": "Licence text of {{name}}",
   "fonts.back": "Back",

@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: menus built for a screen (ADR 0029, phase 6)
+
+- In the back office, "Menus on screens": make a menu (Lunch, Dinner, Drinks) from your dishes and choose how it looks: List, Cards or Board, light, dark or high contrast, one colour of your own, a font for headings and one for text (38 to choose from, grouped by feel), your logo, a title, and whether prices and allergens show. A preview shows it as the TV will. Prices and dishes follow the live menu by themselves.
+- A colour that can't be read on the background is refused, and the message says whether to go darker or lighter.
+- A schedule shows one menu at lunch and another in the evening, per weekday, typed like opening hours ("11:30-14:30"). Outside those times the screen shows a notice you type, or nothing.
+- On a menu screen (Screens, change the screen) you choose a menu or a schedule. A screen that has neither keeps the plain list it showed before. The database gets two tables (migration 0045). These menus are not in the backup file yet; the nightly copy of the whole database has them.
+
 ## Next: pictures on a screen (ADR 0029, phase 5)
 
 - A screen can be set to "Pictures": it shows a menu, poster or notice you made elsewhere, full screen, several in turn. In the back office, Screens, change the screen, add a PNG, JPG or PDF (a PDF becomes a picture a page, up to 20 pages), say how long each shows and between which days, and put them in order.

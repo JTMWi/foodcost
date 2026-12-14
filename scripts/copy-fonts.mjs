@@ -2,7 +2,7 @@
 // woff2 files for Latin and Latin Extended, regular, bold and italic where the family has them, one faces.css and the licence text of each.
 // A package whose licence is not the SIL Open Font License stops the build. Nothing here is committed (public/fonts is ignored).
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, readdirSync, copyFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, copyFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FONTS } from "../packages/media/src/fonts.ts";

@@ -373,6 +373,60 @@ test.describe("screens", () => {
     await tv.close();
   });
 
+  test("a built menu: the owner chooses a look, a colour that can't be read is refused, and the TV shows it in that font", async ({
+    browser,
+  }) => {
+    const dish = await owner.request.post("/api/kitchen/menu", {
+      data: { name: "Onion soup", category: "Starters", prices: [{ channel: "dine_in", priceCents: 750, vatPercent: 12 }], components: [] },
+    });
+    expect(dish.ok()).toBe(true);
+
+    await owner.goto("/admin/#menus");
+    await expect(owner.getByRole("heading", { name: "Menus on screens" })).toBeVisible();
+    await owner.getByRole("button", { name: "Add a menu" }).click();
+    await owner.getByLabel("Name", { exact: true }).fill("Lunch");
+    await owner.getByRole("button", { name: "Cards" }).click();
+    await owner.getByLabel("Heading font").selectOption({ label: "Lora (classic serif)" });
+    await owner.getByLabel("Title").fill("Today at the bistro");
+    // Pale yellow on white: the preview says so before anything is saved.
+    await owner.getByLabel("Brand colour").fill("#ffff99");
+    await expect(owner.getByText(/That colour is hard to read on the white background/)).toBeVisible();
+    await owner.getByLabel("Brand colour").fill("#b4472a");
+    await expect(owner.getByRole("heading", { name: "Today at the bistro" })).toBeVisible();
+    await expect(owner.getByText("Onion soup")).toBeVisible();
+    await owner.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(owner.getByText("Saved “Lunch”.")).toBeVisible();
+
+    const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+    const refused: string[] = [];
+    tv.on("console", (m) => {
+      if (/Content Security Policy/i.test(m.text())) refused.push(m.text());
+    });
+    await tv.goto("/screen/");
+    await expect(tv.getByLabel("Pairing code")).toHaveText(/^[A-Z0-9]{3} [A-Z0-9]{3}$/);
+    const code = ((await tv.getByLabel("Pairing code").textContent()) ?? "").replace(/\s/g, "");
+    await owner.goto("/admin/#screens");
+    await owner.getByRole("button", { name: "Add a screen" }).click();
+    await owner.getByLabel("Code on the screen").fill(code);
+    await owner.getByLabel("Name", { exact: true }).fill("Counter TV");
+    await owner.getByRole("button", { name: "Menu display" }).click();
+    await owner.getByRole("button", { name: "A built menu" }).click();
+    await owner.getByLabel("Menu", { exact: true }).selectOption({ label: "Lunch" });
+    await owner.getByRole("button", { name: "Pair the screen" }).click();
+    await expect(owner.getByText("Counter TV is paired.")).toBeVisible();
+
+    await expect(tv.getByRole("heading", { name: "Today at the bistro" })).toBeVisible({ timeout: 15_000 });
+    await expect(tv.getByText("Onion soup")).toBeVisible();
+    await expect(tv.getByText("€7.50")).toBeVisible();
+    // The font is one of the bundled families, fetched from this server and really used for the heading.
+    await tv.evaluate(() => document.fonts.ready);
+    await expect.poll(() => tv.evaluate(() => document.fonts.check('700 20px "Lora"'))).toBe(true);
+    expect(await tv.evaluate(() => getComputedStyle(document.querySelector("h1")!).fontFamily)).toContain("Lora");
+    expect(refused).toEqual([]);
+    expect((await tv.request.get("/screen/fonts/lora/LICENSE.txt")).ok()).toBe(true);
+    await tv.close();
+  });
+
   test("a clock kiosk: a person tapped by name clocks in with a one-time PIN they must change, and the back office sees it", async ({
     browser,
   }) => {

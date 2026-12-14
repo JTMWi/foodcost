@@ -23,7 +23,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, "assets", "app-abc123.js"), "console.log(1)");
   writeFileSync(join(dir, "assets", "big-def456.js"), BIG);
   writeFileSync(join(dir, "assets", "font-1.woff2"), Buffer.alloc(4096, 7));
-  writeFileSync(join(dir, "notes.txt"), "not served");
+  writeFileSync(join(dir, "notes.md"), "not served");
   writeFileSync(join(outside, "secret.html"), "outside the web folder");
   mkdirSync(join(outside, "inventory", "assets"), { recursive: true });
   writeFileSync(join(outside, "inventory", "index.html"), "<!doctype html><title>Stock</title>");
@@ -122,7 +122,7 @@ describe("phone app files", () => {
       "/../secret.html",
       "/%2e%2e/secret.html",
       "/assets/%2e%2e%2f%2e%2e/secret.html",
-      "/notes.txt",
+      "/notes.md",
       "/missing.js",
       "/%E0%A4%A",
     ]) {
@@ -139,7 +139,7 @@ describe("phone app files", () => {
     expect(await page.text()).toContain("Stock");
     expect(page.headers.get("cache-control")).toBe("no-cache");
     expect((await req("/inventory/assets/inv-1.js")).headers.get("cache-control")).toContain("immutable");
-    for (const p of ["/inventory/../secret.html", "/inventory/%2e%2e/secret.html", "/inventory/%2e%2e/dist/notes.txt"]) {
+    for (const p of ["/inventory/../secret.html", "/inventory/%2e%2e/secret.html", "/inventory/%2e%2e/dist/notes.md"]) {
       const res = await req(p);
       expect(res.status, p).toBe(404);
       expect(await res.text()).not.toContain("outside the web folder");
