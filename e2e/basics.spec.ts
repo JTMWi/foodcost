@@ -298,6 +298,27 @@ test.describe("change history", () => {
   });
 });
 
+test.describe("supplier price changes", () => {
+  test("a supplier's price rise shows as a percentage, with the product it comes from", async () => {
+    const post = async (path: string, data: object) =>
+      (await (await owner.request.post(`/api/kitchen/${path}`, { data })).json()).id as string;
+    const vendor = await post("vendors", { name: "Olive & Co" });
+    const oil = await post("ingredients", { name: "Olive oil", vendorId: vendor, pack: { priceCents: 800, qty: 1, unit: "l" } });
+    // The price goes from 8.00 to 10.00 a litre on the ingredient's own form.
+    await owner.goto(`/#prices/${oil}`);
+    await owner.getByLabel("Price of one pack").fill("10.00");
+    await owner.getByRole("button", { name: "Save" }).click();
+    await expect(owner.getByRole("heading", { name: "Prices", exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Supplier price changes" }).click();
+    const supplier = owner.getByRole("region", { name: "Olive & Co" });
+    await expect(supplier.getByText("+25% on average")).toBeVisible();
+    await expect(supplier.getByText(/1 product: 1 up, 0 down, 0 unchanged\. Worked out from 1 price change\./)).toBeVisible();
+    await supplier.getByText("Products of Olive & Co").click();
+    await expect(supplier.getByRole("link", { name: /Olive oil/ })).toContainText("+25%");
+    await expect(owner.getByRole("link", { name: /Download as a spreadsheet/ })).toBeVisible();
+  });
+});
+
 test.describe("stock set-up", () => {
   test("places are added, renamed and stopped; items are changed and stopped", async () => {
     for (const name of ["Walk-in cooler", "Dry store"]) {

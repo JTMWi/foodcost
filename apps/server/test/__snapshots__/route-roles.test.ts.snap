@@ -125,6 +125,7 @@ GET /recipes/:id: owner admin manager front_of_house cook kitchen_help chef view
 GET /recipes/:id/cost-trend: owner admin manager viewer
 GET /reports/allergens: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
+GET /reports/suppliers/prices: owner admin manager viewer
 GET /roles: owner admin
 GET /roster: owner admin manager chef viewer
 GET /roster/checks: owner admin manager chef viewer

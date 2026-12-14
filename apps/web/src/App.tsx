@@ -41,6 +41,7 @@ const ScanScreen = later(() => import("./screens/Barcodes.tsx").then((m) => m.Sc
 const InvoiceHistory = later(() => import("./screens/Invoices.tsx").then((m) => m.InvoiceHistory));
 const InvoiceImport = later(() => import("./screens/Invoices.tsx").then((m) => m.InvoiceImport));
 const InvoiceReaderSettings = later(() => import("./screens/Invoices.tsx").then((m) => m.InvoiceReaderSettings));
+const SupplierStats = later(() => import("./screens/SupplierStats.tsx").then((m) => m.SupplierStats));
 const SupplierComparison = later(() => import("./screens/Invoices.tsx").then((m) => m.SupplierComparison));
 
 type State =
@@ -249,6 +250,8 @@ export function App() {
       screen = <NutritionSettingsForm go={go} />;
     } else if (section === "prices" && id === "invoices") {
       screen = action === "history" ? <InvoiceHistory go={go} /> : <InvoiceImport currency={currency} role={role} go={go} />;
+    } else if (section === "prices" && id === "supplier-prices") {
+      screen = <SupplierStats currency={currency} role={role} go={go} />;
     } else if (section === "prices" && id === "suppliers") {
       screen = <SupplierComparison currency={currency} go={go} />;
     } else if (section === "prices" && id === "invoice-readers") {

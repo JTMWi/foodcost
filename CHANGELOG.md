@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: supplier price changes
+
+- Prices has a new screen, "Supplier price changes" (also linked from the back office under Data): per supplier, how much its prices went up or down on average over the last 30 days, 90 days, 12 months or this year, with last year beside it. A bar per supplier makes them comparable by eye, and each supplier opens to its products with the price before and after.
+- Prices are compared per kg, litre or piece, so a new pack size at the same price per kg is no change. A product that moved to another supplier counts for neither supplier on that step, and a price typed wrong and put back ends at 0 %. Each figure says how many price changes it stands on.
+- For people who read reports and see prices (owner, admin, manager, viewer, or a role you gave "reports, read"); never for cooks. The same figures download as a spreadsheet (CSV), and `GET /reports/suppliers/prices` is in the API. Everything is read from the price history that was already kept: no database change.
+
 ## Next: test the AI reader key
 
 - Invoice reader settings have a "Test the key" button. It tries the key in the field (before it is saved) or the saved key, with the provider and model chosen, and says whether it works or why not: a refused key, an unknown model, no way out to the internet. With Anthropic the test is one very short question (a fraction of a cent); with OpenAI it costs nothing. Nothing is saved by a test.

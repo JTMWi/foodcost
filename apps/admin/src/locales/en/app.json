@@ -49,6 +49,8 @@
   "app.backups": "Backups",
   "app.backupsHint": "Make, download and restore backups, and copy them to local or cloud storage.",
   "app.changes": "Changes",
+  "app.supplierPrices": "Supplier price changes",
+  "app.supplierPricesHint": "How much each supplier's prices went up or down in a period.",
   "app.changesHint": "Every save to recipes, prices and dishes, who made it, and undo.",
   "app.server": "Server settings",
   "app.serverHint": "The address, the name on the screens, the nightly backup time and sign-in rules, for every business on this server.",

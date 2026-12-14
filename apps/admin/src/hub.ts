@@ -64,6 +64,7 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
       entries: [
         ...(manages ? [here("backups")] : []),
         ...(may("cost", "read") && apps.kitchen ? [away("changes", "/#account/changes")] : []),
+        ...(may("cost", "read") && may("report", "read") && apps.kitchen ? [away("supplierPrices", "/#prices/supplier-prices")] : []),
         ...(keeper ? [here("server")] : []),
       ],
     },

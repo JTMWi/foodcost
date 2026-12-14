@@ -812,3 +812,24 @@ label.fc-button {
 .fc-iconlink:hover {
   background: var(--fc-surface-2, rgba(127, 127, 127, 0.15));
 }
+
+/* ChangeBar: a rise runs right from the middle (bad for a price), a fall runs left. */
+.fc-changebar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 2px 0 10px;
+}
+.fc-changebar__track {
+  fill: var(--fc-ink-muted);
+  opacity: 0.35;
+}
+.fc-changebar__zero {
+  fill: var(--fc-ink);
+}
+.fc-changebar__up {
+  fill: var(--fc-bad);
+}
+.fc-changebar__down {
+  fill: var(--fc-good);
+}
