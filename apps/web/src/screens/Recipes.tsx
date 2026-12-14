@@ -19,6 +19,7 @@ import {
   useAttemptId,
   couldNotTellIfSaved,
   unitShort,
+  numberFormatter,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
 import { api, ApiError, costReportHref, countsStock, editsPrices, editsRecipes, givesTasks, plansProduction, seesCosts } from "../api.ts";
@@ -40,6 +41,7 @@ interface RecipeSummary {
   yield: { qty: number; unit: string } | null;
   perServingCents?: number | null;
   incompleteLines?: number;
+  foodCostPercent?: number | null;
 }
 interface RecipeLineView {
   id: string;
@@ -122,6 +124,11 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
                   <>
                     {money(r.perServingCents, currency)}
                     <span className="fc-line__sub">{t("recipes.perServing")}</span>
+                    {r.foodCostPercent != null ? (
+                      <span className="fc-line__sub">
+                        {t("recipes.foodCostPercent", { percent: numberFormatter({ maximumFractionDigits: 1 }).format(r.foodCostPercent) })}
+                      </span>
+                    ) : null}
                   </>
                 )
               ) : (

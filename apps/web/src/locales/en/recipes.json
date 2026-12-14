@@ -15,6 +15,7 @@
   "recipes.servings": "{{servings}} servings",
   "recipes.priceMissing": "Price missing",
   "recipes.perServing": "per serving",
+  "recipes.foodCostPercent": "{{percent}}% food cost",
   "recipes.noRecipesYet": "No recipes yet.",
   "recipes.nothingMatches": "Nothing matches \"{{q}}\".",
   "recipes.addARecipe": "Add a recipe",

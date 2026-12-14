@@ -9,6 +9,7 @@ import {
   getMenuSettings,
   InputError,
   listMenuItems,
+  listRecipes,
   saveMenuItem,
   saveRecipe,
   setMenuSettings,
@@ -89,6 +90,42 @@ for (const target of TARGETS) {
       const list = await withCompany(db, "a", (s) => listMenuItems(s, { withCosts: true, pricesIncludeTax: true, settings: BE }));
       expect(list[0]!.main!.channel).toBe("dine_in");
       expect(list[0]!.main!.foodCostPercent).toBeCloseTo(23, 9);
+    });
+
+    it("shows each recipe's food cost % on the price with the highest VAT, for dishes that are just that recipe", async () => {
+      // Pizza base costs 30 cents a serving. Only an item whose single part is the recipe counts.
+      const none = await withCompany(db, "a", (s) => listRecipes(s, { withCosts: true, pricesIncludeTax: true }));
+      expect(none.find((r) => r.id === ids.base)!.foodCostPercent).toBeNull();
+      const dish = await withCompany(db, "a", (s) =>
+        saveMenuItem(s, ctx(), {
+          name: "Plain base",
+          prices: [
+            { channel: "dine_in", priceCents: 112, vatPercent: 12 },
+            { channel: "takeaway", priceCents: 106, vatPercent: 6 },
+            { channel: "delivery", priceCents: 121, vatPercent: 21 },
+          ],
+          components: [{ recipeId: ids.base!, qty: 1 }],
+        }),
+      );
+      // Delivery has the highest VAT: 121 gross is 100 net, so 30 / 100 = 30 %.
+      const one = await withCompany(db, "a", (s) => listRecipes(s, { withCosts: true, pricesIncludeTax: true }));
+      expect(one.find((r) => r.id === ids.base)!.foodCostPercent).toBeCloseTo(30, 9);
+      // A second dish with the recipe twice over (net 100 for 2 servings): 60 %, the higher one wins.
+      await withCompany(db, "a", (s) =>
+        saveMenuItem(s, ctx(), {
+          name: "Double base",
+          prices: [{ channel: "dine_in", priceCents: 112, vatPercent: 12 }],
+          components: [{ recipeId: ids.base!, qty: 2 }],
+        }),
+      );
+      const two = await withCompany(db, "a", (s) => listRecipes(s, { withCosts: true, pricesIncludeTax: true }));
+      expect(two.find((r) => r.id === ids.base)!.foodCostPercent).toBeCloseTo(60, 9);
+      // Prices without tax are taken as they are; no cost permission, no figure.
+      const net = await withCompany(db, "a", (s) => listRecipes(s, { withCosts: true, pricesIncludeTax: false }));
+      expect(net.find((r) => r.id === ids.base)!.foodCostPercent).toBeCloseTo(((30 * 2) / 112) * 100, 9);
+      const cook = await withCompany(db, "a", (s) => listRecipes(s, { withCosts: false }));
+      expect(cook[0]).not.toHaveProperty("foodCostPercent");
+      void dish;
     });
 
     it("flags components without a price and uses the item's own target", async () => {
