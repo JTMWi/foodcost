@@ -585,6 +585,8 @@ export interface MenusTable {
   picture_h: number | null;
   /** JSON: the boxes of a picture menu and how it is shown (`@foodcost/media` `cleanLayout`). */
   layout: Generated<string>;
+  /** JSON: the layout before the last save that changed it, to put back; null until then. */
+  layout_before: string | null;
   created_at: number;
   updated_at: number;
 }

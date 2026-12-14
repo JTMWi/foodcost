@@ -17,18 +17,29 @@ export function screenMenuRoutes(db: Db) {
     app.get("/menu", kit.need("menu"), async (c) => {
       const d = c.get("screen");
       if (!(await kit.appOn(d, "kitchen"))) return c.json({ error: "Food costing is switched off, so there is no menu to show." }, 403);
-      const o = d.config as { channel?: SalesChannel; categories?: string[]; menuId?: string; scheduleId?: string };
+      const o = d.config as {
+        channel?: SalesChannel;
+        categories?: string[];
+        menuId?: string;
+        scheduleId?: string;
+        menuIds?: string[];
+        turnSeconds?: number;
+      };
       const co = await db.kysely
         .selectFrom("companies")
         .select(["prices_include_tax", "currency"])
         .where("id", "=", d.companyId)
         .executeTakeFirstOrThrow();
       const includeTax = co.prices_include_tax === 1;
+      // Several menus in turn: the screen asks for each by its place (`?n=`), and the answer says how many there are and how long each stays.
+      const inTurn = !o.scheduleId && Array.isArray(o.menuIds) && o.menuIds.length >= 2 ? o.menuIds : null;
+      const n = inTurn ? Math.abs(Math.trunc(Number(c.req.query("n")) || 0)) % inTurn.length : 0;
+      const turn = inTurn ? { count: inTurn.length, seconds: o.turnSeconds ?? 20 } : null;
       // A screen that names a built menu or a schedule shows that look; one that names neither keeps the plain list.
-      if (o.menuId || o.scheduleId) {
-        const answer = await withCompany(db, d.companyId, (s) =>
+      if (o.menuId || o.scheduleId || inTurn) {
+        const found = await withCompany(db, d.companyId, (s) =>
           builtAnswer(s, {
-            menuId: o.menuId,
+            menuId: inTurn ? inTurn[n] : o.menuId,
             scheduleId: o.scheduleId,
             siteId: d.siteId,
             at: Date.now(),
@@ -37,7 +48,9 @@ export function screenMenuRoutes(db: Db) {
           }),
         );
         c.header("Cache-Control", "no-cache");
-        if (!answer) return c.json({ kind: "outside", notice: null, version: "none" });
+        // A menu of the turn that was removed shows nothing for its time; the others go on.
+        if (!found) return c.json({ kind: "outside", notice: null, version: "none", ...(turn ? { turn } : {}) });
+        const answer = turn ? { ...found, turn, version: `${found.version}-${turn.count}-${turn.seconds}` } : found;
         c.header("ETag", `"${answer.version}"`);
         if (c.req.header("if-none-match") === `"${answer.version}"`) return c.body(null, 304);
         return c.json(answer);

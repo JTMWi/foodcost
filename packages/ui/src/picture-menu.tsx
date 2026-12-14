@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { allergenNames } from "./allergen-words";
 import { numberFormatter } from "./numbers";
 import { t } from "./texts";
 import "./picture-menu.css";
@@ -11,8 +12,11 @@ import "./picture-menu.css";
  */
 export interface PictureBox {
   id: string;
-  kind: "price" | "name" | "soldout";
+  kind: "price" | "name" | "soldout" | "description" | "allergens" | "note";
+  /** Empty for a note. */
   itemId: string;
+  /** The words of a note. */
+  text?: string;
   x: number;
   y: number;
   w: number;
@@ -28,6 +32,8 @@ export interface PictureDish {
   name: string;
   priceCents: number | null;
   soldOut: boolean;
+  description?: string | null;
+  allergens?: { known: boolean; contains: string[]; mayContain: string[] };
 }
 export interface PictureMenuData {
   menuName: string;
@@ -75,15 +81,39 @@ export function shrinkFor(needed: number, room: number): number {
  * price box says "Sold out" or nothing, as the menu is set; its name is dimmed; its sold-out mark appears.
  */
 export function boxText(
-  box: Pick<PictureBox, "kind">,
+  box: Pick<PictureBox, "kind" | "text">,
   dish: PictureDish | undefined,
-  opts: { soldOut: "words" | "nothing"; money: (cents: number) => string; soldOutWords: string },
+  opts: {
+    soldOut: "words" | "nothing";
+    money: (cents: number) => string;
+    soldOutWords: string;
+    /** What an allergens box says for a dish; left out, such a box shows nothing. */
+    allergens?: (a: NonNullable<PictureDish["allergens"]>) => string;
+  },
 ): { text: string; dim: boolean } {
+  // A note is the owner's own words and belongs to no dish.
+  if (box.kind === "note") return { text: box.text ?? "", dim: false };
   if (!dish) return { text: "", dim: false };
+  if (box.kind === "description") return { text: dish.description ?? "", dim: dish.soldOut };
+  if (box.kind === "allergens") return { text: dish.allergens && opts.allergens ? opts.allergens(dish.allergens) : "", dim: dish.soldOut };
   if (box.kind === "name") return { text: dish.name, dim: dish.soldOut };
   if (box.kind === "soldout") return { text: dish.soldOut ? opts.soldOutWords : "", dim: false };
   if (dish.soldOut) return { text: opts.soldOut === "words" ? opts.soldOutWords : "", dim: false };
   return { text: dish.priceCents == null ? "" : opts.money(dish.priceCents), dim: false };
+}
+
+/**
+ * What a guest reads in an allergens box: what the dish contains and might contain, or "ask our staff" while any ingredient was never
+ * checked. A checked dish with none says nothing: an empty box is never read as "free of".
+ */
+export function allergenText(a: NonNullable<PictureDish["allergens"]>): string {
+  if (!a.known) return t("menuDisplay.askStaff");
+  return [
+    a.contains.length ? t("menuDisplay.contains", { list: allergenNames(a.contains) }) : "",
+    a.mayContain.length ? t("menuDisplay.mayContain", { list: allergenNames(a.mayContain) }) : "",
+  ]
+    .filter(Boolean)
+    .join(". ");
 }
 
 /** Loads the style sheet of each font family once (served by this server, next to the page). */
@@ -150,8 +180,8 @@ function BoxView(props: {
     if (!o || !i) return;
     o.style.fontSize = `${base}px`;
     let scale = 1;
-    if (box.kind === "name") {
-      // A name wraps inside its box; it is made smaller only while it is still taller or wider than the box.
+    if (box.kind !== "price" && box.kind !== "soldout") {
+      // A name, a description, allergens and a note wrap inside their box; it is made smaller only while it is still taller or wider than the box.
       while (scale > SHRINK_FLOOR && (i.offsetHeight > o.clientHeight + 1 || i.offsetWidth > o.clientWidth + 1)) {
         scale = Math.max(SHRINK_FLOOR, Math.round((scale - 0.05) * 100) / 100);
         o.style.fontSize = `${base * scale}px`;
@@ -233,7 +263,7 @@ export function PictureMenuView(props: {
             />
           ) : null}
           {data.boxes.map((box) => {
-            const shown = boxText(box, data.dishes[box.itemId], { soldOut: data.soldOut, money, soldOutWords });
+            const shown = boxText(box, data.dishes[box.itemId], { soldOut: data.soldOut, money, soldOutWords, allergens: allergenText });
             const ghost = shown.text === "" && !!ghostText;
             return (
               <BoxView

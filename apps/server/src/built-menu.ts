@@ -28,6 +28,9 @@ export interface BoxDish {
   name: string;
   priceCents: number | null;
   soldOut: boolean;
+  description: string | null;
+  /** `known` is false while any ingredient was never checked: the box then says "ask staff", never "free of". */
+  allergens: { known: boolean; contains: string[]; mayContain: string[] };
 }
 /**
  * A picture menu (ADR 0029, amendment): the owner's artwork, the boxes on it, and the dishes those boxes name as they are now. A box whose
@@ -54,10 +57,18 @@ export interface PictureAnswer {
 export async function dishesForBoxes(
   scope: CompanyScope,
   opts: { channel: BuiltMenu["channel"]; pricesIncludeTax: boolean },
-): Promise<{ id: string; category: string | null; name: string; priceCents: number | null; soldOut: boolean }[]> {
+): Promise<({ id: string; category: string | null } & BoxDish)[]> {
   const live = await menuForDisplay(scope, { channel: opts.channel, categories: [], pricesIncludeTax: opts.pricesIncludeTax });
   return live.categories.flatMap((cat) =>
-    cat.items.map((i) => ({ id: i.id, category: cat.name, name: i.name, priceCents: i.priceCents, soldOut: i.soldOut })),
+    cat.items.map((i) => ({
+      id: i.id,
+      category: cat.name,
+      name: i.name,
+      priceCents: i.priceCents,
+      soldOut: i.soldOut,
+      description: i.description,
+      allergens: i.allergens,
+    })),
   );
 }
 
@@ -79,7 +90,7 @@ export async function goneBoxes(
       ids = new Set((await dishesForBoxes(scope, { channel: menu.channel, pricesIncludeTax: opts.pricesIncludeTax })).map((d) => d.id));
       live.set(menu.channel, ids);
     }
-    const n = menu.layout.boxes.filter((b) => !ids.has(b.itemId)).length;
+    const n = menu.layout.boxes.filter((b) => b.kind !== "note" && !ids.has(b.itemId)).length;
     if (n) gone[menu.id] = n;
   }
   return gone;
@@ -93,7 +104,8 @@ async function pictureFromMenu(
   const named = new Set(menu.layout.boxes.map((b) => b.itemId));
   const dishes: Record<string, BoxDish> = {};
   for (const d of await dishesForBoxes(scope, { channel: menu.channel, pricesIncludeTax: opts.pricesIncludeTax }))
-    if (named.has(d.id)) dishes[d.id] = { name: d.name, priceCents: d.priceCents, soldOut: d.soldOut };
+    if (named.has(d.id))
+      dishes[d.id] = { name: d.name, priceCents: d.priceCents, soldOut: d.soldOut, description: d.description, allergens: d.allergens };
   const fontStacks: Record<string, string> = {};
   for (const b of menu.layout.boxes) {
     const st = stack(b.font);

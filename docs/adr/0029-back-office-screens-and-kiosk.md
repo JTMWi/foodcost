@@ -94,3 +94,12 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
   (`hardToRead`: WCAG contrast of the text colour against the patch, or else against the average of the picture under the box, under 3 to 1 because menu text is large). A browser that gives no canvas gets no
   picking and no warning, and everything else works. The warning never refuses a save: the owner sees the picture, the sum sees an average. `GET /menus` gains `gone` (per picture menu, how many boxes name
   a dish a screen no longer gets). The designer brief is a page of words with a copy button.
+- **Picture menus, part 3.** **Box kinds** `description`, `allergens` and `note` join `BOX_KINDS`. A note carries its own `text` (one line, at most 200 characters, only ever drawn as text) and no dish, so the
+  checks for "the business's own dish" and "dish is gone" skip it. A dish in the answer gains `description` and `allergens` (`known`, `contains`, `mayContain`, as `menuForDisplay` gives them): an allergens box
+  says what the dish contains, or "ask our staff" while `known` is false, and stays empty for a checked dish with none; it never says "free of" (ADR 0028). **Several menus in turn:** a menu screen's config
+  gains `menuIds` (two to eight, in order; a schedule wins over them, they win over `menuId`) and `turnSeconds` (5 to 600, 20 when not said). The screen asks `GET /screen/menu?n=<place>` and the answer carries
+  `turn: { count, seconds }`; the screen moves to the next place itself, so no menu's data is sent before its turn and each keeps its own ETag. A menu named in a turn counts as in use. **Put back (one step):**
+  `menus.layout_before` (migration 0047) holds the layout from before the last save that changed it; `POST /menus/:id/layout-back` swaps the two, so putting back can be put back. Not a history: one step, as
+  asked. **Layout file (P5):** `GET /menus/:id/layout-file` gives `{ foodcostLayout: 1, name, picture size, layout, dishes: id to name }` as a download, and `POST /menus/:id/layout-file` reads one for this
+  business without saving (`readLayoutFile`, pure: by id, then by a name exactly one dish on the menu has, else left out and counted; every value checked as on a save). No picture and no price is in the file.
+  This is on top of the nightly copy of the whole database, which stays the backup of menus.

@@ -179,6 +179,7 @@ describe("the picture menu editor", () => {
           {
             ...priceBox,
             kind: "name",
+            text: "",
             itemId: "salad",
             x: 0.8,
             w: 0.125,
@@ -248,6 +249,116 @@ describe("the picture menu editor", () => {
     expect((server.sent("/kitchen/menus/m9").find((c) => c.method === "PUT")!.body as { layout: { price: string } }).layout.price).toBe(
       "short",
     );
+  });
+
+  it("adds a note with the owner's own words, which names no dish and is sent with its words", async () => {
+    const { server, container } = await open([board()], { "PUT /kitchen/menus/m9": { body: { menu: board() } } });
+    fireEvent.click(screen.getByRole("button", { name: "Add a note" }));
+    expect(within(stage()).getByRole("button", { name: "Note “Your note”" }).getAttribute("aria-pressed")).toBe("true");
+    // A note has words to type and no dish to choose, and nothing to repeat for a next dish.
+    expect(screen.queryByLabelText("Dish")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Same again below" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Words of the note"), { target: { value: "Soup of the day" } });
+    expect(within(stage()).getByRole("button", { name: "Note “Soup of the day”" })).toBeTruthy();
+    expect([...container.querySelectorAll(".pm-box")].map((b) => b.textContent)).toContain("Soup of the day");
+    // Changed into a description, it takes the first dish (Steak) and lets go of its words.
+    fireEvent.click(screen.getByRole("button", { name: "Description" }));
+    expect(within(stage()).getByRole("button", { name: "Description of Steak" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Note" }));
+    fireEvent.change(screen.getByLabelText("Words of the note"), { target: { value: "Ask for the specials" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/menus/m9").some((c) => c.method === "PUT")).toBe(true));
+    const sent = server.sent("/kitchen/menus/m9").find((c) => c.method === "PUT")!.body as { layout: { boxes: Record<string, unknown>[] } };
+    expect(sent.layout.boxes).toHaveLength(2);
+    expect(sent.layout.boxes[1]).toMatchObject({ kind: "note", itemId: "", text: "Ask for the specials" });
+  });
+
+  it("shows a dish's description and allergens in their boxes, and grey words where the dish has none", async () => {
+    const withFacts = {
+      currency: "EUR",
+      dishes: [
+        {
+          id: "soup",
+          category: "Starters",
+          name: "Tomato soup",
+          priceCents: 750,
+          soldOut: false,
+          description: "With basil",
+          allergens: { known: true, contains: ["celery"], mayContain: [] },
+        },
+        {
+          id: "salad",
+          category: "Starters",
+          name: "Salad",
+          priceCents: 900,
+          soldOut: false,
+          description: null,
+          allergens: { known: false, contains: [], mayContain: [] },
+        },
+      ],
+    };
+    const { container } = await open(
+      [
+        board([
+          { ...priceBox, id: "d1", kind: "description" },
+          { ...priceBox, id: "a1", kind: "allergens", y: 0.3 },
+          { ...priceBox, id: "d2", kind: "description", itemId: "salad", y: 0.4 },
+          { ...priceBox, id: "a2", kind: "allergens", itemId: "salad", y: 0.5 },
+        ]),
+      ],
+      { "GET /kitchen/menus/m9/dishes": { body: withFacts } },
+    );
+    expect(container.querySelector('[data-box="d1"]')?.textContent).toBe("With basil");
+    expect(container.querySelector('[data-box="a1"]')?.textContent).toBe("Contains: celery");
+    expect(container.querySelector('[data-box="d2"]')?.textContent).toBe("No description");
+    expect(container.querySelector('[data-box="d2"]')?.className).toContain("pm-box--ghost");
+    // The salad has an ingredient nobody checked: the screen asks to ask, and never says it is free of anything.
+    expect(container.querySelector('[data-box="a2"]')?.textContent).toBe("Ask our staff about allergens");
+    expect(within(stage()).getByRole("button", { name: "Allergens of Salad" })).toBeTruthy();
+  });
+
+  it("loads a layout file through the server without saving it, and says what was matched by name and what was left out", async () => {
+    const loadedLayout = { bars: "#222222", soldOut: "nothing", price: "plain", boxes: [{ ...priceBox, id: "f1", itemId: "salad" }] };
+    const { server } = await open([board()], {
+      "POST /kitchen/menus/m9/layout-file": { body: { layout: loadedLayout, byName: 1, dropped: 2 } },
+    });
+    expect(screen.getByRole("link", { name: "Download the layout (as it was last saved)" }).getAttribute("href")).toBe(
+      "/api/kitchen/menus/m9/layout-file",
+    );
+    const input = screen.getByLabelText("A layout file to load");
+    const file = { foodcostLayout: 1, layout: loadedLayout, dishes: {} };
+    fireEvent.change(input, { target: { files: [new File([JSON.stringify(file)], "board layout.json", { type: "application/json" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Load this layout" }));
+    expect(
+      await screen.findByText(
+        "Loaded 1 box. Look it over, then save. 1 box found its dish by name. 2 boxes were left out: their dishes are not on your menu.",
+      ),
+    ).toBeTruthy();
+    expect(server.sent("/kitchen/menus/m9/layout-file")[0]!.body).toEqual({ file });
+    expect(within(stage()).getByRole("button", { name: "Price of Salad" })).toBeTruthy();
+    expect((screen.getByLabelText("Colour beside the picture") as HTMLInputElement).value).toBe("#222222");
+    // Nothing was saved by loading.
+    expect(server.sent("/kitchen/menus/m9").some((c) => c.method === "PUT")).toBe(false);
+    // A file that is not JSON is refused here, before anything is sent.
+    fireEvent.change(input, { target: { files: [new File(["not a layout"], "notes.txt")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Load this layout" }));
+    expect(await screen.findByText(/can't be read as a layout/)).toBeTruthy();
+    expect(server.sent("/kitchen/menus/m9/layout-file")).toHaveLength(1);
+  });
+
+  it("puts back the layout from before the last save, only when the server keeps one", async () => {
+    await open([board()]);
+    expect(screen.queryByRole("button", { name: "Put back the layout from before the last save" })).toBeNull();
+    cleanup();
+    const before = board([{ ...priceBox, id: "old", itemId: "salad" }], { canPutBack: true });
+    const { server } = await open([board([priceBox], { canPutBack: true })], {
+      "POST /kitchen/menus/m9/layout-back": { body: { menu: before } },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Put back the layout from before the last save" }));
+    expect(await screen.findByText(/The layout from before the last save is back/)).toBeTruthy();
+    expect(server.sent("/kitchen/menus/m9/layout-back")).toHaveLength(1);
+    expect(within(stage()).getByRole("button", { name: "Price of Salad" })).toBeTruthy();
+    expect(within(stage()).queryByRole("button", { name: "Price of Tomato soup" })).toBeNull();
   });
 
   it("says which boxes name a dish that is gone, and shows the server's words when a save is refused", async () => {

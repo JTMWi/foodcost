@@ -162,7 +162,7 @@ describe("a picture menu", () => {
     expect(res.status).toBe(200);
     const answer = (await res.json()) as Json;
     expect(answer.currency).toBe("EUR");
-    expect(answer.dishes).toEqual([
+    expect(answer.dishes).toMatchObject([
       { id: dish.Steak, category: "Mains", name: "Steak", priceCents: 2400, soldOut: false },
       { id: dish.Stew, category: "Mains", name: "Stew", priceCents: 1850, soldOut: false },
       { id: dish.Soup, category: "Starters", name: "Soup", priceCents: 700, soldOut: false },
@@ -228,13 +228,17 @@ describe("a picture menu on a screen", () => {
       priceFormat: "symbol",
       picture: { id: pictureId, width: 1920, height: 1080 },
     });
-    expect(answer.dishes).toEqual({
+    expect(answer.dishes).toMatchObject({
       [dish.Soup!]: { name: "Soup", priceCents: 700, soldOut: false },
       [dish.Steak!]: { name: "Steak", priceCents: 2400, soldOut: false },
       [dish.Stew!]: { name: "Stew", priceCents: 1850, soldOut: false },
     });
+    expect(Object.keys(answer.dishes).sort()).toEqual([dish.Soup!, dish.Steak!, dish.Stew!].sort());
+    // What a dish gives a box: what a guest may read, and nothing else.
+    expect(Object.keys(answer.dishes[dish.Soup!]).sort()).toEqual(["allergens", "description", "name", "priceCents", "soldOut"]);
+    expect(Object.keys(answer.dishes[dish.Soup!].allergens).sort()).toEqual(["contains", "known", "mayContain"]);
     expect(Object.keys(answer.boxes[0]).sort()).toEqual(
-      ["align", "bold", "color", "font", "h", "id", "itemId", "kind", "patch", "size", "w", "x", "y"].sort(),
+      ["align", "bold", "color", "font", "h", "id", "itemId", "kind", "patch", "size", "text", "w", "x", "y"].sort(),
     );
     expect(answer.fontStacks).toEqual({ lora: expect.stringMatching(/^"Lora", Georgia/) });
     expect(JSON.stringify(answer)).not.toMatch(/cost|margin|target|vat|ingredient/i);
@@ -261,7 +265,7 @@ describe("a picture menu on a screen", () => {
     const after = await call("/screen/menu", tv.cookie, "GET", undefined, { "if-none-match": etag });
     expect(after.status).toBe(200);
     const answer = (await after.json()) as Json;
-    expect(answer.dishes[dish.Steak!]).toEqual({ name: "Steak", priceCents: 2400, soldOut: true });
+    expect(answer.dishes[dish.Steak!]).toMatchObject({ name: "Steak", priceCents: 2400, soldOut: true });
     expect(answer.dishes[dish.Soup!].soldOut).toBe(false);
   });
 
@@ -290,6 +294,97 @@ describe("a picture menu on a screen", () => {
     expect(answer.priceFormat).toBe("short");
     // Only the format was sent: the boxes are as they were.
     expect(answer.boxes).toHaveLength(4);
+  });
+
+  it("takes a note, a description and allergens, and puts the layout from before that save back", async () => {
+    const saved = await call(`/kitchen/menus/${boardId}`, owner, "PUT", {
+      layout: {
+        boxes: [
+          box("b1", "price", dish.Soup!, 0.2),
+          { ...box("n1", "note", "", 0.3), text: " Soup of the  day " },
+          box("d1", "description", dish.Soup!, 0.4),
+          box("a1", "allergens", dish.Soup!, 0.5),
+        ],
+      },
+    });
+    expect(saved.status).toBe(200);
+    expect(((await saved.json()) as Json).menu.canPutBack).toBe(true);
+    const answer = (await (await call("/screen/menu", tv.cookie)).json()) as Json;
+    expect(answer.boxes.map((b: Json) => [b.id, b.kind, b.itemId, b.text])).toEqual([
+      ["b1", "price", dish.Soup, ""],
+      ["n1", "note", "", "Soup of the day"],
+      ["d1", "description", dish.Soup, ""],
+      ["a1", "allergens", dish.Soup, ""],
+    ]);
+    // A note names no dish, so only the soup is sent, and no box counts as gone.
+    expect(Object.keys(answer.dishes)).toEqual([dish.Soup]);
+    expect(answer.dishes[dish.Soup!].description).toBeNull();
+    expect(((await (await call("/kitchen/menus", owner)).json()) as Json).gone).toEqual({});
+    // A note without words is refused, with which box it is.
+    const empty = await call(`/kitchen/menus/${boardId}`, owner, "PUT", {
+      layout: { boxes: [{ ...box("n1", "note", "", 0.3), text: " " }] },
+    });
+    expect(await empty.json()).toMatchObject({ field: "boxes", error: expect.stringContaining("Box 1: type the words of the note") });
+
+    const back = await call(`/kitchen/menus/${boardId}/layout-back`, owner, "POST");
+    expect(back.status).toBe(200);
+    expect(((await back.json()) as Json).menu.layout.boxes.map((b: Json) => b.id)).toEqual(["b1", "b2", "b3", "b4"]);
+    expect(((await (await call("/screen/menu", tv.cookie)).json()) as Json).boxes).toHaveLength(4);
+    expect((await call("/kitchen/menus/nobody/layout-back", owner, "POST")).status).toBe(400);
+    expect(APP_ONLY.test("/menus/x/layout-back")).toBe(true);
+    expect(APP_ONLY.test("/menus/x/layout-file")).toBe(true);
+  });
+
+  it("gives the layout as a file with the names of its dishes, and reads one back without saving: by id, by name, or left out", async () => {
+    const got = await call(`/kitchen/menus/${boardId}/layout-file`, owner);
+    expect(got.status).toBe(200);
+    expect(got.headers.get("content-disposition")).toBe('attachment; filename="Board layout.json"');
+    const file = (await got.json()) as Json;
+    expect(file).toMatchObject({ foodcostLayout: 1, name: "Board" });
+    expect(file.dishes[dish.Soup!]).toBe("Soup");
+    expect(JSON.stringify(file)).not.toMatch(/priceCents|margin|"cost/i);
+    // The stew was removed from the menu: its box (b4) finds no dish and is left out. The other three keep theirs by id.
+    const read = await call(`/kitchen/menus/${boardId}/layout-file`, owner, "POST", { file });
+    expect(read.status).toBe(200);
+    const result = (await read.json()) as Json;
+    expect(result).toMatchObject({ byName: 0, dropped: 1 });
+    expect(result.layout.boxes.map((b: Json) => b.id)).toEqual(["b1", "b2", "b3"]);
+    // A file from another business: the soup has another id there and is found by its name.
+    const theirs = {
+      ...file,
+      dishes: { other: "soup" },
+      layout: { ...file.layout, boxes: [{ ...file.layout.boxes[0], itemId: "other" }] },
+    };
+    const byName = (await (await call(`/kitchen/menus/${boardId}/layout-file`, owner, "POST", { file: theirs })).json()) as Json;
+    expect(byName).toMatchObject({ byName: 1, dropped: 0 });
+    expect(byName.layout.boxes[0].itemId).toBe(dish.Soup);
+    const bad = await call(`/kitchen/menus/${boardId}/layout-file`, owner, "POST", { file: { hello: 1 } });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ field: "file" });
+    // Reading saved nothing.
+    const listed = ((await (await call("/kitchen/menus", owner)).json()) as Json).menus.find((m: Json) => m.id === boardId);
+    expect(listed.layout.boxes).toHaveLength(4);
+  });
+
+  it("shows several menus in turn: the screen asks for each by its place and hears how many there are and how long each stays", async () => {
+    const plain = ((await (await call("/kitchen/menus", owner, "POST", { name: "Plain list" })).json()) as Json).menu;
+    const turning = await pair("menu", { menuIds: [boardId, plain.id, boardId], turnSeconds: 15 });
+    const first = await call("/screen/menu", turning.cookie);
+    expect(await first.json()).toMatchObject({ kind: "picture", menuName: "Board", turn: { count: 2, seconds: 15 } });
+    const second = await call("/screen/menu?n=1", turning.cookie);
+    expect(await second.json()).toMatchObject({ kind: "built", menuName: "Plain list", turn: { count: 2, seconds: 15 } });
+    // Past the end it starts again.
+    expect(await (await call("/screen/menu?n=2", turning.cookie)).json()).toMatchObject({ kind: "picture" });
+    expect(first.headers.get("etag")).not.toBe(second.headers.get("etag"));
+    expect(
+      (await call("/screen/menu?n=1", turning.cookie, "GET", undefined, { "if-none-match": second.headers.get("etag")! })).status,
+    ).toBe(304);
+    // A menu a turn names is in use.
+    const refused = await call(`/kitchen/menus/${plain.id}`, owner, "DELETE");
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: expect.stringContaining("still used by the screen") });
+    expect((await call(`/kitchen/screens/${turning.id}`, owner, "DELETE")).status).toBe(200);
+    expect((await call(`/kitchen/menus/${plain.id}`, owner, "DELETE")).status).toBe(200);
   });
 
   it("keeps the boxes when the picture is replaced, deletes the old picture, and follows a schedule like any menu", async () => {

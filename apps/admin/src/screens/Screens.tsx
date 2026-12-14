@@ -10,6 +10,7 @@ import {
   ScreenHeader,
   SelectField,
   TextField,
+  ToggleChips,
   textsOf,
   useRecord,
 } from "@foodcost/ui";
@@ -161,7 +162,12 @@ function ScreenForm({
   const [showPrices, setShowPrices] = useState(cfg.showPrices !== false);
   const [showAllergens, setShowAllergens] = useState(cfg.showAllergens !== false);
   // What a menu screen shows: the plain list set here, a built menu, or a schedule that picks one (phase 6).
-  const [source, setSource] = useState<"plain" | "menu" | "schedule">(cfg.scheduleId ? "schedule" : cfg.menuId ? "menu" : "plain");
+  const [source, setSource] = useState<"plain" | "menu" | "turn" | "schedule">(
+    cfg.scheduleId ? "schedule" : Array.isArray(cfg.menuIds) && cfg.menuIds.length >= 2 ? "turn" : cfg.menuId ? "menu" : "plain",
+  );
+  // Several menus in turn: in the order they were tapped.
+  const [menuIds, setMenuIds] = useState<string[]>(Array.isArray(cfg.menuIds) ? (cfg.menuIds as string[]) : []);
+  const [turnSeconds, setTurnSeconds] = useState(String(cfg.turnSeconds ?? 20));
   const [menuId, setMenuId] = useState(String(cfg.menuId ?? ""));
   const [scheduleId, setScheduleId] = useState(String(cfg.scheduleId ?? ""));
   const [built, setBuilt] = useState<{ menus: { id: string; name: string }[]; schedules: { id: string; name: string }[] }>({
@@ -200,6 +206,8 @@ function ScreenForm({
           showAllergens,
           menuId: source === "menu" ? menuId : null,
           scheduleId: source === "schedule" ? scheduleId : null,
+          menuIds: source === "turn" ? menuIds : [],
+          turnSeconds: Number(turnSeconds) || 20,
         }
       : mode === "display"
         ? { notice, special, showHours, showAllergenReminder: reminder }
@@ -274,6 +282,7 @@ function ScreenForm({
             options={[
               { value: "plain", label: t("screens.sourcePlain") },
               { value: "menu", label: t("screens.sourceMenu"), disabled: built.menus.length === 0 },
+              { value: "turn", label: t("screens.sourceTurn"), disabled: built.menus.length < 2 },
               { value: "schedule", label: t("screens.sourceSchedule"), disabled: built.schedules.length === 0 },
             ]}
           />
@@ -284,6 +293,33 @@ function ScreenForm({
               onChange={setMenuId}
               options={built.menus.map((m) => ({ value: m.id, label: m.name }))}
             />
+          ) : null}
+          {source === "turn" ? (
+            <>
+              <ToggleChips
+                label={t("screens.turnMenus")}
+                value={menuIds.filter((id) => built.menus.some((m) => m.id === id))}
+                onChange={setMenuIds}
+                options={built.menus.map((m) => ({ value: m.id, label: m.name }))}
+              />
+              <p className="fc-line__sub">
+                {menuIds.length < 2
+                  ? t("screens.turnChooseTwo")
+                  : t("screens.turnOrder", {
+                      names: menuIds
+                        .map((id) => built.menus.find((m) => m.id === id)?.name ?? "")
+                        .filter(Boolean)
+                        .join(", "),
+                    })}
+              </p>
+              <TextField
+                label={t("screens.turnSeconds")}
+                value={turnSeconds}
+                onChange={setTurnSeconds}
+                inputMode="numeric"
+                hint={t("screens.turnSecondsHint")}
+              />
+            </>
           ) : null}
           {source === "schedule" ? (
             <SelectField

@@ -4,12 +4,15 @@ import { FONTS } from "@foodcost/media";
 import {
   draftMenu,
   getMenu,
+  layoutFile,
   listMenus,
   listSchedules,
   logoId,
   logoPicture,
   menuPicture,
   prepareMenuPicture,
+  putBackLayout,
+  readLayoutFile,
   removeLogo,
   removeMenu,
   removeSchedule,
@@ -129,6 +132,44 @@ export function menuBuildRoutes(app: Hono<Env>, k: Kit) {
     });
     if (!dishes) return c.json({ error: "That menu isn't here any more." }, 404);
     return c.json({ dishes, currency: co.currency });
+  });
+  /** Puts back the layout from before the last save that changed it (the two change places). */
+  app.post("/menus/:id/layout-back", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const menu = await run(c, (s) => putBackLayout(s, c.req.param("id")));
+    await log(c, "menus.changed", { id: menu.id, putBack: 1 });
+    return c.json({ menu });
+  });
+  /** A picture menu's layout as a file to keep: the boxes and the names of their dishes. No picture, no prices. */
+  app.get("/menus/:id/layout-file", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    const file = await run(c, async (s) => {
+      const menu = await getMenu(s, c.req.param("id"));
+      if (!menu || menu.kind !== "picture") return null;
+      const items = await s.selectFrom("menu_items").select(["id", "name"]).execute();
+      return layoutFile(menu, new Map(items.map((i) => [i.id, i.name])));
+    });
+    if (!file) return c.json({ error: "That picture menu isn't here any more." }, 404);
+    const name = file.name.replace(/[^A-Za-z0-9 _-]/g, "").trim() || "menu";
+    c.header("Content-Disposition", `attachment; filename="${name} layout.json"`);
+    c.header("Cache-Control", "no-store");
+    return c.json(file);
+  });
+  /**
+   * Reads a layout file for this business and answers the layout it would give, without saving: the editor shows it, and the person saves
+   * or discards. Dishes are matched by id, then by name; a box whose dish is not here is left out and counted.
+   */
+  app.post("/menus/:id/layout-file", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ file?: unknown }>(c);
+    const read = await run(c, async (s) => {
+      const menu = await getMenu(s, c.req.param("id"));
+      if (!menu || menu.kind !== "picture") return null;
+      const items = await s.selectFrom("menu_items").select(["id", "name"]).where("archived_at", "is", null).execute();
+      return readLayoutFile(input.file, items);
+    });
+    if (!read) return c.json({ error: "That picture menu isn't here any more." }, 404);
+    return c.json(read);
   });
   /** What a screen at a site would show on this schedule at a moment (`at`, epoch ms; default now): to check a plan without waiting for it. */
   app.get("/menu-schedules/:id/preview", async (c) => {

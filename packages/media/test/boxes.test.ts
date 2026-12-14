@@ -25,6 +25,7 @@ describe("a box", () => {
       id: "b1",
       kind: "price",
       itemId: "soup",
+      text: "",
       x: 0.1235,
       y: 0.31,
       w: 0.12,
@@ -50,12 +51,29 @@ describe("a box", () => {
     expect(() => cleanBox(box({ font: "papyrus" }), 2)).toThrow("Box 2: choose a font from the list");
     expect(() => cleanBox(box({ color: "red" }), 1)).toThrow("six digits");
     expect(() => cleanBox(box({ patch: "url(x)" }), 1)).toThrow("six digits");
-    expect(() => cleanBox(box({ kind: "html" }), 1)).toThrow("choose price, name or sold-out mark");
+    expect(() => cleanBox(box({ kind: "html" }), 1)).toThrow("choose price, name, sold-out mark, description, allergens or note");
     expect(() => cleanBox(box({ x: 640 }), 1)).toThrow("between 0 and 100 percent");
     expect(() => cleanBox(box({ w: "12%" }), 1)).toThrow("has to be a number");
     expect(() => cleanBox(box({ size: 0.9 }), 1)).toThrow("between 1 and 50 percent");
     expect(() => cleanBox(box({ itemId: "" }), 1)).toThrow("choose a dish");
     expect(() => cleanBox(box({ align: "justify" }), 1)).toThrow("left, centre or right");
+  });
+
+  it("takes a description and allergens of a dish, and a note of the owner's own words that names no dish", () => {
+    expect(cleanBox(box({ kind: "description" }), 1)).toMatchObject({ kind: "description", itemId: "soup", text: "" });
+    expect(cleanBox(box({ kind: "allergens", text: "ignored" }), 1)).toMatchObject({ kind: "allergens", text: "" });
+    // A note keeps its words as one line and lets go of any dish.
+    expect(cleanBox(box({ kind: "note", text: "  Soup of\n the day  " }), 1)).toMatchObject({
+      kind: "note",
+      itemId: "",
+      text: "Soup of the day",
+    });
+    expect(() => cleanBox(box({ kind: "note", text: "   " }), 2)).toThrow("Box 2: type the words of the note");
+    expect(() => cleanBox(box({ kind: "note" }), 1)).toThrow("type the words of the note");
+    expect(cleanBox(box({ kind: "note", text: "x".repeat(200) }), 1).text).toHaveLength(200);
+    expect(() => cleanBox(box({ kind: "note", text: "x".repeat(201) }), 1)).toThrow("at most 200 characters");
+    // A note is nobody's dish, so the check for the business's own dishes leaves it alone.
+    expect(cleanLayout({ boxes: [box({ kind: "note", text: "Hello" })] }, EMPTY_LAYOUT, new Set(["soup"])).boxes).toHaveLength(1);
   });
 
   it("has a plain font, left text and no patch when none is said", () => {

@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: picture menus, part 3 (more boxes, menus in turn, layout file)
+
+- Three more kinds of box on a picture menu: a dish's description, its allergens ("Contains: …", "Might contain: …", or "Ask our staff about allergens" while an ingredient was never checked; never "free of"), and a note with your own words (up to 200 characters) that belongs to no dish.
+- A menu screen can show several menus in turn (Screens, change the screen, "Several menus in turn"): choose two to eight menus in the order you want and how many seconds each stays. Built menus and picture menus can be mixed.
+- "Put back the layout from before the last save" in the picture menu editor: one step back, and pressing it again undoes that. The database gets one column on `menus` (migration 0047).
+- A layout can be downloaded as a file and loaded on another menu or in another business with the same dishes: boxes find their dish by id, then by name, and a box whose dish is not there is left out and counted. The file holds no picture and no prices. Loading shows the layout in the editor; nothing is saved until you press Save.
+
 ## Next: picture menus, part 2 (column tool, colours from the picture, price format, designer brief)
 
 - A picture menu says how its prices are written: with the currency sign (€ 12,50), the number alone (12,50), or short (12 and 12,50), for a design that has its own sign or none.

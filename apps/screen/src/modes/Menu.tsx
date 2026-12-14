@@ -23,10 +23,14 @@ interface Answer {
   version: string;
 }
 /** A screen set to a built menu or a schedule gets this instead (phase 6); `BuiltScreen` draws it. */
-export type BuiltAnswer =
+export type BuiltAnswer = (
   | ({ kind: "built"; version: string } & BuiltMenuData)
   | ({ kind: "picture"; version: string } & PictureMenuData)
-  | { kind: "outside"; notice: string | null; version: string };
+  | { kind: "outside"; notice: string | null; version: string }
+) & {
+  /** Set when the screen shows several menus in turn: how many there are and how many seconds each stays. */
+  turn?: { count: number; seconds: number };
+};
 const KEPT = "foodcost.screen.menu";
 
 const ALLERGEN = (): Record<string, string> => ({
@@ -81,9 +85,19 @@ function useAwake() {
 /** The menu display, style "List": columns by category, text only. Customer fields only; asks every 30 seconds (the browser answers "unchanged" from its own copy). */
 export function Menu({ config }: { config: Config }) {
   const o = config.config as { textSize?: number; showPrices?: boolean; showAllergens?: boolean };
-  const { data, offline } = useAnswer<Answer | BuiltAnswer>("/menu", 30_000);
+  // Several menus in turn: the screen asks for the menu at its place, and moves on when that menu's time is over.
+  const [place, setPlace] = useState(0);
+  const { data, offline } = useAnswer<Answer | BuiltAnswer>(place ? `/menu?n=${place}` : "/menu", 30_000);
   const [old] = useState(kept);
   useAwake();
+  const turn = data && "kind" in data ? data.turn : undefined;
+  const count = turn?.count ?? 0;
+  const seconds = turn?.seconds ?? 0;
+  useEffect(() => {
+    if (count < 2 || !(seconds > 0)) return setPlace(0);
+    const id = setInterval(() => setPlace((n) => (n + 1) % count), seconds * 1000);
+    return () => clearInterval(id);
+  }, [count, seconds]);
   useEffect(() => {
     if (data) {
       try {
