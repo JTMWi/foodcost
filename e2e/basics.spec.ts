@@ -504,9 +504,14 @@ test.describe("screens", () => {
     await owner.getByRole("button", { name: "Add a note" }).click();
     await owner.getByLabel("Words of the note").fill("Soup of the day");
     await expect(frame.locator(".pm-box--note")).toHaveText("Soup of the day");
+    // A header for a price column: the word for the menu's kind of price, or its icon.
+    await owner.getByRole("button", { name: "Add a column header" }).click();
+    await expect(frame.locator(".pm-box--channel")).toHaveText("Dine in");
+    await owner.getByRole("button", { name: "An icon (table, bag, scooter)" }).click();
+    await expect(frame.locator('.pm-box--channel svg[data-channel="dine_in"]')).toBeVisible();
     await owner.getByRole("button", { name: "Save", exact: true }).click();
     await expect(owner.getByText("Saved “Board”.")).toBeVisible();
-    await expect(owner.getByText("Your picture, 2 boxes")).toBeVisible();
+    await expect(owner.getByText("Your picture, 3 boxes")).toBeVisible();
 
     const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
     const refused: string[] = [];
@@ -529,6 +534,7 @@ test.describe("screens", () => {
     const box = tv.locator(".pm-box--price");
     await expect(box).toHaveText("7.50", { timeout: 15_000 });
     await expect(tv.locator(".pm-box--note")).toHaveText("Soup of the day");
+    await expect(tv.locator('.pm-box--channel svg[aria-label="Dine in"]')).toBeVisible();
     // The picture has the TV's shape (16:9), so it fills the screen, and the box sits at the same share of it as in the editor.
     await expect
       .poll(() => tv.evaluate(() => (document.querySelector("img.pm-picture") as HTMLImageElement | null)?.naturalWidth))

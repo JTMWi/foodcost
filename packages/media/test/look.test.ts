@@ -55,6 +55,31 @@ describe("a menu's look", () => {
     }
   });
 
+  it("shows one price unless price columns are chosen, keeps them in one order, and heads them with words or icons", () => {
+    expect(DEFAULT_LOOK).toMatchObject({ priceColumns: [], priceHeaders: "words" });
+    // A look saved before there were columns reads back with none.
+    expect(readLook(JSON.stringify({ style: "board" }))).toMatchObject({ style: "board", priceColumns: [], priceHeaders: "words" });
+    const three = cleanLook({ priceColumns: ["delivery", "dine_in", "delivery", "takeaway"], priceHeaders: "icons" });
+    expect(three.priceColumns).toEqual(["dine_in", "takeaway", "delivery"]);
+    expect(three.priceHeaders).toBe("icons");
+    // Not told to change: kept.
+    expect(cleanLook({ theme: "dark" }, three)).toMatchObject({ priceColumns: ["dine_in", "takeaway", "delivery"], priceHeaders: "icons" });
+    expect(cleanLook({ priceColumns: [] }, three).priceColumns).toEqual([]);
+    for (const [input, field] of [
+      [{ priceColumns: ["drive-through"] }, "priceColumns"],
+      [{ priceColumns: "takeaway" }, "priceColumns"],
+      [{ priceHeaders: "emoji" }, "priceHeaders"],
+    ] as const) {
+      let caught: unknown;
+      try {
+        cleanLook(input);
+      } catch (e) {
+        caught = e;
+      }
+      expect((caught as { field?: string }).field).toBe(field);
+    }
+  });
+
   it("reads a saved look back, and falls back to the default for one that no longer passes", () => {
     expect(readLook(JSON.stringify(cleanLook({ style: "cards" }))).style).toBe("cards");
     expect(readLook("not json")).toEqual(DEFAULT_LOOK);

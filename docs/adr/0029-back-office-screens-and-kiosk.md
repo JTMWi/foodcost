@@ -103,3 +103,9 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
   asked. **Layout file (P5):** `GET /menus/:id/layout-file` gives `{ foodcostLayout: 1, name, picture size, layout, dishes: id to name }` as a download, and `POST /menus/:id/layout-file` reads one for this
   business without saving (`readLayoutFile`, pure: by id, then by a name exactly one dish on the menu has, else left out and counted; every value checked as on a save). No picture and no price is in the file.
   This is on top of the nightly copy of the whole database, which stays the backup of menus.
+- **Prices per kind of sale on menus (after part 3, asked by John on 14 December 2026).** A picture menu's `channel` can now be changed in its editor (it was fixed when the menu was made). A price box may
+  name its own kind of price (`channel` on the box, null = the menu's), and a new box kind `channel` is the header of such a column: the word, or with `icon` a small drawing in the text's colour (a set
+  table, a bag, a scooter with a delivery box; `ChannelIcon` in `@foodcost/ui`, inline SVG, no file fetched). A header names no dish (`noDish`), like a note. The answer for a picture menu carries its
+  `channel` and, per dish, `prices` for only the kinds a price box names. A built menu's look gains `priceColumns` (kinds shown side by side, always in the order dine in, takeaway, delivery; empty = one
+  price, as before) and `priceHeaders` (`words` or `icons`); its answer then carries `prices` per dish for those kinds. Both live in JSON that was already there (`menus.layout`, `menus.look`), so there is
+  no migration, and an older row reads back as before. Still customer fields only: a price a guest pays, never a cost. The plain menu list of a screen without a built menu is unchanged.

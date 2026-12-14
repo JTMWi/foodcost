@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { allergenNames } from "./allergen-words";
+import { ChannelIcon, channelWords, type Channel } from "./channel-icon";
+export type { Channel };
 import { numberFormatter } from "./numbers";
 import { t } from "./texts";
 import "./picture-menu.css";
@@ -12,11 +14,15 @@ import "./picture-menu.css";
  */
 export interface PictureBox {
   id: string;
-  kind: "price" | "name" | "soldout" | "description" | "allergens" | "note";
+  kind: "price" | "name" | "soldout" | "description" | "allergens" | "note" | "channel";
   /** Empty for a note. */
   itemId: string;
   /** The words of a note. */
   text?: string;
+  /** Which kind of price a price box or a header shows; null or left out = the menu's own. */
+  channel?: Channel | null;
+  /** A header drawn as its icon instead of the word. */
+  icon?: boolean;
   x: number;
   y: number;
   w: number;
@@ -31,6 +37,8 @@ export interface PictureBox {
 export interface PictureDish {
   name: string;
   priceCents: number | null;
+  /** The price per kind of sale, for a box that names its own. */
+  prices?: Partial<Record<Channel, number | null>>;
   soldOut: boolean;
   description?: string | null;
   allergens?: { known: boolean; contains: string[]; mayContain: string[] };
@@ -41,6 +49,8 @@ export interface PictureMenuData {
   picture: { id: string; width: number; height: number } | null;
   bars: string;
   soldOut: "words" | "nothing";
+  /** The menu's own kind of price; a screen that still has an older answer has none, and a header without its own kind then shows nothing. */
+  channel?: Channel;
   /** How prices are written; a screen that still has an older answer gets the currency sign. */
   priceFormat?: PriceFormat;
   boxes: PictureBox[];
@@ -81,7 +91,7 @@ export function shrinkFor(needed: number, room: number): number {
  * price box says "Sold out" or nothing, as the menu is set; its name is dimmed; its sold-out mark appears.
  */
 export function boxText(
-  box: Pick<PictureBox, "kind" | "text">,
+  box: Pick<PictureBox, "kind" | "text" | "channel">,
   dish: PictureDish | undefined,
   opts: {
     soldOut: "words" | "nothing";
@@ -89,8 +99,16 @@ export function boxText(
     soldOutWords: string;
     /** What an allergens box says for a dish; left out, such a box shows nothing. */
     allergens?: (a: NonNullable<PictureDish["allergens"]>) => string;
+    /** The menu's own kind of price, and the word for each kind (for a header). */
+    channel?: Channel;
+    channelWords?: (channel: Channel) => string;
   },
 ): { text: string; dim: boolean } {
+  // A header belongs to no dish: the word for its kind of price, or for the menu's.
+  if (box.kind === "channel") {
+    const channel = box.channel ?? opts.channel;
+    return { text: channel && opts.channelWords ? opts.channelWords(channel) : "", dim: false };
+  }
   // A note is the owner's own words and belongs to no dish.
   if (box.kind === "note") return { text: box.text ?? "", dim: false };
   if (!dish) return { text: "", dim: false };
@@ -99,7 +117,9 @@ export function boxText(
   if (box.kind === "name") return { text: dish.name, dim: dish.soldOut };
   if (box.kind === "soldout") return { text: dish.soldOut ? opts.soldOutWords : "", dim: false };
   if (dish.soldOut) return { text: opts.soldOut === "words" ? opts.soldOutWords : "", dim: false };
-  return { text: dish.priceCents == null ? "" : opts.money(dish.priceCents), dim: false };
+  // A price box with its own kind of price reads that price; a dish without one in that kind shows nothing.
+  const cents = box.channel ? (dish.prices?.[box.channel] ?? null) : dish.priceCents;
+  return { text: cents == null ? "" : opts.money(cents), dim: false };
 }
 
 /**
@@ -162,6 +182,8 @@ function useRoom(ref: { current: HTMLElement | null }): { width: number; height:
 function BoxView(props: {
   box: PictureBox;
   text: string;
+  /** A header shown as its icon: the kind of price to draw. */
+  icon?: Channel | null;
   dim: boolean;
   ghost: boolean;
   stack: string | undefined;
@@ -169,7 +191,7 @@ function BoxView(props: {
   again: number;
   onShrunk?: (id: string, shrunk: boolean) => void;
 }) {
-  const { box, text, dim, ghost, stack, stageHeight, again, onShrunk } = props;
+  const { box, text, icon, dim, ghost, stack, stageHeight, again, onShrunk } = props;
   const outer = useRef<HTMLDivElement | null>(null);
   const inner = useRef<HTMLSpanElement | null>(null);
   const base = box.size * stageHeight;
@@ -180,7 +202,7 @@ function BoxView(props: {
     if (!o || !i) return;
     o.style.fontSize = `${base}px`;
     let scale = 1;
-    if (box.kind !== "price" && box.kind !== "soldout") {
+    if (box.kind !== "price" && box.kind !== "soldout" && box.kind !== "channel") {
       // A name, a description, allergens and a note wrap inside their box; it is made smaller only while it is still taller or wider than the box.
       while (scale > SHRINK_FLOOR && (i.offsetHeight > o.clientHeight + 1 || i.offsetWidth > o.clientWidth + 1)) {
         scale = Math.max(SHRINK_FLOOR, Math.round((scale - 0.05) * 100) / 100);
@@ -191,7 +213,7 @@ function BoxView(props: {
       o.style.fontSize = `${base * scale}px`;
     }
     onShrunk?.(box.id, scale < 1);
-  }, [base, text, box.kind, box.id, box.w, box.h, box.bold, box.font, stack, again, onShrunk]);
+  }, [base, text, icon, box.kind, box.id, box.w, box.h, box.bold, box.font, stack, again, onShrunk]);
   const style: CSSProperties = {
     left: `${box.x * 100}%`,
     top: `${box.y * 100}%`,
@@ -207,7 +229,7 @@ function BoxView(props: {
   if (ghost) classes.push("pm-box--ghost");
   return (
     <div ref={outer} className={classes.join(" ")} style={style} data-box={box.id}>
-      <span ref={inner}>{text}</span>
+      <span ref={inner}>{icon ? <ChannelIcon channel={icon} /> : text}</span>
     </div>
   );
 }
@@ -263,13 +285,21 @@ export function PictureMenuView(props: {
             />
           ) : null}
           {data.boxes.map((box) => {
-            const shown = boxText(box, data.dishes[box.itemId], { soldOut: data.soldOut, money, soldOutWords, allergens: allergenText });
+            const shown = boxText(box, data.dishes[box.itemId], {
+              soldOut: data.soldOut,
+              money,
+              soldOutWords,
+              allergens: allergenText,
+              channel: data.channel,
+              channelWords,
+            });
             const ghost = shown.text === "" && !!ghostText;
             return (
               <BoxView
                 key={box.id}
                 box={box}
                 text={ghost ? ghostText(box) : shown.text}
+                icon={box.kind === "channel" && box.icon ? (box.channel ?? data.channel ?? null) : null}
                 dim={shown.dim}
                 ghost={ghost}
                 stack={box.font ? data.fontStacks[box.font] : undefined}

@@ -1,5 +1,5 @@
 import { InputError } from "@foodcost/db";
-import { cleanLayout, type Layout } from "./boxes.ts";
+import { cleanLayout, noDish, type Layout } from "./boxes.ts";
 import type { BuiltMenu } from "./menus.ts";
 
 /*
@@ -21,7 +21,7 @@ export interface LayoutFile {
 export function layoutFile(menu: BuiltMenu, names: ReadonlyMap<string, string>): LayoutFile {
   const dishes: Record<string, string> = {};
   for (const b of menu.layout.boxes) {
-    const name = b.kind === "note" ? undefined : names.get(b.itemId);
+    const name = noDish(b.kind) ? undefined : names.get(b.itemId);
     if (name !== undefined) dishes[b.itemId] = name;
   }
   return {
@@ -55,7 +55,7 @@ export function readLayoutFile(input: unknown, items: { id: string; name: string
   const boxes: unknown[] = [];
   for (const raw of Array.isArray(layout.boxes) ? layout.boxes : []) {
     const b = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-    if (b.kind === "note" || (typeof b.itemId === "string" && ids.has(b.itemId))) {
+    if (noDish(String(b.kind)) || (typeof b.itemId === "string" && ids.has(b.itemId))) {
       boxes.push(b);
       continue;
     }

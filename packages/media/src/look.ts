@@ -1,4 +1,5 @@
 import { InputError } from "@foodcost/db";
+import { BOX_CHANNELS, type BoxChannel } from "./boxes.ts";
 import { fontById } from "./fonts.ts";
 
 /**
@@ -33,7 +34,16 @@ export interface MenuLook {
   showPrices: boolean;
   showAllergens: boolean;
   showLogo: boolean;
+  /**
+   * The kinds of price shown side by side, each in a column with a header, in the order dine in, takeaway, delivery. Empty = one price,
+   * the menu's own kind, with no header (how every menu was before).
+   */
+  priceColumns: BoxChannel[];
+  /** What heads each price column: the word, or an icon (a set table, a bag, a scooter). */
+  priceHeaders: PriceHeaders;
 }
+export const PRICE_HEADERS = ["words", "icons"] as const;
+export type PriceHeaders = (typeof PRICE_HEADERS)[number];
 
 export const DEFAULT_LOOK: MenuLook = {
   style: "list",
@@ -46,6 +56,8 @@ export const DEFAULT_LOOK: MenuLook = {
   showPrices: true,
   showAllergens: true,
   showLogo: true,
+  priceColumns: [],
+  priceHeaders: "words",
 };
 
 function luminance(hex: string): number {
@@ -90,6 +102,16 @@ export function cleanLook(input: unknown, before: MenuLook = DEFAULT_LOOK): Menu
   if (title.length > 60) throw new InputError("Keep the title to 60 characters.", "title");
   const size = has("textSize") ? Number(o.textSize) : before.textSize;
   if (size !== 1 && size !== 2 && size !== 3) throw new InputError("Choose a text size from 1 to 3.", "textSize");
+  let priceColumns = before.priceColumns;
+  if (has("priceColumns")) {
+    const asked = Array.isArray(o.priceColumns) ? o.priceColumns : null;
+    if (!asked || asked.some((c) => !BOX_CHANNELS.some((k) => k === c)))
+      throw new InputError("Choose dine in, takeaway or delivery for the price columns.", "priceColumns");
+    // Always in the same order, each once, whatever order they were ticked in.
+    priceColumns = BOX_CHANNELS.filter((k) => asked.includes(k));
+  }
+  const priceHeaders = has("priceHeaders") ? PRICE_HEADERS.find((p) => p === o.priceHeaders) : before.priceHeaders;
+  if (!priceHeaders) throw new InputError("Choose words or icons above the price columns.", "priceHeaders");
   const look: MenuLook = {
     style,
     theme,
@@ -101,6 +123,8 @@ export function cleanLook(input: unknown, before: MenuLook = DEFAULT_LOOK): Menu
     showPrices: flag(o.showPrices, before.showPrices),
     showAllergens: flag(o.showAllergens, before.showAllergens),
     showLogo: flag(o.showLogo, before.showLogo),
+    priceColumns,
+    priceHeaders,
   };
   if (look.brand) {
     const ratio = contrast(look.brand, PAPER[look.theme].paper);

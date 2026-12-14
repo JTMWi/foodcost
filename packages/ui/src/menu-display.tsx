@@ -2,6 +2,7 @@ import { useEffect, type CSSProperties } from "react";
 import { numberFormatter } from "./numbers";
 import { t } from "./texts";
 import { allergenNames as names } from "./allergen-words";
+import { ChannelIcon, channelWords, type Channel } from "./channel-icon";
 import "./menu-display.css";
 
 /*
@@ -14,6 +15,8 @@ export interface BuiltItem {
   name: string;
   description: string | null;
   priceCents: number | null;
+  /** The price per kind of sale, when the look has price columns. */
+  prices?: Partial<Record<Channel, number | null>>;
   soldOut: boolean;
   allergens: { known: boolean; contains: string[]; mayContain: string[] };
 }
@@ -28,6 +31,9 @@ export interface BuiltLook {
   showPrices: boolean;
   showAllergens: boolean;
   showLogo: boolean;
+  /** Kinds of price side by side; empty or left out = one price, the menu's own. */
+  priceColumns?: Channel[];
+  priceHeaders?: "words" | "icons";
 }
 export interface BuiltMenuData {
   menuName: string;
@@ -76,6 +82,8 @@ export function BuiltMenuView(props: {
   if (data.fontStacks?.heading) vars["--mb-heading-font"] = data.fontStacks.heading;
   if (data.fontStacks?.body) vars["--mb-body-font"] = data.fontStacks.body;
   const title = look.title || fallbackTitle;
+  const columns = look.showPrices ? (look.priceColumns ?? []) : [];
+  const head = (channel: Channel) => (look.priceHeaders === "icons" ? <ChannelIcon channel={channel} /> : channelWords(channel));
   return (
     <main className={`mb mb--${look.style} mb--${look.theme} mb--size${look.textSize}`} style={vars as CSSProperties}>
       <header className="mb-head">
@@ -88,13 +96,38 @@ export function BuiltMenuView(props: {
         {data.categories.map((cat) => (
           <section key={cat.name ?? ""} className="mb-cat">
             <h2>{cat.name ?? t("menuDisplay.otherCategory")}</h2>
+            {columns.length ? (
+              <div className="mb-line mb-line--head">
+                <span className="mb-name" />
+                <span className="mb-prices">
+                  {columns.map((channel) => (
+                    <span key={channel} className="mb-col">
+                      {head(channel)}
+                    </span>
+                  ))}
+                </span>
+              </div>
+            ) : null}
             <div className="mb-items">
               {cat.items.map((item) => (
                 <article key={item.id} className={item.soldOut ? "mb-item mb-item--out" : "mb-item"}>
                   <div className="mb-line">
                     <span className="mb-name">{item.name}</span>
                     {item.soldOut ? <span className="mb-out">{t("menuDisplay.soldOut")}</span> : null}
-                    {!item.soldOut && look.showPrices && item.priceCents != null ? (
+                    {!item.soldOut && columns.length ? (
+                      <span className="mb-prices">
+                        {columns.map((channel) => {
+                          const cents = item.prices?.[channel] ?? null;
+                          return (
+                            <span key={channel} className="mb-col">
+                              <span className="mb-col-label">{head(channel)}</span>
+                              {cents == null ? null : <span className="mb-price">{money(cents)}</span>}
+                            </span>
+                          );
+                        })}
+                      </span>
+                    ) : null}
+                    {!item.soldOut && !columns.length && look.showPrices && item.priceCents != null ? (
                       <span className="mb-price">{money(item.priceCents)}</span>
                     ) : null}
                   </div>

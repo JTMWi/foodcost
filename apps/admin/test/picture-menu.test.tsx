@@ -147,6 +147,7 @@ describe("the picture menu editor", () => {
     await waitFor(() => expect(server.sent("/kitchen/menus/m9").some((c) => c.method === "PUT")).toBe(true));
     expect(server.sent("/kitchen/menus/m9").find((c) => c.method === "PUT")!.body).toEqual({
       name: "Board",
+      channel: "dine_in",
       layout: { bars: "#000000", soldOut: "words", price: "symbol", boxes: [{ ...priceBox, x: 0.702, y: 0.21 }] },
     });
     expect(await screen.findByText("Saved “Board”.")).toBeTruthy();
@@ -171,6 +172,7 @@ describe("the picture menu editor", () => {
     await waitFor(() => expect(server.sent("/kitchen/menus/m9").some((c) => c.method === "PUT")).toBe(true));
     expect(server.sent("/kitchen/menus/m9").find((c) => c.method === "PUT")!.body).toEqual({
       name: "Board",
+      channel: "dine_in",
       layout: {
         bars: "#000000",
         soldOut: "nothing",
@@ -180,6 +182,8 @@ describe("the picture menu editor", () => {
             ...priceBox,
             kind: "name",
             text: "",
+            channel: null,
+            icon: false,
             itemId: "salad",
             x: 0.8,
             w: 0.125,
@@ -407,5 +411,60 @@ describe("the picture menu editor", () => {
     fireEvent.change(screen.getByLabelText("Page of the PDF"), { target: { value: "2" } });
     await waitFor(() => expect(server.calls.some((c) => c.path === "/kitchen/menus/m9/picture?page=2")).toBe(true));
     expect(screen.getByText("No boxes yet. Add a price to start.")).toBeTruthy();
+  });
+
+  it("changes the menu's kind of price with three buttons, gives a box its own, and adds a header as a word or an icon", async () => {
+    const three = {
+      currency: "EUR",
+      dishes: [
+        {
+          id: "soup",
+          category: "Starters",
+          name: "Tomato soup",
+          priceCents: 750,
+          prices: { dine_in: 750, takeaway: 650, delivery: null },
+          soldOut: false,
+        },
+      ],
+    };
+    const { server, container } = await open([board()], {
+      "GET /kitchen/menus/m9/dishes": { body: three },
+      "PUT /kitchen/menus/m9": { body: { menu: board() } },
+    });
+    const shown = (id: string) => container.querySelector(`[data-box="${id}"]`)?.textContent ?? "";
+    const menuPrices = () => screen.getByRole("group", { name: "Prices for" });
+    expect(within(menuPrices()).getByRole("button", { name: "Dine in" }).getAttribute("aria-pressed")).toBe("true");
+    expect(shown("b1")).toMatch(/7[.,]50/);
+    // The whole menu on takeaway prices: the box follows at once, before anything is saved.
+    fireEvent.click(within(menuPrices()).getByRole("button", { name: "Takeaway" }));
+    expect(shown("b1")).toMatch(/6[.,]50/);
+
+    // A second price box takes its own kind: dine in, whatever the menu shows.
+    fireEvent.click(screen.getByRole("button", { name: "Add a price" }));
+    const own = () => screen.getByRole("group", { name: "Price for" });
+    expect(within(own()).getByRole("button", { name: "The menu’s (Takeaway)" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(own()).getByRole("button", { name: "Dine in" }));
+    expect(within(stage()).getByRole("button", { name: "Price of Tomato soup, Dine in" })).toBeTruthy();
+
+    // A header above that column: it starts with the kind of the price box it was made from, names no dish, and can be an icon.
+    fireEvent.click(screen.getByRole("button", { name: "Add a column header" }));
+    expect(within(stage()).getByRole("button", { name: "Header “Dine in”" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByLabelText("Dish")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Same again below" })).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Header for" })).getByRole("button", { name: "Delivery" }));
+    expect(container.querySelector(".pm-box--channel")?.textContent).toBe("Delivery");
+    fireEvent.click(screen.getByRole("button", { name: "An icon (table, bag, scooter)" }));
+    expect(container.querySelector('.pm-box--channel svg[data-channel="delivery"]')?.getAttribute("aria-label")).toBe("Delivery");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/menus/m9").some((c) => c.method === "PUT")).toBe(true));
+    const sent = server.sent("/kitchen/menus/m9").find((c) => c.method === "PUT")!.body as {
+      channel: string;
+      layout: { boxes: Record<string, unknown>[] };
+    };
+    expect(sent.channel).toBe("takeaway");
+    expect(sent.layout.boxes).toHaveLength(3);
+    expect(sent.layout.boxes[1]).toMatchObject({ kind: "price", itemId: "soup", channel: "dine_in", icon: false });
+    expect(sent.layout.boxes[2]).toMatchObject({ kind: "channel", itemId: "", channel: "delivery", icon: true });
   });
 });

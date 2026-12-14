@@ -186,6 +186,8 @@ describe("what a screen is given", () => {
         "menuName",
         "name",
         "priceCents",
+        "priceColumns",
+        "priceHeaders",
         "showAllergens",
         "showLogo",
         "showPrices",
@@ -308,5 +310,47 @@ describe("the logo", () => {
     expect(preview.logo).toBeNull();
     const shown = (await (await call("/kitchen/menus/preview", owner, "POST", { look: { showLogo: true } })).json()) as Json;
     expect(shown.logo).toEqual(expect.any(String));
+  });
+});
+
+describe("price columns", () => {
+  it("give each dish its price per kind of sale chosen, and nothing for a kind it is not sold in", async () => {
+    // A pie sold at the table for 9.00 and to take away for 8.00; never delivered.
+    const pie = await call("/kitchen/menu", owner, "POST", {
+      name: "Pie",
+      category: "Starters",
+      prices: [
+        { channel: "dine_in", priceCents: 900, vatPercent: 12 },
+        { channel: "takeaway", priceCents: 800, vatPercent: 6 },
+      ],
+      components: [{ ingredientId: flourId, qty: 100, unit: "g" }],
+    });
+    expect(pie.status).toBe(201);
+    const bad = await call("/kitchen/menus", owner, "POST", { name: "Columns", look: { priceColumns: ["drive-through"] } });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ field: "priceColumns" });
+    const made = await call("/kitchen/menus", owner, "POST", {
+      name: "Columns",
+      channel: "takeaway",
+      categories: ["Starters"],
+      look: { priceColumns: ["delivery", "dine_in", "takeaway"], priceHeaders: "icons" },
+    });
+    expect(made.status).toBe(201);
+    const menu = ((await made.json()) as Json).menu;
+    expect(menu.look).toMatchObject({ priceColumns: ["dine_in", "takeaway", "delivery"], priceHeaders: "icons" });
+    const tv = await pair("menu", { menuId: menu.id });
+    const answer = (await (await call("/screen/menu", tv.cookie)).json()) as Json;
+    const items = Object.fromEntries(answer.categories.flatMap((c: Json) => c.items.map((i: Json) => [i.name, i])));
+    // The menu's own kind is takeaway, so `priceCents` is the takeaway price; the columns carry all three.
+    expect(items.Pie).toMatchObject({ priceCents: 800, prices: { dine_in: 900, takeaway: 800, delivery: null } });
+    // The soup has a table price only (8.50 since the price change above).
+    expect(items.Soup.prices).toEqual({ dine_in: 850, takeaway: null, delivery: null });
+    expect(JSON.stringify(answer)).not.toMatch(/cost|margin|target|vat|ingredient/i);
+    // Without columns the answer is as it always was: no `prices` at all.
+    expect((await call(`/kitchen/menus/${menu.id}`, owner, "PUT", { look: { priceColumns: [] } })).status).toBe(200);
+    const plain = (await (await call("/screen/menu", tv.cookie)).json()) as Json;
+    expect(plain.categories.flatMap((c: Json) => c.items).every((i: Json) => !("prices" in i))).toBe(true);
+    expect((await call(`/kitchen/screens/${tv.id}`, owner, "DELETE")).status).toBe(200);
+    expect((await call(`/kitchen/menus/${menu.id}`, owner, "DELETE")).status).toBe(200);
   });
 });

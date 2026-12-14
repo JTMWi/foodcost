@@ -217,7 +217,20 @@ describe("a picture menu on a screen", () => {
     expect(res.status).toBe(200);
     const answer = (await res.json()) as Json;
     expect(Object.keys(answer).sort()).toEqual(
-      ["bars", "boxes", "currency", "dishes", "fontStacks", "kind", "menuName", "picture", "priceFormat", "soldOut", "version"].sort(),
+      [
+        "bars",
+        "boxes",
+        "channel",
+        "currency",
+        "dishes",
+        "fontStacks",
+        "kind",
+        "menuName",
+        "picture",
+        "priceFormat",
+        "soldOut",
+        "version",
+      ].sort(),
     );
     expect(answer).toMatchObject({
       kind: "picture",
@@ -238,7 +251,7 @@ describe("a picture menu on a screen", () => {
     expect(Object.keys(answer.dishes[dish.Soup!]).sort()).toEqual(["allergens", "description", "name", "priceCents", "soldOut"]);
     expect(Object.keys(answer.dishes[dish.Soup!].allergens).sort()).toEqual(["contains", "known", "mayContain"]);
     expect(Object.keys(answer.boxes[0]).sort()).toEqual(
-      ["align", "bold", "color", "font", "h", "id", "itemId", "kind", "patch", "size", "text", "w", "x", "y"].sort(),
+      ["align", "bold", "channel", "color", "font", "h", "icon", "id", "itemId", "kind", "patch", "size", "text", "w", "x", "y"].sort(),
     );
     expect(answer.fontStacks).toEqual({ lora: expect.stringMatching(/^"Lora", Georgia/) });
     expect(JSON.stringify(answer)).not.toMatch(/cost|margin|target|vat|ingredient/i);
@@ -411,5 +424,70 @@ describe("a picture menu on a screen", () => {
     expect((await call(`/kitchen/screens/${tv.id}`, owner, "DELETE")).status).toBe(200);
     expect((await call(`/kitchen/menus/${boardId}`, owner, "DELETE")).status).toBe(200);
     expect(await db.kysely.selectFrom("images").select("id").where("id", "=", next).execute()).toEqual([]);
+  });
+});
+
+describe("prices per kind of sale on a picture menu", () => {
+  it("changes the menu's own kind, lets a box name its own, sends only the kinds asked for, and takes a header", async () => {
+    // A pie sold at the table for 9.00 and to take away for 8.00; never delivered.
+    const made = await call("/kitchen/menu", owner, "POST", {
+      name: "Pie",
+      category: "Mains",
+      prices: [
+        { channel: "dine_in", priceCents: 900, vatPercent: 12 },
+        { channel: "takeaway", priceCents: 800, vatPercent: 6 },
+      ],
+      components: [{ ingredientId: ((await (await call("/kitchen/ingredients", owner)).json()) as Json[])[0]!.id, qty: 100, unit: "g" }],
+    });
+    expect(made.status).toBe(201);
+    const pie = ((await made.json()) as Json).id as string;
+    const menu = ((await (await call("/kitchen/menus", owner, "POST", { name: "Three", kind: "picture" })).json()) as Json).menu;
+    expect(menu.channel).toBe("dine_in");
+    // The editor's list has every kind of price of every dish.
+    const list = (await (await call(`/kitchen/menus/${menu.id}/dishes`, owner)).json()) as Json;
+    expect(list.dishes.find((d: Json) => d.id === pie)).toMatchObject({
+      priceCents: 900,
+      prices: { dine_in: 900, takeaway: 800, delivery: null },
+    });
+
+    const refused = await call(`/kitchen/menus/${menu.id}`, owner, "PUT", {
+      layout: { boxes: [{ ...box("p1", "price", pie, 0.2), channel: "drive-through" }] },
+    });
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as Json).error).toContain("Box 1: choose dine in, takeaway or delivery");
+    // The three buttons: the menu moves to takeaway. One box keeps the table price, one has none for delivery, and two headers.
+    const saved = await call(`/kitchen/menus/${menu.id}`, owner, "PUT", {
+      channel: "takeaway",
+      layout: {
+        boxes: [
+          box("p1", "price", pie, 0.2),
+          { ...box("p2", "price", pie, 0.3), channel: "dine_in" },
+          { ...box("p3", "price", pie, 0.4), channel: "delivery" },
+          { ...box("h1", "channel", "", 0.5), channel: "dine_in", icon: true },
+          box("h2", "channel", "", 0.6),
+        ],
+      },
+    });
+    expect(saved.status).toBe(200);
+    expect(((await saved.json()) as Json).menu.channel).toBe("takeaway");
+    const tv = await pair("menu", { menuId: menu.id });
+    const answer = (await (await call("/screen/menu", tv.cookie)).json()) as Json;
+    expect(answer.channel).toBe("takeaway");
+    // The menu's own price is now the takeaway one; only the two kinds a box asked for come with it.
+    expect(answer.dishes[pie]).toMatchObject({ priceCents: 800, prices: { dine_in: 900, delivery: null } });
+    expect(Object.keys(answer.dishes[pie].prices).sort()).toEqual(["delivery", "dine_in"]);
+    expect(answer.boxes.map((b: Json) => `${b.kind}:${b.channel}:${b.icon}`)).toEqual([
+      "price:null:false",
+      "price:dine_in:false",
+      "price:delivery:false",
+      "channel:dine_in:true",
+      "channel:null:false",
+    ]);
+    // A header names no dish, so nothing counts as gone.
+    const listed = (await (await call("/kitchen/menus", owner)).json()) as Json;
+    expect(listed.gone?.[menu.id]).toBeUndefined();
+    expect(JSON.stringify(answer)).not.toMatch(/priceCents":\s*"|margin|"cost|vat|ingredient/i);
+    expect((await call(`/kitchen/screens/${tv.id}`, owner, "DELETE")).status).toBe(200);
+    expect((await call(`/kitchen/menus/${menu.id}`, owner, "DELETE")).status).toBe(200);
   });
 });

@@ -26,6 +26,8 @@ describe("a box", () => {
       kind: "price",
       itemId: "soup",
       text: "",
+      channel: null,
+      icon: false,
       x: 0.1235,
       y: 0.31,
       w: 0.12,
@@ -51,7 +53,7 @@ describe("a box", () => {
     expect(() => cleanBox(box({ font: "papyrus" }), 2)).toThrow("Box 2: choose a font from the list");
     expect(() => cleanBox(box({ color: "red" }), 1)).toThrow("six digits");
     expect(() => cleanBox(box({ patch: "url(x)" }), 1)).toThrow("six digits");
-    expect(() => cleanBox(box({ kind: "html" }), 1)).toThrow("choose price, name, sold-out mark, description, allergens or note");
+    expect(() => cleanBox(box({ kind: "html" }), 1)).toThrow("choose price, name, sold-out mark, description, allergens, note or header");
     expect(() => cleanBox(box({ x: 640 }), 1)).toThrow("between 0 and 100 percent");
     expect(() => cleanBox(box({ w: "12%" }), 1)).toThrow("has to be a number");
     expect(() => cleanBox(box({ size: 0.9 }), 1)).toThrow("between 1 and 50 percent");
@@ -83,6 +85,33 @@ describe("a box", () => {
       patch: null,
       bold: false,
     });
+  });
+});
+
+describe("a kind of price of its own", () => {
+  it("is kept on a price box, is one of the three, and is dropped from a box that shows no price", () => {
+    expect(cleanBox(box({ channel: "takeaway" }), 1)).toMatchObject({ kind: "price", itemId: "soup", channel: "takeaway", icon: false });
+    // Nothing chosen: the menu's own.
+    expect(cleanBox(box({ channel: "" }), 1).channel).toBeNull();
+    expect(() => cleanBox(box({ channel: "drive-through" }), 2)).toThrow("Box 2: choose dine in, takeaway or delivery");
+    expect(cleanBox(box({ kind: "name", channel: "delivery", icon: true }), 1)).toMatchObject({ channel: null, icon: false });
+    // Only a header can be an icon.
+    expect(cleanBox(box({ channel: "delivery", icon: true }), 1).icon).toBe(false);
+  });
+
+  it("has a header that names no dish: the word, or an icon", () => {
+    expect(cleanBox(box({ kind: "channel", itemId: "soup", channel: "delivery", icon: true }), 1)).toMatchObject({
+      kind: "channel",
+      itemId: "",
+      text: "",
+      channel: "delivery",
+      icon: true,
+    });
+    expect(cleanBox(box({ kind: "channel", itemId: "" }), 1)).toMatchObject({ channel: null, icon: false });
+    // The dishes of the business are checked for every box but a header and a note.
+    const mine = new Set(["soup"]);
+    const layout = cleanLayout({ boxes: [box(), box({ id: "h1", kind: "channel", itemId: "", channel: "takeaway" })] }, EMPTY_LAYOUT, mine);
+    expect(layout.boxes.map((b) => `${b.kind}:${b.itemId}:${b.channel}`)).toEqual(["price:soup:null", "channel::takeaway"]);
   });
 });
 

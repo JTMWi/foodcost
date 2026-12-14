@@ -126,4 +126,46 @@ describe("a menu of any length", () => {
     expect(css).toMatch(/\.mb-price\s*\{[^}]*white-space:\s*nowrap/);
     expect(css).toMatch(/\.mb-name\s*\{[^}]*flex:\s*1 1 auto/);
   });
+
+  it("shows price columns side by side under their headers, as words or icons, and leaves a missing price empty", () => {
+    const prices = (dine_in: number | null, takeaway: number | null) => ({ prices: { dine_in, takeaway } });
+    const menu = (l: Partial<BuiltLook>) =>
+      small(l, {
+        categories: [
+          { name: "Starters", items: [item("1", "Tomato soup", prices(700, 600))] },
+          {
+            name: "Mains",
+            items: [
+              item("3", "Steak", { priceCents: 2450, ...prices(2450, null) }),
+              item("4", "Fish pie", { soldOut: true, ...prices(1500, 1400) }),
+            ],
+          },
+        ],
+      });
+    const html = draw(menu({ priceColumns: ["dine_in", "takeaway"] }));
+    // One line of headers per category.
+    expect(html.match(/mb-line--head/g)).toHaveLength(2);
+    expect(html).toMatch(/mb-line--head.*?<span class="mb-col">Dine in<\/span><span class="mb-col">Takeaway<\/span>/);
+    // Soup has both prices, steak only the first, and the sold-out pie none: 2 + 1 + 0.
+    expect(html.match(/class="mb-price"/g)).toHaveLength(3);
+    expect(html).toMatch(/7[.,]00/);
+    expect(html).toMatch(/6[.,]00/);
+    expect(html).toMatch(/24[.,]50/);
+    expect(html).not.toMatch(/15[.,]00|14[.,]00/);
+    // Steak's takeaway cell is there, so the columns stay in line, and has no price in it.
+    expect(html).toMatch(/24[.,]50[^<]*<\/span><\/span><span class="mb-col"><span class="mb-col-label">Takeaway<\/span><\/span>/);
+
+    const icons = draw(menu({ priceColumns: ["dine_in", "takeaway"], priceHeaders: "icons" }));
+    expect(icons).toMatch(/mb-line--head.*?<svg[^>]*aria-label="Dine in"[^>]*data-channel="dine_in"/);
+    expect(icons).toMatch(/<svg[^>]*aria-label="Takeaway"/);
+    expect(icons).not.toContain('<span class="mb-col">Dine in</span>');
+
+    // No columns chosen: one price and no header, as before. Prices off: neither.
+    const one = draw(menu({ priceColumns: [] }));
+    expect(one).not.toContain("mb-line--head");
+    expect(one.match(/class="mb-price"/g)).toHaveLength(2);
+    const off = draw(menu({ priceColumns: ["dine_in", "takeaway"], showPrices: false }));
+    expect(off).not.toContain("mb-prices");
+    expect(off).not.toContain("mb-price");
+  });
 });

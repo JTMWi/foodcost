@@ -34,6 +34,8 @@ export interface Look {
   showPrices: boolean;
   showAllergens: boolean;
   showLogo: boolean;
+  priceColumns?: Menu["channel"][];
+  priceHeaders?: "words" | "icons";
 }
 export interface Menu {
   id: string;
@@ -287,6 +289,8 @@ function MenuForm({
       showPrices: true,
       showAllergens: true,
       showLogo: true,
+      priceColumns: [],
+      priceHeaders: "words",
     },
   );
   const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
@@ -431,6 +435,28 @@ function MenuForm({
         onChange={(v) => set({ showPrices: v === "on" })}
         options={onOff()}
       />
+      {look.showPrices ? (
+        <>
+          <ToggleChips
+            label={t("menus.priceColumns")}
+            options={CHANNELS() as { value: Menu["channel"]; label: string }[]}
+            value={look.priceColumns ?? []}
+            onChange={(priceColumns) => set({ priceColumns })}
+          />
+          <p className="fc-line__sub">{t("menus.priceColumnsHint")}</p>
+          {(look.priceColumns ?? []).length ? (
+            <FilterChips
+              label={t("menus.priceHeaders")}
+              value={look.priceHeaders ?? "words"}
+              onChange={(priceHeaders) => set({ priceHeaders })}
+              options={[
+                { value: "words", label: t("menus.priceHeadersWords") },
+                { value: "icons", label: t("menus.priceHeadersIcons") },
+              ]}
+            />
+          ) : null}
+        </>
+      ) : null}
       <FilterChips
         label={t("menus.showAllergens")}
         value={look.showAllergens ? "on" : "off"}
