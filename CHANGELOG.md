@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the other stations' time on an order, and Edit
+
+- On each order a kitchen display names the dishes of the same course that other stations still make, with a coloured bar that empties as their time counts down from the moment they accepted. Green, then amber, then red; "time is up" when late.
+- The minutes left are written out too, also for the display's own dishes. Back office, Screens: both the line and the numbers can be switched off per kitchen display.
+- "Edit" on an order corrects it on the display: how many of a dish, a dish taken off, or the accept taken back. Only dishes that are not done.
+- Database change: none.
+
 ## Next: orders for the kitchen, courses and minutes to plate
 
 - Front of house can book the dishes of one table as one order for the kitchen: Stock, "Order for the kitchen". A table or a name, the dishes with how many, a note per dish. No prices on that screen.
@@ -10,7 +17,6 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Marking a dish done books it as sold and takes it from the stock, once. Booking an order takes nothing from the stock.
 - Back office, Kitchen stations: each dish gets a course (your own list of courses, six to start with) and its minutes to plate, with a shortcut that gives a whole category its course.
 - New switch for roles: "Book orders for the kitchen". Every ready-made role that reads orders has it.
-- Not in yet: the line for the same course at other stations with its timer bar, and correcting an order on the display.
 - Database change: migration 0055 (two columns on dishes, two new tables for orders). The orders are not in the backup file.
 
 ## Next: delivery conditions and order advice

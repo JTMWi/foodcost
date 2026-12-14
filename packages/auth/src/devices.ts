@@ -168,6 +168,9 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       volume: whole(o.volume, 1, 100, 60),
       // The stations whose dishes it shows; none means every dish (the pass). Ids that are gone are ignored when orders are read.
       stations: Array.isArray(o.stations) ? [...new Set(o.stations.map((x) => text(x, 64)).filter(Boolean))].slice(0, 20) : [],
+      // On an order: the line for the same course at the other stations with its timer bar, and whether minutes are written out.
+      othersLine: flag(o.othersLine, true),
+      timerNumbers: flag(o.timerNumbers, true),
     };
   // A prep display shows tasks and never orders, until someone switches orders on for the rest of the day. That switch is not an
   // option of the form: `setPrepOrders` writes it, and nothing typed in the back office can.

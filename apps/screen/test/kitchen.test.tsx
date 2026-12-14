@@ -96,18 +96,10 @@ describe("a kitchen display", () => {
   });
 
   it("accepts an order with a tap, marks a dish done, then everything that is left, and shows what other stations make", async () => {
-    const other = {
-      id: "o1-l3",
-      name: "Tiramisu",
-      qty: 2,
-      note: null,
-      course: "dessert",
-      stationId: "st2",
-      plateMinutes: null,
-      acceptedAt: null,
-      doneAt: null,
-      own: false,
-    };
+    const far = { note: null, stationId: "st2", acceptedAt: null, doneAt: null, own: false };
+    // The grill's fish is a main course like ours; the dessert is not, so it is not named here.
+    const fish = { ...far, id: "o1-l3", name: "Fish", qty: 2, course: "main", plateMinutes: 20 };
+    const other = { ...far, id: "o1-l5", name: "Tiramisu", qty: 1, course: "dessert", plateMinutes: 5 };
     const mine = (state: "new" | "accepted" | "done", id: string, name: string) => ({
       ...ticket("x", "", name, state).lines[0]!,
       id,
@@ -121,7 +113,7 @@ describe("a kitchen display", () => {
             {
               ...ticket("o1", "Table 4", "Penne"),
               note: "birthday",
-              lines: [mine(state[0]!, "o1-l1", "Penne"), mine(state[1]!, "o1-l2", "Steak"), mine(state[2]!, "o1-l4", "Salad"), other],
+              lines: [mine(state[0]!, "o1-l1", "Penne"), mine(state[1]!, "o1-l2", "Steak"), mine(state[2]!, "o1-l4", "Salad"), fish, other],
             },
           ];
     const server = fakeServer({
@@ -142,7 +134,10 @@ describe("a kitchen display", () => {
     expect(screen.getByText("For Pasta, and the dishes that have no station.")).toBeTruthy();
     expect(screen.getByText("birthday")).toBeTruthy();
     expect(screen.getByText(/no cheese/)).toBeTruthy();
-    expect(screen.getByText("At other stations: 2 × Tiramisu")).toBeTruthy();
+    expect(screen.getByText("Same course at other stations: 2 × Fish · not accepted yet")).toBeTruthy();
+    expect(screen.queryByText(/Tiramisu/)).toBeNull();
+    // Nobody at the grill accepted yet: the bar is full.
+    expect((screen.getByLabelText("Time the other stations still need for Table 4") as HTMLProgressElement).value).toBe(1000);
     // Nothing can be done before the order is accepted.
     expect(screen.queryByRole("button", { name: "Penne for Table 4 is done" })).toBeNull();
     expect(container.querySelector(".sc-ticket--new")).not.toBeNull();
@@ -156,6 +151,109 @@ describe("a kitchen display", () => {
     expect(server.sent("/tickets/o1/accept")).toHaveLength(1);
     expect(server.sent("/tickets/o1/done").map((c) => c.body)).toEqual([{ lineId: "o1-l1" }, {}]);
     expect(container.textContent).not.toMatch(/€|\$|total|price/i);
+  });
+
+  it("counts down the time of the other stations on a bar, and writes minutes only where the back office wants them", async () => {
+    const at = Date.now();
+    const line_ = (id: string, name: string, own: boolean, plateMinutes: number, acceptedAgoMin: number) => ({
+      id,
+      name,
+      qty: 1,
+      note: null,
+      course: "main",
+      stationId: own ? null : "st2",
+      plateMinutes,
+      acceptedAt: at - acceptedAgoMin * 60_000,
+      doneAt: null,
+      own,
+    });
+    // Ours: 12 minutes, accepted 2 minutes ago, so 10 left. The grill: 20 minutes, accepted 15 ago, so 5 left: a quarter of the bar.
+    const body = {
+      orders: [
+        {
+          id: "o1",
+          label: "Table 4",
+          note: null,
+          at: at - 900_000,
+          lines: [line_("l1", "Penne", true, 12, 2), line_("l2", "Steak", false, 20, 15)],
+        },
+      ],
+      stations: [],
+      courses: [],
+      now: at,
+    };
+    fakeServer({ "GET /config": config({ shows: "orders" }), "GET /tickets": { body } });
+    const first = render(<App />);
+    expect(await screen.findByText(/10 minutes left/)).toBeTruthy();
+    expect(screen.getByText("Same course at other stations: 1 × Steak · 5 minutes left")).toBeTruthy();
+    const bar = screen.getByLabelText("Time the other stations still need for Table 4") as HTMLProgressElement;
+    expect(bar.value).toBe(250);
+    expect(bar.className).toContain("sc-timer--attention");
+    first.unmount();
+    // Minutes switched off: the bar stays, the numbers go.
+    sessionStorage.clear();
+    fakeServer({ "GET /config": config({ shows: "orders", timerNumbers: false }), "GET /tickets": { body } });
+    const second = render(<App />);
+    expect(await screen.findByText("Same course at other stations: 1 × Steak")).toBeTruthy();
+    expect(screen.queryByText(/minutes left/)).toBeNull();
+    expect(screen.getByLabelText("Time the other stations still need for Table 4")).toBeTruthy();
+    second.unmount();
+    // The line switched off: neither the dishes of the others nor their bar.
+    sessionStorage.clear();
+    fakeServer({ "GET /config": config({ shows: "orders", othersLine: false }), "GET /tickets": { body } });
+    render(<App />);
+    expect(await screen.findByText(/10 minutes left/)).toBeTruthy();
+    expect(screen.queryByText(/Steak/)).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("corrects an order on the display: how many, a dish taken off, the accept taken back, all sent with one save", async () => {
+    const own = (id: string, name: string, qty: number) => ({ ...ticket("x", "", name, "accepted").lines[0]!, id, qty });
+    const done = { ...ticket("x", "", "Soup", "done").lines[0]!, id: "l9" };
+    let lines: object[] = [own("l1", "Penne", 2), own("l2", "Steak", 1), done];
+    const server = fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": () => tickets([{ ...ticket("o1", "Table 4", "x"), lines }]),
+      "POST /tickets/o1/correct": () => {
+        lines = [{ ...own("l1", "Penne", 3), acceptedAt: null }, done];
+        return { body: { order: null } };
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit the order for Table 4" }));
+    // While editing there is nothing to mark done, and the dish that is done has nothing to change.
+    expect(screen.queryByRole("button", { name: "Penne for Table 4 is done" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "One Soup more" })).toBeNull();
+    expect((screen.getByRole("button", { name: "One Steak less" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "One Penne more" }));
+    expect(screen.getByText("3 × Penne")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Take Steak off the order" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep Steak on the order" }));
+    fireEvent.click(screen.getByRole("button", { name: "Take Steak off the order" }));
+    fireEvent.click(screen.getByRole("button", { name: "Take back the accept" }));
+    // Nothing was sent yet.
+    expect(server.sent("/tickets/o1/correct")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Save the changes" }));
+    await waitFor(() =>
+      expect(server.sent("/tickets/o1/correct").map((c) => c.body)).toEqual([
+        {
+          unaccept: true,
+          lines: [
+            { lineId: "l2", remove: true },
+            { lineId: "l1", qty: 3 },
+          ],
+        },
+      ]),
+    );
+    // Back to the card as the kitchen now has it: to be accepted again, without the steak.
+    expect(await screen.findByRole("button", { name: "Accept the order for Table 4" })).toBeTruthy();
+    expect(screen.queryByText(/Steak/)).toBeNull();
+    // Cancel sends nothing.
+    fireEvent.click(screen.getByRole("button", { name: "Edit the order for Table 4" }));
+    fireEvent.click(screen.getByRole("button", { name: "One Penne more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("3 × Penne")).toBeTruthy();
+    expect(server.sent("/tickets/o1/correct")).toHaveLength(1);
   });
 
   it("opens a task, ticks its steps and finishes it, each with one tap", async () => {

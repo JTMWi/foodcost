@@ -3,7 +3,7 @@ import { InputError, withCompany, type CompanyScope, type Db } from "@foodcost/d
 import type { DeviceIdentity } from "@foodcost/auth";
 import { stationsShown } from "@foodcost/auth";
 import { getCourses, listStations, stationOfDishes } from "@foodcost/kitchen";
-import { acceptOrder, finishLines, openOrders, orderHistory, sendBack } from "@foodcost/stock";
+import { acceptOrder, correctOrder, finishLines, openOrders, orderHistory, sendBack } from "@foodcost/stock";
 
 import type { ScreenKit, Vars } from "./screen-routes.ts";
 import { KITCHEN_SCREENS, showsOf } from "./screen-task-routes.ts";
@@ -74,6 +74,25 @@ export function screenOrdersRoutes(db: Db) {
           lineId: (input.lineId as string | null | undefined) ?? null,
           userId: null,
           deviceId: d.deviceId,
+          now: kit.now(),
+        }),
+      );
+      return c.json({ order });
+    });
+
+    // Correcting an order from the display: take back the Accept, change how many, take a dish off. Own dishes that are not done only.
+    app.post("/tickets/:id/correct", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const no = await closed(d);
+      if (no) return c.json({ error: no }, 403);
+      const input = (await c.req.json().catch(() => ({}))) as { unaccept?: unknown; lines?: unknown };
+      const order = await withCompany(db, d.companyId, async (s) =>
+        correctOrder(s, {
+          orderId: c.req.param("id") ?? "",
+          siteId: d.siteId,
+          stations: (await mine(s, d)).map((x) => x.id),
+          unaccept: input.unaccept,
+          lines: input.lines,
           now: kit.now(),
         }),
       );

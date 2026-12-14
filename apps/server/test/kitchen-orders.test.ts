@@ -220,4 +220,38 @@ describe("an order for the kitchen", () => {
     const mine = await json<{ orders: { name: string }[] }>(await screen("/orders", ids.sweetTv!));
     expect(mine.orders.map((o) => o.name).sort()).toEqual(["Steak", "Tiramisu"]);
   });
+
+  it("is corrected from a display: how many, a dish taken off, the accept taken back; never a dish that is done or another station's", async () => {
+    const made = await both.call("/orders", both.cook, "POST", {
+      siteId: ids.site,
+      label: "Table 9",
+      lines: [{ menuItemId: ids.penne, qty: 2 }, { menuItemId: ids.steak }, { menuItemId: ids.tiramisu }],
+    });
+    const order = (await json<{ id: string }>(made)).id;
+    const correct = (cookie: string, body: object) => screen(`/tickets/${order}/correct`, cookie, "POST", body);
+    await screen(`/tickets/${order}/accept`, ids.pastaTv!, "POST");
+    const lines = (await tickets(ids.pastaTv!))[0]!.lines;
+    const [penne, steak, tiramisu] = ["Penne", "Steak", "Tiramisu"].map((n) => lines.find((l) => l.name === n)!.id);
+    // Not another station's dish, not a number that is no amount, not from a tasks-only screen.
+    expect((await correct(ids.pastaTv!, { lines: [{ lineId: tiramisu, qty: 3 }] })).status).toBe(400);
+    expect((await correct(ids.pastaTv!, { lines: [{ lineId: penne, qty: 0 }] })).status).toBe(400);
+    expect((await correct(ids.pastaTv!, { lines: "all" })).status).toBe(400);
+    expect((await correct("", {})).status).toBe(401);
+    // Three penne instead of two, and the accept taken back: the time will start again at the next accept.
+    const changed = await json(await correct(ids.pastaTv!, { unaccept: true, lines: [{ lineId: penne, qty: 3 }] }));
+    expect(brief(changed.order.lines)).toEqual(["3 Penne own new", "1 Steak own new", "1 Tiramisu other new"]);
+    // The steak is done, so it was sold and can't be changed here any more.
+    await screen(`/tickets/${order}/done`, ids.pastaTv!, "POST", { lineId: steak });
+    expect((await correct(ids.pastaTv!, { lines: [{ lineId: steak, remove: true }] })).status).toBe(400);
+    // The penne is taken off: this display has nothing left, the dessert station still has its dish.
+    const off = await json(await correct(ids.pastaTv!, { lines: [{ lineId: penne, remove: true }] }));
+    expect(brief(off.order.lines)).toEqual(["1 Steak own done", "1 Tiramisu other new"]);
+    expect(await tickets(ids.pastaTv!)).toEqual([]);
+    expect(brief((await tickets(ids.sweetTv!))[0]!.lines)).toEqual(["1 Steak own done", "1 Tiramisu own new"]);
+    // The last dish taken off closes the order; only the steak was ever sold.
+    expect((await json(await correct(ids.sweetTv!, { lines: [{ lineId: tiramisu, remove: true }] }))).order).toBeNull();
+    expect((await json(await both.call(`/orders/open?siteId=${ids.site}`, both.cook))).orders).toEqual([]);
+    const sold = await json<{ name: string; qty: number }[]>(await both.call(`/orders/history?siteId=${ids.site}`, both.owner));
+    expect(sold.map((e) => `${e.qty} ${e.name}`).sort()).toEqual(["1 Steak", "1 Steak", "2 Penne", "2 Tiramisu"]);
+  });
 });

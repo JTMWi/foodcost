@@ -72,7 +72,7 @@ describe("the Screens screen", () => {
       siteId: "s1",
       name: "Pass",
       mode: "kitchen",
-      config: { shows: "both", flash: false, sound: true, volume: 100, stations: [] },
+      config: { shows: "both", flash: false, sound: true, volume: 100, stations: [], othersLine: true, timerNumbers: true },
     });
   });
 
@@ -107,6 +107,8 @@ describe("the Screens screen", () => {
     const stations = screen.getByRole("group", { name: "Stations it shows" });
     expect(within(stations).queryByRole("button", { name: "Grill" })).toBeNull();
     fireEvent.click(within(stations).getByRole("button", { name: "Pasta" }));
+    // The bar for the other stations stays; the minutes in numbers go.
+    fireEvent.click(within(screen.getByRole("group", { name: "Minutes left in numbers" })).getByRole("button", { name: "Off" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(server.sent("/kitchen/screens/d1")).toHaveLength(1));
     expect((server.sent("/kitchen/screens/d1")[0]!.body as { config: object }).config).toEqual({
@@ -115,6 +117,8 @@ describe("the Screens screen", () => {
       sound: true,
       volume: 60,
       stations: ["st1"],
+      othersLine: true,
+      timerNumbers: false,
     });
   });
 
