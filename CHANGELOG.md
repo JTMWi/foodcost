@@ -30,6 +30,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - "1 oz" in USDA's portions is no longer taken as the weight of one piece.
 - No database change.
 
+## Next: a site asks another site for a batch
+
+- Central kitchen: on a recipe, "Ask another site to make this" (for a business with more than one site): which site needs it, which site is asked, servings, day and a note. An ask moves no stock and orders nothing.
+- The site that was asked sees it on the recipe list ("Sites asking for a batch") and on the recipe, and says "Yes, plan it" or "No". A yes puts the amount into that site's plan for the day (the plan gets bigger, or a new one is made) as a share for the site that asked; from there it is sent like any share. The site that asked can take an unanswered ask back.
+
 ## Next: tasks for a department, and changing who a task is for
 
 - A task can be given to a department (Front of house, Back of house, or one you add under Tasks, Standard tasks, Departments), instead of a person or besides one. The day's list says "For Front of house".

@@ -901,6 +901,27 @@ export interface ProductionPlanSharesTable {
   created_at: number;
 }
 
+/** A site asks another to make a batch for it (ADR 0031). `status`: asked, accepted (then `plan_id` is the plan it went into), refused or withdrawn. */
+export interface ProductionRequestsTable {
+  id: string;
+  company_id: string;
+  recipe_id: string;
+  /** The site that asks, and gets the share. */
+  site_id: string;
+  /** The site asked to make it. */
+  from_site_id: string;
+  day: string;
+  servings: number;
+  note: string | null;
+  status: string;
+  plan_id: string | null;
+  answer_note: string | null;
+  asked_by: string | null;
+  asked_at: number;
+  answered_by: string | null;
+  answered_at: number | null;
+}
+
 /** One line of a recipe: exactly one of ingredient, group or sub-recipe (a database check enforces it). */
 export interface RecipeLinesTable {
   id: string;
@@ -1143,6 +1164,7 @@ export interface Database {
   ingredient_packs: IngredientPacksTable;
   production_plans: ProductionPlansTable;
   production_plan_shares: ProductionPlanSharesTable;
+  production_requests: ProductionRequestsTable;
   staff_pins: StaffPinsTable;
   display_slides: DisplaySlidesTable;
   menus: MenusTable;

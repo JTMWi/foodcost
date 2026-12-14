@@ -5,6 +5,7 @@ import { parseNumber, qty } from "../format.ts";
 import { UsageNotice, type UsageResult } from "../usage-notice.tsx";
 import en from "../locales/en/plan.json";
 import { offerUndo } from "../undo.tsx";
+import { BatchAsks } from "./BatchAsks.tsx";
 
 const t = textsOf("web", en);
 
@@ -422,6 +423,7 @@ export function PlanToMake({
         </>
       ) : null}
       {canFinish && plans?.length ? <p className="fc-muted">{t("plan.finishHint")}</p> : null}
+      <BatchAsks recipeId={id} servings={servings} sites={sites} canAsk={canFinish} canAnswer={canPlan} onChanged={() => void load()} />
       {error && !open ? <Notice tone="error">{error}</Notice> : null}
       {said ? <Notice>{said}</Notice> : null}
       {booked ? <UsageNotice what={booked.what} r={booked.r} where={() => ""} /> : null}
