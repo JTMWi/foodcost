@@ -200,6 +200,11 @@ const OPS: Op[] = [
     "Take a sent share back (shareId): the same amount returns from the other site, and the share waits to be sent again",
     "Stock",
   ],
+  ["get", "/stock/production-asks", "What sites asked other sites to make for them (site, recipeId, waiting=1)", "Stock"],
+  ["post", "/stock/production-asks", "Ask another site to make a batch (recipeId, siteId, fromSiteId, day, servings, note)", "Stock"],
+  ["post", "/stock/production-asks/{id}/accept", "Say yes to an ask: it becomes a share of a production plan (day to move it)", "Stock"],
+  ["post", "/stock/production-asks/{id}/refuse", "Say no to an ask (note)", "Stock"],
+  ["post", "/stock/production-asks/{id}/withdraw", "Take back an ask that was not answered yet", "Stock"],
   [
     "post",
     "/stock/production/{id}/finish",

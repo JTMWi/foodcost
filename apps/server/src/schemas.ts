@@ -289,6 +289,9 @@ export const BODY = {
   }),
   "POST /stock/production/:id/send": obj({ shareId: str }),
   "POST /stock/production/:id/take-back": obj({ shareId: str }),
+  "POST /stock/production-asks": obj({ recipeId: str, siteId: str, fromSiteId: str, day: str, servings: num, note: str.nullish() }),
+  "POST /stock/production-asks/:id/accept": obj({ day: str.nullish(), note: str.nullish() }),
+  "POST /stock/production-asks/:id/refuse": obj({ note: str.nullish() }),
 
   "POST /stock/production/:id/finish": obj({ record: flag }),
 
