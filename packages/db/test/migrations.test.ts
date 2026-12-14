@@ -442,10 +442,12 @@ for (const target of TARGETS) {
       await migrateToLatest(admin);
       const units = async () =>
         Object.fromEntries(
-          (await db.selectFrom("ingredients").select(["id", "pack_unit"]).where("id", "like", "u-%").execute()).map((r: any) => [
-            r.id,
-            r.pack_unit,
-          ]),
+          (
+            (await db.selectFrom("ingredients").select(["id", "pack_unit"]).where("id", "like", "u-%").execute()) as {
+              id: string;
+              pack_unit: string | null;
+            }[]
+          ).map((r) => [r.id, r.pack_unit]),
         );
       expect(await units()).toEqual({ "u-typo": "kgs", "u-right": "fl oz" });
 
