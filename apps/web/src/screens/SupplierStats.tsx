@@ -39,6 +39,21 @@ interface Supplier {
   changes: number;
   items: Item[];
 }
+/** What was bought, the weighted price change and how orders came in (supplier statistics, phase 4). */
+interface OverviewRow {
+  vendorId: string | null;
+  name: string;
+  spend: { invoices: number; goodsCents: number; chargesCents: number } | null;
+  weighted: { percent: number; coveredCents: number } | null;
+  averagePercent: number | null;
+  reliability: {
+    orders: number;
+    lines: number;
+    linesShort: number;
+    fillPercent: number | null;
+    averageDays: number | null;
+  } | null;
+}
 interface Answer {
   period: Period;
   suppliers: Supplier[];
@@ -50,10 +65,47 @@ export function SupplierStats({ currency, role, go }: { currency: string; role: 
   const [period, setPeriod] = useState<Period>("30");
   const [data, setData] = useState<Answer | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [overview, setOverview] = useState<OverviewRow[]>([]);
   useEffect(() => {
     setData(null);
+    setOverview([]);
     api<Answer>(`/kitchen/reports/suppliers/prices?period=${period}`).then(setData, (e: Error) => setError(e.message));
+    // The extra figures are worth showing when they come, and the page is whole without them.
+    api<{ suppliers: OverviewRow[] }>(`/kitchen/reports/suppliers/overview?period=${period}`).then(
+      (o) => setOverview(o.suppliers),
+      () => {},
+    );
   }, [period]);
+  const facts = (o: OverviewRow) => (
+    <>
+      {o.spend ? (
+        <p className="fc-line__sub">
+          {t("supplierStats.bought", { count: o.spend.invoices, amount: money(o.spend.goodsCents, currency) })}
+          {o.spend.chargesCents ? ` ${t("supplierStats.charges", { amount: money(o.spend.chargesCents, currency) })}` : ""}
+        </p>
+      ) : null}
+      {o.weighted ? (
+        <p className="fc-line__sub">
+          {t("supplierStats.weighted", { percent: signedPercent(o.weighted.percent), amount: money(o.weighted.coveredCents, currency) })}
+        </p>
+      ) : null}
+      {o.reliability ? (
+        <p className="fc-line__sub">
+          {[
+            t("supplierStats.ordersReceived", { count: o.reliability.orders }),
+            o.reliability.fillPercent != null ? t("supplierStats.cameIn", { percent: o.reliability.fillPercent }) : "",
+            t("supplierStats.linesShort", { count: o.reliability.linesShort }),
+            o.reliability.averageDays != null ? t("supplierStats.daysToDeliver", { count: o.reliability.averageDays }) : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </p>
+      ) : null}
+    </>
+  );
+  const overviewOf = (s: Supplier) => (s.vendorId ? overview.find((o) => o.vendorId === s.vendorId) : undefined);
+  // Bought from, or delivered by, someone the price list does not follow (a supplier name typed on an invoice).
+  const others = overview.filter((o) => !o.vendorId || !(data?.suppliers ?? []).some((s) => s.vendorId === o.vendorId));
   const suppliers = data?.suppliers ?? [];
   // Every bar is drawn against the biggest average on the screen, so the suppliers can be compared by eye.
   const max = Math.max(0, ...suppliers.map((s) => Math.abs(s.averagePercent)));
@@ -101,6 +153,7 @@ export function SupplierStats({ currency, role, go }: { currency: string; role: 
               value={t("supplierStats.onAverage", { percent: signedPercent(s.averagePercent) })}
             />
             <ChangeBar value={s.averagePercent} max={max} />
+            {overviewOf(s) ? facts(overviewOf(s)!) : null}
             <details className="fc-details">
               <summary>{t("supplierStats.showProducts", { name: nameOf(s) })}</summary>
               {s.items.map((i) => {
@@ -124,7 +177,24 @@ export function SupplierStats({ currency, role, go }: { currency: string; role: 
             </details>
           </section>
         ))}
+        {data && others.length ? <h2 className="fc-h2">{t("supplierStats.alsoBoughtFrom")}</h2> : null}
+        {data
+          ? others.map((o) => (
+              <section key={o.vendorId ?? `name:${o.name}`} className="fc-compare" aria-label={o.name || t("supplierStats.noSupplier")}>
+                <Line label={<strong>{o.name || t("supplierStats.noSupplier")}</strong>} value="" />
+                {facts(o)}
+              </section>
+            ))
+          : null}
         <Actions>
+          {overview.length ? (
+            <ButtonLink
+              href={`/api/kitchen/reports/suppliers/overview?period=${period}&format=csv${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`}
+              download
+            >
+              {t("supplierStats.downloadOverview")}
+            </ButtonLink>
+          ) : null}
           {suppliers.length ? (
             <ButtonLink
               href={`/api/kitchen/reports/suppliers/prices?period=${period}&format=csv${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`}

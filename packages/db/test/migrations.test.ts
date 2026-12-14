@@ -117,6 +117,10 @@ describe("pendingMigrations", () => {
         "0050-production-requests",
         "0051-order-group",
         "0052-unit-rules",
+        "0053-dish-stations",
+        "0054-vendor-conditions",
+        "0055-kitchen-orders",
+        "0056-supplier-papers",
       ],
       isNew: false,
       unknown: [],
@@ -221,6 +225,7 @@ for (const target of TARGETS) {
           updated_at: at,
         })
         .execute();
+      await db.insertInto("vendors").values({ id: "v1", company_id: "up", name: "Mill", created_at: at }).execute();
       await db
         .insertInto("recipes")
         .values({ id: "r1", company_id: "up", name: "Bread", servings: 8, steps: "Knead.", created_at: at, updated_at: at })
@@ -296,6 +301,7 @@ for (const target of TARGETS) {
             "allergens_recheck_at",
             "allergens_proposed_by",
             "allergens_proposed_at",
+            "shelf_life_days",
           ])
           .where("company_id", "=", "up")
           .execute(),
@@ -316,10 +322,49 @@ for (const target of TARGETS) {
           // 0040: nobody has proposed anything for an ingredient that existed before.
           allergens_proposed_by: null,
           allergens_proposed_at: null,
+          // 0054: nobody said how long an ingredient that existed before keeps.
+          shelf_life_days: null,
         },
       ]);
+      // 0041 and 0054: a supplier that existed before has no lead time and no delivery conditions.
+      expect(
+        await db
+          .selectFrom("vendors")
+          .select([
+            "id",
+            "name",
+            "lead_time_days",
+            "min_order_cents",
+            "delivery_cost_cents",
+            "free_delivery_cents",
+            "delivery_days",
+            "order_deadline",
+            "payment_days",
+          ])
+          .where("company_id", "=", "up")
+          .execute(),
+      ).toEqual([
+        {
+          id: "v1",
+          name: "Mill",
+          lead_time_days: null,
+          min_order_cents: null,
+          delivery_cost_cents: null,
+          free_delivery_cents: null,
+          delivery_days: null,
+          order_deadline: null,
+          payment_days: null,
+        },
+      ]);
+      // 0056: no paper of a supplier is kept before anyone keeps one.
+      expect(await db.selectFrom("supplier_papers").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0035: an ingredient that existed before has no other pack sizes.
       expect(await db.selectFrom("ingredient_packs").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0055: nobody has booked an order for the kitchen before anyone does.
+      expect(await db.selectFrom("kitchen_orders").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      expect(await db.selectFrom("kitchen_order_lines").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0053: a dish that existed before has no station at any site.
+      expect(await db.selectFrom("menu_item_stations").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0050: no site has asked another for a batch before anyone does.
       expect(await db.selectFrom("production_requests").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0049: a task given before departments existed has none.
@@ -382,10 +427,11 @@ for (const target of TARGETS) {
       expect(
         await db
           .selectFrom("menu_items")
-          .select(["id", "customer_description", "hidden_from_display", "sold_out"])
+          .select(["id", "customer_description", "hidden_from_display", "sold_out", "course", "plate_minutes"])
           .where("company_id", "=", "up")
           .execute(),
-      ).toEqual([{ id: "mi1", customer_description: null, hidden_from_display: 0, sold_out: 0 }]);
+        // 0055: a dish that was there has no course and no minutes to plate.
+      ).toEqual([{ id: "mi1", customer_description: null, hidden_from_display: 0, sold_out: 0, course: null, plate_minutes: null }]);
       // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
       expect(
         await db

@@ -36,6 +36,12 @@ export const COLUMNS = {
     contact: true,
     notes: true,
     lead_time_days: true,
+    min_order_cents: true,
+    delivery_cost_cents: true,
+    free_delivery_cents: true,
+    delivery_days: true,
+    order_deadline: true,
+    payment_days: true,
     archived_at: true,
     created_at: true,
   }),
@@ -60,6 +66,7 @@ export const COLUMNS = {
     allergens_recheck_at: true,
     allergens_proposed_by: true,
     allergens_proposed_at: true,
+    shelf_life_days: true,
     nutrition: true,
     kind: true,
     archived_at: true,
@@ -136,6 +143,8 @@ export const COLUMNS = {
     customer_description: true,
     hidden_from_display: true,
     sold_out: true,
+    course: true,
+    plate_minutes: true,
     archived_at: true,
     created_at: true,
     updated_at: true,
@@ -148,6 +157,7 @@ export const COLUMNS = {
     vat_percent: true,
     vat_code: true,
   }),
+  menu_item_stations: c<"menu_item_stations">({ id: true, menu_item_id: true, site_id: true, station_id: true }),
   menu_item_components: c<"menu_item_components">({
     id: true,
     menu_item_id: true,
@@ -406,10 +416,14 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   changes:
     "the change history stays with the server, except what it says about ingredients (their prices over time), which has its own list in the file; a restore is recorded as one change of its own",
   invoices: "invoice files can be large and are kept only as a record; the prices they set are in the backup",
+  supplier_papers:
+    "kept papers are files like the invoices and can be large; the nightly copy of the whole database keeps them (a fuller business backup is planned)",
   devices: "screens and tills are paired again after a restore, so a copied backup can't act as one",
   staff_files:
     "an uploaded paper is sealed with this server's key and would not open elsewhere; the nightly copy of the whole database keeps it, and the document's kind and dates are in the backup",
   shift_swaps: "offers end at the shift's start and the roster itself is in the backup, so an old offer is not worth bringing back",
+  kitchen_orders: "an order for the kitchen is done within the hour; what was sold is in the events",
+  kitchen_order_lines: "the dishes of a kitchen order, gone with it",
   production_requests: "an ask from one site to another is answered within days, and the plan and share it became are in the backup",
   display_slides:
     "a slide belongs to a paired screen, and screens are paired again after a restore; the pictures themselves are in the backup with the other images and are swept when nothing uses them",

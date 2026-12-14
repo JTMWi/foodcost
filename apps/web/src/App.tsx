@@ -27,6 +27,7 @@ const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
 const ChangesScreen = later(() => import("./screens/Changes.tsx").then((m) => m.ChangesScreen));
 const OrderHistoryScreen = later(() => import("./screens/OrderHistory.tsx").then((m) => m.OrderHistoryScreen));
+const BookOrder = later(() => import("./screens/BookOrder.tsx").then((m) => m.BookOrder));
 const PasswordScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.PasswordScreen));
 const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.TwoStepScreen));
 const ApiTokens = later(() => import("./screens/ApiTokens.tsx").then((m) => m.ApiTokens));
@@ -245,7 +246,11 @@ export function App() {
     if (section === "home") {
       screen = <Home key={me.activeCompany.id} me={me} apps={apps} />;
     } else if (section === "prices" && id === "vendors") {
-      screen = action ? <VendorForm key={action} id={action === "new" ? null : action} go={go} /> : <VendorList role={role} go={go} />;
+      screen = action ? (
+        <VendorForm key={action} id={action === "new" ? null : action} role={role} go={go} />
+      ) : (
+        <VendorList role={role} currency={currency} go={go} />
+      );
     } else if (section === "prices" && id === "nutrition") {
       screen = <NutritionSettingsForm go={go} />;
     } else if (section === "prices" && id === "invoices") {
@@ -299,7 +304,11 @@ export function App() {
         ) : id === "used" ? (
           <StockUse role={role} go={go} />
         ) : id === "orders" ? (
-          <OrderHistoryScreen role={role} go={go} />
+          action === "new" ? (
+            <BookOrder role={role} go={go} />
+          ) : (
+            <OrderHistoryScreen role={role} go={go} />
+          )
         ) : (
           <StockCount role={role} go={go} />
         );

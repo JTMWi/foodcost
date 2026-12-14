@@ -119,6 +119,7 @@ const KINDS: KindSpec[] = [
     children: [
       { table: "menu_item_prices", fk: "menu_item_id", label: "prices" },
       { table: "menu_item_components", fk: "menu_item_id", label: "parts" },
+      { table: "menu_item_stations", fk: "menu_item_id", label: "stations" },
     ],
   },
   {
@@ -165,6 +166,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   menu_items: { station_id: "stations", department_id: "departments" },
   menu_item_prices: { menu_item_id: "menu_items" },
   menu_item_components: { menu_item_id: "menu_items", recipe_id: "recipes", ingredient_id: "ingredients" },
+  menu_item_stations: { menu_item_id: "menu_items", site_id: "sites", station_id: "stations" },
   stock_locations: { site_id: "sites" },
   stock_items: { site_id: "sites", ingredient_id: "ingredients" },
   stock_levels: { stock_item_id: "stock_items", location_id: "stock_locations" },
@@ -197,6 +199,7 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   recipe_lines: ["recipe_id"],
   menu_item_prices: ["menu_item_id"],
   menu_item_components: ["menu_item_id"],
+  menu_item_stations: ["menu_item_id", "site_id", "station_id"],
   stock_locations: ["site_id"],
   stock_items: ["site_id", "ingredient_id"],
   stock_levels: ["stock_item_id", "location_id"],

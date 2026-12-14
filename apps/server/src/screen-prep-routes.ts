@@ -19,11 +19,31 @@ export async function endOfDay(s: CompanyScope, siteId: string, at: number): Pro
   return momentOf(addDays(businessDayOf(at, zone, starts), 1), starts, zone);
 }
 
+/**
+ * The one station a prep display is asked to help, checked: it must be a station of that site. Nothing asked for: every station.
+ * Read straight from the table, so this file needs no food costing code.
+ */
+export async function helpedStation(s: CompanyScope, siteId: string, asked: unknown): Promise<string | null> {
+  if (asked == null || asked === "") return null;
+  const found =
+    typeof asked === "string"
+      ? await s
+          .selectFrom("stations")
+          .select("id")
+          .where("id", "=", asked)
+          .where("site_id", "=", siteId)
+          .where("archived_at", "is", null)
+          .executeTakeFirst()
+      : undefined;
+  if (!found) throw new InputError("That station isn't at this site any more.", "stationId");
+  return found.id;
+}
+
 export function prepOrders(app: Hono<Vars>, kit: ScreenKit, opts: { db: Db }) {
   const { db } = opts;
   app.post("/prep/orders", kit.need("prep"), async (c) => {
     const d = c.get("screen");
-    const input = (await c.req.json().catch(() => ({}))) as { on?: unknown };
+    const input = (await c.req.json().catch(() => ({}))) as { on?: unknown; stationId?: unknown };
     if (typeof input.on !== "boolean") throw new InputError("Say whether the screen receives orders.", "on");
     if (input.on && !(await kit.appOn(d, "kitchen")))
       return c.json({ error: "There are no orders to receive: food costing is switched off." }, 403);
@@ -34,7 +54,8 @@ export function prepOrders(app: Hono<Vars>, kit: ScreenKit, opts: { db: Db }) {
       : running != null && running > kit.now()
         ? running
         : await withCompany(db, d.companyId, (s) => endOfDay(s, d.siteId, kit.now()));
-    await setPrepOrders(db, d.companyId, d.deviceId, until);
-    return c.json({ ordersUntil: until });
+    const station = input.on ? await withCompany(db, d.companyId, (s) => helpedStation(s, d.siteId, input.stationId)) : null;
+    await setPrepOrders(db, d.companyId, d.deviceId, until, station);
+    return c.json({ ordersUntil: until, ordersStation: station });
   });
 }

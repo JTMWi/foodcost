@@ -35,9 +35,16 @@ interface Site {
   id: string;
   name: string;
 }
+/** A kitchen station (pasta, desserts) of one site; a business without food costing has none. */
+interface Station {
+  id: string;
+  siteId: string;
+  name: string;
+}
 interface Loaded {
   screens: Screen[];
   sites: Site[];
+  stations: Station[];
 }
 
 const MODES = (): { value: Mode; label: string; hint: string }[] => [
@@ -73,10 +80,12 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
   const [reload, setReload] = useState(0);
   const record = useRecord<Loaded>(
     () =>
-      Promise.all([api<{ screens: Screen[] }>("/kitchen/screens"), api<Site[]>("/kitchen/sites")]).then(([a, sites]) => ({
-        screens: a.screens,
-        sites,
-      })),
+      Promise.all([
+        api<{ screens: Screen[] }>("/kitchen/screens"),
+        api<Site[]>("/kitchen/sites"),
+        // Stations belong to food costing: where that is off there are none, and the screens work without them.
+        api<{ stations: Station[] }>("/kitchen/stations").catch(() => ({ stations: [] as Station[] })),
+      ]).then(([a, sites, b]) => ({ screens: a.screens, sites, stations: b.stations })),
     `screens-${reload}`,
   );
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -88,11 +97,14 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
     setReload((n) => n + 1);
   };
   const [failed, setFailed] = useState<string | null>(null);
+  /** The prep display that was asked to start, while the question "which station?" is open. */
+  const [asking, setAsking] = useState<string | null>(null);
   /** A prep display starts or stops helping with orders: the same switch as the button on the screen itself. */
-  async function orders(s: Screen, on: boolean) {
+  async function orders(s: Screen, on: boolean, stationId: string | null = null) {
     setFailed(null);
+    setAsking(null);
     try {
-      await api(`/kitchen/screens/${s.id}/orders`, { method: "POST", body: { on } });
+      await api(`/kitchen/screens/${s.id}/orders`, { method: "POST", body: { on, stationId } });
       done(on ? t("screens.prepStarted", { name: s.name }) : t("screens.prepStopped", { name: s.name }));
     } catch (e) {
       setFailed(e instanceof Error && e.message ? e.message : t("screens.prepFailed"));
@@ -112,12 +124,21 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
               <>
                 <p className="fc-line__sub">{t("screens.intro")}</p>
                 {editing && canWrite ? (
-                  <ScreenForm key={editing} sites={data.sites} screen={edited ?? null} onDone={done} onCancel={() => setEditing(null)} />
+                  <ScreenForm
+                    key={editing}
+                    sites={data.sites}
+                    stations={data.stations}
+                    screen={edited ?? null}
+                    onDone={done}
+                    onCancel={() => setEditing(null)}
+                  />
                 ) : (
                   <>
                     {data.screens.length === 0 ? <p>{t("screens.none")}</p> : null}
                     {data.screens.map((s) => {
                       const helping = helpingUntil(s, Date.now());
+                      const here = data.stations.filter((x) => x.siteId === s.siteId);
+                      const helped = here.find((x) => x.id === s.config.ordersStation)?.name;
                       return (
                         <div key={s.id} className="bo-screen">
                           <Line
@@ -125,13 +146,34 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
                             sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${seen(s.lastSeenAt, Date.now())}${unsentText(s.unsent)}`}
                             value={modeName(s.mode)}
                           />
-                          {helping ? <p className="fc-line__sub">{t("screens.prepHelping", { time: clock(helping) })}</p> : null}
+                          {helping ? (
+                            <p className="fc-line__sub">
+                              {helped
+                                ? t("screens.prepHelpingStation", { time: clock(helping), station: helped })
+                                : t("screens.prepHelping", { time: clock(helping) })}
+                            </p>
+                          ) : null}
+                          {canWrite && asking === s.id ? (
+                            <>
+                              <p className="fc-line__label">{t("screens.prepWhich")}</p>
+                              <Actions>
+                                <Button variant="secondary" onClick={() => void orders(s, true)}>
+                                  {t("screens.prepAll")}
+                                </Button>
+                                {here.map((x) => (
+                                  <Button key={x.id} variant="secondary" onClick={() => void orders(s, true, x.id)}>
+                                    {x.name}
+                                  </Button>
+                                ))}
+                              </Actions>
+                            </>
+                          ) : null}
                           {canWrite ? (
                             <Actions>
                               {s.mode === "prep" ? (
                                 <Button
                                   variant="secondary"
-                                  onClick={() => void orders(s, !helping)}
+                                  onClick={() => (!helping && here.length > 0 ? setAsking(s.id) : void orders(s, !helping))}
                                   label={
                                     helping ? t("screens.prepStopNamed", { name: s.name }) : t("screens.prepStartNamed", { name: s.name })
                                   }
@@ -174,11 +216,13 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
 
 function ScreenForm({
   sites,
+  stations,
   screen,
   onDone,
   onCancel,
 }: {
   sites: Site[];
+  stations: Station[];
   screen: Screen | null;
   onDone: (message: string) => void;
   onCancel: () => void;
@@ -226,15 +270,22 @@ function ScreenForm({
   }, [mode]);
   const [offline, setOffline] = useState(cfg.offline === true);
   // A kitchen display: orders, tasks, or both with a switch; with both, what a new order does while the tasks are open.
+  const [shown, setShown] = useState<string[]>(
+    Array.isArray(cfg.stations) ? cfg.stations.filter((x): x is string => typeof x === "string") : [],
+  );
   const [shows, setShows] = useState<"orders" | "tasks" | "both">(cfg.shows === "orders" || cfg.shows === "tasks" ? cfg.shows : "both");
   const [flash, setFlash] = useState(cfg.flash !== false);
   const [sound, setSound] = useState(cfg.sound !== false);
+  const [othersLine, setOthersLine] = useState(cfg.othersLine !== false);
+  const [timerNumbers, setTimerNumbers] = useState(cfg.timerNumbers !== false);
   const [volume, setVolume] = useState(typeof cfg.volume === "number" ? (cfg.volume <= 35 ? "30" : cfg.volume >= 85 ? "100" : "60") : "60");
   const [page, setPage] = useState<"whoWorks" | "notice">(cfg.page === "notice" ? "notice" : "whoWorks");
   const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
 
+  // The stations of the site the screen is at; a kitchen display that shows orders may be given some of them.
+  const atSite = stations.filter((x) => x.siteId === (screen?.siteId ?? siteId));
   const config = () =>
     mode === "menu"
       ? {
@@ -259,7 +310,15 @@ function ScreenForm({
           : mode === "other"
             ? { page, notice }
             : mode === "kitchen"
-              ? { shows, flash, sound, volume: Number(volume) }
+              ? {
+                  shows,
+                  flash,
+                  sound,
+                  volume: Number(volume),
+                  stations: shown.filter((id) => atSite.some((x) => x.id === id)),
+                  othersLine,
+                  timerNumbers,
+                }
               : {};
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -521,6 +580,43 @@ function ScreenForm({
                   />
                 </>
               ) : null}
+            </>
+          ) : null}
+          {shows !== "tasks" ? (
+            <>
+              <p className="fc-line__label">{t("screens.kitchenOthers")}</p>
+              <FilterChips
+                label={t("screens.kitchenOthers")}
+                value={othersLine ? "on" : "off"}
+                onChange={(v) => setOthersLine(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.kitchenOthersHint")}</p>
+              <p className="fc-line__label">{t("screens.kitchenMinutes")}</p>
+              <FilterChips
+                label={t("screens.kitchenMinutes")}
+                value={timerNumbers ? "on" : "off"}
+                onChange={(v) => setTimerNumbers(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.kitchenMinutesHint")}</p>
+            </>
+          ) : null}
+          {shows !== "tasks" && atSite.length > 0 ? (
+            <>
+              <ToggleChips
+                label={t("screens.kitchenStations")}
+                value={shown.filter((id) => atSite.some((x) => x.id === id))}
+                onChange={setShown}
+                options={atSite.map((x) => ({ value: x.id, label: x.name }))}
+              />
+              <p className="fc-line__sub">{t("screens.kitchenStationsHint")}</p>
             </>
           ) : null}
         </>

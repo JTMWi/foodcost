@@ -4,16 +4,18 @@ import { type Env, type Kit } from "./route-kit.ts";
 
 /**
  * The kitchen's part of Home (plan "Home tab dashboard", phase 4): counts of what runs low, what waits for delivery and what was sold
- * by hand today. Each part comes with the switch that opens the screen behind it; no price or total is ever in the answer (ADR 0013).
+ * by hand today, and for who reads the supplier report how many suppliers raised a price in the last 30 days. Each part comes with the switch that opens the screen behind it; no price or total is ever in the answer (ADR 0013).
  * Shift planning's own Home never asks for this (ADR 0017).
  */
 export function homeRoutes(app: Hono<Env>, k: Kit) {
   const { allowed, run } = k;
   app.get("/home", async (c) => {
     const may = { stock: allowed(c, "stock", "read"), orders: allowed(c, "stock", "read"), sold: allowed(c, "order", "read") };
-    if (!may.stock && !may.sold) return c.json({ kitchen: null });
+    // Who reads the supplier report (never a cook) also gets "N suppliers raised prices".
+    const suppliers = allowed(c, "report", "read") && allowed(c, "price", "read") && allowed(c, "cost", "read");
+    if (!may.stock && !may.sold && !suppliers) return c.json({ kitchen: null });
     // The phone says how many hours the day has had, so "today" is the person's own day.
     const hours = Math.min(Math.max(Math.ceil(Number(c.req.query("hours")) || 12), 1), 24);
-    return c.json({ kitchen: await run(c, (s) => kitchenHome(s, { ...may, hours })) });
+    return c.json({ kitchen: await run(c, (s) => kitchenHome(s, { ...may, suppliers, hours })) });
   });
 }

@@ -185,6 +185,29 @@ export interface OrderLine {
   receivedPacks: number;
   packPriceCents?: number | null;
 }
+export interface TopUp {
+  ingredientId: string;
+  name: string;
+  packQty: number;
+  packUnit: string;
+  packPriceCents: number;
+  reason: "low" | "keeps";
+  shelfLifeDays: number | null;
+}
+export interface OrderAdvice {
+  totalCents: number;
+  conditions: {
+    minOrderCents: number | null;
+    deliveryCostCents: number | null;
+    freeDeliveryCents: number | null;
+    deliveryDays: string[];
+    orderDeadline: string | null;
+    paymentDays: number | null;
+  };
+  underMinimumCents: number | null;
+  toFreeDeliveryCents: number | null;
+  topUps: TopUp[];
+}
 export interface Order {
   id: string;
   siteId: string;
@@ -200,6 +223,8 @@ export interface Order {
   totalCents?: number;
   /** On a draft: production plans changed after it was made. */
   plansChanged?: boolean;
+  /** On a draft with a supplier, for whoever sees prices: what the supplier's delivery conditions say about the saved order. */
+  advice?: OrderAdvice;
   siteName?: string;
   /** The orders of other sites that go out with this one as one order to the supplier. */
   together?: (Order & { siteName: string })[];

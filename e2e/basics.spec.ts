@@ -315,7 +315,7 @@ test.describe("supplier price changes", () => {
     await expect(supplier.getByText(/1 product: 1 up, 0 down, 0 unchanged\. Worked out from 1 price change\./)).toBeVisible();
     await supplier.getByText("Products of Olive & Co").click();
     await expect(supplier.getByRole("link", { name: /Olive oil/ })).toContainText("+25%");
-    await expect(owner.getByRole("link", { name: /Download as a spreadsheet/ })).toBeVisible();
+    await expect(owner.getByRole("link", { name: /Download the price changes/ })).toBeVisible();
   });
 });
 
@@ -340,6 +340,76 @@ test.describe("compare suppliers", () => {
     await expect(leek.getByRole("link").first()).toContainText("De Hoeve (cheapest)");
     await expect(leek.getByRole("link").nth(1)).toContainText("Metro Gent · used in recipes");
     await expect(owner.getByRole("link", { name: /Download as a spreadsheet/ })).toBeVisible();
+  });
+});
+
+test.describe("delivery conditions", () => {
+  test("a supplier gets a minimum order and free delivery, and a draft order says how far it is from them", async () => {
+    const post = async (path: string, data: object) =>
+      (await (await owner.request.post(`/api/kitchen/${path}`, { data })).json()).id as string;
+    await owner.goto("/#prices/vendors/new");
+    await owner.getByLabel("Name").fill("Horeca Totaal");
+    await owner.getByLabel("Minimum order (optional)").fill("50");
+    await owner.getByLabel("Delivery cost (optional)").fill("15");
+    await owner.getByLabel("Free delivery from (optional)").fill("150");
+    await owner.getByRole("button", { name: "Thursday" }).click();
+    await owner.getByRole("button", { name: "Save" }).click();
+    const row = owner.getByRole("link", { name: /Horeca Totaal/ });
+    await expect(row).toContainText("Minimum order");
+    await expect(row).toContainText("Delivers on Thursday");
+    const vendorId = (await (await owner.request.get("/api/kitchen/vendors")).json()).find(
+      (v: { name: string }) => v.name === "Horeca Totaal",
+    ).id;
+    const oil = await post("ingredients", { name: "Truffle oil", vendorId, pack: { priceCents: 4000, qty: 1, unit: "l" } });
+    await post("ingredients", { name: "Dried beans", vendorId, shelfLifeDays: 540, pack: { priceCents: 700, qty: 5, unit: "kg" } });
+    // One bottle at 40.00: 10.00 under the minimum of 50.00, and 110.00 from free delivery at 150.00.
+    const order = await post("stock/orders", { vendorId, lines: [{ ingredientId: oil, packs: 1 }] });
+    await owner.goto(`/inventory/#order/${order}`);
+    const box = owner.getByRole("region", { name: "Delivery conditions" });
+    await expect(box.getByText(/10\.00 under the minimum order of .*50\.00 at Horeca Totaal/)).toBeVisible();
+    await expect(box.getByText(/110\.00 more and delivery is free/)).toBeVisible();
+    await box.getByRole("button", { name: "Add 1 pack of Dried beans" }).click();
+    // 47.00 now: 3.00 under the minimum.
+    await expect(box.getByText(/3\.00 under the minimum order/)).toBeVisible();
+  });
+});
+
+test.describe("supplier figures and papers", () => {
+  test("an applied invoice shows as money bought from the supplier, and a delivery note is kept with the supplier", async () => {
+    // Butter 10 x 10.00 and flour 300 x 1.00, with 15.00 transport that is no product: 400.00 bought, 15.00 charges.
+    const csv =
+      "Article;Description;Qty;Unit price;Total\nBTR;Butter block 1 kg;10;10,00;100,00\nFLR;Wheat flour 1 kg;300;1,00;300,00\n;Transport;1;15,00;15,00\n";
+    const preview = await (
+      await owner.request.post("/api/kitchen/invoices/preview?reader=builtin&filename=boerderij.csv&vendorName=Boerderij%20Peeters", {
+        headers: { "content-type": "application/octet-stream" },
+        data: Buffer.from(csv),
+      })
+    ).json();
+    const lines = preview.lines.map((l: { suggestedName: string; new: { priceCents: number; packQty: number; packUnit: string } }) => ({
+      name: l.suggestedName,
+      create: true,
+      priceCents: l.new.priceCents,
+      packQty: l.new.packQty,
+      packUnit: l.new.packUnit,
+    }));
+    const applied = await owner.request.post("/api/kitchen/invoices/apply", {
+      data: { id: preview.id, vendorName: "Boerderij Peeters", lines },
+    });
+    expect(applied.ok()).toBe(true);
+    await owner.goto("/#prices/supplier-prices");
+    const farm = owner.getByRole("region", { name: "Boerderij Peeters" });
+    await expect(farm.getByText(/400\.00 on 1 invoice\. Delivery and other charges: .*15\.00\./)).toBeVisible();
+
+    await owner.goto("/#prices/vendors");
+    await owner.getByRole("link", { name: /Boerderij Peeters/ }).click();
+    const papers = owner.getByRole("region", { name: "Kept papers" });
+    await expect(papers.getByText("No paper is kept for this supplier yet.")).toBeVisible();
+    await papers
+      .locator('input[type="file"]')
+      .setInputFiles({ name: "leverbon-12.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n") });
+    await papers.getByRole("button", { name: "Keep this paper" }).click();
+    await expect(papers.getByText("leverbon-12.pdf is kept.")).toBeVisible();
+    await expect(papers.getByRole("link", { name: "leverbon-12.pdf" })).toBeVisible();
   });
 });
 

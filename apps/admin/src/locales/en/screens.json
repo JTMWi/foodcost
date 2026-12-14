@@ -21,6 +21,9 @@
   "screens.prepStop": "Stop orders",
   "screens.prepStopNamed": "Stop orders on {{name}}",
   "screens.prepHelping": "Helping with orders until {{time}}.",
+  "screens.prepHelpingStation": "Helping {{station}} with orders until {{time}}.",
+  "screens.prepWhich": "Which station does it help?",
+  "screens.prepAll": "All stations",
   "screens.prepStarted": "{{name}} now shows orders next to its tasks, until someone stops it or the day ends. The screen follows within a minute.",
   "screens.prepStopped": "{{name}} shows tasks only again. The screen follows within a minute.",
   "screens.prepFailed": "That didn't work. Check the connection and try again.",
@@ -109,6 +112,8 @@
   "screens.kitchenFlashHint": "The screen flashes for a few seconds when an order comes in while the tasks are open.",
   "screens.kitchenSound": "Alarm when an order comes in",
   "screens.kitchenSoundHint": "A browser plays no sound until someone has touched the page once, so tap the screen after switching it on.",
+  "screens.kitchenStations": "Stations it shows",
+  "screens.kitchenStationsHint": "Choose none for a display that shows every order, such as the pass. With stations chosen it shows their dishes, and the dishes that have no station. Stations are made under Kitchen stations.",
   "screens.kitchenVolume": "How loud",
   "screens.kitchenQuiet": "Quiet",
   "screens.kitchenNormal": "Normal",
@@ -117,5 +122,9 @@
   "screens.quarterTurnNone": "Don’t turn the page",
   "screens.quarterTurnRight": "Turn the page to the right",
   "screens.quarterTurnLeft": "Turn the page to the left",
-  "screens.quarterTurnHint": "A menu fits a standing screen by itself when the TV or its stick turns the picture. If yours can’t and the menu lies on its side, turn the page here. Which way depends on how the TV was turned: try one, and if the menu comes out upside down, choose the other."
+  "screens.quarterTurnHint": "A menu fits a standing screen by itself when the TV or its stick turns the picture. If yours can’t and the menu lies on its side, turn the page here. Which way depends on how the TV was turned: try one, and if the menu comes out upside down, choose the other.",
+  "screens.kitchenOthers": "Line for the other stations",
+  "screens.kitchenOthersHint": "On each order, one line names the dishes of the same course that other stations make, with a bar that empties as their time counts down from the moment they accepted the order.",
+  "screens.kitchenMinutes": "Minutes left in numbers",
+  "screens.kitchenMinutesHint": "Off shows only the bar. On also writes the minutes left, for this screen's own dishes too."
 }

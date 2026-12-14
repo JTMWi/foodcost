@@ -472,6 +472,8 @@ export interface ReadResult {
   number: string;
   used: ReaderId;
   warnings: string[];
+  /** The charge lines left out of `lines` (transport, deposits): no prices, but money paid to the supplier. */
+  charges?: InvoiceLine[];
 }
 export interface ReaderTools {
   ocr?: (image: Buffer) => Promise<string>;
@@ -580,7 +582,10 @@ export async function readInvoice(input: Uint8Array, reader: ReaderId, tools: Re
   const credits = out.lines.filter((l) => !fees.includes(l) && ((l.total ?? 0) < 0 || (l.qty ?? 0) < 0));
   if (!fees.length && !credits.length) return out;
   out.lines = out.lines.filter((l) => !fees.includes(l) && !credits.includes(l));
-  if (fees.length) out.warnings.push(`Left out because they are charges, not products: ${names(fees)}.`);
+  if (fees.length) {
+    out.warnings.push(`Left out because they are charges, not products: ${names(fees)}.`);
+    out.charges = fees;
+  }
   if (credits.length)
     out.warnings.push(
       `Left out because they are credits (a minus), which are not prices: ${names(credits)}. Check the credit note by hand.`,

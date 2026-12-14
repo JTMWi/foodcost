@@ -1,6 +1,9 @@
 import type { Hono } from "hono";
-import { InputError, withCompany, type Db } from "@foodcost/db";
-import { orderHistory, sendBack } from "@foodcost/stock";
+import { InputError, withCompany, type CompanyScope, type Db } from "@foodcost/db";
+import type { DeviceIdentity } from "@foodcost/auth";
+import { stationsShown } from "@foodcost/auth";
+import { getCourses, listStations, stationOfDishes } from "@foodcost/kitchen";
+import { acceptOrder, correctOrder, finishLines, openOrders, orderHistory, sendBack } from "@foodcost/stock";
 
 import type { ScreenKit, Vars } from "./screen-routes.ts";
 import { KITCHEN_SCREENS, showsOf } from "./screen-task-routes.ts";
@@ -11,13 +14,116 @@ import { KITCHEN_SCREENS, showsOf } from "./screen-task-routes.ts";
  * the record says which screen did it.
  */
 export function screenOrdersRoutes(db: Db) {
+  /** The stations a screen shows that still exist at its site; none means every dish is its own. */
+  const mine = async (s: CompanyScope, d: DeviceIdentity) => {
+    const live = await listStations(s, d.siteId);
+    return live.filter((x) => stationsShown(d.mode, d.config).includes(x.id));
+  };
   return (app: Hono<Vars>, kit: ScreenKit) => {
+    /** Closed on a screen that shows tasks only, and where there is no food costing. */
+    const closed = async (d: DeviceIdentity): Promise<string | null> =>
+      showsOf(d, kit.now()) === "tasks"
+        ? "This screen shows tasks only."
+        : (await kit.appOn(d, "kitchen"))
+          ? null
+          : "Food costing is switched off.";
+
+    // The orders this display still has work on: every dish of each, marked own or another station's. Names and times, never a price.
+    app.get("/tickets", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      if (showsOf(d, kit.now()) === "tasks") return c.json({ error: "This screen shows tasks only." }, 403);
+      if (!(await kit.appOn(d, "kitchen"))) return c.json({ orders: [], stations: [], courses: [], now: kit.now() });
+      const answer = await withCompany(db, d.companyId, async (s) => {
+        const stations = await mine(s, d);
+        const all = await listStations(s, d.siteId);
+        return {
+          orders: await openOrders(s, { siteId: d.siteId, stations: stations.map((x) => x.id) }),
+          stations: stations.map((x) => x.name),
+          stationNames: Object.fromEntries(all.map((x) => [x.id, x.name])),
+          courses: await getCourses(s),
+        };
+      });
+      return c.json({ ...answer, now: kit.now() });
+    });
+    app.post("/tickets/:id/accept", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const no = await closed(d);
+      if (no) return c.json({ error: no }, 403);
+      const order = await withCompany(db, d.companyId, async (s) =>
+        acceptOrder(s, {
+          orderId: c.req.param("id") ?? "",
+          siteId: d.siteId,
+          stations: (await mine(s, d)).map((x) => x.id),
+          now: kit.now(),
+        }),
+      );
+      return c.json({ order });
+    });
+    // One dish of the order (`lineId`), or every dish of it that is this display's.
+    app.post("/tickets/:id/done", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const no = await closed(d);
+      if (no) return c.json({ error: no }, 403);
+      const input = (await c.req.json().catch(() => ({}))) as { lineId?: unknown };
+      if (input.lineId != null && typeof input.lineId !== "string") throw new InputError("The dish is not valid.", "lineId");
+      const order = await withCompany(db, d.companyId, async (s) =>
+        finishLines(s, {
+          orderId: c.req.param("id") ?? "",
+          siteId: d.siteId,
+          stations: (await mine(s, d)).map((x) => x.id),
+          lineId: (input.lineId as string | null | undefined) ?? null,
+          userId: null,
+          deviceId: d.deviceId,
+          now: kit.now(),
+        }),
+      );
+      return c.json({ order });
+    });
+
+    // Correcting an order from the display: take back the Accept, change how many, take a dish off. Own dishes that are not done only.
+    app.post("/tickets/:id/correct", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const no = await closed(d);
+      if (no) return c.json({ error: no }, 403);
+      const input = (await c.req.json().catch(() => ({}))) as { unaccept?: unknown; lines?: unknown };
+      const order = await withCompany(db, d.companyId, async (s) =>
+        correctOrder(s, {
+          orderId: c.req.param("id") ?? "",
+          siteId: d.siteId,
+          stations: (await mine(s, d)).map((x) => x.id),
+          unaccept: input.unaccept,
+          lines: input.lines,
+          now: kit.now(),
+        }),
+      );
+      return c.json({ order });
+    });
+
     app.get("/orders", kit.need(KITCHEN_SCREENS), async (c) => {
       const d = c.get("screen");
       if (showsOf(d, kit.now()) === "tasks") return c.json({ error: "This screen shows tasks only." }, 403);
       if (!(await kit.appOn(d, "kitchen"))) return c.json({ orders: [] });
-      const list = await withCompany(db, d.companyId, (s) => orderHistory(s, { siteId: d.siteId, hours: 12 }));
-      return c.json({ orders: list.map(({ userId: _who, ...e }) => e) });
+      const answer = await withCompany(db, d.companyId, async (s) => {
+        const list = await orderHistory(s, { siteId: d.siteId, hours: 12 });
+        // A screen set to some stations shows their dishes, and every dish that has no station here: nothing is ever shown nowhere.
+        const live = await listStations(s, d.siteId);
+        const mine = stationsShown(d.mode, d.config).filter((id) => live.some((x) => x.id === id));
+        if (!mine.length) return { list, stations: [] as string[] };
+        const of = await stationOfDishes(s, d.siteId);
+        const here = (dish: string | null) => {
+          const station = dish ? of.get(dish) : undefined;
+          return !station || mine.includes(station);
+        };
+        return { list: list.filter((e) => here(e.menuItemId)), stations: live.filter((x) => mine.includes(x.id)).map((x) => x.name) };
+      });
+      return c.json({ orders: answer.list.map(({ userId: _who, ...e }) => e), stations: answer.stations });
+    });
+    // The stations a prep display can be asked to help: names only.
+    app.get("/prep/stations", kit.need("prep"), async (c) => {
+      const d = c.get("screen");
+      if (!(await kit.appOn(d, "kitchen"))) return c.json({ stations: [] });
+      const stations = await withCompany(db, d.companyId, (s) => listStations(s, d.siteId));
+      return c.json({ stations: stations.map((x) => ({ id: x.id, name: x.name })) });
     });
     app.post("/orders/:id/sent-back", kit.need(KITCHEN_SCREENS), async (c) => {
       const d = c.get("screen");

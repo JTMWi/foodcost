@@ -72,7 +72,53 @@ describe("the Screens screen", () => {
       siteId: "s1",
       name: "Pass",
       mode: "kitchen",
-      config: { shows: "both", flash: false, sound: true, volume: 100 },
+      config: { shows: "both", flash: false, sound: true, volume: 100, stations: [], othersLine: true, timerNumbers: true },
+    });
+  });
+
+  it("gives a kitchen display the stations of its site to show, and asks a prep display which station it helps", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const prep = { ...pass, id: "d7", name: "Prep corner", mode: "prep", config: { ordersUntil: null, ordersStation: null } };
+    const server = fakeServer({
+      "GET /kitchen/screens": { body: { screens: [pass, prep] } },
+      "GET /kitchen/sites": { body: [site, { id: "s2", name: "Second" }] },
+      "GET /kitchen/stations": {
+        body: {
+          stations: [
+            { id: "st1", siteId: "s1", name: "Pasta", dishes: 2 },
+            { id: "st2", siteId: "s1", name: "Desserts", dishes: 1 },
+            { id: "st9", siteId: "s2", name: "Grill", dishes: 0 },
+          ],
+        },
+      },
+      "PATCH /kitchen/screens/d1": { body: { ok: true } },
+      "POST /kitchen/screens/d7/orders": { body: { ordersUntil: 1, ordersStation: "st2" } },
+    });
+    render(<ScreensScreen role="owner" go={() => {}} />);
+    // The prep display: the tap asks which station, and only this site's stations are offered.
+    fireEvent.click(await screen.findByRole("button", { name: "Start receiving orders on Prep corner" }));
+    expect(screen.getByText("Which station does it help?")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "All stations" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Grill" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Desserts" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens/d7/orders").map((c) => c.body)).toEqual([{ on: true, stationId: "st2" }]));
+    // The kitchen display: tick one station.
+    fireEvent.click(await screen.findByRole("button", { name: "Change Kitchen pass" }));
+    const stations = screen.getByRole("group", { name: "Stations it shows" });
+    expect(within(stations).queryByRole("button", { name: "Grill" })).toBeNull();
+    fireEvent.click(within(stations).getByRole("button", { name: "Pasta" }));
+    // The bar for the other stations stays; the minutes in numbers go.
+    fireEvent.click(within(screen.getByRole("group", { name: "Minutes left in numbers" })).getByRole("button", { name: "Off" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens/d1")).toHaveLength(1));
+    expect((server.sent("/kitchen/screens/d1")[0]!.body as { config: object }).config).toEqual({
+      shows: "both",
+      flash: true,
+      sound: true,
+      volume: 60,
+      stations: ["st1"],
+      othersLine: true,
+      timerNumbers: false,
     });
   });
 
@@ -165,10 +211,10 @@ describe("the Screens screen", () => {
     // A kitchen display has no such button.
     expect(screen.queryByRole("button", { name: "Start receiving orders on Kitchen pass" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start receiving orders on Prep corner" }));
-    await waitFor(() => expect(server.sent("/kitchen/screens/d7/orders").map((c) => c.body)).toEqual([{ on: true }]));
+    await waitFor(() => expect(server.sent("/kitchen/screens/d7/orders").map((c) => c.body)).toEqual([{ on: true, stationId: null }]));
     expect(await screen.findByText(/Prep corner now shows orders next to its tasks/)).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Stop orders on Cold side" }));
-    await waitFor(() => expect(server.sent("/kitchen/screens/d8/orders").map((c) => c.body)).toEqual([{ on: false }]));
+    await waitFor(() => expect(server.sent("/kitchen/screens/d8/orders").map((c) => c.body)).toEqual([{ on: false, stationId: null }]));
   });
 
   it("shows the server's message beside the code when it isn't on a screen", async () => {

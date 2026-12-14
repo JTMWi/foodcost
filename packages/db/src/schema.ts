@@ -711,6 +711,16 @@ export interface VendorsTable {
   notes: string | null;
   /** Days from order to delivery, when the supplier says (order-by dates for planned production). */
   lead_time_days: number | null;
+  /** Delivery conditions (supplier statistics, phase 3): each is empty until the supplier's terms are typed in. */
+  min_order_cents: number | null;
+  delivery_cost_cents: number | null;
+  /** From this order amount the supplier delivers for free. */
+  free_delivery_cents: number | null;
+  /** Weekdays the supplier delivers, as "mon,thu". */
+  delivery_days: string | null;
+  /** By when to order, in the supplier's own words ("the day before, 14:00"). */
+  order_deadline: string | null;
+  payment_days: number | null;
   archived_at: number | null;
   created_at: number;
 }
@@ -755,6 +765,8 @@ export interface IngredientsTable {
   /** A cook's note "contains none, please check" on an ingredient nobody has checked: who (a user id) and when; cleared when the list is saved (ADR 0028). */
   allergens_proposed_by: string | null;
   allergens_proposed_at: number | null;
+  /** How many days it keeps, when someone said: only used to suggest what to add to an order. */
+  shelf_life_days: number | null;
   /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
   nutrition: string | null;
   /**
@@ -817,6 +829,26 @@ export interface InvoicesTable {
   batch_id: string | null;
   /** JSON: what applying it changed, and the effect on recipes and dishes. */
   result: string | null;
+  /** JSON: the transport, deposit and other charge lines (`{ description, cents }`); null on an invoice read before they were kept. */
+  charges: string | null;
+}
+
+/** A kept paper from a supplier that is no invoice to import: delivery note, contract, price list, credit note, other. */
+export interface SupplierPapersTable {
+  id: string;
+  company_id: string;
+  vendor_id: string;
+  kind: string;
+  filename: string;
+  /** Read from the bytes. */
+  mime: string;
+  size: number;
+  data: Uint8Array;
+  /** ISO date on the paper, when someone typed it. */
+  paper_date: string | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: number;
 }
 
 export interface InvoiceMatchesTable {
@@ -963,6 +995,10 @@ export interface MenuItemsTable {
   hidden_from_display: Generated<number>;
   /** 1: a menu display shows it as sold out. */
   sold_out: Generated<number>;
+  /** The course it is served in (an id from the company's list of courses); null: none said. */
+  course: string | null;
+  /** Minutes from accepting the order to the plate; null: not said. */
+  plate_minutes: number | null;
   archived_at: number | null;
   created_at: number;
   updated_at: number;
@@ -1015,6 +1051,50 @@ export interface MenuItemPricesTable {
   vat_percent: number;
   /** Null: told from the percentage (vatCode in @foodcost/costing). Set when it can't be, such as X. */
   vat_code: VatCode | null;
+}
+
+/** Several dishes booked as one order for the kitchen, before a till sends orders (no prices). */
+export interface KitchenOrdersTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  /** The table or the name it is for. */
+  label: string;
+  note: string | null;
+  /** The login that booked it. */
+  created_by: string | null;
+  created_at: number;
+  /** When its last dish was done or taken off; null while the kitchen works on it. */
+  closed_at: number | null;
+}
+
+/** One dish of a kitchen order, as it was when booked: a later change of the dish does not change an order under way. */
+export interface KitchenOrderLinesTable {
+  id: string;
+  company_id: string;
+  order_id: string;
+  position: number;
+  menu_item_id: string | null;
+  name: string;
+  qty: number;
+  note: string | null;
+  course: string | null;
+  station_id: string | null;
+  plate_minutes: number | null;
+  /** When a kitchen display accepted it: its prep time counts down from here. */
+  accepted_at: number | null;
+  done_at: number | null;
+  /** Taken off the order before it was made. */
+  removed_at: number | null;
+}
+
+/** The kitchen station that prepares a menu item at one site (at most one row per item and site). No row: no station there. */
+export interface MenuItemStationsTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+  site_id: string;
+  station_id: string;
 }
 
 /** Part of a menu item: a recipe (qty servings, unit "serving") or an ingredient (qty in unit). */
@@ -1156,6 +1236,7 @@ export interface Database {
   api_tokens: ApiTokensTable;
   changes: ChangesTable;
   vendors: VendorsTable;
+  supplier_papers: SupplierPapersTable;
   purchase_orders: PurchaseOrdersTable;
   purchase_order_lines: PurchaseOrderLinesTable;
   ingredient_groups: IngredientGroupsTable;
@@ -1177,6 +1258,9 @@ export interface Database {
   menu_items: MenuItemsTable;
   menu_item_prices: MenuItemPricesTable;
   menu_item_components: MenuItemComponentsTable;
+  menu_item_stations: MenuItemStationsTable;
+  kitchen_orders: KitchenOrdersTable;
+  kitchen_order_lines: KitchenOrderLinesTable;
   departments: DepartmentsTable;
   menu_versions: MenuVersionsTable;
   stock_locations: StockLocationsTable;

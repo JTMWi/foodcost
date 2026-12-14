@@ -25,6 +25,14 @@ const strings = list(z.string()).nullish();
 const pack = obj({ priceCents: num, qty: num, unit: str }).nullish();
 const allergens = obj({ contains: strings, mayContain: strings, diet: strings }).nullish();
 const nutrition = z.record(z.string(), any).nullish();
+const conditions = {
+  minOrderCents: num,
+  deliveryCostCents: num,
+  freeDeliveryCents: num,
+  deliveryDays: strings,
+  orderDeadline: str,
+  paymentDays: num,
+};
 const ingredient = obj({
   name: str,
   category: str,
@@ -36,6 +44,7 @@ const ingredient = obj({
   allergenSource: str,
   allergenRecheckDone: flag,
   nutrition,
+  shelfLifeDays: num,
   kind: str,
 });
 const recipeLine = obj({ ingredientId: str, groupId: str, subRecipeId: str, qty: num, unit: str, yieldPercent: num, note: str });
@@ -143,7 +152,13 @@ export const BODY = {
 
   "POST /screens": obj({ code: any, siteId: any, name: any, mode: any, config: any }),
   "PATCH /screens/:id": obj({ name: any, mode: any, config: any }),
-  "POST /screens/:id/orders": obj({ on: any }),
+  "POST /screens/:id/orders": obj({ on: any, stationId: any }),
+  "POST /orders": obj({ siteId: any, label: any, note: any, lines: any }),
+  "POST /stations": obj({ siteId: any, name: any }),
+  "PUT /stations/courses": obj({ courses: any }),
+  "PATCH /stations/:id": obj({ name: any }),
+  "PUT /stations/dish": obj({ siteId: any, menuItemId: any, stationId: any, course: any, plateMinutes: any }),
+  "PUT /stations/category": obj({ siteId: any, category: any, stationId: any, course: any }),
   "POST /sites": site,
   "PATCH /sites/:id": site,
   "POST /people": person,
@@ -218,8 +233,8 @@ export const BODY = {
 
   "POST /ingredients": ingredient,
   "PATCH /ingredients/:id": ingredient,
-  "POST /vendors": obj({ name: str, contact: str, notes: str, leadTimeDays: num }),
-  "PATCH /vendors/:id": obj({ name: str, contact: str, notes: str, leadTimeDays: num, archived: flag }),
+  "POST /vendors": obj({ name: str, contact: str, notes: str, leadTimeDays: num, ...conditions }),
+  "PATCH /vendors/:id": obj({ name: str, contact: str, notes: str, leadTimeDays: num, archived: flag, ...conditions }),
   "POST /groups": obj({ name: str, ingredientIds: strings }),
   "PUT /price-alerts/threshold": obj({ percent: num }),
 

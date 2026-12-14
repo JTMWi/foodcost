@@ -166,10 +166,15 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       flash: flag(o.flash, true),
       sound: flag(o.sound, true),
       volume: whole(o.volume, 1, 100, 60),
+      // The stations whose dishes it shows; none means every dish (the pass). Ids that are gone are ignored when orders are read.
+      stations: Array.isArray(o.stations) ? [...new Set(o.stations.map((x) => text(x, 64)).filter(Boolean))].slice(0, 20) : [],
+      // On an order: the line for the same course at the other stations with its timer bar, and whether minutes are written out.
+      othersLine: flag(o.othersLine, true),
+      timerNumbers: flag(o.timerNumbers, true),
     };
   // A prep display shows tasks and never orders, until someone switches orders on for the rest of the day. That switch is not an
   // option of the form: `setPrepOrders` writes it, and nothing typed in the back office can.
-  if (mode === "prep") return { ordersUntil: null };
+  if (mode === "prep") return { ordersUntil: null, ordersStation: null };
   if (mode === "display")
     return {
       notice: text(o.notice, 300),
@@ -240,7 +245,10 @@ export async function updateScreen(
   if (!mode || !SCREEN_MODES.includes(mode)) throw new InputError("Choose what the screen shows.");
   const config = cleanConfig(mode, input.config === undefined && mode === current.mode ? current.config : input.config);
   // A prep display that is helping with orders keeps doing so when its name is changed.
-  if (mode === "prep" && current.mode === "prep") config.ordersUntil = ordersUntilOf(current.config);
+  if (mode === "prep" && current.mode === "prep") {
+    config.ordersUntil = ordersUntilOf(current.config);
+    config.ordersStation = typeof current.config.ordersStation === "string" ? current.config.ordersStation : null;
+  }
   await withCompany(db, companyId, (s) =>
     s
       .updateTable("devices")
@@ -252,18 +260,43 @@ export async function updateScreen(
   return true;
 }
 
+/**
+ * The stations whose orders a screen shows now: a kitchen display's own list, or the one station a prep display is helping. An empty
+ * list means every station.
+ */
+export const stationsShown = (mode: ScreenMode | null, config: Record<string, unknown>): string[] =>
+  mode === "prep"
+    ? typeof config.ordersStation === "string" && config.ordersStation
+      ? [config.ordersStation]
+      : []
+    : Array.isArray(config.stations)
+      ? config.stations.filter((x): x is string => typeof x === "string")
+      : [];
+
 /** Until when a prep display receives orders, as its settings say; null when it does not. */
 export const ordersUntilOf = (config: Record<string, unknown>): number | null =>
   typeof config.ordersUntil === "number" && Number.isFinite(config.ordersUntil) && config.ordersUntil > 0 ? config.ordersUntil : null;
 
 /**
  * Switches orders on a prep display on until a moment, or off (null). It is a temporary help with a backlog, so the caller never
- * passes a moment past the end of the day. Returns false for a screen that is gone or is not a prep display.
+ * passes a moment past the end of the day. `stationId` is the one station it helps; null helps every station. Returns false for a
+ * screen that is gone or is not a prep display.
  */
-export async function setPrepOrders(db: Db, companyId: string, id: string, until: number | null): Promise<boolean> {
+export async function setPrepOrders(
+  db: Db,
+  companyId: string,
+  id: string,
+  until: number | null,
+  stationId: string | null = null,
+): Promise<boolean> {
   const current = (await listScreens(db, companyId)).find((r) => r.id === id);
   if (!current || current.mode !== "prep") return false;
-  const config = { ...cleanConfig("prep", current.config), ordersUntil: until != null && until > 0 ? Math.floor(until) : null };
+  const on = until != null && until > 0;
+  const config = {
+    ...cleanConfig("prep", current.config),
+    ordersUntil: on ? Math.floor(until) : null,
+    ordersStation: on ? stationId : null,
+  };
   await withCompany(db, companyId, (s) =>
     s
       .updateTable("devices")

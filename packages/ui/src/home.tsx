@@ -152,8 +152,14 @@ export function PlannerTiles({ data, links }: { data: PlannerData; links: { cloc
  * What the kitchen has going: what runs low, what waits for delivery, and the dishes written down as sold today. Names and counts only,
  * never a price (ADR 0013). A part with nothing in it is not drawn.
  */
-export function KitchenTiles({ data, links }: { data: KitchenData; links: { stock: string; orders: string; sold: string } }) {
-  const { low, orders, sold } = data;
+export function KitchenTiles({
+  data,
+  links,
+}: {
+  data: KitchenData;
+  links: { stock: string; orders: string; sold: string; suppliers?: string };
+}) {
+  const { low, orders, sold, suppliers } = data;
   return (
     <>
       {low && low.count > 0 ? (
@@ -178,6 +184,18 @@ export function KitchenTiles({ data, links }: { data: KitchenData; links: { stoc
           label={t("home.soldToday", { count: sold.dishes })}
           value=""
           sub={t("home.soldTodaySub", { count: sold.entries })}
+        />
+      ) : null}
+      {suppliers && suppliers.raised > 0 && links.suppliers ? (
+        <LinkLine
+          href={links.suppliers}
+          label={t("home.suppliersRaised", { count: suppliers.raised })}
+          value=""
+          sub={
+            suppliers.raised > suppliers.names.length
+              ? t("home.suppliersRaisedMore", { names: suppliers.names.join(", ") })
+              : t("home.suppliersRaisedSub", { names: suppliers.names.join(", ") })
+          }
         />
       ) : null}
     </>

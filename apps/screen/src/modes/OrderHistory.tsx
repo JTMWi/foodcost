@@ -22,7 +22,7 @@ const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digi
  * back is marked here with two taps; it is booked as a throw-away with that reason, linked to the entry.
  */
 export function OrderHistory() {
-  const { data, refresh } = useAnswer<{ orders: Order[] }>("/orders", 15_000);
+  const { data, refresh } = useAnswer<{ orders: Order[]; stations?: string[] }>("/orders", 15_000);
   const [asking, setAsking] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const attempt = useAttemptId();
@@ -45,6 +45,7 @@ export function OrderHistory() {
   return (
     <section>
       <h2>{t("orders.title")}</h2>
+      {data?.stations?.length ? <p className="sc-small">{t("orders.forStations", { stations: data.stations.join(", ") })}</p> : null}
       {failed ? <p className="sc-small">{t("orders.failed")}</p> : null}
       {data && data.orders.length === 0 ? <p className="sc-small">{t("orders.none")}</p> : null}
       <ul className="sc-list">

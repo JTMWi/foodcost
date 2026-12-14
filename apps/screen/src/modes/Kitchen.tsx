@@ -3,13 +3,19 @@ import { textsOf } from "@foodcost/ui";
 import type { Config } from "../api.ts";
 import { alarm, soundReady, unlockSound } from "./alarm.ts";
 import { useAnswer, useClock } from "./poll.ts";
-import { OrderHistory } from "./OrderHistory.tsx";
 import en from "../locales/en/kitchen.json";
 
 const t = textsOf("screen", en);
 
 // The tasks page (list, one task opened, ticking) is fetched when a screen shows tasks; an orders-only screen never loads it.
 const Tasks = lazy(() => import("./Tasks.tsx").then((m) => ({ default: m.Tasks })));
+
+// So is the orders page (open orders, accept and done, the history behind a button).
+const lookOf = (config: Record<string, unknown>) => ({
+  othersLine: config.othersLine !== false,
+  timerNumbers: config.timerNumbers !== false,
+});
+const Orders = lazy(() => import("./Orders.tsx").then((m) => ({ default: m.Orders })));
 
 type Page = "orders" | "tasks";
 const showsOf = (config: Config): Page | "both" =>
@@ -20,7 +26,8 @@ const showsOf = (config: Config): Page | "both" =>
  * looking. The first answer is what was already there, so it counts nothing.
  */
 function useNewOrders(watching: boolean): number {
-  const { data } = useAnswer<{ orders: { id: string }[] }>(watching ? "/orders" : "", 10_000);
+  const tickets = useAnswer<{ orders: { id: string; lines: { id: string }[] }[] }>(watching ? "/tickets" : "", 10_000).data;
+  const sold = useAnswer<{ orders: { id: string }[] }>(watching ? "/orders" : "", 10_000).data;
   const known = useRef<Set<string> | null>(null);
   const [fresh, setFresh] = useState(0);
   useEffect(() => {
@@ -30,15 +37,17 @@ function useNewOrders(watching: boolean): number {
     }
   }, [watching]);
   useEffect(() => {
-    if (!watching || !data) return;
-    const ids = data.orders.map((o) => o.id);
+    if (!watching || !tickets || !sold) return;
+    // A dish that is marked done joins the sold list under the id of its line: that is no new order, so the lines are known too.
+    const news = [...tickets.orders.map((o) => o.id), ...sold.orders.map((o) => o.id)];
+    const ids = [...news, ...tickets.orders.flatMap((o) => o.lines.map((l) => l.id))];
     if (known.current) {
       const seen = known.current;
-      const added = ids.filter((id) => !seen.has(id)).length;
+      const added = news.filter((id) => !seen.has(id)).length;
       if (added > 0) setFresh((n) => n + added);
     }
     known.current = new Set([...(known.current ?? []), ...ids]);
-  }, [data, watching]);
+  }, [tickets, sold, watching]);
   return fresh;
 }
 
@@ -96,13 +105,9 @@ export function Kitchen({ config }: { config: Config }) {
         </p>
       ) : null}
       {shows === "both" && sound && !ready ? <p className="sc-small">{t("kitchen.tapForSound")}</p> : null}
-      {page === "orders" ? (
-        <OrderHistory />
-      ) : (
-        <Suspense fallback={<p className="sc-small">{t("kitchen.loading")}</p>}>
-          <Tasks />
-        </Suspense>
-      )}
+      <Suspense fallback={<p className="sc-small">{t("kitchen.loading")}</p>}>
+        {page === "orders" ? <Orders look={lookOf(config.config)} /> : <Tasks />}
+      </Suspense>
     </main>
   );
 }

@@ -666,6 +666,91 @@ describe("audit scenarios", () => {
     expect(await groupOf(b)).toBeNull();
   });
 
+  it("keeps a supplier's delivery conditions, and tells a draft order how far it is from them, never to a cook", async () => {
+    const made = await call("/vendors", manager, "POST", {
+      name: "Terms & Co",
+      minOrderCents: 5000,
+      freeDeliveryCents: 15000,
+      deliveryCostCents: 1500,
+      deliveryDays: ["thu", "mon"],
+      orderDeadline: "the day before, 14:00",
+      paymentDays: 30,
+    });
+    expect(made.status).toBe(201);
+    const vendorId = (await made.json()).id as string;
+    expect((await call("/vendors", manager, "POST", { name: "Wrong", deliveryDays: ["someday"] })).status).toBe(400);
+    expect((await call(`/vendors/${vendorId}`, manager, "PATCH", { paymentDays: 400 })).status).toBe(400);
+    const listed = (await (await call("/vendors", manager)).json()).find((v: { id: string }) => v.id === vendorId);
+    expect(listed.conditions).toEqual({
+      minOrderCents: 5000,
+      deliveryCostCents: 1500,
+      freeDeliveryCents: 15000,
+      deliveryDays: ["mon", "thu"],
+      orderDeadline: "the day before, 14:00",
+      paymentDays: 30,
+    });
+    const make = async (name: string, priceCents: number, shelfLifeDays: number | null) =>
+      (
+        await (
+          await call("/ingredients", owner, "POST", { name, vendorId, shelfLifeDays, pack: { priceCents, qty: 1, unit: "kg" } })
+        ).json()
+      ).id as string;
+    const truffle = await make("Truffle oil", 4000, null);
+    await make("Dried beans", 700, 540);
+    expect((await call("/ingredients", owner, "POST", { name: "Bad keeper", shelfLifeDays: 0 })).status).toBe(400);
+    // One pack at 40.00: 10.00 under the minimum of 50.00, 110.00 from free delivery at 150.00; beans keep 540 days.
+    const order = await (await call("/stock/orders", manager, "POST", { vendorId, lines: [{ ingredientId: truffle, packs: 1 }] })).json();
+    expect(order.advice).toMatchObject({ totalCents: 4000, underMinimumCents: 1000, toFreeDeliveryCents: 11000 });
+    expect(order.advice.topUps).toMatchObject([{ name: "Dried beans", reason: "keeps", shelfLifeDays: 540, packPriceCents: 700 }]);
+    // A cook reads orders without prices, so without the advice, which is all amounts.
+    const forCook = await (await call(`/stock/orders/${order.id}`, cook)).json();
+    expect(forCook.advice).toBeUndefined();
+    expect(JSON.stringify(forCook)).not.toMatch(/Cents/);
+  });
+
+  it("adds up what was bought per supplier for report readers, and keeps a supplier's papers until someone removes one with their password", async () => {
+    expect((await call("/reports/suppliers/overview", cook)).status).toBe(403);
+    expect((await call("/reports/suppliers/overview?period=week", manager)).status).toBe(400);
+    const o = await (await call("/reports/suppliers/overview?period=30", manager)).json();
+    // The two Metro invoices above: flour 69.00 and salt 2.00, then sea salt 2.10.
+    const metro = o.suppliers.find((x: { name: string }) => x.name === "Metro");
+    expect(metro.spend).toMatchObject({ invoices: 2, goodsCents: 7310, chargesCents: 0 });
+    const csv = await call("/reports/suppliers/overview?period=30&format=csv&sep=semicolon", owner);
+    expect(csv.headers.get("content-disposition")).toMatch(/^attachment; filename="supplier-overview-/);
+    expect(await csv.text()).toMatch(/Metro;2;73,1;0;/);
+
+    const vendorId = (await (await call("/vendors", manager)).json()).find((v: { name: string }) => v.name === "Metro").id as string;
+    const pdf = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n";
+    expect((await raw(`/vendors/${vendorId}/papers?kind=delivery_note&filename=note.pdf`, cook, pdf)).status).toBe(403);
+    expect((await raw(`/vendors/${vendorId}/papers?kind=letter&filename=note.pdf`, manager, pdf)).status).toBe(400);
+    expect((await raw(`/vendors/${vendorId}/papers?kind=other&filename=x.bin`, manager, "\u0001\u0002 not a file")).status).toBe(400);
+    const made = await raw(
+      `/vendors/${vendorId}/papers?kind=delivery_note&filename=note.pdf&date=2026-12-12&note=two%20short`,
+      manager,
+      pdf,
+    );
+    expect(made.status).toBe(201);
+    const { id } = await made.json();
+    expect((await call(`/vendors/${vendorId}/papers`, cook)).status).toBe(403);
+    expect(await (await call(`/vendors/${vendorId}/papers`, manager)).json()).toMatchObject([
+      { id, kind: "delivery_note", filename: "note.pdf", mime: "application/pdf", date: "2026-12-12", note: "two short" },
+    ]);
+    const file = await call(`/vendor-papers/${id}/file`, manager);
+    expect(file.headers.get("content-type")).toBe("application/pdf");
+    expect(file.headers.get("content-disposition")).toBe('attachment; filename="note.pdf"');
+    expect(await file.text()).toBe(pdf);
+    expect((await call(`/vendor-papers/${id}/file`, cook)).status).toBe(403);
+    // Removing asks for the password again.
+    expect((await call(`/vendor-papers/${id}`, cook, "DELETE")).status).toBe(403);
+    const asked = await call(`/vendor-papers/${id}`, manager, "DELETE");
+    expect(asked.status).toBe(403);
+    expect(await asked.json()).toMatchObject({ reauth: true });
+    expect((await call("/confirm-password", manager, "POST", { password: PASSWORD })).status).toBe(200);
+    expect((await call(`/vendor-papers/${id}`, manager, "DELETE")).status).toBe(200);
+    expect((await call(`/vendor-papers/${id}/file`, manager)).status).toBe(404);
+    expect(await (await call(`/vendors/${vendorId}/papers`, manager)).json()).toEqual([]);
+  });
+
   it("restores item by item: merge keeps what you choose, replace also removes what the backup lacks", async () => {
     const file = await (await call("/backups", owner, "POST")).json();
     const flour = await ingredient("Flour");

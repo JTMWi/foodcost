@@ -44,6 +44,7 @@ describe("a paired screen", () => {
     let back = 0;
     const server = fakeServer({
       "GET /config": config("kitchen", { shows: "orders" }),
+      "GET /tickets": { body: { orders: [], stations: [], courses: [], now: Date.now() } },
       "GET /orders": () => ({
         body: {
           orders: [
@@ -57,6 +58,7 @@ describe("a paired screen", () => {
       },
     });
     const { container } = render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "History" }));
     expect(await screen.findByText(/2 × Leek soup/)).toBeTruthy();
     // One tap only asks; nothing is sent until the second.
     fireEvent.click(screen.getByRole("button", { name: "Sent back by guest" }));

@@ -524,3 +524,78 @@ body {
   width: 100%;
   margin-top: 1.5vmin;
 }
+.sc-prep__which {
+  margin-top: 1.5vmin;
+  padding: 1vmin 2vmin;
+  border: calc(var(--fc-border) * 2) solid var(--fc-ink);
+}
+.sc-prep__which p {
+  margin: 0.5vmin 0;
+}
+.sc-prep__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5vmin;
+}
+
+/* Open orders on a kitchen display: one card per order, a new one marked until it is accepted. */
+.sc-tickets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.sc-ticket {
+  border: 2px solid var(--fc-ink);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.sc-ticket--new {
+  border-width: 4px;
+  border-style: dashed;
+}
+.sc-ticket h3,
+.sc-ticket p {
+  margin: 0;
+}
+.sc-ticket__done {
+  opacity: 0.6;
+}
+
+/* The time the other stations still need for the same course: a bar that empties, green, then amber, then red. */
+.sc-others {
+  display: grid;
+  gap: 0.25rem;
+}
+.sc-timer {
+  appearance: none;
+  width: 100%;
+  height: 0.9rem;
+  border: 1px solid var(--fc-ink);
+  border-radius: var(--fc-radius-pill, 0.5rem);
+  background: var(--fc-track, transparent);
+  overflow: hidden;
+  color: var(--fc-good);
+}
+.sc-timer::-webkit-progress-bar {
+  background: var(--fc-track, transparent);
+}
+.sc-timer::-webkit-progress-value {
+  background: currentColor;
+  transition: width 1s linear;
+}
+.sc-timer::-moz-progress-bar {
+  background: currentColor;
+}
+.sc-timer--attention {
+  color: var(--fc-attention);
+}
+.sc-timer--bad {
+  color: var(--fc-bad);
+}
+.sc-late {
+  color: var(--fc-bad);
+  font-weight: 700;
+}

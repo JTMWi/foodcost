@@ -51,10 +51,26 @@ describe("tasks on a kitchen display", () => {
   it("keeps the settings it knows: what it shows, flash, alarm and how loud", async () => {
     const { id } = await paired({ shows: "tasks", flash: false, sound: true, volume: 500, price: 12 });
     const listed = (await json(await alone.call("/screens", alone.owner))).screens.find((s: { id: string }) => s.id === id);
-    expect(listed.config).toEqual({ shows: "tasks", flash: false, sound: true, volume: 100 });
+    expect(listed.config).toEqual({
+      shows: "tasks",
+      flash: false,
+      sound: true,
+      volume: 100,
+      stations: [],
+      othersLine: true,
+      timerNumbers: true,
+    });
     const plain = await paired({});
     const again = (await json(await alone.call("/screens", alone.owner))).screens.find((s: { id: string }) => s.id === plain.id);
-    expect(again.config).toEqual({ shows: "both", flash: true, sound: true, volume: 60 });
+    expect(again.config).toEqual({
+      shows: "both",
+      flash: true,
+      sound: true,
+      volume: 60,
+      stations: [],
+      othersLine: true,
+      timerNumbers: true,
+    });
   });
 
   it("lists today's tasks of its own site at the lowest level, with a short name and no price", async () => {

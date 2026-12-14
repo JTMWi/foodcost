@@ -3,6 +3,44 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Home says when suppliers raised prices
+
+- Home shows "N suppliers raised prices" when a supplier made at least one product dearer in the last 30 days, with their names; a tap opens Prices, Supplier price changes. Only people who read that report see it (never a cook), and it is hidden when no supplier raised anything.
+
+## Next: what you bought from each supplier, how it was delivered, and kept papers
+
+- Prices, Supplier price changes now also says per supplier what you bought in the period (from the invoices you imported), the delivery and other charges, and the price change weighted by what you bought, beside the plain average. A supplier whose dearer products you hardly buy weighs less.
+- It also says how the supplier's orders came in: how many were received, the share of packs that came in, how many lines came short, and the days from ordering to delivery. A second download has these figures (CSV).
+- Transport, deposit and other charge lines on an invoice are now kept with the invoice (they were left out with a warning). They still change no price. Invoices imported before this update have no charges recorded.
+- Prices, Vendors, a supplier: "Kept papers" keeps a copy of a delivery note, contract, price list or credit note (PDF, photo, CSV or Excel, 12 MB at most). A paper stays until someone removes it, which asks for the password and is written in the security log. Imported invoices were already kept with the import.
+- Amounts are the invoice lines as printed, so without VAT where the invoice lists prices without it.
+- Kept papers, like invoice files, are in the nightly copy of the whole database, not in the business backup file.
+- Database change: a new table for the papers and one new column on invoices (migration 0056).
+## Next: the other stations' time on an order, and Edit
+
+- On each order a kitchen display names the dishes of the same course that other stations still make, with a coloured bar that empties as their time counts down from the moment they accepted. Green, then amber, then red; "time is up" when late.
+- The minutes left are written out too, also for the display's own dishes. Back office, Screens: both the line and the numbers can be switched off per kitchen display.
+- "Edit" on an order corrects it on the display: how many of a dish, a dish taken off, or the accept taken back. Only dishes that are not done.
+- Database change: none.
+
+## Next: orders for the kitchen, courses and minutes to plate
+
+- Front of house can book the dishes of one table as one order for the kitchen: Stock, "Order for the kitchen". A table or a name, the dishes with how many, a note per dish. No prices on that screen.
+- A kitchen display now shows the open orders as cards, each with the dishes its station makes. A tap on "Accept" starts the time; each dish is marked "Done", or all at once. What was sold is behind the "History" button.
+- Marking a dish done books it as sold and takes it from the stock, once. Booking an order takes nothing from the stock.
+- Back office, Kitchen stations: each dish gets a course (your own list of courses, six to start with) and its minutes to plate, with a shortcut that gives a whole category its course.
+- New switch for roles: "Book orders for the kitchen". Every ready-made role that reads orders has it.
+- Database change: migration 0055 (two columns on dishes, two new tables for orders). The orders are not in the backup file.
+
+## Next: delivery conditions and order advice
+
+- Prices, Vendors: a supplier can have delivery conditions: minimum order, delivery cost, the amount from which delivery is free, delivery days, by when to order, and days to pay. All optional. The list of vendors shows them in one line.
+- A draft order to that supplier says how far it is under the minimum order, and how much more makes delivery free. It only tells you: the order can always be sent.
+- Under one of those amounts, the draft suggests what to add from the same supplier: what is running low at the site first, then what keeps longest. One tap adds one pack; nothing is added by itself.
+- An ingredient can say how many days it keeps (optional). Only what keeps 30 days or more is suggested for that reason.
+- This advice is shown to people who see prices, never to cooks.
+- Database change: new optional columns on suppliers and one on ingredients (migration 0054). They are in the backup file.
+
 ## Next: the same product at two suppliers
 
 - Prices, Compare suppliers now also compares from your price list: say that two ingredients are the same product ("Compare two ingredients" on that page, or "Same product as" on an ingredient) and the page shows each supplier's price per kg, litre or piece, the cheapest first, the one your recipes use, and the difference in percent. Biggest difference first.
@@ -75,6 +113,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - That is meant as a temporary help: a bar at the top says until when, with "Stop orders". It ends by itself at the end of the day, which is when the site's day starts again (05:00 unless the site says otherwise), so a late service is not cut off at midnight.
 - A business without food costing gets the prep display with tasks only, and no orders button.
 - No database change.
+
+## Next: kitchen stations
+
+- Back office, new page "Kitchen stations": name the stations of a kitchen (pasta, grill, desserts) per site, and say which station makes each dish there. One list per category gives every dish of that category the same station at once.
+- Back office, Screens: a kitchen display can be given the stations it shows. It then lists the orders of those stations. A display with no stations chosen shows every order, as the pass does.
+- A dish that has no station is shown on every kitchen display, so an order is never sent nowhere. Removing a station does the same for its dishes.
+- A prep display that starts receiving orders now asks which station it helps, or all of them, on the screen and in the back office.
+- The database gets one new table (which station makes a dish at a site). It is part of the backup.
 
 ## Next: a dish can take an amount of a recipe, and servings left of what is ready-made
 

@@ -167,6 +167,21 @@ export async function supplierPriceReport(
   };
 }
 
+/** The two moments one of the periods runs between; "year" starts at midnight on 1 January in the time zone of the business. */
+export async function supplierPeriodRange(
+  scope: CompanyScope,
+  period: string,
+  now = Date.now(),
+): Promise<{ period: SupplierPeriod; from: number; to: number }> {
+  const p = SUPPLIER_PERIODS.find((x) => x === period);
+  if (!p) throw new InputError("Choose 30 days, 90 days, 12 months or this year.", "period");
+  if (p !== "year") return { period: p, from: now - Number(p) * DAY, to: now };
+  const site = await scope.selectFrom("sites").select("time_zone").orderBy("created_at").orderBy("id").executeTakeFirst();
+  const zone = site?.time_zone ?? "Europe/Brussels";
+  const start = yearStart(Number(businessDate(now, zone, 0).slice(0, 4)), zone);
+  return { period: p, from: start, to: Math.max(now, start + 1) };
+}
+
 const PER = { kg: "kg", l: "l", each: "piece" } as const;
 const euros = (cents: number) => Math.round(cents) / 100;
 
