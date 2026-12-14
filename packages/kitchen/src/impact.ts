@@ -10,7 +10,7 @@ import {
   type PriceBook,
 } from "@foodcost/costing";
 import { CHANNELS } from "./menu.ts";
-import { loadPriceBook } from "./pricebook.ts";
+import { loadPriceBook, partLine } from "./pricebook.ts";
 
 /**
  * What new pack prices would do to every recipe and dish: cost per serving,
@@ -175,9 +175,8 @@ export async function priceChangeImpact(
     let incomplete = false;
     for (const c of comps) {
       if (c.menu_item_id !== id) continue;
-      const r = c.recipe_id
-        ? subRecipeCost(book, { kind: "recipe", recipeId: c.recipe_id, servings: c.qty }, {}, [])
-        : ingredientLineCost(book, { kind: "ingredient", ref: c.ingredient_id!, qty: c.qty, unit: c.unit });
+      const line = partLine(c);
+      const r = line.kind === "recipe" ? subRecipeCost(book, line, {}, []) : ingredientLineCost(book, line);
       if (r.cents == null) incomplete = true;
       else {
         cents += r.cents;

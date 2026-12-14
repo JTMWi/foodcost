@@ -289,6 +289,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             </ol>
           </>
         ) : null}
+        {countsStock(role) ? <ReadyMade id={id} /> : null}
         {countsStock(role) ? <MepForm id={id} servings={servingsNow} /> : null}
         {plansProduction(role) || countsStock(role) ? (
           <Suspense fallback={null}>
@@ -326,6 +327,38 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
 const PlanToMake = lazy(() => import("./PlanToMake.tsx").then((m) => ({ default: m.PlanToMake })));
 
 /** Records that the recipe was made (prepped): the amount starts at what the page shows and can be changed; the server takes the ingredients off stock. */
+/** Tells the "ready-made in stock" line that stock was just recorded, so it reads the amount again. */
+const STOCK_CHANGED = "fc-recipe-stock-changed";
+
+/**
+ * What is left of this recipe where the site keeps it ready-made: whole servings, rounded down, with the exact
+ * amount beside it. Nothing is shown for a recipe that is not kept in stock.
+ */
+function ReadyMade({ id }: { id: string }) {
+  const [left, setLeft] = useState<{ total: number; unit: string; servings?: number | null } | null>(null);
+  useEffect(() => {
+    const read = () =>
+      api<{ items?: { recipeId?: string | null; total: number; unit: string; servings?: number | null }[] }>("/kitchen/stock").then(
+        (v) => setLeft(v.items?.find((i) => i.recipeId === id) ?? null),
+        () => setLeft(null),
+      );
+    void read();
+    window.addEventListener(STOCK_CHANGED, read);
+    return () => window.removeEventListener(STOCK_CHANGED, read);
+  }, [id]);
+  if (!left) return null;
+  const exact = `${qty(left.total)} ${unitShort(left.unit)}`;
+  return left.servings == null ? (
+    <Line label={t("recipes.readyMade")} value={exact} />
+  ) : (
+    <Line
+      label={t("recipes.readyMade")}
+      sub={t("recipes.readyExact", { amount: exact })}
+      value={t("recipes.readyServings", { count: left.servings })}
+    />
+  );
+}
+
 function MepForm({ id, servings }: { id: string; servings: number }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -350,6 +383,7 @@ function MepForm({ id, servings }: { id: string; servings: number }) {
         () => [],
       );
       setDone({ what: t("recipes.mepDone", { servings: qty(n), count: n }), r, places });
+      window.dispatchEvent(new Event(STOCK_CHANGED));
       setOpen(false);
       setNote("");
     } catch (err) {

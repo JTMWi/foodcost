@@ -1,7 +1,7 @@
 import type { CompanyScope } from "@foodcost/db";
 import { netFromGross, recipeTotals, unitPrice, type AllergenInfo, type Nutrition } from "@foodcost/costing";
 import { allergenInfoOf } from "./catalog.ts";
-import { loadPriceBook } from "./pricebook.ts";
+import { loadPriceBook, partServings, type KitchenBook } from "./pricebook.ts";
 
 export interface IngredientListItem {
   id: string;
@@ -107,7 +107,7 @@ export async function listRecipes(
   }));
   if (!opts.withCosts) return rows;
   const book = await loadPriceBook(scope);
-  const dishes = await dishPrices(scope, opts.pricesIncludeTax ?? true);
+  const dishes = await dishPrices(scope, book, opts.pricesIncludeTax ?? true);
   return rows.map((r) => {
     const t = recipeTotals(book, book.recipe(r.id)!);
     const pct = t.incompleteLines === 0 && t.perServingCents != null ? foodCostPercentOf(t.perServingCents, dishes.get(r.id)) : null;
@@ -120,11 +120,16 @@ export async function listRecipes(
  * the servings the item takes. Per item the price with the highest VAT % is used (then the lowest net price): that
  * is the channel with the lowest margin.
  */
-async function dishPrices(scope: CompanyScope, pricesIncludeTax: boolean) {
+async function dishPrices(scope: CompanyScope, book: KitchenBook, pricesIncludeTax: boolean) {
   const parts = await scope
     .selectFrom("menu_item_components")
     .innerJoin("menu_items", "menu_items.id", "menu_item_components.menu_item_id")
-    .select(["menu_item_components.menu_item_id as item", "menu_item_components.recipe_id as recipe", "menu_item_components.qty as qty"])
+    .select([
+      "menu_item_components.menu_item_id as item",
+      "menu_item_components.recipe_id as recipe",
+      "menu_item_components.qty as qty",
+      "menu_item_components.unit as unit",
+    ])
     .where("menu_items.archived_at", "is", null)
     .execute();
   const count = new Map<string, number>();
@@ -133,13 +138,16 @@ async function dishPrices(scope: CompanyScope, pricesIncludeTax: boolean) {
   const out = new Map<string, { netCents: number; servings: number }[]>();
   for (const p of parts) {
     if (!p.recipe || count.get(p.item) !== 1 || !(p.qty > 0)) continue;
+    // Servings, or an amount of what the recipe makes turned into servings.
+    const servings = partServings(book, { recipe_id: p.recipe, ingredient_id: null, qty: p.qty, unit: p.unit }).servings;
+    if (!servings) continue;
     const mine = prices
       .filter((x) => x.menu_item_id === p.item)
       .map((x) => ({ vat: x.vat_percent, net: pricesIncludeTax ? netFromGross(x.price_cents, x.vat_percent) : x.price_cents }))
       .filter((x) => x.net > 0)
       .sort((a, b) => b.vat - a.vat || a.net - b.net);
     if (!mine[0]) continue;
-    out.set(p.recipe, [...(out.get(p.recipe) ?? []), { netCents: mine[0].net, servings: p.qty }]);
+    out.set(p.recipe, [...(out.get(p.recipe) ?? []), { netCents: mine[0].net, servings }]);
   }
   return out;
 }

@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a dish can take an amount of a recipe, and servings left of what is ready-made
+
+- A part of a dish that is a recipe can be taken in servings, as before, or as a weight or a volume of what the recipe makes: "150 g of the stew". The dish form offers servings and the units like the recipe's "Makes" (a recipe that makes 2 kg offers g, kg, oz, lb). The recipe has to say how much it makes; the form says so when it doesn't.
+- Cost, food cost %, allergens, nutrition, cost over time and stock use all take that share: 150 g of a stew that makes 2 kg in 8 servings is 0.6 servings. The dish's page shows the amount and how many servings it is.
+- What is left of a recipe kept ready-made is shown in whole servings, rounded down, with the exact amount beside it: "6 whole servings left (1.55 kg)". In the Stock list of the app, in the inventory app's items, and on the recipe's page ("Ready-made in stock").
+- Database change: none of its own (the unit rules of migration 0050 already allow a unit on a dish's part).
+
 ## Next: stock use that arrives late no longer comes off twice
 
 - A count says what is on the shelf at that moment. Use, waste, a sale or a delivery that happened before that count but reaches the server after it (a till that sends its sales in a batch, a phone without signal) no longer changes the figure of that place: the count had already seen it. Example: 2 kg used at 10:00, 8 kg counted at 12:00, the use sent at 13:00: the figure stays 8 kg.

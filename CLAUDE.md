@@ -39,7 +39,7 @@ its code is in git history. Tests that compared against it now compare against r
   volume and pieces only through what the ingredient weighs (`convertVia`; `gramsPerMl` and `gramsPerPiece`, kept in the
   ingredient's `nutrition` JSON and put on its `Pack`): costing, stock use and nutrition all use that one rule. A recipe
   may say how much it makes (`yield`); a line can then take part of it by amount (`amount` on the line, stored as the
-  line's unit; `"serving"` means servings). `subServings` turns an amount into servings for every caller.
+  line's unit; `"serving"` means servings). `subServings` turns an amount into servings for every caller. A dish's part that is a recipe works the same way (`menu_item_components.unit`: `"serving"` or a unit of the recipe's yield): every reader goes through `partLine`/`partServings`/`labelPart` (`packages/kitchen/src/pricebook.ts`), never `qty` as servings by itself. `wholeServings` rounds what is left of a recipe down to whole servings (`getStock` gives `servings` and `servingQty` for a ready-made recipe; screens show the exact amount beside it).
   `test/worlds.test.ts`
   runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
   nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.

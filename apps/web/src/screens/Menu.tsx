@@ -24,7 +24,8 @@ import { api, ApiError, costReportHref, editsMenu, seesCosts } from "../api.ts";
 import { Labels, type LabelView } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
-import { money, parseNumber, qty, unitOptions } from "../format.ts";
+import { isUnit, UNITS as UNIT_SIZES } from "@foodcost/costing";
+import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import en from "../locales/en/menu.json";
 
@@ -73,8 +74,11 @@ interface MenuItemView {
     recipeId: string | null;
     ingredientId: string | null;
     name: string;
+    /** A recipe: servings when `unit` is "serving", else an amount of what the recipe makes. */
     qty: number;
     unit: string;
+    /** A recipe taken by amount: how many servings that is. */
+    servings?: number | null;
     costCents?: number | null;
     problem?: string;
     incomplete?: boolean;
@@ -253,8 +257,8 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
           <Line
             key={c.id}
             {...(cost ? { status: c.costCents == null || c.incomplete ? ("attention" as const) : ("good" as const) } : {})}
-            label={`${qty(c.qty)} ${c.recipeId ? t("menu.servings", { count: c.qty }) : unitShort(c.unit)} ${c.name}`}
-            {...(cost && c.incomplete ? { sub: t("menu.someOfThisRecipeSLines") } : {})}
+            label={`${qty(c.qty)} ${c.unit === SERVING ? t("menu.servings", { count: c.qty }) : unitShort(c.unit)} ${c.name}`}
+            {...partSub(c, !!cost)}
             value={cost ? c.costCents == null ? <Missing>{t("menu.noPrice")}</Missing> : money(c.costCents, currency) : ""}
           />
         ))}
@@ -310,7 +314,23 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
   );
 }
 
+/** `unit` of a recipe part: "serving", or a unit of what the recipe makes. */
 type Part = { key: string; target: string; qty: string; unit: string };
+const SERVING = "serving";
+const sameKind = (unit: string) => (isUnit(unit) ? UNITS.filter((u) => UNIT_SIZES[u].kind === UNIT_SIZES[unit].kind) : []);
+/** Under a part on the dish's page: an amount of a recipe says how many servings it is, or why that can't be said. */
+function partSub(c: MenuItemView["components"][number], cost: boolean): { sub?: string } {
+  const words = [
+    c.recipeId && c.unit !== SERVING
+      ? c.servings == null
+        ? t("menu.amountNeedsMakes")
+        : t("menu.thatIsServings", { servings: qty(Math.round(c.servings * 100) / 100), count: c.servings })
+      : null,
+    cost && c.incomplete ? t("menu.someOfThisRecipeSLines") : null,
+  ].filter((x): x is string => !!x);
+  return words.length ? { sub: words.join(". ") } : {};
+}
+type RecipeChoice = { id: string; name: string; yield: { qty: number; unit: string } | null };
 type PriceDraft = Record<Channel, { price: string; vat: string }>;
 let partKey = 0;
 const blankPart = (): Part => ({ key: String(++partKey), target: "", qty: "1", unit: "g" });
@@ -350,18 +370,18 @@ function MenuEditorForm({
           key: String(++partKey),
           target: c.recipeId ? `r:${c.recipeId}` : `i:${c.ingredientId}`,
           qty: String(c.qty),
-          unit: c.recipeId ? "g" : c.unit,
+          unit: c.unit,
         }))
       : [blankPart()],
   );
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const [recipes, setRecipes] = useState<{ id: string; name: string }[]>([]);
+  const [recipes, setRecipes] = useState<RecipeChoice[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     api<Ingredient[]>("/kitchen/ingredients").then(setIngredients, () => {});
-    api<{ id: string; name: string }[]>("/kitchen/recipes").then(setRecipes, () => {});
+    api<RecipeChoice[]>("/kitchen/recipes").then(setRecipes, () => {});
   }, []);
 
   const options = [
@@ -370,6 +390,18 @@ function MenuEditorForm({
     ...ingredients.map((i) => ({ value: `i:${i.id}`, label: i.name })),
   ];
   const setPart = (key: string, patch: Partial<Part>) => setParts((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p)));
+  /** Choosing a recipe starts the part in servings; choosing an ingredient after a recipe goes back to grams. */
+  const pick = (p: Part, target: string) =>
+    setPart(p.key, { target, unit: target.startsWith("r:") ? SERVING : p.unit === SERVING || p.target.startsWith("r:") ? "g" : p.unit });
+  /** A recipe is taken in servings, or in a unit like the one it says it makes ("Makes 2 kg": g, kg, oz, lb). */
+  const unitsFor = (p: Part) => {
+    if (!p.target.startsWith("r:")) return unitOptions();
+    const made = recipes.find((r) => `r:${r.id}` === p.target)?.yield;
+    const list = [SERVING, ...(made ? sameKind(made.unit) : [])];
+    // A unit that was saved stays in the list, so opening the form never changes the dish.
+    if (!list.includes(p.unit)) list.push(p.unit);
+    return list.map((u) => ({ value: u as string, label: u === SERVING ? t("menu.servings3") : unitShort(u) }));
+  };
   const setPrice = (c: Channel, patch: Partial<PriceDraft[Channel]>) => setPrices((ps) => ({ ...ps, [c]: { ...ps[c], ...patch } }));
 
   async function submit(e: FormEvent) {
@@ -394,7 +426,9 @@ function MenuEditorForm({
       const n = parseNumber(p.qty);
       if (n == null || n <= 0) errs[`components.${shownAt(i)}`] = t("menu.enterAnAmount");
       const [kind, ref] = p.target.split(":") as ["r" | "i", string];
-      return kind === "r" ? { recipeId: ref, qty: n ?? 0 } : { ingredientId: ref, qty: n ?? 0, unit: p.unit };
+      return kind === "r"
+        ? { recipeId: ref, qty: n ?? 0, ...(p.unit !== SERVING ? { unit: p.unit } : {}) }
+        : { ingredientId: ref, qty: n ?? 0, unit: p.unit };
     });
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -491,26 +525,22 @@ function MenuEditorForm({
               <SelectField
                 label={t("menu.recipeOrIngredient")}
                 value={p.target}
-                onChange={(v) => setPart(p.key, { target: v })}
+                onChange={(v) => pick(p, v)}
                 options={options}
                 error={errors[`components.${i}`]}
               />
               <div className="fc-row">
                 <TextField
-                  label={p.target.startsWith("r:") ? t("menu.servings2") : t("menu.amount")}
+                  label={p.unit === SERVING ? t("menu.servings2") : t("menu.amount")}
                   value={p.qty}
                   onChange={(v) => setPart(p.key, { qty: v })}
                   inputMode="decimal"
                 />
-                {p.target.startsWith("r:") ? null : (
-                  <SelectField
-                    label={t("menu.unit")}
-                    value={p.unit}
-                    onChange={(v) => setPart(p.key, { unit: v })}
-                    options={unitOptions()}
-                  />
-                )}
+                <SelectField label={t("menu.unit")} value={p.unit} onChange={(v) => setPart(p.key, { unit: v })} options={unitsFor(p)} />
               </div>
+              {p.target.startsWith("r:") && !recipes.find((r) => `r:${r.id}` === p.target)?.yield ? (
+                <p className="fc-line__sub">{t("menu.amountHint")}</p>
+              ) : null}
               <Button variant="secondary" onClick={() => setParts((ps) => ps.filter((x) => x.key !== p.key))}>
                 {t("menu.removePart", { value: i + 1 })}
               </Button>

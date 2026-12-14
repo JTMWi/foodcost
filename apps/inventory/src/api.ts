@@ -69,6 +69,8 @@ export interface StockItem {
   packName: string | null;
   packSize: number | null;
   supply: boolean;
+  /** Made here from a recipe: the whole servings the total still is, rounded down. */
+  servings?: number | null;
   levels: Record<string, number>;
   total: number;
   low: boolean;

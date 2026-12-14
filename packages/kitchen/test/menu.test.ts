@@ -128,6 +128,60 @@ for (const target of TARGETS) {
       void dish;
     });
 
+    it("takes part of a recipe by amount: 150 g of a stew that makes 2 kg in 8 servings is 0.6 servings", async () => {
+      const a = <T>(fn: Parameters<typeof withCompany<T>>[2]) => withCompany(db, "a", fn);
+      // 2 kg of beans = 3200 cents for 8 servings of 250 g: 400 cents a serving, 1.6 cents a gram.
+      ids.beans = await a((s) => createIngredient(s, ctx(), { name: "Beans", pack: { priceCents: 1600, qty: 1, unit: "kg" } }));
+      ids.stew = await a((s) =>
+        saveRecipe(s, ctx(), {
+          name: "Bean stew",
+          servings: 8,
+          yield: { qty: 2, unit: "kg" },
+          lines: [{ ingredientId: ids.beans!, qty: 2, unit: "kg" }],
+        }),
+      );
+      const prices = [{ channel: "dine_in" as const, priceCents: 1120, vatPercent: 12 }];
+      const byAmount = await a((s) =>
+        saveMenuItem(s, ctx(), { name: "Stew, small", prices, components: [{ recipeId: ids.stew!, qty: 150, unit: "g" }] }),
+      );
+      const view = (id: string) =>
+        a((s) => getMenuItem(s, id, { withCosts: true, withPrices: true, pricesIncludeTax: true, settings: BE })).then((v) => v!);
+      const small = await view(byAmount);
+      // 150 g of 2000 g is 0.075 of the batch: 0.6 servings, 0.075 x 3200 = 240 cents.
+      expect(small.components.map((c) => [c.name, c.qty, c.unit, c.servings, c.costCents])).toEqual([["Bean stew", 150, "g", 0.6, 240]]);
+      expect(small.cost).toEqual({ cents: 240, incompleteComponents: 0 });
+      // 240 of 1000 net: 24 %.
+      expect(small.channels![0]!.foodCostPercent).toBeCloseTo(24, 9);
+      // The same dish written as 0.6 servings costs the same, and a part by servings carries no "servings" of its own.
+      const byServings = await a((s) =>
+        saveMenuItem(s, ctx(), { name: "Stew, small (servings)", prices, components: [{ recipeId: ids.stew!, qty: 0.6 }] }),
+      );
+      const same = await view(byServings);
+      expect(same.cost!.cents).toBeCloseTo(240, 9);
+      expect(same.components[0]).toMatchObject({ qty: 0.6, unit: "serving" });
+      expect(same.components[0]).not.toHaveProperty("servings");
+      // Nutrition and allergens take the same share: both dishes say the same.
+      expect(small.labels).toEqual(same.labels);
+      // The recipe list shows the food cost % of a dish that is just this recipe: 400 x 0.6 / 1000 = 24 %.
+      const list = await a((s) => listRecipes(s, { withCosts: true, pricesIncludeTax: true }));
+      expect(list.find((r) => r.id === ids.stew)!.foodCostPercent).toBeCloseTo(24, 9);
+
+      // Changing the amount keeps the part's row: 0.25 kg is one serving, 400 cents.
+      await a((s) =>
+        saveMenuItem(s, ctx(), { name: "Stew, small", prices, components: [{ recipeId: ids.stew!, qty: 0.25, unit: "kg" }] }, byAmount),
+      );
+      const bigger = await view(byAmount);
+      expect(bigger.components.map((c) => [c.id, c.qty, c.unit, c.servings, c.costCents])).toEqual([
+        [small.components[0]!.id, 0.25, "kg", 1, 400],
+      ]);
+
+      // An amount needs to know what the recipe makes, in a unit of the same kind.
+      const save = (components: unknown) => a((s) => saveMenuItem(s, ctx(), { name: "No", prices, components: components as never }));
+      await expect(save([{ recipeId: ids.stew!, qty: 2, unit: "dl" }])).rejects.toThrow(/servings or a unit from the list/);
+      await expect(save([{ recipeId: ids.stew!, qty: 200, unit: "ml" }])).rejects.toThrow(/makes an amount in kg/);
+      await expect(save([{ recipeId: ids.base!, qty: 100, unit: "g" }])).rejects.toThrow(/doesn't say how much it makes/);
+    });
+
     it("flags components without a price and uses the item's own target", async () => {
       ids.salad = await withCompany(db, "a", (s) =>
         saveMenuItem(s, ctx(), {

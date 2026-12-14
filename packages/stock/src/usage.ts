@@ -9,7 +9,7 @@ import {
   type IngredientAmount,
   type UsageProblem,
 } from "@foodcost/costing";
-import { InputError, loadPriceBook } from "@foodcost/kitchen";
+import { InputError, loadPriceBook, partServings } from "@foodcost/kitchen";
 import { OLD_EXPIRED_REASON, wasteReasons } from "./moves.ts";
 import { unitCentsNow } from "./stock.ts";
 
@@ -172,7 +172,13 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     const parts = await scope.selectFrom("menu_item_components").selectAll().where("menu_item_id", "=", m.id).orderBy("position").execute();
     for (const p of parts) {
       if (p.recipe_id) {
-        const x = recipeAmounts(book, p.recipe_id, p.qty * qty, [], held);
+        // Servings of the recipe, or an amount of what it makes turned into servings (like a recipe line).
+        const s = partServings(book, p);
+        if (s.servings == null) {
+          problems.push({ recipeId: p.recipe_id, problem: s.problem });
+          continue;
+        }
+        const x = recipeAmounts(book, p.recipe_id, s.servings * qty, [], held);
         amounts.push(...x.amounts);
         problems.push(...x.problems);
       } else if (p.ingredient_id) amounts.push({ ref: p.ingredient_id, qty: p.qty * qty, unit: p.unit });
