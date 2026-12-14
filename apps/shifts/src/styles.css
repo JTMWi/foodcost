@@ -283,3 +283,114 @@ body {
   font-weight: 600;
   text-decoration: none;
 }
+
+/* Moving a shift by hand (ADR 0019): a grip next to each shift, places to put it down, and a bar of people while one is held. */
+.sh-shiftrow {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+.sh-shiftrow > .fc-linkline {
+  flex: 1;
+  min-width: 0;
+}
+.sh-shiftrow--moving {
+  outline: 2px dashed currentColor;
+  outline-offset: 2px;
+  opacity: 0.6;
+}
+.sh-grip {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--fc-radius, 6px);
+  background: none;
+  color: inherit;
+  cursor: grab;
+  /* A finger that starts here moves the shift, not the page. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.sh-grip:focus-visible,
+.sh-place:focus-visible {
+  outline: 3px solid var(--fc-ink, currentColor);
+  outline-offset: 2px;
+}
+.sh-grip--picked {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+/* Six dots, drawn so that they take the colour of the text in every theme. */
+.sh-grip__dots {
+  display: block;
+  width: 12px;
+  height: 20px;
+  margin: 0 auto;
+  background: radial-gradient(circle, currentColor 1.6px, transparent 2px) 0 0 / 6px 7px;
+  opacity: 0.75;
+}
+.sh-dragging,
+.sh-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sh-place {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 12px;
+  width: 100%;
+  border: 2px dashed currentColor;
+  border-radius: var(--fc-radius, 6px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sh-place--stay {
+  border-style: dotted;
+  border-width: 1px;
+  font-weight: 400;
+}
+.sh-place--over,
+.sh-daycol--over .sh-place:not(.sh-place--stay) {
+  border-style: solid;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.sh-daycol--over {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+  border-radius: var(--fc-radius, 6px);
+}
+.sh-movebar {
+  position: sticky;
+  bottom: 56px;
+  z-index: 3;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: var(--fc-border, 2px) solid var(--fc-ink, currentColor);
+  border-radius: var(--fc-radius, 6px);
+  background: var(--fc-paper, Canvas);
+  max-height: 45vh;
+  overflow-y: auto;
+}
+.sh-movebar__what {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.sh-movebar__places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sh-movebar__places .sh-place {
+  width: auto;
+  margin-top: 0;
+}
