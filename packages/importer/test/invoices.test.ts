@@ -5,6 +5,7 @@ import { TARGETS } from "@foodcost/db/testing";
 import { createLocation, trackItem } from "@foodcost/stock";
 import { createIngredient, saveMenuItem, saveRecipe } from "@foodcost/kitchen";
 import {
+  aiTestConfig,
   applyInvoice,
   getInvoice,
   getInvoiceSettings,
@@ -16,6 +17,7 @@ import {
   setInvoiceSettings,
   supplierPrices,
   sweepInvoices,
+  testAiKey,
   type ApplyLine,
 } from "../src/index.ts";
 
@@ -41,6 +43,15 @@ beforeAll(async () => {
       if (req.headers["x-api-key"] === "bad" || req.headers.authorization === "Bearer bad") {
         res.statusCode = 401;
         return res.end('{"type":"error","error":{"type":"authentication_error","message":"bad key"}}');
+      }
+      if (req.url?.startsWith("/v1/models/")) {
+        if (req.url === "/v1/models/gpt-4o") return res.end('{"id":"gpt-4o","object":"model"}');
+        res.statusCode = 404;
+        return res.end('{"error":{"message":"The model does not exist"}}');
+      }
+      if (b.includes('"claude-nothing"')) {
+        res.statusCode = 404;
+        return res.end('{"type":"error","error":{"type":"not_found_error","message":"model: claude-nothing"}}');
       }
       const json =
         '{"vendor":"AI Foods","date":"2026-12-02","number":"A-7","lines":[{"sku":"","description":"Saffron threads 1 g","quantity":2,"unit":"each","unitPrice":12,"total":24}]}';
@@ -349,6 +360,65 @@ for (const target of TARGETS) {
       );
       const cleared = await withCompany(db, "a", (s) => setInvoiceSettings(s, sealer, { ocr: false, ai: { clear: true } }));
       expect(cleared.readers.map((x) => x.available)).toEqual([true, false, false]);
+    });
+
+    it("tries an AI key before it is saved, and the saved one after", async () => {
+      const config = (input: { provider?: unknown; model?: unknown; key?: unknown }) =>
+        withCompany(db, "a", (s) => aiTestConfig(s, sealer, input));
+      await expect(config({})).rejects.toMatchObject({ field: "ai.provider" });
+      await expect(config({ provider: "anthropic" })).rejects.toMatchObject({ field: "ai.key" });
+      await expect(config({ provider: "anthropic", key: "two words" })).rejects.toMatchObject({ field: "ai.key" });
+      await expect(config({ provider: "anthropic", key: "k", model: "a b" })).rejects.toMatchObject({ field: "ai.model" });
+
+      // A typed key is tried as typed and nothing is saved.
+      const typed = await config({ provider: "anthropic", key: " sk-typed-1 ", model: "" });
+      expect(typed).toEqual({ provider: "anthropic", model: "", key: "sk-typed-1" });
+      const ok = await testAiKey(typed);
+      expect([ok.ok, ok.provider, ok.model, ok.error]).toEqual([true, "anthropic", "claude-opus-5-5", undefined]);
+      const sent = seen.at(-1)!;
+      const body = JSON.parse(sent.body);
+      expect([sent.url, sent.headers.authorization, body.model, body.fallbacks, body.output_config.format.type, body.max_tokens]).toEqual([
+        "/v1/messages",
+        "Bearer sk-typed-1",
+        "claude-opus-5-5",
+        "default",
+        "json_schema",
+        64,
+      ]);
+      expect(body.messages[0].content.map((c: { type: string }) => c.type)).toEqual(["text"]);
+      expect((await withCompany(db, "a", getInvoiceSettings)).ai.keySet).toBe(false);
+
+      const refused = await testAiKey(await config({ provider: "anthropic", key: "bad" }));
+      expect(refused.ok).toBe(false);
+      expect(refused.error).toMatch(/refused the API key/);
+      expect(refused.error).not.toContain("bad key");
+      const noModel = await testAiKey(await config({ provider: "anthropic", key: "k", model: "claude-nothing" }));
+      expect(noModel.error).toMatch(/doesn't know the model "claude-nothing"/);
+
+      // The saved key is used when none is typed, but only for the provider it was saved for.
+      await withCompany(db, "a", (s) =>
+        setInvoiceSettings(s, sealer, { ai: { provider: "anthropic", key: "sk-saved-7", model: "claude-x" } }),
+      );
+      expect(await config({})).toEqual({ provider: "anthropic", model: "claude-x", key: "sk-saved-7" });
+      expect(await config({ provider: "anthropic", model: "" })).toEqual({ provider: "anthropic", model: "", key: "sk-saved-7" });
+      await expect(config({ provider: "openai" })).rejects.toMatchObject({ field: "ai.key" });
+      await expect(withCompany(db, "a", (s) => aiTestConfig(s, null, {}))).rejects.toMatchObject({ field: "ai.key" });
+
+      const open = await testAiKey(await config({ provider: "openai", key: "sk-open-1" }));
+      expect([open.ok, open.model, seen.at(-1)!.url, seen.at(-1)!.headers.authorization]).toEqual([
+        true,
+        "gpt-4o",
+        "/v1/models/gpt-4o",
+        "Bearer sk-open-1",
+      ]);
+      expect((await testAiKey(await config({ provider: "openai", key: "bad" }))).error).toMatch(/refused the API key/);
+      expect((await testAiKey(await config({ provider: "openai", key: "k", model: "gpt-none" }))).error).toMatch(/doesn't know the model/);
+
+      // Changing the provider without a new key drops the old provider's key.
+      const moved = await withCompany(db, "a", (s) => setInvoiceSettings(s, sealer, { ai: { provider: "openai" } }));
+      expect(moved.ai).toMatchObject({ provider: "openai", keySet: false, keyHint: "" });
+      expect(moved.readers.find((r) => r.id === "ai")!.available).toBe(false);
+      await withCompany(db, "a", (s) => setInvoiceSettings(s, sealer, { ai: { clear: true } }));
     });
 
     it("puts a delivery into stock when asked, and says what it couldn't put in", async () => {
