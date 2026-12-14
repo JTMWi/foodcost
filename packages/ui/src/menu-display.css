@@ -198,3 +198,54 @@
 .mb-frame .mb--size3 {
   --mb-unit: 2cqw;
 }
+
+/* Price columns: the kinds of price side by side, each under its header (a word or an icon), the same width on every line. */
+.mb-prices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 5em;
+  gap: 0.6em;
+  flex: 0 0 auto;
+  margin-left: auto;
+  text-align: right;
+}
+.mb-col {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.35em;
+}
+.mb-line--head {
+  color: var(--mb-muted);
+  font-weight: 700;
+  margin-bottom: 0.3em;
+}
+.mb-line--head .mb-col {
+  font-size: 0.7em;
+  line-height: 1.2;
+}
+.mb-line--head .pm-icon {
+  width: 1.9em;
+  height: 1.9em;
+}
+/* On a line the header above says which price it is; on a card there is no column to line up with, so each price carries its own. */
+.mb-col-label {
+  display: none;
+}
+.mb--cards .mb-line--head {
+  display: none;
+}
+.mb--cards .mb-line {
+  flex-wrap: wrap;
+}
+.mb--cards .mb-prices {
+  grid-auto-columns: auto;
+  margin-left: 0;
+  flex: 1 0 100%;
+  justify-content: start;
+}
+.mb--cards .mb-col-label {
+  display: inline-flex;
+  font-size: 0.7em;
+  color: var(--mb-muted);
+}

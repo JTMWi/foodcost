@@ -128,7 +128,10 @@ export function menuBuildRoutes(app: Hono<Env>, k: Kit) {
     const co = await companyFacts(c);
     const dishes = await run(c, async (s) => {
       const menu = await getMenu(s, c.req.param("id"));
-      return menu ? dishesForBoxes(s, { channel: menu.channel, pricesIncludeTax: co.pricesIncludeTax }) : null;
+      // Every kind of price: the editor shows a box's own kind, and the menu's kind can be changed there without asking again.
+      return menu
+        ? dishesForBoxes(s, { channel: menu.channel, pricesIncludeTax: co.pricesIncludeTax, channels: ["dine_in", "takeaway", "delivery"] })
+        : null;
     });
     if (!dishes) return c.json({ error: "That menu isn't here any more." }, 404);
     return c.json({ dishes, currency: co.currency });

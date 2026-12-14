@@ -7,7 +7,12 @@ import { fontById } from "./fonts.ts";
  * size is a fraction of the picture's height, never pixels, so one layout is right on a small preview, a full HD TV and a 4K TV.
  * Pure: no database. Nothing here is free text that reaches a page as anything but text.
  */
-export const BOX_KINDS = ["price", "name", "soldout", "description", "allergens", "note"] as const;
+export const BOX_KINDS = ["price", "name", "soldout", "description", "allergens", "note", "channel"] as const;
+/** The kinds of price a dish has. A price box may name one; a `channel` box is the header of such a column (the word, or an icon). */
+export const BOX_CHANNELS = ["dine_in", "takeaway", "delivery"] as const;
+export type BoxChannel = (typeof BOX_CHANNELS)[number];
+/** Kinds that belong to no dish. */
+export const noDish = (kind: string): boolean => kind === "note" || kind === "channel";
 /** A note is the owner's own words and names no dish; every other kind shows something of its dish. */
 export const NOTE_MAX = 200;
 export type BoxKind = (typeof BOX_KINDS)[number];
@@ -33,6 +38,10 @@ export interface Box {
   itemId: string;
   /** The words of a note; empty for every other kind. */
   text: string;
+  /** Which kind of price a price box or a header shows; null = the menu's own. Null for every other kind. */
+  channel: BoxChannel | null;
+  /** A header drawn as its icon (a set table, a bag, a scooter) instead of the word. False for every other kind. */
+  icon: boolean;
   x: number;
   y: number;
   w: number;
@@ -82,7 +91,7 @@ export function cleanBox(input: unknown, n: number): Box {
   const id = typeof o.id === "string" ? o.id.trim() : "";
   if (!id || id.length > 64) throw new InputError(`${where} has no id. Remove it and add it again.`, "boxes");
   const kind = BOX_KINDS.find((k) => k === o.kind);
-  if (!kind) throw new InputError(`${where}: choose price, name, sold-out mark, description, allergens or note.`, "boxes");
+  if (!kind) throw new InputError(`${where}: choose price, name, sold-out mark, description, allergens, note or header.`, "boxes");
   let itemId = typeof o.itemId === "string" ? o.itemId.trim() : "";
   let text = "";
   if (kind === "note") {
@@ -91,7 +100,14 @@ export function cleanBox(input: unknown, n: number): Box {
     text = (typeof o.text === "string" ? o.text : "").replace(/\s+/g, " ").trim();
     if (!text) throw new InputError(`${where}: type the words of the note, or remove the box.`, "boxes");
     if (text.length > NOTE_MAX) throw new InputError(`${where}: a note has at most ${NOTE_MAX} characters.`, "boxes");
-  } else if (!itemId || itemId.length > 64) throw new InputError(`${where}: choose a dish.`, "boxes");
+  } else if (kind === "channel") itemId = "";
+  else if (!itemId || itemId.length > 64) throw new InputError(`${where}: choose a dish.`, "boxes");
+  let channel: BoxChannel | null = null;
+  if ((kind === "price" || kind === "channel") && o.channel != null && o.channel !== "") {
+    const named = BOX_CHANNELS.find((c) => c === o.channel);
+    if (!named) throw new InputError(`${where}: choose dine in, takeaway or delivery.`, "boxes");
+    channel = named;
+  }
   const w = fraction(o.w, BOX_MIN, 1, "boxes", `${where}: the width`);
   const h = fraction(o.h, BOX_MIN, 1, "boxes", `${where}: the height`);
   const x = fraction(o.x, 0, 1, "boxes", `${where}: the place from the left`);
@@ -110,6 +126,8 @@ export function cleanBox(input: unknown, n: number): Box {
     kind,
     itemId,
     text,
+    channel,
+    icon: kind === "channel" && (o.icon === true || o.icon === 1),
     x,
     y,
     w,
@@ -141,7 +159,7 @@ export function cleanLayout(input: unknown, before: Layout = EMPTY_LAYOUT, itemI
     for (const [i, b] of boxes.entries()) {
       if (seen.has(b.id)) throw new InputError(`Box ${i + 1} is there twice. Remove one of the two.`, "boxes");
       seen.add(b.id);
-      if (itemIds && b.kind !== "note" && !itemIds.has(b.itemId))
+      if (itemIds && !noDish(b.kind) && !itemIds.has(b.itemId))
         throw new InputError(
           `Box ${i + 1} names a dish that isn't yours any more. Choose another dish for it, or remove the box.`,
           "boxes",

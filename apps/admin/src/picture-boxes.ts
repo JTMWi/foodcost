@@ -17,6 +17,8 @@ export interface Dish {
   category: string | null;
   name: string;
   priceCents: number | null;
+  /** The price per kind of sale; the editor shows the one the menu or the box asks for. */
+  prices?: Partial<Record<"dine_in" | "takeaway" | "delivery", number | null>>;
   soldOut: boolean;
   description?: string | null;
   allergens?: { known: boolean; contains: string[]; mayContain: string[] };

@@ -241,6 +241,7 @@ function Editor(props: {
   const { fonts, moodName, dishes, currency, onDone, onCancel } = props;
   const [menu, setMenu] = useState(props.menu);
   const [name, setName] = useState(menu.name);
+  const [channel, setChannel] = useState<Channel>(menu.channel);
   const [bars, setBars] = useState(menu.layout.bars);
   const [soldOut, setSoldOut] = useState(menu.layout.soldOut);
   const [price, setPrice] = useState<PriceFormat>(menu.layout.price ?? "symbol");
@@ -274,6 +275,9 @@ function Editor(props: {
   }, [pictureSrc]);
 
   const byId = useMemo(() => new Map(dishes.map((d) => [d.id, d])), [dishes]);
+  /** A header and a note belong to no dish. */
+  const noDish = (kind: PictureBox["kind"]) => kind === "note" || kind === "channel";
+  const channelName = (c: Channel) => CHANNELS().find((o) => o.value === c)!.label;
   const selected = boxes.find((b) => b.id === selectedId) ?? null;
   const change = (id: string, fn: (b: PictureBox) => PictureBox) => {
     leave.onChange();
@@ -293,14 +297,16 @@ function Editor(props: {
   const boxLabel = (b: PictureBox) => {
     const dish = dishName(b);
     if (b.kind === "note") return t("pictureMenu.boxNote", { text: b.text ?? "" });
-    if (b.kind === "price") return t("pictureMenu.boxPrice", { dish });
+    if (b.kind === "channel") return t("pictureMenu.boxHeader", { channel: channelName(b.channel ?? channel) });
+    if (b.kind === "price")
+      return b.channel ? t("pictureMenu.boxPriceFor", { dish, channel: channelName(b.channel) }) : t("pictureMenu.boxPrice", { dish });
     if (b.kind === "name") return t("pictureMenu.boxName", { dish });
     if (b.kind === "description") return t("pictureMenu.boxDescription", { dish });
     if (b.kind === "allergens") return t("pictureMenu.boxAllergens", { dish });
     return t("pictureMenu.boxSoldOut", { dish });
   };
-  /** A box shows nothing for good when its dish is gone; a note has no dish. */
-  const isDead = (b: PictureBox) => b.kind !== "note" && !byId.has(b.itemId);
+  /** A box shows nothing for good when its dish is gone; a note and a header have no dish. */
+  const isDead = (b: PictureBox) => !noDish(b.kind) && !byId.has(b.itemId);
   const dead = boxes.filter(isDead);
 
   const data: PictureMenuData = {
@@ -310,25 +316,30 @@ function Editor(props: {
     bars: COLOUR.test(bars) ? bars : "#000000",
     soldOut,
     priceFormat: price,
+    channel,
     boxes,
-    dishes: Object.fromEntries(dishes.map((d) => [d.id, d])),
+    // A box without its own kind of price shows the menu's, as chosen here (also before it is saved).
+    dishes: Object.fromEntries(dishes.map((d) => [d.id, d.prices ? { ...d, priceCents: d.prices[channel] ?? null } : d])),
     fontStacks: Object.fromEntries(fonts.map((f) => [f.id, stackOf(f)])),
   };
 
-  function add(kind: PictureBox["kind"]) {
+  function add(kind: PictureBox["kind"], own: Channel | null = null) {
     setNote(null);
     // The first dish that has no box of this kind yet, in the style of the box last worked on.
     const taken = new Set(boxes.filter((b) => b.kind === kind).map((b) => b.itemId));
     const dish = dishes.find((d) => !taken.has(d.id)) ?? dishes[0];
-    if (!dish && kind !== "note") return;
+    if (!dish && !noDish(kind)) return;
     const like = selected ?? boxes[boxes.length - 1];
     const w = like?.w ?? (kind === "price" || kind === "soldout" ? 0.12 : 0.3);
     const h = like?.h ?? 0.06;
     const box: PictureBox = keepInside({
       id: newId(),
       kind,
-      itemId: kind === "note" ? "" : dish!.id,
+      itemId: noDish(kind) ? "" : dish!.id,
       text: kind === "note" ? t("pictureMenu.noteStart") : "",
+      // A new price box shows the same kind of price as the price box it is made after, so a second column goes fast.
+      channel: kind === "channel" ? own : kind === "price" && like?.kind === "price" ? (like.channel ?? null) : null,
+      icon: false,
       x: (1 - w) / 2,
       y: (1 - h) / 2,
       w,
@@ -337,7 +348,7 @@ function Editor(props: {
       size: like?.size ?? 0.04,
       color: like?.color ?? "#1b1b1b",
       bold: like?.bold ?? false,
-      align: like?.align ?? (kind === "price" ? "right" : "left"),
+      align: like?.align ?? (kind === "price" || kind === "channel" ? "right" : "left"),
       patch: like?.patch ?? null,
     });
     leave.onChange();
@@ -442,7 +453,7 @@ function Editor(props: {
     setError(null);
     setSaving(true);
     try {
-      await api(`/kitchen/menus/${menu.id}`, { method: "PUT", body: { name, layout: { bars, soldOut, price, boxes } } });
+      await api(`/kitchen/menus/${menu.id}`, { method: "PUT", body: { name, channel, layout: { bars, soldOut, price, boxes } } });
       onDone(t("pictureMenu.saved", { name }));
     } catch (err) {
       setError({ field: err instanceof ApiError ? err.field : null, message: errorText(err) });
@@ -461,6 +472,7 @@ function Editor(props: {
   }
   function discard() {
     setName(menu.name);
+    setChannel(menu.channel);
     show(menu.layout);
     setError(null);
     setNote(null);
@@ -471,6 +483,7 @@ function Editor(props: {
     try {
       const back = (await api<{ menu: PictureMenu }>(`/kitchen/menus/${menu.id}/layout-back`, { method: "POST" })).menu;
       setMenu(back);
+      setChannel(back.channel);
       show(back.layout);
       setNote(t("pictureMenu.putBackDone"));
     } catch (err) {
@@ -534,20 +547,27 @@ function Editor(props: {
   const ghost = (b: PictureBox) =>
     b.kind === "note"
       ? t("pictureMenu.ghostNote")
-      : !byId.has(b.itemId)
-        ? t("pictureMenu.ghostGone")
-        : b.kind === "price"
-          ? t("pictureMenu.ghostNoPrice")
-          : b.kind === "description"
-            ? t("pictureMenu.ghostNoDescription")
-            : b.kind === "allergens"
-              ? t("pictureMenu.ghostNoAllergens")
-              : t("pictureMenu.ghostSoldOut");
-  /** Another kind for the chosen box: a note lets go of its dish, and a box that was a note takes the first dish. */
-  const toKind = (b: PictureBox, kind: PictureBox["kind"]): PictureBox =>
-    kind === "note"
-      ? { ...b, kind, itemId: "", text: b.text || t("pictureMenu.noteStart") }
-      : { ...b, kind, text: "", itemId: b.kind === "note" ? (dishes[0]?.id ?? "") : b.itemId };
+      : b.kind === "channel"
+        ? ""
+        : !byId.has(b.itemId)
+          ? t("pictureMenu.ghostGone")
+          : b.kind === "price"
+            ? t("pictureMenu.ghostNoPrice")
+            : b.kind === "description"
+              ? t("pictureMenu.ghostNoDescription")
+              : b.kind === "allergens"
+                ? t("pictureMenu.ghostNoAllergens")
+                : t("pictureMenu.ghostSoldOut");
+  /**
+   * Another kind for the chosen box: a note or a header lets go of its dish, and a box that had none takes the first dish. Only a price
+   * and a header keep their own kind of price, and only a header can be an icon.
+   */
+  const toKind = (b: PictureBox, kind: PictureBox["kind"]): PictureBox => {
+    const own = kind === "price" || kind === "channel" ? (b.channel ?? null) : null;
+    if (kind === "note") return { ...b, kind, itemId: "", text: b.text || t("pictureMenu.noteStart"), channel: null, icon: false };
+    if (kind === "channel") return { ...b, kind, itemId: "", text: "", channel: own, icon: b.icon ?? false };
+    return { ...b, kind, text: "", itemId: noDish(b.kind) ? (dishes[0]?.id ?? "") : b.itemId, channel: own, icon: false };
+  };
   const unclear = new Set(boxes.filter((b) => hardToRead(b, pixels)).map((b) => b.id));
   const pickButton = (target: "color" | "patch" | "bars", label: string) =>
     pixels ? (
@@ -557,14 +577,22 @@ function Editor(props: {
         </Button>
       </Actions>
     ) : null;
-  const channelName = CHANNELS().find((c) => c.value === menu.channel)?.label ?? menu.channel;
 
   return (
     <form onSubmit={save} noValidate {...leave}>
       {error && error.field !== "name" && error.field !== "bars" ? <Notice tone="error">{error.message}</Notice> : null}
       {note ? <Notice tone="info">{note}</Notice> : null}
       <TextField label={t("pictureMenu.name")} value={name} onChange={setName} hint={t("pictureMenu.nameHint")} error={bad("name")} />
-      <p className="fc-line__sub">{t("pictureMenu.channelLine", { channel: channelName })}</p>
+      <FilterChips
+        label={t("pictureMenu.channel")}
+        value={channel}
+        onChange={(v) => {
+          leave.onChange();
+          setChannel(v);
+        }}
+        options={CHANNELS()}
+      />
+      <p className="fc-line__sub">{t("pictureMenu.channelHint")}</p>
       {dead.length ? <Notice tone="error">{t("pictureMenu.dead", { count: dead.length })}</Notice> : null}
       {menu.picture ? (
         <>
@@ -640,6 +668,9 @@ function Editor(props: {
         <Button variant="secondary" onClick={() => add("note")}>
           {t("pictureMenu.addNote")}
         </Button>
+        <Button variant="secondary" onClick={() => add("channel", selected?.kind === "price" ? (selected.channel ?? null) : null)}>
+          {t("pictureMenu.addHeader")}
+        </Button>
       </Actions>
 
       {selected ? (
@@ -656,7 +687,7 @@ function Editor(props: {
               hint={t("pictureMenu.noteHint")}
               autoComplete="off"
             />
-          ) : (
+          ) : selected.kind === "channel" ? null : (
             <>
               <TextField label={t("pictureMenu.find")} value={find} onChange={setFind} type="search" autoComplete="off" />
               <SelectField
@@ -678,8 +709,28 @@ function Editor(props: {
               { value: "description", label: t("pictureMenu.kindDescription") },
               { value: "allergens", label: t("pictureMenu.kindAllergens") },
               { value: "note", label: t("pictureMenu.kindNote") },
+              { value: "channel", label: t("pictureMenu.kindHeader") },
             ]}
           />
+          {selected.kind === "price" || selected.kind === "channel" ? (
+            <FilterChips
+              label={selected.kind === "price" ? t("pictureMenu.priceFor") : t("pictureMenu.headerFor")}
+              value={selected.channel ?? ""}
+              onChange={(v) => change(selected.id, (b) => ({ ...b, channel: v === "" ? null : v }))}
+              options={[{ value: "" as const, label: t("pictureMenu.priceForMenu", { channel: channelName(channel) }) }, ...CHANNELS()]}
+            />
+          ) : null}
+          {selected.kind === "channel" ? (
+            <FilterChips
+              label={t("pictureMenu.headerAs")}
+              value={selected.icon ? "icon" : "word"}
+              onChange={(v) => change(selected.id, (b) => ({ ...b, icon: v === "icon" }))}
+              options={[
+                { value: "word", label: t("pictureMenu.headerWord") },
+                { value: "icon", label: t("pictureMenu.headerIcon") },
+              ]}
+            />
+          ) : null}
           <SelectField
             label={t("pictureMenu.font")}
             value={selected.font ?? ""}
@@ -752,7 +803,7 @@ function Editor(props: {
             onChange={(h) => change(selected.id, (b) => keepInside({ ...b, h }))}
           />
           <Actions>
-            {selected.kind === "note" ? null : (
+            {noDish(selected.kind) ? null : (
               <Button variant="secondary" onClick={below}>
                 {t("pictureMenu.sameBelow")}
               </Button>
@@ -761,7 +812,7 @@ function Editor(props: {
               {t("pictureMenu.removeBox")}
             </Button>
           </Actions>
-          {selected.kind === "note" ? null : (
+          {noDish(selected.kind) ? null : (
             <>
               <h4>{t("pictureMenu.columnTitle")}</h4>
               <p className="fc-line__sub">{t("pictureMenu.columnIntro", { count: dishesAfter(dishes, selected.itemId) })}</p>

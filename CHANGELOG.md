@@ -3,7 +3,15 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
-## Next: picture menus, part 3 (more boxes, menus in turn, layout file)
+## Next: dine in, takeaway and delivery prices side by side on menus
+
+- A picture menu's kind of price can be changed after it was made: three buttons in its editor (Dine in, Takeaway, Delivery).
+- One price box can show its own kind of price ("Price for"), so one picture can have a column for the table, one for takeaway and one for delivery. A dish that is not sold that way shows nothing in that box.
+- A new kind of box, the column header: the word (Dine in, Takeaway, Delivery) or a small icon in the text's colour (a set table, a bag, a scooter with a delivery box).
+- Built menus (List, Cards, Board) can show two or three price columns: choose them under "Price columns" and whether words or icons head them. With none chosen a menu shows one price, as before.
+- Nothing changes for menus already made, and no database change is needed.
+
+## Earlier: picture menus, part 3 (more boxes, menus in turn, layout file)
 
 - Three more kinds of box on a picture menu: a dish's description, its allergens ("Contains: …", "Might contain: …", or "Ask our staff about allergens" while an ingredient was never checked; never "free of"), and a note with your own words (up to 200 characters) that belongs to no dish.
 - A menu screen can show several menus in turn (Screens, change the screen, "Several menus in turn"): choose two to eight menus in the order you want and how many seconds each stays. Built menus and picture menus can be mixed.

@@ -152,5 +152,8 @@
   "menuDisplay.allergen.sesame": "sesame",
   "menuDisplay.allergen.sulphites": "sulphites",
   "menuDisplay.allergen.lupin": "lupin",
-  "menuDisplay.allergen.molluscs": "molluscs"
+  "menuDisplay.allergen.molluscs": "molluscs",
+  "menuDisplay.channelDineIn": "Dine in",
+  "menuDisplay.channelTakeaway": "Takeaway",
+  "menuDisplay.channelDelivery": "Delivery"
 }

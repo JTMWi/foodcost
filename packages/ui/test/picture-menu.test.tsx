@@ -100,6 +100,23 @@ describe("what a box says", () => {
     expect(boxText(box("a", "soldout", "s"), soup, opts)).toEqual({ text: "", dim: false });
     expect(boxText(box("a", "soldout", "s"), gone, opts)).toEqual({ text: "Sold out", dim: false });
   });
+  it("a price box with its own kind of price: that price, nothing when the dish has none there, and sold out all the same", () => {
+    const three = { ...soup, prices: { dine_in: 750, takeaway: 650, delivery: null } };
+    expect(boxText(box("a", "price", "s"), three, opts).text).toBe("€ 7.50");
+    expect(boxText(box("a", "price", "s", { channel: "takeaway" }), three, opts).text).toBe("€ 6.50");
+    expect(boxText(box("a", "price", "s", { channel: "delivery" }), three, opts).text).toBe("");
+    // An older answer has no prices per kind: the box stays empty, it never shows another kind's price.
+    expect(boxText(box("a", "price", "s", { channel: "takeaway" }), soup, opts).text).toBe("");
+    expect(boxText(box("a", "price", "s", { channel: "takeaway" }), { ...three, soldOut: true }, opts).text).toBe("Sold out");
+  });
+  it("a header: the word for its own kind of price, or for the menu's, and no dish", () => {
+    const words = (c: string) => ({ dine_in: "Dine in", takeaway: "Takeaway", delivery: "Delivery" })[c]!;
+    const with_ = { ...opts, channel: "dine_in" as const, channelWords: words };
+    expect(boxText(box("h", "channel", "", { channel: "delivery" }), undefined, with_)).toEqual({ text: "Delivery", dim: false });
+    expect(boxText(box("h", "channel", ""), undefined, with_)).toEqual({ text: "Dine in", dim: false });
+    // No kind of its own and a menu that names none (an older answer): nothing.
+    expect(boxText(box("h", "channel", ""), undefined, { ...opts, channelWords: words }).text).toBe("");
+  });
   it("a description and allergens of the dish, and a note's own words whatever the dish", () => {
     const allergens = (a: { known: boolean; contains: string[] }) => (a.known ? `Contains: ${a.contains.join(", ")}` : "Ask");
     const full = { ...soup, description: "With basil", allergens: { known: true, contains: ["celery"], mayContain: [] } };
@@ -170,5 +187,35 @@ describe("the menu as drawn", () => {
     expect(ghost).toMatch(/pm-box--ghost" [^>]*data-box="b4"><span>No dish<\/span>/);
     expect(ghost).toContain('<p class="pm-note">No connection</p>');
     expect(ghost).toContain('class="pm"');
+  });
+
+  it("draws three price columns from one answer, with a header as a word or as an icon with the word as its label", () => {
+    const html = renderToStaticMarkup(
+      <PictureMenuView
+        data={{
+          ...data,
+          channel: "dine_in",
+          boxes: [
+            box("p1", "price", "soup"),
+            box("p2", "price", "soup", { channel: "takeaway" }),
+            box("p3", "price", "soup", { channel: "delivery" }),
+            box("h1", "channel", ""),
+            box("h2", "channel", "", { channel: "takeaway", icon: true }),
+            box("h3", "channel", "", { channel: "delivery", icon: true }),
+          ],
+          dishes: { soup: { ...soup, prices: { takeaway: 650, delivery: 900 } } },
+        }}
+        pictureSrc="/p"
+        fontsBase="/f/"
+      />,
+    );
+    expect(html).toMatch(/data-box="p1"><span>[^<]*7[.,]50[^<]*<\/span>/);
+    expect(html).toMatch(/data-box="p2"><span>[^<]*6[.,]50[^<]*<\/span>/);
+    expect(html).toMatch(/data-box="p3"><span>[^<]*9[.,]00[^<]*<\/span>/);
+    expect(html).toMatch(/data-box="h1"><span>Dine in<\/span>/);
+    expect(html).toMatch(/data-box="h2"><span><svg[^>]*aria-label="Takeaway"[^>]*data-channel="takeaway"/);
+    expect(html).toMatch(/data-box="h3"><span><svg[^>]*aria-label="Delivery"[^>]*data-channel="delivery"/);
+    // An icon takes the colour of its box: it draws with the text colour.
+    expect(html).toContain('stroke="currentColor"');
   });
 });

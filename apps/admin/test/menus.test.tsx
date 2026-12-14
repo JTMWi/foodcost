@@ -23,6 +23,8 @@ const look = {
   showPrices: true,
   showAllergens: true,
   showLogo: true,
+  priceColumns: [],
+  priceHeaders: "words",
 };
 const fonts = [
   { id: "lora", name: "Lora", mood: "serif" },
@@ -109,6 +111,31 @@ describe("menus on screens", () => {
       look: { ...look, style: "board", theme: "dark", brand: "#f5d38a", headingFont: "lora", bodyFont: "inter", textSize: 3 },
     });
     expect(await screen.findByText("Saved “Lunch”.")).toBeTruthy();
+  });
+
+  it("offers price columns for dine in, takeaway and delivery, headed by words or icons, and sends what was ticked", async () => {
+    owner();
+    const server = fakeServer({
+      "GET /kitchen/menus": { body: loaded({ menus: [] }) },
+      "POST /kitchen/menus/preview": { body: answer() },
+      "POST /kitchen/menus": { status: 201, body: { menu: lunch } },
+    });
+    render(<MenusScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a menu" }));
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Lunch" } });
+    // Words or icons are asked only once there is a column to head.
+    expect(screen.queryByRole("group", { name: "Above the price columns" })).toBeNull();
+    const columns = screen.getByRole("group", { name: "Price columns" });
+    fireEvent.click(within(columns).getByRole("button", { name: "Dine in" }));
+    fireEvent.click(within(columns).getByRole("button", { name: "Delivery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Icons (table, bag, scooter)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/menus").some((c) => c.method === "POST")).toBe(true));
+    expect((server.sent("/kitchen/menus").find((c) => c.method === "POST")!.body as { look: object }).look).toEqual({
+      ...look,
+      priceColumns: ["dine_in", "delivery"],
+      priceHeaders: "icons",
+    });
   });
 
   it("previews what is typed at TV size, from the same answer a screen gets, and says when a colour can't be read", async () => {
