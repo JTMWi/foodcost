@@ -3,6 +3,16 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: orders for the kitchen, courses and minutes to plate
+
+- Front of house can book the dishes of one table as one order for the kitchen: Stock, "Order for the kitchen". A table or a name, the dishes with how many, a note per dish. No prices on that screen.
+- A kitchen display now shows the open orders as cards, each with the dishes its station makes. A tap on "Accept" starts the time; each dish is marked "Done", or all at once. What was sold is behind the "History" button.
+- Marking a dish done books it as sold and takes it from the stock, once. Booking an order takes nothing from the stock.
+- Back office, Kitchen stations: each dish gets a course (your own list of courses, six to start with) and its minutes to plate, with a shortcut that gives a whole category its course.
+- New switch for roles: "Book orders for the kitchen". Every ready-made role that reads orders has it.
+- Not in yet: the line for the same course at other stations with its timer bar, and correcting an order on the display.
+- Database change: migration 0055 (two columns on dishes, two new tables for orders). The orders are not in the backup file.
+
 ## Next: delivery conditions and order advice
 
 - Prices, Vendors: a supplier can have delivery conditions: minimum order, delivery cost, the amount from which delivery is free, delivery days, by when to order, and days to pay. All optional. The list of vendors shows them in one line.

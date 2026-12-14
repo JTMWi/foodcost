@@ -17,7 +17,8 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * the contract details beside shifts. It was part of `roster write`; owners, admins and managers have both, so nothing moved.
  * `allergen confirm` (ADR 0028) is who may say an ingredient "contains no allergens": owners, admins and managers, and any
  * role a business gives the switch. Anyone who may write recipes may still record what an ingredient contains.
- * `order` (ADR 0029): `read` lists what was sold today (no prices) and `sendback` marks a dish a guest sent back; owners, admins, managers and
+ * `order` (ADR 0029): `read` lists what was sold today (no prices), `sendback` marks a dish a guest sent back and `book` books an order for
+ * the kitchen (a table or a name and its dishes, no prices); owners, admins, managers and
  * kitchen staff have both, and a business gives them to front of house staff through a role of its own.
  * `backoffice enter` (ADR 0029) opens the back office at /admin/ for owners, admins and managers; every screen in it still asks
  * its own permission, so entering shows a manager only what they may use.
@@ -46,7 +47,7 @@ export const statements = {
   roles: ["read", "write"],
   allergen: ["confirm"],
   backoffice: ["enter"],
-  order: ["read", "sendback"],
+  order: ["read", "sendback", "book"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -68,7 +69,7 @@ const adminRights = {
   roles: ["read"],
   allergen: ["confirm"],
   backoffice: ["enter"],
-  order: ["read", "sendback"],
+  order: ["read", "sendback", "book"],
 } as const;
 
 const kitchenStaff = {
@@ -76,7 +77,7 @@ const kitchenStaff = {
   menu: ["read"],
   stock: ["read", "count"],
   clock: ["use"],
-  order: ["read", "sendback"],
+  order: ["read", "sendback", "book"],
 } as const;
 
 export const roles = {
@@ -109,7 +110,7 @@ export const roles = {
     clock: ["use", "correct"],
     allergen: ["confirm"],
     backoffice: ["enter"],
-    order: ["read", "sendback"],
+    order: ["read", "sendback", "book"],
   }),
   // Front of house (John, 2026-12-13): serves guests. Sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent
   // back, clocks in. No prices, costs or stock counts.
@@ -118,7 +119,7 @@ export const roles = {
     menu: ["read"],
     stock: ["read"],
     clock: ["use"],
-    order: ["read", "sendback"],
+    order: ["read", "sendback", "book"],
   }),
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),

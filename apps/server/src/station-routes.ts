@@ -2,10 +2,14 @@ import type { Hono } from "hono";
 import {
   addStation,
   dishStations,
+  getCourses,
   listStations,
   removeStation,
   renameStation,
+  setCategoryCourse,
   setCategoryStation,
+  setCourses,
+  setDishService,
   setDishStation,
 } from "@foodcost/kitchen";
 import { type Env, type Kit } from "./route-kit.ts";
@@ -20,7 +24,11 @@ export function stationRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "device", "read")) return refuse(c);
     const siteId = c.req.query("siteId") || null;
     return c.json(
-      await run(c, async (s) => ({ stations: await listStations(s, siteId), dishes: siteId ? await dishStations(s, siteId) : [] })),
+      await run(c, async (s) => ({
+        stations: await listStations(s, siteId),
+        dishes: siteId ? await dishStations(s, siteId) : [],
+        courses: await getCourses(s),
+      })),
     );
   });
   app.post("/stations", async (c) => {
@@ -30,21 +38,34 @@ export function stationRoutes(app: Hono<Env>, k: Kit) {
     return c.json({ id }, 201);
   });
   // The two fixed paths come before "/stations/:id", so neither is read as a station's id.
+  // What is sent is changed and what is left out stays: the station (per site), the course and the minutes to plate (per dish).
   app.put("/stations/dish", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);
-    const input = await body<{ siteId?: unknown; menuItemId?: unknown; stationId?: unknown }>(c);
-    await run(c, (s) =>
-      setDishStation(s, changeContext(c), { siteId: input.siteId, menuItemId: input.menuItemId, stationId: input.stationId }),
-    );
+    const input = await body<{ siteId?: unknown; menuItemId?: unknown; stationId?: unknown; course?: unknown; plateMinutes?: unknown }>(c);
+    await run(c, async (s) => {
+      if (input.stationId !== undefined)
+        await setDishStation(s, changeContext(c), { siteId: input.siteId, menuItemId: input.menuItemId, stationId: input.stationId });
+      if (input.course !== undefined || input.plateMinutes !== undefined)
+        await setDishService(s, changeContext(c), { menuItemId: input.menuItemId, course: input.course, plateMinutes: input.plateMinutes });
+    });
     return c.json({ ok: true });
   });
   app.put("/stations/category", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);
-    const input = await body<{ siteId?: unknown; category?: unknown; stationId?: unknown }>(c);
-    const changed = await run(c, (s) =>
-      setCategoryStation(s, changeContext(c), { siteId: input.siteId, category: input.category, stationId: input.stationId }),
-    );
+    const input = await body<{ siteId?: unknown; category?: unknown; stationId?: unknown; course?: unknown }>(c);
+    const changed = await run(c, async (s) => {
+      let n = 0;
+      if (input.stationId !== undefined)
+        n += await setCategoryStation(s, changeContext(c), { siteId: input.siteId, category: input.category, stationId: input.stationId });
+      if (input.course !== undefined) n += await setCategoryCourse(s, changeContext(c), { category: input.category, course: input.course });
+      return n;
+    });
     return c.json({ changed });
+  });
+  app.put("/stations/courses", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ courses?: unknown }>(c);
+    return c.json({ courses: await run(c, (s) => setCourses(s, changeContext(c), input.courses)) });
   });
   app.patch("/stations/:id", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);

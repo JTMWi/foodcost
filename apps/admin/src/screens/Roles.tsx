@@ -41,6 +41,7 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "backoffice.enter": t("roles.switch_backofficeEnter"),
   "order.read": t("roles.switch_orderRead"),
   "order.sendback": t("roles.switch_orderSendback"),
+  "order.book": t("roles.switch_orderBook"),
 });
 const PRESET_WORDS = (): Record<string, string> => ({
   admin: t("roles.preset_admin"),

@@ -1,8 +1,9 @@
 import type { Hono } from "hono";
-import { InputError, withCompany, type Db } from "@foodcost/db";
+import { InputError, withCompany, type CompanyScope, type Db } from "@foodcost/db";
+import type { DeviceIdentity } from "@foodcost/auth";
 import { stationsShown } from "@foodcost/auth";
-import { listStations, stationOfDishes } from "@foodcost/kitchen";
-import { orderHistory, sendBack } from "@foodcost/stock";
+import { getCourses, listStations, stationOfDishes } from "@foodcost/kitchen";
+import { acceptOrder, finishLines, openOrders, orderHistory, sendBack } from "@foodcost/stock";
 
 import type { ScreenKit, Vars } from "./screen-routes.ts";
 import { KITCHEN_SCREENS, showsOf } from "./screen-task-routes.ts";
@@ -13,7 +14,72 @@ import { KITCHEN_SCREENS, showsOf } from "./screen-task-routes.ts";
  * the record says which screen did it.
  */
 export function screenOrdersRoutes(db: Db) {
+  /** The stations a screen shows that still exist at its site; none means every dish is its own. */
+  const mine = async (s: CompanyScope, d: DeviceIdentity) => {
+    const live = await listStations(s, d.siteId);
+    return live.filter((x) => stationsShown(d.mode, d.config).includes(x.id));
+  };
   return (app: Hono<Vars>, kit: ScreenKit) => {
+    /** Closed on a screen that shows tasks only, and where there is no food costing. */
+    const closed = async (d: DeviceIdentity): Promise<string | null> =>
+      showsOf(d, kit.now()) === "tasks"
+        ? "This screen shows tasks only."
+        : (await kit.appOn(d, "kitchen"))
+          ? null
+          : "Food costing is switched off.";
+
+    // The orders this display still has work on: every dish of each, marked own or another station's. Names and times, never a price.
+    app.get("/tickets", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      if (showsOf(d, kit.now()) === "tasks") return c.json({ error: "This screen shows tasks only." }, 403);
+      if (!(await kit.appOn(d, "kitchen"))) return c.json({ orders: [], stations: [], courses: [], now: kit.now() });
+      const answer = await withCompany(db, d.companyId, async (s) => {
+        const stations = await mine(s, d);
+        const all = await listStations(s, d.siteId);
+        return {
+          orders: await openOrders(s, { siteId: d.siteId, stations: stations.map((x) => x.id) }),
+          stations: stations.map((x) => x.name),
+          stationNames: Object.fromEntries(all.map((x) => [x.id, x.name])),
+          courses: await getCourses(s),
+        };
+      });
+      return c.json({ ...answer, now: kit.now() });
+    });
+    app.post("/tickets/:id/accept", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const no = await closed(d);
+      if (no) return c.json({ error: no }, 403);
+      const order = await withCompany(db, d.companyId, async (s) =>
+        acceptOrder(s, {
+          orderId: c.req.param("id") ?? "",
+          siteId: d.siteId,
+          stations: (await mine(s, d)).map((x) => x.id),
+          now: kit.now(),
+        }),
+      );
+      return c.json({ order });
+    });
+    // One dish of the order (`lineId`), or every dish of it that is this display's.
+    app.post("/tickets/:id/done", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const no = await closed(d);
+      if (no) return c.json({ error: no }, 403);
+      const input = (await c.req.json().catch(() => ({}))) as { lineId?: unknown };
+      if (input.lineId != null && typeof input.lineId !== "string") throw new InputError("The dish is not valid.", "lineId");
+      const order = await withCompany(db, d.companyId, async (s) =>
+        finishLines(s, {
+          orderId: c.req.param("id") ?? "",
+          siteId: d.siteId,
+          stations: (await mine(s, d)).map((x) => x.id),
+          lineId: (input.lineId as string | null | undefined) ?? null,
+          userId: null,
+          deviceId: d.deviceId,
+          now: kit.now(),
+        }),
+      );
+      return c.json({ order });
+    });
+
     app.get("/orders", kit.need(KITCHEN_SCREENS), async (c) => {
       const d = c.get("screen");
       if (showsOf(d, kit.now()) === "tasks") return c.json({ error: "This screen shows tasks only." }, 403);

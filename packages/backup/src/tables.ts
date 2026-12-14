@@ -143,6 +143,8 @@ export const COLUMNS = {
     customer_description: true,
     hidden_from_display: true,
     sold_out: true,
+    course: true,
+    plate_minutes: true,
     archived_at: true,
     created_at: true,
     updated_at: true,
@@ -418,6 +420,8 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   staff_files:
     "an uploaded paper is sealed with this server's key and would not open elsewhere; the nightly copy of the whole database keeps it, and the document's kind and dates are in the backup",
   shift_swaps: "offers end at the shift's start and the roster itself is in the backup, so an old offer is not worth bringing back",
+  kitchen_orders: "an order for the kitchen is done within the hour; what was sold is in the events",
+  kitchen_order_lines: "the dishes of a kitchen order, gone with it",
   production_requests: "an ask from one site to another is answered within days, and the plan and share it became are in the backup",
   display_slides:
     "a slide belongs to a paired screen, and screens are paired again after a restore; the pictures themselves are in the backup with the other images and are swept when nothing uses them",

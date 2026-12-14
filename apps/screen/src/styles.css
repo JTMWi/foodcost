@@ -537,3 +537,29 @@ body {
   flex-wrap: wrap;
   gap: 1.5vmin;
 }
+
+/* Open orders on a kitchen display: one card per order, a new one marked until it is accepted. */
+.sc-tickets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.sc-ticket {
+  border: 2px solid var(--fc-ink);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.sc-ticket--new {
+  border-width: 4px;
+  border-style: dashed;
+}
+.sc-ticket h3,
+.sc-ticket p {
+  margin: 0;
+}
+.sc-ticket__done {
+  opacity: 0.6;
+}

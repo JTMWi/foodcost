@@ -20,9 +20,13 @@ const main = {
     { id: "st2", siteId: "s1", name: "Desserts", dishes: 0 },
   ],
   dishes: [
-    { id: "m1", name: "Penne", category: "Pasta dishes", stationId: "st1" },
-    { id: "m2", name: "Ravioli", category: "Pasta dishes", stationId: null },
-    { id: "m3", name: "Bread", category: null, stationId: null },
+    { id: "m1", name: "Penne", category: "Pasta dishes", stationId: "st1", course: "main", plateMinutes: 12 },
+    { id: "m2", name: "Ravioli", category: "Pasta dishes", stationId: null, course: null, plateMinutes: null },
+    { id: "m3", name: "Bread", category: null, stationId: null, course: null, plateMinutes: null },
+  ],
+  courses: [
+    { id: "starter", name: "Starter" },
+    { id: "main", name: "Main course" },
   ],
 };
 
@@ -106,5 +110,59 @@ describe("the Kitchen stations screen", () => {
     expect(screen.queryByRole("button", { name: "Add the station" })).toBeNull();
     expect(screen.queryByLabelText("Station of Penne")).toBeNull();
     expect(screen.getByText("Penne")).toBeTruthy();
+  });
+
+  it("gives a dish its course and its minutes to plate, and a whole category a course", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const server = fakeServer({
+      "GET /kitchen/sites": { body: [sites[0]] },
+      "GET /kitchen/stations": { body: main },
+      "PUT /kitchen/stations/dish": { body: { ok: true } },
+      "PUT /kitchen/stations/category": { body: { changed: 2 } },
+    });
+    render(<StationsScreen role="owner" go={() => {}} />);
+    expect(((await screen.findByLabelText("Course of Penne")) as HTMLSelectElement).value).toBe("main");
+    expect((screen.getByLabelText("Minutes to plate for Penne") as HTMLInputElement).value).toBe("12");
+    // Nothing to save until the number changes.
+    expect(screen.queryByRole("button", { name: "Save the minutes of Penne" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Course of Ravioli"), { target: { value: "starter" } });
+    expect(await screen.findByText("Ravioli is now served as Starter.")).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText("Minutes to plate for Ravioli"), { target: { value: "1.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the minutes of Ravioli" }));
+    expect(await screen.findByText(/Type a whole number of minutes from 1 to 240/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Minutes to plate for Ravioli/), { target: { value: "9" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the minutes of Ravioli" }));
+    expect(await screen.findByText("Ravioli takes 9 minutes to plate.")).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText("Minutes to plate for Penne"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the minutes of Penne" }));
+    expect(await screen.findByText("Penne has no minutes to plate now.")).toBeTruthy();
+    expect(server.sent("/kitchen/stations/dish").map((c) => c.body)).toEqual([
+      { siteId: "s1", menuItemId: "m2", course: "starter" },
+      { siteId: "s1", menuItemId: "m2", plateMinutes: 9 },
+      { siteId: "s1", menuItemId: "m1", plateMinutes: null },
+    ]);
+    fireEvent.change(await screen.findByLabelText("Course for all of Pasta dishes"), { target: { value: "main" } });
+    expect(await screen.findByText("2 dishes changed.")).toBeTruthy();
+    expect(server.sent("/kitchen/stations/category")[0]!.body).toEqual({ siteId: "s1", category: "Pasta dishes", course: "main" });
+  });
+
+  it("changes the list of courses with one save: a new name, a new order, one taken out and one added", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const server = fakeServer({
+      "GET /kitchen/sites": { body: [sites[0]] },
+      "GET /kitchen/stations": { body: main },
+      "PUT /kitchen/stations/courses": { body: { courses: [] } },
+    });
+    render(<StationsScreen role="owner" go={() => {}} />);
+    expect(await screen.findByText("Starter, Main course")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Change the courses" }));
+    fireEvent.change(screen.getByLabelText("Course 2"), { target: { value: "Mains" } });
+    fireEvent.click(screen.getByRole("button", { name: "Move Mains up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Take out Starter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a course" }));
+    fireEvent.change(screen.getByLabelText("Course 2"), { target: { value: "Cheese" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the courses" }));
+    expect(await screen.findByText("The courses are saved.")).toBeTruthy();
+    expect(server.sent("/kitchen/stations/courses")[0]!.body).toEqual({ courses: [{ id: "main", name: "Mains" }, { name: "Cheese" }] });
   });
 });
