@@ -6,7 +6,17 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: no more clock-in code on a screen
 
 - Clock rules no longer offers "Code on a screen" as a way to show someone is at the site, and Screens no longer has "Show the clock-in code on this screen". The ways left are the site's internet address, a tag at the door and the phone's location. A site that only accepted the code lets nobody clock in from a phone until its Clock rules are saved again with another way (the clock-in kiosk and a manager's entry still work). No database change.
-- Three texts on Clock rules were reworded.
+- The texts on Clock rules were reworded, and the question about someone who is not at the site is now shown above its two choices.
+
+## Next: mail connection security and a mail test
+
+- Back office, Server settings: the mail settings have a part of their own, with a choice for the connection security: STARTTLS when the host offers it (as before, the default), STARTTLS always (a host that can't is refused, nothing is sent unencrypted), TLS from the start, or none. The new setting is `SMTP_SECURITY` (`starttls`, `tls` or `none`); the older `SMTP_SECURE=true` still means TLS where nothing is chosen.
+- "Test connection" tries the saved mail settings, also before the restart that would use them: it connects, protects the connection the chosen way and signs in, and says why when that fails (wrong port for the chosen security, no STARTTLS, a certificate that does not check out, a refused user name or password, nothing answering). "Send me a test mail" also sends one to your own address. Both ask for your password first.
+- "Mail status" shows whether the running server sends mail and through which host, what a restart would change, how the last test went and how the last mail went.
+- The mail password can be typed on that screen when the server's `.env` sets none. It is kept in the settings file, never shown again, and removed when you save another mail host (type it again then).
+- The part of that screen that lists what it can't change is now called "Foodcost's master settings" and says they are configured in the `.env` file for the Docker container.
+- The port shown there is the one on the machine (`FOODCOST_PORT`, 8081 unless you changed it), not the one inside the container. This needs the new `FOODCOST_PORT` line in `docker-compose.yml`; without it the screen shows "Port inside the container".
+- Mail settings that would stop the next start (a mail host without a sender address) are refused when you save, with the reason under the field. No database change.
 
 ## Next: test the AI reader key
 

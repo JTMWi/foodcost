@@ -246,4 +246,57 @@ describe("server settings", () => {
     expect(await res.text()).toBe(readFileSync(file, "utf8"));
     expect((await listSecurityEvents(db, companyId, {})).some((e) => e.kind === "server_settings.downloaded")).toBe(true);
   });
+
+  it("take a mail password that is never sent back, keep it out of the log, and drop it when the mail host changes", async () => {
+    const before = readSettingsFile(file);
+    const put = (body: Record<string, unknown>) => call("/server-settings", owner, "PUT", body);
+    const refused = async (mailPassword: unknown) => {
+      const res = await put({ mailPassword });
+      expect(res.status, JSON.stringify(mailPassword)).toBe(400);
+      expect(readSettingsFile(file)).toEqual(before);
+      return (await res.json()) as { field?: string };
+    };
+    // What the file could not give back as typed is refused, and so is anything but text.
+    for (const bad of ["two\nlines", " starts with a space", '"quoted"', "x".repeat(501)])
+      expect((await refused(bad)).field).toBe("SMTP_PASSWORD");
+    await refused(5);
+
+    const res = await put({
+      values: { SMTP_HOST: "smtp.example.com", SMTP_USER: "bistro", SMTP_FROM: "noreply@example.com" },
+      mailPassword: "p4ss word=#1",
+    });
+    expect(res.status).toBe(200);
+    expect(await res.clone().text()).not.toContain("p4ss word=#1");
+    let s = await rows(res);
+    expect(s.of("SMTP_PASSWORD")).toEqual({
+      name: "SMTP_PASSWORD",
+      value: null,
+      set: true,
+      source: "file",
+      secret: true,
+      changeable: false,
+      envValue: null,
+      writable: true,
+    });
+    // Read back exactly as typed, which is what the next start and the mail test use.
+    expect(readSettingsFile(file).SMTP_PASSWORD).toBe("p4ss word=#1");
+    const events = await listSecurityEvents(db, companyId, {});
+    expect(JSON.stringify(events)).not.toContain("p4ss word");
+    expect(events.some((e) => e.kind === "server_settings.changed" && JSON.stringify(e.detail).includes("SMTP_PASSWORD"))).toBe(true);
+    // Other mail settings leave it; another mail host does not get it.
+    await put({ values: { SMTP_PORT: "2525" } });
+    expect(readSettingsFile(file).SMTP_PASSWORD).toBe("p4ss word=#1");
+    s = await rows(await put({ values: { SMTP_HOST: "mail.elsewhere.example" } }));
+    expect(readSettingsFile(file).SMTP_PASSWORD).toBeUndefined();
+    expect(s.of("SMTP_PASSWORD")).toMatchObject({ set: false, writable: true });
+    // Typed together with the new host, it is kept; an empty one takes it away.
+    await put({ values: { SMTP_HOST: "smtp.example.com" }, mailPassword: "again" });
+    expect(readSettingsFile(file).SMTP_PASSWORD).toBe("again");
+    await put({ mailPassword: "" });
+    expect(readSettingsFile(file).SMTP_PASSWORD).toBeUndefined();
+    // Still no secret through the list of values.
+    expect((await put({ values: { SMTP_PASSWORD: "x" } })).status).toBe(400);
+    await put({ values: { SMTP_HOST: "", SMTP_USER: "", SMTP_FROM: "", SMTP_PORT: "" } });
+    expect(readSettingsFile(file)).toEqual(before);
+  });
 });

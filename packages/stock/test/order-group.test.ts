@@ -15,8 +15,17 @@ for (const target of TARGETS) {
     let close: () => Promise<void>;
     const ids: Record<string, string> = {};
     const a = <T>(fn: Parameters<typeof withCompany<T>>[2]) => withCompany(db, "a", fn);
-    const draft = (siteId: string, vendor: string, packs: number) =>
-      a((s) => createOrder(s, { siteId, vendorId: ids[vendor], lines: [{ ingredientId: ids.milk!, packs }], userId: "u1" }));
+    // Orders are listed oldest first, and an order's time is the clock's millisecond. Two drafts made within one millisecond would be
+    // listed by their random ids, so each draft here waits for a millisecond of its own: the order below is then the order they were made in.
+    let lastDraftAt = 0;
+    const draft = async (siteId: string, vendor: string, packs: number) => {
+      while (Date.now() <= lastDraftAt) await new Promise((r) => setTimeout(r, 1));
+      const id = await a((s) =>
+        createOrder(s, { siteId, vendorId: ids[vendor], lines: [{ ingredientId: ids.milk!, packs }], userId: "u1" }),
+      );
+      lastDraftAt = Date.now();
+      return id;
+    };
     const get = (id: string) => a((s) => getOrder(s, id, { withPrices: true }));
 
     beforeAll(async () => {
