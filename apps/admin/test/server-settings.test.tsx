@@ -327,7 +327,7 @@ describe("server settings", () => {
     expect(server.calls.filter((c) => c.method === "PUT")[1]!.body).toEqual({ values: {}, mailPassword: "" });
   });
 
-  it("points to the .env file for a mail password that is set there, and says in plain words how to change what is there", async () => {
+  it("points to the .env file for a mail password that is set there, and says that the master settings can't be changed here", async () => {
     fakeServer({
       "GET /kitchen/server-settings": {
         body: answer({
@@ -345,8 +345,11 @@ describe("server settings", () => {
     ).toBeTruthy();
     expect(screen.queryByLabelText("Mail password", { exact: true })).toBeNull();
     expect(screen.getByText("SMTP_PASSWORD, set in .env").closest(".fc-line")!.textContent).toMatch(/Set$/);
-    expect(screen.getByRole("heading", { name: "Only changed in the .env file" })).toBeTruthy();
-    expect(screen.getByText(/a text file named \.env, in the same folder as docker-compose\.yml/)).toBeTruthy();
-    expect(screen.getByText(/run "docker compose up -d" in that folder/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Foodcost's master settings." })).toBeTruthy();
+    expect(
+      screen.getByText(
+        "These settings are configured in the .env file for the docker container. This is purely informative, they can't be changed here.",
+      ),
+    ).toBeTruthy();
   });
 });

@@ -9,7 +9,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - "Test connection" tries the saved mail settings, also before the restart that would use them: it connects, protects the connection the chosen way and signs in, and says why when that fails (wrong port for the chosen security, no STARTTLS, a certificate that does not check out, a refused user name or password, nothing answering). "Send me a test mail" also sends one to your own address. Both ask for your password first.
 - "Mail status" shows whether the running server sends mail and through which host, what a restart would change, how the last test went and how the last mail went.
 - The mail password can be typed on that screen when the server's `.env` sets none. It is kept in the settings file, never shown again, and removed when you save another mail host (type it again then).
-- The part of that screen that lists what it can't change now says where the `.env` file is, how to change a line in it, and why those settings are kept off the screen.
+- The part of that screen that lists what it can't change is now called "Foodcost's master settings" and says they are configured in the `.env` file for the Docker container.
 - Mail settings that would stop the next start (a mail host without a sender address) are refused when you save, with the reason under the field. No database change.
 
 ## Next: test the AI reader key

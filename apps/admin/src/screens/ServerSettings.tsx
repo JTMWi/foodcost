@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, productName, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, confirmPassword } from "../api.ts";
 import en from "../locales/en/serverSettings.json";
 
@@ -428,7 +428,7 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
                 </Actions>
               </>
             ) : null}
-            <h2 className="fc-h2">{t("serverSettings.setOutsideThisScreen")}</h2>
+            <h2 className="fc-h2">{t("serverSettings.setOutsideThisScreen", { name: productName() })}</h2>
             <p className="fc-line__sub">{t("serverSettings.changeTheseInTheServersEnv")}</p>
             {answer.settings
               .filter((s) => !s.changeable && !s.writable)
