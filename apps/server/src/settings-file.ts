@@ -234,5 +234,23 @@ export const SECRETS = [
   "POSTGRES_APP_PASSWORD",
   "POSTGRES_ADMIN_PASSWORD",
 ];
+/**
+ * The one secret the settings screen may write: the mail host's password. It is typed, never shown again, and kept in
+ * the settings file like the secrets the wizard wrote. Only where the environment sets none: one set in the server's
+ * own .env is changed there. A wrong one stops no start and locks nobody out, which is why this one may be written.
+ */
+export const MAIL_PASSWORD = "SMTP_PASSWORD";
+/** The password as the file can hold it (one line, read back as typed), or what is wrong with it. */
+export function cleanMailPassword(raw: string): string {
+  if (/[\r\n]/.test(raw)) throw new Error("A password is one line.");
+  if (raw.length > 500) throw new Error("Keep the mail password to 500 characters.");
+  if (raw !== raw.trim())
+    throw new Error("The mail password can't start or end with a space here. Set one like that in the server's own .env.");
+  const quote = raw[0];
+  if (raw.length >= 2 && (quote === '"' || quote === "'") && raw.endsWith(quote))
+    throw new Error("The mail password can't start and end with a quote mark here. Set one like that in the server's own .env.");
+  return raw;
+}
+
 /** Shown, with where they come from, but only changed in .env or the compose file. */
 export const READ_ONLY = ["TRUSTED_PROXIES", "PORT", "SQLITE_PATH", "BACKUP_DIR"];

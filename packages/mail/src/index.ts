@@ -192,12 +192,12 @@ export function explainMailError(error: unknown, config: Pick<MailConfig, "host"
           : `${at} did not answer in time. Check the host and the port, and that a firewall lets this server send mail there.`;
   else if (code === "EAUTH")
     reason = config.user
-      ? `The mail host refused the user name or the password. Check the user name here and SMTP_PASSWORD in the server's .env.`
+      ? `The mail host refused the user name or the password. Check the mail user name and the mail password.`
       : `The mail host refused the sign-in.`;
   else if (reply === 530 || is(/authentication (is )?required|must authenticate/i))
     reason = config.user
       ? `The mail host wants a sign-in it did not get. Check the user name and the password.`
-      : `The mail host wants a user name and a password. Give the mail user name here and SMTP_PASSWORD in the server's .env.`;
+      : `The mail host wants a user name and a password. Give the mail user name and the mail password.`;
   else if (text(e.command) === "MAIL FROM") reason = `The mail host refused the sender address. Check the mail sender address.`;
   else if (text(e.command) === "RCPT TO") reason = `The mail host refused the address the mail was for.`;
   else if (is(/ECONNRESET|closed unexpectedly|closed the connection/i))

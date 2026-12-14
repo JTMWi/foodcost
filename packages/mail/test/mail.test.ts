@@ -196,15 +196,13 @@ describe("connection security", () => {
       () => null,
       (e: unknown) => explainMailError(e, wrong.config),
     );
-    expect(problem?.reason).toBe(
-      "The mail host refused the user name or the password. Check the user name here and SMTP_PASSWORD in the server's .env.",
-    );
+    expect(problem?.reason).toBe("The mail host refused the user name or the password. Check the mail user name and the mail password.");
     expect(problem?.detail).toContain("535");
     expect(JSON.stringify(problem)).not.toContain("nope");
     // The check signs in only when there is a user name, so a host that wants one shows at the first mail.
     const none = await host({ login });
     expect(await why(createMailer(none.config).send(mail), none.config)).toBe(
-      "The mail host wants a user name and a password. Give the mail user name here and SMTP_PASSWORD in the server's .env.",
+      "The mail host wants a user name and a password. Give the mail user name and the mail password.",
     );
   });
   it("says when nothing answers, and when the name is not found", async () => {

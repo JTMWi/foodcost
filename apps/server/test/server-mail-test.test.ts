@@ -202,6 +202,19 @@ describe("server settings, mail", () => {
     expect((await listSecurityEvents(db, companyId, {})).filter((e) => e.kind === "mail.test_failed")).toHaveLength(4);
   });
 
+  it("leaves a mail password the server's own .env sets to that .env", async () => {
+    const res = await call("/server-settings", "PUT", { mailPassword: "another" });
+    expect(res.status).toBe(400);
+    expect((await res.json()) as { field: string; error: string }).toMatchObject({
+      field: "SMTP_PASSWORD",
+      error: expect.stringMatching(/Change it there/),
+    });
+    expect(readSettingsFile(file).SMTP_PASSWORD).toBeUndefined();
+    const all = (await (await call("/server-settings")).json()) as { settings: { name: string; writable?: boolean; source: string }[] };
+    expect(all.settings.find((s) => s.name === "SMTP_PASSWORD")).toMatchObject({ source: "env" });
+    expect(all.settings.find((s) => s.name === "SMTP_PASSWORD")?.writable).toBeUndefined();
+  });
+
   it("keeps the older SMTP_SECURE working until a security is chosen", async () => {
     await save({ SMTP_SECURITY: "", SMTP_SECURE: "true", SMTP_PORT: "" });
     expect((await mailOf(await call("/server-settings"))).saved).toMatchObject({ security: "tls", port: 465 });

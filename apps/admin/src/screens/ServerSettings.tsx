@@ -14,6 +14,8 @@ export interface ServerSetting {
   changeable: boolean;
   /** What the server's own .env says for a setting that can be changed here; with source "file" that value is not used. */
   envValue?: string | null;
+  /** A secret this screen may set: typed, never shown again. Only the mail password. */
+  writable?: boolean;
 }
 /** A mail host as the server tells it: never the password, only whether there is one. */
 export interface MailShown {
@@ -58,6 +60,7 @@ const hints = (): Record<string, string> => ({
   SMTP_USER: t("serverSettings.mailUserHint"),
   SMTP_FROM: t("serverSettings.mailFromHint"),
 });
+const MAIL_PASSWORD = "SMTP_PASSWORD";
 const isMail = (s: ServerSetting) => s.name.startsWith("SMTP_");
 /** The older true/false setting has no field: the security choice says the same and wins. */
 const OLDER = "SMTP_SECURE";
@@ -116,6 +119,8 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   /** The test made just now, said aloud; the lines under it keep the last one. */
+  /** A new mail password as typed; never filled from the server, which does not send it. */
+  const [mailPassword, setMailPassword] = useState("");
   const [tested, setTested] = useState<MailStatus["lastCheck"]>(null);
 
   const take = (got: ServerSettingsAnswer) => {
@@ -126,7 +131,7 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
     api<ServerSettingsAnswer>("/kitchen/server-settings").then(take, (e: Error) => setProblem({ message: e.message, field: null }));
   }, []);
 
-  async function save() {
+  async function save(removePassword = false) {
     if (!answer) return;
     setBusy(true);
     setProblem(null);
@@ -139,7 +144,9 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
           .filter((s) => s.changeable && s.name !== OLDER && (s.value ?? "") !== (draft[s.name] ?? "").trim())
           .map((s) => [s.name, draft[s.name]!.trim()]),
       );
-      take(await api<ServerSettingsAnswer>("/kitchen/server-settings", { method: "PUT", body: { values } }));
+      const password = removePassword ? { mailPassword: "" } : mailPassword ? { mailPassword } : {};
+      take(await api<ServerSettingsAnswer>("/kitchen/server-settings", { method: "PUT", body: { values, ...password } }));
+      setMailPassword("");
       setSaved(true);
     } catch (e) {
       setProblem(
@@ -275,15 +282,18 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
       {fromEnv(s)}
     </Fragment>
   );
+  const passwordRow = answer?.settings.find((s) => s.name === MAIL_PASSWORD);
   const mail = answer?.mail;
   /** A mail field typed in and not saved: the test would try the old values. */
-  const mailChanged = mailFields.some((s) => startOf(s, answer!.settings) !== (draft[s.name] ?? "").trim());
+  const mailChanged = mailPassword !== "" || mailFields.some((s) => startOf(s, answer!.settings) !== (draft[s.name] ?? "").trim());
 
   return (
     <>
       <ScreenHeader kicker={t("serverSettings.backOffice")} title={t("serverSettings.serverSettings")} />
       <Body>
-        {problem && !fields.some((s) => s.name === problem.field) ? <Notice tone="error">{problem.message}</Notice> : null}
+        {problem && !fields.some((s) => s.name === problem.field) && !(problem.field === MAIL_PASSWORD && passwordRow?.writable) ? (
+          <Notice tone="error">{problem.message}</Notice>
+        ) : null}
         {!answer ? (
           !problem ? (
             <p>{t("serverSettings.loading")}</p>
@@ -305,6 +315,28 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
                   <h2 className="fc-h2">{t("serverSettings.mail")}</h2>
                   <p className="fc-line__sub">{t("serverSettings.mailLead")}</p>
                   {mailFields.map(row)}
+                  {passwordRow?.writable ? (
+                    <>
+                      <TextField
+                        label={t("serverSettings.mailPasswordField")}
+                        type="password"
+                        autoComplete="new-password"
+                        value={mailPassword}
+                        onChange={setMailPassword}
+                        hint={passwordRow.set ? t("serverSettings.mailPasswordSetHint") : t("serverSettings.mailPasswordHint")}
+                        error={at(MAIL_PASSWORD)}
+                      />
+                      {passwordRow.set ? (
+                        <Actions>
+                          <Button variant="secondary" disabled={busy} onClick={() => void save(true)}>
+                            {t("serverSettings.removeMailPassword")}
+                          </Button>
+                        </Actions>
+                      ) : null}
+                    </>
+                  ) : passwordRow ? (
+                    <p className="fc-line__sub">{t("serverSettings.mailPasswordInEnv")}</p>
+                  ) : null}
                 </>
               ) : null}
               <Actions>
@@ -399,7 +431,7 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
             <h2 className="fc-h2">{t("serverSettings.setOutsideThisScreen")}</h2>
             <p className="fc-line__sub">{t("serverSettings.changeTheseInTheServersEnv")}</p>
             {answer.settings
-              .filter((s) => !s.changeable)
+              .filter((s) => !s.changeable && !s.writable)
               .map((s) => (
                 <Line
                   key={s.name}

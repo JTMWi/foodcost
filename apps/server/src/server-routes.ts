@@ -4,7 +4,9 @@ import { checkMail, createMailer, explainMailError, isAddress, mailConfigOf, typ
 import type { Env, Kit } from "./route-kit.ts";
 import {
   CHANGEABLE,
+  cleanMailPassword,
   formatSettings,
+  MAIL_PASSWORD,
   mergeSettings,
   READ_ONLY,
   readSettingsFile,
@@ -71,6 +73,8 @@ interface Row {
   changeable: boolean;
   /** What the server's own .env says, for a setting that can be changed here; with source "file" this value is not used. */
   envValue: string | null;
+  /** A secret this screen may set (typed, never shown): the mail password, where the server's .env sets none. */
+  writable?: boolean;
 }
 
 /**
@@ -116,7 +120,17 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
       const value = next.values[name]?.trim() || null;
       const source = next.source[name] ?? "default";
       const envValue = changeable ? fromEnv[name]?.trim() || null : null;
-      return { name, value: secret ? null : value, set: value != null, source, secret, changeable, envValue };
+      const writable = name === MAIL_PASSWORD && !fromEnv[MAIL_PASSWORD]?.trim();
+      return {
+        name,
+        value: secret ? null : value,
+        set: value != null,
+        source,
+        secret,
+        changeable,
+        envValue,
+        ...(writable ? { writable } : {}),
+      };
     };
     return {
       file: server!.file,
@@ -148,8 +162,19 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
     if (!(await keeper(c))) return refuse(c);
     const again = passwordAgain(c);
     if (again) return again;
-    const input = await body<{ values?: Record<string, unknown> | null }>(c);
+    const input = await body<{ values?: Record<string, unknown> | null; mailPassword?: string | null }>(c);
     const values = input.values ?? {};
+    // A new mail password ("" takes the saved one away). Only where the server's own .env sets none.
+    let mailPassword: string | null = null;
+    if (typeof input.mailPassword === "string") {
+      if (fromEnv[MAIL_PASSWORD]?.trim())
+        throw new InputError("The mail password is set in the server's own .env (SMTP_PASSWORD). Change it there.", MAIL_PASSWORD);
+      try {
+        mailPassword = cleanMailPassword(input.mailPassword);
+      } catch (e) {
+        throw new InputError((e as Error).message, MAIL_PASSWORD);
+      }
+    }
     const inFile = readSettingsFile(server.file);
     const chosen = new Set(setOnScreen(inFile));
     const changed: string[] = [];
@@ -177,6 +202,13 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
     }
     delete inFile[SET_ON_SCREEN];
     if (chosen.size > 0) inFile[SET_ON_SCREEN] = [...chosen].join(",");
+    // A saved password never follows a changed address: another mail host gets it only when it is typed again.
+    if (changed.includes("SMTP_HOST") && mailPassword == null && inFile[MAIL_PASSWORD]) mailPassword = "";
+    if (mailPassword != null && (inFile[MAIL_PASSWORD] ?? "") !== mailPassword) {
+      if (mailPassword) inFile[MAIL_PASSWORD] = mailPassword;
+      else delete inFile[MAIL_PASSWORD];
+      changed.push(MAIL_PASSWORD);
+    }
     // Mail settings that don't fit together would stop the next start, so they are refused here instead.
     if (changed.some((name) => name.startsWith("SMTP_"))) {
       const after = mergeSettings(fromEnv, inFile).values;

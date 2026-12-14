@@ -8,6 +8,8 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Back office, Server settings: the mail settings have a part of their own, with a choice for the connection security: STARTTLS when the host offers it (as before, the default), STARTTLS always (a host that can't is refused, nothing is sent unencrypted), TLS from the start, or none. The new setting is `SMTP_SECURITY` (`starttls`, `tls` or `none`); the older `SMTP_SECURE=true` still means TLS where nothing is chosen.
 - "Test connection" tries the saved mail settings, also before the restart that would use them: it connects, protects the connection the chosen way and signs in, and says why when that fails (wrong port for the chosen security, no STARTTLS, a certificate that does not check out, a refused user name or password, nothing answering). "Send me a test mail" also sends one to your own address. Both ask for your password first.
 - "Mail status" shows whether the running server sends mail and through which host, what a restart would change, how the last test went and how the last mail went.
+- The mail password can be typed on that screen when the server's `.env` sets none. It is kept in the settings file, never shown again, and removed when you save another mail host (type it again then).
+- The part of that screen that lists what it can't change now says where the `.env` file is, how to change a line in it, and why those settings are kept off the screen.
 - Mail settings that would stop the next start (a mail host without a sender address) are refused when you save, with the reason under the field. No database change.
 
 ## Next: test the AI reader key
