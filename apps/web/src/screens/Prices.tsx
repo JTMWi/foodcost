@@ -124,7 +124,11 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
         }
       />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {seesCosts(role) ? <PriceAlertNotice go={go} /> : null}
         <TextField label={t("prices.findAnIngredient")} type="search" value={q} onChange={setQ} />
         <FilterChips
@@ -305,7 +309,11 @@ function IngredientFormBody({
       <ScreenHeader kicker={t("prices.prices")} title={id ? name || t("prices.ingredient") : t("prices.newIngredient")} />
       <Body>
         <form onSubmit={submit} noValidate {...leave}>
-          {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {errors.form ? (
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
+          ) : null}
           {id ? null : <p>{t("prices.onlyTheNameIsNeededPrice")}</p>}
           <TextField label={t("prices.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField

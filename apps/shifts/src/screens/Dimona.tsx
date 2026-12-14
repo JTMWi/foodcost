@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Notice, productName, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, Notice, productName, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, problemOf } from "../api.ts";
 import { addDays, mondayOf } from "../days.ts";
 import { day as plainDay } from "../form.tsx";
@@ -58,6 +58,8 @@ export function DimonaLines({
   const [data, setData] = useState<{ lines: Line[]; missingNumbers: string[] } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The RSZ's declaration number typed for a line, by the line's key. Optional: an empty one is not sent. */
+  const [numbers, setNumbers] = useState<Record<string, string>>({});
   const query = `from=${from}&to=${to}${staffId ? `&staffId=${encodeURIComponent(staffId)}` : ""}`;
 
   const load = useCallback(async () => {
@@ -79,7 +81,11 @@ export function DimonaLines({
     setProblem(null);
     try {
       if (line.status === "filed") await api("/kitchen/dimona/unfiled", { method: "POST", body: { key: line.key } });
-      else await api("/kitchen/dimona/filed", { method: "POST", body: { key: line.key, from, to } });
+      else {
+        const number = (numbers[line.key] ?? "").trim();
+        await api("/kitchen/dimona/filed", { method: "POST", body: { key: line.key, from, to, ...(number ? { number } : {}) } });
+        setNumbers(({ [line.key]: _sent, ...rest }) => rest);
+      }
       await load();
     } catch (e) {
       setProblem(problemOf(e).message);
@@ -128,6 +134,18 @@ export function DimonaLines({
                   <p className="fc-muted">{t("dimona.wasFiled", { what: whatOf(l.kind, l.filed.fields) })}</p>
                 ) : null}
                 {l.draft ? <p className="fc-muted">{t("dimona.draft")}</p> : null}
+                {l.status === "filed" ? (
+                  l.filed?.number ? (
+                    <p className="fc-muted">{t("dimona.numberOnRecord", { number: l.filed.number })}</p>
+                  ) : null
+                ) : (
+                  <TextField
+                    label={t("dimona.number", names)}
+                    value={numbers[l.key] ?? ""}
+                    onChange={(v) => setNumbers((n) => ({ ...n, [l.key]: v }))}
+                    hint={t("dimona.numberHint")}
+                  />
+                )}
                 <Actions>
                   <Button variant="secondary" disabled={busy} onClick={() => void mark(l)} label={t(shortKey[l.status], { name: l.name })}>
                     {l.status === "filed"

@@ -164,6 +164,20 @@ describe("the shift planning app", () => {
     expect(await screen.findByRole("heading", { name: "Dimona list" })).toBeTruthy();
   });
 
+  it("has no Dimona line and no Dimona page for a planner when the business hides the list", async () => {
+    window.location.hash = "#dimona/2027-01-13";
+    const server = fakeServer({
+      "GET /me": { body: me("manager") },
+      "GET /kitchen/apps": { body: { kitchen: false, inventory: false, shifts: true, tasks: false, dimona: false } },
+    });
+    render(<App />);
+    // The address opens the first screen instead, and that screen offers no way to the list.
+    await screen.findByRole("link", { name: /^My shifts.*Your shifts, open shifts/ });
+    expect(screen.queryByRole("heading", { name: "Dimona list" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Dimona/ })).toBeNull();
+    expect(server.sent("/kitchen/dimona")).toHaveLength(0);
+  });
+
   it("gives ordinary staff no Dimona page", async () => {
     window.location.hash = "#dimona";
     const server = fakeServer({

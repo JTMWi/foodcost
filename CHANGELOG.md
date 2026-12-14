@@ -3,6 +3,15 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a batch of small fixes
+
+- Stock app, "A delivery came in": leaving the form with an amount or a note filled in and not yet put in stock now asks first, with "Stay and finish" and "Leave without saving". This holds for the buttons on the form, the browser's Back, and closing or reloading the page.
+- Pop-up messages at the bottom of the screen, as on Recipes and Import, now also on Prices, Menu, Invoices, Vendors, Barcodes, the photo pickers, Team and Backups: an error or a "done" message is also shown there for a while, so it is seen on a long page.
+- Shift planning, Dimona list: each line to mark has a field for the RSZ declaration number. It may stay empty; a number that was kept is shown on the filed line and is in the CSV file.
+- Back office, Apps: a new switch "Dimona list (part of shift planning)". Off hides the list, its line on the first screen, its reminders and the check "Coming shift without a Dimona on record" for the business. Nothing is deleted, and it is on until someone turns it off.
+- Menus on screens, schedules: a schedule can name a menu to show when nothing is scheduled. A screen then shows that menu; when its schedule names none and your schedules name exactly one such menu between them, it shows that one; otherwise the notice or blank screen as before.
+- No database change.
+
 ## Next: a production plan can make several tasks
 
 - "Plan to make" has a box "Make tasks for this plan". When it is ticked, the recipe is split where it rests (and after any step you choose); each part is a task for a person, with a day and a start time that follow the rests and that you can change by hand. The old "Give it to" field is part of this now.

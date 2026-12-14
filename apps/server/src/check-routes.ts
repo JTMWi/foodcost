@@ -3,6 +3,7 @@ import type { Sealer } from "@foodcost/db";
 import {
   CHECKS,
   checksOff,
+  dimonaHidden,
   setChecksOff,
   type CheckId,
   clearOverride,
@@ -67,12 +68,14 @@ export function checkRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
   app.get("/roster/rules", async (c) => {
     if (!allowed(c, "roster", "read")) return refuse(c);
     const { country } = await company(c);
-    const off = await run(c, (s) => checksOff(s));
+    const { off, noDimona } = await run(c, async (s) => ({ off: await checksOff(s), noDimona: await dimonaHidden(s) }));
     return c.json({
       country,
       rules: ruleValues(country),
-      // Every check with its level, and whether this business has it on.
-      checks: Object.entries(CHECKS).map(([id, level]) => ({ id, level, on: !off.includes(id as CheckId) })),
+      // Every check with its level, and whether this business has it on. The Dimona check goes with a hidden Dimona list.
+      checks: Object.entries(CHECKS)
+        .filter(([id]) => !(noDimona && id === "dimona_unfiled"))
+        .map(([id, level]) => ({ id, level, on: !off.includes(id as CheckId) })),
     });
   });
   /** Which checks are off for this business: the whole list. A check that is off neither blocks nor warns. */
