@@ -3,6 +3,35 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: menus on a screen that stands up
+
+- A built menu on a standing screen now has text large enough to read: the sizes follow the narrow width. Nothing to set when the TV or its stick turns the picture itself.
+- Back office, Screens, a menu screen: "A screen that stands up" turns the page a quarter to the right or the left, for a TV that stands up but can't turn its own picture. It works for built menus, menus from an image and the plain list.
+- Back office, Menus on screens: the preview can be shown for a TV on its side or standing up.
+- Database change: none.
+
+## Next: a menu from an image is easier to make
+
+- Back office, Menus on screens: "Add a picture menu" is now "Turn an image into a menu", its page is called "New menu from image", and the brief for the designer is "Advice for menu design", with shorter advice. Any screen shape works: the advice now says so.
+- The design can be dropped on the file field, for a new menu and for a new picture of an existing one.
+- Prices for dine in, takeaway and delivery: choose one, two or all three when making the menu, and "Add a price" puts a box for each on the picture, side by side. The choice can be changed above the "Add" buttons.
+- Removing a box: "Remove this box" is now the first button under the picture once a box is chosen, and the Delete key removes the chosen box.
+- Guide lines: add lines down and across over the picture, drag each one where it is needed, and a dragged box jumps onto a line that is near. They are kept in the browser, per menu, and never show on a screen.
+- Database change: none.
+
+## Next: Menus on screens is easier to read, and the Fonts and licences page is gone
+
+- Back office, Menus on screens: every choice now has its name in sight (Prices for, Style, Colours, Text size), and each Show/Hide says what it shows or hides (prices, allergens, logo). The hint under "Categories to show" stands with the categories and no longer reads as if it belonged to List, Cards and Board.
+- Icons above price columns stand in the middle of their column. The button is called "Icons".
+- The back office page "Fonts and licences" is removed, with its place in the sidebar and the buttons that led to it. The licence text of each font still comes with the server, next to the font files.
+- Database change: none.
+
+## Next: supplier price changes
+
+- Prices has a new screen, "Supplier price changes" (also linked from the back office under Data): per supplier, how much its prices went up or down on average over the last 30 days, 90 days, 12 months or this year, with last year beside it. A bar per supplier makes them comparable by eye, and each supplier opens to its products with the price before and after.
+- Prices are compared per kg, litre or piece, so a new pack size at the same price per kg is no change. A product that moved to another supplier counts for neither supplier on that step, and a price typed wrong and put back ends at 0 %. Each figure says how many price changes it stands on.
+- For people who read reports and see prices (owner, admin, manager, viewer, or a role you gave "reports, read"); never for cooks. The same figures download as a spreadsheet (CSV), and `GET /reports/suppliers/prices` is in the API. Everything is read from the price history that was already kept: no database change.
+
 ## Next: no more clock-in code on a screen
 
 - Clock rules no longer offers "Code on a screen" as a way to show someone is at the site, and Screens no longer has "Show the clock-in code on this screen". The ways left are the site's internet address, a tag at the door and the phone's location. A site that only accepted the code lets nobody clock in from a phone until its Clock rules are saved again with another way (the clock-in kiosk and a manager's entry still work). No database change.

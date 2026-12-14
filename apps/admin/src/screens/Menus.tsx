@@ -119,7 +119,7 @@ export function MenusScreen({ role, go }: { role: string; go: (path: string) => 
               editing && editing !== "new" && editing !== "new-picture" && editing !== "brief"
                 ? data.menus.find((m) => m.id === editing)
                 : undefined;
-            if (editing === "brief") return <DesignerBrief onBack={() => setEditing(null)} onFonts={() => go("fonts")} />;
+            if (editing === "brief") return <DesignerBrief onBack={() => setEditing(null)} />;
             if (canWrite && (editing === "new-picture" || (edited && isPicture(edited))))
               return (
                 <PictureMenuScreen
@@ -178,9 +178,6 @@ export function MenusScreen({ role, go }: { role: string; go: (path: string) => 
                 <Logo logo={data.logo} canWrite={canWrite} onDone={done} />
                 <Schedules menus={data.menus} schedules={data.schedules} canWrite={canWrite} onDone={done} />
                 <Actions>
-                  <Button variant="secondary" onClick={() => go("fonts")}>
-                    {t("menus.fontsLink")}
-                  </Button>
                   <Button variant="secondary" onClick={() => go("home")}>
                     {t("menus.back")}
                   </Button>
@@ -298,6 +295,7 @@ function MenuForm({
   const [removing, setRemoving] = useState(false);
   const [preview, setPreview] = useState<BuiltMenuData | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [standing, setStanding] = useState(false);
   const set = (change: Partial<Look>) => setLook((l) => ({ ...l, ...change }));
   const fontOptions = [
     { value: "", label: t("menus.fontDefault") },
@@ -353,12 +351,17 @@ function MenuForm({
     <form onSubmit={save} noValidate>
       {error && !error.field ? <Notice tone="error">{error.message}</Notice> : null}
       <TextField label={t("menus.name")} value={name} onChange={setName} hint={t("menus.nameHint")} error={bad("name")} />
-      <FilterChips
-        label={t("menus.channel")}
-        value={channel}
-        onChange={setChannel}
-        options={CHANNELS() as { value: Menu["channel"]; label: string }[]}
-      />
+      <div className="bo-choice">
+        <span className="bo-choice__name" aria-hidden="true">
+          {t("menus.channel")}
+        </span>
+        <FilterChips
+          label={t("menus.channel")}
+          value={channel}
+          onChange={setChannel}
+          options={CHANNELS() as { value: Menu["channel"]; label: string }[]}
+        />
+      </div>
       {data.categories.length ? (
         <ToggleChips
           label={t("menus.categories")}
@@ -369,27 +372,37 @@ function MenuForm({
       ) : (
         <p className="fc-line__sub">{t("menus.noCategories")}</p>
       )}
-      <p className="fc-line__sub">{t("menus.categoriesHint")}</p>
-      <FilterChips
-        label={t("menus.style")}
-        value={look.style}
-        onChange={(style) => set({ style })}
-        options={[
-          { value: "list", label: t("menus.styleList") },
-          { value: "cards", label: t("menus.styleCards") },
-          { value: "board", label: t("menus.styleBoard") },
-        ]}
-      />
-      <FilterChips
-        label={t("menus.theme")}
-        value={look.theme}
-        onChange={(theme) => set({ theme })}
-        options={[
-          { value: "light", label: t("menus.themeLight") },
-          { value: "dark", label: t("menus.themeDark") },
-          { value: "contrast", label: t("menus.themeContrast") },
-        ]}
-      />
+      {data.categories.length ? <p className="fc-line__sub bo-hint-close">{t("menus.categoriesHint")}</p> : null}
+      <div className="bo-choice">
+        <span className="bo-choice__name" aria-hidden="true">
+          {t("menus.style")}
+        </span>
+        <FilterChips
+          label={t("menus.style")}
+          value={look.style}
+          onChange={(style) => set({ style })}
+          options={[
+            { value: "list", label: t("menus.styleList") },
+            { value: "cards", label: t("menus.styleCards") },
+            { value: "board", label: t("menus.styleBoard") },
+          ]}
+        />
+      </div>
+      <div className="bo-choice">
+        <span className="bo-choice__name" aria-hidden="true">
+          {t("menus.theme")}
+        </span>
+        <FilterChips
+          label={t("menus.theme")}
+          value={look.theme}
+          onChange={(theme) => set({ theme })}
+          options={[
+            { value: "light", label: t("menus.themeLight") },
+            { value: "dark", label: t("menus.themeDark") },
+            { value: "contrast", label: t("menus.themeContrast") },
+          ]}
+        />
+      </div>
       <TextField
         label={t("menus.brand")}
         value={look.brand ?? ""}
@@ -419,22 +432,30 @@ function MenuForm({
         hint={t("menus.titleHint")}
         error={bad("title")}
       />
-      <FilterChips
-        label={t("menus.textSize")}
-        value={String(look.textSize)}
-        onChange={(v) => set({ textSize: Number(v) as Look["textSize"] })}
-        options={[
-          { value: "1", label: t("menus.small") },
-          { value: "2", label: t("menus.medium") },
-          { value: "3", label: t("menus.large") },
-        ]}
-      />
-      <FilterChips
-        label={t("menus.showPrices")}
-        value={look.showPrices ? "on" : "off"}
-        onChange={(v) => set({ showPrices: v === "on" })}
-        options={onOff()}
-      />
+      <div className="bo-choice">
+        <span className="bo-choice__name" aria-hidden="true">
+          {t("menus.textSize")}
+        </span>
+        <FilterChips
+          label={t("menus.textSize")}
+          value={String(look.textSize)}
+          onChange={(v) => set({ textSize: Number(v) as Look["textSize"] })}
+          options={[
+            { value: "1", label: t("menus.small") },
+            { value: "2", label: t("menus.medium") },
+            { value: "3", label: t("menus.large") },
+          ]}
+        />
+      </div>
+      <div className="bo-choice bo-choice--row">
+        <FilterChips
+          label={t("menus.showPrices")}
+          value={look.showPrices ? "on" : "off"}
+          onChange={(v) => set({ showPrices: v === "on" })}
+          options={onOff()}
+        />
+        <span aria-hidden="true">{t("menus.showPricesAfter")}</span>
+      </div>
       {look.showPrices ? (
         <>
           <ToggleChips
@@ -445,34 +466,59 @@ function MenuForm({
           />
           <p className="fc-line__sub">{t("menus.priceColumnsHint")}</p>
           {(look.priceColumns ?? []).length ? (
-            <FilterChips
-              label={t("menus.priceHeaders")}
-              value={look.priceHeaders ?? "words"}
-              onChange={(priceHeaders) => set({ priceHeaders })}
-              options={[
-                { value: "words", label: t("menus.priceHeadersWords") },
-                { value: "icons", label: t("menus.priceHeadersIcons") },
-              ]}
-            />
+            <div className="bo-choice">
+              <span className="bo-choice__name" aria-hidden="true">
+                {t("menus.priceHeaders")}
+              </span>
+              <FilterChips
+                label={t("menus.priceHeaders")}
+                value={look.priceHeaders ?? "words"}
+                onChange={(priceHeaders) => set({ priceHeaders })}
+                options={[
+                  { value: "words", label: t("menus.priceHeadersWords") },
+                  { value: "icons", label: t("menus.priceHeadersIcons") },
+                ]}
+              />
+            </div>
           ) : null}
         </>
       ) : null}
-      <FilterChips
-        label={t("menus.showAllergens")}
-        value={look.showAllergens ? "on" : "off"}
-        onChange={(v) => set({ showAllergens: v === "on" })}
-        options={onOff()}
-      />
-      <FilterChips
-        label={t("menus.showLogo")}
-        value={look.showLogo ? "on" : "off"}
-        onChange={(v) => set({ showLogo: v === "on" })}
-        options={onOff()}
-      />
+      <div className="bo-choice bo-choice--row">
+        <FilterChips
+          label={t("menus.showAllergens")}
+          value={look.showAllergens ? "on" : "off"}
+          onChange={(v) => set({ showAllergens: v === "on" })}
+          options={onOff()}
+        />
+        <span aria-hidden="true">{t("menus.showAllergensAfter")}</span>
+      </div>
+      <div className="bo-choice bo-choice--row">
+        <FilterChips
+          label={t("menus.showLogo")}
+          value={look.showLogo ? "on" : "off"}
+          onChange={(v) => set({ showLogo: v === "on" })}
+          options={onOff()}
+        />
+        <span aria-hidden="true">{t("menus.showLogoAfter")}</span>
+      </div>
       <h3>{t("menus.preview")}</h3>
       {previewError && !error ? <Notice tone="error">{previewError}</Notice> : null}
+      <div className="bo-choice">
+        <span className="bo-choice__name" aria-hidden="true">
+          {t("menus.previewShape")}
+        </span>
+        <FilterChips
+          label={t("menus.previewShape")}
+          value={standing ? "standing" : "lying"}
+          onChange={(v) => setStanding(v === "standing")}
+          options={[
+            { value: "lying", label: t("menus.previewLying") },
+            { value: "standing", label: t("menus.previewStanding") },
+          ]}
+        />
+      </div>
       {preview ? (
-        <div className="mb-frame">
+        <div className={standing ? "mb-frame mb-frame--standing" : "mb-frame"}>
           <BuiltMenuView
             data={preview}
             fallbackTitle={name}

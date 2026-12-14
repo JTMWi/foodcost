@@ -19,6 +19,7 @@
   "prices.addAnIngredient": "Add an ingredient",
   "prices.importAnInvoice": "Import an invoice",
   "prices.vendors": "Vendors",
+  "prices.supplierPriceChanges": "Supplier price changes",
   "prices.priceChanges": "Price changes",
   "prices.thatIngredientDoesnTExistAny": "That ingredient doesn't exist any more.",
   "prices.giveItAName": "Give it a name.",

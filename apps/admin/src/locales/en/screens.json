@@ -102,5 +102,10 @@
   "screens.kitchenVolume": "How loud",
   "screens.kitchenQuiet": "Quiet",
   "screens.kitchenNormal": "Normal",
-  "screens.kitchenLoud": "Loud"
+  "screens.kitchenLoud": "Loud",
+  "screens.quarterTurn": "A screen that stands up",
+  "screens.quarterTurnNone": "Don’t turn the page",
+  "screens.quarterTurnRight": "Turn the page to the right",
+  "screens.quarterTurnLeft": "Turn the page to the left",
+  "screens.quarterTurnHint": "A menu fits a standing screen by itself when the TV or its stick turns the picture. If yours can’t and the menu lies on its side, turn the page here. Which way depends on how the TV was turned: try one, and if the menu comes out upside down, choose the other."
 }

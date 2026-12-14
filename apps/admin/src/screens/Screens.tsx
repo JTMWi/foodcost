@@ -168,6 +168,9 @@ function ScreenForm({
   // Several menus in turn: in the order they were tapped.
   const [menuIds, setMenuIds] = useState<string[]>(Array.isArray(cfg.menuIds) ? (cfg.menuIds as string[]) : []);
   const [turnSeconds, setTurnSeconds] = useState(String(cfg.turnSeconds ?? 20));
+  const [quarterTurn, setQuarterTurn] = useState<"none" | "right" | "left">(
+    cfg.quarterTurn === "right" || cfg.quarterTurn === "left" ? cfg.quarterTurn : "none",
+  );
   const [menuId, setMenuId] = useState(String(cfg.menuId ?? ""));
   const [scheduleId, setScheduleId] = useState(String(cfg.scheduleId ?? ""));
   const [built, setBuilt] = useState<{ menus: { id: string; name: string }[]; schedules: { id: string; name: string }[] }>({
@@ -211,6 +214,7 @@ function ScreenForm({
           scheduleId: source === "schedule" ? scheduleId : null,
           menuIds: source === "turn" ? menuIds : [],
           turnSeconds: Number(turnSeconds) || 20,
+          quarterTurn,
         }
       : mode === "display"
         ? { notice, special, showHours, showAllergenReminder: reminder }
@@ -334,6 +338,22 @@ function ScreenForm({
               options={built.schedules.map((m) => ({ value: m.id, label: m.name }))}
             />
           ) : null}
+          <div className="bo-choice">
+            <span className="bo-choice__name" aria-hidden="true">
+              {t("screens.quarterTurn")}
+            </span>
+            <FilterChips
+              label={t("screens.quarterTurn")}
+              value={quarterTurn}
+              onChange={setQuarterTurn}
+              options={[
+                { value: "none", label: t("screens.quarterTurnNone") },
+                { value: "right", label: t("screens.quarterTurnRight") },
+                { value: "left", label: t("screens.quarterTurnLeft") },
+              ]}
+            />
+          </div>
+          <p className="fc-line__sub">{t("screens.quarterTurnHint")}</p>
           {source === "plain" ? (
             <>
               <FilterChips

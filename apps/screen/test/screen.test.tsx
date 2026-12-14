@@ -164,6 +164,18 @@ describe("a paired screen", () => {
     expect(await screen.findByText("No connection. Showing the last menu.")).toBeTruthy();
   });
 
+  it("turns the page a quarter for a standing TV that can't turn its own picture, and leaves other screens as they are", async () => {
+    const menu = { body: { currency: "EUR", version: "v1", categories: [] } };
+    fakeServer({ "GET /config": config("menu", { quarterTurn: "left" }), "GET /menu": menu });
+    const turned = render(<App />);
+    await waitFor(() => expect(turned.container.querySelector(".sc-turn.sc-turn--left.mb-turned .sc-menu")).toBeTruthy());
+    cleanup();
+    fakeServer({ "GET /config": config("menu", { quarterTurn: "none" }), "GET /menu": menu });
+    const plain = render(<App />);
+    await waitFor(() => expect(plain.container.querySelector(".sc-menu")).toBeTruthy());
+    expect(plain.container.querySelector(".sc-turn")).toBeNull();
+  });
+
   it("goes back to a code when the server no longer knows it", async () => {
     fakeServer({
       "GET /config": { status: 401, body: { unpaired: true } },

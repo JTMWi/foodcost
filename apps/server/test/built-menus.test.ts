@@ -126,6 +126,16 @@ describe("making menus", () => {
     expect(((await (await call("/kitchen/menus", owner)).json()) as Json).menus).toEqual([]);
   });
 
+  it("keeps a quarter turn of the page for a standing screen, and takes anything else as no turn", async () => {
+    const turned = await pair("menu", { quarterTurn: "left" });
+    const got = (await (await call("/screen/config", turned.cookie)).json()) as { config: Json };
+    expect(got.config.quarterTurn).toBe("left");
+    const odd = await pair("menu", { quarterTurn: "upside down" });
+    expect(((await (await call("/screen/config", odd.cookie)).json()) as { config: Json }).config.quarterTurn).toBe("none");
+    await call(`/kitchen/screens/${turned.id}`, owner, "DELETE");
+    await call(`/kitchen/screens/${odd.id}`, owner, "DELETE");
+  });
+
   it("saves, changes, and refuses to remove a menu while a screen or schedule uses it", async () => {
     const lunch = await call("/kitchen/menus", owner, "POST", {
       name: "Lunch",

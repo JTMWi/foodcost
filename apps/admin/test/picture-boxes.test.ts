@@ -14,6 +14,8 @@ import {
   sameBelow,
   sized,
   snapped,
+  guideAt,
+  readGuides,
   type Dish,
   type Pixels,
 } from "../src/picture-boxes.ts";
@@ -68,6 +70,14 @@ describe("snapping", () => {
   it("lines up right edges of boxes of different widths", () => {
     // The other ends at 0.8; this one, 20 % wide from 0.597, ends at 0.797: pulled 0.3 % to end at 0.8.
     expect(snapped(box("a", 0.597, 0.5, 0.2), [other])).toMatchObject({ x: 0.6 });
+    // A guide line pulls the same way: a box whose left edge is at 30.4 % lands on a line down at 30 %, its top at 79.7 % on a line across at 80 %.
+    expect(snapped(box("a", 0.304, 0.797), [], { down: [0.3], across: [0.8] })).toMatchObject({ x: 0.3, y: 0.8 });
+    // Further than 0.6 % away, a line leaves the box alone.
+    expect(snapped(box("a", 0.31, 0.5), [], { down: [0.3], across: [] })).toMatchObject({ x: 0.31 });
+    // What a browser kept is read with care: only places on the picture survive.
+    expect(readGuides('{"down":[0.25,2,"x"],"across":[0.5]}')).toEqual({ down: [0.25], across: [0.5] });
+    expect(readGuides("not json")).toEqual({ down: [], across: [] });
+    expect(guideAt(1.2)).toBe(1);
   });
   it("lines up top edges, and leaves a box alone that is further away than 0.6 %", () => {
     expect(snapped(box("a", 0.3, 0.203), [other])).toMatchObject({ x: 0.3, y: 0.2 });
