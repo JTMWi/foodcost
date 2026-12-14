@@ -119,3 +119,59 @@ body {
   object-fit: contain;
   margin: 0.5rem 0;
 }
+
+/* The picture menu editor: the artwork in its own shape, a handle over each box, and a round grip to size the chosen one. */
+.pe-frame {
+  width: 100%;
+  max-height: 80vh;
+  border: 1px solid #8884;
+  border-radius: 0.4rem;
+  overflow: hidden;
+}
+.pe-handle {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 1px dashed #fff;
+  outline: 1px dashed #000;
+  outline-offset: -2px;
+  background: transparent;
+  cursor: move;
+  touch-action: none;
+}
+.pe-handle[aria-pressed="true"] {
+  border: 2px solid #fff;
+  outline: 2px solid #1d4ed8;
+  outline-offset: 0;
+  z-index: 1;
+}
+.pe-handle:focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 0;
+}
+/* Centred on the corner, so it never covers the middle of a small box (a price on a phone is a few millimetres high). */
+.pe-grip {
+  position: absolute;
+  right: -0.55rem;
+  bottom: -0.55rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid #1d4ed8;
+  border-radius: 50%;
+  background: #fff;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.pe-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.pe-panel {
+  border-top: 1px solid var(--fc-line, #ccc);
+  margin-top: 1rem;
+}

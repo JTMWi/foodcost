@@ -288,8 +288,8 @@ describe("the screens form", () => {
     });
     render(<ScreensScreen role="owner" go={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: "Change Window TV" }));
-    await waitFor(() => expect((screen.getByRole("button", { name: "A built menu" }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole("button", { name: "A built menu" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "One of your menus" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "One of your menus" }));
     expect(screen.getByText(/decides the style, colours, fonts/)).toBeTruthy();
     expect(screen.queryByLabelText("Categories to show")).toBeNull();
     fireEvent.change(screen.getByLabelText("Menu"), { target: { value: "m2" } });
