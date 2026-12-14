@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: mail connection security and a mail test
+
+- Back office, Server settings: the mail settings have a part of their own, with a choice for the connection security: STARTTLS when the host offers it (as before, the default), STARTTLS always (a host that can't is refused, nothing is sent unencrypted), TLS from the start, or none. The new setting is `SMTP_SECURITY` (`starttls`, `tls` or `none`); the older `SMTP_SECURE=true` still means TLS where nothing is chosen.
+- "Test connection" tries the saved mail settings, also before the restart that would use them: it connects, protects the connection the chosen way and signs in, and says why when that fails (wrong port for the chosen security, no STARTTLS, a certificate that does not check out, a refused user name or password, nothing answering). "Send me a test mail" also sends one to your own address. Both ask for your password first.
+- "Mail status" shows whether the running server sends mail and through which host, what a restart would change, how the last test went and how the last mail went.
+- Mail settings that would stop the next start (a mail host without a sender address) are refused when you save, with the reason under the field. No database change.
+
 ## Next: test the AI reader key
 
 - Invoice reader settings have a "Test the key" button. It tries the key in the field (before it is saved) or the saved key, with the provider and model chosen, and says whether it works or why not: a refused key, an unknown model, no way out to the internet. With Anthropic the test is one very short question (a fraction of a cent); with OpenAI it costs nothing. Nothing is saved by a test.

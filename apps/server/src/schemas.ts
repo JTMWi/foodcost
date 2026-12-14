@@ -137,6 +137,7 @@ export const BODY = {
   "POST /roles": obj({ name: any, switches: any, preset: any, taskLevel: any, plan: any }),
   "PUT /roles/:key": obj({ name: any, switches: any, preset: any, taskLevel: any, plan: any }),
   "PUT /server-settings": obj({ values: z.record(z.string(), any).nullish() }),
+  "POST /server-settings/mail-test": obj({ send: any }),
   "PUT /apps": obj({ kitchen: any, inventory: any, shifts: any, tasks: any, dimona: any }),
   "PUT /backoffice/two-step": obj({ twoStep: any }),
 

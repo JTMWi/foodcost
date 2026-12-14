@@ -170,7 +170,7 @@ its code is in git history. Tests that compared against it now compare against r
   address per person, only its hash kept, served by `app.ts` at `/api/calendar/<token>.ics` without a sign-in, same 404 for
   anything not live, 30 asks a minute). Routes: `apps/server/src/swap-routes.ts`. Neither table is in the backup file.
 - `packages/mail` (`@foodcost/mail`, ADR 0025): the one SMTP transport (nodemailer, pinned) and `mailConfigOf(env)` (`SMTP_*`; no host =
-  no mail). No company data. Roster mail is decided in `packages/shifts/src/mailbox.ts` (queued inside the transaction of a
+  no mail; `SMTP_SECURITY` `starttls`/`tls`/`none`, empty = STARTTLS when offered, the older `SMTP_SECURE=true` = `tls`). `checkMail` connects and signs in without sending, `explainMailError` turns a failure into a sentence; `server-routes.ts` uses both for `POST /server-settings/mail-test` (the saved settings, before a restart) and the `mail` status in `GET /server-settings`. The test host is `test/fake-smtp.ts` (its certificate in `test/fixtures` protects nothing). No company data. Roster mail is decided in `packages/shifts/src/mailbox.ts` (queued inside the transaction of a
   publish or a time-off answer into `mail_outbox`, off until an owner switches it on, `mail.optOut` per person) and sent by
   `apps/server/src/mail-service.ts` between transactions (3 tries; the table is `NOT_BACKED_UP`). `mail-routes.ts`: settings, test mail
   (password again), `/my/mail`. Mail is English. `SMTP_PASSWORD` is a secret (`.env` only).

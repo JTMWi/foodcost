@@ -1,5 +1,6 @@
 import type { Context, Hono } from "hono";
 import { InputError } from "@foodcost/db";
+import { checkMail, createMailer, explainMailError, isAddress, mailConfigOf, type MailConfig, type MailExtras } from "@foodcost/mail";
 import type { Env, Kit } from "./route-kit.ts";
 import {
   CHANGEABLE,
@@ -22,6 +23,42 @@ export interface ServerSettings {
   source: Record<string, Source>;
   /** What the environment says for the settings whose value the server took from the file instead. */
   replaced?: Record<string, string>;
+  /** For tests: what the mail test trusts besides the usual certificates. */
+  mailExtras?: MailExtras;
+}
+/** A mail host as the screen shows it: never the password, only whether there is one. */
+interface MailShown {
+  host: string;
+  port: number;
+  security: MailConfig["security"];
+  user: string | null;
+  from: string;
+  passwordSet: boolean;
+}
+/** How the last "Test connection" went. Kept while the server runs. */
+interface MailCheck extends Pick<MailShown, "host" | "port" | "security"> {
+  at: number;
+  ok: boolean;
+  /** Why it failed, and what the mail host said. */
+  reason: string | null;
+  detail: string | null;
+  /** Where the test mail went, when one was asked for and sent. */
+  sentTo: string | null;
+}
+const shown = (c: MailConfig): MailShown => ({
+  host: c.host,
+  port: c.port,
+  security: c.security,
+  user: c.user,
+  from: c.from,
+  passwordSet: Boolean(c.password),
+});
+function mailOf(values: Settings): { config: MailConfig | null; problem: string | null } {
+  try {
+    return { config: mailConfigOf(values), problem: null };
+  } catch (e) {
+    return { config: null, problem: (e as Error).message };
+  }
 }
 interface Row {
   name: string;
@@ -67,10 +104,14 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
     ...Object.fromEntries(Object.entries(server.env).filter(([name]) => server.source[name] === "env")),
     ...server.replaced,
   };
+  // The mail host this start took, when it took one.
+  const mailNow = k.mailer ? mailOf(server.env).config : null;
+  let lastCheck: MailCheck | null = null;
   function view() {
     const inFile = readSettingsFile(server!.file);
     // What the next start will use: that environment, and the file as it is now.
     const next = mergeSettings(fromEnv, inFile);
+    const mailNext = mailOf(next.values);
     const row = (name: string, secret: boolean, changeable: boolean): Row => {
       const value = next.values[name]?.trim() || null;
       const source = next.source[name] ?? "default";
@@ -85,6 +126,17 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
         ...SECRETS.map((name) => row(name, true, false)),
       ],
       restartNeeded: JSON.stringify(inFile) !== startedWith,
+      /*
+       * Mail: what the running server sends through (null: it sends nothing), what the saved settings give at the
+       * next start (`problem`: why that start would stop), the last test and the last mail really sent.
+       */
+      mail: {
+        now: mailNow ? shown(mailNow) : null,
+        saved: mailNext.config ? shown(mailNext.config) : null,
+        problem: mailNext.problem,
+        lastCheck,
+        lastMail: k.mailer?.last?.() ?? null,
+      },
     };
   }
 
@@ -125,11 +177,71 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
     }
     delete inFile[SET_ON_SCREEN];
     if (chosen.size > 0) inFile[SET_ON_SCREEN] = [...chosen].join(",");
+    // Mail settings that don't fit together would stop the next start, so they are refused here instead.
+    if (changed.some((name) => name.startsWith("SMTP_"))) {
+      const after = mergeSettings(fromEnv, inFile).values;
+      const { problem } = mailOf(after);
+      if (problem) {
+        const field = /SMTP_[A-Z]+/.exec(problem)?.[0] ?? "SMTP_HOST";
+        throw new InputError(
+          field === "SMTP_FROM" && !after.SMTP_FROM?.trim()
+            ? "A mail host needs a sender address. Fill in the mail sender address too, such as noreply@example.com."
+            : problem,
+          field,
+        );
+      }
+    }
     if (changed.length > 0) {
       writeSettingsFile(server.file, inFile);
       // Names only: the values of settings are not for the log.
       await log(c, "server_settings.changed", { settings: changed.join(", ") });
     }
+    return c.json(view());
+  });
+
+  /*
+   * Tries the saved mail settings, the ones the next start will use, so a change can be tried before the restart:
+   * connects, protects the connection the chosen way and signs in. With `send`, a test mail to the person asking
+   * follows. A failure is an answer, not an error: it comes back as the reason and stays on the screen.
+   */
+  app.post("/server-settings/mail-test", async (c) => {
+    if (!(await keeper(c))) return refuse(c);
+    const again = passwordAgain(c);
+    if (again) return again;
+    const input = await body<{ send?: unknown }>(c);
+    const { config, problem } = mailOf(mergeSettings(fromEnv, readSettingsFile(server.file)).values);
+    if (problem) throw new InputError(problem);
+    if (!config)
+      throw new InputError("No mail host is saved yet. Fill in the mail host and the sender address, save, then test.", "SMTP_HOST");
+    const to = c.get("session")?.email;
+    if (input.send === true && !isAddress(to)) throw new InputError("Your login has no email address to send the test to.");
+    const check: MailCheck = {
+      host: config.host,
+      port: config.port,
+      security: config.security,
+      at: Date.now(),
+      ok: true,
+      reason: null,
+      detail: null,
+      sentTo: null,
+    };
+    try {
+      await checkMail(config, server.mailExtras);
+      if (input.send === true) {
+        await createMailer(config, server.mailExtras).send({
+          to: to as string,
+          subject: `${k.productName}: test mail`,
+          text: "This is a test. If you can read it, mail from this server works.",
+        });
+        check.sentTo = to as string;
+      }
+    } catch (e) {
+      Object.assign(check, { ok: false, ...explainMailError(e, config) });
+    }
+    check.at = Date.now();
+    lastCheck = check;
+    // The host, never what it answered: an answer can name an account.
+    await log(c, check.ok ? "mail.test" : "mail.test_failed", { host: config.host });
     return c.json(view());
   });
 

@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { isAddress } from "@foodcost/mail";
+import { isAddress, MAIL_SECURITY } from "@foodcost/mail";
 
 /*
  * The server's own settings file (plan: "Set-up wizard"). The set-up wizard and the server settings screen write
@@ -187,6 +187,15 @@ export const CHANGEABLE: SettingRule[] = [
     clean(raw) {
       if (raw !== "" && raw !== "true" && raw !== "false") throw new Error('Choose "true" or "false".');
       return raw;
+    },
+  },
+  {
+    // The choice the screen offers; SMTP_SECURE stays for a server that already sets it.
+    name: "SMTP_SECURITY",
+    clean(raw) {
+      const value = raw.toLowerCase();
+      if (value !== "" && !(MAIL_SECURITY as readonly string[]).includes(value)) throw new Error('Choose "starttls", "tls" or "none".');
+      return value;
     },
   },
   {

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setPasswordAsker } from "../src/api.ts";
-import { ServerSettingsScreen, type ServerSetting, type ServerSettingsAnswer } from "../src/screens/ServerSettings.tsx";
+import { ServerSettingsScreen, type MailStatus, type ServerSetting, type ServerSettingsAnswer } from "../src/screens/ServerSettings.tsx";
 import { fakeServer } from "./server.ts";
 
 /* Admin, Server settings: what can be changed is a field (also when the .env sets it), the rest is a line. */
@@ -133,5 +133,162 @@ describe("server settings", () => {
     render(<ServerSettingsScreen go={vi.fn()} />);
     expect(within(await screen.findByRole("alert")).getByText("Your role can't do this.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  /* Mail: the security choice, the test of the saved settings and what the status lines say. */
+  const host = {
+    host: "smtp.example.com",
+    port: 587,
+    security: "starttls",
+    user: "bistro",
+    from: "noreply@example.com",
+    passwordSet: true,
+  } as const;
+  const mailStatus = (over: Partial<MailStatus> = {}): MailStatus => ({
+    now: null,
+    saved: null,
+    problem: null,
+    lastCheck: null,
+    lastMail: null,
+    ...over,
+  });
+  const mailSettings = (over: Record<string, string | null> = {}) =>
+    (["SMTP_HOST", "SMTP_PORT", "SMTP_SECURE", "SMTP_SECURITY", "SMTP_USER", "SMTP_FROM"] as const).map((name) =>
+      s(name, over[name] ?? null, over[name] ? "file" : "default"),
+    );
+
+  it("offers STARTTLS, TLS or none for the mail connection, and sends the choice", async () => {
+    const server = fakeServer({
+      "GET /kitchen/server-settings": { body: answer({ settings: mailSettings(), mail: mailStatus() }) },
+      "PUT /kitchen/server-settings": { body: answer({ restartNeeded: true, settings: mailSettings(), mail: mailStatus() }) },
+    });
+    render(<ServerSettingsScreen go={vi.fn()} />);
+    const choice = (await screen.findByLabelText("Mail connection security")) as HTMLSelectElement;
+    expect([...choice.options].map((o) => o.textContent)).toEqual([
+      "STARTTLS when the host offers it (the default)",
+      "STARTTLS, always",
+      "TLS from the start",
+      "None: not encrypted",
+    ]);
+    // The older true/false setting has no field of its own any more.
+    expect(screen.queryByLabelText(/encrypted from the start/)).toBeNull();
+    fireEvent.change(choice, { target: { value: "none" } });
+    expect(screen.getByText(/the user name, the password and every mail can be read on the way/)).toBeTruthy();
+    fireEvent.change(choice, { target: { value: "starttls" } });
+    expect(screen.getByText(/a mail host that can't do that is refused/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Mail host (SMTP)"), { target: { value: "smtp.example.com" } });
+    fireEvent.change(screen.getByLabelText("Mail sender address"), { target: { value: "noreply@example.com" } });
+    // Not saved yet: nothing to test.
+    expect((screen.getByRole("button", { name: "Test connection" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(server.calls.find((c) => c.method === "PUT")?.body).toEqual({
+        values: { SMTP_HOST: "smtp.example.com", SMTP_SECURITY: "starttls", SMTP_FROM: "noreply@example.com" },
+      }),
+    );
+  });
+
+  it("shows TLS as the choice for a server that still sets the older SMTP_SECURE", async () => {
+    fakeServer({
+      "GET /kitchen/server-settings": {
+        body: answer({ settings: mailSettings({ SMTP_HOST: "smtp.example.com", SMTP_SECURE: "true" }), mail: mailStatus() }),
+      },
+    });
+    render(<ServerSettingsScreen go={vi.fn()} />);
+    expect(((await screen.findByLabelText("Mail connection security")) as HTMLSelectElement).value).toBe("tls");
+  });
+
+  it("says what mail the server sends now and after a restart, and asks to save before a test", async () => {
+    fakeServer({
+      "GET /kitchen/server-settings": {
+        body: answer({
+          restartNeeded: true,
+          settings: mailSettings({
+            SMTP_HOST: "smtp.example.com",
+            SMTP_SECURITY: "starttls",
+            SMTP_USER: "bistro",
+            SMTP_FROM: "noreply@example.com",
+          }),
+          mail: mailStatus({ saved: { ...host, passwordSet: false } }),
+        }),
+      },
+    });
+    render(<ServerSettingsScreen go={vi.fn()} />);
+    const now = (await screen.findByText("Mail from this server")).closest(".fc-line")!;
+    expect(now.textContent).toMatch(/No mail host was set when the server started, so no mail is sent\..*Off$/);
+    expect(screen.getByText("After a restart").closest(".fc-line")!.textContent).toMatch(/smtp\.example\.com, port 587, STARTTLS.*On$/);
+    expect(screen.getByText(/A mail user name is saved but there is no password\. Set SMTP_PASSWORD/)).toBeTruthy();
+    expect(screen.getByText("Not tested since the server started.")).toBeTruthy();
+    const test = screen.getByRole("button", { name: "Test connection" }) as HTMLButtonElement;
+    expect(test.disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText("Mail port"), { target: { value: "465" } });
+    expect(test.disabled).toBe(true);
+    expect(screen.getByText("Save first: the test tries the saved settings.")).toBeTruthy();
+  });
+
+  it("tests the connection and says why it failed, then sends a test mail", async () => {
+    const settings = mailSettings({ SMTP_HOST: "smtp.example.com", SMTP_SECURITY: "starttls", SMTP_FROM: "noreply@example.com" });
+    const failed = {
+      host: "smtp.example.com",
+      port: 587,
+      security: "starttls",
+      at: Date.UTC(2026, 11, 14, 12, 0),
+      ok: false,
+      reason: "The mail host refused the user name or the password. Check the user name here and SMTP_PASSWORD in the server's .env.",
+      detail: "535 5.7.8 Username and Password not accepted",
+      sentTo: null,
+    } as const;
+    const server = fakeServer({
+      "GET /kitchen/server-settings": { body: answer({ settings, mail: mailStatus({ now: host, saved: host }) }) },
+      "POST /kitchen/server-settings/mail-test": (call) => ({
+        body: answer({
+          settings,
+          mail: mailStatus({
+            now: host,
+            saved: host,
+            lastCheck: (call.body as { send: boolean }).send
+              ? { ...failed, ok: true, reason: null, detail: null, sentTo: "owner@example.com" }
+              : failed,
+          }),
+        }),
+      }),
+    });
+    render(<ServerSettingsScreen go={vi.fn()} />);
+    expect((await screen.findByText("Mail from this server")).closest(".fc-line")!.textContent).toMatch(
+      /smtp\.example\.com, port 587, STARTTLS.*On$/,
+    );
+    // Same now and after a restart: one line, not two.
+    expect(screen.queryByText("After a restart")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The test failed. The mail host refused the user name or the password. Check the user name here and SMTP_PASSWORD in the server's .env.",
+    );
+    expect(server.sent("/kitchen/server-settings/mail-test")[0]!.body).toEqual({ send: false });
+    const last = screen.getByText("Last test").closest(".fc-line")!;
+    expect(last.textContent).toMatch(/The mail host said: 535 5\.7\.8 Username and Password not accepted/);
+    expect(last.textContent).toMatch(/Failed, /);
+
+    fireEvent.click(screen.getByRole("button", { name: "Send me a test mail" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/a test mail is on its way to owner@example\.com/);
+    expect(server.sent("/kitchen/server-settings/mail-test")[1]!.body).toEqual({ send: true });
+    expect(screen.getByText("Last test").closest(".fc-line")!.textContent).toMatch(
+      /Connected, signed in and sent a test mail to owner@example\.com/,
+    );
+  });
+
+  it("warns when the saved mail settings would stop the next start", async () => {
+    fakeServer({
+      "GET /kitchen/server-settings": {
+        body: answer({
+          settings: mailSettings({ SMTP_HOST: "smtp.example.com" }),
+          mail: mailStatus({ problem: "SMTP_FROM must be an address." }),
+        }),
+      },
+    });
+    render(<ServerSettingsScreen go={vi.fn()} />);
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "With the saved mail settings the server will not start: SMTP_FROM must be an address. Change them before you restart.",
+    );
+    expect((screen.getByRole("button", { name: "Test connection" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
