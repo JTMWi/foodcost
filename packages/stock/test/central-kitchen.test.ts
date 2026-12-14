@@ -130,8 +130,10 @@ for (const target of TARGETS) {
       ]);
       expect(await level("site-a", ids.prep!)).toBe(2);
       expect(await level("site-b", ids.prep!)).toBe(2);
-      // Nothing is left to send: the finished plan is no longer listed as owing.
-      expect((await a((s) => listPlans(s, { open: true, owing: true }))).find((p) => p.id === made.id)).toBeUndefined();
+      // Nothing is left to send. The finished plan stays listed for two days, so the send can be taken back, and then goes.
+      expect((await a((s) => listPlans(s, { open: true, owing: true }))).find((p) => p.id === made.id)).toBeDefined();
+      const later = Date.now() + 3 * 86_400_000;
+      expect((await a((s) => listPlans(s, { open: true, owing: true, now: later }))).find((p) => p.id === made.id)).toBeUndefined();
       // Once: nothing waits any more, and the same share sent again by hand is recognised.
       await expect(a((s) => sendShares(s, made.id, { userId: "u1" }))).rejects.toThrow(/Nothing is waiting/);
       const shareId = (await a((s) => listPlans(s))).find((p) => p.id === made.id)!.shares[0]!.id;
