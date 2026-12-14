@@ -576,6 +576,15 @@ export interface MenusTable {
   categories: string;
   /** JSON: style, theme, brand colour, fonts, text size, switches (`@foodcost/media` `cleanLook`). */
   look: string;
+  /** `built` (laid out from the look) or `picture` (the owner's artwork with boxes on it). */
+  kind: Generated<string>;
+  /** The artwork of a picture menu, a row of `images`; null for a built menu and until one is uploaded. */
+  image_id: string | null;
+  /** The artwork's size in pixels, read from its bytes. */
+  picture_w: number | null;
+  picture_h: number | null;
+  /** JSON: the boxes of a picture menu and how it is shown (`@foodcost/media` `cleanLayout`). */
+  layout: Generated<string>;
   created_at: number;
   updated_at: number;
 }

@@ -109,6 +109,7 @@ describe("pendingMigrations", () => {
         "0043-plan-shares",
         "0044-display-slides",
         "0045-built-menus",
+        "0046-picture-menus",
       ],
       isNew: false,
       unknown: [],
@@ -385,6 +386,28 @@ for (const target of TARGETS) {
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
       // 0015 makes the table again, empty, on purpose: a lock in force at the upgrade is lifted.
       expect(await db.selectFrom("sign_in_failures").selectAll().execute()).toEqual([]);
+    });
+
+    it("keeps a built menu through 0046: it stays a built menu, with no picture and no boxes", async () => {
+      await migrateTo(admin, "0045-built-menus");
+      const db = any(admin);
+      await db
+        .insertInto("menus")
+        .values({
+          id: "bm1",
+          company_id: "up",
+          name: "Lunch",
+          channel: "dine_in",
+          categories: "[]",
+          look: "{}",
+          created_at: 1,
+          updated_at: 1,
+        })
+        .execute();
+      await migrateToLatest(admin);
+      expect(await db.selectFrom("menus").select(["id", "name", "kind", "image_id", "picture_w", "picture_h", "layout"]).execute()).toEqual(
+        [{ id: "bm1", name: "Lunch", kind: "built", image_id: null, picture_w: null, picture_h: null, layout: "{}" }],
+      );
     });
   });
 }
