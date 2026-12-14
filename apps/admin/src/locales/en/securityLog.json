@@ -30,6 +30,8 @@
   "securityLog.backupLocationRemoved": "Backup location removed",
   "securityLog.undoRefusedNeedsMoreRights": "Undo refused: needs more rights",
   "securityLog.refusedTheRoleDoesnTAllow": "Refused: the role doesn't allow it",
+  "securityLog.backOfficeRefusedNoTwoStep": "Refused: the back office asks for two-step sign-in",
+  "securityLog.backOfficeTwoStepChanged": "Two-step sign-in for the back office switched on or off",
   "securityLog.somethingWentWrongTryAgain": "Something went wrong. Try again.",
   "securityLog.account": "Back office",
   "securityLog.securityLog": "Security log",

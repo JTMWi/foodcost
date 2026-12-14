@@ -15,6 +15,8 @@ const json = async <T = Record<string, any>>(r: Response) => (await r.json()) as
 const today = new Date().toISOString().slice(0, 10);
 const lastMonday = mondayOf(addDays(today, -7));
 const thisMonday = mondayOf(today);
+/** This week's clocked spans (start, end): on a Monday they may still be running while the tests do. */
+const spans: [number, number][] = [];
 const same = (a: string, b: string, n: number) => a.slice(0, n) === b.slice(0, n);
 
 beforeAll(async () => {
@@ -31,6 +33,7 @@ beforeAll(async () => {
     const work = async (who: string, day: string, from: string, to: string) => {
       await clockAction(s, { staffId: who, source: "phone", userId: null, action: "in", siteId: ids.site }, at(day, from));
       await clockAction(s, { staffId: who, source: "phone", userId: null, action: "out" }, at(day, to));
+      if (day === thisMonday) spans.push([at(day, from), at(day, to)]);
     };
     await work(ids.ann!, lastMonday, "09:00", "13:30"); // 270 min, in a week that gets approved
     await work(ids.ann!, thisMonday, "08:00", "10:00"); // 120 min, this week, not approved
@@ -136,9 +139,12 @@ describe("GET /my/home/planner", () => {
     const { manager, cook, chef, viewer } = alone;
     const from = addDays(today, 10);
     expect((await call("/my/time-off", cook, "POST", { from, to: from })).status).toBe(201);
+    // Whoever's hours of this week are running right now is in (only on a Monday, before they end); the rest of the week nobody is.
+    const before = spans.filter(([a, b]) => a <= Date.now() && Date.now() < b).length;
     const home = await json(await call("/my/home/planner", manager));
+    const after = spans.filter(([a, b]) => a <= Date.now() && Date.now() < b).length;
     expect(home.planner.asks).toEqual({ timeOff: 1, swaps: 0, shiftRequests: 0 });
-    expect(home.planner.board).toMatchObject({ in: 0 });
+    expect([before, after]).toContain(home.planner.board.in);
     // Only numbers: no person's name or id is in the answer.
     expect(JSON.stringify(home)).not.toMatch(/Ann|Bob|Mia/);
     expect((await json(await call("/my/home/planner", cook))).planner).toBeNull();

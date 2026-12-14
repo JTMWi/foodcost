@@ -79,6 +79,10 @@ export async function sweepImages(scope: CompanyScope, opts: { now?: number; gra
     for (const id of imagesOfRecipeRow(r)) used.add(id);
   // A picture on a paired screen is in use too (ADR 0029, phase 5).
   for (const r of await scope.selectFrom("display_slides").select("image_id").execute()) used.add(r.image_id);
+  // And the artwork of a picture menu.
+  for (const r of await scope.selectFrom("menus").select("image_id").where("image_id", "is not", null).execute()) used.add(r.image_id!);
+  // So is the business's logo (ADR 0029, phase 6).
+  for (const r of await scope.selectFrom("company_settings").select("value").where("key", "=", "menus.logo").execute()) used.add(r.value);
   for (const ch of await scope.selectFrom("changes").select(["before", "after"]).where("entity", "=", "recipes").execute()) {
     for (const json of [ch.before, ch.after]) {
       if (!json) continue;

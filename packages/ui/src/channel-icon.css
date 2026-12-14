@@ -1,0 +1,6 @@
+/* A kind of price as an icon: as high as the text around it, in the text's colour. */
+.pm-icon {
+  display: block;
+  width: 1.2em;
+  height: 1.2em;
+}

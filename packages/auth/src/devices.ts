@@ -162,7 +162,10 @@ const whole = (v: unknown, min: number, max: number, fallback: number) =>
 export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, unknown> {
   const o = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   const placeCode = flag(o.placeCode, false);
-  if (mode === "menu")
+  if (mode === "menu") {
+    // Several menus shown in turn (a schedule wins over them, and they win over one menu); fewer than two is not a turn.
+    const turn = Array.isArray(o.menuIds) ? [...new Set(o.menuIds.map((m) => text(m, 64)).filter(Boolean))].slice(0, 8) : [];
+    const inTurn = !o.scheduleId && turn.length >= 2;
     return {
       placeCode,
       channel: CHANNELS.includes(String(o.channel)) ? o.channel : "dine_in",
@@ -175,7 +178,13 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       textSize: whole(o.textSize, 1, 3, 2),
       showPrices: flag(o.showPrices, true),
       showAllergens: flag(o.showAllergens, true),
+      // A built menu (phase 6) or a schedule that picks one; a schedule wins. Neither: the plain list above.
+      menuId: o.scheduleId || inTurn ? null : text(o.menuId, 64) || null,
+      scheduleId: text(o.scheduleId, 64) || null,
+      menuIds: inTurn ? turn : [],
+      turnSeconds: whole(o.turnSeconds, 5, 600, 20),
     };
+  }
   if (mode === "display")
     return {
       placeCode,

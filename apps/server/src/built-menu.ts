@@ -1,0 +1,229 @@
+import { createHash } from "node:crypto";
+import type { CompanyScope, SalesChannel } from "@foodcost/db";
+import { menuForDisplay, type DisplayCategory } from "@foodcost/kitchen";
+import {
+  type Box,
+  FALLBACK,
+  fontById,
+  getMenu,
+  noDish,
+  type BuiltMenu,
+  getSchedule,
+  logoId,
+  pickMenu,
+  type MenuLook,
+} from "@foodcost/media";
+
+/**
+ * What a built menu shows (ADR 0029, phase 6): the look the owner chose and the live menu, so a price change appears by itself. Customer
+ * fields only, as `menuForDisplay`. One answer for the paired screen and for the back office preview, so the two can't differ.
+ */
+export type BuiltAnswer =
+  | {
+      kind: "built";
+      menuName: string;
+      look: MenuLook;
+      currency: string;
+      /** The logo's picture id, which changes when the logo does; null when there is none. */
+      logo: string | null;
+      /** With price columns in the look, each dish also has `prices`: its price per kind of sale shown. */
+      categories: (Omit<DisplayCategory, "items"> & {
+        items: (DisplayCategory["items"][number] & { prices?: Partial<Record<SalesChannel, number | null>> })[];
+      })[];
+      /** CSS font-family lists with a fallback behind the chosen family, so the text shows while a font loads. */
+      fontStacks: { heading: string | null; body: string | null };
+      version: string;
+    }
+  | PictureAnswer
+  | { kind: "outside"; notice: string | null; version: string };
+
+/** What a dish gives a box: customer fields only. */
+export interface BoxDish {
+  name: string;
+  priceCents: number | null;
+  soldOut: boolean;
+  /** The price per kind of sale, only for the kinds asked for (a box that names its own kind of price reads it here). */
+  prices?: Partial<Record<SalesChannel, number | null>>;
+  description: string | null;
+  /** `known` is false while any ingredient was never checked: the box then says "ask staff", never "free of". */
+  allergens: { known: boolean; contains: string[]; mayContain: string[] };
+}
+/**
+ * A picture menu (ADR 0029, amendment): the owner's artwork, the boxes on it, and the dishes those boxes name as they are now. A box whose
+ * dish is not in `dishes` (archived, hidden from displays, removed) draws nothing. One component fills the boxes on the TV and in the
+ * back office, from this same shape.
+ */
+export interface PictureAnswer {
+  kind: "picture";
+  menuName: string;
+  currency: string;
+  /** The artwork's id (changes when the picture does) and its size in pixels; null until one is uploaded. */
+  picture: { id: string; width: number; height: number } | null;
+  bars: string;
+  soldOut: "words" | "nothing";
+  /** The menu's own kind of price: what a price box or a header without one of its own shows. */
+  channel: SalesChannel;
+  priceFormat: "symbol" | "plain" | "short";
+  boxes: Box[];
+  dishes: Record<string, BoxDish>;
+  /** CSS font-family lists by font id, with a fallback behind each family. */
+  fontStacks: Record<string, string>;
+  version: string;
+}
+
+/** Every dish a menu display may show on this channel, for the editor's list and for filling boxes. Customer fields only. */
+export async function dishesForBoxes(
+  scope: CompanyScope,
+  opts: {
+    channel: BuiltMenu["channel"];
+    pricesIncludeTax: boolean;
+    /** Kinds of sale whose prices are sent too. */ channels?: SalesChannel[];
+  },
+): Promise<({ id: string; category: string | null } & BoxDish)[]> {
+  const live = await menuForDisplay(scope, { channel: opts.channel, categories: [], pricesIncludeTax: opts.pricesIncludeTax });
+  // The same dishes with another kind of price: only the price differs, so one more read per kind asked for.
+  const others = new Map<SalesChannel, Map<string, number | null>>();
+  for (const channel of new Set(opts.channels ?? [])) {
+    const menu =
+      channel === opts.channel ? live : await menuForDisplay(scope, { channel, categories: [], pricesIncludeTax: opts.pricesIncludeTax });
+    others.set(channel, new Map(menu.categories.flatMap((cat) => cat.items.map((i) => [i.id, i.priceCents] as const))));
+  }
+  const pricesOf = (id: string) =>
+    others.size ? { prices: Object.fromEntries([...others].map(([channel, byId]) => [channel, byId.get(id) ?? null])) } : {};
+  return live.categories.flatMap((cat) =>
+    cat.items.map((i) => ({
+      id: i.id,
+      category: cat.name,
+      name: i.name,
+      priceCents: i.priceCents,
+      ...pricesOf(i.id),
+      soldOut: i.soldOut,
+      description: i.description,
+      allergens: i.allergens,
+    })),
+  );
+}
+
+/**
+ * Per picture menu, how many of its boxes name a dish that a screen no longer gets (archived, hidden, removed, or without this kind of
+ * price list): those boxes draw nothing, and the back office says so in its list.
+ */
+export async function goneBoxes(
+  scope: CompanyScope,
+  menus: BuiltMenu[],
+  opts: { pricesIncludeTax: boolean },
+): Promise<Record<string, number>> {
+  const gone: Record<string, number> = {};
+  const live = new Map<string, Set<string>>();
+  for (const menu of menus) {
+    if (menu.kind !== "picture" || menu.layout.boxes.length === 0) continue;
+    let ids = live.get(menu.channel);
+    if (!ids) {
+      ids = new Set((await dishesForBoxes(scope, { channel: menu.channel, pricesIncludeTax: opts.pricesIncludeTax })).map((d) => d.id));
+      live.set(menu.channel, ids);
+    }
+    const n = menu.layout.boxes.filter((b) => !noDish(b.kind) && !ids.has(b.itemId)).length;
+    if (n) gone[menu.id] = n;
+  }
+  return gone;
+}
+
+async function pictureFromMenu(
+  scope: CompanyScope,
+  menu: BuiltMenu,
+  opts: { pricesIncludeTax: boolean; currency: string },
+): Promise<PictureAnswer> {
+  const named = new Set(menu.layout.boxes.map((b) => b.itemId));
+  const dishes: Record<string, BoxDish> = {};
+  // Only the kinds of price a price box names are sent.
+  const channels = [...new Set(menu.layout.boxes.flatMap((b) => (b.kind === "price" && b.channel ? [b.channel] : [])))];
+  for (const { id, category: _category, ...dish } of await dishesForBoxes(scope, {
+    channel: menu.channel,
+    pricesIncludeTax: opts.pricesIncludeTax,
+    channels,
+  }))
+    if (named.has(id)) dishes[id] = dish;
+  const fontStacks: Record<string, string> = {};
+  for (const b of menu.layout.boxes) {
+    const st = stack(b.font);
+    if (b.font && st) fontStacks[b.font] = st;
+  }
+  const body = {
+    kind: "picture" as const,
+    menuName: menu.name,
+    currency: opts.currency,
+    picture: menu.picture ? { id: menu.picture.imageId, width: menu.picture.width, height: menu.picture.height } : null,
+    bars: menu.layout.bars,
+    soldOut: menu.layout.soldOut,
+    channel: menu.channel,
+    priceFormat: menu.layout.price,
+    boxes: menu.layout.boxes,
+    dishes,
+    fontStacks,
+  };
+  return { ...body, version: versionOf(body) };
+}
+
+const stack = (id: string | null): string | null => {
+  const f = fontById(id);
+  return f ? `"${f.name}", ${FALLBACK[f.mood]}` : null;
+};
+const versionOf = (body: object) => createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 16);
+
+export async function builtAnswer(
+  scope: CompanyScope,
+  opts: { menuId?: string | null; scheduleId?: string | null; siteId: string; at: number; pricesIncludeTax: boolean; currency: string },
+): Promise<BuiltAnswer | null> {
+  let menuId = opts.menuId ?? null;
+  if (opts.scheduleId) {
+    const schedule = await getSchedule(scope, opts.scheduleId);
+    if (!schedule) return null;
+    const site = await scope.selectFrom("sites").select("time_zone").where("id", "=", opts.siteId).executeTakeFirst();
+    menuId = pickMenu(schedule.entries, opts.at, site?.time_zone || "Europe/Brussels");
+    if (!menuId) {
+      const body = { kind: "outside" as const, notice: schedule.outside.kind === "notice" ? schedule.outside.notice : null };
+      return { ...body, version: versionOf(body) };
+    }
+  }
+  const menu = menuId ? await getMenu(scope, menuId) : null;
+  return menu ? builtFromMenu(scope, menu, opts) : null;
+}
+
+/** The answer for a menu as it is, saved or not (the back office preview draws an unsaved look the same way). */
+export async function builtFromMenu(
+  scope: CompanyScope,
+  menu: BuiltMenu,
+  opts: { pricesIncludeTax: boolean; currency: string },
+): Promise<BuiltAnswer> {
+  if (menu.kind === "picture") return pictureFromMenu(scope, menu, opts);
+  const live = await menuForDisplay(scope, { channel: menu.channel, categories: menu.categories, pricesIncludeTax: opts.pricesIncludeTax });
+  // Price columns: the same dishes read once more per other kind of price; only the price differs.
+  const columns = new Map<SalesChannel, Map<string, number | null>>();
+  for (const channel of menu.look.priceColumns) {
+    const other =
+      channel === menu.channel
+        ? live
+        : await menuForDisplay(scope, { channel, categories: menu.categories, pricesIncludeTax: opts.pricesIncludeTax });
+    columns.set(channel, new Map(other.categories.flatMap((cat) => cat.items.map((i) => [i.id, i.priceCents] as const))));
+  }
+  const categories = columns.size
+    ? live.categories.map((cat) => ({
+        ...cat,
+        items: cat.items.map((i) => ({
+          ...i,
+          prices: Object.fromEntries([...columns].map(([channel, byId]) => [channel, byId.get(i.id) ?? null])),
+        })),
+      }))
+    : live.categories;
+  const logo = menu.look.showLogo ? await logoId(scope) : null;
+  const body = {
+    kind: "built" as const,
+    menuName: menu.name,
+    look: menu.look,
+    currency: opts.currency,
+    logo,
+    categories,
+    fontStacks: { heading: stack(menu.look.headingFont), body: stack(menu.look.bodyFont) },
+  };
+  return { ...body, version: versionOf(body) };
+}

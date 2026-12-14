@@ -13,6 +13,7 @@ import {
   type Sealer,
 } from "@foodcost/db";
 import { BackupOpenError, RemoteError } from "@foodcost/backup";
+import { backofficeRoutes } from "./backoffice-routes.ts";
 import { accountRoutes } from "./account-routes.ts";
 import { allergenRoutes } from "./allergen-routes.ts";
 import { appRoutes } from "./app-routes.ts";
@@ -40,6 +41,7 @@ import { rosterRoutes } from "./roster-routes.ts";
 import { leaveRoutes } from "./leave-routes.ts";
 import { clockRoutes } from "./clock-routes.ts";
 import { slideRoutes } from "./slide-routes.ts";
+import { menuBuildRoutes } from "./menu-build-routes.ts";
 import type { BlockList } from "node:net";
 import { mailRoutes } from "./mail-routes.ts";
 import { swapRoutes } from "./swap-routes.ts";
@@ -169,11 +171,13 @@ export function kitchenRoutes(
   };
 
   // First: the gate that closes the routes of an app that is switched off.
+  backofficeRoutes(app, kit);
   appRoutes(app, kit, opts.startApp ?? "kitchen");
   accountRoutes(app, kit);
   siteRoutes(app, kit);
   screensRoutes(app, kit);
   slideRoutes(app, kit);
+  menuBuildRoutes(app, kit);
   peopleRoutes(app, kit);
   rosterRoutes(app, kit);
   leaveRoutes(app, kit);

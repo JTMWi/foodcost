@@ -14,3 +14,6 @@ export const SLIDES_TOTAL_MAX_BYTES = 200 * 1024 * 1024;
 export const SLIDES_MAX_PER_SCREEN = 40;
 export const SLIDE_SECONDS_MIN = 5;
 export const SLIDE_SECONDS_MAX = 60;
+
+/** The business's logo (ADR 0029, phase 6). */
+export const LOGO_MAX_BYTES = 2 * 1024 * 1024;

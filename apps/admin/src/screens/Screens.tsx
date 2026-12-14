@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Actions,
   Body,
@@ -10,6 +10,7 @@ import {
   ScreenHeader,
   SelectField,
   TextField,
+  ToggleChips,
   textsOf,
   useRecord,
 } from "@foodcost/ui";
@@ -160,6 +161,30 @@ function ScreenForm({
   const [textSize, setTextSize] = useState(String(cfg.textSize ?? 2));
   const [showPrices, setShowPrices] = useState(cfg.showPrices !== false);
   const [showAllergens, setShowAllergens] = useState(cfg.showAllergens !== false);
+  // What a menu screen shows: the plain list set here, a built menu, or a schedule that picks one (phase 6).
+  const [source, setSource] = useState<"plain" | "menu" | "turn" | "schedule">(
+    cfg.scheduleId ? "schedule" : Array.isArray(cfg.menuIds) && cfg.menuIds.length >= 2 ? "turn" : cfg.menuId ? "menu" : "plain",
+  );
+  // Several menus in turn: in the order they were tapped.
+  const [menuIds, setMenuIds] = useState<string[]>(Array.isArray(cfg.menuIds) ? (cfg.menuIds as string[]) : []);
+  const [turnSeconds, setTurnSeconds] = useState(String(cfg.turnSeconds ?? 20));
+  const [menuId, setMenuId] = useState(String(cfg.menuId ?? ""));
+  const [scheduleId, setScheduleId] = useState(String(cfg.scheduleId ?? ""));
+  const [built, setBuilt] = useState<{ menus: { id: string; name: string }[]; schedules: { id: string; name: string }[] }>({
+    menus: [],
+    schedules: [],
+  });
+  useEffect(() => {
+    if (mode !== "menu") return;
+    api<typeof built>("/kitchen/menus").then(
+      (r) => {
+        setBuilt({ menus: r.menus, schedules: r.schedules });
+        setMenuId((id) => id || r.menus[0]?.id || "");
+        setScheduleId((id) => id || r.schedules[0]?.id || "");
+      },
+      () => {},
+    );
+  }, [mode]);
   const [offline, setOffline] = useState(cfg.offline === true);
   const [placeCode, setPlaceCode] = useState(cfg.placeCode === true);
   const [page, setPage] = useState<"whoWorks" | "notice">(cfg.page === "notice" ? "notice" : "whoWorks");
@@ -179,6 +204,10 @@ function ScreenForm({
           textSize: Number(textSize),
           showPrices,
           showAllergens,
+          menuId: source === "menu" ? menuId : null,
+          scheduleId: source === "schedule" ? scheduleId : null,
+          menuIds: source === "turn" ? menuIds : [],
+          turnSeconds: Number(turnSeconds) || 20,
         }
       : mode === "display"
         ? { notice, special, showHours, showAllergenReminder: reminder }
@@ -247,44 +276,105 @@ function ScreenForm({
       {mode === "menu" ? (
         <>
           <FilterChips
-            label={t("screens.channel")}
-            value={channel}
-            onChange={setChannel}
+            label={t("screens.menuSource")}
+            value={source}
+            onChange={setSource}
             options={[
-              { value: "dine_in", label: t("screens.channelDineIn") },
-              { value: "takeaway", label: t("screens.channelTakeaway") },
-              { value: "delivery", label: t("screens.channelDelivery") },
+              { value: "plain", label: t("screens.sourcePlain") },
+              { value: "menu", label: t("screens.sourceMenu"), disabled: built.menus.length === 0 },
+              { value: "turn", label: t("screens.sourceTurn"), disabled: built.menus.length < 2 },
+              { value: "schedule", label: t("screens.sourceSchedule"), disabled: built.schedules.length === 0 },
             ]}
           />
-          <TextField label={t("screens.categories")} value={categories} onChange={setCategories} hint={t("screens.categoriesHint")} />
-          <FilterChips
-            label={t("screens.textSize")}
-            value={textSize}
-            onChange={setTextSize}
-            options={[
-              { value: "1", label: t("screens.small") },
-              { value: "2", label: t("screens.medium") },
-              { value: "3", label: t("screens.large") },
-            ]}
-          />
-          <FilterChips
-            label={t("screens.showPrices")}
-            value={showPrices ? "on" : "off"}
-            onChange={(v) => setShowPrices(v === "on")}
-            options={[
-              { value: "on", label: t("screens.on") },
-              { value: "off", label: t("screens.off") },
-            ]}
-          />
-          <FilterChips
-            label={t("screens.showAllergens")}
-            value={showAllergens ? "on" : "off"}
-            onChange={(v) => setShowAllergens(v === "on")}
-            options={[
-              { value: "on", label: t("screens.on") },
-              { value: "off", label: t("screens.off") },
-            ]}
-          />
+          {source === "menu" ? (
+            <SelectField
+              label={t("screens.builtMenu")}
+              value={menuId}
+              onChange={setMenuId}
+              options={built.menus.map((m) => ({ value: m.id, label: m.name }))}
+            />
+          ) : null}
+          {source === "turn" ? (
+            <>
+              <ToggleChips
+                label={t("screens.turnMenus")}
+                value={menuIds.filter((id) => built.menus.some((m) => m.id === id))}
+                onChange={setMenuIds}
+                options={built.menus.map((m) => ({ value: m.id, label: m.name }))}
+              />
+              <p className="fc-line__sub">
+                {menuIds.length < 2
+                  ? t("screens.turnChooseTwo")
+                  : t("screens.turnOrder", {
+                      names: menuIds
+                        .map((id) => built.menus.find((m) => m.id === id)?.name ?? "")
+                        .filter(Boolean)
+                        .join(", "),
+                    })}
+              </p>
+              <TextField
+                label={t("screens.turnSeconds")}
+                value={turnSeconds}
+                onChange={setTurnSeconds}
+                inputMode="numeric"
+                hint={t("screens.turnSecondsHint")}
+              />
+            </>
+          ) : null}
+          {source === "schedule" ? (
+            <SelectField
+              label={t("screens.builtSchedule")}
+              value={scheduleId}
+              onChange={setScheduleId}
+              options={built.schedules.map((m) => ({ value: m.id, label: m.name }))}
+            />
+          ) : null}
+          {source === "plain" ? (
+            <>
+              <FilterChips
+                label={t("screens.channel")}
+                value={channel}
+                onChange={setChannel}
+                options={[
+                  { value: "dine_in", label: t("screens.channelDineIn") },
+                  { value: "takeaway", label: t("screens.channelTakeaway") },
+                  { value: "delivery", label: t("screens.channelDelivery") },
+                ]}
+              />
+              <TextField label={t("screens.categories")} value={categories} onChange={setCategories} hint={t("screens.categoriesHint")} />
+              <FilterChips
+                label={t("screens.textSize")}
+                value={textSize}
+                onChange={setTextSize}
+                options={[
+                  { value: "1", label: t("screens.small") },
+                  { value: "2", label: t("screens.medium") },
+                  { value: "3", label: t("screens.large") },
+                ]}
+              />
+              <FilterChips
+                label={t("screens.showPrices")}
+                value={showPrices ? "on" : "off"}
+                onChange={(v) => setShowPrices(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <FilterChips
+                label={t("screens.showAllergens")}
+                value={showAllergens ? "on" : "off"}
+                onChange={(v) => setShowAllergens(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.menuAwake")}</p>
+            </>
+          ) : (
+            <p className="fc-line__sub">{t("screens.builtHint")}</p>
+          )}
           <p className="fc-line__sub">{t("screens.menuAwake")}</p>
         </>
       ) : null}

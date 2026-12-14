@@ -12,7 +12,7 @@ import {
   setNumberFormat,
   textsOf,
 } from "@foodcost/ui";
-import { api, ApiError, entersBackOffice, type Apps, type Me } from "./api.ts";
+import { api, ApiError, entersBackOffice, TWO_STEP_SETUP, type Apps, type Me } from "./api.ts";
 import { groupsFor, type Group } from "./hub.ts";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
 import en from "./locales/en/app.json";
@@ -28,8 +28,11 @@ const BusinessOptions = later(() => import("./screens/BusinessOptions.tsx").then
 const RolesScreen = later(() => import("./screens/Roles.tsx").then((m) => m.RolesScreen));
 const SecurityLog = later(() => import("./screens/SecurityLog.tsx").then((m) => m.SecurityLog));
 const ClockRulesScreen = later(() => import("./screens/ClockRules.tsx").then((m) => m.ClockRulesScreen));
+const MenusScreen = later(() => import("./screens/Menus.tsx").then((m) => m.MenusScreen));
+const FontsScreen = later(() => import("./screens/Fonts.tsx").then((m) => m.FontsScreen));
 const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").then((m) => m.ServerSettingsScreen));
 const ScreensScreen = later(() => import("./screens/Screens.tsx").then((m) => m.ScreensScreen));
+const TwoStepScreen = later(() => import("./screens/TwoStep.tsx").then((m) => m.TwoStepScreen));
 const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
 
 type Company = NonNullable<Me["activeCompany"]>;
@@ -38,6 +41,7 @@ type State =
   | { kind: "signin" }
   | { kind: "nocompany" }
   | { kind: "denied" }
+  | { kind: "twostep" }
   | { kind: "error"; message: string }
   | { kind: "ready"; me: Me; company: Company; apps: Apps; keeper: boolean };
 
@@ -62,6 +66,8 @@ const words = () => ({
     sites: [t("app.sites"), t("app.sitesHint")],
     screens: [t("app.screens"), t("app.screensHint")],
     clockRules: [t("app.clockRules"), t("app.clockRulesHint")],
+    menus: [t("app.menus"), t("app.menusHint")],
+    fonts: [t("app.fonts"), t("app.fontsHint")],
     business: [t("app.business"), t("app.businessHint")],
     apps: [t("app.apps"), t("app.appsHint")],
     apiTokens: [t("app.apiTokens"), t("app.apiTokensHint")],
@@ -69,6 +75,7 @@ const words = () => ({
     invoiceReaders: [t("app.invoiceReaders"), t("app.invoiceReadersHint")],
     barcodeServices: [t("app.barcodeServices"), t("app.barcodeServicesHint")],
     password: [t("app.password"), t("app.passwordHint")],
+    twoStep: [t("app.twoStep"), t("app.twoStepHint")],
     security: [t("app.security"), t("app.securityHint")],
     backups: [t("app.backups"), t("app.backupsHint")],
     changes: [t("app.changes"), t("app.changesHint")],
@@ -100,6 +107,7 @@ export function App() {
       setState({ kind: "ready", me, company, apps, keeper });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return setState({ kind: "signin" });
+      if (e instanceof ApiError && e.twoStepNeeded) return setState({ kind: "twostep" });
       if (e instanceof ApiError && e.status === 403) return setState({ kind: "denied" });
       setState({ kind: "error", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
     }
@@ -149,12 +157,20 @@ export function App() {
                 ? t("app.signInFirst", { product: productName() })
                 : state.kind === "nocompany"
                   ? t("app.chooseBusiness", { product: productName() })
-                  : t("app.noAccess")}
+                  : state.kind === "twostep"
+                    ? t("app.twoStepNeeded")
+                    : t("app.noAccess")}
             </p>
             <Actions>
-              <ButtonLink href="/" variant="primary">
-                {t("app.openProduct", { product: productName() })}
-              </ButtonLink>
+              {state.kind === "twostep" ? (
+                <ButtonLink href={TWO_STEP_SETUP} variant="primary">
+                  {t("app.twoStepTurnOn")}
+                </ButtonLink>
+              ) : (
+                <ButtonLink href="/" variant="primary">
+                  {t("app.openProduct", { product: productName() })}
+                </ButtonLink>
+              )}
             </Actions>
           </Body>
         </>
@@ -181,7 +197,10 @@ export function App() {
       );
     } else if (section === "screens") screen = <ScreensScreen role={company.role} go={go} />;
     else if (section === "clockRules") screen = <ClockRulesScreen />;
+    else if (section === "menus") screen = <MenusScreen role={company.role} go={go} />;
+    else if (section === "fonts") screen = <FontsScreen go={go} />;
     else if (section === "apps") screen = <AppsScreen onChanged={() => void load()} />;
+    else if (section === "twoStep") screen = <TwoStepScreen />;
     else if (section === "security") screen = <SecurityLog />;
     else if (section === "server") screen = <ServerSettingsScreen go={go} />;
     else if (section === "backups") {
