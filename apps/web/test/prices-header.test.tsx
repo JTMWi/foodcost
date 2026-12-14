@@ -48,5 +48,9 @@ describe("Prices buttons", () => {
     expect(within(bar).getByRole("button", { name: "Vendors" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add an ingredient" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Price changes" })).toBeNull();
+    // A cook gets no prices from the server: the list shows the names, and nothing reads as a missing price.
+    expect(screen.getByText("1 ingredient", { exact: true })).toBeTruthy();
+    expect(screen.queryByText("No price yet")).toBeNull();
+    expect(screen.queryByText(/No price \(/)).toBeNull();
   });
 });
