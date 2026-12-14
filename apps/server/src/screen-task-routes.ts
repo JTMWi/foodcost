@@ -18,20 +18,24 @@ const SCREEN: Viewer = { level: "staff", staffId: null, plans: false, ticksAll: 
 export const showsOf = (d: DeviceIdentity): "orders" | "tasks" | "both" =>
   d.config.shows === "orders" || d.config.shows === "tasks" ? d.config.shows : "both";
 
+/** Today's tasks at a screen's site, finished ones included, as the screen may see them. */
+export async function todayOnScreen(s: CompanyScope, d: DeviceIdentity, at: number): Promise<GivenTask[]> {
+  const tz = (await listSites(s)).find((x) => x.id === d.siteId)?.timeZone ?? "Europe/Brussels";
+  const day = localOf(at, tz).day;
+  return (await listGiven(s, { from: day, to: day, siteId: d.siteId }, SCREEN)).filter((t) => t.day === day);
+}
+/** One of them by its id; an id that is not in today's list of this screen is "not there", whatever it names. */
+export async function taskOnScreen(s: CompanyScope, d: DeviceIdentity, id: string, at: number): Promise<GivenTask> {
+  const found = (await todayOnScreen(s, d, at)).find((t) => t.id === id);
+  if (!found) throw new InputError("That task isn't on this screen any more.", "id");
+  return found;
+}
+
 export function screenTasks(app: Hono<Vars>, kit: ScreenKit, opts: { db: Db; now: () => number; shortName: (display: string) => string }) {
   const { db, now, shortName } = opts;
 
-  /** Today's tasks at this screen's site, finished ones included, as the screen may see them. */
-  const today = async (s: CompanyScope, d: DeviceIdentity): Promise<GivenTask[]> => {
-    const tz = (await listSites(s)).find((x) => x.id === d.siteId)?.timeZone ?? "Europe/Brussels";
-    const day = localOf(now(), tz).day;
-    return (await listGiven(s, { from: day, to: day, siteId: d.siteId }, SCREEN)).filter((t) => t.day === day);
-  };
-  const mine = async (s: CompanyScope, d: DeviceIdentity, id: string): Promise<GivenTask> => {
-    const found = (await today(s, d)).find((t) => t.id === id);
-    if (!found) throw new InputError("That task isn't on this screen any more.", "id");
-    return found;
-  };
+  const today = (s: CompanyScope, d: DeviceIdentity) => todayOnScreen(s, d, now());
+  const mine = (s: CompanyScope, d: DeviceIdentity, id: string) => taskOnScreen(s, d, id, now());
   /** Closed when the screen is set to orders only, or the business switched tasks off. */
   const open = async (c: Context<Vars>): Promise<Response | null> => {
     const d = c.get("screen");

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { textsOf } from "@foodcost/ui";
 import { ask, Refused } from "../api.ts";
 import { hhmm, useAnswer } from "./poll.ts";
+import { TaskRecipe } from "./TaskRecipe.tsx";
 import en from "../locales/en/tasks.json";
 
 const t = textsOf("screen", en);
@@ -149,6 +150,7 @@ function Task({ id, onClose }: { id: string; onClose: (message: string) => void 
           )}
         </div>
       ) : null}
+      <TaskRecipe taskId={task.id} />
       <h3>{t("tasks.steps")}</h3>
       {task.stepList.length === 0 ? <p className="sc-small">{t("tasks.noSteps")}</p> : null}
       <ul className="sc-steps">

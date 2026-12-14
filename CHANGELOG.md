@@ -52,6 +52,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - The screen lists the tasks the lowest level sees, as before: a task of a higher level (one made from a recipe is "cook" unless changed) does not appear on it.
 - No database change.
 
+## Next: the recipe inside a task on a kitchen display
+
+- A task that was made from a recipe now shows that recipe when it is opened on a kitchen display: the ingredients with their amounts, what it contains (allergens, and how many ingredients were never checked) and the recipe's picture.
+- When the task comes from a production plan the amounts are for the planned batch: a recipe written for 8 servings and planned for 20 shows everything 2.5 times. A task given without a plan shows the recipe as written, and the screen says which of the two it is.
+- An ingredient that is itself a recipe can be tapped. It opens for the share the batch takes, with its own ingredients, steps and times, and a way back. This goes as deep as the recipes do.
+- A screen can open the recipe of a task it shows and the recipes inside it, nothing else, and never receives a cost, a price or a supplier. It needs food costing to be on; without it a task shows its own steps as before.
+- No database change.
+
 ## Next: a dish can take an amount of a recipe, and servings left of what is ready-made
 
 - A part of a dish that is a recipe can be taken in servings, as before, or as a weight or a volume of what the recipe makes: "150 g of the stew". The dish form offers servings and the units like the recipe's "Makes" (a recipe that makes 2 kg offers g, kg, oz, lb). The recipe has to say how much it makes; the form says so when it doesn't.
