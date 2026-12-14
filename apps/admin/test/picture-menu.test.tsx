@@ -85,6 +85,35 @@ describe("a picture menu in the list", () => {
     expect(screen.getByText("Your picture, 1 box")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add a picture menu" })).toBeTruthy();
   });
+
+  it("says how many boxes show nothing because their dish is gone, as the server counted them", async () => {
+    owner();
+    fakeServer({
+      "GET /kitchen/menus": { body: { ...loaded([board([priceBox, { ...priceBox, id: "b2", itemId: "old" }])]), gone: { m9: 1 } } },
+    });
+    render(<MenusScreen role="owner" go={() => {}} />);
+    expect(await screen.findByText("Your picture, 2 boxes. 1 box shows nothing: its dish is no longer on the menu.")).toBeTruthy();
+  });
+
+  it("has a brief for the designer that can be copied, and says when this browser won't copy", async () => {
+    owner();
+    fakeServer({ "GET /kitchen/menus": { body: loaded([]) } });
+    const went: string[] = [];
+    render(<MenusScreen role="owner" go={(to) => went.push(to)} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Brief for your designer" }));
+    expect(screen.getByRole("heading", { name: "Brief for the designer of a menu screen" })).toBeTruthy();
+    expect(screen.getByText(/Leave every price spot empty/)).toBeTruthy();
+    const copied: string[] = [];
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: async (text: string) => void copied.push(text) } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy the brief" }));
+    expect(await screen.findByText("Copied. Paste it into a mail to your designer.")).toBeTruthy();
+    expect(copied[0]).toContain("- Leave every price spot empty.");
+    expect(copied[0]!.split("\n")[0]).toBe("Brief for the designer of a menu screen");
+    fireEvent.click(screen.getByRole("button", { name: "Fonts and licences" }));
+    expect(went).toEqual(["fonts"]);
+    fireEvent.click(screen.getByRole("button", { name: "Back to menus" }));
+    expect(screen.getByRole("button", { name: "Add a picture menu" })).toBeTruthy();
+  });
 });
 
 describe("the picture menu editor", () => {
@@ -118,7 +147,7 @@ describe("the picture menu editor", () => {
     await waitFor(() => expect(server.sent("/kitchen/menus/m9").some((c) => c.method === "PUT")).toBe(true));
     expect(server.sent("/kitchen/menus/m9").find((c) => c.method === "PUT")!.body).toEqual({
       name: "Board",
-      layout: { bars: "#000000", soldOut: "words", boxes: [{ ...priceBox, x: 0.702, y: 0.21 }] },
+      layout: { bars: "#000000", soldOut: "words", price: "symbol", boxes: [{ ...priceBox, x: 0.702, y: 0.21 }] },
     });
     expect(await screen.findByText("Saved “Board”.")).toBeTruthy();
   });
@@ -145,6 +174,7 @@ describe("the picture menu editor", () => {
       layout: {
         bars: "#000000",
         soldOut: "nothing",
+        price: "symbol",
         boxes: [
           {
             ...priceBox,
@@ -186,6 +216,38 @@ describe("the picture menu editor", () => {
     // Discard goes back to what was saved: one box.
     fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
     expect(within(stage()).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("fills a column: the next dishes of the category under the chosen box, with the space typed between the rows", async () => {
+    await open([board()]);
+    fireEvent.click(within(stage()).getByRole("button", { name: "Price of Tomato soup" }));
+    expect(screen.getByText(/There is 1 more dish in this category/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("How many boxes to add"), { target: { value: "two" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fill the column" }));
+    expect(screen.getByText(/as a whole number, 1 or more/)).toBeTruthy();
+    // Empty means every dish left: Salad, one row (5 %) and 1 % lower: 20 + 5 + 1 = 26 %.
+    fireEvent.change(screen.getByLabelText("How many boxes to add"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Space between the rows (% of the picture's height)"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fill the column" }));
+    expect(screen.getByText("Added 1 box under it.")).toBeTruthy();
+    expect(within(stage()).getByRole("button", { name: "Price of Salad" }).getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByLabelText("From the top (%)") as HTMLInputElement).value).toBe("26");
+    // Salad is the last starter.
+    fireEvent.click(screen.getByRole("button", { name: "Fill the column" }));
+    expect(screen.getByText(/last dish of its category/)).toBeTruthy();
+    expect(within(stage()).getAllByRole("button")).toHaveLength(2);
+  });
+
+  it("writes prices the way the menu is set, in the picture at once and in what is saved", async () => {
+    const { server, container } = await open([board()], { "PUT /kitchen/menus/m9": { body: { menu: board() } } });
+    expect(container.querySelector('[data-box="b1"]')?.textContent).toMatch(/€/);
+    fireEvent.click(screen.getByRole("button", { name: /^12 and 12[.,]50$/ }));
+    expect(container.querySelector('[data-box="b1"]')?.textContent).toMatch(/^7[.,]50$/);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/menus/m9").some((c) => c.method === "PUT")).toBe(true));
+    expect((server.sent("/kitchen/menus/m9").find((c) => c.method === "PUT")!.body as { layout: { price: string } }).layout.price).toBe(
+      "short",
+    );
   });
 
   it("says which boxes name a dish that is gone, and shows the server's words when a save is refused", async () => {

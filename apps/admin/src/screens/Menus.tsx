@@ -16,6 +16,7 @@ import {
 } from "@foodcost/ui";
 import { BuiltMenuView, type BuiltMenuData } from "@foodcost/ui/menu-display";
 import { api, ApiError, errorText, may } from "../api.ts";
+import { DesignerBrief } from "./DesignerBrief.tsx";
 import { PictureMenuScreen, type PictureLayout, type PictureMenu } from "./PictureMenu.tsx";
 import { Schedules, type Schedule } from "./Schedules.tsx";
 import en from "../locales/en/menus.json";
@@ -57,6 +58,8 @@ interface Loaded {
   logo: string | null;
   categories: string[];
   fonts: Font[];
+  /** Per picture menu, how many of its boxes name a dish that is no longer shown. */
+  gone?: Record<string, number>;
 }
 
 const MOOD = (mood: string) =>
@@ -94,7 +97,7 @@ async function sendLogo(file: File): Promise<void> {
 export function MenusScreen({ role, go }: { role: string; go: (path: string) => void }) {
   const [reload, setReload] = useState(0);
   const record = useRecord<Loaded>(() => api<Loaded>("/kitchen/menus"), `menus-${reload}`);
-  const [editing, setEditing] = useState<string | "new" | "new-picture" | null>(null);
+  const [editing, setEditing] = useState<string | "new" | "new-picture" | "brief" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const canWrite = may(role, "device", "write");
   const done = (text: string) => {
@@ -110,7 +113,11 @@ export function MenusScreen({ role, go }: { role: string; go: (path: string) => 
         <RecordGate record={record}>
           {(loaded) => {
             const data = loaded!;
-            const edited = editing && editing !== "new" && editing !== "new-picture" ? data.menus.find((m) => m.id === editing) : undefined;
+            const edited =
+              editing && editing !== "new" && editing !== "new-picture" && editing !== "brief"
+                ? data.menus.find((m) => m.id === editing)
+                : undefined;
+            if (editing === "brief") return <DesignerBrief onBack={() => setEditing(null)} onFonts={() => go("fonts")} />;
             if (canWrite && (editing === "new-picture" || (edited && isPicture(edited))))
               return (
                 <PictureMenuScreen
@@ -138,7 +145,9 @@ export function MenusScreen({ role, go }: { role: string; go: (path: string) => 
                       label={m.name}
                       value={
                         isPicture(m)
-                          ? t("menus.pictureLine", { count: m.layout.boxes.length })
+                          ? data.gone?.[m.id]
+                            ? t("menus.pictureGoneLine", { count: data.gone[m.id]!, boxes: m.layout.boxes.length })
+                            : t("menus.pictureLine", { count: m.layout.boxes.length })
                           : t("menus.styleLine", { style: styleName(m.look.style), theme: themeName(m.look.theme) })
                       }
                     />
@@ -159,6 +168,11 @@ export function MenusScreen({ role, go }: { role: string; go: (path: string) => 
                     </Button>
                   </Actions>
                 ) : null}
+                <Actions>
+                  <Button variant="secondary" onClick={() => setEditing("brief")}>
+                    {t("menus.briefLink")}
+                  </Button>
+                </Actions>
                 <Logo logo={data.logo} canWrite={canWrite} onDone={done} />
                 <Schedules menus={data.menus} schedules={data.schedules} canWrite={canWrite} onDone={done} />
                 <Actions>

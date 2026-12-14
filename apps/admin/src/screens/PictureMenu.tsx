@@ -7,6 +7,7 @@ import {
   type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
 } from "react";
 import {
@@ -22,9 +23,24 @@ import {
   useLeaveWarning,
   useRecord,
 } from "@foodcost/ui";
-import { PictureMenuView, type PictureBox, type PictureMenuData } from "@foodcost/ui/picture-menu";
+import { PictureMenuView, priceText, type PictureBox, type PictureMenuData, type PriceFormat } from "@foodcost/ui/picture-menu";
 import { api, ApiError, errorText } from "../api.ts";
-import { BIG_STEP, type Dish, keepInside, moved, sameBelow, sized, snapped, STEP } from "../picture-boxes.ts";
+import {
+  BIG_STEP,
+  columnBelow,
+  type Dish,
+  dishesAfter,
+  hardToRead,
+  keepInside,
+  moved,
+  pixelAt,
+  type Pixels,
+  sameBelow,
+  sized,
+  snapped,
+  STEP,
+} from "../picture-boxes.ts";
+import { loadPixels } from "../picture-pixels.ts";
 import en from "../locales/en/pictureMenu.json";
 
 const t = textsOf("admin", en);
@@ -33,6 +49,7 @@ type Channel = "dine_in" | "takeaway" | "delivery";
 export interface PictureLayout {
   bars: string;
   soldOut: "words" | "nothing";
+  price?: PriceFormat;
   boxes: PictureBox[];
 }
 export interface PictureMenu {
@@ -224,7 +241,13 @@ function Editor(props: {
   const [name, setName] = useState(menu.name);
   const [bars, setBars] = useState(menu.layout.bars);
   const [soldOut, setSoldOut] = useState(menu.layout.soldOut);
+  const [price, setPrice] = useState<PriceFormat>(menu.layout.price ?? "symbol");
   const [boxes, setBoxes] = useState<PictureBox[]>(menu.layout.boxes);
+  const [pixels, setPixels] = useState<Pixels | null>(null);
+  /** Which colour the next click on the picture sets. */
+  const [picking, setPicking] = useState<"color" | "patch" | "bars" | null>(null);
+  const [rows, setRows] = useState("");
+  const [gap, setGap] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [find, setFind] = useState("");
   const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
@@ -238,6 +261,14 @@ function Editor(props: {
   const stage = useRef<HTMLDivElement | null>(null);
   const drag = useRef<{ id: string; mode: "move" | "size"; startX: number; startY: number; box: PictureBox } | null>(null);
   const leave = useLeaveWarning();
+
+  const pictureSrc = menu.picture ? `/api/kitchen/menus/${menu.id}/picture?v=${encodeURIComponent(menu.picture.imageId)}` : null;
+  useEffect(() => {
+    let live = true;
+    setPixels(null);
+    if (pictureSrc) void loadPixels(pictureSrc).then((p) => live && setPixels(p));
+    return () => void (live = false);
+  }, [pictureSrc]);
 
   const byId = useMemo(() => new Map(dishes.map((d) => [d.id, d])), [dishes]);
   const selected = boxes.find((b) => b.id === selectedId) ?? null;
@@ -270,6 +301,7 @@ function Editor(props: {
     picture: menu.picture ? { id: menu.picture.imageId, width: menu.picture.width, height: menu.picture.height } : null,
     bars: COLOUR.test(bars) ? bars : "#000000",
     soldOut,
+    priceFormat: price,
     boxes,
     dishes: Object.fromEntries(dishes.map((d) => [d.id, { name: d.name, priceCents: d.priceCents, soldOut: d.soldOut }])),
     fontStacks: Object.fromEntries(fonts.map((f) => [f.id, stackOf(f)])),
@@ -312,6 +344,37 @@ function Editor(props: {
     leave.onChange();
     setBoxes((all) => [...all, made]);
     setSelectedId(made.id);
+  }
+  function column() {
+    if (!selected) return;
+    const left = dishesAfter(dishes, selected.itemId);
+    const typed = rows.trim() === "" ? left : Number(rows);
+    if (!Number.isInteger(typed) || typed < 1)
+      return setNote(left === 0 ? t("pictureMenu.sameBelowNoDish") : t("pictureMenu.columnHowMany"));
+    const made = columnBelow(selected, dishes, typed, gap, newId);
+    if (made.boxes.length === 0)
+      return setNote(made.stopped === "noRoom" ? t("pictureMenu.sameBelowNoRoom") : t("pictureMenu.sameBelowNoDish"));
+    setNote(
+      made.stopped === "noRoom"
+        ? t("pictureMenu.columnNoRoom", { count: made.boxes.length })
+        : made.stopped === "noDish" && rows.trim() !== ""
+          ? t("pictureMenu.columnNoDish", { count: made.boxes.length })
+          : t("pictureMenu.columnMade", { count: made.boxes.length }),
+    );
+    leave.onChange();
+    setBoxes((all) => [...all, ...made.boxes]);
+    setSelectedId(made.boxes[made.boxes.length - 1]!.id);
+  }
+  /** The click that follows "Pick from the picture": the colour at that spot goes where it was asked for. */
+  function pick(e: MouseEvent<HTMLElement>) {
+    const room = e.currentTarget.getBoundingClientRect();
+    const target = picking;
+    setPicking(null);
+    if (!pixels || !target || room.width === 0 || room.height === 0) return;
+    const hex = pixelAt(pixels, (e.clientX - room.left) / room.width, (e.clientY - room.top) / room.height);
+    leave.onChange();
+    if (target === "bars") setBars(hex);
+    else if (selected) change(selected.id, (b) => ({ ...b, [target]: hex }));
   }
   function removeBox() {
     if (!selected) return;
@@ -370,7 +433,7 @@ function Editor(props: {
     setError(null);
     setSaving(true);
     try {
-      await api(`/kitchen/menus/${menu.id}`, { method: "PUT", body: { name, layout: { bars, soldOut, boxes } } });
+      await api(`/kitchen/menus/${menu.id}`, { method: "PUT", body: { name, layout: { bars, soldOut, price, boxes } } });
       onDone(t("pictureMenu.saved", { name }));
     } catch (err) {
       setError({ field: err instanceof ApiError ? err.field : null, message: errorText(err) });
@@ -382,6 +445,8 @@ function Editor(props: {
     setName(menu.name);
     setBars(menu.layout.bars);
     setSoldOut(menu.layout.soldOut);
+    setPrice(menu.layout.price ?? "symbol");
+    setPicking(null);
     setBoxes(menu.layout.boxes);
     setSelectedId(null);
     setError(null);
@@ -413,6 +478,15 @@ function Editor(props: {
   ];
   const ghost = (b: PictureBox) =>
     !byId.has(b.itemId) ? t("pictureMenu.ghostGone") : b.kind === "price" ? t("pictureMenu.ghostNoPrice") : t("pictureMenu.ghostSoldOut");
+  const unclear = new Set(boxes.filter((b) => hardToRead(b, pixels)).map((b) => b.id));
+  const pickButton = (target: "color" | "patch" | "bars", label: string) =>
+    pixels ? (
+      <Actions>
+        <Button variant="secondary" onClick={() => setPicking(picking === target ? null : target)}>
+          {picking === target ? t("pictureMenu.pickStop") : label}
+        </Button>
+      </Actions>
+    ) : null;
   const channelName = CHANNELS().find((c) => c.value === menu.channel)?.label ?? menu.channel;
 
   return (
@@ -433,7 +507,7 @@ function Editor(props: {
           >
             <PictureMenuView
               data={data}
-              pictureSrc={`/api/kitchen/menus/${menu.id}/picture?v=${encodeURIComponent(menu.picture.imageId)}`}
+              pictureSrc={pictureSrc}
               fontsBase="/screen/fonts/"
               fill="frame"
               ghostText={ghost}
@@ -467,8 +541,10 @@ function Editor(props: {
                   ) : null}
                 </button>
               ))}
+              {picking ? <button type="button" className="pe-pick" aria-label={t("pictureMenu.pickHere")} onClick={pick} /> : null}
             </PictureMenuView>
           </div>
+          {picking ? <Notice tone="info">{t("pictureMenu.pickHint")}</Notice> : null}
           <p className="fc-line__sub">{t("pictureMenu.shape", { width: menu.picture.width, height: menu.picture.height })}</p>
         </>
       ) : (
@@ -490,6 +566,9 @@ function Editor(props: {
       {selected ? (
         <section aria-label={t("pictureMenu.selected")} className="pe-panel">
           <h3>{boxLabel(selected)}</h3>
+          {unclear.has(selected.id) ? (
+            <Notice tone="error">{selected.patch ? t("pictureMenu.unclearPatch") : t("pictureMenu.unclearPicture")}</Notice>
+          ) : null}
           <TextField label={t("pictureMenu.find")} value={find} onChange={setFind} type="search" autoComplete="off" />
           <SelectField
             label={t("pictureMenu.dish")}
@@ -526,6 +605,7 @@ function Editor(props: {
             hint={t("pictureMenu.colourHint")}
             autoComplete="off"
           />
+          {pickButton("color", t("pictureMenu.pickColour"))}
           <TextField
             label={t("pictureMenu.patch")}
             value={selected.patch ?? ""}
@@ -533,6 +613,7 @@ function Editor(props: {
             hint={t("pictureMenu.patchHint")}
             autoComplete="off"
           />
+          {pickButton("patch", t("pictureMenu.pickPatch"))}
           <FilterChips
             label={t("pictureMenu.bold")}
             value={selected.bold ? "on" : "off"}
@@ -584,6 +665,27 @@ function Editor(props: {
               {t("pictureMenu.removeBox")}
             </Button>
           </Actions>
+          <h4>{t("pictureMenu.columnTitle")}</h4>
+          <p className="fc-line__sub">{t("pictureMenu.columnIntro", { count: dishesAfter(dishes, selected.itemId) })}</p>
+          <TextField
+            label={t("pictureMenu.columnRows")}
+            value={rows}
+            onChange={setRows}
+            inputMode="numeric"
+            autoComplete="off"
+            hint={t("pictureMenu.columnRowsHint")}
+          />
+          <PercentField
+            key={`gap-${selected.id}`}
+            label={t("pictureMenu.columnGap")}
+            value={gap}
+            onChange={(v) => setGap(Math.min(0.5, Math.max(0, v)))}
+          />
+          <Actions>
+            <Button variant="secondary" onClick={column}>
+              {t("pictureMenu.columnFill")}
+            </Button>
+          </Actions>
         </section>
       ) : null}
 
@@ -595,9 +697,11 @@ function Editor(props: {
             const label = boxLabel(b);
             const words = !byId.has(b.itemId)
               ? t("pictureMenu.markGone", { label })
-              : shrunk.has(b.id)
-                ? t("pictureMenu.markShrunk", { label })
-                : label;
+              : unclear.has(b.id)
+                ? t("pictureMenu.markUnclear", { label })
+                : shrunk.has(b.id)
+                  ? t("pictureMenu.markShrunk", { label })
+                  : label;
             return (
               <li key={b.id}>
                 <button type="button" className="fc-chip" aria-pressed={b.id === selectedId} onClick={() => setSelectedId(b.id)}>
@@ -621,6 +725,18 @@ function Editor(props: {
           { value: "nothing", label: t("pictureMenu.soldOutNothing") },
         ]}
       />
+      <FilterChips
+        label={t("pictureMenu.priceFormat")}
+        value={price}
+        onChange={(v) => {
+          leave.onChange();
+          setPrice(v);
+        }}
+        options={(["symbol", "plain", "short"] as const).map((f) => ({
+          value: f,
+          label: t("pictureMenu.priceExample", { whole: priceText(1200, currency, f), part: priceText(1250, currency, f) }),
+        }))}
+      />
       <TextField
         label={t("pictureMenu.bars")}
         value={bars}
@@ -629,6 +745,7 @@ function Editor(props: {
         error={bad("bars")}
         autoComplete="off"
       />
+      {pickButton("bars", t("pictureMenu.pickBars"))}
 
       <section aria-label={t("pictureMenu.replaceTitle")}>
         <h3>{t("pictureMenu.replaceTitle")}</h3>

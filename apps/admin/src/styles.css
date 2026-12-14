@@ -175,3 +175,14 @@ body {
   border-top: 1px solid var(--fc-line, #ccc);
   margin-top: 1rem;
 }
+/* Over the whole picture while a colour is being picked: the next click is the colour, not a box. */
+.pe-pick {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 3px solid #f59e0b;
+  background: transparent;
+  cursor: crosshair;
+}
