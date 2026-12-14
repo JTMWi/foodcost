@@ -388,7 +388,7 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * A recipe made for stock puts what it makes into its own stock in the same production.made event:
  * that move has a negative amount, so "taken off" times -1 adds it.
  */
-const MOVES: Record<string, 1 | -1> = {
+export const MOVES: Record<string, 1 | -1> = {
   "production.made": -1,
   "sale.recorded": -1,
   "stock.wasted": -1,

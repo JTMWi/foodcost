@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { addPack, createIngredient, createVendor, deleteRecipe, saveRecipe, setOptions, updateVendor } from "@foodcost/kitchen";
 import {
   cancelPlan,
@@ -103,7 +104,13 @@ for (const target of TARGETS) {
         });
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("keeps plans as rows, validated, and marks an open plan whose day has passed", async () => {
       const site = { time_zone: "Europe/Brussels", business_day_starts_minute: 300 };

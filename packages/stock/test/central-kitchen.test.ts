@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type CompanyScope, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { createIngredient, saveRecipe } from "@foodcost/kitchen";
 import {
   createLocation,
@@ -82,7 +83,13 @@ for (const target of TARGETS) {
         ids.prep = (await getStock(s, { siteId: "site-a" })).items.find((i) => i.id === ids.doughA)!.ingredientId;
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("refuses a share to a site that does not keep the recipe, a share to the making site, and shares above the batch", async () => {
       const plan = (shares: unknown) =>

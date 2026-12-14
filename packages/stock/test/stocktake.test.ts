@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { createIngredient, saveRecipe, updateIngredient } from "@foodcost/kitchen";
 import {
   cancelStocktake,
@@ -85,7 +86,13 @@ for (const target of TARGETS) {
         });
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("counts in packs plus loose units", async () => {
       const r = await a((s) => recordCount(s, { itemId: ids.milkItem!, locationId: ids.cooler!, packs: 3, qty: 2, userId: "u1" }));

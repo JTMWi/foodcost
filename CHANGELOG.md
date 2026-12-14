@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a check of the stock figures
+
+- Stock, Numbers has a new tab, Check: every stock figure is worked out again from its counts, deliveries, moves and use, and compared with the figure the app shows. A figure that does not agree is listed with both amounts; counting that item there puts it right. The check changes nothing. For people who read reports (`GET /stock/reports/check`, amounts only).
+- Figures can differ after a backup was put back, because a restore writes figures and no movements.
+- No database change.
+
 ## Next: tasks for a department, and changing who a task is for
 
 - A task can be given to a department (Front of house, Back of house, or one you add under Tasks, Standard tasks, Departments), instead of a person or besides one. The day's list says "For Front of house".

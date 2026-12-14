@@ -65,6 +65,7 @@ its code is in git history. Tests that compared against it now compare against r
   through `recordUsage` (undoing the prices leaves the stock).
   `reports.ts`: stock value per location, usage between two finished stocktakes (each place followed from its count in
   the first to its count in the second; made/sold/wasted include `short`), waste per reason; `*Table` gives CSV rows.
+  `level-check.ts`: `checkLevels` works every `stock_levels.qty` out again from the events (in `seq` order) and lists what differs (`GET /stock/reports/check`, Numbers, Check); it changes nothing, and `test/agree.ts` runs it at the end of every stock test file, so a new way to change a level needs its event.
   `orders.ts`: what to order (below the minimum counting what is on order, up to `par_qty`, whole supplier packs), purchase
   orders draft → ordered → received/cancelled, receiving through `recordUsage` (a delivery id makes a resend a no-op).
   Several pack sizes (ADR 0030): `ingredient_packs` (extra sizes, ordering only; `addPack`/`deletePack` in `packages/kitchen/src/packs.ts`) and `choosePacks`

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { createIngredient } from "@foodcost/kitchen";
 import {
   createLocation,
@@ -66,7 +67,13 @@ for (const target of TARGETS) {
         await recordCount(s, { itemId: ids.milkItem!, locationId: ids.cellar!, qty: 12, userId: "u1", at: Date.now() - 600_000 });
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("moves stock between locations, in any unit of the same kind, never more than is there", async () => {
       const r = await a((s) =>

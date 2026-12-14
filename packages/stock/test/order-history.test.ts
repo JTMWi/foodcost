@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { createIngredient, saveMenuItem } from "@foodcost/kitchen";
 import { createLocation, getStock, orderHistory, recordCount, recordUsage, sendBack, trackItem } from "../src/index.ts";
 
@@ -69,7 +70,13 @@ for (const target of TARGETS) {
         });
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("lists what was sold, newest first, with names and amounts only", async () => {
       await sold(2);

@@ -4,6 +4,7 @@ import { InputError } from "@foodcost/kitchen";
 import {
   archiveLocation,
   cancelStocktake,
+  checkLevels,
   createLocation,
   finishStocktake,
   cleanGroup,
@@ -276,5 +277,13 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
       }),
     );
     return csvOr(c, w, wasteTable(w), "stock-waste");
+  });
+  /**
+   * Every stock figure worked out again from its counts and movements, and where the two disagree. Amounts only, no
+   * money, and it changes nothing: a figure that is off is put right by counting the item there.
+   */
+  app.get("/stock/reports/check", async (c) => {
+    if (!allowed(c, "report", "read") || !allowed(c, "stock", "read")) return refuse(c);
+    return c.json(await run(c, (s) => checkLevels(s)));
   });
 }
