@@ -2,8 +2,10 @@ import type { Context, Hono } from "hono";
 import { InputError, type CompanyScope } from "@foodcost/db";
 import { rangeOf, staffOfUser } from "@foodcost/roster";
 import {
+  changeAssignment,
   completeTask,
   createTask,
+  getDepartments,
   getGiven,
   giveTask,
   listGiven,
@@ -14,6 +16,7 @@ import {
   removeAssignment,
   removeMedia,
   removeTask,
+  setDepartments,
   tickStep,
   updateTask,
   type GiveInput,
@@ -103,6 +106,21 @@ export function taskRoutes(app: Hono<Env>, k: Kit) {
     const ctx = changeContext(c);
     const id = await run(c, (s) => giveTask(s, ctx, input));
     return c.json({ id, batchId: ctx.batchId }, 201);
+  });
+  // Who a given task is for, and when it starts: a person, a department, both or neither.
+  app.put("/tasks/assignments/:id", async (c) => {
+    if (!allowed(c, "task", "write")) return refuse(c);
+    const input = await body<{ staffId?: unknown; department?: unknown; start?: unknown }>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => changeAssignment(s, ctx, c.req.param("id"), input));
+    return c.json({ ok: true, batchId: ctx.batchId });
+  });
+  // The departments a task can be given to: anyone who sees tasks reads the list, planners change it.
+  app.get("/tasks/departments", async (c) => c.json({ departments: await run(c, (s) => getDepartments(s)) }));
+  app.put("/tasks/departments", async (c) => {
+    if (!allowed(c, "task", "write")) return refuse(c);
+    const input = await body<{ departments?: unknown }>(c);
+    return c.json({ departments: await run(c, (s) => setDepartments(s, input.departments)) });
   });
   app.delete("/tasks/assignments/:id", async (c) => {
     if (!allowed(c, "task", "write")) return refuse(c);
