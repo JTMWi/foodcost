@@ -9,11 +9,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Without dragging: tap or click the grip, or press Enter on it. Every other day then shows "Move here", and the bar lists the people. Escape or Cancel lets go.
 - A move is the same save as on the shift form: someone who already works then, or has an approved day off, is refused with the reason, and a planner moves only what their role lets them plan. Right after a move the roster says what the checks think of the shift in its new place; publishing still stops on a block. "Undo the move" puts it back.
 - A moved shift is a draft like any other change: staff are told when you publish. No database change.
+
 ## Next: tasks for a department, and changing who a task is for
 
 - A task can be given to a department (Front of house, Back of house, or one you add under Tasks, Standard tasks, Departments), instead of a person or besides one. The day's list says "For Front of house".
 - A planner can change who a given task is for and when it starts, on the task itself: person, department, start time. A task with no start time stays on its day's list, after the timed ones.
 - In "Plan to make", each part of the recipe can also get a department.
+
 ## Next: texts ready for translation
 
 - About 80 texts that the screens put together from pieces (", encrypted", " and 2 more", " (optional)") are now whole sentences in the text files, so another language can use its own word order. Nothing is translated yet and the English on the screens is the same. No database change.
@@ -95,11 +97,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Under What to order now, two notes about planned production: "Not counted here" (ingredients the plans take that this place doesn't keep track of) and
   "Kept ready, and short" (a recipe kept ready-made that the plans would use up: make more). A draft order made before the plans changed says so.
+
 ## Next: order-by dates for planned production
 
 - Business options has "Plan purchases ahead" (3 to 30 days, 7 until chosen): how far ahead a planned recipe adds its ingredients to the suggested order
   list. A vendor can say how many days it needs to deliver; a line for planned production then says by which day to order, or that the day has already
   passed. The database gets one column on vendors (migration 0041).
+
 ## Next: allergen records checked on a schedule
 
 - With the allergen display on, the server looks every six hours at the Open Food Facts records of checked ingredients that have a barcode
