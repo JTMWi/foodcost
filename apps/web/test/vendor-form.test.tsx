@@ -9,7 +9,7 @@ describe("the vendor form", () => {
   it("saves the days a supplier needs to deliver, or nothing when it is left empty", async () => {
     const server = fakeServer({ "POST /kitchen/vendors": { body: { id: "v" } } });
     const went: string[] = [];
-    render(<VendorForm id={null} go={(p) => went.push(p)} />);
+    render(<VendorForm id={null} role="owner" go={(p) => went.push(p)} />);
     fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: "Dairy" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(went).toEqual(["prices/vendors"]));
@@ -30,7 +30,7 @@ describe("the vendor form", () => {
   it("sends the number typed, and refuses one that is not a whole number of days from 0 to 60", async () => {
     const server = fakeServer({ "POST /kitchen/vendors": { body: { id: "v" } } });
     const went: string[] = [];
-    render(<VendorForm id={null} go={(p) => went.push(p)} />);
+    render(<VendorForm id={null} role="owner" go={(p) => went.push(p)} />);
     fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: "Dairy" } });
     const days = screen.getByLabelText(/^Days to deliver/);
     fireEvent.change(days, { target: { value: "61" } });
@@ -57,7 +57,7 @@ describe("the vendor form", () => {
   it("sends the delivery conditions in cents and as weekdays, and refuses an amount that is none", async () => {
     const server = fakeServer({ "POST /kitchen/vendors": { body: { id: "v" } } });
     const went: string[] = [];
-    render(<VendorForm id={null} go={(p) => went.push(p)} />);
+    render(<VendorForm id={null} role="owner" go={(p) => went.push(p)} />);
     fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: "Metro" } });
     fireEvent.change(screen.getByLabelText(/^Minimum order/), { target: { value: "fifty" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));

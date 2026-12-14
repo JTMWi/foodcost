@@ -14,6 +14,8 @@ export * from "./zip.ts";
 export * from "./invoice-read.ts";
 export * from "./invoice-ai.ts";
 export * from "./invoices.ts";
+export * from "./supplier-spend.ts";
+export * from "./supplier-papers.ts";
 export { recognizeText, stopOcr } from "./ocr.ts";
 export * from "./times.ts";
 export * from "./allergen-suggest.ts";

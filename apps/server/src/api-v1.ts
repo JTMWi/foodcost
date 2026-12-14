@@ -15,7 +15,7 @@ type Env = { Variables: { member: Member; apiToken?: { id: string; name: string 
 
 /** Paths a token never reaches: they hold or change keys, passwords or whole-business data. */
 export const APP_ONLY =
-  /^\/(team|roles|backups|options|person-settings|open-on|server-settings|backoffice|screens|menus|menu-schedules|menu-logo|confirm-password|security-log|api-tokens|import\/(settings|learned|mealie)|nutrition\/(settings|test)|barcodes\/services|invoices\/settings|people\/[^/]+\/(documents\/[^/]+\/file|national-number)|home|my\/(clock|home|pin)|clock\/(pins|rules|my-address)|mail|my\/mail|my\/swaps|my\/calendar|swaps|tasks\/(media|library\/[^/]+\/media))(\/|$)/;
+  /^\/(team|roles|backups|options|person-settings|open-on|server-settings|backoffice|screens|menus|menu-schedules|menu-logo|confirm-password|security-log|api-tokens|import\/(settings|learned|mealie)|nutrition\/(settings|test)|barcodes\/services|invoices\/settings|people\/[^/]+\/(documents\/[^/]+\/file|national-number)|home|my\/(clock|home|pin)|clock\/(pins|rules|my-address)|mail|my\/mail|my\/swaps|my\/calendar|swaps|tasks\/(media|library\/[^/]+\/media)|vendor-papers)(\/|$)/;
 
 /** Requests per token per minute, and bad-token tries per address per minute. */
 export const API_LIMITS = { perToken: 300, badTokensPerAddress: 20, windowMs: 60_000 };
@@ -121,6 +121,8 @@ const OPS: Op[] = [
   ["get", "/vendors", "Suppliers", "Prices"],
   ["post", "/vendors", "Add a supplier", "Prices"],
   ["patch", "/vendors/{id}", "Change a supplier", "Prices"],
+  ["get", "/vendors/{id}/papers", "Kept papers of a supplier (delivery notes, contracts, price lists)", "Prices"],
+  ["post", "/vendors/{id}/papers", "Keep a paper of a supplier (the file as the body; ?kind=&filename=&date=&note=)", "Prices"],
   ["get", "/groups", "Ingredients that are the same product from different suppliers", "Prices"],
   ["post", "/groups", "Say that ingredients are the same product", "Prices"],
   ["get", "/recipes", "Recipes, with cost per serving when your role may see costs", "Recipes"],
@@ -138,6 +140,12 @@ const OPS: Op[] = [
   ["get", "/menu-settings", "Target food cost and VAT", "Menu"],
   ["put", "/menu-settings", "Change target food cost and VAT", "Menu"],
   ["get", "/reports/costs", "Cost report as CSV (?of=recipes|menu&sep=;|,)", "Reports"],
+  [
+    "get",
+    "/reports/suppliers/overview",
+    "Per supplier: what was bought, weighted price change, how orders came in (?period=, ?format=csv)",
+    "Reports",
+  ],
   ["get", "/reports/suppliers/compare", "The same product at two or more suppliers, from groups and invoices (?format=csv)", "Reports"],
   ["get", "/reports/suppliers/prices", "Price changes per supplier in a period (?period=30|90|365|year; ?format=csv)", "Reports"],
   ["get", "/stock", "Stock locations, tracked items and levels", "Stock"],

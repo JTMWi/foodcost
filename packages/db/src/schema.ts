@@ -829,6 +829,26 @@ export interface InvoicesTable {
   batch_id: string | null;
   /** JSON: what applying it changed, and the effect on recipes and dishes. */
   result: string | null;
+  /** JSON: the transport, deposit and other charge lines (`{ description, cents }`); null on an invoice read before they were kept. */
+  charges: string | null;
+}
+
+/** A kept paper from a supplier that is no invoice to import: delivery note, contract, price list, credit note, other. */
+export interface SupplierPapersTable {
+  id: string;
+  company_id: string;
+  vendor_id: string;
+  kind: string;
+  filename: string;
+  /** Read from the bytes. */
+  mime: string;
+  size: number;
+  data: Uint8Array;
+  /** ISO date on the paper, when someone typed it. */
+  paper_date: string | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: number;
 }
 
 export interface InvoiceMatchesTable {
@@ -1216,6 +1236,7 @@ export interface Database {
   api_tokens: ApiTokensTable;
   changes: ChangesTable;
   vendors: VendorsTable;
+  supplier_papers: SupplierPapersTable;
   purchase_orders: PurchaseOrdersTable;
   purchase_order_lines: PurchaseOrderLinesTable;
   ingredient_groups: IngredientGroupsTable;

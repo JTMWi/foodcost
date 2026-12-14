@@ -708,6 +708,49 @@ describe("audit scenarios", () => {
     expect(JSON.stringify(forCook)).not.toMatch(/Cents/);
   });
 
+  it("adds up what was bought per supplier for report readers, and keeps a supplier's papers until someone removes one with their password", async () => {
+    expect((await call("/reports/suppliers/overview", cook)).status).toBe(403);
+    expect((await call("/reports/suppliers/overview?period=week", manager)).status).toBe(400);
+    const o = await (await call("/reports/suppliers/overview?period=30", manager)).json();
+    // The two Metro invoices above: flour 69.00 and salt 2.00, then sea salt 2.10.
+    const metro = o.suppliers.find((x: { name: string }) => x.name === "Metro");
+    expect(metro.spend).toMatchObject({ invoices: 2, goodsCents: 7310, chargesCents: 0 });
+    const csv = await call("/reports/suppliers/overview?period=30&format=csv&sep=semicolon", owner);
+    expect(csv.headers.get("content-disposition")).toMatch(/^attachment; filename="supplier-overview-/);
+    expect(await csv.text()).toMatch(/Metro;2;73,1;0;/);
+
+    const vendorId = (await (await call("/vendors", manager)).json()).find((v: { name: string }) => v.name === "Metro").id as string;
+    const pdf = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n";
+    expect((await raw(`/vendors/${vendorId}/papers?kind=delivery_note&filename=note.pdf`, cook, pdf)).status).toBe(403);
+    expect((await raw(`/vendors/${vendorId}/papers?kind=letter&filename=note.pdf`, manager, pdf)).status).toBe(400);
+    expect((await raw(`/vendors/${vendorId}/papers?kind=other&filename=x.bin`, manager, "\u0001\u0002 not a file")).status).toBe(400);
+    const made = await raw(
+      `/vendors/${vendorId}/papers?kind=delivery_note&filename=note.pdf&date=2026-12-12&note=two%20short`,
+      manager,
+      pdf,
+    );
+    expect(made.status).toBe(201);
+    const { id } = await made.json();
+    expect((await call(`/vendors/${vendorId}/papers`, cook)).status).toBe(403);
+    expect(await (await call(`/vendors/${vendorId}/papers`, manager)).json()).toMatchObject([
+      { id, kind: "delivery_note", filename: "note.pdf", mime: "application/pdf", date: "2026-12-12", note: "two short" },
+    ]);
+    const file = await call(`/vendor-papers/${id}/file`, manager);
+    expect(file.headers.get("content-type")).toBe("application/pdf");
+    expect(file.headers.get("content-disposition")).toBe('attachment; filename="note.pdf"');
+    expect(await file.text()).toBe(pdf);
+    expect((await call(`/vendor-papers/${id}/file`, cook)).status).toBe(403);
+    // Removing asks for the password again.
+    expect((await call(`/vendor-papers/${id}`, cook, "DELETE")).status).toBe(403);
+    const asked = await call(`/vendor-papers/${id}`, manager, "DELETE");
+    expect(asked.status).toBe(403);
+    expect(await asked.json()).toMatchObject({ reauth: true });
+    expect((await call("/confirm-password", manager, "POST", { password: PASSWORD })).status).toBe(200);
+    expect((await call(`/vendor-papers/${id}`, manager, "DELETE")).status).toBe(200);
+    expect((await call(`/vendor-papers/${id}/file`, manager)).status).toBe(404);
+    expect(await (await call(`/vendors/${vendorId}/papers`, manager)).json()).toEqual([]);
+  });
+
   it("restores item by item: merge keeps what you choose, replace also removes what the backup lacks", async () => {
     const file = await (await call("/backups", owner, "POST")).json();
     const flour = await ingredient("Flour");

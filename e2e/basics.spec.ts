@@ -315,7 +315,7 @@ test.describe("supplier price changes", () => {
     await expect(supplier.getByText(/1 product: 1 up, 0 down, 0 unchanged\. Worked out from 1 price change\./)).toBeVisible();
     await supplier.getByText("Products of Olive & Co").click();
     await expect(supplier.getByRole("link", { name: /Olive oil/ })).toContainText("+25%");
-    await expect(owner.getByRole("link", { name: /Download as a spreadsheet/ })).toBeVisible();
+    await expect(owner.getByRole("link", { name: /Download the price changes/ })).toBeVisible();
   });
 });
 
@@ -371,6 +371,45 @@ test.describe("delivery conditions", () => {
     await box.getByRole("button", { name: "Add 1 pack of Dried beans" }).click();
     // 47.00 now: 3.00 under the minimum.
     await expect(box.getByText(/3\.00 under the minimum order/)).toBeVisible();
+  });
+});
+
+test.describe("supplier figures and papers", () => {
+  test("an applied invoice shows as money bought from the supplier, and a delivery note is kept with the supplier", async () => {
+    // Butter 10 x 10.00 and flour 300 x 1.00, with 15.00 transport that is no product: 400.00 bought, 15.00 charges.
+    const csv =
+      "Article;Description;Qty;Unit price;Total\nBTR;Butter block 1 kg;10;10,00;100,00\nFLR;Wheat flour 1 kg;300;1,00;300,00\n;Transport;1;15,00;15,00\n";
+    const preview = await (
+      await owner.request.post("/api/kitchen/invoices/preview?reader=builtin&filename=boerderij.csv&vendorName=Boerderij%20Peeters", {
+        headers: { "content-type": "application/octet-stream" },
+        data: Buffer.from(csv),
+      })
+    ).json();
+    const lines = preview.lines.map((l: { suggestedName: string; new: { priceCents: number; packQty: number; packUnit: string } }) => ({
+      name: l.suggestedName,
+      create: true,
+      priceCents: l.new.priceCents,
+      packQty: l.new.packQty,
+      packUnit: l.new.packUnit,
+    }));
+    const applied = await owner.request.post("/api/kitchen/invoices/apply", {
+      data: { id: preview.id, vendorName: "Boerderij Peeters", lines },
+    });
+    expect(applied.ok()).toBe(true);
+    await owner.goto("/#prices/supplier-prices");
+    const farm = owner.getByRole("region", { name: "Boerderij Peeters" });
+    await expect(farm.getByText(/400\.00 on 1 invoice\. Delivery and other charges: .*15\.00\./)).toBeVisible();
+
+    await owner.goto("/#prices/vendors");
+    await owner.getByRole("link", { name: /Boerderij Peeters/ }).click();
+    const papers = owner.getByRole("region", { name: "Kept papers" });
+    await expect(papers.getByText("No paper is kept for this supplier yet.")).toBeVisible();
+    await papers
+      .locator('input[type="file"]')
+      .setInputFiles({ name: "leverbon-12.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n") });
+    await papers.getByRole("button", { name: "Keep this paper" }).click();
+    await expect(papers.getByText("leverbon-12.pdf is kept.")).toBeVisible();
+    await expect(papers.getByRole("link", { name: "leverbon-12.pdf" })).toBeVisible();
   });
 });
 

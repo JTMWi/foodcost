@@ -400,6 +400,21 @@ export async function findEarlier(
 export const cleanFilename = (s: unknown) => clean(s || "invoice", 120).replace(/[\\/:*?"<>|\0-\x1f]+/g, "_") || "invoice";
 
 /** Stores what was read (nothing in the price list changes) and removes reads older than a day that were never applied. */
+/** A charge line as it is kept with the invoice: what it says and what it cost (the line total, else quantity times price). */
+export interface InvoiceCharge {
+  description: string;
+  cents: number;
+}
+export function chargesOf(lines: InvoiceLine[]): InvoiceCharge[] {
+  return lines
+    .map((l) => ({
+      description: clean(l.description, 120),
+      cents: Math.round((l.total ?? (l.qty ?? 1) * l.unitPrice) * 100),
+    }))
+    .filter((c) => Number.isFinite(c.cents) && c.cents > 0 && c.cents <= 100_000_000)
+    .slice(0, 50);
+}
+
 export async function saveInvoicePreview(
   scope: CompanyScope,
   input: {
@@ -443,6 +458,7 @@ export async function saveInvoicePreview(
       invoice_number: clean(input.read.number, 40),
       invoice_date: input.read.date,
       lines: JSON.stringify(lines),
+      charges: JSON.stringify(chargesOf(input.read.charges ?? [])),
       applied_at: null,
       applied_by: null,
       batch_id: null,

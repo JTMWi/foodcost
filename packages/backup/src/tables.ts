@@ -416,6 +416,8 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   changes:
     "the change history stays with the server, except what it says about ingredients (their prices over time), which has its own list in the file; a restore is recorded as one change of its own",
   invoices: "invoice files can be large and are kept only as a record; the prices they set are in the backup",
+  supplier_papers:
+    "kept papers are files like the invoices and can be large; the nightly copy of the whole database keeps them (a fuller business backup is planned)",
   devices: "screens and tills are paired again after a restore, so a copied backup can't act as one",
   staff_files:
     "an uploaded paper is sealed with this server's key and would not open elsewhere; the nightly copy of the whole database keeps it, and the document's kind and dates are in the backup",

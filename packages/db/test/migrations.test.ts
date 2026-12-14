@@ -120,6 +120,7 @@ describe("pendingMigrations", () => {
         "0053-dish-stations",
         "0054-vendor-conditions",
         "0055-kitchen-orders",
+        "0056-supplier-papers",
       ],
       isNew: false,
       unknown: [],
@@ -355,6 +356,8 @@ for (const target of TARGETS) {
           payment_days: null,
         },
       ]);
+      // 0056: no paper of a supplier is kept before anyone keeps one.
+      expect(await db.selectFrom("supplier_papers").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0035: an ingredient that existed before has no other pack sizes.
       expect(await db.selectFrom("ingredient_packs").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0055: nobody has booked an order for the kitchen before anyone does.
