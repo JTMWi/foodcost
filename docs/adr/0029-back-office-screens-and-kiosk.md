@@ -201,3 +201,31 @@ should be sent to the appropriate station." Decided with him: a station per dish
   there, and so is everything when none of a display's stations exists any more. Removing a station takes it off its dishes.
 - This part only sorts the sold entries a display lists. Orders of several dishes, courses, the line for the other stations
   and its timer bar are the next amendment.
+
+## Amendment (2026-12-14): orders, courses and the timer (part 1: the order)
+
+John: the line a station sees for the other stations shows "only dishes in the same course", with a timer "counting down from the
+prep times of the dishes at other stations"; "prep times start to count down when an order is accepted (by tapping on it)"; and,
+before a till sends orders, front of house books several dishes as one order in the app. This part builds the order; the line
+for the other stations, the timer bar, and correcting an order are the next part.
+
+- A dish has a course and its minutes to plate: `menu_items.course` (an id from the business's list, company setting
+  `menu.courses`, six ready-made ones; `packages/kitchen/src/courses.ts`) and `menu_items.plate_minutes` (the time from accepting
+  the order to the plate; a recipe's step times are batch times and are not used). Both hold for every site and are set on the
+  back office page Kitchen stations, with a shortcut per category for the course. A course that is taken out of the list is
+  taken off its dishes.
+- An order is two tables, `kitchen_orders` and `kitchen_order_lines` (migration 0055; not in the backup: work under way, like
+  production asks). A line keeps the dish's name, course, station and minutes as they were when it was booked.
+  `packages/stock/src/kitchen-orders.ts`: `bookOrder`, `openOrders`, `acceptOrder`, `finishLines`.
+- Booking is the switch `order book` (everyone who has `order read` in the ready-made roles; preset `handle_orders`): routes
+  `GET /orders/menu`, `GET /orders/open`, `POST /orders` (`kitchen-order-routes.ts`), phone app screen `#stock/orders/new`
+  (`BookOrder.tsx`). No answer and no screen has a price.
+- A display reads `GET /screen/tickets`: every open order it still has work on, all of its dishes, each marked `own` or not
+  (own = one of the display's stations, or a dish without a station). `POST /screen/tickets/:id/accept` stamps `accepted_at` on
+  the display's own dishes, once; `POST .../done` finishes one dish (`lineId`) or all of the display's.
+- Booking moves no stock. Done books the dish as sold through `recordUsage`, with the line's id as the event's id: once, and
+  from then on it is in the Order History, where "sent back by a guest" works as before. Done is not taken back here; a
+  wrong one is corrected like any sale.
+- The orders page of a display (`apps/screen/src/modes/Orders.tsx`, fetched on first use) is the open orders, with the history
+  behind a button. The alert of a display that shows both counts a new order and a dish sold by hand, never a dish that was
+  marked done.

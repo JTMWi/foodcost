@@ -1,0 +1,23 @@
+{
+  "tickets.title": "Orders",
+  "tickets.forStations": "For {{stations}}, and the dishes that have no station.",
+  "tickets.none": "No orders are waiting.",
+  "tickets.history": "History",
+  "tickets.backToOrders": "Back to the orders",
+  "tickets.booked": "booked at {{time}}",
+  "tickets.accept": "Accept",
+  "tickets.acceptNamed": "Accept the order for {{label}}",
+  "tickets.tapToAccept": "Tap to accept. The time starts then.",
+  "tickets.accepted": "accepted at {{time}}",
+  "tickets.line": "{{qty}} × {{name}}",
+  "tickets.minutes_one": "{{count}} minute to plate",
+  "tickets.minutes_other": "{{count}} minutes to plate",
+  "tickets.done": "Done",
+  "tickets.doneNamed": "{{name}} for {{label}} is done",
+  "tickets.isDone": "done",
+  "tickets.allDone": "All done",
+  "tickets.allDoneNamed": "Everything of ours for {{label}} is done",
+  "tickets.others": "At other stations: {{dishes}}",
+  "tickets.failed": "That didn't go through. Try again.",
+  "tickets.offline": "No connection. This list may be old."
+}

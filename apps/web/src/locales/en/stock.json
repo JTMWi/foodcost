@@ -79,5 +79,6 @@
   "stock.backToPlacesAndItems": "Back to places and items",
   "stock.orderHistory": "Order history",
   "stock.servingsLeft_one": "{{count}} whole serving left ({{total}} {{unit}})",
-  "stock.servingsLeft_other": "{{count}} whole servings left ({{total}} {{unit}})"
+  "stock.servingsLeft_other": "{{count}} whole servings left ({{total}} {{unit}})",
+  "stock.bookOrder": "Order for the kitchen"
 }

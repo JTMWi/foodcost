@@ -99,20 +99,30 @@ export interface DishStation {
   name: string;
   category: string | null;
   stationId: string | null;
+  /** The course it is served in (an id of the business's list) and its minutes to plate; the same at every site. */
+  course: string | null;
+  plateMinutes: number | null;
 }
 
 /** Every dish on the menu with the station that makes it at one site. No price: a kitchen screen's settings may read this. */
 export async function dishStations(scope: CompanyScope, siteId: string): Promise<DishStation[]> {
   const dishes = await scope
     .selectFrom("menu_items")
-    .select(["id", "name", "category"])
+    .select(["id", "name", "category", "course", "plate_minutes"])
     .where("archived_at", "is", null)
     .orderBy("name")
     .execute();
   const live = new Set((await listStations(scope, siteId)).map((s) => s.id));
   const rows = await scope.selectFrom("menu_item_stations").select(["menu_item_id", "station_id"]).where("site_id", "=", siteId).execute();
   const of = new Map(rows.filter((r) => live.has(r.station_id)).map((r) => [r.menu_item_id, r.station_id]));
-  return dishes.map((d) => ({ id: d.id, name: d.name, category: d.category, stationId: of.get(d.id) ?? null }));
+  return dishes.map((d) => ({
+    id: d.id,
+    name: d.name,
+    category: d.category,
+    stationId: of.get(d.id) ?? null,
+    course: d.course,
+    plateMinutes: d.plate_minutes,
+  }));
 }
 
 /** The station of each dish at a site, for whoever sorts orders: dish id to station id; a dish without one is not in the map. */
