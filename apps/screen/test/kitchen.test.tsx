@@ -232,3 +232,63 @@ describe("a kitchen display", () => {
     expect(container.querySelector(".sc--flash")).toBeNull();
   });
 });
+
+describe("a prep display", () => {
+  const prep = (ordersUntil: number | null, canOrders = true) => ({
+    body: { name: "Prep", mode: "prep", siteName: "Main", config: { ordersUntil }, now: Date.now(), canOrders },
+  });
+
+  it("shows today's tasks and a button to start receiving orders, and asks for no orders", async () => {
+    const server = fakeServer({ "GET /config": prep(null), "GET /tasks": { body: { tasks: [line] } } });
+    const { container } = render(<App />);
+    expect(await screen.findByText("Cut the onions")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start receiving orders" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Stop orders" })).toBeNull();
+    expect(server.sent("/orders")).toHaveLength(0);
+    expect(container.textContent).not.toMatch(/€|\$|total|price/i);
+  });
+
+  it("has no orders button where there are no orders to receive", async () => {
+    fakeServer({ "GET /config": prep(null, false), "GET /tasks": { body: { tasks: [line] } } });
+    render(<App />);
+    expect(await screen.findByText("Cut the onions")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start receiving orders" })).toBeNull();
+  });
+
+  it("after a tap shows the orders next to the tasks, with a bar to stop, and brings the tapped list into focus", async () => {
+    const until = new Date(Date.now() + 2 * 3_600_000);
+    const server = fakeServer({
+      "GET /config": prep(null),
+      "GET /tasks": { body: { tasks: [line] } },
+      "GET /tasks/a1": { body: { task: whole([]) } },
+      "GET /orders": { body: { orders: [order("e1", "Leek soup")] } },
+      "POST /prep/orders": { body: { ordersUntil: until.getTime() } },
+    });
+    const { container } = render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start receiving orders" }));
+    await waitFor(() => expect(server.sent("/prep/orders").map((c) => c.body)).toEqual([{ on: true }]));
+    const at = until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    expect(await screen.findByText(`This screen is helping with orders until ${at}.`)).toBeTruthy();
+    // Both lists are in view; the orders are the large one first.
+    expect(await screen.findByText(/Leek soup/)).toBeTruthy();
+    expect(screen.getByText("Cut the onions")).toBeTruthy();
+    expect(container.querySelector(".sc-prep__main")?.textContent).toMatch(/Leek soup/);
+    expect(container.querySelector(".sc-prep__side")?.textContent).toMatch(/Cut the onions/);
+    // A tap on the small list makes it the large one, and does not open what was under the finger.
+    fireEvent.click(screen.getByRole("button", { name: "Open Cut the onions" }));
+    expect(container.querySelector(".sc-prep__main")?.textContent).toMatch(/Cut the onions/);
+    expect(container.querySelector(".sc-prep__side")?.textContent).toMatch(/Leek soup/);
+    expect(server.sent("/tasks/a1")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Show the orders larger" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stop orders" }));
+    await waitFor(() => expect(server.sent("/prep/orders").map((c) => c.body)).toEqual([{ on: true }, { on: false }]));
+  });
+
+  it("is a prep display again once the end has passed, without a tap", async () => {
+    fakeServer({ "GET /config": prep(Date.now() - 1000), "GET /tasks": { body: { tasks: [line] } } });
+    render(<App />);
+    expect(await screen.findByText("Cut the onions")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Stop orders" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Start receiving orders" })).toBeTruthy();
+  });
+});

@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import type { DeviceIdentity } from "@foodcost/auth";
+import { ordersUntilOf, type DeviceIdentity } from "@foodcost/auth";
 import { InputError, withCompany, type CompanyScope, type Db } from "@foodcost/db";
 import { localOf } from "@foodcost/roster";
 import { listSites } from "@foodcost/staff";
@@ -14,9 +14,16 @@ import type { ScreenKit, Vars } from "./screen-routes.ts";
  */
 const SCREEN: Viewer = { level: "staff", staffId: null, plans: false, ticksAll: true };
 
-/** What the screen's settings say it shows; a screen set before the choice existed shows both. */
-export const showsOf = (d: DeviceIdentity): "orders" | "tasks" | "both" =>
-  d.config.shows === "orders" || d.config.shows === "tasks" ? d.config.shows : "both";
+/**
+ * What the screen's settings say it shows; a kitchen display set before the choice existed shows both. A prep display shows tasks,
+ * and orders too only while someone has switched them on (until "Stop orders" or the end of the day).
+ */
+export const showsOf = (d: DeviceIdentity, at: number): "orders" | "tasks" | "both" => {
+  if (d.mode === "prep") return (ordersUntilOf(d.config) ?? 0) > at ? "both" : "tasks";
+  return d.config.shows === "orders" || d.config.shows === "tasks" ? d.config.shows : "both";
+};
+/** The screens that show tasks and, when set so, orders. */
+export const KITCHEN_SCREENS = ["kitchen", "prep"] as const;
 
 /** Today's tasks at a screen's site, finished ones included, as the screen may see them. */
 export async function todayOnScreen(s: CompanyScope, d: DeviceIdentity, at: number): Promise<GivenTask[]> {
@@ -39,7 +46,7 @@ export function screenTasks(app: Hono<Vars>, kit: ScreenKit, opts: { db: Db; now
   /** Closed when the screen is set to orders only, or the business switched tasks off. */
   const open = async (c: Context<Vars>): Promise<Response | null> => {
     const d = c.get("screen");
-    if (showsOf(d) === "orders") return c.json({ error: "This screen shows orders only." }, 403);
+    if (showsOf(d, now()) === "orders") return c.json({ error: "This screen shows orders only." }, 403);
     if (!(await kit.appOn(d, "tasks"))) return c.json({ error: "Tasks are switched off for this business." }, 403);
     return null;
   };
@@ -64,23 +71,23 @@ export function screenTasks(app: Hono<Vars>, kit: ScreenKit, opts: { db: Db; now
     completed: t.completedAt != null,
   });
 
-  app.get("/tasks", kit.need("kitchen"), async (c) => {
+  app.get("/tasks", kit.need(KITCHEN_SCREENS), async (c) => {
     const d = c.get("screen");
-    if (showsOf(d) === "orders") return c.json({ error: "This screen shows orders only." }, 403);
+    if (showsOf(d, now()) === "orders") return c.json({ error: "This screen shows orders only." }, 403);
     // A business without tasks gets an empty list, not a refusal: the page then says there is nothing to do.
     if (!(await kit.appOn(d, "tasks"))) return c.json({ tasks: [] });
     const list = await withCompany(db, d.companyId, (s) => today(s, d));
     return c.json({ tasks: list.filter((t) => t.completedAt == null).map(line) });
   });
 
-  app.get("/tasks/:id", kit.need("kitchen"), async (c) => {
+  app.get("/tasks/:id", kit.need(KITCHEN_SCREENS), async (c) => {
     const no = await open(c);
     if (no) return no;
     const d = c.get("screen");
     return c.json({ task: whole(await withCompany(db, d.companyId, (s) => mine(s, d, c.req.param("id") ?? ""))) });
   });
 
-  app.put("/tasks/:id/steps/:stepId", kit.need("kitchen"), async (c) => {
+  app.put("/tasks/:id/steps/:stepId", kit.need(KITCHEN_SCREENS), async (c) => {
     const no = await open(c);
     if (no) return no;
     const d = c.get("screen");
@@ -93,7 +100,7 @@ export function screenTasks(app: Hono<Vars>, kit: ScreenKit, opts: { db: Db; now
     return c.json({ task: whole(task) });
   });
 
-  app.post("/tasks/:id/complete", kit.need("kitchen"), async (c) => {
+  app.post("/tasks/:id/complete", kit.need(KITCHEN_SCREENS), async (c) => {
     const no = await open(c);
     if (no) return no;
     const d = c.get("screen");
@@ -105,7 +112,7 @@ export function screenTasks(app: Hono<Vars>, kit: ScreenKit, opts: { db: Db; now
   });
 
   /** A picture or video of a task that is on this screen today; any other id is "not there". */
-  app.get("/task-media/:id", kit.need("kitchen"), async (c) => {
+  app.get("/task-media/:id", kit.need(KITCHEN_SCREENS), async (c) => {
     const no = await open(c);
     if (no) return no;
     const d = c.get("screen");

@@ -4,7 +4,7 @@ import { getImage, prepCard, recipeTree } from "@foodcost/kitchen";
 import { batchOfAssignment } from "@foodcost/stock";
 import { getTask } from "@foodcost/tasks";
 import type { ScreenKit, Vars } from "./screen-routes.ts";
-import { showsOf, taskOnScreen } from "./screen-task-routes.ts";
+import { KITCHEN_SCREENS, showsOf, taskOnScreen } from "./screen-task-routes.ts";
 
 /**
  * The recipe inside a task on a kitchen display (ADR 0029, amendment "the recipe in a task"). A task made from a recipe opens that
@@ -16,9 +16,9 @@ import { showsOf, taskOnScreen } from "./screen-task-routes.ts";
 export function screenRecipeRoutes(db: Db, opts: { now?: () => number } = {}) {
   const now = opts.now ?? Date.now;
   return (app: Hono<Vars>, kit: ScreenKit) => {
-    app.get("/tasks/:id/recipe", kit.need("kitchen"), async (c) => {
+    app.get("/tasks/:id/recipe", kit.need(KITCHEN_SCREENS), async (c) => {
       const d = c.get("screen");
-      if (showsOf(d) === "orders") return c.json({ error: "This screen shows orders only." }, 403);
+      if (showsOf(d, kit.now()) === "orders") return c.json({ error: "This screen shows orders only." }, 403);
       if (!(await kit.appOn(d, "tasks"))) return c.json({ error: "Tasks are switched off for this business." }, 403);
       // No food costing, no recipes: the task still shows its own steps.
       if (!(await kit.appOn(d, "kitchen"))) return c.json({ recipe: null });
@@ -45,9 +45,9 @@ export function screenRecipeRoutes(db: Db, opts: { now?: () => number } = {}) {
     });
 
     /** A picture of the task's recipe or of a recipe inside it; any other picture is "not there". */
-    app.get("/tasks/:id/recipe-image/:imageId", kit.need("kitchen"), async (c) => {
+    app.get("/tasks/:id/recipe-image/:imageId", kit.need(KITCHEN_SCREENS), async (c) => {
       const d = c.get("screen");
-      if (showsOf(d) === "orders" || !(await kit.appOn(d, "tasks")) || !(await kit.appOn(d, "kitchen")))
+      if (showsOf(d, kit.now()) === "orders" || !(await kit.appOn(d, "tasks")) || !(await kit.appOn(d, "kitchen")))
         return c.json({ error: "That picture isn't there." }, 404);
       const image = await withCompany(db, d.companyId, async (s) => {
         const given = await taskOnScreen(s, d, c.req.param("id") ?? "", now());

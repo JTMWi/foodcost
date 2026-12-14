@@ -15,6 +15,7 @@ import { localOf, readTold, shiftRows } from "@foodcost/roster";
 import { DAYS, listSites } from "@foodcost/staff";
 import { activeSlides, slidePicture } from "@foodcost/media";
 import { clockKiosk } from "./screen-clock-routes.ts";
+import { prepOrders } from "./screen-prep-routes.ts";
 import { screenTasks } from "./screen-task-routes.ts";
 import { servePicture } from "./slide-routes.ts";
 
@@ -39,7 +40,9 @@ export function shortName(display: string): string {
 
 /** What a route added from outside (one that needs food costing, which this file may not import) gets to use. */
 export interface ScreenKit {
-  need: (mode: ScreenMode) => (c: Context<Vars>, next: () => Promise<void>) => Promise<Response | void>;
+  /** One mode, or a list of modes that share a route. */
+  need: (mode: ScreenMode | readonly ScreenMode[]) => (c: Context<Vars>, next: () => Promise<void>) => Promise<Response | void>;
+  now: () => number;
   appOn: (d: DeviceIdentity, name: "kitchen" | "shifts" | "tasks") => Promise<boolean>;
 }
 
@@ -108,12 +111,15 @@ export function screenRoutes(
   app.get("/config", async (c) => {
     const d = c.get("screen");
     const site = await withCompany(db, d.companyId, async (s) => (await listSites(s)).find((x) => x.id === d.siteId) ?? null);
-    return c.json({ name: d.name, mode: d.mode, siteName: site?.name ?? "", config: d.config, now: now() });
+    // A prep display may offer "Start receiving orders" only where there are orders to receive.
+    const canOrders = d.mode === "prep" ? await appOn(d, "kitchen") : undefined;
+    return c.json({ name: d.name, mode: d.mode, siteName: site?.name ?? "", config: d.config, now: now(), canOrders });
   });
 
-  const need = (mode: ScreenMode) => async (c: Context<Vars>, next: () => Promise<void>) => {
+  const need = (mode: ScreenMode | readonly ScreenMode[]) => async (c: Context<Vars>, next: () => Promise<void>) => {
     const d = c.get("screen");
-    if (d.mode !== mode) return c.json({ error: "This screen shows something else." }, 403);
+    if (!d.mode || !(typeof mode === "string" ? [mode] : mode).includes(d.mode))
+      return c.json({ error: "This screen shows something else." }, 403);
     await next();
   };
   /** The app a mode belongs to must be on for the business. */
@@ -192,8 +198,10 @@ export function screenRoutes(
     return c.json({ people });
   });
 
-  clockKiosk(app, { need, appOn }, { db, startApp: opts.startApp, now, over, ip: opts.ip, shortName });
-  screenTasks(app, { need, appOn }, { db, now, shortName });
-  opts.extras?.(app, { need, appOn });
+  const kit: ScreenKit = { need, appOn, now };
+  clockKiosk(app, kit, { db, startApp: opts.startApp, now, over, ip: opts.ip, shortName });
+  screenTasks(app, kit, { db, now, shortName });
+  prepOrders(app, kit, { db });
+  opts.extras?.(app, kit);
   return app;
 }

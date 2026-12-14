@@ -20,7 +20,7 @@ import en from "../locales/en/screens.json";
 
 const t = textsOf("admin", en);
 
-type Mode = "kitchen" | "menu" | "display" | "clock" | "pictures" | "other";
+type Mode = "kitchen" | "prep" | "menu" | "display" | "clock" | "pictures" | "other";
 interface Screen {
   id: string;
   name: string;
@@ -42,6 +42,7 @@ interface Loaded {
 
 const MODES = (): { value: Mode; label: string; hint: string }[] => [
   { value: "kitchen", label: t("screens.modeKitchen"), hint: t("screens.modeHintKitchen") },
+  { value: "prep", label: t("screens.modePrep"), hint: t("screens.modeHintPrep") },
   { value: "menu", label: t("screens.modeMenu"), hint: t("screens.modeHintMenu") },
   { value: "display", label: t("screens.modeDisplay"), hint: t("screens.modeHintDisplay") },
   { value: "clock", label: t("screens.modeClock"), hint: t("screens.modeHintClock") },
@@ -53,6 +54,10 @@ const unsentText = (u: Screen["unsent"]) =>
   u && u.count > 0
     ? ` · ${u.oldest ? t("screens.unsentOldest", { count: u.count, hours: Math.max(1, Math.round((Date.now() - u.oldest) / 3_600_000)) }) : t("screens.unsent", { count: u.count })}`
     : "";
+/** Until when a prep display is helping with orders; null when it is not. */
+const helpingUntil = (s: Screen, now: number): number | null =>
+  s.mode === "prep" && typeof s.config.ordersUntil === "number" && s.config.ordersUntil > now ? s.config.ordersUntil : null;
+const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const modeName = (mode: string | null) => MODES().find((m) => m.value === mode)?.label ?? t("screens.modeUnknown");
 
 function seen(at: number | null, now: number): string {
@@ -82,11 +87,23 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
     setMessage(text);
     setReload((n) => n + 1);
   };
+  const [failed, setFailed] = useState<string | null>(null);
+  /** A prep display starts or stops helping with orders: the same switch as the button on the screen itself. */
+  async function orders(s: Screen, on: boolean) {
+    setFailed(null);
+    try {
+      await api(`/kitchen/screens/${s.id}/orders`, { method: "POST", body: { on } });
+      done(on ? t("screens.prepStarted", { name: s.name }) : t("screens.prepStopped", { name: s.name }));
+    } catch (e) {
+      setFailed(e instanceof Error && e.message ? e.message : t("screens.prepFailed"));
+    }
+  }
   return (
     <>
       <ScreenHeader kicker={t("screens.backOffice")} title={t("screens.screens")} />
       <Body>
         {message ? <Notice tone="info">{message}</Notice> : null}
+        {failed ? <Notice tone="error">{failed}</Notice> : null}
         <RecordGate record={record}>
           {(loaded) => {
             const data = loaded!;
@@ -99,22 +116,41 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
                 ) : (
                   <>
                     {data.screens.length === 0 ? <p>{t("screens.none")}</p> : null}
-                    {data.screens.map((s) => (
-                      <div key={s.id} className="bo-screen">
-                        <Line
-                          label={s.name}
-                          sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${seen(s.lastSeenAt, Date.now())}${unsentText(s.unsent)}`}
-                          value={modeName(s.mode)}
-                        />
-                        {canWrite ? (
-                          <Actions>
-                            <Button variant="secondary" onClick={() => setEditing(s.id)} label={t("screens.changeNamed", { name: s.name })}>
-                              {t("screens.change")}
-                            </Button>
-                          </Actions>
-                        ) : null}
-                      </div>
-                    ))}
+                    {data.screens.map((s) => {
+                      const helping = helpingUntil(s, Date.now());
+                      return (
+                        <div key={s.id} className="bo-screen">
+                          <Line
+                            label={s.name}
+                            sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${seen(s.lastSeenAt, Date.now())}${unsentText(s.unsent)}`}
+                            value={modeName(s.mode)}
+                          />
+                          {helping ? <p className="fc-line__sub">{t("screens.prepHelping", { time: clock(helping) })}</p> : null}
+                          {canWrite ? (
+                            <Actions>
+                              {s.mode === "prep" ? (
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => void orders(s, !helping)}
+                                  label={
+                                    helping ? t("screens.prepStopNamed", { name: s.name }) : t("screens.prepStartNamed", { name: s.name })
+                                  }
+                                >
+                                  {helping ? t("screens.prepStop") : t("screens.prepStart")}
+                                </Button>
+                              ) : null}
+                              <Button
+                                variant="secondary"
+                                onClick={() => setEditing(s.id)}
+                                label={t("screens.changeNamed", { name: s.name })}
+                              >
+                                {t("screens.change")}
+                              </Button>
+                            </Actions>
+                          ) : null}
+                        </div>
+                      );
+                    })}
                     {canWrite ? (
                       <Actions>
                         <Button onClick={() => setEditing("new")}>{t("screens.add")}</Button>

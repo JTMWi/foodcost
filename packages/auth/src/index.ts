@@ -39,6 +39,8 @@ export {
   type DeviceKind,
   type ScreenMode,
   type ScreenRow,
+  ordersUntilOf,
+  setPrepOrders,
 } from "./devices.ts";
 export {
   clearFailures,

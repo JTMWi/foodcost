@@ -145,6 +145,32 @@ describe("the Screens screen", () => {
     expect(screen.queryAllByText(/not sent yet/)).toHaveLength(1);
   });
 
+  it("starts and stops orders on a prep display, and says until when it is helping", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const until = new Date();
+    until.setHours(23, 30, 0, 0);
+    const at = until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const prep = { ...pass, id: "d7", name: "Prep corner", mode: "prep", config: { ordersUntil: null } };
+    const busy = { ...prep, id: "d8", name: "Cold side", config: { ordersUntil: until.getTime() + 24 * 3_600_000 } };
+    const server = fakeServer({
+      "GET /kitchen/screens": { body: { screens: [prep, busy, pass] } },
+      "GET /kitchen/sites": { body: [site] },
+      "POST /kitchen/screens/d7/orders": { body: { ordersUntil: 1 } },
+      "POST /kitchen/screens/d8/orders": { body: { ordersUntil: null } },
+    });
+    render(<ScreensScreen role="owner" go={() => {}} />);
+    expect(await screen.findByText("Prep corner")).toBeTruthy();
+    expect(screen.getAllByText("Prep display")).toHaveLength(2);
+    expect(screen.getByText(`Helping with orders until ${at}.`)).toBeTruthy();
+    // A kitchen display has no such button.
+    expect(screen.queryByRole("button", { name: "Start receiving orders on Kitchen pass" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Start receiving orders on Prep corner" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens/d7/orders").map((c) => c.body)).toEqual([{ on: true }]));
+    expect(await screen.findByText(/Prep corner now shows orders next to its tasks/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Stop orders on Cold side" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens/d8/orders").map((c) => c.body)).toEqual([{ on: false }]));
+  });
+
   it("shows the server's message beside the code when it isn't on a screen", async () => {
     rememberAccess("owner", ["device.read", "device.write"]);
     fakeServer({
