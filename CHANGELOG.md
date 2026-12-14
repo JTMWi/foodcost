@@ -3,6 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: picture menus, part 2 (column tool, colours from the picture, price format, designer brief)
+
+- A picture menu says how its prices are written: with the currency sign (€ 12,50), the number alone (12,50), or short (12 and 12,50), for a design that has its own sign or none.
+- "A whole column" on a box makes the same box for each next dish of the category, straight under each other, with the space between rows you type. It says when it stopped at the last dish or at the bottom of the picture.
+- A text colour, a patch colour and the colour beside the picture can be picked from the picture with one click. The editor warns when a text is hard to read on what is behind it (under 3 to 1), in the box and in the list of boxes.
+- The list of menus says how many boxes of a picture menu show nothing because their dish is gone.
+- "Brief for your designer" under Menus on screens: what to tell whoever makes the design (shape, size, file, empty price spots, calm background), with a button to copy it. No change to the database.
+
 ## Next: your own menu design with live prices (picture menus, part 1)
 
 - In the back office, "Menus on screens", "Add a picture menu": upload your own design (PNG, JPG or one page of a PDF) and put boxes on it for a dish's price, its name or a sold-out mark. Drag a box to move it, drag its round corner to size it, or use the arrow keys and the number fields. Boxes snap to each other so a column is straight, and "Same again below" adds the next dish of the category one row down.

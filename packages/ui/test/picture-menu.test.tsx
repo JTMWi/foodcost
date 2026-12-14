@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { boxText, PictureMenuView, shrinkFor, stageSize, type PictureBox, type PictureMenuData } from "../src/picture-menu";
+import { setNumberFormat } from "../src/numbers";
+import { boxText, PictureMenuView, priceText, shrinkFor, stageSize, type PictureBox, type PictureMenuData } from "../src/picture-menu";
 
 /* A picture menu drawn from its answer: where the picture fits, what each box says, and when text is made smaller. */
 const box = (id: string, kind: PictureBox["kind"], itemId: string, extra: Partial<PictureBox> = {}): PictureBox => ({
@@ -22,6 +23,25 @@ const box = (id: string, kind: PictureBox["kind"], itemId: string, extra: Partia
 const opts = { soldOut: "words" as const, money: (cents: number) => `€ ${(cents / 100).toFixed(2)}`, soldOutWords: "Sold out" };
 const soup = { name: "Tomato soup", priceCents: 750, soldOut: false };
 const gone = { name: "Steak", priceCents: 2400, soldOut: true };
+
+describe("how a price is written", () => {
+  const plain = (s: string) => s.replace(/\s/g, " ");
+  it("with the currency sign, the number alone, or short: a whole amount without its cents", () => {
+    setNumberFormat("nl");
+    try {
+      expect(plain(priceText(1250, "EUR", "symbol"))).toBe("€ 12,50");
+      expect(plain(priceText(1200, "EUR"))).toBe("€ 12,00");
+      expect(priceText(1200, "EUR", "plain")).toBe("12,00");
+      expect(priceText(1250, "EUR", "plain")).toBe("12,50");
+      expect(priceText(1200, "EUR", "short")).toBe("12");
+      expect(priceText(1250, "EUR", "short")).toBe("12,50");
+      // 5 cents is not a whole amount.
+      expect(priceText(5, "EUR", "short")).toBe("0,05");
+    } finally {
+      setNumberFormat("");
+    }
+  });
+});
 
 describe("where the picture fits", () => {
   it("fills a screen of its own shape", () => {

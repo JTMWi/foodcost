@@ -217,7 +217,7 @@ describe("a picture menu on a screen", () => {
     expect(res.status).toBe(200);
     const answer = (await res.json()) as Json;
     expect(Object.keys(answer).sort()).toEqual(
-      ["bars", "boxes", "currency", "dishes", "fontStacks", "kind", "menuName", "picture", "soldOut", "version"].sort(),
+      ["bars", "boxes", "currency", "dishes", "fontStacks", "kind", "menuName", "picture", "priceFormat", "soldOut", "version"].sort(),
     );
     expect(answer).toMatchObject({
       kind: "picture",
@@ -225,6 +225,7 @@ describe("a picture menu on a screen", () => {
       currency: "EUR",
       bars: "#101010",
       soldOut: "words",
+      priceFormat: "symbol",
       picture: { id: pictureId, width: 1920, height: 1080 },
     });
     expect(answer.dishes).toEqual({
@@ -272,6 +273,23 @@ describe("a picture menu on a screen", () => {
     // The back office list no longer offers it either.
     const offered = ((await (await call(`/kitchen/menus/${boardId}/dishes`, owner)).json()) as Json).dishes;
     expect(offered.map((d: Json) => d.name)).toEqual(["Steak", "Soup"]);
+    // And the list of menus counts the one box (b4, the stew's price) that shows nothing now.
+    expect(((await (await call("/kitchen/menus", owner)).json()) as Json).gone).toEqual({ [boardId]: 1 });
+  });
+
+  it("writes prices as the menu is set: the answer says how, and a way nobody knows is refused", async () => {
+    const before = await call("/screen/menu", tv.cookie);
+    const bad = await call(`/kitchen/menus/${boardId}`, owner, "PUT", { layout: { price: "words" } });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ field: "price" });
+    expect((await call(`/kitchen/menus/${boardId}`, owner, "PUT", { layout: { price: "short" } })).status).toBe(200);
+    const after = await call("/screen/menu", tv.cookie, "GET", undefined, { "if-none-match": before.headers.get("etag")! });
+    // The screen draws again: the format is part of what a guest sees.
+    expect(after.status).toBe(200);
+    const answer = (await after.json()) as Json;
+    expect(answer.priceFormat).toBe("short");
+    // Only the format was sent: the boxes are as they were.
+    expect(answer.boxes).toHaveLength(4);
   });
 
   it("keeps the boxes when the picture is replaced, deletes the old picture, and follows a schedule like any menu", async () => {

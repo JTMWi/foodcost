@@ -14,6 +14,10 @@ export type BoxAlign = (typeof BOX_ALIGN)[number];
 export const SOLD_OUT_SHOWS = ["words", "nothing"] as const;
 export type SoldOutShows = (typeof SOLD_OUT_SHOWS)[number];
 
+/** How a price is written (decision P6): with the currency sign, the number alone, or the number alone and whole amounts without cents. */
+export const PRICE_FORMATS = ["symbol", "plain", "short"] as const;
+export type PriceFormat = (typeof PRICE_FORMATS)[number];
+
 export const BOXES_MAX = 150;
 /** The smallest box and the smallest and largest text, as fractions. */
 export const BOX_MIN = 0.01;
@@ -45,9 +49,11 @@ export interface Layout {
   bars: string;
   /** What the price box of a sold-out dish shows (decision P4): the words "Sold out", or nothing. */
   soldOut: SoldOutShows;
+  /** How every price on this menu is written. */
+  price: PriceFormat;
   boxes: Box[];
 }
-export const EMPTY_LAYOUT: Layout = { bars: "#000000", soldOut: "words", boxes: [] };
+export const EMPTY_LAYOUT: Layout = { bars: "#000000", soldOut: "words", price: "symbol", boxes: [] };
 
 const COLOUR = /^#[0-9a-f]{6}$/;
 const round = (n: number) => Math.round(n * 10000) / 10000;
@@ -112,6 +118,8 @@ export function cleanLayout(input: unknown, before: Layout = EMPTY_LAYOUT, itemI
   const bars = "bars" in o ? colour(o.bars, "bars", "The bars") : before.bars;
   const soldOut = "soldOut" in o ? SOLD_OUT_SHOWS.find((s) => s === o.soldOut) : before.soldOut;
   if (!soldOut) throw new InputError("Choose what a sold-out price shows: the words, or nothing.", "soldOut");
+  const price = "price" in o ? PRICE_FORMATS.find((f) => f === o.price) : before.price;
+  if (!price) throw new InputError("Choose how prices are written: with the currency sign, without it, or short.", "price");
   let boxes = before.boxes;
   if ("boxes" in o) {
     if (!Array.isArray(o.boxes)) throw new InputError("The boxes have to be a list.", "boxes");
@@ -128,7 +136,7 @@ export function cleanLayout(input: unknown, before: Layout = EMPTY_LAYOUT, itemI
         );
     }
   }
-  return { bars, soldOut, boxes };
+  return { bars, soldOut, price, boxes };
 }
 
 /** A saved layout as read back: a box that no longer passes is left out, so an old row never blanks a screen. */
@@ -152,5 +160,10 @@ export function readLayout(text: string): Layout {
     }
   }
   const bars = typeof o.bars === "string" && COLOUR.test(o.bars) ? o.bars : EMPTY_LAYOUT.bars;
-  return { bars, soldOut: SOLD_OUT_SHOWS.find((s) => s === o.soldOut) ?? EMPTY_LAYOUT.soldOut, boxes };
+  return {
+    bars,
+    soldOut: SOLD_OUT_SHOWS.find((s) => s === o.soldOut) ?? EMPTY_LAYOUT.soldOut,
+    price: PRICE_FORMATS.find((f) => f === o.price) ?? EMPTY_LAYOUT.price,
+    boxes,
+  };
 }

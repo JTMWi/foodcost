@@ -470,8 +470,18 @@ test.describe("screens", () => {
     await owner.getByLabel("Dish", { exact: true }).selectOption({ label: "Starters: Onion soup" });
     const handle = frame.getByRole("button", { name: "Price of Onion soup" });
     await expect(handle).toBeVisible();
+    // A new box has dark text, and the design is dark blue: the editor read the picture and says the text is hard to read.
+    await expect(owner.getByText(/hard to read on the picture behind it/)).toBeVisible();
+    // A colour picked from the picture is the design's own colour (24, 40, 60).
+    await owner.getByRole("button", { name: "Pick the patch colour from the picture" }).click();
+    await owner.getByRole("button", { name: "Click the colour you want in the picture" }).click({ position: { x: 20, y: 20 } });
+    await expect(owner.getByLabel("Patch colour behind the text")).toHaveValue("#18283c");
+    await owner.getByLabel("Patch colour behind the text").fill("");
     await owner.getByLabel("Text colour").fill("#ffffff");
+    await expect(owner.getByText(/hard to read/)).toHaveCount(0);
     await owner.getByLabel("Font", { exact: true }).selectOption({ label: "Lora (classic serif)" });
+    // Prices without the currency sign, as this design has its own.
+    await owner.getByRole("button", { name: "12.00 and 12.50", exact: true }).click();
     // A new box is in the middle: (100 - 12) / 2 = 44 % from the left. Dragging it 60 pixels left moves it by 60 / the picture's width.
     await expect(owner.getByLabel("From the left (%)")).toHaveValue("44");
     await handle.scrollIntoViewIfNeeded();
@@ -489,7 +499,7 @@ test.describe("screens", () => {
     const top = Number(await owner.getByLabel("From the top (%)").inputValue());
     expect(Math.abs(top - (47 - (40 / stage.height) * 100))).toBeLessThan(0.2);
     // The editor shows the live price in the box while it is placed.
-    await expect(frame.locator(".pm-box")).toHaveText("€7.50");
+    await expect(frame.locator(".pm-box")).toHaveText("7.50");
     await owner.getByRole("button", { name: "Save", exact: true }).click();
     await expect(owner.getByText("Saved “Board”.")).toBeVisible();
     await expect(owner.getByText("Your picture, 1 box")).toBeVisible();
@@ -513,7 +523,7 @@ test.describe("screens", () => {
     await expect(owner.getByText("Board TV is paired.")).toBeVisible();
 
     const box = tv.locator(".pm-box");
-    await expect(box).toHaveText("€7.50", { timeout: 15_000 });
+    await expect(box).toHaveText("7.50", { timeout: 15_000 });
     // The picture has the TV's shape (16:9), so it fills the screen, and the box sits at the same share of it as in the editor.
     await expect
       .poll(() => tv.evaluate(() => (document.querySelector("img.pm-picture") as HTMLImageElement | null)?.naturalWidth))

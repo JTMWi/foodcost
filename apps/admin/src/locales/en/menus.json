@@ -98,5 +98,8 @@
   "menus.moodSlab": "slab",
   "menus.moodDisplay": "display and poster",
   "menus.moodScript": "script and handwritten",
-  "menus.moodCondensed": "condensed"
+  "menus.moodCondensed": "condensed",
+  "menus.pictureGoneLine_one": "Your picture, {{boxes}} boxes. {{count}} box shows nothing: its dish is no longer on the menu.",
+  "menus.pictureGoneLine_other": "Your picture, {{boxes}} boxes. {{count}} boxes show nothing: their dishes are no longer on the menu.",
+  "menus.briefLink": "Brief for your designer"
 }

@@ -86,3 +86,103 @@ export function sameBelow(box: PictureBox, dishes: Dish[], id: string): PictureB
   if (box.y + 2 * box.h > 1.0001) return "noRoom";
   return { ...box, id, itemId: next.id, y: round(box.y + box.h) };
 }
+
+/**
+ * The column tool: the same box again for each next dish of the category, `count` times at most, each `gap` under the one before. It
+ * stops at the last dish of the category or at the bottom of the picture, and says which, so the person knows why fewer were made.
+ */
+export function columnBelow(
+  box: PictureBox,
+  dishes: Dish[],
+  count: number,
+  gap: number,
+  id: () => string,
+): { boxes: PictureBox[]; stopped: "noDish" | "noRoom" | null } {
+  const boxes: PictureBox[] = [];
+  let last = box;
+  for (let n = 0; n < count; n++) {
+    const next = nextDish(dishes, last.itemId);
+    if (!next) return { boxes, stopped: "noDish" };
+    const y = round(last.y + last.h + gap);
+    if (y + last.h > 1.0001) return { boxes, stopped: "noRoom" };
+    last = { ...last, id: id(), itemId: next.id, y };
+    boxes.push(last);
+  }
+  return { boxes, stopped: null };
+}
+
+/** How many dishes follow this one in its category. */
+export function dishesAfter(dishes: Dish[], itemId: string): number {
+  let n = 0;
+  for (let next = nextDish(dishes, itemId); next; next = nextDish(dishes, next.id)) n++;
+  return n;
+}
+
+/*
+ * Colours: the picture's pixels (a small copy, read once), the colour at a spot, the average colour under a box, and how well a text
+ * colour stands out from it (the WCAG contrast ratio, 1 to 21). Text on a menu is large, so under 3 to 1 counts as hard to read.
+ */
+export interface Pixels {
+  width: number;
+  height: number;
+  /** Red, green, blue, alpha per pixel, row by row. */
+  data: ArrayLike<number>;
+}
+export const HARD_TO_READ = 3;
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+const two = (n: number) =>
+  Math.round(within(n, 0, 255))
+    .toString(16)
+    .padStart(2, "0");
+export const hexOf = (r: number, g: number, b: number): string => `#${two(r)}${two(g)}${two(b)}`;
+
+/** The colour at a spot of the picture (fractions from the left and the top). */
+export function pixelAt(p: Pixels, fx: number, fy: number): string {
+  const x = within(Math.floor(fx * p.width), 0, p.width - 1);
+  const y = within(Math.floor(fy * p.height), 0, p.height - 1);
+  const i = (y * p.width + x) * 4;
+  return hexOf(p.data[i]!, p.data[i + 1]!, p.data[i + 2]!);
+}
+
+/** The average colour of the picture under a box. */
+export function averageUnder(p: Pixels, box: Pick<PictureBox, "x" | "y" | "w" | "h">): string {
+  const x0 = within(Math.floor(box.x * p.width), 0, p.width - 1);
+  const y0 = within(Math.floor(box.y * p.height), 0, p.height - 1);
+  const x1 = within(Math.ceil((box.x + box.w) * p.width), x0 + 1, p.width);
+  const y1 = within(Math.ceil((box.y + box.h) * p.height), y0 + 1, p.height);
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (let y = y0; y < y1; y++)
+    for (let x = x0; x < x1; x++) {
+      const i = (y * p.width + x) * 4;
+      r += p.data[i]!;
+      g += p.data[i + 1]!;
+      b += p.data[i + 2]!;
+    }
+  const n = (x1 - x0) * (y1 - y0);
+  return hexOf(r / n, g / n, b / n);
+}
+
+function luminance(hex: string): number {
+  const part = (at: number) => {
+    const v = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * part(1) + 0.7152 * part(3) + 0.0722 * part(5);
+}
+
+/** The contrast ratio of two colours, 1 (the same) to 21 (black on white); null when either is not a colour. */
+export function contrast(a: string, b: string): number | null {
+  if (!HEX.test(a) || !HEX.test(b)) return null;
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+}
+
+/** Whether a box's text is hard to read on what is behind it: its patch, or else the picture under it (when the pixels are known). */
+export function hardToRead(box: PictureBox, pixels: Pixels | null): boolean {
+  const behind = box.patch ?? (pixels ? averageUnder(pixels, box) : null);
+  const ratio = behind ? contrast(box.color, behind) : null;
+  return ratio !== null && ratio < HARD_TO_READ;
+}

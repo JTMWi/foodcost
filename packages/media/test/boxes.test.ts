@@ -71,7 +71,17 @@ describe("a box", () => {
 describe("a layout", () => {
   it("starts with black bars, the words for a sold-out price and no boxes", () => {
     expect(cleanLayout({})).toEqual(EMPTY_LAYOUT);
-    expect(EMPTY_LAYOUT).toEqual({ bars: "#000000", soldOut: "words", boxes: [] });
+    expect(EMPTY_LAYOUT).toEqual({ bars: "#000000", soldOut: "words", price: "symbol", boxes: [] });
+  });
+
+  it("writes prices with the currency sign until the menu says otherwise, and refuses a way of writing it does not know", () => {
+    expect(cleanLayout({ price: "short" }).price).toBe("short");
+    expect(cleanLayout({ bars: "#fafafa" }, cleanLayout({ price: "plain" })).price).toBe("plain");
+    expect(() => cleanLayout({ price: "words" })).toThrow("how prices are written");
+    // A row saved before the setting was there, and one with a value nobody knows, both read as the currency sign.
+    expect(readLayout(JSON.stringify({ boxes: [] })).price).toBe("symbol");
+    expect(readLayout(JSON.stringify({ price: "x" })).price).toBe("symbol");
+    expect(readLayout(JSON.stringify({ price: "short" })).price).toBe("short");
   });
 
   it("keeps what is not sent, so the bars can change without sending the boxes again", () => {

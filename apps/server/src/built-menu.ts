@@ -42,6 +42,7 @@ export interface PictureAnswer {
   picture: { id: string; width: number; height: number } | null;
   bars: string;
   soldOut: "words" | "nothing";
+  priceFormat: "symbol" | "plain" | "short";
   boxes: Box[];
   dishes: Record<string, BoxDish>;
   /** CSS font-family lists by font id, with a fallback behind each family. */
@@ -58,6 +59,30 @@ export async function dishesForBoxes(
   return live.categories.flatMap((cat) =>
     cat.items.map((i) => ({ id: i.id, category: cat.name, name: i.name, priceCents: i.priceCents, soldOut: i.soldOut })),
   );
+}
+
+/**
+ * Per picture menu, how many of its boxes name a dish that a screen no longer gets (archived, hidden, removed, or without this kind of
+ * price list): those boxes draw nothing, and the back office says so in its list.
+ */
+export async function goneBoxes(
+  scope: CompanyScope,
+  menus: BuiltMenu[],
+  opts: { pricesIncludeTax: boolean },
+): Promise<Record<string, number>> {
+  const gone: Record<string, number> = {};
+  const live = new Map<string, Set<string>>();
+  for (const menu of menus) {
+    if (menu.kind !== "picture" || menu.layout.boxes.length === 0) continue;
+    let ids = live.get(menu.channel);
+    if (!ids) {
+      ids = new Set((await dishesForBoxes(scope, { channel: menu.channel, pricesIncludeTax: opts.pricesIncludeTax })).map((d) => d.id));
+      live.set(menu.channel, ids);
+    }
+    const n = menu.layout.boxes.filter((b) => !ids.has(b.itemId)).length;
+    if (n) gone[menu.id] = n;
+  }
+  return gone;
 }
 
 async function pictureFromMenu(
@@ -81,6 +106,7 @@ async function pictureFromMenu(
     picture: menu.picture ? { id: menu.picture.imageId, width: menu.picture.width, height: menu.picture.height } : null,
     bars: menu.layout.bars,
     soldOut: menu.layout.soldOut,
+    priceFormat: menu.layout.price,
     boxes: menu.layout.boxes,
     dishes,
     fontStacks,
