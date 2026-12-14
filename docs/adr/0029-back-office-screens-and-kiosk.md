@@ -229,3 +229,19 @@ for the other stations, the timer bar, and correcting an order are the next part
 - The orders page of a display (`apps/screen/src/modes/Orders.tsx`, fetched on first use) is the open orders, with the history
   behind a button. The alert of a display that shows both counts a new order and a dish sold by hand, never a dish that was
   marked done.
+
+## Amendment (2026-12-14): orders, courses and the timer (part 2: the line, the bar and Edit)
+
+- On an order's card a display names, in one line, the dishes of the same course that other stations still make
+  (`othersOf`, `apps/screen/src/modes/timer.ts`, pure and tested with hand-worked cases): the courses are those of the
+  display's own open dishes, a dish without a course goes with the others without one, a dish that is done is left out.
+- The bar under that line empties as the other stations' time counts down: from the minutes to plate of the dish that needs
+  longest, counted from the moment its station accepted. Full while no other station has accepted; empty and "time is up" when
+  late; no bar when none of those dishes has minutes to plate. Green above half, amber above a fifth, red below. It is a
+  `<progress>` element, because the page allows no inline style. The screen counts on the server's clock (`now` in the answer).
+- Two settings per kitchen display, in the back office (Screens): `othersLine` (the line and its bar) and `timerNumbers`
+  (minutes written out, for the display's own dishes too). Both on unless switched off; a prep display that helps has both on.
+- Edit on a card corrects the order (`correctOrder`, `POST /screen/tickets/:id/correct`): how many, a dish taken off, the
+  accept taken back, sent with one save. Only the display's own dishes that are not done: a done dish was sold and is
+  corrected like any sale. Taking the last open dish off closes the order. A dish taken off keeps its row (`removed_at`).
+- History is the button on the orders page from part 1.

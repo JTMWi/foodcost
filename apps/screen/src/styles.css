@@ -563,3 +563,39 @@ body {
 .sc-ticket__done {
   opacity: 0.6;
 }
+
+/* The time the other stations still need for the same course: a bar that empties, green, then amber, then red. */
+.sc-others {
+  display: grid;
+  gap: 0.25rem;
+}
+.sc-timer {
+  appearance: none;
+  width: 100%;
+  height: 0.9rem;
+  border: 1px solid var(--fc-ink);
+  border-radius: var(--fc-radius-pill, 0.5rem);
+  background: var(--fc-track, transparent);
+  overflow: hidden;
+  color: var(--fc-good);
+}
+.sc-timer::-webkit-progress-bar {
+  background: var(--fc-track, transparent);
+}
+.sc-timer::-webkit-progress-value {
+  background: currentColor;
+  transition: width 1s linear;
+}
+.sc-timer::-moz-progress-bar {
+  background: currentColor;
+}
+.sc-timer--attention {
+  color: var(--fc-attention);
+}
+.sc-timer--bad {
+  color: var(--fc-bad);
+}
+.sc-late {
+  color: var(--fc-bad);
+  font-weight: 700;
+}

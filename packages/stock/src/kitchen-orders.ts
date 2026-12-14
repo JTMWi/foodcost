@@ -255,3 +255,56 @@ export async function finishLines(
       .execute();
   return one(scope, input.siteId, stations, input.orderId);
 }
+
+/**
+ * A display corrects an order it has work on: takes back its Accept, changes how many of a dish, or takes a dish off. Only the
+ * display's own dishes that are not done: a done dish was booked as sold, and is corrected like any sale (sent back, or in the
+ * stock). An order with nothing left to make is closed.
+ */
+export async function correctOrder(
+  scope: CompanyScope,
+  input: { orderId: string; siteId: string; stations?: readonly string[]; unaccept?: unknown; lines?: unknown; now?: number },
+): Promise<Ticket | null> {
+  const stations = input.stations ?? [];
+  const now = input.now ?? Date.now();
+  const ticket = await one(scope, input.siteId, stations, input.orderId);
+  const open = ticket.lines.filter((l) => l.own && l.doneAt == null);
+  if (input.lines != null && !Array.isArray(input.lines)) throw new InputError("Send the dishes to change as a list.", "lines");
+  const asked = ((input.lines as unknown[] | null | undefined) ?? []).map((raw) => {
+    const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    const line = open.find((l) => l.id === o.lineId);
+    if (!line) throw new InputError("That dish isn't open on this display, so it can't be changed here.", "lines");
+    if (o.remove === true) return { id: line.id, remove: true as const };
+    if (typeof o.qty !== "number" || !Number.isInteger(o.qty) || o.qty < 1 || o.qty > 99)
+      throw new InputError("How many is a whole number from 1 to 99.", "lines");
+    return { id: line.id, qty: o.qty };
+  });
+  for (const a of asked) {
+    await scope
+      .updateTable("kitchen_order_lines")
+      .set("remove" in a ? { removed_at: now } : { qty: a.qty })
+      .where("id", "=", a.id)
+      .execute();
+  }
+  if (input.unaccept === true) {
+    const ids = open.filter((l) => l.acceptedAt != null && !asked.some((a) => a.id === l.id && "remove" in a)).map((l) => l.id);
+    if (ids.length) await scope.updateTable("kitchen_order_lines").set({ accepted_at: null }).where("id", "in", ids).execute();
+  }
+  const left = await scope
+    .selectFrom("kitchen_order_lines")
+    .select("id")
+    .where("order_id", "=", input.orderId)
+    .where("removed_at", "is", null)
+    .where("done_at", "is", null)
+    .executeTakeFirst();
+  if (!left) {
+    await scope
+      .updateTable("kitchen_orders")
+      .set({ closed_at: now })
+      .where("id", "=", input.orderId)
+      .where("closed_at", "is", null)
+      .execute();
+    return null;
+  }
+  return one(scope, input.siteId, stations, input.orderId);
+}

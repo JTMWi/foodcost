@@ -122,5 +122,9 @@
   "screens.quarterTurnNone": "Don’t turn the page",
   "screens.quarterTurnRight": "Turn the page to the right",
   "screens.quarterTurnLeft": "Turn the page to the left",
-  "screens.quarterTurnHint": "A menu fits a standing screen by itself when the TV or its stick turns the picture. If yours can’t and the menu lies on its side, turn the page here. Which way depends on how the TV was turned: try one, and if the menu comes out upside down, choose the other."
+  "screens.quarterTurnHint": "A menu fits a standing screen by itself when the TV or its stick turns the picture. If yours can’t and the menu lies on its side, turn the page here. Which way depends on how the TV was turned: try one, and if the menu comes out upside down, choose the other.",
+  "screens.kitchenOthers": "Line for the other stations",
+  "screens.kitchenOthersHint": "On each order, one line names the dishes of the same course that other stations make, with a bar that empties as their time counts down from the moment they accepted the order.",
+  "screens.kitchenMinutes": "Minutes left in numbers",
+  "screens.kitchenMinutesHint": "Off shows only the bar. On also writes the minutes left, for this screen's own dishes too."
 }
