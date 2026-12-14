@@ -13,6 +13,7 @@ import {
   type Db,
 } from "../src/index.ts";
 import { TARGETS } from "../src/testing.ts";
+import { UNIT_NAMES } from "../src/units.ts";
 
 // The typed schema is the newest one; these tests write to older shapes of it.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- an older schema has no type
@@ -113,6 +114,7 @@ describe("pendingMigrations", () => {
         "0047-menu-layout-before",
         "0048-plan-task-parts",
         "0049-task-department",
+        "0050-unit-rules",
       ],
       isNew: false,
       unknown: [],
@@ -418,6 +420,59 @@ for (const target of TARGETS) {
       ).toEqual([
         { id: "bm1", name: "Lunch", kind: "built", image_id: null, picture_w: null, picture_h: null, layout: "{}", layout_before: null },
       ]);
+    });
+
+    it("refuses a unit it does not know from 0050 on, and leaves a wrong one that was already there", async () => {
+      await migrateTo(admin, "0049-task-department");
+      const db = any(admin);
+      const ingredient = (id: string, pack_unit: string | null) => ({
+        id,
+        company_id: "up",
+        name: id,
+        name_key: id,
+        pack_price_cents: 100,
+        pack_qty: 1,
+        pack_unit,
+        created_at: 1,
+        updated_at: 1,
+      });
+      // Before the rule the database took anything: "kgs" is a typo nobody caught.
+      await db.insertInto("ingredients").values(ingredient("u-typo", "kgs")).execute();
+      await db.insertInto("ingredients").values(ingredient("u-right", "fl oz")).execute();
+      await migrateToLatest(admin);
+      const units = async () =>
+        Object.fromEntries(
+          (await db.selectFrom("ingredients").select(["id", "pack_unit"]).where("id", "like", "u-%").execute()).map((r: any) => [
+            r.id,
+            r.pack_unit,
+          ]),
+        );
+      expect(await units()).toEqual({ "u-typo": "kgs", "u-right": "fl oz" });
+
+      await expect(db.insertInto("ingredients").values(ingredient("u-new", "kgs")).execute()).rejects.toThrow();
+      await expect(db.insertInto("ingredients").values(ingredient("u-new", "KG")).execute()).rejects.toThrow();
+      await expect(db.updateTable("ingredients").set({ pack_unit: "litre" }).where("id", "=", "u-right").execute()).rejects.toThrow();
+      // A share of a recipe is only a unit where a line or a dish's part takes one.
+      await expect(db.insertInto("ingredients").values(ingredient("u-new", "serving")).execute()).rejects.toThrow();
+      await expect(db.updateTable("recipes").set({ yield_unit: "serving" }).where("id", "=", "r1").execute()).rejects.toThrow();
+      const line = (id: string, unit: string) => ({
+        id,
+        company_id: "up",
+        recipe_id: "r1",
+        position: 0,
+        ingredient_id: "u-right",
+        qty: 1,
+        unit,
+      });
+      await expect(db.insertInto("recipe_lines").values(line("l-bad", "portion")).execute()).rejects.toThrow();
+      await db.insertInto("recipe_lines").values(line("l-serving", "serving")).execute();
+      await db.insertInto("recipe_lines").values(line("l-tbsp", "tbsp")).execute();
+
+      // Every unit of the list, no unit at all, and putting the typo right are all fine.
+      await db.insertInto("ingredients").values(ingredient("u-none", null)).execute();
+      for (const unit of UNIT_NAMES) await db.updateTable("ingredients").set({ pack_unit: unit }).where("id", "=", "u-right").execute();
+      await db.updateTable("ingredients").set({ pack_unit: "kg" }).where("id", "=", "u-typo").execute();
+      expect(await units()).toEqual({ "u-typo": "kg", "u-right": "each", "u-none": null });
     });
   });
 }

@@ -48,8 +48,8 @@ for (const target of TARGETS) {
           .execute();
       }
       await a(async (s) => {
-        ids.flour = await createIngredient(s, ctx(), { name: "Flour", packQty: 1, packUnit: "kg", priceCents: 120 });
-        ids.milk = await createIngredient(s, ctx(), { name: "Milk", packQty: 1, packUnit: "l", priceCents: 90 });
+        ids.flour = await createIngredient(s, ctx(), { name: "Flour" });
+        ids.milk = await createIngredient(s, ctx(), { name: "Milk" });
         ids.cellar = await createLocation(s, ctx(), { name: "Cellar" });
         ids.kitchen = await createLocation(s, ctx(), { name: "Kitchen" });
         ids.flourItem = await trackItem(s, ctx(), { ingredientId: ids.flour!, unit: "kg", locationIds: [ids.cellar!, ids.kitchen!] });
