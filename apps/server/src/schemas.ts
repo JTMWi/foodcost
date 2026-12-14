@@ -288,6 +288,7 @@ export const BODY = {
     tasks: planTasks.nullish(),
   }),
   "POST /stock/production/:id/send": obj({ shareId: str }),
+  "POST /stock/production/:id/take-back": obj({ shareId: str }),
 
   "POST /stock/production/:id/finish": obj({ record: flag }),
 

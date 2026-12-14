@@ -11,6 +11,7 @@ import {
   listPlans,
   recordCount,
   sendShares,
+  takeBackShare,
   trackItem,
   transferEventId,
   transferRecipe,
@@ -129,8 +130,10 @@ for (const target of TARGETS) {
       ]);
       expect(await level("site-a", ids.prep!)).toBe(2);
       expect(await level("site-b", ids.prep!)).toBe(2);
-      // Nothing is left to send: the finished plan is no longer listed as owing.
-      expect((await a((s) => listPlans(s, { open: true, owing: true }))).find((p) => p.id === made.id)).toBeUndefined();
+      // Nothing is left to send. The finished plan stays listed for two days, so the send can be taken back, and then goes.
+      expect((await a((s) => listPlans(s, { open: true, owing: true }))).find((p) => p.id === made.id)).toBeDefined();
+      const later = Date.now() + 3 * 86_400_000;
+      expect((await a((s) => listPlans(s, { open: true, owing: true, now: later }))).find((p) => p.id === made.id)).toBeUndefined();
       // Once: nothing waits any more, and the same share sent again by hand is recognised.
       await expect(a((s) => sendShares(s, made.id, { userId: "u1" }))).rejects.toThrow(/Nothing is waiting/);
       const shareId = (await a((s) => listPlans(s))).find((p) => p.id === made.id)!.shares[0]!.id;
@@ -175,6 +178,45 @@ for (const target of TARGETS) {
         /already sent/,
       );
       expect(await level("site-b", ids.prep!)).toBe(3);
+    });
+
+    it("takes a sent share back: the amount returns, the share waits again and can be sent once more", async () => {
+      await a((s) => recordCount(s, { itemId: ids.doughA!, locationId: ids.coolerA!, qty: 5, userId: "u1" }));
+      const plan = await a((s) =>
+        createPlan(s, ctx(), {
+          recipeId: ids.dough,
+          siteId: "site-a",
+          day: day(4),
+          servings: 6,
+          shares: [{ siteId: "site-b", servings: 2 }],
+        }),
+      );
+      const shareOf = async () => (await a((s) => listPlans(s))).find((p) => p.id === plan.id)!.shares[0]!;
+      const first = await shareOf();
+      // Not sent yet: nothing to take back.
+      await expect(a((s) => takeBackShare(s, plan.id, first.id, { userId: "u1" }))).rejects.toThrow(/was not sent/);
+      const before = (await level("site-b", ids.prep!))!;
+      await a((s) => sendShares(s, plan.id, { userId: "u1" }));
+      // 2 of 10 servings are 1 kg.
+      expect(await level("site-a", ids.prep!)).toBe(4);
+      expect(await level("site-b", ids.prep!)).toBe(before + 1);
+      const back = await a((s) => takeBackShare(s, plan.id, first.id, { userId: "u1" }));
+      expect([back.siteName, back.result.out, back.result.in]).toEqual(["Branch", { qty: 1, unit: "kg" }, { qty: 1, unit: "kg" }]);
+      expect(await level("site-a", ids.prep!)).toBe(5);
+      expect(await level("site-b", ids.prep!)).toBe(before);
+      const second = await shareOf();
+      expect([second.sentAt, second.servings, second.id === first.id]).toEqual([null, 2, false]);
+      // The old share is gone, so it can't be taken back twice.
+      await expect(a((s) => takeBackShare(s, plan.id, first.id, { userId: "u1" }))).rejects.toThrow(/doesn't exist any more/);
+      // Sent again, it is a new transfer; and it can't come back once the other site has used it.
+      await a((s) => sendShares(s, plan.id, { userId: "u1" }));
+      expect(await level("site-a", ids.prep!)).toBe(4);
+      const doughB = (await a((s) => getStock(s, { siteId: "site-b" }))).items.find((i) => i.ingredientId === ids.prep)!.id;
+      await a((s) => recordCount(s, { itemId: doughB, locationId: ids.coolerB!, qty: 0.5, userId: "u1" }));
+      await expect(a((s) => takeBackShare(s, plan.id, second.id, { userId: "u1" }))).rejects.toThrow(
+        /Only 0.5 kg of Dough is kept at Branch; 1 kg is to go/,
+      );
+      expect(await level("site-a", ids.prep!)).toBe(4);
     });
 
     it("lets an unsent share change with the batch, and refuses a batch smaller than its shares", async () => {

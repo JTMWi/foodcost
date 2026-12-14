@@ -81,6 +81,7 @@ const good = (): Record<string, unknown> => ({
   "POST /stock/production": { recipeId: ids.recipe, day: "2031-01-05", servings: 4 },
   "PUT /stock/production/:id": { day: "2031-01-06", servings: 6, note: "Friday" },
   "POST /stock/production/:id/send": { shareId: "none" },
+  "POST /stock/production/:id/take-back": { shareId: "none" },
   "POST /stock/production/:id/finish": { record: false },
   "POST /packs": { ingredientId: ids.ingredient, qty: 5, unit: "kg", priceCents: 500 },
   "POST /barcodes": { ingredientId: ids.ingredient, code: "5412345000013" },
