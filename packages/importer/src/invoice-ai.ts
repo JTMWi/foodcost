@@ -98,8 +98,49 @@ export function linesFromAi(text: string): AiRead {
   };
 }
 
+const anthropicClient = (cfg: AiConfig, timeout: number) =>
+  new Anthropic({ apiKey: cfg.key, ...(base() ? { baseURL: base() } : {}), maxRetries: 1, timeout });
+
+/**
+ * The one request the reader makes, so the key test asks for exactly what a
+ * reading will ask for (model, fallbacks, answer as JSON) and only the file differs.
+ */
+function askAnthropic(cfg: AiConfig, content: Anthropic.Beta.BetaContentBlockParam[], maxTokens: number, timeout: number) {
+  return anthropicClient(cfg, timeout).beta.messages.create({
+    model: cfg.model || AI_PROVIDERS.anthropic.model,
+    max_tokens: maxTokens,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { format: { type: "json_schema", schema: SCHEMA } },
+    messages: [{ role: "user", content }],
+  });
+}
+
+/** What went wrong, in words for the person; never the key. */
+function anthropicError(e: unknown, cfg: AiConfig): Error {
+  const model = cfg.model || AI_PROVIDERS.anthropic.model;
+  if (e instanceof Anthropic.AuthenticationError)
+    return new Error("Anthropic refused the API key. Check that it was copied whole and has not been deleted or switched off.", {
+      cause: e,
+    });
+  if (e instanceof Anthropic.PermissionDeniedError)
+    return new Error(`Anthropic refused the API key for this request: ${clean(e.message, 200)}`, { cause: e });
+  if (e instanceof Anthropic.NotFoundError)
+    return new Error(`Anthropic doesn't know the model "${model}". Leave the model empty to use ${AI_PROVIDERS.anthropic.model}.`, {
+      cause: e,
+    });
+  if (e instanceof Anthropic.RateLimitError)
+    return new Error("Anthropic says there have been too many requests. Try again in a minute.", { cause: e });
+  if (e instanceof Anthropic.APIConnectionError)
+    return new Error("This server couldn't reach Anthropic (api.anthropic.com). Check that the server can get out to the internet.", {
+      cause: e,
+    });
+  if (e instanceof Anthropic.APIError)
+    return new Error(`Anthropic answered HTTP ${e.status ?? "error"}: ${clean(e.message, 200)}`, { cause: e });
+  return e instanceof Error ? e : new Error(String(e));
+}
+
 async function readWithAnthropic(cfg: AiConfig, bytes: Buffer, file: { kind: InvoiceKind; mime: string }): Promise<string> {
-  const client = new Anthropic({ apiKey: cfg.key, ...(base() ? { baseURL: base() } : {}), maxRetries: 1, timeout: 120_000 });
   const data = bytes.toString("base64");
   const block =
     file.kind === "pdf"
@@ -108,27 +149,15 @@ async function readWithAnthropic(cfg: AiConfig, bytes: Buffer, file: { kind: Inv
           type: "image" as const,
           source: { type: "base64" as const, media_type: file.mime as "image/jpeg" | "image/png" | "image/webp", data },
         };
+  let res;
   try {
-    const res = await client.beta.messages.create({
-      model: cfg.model || AI_PROVIDERS.anthropic.model,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { format: { type: "json_schema", schema: SCHEMA } },
-      messages: [{ role: "user", content: [block, { type: "text", text: PROMPT }] }],
-    });
-    if (res.stop_reason === "refusal") throw new Error("Anthropic declined to read this file. Try another reader.");
-    if (res.stop_reason === "max_tokens") throw new Error("The invoice has too many lines for one reading. Split it into smaller files.");
-    return res.content.map((c) => (c.type === "text" ? c.text : "")).join("");
+    res = await askAnthropic(cfg, [block, { type: "text", text: PROMPT }], 16000, 120_000);
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError)
-      throw new Error("Anthropic refused the API key.", { cause: e });
-    if (e instanceof Anthropic.RateLimitError)
-      throw new Error("Anthropic says there have been too many requests. Try again in a minute.", { cause: e });
-    if (e instanceof Anthropic.APIError)
-      throw new Error(`Anthropic answered HTTP ${e.status ?? "error"}: ${clean(e.message, 200)}`, { cause: e });
-    throw e;
+    throw anthropicError(e, cfg);
   }
+  if (res.stop_reason === "refusal") throw new Error("Anthropic declined to read this file. Try another reader.");
+  if (res.stop_reason === "max_tokens") throw new Error("The invoice has too many lines for one reading. Split it into smaller files.");
+  return res.content.map((c) => (c.type === "text" ? c.text : "")).join("");
 }
 
 async function readWithOpenAi(cfg: AiConfig, bytes: Buffer, file: { kind: InvoiceKind; mime: string }): Promise<string> {
@@ -170,4 +199,56 @@ export async function readWithAi(cfg: AiConfig, bytes: Buffer, file: { kind: Inv
   if (!cfg.key) throw new Error(`No API key is saved for ${AI_PROVIDERS[cfg.provider].name}.`);
   const text = cfg.provider === "anthropic" ? await readWithAnthropic(cfg, bytes, file) : await readWithOpenAi(cfg, bytes, file);
   return linesFromAi(text);
+}
+
+export interface AiTest {
+  ok: boolean;
+  ms: number;
+  provider: AiProvider;
+  model: string;
+  error?: string;
+}
+
+/**
+ * Tries the key before a person relies on it. Anthropic gets one very short
+ * question, shaped like a reading without the file, so a key without credit or
+ * a model the key may not use fails here and not on the first invoice. OpenAI
+ * is asked whether the key may use the model, which costs nothing.
+ */
+export async function testAiKey(cfg: AiConfig): Promise<AiTest> {
+  if (!AI_PROVIDERS[cfg.provider]) throw new Error("Choose an AI provider in the invoice reader settings.");
+  const model = cfg.model || AI_PROVIDERS[cfg.provider].model;
+  const t0 = Date.now();
+  const answer = (error?: string): AiTest => ({
+    ok: !error,
+    ms: Date.now() - t0,
+    provider: cfg.provider,
+    model,
+    ...(error ? { error: clean(error, 300) } : {}),
+  });
+  try {
+    if (cfg.provider === "anthropic") {
+      try {
+        await askAnthropic(cfg, [{ type: "text", text: "This is a connection test with no invoice. Answer with no lines." }], 64, 30_000);
+      } catch (e) {
+        throw anthropicError(e, cfg);
+      }
+      return answer();
+    }
+    const res = await fetch(`${base() || "https://api.openai.com"}/v1/models/${encodeURIComponent(model)}`, {
+      headers: { Authorization: `Bearer ${cfg.key}` },
+      signal: AbortSignal.timeout(30_000),
+      redirect: "error",
+    }).catch(() => {
+      throw new Error("This server couldn't reach OpenAI (api.openai.com). Check that the server can get out to the internet.");
+    });
+    const text = await res.text();
+    if (res.status === 401 || res.status === 403)
+      throw new Error("OpenAI refused the API key. Check that it was copied whole and has not been deleted.");
+    if (res.status === 404) throw new Error(`OpenAI doesn't know the model "${model}", or this key may not use it.`);
+    if (res.status !== 200) throw new Error(`OpenAI answered HTTP ${res.status}: ${clean(text, 200)}`);
+    return answer();
+  } catch (e) {
+    return answer(String((e as Error)?.message ?? e));
+  }
 }

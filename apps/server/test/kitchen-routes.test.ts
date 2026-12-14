@@ -407,6 +407,9 @@ describe("kitchen API", () => {
     expect((await call("/invoices/settings", owner)).status).toBe(200);
     expect((await call("/invoices/settings", cook)).status).toBe(403);
     expect((await call("/invoices/settings", owner, "PUT", { ocr: "yes" })).status).toBe(400);
+    expect((await call("/invoices/settings/test", cook, "POST", {})).status).toBe(403);
+    const noKey = await call("/invoices/settings/test", owner, "POST", { provider: "anthropic" });
+    expect([noKey.status, (await noKey.json()).field]).toEqual([400, "ai.key"]);
   });
 
   it("makes, downloads, compares and restores backups for owners and admins only", async () => {

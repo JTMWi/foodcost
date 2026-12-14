@@ -96,7 +96,7 @@ its code is in git history. Tests that compared against it now compare against r
   that is stopped after 30 s or 512 MB; Excel through `read-excel-file` in `xlsx-read.ts`; ADR 0014: no other file
   imports either library; checked against recorded results in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
   `FOODCOST_OCR=tesseract`), `invoice-ai.ts` (company's own Anthropic or OpenAI key, sealed; Anthropic through the
-  official SDK), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
+  official SDK; `testAiKey` after `aiTestConfig`, `POST /invoices/settings/test`, tries a typed or the saved key and saves nothing), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
   through history with source "import" in one batch; an invoice that repeats an applied one — same supplier and number, or same file — is refused unless `again` is sent; `readInvoice` leaves out deposits, transport and credit lines and says so in `warnings`). `times.ts`: durations and the waiting a step's words ask for, shown
   as guesses on the import screen and saved only as the person sends them back (`stepTimes`, ADR 0022). The effect on recipes and dishes is `priceChangeImpact` in
   `packages/kitchen/src/impact.ts`. Files are read between two company transactions, never inside one.

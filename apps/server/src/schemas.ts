@@ -304,6 +304,7 @@ export const BODY = {
     autoNutrition: flag,
   }),
 
+  "POST /invoices/settings/test": obj({ provider: any, model: any, key: any }),
   "PUT /invoices/settings": obj({ ocr: any, ai: obj({ provider: any, model: any, key: any, clear: any }).nullish() }),
   "POST /invoices/apply": obj({
     id: str,
