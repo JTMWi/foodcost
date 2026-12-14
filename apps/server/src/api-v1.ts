@@ -160,6 +160,8 @@ const OPS: Op[] = [
   ["put", "/stock/orders/{id}", "Change a draft order's lines or note", "Stock"],
   ["post", "/stock/orders/{id}/ordered", "Mark an order as sent", "Stock"],
   ["post", "/stock/orders/{id}/cancel", "Cancel an order nothing came in for", "Stock"],
+  ["post", "/stock/orders/{id}/join", "Send a draft together with another site's draft for the same supplier (orderId)", "Stock"],
+  ["post", "/stock/orders/{id}/leave", "Take a draft out of the orders it goes out with", "Stock"],
   ["post", "/stock/orders/{id}/receive", "Tick off a delivery: packs per line go into stock (close: true closes the order)", "Stock"],
   ["get", "/stocktakes", "The running stocktake and recent ones", "Stock"],
   ["post", "/stocktakes", "Start a stocktake (or get the one already running)", "Stock"],

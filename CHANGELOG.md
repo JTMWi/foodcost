@@ -8,7 +8,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A part of a dish that is a recipe can be taken in servings, as before, or as a weight or a volume of what the recipe makes: "150 g of the stew". The dish form offers servings and the units like the recipe's "Makes" (a recipe that makes 2 kg offers g, kg, oz, lb). The recipe has to say how much it makes; the form says so when it doesn't.
 - Cost, food cost %, allergens, nutrition, cost over time and stock use all take that share: 150 g of a stew that makes 2 kg in 8 servings is 0.6 servings. The dish's page shows the amount and how many servings it is.
 - What is left of a recipe kept ready-made is shown in whole servings, rounded down, with the exact amount beside it: "6 whole servings left (1.55 kg)". In the Stock list of the app, in the inventory app's items, and on the recipe's page ("Ready-made in stock").
-- Database change: none of its own (the unit rules of migration 0051 already allow a unit on a dish's part).
+- Database change: none of its own (the unit rules of migration 0052 already allow a unit on a dish's part).
 
 ## Next: stock use that arrives late no longer comes off twice
 
@@ -23,7 +23,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Units (kg, l, tbsp, each and the rest) were checked by the app only. Now the database checks them too, on every unit column: an ingredient's pack and other pack sizes, a recipe's yield and lines, a dish's parts, stock items and order lines. A typo such as "kgs" can no longer get in another way and quietly drop out of costing and stock.
 - A wrong unit that is already in the database stays as it is until someone corrects it; the update changes no data.
 - A backup that holds a unit the app does not know is refused before anything is changed, with the row named.
-- Database change: migration 0051 (rules only, no new columns).
+- Database change: migration 0052 (rules only, no new columns).
 
 ## Next: a check of the stock figures
 
@@ -55,6 +55,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - The built-in USDA Foundation list is now the release of 29 October 2026 (375 foods).
 - "1 oz" in USDA's portions is no longer taken as the weight of one piece.
 - No database change.
+
+## Next: one order to a supplier for several sites
+
+- Stock app, Orders: a business with more than one site chooses the site the lists and a new order are for ("Site").
+- On a draft order: "Send together with the order for <site>" when another site has a draft for the same supplier. Each site keeps its own order and ticks off its own delivery; sharing gives one text with a part per site, "Download all sites (CSV)" one file with a "Deliver to" column, and "mark all sites as ordered" marks them together.
+- "Send this site's order on its own" takes a draft out again; a cancelled order leaves by itself.
 
 ## Next: a site asks another site for a batch
 

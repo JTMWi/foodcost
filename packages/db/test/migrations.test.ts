@@ -115,7 +115,8 @@ describe("pendingMigrations", () => {
         "0048-plan-task-parts",
         "0049-task-department",
         "0050-production-requests",
-        "0051-unit-rules",
+        "0051-order-group",
+        "0052-unit-rules",
       ],
       isNew: false,
       unknown: [],
@@ -425,8 +426,8 @@ for (const target of TARGETS) {
       ]);
     });
 
-    it("refuses a unit it does not know from 0051 on, and leaves a wrong one that was already there", async () => {
-      await migrateTo(admin, "0050-production-requests");
+    it("refuses a unit it does not know from 0052 on, and leaves a wrong one that was already there", async () => {
+      await migrateTo(admin, "0051-order-group");
       const db = any(admin);
       const ingredient = (id: string, pack_unit: string | null) => ({
         id,

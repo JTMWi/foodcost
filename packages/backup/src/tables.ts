@@ -195,6 +195,7 @@ export const COLUMNS = {
     ordered_by: true,
     closed_at: true,
     closed_by: true,
+    group_id: true,
   }),
   purchase_order_lines: c<"purchase_order_lines">({
     id: true,

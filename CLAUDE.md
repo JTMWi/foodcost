@@ -79,6 +79,7 @@ its code is in git history. Tests that compared against it now compare against r
   Production plans (ADR 0031): `production_plans` (recipe, site, day, servings, status; `production.ts`, routes `/stock/production`, `stock setup` or `task write` to write) are demand:
   `orderSuggestions` nets what open plans within the look-ahead (7 days; overdue ones always) take, expanded like "made" (`planUses`), against stock plus what is on order;
   a line has `kind` (`low_stock`/`production`/`both`), `lowQty`/`productionQty` and `plans`, and the pack rule runs on the whole need. A plan moves no stock. A plan can be given to a person (`staff_id`, `assignment_id`, plain data): `production-routes.ts` makes and removes the recipe's task (`ensureTask`) and is the one place joining plans and tasks. `finishPlan` (`POST /stock/production/:id/finish`, `stock count`): `record` books "made" through `recordUsage` with `planEventId(plan)`, otherwise only closes; never automatic.
+  One supplier order for several sites: `purchase_orders.group_id` (`joinOrders`, `leaveGroup`; `POST /stock/orders/:id/join|leave`, `stock setup`): each site keeps its own order and delivery, `markOrdered` marks every draft of the group, `getOrder` gives `together` and `canJoin`, `togetherTable` is the CSV with `?together=1`.
   Orders go out by hand (`sent_via` "manual"); a sender such as email is a new `ORDER_SENDERS` value, nothing else.
   A new movement event type must be added to `MOVES` in `stock.ts`; one amount is at most `QUANTITY_MAX` (10,000,000). Ingredients of kind `supply` never go into recipes.
   ADR 0016: a recipe is kept in stock through an ingredient row of kind `prep` (`recipes.prep_ingredient_id`, `trackItem`
@@ -277,7 +278,7 @@ its code is in git history. Tests that compared against it now compare against r
 - Kitchen screens, kitchen printers and the inventory app never receive prices, totals or payment actions (ADR 0013).
 - Staff may use their own phones for every foodcost app; only our registered till needs company handhelds, and
   that rule lives in the till.
-- Units: the database refuses a unit it does not know (migration 0051: a CHECK per unit column on PostgreSQL, triggers on SQLite; `UNIT_NAMES` and `UNIT_COLUMNS` in `packages/db/src/units.ts`). A new unit in `UNITS` needs a new migration that makes the rules again, and a new unit column a line in `UNIT_COLUMNS` plus its rule (`packages/kitchen/test/unit-rules.test.ts` keeps the two lists in step).
+- Units: the database refuses a unit it does not know (migration 0052: a CHECK per unit column on PostgreSQL, triggers on SQLite; `UNIT_NAMES` and `UNIT_COLUMNS` in `packages/db/src/units.ts`). A new unit in `UNITS` needs a new migration that makes the rules again, and a new unit column a line in `UNIT_COLUMNS` plus its rule (`packages/kitchen/test/unit-rules.test.ts` keeps the two lists in step).
 - Money is integer cents; timestamps are epoch ms (bigint); dates are ISO strings; flags are 0/1.
 - A screen that edits a record loads it first with `useRecord`/`RecordGate` (`@foodcost/ui`), so no form is live before its data is there; a stock movement sent from a screen takes its `eventId` from `useAttemptId`, so a try again is recorded once.
 - Edits users may want to undo go through `createRow`/`updateRow`/`deleteRow` (ADR 0005), not raw writes.

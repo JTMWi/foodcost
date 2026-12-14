@@ -266,6 +266,7 @@ export const BODY = {
 
   "POST /stock/orders": obj({ siteId: str, vendorId: str, note: str, lines: orderLines }),
   "PUT /stock/orders/:id": obj({ note: str, lines: orderLines.optional() }),
+  "POST /stock/orders/:id/join": obj({ orderId: str }),
   "POST /stock/orders/:id/receive": obj({ lines: list(obj({ lineId: str, packs: num })).nullish(), close: flag, receiptId: str }),
 
   "POST /stock/production": obj({

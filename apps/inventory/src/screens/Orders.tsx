@@ -9,6 +9,7 @@ import {
   LinkLine,
   Notice,
   ScreenHeader,
+  SelectField,
   Stepper,
   TextField,
   useStockGroup,
@@ -43,6 +44,9 @@ const packText = (packs: number, packQty: number, packUnit: string) =>
   packQty === 1 ? `${qty(packs)} ${unitShort(packUnit)}` : `${qty(packs)} × ${qty(packQty)} ${unitShort(packUnit)}`;
 const csv = (id: string) => `/api/kitchen/stock/orders/${id}?format=csv${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`;
 
+/** Where the site chosen on the orders screen is kept on this device. */
+const SITE_KEY = "inventory.orderSite";
+
 type KindChoice = "all" | "low_stock" | "production";
 const planDay = (iso: string) =>
   new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
@@ -61,19 +65,24 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
   const [group, setGroup] = useStockGroup("inventory");
   const [kind, setKind] = useState<KindChoice>("all");
   const [notes, setNotes] = useState<PlanNotes | null>(null);
+  // A business with several sites orders for each of them: the site chosen here is the one the lists and a new order are for.
+  const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
+  const [site, setSite] = useState(() => localStorage.getItem(SITE_KEY) ?? "");
+  useEffect(() => {
+    api<{ id: string; name: string }[]>("/kitchen/sites").then(setSites, () => {});
+  }, []);
+  const siteId = sites.length > 1 && sites.some((x) => x.id === site) ? site : "";
   useEffect(() => {
     // Extra notes about plans: the list works without them, so a failure says nothing.
-    api<PlanNotes>("/kitchen/stock/orders/plan-notes").then(setNotes, () => {});
-  }, []);
-  useEffect(() => {
-    api<Order[]>("/kitchen/stock/orders").then(setOrders, (e) => setError(errorText(e)));
-  }, []);
+    api<PlanNotes>(`/kitchen/stock/orders/plan-notes${siteId ? `?site=${siteId}` : ""}`).then(setNotes, () => {});
+    setOrders(null);
+    api<Order[]>(`/kitchen/stock/orders${siteId ? `?site=${siteId}` : ""}`).then(setOrders, (e) => setError(errorText(e)));
+  }, [siteId]);
   useEffect(() => {
     setSuggestions(null);
-    api<Suggestion[]>(`/kitchen/stock/orders/suggestions${group === "all" ? "" : `?group=${group}`}`).then(setSuggestions, (e) =>
-      setError(errorText(e)),
-    );
-  }, [group]);
+    const asked = [group === "all" ? "" : `group=${group}`, siteId ? `site=${siteId}` : ""].filter(Boolean).join("&");
+    api<Suggestion[]>(`/kitchen/stock/orders/suggestions${asked ? `?${asked}` : ""}`).then(setSuggestions, (e) => setError(errorText(e)));
+  }, [group, siteId]);
 
   async function make(g: Suggestion) {
     setBusy(g.vendorId ?? "");
@@ -82,6 +91,7 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
       const o = await api<Order>("/kitchen/stock/orders", {
         method: "POST",
         body: {
+          ...(siteId ? { siteId } : {}),
           vendorId: g.vendorId,
           // One order line per pack size.
           lines: g.lines.flatMap((l) =>
@@ -103,6 +113,17 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
       <ScreenHeader kicker={t("orders.inventory")} title={t("orders.orders")} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
+        {sites.length > 1 ? (
+          <SelectField
+            label={t("orders.site")}
+            value={siteId || sites[0]!.id}
+            onChange={(v) => {
+              localStorage.setItem(SITE_KEY, v);
+              setSite(v);
+            }}
+            options={sites.map((x) => ({ value: x.id, label: x.name }))}
+          />
+        ) : null}
         {open.length ? <h2 className="fc-h2">{t("orders.onTheirWayOrNotSent")}</h2> : null}
         {open.map((o) => (
           <LinkLine
@@ -256,13 +277,21 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
   );
 }
 
-/** The order as plain text, for sharing in a message or mail. */
+/** The order as plain text, for sharing in a message or mail. Orders that go out together are one text, with a part for each site. */
 function orderText(o: Order, site: string) {
-  const lines = o.lines.map((l) => `${packText(l.packs, l.packQty, l.packUnit)}  ${l.name}${l.sku ? ` (${l.sku})` : ""}`);
+  const linesOf = (x: Order) => x.lines.map((l) => `${packText(l.packs, l.packQty, l.packUnit)}  ${l.name}${l.sku ? ` (${l.sku})` : ""}`);
+  if (o.together?.length) {
+    const part = (x: Order, name: string) => ["", t("orders.deliverTo", { site: name }), ...linesOf(x), ...(x.note ? [x.note] : [])];
+    return [
+      t("orders.orderFor2", { vendorName: supplier(o.vendorName) }),
+      ...part(o, o.siteName || site),
+      ...o.together.flatMap((x) => part(x, x.siteName)),
+    ].join("\n");
+  }
   return [
     t("orders.orderFor", { vendorName: supplier(o.vendorName), value: site ? `, ${site}` : "" }),
     "",
-    ...lines,
+    ...linesOf(o),
     ...(o.note ? ["", o.note] : []),
   ].join("\n");
 }
@@ -320,7 +349,7 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
       },
     });
   async function share() {
-    const text = orderText(o!, site);
+    const text = orderText(o!, o!.siteName || site);
     try {
       if (navigator.share) await navigator.share({ title: t("orders.orderFor2", { vendorName: supplier(o!.vendorName) }), text });
       else setDone((await copyText(text)) ? t("orders.theOrderIsCopiedPasteIt") : t("orders.couldntCopyTheOrder"));
@@ -373,8 +402,15 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
         {done ? <Notice>{done}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
         {draft && o.plansChanged ? <Notice>{t("orders.plansChanged")}</Notice> : null}
+        {o.together?.length ? (
+          <Notice>
+            {t(draft ? "orders.goesWith" : "orders.wentWith", {
+              sites: o.together.map((x) => t("orders.siteLines", { site: x.siteName, count: x.lines.length })).join(", "),
+            })}
+          </Notice>
+        ) : null}
         <p className="inv-print-only">
-          {site} · {dayAndTime(o.orderedAt ?? o.createdAt)}
+          {o.siteName || site} · {dayAndTime(o.orderedAt ?? o.createdAt)}
         </p>
         {o.lines.map((l) =>
           draft && manager ? (
@@ -474,19 +510,46 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
                 {t("orders.print")}
               </Button>
               {changed ? null : (
-                <ButtonLink href={csv(o.id)} download>
-                  {t("orders.downloadCsv")}
+                <ButtonLink href={`${csv(o.id)}${o.together?.length ? "&together=1" : ""}`} download>
+                  {t(o.together?.length ? "orders.downloadCsvAll" : "orders.downloadCsv")}
                 </ButtonLink>
               )}
               <Button
                 variant="secondary"
                 onClick={() =>
-                  void act(() => api<Order>(`/kitchen/stock/orders/${id}/ordered`, { method: "POST" }), t("orders.markedAsSentTickItOff"))
+                  void act(
+                    () => api<Order>(`/kitchen/stock/orders/${id}/ordered`, { method: "POST" }),
+                    t(o.together?.length ? "orders.markedAllAsSent" : "orders.markedAsSentTickItOff"),
+                  )
                 }
                 disabled={busy || changed}
               >
-                {t("orders.itSSentMarkAsOrdered")}
+                {t(o.together?.length ? "orders.itSSentMarkAllAsOrdered" : "orders.itSSentMarkAsOrdered")}
               </Button>
+              {(o.canJoin ?? []).map((x) => (
+                <Button
+                  key={x.id}
+                  variant="secondary"
+                  onClick={() =>
+                    void act(
+                      () => api<Order>(`/kitchen/stock/orders/${id}/join`, { method: "POST", body: { orderId: x.id } }),
+                      t("orders.joined", { site: x.siteName }),
+                    )
+                  }
+                  disabled={busy || changed}
+                >
+                  {t("orders.sendWith", { site: x.siteName, count: x.lines })}
+                </Button>
+              ))}
+              {o.together?.length ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => void act(() => api<Order>(`/kitchen/stock/orders/${id}/leave`, { method: "POST" }), t("orders.left"))}
+                  disabled={busy || changed}
+                >
+                  {t("orders.leave")}
+                </Button>
+              ) : null}
               <Button
                 variant="secondary"
                 onClick={() => void act(() => api<Order>(`/kitchen/stock/orders/${id}/cancel`, { method: "POST" }), t("orders.cancelled2"))}

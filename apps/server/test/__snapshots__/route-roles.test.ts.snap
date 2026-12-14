@@ -254,6 +254,8 @@ POST /stock/locations: owner admin manager
 POST /stock/moved: owner admin manager cook kitchen_help chef
 POST /stock/orders: owner admin manager
 POST /stock/orders/:id/cancel: owner admin manager
+POST /stock/orders/:id/join: owner admin manager
+POST /stock/orders/:id/leave: owner admin manager
 POST /stock/orders/:id/ordered: owner admin manager
 POST /stock/orders/:id/receive: owner admin manager cook kitchen_help chef
 POST /stock/production: owner admin manager
