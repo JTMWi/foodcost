@@ -24,5 +24,10 @@
   "items.nothingYet": "Nothing yet.",
   "items.to": "{{locationId}} to",
   "items.allItems": "All items",
-  "items.madeHere": "Made"
+  "items.madeHere": "Made",
+  "items.alreadyCounted": "Arrived after a later count, which had already seen it: the figure stayed as counted.",
+  "items.wholeServingsLeft_one": "{{count}} whole serving left",
+  "items.wholeServingsLeft_other": "{{count}} whole servings left",
+  "items.wholeServings": "Whole servings left",
+  "items.wholeServingsHint": "Rounded down: part of a serving is not counted."
 }

@@ -1,5 +1,15 @@
 import { createHash } from "node:crypto";
-import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope, type HistoryTable, type Sealer } from "@foodcost/db";
+import {
+  createRow,
+  deleteRow,
+  updateRow,
+  UNIT_COLUMNS,
+  unitsAllowed,
+  type ChangeContext,
+  type CompanyScope,
+  type HistoryTable,
+  type Sealer,
+} from "@foodcost/db";
 import { IMAGE_MAX_BYTES, InputError, sniffImage } from "@foodcost/kitchen";
 import type { Bundle, Row } from "./bundle.ts";
 import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SEALED_STAFF_COLUMNS, type BackupTable } from "./tables.ts";
@@ -514,7 +524,26 @@ export interface Analysis {
   labels: Record<UnitKind, string>;
 }
 
+/**
+ * The database refuses a unit it does not know (migration 0052). A backup made before that rule, or changed by hand,
+ * may hold one: say which row, instead of a database error half-way through.
+ */
+function refuseUnknownUnits(b: Bundle) {
+  for (const col of UNIT_COLUMNS) {
+    const allowed = unitsAllowed(col);
+    for (const row of b.tables[col.table as BackupTable] ?? []) {
+      const unit = row[col.column];
+      if (unit == null || allowed.includes(String(unit))) continue;
+      const name = typeof row.name === "string" && row.name ? ` (${row.name})` : "";
+      throw new InputError(
+        `This backup has a unit the app does not know: "${String(unit).slice(0, 40)}" in ${col.table.replaceAll("_", " ")}${name}. Nothing was changed.`,
+      );
+    }
+  }
+}
+
 async function plan(scope: CompanyScope, b: Bundle, sealer: Sealer | null) {
+  refuseUnknownUnits(b);
   const same = b.meta.company.id === scope.companyId;
   const cur = await readCurrent(scope);
   const { tables: bak, sealedLost, pictureOf, ids } = mapBackup(b, cur, same, sealer);

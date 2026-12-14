@@ -208,6 +208,8 @@ export interface HistoryEntry {
   /** The recipe, dish or delivery behind it, when there is one. */
   recipeId?: string;
   menuItemId?: string;
+  /** It arrived after a later count of the place, which had already seen it: the figure was left alone. */
+  late?: true;
 }
 
 /**
@@ -243,7 +245,7 @@ export async function itemHistory(
       counted?: number;
       before?: number | null;
       stocktakeId?: string;
-      moves?: { itemId: string; locationId: string; qty: number }[];
+      moves?: { itemId: string; locationId: string; qty: number; late?: boolean }[];
       reason?: string;
       note?: string;
       recipeId?: string;
@@ -251,13 +253,16 @@ export async function itemHistory(
     };
     const kind = TYPE_KIND[r.type]!;
     let changes: HistoryEntry["changes"];
+    let late = false;
     if (kind === "counted") {
       if (p.itemId !== item.id) continue;
       changes = [{ locationId: p.locationId!, qty: p.after! }];
     } else {
       const sign = kind === "received" || kind === "moved" ? 1 : -1;
-      changes = (p.moves ?? []).filter((m) => m.itemId === item.id).map((m) => ({ locationId: m.locationId, qty: sign * m.qty }));
+      const mine = (p.moves ?? []).filter((m) => m.itemId === item.id);
+      changes = mine.map((m) => ({ locationId: m.locationId, qty: sign * m.qty }));
       if (!changes.length) continue;
+      late = mine.every((m) => m.late);
     }
     out.push({
       eventId: r.id,
@@ -272,6 +277,7 @@ export async function itemHistory(
       ...(p.note ? { note: p.note } : {}),
       ...(p.recipeId ? { recipeId: p.recipeId } : {}),
       ...(p.menuItemId ? { menuItemId: p.menuItemId } : {}),
+      ...(late ? { late: true as const } : {}),
     });
   }
   return out;

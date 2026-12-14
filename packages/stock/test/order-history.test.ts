@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { createIngredient, saveMenuItem } from "@foodcost/kitchen";
 import { createLocation, getStock, orderHistory, recordCount, recordUsage, sendBack, trackItem } from "../src/index.ts";
 
@@ -61,7 +62,8 @@ for (const target of TARGETS) {
         const leek = await createIngredient(s, ctx(), { name: "Leek" });
         ids.loc = await createLocation(s, ctx(), { name: "Cooler" });
         ids.item = await trackItem(s, ctx(), { ingredientId: leek, unit: "kg", locationIds: [ids.loc] });
-        await recordCount(s, { itemId: ids.item, locationId: ids.loc, qty: 10, userId: "u1" });
+        // Counted before the orders of this file, which happen around NOW: use from before a count would not come off again.
+        await recordCount(s, { itemId: ids.item, locationId: ids.loc, qty: 10, userId: "u1", at: NOW - 3_600_000 });
         ids.soup = await saveMenuItem(s, ctx(), {
           name: "Leek soup",
           prices: [{ channel: "dine_in", priceCents: 600, vatPercent: 6 }],
@@ -69,7 +71,13 @@ for (const target of TARGETS) {
         });
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("lists what was sold, newest first, with names and amounts only", async () => {
       await sold(2);

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { undoBatch, withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { createIngredient, InputError } from "@foodcost/kitchen";
 import {
   archiveLocation,
@@ -59,7 +60,13 @@ for (const target of TARGETS) {
         ids.milk = await createIngredient(s, ctx(), { name: "Oat milk" });
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("sets up locations and items, and undoes a setup step", async () => {
       await withCompany(db, "a", async (s) => {

@@ -3,7 +3,7 @@ import type { CompanyScope, SalesChannel } from "@foodcost/db";
 import { grossFromNet, type Allergen } from "@foodcost/costing";
 import { dishLabels } from "./labels.ts";
 import { CHANNELS } from "./menu.ts";
-import { loadPriceBook } from "./pricebook.ts";
+import { labelPart, loadPriceBook } from "./pricebook.ts";
 
 /**
  * What a menu display may show a guest (ADR 0029). Customer fields only: no cost, margin, target, supplier or component, so a
@@ -60,9 +60,7 @@ export async function menuForDisplay(
     const price = prices.find((p) => p.menu_item_id === m.id);
     const labels = dishLabels(
       book,
-      parts
-        .filter((c) => c.menu_item_id === m.id)
-        .map((c) => (c.recipe_id ? { recipeId: c.recipe_id, qty: c.qty } : { ref: c.ingredient_id!, qty: c.qty, unit: c.unit })),
+      parts.filter((c) => c.menu_item_id === m.id).map((c) => labelPart(book, c)),
     );
     const item: DisplayItem = {
       id: m.id,

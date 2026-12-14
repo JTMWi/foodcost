@@ -8,6 +8,33 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Clock rules no longer offers "Code on a screen" as a way to show someone is at the site, and Screens no longer has "Show the clock-in code on this screen". The ways left are the site's internet address, a tag at the door and the phone's location. A site that only accepted the code lets nobody clock in from a phone until its Clock rules are saved again with another way (the clock-in kiosk and a manager's entry still work). No database change.
 - The texts on Clock rules were reworded, and the question about someone who is not at the site is now shown above its two choices.
 
+## Next: a dish can take an amount of a recipe, and servings left of what is ready-made
+
+- A part of a dish that is a recipe can be taken in servings, as before, or as a weight or a volume of what the recipe makes: "150 g of the stew". The dish form offers servings and the units like the recipe's "Makes" (a recipe that makes 2 kg offers g, kg, oz, lb). The recipe has to say how much it makes; the form says so when it doesn't.
+- Cost, food cost %, allergens, nutrition, cost over time and stock use all take that share: 150 g of a stew that makes 2 kg in 8 servings is 0.6 servings. The dish's page shows the amount and how many servings it is.
+- What is left of a recipe kept ready-made is shown in whole servings, rounded down, with the exact amount beside it: "6 whole servings left (1.55 kg)". In the Stock list of the app, in the inventory app's items, and on the recipe's page ("Ready-made in stock").
+- Database change: none of its own (the unit rules of migration 0052 already allow a unit on a dish's part).
+
+## Next: stock use that arrives late no longer comes off twice
+
+- A count says what is on the shelf at that moment. Use, waste, a sale or a delivery that happened before that count but reaches the server after it (a till that sends its sales in a batch, a phone without signal) no longer changes the figure of that place: the count had already seen it. Example: 2 kg used at 10:00, 8 kg counted at 12:00, the use sent at 13:00: the figure stays 8 kg.
+- The late entry is still kept, at its own time. It shows in the item's history with a line saying the figure stayed as counted, and the usage between two stocktakes counts it.
+- With several places: a place not counted since gives what it has as before; what is left to take is put on the first place that was counted since, and changes nothing there.
+- Nothing in the app sends use late today (it is sent right away), so nothing changes in daily use; the rule is there for till sales. A use can no longer be given a time in the future.
+- No database change.
+
+## Next: the database refuses a unit it does not know
+
+- Units (kg, l, tbsp, each and the rest) were checked by the app only. Now the database checks them too, on every unit column: an ingredient's pack and other pack sizes, a recipe's yield and lines, a dish's parts, stock items and order lines. A typo such as "kgs" can no longer get in another way and quietly drop out of costing and stock.
+- A wrong unit that is already in the database stays as it is until someone corrects it; the update changes no data.
+- A backup that holds a unit the app does not know is refused before anything is changed, with the row named.
+- Database change: migration 0052 (rules only, no new columns).
+
+## Next: a check of the stock figures
+
+- Stock, Numbers has a new tab, Check: every stock figure is worked out again from its counts, deliveries, moves and use, and compared with the figure the app shows. A figure that does not agree is listed with both amounts; counting that item there puts it right. The check changes nothing. For people who read reports (`GET /stock/reports/check`, amounts only).
+- Figures can differ after a backup was put back, because a restore writes figures and no movements.
+
 ## Next: mail connection security and a mail test
 
 - Back office, Server settings: the mail settings have a part of their own, with a choice for the connection security: STARTTLS when the host offers it (as before, the default), STARTTLS always (a host that can't is refused, nothing is sent unencrypted), TLS from the start, or none. The new setting is `SMTP_SECURITY` (`starttls`, `tls` or `none`); the older `SMTP_SECURE=true` still means TLS where nothing is chosen.

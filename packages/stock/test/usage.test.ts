@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { createGroup, createIngredient, saveMenuItem, saveRecipe } from "@foodcost/kitchen";
 import { createLocation, getStock, recordCount, recordUsage, trackItem } from "../src/index.ts";
 
@@ -82,7 +83,13 @@ for (const target of TARGETS) {
         });
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("takes a sold dish off stock, location by location, and reports what it couldn't", async () => {
       const eventId = crypto.randomUUID();

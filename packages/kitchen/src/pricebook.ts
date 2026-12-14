@@ -1,6 +1,7 @@
 import type { CompanyScope } from "@foodcost/db";
 import {
   recipeTotals,
+  subServings,
   type AllergenBook,
   type AllergenInfo,
   type Nutrition,
@@ -14,6 +15,43 @@ import { allergenInfoOf } from "./catalog.ts";
 
 /** The unit of a line that takes servings of another recipe; any other unit on such a line is an amount of what it makes. */
 export const SERVING = "serving";
+
+/** A part of a dish as it is stored (`menu_item_components`). */
+export interface PartRow {
+  recipe_id: string | null;
+  ingredient_id: string | null;
+  qty: number;
+  unit: string;
+}
+
+/**
+ * A dish's part as the costing rules read it. A recipe part takes servings (unit "serving") or an amount of what the
+ * recipe makes ("150 g of the stew"), exactly like a recipe line that names another recipe. Every reader of a dish's
+ * parts goes through here, so cost, labels, trends and stock use all take the same share.
+ */
+export function partLine(c: PartRow): RecipeLine {
+  if (!c.recipe_id) return { kind: "ingredient", ref: c.ingredient_id!, qty: c.qty, unit: c.unit };
+  return c.unit === SERVING
+    ? { kind: "recipe", recipeId: c.recipe_id, servings: c.qty }
+    : { kind: "recipe", recipeId: c.recipe_id, servings: 0, amount: { qty: c.qty, unit: c.unit } };
+}
+
+/** How many servings of its recipe a recipe part takes, and why not when that can't be worked out. */
+export function partServings(book: Pick<PriceBook, "recipe">, c: PartRow) {
+  return subServings(book, partLine(c) as Extract<RecipeLine, { kind: "recipe" }>);
+}
+
+/** A dish's part for the label rules (allergens, nutrition): a recipe part in servings. */
+export function labelPart(
+  book: Pick<PriceBook, "recipe">,
+  c: PartRow,
+): { recipeId: string; qty: number } | { ref: string; qty: number; unit: string } {
+  // An amount that can't be turned into servings (the recipe lost its yield) still names its recipe, so its
+  // allergens count; it adds no nutrition.
+  return c.recipe_id
+    ? { recipeId: c.recipe_id, qty: partServings(book, c).servings ?? 0 }
+    : { ref: c.ingredient_id!, qty: c.qty, unit: c.unit };
+}
 
 export type KitchenBook = PriceBook &
   AllergenBook &

@@ -47,6 +47,9 @@ interface StockView {
     low: boolean;
     /** The recipe it is made from, for what the kitchen makes itself. */
     recipeId?: string | null;
+    /** Made here: the whole servings the total still is (rounded down), and how much one serving is in `unit`. */
+    servings?: number | null;
+    servingQty?: number | null;
     /** Cleaning products, packaging and the like rather than food. */
     supply?: boolean;
   }[];
@@ -117,7 +120,9 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
       if (i.id !== itemId) return i;
       const levels = { ...i.levels, [locationId]: q };
       const total = Math.round(Object.values(levels).reduce((sum, x) => sum + x, 0) * 10_000) / 10_000;
-      return { ...i, levels, total, low: i.minQty != null && total < i.minQty };
+      // Whole servings left follow the new total, rounded down like the server does.
+      const servings = i.servingQty ? Math.max(0, Math.floor(total / i.servingQty + 1e-6)) : i.servings;
+      return { ...i, levels, total, low: i.minQty != null && total < i.minQty, ...(i.servings === undefined ? {} : { servings }) };
     }),
   });
 
@@ -230,6 +235,11 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
                     ) : (
                       unitShort(item.unit)
                     )}
+                    {item.servings != null ? (
+                      <span className="fc-block">
+                        {t("stock.servingsLeft", { count: item.servings, total: qty(item.total), unit: unitShort(item.unit) })}
+                      </span>
+                    ) : null}
                     {one ? null : (
                       <span className="fc-block">
                         {Object.keys(item.levels).length > 1

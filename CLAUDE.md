@@ -10,7 +10,7 @@ its code is in git history. Tests that compared against it now compare against r
   screens' words (`src/i18n.ts`: `textsOf`, `startLanguage`, `chooseLanguage`).
   After editing tokens run `pnpm --filter @foodcost/ui tokens`; a test fails if `tokens.css` is stale.
   `TextField` with `type="password"` gets its Show/Hide button by itself (e2e: `getByLabel("Password", { exact: true })`);
-  `ScreenHeader` sets the page title; `useLeaveWarning` (spread on a `<form>`) asks before a reload or close once the form was changed; `useUnsavedEntry` with `heldBack` (asked by an app's router) also asks before another screen of the app, used by the stock app's delivery form; `focusFirstInvalid` (called in each app's `main.tsx`) focuses the first `aria-invalid` field after a submit; `Screen` has the skip link.
+  `ScreenHeader` sets the page title, and its `tools` (the page's main buttons) are a bar of their own under the header that stays at the top while the page scrolls (`.fc-header__tools`, sticky, no script); `useLeaveWarning` (spread on a `<form>`) asks before a reload or close once the form was changed; `useUnsavedEntry` with `heldBack` (asked by an app's router) also asks before another screen of the app, used by the stock app's delivery form; `focusFirstInvalid` (called in each app's `main.tsx`) focuses the first `aria-invalid` field after a submit; `Screen` has the skip link.
 - `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). On SQLite each migration runs in a
   transaction of its own (`allOrNothing`), so none may switch `PRAGMA foreign_keys`; `pendingMigrations` says what a
@@ -39,7 +39,7 @@ its code is in git history. Tests that compared against it now compare against r
   volume and pieces only through what the ingredient weighs (`convertVia`; `gramsPerMl` and `gramsPerPiece`, kept in the
   ingredient's `nutrition` JSON and put on its `Pack`): costing, stock use and nutrition all use that one rule. A recipe
   may say how much it makes (`yield`); a line can then take part of it by amount (`amount` on the line, stored as the
-  line's unit; `"serving"` means servings). `subServings` turns an amount into servings for every caller.
+  line's unit; `"serving"` means servings). `subServings` turns an amount into servings for every caller. A dish's part that is a recipe works the same way (`menu_item_components.unit`: `"serving"` or a unit of the recipe's yield): every reader goes through `partLine`/`partServings`/`labelPart` (`packages/kitchen/src/pricebook.ts`), never `qty` as servings by itself. `wholeServings` rounds what is left of a recipe down to whole servings (`getStock` gives `servings` and `servingQty` for a ready-made recipe; screens show the exact amount beside it).
   `test/worlds.test.ts`
   runs them on generated data against recorded results. Allergens (EU 14; null = not checked, never "free") and
   nutrition per 100 g live here too, checked the same way in `test/labels.test.ts`.
@@ -65,6 +65,8 @@ its code is in git history. Tests that compared against it now compare against r
   through `recordUsage` (undoing the prices leaves the stock).
   `reports.ts`: stock value per location, usage between two finished stocktakes (each place followed from its count in
   the first to its count in the second; made/sold/wasted include `short`), waste per reason; `*Table` gives CSV rows.
+  Late use: in `recordUsage`, a place whose last count (`stock_levels.counted_at`) is after the event's `at` keeps its figure; the move is written on that place with `late: true` (reports and history count it; `movedSince` and `checkLevels` skip it), and `at` is never in the future.
+  `level-check.ts`: `checkLevels` works every `stock_levels.qty` out again from the events (in `seq` order) and lists what differs (`GET /stock/reports/check`, Numbers, Check); it changes nothing, and `test/agree.ts` runs it at the end of every stock test file, so a new way to change a level needs its event.
   `orders.ts`: what to order (below the minimum counting what is on order, up to `par_qty`, whole supplier packs), purchase
   orders draft → ordered → received/cancelled, receiving through `recordUsage` (a delivery id makes a resend a no-op).
   Several pack sizes (ADR 0030): `ingredient_packs` (extra sizes, ordering only; `addPack`/`deletePack` in `packages/kitchen/src/packs.ts`) and `choosePacks`
@@ -99,7 +101,7 @@ its code is in git history. Tests that compared against it now compare against r
   imports either library; checked against recorded results in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or
   `FOODCOST_OCR=tesseract`), `invoice-ai.ts` (company's own Anthropic or OpenAI key, sealed; Anthropic through the
   official SDK; `testAiKey` after `aiTestConfig`, `POST /invoices/settings/test`, tries a typed or the saved key and saves nothing), `invoices.ts` (preview stored in `invoices`, wording memory in `invoice_matches`, apply writes prices
-  through history with source "import" in one batch; an invoice that repeats an applied one — same supplier and number, or same file — is refused unless `again` is sent; `readInvoice` leaves out deposits, transport and credit lines and says so in `warnings`). `times.ts`: durations and the waiting a step's words ask for, shown
+  through history with source "import" in one batch; an invoice that repeats an applied one — same supplier and number, or same file — is refused unless `again` is sent; `readInvoice` leaves out deposits, transport and credit lines and says so in `warnings`). On the import screen each line is ticked for its price (`updatePrice`), for the stock (`addStock`, only for someone who counts stock) or both, with a master tickbox for each above the list; a line for the stock alone is sent as `keepPrice` with `ingredientId` and `received`, changes no price and is refused for a new ingredient. `times.ts`: durations and the waiting a step's words ask for, shown
   as guesses on the import screen and saved only as the person sends them back (`stepTimes`, ADR 0022). The effect on recipes and dishes is `priceChangeImpact` in
   `packages/kitchen/src/impact.ts`. Files are read between two company transactions, never inside one.
 - `packages/backup`: company backups (`bundle.ts`: every company table in `tables.ts`, which must list every column;
@@ -275,6 +277,7 @@ its code is in git history. Tests that compared against it now compare against r
 - Kitchen screens, kitchen printers and the inventory app never receive prices, totals or payment actions (ADR 0013).
 - Staff may use their own phones for every foodcost app; only our registered till needs company handhelds, and
   that rule lives in the till.
+- Units: the database refuses a unit it does not know (migration 0052: a CHECK per unit column on PostgreSQL, triggers on SQLite; `UNIT_NAMES` and `UNIT_COLUMNS` in `packages/db/src/units.ts`). A new unit in `UNITS` needs a new migration that makes the rules again, and a new unit column a line in `UNIT_COLUMNS` plus its rule (`packages/kitchen/test/unit-rules.test.ts` keeps the two lists in step).
 - Money is integer cents; timestamps are epoch ms (bigint); dates are ISO strings; flags are 0/1.
 - A screen that edits a record loads it first with `useRecord`/`RecordGate` (`@foodcost/ui`), so no form is live before its data is there; a stock movement sent from a screen takes its `eventId` from `useAttemptId`, so a try again is recorded once.
 - Edits users may want to undo go through `createRow`/`updateRow`/`deleteRow` (ADR 0005), not raw writes.

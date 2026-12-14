@@ -1115,8 +1115,12 @@ describe("inventory app API", () => {
       expect((await call("/stock/count", cook, "PUT", { itemId, locationId: crate, qty, stocktakeId: take })).status).toBe(200);
       expect((await call(`/stocktakes/${take}/finish`, cook, "POST")).status).toBe(200);
     }
-    for (const r of ["value", "usage", "waste?from=2000-01-01&to=2100-01-01"])
+    for (const r of ["value", "usage", "waste?from=2000-01-01&to=2100-01-01", "check"])
       expect((await call(`/stock/reports/${r}`, cook)).status).toBe(403);
+    // Every figure worked out again from its counts and movements: after all this file did, none is off.
+    const check = await (await call("/stock/reports/check", manager)).json();
+    expect(check.differences).toEqual([]);
+    expect(check.checked).toBeGreaterThan(0);
     const usage = await (await call("/stock/reports/usage", manager)).json();
     expect(usage.items.find((l: { name: string }) => l.name === "Lemons")).toMatchObject({ opening: 26, closing: 20, used: 6 });
     const waste = await (await call("/stock/reports/waste?from=2000-01-01&to=2100-01-01", manager)).json();

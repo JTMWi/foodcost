@@ -56,7 +56,11 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
             status={i.low ? "bad" : "good"}
             label={<strong>{i.name}</strong>}
             sub={
-              [i.supply ? t("items.nonFood") : null, i.minQty != null ? `keep ${qty(i.minQty)} ${unitShort(i.unit)}` : null]
+              [
+                i.supply ? t("items.nonFood") : null,
+                i.minQty != null ? `keep ${qty(i.minQty)} ${unitShort(i.unit)}` : null,
+                i.servings != null ? t("items.wholeServingsLeft", { count: i.servings }) : null,
+              ]
                 .filter(Boolean)
                 .join(", ") || undefined
             }
@@ -82,6 +86,8 @@ interface Entry {
   kind: "counted" | "received" | "moved" | "wasted" | "made" | "sold";
   by: string | null;
   changes: { locationId: string; qty: number }[];
+  /** Arrived after a later count of the place: the figure was left alone. */
+  late?: boolean;
   counted?: number;
   before?: number | null;
   stocktakeId?: string;
@@ -147,6 +153,7 @@ export function ItemDetail({ id, company, go, back }: { id: string; company: Com
             <Line key={l.id} label={l.name} value={amount(it.levels[l.id]!)} />
           ))}
         <Line total label={t("items.inAll")} value={amount(it.total)} {...(it.low ? { status: "bad" as const } : {})} />
+        {it.servings != null ? <Line label={t("items.wholeServings")} sub={t("items.wholeServingsHint")} value={qty(it.servings)} /> : null}
         {countsStock(company.role) ? (
           <Actions>
             <Button variant="secondary" onClick={() => go(`move/received/${it.id}`)}>
@@ -173,7 +180,12 @@ export function ItemDetail({ id, company, go, back }: { id: string; company: Com
                 {e.reason ? `: ${e.reason.toLowerCase()}` : ""}
               </strong>
             }
-            sub={[dayAndTime(e.at), e.by, e.note].filter(Boolean).join(", ")}
+            sub={
+              <>
+                {[dayAndTime(e.at), e.by, e.note].filter(Boolean).join(", ")}
+                {e.late ? <span className="fc-block">{t("items.alreadyCounted")}</span> : null}
+              </>
+            }
             value={
               e.kind === "counted" ? (
                 <>

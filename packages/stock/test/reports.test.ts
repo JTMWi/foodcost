@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { createIngredient, saveMenuItem, saveRecipe, toCsv } from "@foodcost/kitchen";
 import {
   createLocation,
@@ -148,7 +149,13 @@ for (const target of TARGETS) {
       await count("butterItem", "fridge", 1.5, 620, second);
       await a((s) => finishStocktake(s, { id: second, userId: "u1" }));
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("works out usage between two stocktakes, what the records explain, and the rest in money", async () => {
       expect(await a((s) => lastTwoStocktakes(s))).toEqual([ids.first, ids.second]);
