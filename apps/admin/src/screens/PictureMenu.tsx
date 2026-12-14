@@ -29,6 +29,9 @@ import { PictureMenuView, priceText, type PictureBox, type PictureMenuData, type
 import { api, ApiError, errorText } from "../api.ts";
 import {
   BIG_STEP,
+  guideAt,
+  readGuides,
+  type Guides,
   columnBelow,
   type Dish,
   dishesAfter,
@@ -322,6 +325,26 @@ function Editor(props: {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [layoutFile, setLayoutFile] = useState<File | null>(null);
+  // Guide lines are the editor's own: kept in this browser per menu, never saved with the menu or sent to a screen.
+  const guidesKey = `foodcost.admin.guides.${menu.id}`;
+  const [guides, setGuidesNow] = useState<Guides>(() => {
+    try {
+      return readGuides(localStorage.getItem(guidesKey));
+    } catch {
+      return readGuides(null);
+    }
+  });
+  const setGuides = (fn: (g: Guides) => Guides) =>
+    setGuidesNow((now) => {
+      const next = fn(now);
+      try {
+        localStorage.setItem(guidesKey, JSON.stringify(next));
+      } catch {
+        // A browser that keeps nothing still has the lines until the page is left.
+      }
+      return next;
+    });
+  const guideDrag = useRef<{ way: keyof Guides; at: number } | null>(null);
   const stage = useRef<HTMLDivElement | null>(null);
   const drag = useRef<{ id: string; mode: "move" | "size"; startX: number; startY: number; box: PictureBox } | null>(null);
   const leave = useLeaveWarning();
@@ -485,9 +508,56 @@ function Editor(props: {
     const dx = (e.clientX - d.startX) / room.width;
     const dy = (e.clientY - d.startY) / room.height;
     leave.onChange();
-    setBoxes((all) => all.map((b) => (b.id !== d.id ? b : d.mode === "move" ? snapped(moved(d.box, dx, dy), all) : sized(d.box, dx, dy))));
+    setBoxes((all) =>
+      all.map((b) => (b.id !== d.id ? b : d.mode === "move" ? snapped(moved(d.box, dx, dy), all, guides) : sized(d.box, dx, dy))),
+    );
   }
   const up = () => void (drag.current = null);
+
+  const moveGuide = (way: keyof Guides, at: number, to: number) =>
+    setGuides((g) => ({ ...g, [way]: g[way].map((v, i) => (i === at ? guideAt(to) : v)) }));
+  const removeGuide = (way: keyof Guides, at: number) => setGuides((g) => ({ ...g, [way]: g[way].filter((_, i) => i !== at) }));
+  function guideDown(e: PointerEvent<HTMLElement>, way: keyof Guides, at: number) {
+    e.stopPropagation();
+    guideDrag.current = { way, at };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+  function guideMove(e: PointerEvent<HTMLElement>) {
+    const d = guideDrag.current;
+    const room = stage.current?.getBoundingClientRect();
+    if (!d || !room || room.width === 0 || room.height === 0) return;
+    // A line down follows the pointer from left to right, a line across from top to bottom.
+    moveGuide(d.way, d.at, d.way === "down" ? (e.clientX - room.left) / room.width : (e.clientY - room.top) / room.height);
+  }
+  const guideUp = () => void (guideDrag.current = null);
+  function guideKeys(e: KeyboardEvent<HTMLElement>, way: keyof Guides, at: number) {
+    const step = e.shiftKey ? BIG_STEP : STEP;
+    const by: Record<string, number> = way === "down" ? { ArrowLeft: -step, ArrowRight: step } : { ArrowUp: -step, ArrowDown: step };
+    if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      return removeGuide(way, at);
+    }
+    const d = by[e.key];
+    if (d === undefined) return;
+    e.preventDefault();
+    moveGuide(way, at, guides[way][at]! + d);
+  }
+  const percent = (v: number) => String(Math.round(v * 1000) / 10);
+  const guideButton = (way: keyof Guides, v: number, at: number) => (
+    <button
+      key={`${way}-${at}`}
+      type="button"
+      className={`pe-guide pe-guide--${way}`}
+      aria-label={t(way === "down" ? "pictureMenu.guideDown" : "pictureMenu.guideAcross", { at: percent(v) })}
+      style={way === "down" ? { left: `${v * 100}%` } : { top: `${v * 100}%` }}
+      onKeyDown={(e) => guideKeys(e, way, at)}
+      onDoubleClick={() => removeGuide(way, at)}
+      onPointerDown={(e) => guideDown(e, way, at)}
+      onPointerMove={guideMove}
+      onPointerUp={guideUp}
+      onPointerCancel={guideUp}
+    />
+  );
   function keys(e: KeyboardEvent<HTMLElement>, box: PictureBox) {
     const step = e.shiftKey ? BIG_STEP : STEP;
     const by: Record<string, [number, number]> = {
@@ -712,10 +782,26 @@ function Editor(props: {
                   ) : null}
                 </button>
               ))}
+              {guides.down.map((v, at) => guideButton("down", v, at))}
+              {guides.across.map((v, at) => guideButton("across", v, at))}
               {picking ? <button type="button" className="pe-pick" aria-label={t("pictureMenu.pickHere")} onClick={pick} /> : null}
             </PictureMenuView>
           </div>
           {picking ? <Notice tone="info">{t("pictureMenu.pickHint")}</Notice> : null}
+          <Actions>
+            <Button variant="secondary" onClick={() => setGuides((g) => ({ ...g, down: [...g.down, 0.5].slice(0, 40) }))}>
+              {t("pictureMenu.guideAddDown")}
+            </Button>
+            <Button variant="secondary" onClick={() => setGuides((g) => ({ ...g, across: [...g.across, 0.5].slice(0, 40) }))}>
+              {t("pictureMenu.guideAddAcross")}
+            </Button>
+            {guides.down.length + guides.across.length ? (
+              <Button variant="secondary" onClick={() => setGuides(() => ({ down: [], across: [] }))}>
+                {t("pictureMenu.guideClear")}
+              </Button>
+            ) : null}
+          </Actions>
+          <p className="fc-line__sub">{t("pictureMenu.guideHint")}</p>
           <p className="fc-line__sub">{t("pictureMenu.shape", { width: menu.picture.width, height: menu.picture.height })}</p>
         </>
       ) : (

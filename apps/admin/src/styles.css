@@ -223,3 +223,49 @@ body {
   border-color: #1d4ed8;
   background: #1d4ed814;
 }
+
+/* Guide lines over the picture in the editor: a wide strip to take hold of, a thin line in its middle. */
+.pe-guide {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+}
+.pe-guide::after {
+  content: "";
+  position: absolute;
+  background: #ff2fb3;
+  box-shadow: 0 0 0 1px #fff8;
+}
+.pe-guide--down {
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  margin-left: -5px;
+  cursor: ew-resize;
+}
+.pe-guide--down::after {
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 1px;
+}
+.pe-guide--across {
+  left: 0;
+  right: 0;
+  height: 11px;
+  margin-top: -5px;
+  cursor: ns-resize;
+}
+.pe-guide--across::after {
+  left: 0;
+  right: 0;
+  top: 5px;
+  height: 1px;
+}
+.pe-guide:focus-visible {
+  outline: 2px solid #f59e0b;
+}

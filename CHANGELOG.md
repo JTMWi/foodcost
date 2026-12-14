@@ -9,6 +9,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - The design can be dropped on the file field, for a new menu and for a new picture of an existing one.
 - Prices for dine in, takeaway and delivery: choose one, two or all three when making the menu, and "Add a price" puts a box for each on the picture, side by side. The choice can be changed above the "Add" buttons.
 - Removing a box: "Remove this box" is now the first button under the picture once a box is chosen, and the Delete key removes the chosen box.
+- Guide lines: add lines down and across over the picture, drag each one where it is needed, and a dragged box jumps onto a line that is near. They are kept in the browser, per menu, and never show on a screen.
 - Database change: none.
 
 ## Next: Menus on screens is easier to read, and the Fonts and licences page is gone

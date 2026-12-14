@@ -443,6 +443,28 @@ describe("the picture menu editor", () => {
     expect(within(stage()).getAllByRole("button")).toHaveLength(2);
   });
 
+  it("lays guide lines down and across, moves and removes them, keeps them in this browser and never sends them", async () => {
+    localStorage.clear();
+    const { server } = await open([board()], { "PUT /kitchen/menus/m9": { body: { menu: board() } } });
+    fireEvent.click(screen.getByRole("button", { name: "Add a guide line down" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a guide line across" }));
+    const down = within(stage()).getByRole("button", { name: "Guide line down, 50 % from the left" });
+    // One press of the right arrow with Shift is 1 %.
+    fireEvent.keyDown(down, { key: "ArrowRight", shiftKey: true });
+    expect(within(stage()).getByRole("button", { name: "Guide line down, 51 % from the left" })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem("foodcost.admin.guides.m9")!)).toEqual({ down: [0.51], across: [0.5] });
+    fireEvent.keyDown(within(stage()).getByRole("button", { name: "Guide line across, 50 % from the top" }), { key: "Delete" });
+    expect(within(stage()).queryByRole("button", { name: /Guide line across/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add a guide line across" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove all guide lines" }));
+    expect(within(stage()).queryByRole("button", { name: /Guide line/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add a guide line down" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/menus/m9")).toHaveLength(1));
+    // The lines are not part of the menu: what is saved does not name them.
+    expect(JSON.stringify(server.sent("/kitchen/menus/m9")[0]!.body)).not.toMatch(/guide|"down"|"across"/);
+  });
+
   it("takes a design that is dropped on the file field, one file at a time", async () => {
     owner();
     const server = fakeServer({

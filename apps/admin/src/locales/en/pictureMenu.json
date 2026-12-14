@@ -160,5 +160,11 @@
   "pictureMenu.addKindsHint": "Choose one, two or all three to get a box for each, side by side. With none chosen, the box shows the menu’s own kind of price.",
   "pictureMenu.drop": "Drop the file here, or choose it with the button.",
   "pictureMenu.dropChosen": "Chosen: {{name}}",
-  "pictureMenu.dropOne": "Drop one file at a time."
+  "pictureMenu.dropOne": "Drop one file at a time.",
+  "pictureMenu.guideAddDown": "Add a guide line down",
+  "pictureMenu.guideAddAcross": "Add a guide line across",
+  "pictureMenu.guideClear": "Remove all guide lines",
+  "pictureMenu.guideDown": "Guide line down, {{at}} % from the left",
+  "pictureMenu.guideAcross": "Guide line across, {{at}} % from the top",
+  "pictureMenu.guideHint": "A guide line starts in the middle: drag it where you want it, or choose it and use the arrow keys. A box you drag jumps onto a line that is near. Double-click a line, or press Delete on it, to remove it. The lines are only a help here: they are kept in this browser and never show on a screen."
 }
