@@ -29,11 +29,32 @@ export function Prep({ config, reload }: { config: Config; reload: () => void })
   const until = told ? told.until : saved;
   const receiving = until != null && until > now.getTime();
 
-  async function set(on: boolean) {
+  /** The stations to choose from, while the question "which station does this screen help?" is open. */
+  const [stations, setStations] = useState<{ id: string; name: string }[] | null>(null);
+
+  /** The tap on "Start receiving orders": a kitchen with stations is asked which one this screen helps; one without starts at once. */
+  async function start() {
     setBusy(true);
     setFailed("");
     try {
-      const said = await ask<{ ordersUntil: number | null }>("/prep/orders", { method: "POST", body: { on } });
+      const said = await ask<{ stations: { id: string; name: string }[] }>("/prep/stations");
+      if (said.stations.length > 0) {
+        setStations(said.stations);
+        setBusy(false);
+        return;
+      }
+    } catch {
+      // No list: help every station, which needs no list.
+    }
+    await set(true);
+  }
+
+  async function set(on: boolean, stationId: string | null = null) {
+    setBusy(true);
+    setFailed("");
+    setStations(null);
+    try {
+      const said = await ask<{ ordersUntil: number | null }>("/prep/orders", { method: "POST", body: { on, stationId } });
       setTold({ until: said.ordersUntil });
       if (on) setFocus("orders");
       reload();
@@ -81,9 +102,26 @@ export function Prep({ config, reload }: { config: Config; reload: () => void })
             {t("prep.stop")}
           </button>
         </p>
+      ) : stations ? (
+        <div className="sc-prep__which">
+          <p>{t("prep.which")}</p>
+          <p className="sc-prep__choices">
+            <button type="button" className="sc-button" disabled={busy} onClick={() => void set(true)}>
+              {t("prep.all")}
+            </button>
+            {stations.map((x) => (
+              <button key={x.id} type="button" className="sc-button" disabled={busy} onClick={() => void set(true, x.id)}>
+                {x.name}
+              </button>
+            ))}
+            <button type="button" className="sc-button" onClick={() => setStations(null)}>
+              {t("prep.cancel")}
+            </button>
+          </p>
+        </div>
       ) : config.canOrders ? (
         <p className="sc-prep__start">
-          <button type="button" className="sc-button" disabled={busy} onClick={() => void set(true)}>
+          <button type="button" className="sc-button" disabled={busy} onClick={() => void start()}>
             {t("prep.start")}
           </button>
         </p>

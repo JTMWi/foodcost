@@ -33,6 +33,7 @@ DELETE /screens/:id: owner admin manager
 DELETE /screens/:id/slides/:slideId: owner admin manager
 DELETE /shifts/:id: owner admin manager chef
 DELETE /shifts/:id/override: owner admin
+DELETE /stations/:id: owner admin manager
 DELETE /stock/items/:id: owner admin manager
 DELETE /stock/locations/:id: owner admin manager
 DELETE /tasks/assignments/:id: owner admin manager
@@ -147,6 +148,7 @@ GET /security-log: owner admin
 GET /shift-requests: owner admin manager chef viewer
 GET /shifts/:id: owner admin manager chef viewer
 GET /sites: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /stations: owner admin manager viewer
 GET /stock: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/items/:id/history: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/orders: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -180,6 +182,7 @@ PATCH /positions/:id: owner admin
 PATCH /screens/:id: owner admin manager
 PATCH /screens/:id/slides/:slideId: owner admin manager
 PATCH /sites/:id: owner admin
+PATCH /stations/:id: owner admin manager
 PATCH /stock/items/:id: owner admin manager
 PATCH /stock/locations/:id: owner admin manager
 PATCH /team/members/:id: owner admin
@@ -254,6 +257,7 @@ POST /shifts: owner admin manager chef
 POST /shifts/:id/override: owner admin
 POST /shifts/:id/restore: owner admin manager chef
 POST /sites: owner admin
+POST /stations: owner admin manager
 POST /stock/counts: owner admin manager cook kitchen_help chef
 POST /stock/items: owner admin manager
 POST /stock/locations: owner admin manager
@@ -328,6 +332,8 @@ PUT /roles/:key: owner
 PUT /roster/checks: owner admin
 PUT /roster/needs: owner admin manager chef
 PUT /shifts/:id: owner admin manager chef
+PUT /stations/category: owner admin manager
+PUT /stations/dish: owner admin manager
 PUT /stock/count: owner admin manager cook kitchen_help chef
 PUT /stock/orders/:id: owner admin manager
 PUT /stock/production/:id: owner admin manager

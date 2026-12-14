@@ -262,11 +262,12 @@ describe("a prep display", () => {
       "GET /tasks": { body: { tasks: [line] } },
       "GET /tasks/a1": { body: { task: whole([]) } },
       "GET /orders": { body: { orders: [order("e1", "Leek soup")] } },
+      "GET /prep/stations": { body: { stations: [] } },
       "POST /prep/orders": { body: { ordersUntil: until.getTime() } },
     });
     const { container } = render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Start receiving orders" }));
-    await waitFor(() => expect(server.sent("/prep/orders").map((c) => c.body)).toEqual([{ on: true }]));
+    await waitFor(() => expect(server.sent("/prep/orders").map((c) => c.body)).toEqual([{ on: true, stationId: null }]));
     const at = until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     expect(await screen.findByText(`This screen is helping with orders until ${at}.`)).toBeTruthy();
     // Both lists are in view; the orders are the large one first.
@@ -281,7 +282,40 @@ describe("a prep display", () => {
     expect(server.sent("/tasks/a1")).toHaveLength(0);
     expect(screen.getByRole("button", { name: "Show the orders larger" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Stop orders" }));
-    await waitFor(() => expect(server.sent("/prep/orders").map((c) => c.body)).toEqual([{ on: true }, { on: false }]));
+    await waitFor(() =>
+      expect(server.sent("/prep/orders").map((c) => c.body)).toEqual([
+        { on: true, stationId: null },
+        { on: false, stationId: null },
+      ]),
+    );
+  });
+
+  it("asks which station it helps where the kitchen has stations, and says whose orders it then shows", async () => {
+    const until = Date.now() + 3_600_000;
+    const server = fakeServer({
+      "GET /config": prep(null),
+      "GET /tasks": { body: { tasks: [line] } },
+      "GET /prep/stations": {
+        body: {
+          stations: [
+            { id: "st1", name: "Pasta" },
+            { id: "st2", name: "Desserts" },
+          ],
+        },
+      },
+      "GET /orders": { body: { orders: [order("e1", "Tiramisu")], stations: ["Desserts"] } },
+      "POST /prep/orders": { body: { ordersUntil: until, ordersStation: "st2" } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start receiving orders" }));
+    expect(await screen.findByText("Which station does this screen help?")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "All stations" })).toBeTruthy();
+    // Nothing was switched on by the first tap.
+    expect(server.sent("/prep/orders")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Desserts" }));
+    await waitFor(() => expect(server.sent("/prep/orders").map((c) => c.body)).toEqual([{ on: true, stationId: "st2" }]));
+    expect(await screen.findByText("For Desserts, and the dishes that have no station.")).toBeTruthy();
+    expect(screen.getByText(/Tiramisu/)).toBeTruthy();
   });
 
   it("is a prep display again once the end has passed, without a tap", async () => {

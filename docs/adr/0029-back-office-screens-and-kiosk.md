@@ -183,3 +183,21 @@ start receiving them. Decided with him the same day:
 - Without food costing there are no orders: the config answer says `canOrders: false`, the screen shows no button and the
   server refuses the switch.
 - When stations exist (the next amendment), the tap will ask which station the screen helps.
+
+## Amendment (2026-12-14): kitchen stations
+
+John: "some kitchens may have several cooking stations, such as a dedicated pasta station, a dedicated dessert station. Tickets
+should be sent to the appropriate station." Decided with him: a station per dish, with a shortcut per category, and per site.
+
+- The table `stations` (per site, there since the first migration) finally has a screen: back office, Kitchen stations
+  (`packages/kitchen/src/stations.ts`, `apps/server/src/station-routes.ts`, `device read|write`).
+- Which station makes a dish is said per dish and per site: table `menu_item_stations` (migration 0053, one row per dish and
+  site, in the backup as part of the dish). The older `menu_items.station_id` could name one station for every site; nothing
+  reads it and it is left as it is. `setCategoryStation` is the shortcut: every dish of a category gets the station.
+- A kitchen display's `config.stations` lists the stations whose dishes it shows; none is every order (the pass). A prep
+  display that helps with orders is asked which station it helps (`config.ordersStation`, written with `ordersUntil`).
+  `stationsShown` (`packages/auth/src/devices.ts`) reads both.
+- The rule that keeps an order from being shown nowhere: a dish without a station at the site is on every kitchen display
+  there, and so is everything when none of a display's stations exists any more. Removing a station takes it off its dishes.
+- This part only sorts the sold entries a display lists. Orders of several dishes, courses, the line for the other stations
+  and its timer bar are the next amendment.

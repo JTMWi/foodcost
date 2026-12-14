@@ -10,7 +10,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Under one of those amounts, the draft suggests what to add from the same supplier: what is running low at the site first, then what keeps longest. One tap adds one pack; nothing is added by itself.
 - An ingredient can say how many days it keeps (optional). Only what keeps 30 days or more is suggested for that reason.
 - This advice is shown to people who see prices, never to cooks.
-- Database change: new optional columns on suppliers and one on ingredients (migration 0053). They are in the backup file.
+- Database change: new optional columns on suppliers and one on ingredients (migration 0054). They are in the backup file.
 
 ## Next: the same product at two suppliers
 
@@ -84,6 +84,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - That is meant as a temporary help: a bar at the top says until when, with "Stop orders". It ends by itself at the end of the day, which is when the site's day starts again (05:00 unless the site says otherwise), so a late service is not cut off at midnight.
 - A business without food costing gets the prep display with tasks only, and no orders button.
 - No database change.
+
+## Next: kitchen stations
+
+- Back office, new page "Kitchen stations": name the stations of a kitchen (pasta, grill, desserts) per site, and say which station makes each dish there. One list per category gives every dish of that category the same station at once.
+- Back office, Screens: a kitchen display can be given the stations it shows. It then lists the orders of those stations. A display with no stations chosen shows every order, as the pass does.
+- A dish that has no station is shown on every kitchen display, so an order is never sent nowhere. Removing a station does the same for its dishes.
+- A prep display that starts receiving orders now asks which station it helps, or all of them, on the screen and in the back office.
+- The database gets one new table (which station makes a dish at a site). It is part of the backup.
 
 ## Next: a dish can take an amount of a recipe, and servings left of what is ready-made
 

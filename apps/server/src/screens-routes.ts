@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import { claimPairing, listScreens, revokeDevice, setPrepOrders, updateScreen, type ScreenMode } from "@foodcost/auth";
 import { InputError, withCompany } from "@foodcost/db";
 import { type Env, type Kit } from "./route-kit.ts";
-import { endOfDay } from "./screen-prep-routes.ts";
+import { endOfDay, helpedStation } from "./screen-prep-routes.ts";
 
 /**
  * Paired screens, from the back office (ADR 0029): an owner, admin or manager types the code a screen shows, names it, picks the
@@ -40,16 +40,22 @@ export function screensRoutes(app: Hono<Env>, k: Kit) {
   // A prep display helps with orders for the rest of the day, or stops: the same switch as the button on the screen itself.
   app.post("/screens/:id/orders", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);
-    const input = await body<{ on?: unknown }>(c);
+    const input = await body<{ on?: unknown; stationId?: unknown }>(c);
     if (typeof input.on !== "boolean") throw new InputError("Say whether the screen receives orders.", "on");
     const companyId = c.get("member").companyId;
     const screen = (await listScreens(db, companyId)).find((r) => r.id === c.req.param("id"));
     if (!screen) return c.json({ error: "That screen isn't paired any more." }, 404);
     if (screen.mode !== "prep") throw new InputError("Only a prep display can be switched to receive orders.");
-    const until = input.on ? await withCompany(db, companyId, (s) => endOfDay(s, screen.siteId, Date.now())) : null;
-    await setPrepOrders(db, companyId, screen.id, until);
+    const set = input.on
+      ? await withCompany(db, companyId, async (s) => ({
+          until: await endOfDay(s, screen.siteId, Date.now()),
+          station: await helpedStation(s, screen.siteId, input.stationId),
+        }))
+      : { until: null, station: null };
+    const until = set.until;
+    await setPrepOrders(db, companyId, screen.id, until, set.station);
     await log(c, "screen.changed", { id: screen.id, orders: input.on ? "on" : "off" });
-    return c.json({ ordersUntil: until });
+    return c.json({ ordersUntil: until, ordersStation: set.station });
   });
   app.delete("/screens/:id", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);

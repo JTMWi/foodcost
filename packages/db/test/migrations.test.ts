@@ -117,7 +117,8 @@ describe("pendingMigrations", () => {
         "0050-production-requests",
         "0051-order-group",
         "0052-unit-rules",
-        "0053-vendor-conditions",
+        "0053-dish-stations",
+        "0054-vendor-conditions",
       ],
       isNew: false,
       unknown: [],
@@ -319,11 +320,11 @@ for (const target of TARGETS) {
           // 0040: nobody has proposed anything for an ingredient that existed before.
           allergens_proposed_by: null,
           allergens_proposed_at: null,
-          // 0053: nobody said how long an ingredient that existed before keeps.
+          // 0054: nobody said how long an ingredient that existed before keeps.
           shelf_life_days: null,
         },
       ]);
-      // 0041 and 0053: a supplier that existed before has no lead time and no delivery conditions.
+      // 0041 and 0054: a supplier that existed before has no lead time and no delivery conditions.
       expect(
         await db
           .selectFrom("vendors")
@@ -355,6 +356,8 @@ for (const target of TARGETS) {
       ]);
       // 0035: an ingredient that existed before has no other pack sizes.
       expect(await db.selectFrom("ingredient_packs").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0053: a dish that existed before has no station at any site.
+      expect(await db.selectFrom("menu_item_stations").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0050: no site has asked another for a batch before anyone does.
       expect(await db.selectFrom("production_requests").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0049: a task given before departments existed has none.
