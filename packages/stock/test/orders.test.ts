@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
+import { levelsAgree } from "./agree.ts";
 import { addPack, createIngredient, createVendor, deleteIngredient, deletePack, listPacks, toCsv } from "@foodcost/kitchen";
 import {
   cancelOrder,
@@ -102,7 +103,13 @@ for (const target of TARGETS) {
         }
       });
     }, 30_000);
-    afterAll(async () => close?.());
+    afterAll(async () => {
+      try {
+        await levelsAgree(db, admin);
+      } finally {
+        await close?.();
+      }
+    });
 
     it("suggests whole packs per supplier, up to the par level", async () => {
       await expect(

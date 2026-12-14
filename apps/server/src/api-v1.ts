@@ -146,6 +146,7 @@ const OPS: Op[] = [
   ["get", "/stock/reports/value", "What the stock is worth per site and location (?format=csv)", "Stock"],
   ["get", "/stock/reports/usage", "Usage between two stocktakes (?from=&to= stocktake ids, default the last two; ?format=csv)", "Stock"],
   ["get", "/stock/reports/waste", "Stock thrown away per reason (?from=&to= dates; ?format=csv)", "Stock"],
+  ["get", "/stock/reports/check", "Every stock figure worked out again from its counts and movements, and where they differ", "Stock"],
   ["get", "/stock/orders/suggestions", "What to order now, per supplier, in whole packs", "Stock"],
   [
     "get",

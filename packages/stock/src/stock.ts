@@ -1,5 +1,5 @@
 import { businessDate, createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
-import { convertQty, isUnit, packCost, UNITS, type Pack } from "@foodcost/costing";
+import { convertQty, isUnit, packCost, UNITS, wholeServings, type Pack } from "@foodcost/costing";
 import { cleanName, InputError, loadPriceBook, nameKey, packOfRow, prepIngredientFor } from "@foodcost/kitchen";
 
 /**
@@ -388,7 +388,7 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * A recipe made for stock puts what it makes into its own stock in the same production.made event:
  * that move has a negative amount, so "taken off" times -1 adds it.
  */
-const MOVES: Record<string, 1 | -1> = {
+export const MOVES: Record<string, 1 | -1> = {
   "production.made": -1,
   "sale.recorded": -1,
   "stock.wasted": -1,
@@ -549,8 +549,9 @@ async function movedSince(scope: CompanyScope, siteId: string, itemId: string, l
     .execute();
   let delta = 0;
   for (const r of rows) {
-    const p = JSON.parse(r.payload) as { moves?: { itemId: string; locationId: string; qty: number }[] };
-    for (const m of p.moves ?? []) if (m.itemId === itemId && m.locationId === locationId) delta += MOVES[r.type]! * m.qty;
+    const p = JSON.parse(r.payload) as { moves?: { itemId: string; locationId: string; qty: number; late?: boolean }[] };
+    // A move marked late never changed the level (usage.ts), so there is nothing of it to put on top.
+    for (const m of p.moves ?? []) if (m.itemId === itemId && m.locationId === locationId && !m.late) delta += MOVES[r.type]! * m.qty;
   }
   return delta;
 }
@@ -574,6 +575,13 @@ export interface StockView {
     made: boolean;
     /** The recipe it is made from, when `made`. */
     recipeId: string | null;
+    /**
+     * `made` only: the whole servings the total still is, rounded down (1.7 kg of 250 g servings: 6). The exact
+     * amount is `total`, shown beside it. Null when the recipe doesn't say how much it makes in a unit like the stock's.
+     */
+    servings?: number | null;
+    /** `made` only: how much one serving is, in the item's unit (0.25 for 250 g servings kept in kg); null like `servings`. */
+    servingQty?: number | null;
     /** Quantity per location id, only for locations where the item is kept. */
     levels: Record<string, number>;
     total: number;
@@ -672,9 +680,13 @@ export async function getStock(
   const packs = opts.withValue ? await loadPacks(scope) : null;
   const madeFrom = new Map(
     items.some((i) => i.kind === "prep")
-      ? (await scope.selectFrom("recipes").select(["id", "prep_ingredient_id"]).where("prep_ingredient_id", "is not", null).execute()).map(
-          (r) => [r.prep_ingredient_id!, r.id],
-        )
+      ? (
+          await scope
+            .selectFrom("recipes")
+            .select(["id", "prep_ingredient_id", "servings", "yield_qty", "yield_unit"])
+            .where("prep_ingredient_id", "is not", null)
+            .execute()
+        ).map((r) => [r.prep_ingredient_id!, r])
       : [],
   );
   const view: StockView = {
@@ -684,6 +696,7 @@ export async function getStock(
       const mine = levels.filter((l) => l.stock_item_id === i.id && open.has(l.location_id));
       const total = Math.round(mine.reduce((t, l) => t + l.qty, 0) * 10_000) / 10_000;
       const counted = mine.map((l) => l.counted_at).filter((x): x is number => x != null);
+      const recipe = madeFrom.get(i.ingredient_id);
       return {
         id: i.id,
         ingredientId: i.ingredient_id,
@@ -696,7 +709,8 @@ export async function getStock(
         packSize: i.pack_size,
         supply: i.kind === "supply",
         made: i.kind === "prep",
-        recipeId: madeFrom.get(i.ingredient_id) ?? null,
+        recipeId: recipe?.id ?? null,
+        ...(i.kind === "prep" ? servingsLeft(total, i.unit, recipe) : {}),
         levels: Object.fromEntries(mine.map((l) => [l.location_id, l.qty])),
         total,
         low: i.min_qty != null && total < i.min_qty,
@@ -710,6 +724,18 @@ export async function getStock(
     view.unpriced = view.items.filter((i) => i.valueCents == null).length;
   }
   return view;
+}
+
+/** What is left of a recipe kept ready-made, in whole servings (rounded down), and the size of one serving in the stock's unit. */
+function servingsLeft(
+  total: number,
+  unit: string,
+  recipe: { servings: number; yield_qty: number | null; yield_unit: string | null } | undefined,
+): { servings: number | null; servingQty: number | null } {
+  const made = recipe && recipe.yield_qty && recipe.yield_unit ? { qty: recipe.yield_qty, unit: recipe.yield_unit } : null;
+  const servings = wholeServings({ qty: total, unit }, recipe && { servings: recipe.servings, yield: made });
+  const batch = made ? convertQty(made.qty, made.unit, unit) : null;
+  return { servings, servingQty: servings == null || batch == null ? null : batch / recipe!.servings };
 }
 
 export const STOCK_UNITS = Object.keys(UNITS);

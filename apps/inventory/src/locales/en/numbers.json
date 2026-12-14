@@ -37,5 +37,16 @@
   "numbers.placesCountedOnce_one": "Used {{used}} {{unit}}: recipes and sales {{expected}}, thrown away {{wasted}}. {{count}} place counted only once, left out",
   "numbers.placesCountedOnce_other": "Used {{used}} {{unit}}: recipes and sales {{expected}}, thrown away {{wasted}}. {{count}} places counted only once, left out",
   "numbers.nTimes_one": "{{count}} time",
-  "numbers.nTimes_other": "{{count}} times"
+  "numbers.nTimes_other": "{{count}} times",
+  "numbers.check": "Check",
+  "numbers.checkWhat": "Every stock figure is worked out again from its counts, deliveries, moves and use, and compared with the figure the app shows.",
+  "numbers.checkAllRight_one": "The {{count}} figure agrees with what was recorded.",
+  "numbers.checkAllRight_other": "All {{count}} figures agree with what was recorded.",
+  "numbers.checkOff_one": "{{count}} of {{checked}} figures does not agree with what was recorded.",
+  "numbers.checkOff_other": "{{count}} of {{checked}} figures do not agree with what was recorded.",
+  "numbers.checkWhere": "{{name}} in {{location}}",
+  "numbers.checkWhereSite": "{{name}} in {{location}}, {{site}}",
+  "numbers.checkFigures": "The app shows {{stored}} {{unit}}; the records add up to {{fromRecord}} {{unit}}",
+  "numbers.checkNoFigure": "The app keeps no figure here; the records add up to {{fromRecord}} {{unit}}",
+  "numbers.checkWhatToDo": "Count these items in these places to put them right: a count is where a figure starts again. Nothing was changed by this check. Figures can differ after a backup was put back."
 }

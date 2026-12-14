@@ -8,6 +8,7 @@ import {
   recipeTotals,
   subRecipeCost,
   subServings,
+  wholeServings,
   type NutritionBook,
   type Pack,
   type PriceBook,
@@ -113,5 +114,27 @@ describe("a recipe used by amount", () => {
     // One line that can't be costed; the empty line is left out, not counted as a problem.
     expect(recipeTotals(book, recipes.broth)).toEqual({ totalCents: 0, incompleteLines: 1, perServingCents: 0 });
     expect(ingredientAmounts(book, "broth", 1)).toEqual({ amounts: [], problems: [{ recipeId: "plain", problem: "no_yield" }] });
+  });
+});
+
+describe("whole servings left of what a recipe makes", () => {
+  // 2 kg in 8 servings: 250 g each.
+  const stew = { servings: 8, yield: { qty: 2, unit: "kg" } };
+  it("rounds down to whole servings, in any unit of the same kind", () => {
+    expect(wholeServings({ qty: 1.7, unit: "kg" }, stew)).toBe(6); // 6.8
+    expect(wholeServings({ qty: 1750, unit: "g" }, stew)).toBe(7); // exactly 7
+    expect(wholeServings({ qty: 1749, unit: "g" }, stew)).toBe(6);
+    expect(wholeServings({ qty: 249, unit: "g" }, stew)).toBe(0);
+    expect(wholeServings({ qty: 0, unit: "kg" }, stew)).toBe(0);
+    // Never below nothing, and rounding in the fourth decimal does not cost a serving: 3 x 0.3333 l of 1 l in 3.
+    expect(wholeServings({ qty: -1, unit: "kg" }, stew)).toBe(0);
+    expect(wholeServings({ qty: 0.9999, unit: "l" }, { servings: 3, yield: { qty: 1, unit: "l" } })).toBe(2);
+    expect(wholeServings({ qty: 0.75, unit: "kg" }, { servings: 3, yield: { qty: 0.75, unit: "kg" } })).toBe(3);
+  });
+  it("says nothing when the recipe does not say how much it makes in a unit like that", () => {
+    expect(wholeServings({ qty: 1, unit: "l" }, stew)).toBeNull();
+    expect(wholeServings({ qty: 1, unit: "kg" }, { servings: 8, yield: null })).toBeNull();
+    expect(wholeServings({ qty: 1, unit: "kg" }, { servings: 0, yield: { qty: 2, unit: "kg" } })).toBeNull();
+    expect(wholeServings({ qty: 1, unit: "kg" }, null)).toBeNull();
   });
 });

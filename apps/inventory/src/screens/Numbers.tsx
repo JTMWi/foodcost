@@ -24,7 +24,7 @@ import en from "../locales/en/numbers.json";
 
 const t = textsOf("inventory", en);
 
-type Tab = "value" | "usage" | "waste";
+type Tab = "value" | "usage" | "waste" | "check";
 const errorText = (e: unknown) =>
   e instanceof ApiError && e.status === 0
     ? t("numbers.theNumbersNeedSignal")
@@ -54,10 +54,13 @@ export function Numbers({ company, go }: { company: Company; go: (path: string) 
             { value: "value", label: t("numbers.worth") },
             { value: "usage", label: t("numbers.usage") },
             { value: "waste", label: t("numbers.thrownAway") },
+            { value: "check", label: t("numbers.check") },
           ]}
         />
-        <GroupChips value={group} onChange={setGroup} />
-        {tab === "value" ? (
+        {tab === "check" ? null : <GroupChips value={group} onChange={setGroup} />}
+        {tab === "check" ? (
+          <Check />
+        ) : tab === "value" ? (
           <Worth currency={company.currency} group={group} />
         ) : tab === "usage" ? (
           <Usage currency={company.currency} group={group} />
@@ -337,6 +340,66 @@ function Waste({ currency, group }: { currency: string; group: StockGroupChoice 
           </Actions>
         </>
       ) : null}
+    </>
+  );
+}
+
+interface LevelCheck {
+  checked: number;
+  events: number;
+  differences: {
+    itemId: string;
+    name: string;
+    unit: string;
+    site: string;
+    locationId: string;
+    location: string;
+    stored: number | null;
+    fromRecord: number;
+    difference: number;
+    archived: boolean;
+  }[];
+}
+
+/** Every stock figure worked out again from its counts and movements. Amounts only; it changes nothing. */
+function Check() {
+  const [c, setC] = useState<LevelCheck | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<LevelCheck>("/kitchen/stock/reports/check").then(setC, (e) => setError(errorText(e)));
+  }, []);
+  if (error) return <Notice tone="error">{error}</Notice>;
+  if (!c) return <p>{t("numbers.workingItOut")}</p>;
+  const sites = [...new Set(c.differences.map((d) => d.site))];
+  return (
+    <>
+      <p>{t("numbers.checkWhat")}</p>
+      {c.differences.length === 0 ? (
+        <Notice>{t("numbers.checkAllRight", { count: c.checked })}</Notice>
+      ) : (
+        <>
+          <Notice tone="error">{t("numbers.checkOff", { count: c.differences.length, checked: c.checked })}</Notice>
+          <div className="inv-group">
+            {c.differences.map((d) => (
+              <Line
+                key={`${d.itemId}|${d.locationId}`}
+                label={
+                  sites.length > 1
+                    ? t("numbers.checkWhereSite", { name: d.name, location: d.location, site: d.site })
+                    : t("numbers.checkWhere", { name: d.name, location: d.location })
+                }
+                sub={
+                  d.stored == null
+                    ? t("numbers.checkNoFigure", { fromRecord: qty(d.fromRecord), unit: unitShort(d.unit) })
+                    : t("numbers.checkFigures", { stored: qty(d.stored), fromRecord: qty(d.fromRecord), unit: unitShort(d.unit) })
+                }
+                value={`${signedQty(d.difference)} ${unitShort(d.unit)}`}
+              />
+            ))}
+          </div>
+          <p className="fc-muted">{t("numbers.checkWhatToDo")}</p>
+        </>
+      )}
     </>
   );
 }
