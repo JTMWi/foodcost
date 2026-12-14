@@ -71,6 +71,7 @@ describe("a kitchen display", () => {
       "GET /config": config({ shows: "tasks" }),
       "GET /tasks": () => ({ body: { tasks: completed ? [] : [line] } }),
       "GET /tasks/a1": () => ({ body: { task: whole(done, completed) } }),
+      "GET /tasks/a1/recipe": { body: { recipe: null } },
       "PUT /tasks/a1/steps/s1": (call) => {
         done = (call.body as { done: boolean }).done ? [...done, "s1"] : done.filter((x) => x !== "s1");
         return { body: { task: whole(done) } };
@@ -107,6 +108,7 @@ describe("a kitchen display", () => {
       "GET /config": config({ shows: "tasks" }),
       "GET /tasks": { body: { tasks: [line] } },
       "GET /tasks/a1": { body: { task: whole([]) } },
+      "GET /tasks/a1/recipe": { body: { recipe: null } },
       "PUT /tasks/a1/steps/s1": { status: 400, body: { error: "That task is complete. Its steps can't be changed." } },
     });
     render(<App />);
@@ -114,6 +116,66 @@ describe("a kitchen display", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "Peel" }));
     expect((await screen.findByRole("alert")).textContent).toBe("That task is complete. Its steps can't be changed.");
     expect(screen.getByText("Slice thin")).toBeTruthy();
+  });
+
+  it("shows the recipe of a task with the amounts for the batch, opens a recipe inside it, and comes back", async () => {
+    const pizza = {
+      id: "r1",
+      name: "Pizza",
+      servings: 20,
+      writtenFor: 8,
+      makes: null,
+      lines: [
+        { name: "Flour", qty: 2.5, unit: "kg", note: "type 00", recipeId: null, servings: null, allergens: null },
+        { name: "Tomato sauce", qty: 1250, unit: "ml", note: null, recipeId: "r2", servings: 2.5, allergens: null },
+      ],
+      steps: [{ n: 1, text: "Knead", handsOnMin: 10, restMin: 60, imageId: null }],
+      photo: "p1",
+      allergens: { contains: ["gluten"], mayContain: [], notChecked: 2 },
+    };
+    const sauce = {
+      id: "r2",
+      name: "Tomato sauce",
+      servings: 2.5,
+      writtenFor: 4,
+      makes: { qty: 1.25, unit: "l" },
+      lines: [{ name: "Tomatoes", qty: 0.625, unit: "kg", note: null, recipeId: null, servings: null, allergens: null }],
+      steps: [{ n: 1, text: "Simmer", handsOnMin: 5, restMin: 30, imageId: null }],
+      photo: null,
+      allergens: { contains: [], mayContain: [], notChecked: 1 },
+    };
+    const server = fakeServer({
+      "GET /config": config({ shows: "tasks" }),
+      "GET /tasks": { body: { tasks: [line] } },
+      "GET /tasks/a1": { body: { task: whole([]) } },
+      "GET /tasks/a1/recipe": (call) => ({
+        body: call.path.includes("recipe=r2")
+          ? { recipe: sauce, part: null, fromPlan: false }
+          : { recipe: pizza, part: { from: 1, to: 1 }, fromPlan: true },
+      }),
+    });
+    const { container } = render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open Cut the onions" }));
+    expect(await screen.findByText("Pizza, for 20 servings")).toBeTruthy();
+    expect(screen.getByText(/The amounts are for the planned batch\. This task is step 1 of the recipe\./)).toBeTruthy();
+    expect(screen.getByText("2.5 kg")).toBeTruthy();
+    expect(screen.getByText("1,250 ml")).toBeTruthy();
+    expect(screen.getByText("Contains: gluten")).toBeTruthy();
+    expect(screen.getByText("2 ingredients were never checked for allergens.")).toBeTruthy();
+    expect(screen.getByAltText("Picture of Pizza").getAttribute("src")).toBe("/api/screen/tasks/a1/recipe-image/p1");
+    // The task's own steps stay where they are ticked; the recipe's are not repeated above them.
+    expect(screen.queryByText("How to make it")).toBeNull();
+    // The sauce is a recipe: it opens for the 2.5 servings the batch takes.
+    fireEvent.click(screen.getByRole("button", { name: "Open the recipe Tomato sauce" }));
+    expect(await screen.findByText("Tomato sauce, for 2.5 servings")).toBeTruthy();
+    expect(server.sent("/tasks/a1/recipe").at(-1)!.path).toBe("/tasks/a1/recipe?recipe=r2&servings=2.5");
+    expect(screen.getByText("Makes 1.25 l.")).toBeTruthy();
+    expect(screen.getByText("0.625 kg")).toBeTruthy();
+    expect(screen.getByText("Simmer")).toBeTruthy();
+    expect(screen.getByText(/5 minutes of work, then 30 minutes waiting/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Pizza" }));
+    expect(await screen.findByText("Pizza, for 20 servings")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/€|\$|total|price|cost/i);
   });
 
   it("set to both: one page at a time with a switch, and a new order flashes the screen while the tasks are open", async () => {

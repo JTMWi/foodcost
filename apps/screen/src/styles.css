@@ -425,3 +425,63 @@ body {
   justify-content: center;
   font-weight: 700;
 }
+
+/* The recipe inside a task: amounts in a column that lines up, a picture beside the list where there is room. */
+.sc-recipe {
+  border-top: 1px solid var(--fc-ink);
+  border-bottom: 1px solid var(--fc-ink);
+  padding: 1vmin 0 1.5vmin;
+  margin: 1vmin 0;
+}
+.sc-recipe h4 {
+  margin: 0.6em 0 0.2em;
+  font-size: 1em;
+}
+.sc-recipe-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3vmin;
+  align-items: flex-start;
+}
+.sc-recipe-body > div {
+  flex: 1 1 24em;
+}
+.sc-recipe-photo {
+  flex: 0 1 auto;
+  max-width: 34vw;
+  max-height: 40vh;
+}
+.sc-list--tight {
+  gap: 0;
+}
+.sc-list--tight li {
+  padding: 0.5vmin 0;
+  align-items: center;
+}
+.sc-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sc-link {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 2em;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sc-recipe-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 1vmin;
+}
+.sc-recipe-steps img {
+  display: block;
+  max-height: 30vh;
+  max-width: 100%;
+  margin-top: 0.5vmin;
+}

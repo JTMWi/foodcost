@@ -145,4 +145,21 @@ John asked for a kitchen display that can be used for orders or for tasks. Decid
   planning code only, so a shift-only install has them too.
 - A screen set to `orders` is refused the task routes and one set to `tasks` the order routes, by the server.
 
-Still to come from the same plan: the recipe inside a task, a "prep display" type, and stations with courses.
+## Amendment (2026-12-14): the recipe in a task
+
+A task made from a recipe opens that recipe on the kitchen display.
+
+- `prepCard` (`packages/kitchen/src/prep-card.ts`) is the one answer: names, amounts for the batch, notes, steps with their
+  times, allergens, a picture. No cost, price, supplier or yield percentage; a test lists the keys, as it does for the menu
+  display (ADR 0013).
+- The batch is the plan's servings when the task was given by a production plan (`batchOfAssignment` in
+  `packages/stock/src/production.ts`), otherwise the recipe as written. Amounts are the written ones times batch over written
+  servings. A line that is a recipe carries the servings of it the batch takes (by the recipe's yield when the line is an
+  amount), and the screen asks for that recipe with that number.
+- A screen may open the task's own recipe and every recipe reachable from it (`recipeTree`, at most 200), and the pictures
+  of those; the task itself must be on the screen today. The servings the screen sends only scale the sums.
+- The routes need food costing, so they are in `screen-recipe-routes.ts`, added through `extras`. With food costing off the
+  answer is `{ recipe: null }` and the task shows its own steps.
+- The recipe's allergens are shown always (what it contains, what it may contain, how many ingredients were never checked),
+  as a recipe's page shows them to every role; the per-line ones only while the allergen display is on (ADR 0028). Never
+  "free of".
