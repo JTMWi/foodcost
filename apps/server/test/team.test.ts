@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, resetLinkForEmail, type Auth, type AuthConfig } from "@foodcost/auth";
-import { connect, migrateToLatest, type Db } from "@foodcost/db";
+import { connect, migrateToLatest, withCompany, type Db } from "@foodcost/db";
 import { createApp } from "../src/app.ts";
 import { resetPasswordCommand } from "../src/cli.ts";
 
@@ -23,6 +23,11 @@ const call = (path: string, cookie: string, method = "GET", body?: unknown, extr
     headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}), ...extra },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
+/** Writes a membership's role text as it is, the way our own role writes do. */
+const setRole = async (memberId: string, role: string) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the sign-in library's table is not in our schema types
+  await (db.kysely as any).updateTable("memberships").set({ role }).where("id", "=", memberId).execute();
+};
 const confirm = (cookie: string) => call("/kitchen/confirm-password", cookie, "POST", { password: PASSWORD });
 
 /** Signs up with an invitation link, as the join screen does, and opens the business. */
@@ -147,6 +152,58 @@ describe("team", () => {
     expect((await call(`/kitchen/team/members/${adminMember}`, admin, "PATCH", { role: "owner" })).status).toBe(403);
     const self = await call(`/kitchen/team/members/${adminMember}`, admin, "DELETE");
     expect(self.status).toBe(400);
+  });
+
+  it("keeps an admin from resetting the password of an owner who also holds another role", async () => {
+    const team = await (await call("/kitchen/team", owner)).json();
+    const ownerMember = team.members.find((m: { role: string }) => m.role === "owner").id;
+    await setRole(ownerMember, "owner,chef");
+    try {
+      expect((await confirm(admin)).status).toBe(200);
+      for (const way of ["reset-password", "reset-link"]) {
+        const res = await call(`/kitchen/team/members/${ownerMember}/${way}`, admin, "POST");
+        expect(res.status, way).toBe(403);
+        expect((await res.json()).error).toBe("Only an owner can reset an owner's password.");
+      }
+    } finally {
+      await setRole(ownerMember, "owner");
+    }
+  });
+
+  it("refuses a new password for someone who may do more than the person asking", async () => {
+    // A role the business made that may change settings and nothing else, held for a moment by the manager.
+    await withCompany(db, companyId, (s) =>
+      s
+        .insertInto("company_roles", {
+          id: "role-helper",
+          key: "r_helper01",
+          name: "Office help",
+          switches: JSON.stringify(["settings.read", "settings.write"]),
+          preset: null,
+          preset_snapshot: null,
+          task_level: "staff",
+          plans_all: 0,
+          plan_positions: "[]",
+          plan_sites: "[]",
+          created_at: 1,
+          archived_at: null,
+        })
+        .execute(),
+    );
+    await setRole(cookMember, "r_helper01");
+    try {
+      expect((await confirm(cook)).status).toBe(200);
+      for (const way of ["reset-password", "reset-link"]) {
+        const res = await call(`/kitchen/team/members/${adminMember}/${way}`, cook, "POST");
+        expect(res.status, way).toBe(403);
+        expect((await res.json()).error).toBe(
+          "This person has rights you don't have yourself, so you can't reset their password. Ask an owner.",
+        );
+      }
+    } finally {
+      await setRole(cookMember, "manager");
+      await withCompany(db, companyId, (s) => s.deleteFrom("company_roles").where("key", "=", "r_helper01").execute());
+    }
   });
 
   it("gives a temporary password that works, and signs the person out", async () => {

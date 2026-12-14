@@ -46,6 +46,17 @@ describe("what a person may do from their roles (ADR 0027)", () => {
     ]);
   });
 
+  it("never reads a saved row for Owner or Admin: their rights are the ready-made ones", () => {
+    const row = (key: string, switches: string[]): StoredRole => ({ key, name: key, switches, taskLevel: "staff" });
+    const stored = new Map([
+      ["owner", row("owner", [])],
+      ["admin", row("admin", [...SWITCHES])],
+    ]);
+    expect([...accessFor("owner", stored).switches].sort()).toEqual([...accessFor("owner").switches].sort());
+    expect(accessFor("owner", stored).taskLevel).toBe("owner");
+    expect(has(accessFor("admin", stored), "roles.write")).toBe(false);
+  });
+
   it("adds the switches of several roles together and takes the highest task level", () => {
     const both = accessFor("cook,viewer");
     expect(has(both, "recipe.write")).toBe(true); // from cook
