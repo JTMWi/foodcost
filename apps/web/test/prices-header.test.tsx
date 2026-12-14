@@ -32,6 +32,7 @@ describe("Prices buttons", () => {
       ["Import an invoice", "prices/invoices"],
       ["Vendors", "prices/vendors"],
       ["Price changes", "prices/changes"],
+      ["Supplier price changes", "prices/supplier-prices"],
     ] as const) {
       fireEvent.click(within(bar).getByRole("button", { name }));
       expect(go).toHaveBeenLastCalledWith(path);

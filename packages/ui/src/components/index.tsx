@@ -103,6 +103,30 @@ export function Line({
   );
 }
 
+/**
+ * A bar for a change in percent: from the middle to the right for a rise, to the left for a fall, as long as `value` is of
+ * `max`. Drawn with SVG attributes (no inline style, the CSP allows none) and hidden from screen readers: the number beside it
+ * says the same.
+ */
+export function ChangeBar({ value, max }: { value: number; max: number }) {
+  const half = max > 0 ? Math.min(50, (Math.abs(value) / max) * 50) : 0;
+  return (
+    <svg className="fc-changebar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <rect className="fc-changebar__track" x="0" y="2.5" width="100" height="1" />
+      {half > 0 ? (
+        <rect
+          className={value > 0 ? "fc-changebar__up" : "fc-changebar__down"}
+          x={value > 0 ? 50 : 50 - half}
+          y="0"
+          width={half}
+          height="6"
+        />
+      ) : null}
+      <rect className="fc-changebar__zero" x="49.5" y="0" width="1" height="6" />
+    </svg>
+  );
+}
+
 export function Missing({ children }: { children: ReactNode }) {
   return <span className="fc-missing">{children}</span>;
 }

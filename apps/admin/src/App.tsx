@@ -77,6 +77,7 @@ const words = () => ({
     security: [t("app.security"), t("app.securityHint")],
     backups: [t("app.backups"), t("app.backupsHint")],
     changes: [t("app.changes"), t("app.changesHint")],
+    supplierPrices: [t("app.supplierPrices"), t("app.supplierPricesHint")],
     server: [t("app.server"), t("app.serverHint")],
   } as Record<string, [string, string]>,
 });
