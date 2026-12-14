@@ -17,7 +17,7 @@ import {
   useRecord,
   unitShort,
 } from "@foodcost/ui";
-import { api, ApiError, confirmsAllergens, editsPrices, errorText, readsReports, seesCosts } from "../api.ts";
+import { api, ApiError, confirmsAllergens, editsPrices, errorText, readsReports, seesCosts, seesPrices } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
 import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
@@ -87,7 +87,9 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
   useEffect(() => {
     api<Ingredient[]>("/kitchen/ingredients").then(setItems, (e: Error) => setError(e.message));
   }, []);
-  const missing = items?.filter((i) => i.pack?.priceCents == null).length ?? 0;
+  // Someone who gets no prices sees the names only: nothing is "missing" for them, and nothing is marked.
+  const prices = seesPrices(role);
+  const missing = prices ? (items?.filter((i) => i.pack?.priceCents == null).length ?? 0) : 0;
   const shown = useMemo(
     () =>
       (items ?? [])
@@ -122,7 +124,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
                 {t("prices.priceChanges")}
               </Button>
             ) : null}
-            {seesCosts(role) && readsReports(role) ? (
+            {seesCosts(role) && seesPrices(role) && readsReports(role) ? (
               <Button variant="secondary" onClick={() => go("prices/supplier-prices")}>
                 {t("prices.supplierPriceChanges")}
               </Button>
@@ -138,49 +140,53 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
         ) : null}
         {seesCosts(role) ? <PriceAlertNotice go={go} /> : null}
         <TextField label={t("prices.findAnIngredient")} type="search" value={q} onChange={setQ} />
-        <FilterChips
-          label={t("prices.show")}
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "all", label: t("prices.all") },
-            { value: "missing", label: t("prices.noPrice", { missing }) },
-          ]}
-        />
-        {shown.map((i) => (
-          <LinkLine
-            key={i.id}
-            href={`#prices/${i.id}`}
-            onOpen={() => go(`prices/${i.id}`)}
-            status={i.pack?.priceCents == null ? "attention" : "good"}
-            label={<strong>{i.name}</strong>}
-            sub={
-              [
-                i.kind === "supply" ? "supply" : null,
-                i.pack?.qty && i.pack.unit ? `${qty(i.pack.qty)} ${unitShort(i.pack.unit)}` : null,
-                i.vendorName,
-                i.category,
-                i.allergenCheck?.recheckAt ? t("prices.recheckTag") : null,
-              ]
-                .filter(Boolean)
-                .join(", ") || undefined
-            }
-            value={
-              i.pack?.priceCents == null ? (
-                <Missing>{t("prices.noPriceYet")}</Missing>
-              ) : (
-                <>
-                  {money(i.pack.priceCents, currency)}
-                  {i.unitPrice ? (
-                    <span className="fc-line__sub">
-                      {money(i.unitPrice.cents, currency)} / {unitShort(i.unitPrice.per)}
-                    </span>
-                  ) : null}
-                </>
-              )
-            }
+        {prices ? (
+          <FilterChips
+            label={t("prices.show")}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: t("prices.all") },
+              { value: "missing", label: t("prices.noPrice", { missing }) },
+            ]}
           />
-        ))}
+        ) : null}
+        <div className="fc-list--tight">
+          {shown.map((i) => (
+            <LinkLine
+              key={i.id}
+              href={`#prices/${i.id}`}
+              onOpen={() => go(`prices/${i.id}`)}
+              {...(prices ? { status: i.pack?.priceCents == null ? ("attention" as const) : ("good" as const) } : {})}
+              label={<strong>{i.name}</strong>}
+              sub={
+                [
+                  i.kind === "supply" ? "supply" : null,
+                  i.pack?.qty && i.pack.unit ? `${qty(i.pack.qty)} ${unitShort(i.pack.unit)}` : null,
+                  i.vendorName,
+                  i.category,
+                  i.allergenCheck?.recheckAt ? t("prices.recheckTag") : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ") || undefined
+              }
+              value={
+                !prices ? null : i.pack?.priceCents == null ? (
+                  <Missing>{t("prices.noPriceYet")}</Missing>
+                ) : (
+                  <>
+                    {money(i.pack.priceCents, currency)}
+                    {i.unitPrice ? (
+                      <span className="fc-line__sub">
+                        {money(i.unitPrice.cents, currency)} / {unitShort(i.unitPrice.per)}
+                      </span>
+                    ) : null}
+                  </>
+                )
+              }
+            />
+          ))}
+        </div>
         {items && shown.length === 0 ? (
           <p>{items.length === 0 ? t("prices.noIngredientsYetAddTheFirst") : t("prices.nothingMatchesTryFewerLetters", { q })}</p>
         ) : null}

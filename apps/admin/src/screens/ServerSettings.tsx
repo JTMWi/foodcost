@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, productName, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, confirmPassword } from "../api.ts";
 import en from "../locales/en/serverSettings.json";
 
@@ -14,11 +14,41 @@ export interface ServerSetting {
   changeable: boolean;
   /** What the server's own .env says for a setting that can be changed here; with source "file" that value is not used. */
   envValue?: string | null;
+  /** A secret this screen may set: typed, never shown again. Only the mail password. */
+  writable?: boolean;
+}
+/** A mail host as the server tells it: never the password, only whether there is one. */
+export interface MailShown {
+  host: string;
+  port: number;
+  security: "auto" | "starttls" | "tls" | "none";
+  user: string | null;
+  from: string;
+  passwordSet: boolean;
+}
+export interface MailStatus {
+  /** What the running server sends through; null when it sends nothing. */
+  now: MailShown | null;
+  /** What the saved settings give at the next start. */
+  saved: MailShown | null;
+  /** Why the next start would stop on the saved mail settings. */
+  problem: string | null;
+  lastCheck:
+    | (Pick<MailShown, "host" | "port" | "security"> & {
+        at: number;
+        ok: boolean;
+        reason: string | null;
+        detail: string | null;
+        sentTo: string | null;
+      })
+    | null;
+  lastMail: { at: number; ok: boolean; reason: string | null } | null;
 }
 export interface ServerSettingsAnswer {
   file: string;
   settings: ServerSetting[];
   restartNeeded: boolean;
+  mail?: MailStatus;
 }
 
 /** What a setting does, where its name alone leaves that open. */
@@ -26,8 +56,36 @@ const hints = (): Record<string, string> => ({
   SESSION_IDLE_HOURS: t("serverSettings.idleHoursHint"),
   SESSION_MAX_DAYS: t("serverSettings.maxDaysHint"),
   SMTP_HOST: t("serverSettings.mailHostHint"),
-  SMTP_SECURE: t("serverSettings.mailSecureHint"),
+  SMTP_PORT: t("serverSettings.mailPortHint"),
+  SMTP_USER: t("serverSettings.mailUserHint"),
+  SMTP_FROM: t("serverSettings.mailFromHint"),
 });
+const MAIL_PASSWORD = "SMTP_PASSWORD";
+/**
+ * One port line: the one on the machine (FOODCOST_PORT, which the compose file passes in) when the server knows it,
+ * else the one inside the container.
+ */
+const portHidden = (s: ServerSetting, all: ServerSetting[]) => {
+  const known = all.some((o) => o.name === "FOODCOST_PORT" && o.set);
+  return s.name === (known ? "PORT" : "FOODCOST_PORT");
+};
+const isMail = (s: ServerSetting) => s.name.startsWith("SMTP_");
+/** The older true/false setting has no field: the security choice says the same and wins. */
+const OLDER = "SMTP_SECURE";
+/** What a field starts with: its value, and for the security choice what the older setting says while nothing is chosen. */
+const startOf = (s: ServerSetting, all: ServerSetting[]) =>
+  s.name === "SMTP_SECURITY" && !s.value && all.find((o) => o.name === OLDER)?.value === "true" ? "tls" : (s.value ?? "");
+const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const securityWords = (security: MailShown["security"]) =>
+  security === "starttls"
+    ? t("serverSettings.securityStarttls")
+    : security === "tls"
+      ? t("serverSettings.securityTls")
+      : security === "none"
+        ? t("serverSettings.securityNone")
+        : t("serverSettings.securityAuto");
+const hostWords = (m: Pick<MailShown, "host" | "port" | "security">) =>
+  t("serverSettings.mailHostLine", { host: m.host, port: m.port, security: securityWords(m.security) });
 /** What each setting is, in people's words. A list made when the screen is drawn. */
 const labels = (): Record<string, string> => ({
   BASE_URL: t("serverSettings.addressPeopleOpen"),
@@ -39,12 +97,13 @@ const labels = (): Record<string, string> => ({
   BREACHED_PASSWORD_CHECK: t("serverSettings.refusePasswordsFoundInKnownBreaches"),
   TRUSTED_PROXIES: t("serverSettings.reverseProxiesInFront"),
   PORT: t("serverSettings.portInsideTheContainer"),
+  FOODCOST_PORT: t("serverSettings.portOnTheServer"),
   SQLITE_PATH: t("serverSettings.sqliteFile"),
   BACKUP_DIR: t("serverSettings.backupFolder"),
   TZ: t("serverSettings.serverTimeZone"),
   SMTP_HOST: t("serverSettings.mailHost"),
   SMTP_PORT: t("serverSettings.mailPort"),
-  SMTP_SECURE: t("serverSettings.mailSecure"),
+  SMTP_SECURITY: t("serverSettings.mailSecurity"),
   SMTP_USER: t("serverSettings.mailUser"),
   SMTP_FROM: t("serverSettings.mailFrom"),
   SMTP_PASSWORD: t("serverSettings.mailPassword"),
@@ -68,29 +127,56 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
   const [problem, setProblem] = useState<{ message: string; field: string | null } | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** The test made just now, said aloud; the lines under it keep the last one. */
+  /** A new mail password as typed; never filled from the server, which does not send it. */
+  const [mailPassword, setMailPassword] = useState("");
+  const [tested, setTested] = useState<MailStatus["lastCheck"]>(null);
 
   const take = (got: ServerSettingsAnswer) => {
     setAnswer(got);
-    setDraft(Object.fromEntries(got.settings.filter((s) => s.changeable).map((s) => [s.name, s.value ?? ""])));
+    setDraft(Object.fromEntries(got.settings.filter((s) => s.changeable).map((s) => [s.name, startOf(s, got.settings)])));
   };
   useEffect(() => {
     api<ServerSettingsAnswer>("/kitchen/server-settings").then(take, (e: Error) => setProblem({ message: e.message, field: null }));
   }, []);
 
-  async function save() {
+  async function save(removePassword = false) {
     if (!answer) return;
     setBusy(true);
     setProblem(null);
     setSaved(false);
+    setTested(null);
     try {
       // Only what was changed is sent.
       const values = Object.fromEntries(
         answer.settings
-          .filter((s) => s.changeable && (s.value ?? "") !== (draft[s.name] ?? "").trim())
+          .filter((s) => s.changeable && s.name !== OLDER && (s.value ?? "") !== (draft[s.name] ?? "").trim())
           .map((s) => [s.name, draft[s.name]!.trim()]),
       );
-      take(await api<ServerSettingsAnswer>("/kitchen/server-settings", { method: "PUT", body: { values } }));
+      const password = removePassword ? { mailPassword: "" } : mailPassword ? { mailPassword } : {};
+      take(await api<ServerSettingsAnswer>("/kitchen/server-settings", { method: "PUT", body: { values, ...password } }));
+      setMailPassword("");
       setSaved(true);
+    } catch (e) {
+      setProblem(
+        e instanceof ApiError
+          ? { message: e.message, field: e.field }
+          : { message: t("serverSettings.somethingWentWrongTryAgain"), field: null },
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  /** Tries the saved mail settings; with `send` a test mail to the person asking follows. The password is asked first. */
+  async function testMail(send: boolean) {
+    setBusy(true);
+    setProblem(null);
+    setSaved(false);
+    setTested(null);
+    try {
+      const got = await api<ServerSettingsAnswer>("/kitchen/server-settings/mail-test", { method: "POST", body: { send } });
+      setAnswer(got);
+      setTested(got.mail?.lastCheck ?? null);
     } catch (e) {
       setProblem(
         e instanceof ApiError
@@ -145,6 +231,31 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
           error={at(s.name)}
         />
       );
+    if (s.name === "SMTP_SECURITY")
+      return (
+        <SelectField
+          key={s.name}
+          label={label}
+          value={value}
+          onChange={set(s.name)}
+          options={[
+            { value: "", label: t("serverSettings.securityAutoChoice") },
+            { value: "starttls", label: t("serverSettings.securityStarttlsChoice") },
+            { value: "tls", label: t("serverSettings.securityTlsChoice") },
+            { value: "none", label: t("serverSettings.securityNoneChoice") },
+          ]}
+          hint={
+            value === "none"
+              ? t("serverSettings.securityNoneHint")
+              : value === "tls"
+                ? t("serverSettings.securityTlsHint")
+                : value === "starttls"
+                  ? t("serverSettings.securityStarttlsHint")
+                  : t("serverSettings.securityAutoHint")
+          }
+          error={at(s.name)}
+        />
+      );
     if (s.name === "BREACHED_PASSWORD_CHECK")
       return (
         <SelectField
@@ -172,11 +283,24 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
     );
   };
 
+  const fields = (answer?.settings ?? []).filter((s) => s.changeable && s.name !== OLDER);
+  const mailFields = fields.filter(isMail);
+  const row = (s: ServerSetting) => (
+    <Fragment key={s.name}>
+      {field(s)}
+      {fromEnv(s)}
+    </Fragment>
+  );
+  const passwordRow = answer?.settings.find((s) => s.name === MAIL_PASSWORD);
+  const mail = answer?.mail;
+  /** A mail field typed in and not saved: the test would try the old values. */
+  const mailChanged = mailPassword !== "" || mailFields.some((s) => startOf(s, answer!.settings) !== (draft[s.name] ?? "").trim());
+
   return (
     <>
       <ScreenHeader kicker={t("serverSettings.backOffice")} title={t("serverSettings.serverSettings")} />
       <Body>
-        {problem && !answer?.settings.some((s) => s.changeable && s.name === problem.field) ? (
+        {problem && !fields.some((s) => s.name === problem.field) && !(problem.field === MAIL_PASSWORD && passwordRow?.writable) ? (
           <Notice tone="error">{problem.message}</Notice>
         ) : null}
         {!answer ? (
@@ -194,24 +318,129 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
                 void save();
               }}
             >
-              {answer.settings
-                .filter((s) => s.changeable)
-                .map((s) => (
-                  <Fragment key={s.name}>
-                    {field(s)}
-                    {fromEnv(s)}
-                  </Fragment>
-                ))}
+              {fields.filter((s) => !isMail(s)).map(row)}
+              {mailFields.length > 0 ? (
+                <>
+                  <h2 className="fc-h2">{t("serverSettings.mail")}</h2>
+                  <p className="fc-line__sub">{t("serverSettings.mailLead")}</p>
+                  {mailFields.map(row)}
+                  {passwordRow?.writable ? (
+                    <>
+                      <TextField
+                        label={t("serverSettings.mailPasswordField")}
+                        type="password"
+                        autoComplete="new-password"
+                        value={mailPassword}
+                        onChange={setMailPassword}
+                        hint={passwordRow.set ? t("serverSettings.mailPasswordSetHint") : t("serverSettings.mailPasswordHint")}
+                        error={at(MAIL_PASSWORD)}
+                      />
+                      {passwordRow.set ? (
+                        <Actions>
+                          <Button variant="secondary" disabled={busy} onClick={() => void save(true)}>
+                            {t("serverSettings.removeMailPassword")}
+                          </Button>
+                        </Actions>
+                      ) : null}
+                    </>
+                  ) : passwordRow ? (
+                    <p className="fc-line__sub">{t("serverSettings.mailPasswordInEnv")}</p>
+                  ) : null}
+                </>
+              ) : null}
               <Actions>
                 <Button type="submit" disabled={busy}>
                   {t("serverSettings.save")}
                 </Button>
               </Actions>
             </form>
-            <h2 className="fc-h2">{t("serverSettings.setOutsideThisScreen")}</h2>
+            {mail ? (
+              <>
+                <h2 className="fc-h2">{t("serverSettings.mailStatus")}</h2>
+                {mail.problem ? <Notice tone="error">{t("serverSettings.mailWontStart", { problem: mail.problem })}</Notice> : null}
+                <Line
+                  label={t("serverSettings.mailNow")}
+                  sub={mail.now ? hostWords(mail.now) : t("serverSettings.mailNowOffSub")}
+                  value={mail.now ? t("serverSettings.on") : t("serverSettings.off")}
+                  status={mail.now ? "good" : "attention"}
+                />
+                {JSON.stringify(mail.saved) !== JSON.stringify(mail.now) && !mail.problem ? (
+                  <Line
+                    label={t("serverSettings.mailAfterRestart")}
+                    sub={mail.saved ? hostWords(mail.saved) : t("serverSettings.mailSavedOffSub")}
+                    value={mail.saved ? t("serverSettings.on") : t("serverSettings.off")}
+                  />
+                ) : null}
+                {mail.saved?.user && !mail.saved.passwordSet ? (
+                  <Line
+                    label={t("serverSettings.mailPasswordMissing")}
+                    sub={t("serverSettings.mailPasswordMissingSub")}
+                    value={t("serverSettings.notSet")}
+                    status="bad"
+                  />
+                ) : null}
+                <Line
+                  label={t("serverSettings.lastTest")}
+                  sub={
+                    !mail.lastCheck
+                      ? t("serverSettings.notTestedYet")
+                      : mail.lastCheck.ok
+                        ? mail.lastCheck.sentTo
+                          ? t("serverSettings.testWorkedSent", { host: hostWords(mail.lastCheck), to: mail.lastCheck.sentTo })
+                          : t("serverSettings.testWorked", { host: hostWords(mail.lastCheck) })
+                        : t("serverSettings.testFailed", { reason: mail.lastCheck.reason, detail: mail.lastCheck.detail })
+                  }
+                  value={
+                    !mail.lastCheck
+                      ? ""
+                      : mail.lastCheck.ok
+                        ? t("serverSettings.workedAt", { when: when(mail.lastCheck.at) })
+                        : t("serverSettings.failedAt", { when: when(mail.lastCheck.at) })
+                  }
+                  {...(mail.lastCheck ? { status: mail.lastCheck.ok ? ("good" as const) : ("bad" as const) } : {})}
+                />
+                {mail.lastMail ? (
+                  <Line
+                    label={t("serverSettings.lastMail")}
+                    sub={mail.lastMail.ok ? t("serverSettings.lastMailSent") : (mail.lastMail.reason ?? "")}
+                    value={
+                      mail.lastMail.ok
+                        ? t("serverSettings.workedAt", { when: when(mail.lastMail.at) })
+                        : t("serverSettings.failedAt", { when: when(mail.lastMail.at) })
+                    }
+                    status={mail.lastMail.ok ? "good" : "bad"}
+                  />
+                ) : null}
+                {tested ? (
+                  <Notice tone={tested.ok ? "info" : "error"}>
+                    {tested.ok
+                      ? tested.sentTo
+                        ? t("serverSettings.testedSent", { to: tested.sentTo })
+                        : t("serverSettings.testedOk")
+                      : t("serverSettings.testedFailed", { reason: tested.reason })}
+                  </Notice>
+                ) : null}
+                <p className="fc-line__sub">
+                  {!mail.saved
+                    ? t("serverSettings.testNeedsHost")
+                    : mailChanged
+                      ? t("serverSettings.testNeedsSave")
+                      : t("serverSettings.testHint")}
+                </p>
+                <Actions>
+                  <Button variant="secondary" disabled={busy || !mail.saved || mailChanged} onClick={() => void testMail(false)}>
+                    {t("serverSettings.testConnection")}
+                  </Button>
+                  <Button variant="secondary" disabled={busy || !mail.saved || mailChanged} onClick={() => void testMail(true)}>
+                    {t("serverSettings.sendTestMail")}
+                  </Button>
+                </Actions>
+              </>
+            ) : null}
+            <h2 className="fc-h2">{t("serverSettings.setOutsideThisScreen", { name: productName() })}</h2>
             <p className="fc-line__sub">{t("serverSettings.changeTheseInTheServersEnv")}</p>
             {answer.settings
-              .filter((s) => !s.changeable)
+              .filter((s) => !s.changeable && !s.writable && !portHidden(s, answer.settings))
               .map((s) => (
                 <Line
                   key={s.name}

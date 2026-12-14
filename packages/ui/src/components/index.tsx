@@ -38,19 +38,23 @@ export function ScreenHeader({ kicker, title, action, tools }: { kicker?: string
       document.title = was;
     };
   }, [title]);
+  // The page's main buttons are a bar of their own under the header: it stays at the top while the page scrolls,
+  // so the title scrolls away and the buttons are always in reach.
   return (
-    <header className="fc-header">
-      {kicker ? <div className="fc-header__kicker">{kicker}</div> : null}
-      {action ? (
-        <div className="fc-header__row">
+    <>
+      <header className={tools ? "fc-header fc-header--tools" : "fc-header"}>
+        {kicker ? <div className="fc-header__kicker">{kicker}</div> : null}
+        {action ? (
+          <div className="fc-header__row">
+            <h1 className="fc-header__title">{title}</h1>
+            {action}
+          </div>
+        ) : (
           <h1 className="fc-header__title">{title}</h1>
-          {action}
-        </div>
-      ) : (
-        <h1 className="fc-header__title">{title}</h1>
-      )}
+        )}
+      </header>
       {tools ? <div className="fc-header__tools">{tools}</div> : null}
-    </header>
+    </>
   );
 }
 
