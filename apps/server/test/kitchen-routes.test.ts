@@ -622,6 +622,19 @@ describe("audit scenarios", () => {
     expect((await call(`/ingredients/${salt}/price-history`, cook)).status).toBe(403);
   });
 
+  it("sums price changes per supplier for people who read reports, never for cooks", async () => {
+    expect((await call("/reports/suppliers/prices", cook)).status).toBe(403);
+    expect((await call("/reports/suppliers/prices?period=7", owner)).status).toBe(400);
+    const r = await (await call("/reports/suppliers/prices?period=30", manager)).json();
+    expect(r.period).toBe("30");
+    // Sea salt went from 2.10 (the invoice from Metro) to 3.00 in the test above: 42.8571 %.
+    const metro = r.suppliers.find((v: { name: string }) => v.name === "Metro");
+    expect(metro.items.find((i: { name: string }) => i.name === "Sea salt")).toMatchObject({ percent: 42.8571, changes: 1 });
+    const csv = await call("/reports/suppliers/prices?period=year&format=csv&sep=semicolon", owner);
+    expect(csv.headers.get("content-disposition")).toMatch(/^attachment; filename="supplier-prices-\d{4}-\d{2}-\d{2}\.csv"$/);
+    expect(await csv.text()).toMatch(/Metro;Sea salt;2,1;3;kg;42,86;1;/);
+  });
+
   it("restores item by item: merge keeps what you choose, replace also removes what the backup lacks", async () => {
     const file = await (await call("/backups", owner, "POST")).json();
     const flour = await ingredient("Flour");

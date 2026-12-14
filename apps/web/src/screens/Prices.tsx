@@ -17,7 +17,7 @@ import {
   useRecord,
   unitShort,
 } from "@foodcost/ui";
-import { api, ApiError, confirmsAllergens, editsPrices, errorText, seesCosts, seesPrices } from "../api.ts";
+import { api, ApiError, confirmsAllergens, editsPrices, errorText, readsReports, seesCosts, seesPrices } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
 import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
@@ -122,6 +122,11 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
             {seesCosts(role) ? (
               <Button variant="secondary" onClick={() => go("prices/changes")}>
                 {t("prices.priceChanges")}
+              </Button>
+            ) : null}
+            {seesCosts(role) && seesPrices(role) && readsReports(role) ? (
+              <Button variant="secondary" onClick={() => go("prices/supplier-prices")}>
+                {t("prices.supplierPriceChanges")}
               </Button>
             ) : null}
           </>

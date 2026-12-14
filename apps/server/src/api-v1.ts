@@ -136,6 +136,7 @@ const OPS: Op[] = [
   ["get", "/menu-settings", "Target food cost and VAT", "Menu"],
   ["put", "/menu-settings", "Change target food cost and VAT", "Menu"],
   ["get", "/reports/costs", "Cost report as CSV (?of=recipes|menu&sep=;|,)", "Reports"],
+  ["get", "/reports/suppliers/prices", "Price changes per supplier in a period (?period=30|90|365|year; ?format=csv)", "Reports"],
   ["get", "/stock", "Stock locations, tracked items and levels", "Stock"],
   ["put", "/stock/count", "Record a stock count", "Stock"],
   ["post", "/stock/used", "Record stock made, sold, thrown away or received (send an id so a retry isn't counted twice)", "Stock"],

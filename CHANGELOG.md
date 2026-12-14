@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: supplier price changes
+
+- Prices has a new screen, "Supplier price changes" (also linked from the back office under Data): per supplier, how much its prices went up or down on average over the last 30 days, 90 days, 12 months or this year, with last year beside it. A bar per supplier makes them comparable by eye, and each supplier opens to its products with the price before and after.
+- Prices are compared per kg, litre or piece, so a new pack size at the same price per kg is no change. A product that moved to another supplier counts for neither supplier on that step, and a price typed wrong and put back ends at 0 %. Each figure says how many price changes it stands on.
+- For people who read reports and see prices (owner, admin, manager, viewer, or a role you gave "reports, read"); never for cooks. The same figures download as a spreadsheet (CSV), and `GET /reports/suppliers/prices` is in the API. Everything is read from the price history that was already kept: no database change.
+
 ## Next: no more clock-in code on a screen
 
 - Clock rules no longer offers "Code on a screen" as a way to show someone is at the site, and Screens no longer has "Show the clock-in code on this screen". The ways left are the site's internet address, a tag at the door and the phone's location. A site that only accepted the code lets nobody clock in from a phone until its Clock rules are saved again with another way (the clock-in kiosk and a manager's entry still work). No database change.

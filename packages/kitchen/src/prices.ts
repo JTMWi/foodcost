@@ -60,7 +60,7 @@ const point = (s: Snap, at: number | null, userId: string | null, source: string
 });
 
 type Changes = Map<string, { at: number; op: string; before: Row | null; after: Row | null; userId: string | null; source: string }[]>;
-async function loadChanges(scope: CompanyScope, ids?: string[]): Promise<Changes> {
+export async function loadChanges(scope: CompanyScope, ids?: string[]): Promise<Changes> {
   let q = scope
     .selectFrom("changes")
     .select(["entity_id", "op", "before", "after", "user_id", "source", "at"])
@@ -86,7 +86,7 @@ async function loadChanges(scope: CompanyScope, ids?: string[]): Promise<Changes
   return by;
 }
 
-function pointsFor(changes: Changes, id: string, current: Row | null, now: number): PricePoint[] {
+export function pointsFor(changes: Changes, id: string, current: Row | null, now: number): PricePoint[] {
   const ev = changes.get(id) ?? [];
   const pts: PricePoint[] = [];
   const first = ev[0];
