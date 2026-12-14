@@ -5,5 +5,5 @@ import { defineConfig } from "vitest/config";
 // What only a real browser shows (layout, the camera, the service worker) is in e2e/.
 export default defineConfig({
   plugins: [react()],
-  test: { environment: "jsdom", include: ["test/**/*.test.{ts,tsx}"], restoreMocks: true },
+  test: { environment: "jsdom", setupFiles: ["test/setup.ts"], include: ["test/**/*.test.{ts,tsx}"], restoreMocks: true },
 });

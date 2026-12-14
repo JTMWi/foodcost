@@ -118,22 +118,25 @@ describe("invoice readers", () => {
   });
 
   it("reads the three PDFs (text, browser-made Type0 fonts, a scan)", async () => {
+    // Each file is read once (a read starts a thread of its own, which is slow when every package tests at once).
+    const pdfs = new Map<string, Awaited<ReturnType<typeof parsePdf>>>();
     for (const f of ["invoice-text.pdf", "factuur.pdf", "invoice-scan.pdf"]) {
       const pdf = await parsePdf(fx(f));
+      pdfs.set(f, pdf);
       expect(
         // A scanned page comes out as a PNG picture for Tesseract: its size in pixels is what matters.
         { lines: pdf.lines, images: pdf.images.map(pngSize), read: linesFromText(pdf.lines).map((l) => JSON.stringify(l)) },
         f,
       ).toMatchSnapshot();
     }
-    const l = linesFromText((await parsePdf(fx("invoice-text.pdf"))).lines);
+    const l = linesFromText(pdfs.get("invoice-text.pdf")!.lines);
     expect(l.length).toBe(3);
     expect(l[0]).toMatchObject({ sku: "FLR-25", description: "Plain flour 25 kg", qty: 2, unitPrice: 34.5, total: 69 });
-    expect(linesFromText((await parsePdf(fx("factuur.pdf"))).lines).map((x) => [x.sku, x.total])).toEqual([
+    expect(linesFromText(pdfs.get("factuur.pdf")!.lines).map((x) => [x.sku, x.total])).toEqual([
       ["FL25", 69],
       ["BO250", 18.9],
     ]);
-    expect((await parsePdf(fx("invoice-scan.pdf"))).images.length).toBe(1);
+    expect(pdfs.get("invoice-scan.pdf")!.images.length).toBe(1);
   });
 
   it("reads CSV and Excel tables, with and without a header row", async () => {
