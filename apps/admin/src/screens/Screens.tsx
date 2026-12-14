@@ -276,6 +276,8 @@ function ScreenForm({
   const [shows, setShows] = useState<"orders" | "tasks" | "both">(cfg.shows === "orders" || cfg.shows === "tasks" ? cfg.shows : "both");
   const [flash, setFlash] = useState(cfg.flash !== false);
   const [sound, setSound] = useState(cfg.sound !== false);
+  const [othersLine, setOthersLine] = useState(cfg.othersLine !== false);
+  const [timerNumbers, setTimerNumbers] = useState(cfg.timerNumbers !== false);
   const [volume, setVolume] = useState(typeof cfg.volume === "number" ? (cfg.volume <= 35 ? "30" : cfg.volume >= 85 ? "100" : "60") : "60");
   const [page, setPage] = useState<"whoWorks" | "notice">(cfg.page === "notice" ? "notice" : "whoWorks");
   const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
@@ -308,7 +310,15 @@ function ScreenForm({
           : mode === "other"
             ? { page, notice }
             : mode === "kitchen"
-              ? { shows, flash, sound, volume: Number(volume), stations: shown.filter((id) => atSite.some((x) => x.id === id)) }
+              ? {
+                  shows,
+                  flash,
+                  sound,
+                  volume: Number(volume),
+                  stations: shown.filter((id) => atSite.some((x) => x.id === id)),
+                  othersLine,
+                  timerNumbers,
+                }
               : {};
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -570,6 +580,32 @@ function ScreenForm({
                   />
                 </>
               ) : null}
+            </>
+          ) : null}
+          {shows !== "tasks" ? (
+            <>
+              <p className="fc-line__label">{t("screens.kitchenOthers")}</p>
+              <FilterChips
+                label={t("screens.kitchenOthers")}
+                value={othersLine ? "on" : "off"}
+                onChange={(v) => setOthersLine(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.kitchenOthersHint")}</p>
+              <p className="fc-line__label">{t("screens.kitchenMinutes")}</p>
+              <FilterChips
+                label={t("screens.kitchenMinutes")}
+                value={timerNumbers ? "on" : "off"}
+                onChange={(v) => setTimerNumbers(v === "on")}
+                options={[
+                  { value: "on", label: t("screens.on") },
+                  { value: "off", label: t("screens.off") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.kitchenMinutesHint")}</p>
             </>
           ) : null}
           {shows !== "tasks" && atSite.length > 0 ? (

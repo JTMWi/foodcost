@@ -11,6 +11,10 @@ const t = textsOf("screen", en);
 const Tasks = lazy(() => import("./Tasks.tsx").then((m) => ({ default: m.Tasks })));
 
 // So is the orders page (open orders, accept and done, the history behind a button).
+const lookOf = (config: Record<string, unknown>) => ({
+  othersLine: config.othersLine !== false,
+  timerNumbers: config.timerNumbers !== false,
+});
 const Orders = lazy(() => import("./Orders.tsx").then((m) => ({ default: m.Orders })));
 
 type Page = "orders" | "tasks";
@@ -101,7 +105,9 @@ export function Kitchen({ config }: { config: Config }) {
         </p>
       ) : null}
       {shows === "both" && sound && !ready ? <p className="sc-small">{t("kitchen.tapForSound")}</p> : null}
-      <Suspense fallback={<p className="sc-small">{t("kitchen.loading")}</p>}>{page === "orders" ? <Orders /> : <Tasks />}</Suspense>
+      <Suspense fallback={<p className="sc-small">{t("kitchen.loading")}</p>}>
+        {page === "orders" ? <Orders look={lookOf(config.config)} /> : <Tasks />}
+      </Suspense>
     </main>
   );
 }
