@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: take back a share that was sent
+
+- Central kitchen: a share sent to another site by mistake can be taken back ("Take back from <site>" on the plan, for two days after the send). The same amount returns to the making site and the share waits to be sent again. It is refused when the other site no longer has that much.
+
 ## Next: tasks for a department, and changing who a task is for
 
 - A task can be given to a department (Front of house, Back of house, or one you add under Tasks, Standard tasks, Departments), instead of a person or besides one. The day's list says "For Front of house".

@@ -242,6 +242,36 @@ describe("changing a plan", () => {
   });
 });
 
+describe("taking a sent share back", () => {
+  it("asks the server to take it back and says what returned", async () => {
+    let sent: number | null = 5;
+    const server = fakeServer({
+      "GET /kitchen/stock/production": () => ({
+        body: [
+          {
+            id: "p1",
+            day: "2026-12-16",
+            servings: 8,
+            note: null,
+            overdue: false,
+            status: "done",
+            shares: [{ id: "sh1", siteId: "s2", siteName: "Branch", servings: 4, sentAt: sent }],
+          },
+        ],
+      }),
+      "POST /kitchen/stock/production/p1/take-back": () => {
+        sent = null;
+        return { body: { siteName: "Branch", result: { in: { qty: 2, unit: "kg" } } } };
+      },
+    });
+    render(<PlanToMake id="r1" servings={4} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Take back what was sent to Branch/ }));
+    expect(await screen.findByText("Taken back from Branch: 2 kg. The share waits to be sent again.")).toBeTruthy();
+    expect(server.sent("/kitchen/stock/production/p1/take-back")[0]!.body).toEqual({ shareId: "sh1" });
+    expect(await screen.findByText("4 servings for Branch, not sent yet")).toBeTruthy();
+  });
+});
+
 describe("finishing a plan", () => {
   const plan = { id: "p1", day: "2026-12-16", servings: 8, note: null, overdue: false };
   it("records it as prepped only when asked, and shows what came off stock", async () => {
