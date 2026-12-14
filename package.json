@@ -8,9 +8,9 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "test": "turbo run test",
+    "test": "turbo run test --concurrency=4",
     "typecheck": "turbo run typecheck",
-    "check": "turbo run typecheck test && eslint . && prettier --check . && node scripts/texts.mjs",
+    "check": "turbo run typecheck test --concurrency=4 && eslint . && prettier --check . && node scripts/texts.mjs",
     "e2e": "playwright test",
     "lint": "eslint .",
     "format": "prettier --write .",
