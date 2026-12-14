@@ -524,3 +524,16 @@ body {
   width: 100%;
   margin-top: 1.5vmin;
 }
+.sc-prep__which {
+  margin-top: 1.5vmin;
+  padding: 1vmin 2vmin;
+  border: calc(var(--fc-border) * 2) solid var(--fc-ink);
+}
+.sc-prep__which p {
+  margin: 0.5vmin 0;
+}
+.sc-prep__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5vmin;
+}

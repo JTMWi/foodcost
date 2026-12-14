@@ -117,6 +117,7 @@ describe("pendingMigrations", () => {
         "0050-production-requests",
         "0051-order-group",
         "0052-unit-rules",
+        "0053-dish-stations",
       ],
       isNew: false,
       unknown: [],
@@ -320,6 +321,8 @@ for (const target of TARGETS) {
       ]);
       // 0035: an ingredient that existed before has no other pack sizes.
       expect(await db.selectFrom("ingredient_packs").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0053: a dish that existed before has no station at any site.
+      expect(await db.selectFrom("menu_item_stations").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0050: no site has asked another for a batch before anyone does.
       expect(await db.selectFrom("production_requests").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0049: a task given before departments existed has none.

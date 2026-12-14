@@ -41,6 +41,7 @@ export {
   type ScreenRow,
   ordersUntilOf,
   setPrepOrders,
+  stationsShown,
 } from "./devices.ts";
 export {
   clearFailures,

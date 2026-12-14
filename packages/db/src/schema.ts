@@ -1017,6 +1017,15 @@ export interface MenuItemPricesTable {
   vat_code: VatCode | null;
 }
 
+/** The kitchen station that prepares a menu item at one site (at most one row per item and site). No row: no station there. */
+export interface MenuItemStationsTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+  site_id: string;
+  station_id: string;
+}
+
 /** Part of a menu item: a recipe (qty servings, unit "serving") or an ingredient (qty in unit). */
 export interface MenuItemComponentsTable {
   id: string;
@@ -1177,6 +1186,7 @@ export interface Database {
   menu_items: MenuItemsTable;
   menu_item_prices: MenuItemPricesTable;
   menu_item_components: MenuItemComponentsTable;
+  menu_item_stations: MenuItemStationsTable;
   departments: DepartmentsTable;
   menu_versions: MenuVersionsTable;
   stock_locations: StockLocationsTable;

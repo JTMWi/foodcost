@@ -148,6 +148,7 @@ export const COLUMNS = {
     vat_percent: true,
     vat_code: true,
   }),
+  menu_item_stations: c<"menu_item_stations">({ id: true, menu_item_id: true, site_id: true, station_id: true }),
   menu_item_components: c<"menu_item_components">({
     id: true,
     menu_item_id: true,

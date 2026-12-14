@@ -76,6 +76,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A business without food costing gets the prep display with tasks only, and no orders button.
 - No database change.
 
+## Next: kitchen stations
+
+- Back office, new page "Kitchen stations": name the stations of a kitchen (pasta, grill, desserts) per site, and say which station makes each dish there. One list per category gives every dish of that category the same station at once.
+- Back office, Screens: a kitchen display can be given the stations it shows. It then lists the orders of those stations. A display with no stations chosen shows every order, as the pass does.
+- A dish that has no station is shown on every kitchen display, so an order is never sent nowhere. Removing a station does the same for its dishes.
+- A prep display that starts receiving orders now asks which station it helps, or all of them, on the screen and in the back office.
+- The database gets one new table (which station makes a dish at a site). It is part of the backup.
+
 ## Next: a dish can take an amount of a recipe, and servings left of what is ready-made
 
 - A part of a dish that is a recipe can be taken in servings, as before, or as a weight or a volume of what the recipe makes: "150 g of the stew". The dish form offers servings and the units like the recipe's "Makes" (a recipe that makes 2 kg offers g, kg, oz, lb). The recipe has to say how much it makes; the form says so when it doesn't.
