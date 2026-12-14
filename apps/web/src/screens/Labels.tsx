@@ -167,13 +167,8 @@ export function Labels({
           {NUTRIENTS.filter((k) => n.values[k] != null).map((k) => {
             const f = NUTRIENT_LABELS[k];
             const v = n.values[k]!;
-            return (
-              <Line
-                key={k}
-                label={f.label}
-                value={`${n.partial.includes(k) ? t("labels.atLeast") : ""}${qty(Math.round(v * 10 ** f.decimals) / 10 ** f.decimals)} ${f.unit}`}
-              />
-            );
+            const amount = `${qty(Math.round(v * 10 ** f.decimals) / 10 ** f.decimals)} ${f.unit}`;
+            return <Line key={k} label={f.label} value={n.partial.includes(k) ? t("labels.atLeast", { amount }) : amount} />;
           })}
         </>
       ) : null}

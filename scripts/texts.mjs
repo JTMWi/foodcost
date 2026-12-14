@@ -1,6 +1,7 @@
 // Checks the words on the screens (`pnpm texts`, part of `pnpm check`):
 //  - every text in a catalogue is used somewhere, and sits in the file named after its screen;
 //  - "x_one" comes with "x_other";
+//  - no text is a piece of a sentence (starts with a comma or a space, ends with a space);
 //  - another language has no text English lacks, and keeps the same {{values}}.
 // That a screen asks only for texts that exist is the type checker's job; that no words are written straight
 // into a screen is ESLint's.
@@ -60,6 +61,11 @@ for (const part of PARTS) {
     if (!key.startsWith("unit.") && !code.includes(`"${base(key)}"`))
       problems.push(`${part}: "${key}" is not used by any screen. Take it out of the catalogue.`);
     if (key.endsWith("_one") && !(`${base(key)}_other` in english)) problems.push(`${part}: "${key}" has no "${base(key)}_other"`);
+    // A piece of a sentence gives itself away: it starts or ends with a space, or starts with a comma, full stop or bracket.
+    if (typeof english[key] === "string" && /^[\s,;:.(·]|\s$/.test(english[key]))
+      problems.push(
+        `${part}: "${key}" is a piece of a sentence ("${english[key]}"). Write the whole sentence, with {{values}} for what changes.`,
+      );
   }
   for (const [language, texts] of Object.entries(all)) {
     if (language === "en") continue;
