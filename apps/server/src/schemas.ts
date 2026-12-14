@@ -295,7 +295,7 @@ export const BODY = {
   "POST /stock/production-asks/:id/accept": obj({ day: str.nullish(), note: str.nullish() }),
   "POST /stock/production-asks/:id/refuse": obj({ note: str.nullish() }),
 
-  "POST /stock/production/:id/finish": obj({ record: flag }),
+  "POST /stock/production/:id/finish": obj({ record: flag, locationId: str }),
 
   "POST /packs": obj({ ingredientId: str, qty: num, unit: str, priceCents: num }),
   "POST /barcodes": obj({ ingredientId: str, code: str, label: str, create: ingredient.nullish() }),

@@ -131,6 +131,33 @@ describe("recording a recipe as prepped", () => {
     expect(body.eventId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("asks where it goes when the recipe is kept in stock and the site has several places", async () => {
+    const server = fakeServer({
+      "GET /kitchen/recipes/soup": { body: soup },
+      "GET /kitchen/stock": {
+        body: {
+          locations: [
+            { id: "cooler", name: "Cooler" },
+            { id: "freezer", name: "Freezer" },
+          ],
+          items: [{ recipeId: "soup", total: 0, unit: "l", levels: { cooler: 0 } }],
+        },
+      },
+      "POST /kitchen/stock/used": {
+        status: 201,
+        body: { moves: [], made: { name: "Soup", locationId: "freezer", qty: 1, unit: "l" }, short: [], skipped: [], problems: [] },
+      },
+    });
+    render(<RecipeDetail id="soup" currency="EUR" role="cook" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Record as prepped" }));
+    const place = (await screen.findByLabelText("Put it in")) as HTMLSelectElement;
+    expect(place.value).toBe("cooler");
+    fireEvent.change(place, { target: { value: "freezer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record prepped" }));
+    expect(await screen.findByText(/Put in stock: 1 l Soup \(Freezer\)/)).toBeTruthy();
+    expect((server.sent("/kitchen/stock/used")[0]!.body as { locationId?: string }).locationId).toBe("freezer");
+  });
+
   it("is not offered to someone who may not count stock", async () => {
     fakeServer({ "GET /kitchen/recipes/soup": { body: soup } });
     render(<RecipeDetail id="soup" currency="EUR" role="viewer" go={() => {}} />);

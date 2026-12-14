@@ -37,5 +37,7 @@
   "stockUse.saving": "Saving…",
   "stockUse.takeItOffStock": "Take it off stock",
   "stockUse.backToCounting": "Back to counting",
-  "stockUse.putInStock": "Put in stock: {{amount}} {{name}} ({{where}})."
+  "stockUse.putInStock": "Put in stock: {{amount}} {{name}} ({{where}}).",
+  "stockUse.putItIn": "Put it in",
+  "stockUse.putItInHint": "Where the prepped recipe is stored. To move it later, use Move stock in the Stock app."
 }

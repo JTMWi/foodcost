@@ -9,6 +9,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Prices are compared per kg, litre or piece, so a new pack size at the same price per kg is no change. A product that moved to another supplier counts for neither supplier on that step, and a price typed wrong and put back ends at 0 %. Each figure says how many price changes it stands on.
 - For people who read reports and see prices (owner, admin, manager, viewer, or a role you gave "reports, read"); never for cooks. The same figures download as a spreadsheet (CSV), and `GET /reports/suppliers/prices` is in the API. Everything is read from the price history that was already kept: no database change.
 
+## Next: choose where a prepped recipe is stored
+
+- A recipe that is kept in stock ready-made can now be put in the place you choose when you record it as prepped, like a delivery of an ingredient: "Put it in" on the recipe's "Record as prepped", on Stock, "Take stock off" (Prepped), and when a plan is recorded as prepped (the plan asks before it records). It starts at the place the recipe is already kept in, and any place of the site can be chosen.
+- The question only shows when there is something to choose: the recipe is kept in stock at the site and the site has more than one place. Without a choice it goes where it went before.
+- Moving it to another place later was already possible and stays the same: Move stock in the Stock app, as for an ingredient.
+- No database change.
+
 ## Next: no more clock-in code on a screen
 
 - Clock rules no longer offers "Code on a screen" as a way to show someone is at the site, and Screens no longer has "Show the clock-in code on this screen". The ways left are the site's internet address, a tag at the door and the phone's location. A site that only accepted the code lets nobody clock in from a phone until its Clock rules are saved again with another way (the clock-in kiosk and a manager's entry still work). No database change.

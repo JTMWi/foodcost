@@ -28,6 +28,7 @@
   "plan.lineAtFor": "{{servings}} servings, {{day}}, at {{site}}, for {{name}}",
   "plan.lineAtForOverdue": "{{servings}} servings, {{day}} (overdue), at {{site}}, for {{name}}",
   "plan.record": "Record as prepped",
+  "plan.putTitle": "Where does the batch for {{day}} go?",
   "plan.recordLabel": "Record the plan for {{day}} as prepped",
   "plan.justFinish": "Already recorded, just finish",
   "plan.justFinishLabel": "Finish the plan for {{day}}, already recorded",
