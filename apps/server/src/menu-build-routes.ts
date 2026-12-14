@@ -18,7 +18,7 @@ import {
   setLogo,
   setMenuPicture,
 } from "@foodcost/media";
-import { builtAnswer, builtFromMenu, dishesForBoxes } from "./built-menu.ts";
+import { builtAnswer, builtFromMenu, dishesForBoxes, goneBoxes } from "./built-menu.ts";
 import { type Env, type Kit } from "./route-kit.ts";
 import { servePicture } from "./slide-routes.ts";
 
@@ -43,11 +43,15 @@ export function menuBuildRoutes(app: Hono<Env>, k: Kit) {
 
   app.get("/menus", async (c) => {
     if (!allowed(c, "device", "read")) return refuse(c);
+    const co = await company(c);
     return c.json(
       await run(c, async (s) => {
         const items = await s.selectFrom("menu_items").select("category").where("archived_at", "is", null).execute();
+        const menus = await listMenus(s);
         return {
-          menus: await listMenus(s),
+          menus,
+          // Boxes of picture menus that show nothing now, by menu id (only menus that have some).
+          gone: await goneBoxes(s, menus, co),
           schedules: await listSchedules(s),
           logo: await logoId(s),
           // Categories of the live menu, to choose from.

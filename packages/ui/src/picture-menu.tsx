@@ -35,9 +35,23 @@ export interface PictureMenuData {
   picture: { id: string; width: number; height: number } | null;
   bars: string;
   soldOut: "words" | "nothing";
+  /** How prices are written; a screen that still has an older answer gets the currency sign. */
+  priceFormat?: PriceFormat;
   boxes: PictureBox[];
   dishes: Record<string, PictureDish>;
   fontStacks: Record<string, string>;
+}
+
+export type PriceFormat = "symbol" | "plain" | "short";
+
+/**
+ * A price as the menu wants it written: "symbol" with the currency sign, "plain" the number alone with two decimals, "short" the number
+ * alone and a whole amount without its cents (12 and 12,50). The decimal mark follows the business's number style in all three.
+ */
+export function priceText(cents: number, currency: string, format: PriceFormat = "symbol"): string {
+  if (format === "symbol") return numberFormatter({ style: "currency", currency }).format(cents / 100);
+  const whole = format === "short" && cents % 100 === 0;
+  return numberFormatter({ minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(cents / 100);
 }
 
 /** Text is never drawn under this part of its size: a price that still does not fit is cut at the box's edge. */
@@ -198,7 +212,7 @@ export function PictureMenuView(props: {
   const [natural, setNatural] = useState<{ id: string; width: number; height: number } | null>(null);
   const shape = natural && natural.id === data.picture?.id ? natural : data.picture;
   const stage = shape ? stageSize(width, height, shape.width, shape.height) : { width: 0, height: 0 };
-  const money = (cents: number) => numberFormatter({ style: "currency", currency: data.currency }).format(cents / 100);
+  const money = (cents: number) => priceText(cents, data.currency, data.priceFormat);
   const soldOutWords = t("menuDisplay.soldOut");
   return (
     <div ref={room} className={props.fill === "frame" ? "pm" : "pm pm--screen"} style={{ background: data.bars }}>
