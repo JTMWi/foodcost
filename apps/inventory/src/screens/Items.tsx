@@ -82,6 +82,8 @@ interface Entry {
   kind: "counted" | "received" | "moved" | "wasted" | "made" | "sold";
   by: string | null;
   changes: { locationId: string; qty: number }[];
+  /** Arrived after a later count of the place: the figure was left alone. */
+  late?: boolean;
   counted?: number;
   before?: number | null;
   stocktakeId?: string;
@@ -173,7 +175,12 @@ export function ItemDetail({ id, company, go, back }: { id: string; company: Com
                 {e.reason ? `: ${e.reason.toLowerCase()}` : ""}
               </strong>
             }
-            sub={[dayAndTime(e.at), e.by, e.note].filter(Boolean).join(", ")}
+            sub={
+              <>
+                {[dayAndTime(e.at), e.by, e.note].filter(Boolean).join(", ")}
+                {e.late ? <span className="fc-block">{t("items.alreadyCounted")}</span> : null}
+              </>
+            }
             value={
               e.kind === "counted" ? (
                 <>

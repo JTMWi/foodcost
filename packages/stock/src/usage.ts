@@ -78,9 +78,13 @@ export interface UsageResult {
   eventId: string;
   /** True when this event id was already recorded: nothing was done again. */
   duplicate: boolean;
-  moves: { itemId: string; ingredientId: string; name: string; locationId: string; qty: number; unit: string }[];
+  /**
+   * What came off (or, for a delivery, went on) per place. `late`: the place was counted after this happened, so the
+   * count already saw it and the figure there was left alone.
+   */
+  moves: { itemId: string; ingredientId: string; name: string; locationId: string; qty: number; unit: string; late?: true }[];
   /** made: what the recipe put into its own stock, when the site keeps it ready-made. */
-  made?: { itemId: string; ingredientId: string; name: string; locationId: string; qty: number; unit: string };
+  made?: { itemId: string; ingredientId: string; name: string; locationId: string; qty: number; unit: string; late?: true };
   /** Amounts that could not come off because the stock was already at 0. */
   short: { itemId: string; name: string; qty: number; unit: string }[];
   /** Ingredients used that are not kept track of here, or whose unit doesn't match the stock unit. */
@@ -218,7 +222,13 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     ? scope
         .selectFrom("stock_levels")
         .innerJoin("stock_locations", "stock_locations.id", "stock_levels.location_id")
-        .select(["stock_levels.id", "stock_levels.stock_item_id", "stock_levels.location_id", "stock_levels.qty"])
+        .select([
+          "stock_levels.id",
+          "stock_levels.stock_item_id",
+          "stock_levels.location_id",
+          "stock_levels.qty",
+          "stock_levels.counted_at",
+        ])
         .where(
           "stock_levels.stock_item_id",
           "in",
@@ -230,6 +240,17 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     : null;
   if (levelQuery && scope.kind === "postgres") levelQuery = levelQuery.forUpdate("stock_levels");
   const levels = levelQuery ? await levelQuery.execute() : [];
+
+  // A phone or till whose clock runs ahead can't put a use in the future.
+  const now = Date.now();
+  const at = Math.min(input.at ?? now, now);
+  /**
+   * Sent late (a till's batch, a phone without signal): a place that was counted after this happened already shows
+   * the shelf without it, so its figure is left alone. The move is still written, marked `late`, on that place: the
+   * usage report between two stocktakes counts it, the figure does not. The same rule as a late count, from the
+   * other side.
+   */
+  const countedSince = (l: { counted_at: number | null }) => l.counted_at != null && at < Number(l.counted_at);
 
   const moves: UsageResult["moves"] = [];
   const short: UsageResult["short"] = [];
@@ -250,9 +271,12 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     if (!locationId || !locs.some((l) => l.id === locationId))
       throw new InputError(locs.length ? "That location doesn't exist at this site." : "Add a stock location first.", "locationId");
     const level = own.find((l) => l.location_id === locationId);
-    if (level) updates.push({ id: level.id, qty: round(level.qty + add) });
+    const late = !!level && countedSince(level);
+    if (late) {
+      // Counted there since it came in: the count saw it.
+    } else if (level) updates.push({ id: level.id, qty: round(level.qty + add) });
     else inserts.push({ id: crypto.randomUUID(), stock_item_id: item.id, location_id: locationId, qty: add });
-    return { itemId: item.id, ingredientId, name, locationId, qty: add, unit: item.unit };
+    return { itemId: item.id, ingredientId, name, locationId, qty: add, unit: item.unit, ...(late ? { late: true as const } : {}) };
   };
   let made: UsageResult["made"];
   if (input.kind === "received") {
@@ -290,6 +314,12 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
       need = round(need);
       for (const l of levels.filter((x) => x.stock_item_id === item.id).sort((a, b) => order(a) - order(b))) {
         if (need <= 0) break;
+        if (countedSince(l)) {
+          // Whatever was still to come off had left this place before it was counted.
+          moves.push({ itemId: item.id, ingredientId, name, locationId: l.location_id, qty: need, unit: item.unit, late: true });
+          need = 0;
+          break;
+        }
         const take = round(Math.min(need, Math.max(l.qty, 0)));
         if (take <= 0) continue;
         need = round(need - take);
@@ -318,7 +348,6 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     for (const r of inserts) await scope.insertInto("stock_levels", { ...r, counted_at: null, counted_by: null }).execute();
   }
 
-  const at = input.at ?? Date.now();
   const ingredientOf = new Map(items.map((i) => [i.id, i.ingredient_id]));
   /** The price of one unit now, kept on the event. */
   const price = (ingredientId: string | undefined, unit: string) => unitCentsNow(ingredientId ? book.pack(ingredientId) : null, unit);

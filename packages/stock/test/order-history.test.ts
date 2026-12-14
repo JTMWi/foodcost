@@ -62,7 +62,8 @@ for (const target of TARGETS) {
         const leek = await createIngredient(s, ctx(), { name: "Leek" });
         ids.loc = await createLocation(s, ctx(), { name: "Cooler" });
         ids.item = await trackItem(s, ctx(), { ingredientId: leek, unit: "kg", locationIds: [ids.loc] });
-        await recordCount(s, { itemId: ids.item, locationId: ids.loc, qty: 10, userId: "u1" });
+        // Counted before the orders of this file, which happen around NOW: use from before a count would not come off again.
+        await recordCount(s, { itemId: ids.item, locationId: ids.loc, qty: 10, userId: "u1", at: NOW - 3_600_000 });
         ids.soup = await saveMenuItem(s, ctx(), {
           name: "Leek soup",
           prices: [{ channel: "dine_in", priceCents: 600, vatPercent: 6 }],

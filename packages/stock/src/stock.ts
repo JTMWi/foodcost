@@ -549,8 +549,9 @@ async function movedSince(scope: CompanyScope, siteId: string, itemId: string, l
     .execute();
   let delta = 0;
   for (const r of rows) {
-    const p = JSON.parse(r.payload) as { moves?: { itemId: string; locationId: string; qty: number }[] };
-    for (const m of p.moves ?? []) if (m.itemId === itemId && m.locationId === locationId) delta += MOVES[r.type]! * m.qty;
+    const p = JSON.parse(r.payload) as { moves?: { itemId: string; locationId: string; qty: number; late?: boolean }[] };
+    // A move marked late never changed the level (usage.ts), so there is nothing of it to put on top.
+    for (const m of p.moves ?? []) if (m.itemId === itemId && m.locationId === locationId && !m.late) delta += MOVES[r.type]! * m.qty;
   }
   return delta;
 }

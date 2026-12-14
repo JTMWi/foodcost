@@ -3,6 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: stock use that arrives late no longer comes off twice
+
+- A count says what is on the shelf at that moment. Use, waste, a sale or a delivery that happened before that count but reaches the server after it (a till that sends its sales in a batch, a phone without signal) no longer changes the figure of that place: the count had already seen it. Example: 2 kg used at 10:00, 8 kg counted at 12:00, the use sent at 13:00: the figure stays 8 kg.
+- The late entry is still kept, at its own time. It shows in the item's history with a line saying the figure stayed as counted, and the usage between two stocktakes counts it.
+- With several places: a place not counted since gives what it has as before; what is left to take is put on the first place that was counted since, and changes nothing there.
+- Nothing in the app sends use late today (it is sent right away), so nothing changes in daily use; the rule is there for till sales. A use can no longer be given a time in the future.
+- No database change.
+
 ## Next: the database refuses a unit it does not know
 
 - Units (kg, l, tbsp, each and the rest) were checked by the app only. Now the database checks them too, on every unit column: an ingredient's pack and other pack sizes, a recipe's yield and lines, a dish's parts, stock items and order lines. A typo such as "kgs" can no longer get in another way and quietly drop out of costing and stock.

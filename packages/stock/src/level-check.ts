@@ -67,8 +67,10 @@ export async function levelsFromEvents(scope: CompanyScope): Promise<{ levels: M
         if (!p.superseded) levels.set(`${p.itemId}|${p.locationId}`, round(p.after));
         continue;
       }
-      const p = JSON.parse(r.payload) as { moves?: { itemId: string; locationId: string; qty: number }[] };
+      const p = JSON.parse(r.payload) as { moves?: { itemId: string; locationId: string; qty: number; late?: boolean }[] };
       for (const m of p.moves ?? []) {
+        // Use that arrived after a later count of the place never changed its figure (usage.ts).
+        if (m.late) continue;
         const key = `${m.itemId}|${m.locationId}`;
         levels.set(key, round((levels.get(key) ?? 0) + MOVES[r.type]! * m.qty));
       }

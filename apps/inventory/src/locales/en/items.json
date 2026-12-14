@@ -24,5 +24,6 @@
   "items.nothingYet": "Nothing yet.",
   "items.to": "{{locationId}} to",
   "items.allItems": "All items",
-  "items.madeHere": "Made"
+  "items.madeHere": "Made",
+  "items.alreadyCounted": "Arrived after a later count, which had already seen it: the figure stayed as counted."
 }
