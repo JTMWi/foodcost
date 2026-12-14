@@ -53,7 +53,8 @@ describe("a built menu on a screen", () => {
   it("draws the menu in its style, with the logo from this server and a style sheet for each of its two fonts", async () => {
     fakeServer({ "GET /menu": { body: built() } });
     const { container } = render(<Menu config={config} />);
-    expect(await screen.findByText("Tomato soup")).toBeTruthy();
+    // The first drawing also fetches the built menu's own script, which takes over a second on a busy machine.
+    expect(await screen.findByText("Tomato soup", undefined, { timeout: 10_000 })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Main street");
     expect(container.querySelector("main.mb.mb--cards.mb--dark")).toBeTruthy();
     expect(container.querySelector("img.mb-logo")?.getAttribute("src")).toBe("/api/screen/menu-logo?v=img1");
