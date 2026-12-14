@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rememberAccess } from "@foodcost/ui";
-import { FontsScreen } from "../src/screens/Fonts.tsx";
 import { MenusScreen } from "../src/screens/Menus.tsx";
 import { ScreensScreen } from "../src/screens/Screens.tsx";
 import { fakeServer } from "./server.ts";
@@ -128,7 +127,10 @@ describe("menus on screens", () => {
     const columns = screen.getByRole("group", { name: "Price columns" });
     fireEvent.click(within(columns).getByRole("button", { name: "Dine in" }));
     fireEvent.click(within(columns).getByRole("button", { name: "Delivery" }));
-    fireEvent.click(screen.getByRole("button", { name: "Icons (table, bag, scooter)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Icons" }));
+    // Every Show/Hide says what it shows or hides, and the hint about categories names categories.
+    for (const word of ["prices", "allergens", "logo", "Style", "Colours", "Text size"]) expect(screen.getByText(word)).toBeTruthy();
+    expect(screen.getByText("Tap the categories this menu shows. With none chosen, it shows every category.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(server.sent("/kitchen/menus").some((c) => c.method === "POST")).toBe(true));
     expect((server.sent("/kitchen/menus").find((c) => c.method === "POST")!.body as { look: object }).look).toEqual({
@@ -152,6 +154,11 @@ describe("menus on screens", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Change Lunch" }));
     expect(await screen.findByText("Tomato soup")).toBeTruthy();
     expect(container.querySelector(".mb-frame .mb")).toBeTruthy();
+    // The preview can be seen as a TV standing up: the same menu in a 9:16 box.
+    expect(container.querySelector(".mb-frame--standing")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Standing up" }));
+    expect(container.querySelector(".mb-frame.mb-frame--standing .mb")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "On its side" }));
     const first = server.sent("/kitchen/menus/preview")[0]!.body as { look: { style: string } };
     expect(first.look.style).toBe("cards");
     refuse = true;
@@ -302,19 +309,6 @@ describe("the logo", () => {
   });
 });
 
-describe("fonts and licences", () => {
-  it("lists every font by feel with a link to its licence text, served by this server", async () => {
-    fakeServer({ "GET /kitchen/menus": { body: loaded() } });
-    render(<FontsScreen go={() => {}} />);
-    expect(await screen.findByText("Lora")).toBeTruthy();
-    expect(screen.getByText("Classic serif")).toBeTruthy();
-    expect(screen.getByText("Script and handwritten")).toBeTruthy();
-    const link = screen.getByRole("link", { name: "Licence text of Lora" });
-    expect(link.getAttribute("href")).toBe("/screen/fonts/lora/LICENSE.txt");
-    expect(screen.getByText(/SIL Open Font License/)).toBeTruthy();
-  });
-});
-
 describe("the screens form", () => {
   const menuScreen = {
     id: "d1",
@@ -346,10 +340,12 @@ describe("the screens form", () => {
     fireEvent.click(within(group).getByRole("button", { name: names[0]! }));
     expect(screen.getByText(new RegExp(`Shown in this order: ${names[1]}, ${names[0]}\\.`))).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Seconds each menu stays"), { target: { value: "30" } });
+    // A standing TV that can't turn its own picture gets the page turned.
+    fireEvent.click(screen.getByRole("button", { name: "Turn the page to the right" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(server.sent("/kitchen/screens/d1").some((c) => c.method === "PATCH")).toBe(true));
     const config = (server.sent("/kitchen/screens/d1").find((c) => c.method === "PATCH")!.body as { config: { menuIds: string[] } }).config;
-    expect(config).toMatchObject({ menuId: null, scheduleId: null, turnSeconds: 30 });
+    expect(config).toMatchObject({ menuId: null, scheduleId: null, turnSeconds: 30, quarterTurn: "right" });
     expect(config.menuIds).toHaveLength(2);
   });
 

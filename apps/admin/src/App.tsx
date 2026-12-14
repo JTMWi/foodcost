@@ -29,7 +29,6 @@ const RolesScreen = later(() => import("./screens/Roles.tsx").then((m) => m.Role
 const SecurityLog = later(() => import("./screens/SecurityLog.tsx").then((m) => m.SecurityLog));
 const ClockRulesScreen = later(() => import("./screens/ClockRules.tsx").then((m) => m.ClockRulesScreen));
 const MenusScreen = later(() => import("./screens/Menus.tsx").then((m) => m.MenusScreen));
-const FontsScreen = later(() => import("./screens/Fonts.tsx").then((m) => m.FontsScreen));
 const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").then((m) => m.ServerSettingsScreen));
 const ScreensScreen = later(() => import("./screens/Screens.tsx").then((m) => m.ScreensScreen));
 const TwoStepScreen = later(() => import("./screens/TwoStep.tsx").then((m) => m.TwoStepScreen));
@@ -67,7 +66,6 @@ const words = () => ({
     screens: [t("app.screens"), t("app.screensHint")],
     clockRules: [t("app.clockRules"), t("app.clockRulesHint")],
     menus: [t("app.menus"), t("app.menusHint")],
-    fonts: [t("app.fonts"), t("app.fontsHint")],
     business: [t("app.business"), t("app.businessHint")],
     apps: [t("app.apps"), t("app.appsHint")],
     apiTokens: [t("app.apiTokens"), t("app.apiTokensHint")],
@@ -199,7 +197,6 @@ export function App() {
     } else if (section === "screens") screen = <ScreensScreen role={company.role} go={go} />;
     else if (section === "clockRules") screen = <ClockRulesScreen />;
     else if (section === "menus") screen = <MenusScreen role={company.role} go={go} />;
-    else if (section === "fonts") screen = <FontsScreen go={go} />;
     else if (section === "apps") screen = <AppsScreen onChanged={() => void load()} />;
     else if (section === "twoStep") screen = <TwoStepScreen />;
     else if (section === "security") screen = <SecurityLog />;

@@ -87,5 +87,10 @@
   "screens.turnChooseTwo": "Choose at least two menus. With one, the screen shows the plain list.",
   "screens.turnOrder": "Shown in this order: {{names}}. Tap a menu off and on again to move it to the end.",
   "screens.turnSeconds": "Seconds each menu stays",
-  "screens.turnSecondsHint": "From 5 to 600. A guest needs about 20 seconds to read a board."
+  "screens.turnSecondsHint": "From 5 to 600. A guest needs about 20 seconds to read a board.",
+  "screens.quarterTurn": "A screen that stands up",
+  "screens.quarterTurnNone": "Don’t turn the page",
+  "screens.quarterTurnRight": "Turn the page to the right",
+  "screens.quarterTurnLeft": "Turn the page to the left",
+  "screens.quarterTurnHint": "A menu fits a standing screen by itself when the TV or its stick turns the picture. If yours can’t and the menu lies on its side, turn the page here. Which way depends on how the TV was turned: try one, and if the menu comes out upside down, choose the other."
 }

@@ -60,7 +60,5 @@
   "app.clockRules": "Clock rules",
   "app.clockRulesHint": "Where people may clock in from their own phone: the site's WiFi, a tag at the door or the phone's location.",
   "app.menus": "Menus on screens",
-  "app.menusHint": "Lay out your menu for a TV: a style, colours, a font and your logo, with times for lunch and dinner.",
-  "app.fonts": "Fonts and licences",
-  "app.fontsHint": "The fonts a menu can use and their licence texts."
+  "app.menusHint": "Lay out your menu for a TV: a style, colours, a font and your logo, with times for lunch and dinner."
 }

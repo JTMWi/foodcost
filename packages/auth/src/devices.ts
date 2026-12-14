@@ -155,6 +155,8 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       scheduleId: text(o.scheduleId, 64) || null,
       menuIds: inTurn ? turn : [],
       turnSeconds: whole(o.turnSeconds, 5, 600, 20),
+      // A TV that stands up but can't turn its own picture: the page is turned a quarter for it. "none" for every other screen.
+      quarterTurn: o.quarterTurn === "right" || o.quarterTurn === "left" ? o.quarterTurn : "none",
     };
   }
   if (mode === "display")

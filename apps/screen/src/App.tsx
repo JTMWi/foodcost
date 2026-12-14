@@ -135,7 +135,14 @@ export function App() {
       {config.mode === "kitchen" ? (
         <Kitchen config={config} />
       ) : config.mode === "menu" ? (
-        <Menu config={config} />
+        config.config.quarterTurn === "right" || config.config.quarterTurn === "left" ? (
+          // A TV that stands up but can't turn its own picture: the whole page is turned a quarter, and the menu is laid out in that shape.
+          <div className={`sc-turn sc-turn--${config.config.quarterTurn} mb-turned`}>
+            <Menu config={config} />
+          </div>
+        ) : (
+          <Menu config={config} />
+        )
       ) : config.mode === "display" ? (
         <Display config={config} />
       ) : config.mode === "clock" ? (

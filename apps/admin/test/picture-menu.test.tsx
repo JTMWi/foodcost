@@ -83,7 +83,7 @@ describe("a picture menu in the list", () => {
     render(<MenusScreen role="owner" go={() => {}} />);
     expect(await screen.findByText("Your picture, 2 boxes")).toBeTruthy();
     expect(screen.getByText("Your picture, 1 box")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add a picture menu" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Turn an image into a menu" })).toBeTruthy();
   });
 
   it("says how many boxes show nothing because their dish is gone, as the server counted them", async () => {
@@ -100,19 +100,19 @@ describe("a picture menu in the list", () => {
     fakeServer({ "GET /kitchen/menus": { body: loaded([]) } });
     const went: string[] = [];
     render(<MenusScreen role="owner" go={(to) => went.push(to)} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Brief for your designer" }));
-    expect(screen.getByRole("heading", { name: "Brief for the designer of a menu screen" })).toBeTruthy();
-    expect(screen.getByText(/Leave every price spot empty/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Advice for menu design" }));
+    expect(screen.getByRole("heading", { name: "Advice for menu design" })).toBeTruthy();
+    expect(screen.getByText("Leave the space open where you want to place text or prices.")).toBeTruthy();
     const copied: string[] = [];
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: async (text: string) => void copied.push(text) } });
     fireEvent.click(screen.getByRole("button", { name: "Copy the brief" }));
     expect(await screen.findByText("Copied. Paste it into a mail to your designer.")).toBeTruthy();
-    expect(copied[0]).toContain("- Leave every price spot empty.");
-    expect(copied[0]!.split("\n")[0]).toBe("Brief for the designer of a menu screen");
-    fireEvent.click(screen.getByRole("button", { name: "Fonts and licences" }));
-    expect(went).toEqual(["fonts"]);
+    expect(copied[0]).toContain("- Leave the space open where you want to place text or prices.");
+    expect(copied[0]!.split("\n")[0]).toBe("Advice for menu design");
+    expect(screen.queryByRole("button", { name: "Fonts and licences" })).toBeNull();
+    expect(went).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Back to menus" }));
-    expect(screen.getByRole("button", { name: "Add a picture menu" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Turn an image into a menu" })).toBeTruthy();
   });
 });
 
@@ -392,9 +392,13 @@ describe("the picture menu editor", () => {
       "GET /kitchen/menus/m9/dishes": { body: dishes },
     });
     render(<MenusScreen role="owner" go={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Add a picture menu" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn an image into a menu" }));
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Board" } });
+    // Dine in is chosen to start with, and one kind always stays chosen: takeaway on, then dine in off.
     fireEvent.click(screen.getByRole("button", { name: "Takeaway" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dine in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Takeaway" }));
+    expect(screen.getByRole("button", { name: "Takeaway" }).getAttribute("aria-pressed")).toBe("true");
     // Without a file nothing is sent.
     fireEvent.click(screen.getByRole("button", { name: "Make the menu" }));
     expect(screen.getByText("Choose the design file first.")).toBeTruthy();
@@ -414,6 +418,83 @@ describe("the picture menu editor", () => {
     fireEvent.change(screen.getByLabelText("Page of the PDF"), { target: { value: "2" } });
     await waitFor(() => expect(server.calls.some((c) => c.path === "/kitchen/menus/m9/picture?page=2")).toBe(true));
     expect(screen.getByText("No boxes yet. Add a price to start.")).toBeTruthy();
+  });
+
+  it("adds a price box for each kind that is ticked, side by side, and removes a box with its button or the Delete key", async () => {
+    await open([board()]);
+    const kinds = screen.getByRole("group", { name: "“Add a price” adds a box for" });
+    for (const name of ["Dine in", "Takeaway", "Delivery"]) fireEvent.click(within(kinds).getByRole("button", { name }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a price" }));
+    // Three boxes of 20 % with 1 % between: (100 - 62) / 2 = 19 %, then 40 % and 61 % from the left.
+    const dineIn = within(stage()).getByRole("button", { name: "Price of Steak, Dine in" });
+    expect(dineIn.getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByLabelText("From the left (%)") as HTMLInputElement).value).toBe("19");
+    fireEvent.click(within(stage()).getByRole("button", { name: "Price of Steak, Takeaway" }));
+    expect((screen.getByLabelText("From the left (%)") as HTMLInputElement).value).toBe("40");
+    fireEvent.click(within(stage()).getByRole("button", { name: "Price of Steak, Delivery" }));
+    expect((screen.getByLabelText("From the left (%)") as HTMLInputElement).value).toBe("61");
+    // The button to remove the chosen box is the first thing under its name.
+    const panel = screen.getByRole("region", { name: "The chosen box" });
+    expect(within(panel).getAllByRole("button")[0]!.textContent).toBe("Remove this box");
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove this box" }));
+    expect(within(stage()).queryByRole("button", { name: "Price of Steak, Delivery" })).toBeNull();
+    fireEvent.keyDown(within(stage()).getByRole("button", { name: "Price of Steak, Takeaway" }), { key: "Delete" });
+    expect(within(stage()).queryByRole("button", { name: "Price of Steak, Takeaway" })).toBeNull();
+    expect(within(stage()).getAllByRole("button")).toHaveLength(2);
+  });
+
+  it("lays guide lines down and across, moves and removes them, keeps them in this browser and never sends them", async () => {
+    localStorage.clear();
+    const { server } = await open([board()], { "PUT /kitchen/menus/m9": { body: { menu: board() } } });
+    fireEvent.click(screen.getByRole("button", { name: "Add a guide line down" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a guide line across" }));
+    const down = within(stage()).getByRole("button", { name: "Guide line down, 50 % from the left" });
+    // One press of the right arrow with Shift is 1 %.
+    fireEvent.keyDown(down, { key: "ArrowRight", shiftKey: true });
+    expect(within(stage()).getByRole("button", { name: "Guide line down, 51 % from the left" })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem("foodcost.admin.guides.m9")!)).toEqual({ down: [0.51], across: [0.5] });
+    fireEvent.keyDown(within(stage()).getByRole("button", { name: "Guide line across, 50 % from the top" }), { key: "Delete" });
+    expect(within(stage()).queryByRole("button", { name: /Guide line across/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add a guide line across" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove all guide lines" }));
+    expect(within(stage()).queryByRole("button", { name: /Guide line/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add a guide line down" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/menus/m9")).toHaveLength(1));
+    // The lines are not part of the menu: what is saved does not name them.
+    expect(JSON.stringify(server.sent("/kitchen/menus/m9")[0]!.body)).not.toMatch(/guide|"down"|"across"/);
+  });
+
+  it("takes a design that is dropped on the file field, one file at a time", async () => {
+    owner();
+    const server = fakeServer({
+      "GET /kitchen/menus": { body: loaded([]) },
+      "POST /kitchen/menus": { status: 201, body: { menu: board([], { picture: null }) } },
+      "PUT /kitchen/menus/m9/picture": { body: { menu: board([]), pages: 1 } },
+      "GET /kitchen/menus/m9/dishes": { body: dishes },
+    });
+    render(<MenusScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Turn an image into a menu" }));
+    expect(screen.getByRole("heading", { name: "New menu from image" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Board" } });
+    fireEvent.click(screen.getByRole("button", { name: "Delivery" }));
+    const zone = screen.getByLabelText("The design (PNG, JPG or PDF)").parentElement!;
+    const file = new File([new Uint8Array([1, 2, 3])], "board.png", { type: "image/png" });
+    fireEvent.drop(zone, { dataTransfer: { files: [file, file] } });
+    expect(screen.getByText("Drop one file at a time.")).toBeTruthy();
+    fireEvent.drop(zone, { dataTransfer: { files: [file] } });
+    expect(screen.getByText("Chosen: board.png")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Make the menu" }));
+    await screen.findByRole("group", { name: "The picture with its boxes" });
+    // Dine in and delivery were chosen: the menu's own kind is the first, and "Add a price" starts with both.
+    expect(server.sent("/kitchen/menus").find((c) => c.method === "POST")!.body).toEqual({
+      name: "Board",
+      channel: "dine_in",
+      kind: "picture",
+    });
+    const kinds = screen.getByRole("group", { name: "“Add a price” adds a box for" });
+    expect(within(kinds).getByRole("button", { name: "Delivery" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(kinds).getByRole("button", { name: "Takeaway" }).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("changes the menu's kind of price with three buttons, gives a box its own, and adds a header as a word or an icon", async () => {

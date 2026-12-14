@@ -49,17 +49,37 @@ function pull(mine: number[], lines: number[]): number {
   return best;
 }
 
-/** A moved box pulled onto the left, middle and right lines (and top, middle, bottom) of the other boxes, so a column is straight. */
-export function snapped(box: PictureBox, others: PictureBox[]): PictureBox {
+/**
+ * Guide lines the owner lays over the picture to line boxes up: `down` are lines from top to bottom (each a place from the left),
+ * `across` are lines from left to right (each a place from the top). They belong to the editor and never reach a screen.
+ */
+export interface Guides {
+  down: number[];
+  across: number[];
+}
+export const NO_GUIDES: Guides = { down: [], across: [] };
+/** A guide line kept on the picture. */
+export const guideAt = (n: number): number => round(within(n, 0, 1));
+/** What was kept for a menu, read back: only numbers on the picture, at most 40 lines each way. */
+export function readGuides(text: string | null): Guides {
+  try {
+    const v = JSON.parse(text ?? "") as Partial<Record<keyof Guides, unknown>>;
+    const list = (l: unknown) =>
+      Array.isArray(l) ? l.filter((n): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1).slice(0, 40) : [];
+    return { down: list(v?.down), across: list(v?.across) };
+  } catch {
+    return NO_GUIDES;
+  }
+}
+
+/**
+ * A moved box pulled onto the left, middle and right lines (and top, middle, bottom) of the other boxes, so a column is straight, and
+ * onto the guide lines the same way.
+ */
+export function snapped(box: PictureBox, others: PictureBox[], guides: Guides = NO_GUIDES): PictureBox {
   const rest = others.filter((o) => o.id !== box.id);
-  const dx = pull(
-    [box.x, box.x + box.w / 2, box.x + box.w],
-    rest.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w]),
-  );
-  const dy = pull(
-    [box.y, box.y + box.h / 2, box.y + box.h],
-    rest.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h]),
-  );
+  const dx = pull([box.x, box.x + box.w / 2, box.x + box.w], [...guides.down, ...rest.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])]);
+  const dy = pull([box.y, box.y + box.h / 2, box.y + box.h], [...guides.across, ...rest.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])]);
   return keepInside({ ...box, x: box.x + dx, y: box.y + dy });
 }
 
