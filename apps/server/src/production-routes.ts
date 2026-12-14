@@ -84,7 +84,9 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     const start = spec.start == null || spec.start === "" ? null : String(spec.start);
     if (start) parseTime(start, "start");
     const suggested = planOf(recipe, spec.split ?? [], plan.day, start);
-    const asked = Array.isArray(spec.parts) ? (spec.parts as { staffId?: unknown; day?: unknown; start?: unknown }[]) : [];
+    const asked = Array.isArray(spec.parts)
+      ? (spec.parts as { staffId?: unknown; day?: unknown; start?: unknown; department?: unknown }[])
+      : [];
     if (asked.length > suggested.length) throw new InputError("There are more people listed than parts of the recipe.", "tasks");
     const finished = await clearParts(s, ctx, plan);
     const parts: PlanPart[] = [];
@@ -95,6 +97,7 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
       const at = mine.start === undefined ? (p.start ?? null) : mine.start === "" || mine.start === null ? null : String(mine.start);
       if (at) parseTime(at, "start");
       const staffId = typeof mine.staffId === "string" && mine.staffId ? mine.staffId : null;
+      const department = typeof mine.department === "string" && mine.department ? mine.department : null;
       const done = finished.find((f) => f.from === p.from && f.to === p.to);
       if (done) {
         parts.push(done);
@@ -117,9 +120,10 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
         day,
         start: at,
         staffId,
+        department,
         note: `Make ${plan.servings} servings${plan.note ? `: ${plan.note}` : ""}`,
       });
-      parts.push({ from: p.from, to: p.to, staffId, day, start: at, assignmentId });
+      parts.push({ from: p.from, to: p.to, staffId, department, day, start: at, assignmentId });
     }
     await setPlanParts(s, ctx, planId, parts);
   }
@@ -127,7 +131,7 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   const specOf = (parts: PlanPart[], days: number): TaskSpec => ({
     start: parts[0]?.start ?? null,
     split: parts.slice(0, -1).map((p) => p.to + 1),
-    parts: parts.map((p) => ({ staffId: p.staffId, day: addDays(p.day, days), start: p.start })),
+    parts: parts.map((p) => ({ staffId: p.staffId, department: p.department ?? null, day: addDays(p.day, days), start: p.start })),
   });
   const wantsTasks = (input: { tasks?: unknown }) => input.tasks !== undefined;
 

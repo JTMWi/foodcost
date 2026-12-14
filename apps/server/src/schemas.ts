@@ -65,7 +65,7 @@ const count = obj({ itemId: str, locationId: str, qty: num, packs: num, at: num,
 const planTasks = obj({
   start: str,
   split: list(num, 100).nullish(),
-  parts: list(obj({ staffId: str, day: str, start: str }), 100).nullish(),
+  parts: list(obj({ staffId: str, day: str, start: str, department: str }), 100).nullish(),
 });
 const orderLines = list(obj({ ingredientId: str, packs: num, packQty: num, packUnit: str }));
 const barcodeService = obj({
@@ -166,7 +166,18 @@ export const BODY = {
   "PUT /roster/needs": obj({ siteId: any, needs: any }),
   "POST /tasks/library": obj({ title: any, instructions: any, level: any, minutes: any, steps: any }),
   "PUT /tasks/library/:id": obj({ title: any, instructions: any, level: any, minutes: any, steps: any }),
-  "POST /tasks/assignments": obj({ taskId: any, siteId: any, day: any, staffId: any, shiftId: any, start: any, note: any }),
+  "POST /tasks/assignments": obj({
+    taskId: any,
+    siteId: any,
+    day: any,
+    staffId: any,
+    shiftId: any,
+    start: any,
+    note: any,
+    department: any,
+  }),
+  "PUT /tasks/assignments/:id": obj({ staffId: any, department: any, start: any }),
+  "PUT /tasks/departments": obj({ departments: any }),
   "POST /tasks/recipes/:id/plan": obj({ siteId: any, day: any, start: any, split: any, staff: any, notes: any, level: any }),
   "POST /tasks/library/from-recipe": obj({ recipeId: any, level: any }),
   "PUT /tasks/assignments/:id/steps/:stepId": obj({ done: any }),

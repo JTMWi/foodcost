@@ -523,6 +523,8 @@ export interface TaskAssignmentsTable {
   staff_id: string | null;
   day: string;
   start_min: number | null;
+  /** The department it is for (an id from the company setting `tasks.departments`), besides or instead of a person. */
+  department: string | null;
   note: string | null;
   /** JSON list of the step ids that are ticked. */
   done_steps: Generated<string>;

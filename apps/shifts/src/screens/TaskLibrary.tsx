@@ -3,7 +3,7 @@ import { Actions, Body, Button, LinkLine, Notice, ScreenHeader, SelectField, Tex
 import { api, ApiError, problemOf, type PeopleList, type Person, type Site } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { TwoTap } from "../form.tsx";
-import { LEVELS, mediaSrc, rankOf, type Media, type TaskView } from "../tasks.ts";
+import { LEVELS, mediaSrc, rankOf, type Department, type Media, type TaskView } from "../tasks.ts";
 import { levelName } from "./Tasks.tsx";
 import en from "../locales/en/tasks.json";
 
@@ -17,6 +17,53 @@ interface RecipeOption {
   handsOnMin: number;
   restMin: number;
   taskId: string | null;
+}
+
+/** The departments a task can be given to: the business's own short list, front of house and back of house to start with. */
+function Departments() {
+  const [list, setList] = useState<Department[] | null>(null);
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ departments: Department[] }>("/kitchen/tasks/departments").then(
+      (r) => setList(r.departments),
+      () => setList(null),
+    );
+  }, []);
+  if (!list) return null;
+  async function save(next: { id?: string; name: string }[]) {
+    setError(null);
+    try {
+      setList(
+        (await api<{ departments: Department[] }>("/kitchen/tasks/departments", { method: "PUT", body: { departments: next } }))
+          .departments,
+      );
+      setName("");
+    } catch (e) {
+      setError(problemOf(e).message);
+    }
+  }
+  return (
+    <>
+      <h2 className="fc-h2">{t("tasks.departments")}</h2>
+      <p className="fc-muted">{t("tasks.departmentsHint")}</p>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {list.map((d) => (
+        <Actions key={d.id}>
+          <span>{d.name}</span>
+          <TwoTap again={t("tasks.yesRemoveDepartment", { name: d.name })} onConfirm={() => void save(list.filter((x) => x.id !== d.id))}>
+            {t("tasks.removeDepartment", { name: d.name })}
+          </TwoTap>
+        </Actions>
+      ))}
+      <TextField label={t("tasks.newDepartment")} value={name} onChange={setName} />
+      <Actions>
+        <Button variant="secondary" disabled={!name.trim()} onClick={() => void save([...list, { name }])}>
+          {t("tasks.addDepartment")}
+        </Button>
+      </Actions>
+    </>
+  );
 }
 
 /** The standard tasks of the business: made once, given out many times. For managers, admins and owners. */
@@ -101,6 +148,7 @@ export function TaskLibrary({ company, go, kitchenOn = false }: { company: Compa
             {t("tasks.back")}
           </Button>
         </Actions>
+        <Departments />
       </Body>
     </>
   );
@@ -299,6 +347,8 @@ export function TaskForm({ id, company, go }: { id: string | null; company: Comp
 /** Gives a standard task to a person, or to anyone at its level, for a day. */
 export function GiveForm({ day, company, go }: { day: string; company: Company; go: (path: string) => void }) {
   const [base, setBase] = useState<{ tasks: TaskView[]; sites: Site[]; people: Person[] } | null>(null);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [department, setDepartment] = useState("");
   const [taskId, setTaskId] = useState("");
   const [on, setOn] = useState(day);
   const [siteId, setSiteId] = useState("");
@@ -317,6 +367,11 @@ export function GiveForm({ day, company, go }: { day: string; company: Company; 
       ]);
       setBase({ tasks: lib.tasks, sites, people: people.people });
       setSiteId((now) => now || sites[0]?.id || "");
+      // The departments are an extra: without them a task can still be given.
+      api<{ departments: Department[] }>("/kitchen/tasks/departments").then(
+        (r) => setDepartments(r.departments),
+        () => setDepartments([]),
+      );
     } catch (e) {
       setProblem(problemOf(e));
     }
@@ -332,7 +387,7 @@ export function GiveForm({ day, company, go }: { day: string; company: Company; 
     try {
       await api("/kitchen/tasks/assignments", {
         method: "POST",
-        body: { taskId, siteId, day: on, staffId: staffId || null, start: start || null, note },
+        body: { taskId, siteId, day: on, staffId: staffId || null, start: start || null, note, ...(department ? { department } : {}) },
       });
       go(`tasks/${on}`);
     } catch (e2) {
@@ -373,6 +428,15 @@ export function GiveForm({ day, company, go }: { day: string; company: Company; 
               options={[{ value: "", label: t("tasks.giveOpen") }, ...base.people.map((p) => ({ value: p.id, label: p.name }))]}
               error={at("staffId")}
             />
+            {departments.length ? (
+              <SelectField
+                label={t("tasks.giveDepartment")}
+                value={department}
+                onChange={setDepartment}
+                options={[{ value: "", label: t("tasks.noDepartment") }, ...departments.map((d) => ({ value: d.id, label: d.name }))]}
+                error={at("department")}
+              />
+            ) : null}
             <TextField label={t("tasks.giveStart")} type="time" value={start} onChange={setStart} error={at("start")} />
             <TextField label={t("tasks.giveNote")} value={note} onChange={setNote} error={at("note")} />
             <Actions>
