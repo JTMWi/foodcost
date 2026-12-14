@@ -12,5 +12,7 @@ export {
 export * from "./slides.ts";
 export * from "./fonts.ts";
 export * from "./look.ts";
+export * from "./boxes.ts";
+export * from "./size.ts";
 export * from "./schedule.ts";
 export * from "./menus.ts";

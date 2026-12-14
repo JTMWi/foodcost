@@ -74,3 +74,18 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
   `BuiltMenuView` (`@foodcost/ui/menu-display`), draws the answer of `builtAnswer` on the TV and in the back office preview, so the two cannot differ; the answer has customer fields only.
   **Different from the plan:** outside every line a screen shows a notice you type or nothing, not a picture slide (slides belong to a `pictures` screen); and `menus` and `menu_schedules` are not in the
   backup file (a schedule names menus by id inside JSON, which a restore into another business would have to rewrite; the nightly copy of the whole database keeps them). A business has at most 20 menus.
+- **Picture menus, part 1 (after phase 6; John's decisions P1 to P7 of 14 December 2026).** D13 stands: no full editor, no PSD or AI import. What is added is narrower: the owner's own artwork with
+  live boxes on it. **A picture menu is a third kind of menu (P1)**, a row of `menus` with `kind = 'picture'` (migration 0046: `kind`, `image_id`, `picture_w`, `picture_h`, `layout`), so a screen's
+  `menuId`, a schedule line and "a menu in use is not removed" work unchanged; boxes on the slides of a `pictures` screen were turned down because slides live on the side shift planning may use and
+  may not read the menu. The sentence above, "the look is chosen, never drawn", still holds for built menus. The artwork is a PNG, JPG or WebP, or one page of a PDF (`prepareMenuPicture`, drawn before the
+  transaction), kept in `images` with its pixel size read from the bytes (`size.ts`); it shares the 200 MB total with slides, `sweepImages` keeps it, and replacing it keeps the boxes. **A box**
+  (`boxes.ts`, pure) is a place and size as fractions of the picture, a text size as a fraction of the picture's height, a font from the list (P3: no font uploads), a colour, bold, left/centre/right and
+  an optional patch colour; kinds in this part are price, name and sold-out mark (P2). At most 150 a menu. Every value is checked on the server; a box naming a dish that is not the business's is
+  refused; a saved box that no longer passes is left out when read, so an old row never blanks a screen. **The answer** of `GET /screen/menu` gets kind `picture`: the picture's id and size, the boxes,
+  and of the live menu (`menuForDisplay`) only the dishes the boxes name, each as name, price and sold out; a test lists the keys. One component, `PictureMenuView` (`@foodcost/ui/picture-menu`), fills the
+  boxes on the TV and in the back office editor, measures the room it has and sets pixel sizes in script (no container units, for older TV browsers), and shrinks a text that does not fit down to 60 %.
+  **Sold out (P4):** the price box says "Sold out" or, by a switch on the menu, nothing; the name is dimmed; a sold-out mark box appears. A dish that is archived, hidden from displays or removed shows
+  nothing and the editor lists such boxes. **The editor** (`apps/admin`, `PictureMenu.tsx`, sums in `picture-boxes.ts`) is plain pointer events: move, size, snap to other boxes' lines, arrow keys,
+  number fields, "Same again below". **Different from the plan:** the server sends the dishes and the page writes the price (in the browser's number format, as built menus do) instead of sending ready
+  text; and a menu's sales channel is chosen when it is made and not changed in the editor. **Still to come:** part 2 (column tool, colour picked from the picture, contrast warning, price format
+  setting (P6), designer brief page) and part 3 (description, allergen and note boxes, several menus in turn on one screen, a layout file to download and load (P5)).

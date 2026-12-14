@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: your own menu design with live prices (picture menus, part 1)
+
+- In the back office, "Menus on screens", "Add a picture menu": upload your own design (PNG, JPG or one page of a PDF) and put boxes on it for a dish's price, its name or a sold-out mark. Drag a box to move it, drag its round corner to size it, or use the arrow keys and the number fields. Boxes snap to each other so a column is straight, and "Same again below" adds the next dish of the category one row down.
+- The boxes follow the live menu: a new price or a sold-out dish shows on the screen within half a minute. A sold-out dish shows "Sold out" in place of its price (or nothing, as you choose) and its name is dimmed. A box whose dish was removed shows nothing, and the editor says which boxes those are.
+- A box has a font from the 38 bundled ones, a text size, a colour, bold or not, left, centre or right, and an optional patch colour that covers what is printed underneath. Places and sizes are shares of the picture, so one layout is right on any size of TV. A new picture keeps every box.
+- A picture menu is chosen on a menu screen or in a schedule like any other menu. It is not a design tool: no layers, shapes or picture editing, and no PSD or AI files. The database gets five columns on `menus` (migration 0046). Like the other menus, layouts are kept by the nightly copy of the whole database, not by the backup file.
+
 ## Next: menus built for a screen (ADR 0029, phase 6)
 
 - In the back office, "Menus on screens": make a menu (Lunch, Dinner, Drinks) from your dishes and choose how it looks: List, Cards or Board, light, dark or high contrast, one colour of your own, a font for headings and one for text (38 to choose from, grouped by feel), your logo, a title, and whether prices and allergens show. A preview shows it as the TV will. Prices and dishes follow the live menu by themselves.

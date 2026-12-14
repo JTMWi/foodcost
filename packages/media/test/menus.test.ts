@@ -10,17 +10,48 @@ import {
   listSchedules,
   logoId,
   logoPicture,
+  menuPicture,
+  prepareMenuPicture,
   removeLogo,
   removeMenu,
   removeSchedule,
   saveMenu,
   saveSchedule,
   setLogo,
+  setMenuPicture,
   FONTS,
 } from "../src/index.ts";
 
 /* Built menus, schedules and the logo (ADR 0029, phase 6), on every database the tests run on. */
 const png = (n = 1) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, n, ...new Array(40).fill(n)]);
+/** A PNG header that says how large the picture is (the tests never draw it). */
+const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const wide = (w: number, h: number) =>
+  new Uint8Array([
+    0x89,
+    0x50,
+    0x4e,
+    0x47,
+    0x0d,
+    0x0a,
+    0x1a,
+    0x0a,
+    0,
+    0,
+    0,
+    13,
+    0x49,
+    0x48,
+    0x44,
+    0x52,
+    ...u32(w),
+    ...u32(h),
+    8,
+    2,
+    0,
+    0,
+    0,
+  ]);
 const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, ...new Array(40).fill(1)]);
 
 for (const target of TARGETS) {
@@ -167,6 +198,58 @@ for (const target of TARGETS) {
       await expect(a((s) => setLogo(s, big, null))).rejects.toThrow(/too large.*2 MB/);
       await a((s) => removeLogo(s));
       expect(await a((s) => logoId(s))).toBeNull();
+    });
+
+    it("keeps a picture menu's artwork and boxes, replaces the picture without losing a box, and removes both together", async () => {
+      await admin.kysely
+        .insertInto("menu_items")
+        .values({ id: "soup-a", company_id: "a", name: "Soup", name_key: "soup", created_at: 1, updated_at: 1 })
+        .execute();
+      await admin.kysely
+        .insertInto("menu_items")
+        .values({ id: "soup-b", company_id: "b", name: "Soup", name_key: "soup", created_at: 1, updated_at: 1 })
+        .execute();
+      const box = { id: "b1", kind: "price", itemId: "soup-a", x: 0.6, y: 0.3, w: 0.12, h: 0.05, size: 0.04, color: "#ffffff" };
+      const board = await a((s) => saveMenu(s, null, { name: "Board", kind: "picture" }));
+      expect(board).toMatchObject({ kind: "picture", picture: null, layout: { bars: "#000000", soldOut: "words", boxes: [] } });
+      // A PDF is not a picture a size can be read from; a real one is drawn first by prepareMenuPicture.
+      const { picture, pages } = await prepareMenuPicture(wide(1920, 1080));
+      expect(pages).toBe(1);
+      await expect(prepareMenuPicture(wide(1920, 1080), 2)).rejects.toThrow("That file has one page.");
+      const withPicture = await a((s) => setMenuPicture(s, board.id, picture, { userId: null }));
+      expect(withPicture.picture).toMatchObject({ width: 1920, height: 1080 });
+      const first = withPicture.picture!.imageId;
+      // Boxes: a dish of this business is taken, a dish of another business is refused.
+      const saved = await a((s) => saveMenu(s, board.id, { layout: { soldOut: "nothing", boxes: [box] } }));
+      expect(saved.layout.boxes).toHaveLength(1);
+      expect(saved.layout.boxes[0]).toMatchObject({ itemId: "soup-a", font: null, align: "left", bold: false, patch: null });
+      await expect(a((s) => saveMenu(s, board.id, { layout: { boxes: [{ ...box, itemId: "soup-b" }] } }))).rejects.toThrow(
+        /Box 1 names a dish that isn't yours/,
+      );
+      // A new picture: the old one is gone, the box is where it was.
+      const tall = (await prepareMenuPicture(wide(1080, 1920))).picture;
+      const again = await a((s) => setMenuPicture(s, board.id, tall, { userId: null }));
+      expect(again.picture).toMatchObject({ width: 1080, height: 1920 });
+      expect(again.picture!.imageId).not.toBe(first);
+      expect(await a((s) => s.selectFrom("images").select("id").where("id", "=", first).execute())).toEqual([]);
+      const read = await a((s) => getMenu(s, board.id));
+      expect(read!.layout).toMatchObject({ soldOut: "nothing", boxes: [{ id: "b1", x: 0.6, y: 0.3 }] });
+      // Served by the menu and by the picture's own id; another business gets neither.
+      expect(await a((s) => menuPicture(s, { menuId: board.id }))).toMatchObject({ mime: "image/png" });
+      expect(await a((s) => menuPicture(s, { imageId: again.picture!.imageId }))).toMatchObject({ mime: "image/png" });
+      expect(await b((s) => menuPicture(s, { imageId: again.picture!.imageId }))).toBeNull();
+      // Pictures on screens share one total.
+      await expect(a((s) => setMenuPicture(s, board.id, tall, { userId: null, totalMax: 10 }))).rejects.toThrow(
+        /Pictures on screens may take/,
+      );
+      // A built menu has no boxes and no picture, and a menu keeps its kind.
+      const lunch = await a((s) => saveMenu(s, null, { name: "Lunch plain" }));
+      await expect(a((s) => saveMenu(s, lunch.id, { layout: { boxes: [] } }))).rejects.toThrow("Only a picture menu has boxes.");
+      await expect(a((s) => setMenuPicture(s, lunch.id, picture, { userId: null }))).rejects.toThrow("Only a picture menu has a picture");
+      await expect(a((s) => saveMenu(s, board.id, { kind: "built" }))).rejects.toThrow("A menu keeps its kind");
+      expect(await a((s) => removeMenu(s, lunch.id))).toBe(true);
+      expect(await a((s) => removeMenu(s, board.id))).toBe(true);
+      expect(await a((s) => s.selectFrom("images").select("id").where("id", "=", again.picture!.imageId).execute())).toEqual([]);
     });
   });
 }

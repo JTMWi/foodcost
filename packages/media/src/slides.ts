@@ -113,6 +113,12 @@ export async function slideBytes(scope: CompanyScope): Promise<number> {
   return rows.reduce((n, r) => n + Number(r.size), 0);
 }
 
+/** Bytes of the artwork of all picture menus of the business: they share the total with the slides. */
+export async function menuPictureBytes(scope: CompanyScope): Promise<number> {
+  const rows = await scope.selectFrom("menus").innerJoin("images", "images.id", "menus.image_id").select("images.size").execute();
+  return rows.reduce((n, r) => n + Number(r.size), 0);
+}
+
 /** Saves the pictures as slides at the end of the screen's list, with the limits for one screen and for the business. */
 export async function addSlides(
   scope: CompanyScope,
@@ -135,7 +141,7 @@ export async function addSlides(
     throw new InputError(`A screen shows at most ${SLIDES_MAX_PER_SCREEN} pictures. Remove some first.`, "file");
   const add = pictures.reduce((n, p) => n + p.bytes.length, 0);
   const totalMax = opts.totalMax ?? SLIDES_TOTAL_MAX_BYTES;
-  if ((await slideBytes(scope)) + add > totalMax)
+  if ((await slideBytes(scope)) + (await menuPictureBytes(scope)) + add > totalMax)
     throw new InputError(`Pictures on screens may take ${totalMax / MB} MB together. Remove some you no longer show first.`, "file");
   const now = opts.now ?? Date.now();
   let sort = have.reduce((m, s) => Math.max(m, s.sort), -1) + 1;

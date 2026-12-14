@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // The everyday basics on a phone-sized screen, against their own server and empty database (port 3101):
@@ -340,6 +341,30 @@ test.describe("stock set-up", () => {
   });
 });
 
+/** A real PNG of one colour, to upload as a menu design. */
+function solidPng(width: number, height: number, rgb: [number, number, number]): Buffer {
+  const row = Buffer.alloc(1 + width * 3);
+  for (let x = 0; x < width; x++) row.set(rgb, 1 + x * 3);
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+    const out = Buffer.alloc(8 + data.length + 4);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), 8 + data.length);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.concat(Array.from({ length: height }, () => row)))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
 test.describe("screens", () => {
   test("a screen shows a code, the owner pairs it in the back office, and it then shows what was chosen", async ({ browser }) => {
     const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
@@ -410,7 +435,7 @@ test.describe("screens", () => {
     await owner.getByLabel("Code on the screen").fill(code);
     await owner.getByLabel("Name", { exact: true }).fill("Counter TV");
     await owner.getByRole("button", { name: "Menu display" }).click();
-    await owner.getByRole("button", { name: "A built menu" }).click();
+    await owner.getByRole("button", { name: "One of your menus" }).click();
     await owner.getByLabel("Menu", { exact: true }).selectOption({ label: "Lunch" });
     await owner.getByRole("button", { name: "Pair the screen" }).click();
     await expect(owner.getByText("Counter TV is paired.")).toBeVisible();
@@ -424,6 +449,100 @@ test.describe("screens", () => {
     expect(await tv.evaluate(() => getComputedStyle(document.querySelector("h1")!).fontFamily)).toContain("Lora");
     expect(refused).toEqual([]);
     expect((await tv.request.get("/screen/fonts/lora/LICENSE.txt")).ok()).toBe(true);
+    await tv.close();
+  });
+
+  test("a picture menu: the owner uploads a design, drags a price onto it, and the TV shows the live price at that spot", async ({
+    browser,
+  }) => {
+    await owner.goto("/admin/#menus");
+    await owner.getByRole("button", { name: "Add a picture menu" }).click();
+    await owner.getByLabel("Name", { exact: true }).fill("Board");
+    await owner
+      .getByLabel("The design (PNG, JPG or PDF)")
+      .setInputFiles({ name: "board.png", mimeType: "image/png", buffer: solidPng(1600, 900, [24, 40, 60]) });
+    await owner.getByRole("button", { name: "Make the menu" }).click();
+    const frame = owner.getByRole("group", { name: "The picture with its boxes" });
+    await expect(frame).toBeVisible();
+    await expect(owner.getByText("The picture is 1600 by 900 pixels.")).toBeVisible();
+
+    await owner.getByRole("button", { name: "Add a price" }).click();
+    await owner.getByLabel("Dish", { exact: true }).selectOption({ label: "Starters: Onion soup" });
+    const handle = frame.getByRole("button", { name: "Price of Onion soup" });
+    await expect(handle).toBeVisible();
+    await owner.getByLabel("Text colour").fill("#ffffff");
+    await owner.getByLabel("Font", { exact: true }).selectOption({ label: "Lora (classic serif)" });
+    // A new box is in the middle: (100 - 12) / 2 = 44 % from the left. Dragging it 60 pixels left moves it by 60 / the picture's width.
+    await expect(owner.getByLabel("From the left (%)")).toHaveValue("44");
+    await handle.scrollIntoViewIfNeeded();
+    const stage = (await frame.locator(".pm-stage").boundingBox())!;
+    const at = (await handle.boundingBox())!;
+    // Held by its left part: the round grip at the bottom right corner sizes the box instead.
+    const hold = { x: at.x + at.width / 4, y: at.y + at.height / 2 };
+    await owner.mouse.move(hold.x, hold.y);
+    await owner.mouse.down();
+    await owner.mouse.move(hold.x - 30, hold.y - 20, { steps: 3 });
+    await owner.mouse.move(hold.x - 60, hold.y - 40, { steps: 3 });
+    await owner.mouse.up();
+    const left = Number(await owner.getByLabel("From the left (%)").inputValue());
+    expect(Math.abs(left - (44 - (60 / stage.width) * 100))).toBeLessThan(0.2);
+    const top = Number(await owner.getByLabel("From the top (%)").inputValue());
+    expect(Math.abs(top - (47 - (40 / stage.height) * 100))).toBeLessThan(0.2);
+    // The editor shows the live price in the box while it is placed.
+    await expect(frame.locator(".pm-box")).toHaveText("€7.50");
+    await owner.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(owner.getByText("Saved “Board”.")).toBeVisible();
+    await expect(owner.getByText("Your picture, 1 box")).toBeVisible();
+
+    const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+    const refused: string[] = [];
+    tv.on("console", (m) => {
+      if (/Content Security Policy/i.test(m.text())) refused.push(m.text());
+    });
+    await tv.goto("/screen/");
+    await expect(tv.getByLabel("Pairing code")).toHaveText(/^[A-Z0-9]{3} [A-Z0-9]{3}$/);
+    const code = ((await tv.getByLabel("Pairing code").textContent()) ?? "").replace(/\s/g, "");
+    await owner.goto("/admin/#screens");
+    await owner.getByRole("button", { name: "Add a screen" }).click();
+    await owner.getByLabel("Code on the screen").fill(code);
+    await owner.getByLabel("Name", { exact: true }).fill("Board TV");
+    await owner.getByRole("button", { name: "Menu display" }).click();
+    await owner.getByRole("button", { name: "One of your menus" }).click();
+    await owner.getByLabel("Menu", { exact: true }).selectOption({ label: "Board" });
+    await owner.getByRole("button", { name: "Pair the screen" }).click();
+    await expect(owner.getByText("Board TV is paired.")).toBeVisible();
+
+    const box = tv.locator(".pm-box");
+    await expect(box).toHaveText("€7.50", { timeout: 15_000 });
+    // The picture has the TV's shape (16:9), so it fills the screen, and the box sits at the same share of it as in the editor.
+    await expect
+      .poll(() => tv.evaluate(() => (document.querySelector("img.pm-picture") as HTMLImageElement | null)?.naturalWidth))
+      .toBe(1600);
+    const tvStage = (await tv.locator(".pm-stage").boundingBox())!;
+    expect(Math.round(tvStage.width)).toBe(1280);
+    expect(Math.round(tvStage.height)).toBe(720);
+    const tvBox = (await box.boundingBox())!;
+    expect(Math.abs((tvBox.x / 1280) * 100 - left)).toBeLessThan(0.2);
+    expect(Math.abs((tvBox.y / 720) * 100 - top)).toBeLessThan(0.2);
+    // Text is 4 % of the picture's height: 28.8 pixels on this TV, in the chosen font and colour.
+    await tv.evaluate(() => document.fonts.ready);
+    const style = await box.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { size: parseFloat(cs.fontSize), family: cs.fontFamily, color: cs.color };
+    });
+    expect(Math.abs(style.size - 28.8)).toBeLessThan(0.1);
+    expect(style.family).toContain("Lora");
+    expect(style.color).toBe("rgb(255, 255, 255)");
+    expect(refused).toEqual([]);
+
+    // A sold-out dish reaches the TV without anyone touching the menu.
+    const items = (await (await owner.request.get("/api/kitchen/menu")).json()) as { id: string; name: string }[];
+    const soup = items.find((i) => i.name === "Onion soup")!;
+    expect((await owner.request.put(`/api/kitchen/menu/${soup.id}/sold-out`, { data: { soldOut: true } })).ok()).toBe(true);
+    // The screen asks again every 30 seconds; opening it again asks now.
+    await tv.reload();
+    await expect(box).toHaveText("Sold out", { timeout: 15_000 });
+    expect((await owner.request.put(`/api/kitchen/menu/${soup.id}/sold-out`, { data: { soldOut: false } })).ok()).toBe(true);
     await tv.close();
   });
 

@@ -132,3 +132,90 @@ describe("a built menu on a screen", () => {
     expect(container.querySelector(".mb")).toBeNull();
   });
 });
+
+describe("a picture menu on a screen", () => {
+  const picture = (extra: object = {}) => ({
+    kind: "picture",
+    menuName: "Board",
+    version: "pv1",
+    currency: "EUR",
+    picture: { id: "img7", width: 1920, height: 1080 },
+    bars: "#101010",
+    soldOut: "words",
+    boxes: [
+      {
+        id: "b1",
+        kind: "price",
+        itemId: "soup",
+        x: 0.7,
+        y: 0.2,
+        w: 0.2,
+        h: 0.05,
+        font: "lora",
+        size: 0.04,
+        color: "#ffffff",
+        bold: true,
+        align: "right",
+        patch: null,
+      },
+      {
+        id: "b2",
+        kind: "price",
+        itemId: "steak",
+        x: 0.7,
+        y: 0.3,
+        w: 0.2,
+        h: 0.05,
+        font: null,
+        size: 0.04,
+        color: "#ffffff",
+        bold: false,
+        align: "right",
+        patch: null,
+      },
+      {
+        id: "b3",
+        kind: "price",
+        itemId: "gone",
+        x: 0.7,
+        y: 0.4,
+        w: 0.2,
+        h: 0.05,
+        font: null,
+        size: 0.04,
+        color: "#ffffff",
+        bold: false,
+        align: "right",
+        patch: null,
+      },
+    ],
+    dishes: {
+      soup: { name: "Tomato soup", priceCents: 750, soldOut: false },
+      steak: { name: "Steak", priceCents: 2400, soldOut: true },
+    },
+    fontStacks: { lora: '"Lora", Georgia, serif' },
+    ...extra,
+  });
+
+  it("shows the artwork from this server with the live price in its box, sold out in words, and nothing for a dish that is gone", async () => {
+    fakeServer({ "GET /menu": { body: picture() } });
+    const { container } = render(<Menu config={config} />);
+    await waitFor(() => expect(container.querySelector('[data-box="b1"]')).toBeTruthy());
+    expect(container.querySelector("img.pm-picture")?.getAttribute("src")).toBe("/api/screen/menu-picture/img7");
+    expect(container.querySelector(".pm.pm--screen")).toBeTruthy();
+    expect(container.querySelector('[data-box="b1"]')?.textContent).toMatch(/7[.,]50/);
+    expect(container.querySelector('[data-box="b2"]')?.textContent).toBe("Sold out");
+    expect(container.querySelector('[data-box="b3"]')?.textContent).toBe("");
+    // No grey helper words on a TV.
+    expect(container.querySelector(".pm-box--ghost")).toBeNull();
+    expect(document.head.querySelector('link[data-menu-font="lora"]')?.getAttribute("href")).toBe("/screen/fonts/lora/faces.css");
+  });
+
+  it("keeps the last picture menu through a gap in the connection, and says so in a small line", async () => {
+    localStorage.setItem("foodcost.screen.menu", JSON.stringify(picture()));
+    fakeServer({ "GET /menu": "no signal" });
+    const { container } = render(<Menu config={config} />);
+    await waitFor(() => expect(container.querySelector(".pm-note")).toBeTruthy());
+    expect(container.querySelector('[data-box="b1"]')?.textContent).toMatch(/7[.,]50/);
+  });
+});

@@ -1,14 +1,20 @@
 import type { CompanyScope, SalesChannel } from "@foodcost/db";
 import { InputError } from "@foodcost/db";
-import { LOGO_MAX_BYTES } from "./limits.ts";
+import { cleanLayout, EMPTY_LAYOUT, readLayout, type Layout } from "./boxes.ts";
+import { LOGO_MAX_BYTES, SLIDES_TOTAL_MAX_BYTES } from "./limits.ts";
 import { cleanLook, readLook, type MenuLook } from "./look.ts";
 import { cleanEntries, cleanOutside, type Outside, type ScheduleEntry } from "./schedule.ts";
+import { pictureSize } from "./size.ts";
+import { menuPictureBytes, prepareUpload, slideBytes, type Prepared } from "./slides.ts";
 import { sniffPicture } from "./sniff.ts";
 
 /*
  * Built menus (ADR 0029, phase 6): named menus with a look, week schedules that pick one, and the business's one logo. This file only
  * stores and checks; what a menu holds (dishes, prices) comes from the live menu in @foodcost/kitchen, so a price change shows by itself.
+ * A menu is one of two kinds: `built` (laid out from its look) or `picture` (the owner's artwork with boxes on it, `boxes.ts`).
  */
+export const MENU_KINDS = ["built", "picture"] as const;
+export type MenuKind = (typeof MENU_KINDS)[number];
 export interface BuiltMenu {
   id: string;
   name: string;
@@ -16,6 +22,11 @@ export interface BuiltMenu {
   /** Names of the categories shown, in order; empty = all of the live menu. */
   categories: string[];
   look: MenuLook;
+  kind: MenuKind;
+  /** A picture menu's artwork: the image's id and its size in pixels; null for a built menu and until one is uploaded. */
+  picture: { imageId: string; width: number; height: number } | null;
+  /** A picture menu's boxes and how it is shown; empty for a built menu. */
+  layout: Layout;
 }
 export interface Schedule {
   id: string;
@@ -36,25 +47,41 @@ function list(text: string): string[] {
     return [];
   }
 }
-const toMenu = (r: { id: string; name: string; channel: string; categories: string; look: string }): BuiltMenu => ({
-  id: r.id,
-  name: r.name,
-  channel: CHANNELS.find((c) => c === r.channel) ?? "dine_in",
-  categories: list(r.categories),
-  look: readLook(r.look),
-});
+const COLUMNS = ["id", "name", "channel", "categories", "look", "kind", "image_id", "picture_w", "picture_h", "layout"] as const;
+const toMenu = (r: {
+  id: string;
+  name: string;
+  channel: string;
+  categories: string;
+  look: string;
+  kind: string;
+  image_id: string | null;
+  picture_w: number | null;
+  picture_h: number | null;
+  layout: string;
+}): BuiltMenu => {
+  const kind: MenuKind = r.kind === "picture" ? "picture" : "built";
+  return {
+    id: r.id,
+    name: r.name,
+    channel: CHANNELS.find((c) => c === r.channel) ?? "dine_in",
+    categories: list(r.categories),
+    look: readLook(r.look),
+    kind,
+    picture:
+      kind === "picture" && r.image_id && r.picture_w && r.picture_h
+        ? { imageId: r.image_id, width: Number(r.picture_w), height: Number(r.picture_h) }
+        : null,
+    layout: kind === "picture" ? readLayout(r.layout) : EMPTY_LAYOUT,
+  };
+};
 
 export async function listMenus(scope: CompanyScope): Promise<BuiltMenu[]> {
-  const rows = await scope
-    .selectFrom("menus")
-    .select(["id", "name", "channel", "categories", "look"])
-    .orderBy("name")
-    .orderBy("created_at")
-    .execute();
+  const rows = await scope.selectFrom("menus").select(COLUMNS).orderBy("name").orderBy("created_at").execute();
   return rows.map(toMenu);
 }
 export async function getMenu(scope: CompanyScope, id: string): Promise<BuiltMenu | null> {
-  const r = await scope.selectFrom("menus").select(["id", "name", "channel", "categories", "look"]).where("id", "=", id).executeTakeFirst();
+  const r = await scope.selectFrom("menus").select(COLUMNS).where("id", "=", id).executeTakeFirst();
   return r ? toMenu(r) : null;
 }
 
@@ -74,13 +101,29 @@ export interface MenuInput {
   channel?: unknown;
   categories?: unknown;
   look?: unknown;
+  /** Only when a menu is made: `built` (the default) or `picture`. A menu keeps its kind. */
+  kind?: unknown;
+  /** A picture menu's boxes and how it is shown. */
+  layout?: unknown;
 }
 
-/** A menu as the owner has typed it, checked and tidied but not saved: the back office previews it. */
-export function draftMenu(input: MenuInput, before?: BuiltMenu): BuiltMenu {
+/**
+ * A menu as the owner has typed it, checked and tidied but not saved: the back office previews it. With `itemIds`, a box of a picture
+ * menu that names a dish the business does not have is refused.
+ */
+export function draftMenu(input: MenuInput, before?: BuiltMenu, itemIds?: ReadonlySet<string>): BuiltMenu {
   const channel = input.channel == null ? (before?.channel ?? "dine_in") : CHANNELS.find((c) => c === input.channel);
   if (!channel) throw new InputError("Choose dine in, takeaway or delivery.", "channel");
+  const kind = before ? before.kind : input.kind == null ? "built" : MENU_KINDS.find((k) => k === input.kind);
+  if (!kind) throw new InputError("Choose a built menu or a picture menu.", "kind");
+  if (before && input.kind != null && input.kind !== before.kind)
+    throw new InputError("A menu keeps its kind. Make a new menu for the other kind.", "kind");
+  if (kind === "built" && input.layout != null) throw new InputError("Only a picture menu has boxes.", "boxes");
   return {
+    kind,
+    picture: before?.picture ?? null,
+    layout:
+      kind === "picture" && input.layout != null ? cleanLayout(input.layout, before?.layout, itemIds) : (before?.layout ?? EMPTY_LAYOUT),
     id: before?.id ?? "",
     name: input.name === undefined && before ? before.name : cleanName(input.name ?? "Preview"),
     channel,
@@ -94,17 +137,90 @@ export async function saveMenu(scope: CompanyScope, id: string | null, input: Me
   if (id && !before) throw new InputError("That menu isn't here any more.", "menu");
   if (!before && (await scope.selectFrom("menus").select("id").execute()).length >= MAX_MENUS)
     throw new InputError(`A business has at most ${MAX_MENUS} menus. Remove one you no longer use first.`, "name");
-  const menu = { ...draftMenu(input, before ?? undefined), id: id ?? crypto.randomUUID() };
+  // Boxes name dishes by id; one that names a dish of nobody, or of another business, is refused. An archived dish is still the business's own.
+  const itemIds =
+    input.layout != null ? new Set((await scope.selectFrom("menu_items").select("id").execute()).map((m) => m.id)) : undefined;
+  const menu = { ...draftMenu(input, before ?? undefined, itemIds), id: id ?? crypto.randomUUID() };
   const row = {
     name: menu.name,
     channel: menu.channel,
     categories: JSON.stringify(menu.categories),
     look: JSON.stringify(menu.look),
+    layout: JSON.stringify(menu.kind === "picture" ? menu.layout : {}),
     updated_at: now,
   };
   if (before) await scope.updateTable("menus").set(row).where("id", "=", menu.id).execute();
-  else await scope.insertInto("menus", { id: menu.id, ...row, created_at: now }).execute();
+  else await scope.insertInto("menus", { id: menu.id, ...row, kind: menu.kind, created_at: now }).execute();
   return menu;
+}
+
+/** One page of an upload as a picture menu's artwork: a PNG, JPG or WebP as it is, or the chosen page of a PDF. No database. */
+export async function prepareMenuPicture(bytes: Uint8Array, page: number = 1): Promise<{ picture: Prepared; pages: number }> {
+  const pictures = await prepareUpload(bytes);
+  if (!Number.isInteger(page) || page < 1 || page > pictures.length)
+    throw new InputError(
+      pictures.length === 1
+        ? "That file has one page."
+        : `That file has ${pictures.length} pages. Choose a page from 1 to ${pictures.length}.`,
+      "page",
+    );
+  return { picture: pictures[page - 1]!, pages: pictures.length };
+}
+
+/**
+ * Sets or replaces the artwork of a picture menu. The boxes stay: they are fractions of the picture, so a new season's artwork with the
+ * same layout needs no new placing. The old picture is deleted. Counts in the business's total for pictures on screens.
+ */
+export async function setMenuPicture(
+  scope: CompanyScope,
+  id: string,
+  picture: Prepared,
+  opts: { userId: string | null; now?: number; /** Tests only: a smaller business total. */ totalMax?: number },
+): Promise<BuiltMenu> {
+  const menu = await getMenu(scope, id);
+  if (!menu) throw new InputError("That menu isn't here any more.", "menu");
+  if (menu.kind !== "picture") throw new InputError("Only a picture menu has a picture. Make a picture menu first.", "menu");
+  const size = pictureSize(picture.bytes, picture.mime);
+  if (!size) throw new InputError("That picture can't be read. Save it again as a PNG or JPG and try once more.", "file");
+  const totalMax = opts.totalMax ?? SLIDES_TOTAL_MAX_BYTES;
+  const old = menu.picture
+    ? Number((await scope.selectFrom("images").select("size").where("id", "=", menu.picture.imageId).executeTakeFirst())?.size ?? 0)
+    : 0;
+  if ((await slideBytes(scope)) + (await menuPictureBytes(scope)) - old + picture.bytes.length > totalMax)
+    throw new InputError(
+      `Pictures on screens may take ${totalMax / 1024 / 1024} MB together. Remove some you no longer show first.`,
+      "file",
+    );
+  const now = opts.now ?? Date.now();
+  const imageId = crypto.randomUUID();
+  await scope
+    .insertInto("images", {
+      id: imageId,
+      mime: picture.mime,
+      size: picture.bytes.length,
+      data: picture.bytes,
+      created_by: opts.userId,
+      created_at: now,
+    })
+    .execute();
+  await scope
+    .updateTable("menus")
+    .set({ image_id: imageId, picture_w: size.width, picture_h: size.height, updated_at: now })
+    .where("id", "=", id)
+    .execute();
+  if (menu.picture) await scope.deleteFrom("images").where("id", "=", menu.picture.imageId).execute();
+  return { ...menu, picture: { imageId, ...size } };
+}
+
+/** The artwork of a picture menu, by the menu (back office) or by the picture's own id (a screen, whose answer names it). */
+export async function menuPicture(
+  scope: CompanyScope,
+  by: { menuId: string } | { imageId: string },
+): Promise<{ mime: string; data: Uint8Array } | null> {
+  let q = scope.selectFrom("menus").innerJoin("images", "images.id", "menus.image_id").select(["images.mime", "images.data"]);
+  q = "menuId" in by ? q.where("menus.id", "=", by.menuId) : q.where("menus.image_id", "=", by.imageId);
+  const r = await q.executeTakeFirst();
+  return r ? { mime: r.mime, data: new Uint8Array(r.data) } : null;
 }
 
 /** Who names a menu: screens (their config) and schedules. A menu in use is not removed; the message says where. */
@@ -119,7 +235,9 @@ export async function menuUsedBy(scope: CompanyScope, id: string): Promise<strin
 export async function removeMenu(scope: CompanyScope, id: string): Promise<boolean> {
   const used = await menuUsedBy(scope, id);
   if (used.length) throw new InputError(`That menu is still used by ${used.join(" and ")}. Change those first.`, "menu");
+  const menu = await getMenu(scope, id);
   const done = await scope.deleteFrom("menus").where("id", "=", id).executeTakeFirst();
+  if (menu?.picture) await scope.deleteFrom("images").where("id", "=", menu.picture.imageId).execute();
   return Number(done.numDeletedRows) > 0;
 }
 

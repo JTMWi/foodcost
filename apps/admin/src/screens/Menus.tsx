@@ -16,6 +16,7 @@ import {
 } from "@foodcost/ui";
 import { BuiltMenuView, type BuiltMenuData } from "@foodcost/ui/menu-display";
 import { api, ApiError, errorText, may } from "../api.ts";
+import { PictureMenuScreen, type PictureLayout, type PictureMenu } from "./PictureMenu.tsx";
 import { Schedules, type Schedule } from "./Schedules.tsx";
 import en from "../locales/en/menus.json";
 
@@ -39,7 +40,12 @@ export interface Menu {
   channel: "dine_in" | "takeaway" | "delivery";
   categories: string[];
   look: Look;
+  /** `picture`: the owner's artwork with boxes on it (its own editor). Absent on an older answer: a built menu. */
+  kind?: "built" | "picture";
+  picture?: { imageId: string; width: number; height: number } | null;
+  layout?: PictureLayout;
 }
+const isPicture = (m: Menu): m is Menu & PictureMenu => m.kind === "picture";
 interface Font {
   id: string;
   name: string;
@@ -88,7 +94,7 @@ async function sendLogo(file: File): Promise<void> {
 export function MenusScreen({ role, go }: { role: string; go: (path: string) => void }) {
   const [reload, setReload] = useState(0);
   const record = useRecord<Loaded>(() => api<Loaded>("/kitchen/menus"), `menus-${reload}`);
-  const [editing, setEditing] = useState<string | "new" | null>(null);
+  const [editing, setEditing] = useState<string | "new" | "new-picture" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const canWrite = may(role, "device", "write");
   const done = (text: string) => {
@@ -104,7 +110,22 @@ export function MenusScreen({ role, go }: { role: string; go: (path: string) => 
         <RecordGate record={record}>
           {(loaded) => {
             const data = loaded!;
-            const edited = editing && editing !== "new" ? data.menus.find((m) => m.id === editing) : undefined;
+            const edited = editing && editing !== "new" && editing !== "new-picture" ? data.menus.find((m) => m.id === editing) : undefined;
+            if (canWrite && (editing === "new-picture" || (edited && isPicture(edited))))
+              return (
+                <PictureMenuScreen
+                  key={editing}
+                  menu={edited && isPicture(edited) ? edited : null}
+                  fonts={data.fonts}
+                  moodName={MOOD}
+                  onDone={done}
+                  onCancel={() => {
+                    // A menu made here and left without saving boxes is still a menu: the list is read again so it shows.
+                    setEditing(null);
+                    setReload((n) => n + 1);
+                  }}
+                />
+              );
             if (editing && canWrite)
               return <MenuForm key={editing} data={data} menu={edited ?? null} onDone={done} onCancel={() => setEditing(null)} />;
             return (
@@ -113,7 +134,14 @@ export function MenusScreen({ role, go }: { role: string; go: (path: string) => 
                 {data.menus.length === 0 ? <p>{t("menus.none")}</p> : null}
                 {data.menus.map((m) => (
                   <div key={m.id}>
-                    <Line label={m.name} value={t("menus.styleLine", { style: styleName(m.look.style), theme: themeName(m.look.theme) })} />
+                    <Line
+                      label={m.name}
+                      value={
+                        isPicture(m)
+                          ? t("menus.pictureLine", { count: m.layout.boxes.length })
+                          : t("menus.styleLine", { style: styleName(m.look.style), theme: themeName(m.look.theme) })
+                      }
+                    />
                     {canWrite ? (
                       <Actions>
                         <Button variant="secondary" onClick={() => setEditing(m.id)} label={t("menus.changeNamed", { name: m.name })}>
@@ -126,6 +154,9 @@ export function MenusScreen({ role, go }: { role: string; go: (path: string) => 
                 {canWrite ? (
                   <Actions>
                     <Button onClick={() => setEditing("new")}>{t("menus.add")}</Button>
+                    <Button variant="secondary" onClick={() => setEditing("new-picture")}>
+                      {t("menus.addPicture")}
+                    </Button>
                   </Actions>
                 ) : null}
                 <Logo logo={data.logo} canWrite={canWrite} onDone={done} />

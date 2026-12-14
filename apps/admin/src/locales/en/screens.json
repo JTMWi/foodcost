@@ -78,9 +78,9 @@
   "screens.savePicturesFirst": "Save this screen first, then add its pictures.",
   "screens.menuSource": "Look of the menu",
   "screens.sourcePlain": "Plain list",
-  "screens.sourceMenu": "A built menu",
+  "screens.sourceMenu": "One of your menus",
   "screens.sourceSchedule": "A schedule",
   "screens.builtMenu": "Menu",
   "screens.builtSchedule": "Schedule",
-  "screens.builtHint": "The menu or schedule decides the style, colours, fonts and what is shown. Make them under Menus on screens."
+  "screens.builtHint": "The menu or schedule decides the style, colours, fonts and what is shown; a picture menu shows your own design. Make them under Menus on screens."
 }
