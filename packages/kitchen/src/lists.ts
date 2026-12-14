@@ -1,5 +1,5 @@
 import type { CompanyScope } from "@foodcost/db";
-import { recipeTotals, unitPrice, type AllergenInfo, type Nutrition } from "@foodcost/costing";
+import { netFromGross, recipeTotals, unitPrice, type AllergenInfo, type Nutrition } from "@foodcost/costing";
 import { allergenInfoOf } from "./catalog.ts";
 import { loadPriceBook } from "./pricebook.ts";
 
@@ -81,9 +81,18 @@ export interface RecipeListItem {
   photo: string | null;
   perServingCents?: number | null;
   incompleteLines?: number;
+  /**
+   * Food cost % of the dish that is just this recipe (a menu item with this recipe as its only part). Worked out on
+   * the price with the highest VAT %, which leaves the lowest margin; with several such dishes, the highest %.
+   * Null when no such dish has a price, or the recipe's cost is not complete.
+   */
+  foodCostPercent?: number | null;
 }
 
-export async function listRecipes(scope: CompanyScope, opts: { withCosts: boolean }): Promise<RecipeListItem[]> {
+export async function listRecipes(
+  scope: CompanyScope,
+  opts: { withCosts: boolean; pricesIncludeTax?: boolean },
+): Promise<RecipeListItem[]> {
   const rows = (
     await scope
       .selectFrom("recipes")
@@ -98,8 +107,44 @@ export async function listRecipes(scope: CompanyScope, opts: { withCosts: boolea
   }));
   if (!opts.withCosts) return rows;
   const book = await loadPriceBook(scope);
+  const dishes = await dishPrices(scope, opts.pricesIncludeTax ?? true);
   return rows.map((r) => {
     const t = recipeTotals(book, book.recipe(r.id)!);
-    return { ...r, perServingCents: t.perServingCents, incompleteLines: t.incompleteLines };
+    const pct = t.incompleteLines === 0 && t.perServingCents != null ? foodCostPercentOf(t.perServingCents, dishes.get(r.id)) : null;
+    return { ...r, perServingCents: t.perServingCents, incompleteLines: t.incompleteLines, foodCostPercent: pct };
   });
+}
+
+/**
+ * For each recipe, the net price of every menu item that sells just that recipe (it is the item's only part), with
+ * the servings the item takes. Per item the price with the highest VAT % is used (then the lowest net price): that
+ * is the channel with the lowest margin.
+ */
+async function dishPrices(scope: CompanyScope, pricesIncludeTax: boolean) {
+  const parts = await scope
+    .selectFrom("menu_item_components")
+    .innerJoin("menu_items", "menu_items.id", "menu_item_components.menu_item_id")
+    .select(["menu_item_components.menu_item_id as item", "menu_item_components.recipe_id as recipe", "menu_item_components.qty as qty"])
+    .where("menu_items.archived_at", "is", null)
+    .execute();
+  const count = new Map<string, number>();
+  for (const p of parts) count.set(p.item, (count.get(p.item) ?? 0) + 1);
+  const prices = await scope.selectFrom("menu_item_prices").select(["menu_item_id", "price_cents", "vat_percent"]).execute();
+  const out = new Map<string, { netCents: number; servings: number }[]>();
+  for (const p of parts) {
+    if (!p.recipe || count.get(p.item) !== 1 || !(p.qty > 0)) continue;
+    const mine = prices
+      .filter((x) => x.menu_item_id === p.item)
+      .map((x) => ({ vat: x.vat_percent, net: pricesIncludeTax ? netFromGross(x.price_cents, x.vat_percent) : x.price_cents }))
+      .filter((x) => x.net > 0)
+      .sort((a, b) => b.vat - a.vat || a.net - b.net);
+    if (!mine[0]) continue;
+    out.set(p.recipe, [...(out.get(p.recipe) ?? []), { netCents: mine[0].net, servings: p.qty }]);
+  }
+  return out;
+}
+
+function foodCostPercentOf(perServingCents: number, dishes: { netCents: number; servings: number }[] | undefined): number | null {
+  if (!dishes?.length || !perServingCents) return null;
+  return Math.max(...dishes.map((d) => ((perServingCents * d.servings) / d.netCents) * 100));
 }

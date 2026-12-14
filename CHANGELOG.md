@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: food cost % in the recipe list
+
+- A recipe that is sold as a dish by itself (a menu item whose only part is that recipe) shows its food cost % under the cost per serving. It uses the price with the highest VAT %, which gives the lowest margin; with several such dishes, the highest %. Cooks see no figure.
+
 ## Next: dine in, takeaway and delivery prices side by side on menus
 
 - A picture menu's kind of price can be changed after it was made: three buttons in its editor (Dine in, Takeaway, Delivery).
