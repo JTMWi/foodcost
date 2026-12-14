@@ -87,5 +87,10 @@ ADR 0024 already built the clock core (events, sessions, timesheets), so the kio
   **Sold out (P4):** the price box says "Sold out" or, by a switch on the menu, nothing; the name is dimmed; a sold-out mark box appears. A dish that is archived, hidden from displays or removed shows
   nothing and the editor lists such boxes. **The editor** (`apps/admin`, `PictureMenu.tsx`, sums in `picture-boxes.ts`) is plain pointer events: move, size, snap to other boxes' lines, arrow keys,
   number fields, "Same again below". **Different from the plan:** the server sends the dishes and the page writes the price (in the browser's number format, as built menus do) instead of sending ready
-  text; and a menu's sales channel is chosen when it is made and not changed in the editor. **Still to come:** part 2 (column tool, colour picked from the picture, contrast warning, price format
-  setting (P6), designer brief page) and part 3 (description, allergen and note boxes, several menus in turn on one screen, a layout file to download and load (P5)).
+  text; and a menu's sales channel is chosen when it is made and not changed in the editor. **Still to come:** part 3 (description, allergen and note boxes, several menus in turn on one screen, a layout file to download and load (P5)).
+- **Picture menus, part 2.** No new table or column: the layout JSON gains `price` (P6: `symbol`, `plain` or `short`; a row saved before reads as `symbol`), the screen answer gains `priceFormat`, and
+  `priceText` in `@foodcost/ui/picture-menu` writes the price on the TV and in the editor. The editor reads the picture's colours once from a small copy on a canvas (`picture-pixels.ts`; the picture comes
+  from this server, so the canvas is readable) and, in `picture-boxes.ts` (pure, checked by hand): the column tool (`columnBelow`), the colour at a clicked spot (`pixelAt`), and the reading warning
+  (`hardToRead`: WCAG contrast of the text colour against the patch, or else against the average of the picture under the box, under 3 to 1 because menu text is large). A browser that gives no canvas gets no
+  picking and no warning, and everything else works. The warning never refuses a save: the owner sees the picture, the sum sees an average. `GET /menus` gains `gone` (per picture menu, how many boxes name
+  a dish a screen no longer gets). The designer brief is a page of words with a copy button.
