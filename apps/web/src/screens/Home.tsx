@@ -60,7 +60,10 @@ export function Home({ me, apps }: { me: Me & { activeCompany: NonNullable<Me["a
         ) : null}
         {kitchen ? (
           <Suspense fallback={null}>
-            <KitchenTiles data={kitchen} links={{ stock: "#stock", orders: "/inventory/#orders", sold: "#stock/orders" }} />
+            <KitchenTiles
+              data={kitchen}
+              links={{ stock: "#stock", orders: "/inventory/#orders", sold: "#stock/orders", suppliers: "#prices/supplier-prices" }}
+            />
           </Suspense>
         ) : null}
       </Body>

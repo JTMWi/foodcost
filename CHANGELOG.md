@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Home says when suppliers raised prices
+
+- Home shows "N suppliers raised prices" when a supplier made at least one product dearer in the last 30 days, with their names; a tap opens Prices, Supplier price changes. Only people who read that report see it (never a cook), and it is hidden when no supplier raised anything.
+
 ## Next: what you bought from each supplier, how it was delivered, and kept papers
 
 - Prices, Supplier price changes now also says per supplier what you bought in the period (from the invoices you imported), the delivery and other charges, and the price change weighted by what you bought, beside the plain average. A supplier whose dearer products you hardly buy weighs less.

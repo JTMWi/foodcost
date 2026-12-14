@@ -35,6 +35,7 @@ export interface KitchenData {
   low: { count: number; names: string[] } | null;
   orders: { waiting: number; drafts: number } | null;
   sold: { entries: number; dishes: number } | null;
+  suppliers?: { raised: number; names: string[] } | null;
 }
 
 export function greeting(name: string | null | undefined, hour: number): string {

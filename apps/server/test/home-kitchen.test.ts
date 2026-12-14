@@ -53,7 +53,7 @@ const home = async (who = owner) => ((await (await call("/kitchen/home?hours=24"
 
 describe("GET /kitchen/home", () => {
   it("hides every part while there is nothing to count", async () => {
-    expect(await home()).toEqual({ low: { count: 0, names: [] }, orders: { waiting: 0, drafts: 0 }, sold: null });
+    expect(await home()).toEqual({ low: { count: 0, names: [] }, orders: { waiting: 0, drafts: 0 }, sold: null, suppliers: null });
   });
 
   it("counts what runs low, what is on order and the dishes sold by hand, with names and counts only", async () => {
@@ -97,8 +97,32 @@ describe("GET /kitchen/home", () => {
       low: { count: 1, names: ["Flour"] },
       orders: { waiting: 1, drafts: 1 },
       sold: { entries: 1, dishes: 3 },
+      suppliers: null,
     });
     expect(text).not.toMatch(/price|cents|total|payment/i);
+  });
+
+  it("says how many suppliers raised a price in the last 30 days, by name and never with a figure", async () => {
+    const vendorId = ((await (await call("/kitchen/vendors", owner, "POST", { name: "Metro" })).json()) as { id: string }).id;
+    const quiet = ((await (await call("/kitchen/vendors", owner, "POST", { name: "Bakker Jan" })).json()) as { id: string }).id;
+    const priced = async (name: string, vendor: string) =>
+      (
+        (await (
+          await call("/kitchen/ingredients", owner, "POST", { name, vendorId: vendor, pack: { priceCents: 200, qty: 1, unit: "kg" } })
+        ).json()) as { id: string }
+      ).id;
+    const butter = await priced("Butter", vendorId);
+    await priced("Bread", quiet);
+    expect((await home()).suppliers).toBeNull();
+    await new Promise((r) => setTimeout(r, 5));
+    // Butter goes from 2.00 to 2.50 at Metro; Bakker Jan's bread stays where it was.
+    expect(
+      (await call(`/kitchen/ingredients/${butter}`, owner, "PATCH", { pack: { priceCents: 250, qty: 1, unit: "kg" } })).status,
+    ).toBeLessThan(300);
+    const res = await call("/kitchen/home?hours=24", owner);
+    const text = await res.text();
+    expect(JSON.parse(text).kitchen.suppliers).toEqual({ raised: 1, names: ["Metro"] });
+    expect(text).not.toMatch(/price|cents|total|payment|percent/i);
   });
 
   it("answers null to someone who may open none of it, and needs a sign-in", async () => {
