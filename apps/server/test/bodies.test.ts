@@ -94,6 +94,7 @@ const good = (): Record<string, unknown> => ({
   "PUT /apps": { shifts: true },
   "PUT /backoffice/two-step": { twoStep: false },
   "PUT /server-settings": { values: { PRODUCT_NAME: "Bistro" } },
+  "POST /server-settings/mail-test": { send: false },
   "POST /sites": { name: "Terrace", hours: { mon: "9-17" } },
   "PATCH /sites/:id": { name: "Bar", hours: { fri: "17-2" } },
   "POST /people": { name: "Ana", positionIds: [ids.position] },
