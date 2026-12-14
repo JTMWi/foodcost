@@ -25,6 +25,7 @@ import { invoiceRoutes } from "./invoice-routes.ts";
 import { menuRoutes } from "./menu-routes.ts";
 import { stationRoutes } from "./station-routes.ts";
 import { homeRoutes } from "./home-routes.ts";
+import { kitchenOrderRoutes } from "./kitchen-order-routes.ts";
 import { orderHistoryRoutes } from "./order-history-routes.ts";
 import { nutritionRoutes } from "./nutrition-routes.ts";
 import { orderRoutes } from "./order-routes.ts";
@@ -209,6 +210,8 @@ export function kitchenRoutes(
   stationRoutes(app, kit);
 
   stockRoutes(app, kit);
+  // Before the history routes: "/orders/menu" and "/orders/open" are fixed paths, not an order's id.
+  kitchenOrderRoutes(app, kit);
   orderHistoryRoutes(app, kit);
   homeRoutes(app, kit);
 

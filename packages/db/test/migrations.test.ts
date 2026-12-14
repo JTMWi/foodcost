@@ -119,7 +119,8 @@ describe("pendingMigrations", () => {
         "0052-unit-rules",
         "0053-dish-stations",
         "0054-vendor-conditions",
-        "0055-supplier-papers",
+        "0055-kitchen-orders",
+        "0056-supplier-papers",
       ],
       isNew: false,
       unknown: [],
@@ -355,10 +356,13 @@ for (const target of TARGETS) {
           payment_days: null,
         },
       ]);
-      // 0055: no paper of a supplier is kept before anyone keeps one.
+      // 0056: no paper of a supplier is kept before anyone keeps one.
       expect(await db.selectFrom("supplier_papers").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0035: an ingredient that existed before has no other pack sizes.
       expect(await db.selectFrom("ingredient_packs").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0055: nobody has booked an order for the kitchen before anyone does.
+      expect(await db.selectFrom("kitchen_orders").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      expect(await db.selectFrom("kitchen_order_lines").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0053: a dish that existed before has no station at any site.
       expect(await db.selectFrom("menu_item_stations").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0050: no site has asked another for a batch before anyone does.
@@ -423,10 +427,11 @@ for (const target of TARGETS) {
       expect(
         await db
           .selectFrom("menu_items")
-          .select(["id", "customer_description", "hidden_from_display", "sold_out"])
+          .select(["id", "customer_description", "hidden_from_display", "sold_out", "course", "plate_minutes"])
           .where("company_id", "=", "up")
           .execute(),
-      ).toEqual([{ id: "mi1", customer_description: null, hidden_from_display: 0, sold_out: 0 }]);
+        // 0055: a dish that was there has no course and no minutes to plate.
+      ).toEqual([{ id: "mi1", customer_description: null, hidden_from_display: 0, sold_out: 0, course: null, plate_minutes: null }]);
       // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
       expect(
         await db

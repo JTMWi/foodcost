@@ -995,6 +995,10 @@ export interface MenuItemsTable {
   hidden_from_display: Generated<number>;
   /** 1: a menu display shows it as sold out. */
   sold_out: Generated<number>;
+  /** The course it is served in (an id from the company's list of courses); null: none said. */
+  course: string | null;
+  /** Minutes from accepting the order to the plate; null: not said. */
+  plate_minutes: number | null;
   archived_at: number | null;
   created_at: number;
   updated_at: number;
@@ -1047,6 +1051,41 @@ export interface MenuItemPricesTable {
   vat_percent: number;
   /** Null: told from the percentage (vatCode in @foodcost/costing). Set when it can't be, such as X. */
   vat_code: VatCode | null;
+}
+
+/** Several dishes booked as one order for the kitchen, before a till sends orders (no prices). */
+export interface KitchenOrdersTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  /** The table or the name it is for. */
+  label: string;
+  note: string | null;
+  /** The login that booked it. */
+  created_by: string | null;
+  created_at: number;
+  /** When its last dish was done or taken off; null while the kitchen works on it. */
+  closed_at: number | null;
+}
+
+/** One dish of a kitchen order, as it was when booked: a later change of the dish does not change an order under way. */
+export interface KitchenOrderLinesTable {
+  id: string;
+  company_id: string;
+  order_id: string;
+  position: number;
+  menu_item_id: string | null;
+  name: string;
+  qty: number;
+  note: string | null;
+  course: string | null;
+  station_id: string | null;
+  plate_minutes: number | null;
+  /** When a kitchen display accepted it: its prep time counts down from here. */
+  accepted_at: number | null;
+  done_at: number | null;
+  /** Taken off the order before it was made. */
+  removed_at: number | null;
 }
 
 /** The kitchen station that prepares a menu item at one site (at most one row per item and site). No row: no station there. */
@@ -1220,6 +1259,8 @@ export interface Database {
   menu_item_prices: MenuItemPricesTable;
   menu_item_components: MenuItemComponentsTable;
   menu_item_stations: MenuItemStationsTable;
+  kitchen_orders: KitchenOrdersTable;
+  kitchen_order_lines: KitchenOrderLinesTable;
   departments: DepartmentsTable;
   menu_versions: MenuVersionsTable;
   stock_locations: StockLocationsTable;

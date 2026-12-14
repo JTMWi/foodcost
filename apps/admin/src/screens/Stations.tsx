@@ -19,10 +19,17 @@ interface Dish {
   name: string;
   category: string | null;
   stationId: string | null;
+  course: string | null;
+  plateMinutes: number | null;
+}
+interface Course {
+  id: string;
+  name: string;
 }
 interface Loaded {
   stations: Station[];
   dishes: Dish[];
+  courses?: Course[];
 }
 const said = (e: unknown) => (e instanceof Error && e.message ? e.message : t("stations.failed"));
 
@@ -111,6 +118,9 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
     <RecordGate record={record}>
       {(loaded) => {
         const { stations, dishes } = loaded!;
+        const courses = loaded!.courses ?? [];
+        const courseOptions = [{ value: "", label: t("stations.noCourse") }, ...courses.map((c) => ({ value: c.id, label: c.name }))];
+        const courseName = (id: string | null) => courses.find((c) => c.id === id)?.name ?? "";
         const nameOf = (id: string | null) => stations.find((s) => s.id === id)?.name ?? "";
         const options = [{ value: "", label: t("stations.noStation") }, ...stations.map((s) => ({ value: s.id, label: s.name }))];
         const categories = [...new Set(dishes.map((d) => d.category ?? ""))].sort((a, b) =>
@@ -198,10 +208,12 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
                 </Actions>
               </form>
             ) : null}
-            {stations.length > 0 ? (
+            {canWrite ? <CoursesForm key={`courses-${reload}`} courses={courses} change={change} /> : null}
+            {
               <section>
                 <h2>{t("stations.dishesTitle")}</h2>
                 <p className="fc-line__sub">{t("stations.dishesHint")}</p>
+                <p className="fc-line__sub">{t("stations.serviceHint")}</p>
                 {dishes.length === 0 ? <p>{t("stations.noDishes")}</p> : null}
                 {categories.map((category) => {
                   const title = category || t("stations.noCategory");
@@ -209,6 +221,22 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
                     <section key={category}>
                       <h3>{title}</h3>
                       {canWrite ? (
+                        <SelectField
+                          label={category ? t("stations.wholeCourse", { category }) : t("stations.wholeCourseNone")}
+                          value="-"
+                          onChange={(v) =>
+                            void change(async () => {
+                              const done = await api<{ changed: number }>("/kitchen/stations/category", {
+                                method: "PUT",
+                                body: { siteId, category, course: v || null },
+                              });
+                              return done.changed ? t("stations.categoryDone", { count: done.changed }) : t("stations.courseNothing");
+                            })
+                          }
+                          options={[{ value: "-", label: t("stations.wholeCourseChoose") }, ...courseOptions]}
+                        />
+                      ) : null}
+                      {canWrite && stations.length > 0 ? (
                         <SelectField
                           label={category ? t("stations.whole", { category }) : t("stations.wholeNone")}
                           value="-"
@@ -228,35 +256,171 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
                         .filter((d) => (d.category ?? "") === category)
                         .map((d) =>
                           canWrite ? (
-                            <SelectField
-                              key={d.id}
-                              label={t("stations.stationOf", { name: d.name })}
-                              value={d.stationId ?? ""}
-                              onChange={(v) =>
-                                void change(async () => {
-                                  await api("/kitchen/stations/dish", {
-                                    method: "PUT",
-                                    body: { siteId, menuItemId: d.id, stationId: v || null },
-                                  });
-                                  return v
-                                    ? t("stations.dishDone", { dish: d.name, station: nameOf(v) })
-                                    : t("stations.dishNone", { dish: d.name });
-                                })
-                              }
-                              options={options}
-                            />
+                            <div key={d.id} className="bo-screen">
+                              <strong>{d.name}</strong>
+                              {stations.length > 0 ? (
+                                <SelectField
+                                  label={t("stations.stationOf", { name: d.name })}
+                                  value={d.stationId ?? ""}
+                                  onChange={(v) =>
+                                    void change(async () => {
+                                      await api("/kitchen/stations/dish", {
+                                        method: "PUT",
+                                        body: { siteId, menuItemId: d.id, stationId: v || null },
+                                      });
+                                      return v
+                                        ? t("stations.dishDone", { dish: d.name, station: nameOf(v) })
+                                        : t("stations.dishNone", { dish: d.name });
+                                    })
+                                  }
+                                  options={options}
+                                />
+                              ) : null}
+                              <SelectField
+                                label={t("stations.courseOf", { name: d.name })}
+                                value={d.course ?? ""}
+                                onChange={(v) =>
+                                  void change(async () => {
+                                    await api("/kitchen/stations/dish", {
+                                      method: "PUT",
+                                      body: { siteId, menuItemId: d.id, course: v || null },
+                                    });
+                                    return v
+                                      ? t("stations.courseDone", { dish: d.name, course: courseName(v) })
+                                      : t("stations.courseGone", { dish: d.name });
+                                  })
+                                }
+                                options={courseOptions}
+                              />
+                              <MinutesField
+                                key={d.plateMinutes ?? "none"}
+                                dish={d}
+                                save={(plateMinutes) =>
+                                  change(async () => {
+                                    await api("/kitchen/stations/dish", {
+                                      method: "PUT",
+                                      body: { siteId, menuItemId: d.id, plateMinutes },
+                                    });
+                                    return plateMinutes
+                                      ? t("stations.minutesDone", { dish: d.name, count: plateMinutes })
+                                      : t("stations.minutesGone", { dish: d.name });
+                                  })
+                                }
+                              />
+                            </div>
                           ) : (
-                            <Line key={d.id} label={d.name} value={nameOf(d.stationId) || t("stations.noStation")} />
+                            <Line
+                              key={d.id}
+                              label={d.name}
+                              sub={[courseName(d.course), d.plateMinutes ? t("stations.minutes", { count: d.plateMinutes }) : ""]
+                                .filter(Boolean)
+                                .join(", ")}
+                              value={nameOf(d.stationId) || t("stations.noStation")}
+                            />
                           ),
                         )}
                     </section>
                   );
                 })}
               </section>
-            ) : null}
+            }
           </>
         );
       }}
     </RecordGate>
+  );
+}
+
+/** Minutes from accepting the order to the plate, for one dish. Saved with its own button, which shows once the number was changed. */
+function MinutesField({ dish, save }: { dish: Dish; save: (minutes: number | null) => Promise<void> }) {
+  const was = dish.plateMinutes ? String(dish.plateMinutes) : "";
+  const [text, setText] = useState(was);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const n = Number(text.trim());
+        if (text.trim() && (!Number.isInteger(n) || n < 1 || n > 240)) return setError(t("stations.minutesWrong"));
+        setError(null);
+        void save(text.trim() ? n : null);
+      }}
+    >
+      <TextField label={t("stations.minutesOf", { name: dish.name })} value={text} onChange={setText} inputMode="numeric" error={error} />
+      {text.trim() !== was ? (
+        <Actions>
+          <Button type="submit" label={t("stations.minutesSaveNamed", { name: dish.name })}>
+            {t("stations.minutesSave")}
+          </Button>
+        </Actions>
+      ) : null}
+    </form>
+  );
+}
+
+/** The business's list of courses, in the order they are served: rename, take out, add, move up. One save for the whole list. */
+function CoursesForm({ courses, change }: { courses: Course[]; change: (send: () => Promise<string>) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<{ id?: string; name: string }[]>(courses);
+  if (!open)
+    return (
+      <section>
+        <h2>{t("stations.coursesTitle")}</h2>
+        <p className="fc-line__sub">{courses.map((c) => c.name).join(", ") || t("stations.coursesNone")}</p>
+        <Actions>
+          <Button variant="secondary" onClick={() => setOpen(true)}>
+            {t("stations.coursesChange")}
+          </Button>
+        </Actions>
+      </section>
+    );
+  const set = (i: number, name: string) => setList(list.map((c, n) => (n === i ? { ...c, name } : c)));
+  return (
+    <section>
+      <h2>{t("stations.coursesTitle")}</h2>
+      <p className="fc-line__sub">{t("stations.coursesHint")}</p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void change(async () => {
+            await api("/kitchen/stations/courses", { method: "PUT", body: { courses: list.filter((c) => c.name.trim()) } });
+            return t("stations.coursesSaved");
+          });
+        }}
+      >
+        {list.map((c, i) => (
+          <div key={c.id ?? `new-${i}`} className="bo-screen">
+            <TextField label={t("stations.courseNumber", { number: i + 1 })} value={c.name} onChange={(v) => set(i, v)} />
+            <Actions>
+              {i > 0 ? (
+                <Button
+                  variant="secondary"
+                  label={t("stations.courseUpNamed", { name: c.name })}
+                  onClick={() => setList(list.map((x, n) => (n === i - 1 ? c : n === i ? list[i - 1]! : x)))}
+                >
+                  {t("stations.courseUp")}
+                </Button>
+              ) : null}
+              <Button
+                variant="secondary"
+                label={t("stations.courseOutNamed", { name: c.name })}
+                onClick={() => setList(list.filter((_, n) => n !== i))}
+              >
+                {t("stations.courseOut")}
+              </Button>
+            </Actions>
+          </div>
+        ))}
+        <Actions>
+          <Button variant="secondary" onClick={() => setList([...list, { name: "" }])}>
+            {t("stations.courseAdd")}
+          </Button>
+          <Button type="submit">{t("stations.coursesSave")}</Button>
+          <Button variant="secondary" onClick={() => (setList(courses), setOpen(false))}>
+            {t("stations.cancel")}
+          </Button>
+        </Actions>
+      </form>
+    </section>
   );
 }

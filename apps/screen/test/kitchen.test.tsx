@@ -38,6 +38,29 @@ const whole = (done: string[], completed = false) => ({
   canComplete: done.length === 2 && !completed,
   completed,
 });
+/** An order booked by front of house: one dish of this display's, new, accepted or done. */
+const ticket = (id: string, label: string, name: string, state: "new" | "accepted" | "done" = "new", extra: object[] = []) => ({
+  id,
+  label,
+  note: null,
+  at: Date.now() - 120_000,
+  lines: [
+    {
+      id: `${id}-l1`,
+      name,
+      qty: 1,
+      note: null,
+      course: "main",
+      stationId: null,
+      plateMinutes: 12,
+      acceptedAt: state === "new" ? null : Date.now() - 60_000,
+      doneAt: state === "done" ? Date.now() : null,
+      own: true,
+    },
+    ...extra,
+  ],
+});
+const tickets = (list: object[], stations: string[] = []) => ({ body: { orders: list, stations, courses: [], now: Date.now() } });
 const order = (id: string, name: string) => ({ id, at: Date.now() - 60_000, name, qty: 1, sentBackQty: 0, sentBackAt: null });
 
 describe("a kitchen display", () => {
@@ -56,12 +79,83 @@ describe("a kitchen display", () => {
   it("set to orders: shows the orders and asks for no tasks", async () => {
     const server = fakeServer({
       "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([ticket("o1", "Table 4", "Penne")]),
       "GET /orders": { body: { orders: [order("e1", "Leek soup")] } },
     });
     render(<App />);
-    expect(await screen.findByText(/1 × Leek soup/)).toBeTruthy();
+    expect(await screen.findByText("1 × Penne")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Tasks" })).toBeNull();
     expect(server.sent("/tasks")).toHaveLength(0);
+    // What was sold is behind a button, and the way back is there too.
+    expect(screen.queryByText(/Leek soup/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(await screen.findByText(/1 × Leek soup/)).toBeTruthy();
+    expect(screen.queryByText("1 × Penne")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to the orders" }));
+    expect(await screen.findByText("1 × Penne")).toBeTruthy();
+  });
+
+  it("accepts an order with a tap, marks a dish done, then everything that is left, and shows what other stations make", async () => {
+    const other = {
+      id: "o1-l3",
+      name: "Tiramisu",
+      qty: 2,
+      note: null,
+      course: "dessert",
+      stationId: "st2",
+      plateMinutes: null,
+      acceptedAt: null,
+      doneAt: null,
+      own: false,
+    };
+    const mine = (state: "new" | "accepted" | "done", id: string, name: string) => ({
+      ...ticket("x", "", name, state).lines[0]!,
+      id,
+      note: id === "o1-l1" ? "no cheese" : null,
+    });
+    let state: ("new" | "accepted" | "done")[] = ["new", "new", "new"];
+    const now = () =>
+      state.every((x) => x === "done")
+        ? []
+        : [
+            {
+              ...ticket("o1", "Table 4", "Penne"),
+              note: "birthday",
+              lines: [mine(state[0]!, "o1-l1", "Penne"), mine(state[1]!, "o1-l2", "Steak"), mine(state[2]!, "o1-l4", "Salad"), other],
+            },
+          ];
+    const server = fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": () => tickets(now(), ["Pasta"]),
+      "POST /tickets/o1/accept": () => {
+        state = ["accepted", "accepted", "accepted"];
+        return { body: { order: now()[0] } };
+      },
+      "POST /tickets/o1/done": (call) => {
+        const lineId = (call.body as { lineId?: string }).lineId;
+        state = lineId ? ["done", state[1]!, state[2]!] : ["done", "done", "done"];
+        return { body: { order: null } };
+      },
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByRole("heading", { name: "Table 4" })).toBeTruthy();
+    expect(screen.getByText("For Pasta, and the dishes that have no station.")).toBeTruthy();
+    expect(screen.getByText("birthday")).toBeTruthy();
+    expect(screen.getByText(/no cheese/)).toBeTruthy();
+    expect(screen.getByText("At other stations: 2 × Tiramisu")).toBeTruthy();
+    // Nothing can be done before the order is accepted.
+    expect(screen.queryByRole("button", { name: "Penne for Table 4 is done" })).toBeNull();
+    expect(container.querySelector(".sc-ticket--new")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Accept the order for Table 4" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Penne for Table 4 is done" }));
+    await waitFor(() => expect(server.sent("/tickets/o1/done").map((c) => c.body)).toEqual([{ lineId: "o1-l1" }]));
+    expect(await screen.findByText("done")).toBeTruthy();
+    expect(container.querySelector(".sc-ticket--new")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Everything of ours for Table 4 is done" }));
+    expect(await screen.findByText("No orders are waiting.")).toBeTruthy();
+    expect(server.sent("/tickets/o1/accept")).toHaveLength(1);
+    expect(server.sent("/tickets/o1/done").map((c) => c.body)).toEqual([{ lineId: "o1-l1" }, {}]);
+    expect(container.textContent).not.toMatch(/€|\$|total|price/i);
   });
 
   it("opens a task, ticks its steps and finishes it, each with one tap", async () => {
@@ -181,9 +275,11 @@ describe("a kitchen display", () => {
   it("set to both: one page at a time with a switch, and a new order flashes the screen while the tasks are open", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let orders = [order("e1", "Leek soup")];
+    let booked = [ticket("o1", "Table 1", "Penne", "accepted")];
     fakeServer({
       "GET /config": config({ shows: "both", flash: true, sound: false }),
       "GET /tasks": { body: { tasks: [line] } },
+      "GET /tickets": () => tickets(booked),
       "GET /orders": () => ({ body: { orders } }),
     });
     const { container } = render(<App />);
@@ -196,8 +292,16 @@ describe("a kitchen display", () => {
     });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(container.querySelector(".sc--flash")).toBeNull();
-    // Two orders come in.
-    orders = [order("e3", "Tiramisu"), order("e2", "Steak"), ...orders];
+    // A dish of an order that was already there is marked done, and so joins what was sold under its line's id: that is no news.
+    orders = [order("o1-l1", "Penne"), ...orders];
+    booked = [];
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    // Two orders come in: one booked for a table, one dish sold by hand.
+    orders = [order("e2", "Steak"), ...orders];
+    booked = [ticket("o2", "Table 7", "Tiramisu")];
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_500);
     });
@@ -205,7 +309,8 @@ describe("a kitchen display", () => {
     expect(container.querySelector(".sc--flash")).not.toBeNull();
     // The alert leads to the orders; back on the tasks nothing flashes any more.
     fireEvent.click(screen.getByRole("button", { name: "Show orders" }));
-    expect(await screen.findByText(/1 × Tiramisu/)).toBeTruthy();
+    expect(await screen.findByText("1 × Tiramisu")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Table 7" })).toBeTruthy();
     expect(screen.queryByText("Cut the onions")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
     expect(await screen.findByText("Cut the onions")).toBeTruthy();
@@ -219,6 +324,7 @@ describe("a kitchen display", () => {
     fakeServer({
       "GET /config": config({ shows: "both", flash: false, sound: true }),
       "GET /tasks": { body: { tasks: [] } },
+      "GET /tickets": tickets([]),
       "GET /orders": () => ({ body: { orders } }),
     });
     const { container } = render(<App />);
@@ -261,7 +367,7 @@ describe("a prep display", () => {
       "GET /config": prep(null),
       "GET /tasks": { body: { tasks: [line] } },
       "GET /tasks/a1": { body: { task: whole([]) } },
-      "GET /orders": { body: { orders: [order("e1", "Leek soup")] } },
+      "GET /tickets": tickets([ticket("o1", "Table 2", "Leek soup")]),
       "GET /prep/stations": { body: { stations: [] } },
       "POST /prep/orders": { body: { ordersUntil: until.getTime() } },
     });
@@ -303,7 +409,7 @@ describe("a prep display", () => {
           ],
         },
       },
-      "GET /orders": { body: { orders: [order("e1", "Tiramisu")], stations: ["Desserts"] } },
+      "GET /tickets": tickets([ticket("o1", "Table 2", "Tiramisu")], ["Desserts"]),
       "POST /prep/orders": { body: { ordersUntil: until, ordersStation: "st2" } },
     });
     render(<App />);

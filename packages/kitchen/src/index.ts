@@ -55,6 +55,7 @@ export {
   type DishStation,
   type Station,
 } from "./stations.ts";
+export { DEFAULT_COURSES, getCourses, PLATE_MINUTES_MAX, setCategoryCourse, setCourses, setDishService, type Course } from "./courses.ts";
 export { prepCard, recipeTree, type PrepCard, type PrepLine, type PrepStep } from "./prep-card.ts";
 export {
   getAlertPercent,

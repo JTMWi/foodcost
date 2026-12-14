@@ -14,3 +14,4 @@ export * from "./order-history.ts";
 export * from "./home.ts";
 export * from "./level-check.ts";
 export * from "./requests.ts";
+export * from "./kitchen-orders.ts";

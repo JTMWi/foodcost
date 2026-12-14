@@ -27,6 +27,7 @@ const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
 const ChangesScreen = later(() => import("./screens/Changes.tsx").then((m) => m.ChangesScreen));
 const OrderHistoryScreen = later(() => import("./screens/OrderHistory.tsx").then((m) => m.OrderHistoryScreen));
+const BookOrder = later(() => import("./screens/BookOrder.tsx").then((m) => m.BookOrder));
 const PasswordScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.PasswordScreen));
 const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.TwoStepScreen));
 const ApiTokens = later(() => import("./screens/ApiTokens.tsx").then((m) => m.ApiTokens));
@@ -303,7 +304,11 @@ export function App() {
         ) : id === "used" ? (
           <StockUse role={role} go={go} />
         ) : id === "orders" ? (
-          <OrderHistoryScreen role={role} go={go} />
+          action === "new" ? (
+            <BookOrder role={role} go={go} />
+          ) : (
+            <OrderHistoryScreen role={role} go={go} />
+          )
         ) : (
           <StockCount role={role} go={go} />
         );

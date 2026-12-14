@@ -1,0 +1,237 @@
+import { useState, type FormEvent } from "react";
+import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import { api, errorText, seesOrders } from "../api.ts";
+import en from "../locales/en/bookOrder.json";
+
+const t = textsOf("web", en);
+
+interface Site {
+  id: string;
+  name: string;
+}
+interface Dish {
+  id: string;
+  name: string;
+  category: string | null;
+  soldOut: boolean;
+}
+interface OpenLine {
+  id: string;
+  name: string;
+  qty: number;
+  acceptedAt: number | null;
+  doneAt: number | null;
+}
+interface OpenOrder {
+  id: string;
+  label: string;
+  lines: OpenLine[];
+}
+interface Chosen {
+  menuItemId: string;
+  name: string;
+  qty: number;
+  note: string;
+}
+
+/**
+ * Front of house books the dishes of one table as one order for the kitchen (before a till does it). The screen has no prices: the
+ * switch that opens it can be given to someone who sees none.
+ */
+export function BookOrder({ role, go }: { role: string; go: (path: string) => void }) {
+  const sites = useRecord<Site[]>(() => api<Site[]>("/kitchen/sites"), "book-order-sites");
+  const [chosen, setChosen] = useState<string | null>(null);
+  return (
+    <>
+      <ScreenHeader kicker={t("bookOrder.kicker")} title={t("bookOrder.title")} />
+      <Body>
+        <p className="fc-line__sub">{t("bookOrder.intro")}</p>
+        <RecordGate record={sites}>
+          {(loaded) => {
+            const list = loaded!;
+            const siteId = chosen && list.some((s) => s.id === chosen) ? chosen : (list[0]?.id ?? "");
+            return (
+              <>
+                {list.length > 1 ? (
+                  <SelectField
+                    label={t("bookOrder.site")}
+                    value={siteId}
+                    onChange={setChosen}
+                    options={list.map((s) => ({ value: s.id, label: s.name }))}
+                  />
+                ) : null}
+                {siteId ? <OrderForm key={siteId} siteId={siteId} seesOpen={seesOrders(role)} /> : null}
+              </>
+            );
+          }}
+        </RecordGate>
+        <Actions>
+          {seesOrders(role) ? (
+            <Button variant="secondary" onClick={() => go("stock/orders")}>
+              {t("bookOrder.history")}
+            </Button>
+          ) : null}
+          <Button variant="secondary" onClick={() => go("stock")}>
+            {t("bookOrder.back")}
+          </Button>
+        </Actions>
+      </Body>
+    </>
+  );
+}
+
+function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) {
+  const [reload, setReload] = useState(0);
+  const menu = useRecord<{ dishes: Dish[] }>(
+    () => api<{ dishes: Dish[] }>(`/kitchen/orders/menu?siteId=${encodeURIComponent(siteId)}`),
+    `book-menu-${siteId}`,
+  );
+  const open = useRecord<{ orders: OpenOrder[] }>(
+    () =>
+      seesOpen
+        ? api<{ orders: OpenOrder[] }>(`/kitchen/orders/open?siteId=${encodeURIComponent(siteId)}`)
+        : Promise.resolve({ orders: [] }),
+    `book-open-${siteId}-${reload}`,
+  );
+  const [label, setLabel] = useState("");
+  const [note, setNote] = useState("");
+  const [lines, setLines] = useState<Chosen[]>([]);
+  const [labelError, setLabelError] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ tone: "info" | "error"; text: string } | null>(null);
+  const [sending, setSending] = useState(false);
+
+  const add = (d: Dish) =>
+    setLines((now) =>
+      now.some((l) => l.menuItemId === d.id)
+        ? now.map((l) => (l.menuItemId === d.id ? { ...l, qty: l.qty + 1 } : l))
+        : [...now, { menuItemId: d.id, name: d.name, qty: 1, note: "" }],
+    );
+  const less = (id: string) =>
+    setLines((now) => now.flatMap((l) => (l.menuItemId !== id ? [l] : l.qty > 1 ? [{ ...l, qty: l.qty - 1 }] : [])));
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    setMessage(null);
+    setLabelError(label.trim() ? null : t("bookOrder.needLabel"));
+    if (!label.trim()) return;
+    if (lines.length === 0) return setMessage({ tone: "error", text: t("bookOrder.needDish") });
+    setSending(true);
+    try {
+      await api("/kitchen/orders", {
+        method: "POST",
+        body: {
+          siteId,
+          label: label.trim(),
+          ...(note.trim() ? { note: note.trim() } : {}),
+          lines: lines.map((l) => ({ menuItemId: l.menuItemId, qty: l.qty, ...(l.note.trim() ? { note: l.note.trim() } : {}) })),
+        },
+      });
+      setMessage({ tone: "info", text: t("bookOrder.sent", { label: label.trim() }) });
+      setLabel("");
+      setNote("");
+      setLines([]);
+      setReload((n) => n + 1);
+    } catch (err) {
+      setMessage({ tone: "error", text: errorText(err) });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <>
+      <RecordGate record={menu}>
+        {(loaded) => {
+          const dishes = loaded!.dishes;
+          const categories = [...new Set(dishes.map((d) => d.category ?? ""))].sort((a, b) =>
+            a === "" ? 1 : b === "" ? -1 : a.localeCompare(b),
+          );
+          return (
+            <form onSubmit={(e) => void send(e)}>
+              <TextField
+                label={t("bookOrder.label")}
+                value={label}
+                onChange={setLabel}
+                hint={t("bookOrder.labelHint")}
+                error={labelError}
+                required
+              />
+              <h2>{t("bookOrder.dishes")}</h2>
+              {dishes.length === 0 ? <p>{t("bookOrder.noDishes")}</p> : null}
+              {categories.map((category) => (
+                <section key={category}>
+                  <h3>{category || t("bookOrder.noCategory")}</h3>
+                  <Actions>
+                    {dishes
+                      .filter((d) => (d.category ?? "") === category)
+                      .map((d) =>
+                        d.soldOut ? (
+                          <span key={d.id} className="fc-line__sub">
+                            {t("bookOrder.soldOut", { name: d.name })}
+                          </span>
+                        ) : (
+                          <Button key={d.id} variant="secondary" label={t("bookOrder.add", { name: d.name })} onClick={() => add(d)}>
+                            {d.name}
+                          </Button>
+                        ),
+                      )}
+                  </Actions>
+                </section>
+              ))}
+              <h2>{t("bookOrder.chosen")}</h2>
+              {lines.length === 0 ? <p className="fc-line__sub">{t("bookOrder.nothing")}</p> : null}
+              {lines.map((l) => (
+                <div key={l.menuItemId}>
+                  <Line label={t("bookOrder.line", { qty: l.qty, name: l.name })} value="" />
+                  <TextField
+                    label={t("bookOrder.lineNote", { name: l.name })}
+                    value={l.note}
+                    onChange={(v) => setLines((now) => now.map((x) => (x.menuItemId === l.menuItemId ? { ...x, note: v } : x)))}
+                  />
+                  <Actions>
+                    <Button variant="secondary" label={t("bookOrder.oneLess", { name: l.name })} onClick={() => less(l.menuItemId)}>
+                      {t("bookOrder.one")}
+                    </Button>
+                  </Actions>
+                </div>
+              ))}
+              <TextField label={t("bookOrder.note")} value={note} onChange={setNote} />
+              {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+              <Actions>
+                <Button type="submit" disabled={sending}>
+                  {t("bookOrder.send")}
+                </Button>
+              </Actions>
+            </form>
+          );
+        }}
+      </RecordGate>
+      {seesOpen ? (
+        <RecordGate record={open}>
+          {(loaded) => (
+            <section>
+              <h2>{t("bookOrder.open")}</h2>
+              {loaded!.orders.length === 0 ? <p className="fc-line__sub">{t("bookOrder.openNone")}</p> : null}
+              {loaded!.orders.map((o) => (
+                <Line
+                  key={o.id}
+                  label={o.label}
+                  sub={o.lines
+                    .map((l) =>
+                      t("bookOrder.openLine", {
+                        qty: l.qty,
+                        name: l.name,
+                        state: l.doneAt ? t("bookOrder.stateDone") : l.acceptedAt ? t("bookOrder.stateAccepted") : t("bookOrder.stateNew"),
+                      }),
+                    )
+                    .join(" · ")}
+                  value=""
+                />
+              ))}
+            </section>
+          )}
+        </RecordGate>
+      ) : null}
+    </>
+  );
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { textsOf } from "@foodcost/ui";
 import { ask, Refused, type Config } from "../api.ts";
-import { OrderHistory } from "./OrderHistory.tsx";
+import { Orders } from "./Orders.tsx";
 import { useClock } from "./poll.ts";
 import { Tasks } from "./Tasks.tsx";
 import en from "../locales/en/prep.json";
@@ -133,7 +133,7 @@ export function Prep({ config, reload }: { config: Config; reload: () => void })
       ) : null}
       {receiving ? (
         <div className="sc-prep">
-          {part("orders", t("prep.ordersLarger"), <OrderHistory />)}
+          {part("orders", t("prep.ordersLarger"), <Orders />)}
           {part("tasks", t("prep.tasksLarger"), <Tasks />)}
         </div>
       ) : (
