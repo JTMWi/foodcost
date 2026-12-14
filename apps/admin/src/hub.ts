@@ -40,6 +40,7 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
       id: "screens",
       entries: [
         ...(may("device", "read") ? [here("screens")] : []),
+        ...(may("device", "read") && apps.kitchen ? [here("menus"), here("fonts")] : []),
         ...(may("clock", "correct") && apps.shifts ? [here("clockRules")] : []),
       ],
     },
@@ -57,7 +58,7 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
           : []),
       ],
     },
-    { id: "security", entries: [away("password", "/#account"), ...(manages ? [here("security")] : [])] },
+    { id: "security", entries: [away("password", "/#account"), ...(manages ? [here("twoStep"), here("security")] : [])] },
     {
       id: "data",
       entries: [

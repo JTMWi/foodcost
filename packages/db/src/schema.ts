@@ -566,6 +566,40 @@ export interface DevicesTable {
  * A screen waiting to be paired, or paired and waiting to collect its token (ADR 0029). Shared on purpose: the screen has no
  * company until an owner types its code. Only SHA-256 hashes of the code and of the screen's secret are kept.
  */
+/** A named built menu (ADR 0029, phase 6): its look and the categories of the live menu it shows, as JSON text. */
+export interface MenusTable {
+  id: string;
+  company_id: string;
+  name: string;
+  channel: SalesChannel;
+  /** JSON list of category names; empty = all. */
+  categories: string;
+  /** JSON: style, theme, brand colour, fonts, text size, switches (`@foodcost/media` `cleanLook`). */
+  look: string;
+  /** `built` (laid out from the look) or `picture` (the owner's artwork with boxes on it). */
+  kind: Generated<string>;
+  /** The artwork of a picture menu, a row of `images`; null for a built menu and until one is uploaded. */
+  image_id: string | null;
+  /** The artwork's size in pixels, read from its bytes. */
+  picture_w: number | null;
+  picture_h: number | null;
+  /** JSON: the boxes of a picture menu and how it is shown (`@foodcost/media` `cleanLayout`). */
+  layout: Generated<string>;
+  /** JSON: the layout before the last save that changed it, to put back; null until then. */
+  layout_before: string | null;
+  created_at: number;
+  updated_at: number;
+}
+/** A week plan that picks a menu by day and time (JSON `entries`), and what to show outside every window (JSON `outside`). */
+export interface MenuSchedulesTable {
+  id: string;
+  company_id: string;
+  name: string;
+  entries: string;
+  outside: string;
+  created_at: number;
+  updated_at: number;
+}
 /** A picture shown on a paired screen (ADR 0029, phase 5): the picture is a row of `images`, this says how it is shown. */
 export interface DisplaySlidesTable {
   id: string;
@@ -1107,6 +1141,8 @@ export interface Database {
   production_plan_shares: ProductionPlanSharesTable;
   staff_pins: StaffPinsTable;
   display_slides: DisplaySlidesTable;
+  menus: MenusTable;
+  menu_schedules: MenuSchedulesTable;
   invoices: InvoicesTable;
   invoice_matches: InvoiceMatchesTable;
   recipe_lines: RecipeLinesTable;

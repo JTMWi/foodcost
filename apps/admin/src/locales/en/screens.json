@@ -75,5 +75,18 @@
   "screens.placeCodeHint": "On: a small box in the corner shows six digits that change every 30 seconds, with a square code a phone can scan. People clock in from their own phone with it. Set what each site accepts under Clock rules.",
   "screens.modePictures": "Pictures",
   "screens.modeHintPictures": "A menu, poster or notice you made elsewhere (PNG, JPG or PDF), shown full screen. Add the pictures after saving.",
-  "screens.savePicturesFirst": "Save this screen first, then add its pictures."
+  "screens.savePicturesFirst": "Save this screen first, then add its pictures.",
+  "screens.menuSource": "Look of the menu",
+  "screens.sourcePlain": "Plain list",
+  "screens.sourceMenu": "One of your menus",
+  "screens.sourceSchedule": "A schedule",
+  "screens.builtMenu": "Menu",
+  "screens.builtSchedule": "Schedule",
+  "screens.builtHint": "The menu or schedule decides the style, colours, fonts and what is shown; a picture menu shows your own design. Make them under Menus on screens.",
+  "screens.sourceTurn": "Several menus in turn",
+  "screens.turnMenus": "Menus to show in turn",
+  "screens.turnChooseTwo": "Choose at least two menus. With one, the screen shows the plain list.",
+  "screens.turnOrder": "Shown in this order: {{names}}. Tap a menu off and on again to move it to the end.",
+  "screens.turnSeconds": "Seconds each menu stays",
+  "screens.turnSecondsHint": "From 5 to 600. A guest needs about 20 seconds to read a board."
 }

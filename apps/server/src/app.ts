@@ -16,7 +16,7 @@ import {
 import { withCompany, type Db, type Sealer } from "@foodcost/db";
 import { INVOICE_MAX_BYTES } from "@foodcost/importer";
 import { getNumberFormat, IMAGE_MAX_BYTES } from "@foodcost/kitchen";
-import { PDF_MAX_BYTES } from "@foodcost/media";
+import { LOGO_MAX_BYTES, PDF_MAX_BYTES } from "@foodcost/media";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 import type { ServerSettings } from "./server-routes.ts";
 import { apiV1 } from "./api-v1.ts";
@@ -173,6 +173,10 @@ export function createApp({
     maxSize: PDF_MAX_BYTES,
     onError: (c) => c.json({ error: "That file is too large (20 MB at most)." }, 413),
   });
+  const logoLimit = bodyLimit({
+    maxSize: LOGO_MAX_BYTES,
+    onError: (c) => c.json({ error: "That logo is too large (2 MB at most)." }, 413),
+  });
   const documentLimit = bodyLimit({ maxSize: MAX_FILE_BYTES, onError: tooLarge });
   const invoiceLimit = bodyLimit({
     maxSize: INVOICE_MAX_BYTES,
@@ -193,11 +197,13 @@ export function createApp({
           ? invoiceLimit
           : method === "PUT" && path === "/backups/upload"
             ? backupLimit
-            : method === "POST" && /^\/screens\/[^/]+\/slides$/.test(path)
+            : (method === "POST" && /^\/screens\/[^/]+\/slides$/.test(path)) || (method === "PUT" && /^\/menus\/[^/]+\/picture$/.test(path))
               ? slideLimit
-              : method === "PUT" && /^\/people\/[^/]+\/documents\/[^/]+\/file$/.test(path)
-                ? documentLimit
-                : jsonLimit;
+              : method === "PUT" && path === "/menu-logo"
+                ? logoLimit
+                : method === "PUT" && /^\/people\/[^/]+\/documents\/[^/]+\/file$/.test(path)
+                  ? documentLimit
+                  : jsonLimit;
     // Uploads must say their size up front, so the limit (and "one backup at a time") is checked
     // before the body is read; browsers always send it for a file. Without it the whole body would be
     // read into memory first.

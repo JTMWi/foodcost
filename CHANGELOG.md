@@ -3,6 +3,54 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: two-step sign-in to enter the back office (optional)
+
+- A new choice in the back office, under Security, Two-step sign-in: ask for two-step sign-in from everyone who enters the back office. It is off until an owner or admin switches it on, and switching it asks for the password again.
+- While it is on, someone without two-step sign-in can't open the back office or use what only the back office does (team, roles, screens, backups, server settings and the like). They are told why, with a button to the place where they turn it on for themselves. The phone app and shift planning stay open to them.
+- You can only switch it on once you have two-step sign-in yourself, so nobody locks themselves out. The screen lists who it would keep out.
+- No database change.
+
+## Earlier: food cost % in the recipe list
+
+- A recipe that is sold as a dish by itself (a menu item whose only part is that recipe) shows its food cost % under the cost per serving. It uses the price with the highest VAT %, which gives the lowest margin; with several such dishes, the highest %. Cooks see no figure.
+
+## Earlier: dine in, takeaway and delivery prices side by side on menus
+
+- A picture menu's kind of price can be changed after it was made: three buttons in its editor (Dine in, Takeaway, Delivery).
+- One price box can show its own kind of price ("Price for"), so one picture can have a column for the table, one for takeaway and one for delivery. A dish that is not sold that way shows nothing in that box.
+- A new kind of box, the column header: the word (Dine in, Takeaway, Delivery) or a small icon in the text's colour (a set table, a bag, a scooter with a delivery box).
+- Built menus (List, Cards, Board) can show two or three price columns: choose them under "Price columns" and whether words or icons head them. With none chosen a menu shows one price, as before.
+- Nothing changes for menus already made, and no database change is needed.
+
+## Earlier: picture menus, part 3 (more boxes, menus in turn, layout file)
+
+- Three more kinds of box on a picture menu: a dish's description, its allergens ("Contains: …", "Might contain: …", or "Ask our staff about allergens" while an ingredient was never checked; never "free of"), and a note with your own words (up to 200 characters) that belongs to no dish.
+- A menu screen can show several menus in turn (Screens, change the screen, "Several menus in turn"): choose two to eight menus in the order you want and how many seconds each stays. Built menus and picture menus can be mixed.
+- "Put back the layout from before the last save" in the picture menu editor: one step back, and pressing it again undoes that. The database gets one column on `menus` (migration 0047).
+- A layout can be downloaded as a file and loaded on another menu or in another business with the same dishes: boxes find their dish by id, then by name, and a box whose dish is not there is left out and counted. The file holds no picture and no prices. Loading shows the layout in the editor; nothing is saved until you press Save.
+
+## Next: picture menus, part 2 (column tool, colours from the picture, price format, designer brief)
+
+- A picture menu says how its prices are written: with the currency sign (€ 12,50), the number alone (12,50), or short (12 and 12,50), for a design that has its own sign or none.
+- "A whole column" on a box makes the same box for each next dish of the category, straight under each other, with the space between rows you type. It says when it stopped at the last dish or at the bottom of the picture.
+- A text colour, a patch colour and the colour beside the picture can be picked from the picture with one click. The editor warns when a text is hard to read on what is behind it (under 3 to 1), in the box and in the list of boxes.
+- The list of menus says how many boxes of a picture menu show nothing because their dish is gone.
+- "Brief for your designer" under Menus on screens: what to tell whoever makes the design (shape, size, file, empty price spots, calm background), with a button to copy it. No change to the database.
+
+## Next: your own menu design with live prices (picture menus, part 1)
+
+- In the back office, "Menus on screens", "Add a picture menu": upload your own design (PNG, JPG or one page of a PDF) and put boxes on it for a dish's price, its name or a sold-out mark. Drag a box to move it, drag its round corner to size it, or use the arrow keys and the number fields. Boxes snap to each other so a column is straight, and "Same again below" adds the next dish of the category one row down.
+- The boxes follow the live menu: a new price or a sold-out dish shows on the screen within half a minute. A sold-out dish shows "Sold out" in place of its price (or nothing, as you choose) and its name is dimmed. A box whose dish was removed shows nothing, and the editor says which boxes those are.
+- A box has a font from the 38 bundled ones, a text size, a colour, bold or not, left, centre or right, and an optional patch colour that covers what is printed underneath. Places and sizes are shares of the picture, so one layout is right on any size of TV. A new picture keeps every box.
+- A picture menu is chosen on a menu screen or in a schedule like any other menu. It is not a design tool: no layers, shapes or picture editing, and no PSD or AI files. The database gets five columns on `menus` (migration 0046). Like the other menus, layouts are kept by the nightly copy of the whole database, not by the backup file.
+
+## Next: menus built for a screen (ADR 0029, phase 6)
+
+- In the back office, "Menus on screens": make a menu (Lunch, Dinner, Drinks) from your dishes and choose how it looks: List, Cards or Board, light, dark or high contrast, one colour of your own, a font for headings and one for text (38 to choose from, grouped by feel), your logo, a title, and whether prices and allergens show. A preview shows it as the TV will. Prices and dishes follow the live menu by themselves.
+- A colour that can't be read on the background is refused, and the message says whether to go darker or lighter.
+- A schedule shows one menu at lunch and another in the evening, per weekday, typed like opening hours ("11:30-14:30"). Outside those times the screen shows a notice you type, or nothing.
+- On a menu screen (Screens, change the screen) you choose a menu or a schedule. A screen that has neither keeps the plain list it showed before. The database gets two tables (migration 0045). These menus are not in the backup file yet; the nightly copy of the whole database has them.
+
 ## Next: pictures on a screen (ADR 0029, phase 5)
 
 - A screen can be set to "Pictures": it shows a menu, poster or notice you made elsewhere, full screen, several in turn. In the back office, Screens, change the screen, add a PNG, JPG or PDF (a PDF becomes a picture a page, up to 20 pages), say how long each shows and between which days, and put them in order.
