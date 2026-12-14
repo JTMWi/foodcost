@@ -1,7 +1,7 @@
 {
   "clockRules.backOffice": "Back office",
   "clockRules.title": "Clock rules",
-  "clockRules.intro": "Where people may clock in from their own phone. The tablet at a site is not affected. Clocking out and breaks work from anywhere.",
+  "clockRules.intro": "From where people may clock in on their phone. The clock-in kiosk at a site is not affected. Clocking out and breaks work from anywhere.",
   "clockRules.loading": "Loading…",
   "clockRules.none": "There are no sites yet. Add one in shift planning first.",
   "clockRules.own": "Clocking in from a phone",
