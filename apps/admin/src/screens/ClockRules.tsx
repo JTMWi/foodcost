@@ -94,7 +94,7 @@ function SiteForm({ site, only }: { site: SiteRules; only: boolean }) {
         },
       });
       setTagUrl(saved.tagUrl);
-      setNote(t("clockRules.saved", { site: site.name }));
+      setNote(t("clockRules.saved"));
     } catch (err) {
       fail(err);
     } finally {

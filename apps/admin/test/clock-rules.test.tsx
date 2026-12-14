@@ -24,7 +24,7 @@ describe("the Clock rules screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(server.sent("/kitchen/clock/rules/s1")).toHaveLength(1));
     expect(put(server)).toEqual({ own: "anywhere", methods: [], outside: "block", ips: [], circle: null });
-    expect(await screen.findByText("Saved the rules for Main.")).toBeTruthy();
+    expect(await screen.findByText("Saved the rules for phone clocking.")).toBeTruthy();
   });
 
   it("sends the chosen ways, the addresses as a list and the circle as numbers", async () => {

@@ -41,5 +41,5 @@
   "clockRules.newTag": "Make a new tag address",
   "clockRules.newTagDone": "A new address was made. Tags with the old one stop working.",
   "clockRules.save": "Save",
-  "clockRules.saved": "Saved the rules for {{site}}."
+  "clockRules.saved": "Saved the rules for phone clocking."
 }
