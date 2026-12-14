@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: texts ready for translation
+
+- About 80 texts that the screens put together from pieces (", encrypted", " and 2 more", " (optional)") are now whole sentences in the text files, so another language can use its own word order. Nothing is translated yet and the English on the screens is the same. No database change.
+
 ## Next: change a production plan
 
 - A plan under a recipe has a Change button: the same form opens with what the plan says (servings, day, site, shares, note and its tasks), and saving changes the plan in place. Before, a plan could only be cancelled and made again.

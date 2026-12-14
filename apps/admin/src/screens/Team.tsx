@@ -207,12 +207,7 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
         {team.members.map((p) => (
           <div key={p.id} className="team-person">
             <Line
-              label={
-                <strong>
-                  {p.name}
-                  {p.you ? t("team.you") : ""}
-                </strong>
-              }
+              label={<strong>{p.you ? t("team.you", { name: p.name }) : p.name}</strong>}
               sub={t("team.since", { email: p.email, joinedAt: shortDate(p.joinedAt) })}
               value={namesOf(team, p.roles)}
             />

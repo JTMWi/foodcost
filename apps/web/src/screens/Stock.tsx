@@ -225,13 +225,16 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
                       <span className="fc-delta--bad">
                         {t("stock.belowOrderNow", { minQty: qty(item.minQty!), unit: unitShort(item.unit) })}
                       </span>
+                    ) : item.minQty != null ? (
+                      t("stock.keep", { unit: unitShort(item.unit), minQty: qty(item.minQty) })
                     ) : (
-                      `${unitShort(item.unit)}${item.minQty != null ? t("stock.keep", { minQty: qty(item.minQty) }) : ""}`
+                      unitShort(item.unit)
                     )}
                     {one ? null : (
                       <span className="fc-block">
-                        {location.name}
-                        {Object.keys(item.levels).length > 1 ? t("stock.inAll", { total: qty(item.total) }) : ""}
+                        {Object.keys(item.levels).length > 1
+                          ? t("stock.inAll", { place: location.name, total: qty(item.total) })
+                          : location.name}
                       </span>
                     )}
                   </>
