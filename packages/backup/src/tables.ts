@@ -442,6 +442,7 @@ export const BACKED_UP_SETTINGS = [
   "apps.kitchen",
   "apps.shifts",
   "apps.tasks",
+  "apps.dimona",
   "stock.wasteReasons",
   "roster.checksOff",
   "production.lookAheadDays",

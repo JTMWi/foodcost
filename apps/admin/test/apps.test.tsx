@@ -36,6 +36,17 @@ describe("the Apps screen", () => {
     expect(screen.queryByText("Stock app")).toBeNull();
   });
 
+  it("hides the Dimona list for the business, only offered while shift planning is on", async () => {
+    const { server } = show({ kitchen: true, inventory: true, shifts: true, tasks: false, dimona: true });
+    const group = await screen.findByRole("group", { name: "Dimona list (part of shift planning)" });
+    fireEvent.click(within(group).getByRole("button", { name: "Off" }));
+    await waitFor(() => expect(server.sent("/kitchen/apps").at(-1)?.body).toEqual({ dimona: false }));
+    cleanup();
+    show({ kitchen: true, inventory: true, shifts: false, tasks: false, dimona: true });
+    await screen.findByRole("group", { name: "Food costing" });
+    expect(screen.queryByText("Dimona list (part of shift planning)")).toBeNull();
+  });
+
   it("shows what the server said when a switch can't be changed", async () => {
     fakeServer({
       "GET /kitchen/apps": { body: { kitchen: true, inventory: true, shifts: false, tasks: false } },

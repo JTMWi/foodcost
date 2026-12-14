@@ -141,6 +141,15 @@ export async function setChecksOff(scope: CompanyScope, raw: unknown, now = Date
   return off;
 }
 
+/**
+ * True when the business hides the Dimona list (company setting `apps.dimona` = "0", back office, Apps). Then
+ * nothing asks for a declaration: no reminder, and the check for a shift without one says nothing.
+ */
+export async function dimonaHidden(scope: CompanyScope): Promise<boolean> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", "apps.dimona").executeTakeFirst();
+  return row?.value === "0";
+}
+
 export interface Checked {
   /** False for a country without a rule set: nothing was checked. */
   checked: boolean;
@@ -165,7 +174,7 @@ export async function findingsFor(
     siteId: opts.siteId ?? null,
     today: opts.today,
     registeredTill: sites.length > 0 && sites.every((s) => s.has_registered_till === 1),
-    off: await checksOff(scope),
+    off: [...(await checksOff(scope)), ...((await dimonaHidden(scope)) ? (["dimona_unfiled"] as CheckId[]) : [])],
   });
   const blocked = new Set(findings.filter((f) => f.level === "block" && !f.overridden).map((f) => f.shiftId)).size;
   return { checked: true, findings, blocked };

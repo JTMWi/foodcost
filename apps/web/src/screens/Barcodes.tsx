@@ -100,7 +100,11 @@ export function IngredientBarcodes({ ingredientId }: { ingredientId: string }) {
   return (
     <section className="fc-barcodes">
       <h2 className="fc-h2">{t("barcodes.barcodes")}</h2>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       {codes?.length === 0 ? <p className="fc-muted">{t("barcodes.noBarcodesYetAddTheOne")}</p> : null}
       <ul className="fc-barcodes__list">
         {codes?.map((b) => (
@@ -160,8 +164,12 @@ export function ScanScreen({ role, currency, go }: { role: string; currency: str
       <ScreenHeader kicker={t("barcodes.stock")} title={t("barcodes.scanABarcode")} />
       <Body>
         <BarcodeInput onCode={(c) => void find(c)} busy={busy} autoFocus />
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {done ? <Notice>{done}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {done ? <Notice toast>{done}</Notice> : null}
         {result?.known ? (
           <KnownCode
             key={result.code}
@@ -313,7 +321,11 @@ function KnownCode({
             ))}
           {countsStock(role) ? (
             <form onSubmit={save} noValidate>
-              {error ? <Notice tone="error">{error}</Notice> : null}
+              {error ? (
+                <Notice tone="error" toast>
+                  {error}
+                </Notice>
+              ) : null}
               <SelectField
                 label={t("barcodes.whatHappened")}
                 value={what}
@@ -444,7 +456,11 @@ function UnknownCode({
       ) : null}
       {editsPrices(role) ? (
         <form onSubmit={save} noValidate>
-          {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {errors.form ? (
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
+          ) : null}
           <SelectField
             label={t("barcodes.addThisBarcodeTo")}
             value={mode}
@@ -601,7 +617,9 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
         <p className="fc-lead">{t("barcodes.whenAScannedBarcodeIsnT")}</p>
         {!list ? (
           errors.form ? (
-            <Notice tone="error">{errors.form}</Notice>
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
           ) : (
             <p>{t("barcodes.loading")}</p>
           )

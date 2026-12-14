@@ -36,5 +36,8 @@
   "dimona.earlier": "Two weeks earlier",
   "dimona.later": "Two weeks later",
   "dimona.back": "Back to the roster",
+  "dimona.number": "RSZ declaration number for {{name}}, {{day}} (optional)",
+  "dimona.numberHint": "The number the RSZ gave for this declaration. Leave it empty if you have none.",
+  "dimona.numberOnRecord": "RSZ declaration number: {{number}}",
   "dimona.nothingForPerson": "Nothing to declare for this person in this time."
 }

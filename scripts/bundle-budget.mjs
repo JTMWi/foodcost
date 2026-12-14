@@ -17,7 +17,8 @@ const BUDGETS = [
   { app: "apps/inventory", kB: 110 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
   // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
-  { app: "apps/shifts", kB: 102 },
+  // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.
+  { app: "apps/shifts", kB: 103 },
   // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
   { app: "apps/admin", kB: 95 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.

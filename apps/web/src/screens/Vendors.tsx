@@ -27,7 +27,11 @@ export function VendorList({ role, go }: { role: string; go: (path: string) => v
     <>
       <ScreenHeader kicker={t("vendors.prices")} title={t("vendors.vendors")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {(items ?? []).map((v) => (
           <LinkLine
             key={v.id}
@@ -106,7 +110,11 @@ function VendorFormBody({ id, go, initial: v }: { id: string | null; go: (path: 
       <ScreenHeader kicker={t("vendors.vendors")} title={id ? name || t("vendors.vendor") : t("vendors.newVendor")} />
       <Body>
         <form onSubmit={submit} noValidate>
-          {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {errors.form ? (
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
+          ) : null}
           <TextField label={t("vendors.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField
             label={t("vendors.howToOrderOptional")}

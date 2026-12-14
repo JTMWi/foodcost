@@ -116,7 +116,18 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
 
 const PERSON_FIELDS = ["name", "legalName", "email", "phone", "birthDate", "userId", "positionIds"];
 
-export function PersonForm({ id, go, role = "owner" }: { id: string | null; go: (path: string) => void; role?: string }) {
+export function PersonForm({
+  id,
+  go,
+  role = "owner",
+  dimona = true,
+}: {
+  id: string | null;
+  go: (path: string) => void;
+  role?: string;
+  /** False when the business hides the Dimona list. */
+  dimona?: boolean;
+}) {
   const [person, setPerson] = useState<Person | null>(null);
   const [positions, setPositions] = useState<Position[]>([]);
   const [logins, setLogins] = useState<Login[]>([]);
@@ -291,7 +302,7 @@ export function PersonForm({ id, go, role = "owner" }: { id: string | null; go: 
               </>
             ) : null}
             {person && correctsClock(role) ? <PersonPinSection staffId={person.id} hasLogin={Boolean(person.userId)} /> : null}
-            {person && plansRoster(role) ? (
+            {person && plansRoster(role) && dimona ? (
               <>
                 <h2 className="fc-h2">{t("people.dimona")}</h2>
                 <p className="fc-muted">{t("people.dimonaLead")}</p>

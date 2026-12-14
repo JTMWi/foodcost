@@ -389,7 +389,11 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
       <>
         <ScreenHeader kicker={t("invoices.invoice")} title={t("invoices.pricesUpdated")} />
         <Body>
-          {error ? <Notice tone="error">{error}</Notice> : null}
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : null}
           {undone ? (
             <Notice>
               {impact.stock?.received.length
@@ -453,7 +457,11 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
           {preview.duplicates.length ? (
             <Notice>{t("invoices.moreThanOneLineMatched", { names: preview.duplicates.join(", ") })}</Notice>
           ) : null}
-          {error ? <Notice tone="error">{error}</Notice> : null}
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : null}
           {vendorSelect}
           {preview.lines.some((l) => l.invoiceListPriceCents) ? (
             <label className="fc-check">
@@ -674,7 +682,11 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
       <ScreenHeader kicker={t("invoices.prices")} title={t("invoices.importAnInvoice")} />
       <Body>
         <p className="fc-lead">{t("invoices.readASupplierSInvoiceOr")}</p>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {!settings ? (
           <p>{t("invoices.loading")}</p>
         ) : (
@@ -846,7 +858,11 @@ export function InvoiceHistory({ go }: { go: (path: string) => void }) {
     <>
       <ScreenHeader kicker={t("invoices.prices")} title={t("invoices.earlierInvoices")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {list && !list.length ? <p>{t("invoices.noInvoicesWereImportedYet")}</p> : null}
         {(list ?? []).map((x) => (
           <Line
@@ -918,7 +934,11 @@ export function SupplierComparison({ currency, go }: { currency: string; go: (pa
       <ScreenHeader kicker={t("invoices.prices")} title={t("invoices.compareSuppliers")} />
       <Body>
         <p className="fc-lead">{t("invoices.theLatestPriceEachSupplierCharged")}</p>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {data && !data.data.length ? (
           <p>{data.invoices ? t("invoices.noIngredientWasBoughtFromTwo") : t("invoices.importInvoicesWithASupplierName")}</p>
         ) : null}
@@ -1013,14 +1033,20 @@ export function InvoiceReaderSettings({ go }: { go: (path: string) => void }) {
         <p className="fc-lead">{t("invoices.theBuiltInReaderHandlesCsv")}</p>
         {!s ? (
           errors.form ? (
-            <Notice tone="error">{errors.form}</Notice>
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
           ) : (
             <p>{t("invoices.loading")}</p>
           )
         ) : (
           <form onSubmit={submit} noValidate>
-            {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
-            {status ? <Notice>{status}</Notice> : null}
+            {errors.form ? (
+              <Notice tone="error" toast>
+                {errors.form}
+              </Notice>
+            ) : null}
+            {status ? <Notice toast>{status}</Notice> : null}
             <SelectField
               label={t("invoices.tesseractPhotosAndScansOnThis")}
               value={ocr}

@@ -66,6 +66,8 @@ export interface Apps {
   inventory: boolean;
   shifts: boolean;
   tasks: boolean;
+  /** The Dimona list in shift planning; a business that does not use it hides it. */
+  dimona?: boolean;
 }
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
