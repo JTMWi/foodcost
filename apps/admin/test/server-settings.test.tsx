@@ -352,4 +352,26 @@ describe("server settings", () => {
       ),
     ).toBeTruthy();
   });
+
+  it("shows the port on the machine when the compose file passes it, else the one inside the container", async () => {
+    const fixed = { changeable: false } as const;
+    fakeServer({
+      "GET /kitchen/server-settings": {
+        body: answer({ settings: [s("FOODCOST_PORT", "8081", "env", fixed), s("PORT", "3000", "env", fixed)] }),
+      },
+    });
+    const first = render(<ServerSettingsScreen go={vi.fn()} />);
+    expect((await screen.findByText("FOODCOST_PORT, set in .env")).closest(".fc-line")!.textContent).toMatch(/^Port.*8081$/);
+    expect(screen.queryByText("PORT, set in .env")).toBeNull();
+    first.unmount();
+    // An older compose file does not pass it: the container's own port, named as such.
+    fakeServer({
+      "GET /kitchen/server-settings": {
+        body: answer({ settings: [s("FOODCOST_PORT", null, "default", fixed), s("PORT", "3000", "env", fixed)] }),
+      },
+    });
+    render(<ServerSettingsScreen go={vi.fn()} />);
+    expect((await screen.findByText("PORT, set in .env")).closest(".fc-line")!.textContent).toMatch(/^Port inside the container.*3000$/);
+    expect(screen.queryByText(/^FOODCOST_PORT, /)).toBeNull();
+  });
 });

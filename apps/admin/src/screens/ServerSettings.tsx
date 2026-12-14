@@ -61,6 +61,14 @@ const hints = (): Record<string, string> => ({
   SMTP_FROM: t("serverSettings.mailFromHint"),
 });
 const MAIL_PASSWORD = "SMTP_PASSWORD";
+/**
+ * One port line: the one on the machine (FOODCOST_PORT, which the compose file passes in) when the server knows it,
+ * else the one inside the container.
+ */
+const portHidden = (s: ServerSetting, all: ServerSetting[]) => {
+  const known = all.some((o) => o.name === "FOODCOST_PORT" && o.set);
+  return s.name === (known ? "PORT" : "FOODCOST_PORT");
+};
 const isMail = (s: ServerSetting) => s.name.startsWith("SMTP_");
 /** The older true/false setting has no field: the security choice says the same and wins. */
 const OLDER = "SMTP_SECURE";
@@ -89,6 +97,7 @@ const labels = (): Record<string, string> => ({
   BREACHED_PASSWORD_CHECK: t("serverSettings.refusePasswordsFoundInKnownBreaches"),
   TRUSTED_PROXIES: t("serverSettings.reverseProxiesInFront"),
   PORT: t("serverSettings.portInsideTheContainer"),
+  FOODCOST_PORT: t("serverSettings.portOnTheServer"),
   SQLITE_PATH: t("serverSettings.sqliteFile"),
   BACKUP_DIR: t("serverSettings.backupFolder"),
   TZ: t("serverSettings.serverTimeZone"),
@@ -431,7 +440,7 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
             <h2 className="fc-h2">{t("serverSettings.setOutsideThisScreen", { name: productName() })}</h2>
             <p className="fc-line__sub">{t("serverSettings.changeTheseInTheServersEnv")}</p>
             {answer.settings
-              .filter((s) => !s.changeable && !s.writable)
+              .filter((s) => !s.changeable && !s.writable && !portHidden(s, answer.settings))
               .map((s) => (
                 <Line
                   key={s.name}

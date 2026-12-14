@@ -136,7 +136,8 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `FOODCOST_SEAL_KEY` | yes, for backups, staff data and saved API keys (Mealie, USDA, barcode services, invoice AI reader) | 32 random bytes, base64 (`openssl rand -base64 32`). Back it up apart from the database. Without it, backups are never encrypted: a passphrase can't be kept and backup locations can't store their password |
 | `DATABASE_URL` | no | `postgres://...` to use PostgreSQL; connect as a normal user, not a superuser |
 | `SQLITE_PATH` | no | SQLite file when `DATABASE_URL` is unset (default `data/foodcost.db`) |
-| `PORT` | no | Default 3000 |
+| `PORT` | no | The port inside the container. Default 3000 |
+| `FOODCOST_PORT` | no | The port on the machine that Docker maps to it (compose file, default 8081). The compose file also passes it to the server, only so the back office, Server settings, can show it; with an older compose file that screen shows the port inside the container instead |
 | `BREACHED_PASSWORD_CHECK` | no | `true` to refuse passwords found in known breaches (needs internet) |
 | `BACKUP_DIR` | no | Where backups are kept, one folder per company (default `backups` next to the SQLite file, or `data/backups` with PostgreSQL) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_FROM` | no | The mail host that sends invitations and Shifty's roster mail. Empty `SMTP_HOST`: no mail. `SMTP_SECURITY` is `starttls` (always STARTTLS, usual on port 587; a host that can't is refused), `tls` (encrypted from the start, usual on port 465), `none` (never encrypted) or empty (STARTTLS when the host offers it). Port defaults to 587 (465 with `tls`). `SMTP_FROM` is an address or `Name <address>`; a wrong value stops the start. Can also be set in the back office, Server settings, which has a connection test and shows the mail status |

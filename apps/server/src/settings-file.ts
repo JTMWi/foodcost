@@ -252,5 +252,10 @@ export function cleanMailPassword(raw: string): string {
   return raw;
 }
 
+/**
+ * The port on the machine that people's browsers reach, which Docker maps to the server's own `PORT`. The server
+ * never uses it: the compose file passes it in so the settings screen can show the port its owner knows.
+ */
+export const HOST_PORT = "FOODCOST_PORT";
 /** Shown, with where they come from, but only changed in .env or the compose file. */
-export const READ_ONLY = ["TRUSTED_PROXIES", "PORT", "SQLITE_PATH", "BACKUP_DIR"];
+export const READ_ONLY = ["TRUSTED_PROXIES", HOST_PORT, "PORT", "SQLITE_PATH", "BACKUP_DIR"];

@@ -15,7 +15,7 @@
   "serverSettings.idleHoursHint": "Someone who hasn't opened the app for this many hours is signed out. From 1 to 720; empty is the default.",
   "serverSettings.refusePasswordsFoundInKnownBreaches": "Refuse passwords found in known breaches",
   "serverSettings.reverseProxiesInFront": "Reverse proxies in front",
-  "serverSettings.portInsideTheContainer": "Port",
+  "serverSettings.portInsideTheContainer": "Port inside the container",
   "serverSettings.sqliteFile": "SQLite file",
   "serverSettings.backupFolder": "Backup folder",
   "serverSettings.serverTimeZone": "Server time zone (such as Europe/Brussels)",
@@ -103,5 +103,6 @@
   "serverSettings.mailPasswordHint": "The password the mail host asks for at sign-in. It is kept in the settings file and never shown again.",
   "serverSettings.mailPasswordSetHint": "A password is saved. It is never shown: leave this empty to keep it, or type a new one to replace it. Saving another mail host removes it, so type it again then.",
   "serverSettings.removeMailPassword": "Remove the saved mail password",
-  "serverSettings.mailPasswordInEnv": "The mail password is set in the .env file on the server (SMTP_PASSWORD). Change it there."
+  "serverSettings.mailPasswordInEnv": "The mail password is set in the .env file on the server (SMTP_PASSWORD). Change it there.",
+  "serverSettings.portOnTheServer": "Port"
 }
