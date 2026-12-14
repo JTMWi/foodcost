@@ -10,6 +10,9 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - The built-in USDA Foundation list is now the release of 29 October 2026 (375 foods).
 - "1 oz" in USDA's portions is no longer taken as the weight of one piece.
 - No database change.
+## Next: texts ready for translation
+
+- About 80 texts that the screens put together from pieces (", encrypted", " and 2 more", " (optional)") are now whole sentences in the text files, so another language can use its own word order. Nothing is translated yet and the English on the screens is the same. No database change.
 
 ## Next: change a production plan
 

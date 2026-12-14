@@ -392,8 +392,9 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
           {error ? <Notice tone="error">{error}</Notice> : null}
           {undone ? (
             <Notice>
-              {t("invoices.thePriceChangesWereUndoneThe")}
-              {impact.stock?.received.length ? t("invoices.theDeliveryStaysInStockTake") : ""}
+              {impact.stock?.received.length
+                ? `${t("invoices.thePriceChangesWereUndoneThe")} ${t("invoices.theDeliveryStaysInStockTake")}`
+                : t("invoices.thePriceChangesWereUndoneThe")}
             </Notice>
           ) : (
             <Notice>{summaryText(impact)}</Notice>
@@ -431,8 +432,9 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
         <ScreenHeader kicker={t("invoices.invoice2", { value: preview.number || preview.file.name })} title={t("invoices.checkTheLines")} />
         <Body>
           <p className="fc-lead">
-            {t("invoices.linesWereRead", { count: preview.lines.length })}
-            {preview.date ? t("invoices.invoiceDate", { date: preview.date }) : ""}
+            {preview.date
+              ? t("invoices.invoiceDate", { count: preview.lines.length, date: preview.date })
+              : t("invoices.linesWereRead", { count: preview.lines.length })}{" "}
             {t("invoices.checkThatEachOnePointsAt")}
           </p>
           {preview.warnings.map((w) => (
@@ -449,10 +451,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
             </Notice>
           ) : null}
           {preview.duplicates.length ? (
-            <Notice>
-              {t("invoices.moreThanOneLineMatched")} {preview.duplicates.join(", ")}
-              {t("invoices.theLastOfThoseLinesSets")}
-            </Notice>
+            <Notice>{t("invoices.moreThanOneLineMatched", { names: preview.duplicates.join(", ") })}</Notice>
           ) : null}
           {error ? <Notice tone="error">{error}</Notice> : null}
           {vendorSelect}
@@ -578,21 +577,30 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                         />
                       </div>
                       <p className="fc-muted">
-                        {l.new.assumed
-                          ? t("invoices.thePackSizeIsnTOn")
-                          : l.new.from === "description"
-                            ? t("invoices.packSizeReadFromTheDescription")
-                            : ""}
-                        {l.old && c.target === l.match.ingredientId
-                          ? t("invoices.nowFor", {
-                              priceCents: money(l.old.priceCents, currency),
-                              packQty: qty(l.old.packQty),
-                              packUnit: l.old.packUnit,
-                              value: l.old.unitPrice
-                                ? ` (${money(l.old.unitPrice.cents, currency)} / ${unitShort(l.old.unitPrice.per)})`
-                                : "",
-                            })
-                          : ""}
+                        {[
+                          l.new.assumed
+                            ? t("invoices.thePackSizeIsnTOn")
+                            : l.new.from === "description"
+                              ? t("invoices.packSizeReadFromTheDescription")
+                              : "",
+                          l.old && c.target === l.match.ingredientId
+                            ? l.old.unitPrice
+                              ? t("invoices.nowForEach", {
+                                  priceCents: money(l.old.priceCents, currency),
+                                  packQty: qty(l.old.packQty),
+                                  packUnit: l.old.packUnit,
+                                  unitPrice: money(l.old.unitPrice.cents, currency),
+                                  per: unitShort(l.old.unitPrice.per),
+                                })
+                              : t("invoices.nowFor", {
+                                  priceCents: money(l.old.priceCents, currency),
+                                  packQty: qty(l.old.packQty),
+                                  packUnit: l.old.packUnit,
+                                })
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
                       </p>
                       {toStock ? (
                         <div className="fc-row">
@@ -718,9 +726,7 @@ function StockResult({ stock }: { stock: NonNullable<Impact["stock"]> }) {
       ))}
       {stock.received.length === 0 ? <p className="fc-muted">{t("invoices.nothingWentIntoStock")}</p> : null}
       {stock.skipped.length ? (
-        <p className="fc-muted">
-          {t("invoices.leftOut")} {stock.skipped.map((s) => `${s.name} (${why(s.reason)})`).join(", ")}.
-        </p>
+        <p className="fc-muted">{t("invoices.leftOut", { names: stock.skipped.map((s) => `${s.name} (${why(s.reason)})`).join(", ") })}</p>
       ) : null}
     </>
   );
@@ -753,7 +759,10 @@ function summaryText(i: Impact) {
         { count: s.menuItems },
       ),
     );
-  return `${i.dryRun ? t("invoices.thisWouldChange") : t("invoices.changed")} ${parts.join(", ")}.${!s.recipes && !s.menuItems ? t("invoices.noRecipeOrDishUsesThese") : ""}`;
+  const changed = i.dryRun
+    ? t("invoices.thisWouldChange", { parts: parts.join(", ") })
+    : t("invoices.changed", { parts: parts.join(", ") });
+  return !s.recipes && !s.menuItems ? `${changed} ${t("invoices.noRecipeOrDishUsesThese")}` : changed;
 }
 
 function ImpactView({ impact, currency }: { impact: Impact; currency: string }) {
@@ -798,10 +807,11 @@ function ImpactView({ impact, currency }: { impact: Impact; currency: string }) 
           key={d.id}
           status={(d.margin.change ?? 0) < 0 ? "bad" : "good"}
           label={<strong>{d.name}</strong>}
-          sub={t("invoices.cost", {
-            cost: arrow(d.cost, m),
-            value: d.margin.new != null ? t("invoices.margin", { margin: arrow(d.margin, m) }) : t("invoices.noPriceSet"),
-          })}
+          sub={
+            d.margin.new != null
+              ? t("invoices.margin", { cost: arrow(d.cost, m), margin: arrow(d.margin, m) })
+              : t("invoices.noPriceSet", { cost: arrow(d.cost, m) })
+          }
           value={
             d.marginPercent.old != null && d.marginPercent.new != null
               ? `${Math.round(d.marginPercent.old * 10) / 10}% → ${Math.round(d.marginPercent.new * 10) / 10}%`
@@ -847,7 +857,18 @@ export function InvoiceHistory({ go }: { go: (path: string) => void }) {
                 {x.number ? `, ${x.number}` : ""}
               </strong>
             }
-            sub={`${shortDate(x.appliedAt)} · ${t("invoices.nLines", { count: x.lines })}${x.summary ? t("invoices.andAffected", { recipes: t("invoices.nRecipes", { count: x.summary.recipes }), menuItems: t("invoices.nDishes", { count: x.summary.menuItems }) }) : ""}`}
+            sub={[
+              shortDate(x.appliedAt),
+              t("invoices.nLines", { count: x.lines }),
+              x.summary
+                ? t("invoices.andAffected", {
+                    recipes: t("invoices.nRecipes", { count: x.summary.recipes }),
+                    menuItems: t("invoices.nDishes", { count: x.summary.menuItems }),
+                  })
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             value={
               <a href={`/api/kitchen/invoices/${x.id}/file`} download>
                 {x.filename}
@@ -906,20 +927,19 @@ export function SupplierComparison({ currency, go }: { currency: string; go: (pa
             <h2 className="fc-h2">
               {r.ingredient}
               {r.spreadPercent ? (
-                <span className="fc-muted"> {t("invoices.betweenCheapestAndDearest", { spreadPercent: Math.round(r.spreadPercent) })}</span>
+                <span className="fc-muted">{` · ${t("invoices.betweenCheapestAndDearest", { spreadPercent: Math.round(r.spreadPercent) })}`}</span>
               ) : null}
             </h2>
             {r.suppliers.map((s) => (
               <Line
                 key={s.vendorName}
                 status={s.cheapest ? "good" : undefined}
-                label={
-                  <>
-                    {s.vendorName}
-                    {s.cheapest ? t("invoices.cheapest") : ""}
-                    {r.current?.vendorName === s.vendorName ? t("invoices.inYourPriceList") : ""}
-                  </>
-                }
+                label={[
+                  s.cheapest ? t("invoices.cheapest", { name: s.vendorName }) : s.vendorName,
+                  r.current?.vendorName === s.vendorName ? t("invoices.inYourPriceList") : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
                 sub={t("invoices.for2", {
                   priceCents: money(s.priceCents, currency),
                   packQty: qty(s.packQty),
@@ -1036,10 +1056,14 @@ export function InvoiceReaderSettings({ go }: { go: (path: string) => void }) {
                   value={model}
                   onChange={setModel}
                   error={errors["ai.model"]}
-                  hint={t("invoices.leaveEmptyFor", {
-                    value: chosen?.defaultModel ?? t("invoices.theDefault"),
-                    value2: chosen && !chosen.pdf ? t("invoices.thisProviderReadsPhotosOnlyNot") : "",
-                  })}
+                  hint={[
+                    chosen?.defaultModel
+                      ? t("invoices.leaveEmptyFor", { model: chosen.defaultModel })
+                      : t("invoices.leaveEmptyForTheDefault"),
+                    chosen && !chosen.pdf ? t("invoices.thisProviderReadsPhotosOnlyNot") : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                 />
               </>
             ) : null}

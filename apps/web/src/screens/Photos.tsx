@@ -106,10 +106,10 @@ export function PhotoEditor({ photos, onChange }: { photos: string[]; onChange: 
       setStatus(
         files.length > room
           ? { text: t("photos.addedOnlyPhotosFitOnA", { done, MAXPHOTOS: MAX_PHOTOS }), bad: true }
-          : { text: t("photos.addedPhotoSaveTheRecipeTo", { done, value: done === 1 ? "" : "s", count: done }) },
+          : { text: t("photos.addedPhotoSaveTheRecipeTo", { count: done }) },
       );
     } catch (e) {
-      setStatus({ text: `${done ? t("photos.addedThen", { done }) : ""}${(e as Error).message}`, bad: true });
+      setStatus({ text: done ? t("photos.addedThen", { done, error: (e as Error).message }) : (e as Error).message, bad: true });
     } finally {
       setBusy(false);
     }

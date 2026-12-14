@@ -102,7 +102,10 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
       attempt.settled();
       const name = list.find((x) => x.id === chosen)?.name ?? "";
       setResult({
-        what: `${kind === "made" ? t("stockUse.madeDone") : kind === "sold" ? t("stockUse.sold") : t("stockUse.threwAway")} ${qty(n)}${target === "ingredient" ? ` ${unitShort(unit)}` : ""} ${name}`,
+        what: t(kind === "made" ? "stockUse.madeDone" : kind === "sold" ? "stockUse.soldDone" : "stockUse.threwAway", {
+          amount: `${qty(n)}${target === "ingredient" ? ` ${unitShort(unit)}` : ""}`,
+          name,
+        }),
         r,
       });
       setChosen("");
