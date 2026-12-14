@@ -110,6 +110,7 @@ describe("pendingMigrations", () => {
         "0044-display-slides",
         "0045-built-menus",
         "0046-picture-menus",
+        "0047-menu-layout-before",
       ],
       isNew: false,
       unknown: [],
@@ -388,7 +389,7 @@ for (const target of TARGETS) {
       expect(await db.selectFrom("sign_in_failures").selectAll().execute()).toEqual([]);
     });
 
-    it("keeps a built menu through 0046: it stays a built menu, with no picture and no boxes", async () => {
+    it("keeps a built menu through 0046 and 0047: it stays a built menu, with no picture, no boxes and no earlier layout", async () => {
       await migrateTo(admin, "0045-built-menus");
       const db = any(admin);
       await db
@@ -405,9 +406,14 @@ for (const target of TARGETS) {
         })
         .execute();
       await migrateToLatest(admin);
-      expect(await db.selectFrom("menus").select(["id", "name", "kind", "image_id", "picture_w", "picture_h", "layout"]).execute()).toEqual(
-        [{ id: "bm1", name: "Lunch", kind: "built", image_id: null, picture_w: null, picture_h: null, layout: "{}" }],
-      );
+      expect(
+        await db
+          .selectFrom("menus")
+          .select(["id", "name", "kind", "image_id", "picture_w", "picture_h", "layout", "layout_before"])
+          .execute(),
+      ).toEqual([
+        { id: "bm1", name: "Lunch", kind: "built", image_id: null, picture_w: null, picture_h: null, layout: "{}", layout_before: null },
+      ]);
     });
   });
 }

@@ -47,6 +47,7 @@ import { planShares } from "./0043-plan-shares.ts";
 import { displaySlides } from "./0044-display-slides.ts";
 import { builtMenus } from "./0045-built-menus.ts";
 import { pictureMenus } from "./0046-picture-menus.ts";
+import { menuLayoutBefore } from "./0047-menu-layout-before.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -115,6 +116,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0044-display-slides": displaySlides(kind),
     "0045-built-menus": builtMenus(kind),
     "0046-picture-menus": pictureMenus(kind),
+    "0047-menu-layout-before": menuLayoutBefore(kind),
   });
 }
 
