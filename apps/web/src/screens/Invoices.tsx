@@ -130,7 +130,7 @@ interface Impact {
 interface Choice {
   /** Update this ingredient's price. */
   updatePrice: boolean;
-  /** Put what came in into stock (counts only while "Add selected items to stock" is ticked). */
+  /** Put what came in into stock (only offered to someone who counts stock). */
   addStock: boolean;
   target: string;
   name: string;
@@ -226,7 +226,6 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [undone, setUndone] = useState(false);
-  const [toStock, setToStock] = useState(false);
   const [again, setAgain] = useState(false);
   const [showList, setShowList] = useState(false);
   // How much of each line is drawn: kept on this device, so a long invoice stays compact next time too.
@@ -288,7 +287,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
       setChoices(
         p.lines.map((l) => ({
           updatePrice: true,
-          addStock: true,
+          addStock: false,
           target: l.match.ingredientId ?? NEW,
           name: l.suggestedName,
           price: decimal(l.new.priceCents),
@@ -315,10 +314,12 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
 
   /** What a line is selected for: its price, what came in (only with the stock switch on), or nothing. */
   const pricesOn = (c: Choice) => c.updatePrice;
-  const stockOn = (c: Choice) => toStock && c.addStock;
+  const mayStock = countsStock(role);
+  const stockOn = (c: Choice) => mayStock && c.addStock;
   const selected = (c: Choice) => pricesOn(c) || stockOn(c);
-  const selectAll = (on: boolean) => {
-    setChoices((cs) => cs.map((c) => ({ ...c, updatePrice: on, addStock: on })));
+  /** A master tickbox: every line gets, or loses, that one tick. */
+  const tickAll = (patch: Partial<Choice>) => {
+    setChoices((cs) => cs.map((c) => ({ ...c, ...patch })));
     setImpact(null);
   };
 
@@ -365,7 +366,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
       setImpact(
         await api<Impact>("/kitchen/invoices/apply", {
           method: "POST",
-          body: { id: preview!.id, ...vendor, lines: out.lines, dryRun, toStock: toStock && !dryRun, again },
+          body: { id: preview!.id, ...vendor, lines: out.lines, dryRun, toStock: !dryRun && choices.some(stockOn), again },
         }),
       );
     } catch (err) {
@@ -462,8 +463,8 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
   if (preview) {
     const priced = choices.filter(pricesOn).length;
     const stocked = choices.filter((c) => stockOn(c) && c.inQty.trim()).length;
-    const all = choices.every((c) => c.updatePrice && (!toStock || c.addStock));
-    const none = !choices.some(selected);
+    const allPrices = choices.every((c) => c.updatePrice);
+    const allStock = choices.every((c) => c.addStock);
     return (
       <>
         <ScreenHeader kicker={t("invoices.invoice2", { value: preview.number || preview.file.name })} title={t("invoices.checkTheLines")} />
@@ -510,30 +511,16 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
               ))}
             </div>
             <label className="fc-check">
-              <input type="checkbox" checked={all} onChange={(e) => selectAll(e.target.checked)} /> {t("invoices.selectAll")}
+              <input type="checkbox" checked={allPrices} onChange={(e) => tickAll({ updatePrice: e.target.checked })} />{" "}
+              {allPrices ? t("invoices.pricesDeselectAll") : t("invoices.pricesSelectAll")}
             </label>
-            <label className="fc-check">
-              <input type="checkbox" checked={none} onChange={() => selectAll(false)} /> {t("invoices.deselectAll")}
-            </label>
-            <button type="button" className="fc-invoice__edit" onClick={() => selectAll(false)} disabled={none}>
-              {t("invoices.undoSelection")}
-            </button>
+            {mayStock ? (
+              <label className="fc-check">
+                <input type="checkbox" checked={allStock} onChange={(e) => tickAll({ addStock: e.target.checked })} />{" "}
+                {allStock ? t("invoices.stockDeselectAll") : t("invoices.stockSelectAll")}
+              </label>
+            ) : null}
           </div>
-          {countsStock(role) ? (
-            <label className="fc-check">
-              <input
-                type="checkbox"
-                checked={toStock}
-                onChange={(e) => {
-                  setToStock(e.target.checked);
-                  // The lines selected for their price are the ones that go into stock, until a line says otherwise.
-                  if (e.target.checked) setChoices((cs) => cs.map((c) => ({ ...c, addStock: c.updatePrice })));
-                  setImpact(null);
-                }}
-              />{" "}
-              {t("invoices.addSelectedItemsToStock")}
-            </label>
-          ) : null}
           <ol className={`fc-invoice${rowSize === "compact" ? " fc-invoice--compact" : ""}`}>
             {preview.lines.map((l, i) => {
               const c = choices[i]!;
@@ -571,7 +558,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                       <input type="checkbox" checked={c.updatePrice} onChange={(e) => setChoice(i, { updatePrice: e.target.checked })} />{" "}
                       {t("invoices.updatePrice")}
                     </label>
-                    {toStock ? (
+                    {mayStock ? (
                       <label className="fc-check">
                         <input type="checkbox" checked={c.addStock} onChange={(e) => setChoice(i, { addStock: e.target.checked })} />{" "}
                         {t("invoices.addToStock")}

@@ -156,10 +156,6 @@
   "invoices.closeLine": "Close {{description}}",
   "invoices.edit": "Edit",
   "invoices.done": "Done",
-  "invoices.selectAll": "Select all",
-  "invoices.deselectAll": "Deselect all",
-  "invoices.undoSelection": "Undo selection",
-  "invoices.addSelectedItemsToStock": "Add selected items to stock",
   "invoices.updatePrice": "Update price",
   "invoices.addToStock": "Add to stock",
   "invoices.each": "{{price}} / {{per}}",
@@ -170,5 +166,9 @@
   "invoices.lineNewNeedsPrice": "Line {{n}}: a new ingredient needs its price. Tick \"Update price\", or pick an ingredient from the list.",
   "invoices.addedToStock": "Added to stock",
   "invoices.addItemsToStock_one": "Add {{count}} item to stock",
-  "invoices.addItemsToStock_other": "Add {{count}} items to stock"
+  "invoices.addItemsToStock_other": "Add {{count}} items to stock",
+  "invoices.pricesSelectAll": "Prices: select all",
+  "invoices.pricesDeselectAll": "Prices: deselect all",
+  "invoices.stockSelectAll": "Stock: select all",
+  "invoices.stockDeselectAll": "Stock: deselect all"
 }

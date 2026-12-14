@@ -177,31 +177,39 @@ describe("invoice import", () => {
     expect(screen.getByRole("button", { name: "Comfortable" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("selects or deselects every line at once, and keeps what was already selected", async () => {
+  it("has a master tickbox for prices and one for stock, each selecting or deselecting every line", async () => {
     fakeServer(routes);
     await readInvoice();
     const box = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
-    // Everything starts selected.
-    expect(box("Select all").checked).toBe(true);
-    expect(box("Deselect all").checked).toBe(false);
-    fireEvent.click(box("Deselect all"));
+    const line = (n: number, name: string) => lineItem(n).getByLabelText(name) as HTMLInputElement;
+    // Every price starts selected, so the master is ticked and offers to deselect; nothing is set for stock yet.
+    expect(box("Prices: deselect all").checked).toBe(true);
+    expect(box("Stock: select all").checked).toBe(false);
+    fireEvent.click(box("Prices: deselect all"));
+    expect(box("Prices: select all").checked).toBe(false);
+    expect(line(1, "Update price").checked).toBe(false);
+    expect(line(2, "Update price").checked).toBe(false);
     expect((screen.getByRole("button", { name: "Update 0 prices" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(box("Select all").checked).toBe(false);
-    expect(box("Deselect all").checked).toBe(true);
-    expect((screen.getByRole("button", { name: "Undo selection" }) as HTMLButtonElement).disabled).toBe(true);
-    // One of the two selected by hand: neither box is ticked, and "Select all" adds the other without touching this one.
-    fireEvent.click(lineItem(2).getByLabelText("Update price"));
+    // One line selected by hand: the master stays unticked, and ticking it selects the rest too.
+    fireEvent.click(line(2, "Update price"));
+    expect(box("Prices: select all").checked).toBe(false);
     expect(screen.getByRole("button", { name: "Update 1 price" })).toBeTruthy();
-    expect(box("Select all").checked).toBe(false);
-    expect(box("Deselect all").checked).toBe(false);
-    fireEvent.click(box("Select all"));
-    expect((lineItem(1).getByLabelText("Update price") as HTMLInputElement).checked).toBe(true);
-    expect((lineItem(2).getByLabelText("Update price") as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByRole("button", { name: "Update 2 prices" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Undo selection" }));
-    expect((lineItem(1).getByLabelText("Update price") as HTMLInputElement).checked).toBe(false);
-    expect((lineItem(2).getByLabelText("Update price") as HTMLInputElement).checked).toBe(false);
-    expect(box("Deselect all").checked).toBe(true);
+    fireEvent.click(box("Prices: select all"));
+    expect(line(1, "Update price").checked).toBe(true);
+    expect(line(2, "Update price").checked).toBe(true);
+    expect(box("Prices: deselect all").checked).toBe(true);
+    // The stock master works the same way and leaves the prices alone.
+    fireEvent.click(box("Stock: select all"));
+    expect(line(1, "Add to stock").checked).toBe(true);
+    expect(line(2, "Add to stock").checked).toBe(true);
+    fireEvent.click(line(1, "Add to stock"));
+    expect(box("Stock: select all").checked).toBe(false);
+    fireEvent.click(box("Stock: select all"));
+    fireEvent.click(box("Stock: deselect all"));
+    expect(line(1, "Add to stock").checked).toBe(false);
+    expect(line(2, "Add to stock").checked).toBe(false);
+    expect(line(1, "Update price").checked).toBe(true);
+    expect(screen.queryByRole("button", { name: "Undo selection" })).toBeNull();
   });
 
   it("hides the price before discount until it is asked for", async () => {
@@ -268,8 +276,8 @@ describe("invoice import", () => {
   it("puts what came in into stock only when asked, and only for someone who counts stock", async () => {
     const server = fakeServer({ ...routes, "POST /kitchen/invoices/apply": { body: impact(false, 2) } });
     await readInvoice();
-    expect(lineItem(1).queryByLabelText("Add to stock")).toBeNull();
-    fireEvent.click(screen.getByLabelText("Add selected items to stock"));
+    expect(lineItem(1).queryByLabelText("Came in")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Stock: select all"));
     fill(lineItem(1).getByLabelText("Came in"), "abc");
     fireEvent.click(screen.getByRole("button", { name: "Update 2 prices" }));
     expect(screen.getByText("Line 1: enter how much came in, or leave it empty to keep it out of stock.")).toBeTruthy();
@@ -293,16 +301,13 @@ describe("invoice import", () => {
       },
     });
     await readInvoice();
-    // Line 2 was deselected before the stock switch: it stays out of stock, line 1 is in.
-    fireEvent.click(lineItem(2).getByLabelText("Update price"));
-    fireEvent.click(screen.getByLabelText("Add selected items to stock"));
-    expect((lineItem(1).getByLabelText("Add to stock") as HTMLInputElement).checked).toBe(true);
+    // Only line 1 goes into stock.
+    fireEvent.click(lineItem(1).getByLabelText("Add to stock"));
     expect((lineItem(2).getByLabelText("Add to stock") as HTMLInputElement).checked).toBe(false);
     // Flour: into stock (2 packs of 25 kg = 50 kg), its price left alone. Salt: the price only.
     fireEvent.click(lineItem(1).getByLabelText("Update price"));
     expect(lineItem(1).queryByLabelText("Price per pack")).toBeNull();
     expect((lineItem(1).getByLabelText("Came in") as HTMLInputElement).value).toBe("50");
-    fireEvent.click(lineItem(2).getByLabelText("Update price"));
     expect(lineItem(2).queryByLabelText("Came in")).toBeNull();
     // A new ingredient can't come in without a price.
     fireEvent.click(lineItem(2).getByLabelText("Add to stock"));
@@ -331,10 +336,8 @@ describe("invoice import", () => {
     const stock = { received: [{ ingredientId: "flour", name: "Flour", qty: 50, unit: "kg" }], skipped: [] };
     const server = fakeServer({ ...routes, "POST /kitchen/invoices/apply": { body: { ...impact(false, 0), batchId: "b", stock } } });
     await readInvoice();
-    fireEvent.click(screen.getByLabelText("Add selected items to stock"));
-    fireEvent.click(lineItem(1).getByLabelText("Update price"));
-    fireEvent.click(lineItem(2).getByLabelText("Update price"));
-    fireEvent.click(lineItem(2).getByLabelText("Add to stock"));
+    fireEvent.click(lineItem(1).getByLabelText("Add to stock"));
+    fireEvent.click(screen.getByLabelText("Prices: deselect all"));
     expect((screen.getByRole("button", { name: "Show the effect first" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Add 1 item to stock" }));
     await screen.findByRole("heading", { name: "Added to stock" });
