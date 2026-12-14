@@ -10,7 +10,7 @@
   "menus.styleLine": "{{style}}, {{theme}}",
   "menus.pictureLine_one": "Your picture, {{count}} box",
   "menus.pictureLine_other": "Your picture, {{count}} boxes",
-  "menus.addPicture": "Add a picture menu",
+  "menus.addPicture": "Turn an image into a menu",
   "menus.saved": "Saved “{{name}}”.",
   "menus.removed": "Removed “{{name}}”.",
   "menus.name": "Name",
@@ -108,7 +108,7 @@
   "menus.moodCondensed": "condensed",
   "menus.pictureGoneLine_one": "Your picture, {{boxes}} boxes. {{count}} box shows nothing: its dish is no longer on the menu.",
   "menus.pictureGoneLine_other": "Your picture, {{boxes}} boxes. {{count}} boxes show nothing: their dishes are no longer on the menu.",
-  "menus.briefLink": "Brief for your designer",
+  "menus.briefLink": "Advice for menu design",
   "menus.showPricesAfter": "prices",
   "menus.showAllergensAfter": "allergens",
   "menus.showLogoAfter": "logo"

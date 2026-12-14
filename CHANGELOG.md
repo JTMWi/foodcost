@@ -3,6 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a menu from an image is easier to make
+
+- Back office, Menus on screens: "Add a picture menu" is now "Turn an image into a menu", its page is called "New menu from image", and the brief for the designer is "Advice for menu design", with shorter advice. Any screen shape works: the advice now says so.
+- The design can be dropped on the file field, for a new menu and for a new picture of an existing one.
+- Prices for dine in, takeaway and delivery: choose one, two or all three when making the menu, and "Add a price" puts a box for each on the picture, side by side. The choice can be changed above the "Add" buttons.
+- Removing a box: "Remove this box" is now the first button under the picture once a box is chosen, and the Delete key removes the chosen box.
+- Database change: none.
+
 ## Next: Menus on screens is easier to read, and the Fonts and licences page is gone
 
 - Back office, Menus on screens: every choice now has its name in sight (Prices for, Style, Colours, Text size), and each Show/Hide says what it shows or hides (prices, allergens, logo). The hint under "Categories to show" stands with the categories and no longer reads as if it belonged to List, Cards and Board.

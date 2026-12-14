@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type DragEvent,
   type FormEvent,
   type KeyboardEvent,
   type MouseEvent,
@@ -20,6 +21,7 @@ import {
   SelectField,
   TextField,
   textsOf,
+  ToggleChips,
   useLeaveWarning,
   useRecord,
 } from "@foodcost/ui";
@@ -110,12 +112,15 @@ export function PictureMenuScreen(props: {
 }) {
   const [menu, setMenu] = useState<PictureMenu | null>(props.menu);
   const [pages, setPages] = useState<{ file: File; count: number; page: number } | null>(null);
+  const [kinds, setKinds] = useState<Channel[]>([]);
   if (!menu)
     return (
       <NewPictureMenu
         onCancel={props.onCancel}
-        onMade={(made, file, count) => {
+        onMade={(made, file, count, chosen) => {
           setMenu(made);
+          // One kind is simply the menu's own; several are what "Add a price" starts with.
+          setKinds(chosen.length > 1 ? chosen : []);
           if (count > 1) setPages({ file, count, page: 1 });
         }}
       />
@@ -125,6 +130,7 @@ export function PictureMenuScreen(props: {
       key={menu.id}
       menu={menu}
       pages={pages}
+      kinds={kinds}
       fonts={props.fonts}
       moodName={props.moodName}
       onDone={props.onDone}
@@ -133,9 +139,66 @@ export function PictureMenuScreen(props: {
   );
 }
 
-function NewPictureMenu({ onMade, onCancel }: { onMade: (menu: PictureMenu, file: File, pages: number) => void; onCancel: () => void }) {
+const DESIGN_FILES = ".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf";
+
+/** A file field that also takes a file dropped on it. What kind of file it is stays the server's to judge. */
+function FileDrop(props: { id: string; label: string; file: File | null; onFile: (file: File | null) => void; error?: string | null }) {
+  const [over, setOver] = useState(false);
+  const [many, setMany] = useState(false);
+  const stay = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setOver(true);
+  };
+  function drop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setOver(false);
+    const files = e.dataTransfer?.files;
+    setMany(!!files && files.length > 1);
+    if (files && files.length === 1) props.onFile(files[0]!);
+  }
+  return (
+    <div
+      className={over ? "fc-field pe-drop pe-drop--over" : "fc-field pe-drop"}
+      onDragEnter={stay}
+      onDragOver={stay}
+      onDragLeave={() => setOver(false)}
+      onDrop={drop}
+    >
+      <label htmlFor={props.id}>{props.label}</label>
+      <input
+        id={props.id}
+        type="file"
+        accept={DESIGN_FILES}
+        aria-invalid={props.error ? true : undefined}
+        onChange={(e: ChangeEvent<HTMLInputElement>) => {
+          setMany(false);
+          props.onFile(e.target.files?.[0] ?? null);
+        }}
+      />
+      <span className="fc-line__sub">{props.file ? t("pictureMenu.dropChosen", { name: props.file.name }) : t("pictureMenu.drop")}</span>
+      {many ? <span className="fc-field__error">{t("pictureMenu.dropOne")}</span> : null}
+      {props.error ? <span className="fc-field__error">{props.error}</span> : null}
+    </div>
+  );
+}
+
+/** The kinds of price in the order they are always shown. */
+const inOrder = (kinds: Channel[]) =>
+  CHANNELS()
+    .map((c) => c.value)
+    .filter((c) => kinds.includes(c));
+
+function NewPictureMenu({
+  onMade,
+  onCancel,
+}: {
+  onMade: (menu: PictureMenu, file: File, pages: number, kinds: Channel[]) => void;
+  onCancel: () => void;
+}) {
   const [name, setName] = useState("");
-  const [channel, setChannel] = useState<Channel>("dine_in");
+  const [kinds, setKinds] = useState<Channel[]>(["dine_in"]);
+  // The menu's own kind is the first one chosen; the others get their boxes in the editor.
+  const channel = inOrder(kinds)[0] ?? "dine_in";
   const [file, setFile] = useState<File | null>(null);
   const [made, setMade] = useState<PictureMenu | null>(null);
   const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
@@ -151,7 +214,7 @@ function NewPictureMenu({ onMade, onCancel }: { onMade: (menu: PictureMenu, file
         made ?? (await api<{ menu: PictureMenu }>("/kitchen/menus", { method: "POST", body: { name, channel, kind: "picture" } })).menu;
       setMade(menu);
       const sent = await sendPicture(menu.id, file, 1);
-      onMade(sent.menu, file, sent.pages);
+      onMade(sent.menu, file, sent.pages, inOrder(kinds));
     } catch (err) {
       setError({ field: err instanceof ApiError ? err.field : null, message: errorText(err) });
     } finally {
@@ -166,18 +229,10 @@ function NewPictureMenu({ onMade, onCancel }: { onMade: (menu: PictureMenu, file
       <p className="fc-line__sub">{t("pictureMenu.brief")}</p>
       {error && !["name", "file"].includes(error.field ?? "") ? <Notice tone="error">{error.message}</Notice> : null}
       <TextField label={t("pictureMenu.name")} value={name} onChange={setName} hint={t("pictureMenu.nameHint")} error={bad("name")} />
-      <FilterChips label={t("pictureMenu.channel")} value={channel} onChange={setChannel} options={CHANNELS()} />
-      <div className="fc-field">
-        <label htmlFor="picture-menu-file">{t("pictureMenu.file")}</label>
-        <input
-          id="picture-menu-file"
-          type="file"
-          accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
-          aria-invalid={bad("file") ? true : undefined}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => setFile(e.target.files?.[0] ?? null)}
-        />
-        {bad("file") ? <span className="fc-field__error">{bad("file")}</span> : null}
-      </div>
+      {/* At least one kind stays chosen: the last one can't be switched off. */}
+      <ToggleChips label={t("pictureMenu.kinds")} value={kinds} onChange={(v) => setKinds(v.length ? v : kinds)} options={CHANNELS()} />
+      <p className="fc-line__sub">{t("pictureMenu.kindsHint")}</p>
+      <FileDrop id="picture-menu-file" label={t("pictureMenu.file")} file={file} onFile={setFile} error={bad("file")} />
       <Actions>
         <Button type="submit" disabled={busy}>
           {busy ? t("pictureMenu.making") : t("pictureMenu.make")}
@@ -194,6 +249,8 @@ function NewPictureMenu({ onMade, onCancel }: { onMade: (menu: PictureMenu, file
 function Loaded(props: {
   menu: PictureMenu;
   pages: { file: File; count: number; page: number } | null;
+  /** The kinds of price a new price box is made for; none = the menu's own. */
+  kinds?: Channel[];
   fonts: Font[];
   moodName: (mood: string) => string;
   onDone: (message: string) => void;
@@ -231,6 +288,8 @@ function PercentField({ label, value, onChange }: { label: string; value: number
 function Editor(props: {
   menu: PictureMenu;
   pages: { file: File; count: number; page: number } | null;
+  /** The kinds of price a new price box is made for; none = the menu's own. */
+  kinds?: Channel[];
   fonts: Font[];
   moodName: (mood: string) => string;
   dishes: Dish[];
@@ -242,6 +301,7 @@ function Editor(props: {
   const [menu, setMenu] = useState(props.menu);
   const [name, setName] = useState(menu.name);
   const [channel, setChannel] = useState<Channel>(menu.channel);
+  const [kinds, setKinds] = useState<Channel[]>(props.kinds ?? []);
   const [bars, setBars] = useState(menu.layout.bars);
   const [soldOut, setSoldOut] = useState(menu.layout.soldOut);
   const [price, setPrice] = useState<PriceFormat>(menu.layout.price ?? "symbol");
@@ -332,28 +392,37 @@ function Editor(props: {
     const like = selected ?? boxes[boxes.length - 1];
     const w = like?.w ?? (kind === "price" || kind === "soldout" ? 0.12 : 0.3);
     const h = like?.h ?? 0.06;
-    const box: PictureBox = keepInside({
-      id: newId(),
-      kind,
-      itemId: noDish(kind) ? "" : dish!.id,
-      text: kind === "note" ? t("pictureMenu.noteStart") : "",
-      // A new price box shows the same kind of price as the price box it is made after, so a second column goes fast.
-      channel: kind === "channel" ? own : kind === "price" && like?.kind === "price" ? (like.channel ?? null) : null,
-      icon: false,
-      x: (1 - w) / 2,
-      y: (1 - h) / 2,
-      w,
-      h,
-      font: like?.font ?? null,
-      size: like?.size ?? 0.04,
-      color: like?.color ?? "#1b1b1b",
-      bold: like?.bold ?? false,
-      align: like?.align ?? (kind === "price" || kind === "channel" ? "right" : "left"),
-      patch: like?.patch ?? null,
-    });
+    // A price for each kind that is ticked, side by side around the middle; otherwise one box.
+    const each: (Channel | null)[] =
+      kind === "price" && own === null && kinds.length
+        ? inOrder(kinds)
+        : [kind === "channel" ? own : kind === "price" && like?.kind === "price" ? (like.channel ?? null) : null];
+    const between = 0.01;
+    const first = Math.max(0, (1 - each.length * w - (each.length - 1) * between) / 2);
+    const made = each.map((its, i): PictureBox =>
+      keepInside({
+        id: newId(),
+        kind,
+        itemId: noDish(kind) ? "" : dish!.id,
+        text: kind === "note" ? t("pictureMenu.noteStart") : "",
+        // Without a kind ticked, a new price box shows the same kind of price as the price box it is made after.
+        channel: its,
+        icon: false,
+        x: first + i * (w + between),
+        y: (1 - h) / 2,
+        w,
+        h,
+        font: like?.font ?? null,
+        size: like?.size ?? 0.04,
+        color: like?.color ?? "#1b1b1b",
+        bold: like?.bold ?? false,
+        align: like?.align ?? (kind === "price" || kind === "channel" ? "right" : "left"),
+        patch: like?.patch ?? null,
+      }),
+    );
     leave.onChange();
-    setBoxes((all) => [...all, box]);
-    setSelectedId(box.id);
+    setBoxes((all) => [...all, ...made]);
+    setSelectedId(made[0]!.id);
   }
   function below() {
     if (!selected) return;
@@ -396,10 +465,10 @@ function Editor(props: {
     if (target === "bars") setBars(hex);
     else if (selected) change(selected.id, (b) => ({ ...b, [target]: hex }));
   }
-  function removeBox() {
-    if (!selected) return;
+  function removeBox(id = selected?.id) {
+    if (!id) return;
     leave.onChange();
-    setBoxes((all) => all.filter((b) => b.id !== selected.id));
+    setBoxes((all) => all.filter((b) => b.id !== id));
     setSelectedId(null);
   }
 
@@ -427,6 +496,10 @@ function Editor(props: {
       ArrowUp: [0, -step],
       ArrowDown: [0, step],
     };
+    if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      return removeBox(box.id);
+    }
     const d = by[e.key];
     if (!d) return;
     e.preventDefault();
@@ -649,6 +722,8 @@ function Editor(props: {
         <Notice tone="error">{t("pictureMenu.noPicture")}</Notice>
       )}
       {dishes.length === 0 ? <p>{t("pictureMenu.noDishes")}</p> : null}
+      <ToggleChips label={t("pictureMenu.addKinds")} value={kinds} onChange={setKinds} options={CHANNELS()} />
+      <p className="fc-line__sub">{t("pictureMenu.addKindsHint")}</p>
       <Actions>
         <Button variant="secondary" disabled={dishes.length === 0} onClick={() => add("price")}>
           {t("pictureMenu.addPrice")}
@@ -676,6 +751,11 @@ function Editor(props: {
       {selected ? (
         <section aria-label={t("pictureMenu.selected")} className="pe-panel">
           <h3>{boxLabel(selected)}</h3>
+          <Actions>
+            <Button variant="secondary" onClick={() => removeBox()}>
+              {t("pictureMenu.removeBox")}
+            </Button>
+          </Actions>
           {unclear.has(selected.id) ? (
             <Notice tone="error">{selected.patch ? t("pictureMenu.unclearPatch") : t("pictureMenu.unclearPicture")}</Notice>
           ) : null}
@@ -802,16 +882,13 @@ function Editor(props: {
             value={selected.h}
             onChange={(h) => change(selected.id, (b) => keepInside({ ...b, h }))}
           />
-          <Actions>
-            {noDish(selected.kind) ? null : (
+          {noDish(selected.kind) ? null : (
+            <Actions>
               <Button variant="secondary" onClick={below}>
                 {t("pictureMenu.sameBelow")}
               </Button>
-            )}
-            <Button variant="secondary" onClick={removeBox}>
-              {t("pictureMenu.removeBox")}
-            </Button>
-          </Actions>
+            </Actions>
+          )}
           {noDish(selected.kind) ? null : (
             <>
               <h4>{t("pictureMenu.columnTitle")}</h4>
@@ -916,15 +993,7 @@ function Editor(props: {
             />
           </>
         ) : null}
-        <div className="fc-field">
-          <label htmlFor="picture-menu-replace">{t("pictureMenu.replaceFile")}</label>
-          <input
-            id="picture-menu-replace"
-            type="file"
-            accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setFile(e.target.files?.[0] ?? null)}
-          />
-        </div>
+        <FileDrop id="picture-menu-replace" label={t("pictureMenu.replaceFile")} file={file} onFile={setFile} />
         <Actions>
           <Button variant="secondary" disabled={!file || uploading} onClick={() => file && void upload(file, 1)}>
             {uploading ? t("pictureMenu.making") : t("pictureMenu.replace")}

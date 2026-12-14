@@ -456,7 +456,7 @@ test.describe("screens", () => {
     browser,
   }) => {
     await owner.goto("/admin/#menus");
-    await owner.getByRole("button", { name: "Add a picture menu" }).click();
+    await owner.getByRole("button", { name: "Turn an image into a menu" }).click();
     await owner.getByLabel("Name", { exact: true }).fill("Board");
     await owner
       .getByLabel("The design (PNG, JPG or PDF)")

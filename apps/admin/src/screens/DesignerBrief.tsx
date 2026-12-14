@@ -12,9 +12,7 @@ const LINES = () => [
   t("designerBrief.empty"),
   t("designerBrief.room"),
   t("designerBrief.calm"),
-  t("designerBrief.names"),
   t("designerBrief.soldOut"),
-  t("designerBrief.fonts"),
   t("designerBrief.edges"),
   t("designerBrief.season"),
 ];

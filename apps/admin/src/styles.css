@@ -212,3 +212,14 @@ body {
 .ad-quiet-legend legend {
   color: var(--fc-ink-muted);
 }
+
+/* A file field that takes a dropped file: a dashed edge that lights up while a file is held over it. */
+.pe-drop {
+  border: 2px dashed #8886;
+  border-radius: 0.4rem;
+  padding: 0.75rem;
+}
+.pe-drop--over {
+  border-color: #1d4ed8;
+  background: #1d4ed814;
+}
