@@ -276,6 +276,35 @@ describe("the screens form", () => {
     config: { channel: "dine_in", categories: [] },
     lastSeenAt: Date.now(),
   };
+  it("lets a menu screen show several menus in turn, in the order they were tapped, each for the seconds typed", async () => {
+    owner();
+    const server = fakeServer({
+      "GET /kitchen/screens": { body: { screens: [menuScreen] } },
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/menus": { body: loaded() },
+      "PATCH /kitchen/screens/d1": { body: { ok: true } },
+    });
+    render(<ScreensScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change Window TV" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Several menus in turn" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Several menus in turn" }));
+    expect(screen.getByText(/Choose at least two menus/)).toBeTruthy();
+    const group = screen.getByRole("group", { name: "Menus to show in turn" });
+    const names = within(group)
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    // Tapped second first: that is the order on the screen.
+    fireEvent.click(within(group).getByRole("button", { name: names[1]! }));
+    fireEvent.click(within(group).getByRole("button", { name: names[0]! }));
+    expect(screen.getByText(new RegExp(`Shown in this order: ${names[1]}, ${names[0]}\\.`))).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Seconds each menu stays"), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens/d1").some((c) => c.method === "PATCH")).toBe(true));
+    const config = (server.sent("/kitchen/screens/d1").find((c) => c.method === "PATCH")!.body as { config: { menuIds: string[] } }).config;
+    expect(config).toMatchObject({ menuId: null, scheduleId: null, turnSeconds: 30 });
+    expect(config.menuIds).toHaveLength(2);
+  });
+
   it("points a menu screen at a built menu, or at a schedule, and says the look is then decided there", async () => {
     owner();
     const server = fakeServer({

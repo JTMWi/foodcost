@@ -82,5 +82,11 @@
   "screens.sourceSchedule": "A schedule",
   "screens.builtMenu": "Menu",
   "screens.builtSchedule": "Schedule",
-  "screens.builtHint": "The menu or schedule decides the style, colours, fonts and what is shown; a picture menu shows your own design. Make them under Menus on screens."
+  "screens.builtHint": "The menu or schedule decides the style, colours, fonts and what is shown; a picture menu shows your own design. Make them under Menus on screens.",
+  "screens.sourceTurn": "Several menus in turn",
+  "screens.turnMenus": "Menus to show in turn",
+  "screens.turnChooseTwo": "Choose at least two menus. With one, the screen shows the plain list.",
+  "screens.turnOrder": "Shown in this order: {{names}}. Tap a menu off and on again to move it to the end.",
+  "screens.turnSeconds": "Seconds each menu stays",
+  "screens.turnSecondsHint": "From 5 to 600. A guest needs about 20 seconds to read a board."
 }

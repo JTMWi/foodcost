@@ -18,6 +18,8 @@ export interface Dish {
   name: string;
   priceCents: number | null;
   soldOut: boolean;
+  description?: string | null;
+  allergens?: { known: boolean; contains: string[]; mayContain: string[] };
 }
 
 const round = (n: number) => Math.round(n * 10000) / 10000;

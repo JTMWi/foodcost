@@ -59,6 +59,8 @@ export interface PictureMenu {
   kind: "picture";
   picture: { imageId: string; width: number; height: number } | null;
   layout: PictureLayout;
+  /** True when the layout from before the last save is kept on the server. */
+  canPutBack?: boolean;
 }
 interface Font {
   id: string;
@@ -258,6 +260,7 @@ function Editor(props: {
   const [pages, setPages] = useState(props.pages);
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [layoutFile, setLayoutFile] = useState<File | null>(null);
   const stage = useRef<HTMLDivElement | null>(null);
   const drag = useRef<{ id: string; mode: "move" | "size"; startX: number; startY: number; box: PictureBox } | null>(null);
   const leave = useLeaveWarning();
@@ -287,13 +290,18 @@ function Editor(props: {
   }, []);
 
   const dishName = (b: PictureBox) => byId.get(b.itemId)?.name ?? t("pictureMenu.goneDish");
-  const boxLabel = (b: PictureBox) =>
-    b.kind === "price"
-      ? t("pictureMenu.boxPrice", { dish: dishName(b) })
-      : b.kind === "name"
-        ? t("pictureMenu.boxName", { dish: dishName(b) })
-        : t("pictureMenu.boxSoldOut", { dish: dishName(b) });
-  const dead = boxes.filter((b) => !byId.has(b.itemId));
+  const boxLabel = (b: PictureBox) => {
+    const dish = dishName(b);
+    if (b.kind === "note") return t("pictureMenu.boxNote", { text: b.text ?? "" });
+    if (b.kind === "price") return t("pictureMenu.boxPrice", { dish });
+    if (b.kind === "name") return t("pictureMenu.boxName", { dish });
+    if (b.kind === "description") return t("pictureMenu.boxDescription", { dish });
+    if (b.kind === "allergens") return t("pictureMenu.boxAllergens", { dish });
+    return t("pictureMenu.boxSoldOut", { dish });
+  };
+  /** A box shows nothing for good when its dish is gone; a note has no dish. */
+  const isDead = (b: PictureBox) => b.kind !== "note" && !byId.has(b.itemId);
+  const dead = boxes.filter(isDead);
 
   const data: PictureMenuData = {
     menuName: name,
@@ -303,7 +311,7 @@ function Editor(props: {
     soldOut,
     priceFormat: price,
     boxes,
-    dishes: Object.fromEntries(dishes.map((d) => [d.id, { name: d.name, priceCents: d.priceCents, soldOut: d.soldOut }])),
+    dishes: Object.fromEntries(dishes.map((d) => [d.id, d])),
     fontStacks: Object.fromEntries(fonts.map((f) => [f.id, stackOf(f)])),
   };
 
@@ -312,14 +320,15 @@ function Editor(props: {
     // The first dish that has no box of this kind yet, in the style of the box last worked on.
     const taken = new Set(boxes.filter((b) => b.kind === kind).map((b) => b.itemId));
     const dish = dishes.find((d) => !taken.has(d.id)) ?? dishes[0];
-    if (!dish) return;
+    if (!dish && kind !== "note") return;
     const like = selected ?? boxes[boxes.length - 1];
-    const w = like?.w ?? (kind === "name" ? 0.3 : 0.12);
+    const w = like?.w ?? (kind === "price" || kind === "soldout" ? 0.12 : 0.3);
     const h = like?.h ?? 0.06;
     const box: PictureBox = keepInside({
       id: newId(),
       kind,
-      itemId: dish.id,
+      itemId: kind === "note" ? "" : dish!.id,
+      text: kind === "note" ? t("pictureMenu.noteStart") : "",
       x: (1 - w) / 2,
       y: (1 - h) / 2,
       w,
@@ -441,16 +450,62 @@ function Editor(props: {
       setSaving(false);
     }
   }
+  /** Shows a layout in the editor; nothing is saved by it. */
+  function show(layout: PictureLayout) {
+    setBars(layout.bars);
+    setSoldOut(layout.soldOut);
+    setPrice(layout.price ?? "symbol");
+    setPicking(null);
+    setBoxes(layout.boxes);
+    setSelectedId(null);
+  }
   function discard() {
     setName(menu.name);
-    setBars(menu.layout.bars);
-    setSoldOut(menu.layout.soldOut);
-    setPrice(menu.layout.price ?? "symbol");
-    setPicking(null);
-    setBoxes(menu.layout.boxes);
-    setSelectedId(null);
+    show(menu.layout);
     setError(null);
     setNote(null);
+  }
+  /** The layout from before the last save comes back, on the server at once: the two change places, so this can be done again to undo it. */
+  async function putBack() {
+    setError(null);
+    try {
+      const back = (await api<{ menu: PictureMenu }>(`/kitchen/menus/${menu.id}/layout-back`, { method: "POST" })).menu;
+      setMenu(back);
+      show(back.layout);
+      setNote(t("pictureMenu.putBackDone"));
+    } catch (err) {
+      setError({ field: null, message: errorText(err) });
+    }
+  }
+  /** A layout file is read by the server for this business and shown here; it is saved only with Save. */
+  async function loadLayout() {
+    if (!layoutFile) return;
+    setError(null);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await layoutFile.text());
+    } catch {
+      return setError({ field: null, message: t("pictureMenu.layoutNotAFile") });
+    }
+    try {
+      const read = await api<{ layout: PictureLayout; byName: number; dropped: number }>(`/kitchen/menus/${menu.id}/layout-file`, {
+        method: "POST",
+        body: { file: parsed },
+      });
+      leave.onChange();
+      show(read.layout);
+      setNote(
+        [
+          t("pictureMenu.layoutLoaded", { count: read.layout.boxes.length }),
+          read.byName ? t("pictureMenu.layoutByName", { count: read.byName }) : "",
+          read.dropped ? t("pictureMenu.layoutDropped", { count: read.dropped }) : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+    } catch (err) {
+      setError({ field: null, message: errorText(err) });
+    }
   }
   async function remove() {
     try {
@@ -477,7 +532,22 @@ function Editor(props: {
     ...fonts.map((f) => ({ value: f.id, label: t("pictureMenu.fontOption", { name: f.name, mood: moodName(f.mood) }) })),
   ];
   const ghost = (b: PictureBox) =>
-    !byId.has(b.itemId) ? t("pictureMenu.ghostGone") : b.kind === "price" ? t("pictureMenu.ghostNoPrice") : t("pictureMenu.ghostSoldOut");
+    b.kind === "note"
+      ? t("pictureMenu.ghostNote")
+      : !byId.has(b.itemId)
+        ? t("pictureMenu.ghostGone")
+        : b.kind === "price"
+          ? t("pictureMenu.ghostNoPrice")
+          : b.kind === "description"
+            ? t("pictureMenu.ghostNoDescription")
+            : b.kind === "allergens"
+              ? t("pictureMenu.ghostNoAllergens")
+              : t("pictureMenu.ghostSoldOut");
+  /** Another kind for the chosen box: a note lets go of its dish, and a box that was a note takes the first dish. */
+  const toKind = (b: PictureBox, kind: PictureBox["kind"]): PictureBox =>
+    kind === "note"
+      ? { ...b, kind, itemId: "", text: b.text || t("pictureMenu.noteStart") }
+      : { ...b, kind, text: "", itemId: b.kind === "note" ? (dishes[0]?.id ?? "") : b.itemId };
   const unclear = new Set(boxes.filter((b) => hardToRead(b, pixels)).map((b) => b.id));
   const pickButton = (target: "color" | "patch" | "bars", label: string) =>
     pixels ? (
@@ -561,6 +631,15 @@ function Editor(props: {
         <Button variant="secondary" disabled={dishes.length === 0} onClick={() => add("soldout")}>
           {t("pictureMenu.addSoldOut")}
         </Button>
+        <Button variant="secondary" disabled={dishes.length === 0} onClick={() => add("description")}>
+          {t("pictureMenu.addDescription")}
+        </Button>
+        <Button variant="secondary" disabled={dishes.length === 0} onClick={() => add("allergens")}>
+          {t("pictureMenu.addAllergens")}
+        </Button>
+        <Button variant="secondary" onClick={() => add("note")}>
+          {t("pictureMenu.addNote")}
+        </Button>
       </Actions>
 
       {selected ? (
@@ -569,21 +648,36 @@ function Editor(props: {
           {unclear.has(selected.id) ? (
             <Notice tone="error">{selected.patch ? t("pictureMenu.unclearPatch") : t("pictureMenu.unclearPicture")}</Notice>
           ) : null}
-          <TextField label={t("pictureMenu.find")} value={find} onChange={setFind} type="search" autoComplete="off" />
-          <SelectField
-            label={t("pictureMenu.dish")}
-            value={selected.itemId}
-            onChange={(itemId) => change(selected.id, (b) => ({ ...b, itemId }))}
-            options={dishOptions(selected.itemId)}
-          />
+          {selected.kind === "note" ? (
+            <TextField
+              label={t("pictureMenu.noteText")}
+              value={selected.text ?? ""}
+              onChange={(text) => change(selected.id, (b) => ({ ...b, text: text.slice(0, 200) }))}
+              hint={t("pictureMenu.noteHint")}
+              autoComplete="off"
+            />
+          ) : (
+            <>
+              <TextField label={t("pictureMenu.find")} value={find} onChange={setFind} type="search" autoComplete="off" />
+              <SelectField
+                label={t("pictureMenu.dish")}
+                value={selected.itemId}
+                onChange={(itemId) => change(selected.id, (b) => ({ ...b, itemId }))}
+                options={dishOptions(selected.itemId)}
+              />
+            </>
+          )}
           <FilterChips
             label={t("pictureMenu.shows")}
             value={selected.kind}
-            onChange={(kind) => change(selected.id, (b) => ({ ...b, kind }))}
+            onChange={(kind) => change(selected.id, (b) => toKind(b, kind))}
             options={[
               { value: "price", label: t("pictureMenu.kindPrice") },
               { value: "name", label: t("pictureMenu.kindName") },
               { value: "soldout", label: t("pictureMenu.kindSoldOut") },
+              { value: "description", label: t("pictureMenu.kindDescription") },
+              { value: "allergens", label: t("pictureMenu.kindAllergens") },
+              { value: "note", label: t("pictureMenu.kindNote") },
             ]}
           />
           <SelectField
@@ -658,34 +752,40 @@ function Editor(props: {
             onChange={(h) => change(selected.id, (b) => keepInside({ ...b, h }))}
           />
           <Actions>
-            <Button variant="secondary" onClick={below}>
-              {t("pictureMenu.sameBelow")}
-            </Button>
+            {selected.kind === "note" ? null : (
+              <Button variant="secondary" onClick={below}>
+                {t("pictureMenu.sameBelow")}
+              </Button>
+            )}
             <Button variant="secondary" onClick={removeBox}>
               {t("pictureMenu.removeBox")}
             </Button>
           </Actions>
-          <h4>{t("pictureMenu.columnTitle")}</h4>
-          <p className="fc-line__sub">{t("pictureMenu.columnIntro", { count: dishesAfter(dishes, selected.itemId) })}</p>
-          <TextField
-            label={t("pictureMenu.columnRows")}
-            value={rows}
-            onChange={setRows}
-            inputMode="numeric"
-            autoComplete="off"
-            hint={t("pictureMenu.columnRowsHint")}
-          />
-          <PercentField
-            key={`gap-${selected.id}`}
-            label={t("pictureMenu.columnGap")}
-            value={gap}
-            onChange={(v) => setGap(Math.min(0.5, Math.max(0, v)))}
-          />
-          <Actions>
-            <Button variant="secondary" onClick={column}>
-              {t("pictureMenu.columnFill")}
-            </Button>
-          </Actions>
+          {selected.kind === "note" ? null : (
+            <>
+              <h4>{t("pictureMenu.columnTitle")}</h4>
+              <p className="fc-line__sub">{t("pictureMenu.columnIntro", { count: dishesAfter(dishes, selected.itemId) })}</p>
+              <TextField
+                label={t("pictureMenu.columnRows")}
+                value={rows}
+                onChange={setRows}
+                inputMode="numeric"
+                autoComplete="off"
+                hint={t("pictureMenu.columnRowsHint")}
+              />
+              <PercentField
+                key={`gap-${selected.id}`}
+                label={t("pictureMenu.columnGap")}
+                value={gap}
+                onChange={(v) => setGap(Math.min(0.5, Math.max(0, v)))}
+              />
+              <Actions>
+                <Button variant="secondary" onClick={column}>
+                  {t("pictureMenu.columnFill")}
+                </Button>
+              </Actions>
+            </>
+          )}
         </section>
       ) : null}
 
@@ -695,7 +795,7 @@ function Editor(props: {
         <ul className="pe-list">
           {boxes.map((b) => {
             const label = boxLabel(b);
-            const words = !byId.has(b.itemId)
+            const words = isDead(b)
               ? t("pictureMenu.markGone", { label })
               : unclear.has(b.id)
                 ? t("pictureMenu.markUnclear", { label })
@@ -778,6 +878,35 @@ function Editor(props: {
           <Button variant="secondary" disabled={!file || uploading} onClick={() => file && void upload(file, 1)}>
             {uploading ? t("pictureMenu.making") : t("pictureMenu.replace")}
           </Button>
+        </Actions>
+      </section>
+
+      <section aria-label={t("pictureMenu.layoutTitle")}>
+        <h3>{t("pictureMenu.layoutTitle")}</h3>
+        <p className="fc-line__sub">{t("pictureMenu.layoutIntro")}</p>
+        <p>
+          <a href={`/api/kitchen/menus/${menu.id}/layout-file`} download>
+            {t("pictureMenu.layoutDownload")}
+          </a>
+        </p>
+        <div className="fc-field">
+          <label htmlFor="picture-menu-layout">{t("pictureMenu.layoutFile")}</label>
+          <input
+            id="picture-menu-layout"
+            type="file"
+            accept=".json,application/json"
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setLayoutFile(e.target.files?.[0] ?? null)}
+          />
+        </div>
+        <Actions>
+          <Button variant="secondary" disabled={!layoutFile} onClick={() => void loadLayout()}>
+            {t("pictureMenu.layoutLoad")}
+          </Button>
+          {menu.canPutBack ? (
+            <Button variant="secondary" onClick={() => void putBack()}>
+              {t("pictureMenu.putBack")}
+            </Button>
+          ) : null}
         </Actions>
       </section>
 
