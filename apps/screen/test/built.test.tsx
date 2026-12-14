@@ -211,6 +211,31 @@ describe("a picture menu on a screen", () => {
     expect(document.head.querySelector('link[data-menu-font="lora"]')?.getAttribute("href")).toBe("/screen/fonts/lora/faces.css");
   });
 
+  it("shows several menus in turn: after the seconds the answer gives it asks for the next place, and starts again after the last", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const turn = { count: 2, seconds: 15 };
+      const server = fakeServer({
+        "GET /menu": (call) => ({
+          body: call.path.endsWith("n=1") ? { ...picture({ menuName: "Drinks", boxes: [] }), turn } : { ...picture(), turn },
+        }),
+      });
+      const { container } = render(<Menu config={config} />);
+      await waitFor(() => expect(container.querySelector('[data-box="b1"]')).toBeTruthy());
+      expect(server.calls.map((c) => c.path)).toEqual(["/menu"]);
+      // 15 seconds later: the second menu, which has no boxes.
+      await vi.advanceTimersByTimeAsync(15_000);
+      await waitFor(() => expect(container.querySelector('[data-box="b1"]')).toBeNull());
+      expect(server.calls.at(-1)!.path).toBe("/menu?n=1");
+      // And 15 seconds after that the first again.
+      await vi.advanceTimersByTimeAsync(15_000);
+      await waitFor(() => expect(container.querySelector('[data-box="b1"]')).toBeTruthy());
+      expect(server.calls.at(-1)!.path).toBe("/menu");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps the last picture menu through a gap in the connection, and says so in a small line", async () => {
     localStorage.setItem("foodcost.screen.menu", JSON.stringify(picture()));
     fakeServer({ "GET /menu": "no signal" });

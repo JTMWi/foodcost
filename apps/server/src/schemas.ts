@@ -175,6 +175,7 @@ export const BODY = {
   "PUT /my/pin": obj({ pin: any }),
   "POST /menus/preview": obj({ name: any, channel: any, categories: any, look: any }),
   "POST /menus": obj({ name: any, channel: any, categories: any, look: any, kind: any, layout: any }),
+  "POST /menus/:id/layout-file": obj({ file: any }),
   "PUT /menus/:id": obj({ name: any, channel: any, categories: any, look: any, kind: any, layout: any }),
   "POST /menu-schedules": obj({ name: any, entries: any, outside: any }),
   "PUT /menu-schedules/:id": obj({ name: any, entries: any, outside: any }),
