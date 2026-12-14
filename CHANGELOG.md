@@ -11,6 +11,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - "1 oz" in USDA's portions is no longer taken as the weight of one piece.
 - No database change.
 
+## Next: change a production plan
+
+- A plan under a recipe has a Change button: the same form opens with what the plan says (servings, day, site, shares, note and its tasks), and saving changes the plan in place. Before, a plan could only be cancelled and made again.
+
 ## Next: a production plan can make several tasks
 
 - "Plan to make" has a box "Make tasks for this plan". When it is ticked, the recipe is split where it rests (and after any step you choose); each part is a task for a person, with a day and a start time that follow the rests and that you can change by hand. The old "Give it to" field is part of this now.

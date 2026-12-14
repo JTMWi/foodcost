@@ -155,6 +155,93 @@ describe("plan to make, on a recipe", () => {
   });
 });
 
+describe("changing a plan", () => {
+  it("opens the form with what the plan says, tasks included, and sends the change", async () => {
+    const plan = {
+      id: "p1",
+      siteId: "s1",
+      day: "2026-12-16",
+      servings: 8,
+      note: "buffet",
+      overdue: false,
+      status: "planned",
+      parts: [
+        { from: 0, to: 0, staffId: "p1", day: "2026-12-16", start: "07:00" },
+        { from: 1, to: 2, staffId: null, day: "2026-12-17", start: "06:30" },
+      ],
+    };
+    const server = fakeServer({
+      "GET /kitchen/stock/production": { body: [plan] },
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/apps": { body: { kitchen: true, inventory: true, shifts: true, tasks: true } },
+      "GET /kitchen/people": { body: { people: [{ id: "p1", name: "Cora" }] } },
+      "GET /kitchen/tasks/recipes/r1/plan": {
+        body: {
+          steps: ["Mix", "Shape", "Bake"],
+          parts: [
+            { from: 0, to: 0, title: "Brioche: part 1 of 2", restAfter: 60, day: "2026-12-18", start: "07:00" },
+            { from: 1, to: 2, title: "Brioche: part 2 of 2", restAfter: 0, day: "2026-12-18", start: "08:11" },
+          ],
+        },
+      },
+      "PUT /kitchen/stock/production/p1": { body: { batchId: "b" } },
+    });
+    render(<PlanToMake id="r1" servings={4} canGive />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Change the plan for/ }));
+    expect((screen.getByLabelText("Servings to make") as HTMLInputElement).value).toBe("8");
+    expect((screen.getByLabelText("Note (optional)") as HTMLInputElement).value).toBe("buffet");
+    // The tasks show as they were saved, not as the suggestion would have them.
+    expect(((await screen.findByLabelText("Part 2: starts at")) as HTMLInputElement).value).toBe("06:30");
+    expect((screen.getByLabelText("Part 2: day") as HTMLInputElement).value).toBe("2026-12-17");
+    expect((screen.getByLabelText("Part 1 is for") as HTMLSelectElement).value).toBe("p1");
+    fireEvent.change(screen.getByLabelText("Servings to make"), { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the plan" }));
+    expect(await screen.findByText("Plan changed. The suggested orders follow it.")).toBeTruthy();
+    expect(server.sent("/kitchen/stock/production/p1")[0]!.body).toEqual({
+      servings: 12,
+      day: "2026-12-16",
+      note: "buffet",
+      siteId: "s1",
+      tasks: {
+        start: "07:00",
+        split: [1],
+        parts: [
+          { staffId: "p1", day: "2026-12-16", start: "07:00" },
+          { staffId: "", day: "2026-12-17", start: "06:30" },
+        ],
+      },
+    });
+  });
+
+  it("takes the tasks away when the box is unticked", async () => {
+    const plan = { id: "p1", siteId: "s1", day: "2026-12-16", servings: 8, note: null, overdue: false, staffId: "p1" };
+    const server = fakeServer({
+      "GET /kitchen/stock/production": { body: [plan] },
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/apps": { body: { kitchen: true, inventory: true, shifts: true, tasks: true } },
+      "GET /kitchen/people": { body: { people: [{ id: "p1", name: "Cora" }] } },
+      "GET /kitchen/tasks/recipes/r1/plan": {
+        body: { steps: ["Mix"], parts: [{ from: 0, to: 0, title: "Brioche", restAfter: 0, day: "2026-12-16", start: "08:00" }] },
+      },
+      "PUT /kitchen/stock/production/p1": { body: { batchId: "b" } },
+    });
+    render(<PlanToMake id="r1" servings={4} canGive />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Change the plan for/ }));
+    const box = (await screen.findByLabelText("Make tasks for this plan")) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "Save the plan" }));
+    await waitFor(() => expect(server.sent("/kitchen/stock/production/p1")).toHaveLength(1));
+    expect(server.sent("/kitchen/stock/production/p1")[0]!.body).toEqual({
+      servings: 8,
+      day: "2026-12-16",
+      note: null,
+      siteId: "s1",
+      tasks: null,
+    });
+  });
+});
+
 describe("finishing a plan", () => {
   const plan = { id: "p1", day: "2026-12-16", servings: 8, note: null, overdue: false };
   it("records it as prepped only when asked, and shows what came off stock", async () => {

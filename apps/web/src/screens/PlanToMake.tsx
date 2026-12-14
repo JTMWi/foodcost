@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import { parseNumber, qty } from "../format.ts";
@@ -76,6 +76,10 @@ export function PlanToMake({
   const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const [site, setSite] = useState("");
+  /** The plan being changed; null while the form makes a new one. */
+  const [editing, setEditing] = useState<Plan | null>(null);
+  /** The people, days and times of the plan being changed, shown once instead of the suggestion. */
+  const seed = useRef<PartEdit[] | null>(null);
   const [makeTasks, setMakeTasks] = useState(false);
   const [taskStart, setTaskStart] = useState("08:00");
   const [splitAfter, setSplitAfter] = useState<number[]>([]);
@@ -107,7 +111,10 @@ export function PlanToMake({
       (p) => {
         if (!current) return;
         setPreview(p);
-        setEdits((cur) => p.parts.map((x, i) => ({ staffId: cur[i]?.staffId ?? "", day: x.day ?? day, start: x.start ?? taskStart })));
+        const kept = seed.current;
+        seed.current = null;
+        if (kept && kept.length === p.parts.length) setEdits(kept);
+        else setEdits((cur) => p.parts.map((x, i) => ({ staffId: cur[i]?.staffId ?? "", day: x.day ?? day, start: x.start ?? taskStart })));
       },
       () => current && setPreview(null),
     );
@@ -154,28 +161,40 @@ export function PlanToMake({
     setBusy(true);
     setError(null);
     try {
-      await api("/kitchen/stock/production", {
-        method: "POST",
-        body: {
-          recipeId: id,
-          servings: n,
-          day,
-          note: note || null,
-          ...(site ? { siteId: site } : {}),
-          ...(makeTasks && preview
-            ? {
-                tasks: {
-                  start: taskStart,
-                  split: splitAfter,
-                  parts: edits.map((x) => ({ staffId: x.staffId, day: x.day, start: x.start })),
-                },
-              }
-            : {}),
-          ...(sent.length ? { shares: sent } : {}),
-        },
-      });
-      setSaid(t("plan.saved", { servings: qty(n), day: dayText(day) }));
+      const tasks =
+        makeTasks && preview
+          ? { start: taskStart, split: splitAfter, parts: edits.map((x) => ({ staffId: x.staffId, day: x.day, start: x.start })) }
+          : null;
+      if (editing) {
+        // A change sends the whole plan again; the tasks are taken away when the box was unticked.
+        const hadTasks = (editing.parts ?? []).length > 0 || Boolean(editing.staffId);
+        await api(`/kitchen/stock/production/${editing.id}`, {
+          method: "PUT",
+          body: {
+            servings: n,
+            day,
+            note: note || null,
+            ...(site ? { siteId: site } : {}),
+            ...(tasks ? { tasks } : hadTasks ? { tasks: null } : {}),
+            ...(sites.length > 1 ? { shares: sent } : {}),
+          },
+        });
+      } else
+        await api("/kitchen/stock/production", {
+          method: "POST",
+          body: {
+            recipeId: id,
+            servings: n,
+            day,
+            note: note || null,
+            ...(site ? { siteId: site } : {}),
+            ...(tasks ? { tasks } : {}),
+            ...(sent.length ? { shares: sent } : {}),
+          },
+        });
+      setSaid(editing ? t("plan.changed") : t("plan.saved", { servings: qty(n), day: dayText(day) }));
       setOpen(false);
+      setEditing(null);
       setNote("");
       await load();
     } catch (err) {
@@ -218,6 +237,30 @@ export function PlanToMake({
     } catch (err) {
       setError(err instanceof Error ? err.message : t("plan.sendFailed"));
     }
+  }
+
+  /** Opens the form on a plan that exists, with what it says now. A plan given to one person the older way shows as one task. */
+  function change(p: Plan) {
+    const parts = p.parts ?? [];
+    setEditing(p);
+    setAmount(qty(p.servings));
+    setDay(p.day);
+    setNote(p.note ?? "");
+    setSite(p.siteId ?? sites[0]?.id ?? "");
+    setShares(Object.fromEntries((p.shares ?? []).map((x) => [x.siteId, qty(x.servings)])));
+    setMakeTasks(parts.length > 0 || Boolean(p.staffId));
+    setTaskStart(parts[0]?.start ?? "08:00");
+    setSplitAfter(parts.slice(0, -1).map((x) => x.to + 1));
+    seed.current = parts.length
+      ? parts.map((x) => ({ staffId: x.staffId ?? "", day: x.day, start: x.start ?? "" }))
+      : p.staffId
+        ? [{ staffId: p.staffId, day: p.day, start: "" }]
+        : null;
+    setPreview(null);
+    setEdits([]);
+    setError(null);
+    setSaid(null);
+    setOpen(true);
   }
 
   async function cancel(p: Plan) {
@@ -296,6 +339,16 @@ export function PlanToMake({
                   <button
                     type="button"
                     className="fc-photos__btn"
+                    onClick={() => change(p)}
+                    aria-label={t("plan.changeThis", { day: dayText(p.day) })}
+                  >
+                    {t("plan.change")}
+                  </button>
+                ) : null}
+                {canPlan && p.status !== "done" ? (
+                  <button
+                    type="button"
+                    className="fc-photos__btn"
                     onClick={() => void cancel(p)}
                     aria-label={t("plan.cancelThis", { day: dayText(p.day) })}
                   >
@@ -313,7 +366,7 @@ export function PlanToMake({
       {booked ? <UsageNotice what={booked.what} r={booked.r} where={() => ""} /> : null}
       {!canPlan ? null : open ? (
         <form onSubmit={submit} noValidate>
-          <h2 className="fc-h2">{t("plan.title")}</h2>
+          <h2 className="fc-h2">{editing ? t("plan.changeTitle") : t("plan.title")}</h2>
           <p className="fc-muted">{t("plan.intro")}</p>
           {error ? <Notice tone="error">{error}</Notice> : null}
           <TextField label={t("plan.servings")} value={amount} onChange={setAmount} inputMode="decimal" />
@@ -413,7 +466,13 @@ export function PlanToMake({
             <Button type="submit" disabled={busy}>
               {busy ? t("plan.saving") : t("plan.save")}
             </Button>
-            <Button variant="secondary" onClick={() => setOpen(false)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setOpen(false);
+                setEditing(null);
+              }}
+            >
               {t("plan.cancelForm")}
             </Button>
           </Actions>
@@ -426,6 +485,9 @@ export function PlanToMake({
               setAmount(qty(servings));
               setDay(tomorrow());
               setSite((cur) => cur || sites[0]?.id || "");
+              setEditing(null);
+              seed.current = null;
+              setNote("");
               setMakeTasks(false);
               setSplitAfter([]);
               setPreview(null);
