@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import { parseNumber, qty } from "../format.ts";
+import { PutAwayField, readPlaces, type Places } from "../put-away.tsx";
 import { UsageNotice, type UsageResult } from "../usage-notice.tsx";
 import en from "../locales/en/plan.json";
 import { offerUndo } from "../undo.tsx";
@@ -75,7 +76,9 @@ export function PlanToMake({
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [booked, setBooked] = useState<{ what: string; r: UsageResult } | null>(null);
+  const [booked, setBooked] = useState<{ what: string; r: UsageResult; places: { id: string; name: string }[] } | null>(null);
+  /** The plan being recorded as prepped while the person chooses where it goes. */
+  const [putting, setPutting] = useState<{ plan: Plan; places: Places; place: string } | null>(null);
   const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
@@ -233,16 +236,23 @@ export function PlanToMake({
   }
 
   /** Finishing is explicit: record it as prepped (the ingredients come off stock), or only close a plan that was recorded by hand. */
-  async function finish(p: Plan, record: boolean) {
+  async function finish(p: Plan, record: boolean, put?: { places: Places; place: string }) {
     setError(null);
     setBooked(null);
     setSaid(null);
     try {
+      // A recipe kept in stock ready-made goes to a place, like a delivery: asked first where the site has more than one.
+      if (record && !put) {
+        const places = await readPlaces(id, p.siteId);
+        if (places) return setPutting({ plan: p, places, place: places.first });
+      }
       const out = await api<{ usage: UsageResult | null }>(`/kitchen/stock/production/${p.id}/finish`, {
         method: "POST",
-        body: { record },
+        body: put ? { record, locationId: put.place } : { record },
       });
-      if (out.usage) setBooked({ what: t("plan.recorded", { servings: qty(p.servings) }), r: out.usage });
+      setPutting(null);
+      if (out.usage)
+        setBooked({ what: t("plan.recorded", { servings: qty(p.servings) }), r: out.usage, places: put?.places.options ?? [] });
       else setSaid(t("plan.finished"));
       await load();
     } catch (err) {
@@ -426,7 +436,25 @@ export function PlanToMake({
       <BatchAsks recipeId={id} servings={servings} sites={sites} canAsk={canFinish} canAnswer={canPlan} onChanged={() => void load()} />
       {error && !open ? <Notice tone="error">{error}</Notice> : null}
       {said ? <Notice>{said}</Notice> : null}
-      {booked ? <UsageNotice what={booked.what} r={booked.r} where={() => ""} /> : null}
+      {booked ? <UsageNotice what={booked.what} r={booked.r} where={(l) => booked.places.find((x) => x.id === l)?.name ?? ""} /> : null}
+      {putting ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void finish(putting.plan, true, putting);
+          }}
+          noValidate
+        >
+          <h2 className="fc-h2">{t("plan.putTitle", { day: dayText(putting.plan.day) })}</h2>
+          <PutAwayField places={putting.places} value={putting.place} onChange={(place) => setPutting({ ...putting, place })} />
+          <Actions>
+            <Button type="submit">{t("plan.record")}</Button>
+            <Button variant="secondary" onClick={() => setPutting(null)}>
+              {t("plan.cancelForm")}
+            </Button>
+          </Actions>
+        </form>
+      ) : null}
       {!canPlan ? null : open ? (
         <form onSubmit={submit} noValidate>
           <h2 className="fc-h2">{editing ? t("plan.changeTitle") : t("plan.title")}</h2>

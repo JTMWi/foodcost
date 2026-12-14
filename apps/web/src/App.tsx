@@ -11,7 +11,6 @@ import type { SetupNeeds } from "./screens/ServerSetup.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
 import { UndoBar } from "./undo.tsx";
-import { StockUse } from "./screens/StockUse.tsx";
 import { LocationForm, LocationItems, StockCount, StockSetup, TrackForm } from "./screens/Stock.tsx";
 import en from "./locales/en/app.json";
 
@@ -22,6 +21,7 @@ const t = textsOf("web", en);
  * The four tabs, sign-in and the recipe and price forms stay in the first file.
  */
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const StockUse = later(() => import("./screens/StockUse.tsx").then((m) => m.StockUse));
 const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));

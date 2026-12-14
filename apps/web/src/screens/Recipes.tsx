@@ -29,6 +29,7 @@ import type { Ingredient } from "./Prices.tsx";
 import { LineMark, Labels, type LabelView, type LineAllergens } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
+import { PutAwayField, readPlaces, type Places } from "../put-away.tsx";
 import { UsageNotice, type UsageResult } from "../usage-notice.tsx";
 import en from "../locales/en/recipes.json";
 
@@ -372,6 +373,9 @@ function MepForm({ id, servings }: { id: string; servings: number }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ what: string; r: UsageResult; places: { id: string; name: string }[] } | null>(null);
+  // Where it goes, for a recipe kept in stock ready-made at a site with more than one place.
+  const [choice, setChoice] = useState<Places | null>(null);
+  const [place, setPlace] = useState("");
   const attempt = useAttemptId();
 
   async function submit(e: FormEvent) {
@@ -381,7 +385,7 @@ function MepForm({ id, servings }: { id: string; servings: number }) {
     setBusy(true);
     setError(null);
     try {
-      const sent = { kind: "made", recipeId: id, qty: n, note: note || undefined };
+      const sent = { kind: "made", recipeId: id, qty: n, note: note || undefined, locationId: choice ? place || choice.first : undefined };
       const r = await api<UsageResult>("/kitchen/stock/used", { method: "POST", body: { ...sent, eventId: attempt.idFor(sent) } });
       attempt.settled();
       const places = await api<{ locations: { id: string; name: string }[] }>("/kitchen/stock").then(
@@ -409,6 +413,7 @@ function MepForm({ id, servings }: { id: string; servings: number }) {
         <form onSubmit={submit} noValidate>
           {error ? <Notice tone="error">{error}</Notice> : null}
           <TextField label={t("recipes.mepServings")} value={amount} onChange={setAmount} inputMode="decimal" hint={t("recipes.mepHint")} />
+          <PutAwayField places={choice} value={place} onChange={setPlace} />
           <TextField label={t("recipes.mepNote")} value={note} onChange={setNote} />
           <Actions>
             <Button type="submit" disabled={busy}>
@@ -426,6 +431,7 @@ function MepForm({ id, servings }: { id: string; servings: number }) {
               setAmount(qty(servings));
               setError(null);
               setOpen(true);
+              void readPlaces(id).then(setChoice);
             }}
           >
             {t("recipes.mepOpen")}

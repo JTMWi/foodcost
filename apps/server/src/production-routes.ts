@@ -314,10 +314,14 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   // Finishing is for whoever counts stock (cooks too): "record" books the servings as made, the other way only closes the plan. The task given for it is left to the person.
   app.post("/stock/production/:id/finish", async (c) => {
     if (!allowed(c, "stock", "count")) return refuse(c);
-    const input = await body<{ record?: unknown }>(c);
+    const input = await body<{ record?: unknown; locationId?: string | null }>(c);
     const ctx = changeContext(c);
     const out = await run(c, async (s) => {
-      const usage = await finishPlan(s, ctx, c.req.param("id"), { record: input.record === true, userId: c.get("member").userId });
+      const usage = await finishPlan(s, ctx, c.req.param("id"), {
+        record: input.record === true,
+        userId: c.get("member").userId,
+        locationId: input.locationId || null,
+      });
       return usage;
     });
     return c.json({ usage: out, batchId: ctx.batchId });

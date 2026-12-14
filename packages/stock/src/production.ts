@@ -537,7 +537,11 @@ export async function finishPlan(
   scope: CompanyScope,
   ctx: ChangeContext,
   id: string,
-  opts: { record: boolean; userId: string | null },
+  opts: {
+    record: boolean;
+    userId: string | null;
+    /** Where a recipe kept ready-made is put (default: its first place). */ locationId?: string | null;
+  },
 ): Promise<UsageResult | null> {
   const row = await openPlan(scope, id);
   const plan = await getPlan(scope, id);
@@ -548,6 +552,7 @@ export async function finishPlan(
       recipeId: plan.recipeId,
       qty: plan.servings,
       siteId: plan.siteId,
+      locationId: opts.locationId ?? null,
       eventId: planEventId(id),
       note: plan.note,
       userId: opts.userId,

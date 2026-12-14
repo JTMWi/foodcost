@@ -33,6 +33,50 @@ describe("taking stock off", () => {
     const sent = server.sent("/kitchen/stock/used")[0]!.body as { kind: string; recipeId: string; qty: number; eventId: string };
     expect([sent.kind, sent.recipeId, sent.qty]).toEqual(["made", "r1", 3]);
     expect(sent.eventId).toMatch(/^[0-9a-f-]{36}$/);
+    // One place at the site: nothing to choose, and no place is sent.
+    expect(screen.queryByLabelText("Put it in")).toBeNull();
+    expect("locationId" in sent).toBe(false);
+  });
+
+  it("asks where a prepped recipe kept in stock goes, starting at its first place, and sends the place chosen", async () => {
+    const stock = {
+      locations: [
+        { id: "cooler", name: "Cooler" },
+        { id: "freezer", name: "Freezer" },
+      ],
+      items: [{ recipeId: "r1", levels: { freezer: 2 } }],
+    };
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/recipes": {
+        body: [
+          { id: "r1", name: "Dough" },
+          { id: "r2", name: "Soup" },
+        ],
+      },
+      "GET /kitchen/stock": { body: stock },
+      "POST /kitchen/stock/used": {
+        status: 201,
+        body: {
+          moves: [],
+          made: { name: "Dough", locationId: "cooler", qty: 1.5, unit: "kg" },
+          short: [],
+          skipped: [],
+          problems: [],
+        },
+      },
+    });
+    render(<StockUse role="owner" go={() => {}} />);
+    // A recipe that is not kept in stock has no place to go to.
+    fireEvent.change(await screen.findByLabelText("Recipe"), { target: { value: "r2" } });
+    expect(screen.queryByLabelText("Put it in")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Recipe"), { target: { value: "r1" } });
+    // It starts at the place the recipe is kept in, not at the first of the list.
+    expect(((await screen.findByLabelText("Put it in")) as HTMLSelectElement).value).toBe("freezer");
+    fireEvent.change(screen.getByLabelText("Put it in"), { target: { value: "cooler" } });
+    fireEvent.click(screen.getByRole("button", { name: "Take it off stock" }));
+    expect(await screen.findByText(/Put in stock: 1[.,]5 kg Dough \(Cooler\)/)).toBeTruthy();
+    expect((server.sent("/kitchen/stock/used")[0]!.body as { locationId?: string }).locationId).toBe("cooler");
   });
 
   it("shows the server's words next to the unit when the amount can't be taken off, and sends nothing for a zero", async () => {
