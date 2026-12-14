@@ -51,7 +51,18 @@ const siteQuery = () => {
 };
 
 /** The checks of one week at the site the roster is on: what blocks, what warns, who was told late, where everyone stands. */
-export function Checks({ role, day, go }: { role: string; day: string; go: (path: string) => void }) {
+export function Checks({
+  role,
+  day,
+  go,
+  dimona = true,
+}: {
+  role: string;
+  day: string;
+  go: (path: string) => void;
+  /** False when the business hides the Dimona list. */
+  dimona?: boolean;
+}) {
   const from = mondayOf(day);
   const to = addDays(from, 6);
   const plans = plansRoster(role);
@@ -238,7 +249,7 @@ export function Checks({ role, day, go }: { role: string; day: string; go: (path
           </>
         )}
         <Actions>
-          {plans ? (
+          {plans && dimona ? (
             <Button variant="secondary" onClick={() => go(`dimona/${from}`)}>
               {t("checks.dimona")}
             </Button>

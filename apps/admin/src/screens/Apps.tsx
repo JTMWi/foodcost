@@ -44,6 +44,7 @@ export function AppsScreen({ onChanged }: { onChanged: () => void }) {
         {apps?.kitchen ? choice("inventory", t("apps.stockApp"), t("apps.stockAppHint")) : null}
         {choice("shifts", t("apps.shiftPlanning"), t("apps.shiftPlanningHint"))}
         {apps?.shifts ? choice("tasks", t("apps.tasks"), t("apps.tasksHint")) : null}
+        {apps?.shifts ? choice("dimona", t("apps.dimona"), t("apps.dimonaHint")) : null}
       </Body>
     </>
   );

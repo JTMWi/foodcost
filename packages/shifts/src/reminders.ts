@@ -1,7 +1,7 @@
 import type { CompanyScope } from "@foodcost/db";
 import { contractOn, quarterDays, quarterOf, workingDaysUntil } from "./checks.ts";
 import { dimonaLines, type DimonaLine } from "./dimona.ts";
-import { checkPeople, findingsFor } from "./findings.ts";
+import { checkPeople, dimonaHidden, findingsFor } from "./findings.ts";
 import type { PublishedPayload } from "./publish.ts";
 import { rulesOf } from "./rules.ts";
 import type { Told } from "./shifts.ts";
@@ -25,7 +25,8 @@ export async function reminders(scope: CompanyScope, opts: { country: string; to
   if (!rulesOf(opts.country)) return null;
   const { today } = opts;
   const soon = addDays(today, 14);
-  const lines = await dimonaLines(scope, { from: addDays(today, -7), to: soon });
+  // A business that hides the Dimona list is reminded of none.
+  const lines = (await dimonaHidden(scope)) ? [] : await dimonaLines(scope, { from: addDays(today, -7), to: soon });
   const dimona = lines.filter((l) => l.status !== "filed" && l.due.day <= addDays(today, 1));
   const people = await checkPeople(scope);
 

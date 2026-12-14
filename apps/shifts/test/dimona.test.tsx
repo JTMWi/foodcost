@@ -161,6 +161,44 @@ describe("one person's Dimona lines", () => {
     expect(server.sent("/kitchen/dimona/filed")[0]!.body).toEqual({ key: "day:bob", from: "2026-12-21", to: "2027-04-04" });
   });
 
+  it("sends the RSZ's declaration number when one is typed, trimmed, and shows the number on record", async () => {
+    let filed = false;
+    const server = fakeServer({
+      "GET /kitchen/dimona": () => ({
+        body: {
+          lines: [
+            filed
+              ? line({
+                  key: "day:bob",
+                  staffId: "bob",
+                  status: "filed",
+                  filed: { fields: line({}).fields, at: 1, number: "DIM-2027-0001" },
+                })
+              : line({ key: "day:bob", staffId: "bob" }),
+          ],
+          missingNumbers: [],
+        },
+      }),
+      "POST /kitchen/dimona/filed": () => {
+        filed = true;
+        return { status: 201, body: {} };
+      },
+    });
+    render(<DimonaLines from="2026-12-21" to="2027-04-04" staffId="bob" />);
+    const field = await screen.findByLabelText(/^RSZ declaration number for Bob, .*\(optional\)$/);
+    fireEvent.change(field, { target: { value: "  DIM-2027-0001 " } });
+    fireEvent.click(screen.getByRole("button", { name: /^Mark as filed: Bob/ }));
+    expect(await screen.findByText("RSZ declaration number: DIM-2027-0001")).toBeTruthy();
+    expect(server.sent("/kitchen/dimona/filed")[0]!.body).toEqual({
+      key: "day:bob",
+      from: "2026-12-21",
+      to: "2027-04-04",
+      number: "DIM-2027-0001",
+    });
+    // A filed line has no field any more.
+    expect(screen.queryByLabelText(/^RSZ declaration number for/)).toBeNull();
+  });
+
   it("says when there is nothing for the person", async () => {
     fakeServer({ "GET /kitchen/dimona": { body: { lines: [], missingNumbers: [] } } });
     render(<DimonaLines from="2026-12-21" to="2027-04-04" staffId="bob" />);

@@ -274,7 +274,8 @@ export async function menuUsedBy(scope: CompanyScope, id: string): Promise<strin
     const config = JSON.parse(d.config || "{}") as { menuId?: unknown; menuIds?: unknown };
     if (config.menuId === id || (Array.isArray(config.menuIds) && config.menuIds.includes(id))) used.push(`the screen "${d.name}"`);
   }
-  for (const s of await listSchedules(scope)) if (s.entries.some((e) => e.menuId === id)) used.push(`the schedule "${s.name}"`);
+  for (const s of await listSchedules(scope))
+    if (s.entries.some((e) => e.menuId === id) || s.outside.menuId === id) used.push(`the schedule "${s.name}"`);
   return used;
 }
 
@@ -320,7 +321,7 @@ export async function saveSchedule(
     id: id ?? crypto.randomUUID(),
     name: input.name === undefined && before ? before.name : cleanName(input.name),
     entries: input.entries === undefined && before ? before.entries : cleanEntries(input.entries, menuIds),
-    outside: input.outside === undefined && before ? before.outside : cleanOutside(input.outside),
+    outside: input.outside === undefined && before ? before.outside : cleanOutside(input.outside, menuIds),
   };
   const row = { name: s.name, entries: JSON.stringify(s.entries), outside: JSON.stringify(s.outside), updated_at: now };
   if (before) await scope.updateTable("menu_schedules").set(row).where("id", "=", s.id).execute();

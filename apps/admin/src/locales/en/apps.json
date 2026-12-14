@@ -11,5 +11,7 @@
   "apps.shiftPlanning": "Shift planning",
   "apps.shiftPlanningHint": "People, positions and sites, in an app of its own at /shifts/.",
   "apps.tasks": "Tasks (add-on for shift planning)",
-  "apps.tasksHint": "Standard tasks with steps, given to people and shifts, with a Tasks tab in the shift planning app."
+  "apps.tasksHint": "Standard tasks with steps, given to people and shifts, with a Tasks tab in the shift planning app.",
+  "apps.dimona": "Dimona list (part of shift planning)",
+  "apps.dimonaHint": "What to declare to the RSZ for the roster, and what you marked as filed. Turning it off hides the list, its reminders and its check; what was marked stays."
 }

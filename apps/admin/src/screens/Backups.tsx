@@ -538,9 +538,13 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
       <>
         <ScreenHeader kicker={t("backups.backups")} title={undone ? t("backups.restoreUndone") : t("backups.restored")} />
         <Body>
-          {error ? <Notice tone="error">{error}</Notice> : null}
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : null}
           {undone ? (
-            <Notice>{t("backups.theRestoreWasUndoneRecipesPrices", { safetyCopy: done.safetyCopy })}</Notice>
+            <Notice toast>{t("backups.theRestoreWasUndoneRecipesPrices", { safetyCopy: done.safetyCopy })}</Notice>
           ) : (
             <>
               <Notice>
@@ -573,7 +577,11 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
     <>
       <ScreenHeader kicker={t("backups.backups")} title={t("backups.compareAndRestore")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <p className="fc-muted">{cmp.name}</p>
         <p className="fc-lead">
           {t("backups.made", { createdAt: when(cmp.info.createdAt) })}

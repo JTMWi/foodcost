@@ -84,6 +84,7 @@ afterAll(async () => {
 let lunchId = "";
 let dinnerId = "";
 let scheduleId = "";
+let allSchedule = "";
 
 describe("making menus", () => {
   it("stays in the app, off the API, and offers the fonts and the categories to choose from", async () => {
@@ -274,6 +275,40 @@ describe("schedules", () => {
     const used = await call(`/kitchen/menu-schedules/${allId}`, owner, "DELETE");
     expect(used.status).toBe(400);
     expect(((await used.json()) as Json).error).toContain("still used by the screen");
+    allSchedule = allId;
+  });
+
+  it("show a fallback menu when nothing is scheduled: the schedule's own, else the one the business set, else the notice", async () => {
+    // Wednesday 15:00 in Brussels: between lunch and dinner on "Week", which has a notice and no fallback of its own.
+    const quiet = async () =>
+      (await (
+        await call(`/kitchen/menu-schedules/${scheduleId}/preview?at=${Date.parse("2027-01-13T14:00:00Z")}&site=${siteId}`, owner)
+      ).json()) as Json;
+    const put = (id: string, outside: unknown) => call(`/kitchen/menu-schedules/${id}`, owner, "PUT", { outside });
+    expect(await quiet()).toMatchObject({ kind: "outside", notice: "Closed. Back at 18:00." });
+    // One fallback in the business, on another schedule: this one borrows it.
+    expect((await put(allSchedule, { kind: "nothing", menuId: lunchId })).status).toBe(200);
+    expect(await quiet()).toMatchObject({ kind: "built", menuName: "Lunch" });
+    // A second, different fallback: no single answer, so the notice as before.
+    const third = await call("/kitchen/menu-schedules", owner, "POST", {
+      name: "Third",
+      entries: [{ menuId: lunchId, days: ["mon"], windows: "03:00-03:01" }],
+      outside: { kind: "nothing", menuId: dinnerId },
+    });
+    expect(third.status).toBe(201);
+    expect(await quiet()).toMatchObject({ kind: "outside", notice: "Closed. Back at 18:00." });
+    // Its own fallback wins over the others, and its notice is kept beside it.
+    expect((await put(scheduleId, { kind: "notice", notice: "Closed. Back at 18:00.", menuId: dinnerId })).status).toBe(200);
+    expect(await quiet()).toMatchObject({ kind: "built", menuName: "Dinner" });
+    const bad = await put(scheduleId, { kind: "nothing", menuId: "nope" });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()) as Json).toMatchObject({ field: "outside" });
+    // As it was, for what follows.
+    const thirdId = ((await third.json()) as Json).schedule.id;
+    expect((await call(`/kitchen/menu-schedules/${thirdId}`, owner, "DELETE")).status).toBe(200);
+    expect((await put(allSchedule, { kind: "nothing" })).status).toBe(200);
+    expect((await put(scheduleId, { kind: "notice", notice: "Closed. Back at 18:00." })).status).toBe(200);
+    expect(await quiet()).toMatchObject({ kind: "outside", notice: "Closed. Back at 18:00." });
   });
 });
 

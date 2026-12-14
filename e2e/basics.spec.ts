@@ -128,7 +128,7 @@ test.describe("team", () => {
     await panel.getByRole("button", { name: "Cook (no prices)" }).click();
     await owner.getByRole("button", { name: "Change role" }).click();
     await passwordAgain(owner);
-    await expect(owner.getByText(`${COOK.name} is now manager.`)).toBeVisible();
+    await expect(owner.getByRole("status").filter({ hasText: `${COOK.name} is now manager.` })).toBeVisible();
   });
 
   test("the owner makes a role from a preset and gives it next to another", async () => {
@@ -146,7 +146,7 @@ test.describe("team", () => {
     await owner.locator(".team-panel").getByRole("button", { name: "Pastry", exact: true }).click();
     // The password was typed a minute ago, so it isn't asked again.
     await owner.getByRole("button", { name: "Change role" }).click();
-    await expect(owner.getByText(`${COOK.name} is now manager, pastry.`)).toBeVisible();
+    await expect(owner.getByText(`${COOK.name} is now manager, pastry.`).first()).toBeVisible();
   });
 
   test("a temporary password lets someone back in", async ({ browser }) => {

@@ -77,7 +77,20 @@ const keptKind = (view: View): view is "day" | "week" | "month" => view === "day
  * with what is waiting to be published. Planners add, change and publish here; someone who only reads gets
  * the same view without the buttons.
  */
-export function Roster({ company, view, day, go }: { company: Company; view: View; day: string; go: (path: string) => void }) {
+export function Roster({
+  company,
+  view,
+  day,
+  go,
+  dimona = true,
+}: {
+  company: Company;
+  view: View;
+  day: string;
+  go: (path: string) => void;
+  /** False when the business hides the Dimona list: a publish then says nothing about declarations. */
+  dimona?: boolean;
+}) {
   const [base, setBase] = useState<Base | null>(null);
   const [siteId, setSiteId] = useState(loadSite);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -169,7 +182,7 @@ export function Roster({ company, view, day, go }: { company: Company; view: Vie
       setDimonaTodo(null);
       const done = await api<{ staffIds: string[] }>("/kitchen/roster/publish", { method: "POST", body: { siteId, from, to } });
       // What has to be declared now: a failure here changes nothing about the publish, so it is left out.
-      if (done.staffIds.length > 0)
+      if (dimona && done.staffIds.length > 0)
         await api<{ lines: { status: string; draft: boolean }[] }>(`/kitchen/dimona?from=${from}&to=${to}`).then(
           (r) => setDimonaTodo(r.lines.filter((l) => l.status !== "filed" && !l.draft).length),
           () => undefined,
