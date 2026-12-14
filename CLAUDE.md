@@ -342,8 +342,10 @@ test's list in the same change.
   committed), refuses packages published less than a day ago, and reads build-script choices from `allowBuilds` in
   `pnpm-workspace.yaml`.
 - Dependency updates come from Renovate (`renovate.json`): weekly, grouped, into `next`, a week after release.
-- Tests run with a 20 s limit per test (`--testTimeout` in each package's script): all packages test at once, and the
-  ones that hash passwords, encrypt or unpack timed out now and then at the default 5 s on a two-core machine.
+- Tests run with a 20 s limit per test (`--testTimeout` in each package's script) and at most four packages at once
+  (`--concurrency=4` in the root `test` and `check` scripts): with all of them at once, the ones that hash passwords,
+  encrypt, unpack or read PDFs timed out now and then on CI. Each front end's `test/setup.ts` waits up to 5 s for a
+  screen to show what it loads.
 - `pnpm budget` after `pnpm build`: fails when the first script of either app is over its size in
   `scripts/bundle-budget.mjs` (gzipped). Screens people open rarely are `later(...)` in `apps/web/src/App.tsx`, fetched on
   first use; `apps/server/src/static.ts` sends text files packed (brotli or gzip) and never packs an API answer.
