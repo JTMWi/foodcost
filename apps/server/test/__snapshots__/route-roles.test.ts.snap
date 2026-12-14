@@ -48,6 +48,7 @@ GET /apps: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /attendance: owner admin manager
 GET /availability: owner admin manager chef viewer
 GET /backoffice: owner admin manager
+GET /backoffice/two-step: owner admin
 GET /backups: owner admin
 GET /backups/files/:name: owner admin
 GET /backups/health: owner admin
@@ -275,6 +276,7 @@ POST /timesheets/:staffId/approve: owner admin manager
 POST /timesheets/:staffId/reopen: owner admin
 POST /vendors: owner admin manager
 PUT /apps: owner admin
+PUT /backoffice/two-step: owner admin
 PUT /backups/encryption: owner admin
 PUT /backups/keep: owner admin
 PUT /backups/upload: owner admin manager front_of_house cook kitchen_help chef viewer

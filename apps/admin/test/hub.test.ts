@@ -14,7 +14,7 @@ describe("what the back office offers", () => {
       "screens: screens, menus, fonts, clockRules",
       "business: business, apps",
       "integrations: apiTokens, nutrition, invoiceReaders, barcodeServices",
-      "security: password, security",
+      "security: password, twoStep, security",
       "data: backups, changes",
     ];
     expect(ids("owner")).toEqual(all);
@@ -40,7 +40,7 @@ describe("what the back office offers", () => {
       "screens: screens, clockRules",
       "business: business, apps",
       "integrations: apiTokens",
-      "security: password, security",
+      "security: password, twoStep, security",
       "data: backups",
     ]);
     expect(ids("owner", { ...apps, shifts: false }).some((g) => g.startsWith("staff"))).toBe(false);
@@ -53,7 +53,7 @@ describe("what the back office offers", () => {
       "staff: people, positions, sites",
       "business: business, apps",
       "integrations: apiTokens",
-      "security: password, security",
+      "security: password, twoStep, security",
       "data: backups",
     ]);
   });

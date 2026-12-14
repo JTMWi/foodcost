@@ -54,6 +54,8 @@ const WHAT = (): Record<string, string> => ({
   "backup.location_removed": t("securityLog.backupLocationRemoved"),
   "undo.refused": t("securityLog.undoRefusedNeedsMoreRights"),
   "access.refused": t("securityLog.refusedTheRoleDoesnTAllow"),
+  "backoffice.refused": t("securityLog.backOfficeRefusedNoTwoStep"),
+  "backoffice.two_step": t("securityLog.backOfficeTwoStepChanged"),
 });
 
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

@@ -87,6 +87,7 @@ const good = (): Record<string, unknown> => ({
   "POST /import/commit": { drafts: [] },
   "POST /invoices/apply": { id: randomUUID(), lines: [] },
   "PUT /apps": { shifts: true },
+  "PUT /backoffice/two-step": { twoStep: false },
   "PUT /server-settings": { values: { PRODUCT_NAME: "Bistro" } },
   "POST /sites": { name: "Terrace", hours: { mon: "9-17" } },
   "PATCH /sites/:id": { name: "Bar", hours: { fri: "17-2" } },
