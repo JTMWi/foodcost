@@ -764,11 +764,20 @@ label.fc-button {
 }
 
 /* The page's main buttons under its title: side by side and wrapping, not full width */
+/* A bar of its own, so it can stay at the top while the title above it scrolls away */
+.fc-header--tools {
+  padding-bottom: 0;
+}
 .fc-header__tools {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  padding: 12px 20px;
+  background: var(--fc-header);
+  color: var(--fc-on-header);
 }
 .fc-header__tools .fc-button {
   width: auto;
@@ -785,8 +794,35 @@ label.fc-button {
   border-color: var(--fc-on-header);
 }
 [data-fc-theme="label"] .fc-header__tools {
-  order: 3;
-  margin-left: 6px;
+  padding: 10px 22px;
+  background: var(--fc-paper);
+  color: var(--fc-ink);
+}
+[data-fc-theme="ticket"] .fc-header--tools {
+  margin-bottom: 0;
+}
+[data-fc-theme="ticket"] .fc-header--tools::after {
+  content: none;
+}
+[data-fc-theme="ticket"] .fc-header__tools {
+  margin-bottom: 10px;
+}
+[data-fc-theme="ticket"] .fc-header__tools::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -10px;
+  height: 10px;
+  background: radial-gradient(circle at 6px 0, var(--fc-header) 5px, transparent 5.5px) 0 0 / 12px 10px repeat-x;
+}
+[data-fc-theme="menu"] .fc-header--tools {
+  border-bottom: 0;
+}
+[data-fc-theme="menu"] .fc-header__tools {
+  justify-content: center;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--fc-ink);
 }
 [data-fc-theme="label"] .fc-header__tools .fc-button:not(.fc-button--secondary) {
   background: var(--fc-header);

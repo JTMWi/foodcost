@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InvoiceImport } from "../src/screens/Invoices.tsx";
 import { fakeServer } from "./server.ts";
 
@@ -101,6 +101,8 @@ async function readInvoice(file = new File(["%PDF-1.4"], "metro.pdf", { type: "a
 }
 const go = vi.fn();
 
+// Most of these read the fields of every line, so they start in the roomy size; compact is what a new device gets.
+beforeEach(() => localStorage.setItem("foodcost.invoiceRows", "comfortable"));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -151,37 +153,55 @@ describe("invoice import", () => {
     localStorage.clear();
     fakeServer(routes);
     await readInvoice();
-    expect(lineItem(1).getByLabelText("Pack size")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Compact" }));
-    expect(localStorage.getItem("foodcost.invoiceRows")).toBe("compact");
-    // The fields are folded away; what is chosen stays readable, and skipping stays one tap.
+    // A device that never chose gets the compact rows: the fields are folded away, what is chosen stays readable,
+    // with what one kilo costs behind the pack price (34.50 / 25 = 1.38; a pack of 1 kg is its own kilo price).
+    expect(screen.getByRole("button", { name: "Compact" }).getAttribute("aria-pressed")).toBe("true");
     expect(lineItem(1).queryByLabelText("Pack size")).toBeNull();
-    expect(lineItem(1).getByText(/Flour · .*34[.,]50.* per 25 kg/)).toBeTruthy();
-    expect(lineItem(2).getByText(/Sea salt · .*1[.,]20.* per 1 kg/)).toBeTruthy();
-    expect(lineItem(1).getByLabelText("Skip this line")).toBeTruthy();
+    expect(lineItem(1).getByText(/Flour · .*34[.,]50.* per 25 kg \(.*1[.,]38.* \/ kg\)/)).toBeTruthy();
+    expect(lineItem(2).getByText(/Sea salt · .*1[.,]20.* per 1 kg$/)).toBeTruthy();
+    expect(lineItem(1).getByLabelText("Update price")).toBeTruthy();
     const edit = screen.getByRole("button", { name: "Edit Plain flour 25 kg" });
     expect(edit.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(edit);
     expect(lineItem(1).getByLabelText("Pack size")).toBeTruthy();
+    expect(lineItem(1).getByText(/That is .*1[.,]38.* \/ kg\./)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Close Plain flour 25 kg" }).getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("button", { name: "Update 2 prices" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Comfortable" }));
+    expect(localStorage.getItem("foodcost.invoiceRows")).toBe("comfortable");
+    expect(lineItem(2).getByLabelText("Pack size")).toBeTruthy();
     cleanup();
     // Next time the size is the one chosen.
     await readInvoice();
-    expect(lineItem(1).queryByLabelText("Pack size")).toBeNull();
-    expect(screen.getByRole("button", { name: "Compact" }).getAttribute("aria-pressed")).toBe("true");
-    localStorage.clear();
+    expect(lineItem(1).getByLabelText("Pack size")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Comfortable" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("skips or includes every line at once", async () => {
-    localStorage.clear();
+  it("selects or deselects every line at once, and keeps what was already selected", async () => {
     fakeServer(routes);
     await readInvoice();
-    fireEvent.click(screen.getByRole("button", { name: "Skip all" }));
-    expect(screen.getByRole("button", { name: "Update 0 prices" })).toBeTruthy();
+    const box = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+    // Everything starts selected.
+    expect(box("Select all").checked).toBe(true);
+    expect(box("Deselect all").checked).toBe(false);
+    fireEvent.click(box("Deselect all"));
     expect((screen.getByRole("button", { name: "Update 0 prices" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Include all" }));
+    expect(box("Select all").checked).toBe(false);
+    expect(box("Deselect all").checked).toBe(true);
+    expect((screen.getByRole("button", { name: "Undo selection" }) as HTMLButtonElement).disabled).toBe(true);
+    // One of the two selected by hand: neither box is ticked, and "Select all" adds the other without touching this one.
+    fireEvent.click(lineItem(2).getByLabelText("Update price"));
+    expect(screen.getByRole("button", { name: "Update 1 price" })).toBeTruthy();
+    expect(box("Select all").checked).toBe(false);
+    expect(box("Deselect all").checked).toBe(false);
+    fireEvent.click(box("Select all"));
+    expect((lineItem(1).getByLabelText("Update price") as HTMLInputElement).checked).toBe(true);
+    expect((lineItem(2).getByLabelText("Update price") as HTMLInputElement).checked).toBe(true);
     expect(screen.getByRole("button", { name: "Update 2 prices" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo selection" }));
+    expect((lineItem(1).getByLabelText("Update price") as HTMLInputElement).checked).toBe(false);
+    expect((lineItem(2).getByLabelText("Update price") as HTMLInputElement).checked).toBe(false);
+    expect(box("Deselect all").checked).toBe(true);
   });
 
   it("hides the price before discount until it is asked for", async () => {
@@ -232,7 +252,7 @@ describe("invoice import", () => {
     });
 
     // Changing a line makes the shown effect out of date: it goes away.
-    fireEvent.click(lineItem(2).getByLabelText("Skip this line"));
+    fireEvent.click(lineItem(2).getByLabelText("Update price"));
     expect(screen.queryByText(/This would change/)).toBeNull();
     expect(lineItem(2).queryByLabelText("Ingredient")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Update 1 price" }));
@@ -248,7 +268,8 @@ describe("invoice import", () => {
   it("puts what came in into stock only when asked, and only for someone who counts stock", async () => {
     const server = fakeServer({ ...routes, "POST /kitchen/invoices/apply": { body: impact(false, 2) } });
     await readInvoice();
-    fireEvent.click(screen.getByLabelText("Also put what came in into stock"));
+    expect(lineItem(1).queryByLabelText("Add to stock")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Add selected items to stock"));
     fill(lineItem(1).getByLabelText("Came in"), "abc");
     fireEvent.click(screen.getByRole("button", { name: "Update 2 prices" }));
     expect(screen.getByText("Line 1: enter how much came in, or leave it empty to keep it out of stock.")).toBeTruthy();
@@ -260,6 +281,66 @@ describe("invoice import", () => {
     expect(sent.toStock).toBe(true);
     expect(sent.lines[0]!.received).toEqual({ qty: 50, unit: "kg" });
     expect(sent.lines[1]!.received).toBeUndefined();
+  });
+
+  it("lets each line choose its price, the stock, both or neither", async () => {
+    const stock = { received: [{ ingredientId: "flour", name: "Flour", qty: 50, unit: "kg" }], skipped: [] };
+    const server = fakeServer({
+      ...routes,
+      "POST /kitchen/invoices/apply": (call) => {
+        const lines = (call.body as { lines: { priceCents?: number }[] }).lines;
+        return { body: { ...impact(false, lines.filter((l) => l.priceCents != null).length), stock } };
+      },
+    });
+    await readInvoice();
+    // Line 2 was deselected before the stock switch: it stays out of stock, line 1 is in.
+    fireEvent.click(lineItem(2).getByLabelText("Update price"));
+    fireEvent.click(screen.getByLabelText("Add selected items to stock"));
+    expect((lineItem(1).getByLabelText("Add to stock") as HTMLInputElement).checked).toBe(true);
+    expect((lineItem(2).getByLabelText("Add to stock") as HTMLInputElement).checked).toBe(false);
+    // Flour: into stock (2 packs of 25 kg = 50 kg), its price left alone. Salt: the price only.
+    fireEvent.click(lineItem(1).getByLabelText("Update price"));
+    expect(lineItem(1).queryByLabelText("Price per pack")).toBeNull();
+    expect((lineItem(1).getByLabelText("Came in") as HTMLInputElement).value).toBe("50");
+    fireEvent.click(lineItem(2).getByLabelText("Update price"));
+    expect(lineItem(2).queryByLabelText("Came in")).toBeNull();
+    // A new ingredient can't come in without a price.
+    fireEvent.click(lineItem(2).getByLabelText("Add to stock"));
+    fireEvent.click(lineItem(2).getByLabelText("Update price"));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 items to stock" }));
+    expect(
+      screen.getByText('Line 2: a new ingredient needs its price. Tick "Update price", or pick an ingredient from the list.'),
+    ).toBeTruthy();
+    fireEvent.click(lineItem(2).getByLabelText("Add to stock"));
+    fireEvent.click(lineItem(2).getByLabelText("Update price"));
+    fireEvent.click(screen.getByRole("button", { name: "Update 1 price" }));
+    await screen.findByRole("heading", { name: "Prices updated" });
+    expect(server.sent("/kitchen/invoices/apply")[0]!.body).toMatchObject({
+      toStock: true,
+      lines: [
+        { ingredientId: "flour", keepPrice: true, sku: "FLR-25", description: "Plain flour 25 kg", received: { qty: 50, unit: "kg" } },
+        { name: "Sea salt", create: true, priceCents: 120, packQty: 1, packUnit: "kg", sku: "", description: "Sea salt 1 kg" },
+      ],
+    });
+    const flour = (server.sent("/kitchen/invoices/apply")[0]!.body as { lines: object[] }).lines[0]!;
+    expect("priceCents" in flour).toBe(false);
+    expect(screen.getByText("+50 kg")).toBeTruthy();
+  });
+
+  it("can put a delivery into stock without changing a price", async () => {
+    const stock = { received: [{ ingredientId: "flour", name: "Flour", qty: 50, unit: "kg" }], skipped: [] };
+    const server = fakeServer({ ...routes, "POST /kitchen/invoices/apply": { body: { ...impact(false, 0), batchId: "b", stock } } });
+    await readInvoice();
+    fireEvent.click(screen.getByLabelText("Add selected items to stock"));
+    fireEvent.click(lineItem(1).getByLabelText("Update price"));
+    fireEvent.click(lineItem(2).getByLabelText("Update price"));
+    fireEvent.click(lineItem(2).getByLabelText("Add to stock"));
+    expect((screen.getByRole("button", { name: "Show the effect first" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 item to stock" }));
+    await screen.findByRole("heading", { name: "Added to stock" });
+    expect(server.sent("/kitchen/invoices/apply")[0]!.body).toMatchObject({ lines: [{ keepPrice: true }, { skip: true }] });
+    expect(screen.queryByRole("button", { name: "Undo these price changes" })).toBeNull();
+    expect(screen.queryByText(/Changed 0 prices/)).toBeNull();
   });
 
   it("says when an invoice like this was already applied, and sends the yes with the update", async () => {

@@ -459,9 +459,11 @@ export interface ApplyLine {
   ingredientId?: string | null;
   name?: string;
   create?: boolean;
-  priceCents: number;
-  packQty: number;
-  packUnit: string;
+  /** Leave this ingredient's price as it is: the line only puts what came in into stock (it needs `ingredientId` and `received`). */
+  keepPrice?: boolean;
+  priceCents?: number;
+  packQty?: number;
+  packUnit?: string;
   sku?: string;
   description?: string;
   /** What came in, to put into stock when the input says `toStock`. */
@@ -482,13 +484,14 @@ interface Checked {
   ingredientId: string | null;
   name: string;
   create: boolean;
-  pack: Pack;
+  /** Null for a line that leaves the price alone and only goes into stock. */
+  pack: Pack | null;
   sku: string;
   description: string;
   received: { qty: number; unit: string } | null;
 }
 
-function checkLines(lines: unknown): Checked[] {
+function checkLines(lines: unknown, toStock: boolean): Checked[] {
   if (!Array.isArray(lines) || !lines.length || lines.length > MAX_LINES)
     throw new InputError(`Send from 1 to ${MAX_LINES} lines.`, "lines");
   const out: Checked[] = [];
@@ -496,13 +499,25 @@ function checkLines(lines: unknown): Checked[] {
     if (!raw || typeof raw !== "object") throw new InputError(`Line ${i + 1} is missing.`, `lines.${i}`);
     const l = raw as ApplyLine;
     if (l.skip === true) return;
-    const price = Number(l.priceCents);
-    const qty = Number(l.packQty);
-    if (!Number.isInteger(price) || price <= 0 || price > 100_000_000)
-      throw new InputError(`Line ${i + 1}: enter a price above 0.`, `lines.${i}.priceCents`);
-    if (!(qty > 0 && qty < 1_000_000))
-      throw new InputError(`Line ${i + 1}: enter how much is in the pack, more than 0.`, `lines.${i}.packQty`);
-    if (!isUnit(l.packUnit)) throw new InputError(`Line ${i + 1}: choose a unit from the list.`, `lines.${i}.packUnit`);
+    const keepPrice = l.keepPrice === true;
+    // A line that changes no price and brings nothing in has nothing to do.
+    if (keepPrice && (!toStock || l.received == null)) return;
+    if (keepPrice && !l.ingredientId)
+      throw new InputError(
+        `Line ${i + 1}: a new ingredient needs its price. Update the price too, or pick an ingredient from the list.`,
+        `lines.${i}.ingredientId`,
+      );
+    let pack: Pack | null = null;
+    if (!keepPrice) {
+      const price = Number(l.priceCents);
+      const qty = Number(l.packQty);
+      if (!Number.isInteger(price) || price <= 0 || price > 100_000_000)
+        throw new InputError(`Line ${i + 1}: enter a price above 0.`, `lines.${i}.priceCents`);
+      if (!(qty > 0 && qty < 1_000_000))
+        throw new InputError(`Line ${i + 1}: enter how much is in the pack, more than 0.`, `lines.${i}.packQty`);
+      if (!isUnit(l.packUnit)) throw new InputError(`Line ${i + 1}: choose a unit from the list.`, `lines.${i}.packUnit`);
+      pack = { priceCents: price, packQty: qty, packUnit: l.packUnit };
+    }
     const name = clean(l.name, 120);
     if (!l.ingredientId && !name) throw new InputError(`Line ${i + 1}: choose an ingredient, or name the new one.`, `lines.${i}.name`);
     let received: Checked["received"] = null;
@@ -516,7 +531,7 @@ function checkLines(lines: unknown): Checked[] {
       ingredientId: l.ingredientId ? String(l.ingredientId) : null,
       name,
       create: l.create === true,
-      pack: { priceCents: price, packQty: qty, packUnit: l.packUnit },
+      pack,
       sku: clean(l.sku, 60),
       description: clean(l.description, 200),
       received,
@@ -571,7 +586,7 @@ export async function applyInvoice(
         `An invoice like this one was already applied on ${new Date(twin.appliedAt).toISOString().slice(0, 10)}. If it is a different delivery, confirm that and apply again.`,
       );
   }
-  const lines = checkLines(input.lines);
+  const lines = checkLines(input.lines, input.toStock === true && !input.dryRun);
 
   let vendorId: string | null = null;
   let vendorName = "";
@@ -620,8 +635,9 @@ export async function applyInvoice(
   });
 
   // One change per ingredient; a later line wins.
-  const last = new Map<string, Checked>();
-  for (const c of resolved) last.set(c.ingredientId ?? `new:${nameKey(c.name)}`, c);
+  type Priced = Checked & { pack: Pack };
+  const last = new Map<string, Priced>();
+  for (const c of resolved) if (c.pack) last.set(c.ingredientId ?? `new:${nameKey(c.name)}`, { ...c, pack: c.pack });
   const changes: PriceChangeIn[] = [...last.values()].map((c) => {
     const r = c.ingredientId ? byId.get(c.ingredientId)! : null;
     return {
@@ -650,6 +666,8 @@ export async function applyInvoice(
   const writeCtx: ChangeContext = { ...ctx, source: "import", now };
   if (!vendorId && vendorName) vendorId = await createVendor(scope, writeCtx, { name: vendorName });
   const idOf = new Map<string, string>();
+  // A line that only goes into stock names an ingredient that is already here.
+  for (const c of resolved) if (c.ingredientId) idOf.set(c.ingredientId, c.ingredientId);
   for (const [k, c] of last) {
     if (c.ingredientId) {
       const r = byId.get(c.ingredientId)!;
