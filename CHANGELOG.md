@@ -8,6 +8,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Invoice reader settings have a "Test the key" button. It tries the key in the field (before it is saved) or the saved key, with the provider and model chosen, and says whether it works or why not: a refused key, an unknown model, no way out to the internet. With Anthropic the test is one very short question (a fraction of a cent); with OpenAI it costs nothing. Nothing is saved by a test.
 - Choosing the other AI provider without typing a new key now removes the saved key, so a key is never sent to a company it was not made for. No database change.
 
+## Next: tasks for a department, and changing who a task is for
+
+- A task can be given to a department (Front of house, Back of house, or one you add under Tasks, Standard tasks, Departments), instead of a person or besides one. The day's list says "For Front of house".
+- A planner can change who a given task is for and when it starts, on the task itself: person, department, start time. A task with no start time stays on its day's list, after the timed ones.
+- In "Plan to make", each part of the recipe can also get a department.
+
 ## Next: texts ready for translation
 
 - About 80 texts that the screens put together from pieces (", encrypted", " and 2 more", " (optional)") are now whole sentences in the text files, so another language can use its own word order. Nothing is translated yet and the English on the screens is the same. No database change.

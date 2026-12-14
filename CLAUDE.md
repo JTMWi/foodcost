@@ -158,7 +158,7 @@ its code is in git history. Tests that compared against it now compare against r
   (library: task, steps saved by id, level), `assign.ts` (`giveTask`, `listGiven`: planners read the live shift, staff
   `told`; `tickStep`, `completeTask` writes a `task.completed` event, `clock_out_confirmed_at` waits for Phase 4),
   `media.ts` (pictures and videos in `task_media`, type from the bytes, never in the change history or the backup file),
-  `levels.ts`. Levels staff < cook < chef < manager < owner come from `taskLevel(role)` in `@foodcost/auth`; the role
+  `departments.ts` (company setting `tasks.departments`, a list of `{ id, name }`, front and back of house to start with; `task_assignments.department` is such an id; `GET`/`PUT /tasks/departments`; `changeAssignment`, `PUT /tasks/assignments/:id`: person, department, start), `levels.ts`. Levels staff < cook < chef < manager < owner come from `taskLevel(role)` in `@foodcost/auth`; the role
   `chef` is a cook for permissions. Routes: `apps/server/src/task-routes.ts`, closed by the `TASKS` pattern in `app-routes.ts`.
   Recipe steps carry `handsOnMin`/`restMin`; `tasks.recipe_id` (and `recipe_from_step`..`recipe_to_step` for a part) is plain data, and `task-recipe-routes.ts` is the one place that reads a
   recipe for a task (hands-on minutes + 10 %; `recipe-parts.ts` splits a recipe at rests, `planStarts` in `plan.ts` times the parts), outside the shift files on purpose.

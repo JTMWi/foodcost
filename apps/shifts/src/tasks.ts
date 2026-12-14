@@ -37,6 +37,9 @@ export interface Given {
   staffName: string | null;
   day: string;
   startMin: number | null;
+  /** The department it is for, if any: its id and its name on the business's list. */
+  department?: string | null;
+  departmentName?: string | null;
   note: string | null;
   steps: (Step & { done: boolean })[];
   media: Media[];
@@ -44,6 +47,10 @@ export interface Given {
   mine: boolean;
   canTick: boolean;
   canComplete: boolean;
+}
+export interface Department {
+  id: string;
+  name: string;
 }
 export interface DayAnswer {
   from: string;
