@@ -14,6 +14,15 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - There are no quiet hours, as decided: a reminder for a 06:00 shift comes at the time the person picked.
 - Database change: none.
 
+## Next: more fonts for menus on screens (Google fonts by name)
+
+- Back office, Menus on screens, new part "Extra fonts": type the name of a Google font as it is written on fonts.google.com (such as Josefin Sans) and press "Add this font". It then shows in the font lists of both kinds of menu, next to the 38 that come with the server.
+- The server fetches the font once and keeps it. Your screens get it from your own server and never ask Google or any other site for anything. Adding a font needs the server to reach cdn.jsdelivr.net at that moment.
+- Only Google fonts under the free SIL Open Font License can be added (almost all of them). Another one is refused with the reason. The licence text of each added font is one tap away in the list.
+- A font a menu still uses can't be removed; choose another font in that menu first. A business can add 20 fonts.
+- Added fonts are not in the backup file: after a restore on a new server, add them again by name. Until then a menu that names one shows the standard font.
+- Database change: two new tables (`menu_fonts`, `menu_font_files`).
+
 ## Next: a new standard order for Home
 
 - Home now starts with what needs doing: clock, next shift, my tasks, then for planners the answers that wait, who is in and what is due, then the kitchen (running low, orders, sold today, supplier prices). The hours for the week, month and year, student hours and extra days come last.

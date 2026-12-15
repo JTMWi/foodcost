@@ -609,6 +609,29 @@ export interface DevicesTable {
  * A screen waiting to be paired, or paired and waiting to collect its token (ADR 0029). Shared on purpose: the screen has no
  * company until an owner types its code. Only SHA-256 hashes of the code and of the screen's secret are kept.
  */
+/** A font a business added to its menus by name: the family, its licence text and the style sheet that names its files. */
+export interface MenuFontsTable {
+  id: string;
+  company_id: string;
+  /** The family's id at the source and in a menu's look or box, such as "josefin-sans". */
+  font_id: string;
+  name: string;
+  mood: string;
+  version: string;
+  licence: string;
+  faces: string;
+  created_by: string | null;
+  created_at: number;
+}
+/** The files of an added font, served by this server. */
+export interface MenuFontFilesTable {
+  id: string;
+  company_id: string;
+  font_id: string;
+  name: string;
+  size: number;
+  data: Uint8Array;
+}
 /** A named built menu (ADR 0029, phase 6): its look and the categories of the live menu it shows, as JSON text. */
 export interface MenusTable {
   id: string;
@@ -1327,6 +1350,8 @@ export interface Database {
   staff_pins: StaffPinsTable;
   display_slides: DisplaySlidesTable;
   menus: MenusTable;
+  menu_fonts: MenuFontsTable;
+  menu_font_files: MenuFontFilesTable;
   menu_schedules: MenuSchedulesTable;
   invoices: InvoicesTable;
   invoice_matches: InvoiceMatchesTable;

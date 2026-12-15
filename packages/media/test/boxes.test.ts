@@ -49,8 +49,10 @@ describe("a box", () => {
     expect(() => cleanBox(box({ y: 0.96 }), 1)).toThrow("over the edge");
   });
 
-  it("refuses a font that is not on the list, a colour that is not six digits, a kind it does not know and pixels", () => {
-    expect(() => cleanBox(box({ font: "papyrus" }), 2)).toThrow("Box 2: choose a font from the list");
+  it("refuses a font that is not spelled like one, a colour that is not six digits, a kind it does not know and pixels", () => {
+    expect(() => cleanBox(box({ font: "Papyrus!" }), 2)).toThrow("Box 2: choose a font from the list");
+    // A font a business added by name has an id of the same shape; whether the business has it is asked where the menu is saved.
+    expect(cleanBox(box({ font: "josefin-sans" }), 2).font).toBe("josefin-sans");
     expect(() => cleanBox(box({ color: "red" }), 1)).toThrow("six digits");
     expect(() => cleanBox(box({ patch: "url(x)" }), 1)).toThrow("six digits");
     expect(() => cleanBox(box({ kind: "html" }), 1)).toThrow("choose price, name, sold-out mark, description, allergens, note or header");
@@ -157,7 +159,7 @@ describe("a layout", () => {
     const saved = JSON.stringify({
       bars: "#112233",
       soldOut: "nothing",
-      boxes: [box(), box({ id: "b2", font: "gone-font" }), box({ id: "b3", y: 0.5 })],
+      boxes: [box(), box({ id: "b2", font: "Not a font" }), box({ id: "b3", y: 0.5 })],
     });
     const read = readLayout(saved);
     expect(read.boxes.map((b) => b.id)).toEqual(["b1", "b3"]);

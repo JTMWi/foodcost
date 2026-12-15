@@ -25,6 +25,7 @@ export function BuiltScreen({ answer, config, offlineNote }: { answer: BuiltAnsw
           data={answer}
           pictureSrc={answer.picture ? `/api/screen/menu-picture/${encodeURIComponent(answer.picture.id)}` : null}
           fontsBase="/screen/fonts/"
+          ownFontsBase="/api/screen/fonts/"
           notice={offlineNote}
         />
       </Suspense>
@@ -35,6 +36,7 @@ export function BuiltScreen({ answer, config, offlineNote }: { answer: BuiltAnsw
       fallbackTitle={config.siteName || config.name}
       logoSrc={answer.logo ? `/api/screen/menu-logo?v=${encodeURIComponent(answer.logo)}` : null}
       fontsBase="/screen/fonts/"
+      ownFontsBase="/api/screen/fonts/"
       notice={offlineNote}
     />
   );

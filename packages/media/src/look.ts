@@ -1,6 +1,6 @@
 import { InputError } from "@foodcost/db";
 import { BOX_CHANNELS, type BoxChannel } from "./boxes.ts";
-import { fontById } from "./fonts.ts";
+import { fontShaped } from "./fonts.ts";
 
 /**
  * How a built menu looks (ADR 0029, phase 6): a style, a colour theme, one brand colour and two fonts from the fixed list. The owner
@@ -93,7 +93,7 @@ export function cleanLook(input: unknown, before: MenuLook = DEFAULT_LOOK): Menu
   const font = (key: "headingFont" | "bodyFont"): string | null => {
     if (!has(key)) return before[key];
     if (o[key] == null || o[key] === "") return null;
-    if (!fontById(o[key])) throw new InputError("Choose a font from the list. Other fonts can't be used.", key);
+    if (!fontShaped(o[key])) throw new InputError("Choose a font from the list. Other fonts can't be used.", key);
     return String(o[key]);
   };
   const headingFont = font("headingFont");

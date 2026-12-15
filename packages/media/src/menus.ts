@@ -1,5 +1,6 @@
 import type { CompanyScope, SalesChannel } from "@foodcost/db";
 import { InputError } from "@foodcost/db";
+import { refuseUnknownFonts } from "./added-fonts.ts";
 import { cleanLayout, EMPTY_LAYOUT, readLayout, type Layout } from "./boxes.ts";
 import { LOGO_MAX_BYTES, SLIDES_TOTAL_MAX_BYTES } from "./limits.ts";
 import { cleanLook, readLook, type MenuLook } from "./look.ts";
@@ -158,6 +159,14 @@ export async function saveMenu(scope: CompanyScope, id: string | null, input: Me
   const itemIds =
     input.layout != null ? new Set((await scope.selectFrom("menu_items").select("id").execute()).map((m) => m.id)) : undefined;
   const menu = { ...draftMenu(input, before ?? undefined, itemIds), id: id ?? crypto.randomUUID() };
+  // The pure checks only know what a font id looks like; whether the business has the font is asked here.
+  await refuseUnknownFonts(scope, [menu.look.headingFont], "headingFont");
+  await refuseUnknownFonts(scope, [menu.look.bodyFont], "bodyFont");
+  await refuseUnknownFonts(
+    scope,
+    menu.layout.boxes.map((b) => b.font),
+    "boxes",
+  );
   const layout = JSON.stringify(menu.kind === "picture" ? menu.layout : {});
   const row = {
     name: menu.name,

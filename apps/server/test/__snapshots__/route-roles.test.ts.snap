@@ -18,6 +18,7 @@ DELETE /menu-logo: owner admin manager
 DELETE /menu-schedules/:id: owner admin manager
 DELETE /menu/:id: owner admin manager
 DELETE /menus/:id: owner admin manager
+DELETE /menus/fonts/:id: owner admin manager
 DELETE /my/availability/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /my/calendar: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /my/shift-requests/:id: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -101,6 +102,7 @@ GET /menus/:id/dishes: owner admin manager viewer
 GET /menus/:id/layout-file: owner admin manager viewer
 GET /menus/:id/picture: owner admin manager viewer
 GET /menus/:id/preview: owner admin manager viewer
+GET /menus/fonts/:id/:file: owner admin manager viewer
 GET /my/attendance: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/availability: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/calendar: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -244,6 +246,7 @@ POST /menu-versions: owner admin manager
 POST /menus: owner admin manager
 POST /menus/:id/layout-back: owner admin manager
 POST /menus/:id/layout-file: owner admin manager
+POST /menus/fonts: owner admin manager
 POST /menus/preview: owner admin manager viewer
 POST /my/availability: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /my/calendar: owner admin manager front_of_house cook kitchen_help chef viewer

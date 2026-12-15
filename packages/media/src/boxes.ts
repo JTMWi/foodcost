@@ -1,5 +1,5 @@
 import { InputError } from "@foodcost/db";
-import { fontById } from "./fonts.ts";
+import { fontShaped } from "./fonts.ts";
 
 /**
  * The boxes of a picture menu (ADR 0029, amendment "picture with data boxes"): where on the owner's artwork a live price, a dish's name
@@ -116,7 +116,7 @@ export function cleanBox(input: unknown, n: number): Box {
     throw new InputError(`${where} reaches over the edge of the picture. Move it or make it smaller.`, "boxes");
   let font: string | null = null;
   if (o.font != null && o.font !== "") {
-    if (!fontById(o.font)) throw new InputError(`${where}: choose a font from the list. Other fonts can't be used.`, "boxes");
+    if (!fontShaped(o.font)) throw new InputError(`${where}: choose a font from the list. Other fonts can't be used.`, "boxes");
     font = String(o.font);
   }
   const align = o.align == null ? "left" : BOX_ALIGN.find((a) => a === o.align);
