@@ -1,0 +1,9 @@
+{
+  "notify.pushAbout": "Notify me about",
+  "notify.mailAbout": "Mail me about",
+  "notify.published": "Changes to my shifts",
+  "notify.timeoff": "The answer to my days off",
+  "notify.swap": "Shift swaps I am part of",
+  "notify.saved": "Saved.",
+  "notify.notSaved": "That could not be saved. Check the connection and try again."
+}

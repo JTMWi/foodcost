@@ -134,7 +134,7 @@ its code is in git history. Tests that compared against it now compare against r
   or shown), positions (`positions.ts`; `removePositions` deletes what nothing names and archives the rest), sites and their opening hours (`sites.ts`, `hours.ts`: typed per weekday as
   "11:30-14:30, 18:00-23:00"). `dimona-mode.ts` (who files Dimona, per quarter, ADR 0004) is parked.
 - `packages/shifts` (package name `@foodcost/roster`; the app is `@foodcost/shifts`): the roster (ADR 0019), on
-  `@foodcost/db` only. `shifts.ts`: a shift is a row (site, day, minutes from midnight with an end past 1440 on the
+  `@foodcost/db` and `@foodcost/push` (which is on `@foodcost/db` only). `shifts.ts`: a shift is a row (site, day, minutes from midnight with an end past 1440 on the
   next day, optional position and person; no person is an open shift); a repeat is one row per day linked by
   `shift_series` (`repeat.ts`), changed `one`/`following`/`all`. `refuseBusy` is the one check that blocks (two
   shifts at once at any site, approved time off): every way a person gets a shift goes through it. `publish.ts`:
@@ -194,8 +194,13 @@ its code is in git history. Tests that compared against it now compare against r
   nothing for someone no longer a member); `push-routes.ts` (`/push...`, `SHARED` and `APP_ONLY`; the person from the login, an address or key of a
   phone is never sent back or logged; `/push/settings` is `settings write` and behind the back office door). Browser side: `@foodcost/ui/push` (its own entry, so it stays out of the first scripts;
   `pushSupport`, `switchPushOn` only from a tap, `forgetPushHere` at sign-out), Shifty's `public/sw.js` (shows notifications only: no fetch handler, keeps no
-  files) and `PushChoice.tsx` on My shifts; back office `Notifications.tsx`. Phase 0 sends only the test; a new kind of push is a `queuePush` call next to
-  the mail it goes with, counts and days only (never a price, a reason or personal data), and no quiet hours (John, W5).
+  files) and `PushChoice.tsx` on My shifts; back office `Notifications.tsx`. Phase 1: `packages/shifts/src/pushbox.ts` decides the roster's pushes beside
+  each mail (`queueRosterPushes` in `publish`, `queueTimeOffPush` in `decideTimeOff`, `queueSwapPush` in `offerShift` to a named colleague, `takeSwap`,
+  `declineSwap` and a planner's no; a yes is a publish). The person is `staff.user_id`. Words are counts and days only, a colleague's first name on a swap:
+  never a time, a site, a note, a reason or a price. `choices.ts` (`NOTIFY_KINDS`, person setting `notify.off` = what a person switched off as
+  `<push|mail>.<kind>`; `wantsNotice` is asked by `queuePush` and by `recipient` in `mailbox.ts`), routes `GET`/`PUT /push/choices`, tick boxes
+  `NotifyKinds.tsx` on both cards of My shifts. A new kind of push is a `queuePush` call next to the mail it goes with and, when people may switch it
+  off, a name in `NOTIFY_KINDS`. No quiet hours (John, W5).
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it speaks `packages/till-contract` on `/api/till/v1` (below) and uses no `TillAdapter`: that contract is for tills we pull from.

@@ -193,6 +193,15 @@ body {
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
+.sh-kinds {
+  border: 0;
+  padding: 0;
+  margin: 8px 0;
+}
+.sh-kinds legend {
+  padding: 0;
+  font-weight: 600;
+}
 .sh-needs {
   border: 0;
   padding: 0;

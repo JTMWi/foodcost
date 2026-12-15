@@ -3,6 +3,15 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: notifications about your shifts (web push, phase 1)
+
+- A phone with notifications switched on now gets one when the roster is published with a change for that person, when their days off are answered, and when something happens in a shift swap they are part of: a colleague offers them a shift by name, a colleague says yes or no to their offer, or the manager says no. A manager's yes to a swap is a roster change, so it comes as that.
+- What shows on a locked screen is short on purpose: how many shifts are new, changed or taken off and which days, "Days off approved" with the days, and on a swap the colleague's first name and the day. Never a time, a site, a note or the manager's reason. A tap opens My shifts, where the rest is.
+- Shift planning app, My shifts: under "Notifications on this phone" each person ticks what they want to hear about (changes to my shifts, the answer to my days off, shift swaps). Under "Email about my shifts" the same three boxes are there for mail. Everything starts on; the choice is the person's and counts on all their phones.
+- An offer to "anyone who can do it" sends no notification: it waits in the app, as before.
+- Nothing changes for a business that has notifications off, and mail goes out as before for everyone who changes nothing.
+- Database change: none.
+
 ## Next: notifications on the phone, the foundation (web push, phase 0)
 
 - New: a person can get a notification on their own phone, also when the app is closed. This first step has everything except the messages themselves: for now a person can send a test notification to their own phone. The messages about the roster, days off and swaps follow in the next update.
