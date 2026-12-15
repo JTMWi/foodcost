@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the server starts without mail settings
+
+- A mail host without a sender address (or any other mail setting that is wrong) no longer stops the server from starting. Mail stays off, the log says why in one line, and the back office, Server settings, shows the same reason under "Mail status".
+- Mail can be set up there: fill in the mail host, the sender address and, when the host asks for one, the user name and password, save and restart. Nothing about mail needs to be in `.env`.
+
 ## Next: wages, bank account and home address on people
 
 - A contract can now carry a gross hourly wage, and a person a bank account (IBAN) and a home address, for the pay slip. Only owners and admins see them. The IBAN and address are kept encrypted and need the server's seal key; every time they are shown is written to the security log.

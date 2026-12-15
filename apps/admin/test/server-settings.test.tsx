@@ -276,7 +276,7 @@ describe("server settings", () => {
     );
   });
 
-  it("warns when the saved mail settings would stop the next start", async () => {
+  it("warns when the saved mail settings leave mail off", async () => {
     fakeServer({
       "GET /kitchen/server-settings": {
         body: answer({
@@ -287,7 +287,7 @@ describe("server settings", () => {
     });
     render(<ServerSettingsScreen go={vi.fn()} />);
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "With the saved mail settings the server will not start: SMTP_FROM must be an address. Change them before you restart.",
+      "Mail is off with the saved mail settings: SMTP_FROM must be an address. Change them here, save and restart the server.",
     );
     expect((screen.getByRole("button", { name: "Test connection" }) as HTMLButtonElement).disabled).toBe(true);
   });
