@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: clock-in QR code on the clock kiosk
+
+- Back office, Screens, a clock kiosk: "Clock in on this kiosk with": a QR code (the default; the kiosk shows the PIN pad while it has no connection), a QR code with a button for the PIN pad, or only the PIN pad.
+- The code is one per kiosk and changes every 30 seconds. People scan it with their own phone, signed in to the app. The site's Clock rules must accept "The QR code on the kiosk".
+- No other screen (kitchen display, prep display, menus, pictures) shows a clock-in code.
+
 ## Next: correct an order, add-ons, extra wait and out of stock from the kitchen display
 
 - Kitchen display, an order card: "Edit" is now "Correct", with three parts: "Change quantity" (also takes a dish off), "Add-ons" and "Undo accept" (the order is waiting to be accepted again).

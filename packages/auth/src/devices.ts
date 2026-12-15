@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 
 /**
@@ -70,6 +70,35 @@ export async function addDevice(
     })
     .execute();
   return { deviceId, token };
+}
+
+export const CLOCK_ENTRIES = ["pin", "qr", "both"] as const;
+export type ClockEntry = (typeof CLOCK_ENTRIES)[number];
+const placeKey = (tokenHash: string) => createHmac("sha256", tokenHash).update("place-code").digest("hex");
+/** The key behind the clock-in code a screen shows, made from its own token: only that screen (and the server, from the hash) can make it. */
+export const placeKeyOfToken = (token: string): string => placeKey(hash(token));
+/**
+ * The keys of every clock kiosk of a business that shows a clock-in code, by site. Read before the company transaction, never inside it
+ * (the token hashes are not company data). A revoked screen's key is gone with its token.
+ */
+export async function placeKeysBySite(db: Db, companyId: string): Promise<Map<string, string[]>> {
+  const tokens = await db.kysely
+    .selectFrom("device_tokens")
+    .select(["device_id", "token_hash"])
+    .where("company_id", "=", companyId)
+    .where("revoked_at", "is", null)
+    .execute();
+  const out = new Map<string, string[]>();
+  if (tokens.length === 0) return out;
+  const devices = await withCompany(db, companyId, (s) =>
+    s.selectFrom("devices").select(["id", "site_id", "mode", "config"]).where("revoked_at", "is", null).execute(),
+  );
+  for (const d of devices) {
+    // Only a clock kiosk that shows a QR code (the default) has a key.
+    if (d.mode !== "clock" || parseConfig(d.config).clockEntry === "pin") continue;
+    for (const t of tokens) if (t.device_id === d.id) out.set(d.site_id, [...(out.get(d.site_id) ?? []), placeKey(t.token_hash)]);
+  }
+  return out;
 }
 
 /** Finds the device a token belongs to, or null for unknown or revoked tokens. */
@@ -184,7 +213,10 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       seconds: whole(o.seconds, 5, 60, 10),
     };
   // A clock kiosk: whether it may keep a copy of the check values and queue punches while the connection is down (https only).
-  if (mode === "clock") return { offline: flag(o.offline, false) };
+  // `clockEntry`: what the kiosk shows to clock in with: a QR code a phone scans (to start with; the PIN pad takes over while there is no connection), the PIN pad alone, or the QR code with a button to switch to the PIN pad. Only a
+  // clock kiosk has it: no other screen can show a clock-in code.
+  if (mode === "clock")
+    return { offline: flag(o.offline, false), clockEntry: CLOCK_ENTRIES.includes(o.clockEntry as ClockEntry) ? o.clockEntry : "qr" };
   if (mode === "other") return { page: o.page === "notice" ? "notice" : "whoWorks", notice: text(o.notice, 300) };
   return {};
 }

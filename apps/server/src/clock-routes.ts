@@ -114,6 +114,8 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp, trustedP
     if (!allowed(c, "clock", "use")) return refuse(c);
     const input = await body<{ action?: unknown; eventId?: unknown; siteId?: unknown; tasksDone?: unknown; place?: unknown }>(c);
     const userId = c.get("member").userId;
+    // Screens' code keys are read before the company transaction (SQLite has one connection).
+    const keys = input.action === "in" ? await place.keysOf(c.get("member").companyId) : new Map<string, string[]>();
     return c.json(
       await run(c, async (s) => {
         const person = await me(c, s);
@@ -132,7 +134,7 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp, trustedP
           eventId: input.eventId == null ? null : text(input.eventId),
           siteId: input.siteId == null || input.siteId === "" ? null : text(input.siteId),
           userId,
-          placeCheck: place.checker(c, input.place),
+          placeCheck: place.checker(c, input.place, keys),
         });
         if (open.length && input.tasksDone === true) await confirmClockOut(s, person.id, before.day!, await viewerOf(c, s, person.id));
         return { status };

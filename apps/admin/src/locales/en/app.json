@@ -58,7 +58,7 @@
   "app.screens": "Screens",
   "app.screensHint": "TVs and tablets that show the kitchen, the shop or who is working. Pair one with the code it shows.",
   "app.clockRules": "Clock rules",
-  "app.clockRulesHint": "Where people may clock in from their own phone: the site's WiFi, a tag at the door or the phone's location.",
+  "app.clockRulesHint": "Where people may clock in from their own phone: the site's WiFi, the QR code on the kiosk, a tag at the door or the phone's location.",
   "app.stations": "Kitchen stations",
   "app.stationsHint": "The stations of your kitchen, such as pasta or desserts, and which one makes each dish, so an order goes to the right kitchen display.",
   "app.menus": "Menus on screens",

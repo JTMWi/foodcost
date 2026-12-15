@@ -31,6 +31,8 @@ export {
   collectPairing,
   reportUnsent,
   listScreens,
+  placeKeyOfToken,
+  placeKeysBySite,
   revokeDevice,
   SCREEN_MODES,
   startPairing,
