@@ -13,6 +13,22 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A backup made before this update still restores; with "replace everything" it leaves the logo alone, because it says nothing about it. "Replace everything" never removes menus on screens, schedules or screens.
 - No database change.
 
+## Next: drag the blocks on Home
+
+- Arranging Home: every block now has a grip in front of its name. Drag it with a finger or the mouse and a line shows where the block will land; it moves when you let go. Only the grip catches the finger, so the page still scrolls everywhere else, and it scrolls by itself when you drag near the top or bottom.
+- With a keyboard: Space or Enter on the grip picks the block up, the arrow keys move it, Space or Enter puts it down and Escape puts it back.
+- "Earlier" and "Later" stay, so nothing needs dragging.
+- Database change: none.
+
+## Next: arrange Home yourself
+
+- Home has a new button under its blocks, "Arrange this screen", in the phone app and in shift planning. It lists your blocks by name. "Earlier" and "Later" move a block, the box next to it shows or hides it, and nothing is saved until you tap Done. "Back to the standard order" (two taps) undoes your own order.
+- The order is yours alone and is the same on every phone you sign in on, and in both apps. It works for a business that uses only shift planning or only food costing.
+- What you may see does not change: arranging never shows a block your role does not give you. A warning (a student close to the hour limit) shows even when its block is hidden.
+- Everything works with single taps, from the keyboard and with a screen reader, which hears the new place after every move. Dragging blocks comes in the next step.
+- Like the other personal choices, the order is not in the business backup file.
+- Database change: none.
+
 ## Next: Home is made of blocks (first step of arranging Home yourself)
 
 - Nothing looks different yet. Home is now a list of thirteen blocks (next shift, clock, hours, student hours, extra days, my tasks, who is in, answers, due soon, running low, orders, sold today, supplier prices), which the next steps let each person put in their own order and hide.

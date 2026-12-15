@@ -75,7 +75,19 @@ export {
   type ApiScope,
   type ApiTokenView,
 } from "./api-tokens.ts";
-export { getPersonSetting, OPEN_ON, PERSON_KEYS, setPersonSetting, type PersonKey } from "./person-settings.ts";
+export {
+  cleanLayout,
+  getHomeLayout,
+  getPersonSetting,
+  HOME_BLOCKS,
+  OPEN_ON,
+  PERSON_KEYS,
+  setHomeLayout,
+  setPersonSetting,
+  type HomeBlock,
+  type HomeLayout,
+  type PersonKey,
+} from "./person-settings.ts";
 export { memberNames, listLogins, type Login } from "./members.ts";
 export { BACK_OFFICE_TWO_STEP, entrantsWithoutTwoStep, getBackOfficeTwoStep, hasTwoStep, setBackOfficeTwoStep } from "./backoffice.ts";
 export { APP_NAMES, appDefaults, getCompanyApps, setCompanyApps, type CompanyApps, type StartApp } from "./apps.ts";
