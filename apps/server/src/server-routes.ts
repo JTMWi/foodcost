@@ -142,7 +142,7 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
       restartNeeded: JSON.stringify(inFile) !== startedWith,
       /*
        * Mail: what the running server sends through (null: it sends nothing), what the saved settings give at the
-       * next start (`problem`: why that start would stop), the last test and the last mail really sent.
+       * next start (`problem`: why that start would send no mail), the last test and the last mail really sent.
        */
       mail: {
         now: mailNow ? shown(mailNow) : null,
@@ -209,7 +209,7 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
       else delete inFile[MAIL_PASSWORD];
       changed.push(MAIL_PASSWORD);
     }
-    // Mail settings that don't fit together would stop the next start, so they are refused here instead.
+    // Mail settings that don't fit together would leave mail off at the next start, so they are refused here instead.
     if (changed.some((name) => name.startsWith("SMTP_"))) {
       const after = mergeSettings(fromEnv, inFile).values;
       const { problem } = mailOf(after);

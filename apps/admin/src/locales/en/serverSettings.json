@@ -73,7 +73,7 @@
   "serverSettings.securityNone": "not encrypted",
   "serverSettings.mailHostLine": "{{host}}, port {{port}}, {{security}}",
   "serverSettings.mailStatus": "Mail status",
-  "serverSettings.mailWontStart": "With the saved mail settings the server will not start: {{problem}} Change them before you restart.",
+  "serverSettings.mailWontStart": "Mail is off with the saved mail settings: {{problem}} Change them here, save and restart the server.",
   "serverSettings.mailNow": "Mail from this server",
   "serverSettings.mailNowOffSub": "No mail host was set when the server started, so no mail is sent.",
   "serverSettings.on": "On",
