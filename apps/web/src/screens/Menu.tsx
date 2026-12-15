@@ -101,6 +101,36 @@ const centsFrom = (s: string) => {
 };
 const decimal = (cents: number) => (cents / 100).toFixed(2);
 
+/**
+ * A small bar for a dish in the list: its food cost against the target, the target marked by a line two thirds along,
+ * so a dish a half over target still fits. Green within the target, red past it, and plain while a part has no cost
+ * yet, because the percentage is then too low to call good.
+ */
+export function DishCostBar({ percent, target, partial }: { percent: number; target: number; partial: boolean }) {
+  const over = percent > target;
+  const width = Math.max(0, Math.min(100, (percent / (target * 1.5)) * 100));
+  const verdict = partial ? t("menu.barPartial") : over ? t("menu.barOver") : t("menu.barWithin");
+  return (
+    <span
+      className="fc-dishbar"
+      role="meter"
+      aria-label={t("menu.foodCost2")}
+      aria-valuemin={0}
+      aria-valuemax={Math.round(target * 1.5)}
+      aria-valuenow={Math.round(percent * 10) / 10}
+      aria-valuetext={t("menu.barText", { percent: pct(percent), target: pct(target), verdict })}
+    >
+      <span
+        className={
+          partial ? "fc-dishbar__fill" : over ? "fc-dishbar__fill fc-dishbar__fill--over" : "fc-dishbar__fill fc-dishbar__fill--good"
+        }
+        style={{ width: `${width}%` }}
+      />
+      <span className="fc-dishbar__target" />
+    </span>
+  );
+}
+
 export function MenuList({ currency, role, go }: { currency: string; role: string; go: (path: string) => void }) {
   const [items, setItems] = useState<MenuListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -168,6 +198,9 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
                       ? t("menu.noCostYet")
                       : t("menu.foodCost", { foodCostPercent: pct(m.main.foodCostPercent) })}
                   </span>
+                  {m.main.foodCostPercent == null ? null : (
+                    <DishCostBar percent={m.main.foodCostPercent} target={m.targetPercent} partial={!!m.incompleteComponents} />
+                  )}
                 </>
               )
             }

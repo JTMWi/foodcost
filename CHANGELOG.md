@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a food cost bar on each dish in the Menu list
+
+- Menu: each dish now shows its food cost as a small bar under the figure, with the target marked by a line, green within the target and red past it. While a part of the dish has no cost yet the bar stays plain, because the percentage is then too low to call good.
+- Cooks and others who may not see costs get no bar and no figure, as before.
+
 ## Next: a restore when the saved backup passphrase can't be opened
 
 - Back office, Backups: when the saved passphrase can't be opened on this server (the seal key was lost or changed), a restore no longer stops at the safety copy. The restore screen asks for a passphrase, encrypts the safety copy with it and restores. The passphrase is not saved, so keep it: the safety copy opens only with it.
