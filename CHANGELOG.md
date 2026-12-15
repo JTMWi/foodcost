@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a new standard order for Home
+
+- Home now starts with what needs doing: clock, next shift, my tasks, then for planners the answers that wait, who is in and what is due, then the kitchen (running low, orders, sold today, supplier prices). The hours for the week, month and year, student hours and extra days come last.
+- Anyone who arranged their own Home keeps their order. Nothing is hidden by default.
+
 ## Next: notifications for whoever plans the roster, and for a task given (web push, phase 2)
 
 - Someone who plans the roster and has notifications on now gets one when a person asks for days off, asks for an open shift, or when a colleague said yes to a shift swap that now waits for an answer. A tap opens the requests in the shift planning app.
