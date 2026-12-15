@@ -10,6 +10,7 @@ import {
   type BackupFile,
   type BackupKind,
 } from "./files.ts";
+import type { Part } from "./parts.ts";
 import { applyBackup, type RestoreOptions, type RestoreResult } from "./restore.ts";
 import { listServerCopies, recordServerCopy, writeServerCopy } from "./server-copy.ts";
 import {
@@ -80,19 +81,28 @@ export async function checkBackupFile(env: BackupEnv, companyId: string, name: s
 /**
  * Makes a backup file, reads it back, and only then removes older ones and copies it elsewhere. A business that
  * chose encryption whose passphrase can't be opened gets no backup at all (PassphraseBrokenError), never a plain one.
+ * With `parts` (only for a backup someone asks for by hand) the file holds those parts and is named for them; the
+ * nightly backup and the safety copy before a restore are always of everything.
  */
-export async function makeBackup(env: BackupEnv, companyId: string, kind: BackupKind, now = new Date()): Promise<MadeBackup> {
+export async function makeBackup(
+  env: BackupEnv,
+  companyId: string,
+  kind: BackupKind,
+  now = new Date(),
+  parts: Part[] | null = null,
+): Promise<MadeBackup> {
+  if (parts && kind !== "manual") throw new Error("Only a backup made by hand can be of parts.");
   const company = await companyOf(env.db, companyId);
   const { bundle, pass, keep } = await withCompany(env.db, companyId, async (s) => ({
     // First, so nothing is gathered for a backup that won't be made.
     pass: await readPassphrase(s, env.sealer),
-    bundle: await gatherBackup(s, company, now.getTime()),
+    bundle: await gatherBackup(s, company, now.getTime(), parts),
     keep: await getBackupKeep(s, env.keep),
   }));
   if (pass.state === "broken") throw new PassphraseBrokenError();
   const passphrase = pass.state === "open" ? pass.passphrase : "";
   const bytes = await encodeBackup(bundle, passphrase);
-  const file = (env.writeFile ?? writeBackupFile)(env.dir, companyId, kind, bytes, !!passphrase, now);
+  const file = (env.writeFile ?? writeBackupFile)(env.dir, companyId, kind, bytes, !!passphrase, now, bundle.meta.parts ?? null);
   try {
     await checkBackupFile(env, companyId, file.name, passphrase, bundle);
   } catch (e) {

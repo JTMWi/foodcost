@@ -490,6 +490,27 @@ describe("kitchen API", () => {
     expect((await call(`/backups/files/${file.name}`, owner, "DELETE")).status).toBe(200);
   });
 
+  it("makes a backup of parts, with what they need, and refuses a part it does not know", async () => {
+    const info = (await (await call("/backups", owner)).json()) as { parts: { id: string; needs: string[] }[] };
+    expect(info.parts.map((p) => p.id)).toEqual(["inventory", "stock", "recipes", "menu", "production", "shifts", "tasks"]);
+    expect(info.parts.find((p) => p.id === "menu")!.needs).toEqual(["recipes", "inventory"]);
+    expect((await call("/backups", cook, "POST", { parts: ["recipes"] })).status).toBe(403);
+    for (const parts of [["accounts"], [], "recipes", [1]]) expect((await call("/backups", owner, "POST", { parts })).status).toBe(400);
+    const made = await call("/backups", owner, "POST", { parts: ["recipes"] });
+    expect(made.status).toBe(201);
+    const file = (await made.json()) as { name: string; kind: string; parts: string[]; counts: Record<string, number> };
+    expect(file).toMatchObject({ kind: "part", parts: ["inventory", "recipes"], counts: { ingredients: 3, staff: 0, events: 0 } });
+    expect(file.name).toMatch(/^foodcost-part-ir-\d{8}-\d{6}\.zip$/);
+    // Compared like any backup: the answer says which parts the file holds.
+    const cmp = (await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json()) as { info: { parts: string[] } };
+    expect(cmp.info.parts).toEqual(["inventory", "recipes"]);
+    // All seven parts is a backup of everything.
+    const all = await call("/backups", owner, "POST", { parts: ["stock", "menu", "production", "tasks"] });
+    const whole = (await all.json()) as { name: string; kind: string };
+    expect(whole.kind).toBe("manual");
+    expect((await call("/confirm-password", owner, "POST", { password: PASSWORD })).status).toBe(200);
+    for (const name of [file.name, whole.name]) expect((await call(`/backups/files/${name}`, owner, "DELETE")).status).toBe(200);
+  });
   it("asks for the password again before a backup is sent out: a new place, a copy to it, a new passphrase", async () => {
     // A session that has not typed the password lately (a new sign-in), for the owner.
     const o = await auth.api.signInEmail({ body: { email: "owner@example.com", password: PASSWORD }, returnHeaders: true });

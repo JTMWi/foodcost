@@ -2,6 +2,7 @@ import { migrations, type CompanyScope } from "@foodcost/db";
 import { readZip, writeZip } from "@foodcost/importer";
 import { InputError } from "@foodcost/kitchen";
 import { decryptBackup, encryptBackup, isEncrypted } from "./crypt.ts";
+import { narrowBundle, PARTS, tablesOf, type Part } from "./parts.ts";
 import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SCREEN_STATE, type BackupTable } from "./tables.ts";
 
 /**
@@ -13,7 +14,10 @@ import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SCREEN_STATE, type BackupTa
 export type Row = Record<string, unknown>;
 export interface BackupMeta {
   format: "foodcost-backup";
-  version: 2;
+  /** 2: a backup of everything. 3: a backup of some parts, named in `parts`; a server from before parts refuses it. */
+  version: 2 | 3;
+  /** The parts this backup holds; left out for a backup of everything. */
+  parts?: Part[];
   /** Number of database migrations when it was made; a backup from a newer app is refused. */
   schema: number;
   createdAt: number;
@@ -46,13 +50,24 @@ const MAX_JSON = 512 * 1024 * 1024;
 
 type Loose = { selectFrom(t: string): { select(cols: string[]): { execute(): Promise<Row[]> } } };
 
-export async function gatherBackup(scope: CompanyScope, company: BackupMeta["company"], now = Date.now()): Promise<Bundle> {
+/** Reads a backup of everything, or of `parts` only (what the other parts hold is never read). */
+export async function gatherBackup(
+  scope: CompanyScope,
+  company: BackupMeta["company"],
+  now = Date.now(),
+  parts: Part[] | null = null,
+): Promise<Bundle> {
   const q = scope as unknown as Loose;
   const tables = {} as Record<BackupTable, Row[]>;
   const pictures = new Map<string, Buffer>();
   const media = new Map<string, Buffer>();
   const screens = new Set<string>();
+  const wanted = new Set(tablesOf(parts));
   for (const t of BACKUP_TABLES) {
+    if (!wanted.has(t)) {
+      tables[t] = [];
+      continue;
+    }
     let rows =
       t === "task_media"
         ? // Pictures only, and a video's bytes are never read for a backup.
@@ -84,14 +99,24 @@ export async function gatherBackup(scope: CompanyScope, company: BackupMeta["com
       });
     tables[t] = rows;
   }
-  const history = await scope
-    .selectFrom("changes")
-    .select([...HISTORY_COLUMNS])
-    .where("entity", "=", "ingredients")
-    .orderBy("seq")
-    .execute();
+  const history =
+    !parts || parts.includes("inventory")
+      ? await scope
+          .selectFrom("changes")
+          .select([...HISTORY_COLUMNS])
+          .where("entity", "=", "ingredients")
+          .orderBy("seq")
+          .execute()
+      : [];
   const priceHistory = history.map((r) => ({ ...r, at: Number(r.at) }));
-  return { meta: { format: FORMAT, version: 2, schema: SCHEMA, createdAt: now, company }, tables, pictures, media, priceHistory };
+  const all: Bundle = {
+    meta: { format: FORMAT, version: 2, schema: SCHEMA, createdAt: now, company },
+    tables,
+    pictures,
+    media,
+    priceHistory,
+  };
+  return narrowBundle(all, parts);
 }
 
 const isScreenState = (column: string) => (SCREEN_STATE as readonly string[]).includes(column);
@@ -114,12 +139,18 @@ export function countRows(b: Bundle) {
 
 export async function encodeBackup(b: Bundle, passphrase: string): Promise<Buffer> {
   const entries: { name: string; data: Buffer }[] = [
-    { name: "backup.json", data: Buffer.from(JSON.stringify({ ...b.meta, tables: b.tables, priceHistory: b.priceHistory ?? [] })) },
+    { name: "backup.json", data: Buffer.from(JSON.stringify({ ...b.meta, tables: writtenTables(b), priceHistory: b.priceHistory ?? [] })) },
   ];
   for (const [id, data] of b.pictures) entries.push({ name: `images/${id}`, data });
   for (const [id, data] of b.media) entries.push({ name: `task-media/${id}`, data });
   const zip = writeZip(entries, new Date(b.meta.createdAt));
   return passphrase ? encryptBackup(zip, passphrase) : zip;
+}
+
+/** A backup of parts does not mention the tables of the other parts at all, so nothing reads them as "empty there". */
+function writtenTables(b: Bundle): Partial<Record<BackupTable, Row[]>> {
+  if (!b.meta.parts) return b.tables;
+  return Object.fromEntries(BACKUP_TABLES.filter((t) => !b.absent?.includes(t)).map((t) => [t, b.tables[t]]));
 }
 
 /** Refuses with a message the person can act on; `needsPassphrase` says to ask for one. */
@@ -165,8 +196,15 @@ export async function decodeBackup(input: Uint8Array, passphrases: string[]): Pr
   }
   if (raw.format !== FORMAT) throw new BackupOpenError("That isn't a foodcost backup file.");
   if (raw.version === 1) throw new BackupOpenError(OLD_APP);
-  if (raw.version !== 2 || typeof raw.schema !== "number" || raw.schema > SCHEMA)
+  if ((raw.version !== 2 && raw.version !== 3) || typeof raw.schema !== "number" || raw.schema > SCHEMA)
     throw new BackupOpenError("That backup comes from a newer version of foodcost. Update this server first, then restore it.");
+  // A backup of parts says which; only what belongs to them is read from it, whatever else the file holds.
+  let parts: Part[] | null = null;
+  if (raw.version === 3) {
+    const named: unknown[] = Array.isArray(raw.parts) ? raw.parts : [];
+    parts = PARTS.filter((p) => named.includes(p));
+    if (!parts.length || parts.length !== named.length) throw new BackupOpenError("That backup file is damaged.");
+  }
   const tables = (raw.tables ?? {}) as Record<string, unknown>;
   const out = {} as Record<BackupTable, Row[]>;
   for (const t of BACKUP_TABLES) {
@@ -195,7 +233,7 @@ export async function decodeBackup(input: Uint8Array, passphrases: string[]): Pr
   out.images = out.images.filter((r) => pictures.has(String(r.id)));
   out.task_media = out.task_media.filter((r) => media.has(String(r.id)));
   const company = (raw.company ?? {}) as Row;
-  return {
+  const whole: Bundle = {
     meta: {
       format: FORMAT,
       version: 2,
@@ -214,6 +252,7 @@ export async function decodeBackup(input: Uint8Array, passphrases: string[]): Pr
     absent: BACKUP_TABLES.filter((t) => !(t in tables)),
     priceHistory,
   };
+  return narrowBundle(whole, parts);
 }
 
 const OLD_APP =

@@ -383,6 +383,7 @@ export const BODY = {
   }),
   "POST /nutrition/test": obj({ source: str, key: str }),
 
+  "POST /backups": obj({ parts: list(z.string(), 20).nullish() }),
   "POST /backups/files/:name/compare": obj({ passphrase: any }),
   "POST /backups/restore": obj({ id: any, mode: str, defaultChoice: str, choices: z.record(z.string(), z.string()).nullish() }),
   "PUT /backups/encryption": obj({ passphrase: any, again: any }),

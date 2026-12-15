@@ -14,17 +14,22 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { InputError } from "@foodcost/kitchen";
+import { PART_LETTER, PARTS, type Part } from "./parts.ts";
 
 /**
  * Backup files on the server: one folder per company under BACKUP_DIR, one
  * file per backup, named foodcost-<kind>-<yyyymmdd>-<hhmmss>.zip (".zip.enc"
- * when encrypted). Names are checked against NAME_RE before any path is built.
+ * when encrypted). A backup of parts is foodcost-part-<letters>-..., one letter per part (`PART_LETTER`): the
+ * name only says what to expect, the file itself says what it holds. Names are checked against NAME_RE before any
+ * path is built.
  */
-export const NAME_RE = /^foodcost-(auto|manual|pre-restore)-\d{8}-\d{6}\.(zip|zip\.enc)$/;
-export type BackupKind = "auto" | "manual" | "pre-restore";
+export const NAME_RE = /^foodcost-(auto|manual|pre-restore|part-[a-z]{1,7})-\d{8}-\d{6}\.(zip|zip\.enc)$/;
+export type BackupKind = "auto" | "manual" | "pre-restore" | "part";
 export interface BackupFile {
   name: string;
   kind: BackupKind;
+  /** For a backup of parts: the parts its name says it holds. */
+  parts?: Part[];
   encrypted: boolean;
   size: number;
   at: number;
@@ -47,7 +52,10 @@ export function checkName(name: unknown): string {
 
 export function fileInfo(name: string, size: number, at: number): BackupFile {
   const m = NAME_RE.exec(name)!;
-  return { name, kind: m[1] as BackupKind, encrypted: m[2] === "zip.enc", size, at };
+  const encrypted = m[2] === "zip.enc";
+  if (!m[1]!.startsWith("part-")) return { name, kind: m[1] as BackupKind, encrypted, size, at };
+  const letters = m[1]!.slice(5);
+  return { name, kind: "part", parts: PARTS.filter((p) => letters.includes(PART_LETTER[p])), encrypted, size, at };
 }
 
 /** Newest first. */
@@ -71,13 +79,14 @@ export function writeBackupFile(
   bytes: Buffer,
   encrypted: boolean,
   now = new Date(),
+  parts: readonly Part[] | null = null,
 ): BackupFile {
   const dir = folder(root, companyId);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   let name = "";
   // Two backups in one second: use the next second's name.
   for (let n = 0; !name || existsSync(join(dir, name)); n++)
-    name = `foodcost-${kind}-${stamp(new Date(now.getTime() + n * 1000))}${encrypted ? ".zip.enc" : ".zip"}`;
+    name = `foodcost-${parts ? `part-${parts.map((p) => PART_LETTER[p]).join("")}` : kind}-${stamp(new Date(now.getTime() + n * 1000))}${encrypted ? ".zip.enc" : ".zip"}`;
   const p = join(dir, name);
   // Flushed to the disk before it gets its name: after a power cut the name never points at an empty file.
   const fd = openSync(`${p}.tmp`, "w", 0o600);
@@ -134,7 +143,7 @@ export function deleteBackupFile(root: string, companyId: string, name: unknown)
   unlinkSync(p);
 }
 
-/** Keeps the newest `keep` nightly backups and the newest 5 safety copies; manual backups stay until deleted. */
+/** Keeps the newest `keep` nightly backups and the newest 5 safety copies; manual backups and backups of parts stay until deleted. */
 export function pruneBackupFiles(root: string, companyId: string, keep: number): string[] {
   const files = listBackupFiles(root, companyId);
   const drop = [
