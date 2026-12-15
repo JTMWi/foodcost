@@ -188,6 +188,74 @@ describe("a backup of parts", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
+  it("compares again for the ticked parts before it restores, and restores what was compared", async () => {
+    const file = { name: "foodcost-manual-20261215-090000.zip", kind: "manual", encrypted: false, size: 2048, at };
+    const cmp = (chosen: string[] | null, onlyHere: Record<string, number>) => ({
+      id: "cmp-1",
+      name: file.name,
+      info: { createdAt: at, company: "Bistro", sameBusiness: true, parts: null },
+      identical: 4,
+      conflicts: [],
+      onlyBackup: {},
+      onlyHere,
+      newPictures: 0,
+      notes: [],
+      labels: { ingredient: "Ingredients", recipe: "Recipes" },
+      choose: PARTS,
+      chosen,
+    });
+    const server = fakeServer({
+      "GET /kitchen/backups": { body: overview({ parts: PARTS, files: [file] }) },
+      [`POST /kitchen/backups/files/${file.name}/compare`]: { body: cmp(null, { ingredient: 1, recipe: 2 }) },
+      "POST /kitchen/backups/restore/parts": { body: cmp(["inventory"], { ingredient: 1 }) },
+      "POST /kitchen/backups/restore": {
+        body: {
+          mode: "merge",
+          added: {},
+          replaced: {},
+          removed: {},
+          kept: 0,
+          pictures: 0,
+          events: 0,
+          skipped: [],
+          batchId: "b1",
+          safetyCopy: "foodcost-pre-restore-20261215-090500.zip",
+          from: file.name,
+          parts: ["inventory"],
+        },
+      },
+    });
+    render(<BackupScreen go={vi.fn()} />);
+    fireEvent.click(await screen.findByText("Compare and restore"));
+    // Opened: every part the file holds is ticked, and it can be restored as it is.
+    await screen.findByText("Which parts to restore?");
+    expect(ticked()).toHaveLength(7);
+    expect(screen.getByText("1 ingredient, 2 recipes")).toBeTruthy();
+    const restore = screen.getByRole("button", { name: "Restore" }) as HTMLButtonElement;
+    expect(restore.disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: "Compare these parts" })).toBeNull();
+
+    // Unticking inventory takes everything that needs it along; then only inventory is ticked again.
+    fireEvent.click(screen.getByLabelText("Inventory (ingredients, suppliers, prices)"));
+    expect(ticked()).toEqual(["Shifts and staff", "Tasks"]);
+    fireEvent.click(screen.getByLabelText("Shifts and staff"));
+    expect(ticked()).toEqual([]);
+    expect((screen.getByRole("button", { name: "Compare these parts" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Inventory (ingredients, suppliers, prices)"));
+    // What is on the screen was compared for other parts: no restore until it is compared again.
+    expect(restore.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Compare these parts" }));
+    await waitFor(() => expect(server.sent("/kitchen/backups/restore/parts")).toHaveLength(1));
+    expect(server.sent("/kitchen/backups/restore/parts")[0]!.body).toEqual({ id: "cmp-1", parts: ["inventory"] });
+    await screen.findByText("1 ingredient");
+    expect(ticked()).toEqual(["Inventory (ingredients, suppliers, prices)"]);
+    expect(screen.queryByRole("button", { name: "Compare these parts" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    expect(await screen.findByText(/Only these parts were restored: Inventory \(ingredients, suppliers, prices\)\./)).toBeTruthy();
+    expect(server.sent("/kitchen/backups/restore")[0]!.body).toMatchObject({ id: "cmp-1", mode: "merge" });
+  });
+
   it("makes a backup of everything with no body, and offers no parts where the server names none", async () => {
     const made = { name: "foodcost-manual-20261215-090000.zip", kind: "manual", encrypted: false, size: 2048, at, copies: [] };
     const server = fakeServer({ "GET /kitchen/backups": { body: overview() }, "POST /kitchen/backups": { status: 201, body: made } });

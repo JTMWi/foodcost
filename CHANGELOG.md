@@ -3,6 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: restore only some parts of a backup (third step of fuller backups)
+
+- Back office, Backups, "Compare and restore": under the notes there is "Which parts to restore?" with a tickbox for every part the file holds. This works for any backup, also a nightly one or one made before this update.
+- Untick what should stay as it is here, press "Compare these parts", and the lists show only what those parts would change. A part that can't be restored without another brings it along.
+- The restore takes exactly the parts that were compared. With "replace everything" only those parts are made like the backup; the other parts are not touched, and an ingredient or recipe another part still uses is kept and named in the result.
+- The result and the security log say which parts were restored. The safety copy made first still holds everything.
+- No database change.
+
 ## Next: a backup of only some parts (second step of fuller backups)
 
 - Back office, Backups: next to "Make a backup now" there is "Back up only some parts". Tick what the file should hold: Inventory, Stock, Recipes, Menu and screens, Planned production, Shifts and staff, Tasks. A part that can't be restored without another brings it along (Stock ticks Inventory, Menu ticks Recipes and Inventory, Tasks ticks Shifts).
