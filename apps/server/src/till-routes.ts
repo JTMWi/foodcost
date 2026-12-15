@@ -1,15 +1,35 @@
 import type { Hono } from "hono";
 import { claimTill, listTills, revokeDevice } from "@foodcost/auth";
 import { InputError } from "@foodcost/db";
+import { listDepartments, saveDepartments, setTillFields, tillDishes } from "@foodcost/kitchen";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
  * The hubs of our own till, from the back office (ADR 0011): whoever may change devices types the code a hub shows and picks its
  * site; the hub then collects its token once. A site has one hub. Removing one stops it at once and asks for the password again,
- * because a till that can't reach Foodcost keeps selling but sends nothing back.
+ * because a till that can't reach Foodcost keeps selling but sends nothing back. Also here: the till fields of a dish (product code,
+ * department) and the list of departments, for whoever may change the menu.
  */
 export function tillRoutes(app: Hono<Env>, k: Kit) {
-  const { db, allowed, refuse, body, log, passwordAgain } = k;
+  const { db, allowed, refuse, body, log, passwordAgain, run, changeContext } = k;
+  // What a till needs to know of each dish: its product code and department. The fixed paths come before "/tills/:id".
+  app.get("/tills/products", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    return c.json(await run(c, async (s) => ({ departments: await listDepartments(s), ...(await tillDishes(s)) })));
+  });
+  app.put("/tills/products/:id", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<{ productCode?: unknown; departmentId?: unknown }>(c);
+    await run(c, (s) =>
+      setTillFields(s, { menuItemId: c.req.param("id"), productCode: input.productCode, departmentId: input.departmentId }),
+    );
+    return c.json({ ok: true });
+  });
+  app.put("/tills/departments", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<{ departments?: unknown }>(c);
+    return c.json({ departments: await run(c, (s) => saveDepartments(s, changeContext(c), input.departments)) });
+  });
   app.get("/tills", async (c) => {
     if (!allowed(c, "device", "read")) return refuse(c);
     return c.json({ tills: await listTills(db, c.get("member").companyId) });

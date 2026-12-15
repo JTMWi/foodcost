@@ -19,6 +19,16 @@ nothing from the rest of the repository, and a test keeps it that way.
 
 Till staff, clock events and what the kitchen tells the till (ready, sold out) are still to come.
 
+Besides the messages:
+
+- `tillClient(server, fetch)` (`src/client.ts`): the till's side of the routes under `/api/till/v1` as plain calls (`pair`, `poll`, `site`,
+  `menu`, `send`).
+- `simulateService(menu, options)` (`src/simulate.ts`): a pretend table that orders from a menu version and pays, as the events a till
+  would send. It signs nothing.
+- `bin/simulate.ts`: the simulator, a command that uses both against a running server:
+  `node packages/till-contract/bin/simulate.ts http://localhost:3000 [--tables 3] [--training] [--state till-simulator.json]`.
+  The state file holds the till's key: keep it to yourself and out of git.
+
 ## Rules
 
 - `CONTRACT_VERSION` follows the package version. A change that an older till can't read (a field removed, renamed

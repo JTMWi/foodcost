@@ -7,6 +7,8 @@ import {
   problems,
   sampleOrderSent,
   sampleSaleClosed,
+  simulateService,
+  tillClient,
   tillSettingsSchema,
   type EventAnswer,
   type OrderChanged,
@@ -298,6 +300,40 @@ describe("what a hub sends", () => {
       duplex: "half",
     });
     expect(bare.status).toBe(411);
+  });
+});
+
+describe("the simulator", () => {
+  it("talks to the real routes through the contract's own client: a table's order and sale are both recorded", async () => {
+    const client = tillClient(BASE, async (url, init) => both.app.request(url, init));
+    const site = await client.site(token);
+    expect(site.latestMenuVersion).toBe(1);
+    const menu = (await client.menu(token, "latest"))!;
+    expect(await client.menu(token, 9)).toBeNull();
+    let n = 100;
+    // Stations and courses are not set here, so the pretend table's dishes never go to the kitchen: the sale books them.
+    const made = simulateService(menu, {
+      at: Date.now() - 5000,
+      businessDate: "2026-12-15",
+      random: () => 0.6,
+      newId: () => uuid(++n),
+      minutesToPay: 0,
+    })!;
+    expect(made.order).toBeNull();
+    expect((await client.send(token, [made.sale])).results).toEqual([{ eventId: made.sale.eventId, status: "recorded", reason: null }]);
+    const sold = await both.db.kysely
+      .selectFrom("events")
+      .select("id")
+      .where(
+        "id",
+        "in",
+        made.sale.lines.map((l) => l.lineId),
+      )
+      .execute();
+    expect(sold.length).toBe(made.sale.lines.length);
+    await expect(tillClient(BASE, async (url, init) => both.app.request(url, init)).site("fcd_nope")).rejects.toMatchObject({
+      status: 401,
+    });
   });
 });
 

@@ -11,7 +11,7 @@ describe("what the back office offers", () => {
     const all = [
       "access: team, roles",
       "staff: people, positions, sites",
-      "screens: screens, stations, menus, clockRules",
+      "screens: screens, stations, menus, till, clockRules",
       "business: business, apps",
       "integrations: apiTokens, nutrition, invoiceReaders, barcodeServices",
       "security: password, twoStep, security",
@@ -26,7 +26,7 @@ describe("what the back office offers", () => {
     rememberAccess("manager", ["staff.read", "cost.read", "settings.read", "backoffice.enter", "device.read"]);
     expect(ids("manager")).toEqual([
       "staff: people, positions, sites",
-      "screens: screens, stations, menus",
+      "screens: screens, stations, menus, till",
       "integrations: apiTokens",
       "security: password",
       "data: changes",

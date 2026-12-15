@@ -130,3 +130,4 @@ export {
   cleanVatNumber,
   showVatNumber,
 } from "./options.ts";
+export { listDepartments, saveDepartments, setTillFields, tillDishes, type Department, type TillDish } from "./till-fields.ts";

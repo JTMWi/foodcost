@@ -3,6 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a Till page in the back office, and a till simulator (third step of our own till)
+
+- Back office, new page "Till" (for our own till, which is still being built and can't sell yet). Four parts: connect a till with the code it shows; the list of departments; the product code and department of each dish; publish the menu for the till, with the dishes that would be left out and what each still needs.
+- Product codes: two dishes never share one, and a code that was published to a till is never given to another dish, also after its dish is deleted. A dish keeps the code it was published with. "Give the dishes without a code a number" fills in the next free numbers.
+- A till simulator for trying this without a till: `node packages/till-contract/bin/simulate.ts <server address>`. It shows a code to type on the Till page, then sends a few tables (an order for the kitchen, then the sale). With `--training` everything it sends is ignored, as for a real till in training mode. Use it on a test server.
+- Tills can no longer be connected or removed with an API token, only in the app (as for screens).
+- Database change: none.
+
 ## Next: a till can be connected and send its orders and sales (second step of our own till)
 
 - New, for the till that is being built (no screen yet, and no till to connect yet): a till's hub is connected to a site with a six-character code, like a screen. A site has one hub, connecting one makes the site an "own till" site, and removing a hub asks for your password again.

@@ -1,0 +1,456 @@
+import { useState, type FormEvent } from "react";
+import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import { api, ApiError, confirmPassword, may } from "../api.ts";
+import en from "../locales/en/till.json";
+
+const t = textsOf("admin", en);
+
+interface Site {
+  id: string;
+  name: string;
+}
+interface Hub {
+  id: string;
+  name: string;
+  siteId: string;
+  lastSeenAt: number | null;
+}
+interface Department {
+  id?: string;
+  code: string;
+  name: string;
+}
+interface Dish {
+  id: string;
+  name: string;
+  category: string | null;
+  productCode: string | null;
+  departmentId: string | null;
+  codeFixed: boolean;
+}
+interface Products {
+  departments: Required<Department>[];
+  dishes: Dish[];
+  nextCode: string;
+}
+interface Versions {
+  versions: { number: number; publishedAt: number; products: number }[];
+  ready: number;
+  leftOut: { id: string; name: string; reasons: string[] }[];
+}
+const said = (e: unknown) => (e instanceof Error && e.message ? e.message : t("till.failed"));
+const day = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/**
+ * Our own till, from the back office (ADR 0011): connect a till's hub to a site, give each dish the product code and department a
+ * till knows it by, and publish the menu as a numbered version. Nothing here sells anything: the till does, and it is not out yet.
+ */
+export function TillScreen({ role, go }: { role: string; go: (path: string) => void }) {
+  const sites = useRecord<Site[]>(() => api<Site[]>("/kitchen/sites"), "till-sites");
+  const menu = may(role, "menu", "write");
+  // A change of the dishes changes what publishing would send, so the last part reads again.
+  const [changed, setChanged] = useState(0);
+  return (
+    <>
+      <ScreenHeader kicker={t("till.backOffice")} title={t("till.title")} />
+      <Body>
+        <p className="fc-line__sub">{t("till.intro")}</p>
+        <RecordGate record={sites}>
+          {(loaded) => (
+            <>
+              {may(role, "device", "read") ? <Hubs sites={loaded!} canWrite={may(role, "device", "write")} /> : null}
+              {menu ? <Departments onSaved={() => setChanged((n) => n + 1)} key={`d${changed}`} /> : null}
+              {menu ? <Dishes onSaved={() => setChanged((n) => n + 1)} stamp={changed} /> : null}
+              {menu ? <Publish sites={loaded!} stamp={changed} /> : null}
+            </>
+          )}
+        </RecordGate>
+        <Actions>
+          <Button variant="secondary" onClick={() => go("home")}>
+            {t("till.back")}
+          </Button>
+        </Actions>
+      </Body>
+    </>
+  );
+}
+
+function Hubs({ sites, canWrite }: { sites: Site[]; canWrite: boolean }) {
+  const [reload, setReload] = useState(0);
+  const record = useRecord<{ tills: Hub[] }>(() => api<{ tills: Hub[] }>("/kitchen/tills"), `tills-${reload}`);
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [siteId, setSiteId] = useState(sites[0]?.id ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+
+  async function connect(e: FormEvent, site: string) {
+    e.preventDefault();
+    setError(null);
+    setMessage(null);
+    try {
+      await api("/kitchen/tills", { method: "POST", body: { code: code.trim().toUpperCase(), siteId: site, name } });
+      setMessage(t("till.connected", { name: name.trim() }));
+      setCode("");
+      setName("");
+      setReload((n) => n + 1);
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  async function remove(hub: Hub) {
+    setError(null);
+    setMessage(null);
+    try {
+      const { recent } = await api<{ recent: boolean }>("/kitchen/confirm-password");
+      if (!recent && !(await confirmPassword())) return;
+      await api(`/kitchen/tills/${hub.id}`, { method: "DELETE" });
+      setMessage(t("till.removed", { name: hub.name }));
+      setRemoving(null);
+      setReload((n) => n + 1);
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  return (
+    <section aria-labelledby="till-hubs">
+      <h2 className="fc-h2" id="till-hubs">
+        {t("till.hubsTitle")}
+      </h2>
+      {message ? <Notice tone="info">{message}</Notice> : null}
+      <RecordGate record={record}>
+        {(loaded) => {
+          const hubs = loaded!.tills;
+          const free = sites.filter((s) => !hubs.some((h) => h.siteId === s.id));
+          const chosen = free.some((s) => s.id === siteId) ? siteId : (free[0]?.id ?? "");
+          return (
+            <>
+              {hubs.length === 0 ? <p>{t("till.noHubs")}</p> : null}
+              {hubs.map((h) => (
+                <div key={h.id} className="bo-screen">
+                  <Line
+                    label={h.name}
+                    sub={
+                      h.lastSeenAt
+                        ? t("till.hubSeen", { site: sites.find((s) => s.id === h.siteId)?.name ?? "", when: day(h.lastSeenAt) })
+                        : t("till.hubNeverSeen", { site: sites.find((s) => s.id === h.siteId)?.name ?? "" })
+                    }
+                    value=""
+                  />
+                  {canWrite && removing === h.id ? (
+                    <>
+                      <p className="fc-line__sub">{t("till.removeHint")}</p>
+                      <Actions>
+                        <Button onClick={() => void remove(h)}>{t("till.removeSure", { name: h.name })}</Button>
+                        <Button variant="secondary" onClick={() => setRemoving(null)}>
+                          {t("till.cancel")}
+                        </Button>
+                      </Actions>
+                    </>
+                  ) : canWrite ? (
+                    <Actions>
+                      <Button variant="secondary" onClick={() => setRemoving(h.id)} label={t("till.removeNamed", { name: h.name })}>
+                        {t("till.remove")}
+                      </Button>
+                    </Actions>
+                  ) : null}
+                </div>
+              ))}
+              {canWrite && free.length > 0 ? (
+                <form onSubmit={(e) => void connect(e, chosen)}>
+                  <h3>{t("till.connectTitle")}</h3>
+                  <p className="fc-line__sub">{t("till.connectHint")}</p>
+                  <TextField label={t("till.code")} value={code} onChange={setCode} required error={error ?? undefined} />
+                  {free.length > 1 ? (
+                    <SelectField
+                      label={t("till.site")}
+                      value={chosen}
+                      onChange={setSiteId}
+                      options={free.map((s) => ({ value: s.id, label: s.name }))}
+                    />
+                  ) : null}
+                  <TextField label={t("till.hubName")} hint={t("till.hubNameHint")} value={name} onChange={setName} required />
+                  <Actions>
+                    <Button type="submit">{t("till.connect")}</Button>
+                  </Actions>
+                </form>
+              ) : canWrite ? (
+                <p className="fc-line__sub">{t("till.everySiteHasOne")}</p>
+              ) : null}
+              {error && !(canWrite && free.length > 0) ? (
+                <Notice tone="error" toast>
+                  {error}
+                </Notice>
+              ) : null}
+            </>
+          );
+        }}
+      </RecordGate>
+    </section>
+  );
+}
+
+function Departments({ onSaved }: { onSaved: () => void }) {
+  const record = useRecord<Products>(() => api<Products>("/kitchen/tills/products"), "till-departments");
+  return (
+    <section aria-labelledby="till-departments">
+      <h2 className="fc-h2" id="till-departments">
+        {t("till.departmentsTitle")}
+      </h2>
+      <p className="fc-line__sub">{t("till.departmentsHint")}</p>
+      <RecordGate record={record}>{(loaded) => <DepartmentForm start={loaded!.departments} onSaved={onSaved} />}</RecordGate>
+    </section>
+  );
+}
+
+function DepartmentForm({ start, onSaved }: { start: Department[]; onSaved: () => void }) {
+  const [rows, setRows] = useState<Department[]>(start.length ? start : [{ code: "1", name: "" }]);
+  const [error, setError] = useState<string | null>(null);
+  const set = (i: number, patch: Partial<Department>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      await api("/kitchen/tills/departments", { method: "PUT", body: { departments: rows.filter((r) => r.name.trim() || r.code.trim()) } });
+      onSaved();
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  return (
+    <form onSubmit={(e) => void save(e)}>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {rows.map((r, i) => (
+        <div key={r.id ?? `new-${i}`} className="bo-screen">
+          <TextField label={t("till.departmentCode", { n: i + 1 })} value={r.code} onChange={(v) => set(i, { code: v })} />
+          <TextField label={t("till.departmentName", { n: i + 1 })} value={r.name} onChange={(v) => set(i, { name: v })} />
+          <Actions>
+            <Button
+              variant="secondary"
+              onClick={() => setRows((list) => list.filter((_, j) => j !== i))}
+              label={t("till.departmentTakeOffNamed", { n: i + 1 })}
+            >
+              {t("till.departmentTakeOff")}
+            </Button>
+          </Actions>
+        </div>
+      ))}
+      <Actions>
+        <Button variant="secondary" onClick={() => setRows((list) => [...list, { code: "", name: "" }])}>
+          {t("till.departmentAdd")}
+        </Button>
+        <Button type="submit">{t("till.departmentsSave")}</Button>
+      </Actions>
+    </form>
+  );
+}
+
+function Dishes({ onSaved, stamp }: { onSaved: () => void; stamp: number }) {
+  const [reload, setReload] = useState(0);
+  const record = useRecord<Products>(() => api<Products>("/kitchen/tills/products"), `till-dishes-${stamp}-${reload}`);
+  return (
+    <section aria-labelledby="till-dishes">
+      <h2 className="fc-h2" id="till-dishes">
+        {t("till.dishesTitle")}
+      </h2>
+      <p className="fc-line__sub">{t("till.dishesHint")}</p>
+      <RecordGate record={record}>
+        {(loaded) => (
+          <DishForm
+            key={`${stamp}-${reload}`}
+            start={loaded!}
+            onSaved={() => {
+              setReload((n) => n + 1);
+              onSaved();
+            }}
+          />
+        )}
+      </RecordGate>
+    </section>
+  );
+}
+
+function DishForm({ start, onSaved }: { start: Products; onSaved: () => void }) {
+  const [typed, setTyped] = useState<Record<string, { code: string; departmentId: string }>>({});
+  const [problem, setProblem] = useState<{ id: string | null; message: string } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const now = (d: Dish) => typed[d.id] ?? { code: d.productCode ?? "", departmentId: d.departmentId ?? "" };
+  const set = (d: Dish, patch: Partial<{ code: string; departmentId: string }>) =>
+    setTyped((all) => ({ ...all, [d.id]: { ...now(d), ...patch } }));
+  const changedOf = (d: Dish) => {
+    const v = now(d);
+    return {
+      ...(v.code.trim() !== (d.productCode ?? "") ? { productCode: v.code.trim() } : {}),
+      ...(v.departmentId !== (d.departmentId ?? "") ? { departmentId: v.departmentId || null } : {}),
+    };
+  };
+  const waiting = start.dishes.filter((d) => Object.keys(changedOf(d)).length > 0);
+  const without = start.dishes.filter((d) => !d.codeFixed && !now(d).code.trim());
+
+  /** Gives every dish without a code the next free number: only on the screen, saved with Save. */
+  function numberThem() {
+    const used = new Set(start.dishes.map((d) => now(d).code.trim().toLowerCase()).filter(Boolean));
+    let next = Number(start.nextCode) || 1;
+    const add: Record<string, { code: string; departmentId: string }> = {};
+    for (const d of without) {
+      while (used.has(String(next))) next++;
+      add[d.id] = { ...now(d), code: String(next) };
+      used.add(String(next));
+    }
+    setTyped((all) => ({ ...all, ...add }));
+  }
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setProblem(null);
+    setMessage(null);
+    let done = 0;
+    for (const d of waiting) {
+      try {
+        await api(`/kitchen/tills/products/${d.id}`, { method: "PUT", body: changedOf(d) });
+        done++;
+      } catch (err) {
+        // The dishes before this one are saved; this one says why it is not.
+        setProblem({ id: err instanceof ApiError && err.status === 400 ? d.id : null, message: said(err) });
+        if (done > 0) setMessage(t("till.dishesSavedSome", { count: done }));
+        return;
+      }
+    }
+    onSaved();
+  }
+  if (start.dishes.length === 0) return <p>{t("till.noDishes")}</p>;
+  const options = [
+    { value: "", label: t("till.noDepartment") },
+    ...start.departments.map((x) => ({ value: x.id, label: `${x.code} ${x.name}` })),
+  ];
+  return (
+    <form onSubmit={(e) => void save(e)}>
+      {message ? <Notice tone="info">{message}</Notice> : null}
+      {problem && problem.id === null ? <Notice tone="error">{problem.message}</Notice> : null}
+      {start.departments.length === 0 ? <p className="fc-line__sub">{t("till.departmentsFirst")}</p> : null}
+      {without.length > 0 ? (
+        <Actions>
+          <Button variant="secondary" onClick={numberThem}>
+            {t("till.numberThem", { count: without.length })}
+          </Button>
+        </Actions>
+      ) : null}
+      {start.dishes.map((d) => (
+        <div key={d.id} className="bo-screen">
+          <Line label={d.name} sub={d.category ?? ""} value="" />
+          {d.codeFixed ? (
+            <p className="fc-line__sub">{t("till.codeFixed", { code: d.productCode ?? "" })}</p>
+          ) : (
+            <TextField
+              label={t("till.codeOf", { name: d.name })}
+              value={now(d).code}
+              onChange={(v) => set(d, { code: v })}
+              error={problem?.id === d.id ? problem.message : undefined}
+            />
+          )}
+          <SelectField
+            label={t("till.departmentOf", { name: d.name })}
+            value={now(d).departmentId}
+            onChange={(v) => set(d, { departmentId: v })}
+            options={options}
+          />
+        </div>
+      ))}
+      <Actions>
+        <Button type="submit" disabled={waiting.length === 0}>
+          {waiting.length === 0 ? t("till.dishesNothing") : t("till.dishesSave", { count: waiting.length })}
+        </Button>
+      </Actions>
+    </form>
+  );
+}
+
+function Publish({ sites, stamp }: { sites: Site[]; stamp: number }) {
+  const [siteId, setSiteId] = useState(sites[0]?.id ?? "");
+  const [reload, setReload] = useState(0);
+  const record = useRecord<Versions>(
+    () => api<Versions>(`/kitchen/menu-versions?siteId=${encodeURIComponent(siteId)}`),
+    `till-versions-${siteId}-${stamp}-${reload}`,
+  );
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const why = (r: string) =>
+    r === "code"
+      ? t("till.needsCode")
+      : r === "department"
+        ? t("till.needsDepartment")
+        : r === "price"
+          ? t("till.needsPrice")
+          : t("till.needsVat");
+  async function publish() {
+    setMessage(null);
+    setError(null);
+    try {
+      const out = await api<{ version: { number: number; products: number }; isNew: boolean }>("/kitchen/menu-versions", {
+        method: "POST",
+        body: { siteId },
+      });
+      setMessage(
+        out.isNew
+          ? t("till.published", { number: out.version.number, count: out.version.products })
+          : t("till.publishedSame", { number: out.version.number }),
+      );
+      setReload((n) => n + 1);
+    } catch (e) {
+      setError(said(e));
+    }
+  }
+  if (!siteId) return null;
+  return (
+    <section aria-labelledby="till-publish">
+      <h2 className="fc-h2" id="till-publish">
+        {t("till.publishTitle")}
+      </h2>
+      <p className="fc-line__sub">{t("till.publishHint")}</p>
+      {sites.length > 1 ? (
+        <SelectField
+          label={t("till.publishSite")}
+          value={siteId}
+          onChange={(v) => {
+            setSiteId(v);
+            setMessage(null);
+          }}
+          options={sites.map((s) => ({ value: s.id, label: s.name }))}
+        />
+      ) : null}
+      {message ? <Notice tone="info">{message}</Notice> : null}
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <RecordGate record={record}>
+        {(loaded) => {
+          const { versions, ready, leftOut } = loaded!;
+          const last = versions[0];
+          return (
+            <>
+              <p>{t("till.ready", { count: ready })}</p>
+              {leftOut.length > 0 ? (
+                <>
+                  <p>{t("till.leftOut", { count: leftOut.length })}</p>
+                  <ul>
+                    {leftOut.map((d) => (
+                      <li key={d.id}>{t("till.leftOutLine", { name: d.name, why: d.reasons.map(why).join(", ") })}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              <p className="fc-line__sub">
+                {last
+                  ? t("till.lastVersion", { number: last.number, when: day(last.publishedAt), count: last.products })
+                  : t("till.noVersion")}
+              </p>
+              <Actions>
+                <Button onClick={() => void publish()} disabled={ready === 0}>
+                  {t("till.publish")}
+                </Button>
+              </Actions>
+            </>
+          );
+        }}
+      </RecordGate>
+    </section>
+  );
+}

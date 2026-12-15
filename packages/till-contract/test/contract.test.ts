@@ -7,12 +7,17 @@ import {
   fits,
   menuVersionFaults,
   menuVersionSchema,
+  orderSentSchema,
   problems,
+  saleClosedSchema,
   saleFaults,
   sampleEventBatch,
   sampleMenuVersion,
+  sampleOrderSent,
   sampleSaleClosed,
   sampleTillSettings,
+  simulateService,
+  tillClient,
   tillSettingsSchema,
   type MenuVersion,
   type Schema,
@@ -134,6 +139,60 @@ describe("till settings and events", () => {
   it("finds a sale whose lines do not add up, or a refund that names no sale", () => {
     expect(saleFaults({ ...sampleSaleClosed, totalCents: 3400 })).toEqual(["The lines do not add up to the total"]);
     expect(saleFaults({ ...sampleSaleClosed, kind: "refund" })).toEqual(["A refund names the sale it gives back, and a sale names none"]);
+  });
+});
+
+describe("the pretend service", () => {
+  let n = 0;
+  const newId = () => `5e000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
+  const steps = (...values: number[]) => {
+    let i = 0;
+    return () => values[i++ % values.length]!;
+  };
+  const opts = { at: 1_765_800_000_000, businessDate: "2026-12-15", newId };
+
+  it("makes an order and a sale that fit the contract, and the sale adds up", () => {
+    for (const random of [steps(0), steps(0.99), steps(0.1, 0.7, 0.4, 0.9)]) {
+      const made = simulateService(sampleMenuVersion, { ...opts, random })!;
+      expect(problems(saleClosedSchema, made.sale)).toEqual([]);
+      expect(saleFaults(made.sale)).toEqual([]);
+      if (made.order) expect(problems(orderSentSchema, made.order)).toEqual([]);
+      // Every dish sent to the kitchen is named by its sale line, so it is taken from stock once.
+      const sent = (made.order?.lines ?? []).map((l) => l.lineId).sort();
+      expect(made.sale.lines.flatMap((l) => (l.orderLineId ? [l.orderLineId] : [])).sort()).toEqual(sent);
+      for (const l of made.sale.lines) {
+        const p = sampleMenuVersion.products.find((x) => x.id === l.productId)!;
+        expect(l.totalCents).toBe(l.quantity * p.prices.find((x) => x.channel === "dine_in")!.priceCents);
+        expect(p.openPrice).toBe(false);
+      }
+    }
+  });
+
+  it("marks training when asked, and says null for a menu with nothing to sell on the channel", () => {
+    const made = simulateService(sampleMenuVersion, { ...opts, random: steps(0.5), training: true })!;
+    expect(made.sale.training).toBe(true);
+    expect(made.order?.training ?? true).toBe(true);
+    expect(simulateService({ ...sampleMenuVersion, products: [] }, { ...opts, random: steps(0.5) })).toBeNull();
+  });
+});
+
+describe("the till client", () => {
+  it("sends the token as a Bearer token, the body with its length in bytes, and reads a missing menu as null", async () => {
+    const calls: { url: string; init: { method?: string; headers?: Record<string, string>; body?: string } }[] = [];
+    const client = tillClient("https://foodcost.test/", async (url, init = {}) => {
+      calls.push({ url, init });
+      if (url.endsWith("/menu/7")) return new Response("{}", { status: 404 });
+      if (url.endsWith("/site"))
+        return new Response(JSON.stringify({ error: "This till is not enrolled, or was removed." }), { status: 401 });
+      return new Response(JSON.stringify({ results: [] }));
+    });
+    expect(await client.menu("t", 7)).toBeNull();
+    await expect(client.site("t")).rejects.toMatchObject({ status: 401, message: "This till is not enrolled, or was removed." });
+    await client.send("fcd_x", [{ ...sampleOrderSent, label: "Café" }]);
+    const sent = calls.at(-1)!;
+    expect(sent.url).toBe("https://foodcost.test/api/till/v1/events");
+    expect(sent.init.headers).toMatchObject({ authorization: "Bearer fcd_x", "content-type": "application/json" });
+    expect(Number(sent.init.headers!["content-length"])).toBe(sent.init.body!.length + 1);
   });
 });
 

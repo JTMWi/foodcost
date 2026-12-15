@@ -53,3 +53,5 @@ export {
   sampleSaleClosed,
   sampleTillSettings,
 } from "./samples.ts";
+export { tillClient, TillRefused, type Fetch, type Pairing, type PairingState, type TillClient } from "./client.ts";
+export { simulateService, type Service, type SimulateOptions } from "./simulate.ts";

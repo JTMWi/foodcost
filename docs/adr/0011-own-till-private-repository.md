@@ -75,3 +75,13 @@ John decided to start the till (plan: https://claude.ai/artifact/MYmhLJC6kakA5Ti
   no signature, no FDM data. It is a figure for reports, to be checked against the till's Z report.
 - Training-mode events are answered `ignored`: nothing of a training session reaches the kitchen, stock or figures.
 - Still to come in phase 1: till staff and clock events, what the kitchen tells the till, the simulator and the screens.
+
+## Amendment, 2026-12-15: product codes, and the simulator lives in the contract package
+- A product code is compared without minding capitals and is never given to another product: not while a dish has it, and not
+  later once a published menu version carried it, because the till's records name products by code. A published dish keeps its
+  code; before the first version with it, the code may still change. Setting a code is not an undoable edit, so the change history
+  can never move one.
+- A department that is taken off the list is archived, not deleted: older versions name it.
+- The till's side of the routes (`tillClient`) and a pretend service (`simulateService`) are in the MIT contract package rather
+  than in a package of their own: the till repository needs the same client and the same test data, and both are a few lines
+  without a dependency. The simulator command is the only file there that touches the file system.

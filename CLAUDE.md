@@ -199,6 +199,15 @@ its code is in git history. Tests that compared against it now compare against r
   training events are ignored; `order.sent` books a kitchen order under the till's ids (`bookOrder` with `id`), `order.changed` changes lines the
   kitchen has not finished, `sale.closed` is kept as a `till.sale` event (a management figure: no fiscal data, no signature) and books as sold only
   its lines that never went to the kitchen (the kitchen's Done books the others); a refund moves no stock. The event id makes a resend a no-op.
+  Till fields of a dish: `packages/kitchen/src/till-fields.ts` (`listDepartments`, `saveDepartments`: a department left out is archived, never
+  deleted; `tillDishes`; `setTillFields`: two products never share a code, capitals or not; a code a published version carried is never given to
+  another product, also after its dish is gone (`publishedCodes` reads the snapshots); a dish keeps the code it was published with; written with a
+  plain update on purpose, never `updateRow`, so no undo can move a code). Routes in `till-routes.ts`: `GET /tills/products`, `PUT /tills/products/:id`,
+  `PUT /tills/departments` (`menu write`); all of `/tills` is behind the back office door and `APP_ONLY`. Back office page `apps/admin/src/screens/Till.tsx`
+  (`#till`: connected tills for `device read|write`; departments, dishes and Publish for `menu write`).
+  The contract package also holds the till's side of the routes (`client.ts`: `tillClient(server, fetch)`) and a pretend service (`simulate.ts`:
+  `simulateService`), both without imports, so the till repository uses the same ones; `bin/simulate.ts` is the simulator
+  (`node packages/till-contract/bin/simulate.ts <server address> [--tables n] [--training] [--state file]`): the only file there that imports `node:` modules.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
   `src/upgrade.ts` is the only place that migrates at start: copy first, then migrate; a copy that can't be written
   stops the start (`UPGRADE_WITHOUT_COPY=1` goes on), and every refusal says what to do.

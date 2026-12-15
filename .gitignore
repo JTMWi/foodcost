@@ -12,3 +12,4 @@ test-results/
 apps/screen/public/fonts/
 *.pid
 *.log
+till-simulator.json
