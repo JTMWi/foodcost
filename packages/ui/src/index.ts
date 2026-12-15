@@ -14,3 +14,4 @@ export * from "./attempt";
 export * from "./toast";
 export * from "./access";
 export * from "./greeting";
+export * from "./home-blocks";

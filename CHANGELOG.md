@@ -13,6 +13,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A backup made before this update still restores; with "replace everything" it leaves the logo alone, because it says nothing about it. "Replace everything" never removes menus on screens, schedules or screens.
 - No database change.
 
+## Next: Home is made of blocks (first step of arranging Home yourself)
+
+- Nothing looks different yet. Home is now a list of thirteen blocks (next shift, clock, hours, student hours, extra days, my tasks, who is in, answers, due soon, running low, orders, sold today, supplier prices), which the next steps let each person put in their own order and hide.
+- Database change: none.
+
 ## Next: fixes from the security audit of 14 December
 
 - Mail: with a user name and password and no connection security chosen, a mail host that offers no STARTTLS is now refused, so the password is never sent unencrypted. If mail stops after this update, choose the connection security on Server settings (TLS on port 465, or "No encryption" if the host really has none).

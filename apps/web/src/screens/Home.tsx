@@ -5,9 +5,7 @@ import en from "../locales/en/home.json";
 
 const t = textsOf("web", en);
 // The numbers are drawn by code fetched only once there is something to draw (the first script has a size budget).
-const PersonalHome = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.PersonalHome })));
-const KitchenTiles = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.KitchenTiles })));
-const PlannerTiles = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.PlannerTiles })));
+const HomeBlocks = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.HomeBlocks })));
 
 /** The day on this phone, as the server wants it (YYYY-MM-DD). */
 const localDay = () => new Date().toLocaleDateString("en-CA");
@@ -49,24 +47,21 @@ export function Home({ me, apps }: { me: Me & { activeCompany: NonNullable<Me["a
           </Notice>
         ) : null}
         {!apps.shifts && !kitchen ? <p className="fc-lead">{t("home.nothingYet")}</p> : null}
-        {data?.me ? (
+        {data?.me || planner || kitchen ? (
           <Suspense fallback={null}>
-            <PersonalHome data={data} links={{ shifts: "/shifts/#my", tasks: "/shifts/#tasks" }} />
-          </Suspense>
-        ) : null}
-        {planner ? (
-          <Suspense fallback={null}>
-            <PlannerTiles
-              data={planner}
-              links={{ clock: "/shifts/#clock", asks: "/shifts/#roster/asks", checks: "/shifts/#roster/checks" }}
-            />
-          </Suspense>
-        ) : null}
-        {kitchen ? (
-          <Suspense fallback={null}>
-            <KitchenTiles
-              data={kitchen}
-              links={{ stock: "#stock", orders: "/inventory/#orders", sold: "#stock/orders", suppliers: "#prices/supplier-prices" }}
+            <HomeBlocks
+              sources={{ personal: data, planner, kitchen }}
+              links={{
+                shifts: "/shifts/#my",
+                tasks: "/shifts/#tasks",
+                clock: "/shifts/#clock",
+                asks: "/shifts/#roster/asks",
+                checks: "/shifts/#roster/checks",
+                stock: "#stock",
+                orders: "/inventory/#orders",
+                sold: "#stock/orders",
+                suppliers: "#prices/supplier-prices",
+              }}
             />
           </Suspense>
         ) : null}
