@@ -1,4 +1,5 @@
 import type { Context, Hono } from "hono";
+import { plannersOf } from "@foodcost/auth";
 import { InputError, type CompanyScope } from "@foodcost/db";
 import {
   answerSwap,
@@ -7,6 +8,7 @@ import {
   makeFeed,
   mySwaps,
   offerShift,
+  queuePlannerPushes,
   removeFeed,
   staffOfUser,
   swapsToAnswer,
@@ -45,7 +47,11 @@ export function swapRoutes(app: Hono<Env>, k: Kit) {
     return c.json(await run(c, async (s) => offerShift(s, (await me(c, s)).id, input)), 201);
   });
   app.post("/my/swaps/:id/take", async (c) => {
-    await run(c, async (s) => takeSwap(s, c.req.param("id"), (await me(c, s)).id));
+    const planners = await plannersOf(k.db, c.get("member").companyId);
+    await run(c, async (s) => {
+      await takeSwap(s, c.req.param("id"), (await me(c, s)).id);
+      await queuePlannerPushes(s, planners, { what: "swap", id: c.req.param("id") });
+    });
     return c.json({ ok: true });
   });
   app.post("/my/swaps/:id/decline", async (c) => {
