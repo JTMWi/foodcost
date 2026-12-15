@@ -8,6 +8,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Back office, Backups: when the saved passphrase can't be opened on this server (the seal key was lost or changed), a restore no longer stops at the safety copy. The restore screen asks for a passphrase, encrypts the safety copy with it and restores. The passphrase is not saved, so keep it: the safety copy opens only with it.
 - Nightly backups stay stopped in that state until the passphrase is set again under Encryption, as before. A backup is still never written unencrypted for a business that chose encryption.
 
+## Next: wording of "Messages from the kitchen"
+
+- Back office, Kitchen stations, "Messages from the kitchen": the explanation now ends "If they don't confirm in this many minutes, everyone who books orders gets it." (the word "confirm" was missing), and points at the minutes field right under it.
+- Database change: none.
+
 ## Next: notifications for the food costing side (web push, phase 4)
 
 - **The phone app can show notifications too.** Last tab, "Notifications": switch them on for this phone, send a test, and tick what you want to hear about. It has a service worker of its own that only shows notifications (no files kept, so it can never serve an old app). On an iPhone the app must be on the Home Screen first. A phone with notifications on in both apps gets each message once per app that registered it, so one app per phone is enough.
