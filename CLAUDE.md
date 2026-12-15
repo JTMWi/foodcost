@@ -239,7 +239,7 @@ its code is in git history. Tests that compared against it now compare against r
   and `mergeSettings` takes the file's value for those names only (never a secret, the database, a folder, the port
   or the proxies). A new server-wide setting goes into `CHANGEABLE`, `READ_ONLY` or `SECRETS` there.
 - `apps/web`: the phone app (React + Vite, hash routes `#home` (the default), `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
-  Home (ADR 0032): `GET /my/home` and `/my/home/planner` (`myHome`, `plannerHome` in `@foodcost/roster`, shift routes, app only) drawn by `PersonalHome`, `PlannerTiles`, `KitchenTiles` (`@foodcost/ui/home`; `GET /kitchen/home`, `kitchenHome` in `@foodcost/stock`, lazy, shared with Shifty's Home); tiles follow permissions, a new one is a new route per app, never a role name.
+  Home (ADR 0032): `GET /my/home` and `/my/home/planner` (`myHome`, `plannerHome` in `@foodcost/roster`, shift routes, app only) drawn by `HomeBlocks` (`@foodcost/ui/home`: one block per id in `HOME_DEFAULT`, `packages/ui/src/home-blocks.ts`; a new block is an id there and a case in `home.tsx`; `GET /kitchen/home`, `kitchenHome` in `@foodcost/stock`, lazy, shared with Shifty's Home); tiles follow permissions, a new one is a new route per app, never a role name.
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
   Admin, Changes lists saves (`GET /kitchen/history/saves`, one line per batch). Role helpers in
   `src/api.ts` only hide buttons; the server's `can()` decides. Built `dist/` is served by `apps/server` (`WEB_ROOT`).
