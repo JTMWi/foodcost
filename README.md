@@ -132,7 +132,7 @@ menu, stock counts, deliveries and orders. Three things do not, because browsers
   and sent when the signal is back, but the app cannot be opened fresh in a cellar with no signal.
 
 For these, put Foodcost behind a reverse proxy with a certificate, set `BASE_URL` to the `https://` address and
-set `TRUSTED_PROXIES` to the proxy's address.
+set `TRUSTED_PROXIES` to the proxy's address (in `.env`, or in the back office under Server settings).
 
 ## Settings (environment variables)
 

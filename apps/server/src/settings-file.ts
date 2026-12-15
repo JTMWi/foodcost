@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { isAddress, MAIL_SECURITY } from "@foodcost/mail";
+import { parseTrustedProxies } from "./client-ip.ts";
 
 /*
  * The server's own settings file (plan: "Set-up wizard"). The set-up wizard and the server settings screen write
@@ -132,7 +133,9 @@ const whole = (name: string, min: number, max: number) => (raw: string) => {
 /**
  * What the settings screen may change. Not here on purpose: the secrets (a new sign-in secret signs everyone out,
  * a new seal key makes what is sealed unreadable), the database and the folders (the app would start empty), the
- * port (compose maps it) and the proxies (a wrong value locks everyone out).
+ * port (compose maps it). The proxies are here since 2026-12-15 (John): the value is checked the way the start
+ * checks it, so a typing mistake can't stop the server, and a range that names every address is refused, because
+ * then anyone could write their own address into X-Forwarded-For.
  */
 export const CHANGEABLE: SettingRule[] = [
   {
@@ -214,6 +217,29 @@ export const CHANGEABLE: SettingRule[] = [
     },
   },
   {
+    name: "TRUSTED_PROXIES",
+    clean(raw) {
+      if (raw === "") return "";
+      const parts = raw
+        .split(",")
+        .map((p) => p.trim())
+        .filter(Boolean);
+      if (parts.length > 20) throw new Error("Name at most 20 proxies or ranges.");
+      try {
+        parseTrustedProxies(parts.join(","));
+      } catch {
+        throw new Error("Give the proxies as IP addresses or ranges with commas between, such as 172.18.0.0/16.");
+      }
+      // A range of every address (or nearly) would let any visitor claim any address.
+      for (const p of parts) {
+        const [addr, bits] = p.split("/");
+        if (bits !== undefined && Number(bits) < (addr!.includes(":") ? 16 : 8))
+          throw new Error(`"${p}" covers too many addresses. Name the proxy's own address or its network, such as 172.18.0.0/16.`);
+      }
+      return parts.join(",");
+    },
+  },
+  {
     name: "TZ",
     clean(raw) {
       if (raw === "") return "";
@@ -259,4 +285,4 @@ export function cleanMailPassword(raw: string): string {
  */
 export const HOST_PORT = "FOODCOST_PORT";
 /** Shown, with where they come from, but only changed in .env or the compose file. */
-export const READ_ONLY = ["TRUSTED_PROXIES", HOST_PORT, "PORT", "SQLITE_PATH", "BACKUP_DIR"];
+export const READ_ONLY = [HOST_PORT, "PORT", "SQLITE_PATH", "BACKUP_DIR"];

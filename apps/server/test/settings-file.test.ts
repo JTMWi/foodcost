@@ -133,18 +133,19 @@ describe("what may be typed for a setting", () => {
     expect(() => rule("TZ").clean("Brussels time")).toThrow(/Europe\/Brussels/);
   });
 
-  it("never offers secrets, the database or proxies for change", () => {
+  it("never offers secrets, the database or the port for change", () => {
     const names = CHANGEABLE.map((r) => r.name);
-    for (const name of [
-      ...SECRETS,
-      ...READ_ONLY,
-      "BETTER_AUTH_SECRET",
-      "FOODCOST_SEAL_KEY",
-      "DATABASE_URL",
-      "TRUSTED_PROXIES",
-      "SQLITE_PATH",
-      "PORT",
-    ])
+    for (const name of [...SECRETS, ...READ_ONLY, "BETTER_AUTH_SECRET", "FOODCOST_SEAL_KEY", "DATABASE_URL", "SQLITE_PATH", "PORT"])
       expect(names).not.toContain(name);
+  });
+
+  it("takes proxies as addresses and ranges, tidied, and refuses what is not one or covers everything", () => {
+    const proxies = rule("TRUSTED_PROXIES");
+    expect(proxies.clean("")).toBe("");
+    expect(proxies.clean(" 172.18.0.0/16 , 10.0.0.5,fd00::/64 ")).toBe("172.18.0.0/16,10.0.0.5,fd00::/64");
+    expect(proxies.clean("10.0.0.0/8")).toBe("10.0.0.0/8");
+    for (const bad of ["0.0.0.0/0", "::/0", "10.0.0.0/7", "2000::/3", "proxy", "172.18.0.0/40", "1.2.3"])
+      expect(() => proxies.clean(bad), bad).toThrow();
+    expect(() => proxies.clean(Array.from({ length: 21 }, (_, i) => `10.0.0.${i}`).join(","))).toThrow(/at most 20/);
   });
 });
