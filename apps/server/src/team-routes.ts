@@ -134,7 +134,13 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
         headers: headers(c),
         body: { email, role: "cook", organizationId: c.get("member").companyId },
       });
-      await setInvitationRoles(db, c.get("member").companyId, made.id, give.keys);
+      try {
+        await setInvitationRoles(db, c.get("member").companyId, made.id, give.keys);
+      } catch (e) {
+        // Never leave the invitation behind with the role it was made with: that may be more than was meant.
+        await auth.api.cancelInvitation({ headers: headers(c), body: { invitationId: made.id } }).catch(() => undefined);
+        throw e;
+      }
       return c.json(
         {
           id: made.id,

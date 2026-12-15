@@ -3,6 +3,19 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: fixes from the security audit of 14 December
+
+- Mail: with a user name and password and no connection security chosen, a mail host that offers no STARTTLS is now refused, so the password is never sent unencrypted. If mail stops after this update, choose the connection security on Server settings (TLS on port 465, or "No encryption" if the host really has none).
+- A kitchen display can mark a dish as sent back only for an order of its own site.
+- A calendar address stops working when the person's login is taken off them or they leave the business.
+- A clock tablet that keeps asking too fast writes one line a minute in the security log, not one per ask.
+- PDFs for screens are drawn one at a time. When two are already waiting, the next upload is asked to send it again in a moment.
+- An invitation whose roles could not be saved is withdrawn again, so nobody joins with the wrong role.
+- Clock-in PIN: the lock after five wrong tries grows. The first lasts ten minutes, the second in a row an hour, every later one a day, until the right PIN is typed or a new PIN is chosen. Someone locked out for a day chooses a new PIN in the app, or a manager clears it or gives a one-time PIN.
+- A clock tablet that works with no connection now needs a PIN of 6 digits (was 5 or 6). People with a 5-digit PIN can still clock in there while the connection is up and are asked to choose a new one; with no connection their name is not on the tablet until they did.
+- Clocking in on your own phone: someone with no shift who picks a site without place rules, while another site has rules, is clocked in and shown to the manager as "from outside the site".
+- Database change: one new column (`staff_pins.lock_count`, migration 0058).
+
 ## Next: clock-in QR code on the clock kiosk
 
 - Back office, Screens, a clock kiosk: "Clock in on this kiosk with": a QR code (the default; the kiosk shows the PIN pad while it has no connection), a QR code with a button for the PIN pad, or only the PIN pad.

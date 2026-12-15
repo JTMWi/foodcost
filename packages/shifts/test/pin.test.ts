@@ -11,6 +11,7 @@ import {
   offlineEntries,
   pinStatus,
   PIN_LOCK_MS,
+  PIN_LOCKS_MS,
   PIN_SETTINGS,
   punchSignatureOk,
   punchText,
@@ -97,6 +98,31 @@ for (const target of TARGETS) {
       expect(await a((s) => checkPin(s, "cy-a", "00000", T0 + 30 + PIN_LOCK_MS + 2))).toMatchObject({ ok: false, triesLeft: 4 });
     });
 
+    it("locks longer each time in a row: ten minutes, an hour, then a day; a right PIN starts again", async () => {
+      expect(PIN_LOCKS_MS).toEqual([600_000, 3_600_000, 86_400_000]);
+      await a((s) => setPin(s, "cy-a", "90413", { now: T0 }));
+      // Five wrong tries from `at` on; the answer of the fifth says until when.
+      const lockAt = async (at: number) => {
+        let last = await a((s) => checkPin(s, "cy-a", "00000", at));
+        for (let i = 1; i < 5; i++) last = await a((s) => checkPin(s, "cy-a", "00000", at + i));
+        return last;
+      };
+      let at = T0 + 1000;
+      for (const lasts of [600_000, 3_600_000, 86_400_000, 86_400_000]) {
+        expect(await lockAt(at)).toMatchObject({ justLocked: true, lockedUntil: at + 4 + lasts });
+        // A moment before the end even the right PIN is refused.
+        expect(await a((s) => checkPin(s, "cy-a", "90413", at + 4 + lasts - 1))).toMatchObject({ ok: false, reason: "locked" });
+        at += 4 + lasts + 1;
+      }
+      // The right PIN after the lock ended: the next lock is ten minutes again.
+      expect(await a((s) => checkPin(s, "cy-a", "90413", at))).toMatchObject({ ok: true });
+      expect(await lockAt(at + 10)).toMatchObject({ justLocked: true, lockedUntil: at + 14 + 600_000 });
+      // A new PIN (the person's own, or a manager's one-time one) also starts again.
+      await a((s) => setPin(s, "cy-a", "90413", { now: at + 20 }));
+      expect(await lockAt(at + 30)).toMatchObject({ justLocked: true, lockedUntil: at + 34 + 600_000 });
+      await a((s) => setPin(s, "cy-a", "90413", { now: at + 40 }));
+    });
+
     it("gives someone with no login a one-time PIN they must change, and refuses it for someone with a login", async () => {
       const pin = await a((s) => giveOneTimePin(s, "bob-a", T0));
       expect(pin).toMatch(/^\d{6}$/);
@@ -118,8 +144,8 @@ for (const target of TARGETS) {
     it("hands a tablet only people with a long enough PIN, as a check value that is not the verifier", async () => {
       await a((s) => setPin(s, "bob-a", "718305", { now: T0 }));
       const entries = await a((s) => offlineEntries(s, ["ann-a", "bob-a", "cy-a"]));
-      // ann has 4 digits and is left out; cy has 5; bob has 6.
-      expect(entries.map((e) => e.id).sort()).toEqual(["bob-a", "cy-a"]);
+      // ann has 4 digits and cy has 5: both are left out. Only bob's 6 are long enough.
+      expect(entries.map((e) => e.id).sort()).toEqual(["bob-a"]);
       const bob = entries.find((e) => e.id === "bob-a")!;
       const row = await admin.kysely
         .selectFrom("staff_pins")

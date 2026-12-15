@@ -2,7 +2,7 @@
   "pin.title": "PIN for the clock-in tablet",
   "pin.none": "You have no PIN yet. Choose one to clock in on the shared tablet: you tap your name, then type it.",
   "pin.has": "You have a PIN. It is never shown again; to change it, choose a new one.",
-  "pin.rules": "4 to 6 digits. Not 1234 or the same digit again and again. Use a PIN you use nowhere else. Where a tablet works with no connection, 5 or 6 digits are needed.",
+  "pin.rules": "4 to 6 digits. Not 1234 or the same digit again and again. Use a PIN you use nowhere else. Where a tablet works with no connection, 6 digits are needed.",
   "pin.new": "New PIN",
   "pin.again": "New PIN again",
   "pin.differ": "The two PINs are not the same.",

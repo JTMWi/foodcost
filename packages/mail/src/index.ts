@@ -36,7 +36,8 @@ export interface Mailer {
  * The choices for `SMTP_SECURITY`. "starttls": connect plain and switch to an encrypted connection before anything
  * else, refusing a host that can't (usual on port 587). "tls": encrypted from the first byte (usual on port 465).
  * "none": never encrypted, also when the host offers it. Not chosen is "auto": STARTTLS when the host offers it,
- * plain when it doesn't, which is what the server did before there was a choice.
+ * plain when it doesn't; with a user name and password it is "starttls", so a password never travels readable
+ * unless "none" was chosen on purpose.
  */
 export const MAIL_SECURITY = ["starttls", "tls", "none"] as const;
 export type MailSecurity = (typeof MAIL_SECURITY)[number] | "auto";
@@ -85,7 +86,8 @@ function transportOf(config: MailConfig, extras: MailExtras) {
     host: config.host,
     port: config.port,
     secure: config.security === "tls",
-    requireTLS: config.security === "starttls",
+    // Not chosen ("auto") takes a host that offers no encryption, but never with a password: that would send it readable.
+    requireTLS: config.security === "starttls" || (config.security === "auto" && Boolean(config.user)),
     ignoreTLS: config.security === "none",
     ...(extras.ca ? { tls: { ca: extras.ca } } : {}),
     ...(config.user ? { auth: { user: config.user, pass: config.password ?? "" } } : {}),

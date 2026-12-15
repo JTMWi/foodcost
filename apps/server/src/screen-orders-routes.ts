@@ -181,6 +181,7 @@ export function screenOrdersRoutes(db: Db) {
           eventId: (input.eventId as string | null | undefined) ?? null,
           userId: null,
           deviceId: d.deviceId,
+          siteId: d.siteId,
         }),
       );
       return c.json({ ok: true, duplicate: done.duplicate }, 201);

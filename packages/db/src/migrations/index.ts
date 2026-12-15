@@ -58,6 +58,7 @@ import { vendorConditions } from "./0054-vendor-conditions.ts";
 import { kitchenOrders } from "./0055-kitchen-orders.ts";
 import { supplierPapers } from "./0056-supplier-papers.ts";
 import { orderCorrections } from "./0057-order-corrections.ts";
+import { pinLockCount } from "./0058-pin-lock-count.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -137,6 +138,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0055-kitchen-orders": kitchenOrders(kind),
     "0056-supplier-papers": supplierPapers(kind),
     "0057-order-corrections": orderCorrections(kind),
+    "0058-pin-lock-count": pinLockCount,
   });
 }
 

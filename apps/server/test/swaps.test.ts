@@ -112,6 +112,15 @@ describe("the calendar address", () => {
     expect(await withCompany(alone.db, alone.companyId, (s) => s.selectFrom("calendar_feeds").select("id").execute())).toEqual([]);
   });
 
+  it("stops answering when the person's login is taken off them", async () => {
+    const { call, cook, owner } = alone;
+    const made = await json<{ url: string }>(await call("/my/calendar", cook, "POST", {}));
+    const path = made.url.slice(BASE.length);
+    expect((await feed(path)).status).toBe(200);
+    expect((await call(`/people/${ids.ann}`, owner, "PUT", { userId: null })).status).toBe(200);
+    expect((await feed(path)).status).toBe(404);
+  });
+
   // Last: it uses up this address's asks for the minute (the test server sees every request from one address).
   it("answers the same for anything that is not a live address, and slows down a guesser", async () => {
     const bad = [

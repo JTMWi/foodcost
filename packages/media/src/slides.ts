@@ -8,7 +8,7 @@ import {
   SLIDE_SECONDS_MAX,
   SLIDE_SECONDS_MIN,
 } from "./limits.ts";
-import { drawPdf, PdfLockedError, PdfTooHeavyError, PdfTooManyPagesError, PdfUnreadableError } from "./pdf-pages.ts";
+import { drawPdf, PdfBusyError, PdfLockedError, PdfTooHeavyError, PdfTooManyPagesError, PdfUnreadableError } from "./pdf-pages.ts";
 import { sniffPicture } from "./sniff.ts";
 
 /*
@@ -47,6 +47,7 @@ export async function prepareUpload(bytes: Uint8Array): Promise<Prepared[]> {
       pages = await drawPdf(bytes);
     } catch (e) {
       if (
+        e instanceof PdfBusyError ||
         e instanceof PdfLockedError ||
         e instanceof PdfTooManyPagesError ||
         e instanceof PdfTooHeavyError ||
