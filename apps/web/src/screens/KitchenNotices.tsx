@@ -7,11 +7,12 @@ const t = textsOf("web", en);
 
 interface KitchenNotice {
   id: string;
-  kind: "wait" | "out" | "back";
+  kind: "wait" | "out" | "back" | "changed" | "removed";
   label: string;
   dish: string;
   minutes: number | null;
   mine: boolean;
+  everyone: boolean;
 }
 
 const EVERY = 15_000;
@@ -67,8 +68,12 @@ export function KitchenNotices() {
               ? t("kitchenNotices.wait", { count: n.minutes ?? 0, dish: n.dish, label: n.label })
               : n.kind === "out"
                 ? t("kitchenNotices.out", { dish: n.dish, label: n.label })
-                : t("kitchenNotices.back", { dish: n.dish, label: n.label })}{" "}
-            {n.mine ? null : t("kitchenNotices.notYours")}
+                : n.kind === "changed"
+                  ? t("kitchenNotices.changed", { dish: n.dish, label: n.label })
+                  : n.kind === "removed"
+                    ? t("kitchenNotices.removed", { dish: n.dish, label: n.label })
+                    : t("kitchenNotices.back", { dish: n.dish, label: n.label })}{" "}
+            {n.mine || n.everyone ? null : t("kitchenNotices.notYours")}
           </span>{" "}
           <Button
             variant="secondary"

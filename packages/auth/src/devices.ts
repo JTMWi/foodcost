@@ -205,10 +205,11 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       // On an order: the line for the same course at the other stations with its timer bar, and whether minutes are written out.
       othersLine: flag(o.othersLine, true),
       timerNumbers: flag(o.timerNumbers, true),
+      taskLevel: taskLevelOf(o),
     };
   // A prep display shows tasks and never orders, until someone switches orders on for the rest of the day. That switch is not an
   // option of the form: `setPrepOrders` writes it, and nothing typed in the back office can.
-  if (mode === "prep") return { ordersUntil: null, ordersStation: null };
+  if (mode === "prep") return { ordersUntil: null, ordersStation: null, taskLevel: taskLevelOf(o) };
   if (mode === "display")
     return {
       notice: text(o.notice, 300),
@@ -314,6 +315,12 @@ export async function updateScreen(
   );
   return true;
 }
+
+/** The highest level of task a kitchen or prep display lists (a task is seen by its level and every level above it); "cook" to start, so tasks made from recipes show. */
+export const SCREEN_TASK_LEVELS = ["staff", "cook", "chef", "manager"] as const;
+export type ScreenTaskLevel = (typeof SCREEN_TASK_LEVELS)[number];
+export const taskLevelOf = (config: Record<string, unknown>): ScreenTaskLevel =>
+  SCREEN_TASK_LEVELS.includes(config.taskLevel as ScreenTaskLevel) ? (config.taskLevel as ScreenTaskLevel) : "cook";
 
 /**
  * The stations whose orders a screen shows now: a kitchen display's own list, or the one station a prep display is helping. An empty
