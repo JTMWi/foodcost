@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Home is made of blocks (first step of arranging Home yourself)
+
+- Nothing looks different yet. Home is now a list of thirteen blocks (next shift, clock, hours, student hours, extra days, my tasks, who is in, answers, due soon, running low, orders, sold today, supplier prices), which the next steps let each person put in their own order and hide.
+- Database change: none.
+
 ## Next: clock-in QR code on the clock kiosk
 
 - Back office, Screens, a clock kiosk: "Clock in on this kiosk with": a QR code (the default; the kiosk shows the PIN pad while it has no connection), a QR code with a button for the PIN pad, or only the PIN pad.

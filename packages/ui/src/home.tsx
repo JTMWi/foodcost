@@ -1,10 +1,13 @@
+import { Fragment, type ReactNode } from "react";
 import { Figure, Line, LinkLine, Notice } from "./components";
+import { HOME_DEFAULT, type HomeBlockId } from "./home-blocks";
 import { t } from "./texts";
 import type { HomeData, KitchenData, PlannerData } from "./greeting";
 
 /*
- * The personal part of Home: a greeting, the next shift, the clock and the hours clocked this week, month and
- * year. It draws what `GET /my/home` answers and nothing else, so an app only fetches and passes it on.
+ * Home's blocks (ADR 0032): the person's next shift, clock and hours, a planner's counts and the kitchen's. Each block draws
+ * a part of what `GET /my/home`, `/my/home/planner` and `/kitchen/home` answered and nothing else, so an app only fetches and
+ * passes it on. A block with nothing to show is not drawn; the order is `HOME_DEFAULT` unless another is given.
  */
 const pad = (n: number) => String(n).padStart(2, "0");
 const clockTime = (min: number) => `${pad(Math.floor(min / 60) % 24)}:${pad(min % 60)}`;
@@ -19,12 +22,32 @@ export function hoursText(min: number): string {
 const dayText = (day: string) =>
   new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
-export function PersonalHome({ data, links }: { data: HomeData; links: { shifts: string; tasks: string } }) {
+/** What the server answered, each part only where the app asked for it and the person may see it. */
+export interface HomeSources {
+  personal?: HomeData | null;
+  planner?: PlannerData | null;
+  kitchen?: KitchenData | null;
+}
+/** Where each block leads in the app that draws it. */
+export interface HomeLinks {
+  shifts: string;
+  tasks: string;
+  clock: string;
+  asks: string;
+  checks: string;
+  stock?: string;
+  orders?: string;
+  sold?: string;
+  suppliers?: string;
+}
+type Drawn = Partial<Record<HomeBlockId, ReactNode>>;
+
+function personalBlocks(data: HomeData, links: HomeLinks): Drawn {
   const { next, clock, week, month, year, tasks, student, extra } = data;
   const since = clock.since == null ? "" : new Date(clock.since).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   const waiting = (min: number) => (min > 0 ? t("home.notApproved", { time: hoursText(min) }) : undefined);
-  return (
-    <>
+  return {
+    "next-shift": (
       <LinkLine
         href={links.shifts}
         label={t("home.nextShift")}
@@ -39,6 +62,8 @@ export function PersonalHome({ data, links }: { data: HomeData; links: { shifts:
             : `${t("home.noShift")}. ${t("home.noShiftSub")}`
         }
       />
+    ),
+    clock: (
       <LinkLine
         href={links.shifts}
         label={t("home.clock")}
@@ -48,26 +73,31 @@ export function PersonalHome({ data, links }: { data: HomeData; links: { shifts:
           (clock.todayMin > 0 ? `. ${t("home.clockToday", { time: hoursText(clock.todayMin) })}` : "")
         }
       />
-      <Figure
-        value={hoursText(week.workedMin)}
-        caption={week.plannedMin > 0 ? t("home.hoursWeekPlanned", { planned: hoursText(week.plannedMin) }) : t("home.hoursWeek")}
-      />
-      {week.unapprovedMin > 0 ? <p className="fc-lead">{waiting(week.unapprovedMin)}</p> : null}
-      <Line label={t("home.hoursMonth")} sub={waiting(month.unapprovedMin)} value={hoursText(month.workedMin)} />
-      <Line label={t("home.hoursYear")} sub={waiting(year.unapprovedMin)} value={hoursText(year.workedMin)} />
-      {student ? <StudentHours student={student} /> : null}
-      {extra ? (
-        <Line
-          label={t("home.extraDays", { year: extra.year })}
-          sub={t("home.extraDaysSub")}
-          value={t("home.extraDaysValue", { days: extra.days, limit: extra.limit })}
+    ),
+    hours: (
+      <>
+        <Figure
+          value={hoursText(week.workedMin)}
+          caption={week.plannedMin > 0 ? t("home.hoursWeekPlanned", { planned: hoursText(week.plannedMin) }) : t("home.hoursWeek")}
         />
-      ) : null}
-      {tasks && tasks.open > 0 ? (
+        {week.unapprovedMin > 0 ? <p className="fc-lead">{waiting(week.unapprovedMin)}</p> : null}
+        <Line label={t("home.hoursMonth")} sub={waiting(month.unapprovedMin)} value={hoursText(month.workedMin)} />
+        <Line label={t("home.hoursYear")} sub={waiting(year.unapprovedMin)} value={hoursText(year.workedMin)} />
+      </>
+    ),
+    student: student ? <StudentHours student={student} /> : null,
+    "extra-days": extra ? (
+      <Line
+        label={t("home.extraDays", { year: extra.year })}
+        sub={t("home.extraDaysSub")}
+        value={t("home.extraDaysValue", { days: extra.days, limit: extra.limit })}
+      />
+    ) : null,
+    tasks:
+      tasks && tasks.open > 0 ? (
         <LinkLine href={links.tasks} label={t("home.tasksOpen", { count: tasks.open })} value="" sub={t("home.tasksOpenSub")} />
-      ) : null}
-    </>
-  );
+      ) : null,
+  };
 }
 
 /** Hours used against the limit: solid for what is used, lighter for what is planned ahead. */
@@ -106,32 +136,40 @@ function StudentHours({ student }: { student: NonNullable<HomeData["student"]> }
  * What a planner has waiting: who is in now, answers to give, and what is due. Counts and links only (ADR 0032): nothing
  * about a person. A part the person may not see, or that has nothing in it, is not drawn.
  */
-export function PlannerTiles({ data, links }: { data: PlannerData; links: { clock: string; asks: string; checks: string } }) {
+function plannerBlocks(data: PlannerData, links: HomeLinks): Drawn {
   const { board, asks, reminders } = data;
   const answers = asks ? asks.timeOff + asks.swaps + asks.shiftRequests : 0;
   const due = reminders ? reminders.dimona + reminders.flexiOk + reminders.expiring + reminders.blocked : 0;
-  return (
-    <>
-      {board && board.in + board.break + board.waiting + board.late + board.missed > 0 ? (
-        <LinkLine
-          href={links.clock}
-          label={t("home.whoIsIn")}
-          value={String(board.in + board.break)}
-          sub={t("home.whoIsInSub", { waiting: board.waiting, late: board.late, missed: board.missed })}
-        />
-      ) : null}
-      {board && board.stillIn > 0 ? (
-        <LinkLine href={links.clock} label={t("home.stillIn", { count: board.stillIn })} value="" sub={t("home.stillInSub")} />
-      ) : null}
-      {answers > 0 && asks ? (
+  const inNow = board != null && board.in + board.break + board.waiting + board.late + board.missed > 0;
+  const stillIn = board != null && board.stillIn > 0;
+  return {
+    "who-is-in":
+      board && (inNow || stillIn) ? (
+        <>
+          {inNow ? (
+            <LinkLine
+              href={links.clock}
+              label={t("home.whoIsIn")}
+              value={String(board.in + board.break)}
+              sub={t("home.whoIsInSub", { waiting: board.waiting, late: board.late, missed: board.missed })}
+            />
+          ) : null}
+          {stillIn ? (
+            <LinkLine href={links.clock} label={t("home.stillIn", { count: board.stillIn })} value="" sub={t("home.stillInSub")} />
+          ) : null}
+        </>
+      ) : null,
+    answers:
+      answers > 0 && asks ? (
         <LinkLine
           href={links.asks}
           label={t("home.waitingForYou", { count: answers })}
           value=""
           sub={t("home.waitingForYouSub", { timeOff: asks.timeOff, swaps: asks.swaps, requests: asks.shiftRequests })}
         />
-      ) : null}
-      {due > 0 && reminders ? (
+      ) : null,
+    due:
+      due > 0 && reminders ? (
         <LinkLine
           href={links.checks}
           label={t("home.dueSoon", { count: due })}
@@ -143,50 +181,45 @@ export function PlannerTiles({ data, links }: { data: PlannerData; links: { cloc
             blocked: reminders.blocked,
           })}
         />
-      ) : null}
-    </>
-  );
+      ) : null,
+  };
 }
 
 /**
  * What the kitchen has going: what runs low, what waits for delivery, and the dishes written down as sold today. Names and counts only,
  * never a price (ADR 0013). A part with nothing in it is not drawn.
  */
-export function KitchenTiles({
-  data,
-  links,
-}: {
-  data: KitchenData;
-  links: { stock: string; orders: string; sold: string; suppliers?: string };
-}) {
+function kitchenBlocks(data: KitchenData, links: HomeLinks): Drawn {
   const { low, orders, sold, suppliers } = data;
-  return (
-    <>
-      {low && low.count > 0 ? (
+  return {
+    "low-stock":
+      low && low.count > 0 ? (
         <LinkLine
-          href={links.stock}
+          href={links.stock ?? "#"}
           label={t("home.runningLow", { count: low.count })}
           value=""
           sub={low.count > low.names.length ? t("home.andMore", { names: low.names.join(", ") }) : low.names.join(", ")}
         />
-      ) : null}
-      {orders && orders.waiting + orders.drafts > 0 ? (
+      ) : null,
+    orders:
+      orders && orders.waiting + orders.drafts > 0 ? (
         <LinkLine
-          href={links.orders}
+          href={links.orders ?? "#"}
           label={t("home.ordersWaiting", { count: orders.waiting })}
           value=""
           sub={orders.drafts > 0 ? t("home.ordersDrafts", { count: orders.drafts }) : t("home.ordersWaitingSub")}
         />
-      ) : null}
-      {sold ? (
-        <LinkLine
-          href={links.sold}
-          label={t("home.soldToday", { count: sold.dishes })}
-          value=""
-          sub={t("home.soldTodaySub", { count: sold.entries })}
-        />
-      ) : null}
-      {suppliers && suppliers.raised > 0 && links.suppliers ? (
+      ) : null,
+    sold: sold ? (
+      <LinkLine
+        href={links.sold ?? "#"}
+        label={t("home.soldToday", { count: sold.dishes })}
+        value=""
+        sub={t("home.soldTodaySub", { count: sold.entries })}
+      />
+    ) : null,
+    "supplier-prices":
+      suppliers && suppliers.raised > 0 && links.suppliers ? (
         <LinkLine
           href={links.suppliers}
           label={t("home.suppliersRaised", { count: suppliers.raised })}
@@ -197,7 +230,30 @@ export function KitchenTiles({
               : t("home.suppliersRaisedSub", { names: suppliers.names.join(", ") })
           }
         />
-      ) : null}
-    </>
-  );
+      ) : null,
+  };
+}
+
+/** The blocks that have something to show for this person now, by id. A login with no staff record has no personal ones. */
+export function drawnBlocks(sources: HomeSources, links: HomeLinks): Drawn {
+  const all: Drawn = {
+    ...(sources.personal?.me ? personalBlocks(sources.personal, links) : {}),
+    ...(sources.planner ? plannerBlocks(sources.planner, links) : {}),
+    ...(sources.kitchen ? kitchenBlocks(sources.kitchen, links) : {}),
+  };
+  return Object.fromEntries(Object.entries(all).filter(([, node]) => node != null)) as Drawn;
+}
+
+/** Home's blocks, one after another in `order`. */
+export function HomeBlocks({
+  sources,
+  links,
+  order = HOME_DEFAULT,
+}: {
+  sources: HomeSources;
+  links: HomeLinks;
+  order?: readonly HomeBlockId[];
+}) {
+  const drawn = drawnBlocks(sources, links);
+  return <>{order.map((id) => (drawn[id] ? <Fragment key={id}>{drawn[id]}</Fragment> : null))}</>;
 }
