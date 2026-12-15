@@ -104,5 +104,6 @@
   "serverSettings.mailPasswordSetHint": "A password is saved. It is never shown: leave this empty to keep it, or type a new one to replace it. Saving another mail host removes it, so type it again then.",
   "serverSettings.removeMailPassword": "Remove the saved mail password",
   "serverSettings.mailPasswordInEnv": "The mail password is set in the .env file on the server (SMTP_PASSWORD). Change it there.",
-  "serverSettings.portOnTheServer": "Port"
+  "serverSettings.portOnTheServer": "Port",
+  "serverSettings.proxiesHint": "IP addresses or ranges of the proxy in front of this server, with commas between, such as 172.18.0.0/16. Empty means there is none. A wrong value does not stop the server, but sign-in limits may then count everyone as one address."
 }

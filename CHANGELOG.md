@@ -14,6 +14,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - There are no quiet hours, as decided: a reminder for a 06:00 shift comes at the time the person picked.
 - Database change: none.
 
+## Next: the proxies in front of the server can be set in the app
+
+- Back office, Server settings: "Reverse proxies in front" can now be changed there (password again, used from the next restart), so setting up a proxy no longer needs the `.env` file. Type IP addresses or ranges with commas between, such as 172.18.0.0/16.
+- A value that is not an address or range is refused, and so is a range that covers nearly every address, because then anyone could pretend to come from any address.
+
 ## Next: the server starts without mail settings
 
 - A mail host without a sender address (or any other mail setting that is wrong) no longer stops the server from starting. Mail stays off, the log says why in one line, and the back office, Server settings, shows the same reason under "Mail status".
