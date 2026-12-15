@@ -1,4 +1,5 @@
 import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
+import { readAddons, type Addon } from "./addons.ts";
 import { InputError } from "./errors.ts";
 
 /**
@@ -102,13 +103,15 @@ export interface DishStation {
   /** The course it is served in (an id of the business's list) and its minutes to plate; the same at every site. */
   course: string | null;
   plateMinutes: number | null;
+  /** What an order of it can get on top; the same at every site. */
+  addons: Addon[];
 }
 
 /** Every dish on the menu with the station that makes it at one site. No price: a kitchen screen's settings may read this. */
 export async function dishStations(scope: CompanyScope, siteId: string): Promise<DishStation[]> {
   const dishes = await scope
     .selectFrom("menu_items")
-    .select(["id", "name", "category", "course", "plate_minutes"])
+    .select(["id", "name", "category", "course", "plate_minutes", "addons"])
     .where("archived_at", "is", null)
     .orderBy("name")
     .execute();
@@ -122,6 +125,7 @@ export async function dishStations(scope: CompanyScope, siteId: string): Promise
     stationId: of.get(d.id) ?? null,
     course: d.course,
     plateMinutes: d.plate_minutes,
+    addons: readAddons(d.addons),
   }));
 }
 

@@ -999,6 +999,8 @@ export interface MenuItemsTable {
   course: string | null;
   /** Minutes from accepting the order to the plate; null: not said. */
   plate_minutes: number | null;
+  /** JSON list of the add-ons an order of this dish can get: `{ id, name, ingredientId, qty, unit }`; null: none. */
+  addons: string | null;
   archived_at: number | null;
   created_at: number;
   updated_at: number;
@@ -1086,6 +1088,35 @@ export interface KitchenOrderLinesTable {
   done_at: number | null;
   /** Taken off the order before it was made. */
   removed_at: number | null;
+  /** JSON list of the add-ons chosen for this line, each as the dish had it when chosen; null: none. */
+  addons: string | null;
+  /** Minutes the kitchen added to the wait; null: none. */
+  extra_minutes: number | null;
+  /** When the kitchen said the dish is out of stock: the line is not made any more. */
+  out_at: number | null;
+}
+
+/**
+ * What the kitchen said about an order (extra wait, out of stock, in stock again): a notice for the person who booked it
+ * (`for_user`), and for everyone who books orders once it was not confirmed in time. Confirming is one tap (`seen_at`, `seen_by`).
+ */
+export interface KitchenOrderNoticesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  order_id: string;
+  line_id: string | null;
+  /** "wait" | "out" | "back" */
+  kind: string;
+  /** The order's table or name, and the dish, as they were. */
+  label: string;
+  dish: string;
+  /** wait: the extra minutes the dish now has in all. */
+  minutes: number | null;
+  for_user: string | null;
+  created_at: number;
+  seen_at: number | null;
+  seen_by: string | null;
 }
 
 /** The kitchen station that prepares a menu item at one site (at most one row per item and site). No row: no station there. */
@@ -1261,6 +1292,7 @@ export interface Database {
   menu_item_stations: MenuItemStationsTable;
   kitchen_orders: KitchenOrdersTable;
   kitchen_order_lines: KitchenOrderLinesTable;
+  kitchen_order_notices: KitchenOrderNoticesTable;
   departments: DepartmentsTable;
   menu_versions: MenuVersionsTable;
   stock_locations: StockLocationsTable;

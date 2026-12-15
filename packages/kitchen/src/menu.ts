@@ -184,6 +184,7 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
         sold_out: 0,
         course: null,
         plate_minutes: null,
+        addons: null,
         ...fields,
         product_code: null,
         department_id: null,

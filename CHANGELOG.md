@@ -19,6 +19,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - New package `@foodcost/till-contract`, under the MIT licence unlike the rest of Foodcost: the messages Foodcost and a till send each other. Nothing in the app changes for a business without a till.
 - Database change: none (the tables came with an earlier update).
 
+## Next: correct an order, add-ons, extra wait and out of stock from the kitchen display
+
+- Kitchen display, an order card: "Edit" is now "Correct", with three parts: "Change quantity" (also takes a dish off), "Add-ons" and "Undo accept" (the order is waiting to be accepted again).
+- Add-ons: back office, Kitchen stations, a dish, "Change add-ons". An add-on has a name, an ingredient and an amount per portion (for example "Extra cheese", Cheese, 30 g). Front of house picks them when booking an order, the kitchen adds or takes them off under "Correct", and when the dish is marked done the add-on's ingredient is taken from the stock with the dish.
+- Kitchen display, an order card, "Tell front of house": "+5 min", "+10 min" or "+15 min" on a dish (every timer counts it), or "Out of stock". An out-of-stock dish is not made any more and is marked sold out on the menu, so nobody books it again; "In stock again" takes both back.
+- Whoever booked the order gets that as a message at the top of the app, on every screen, with "Got it". If they don't confirm within 2 minutes, everyone who books orders gets it. The minutes are set in the back office, Kitchen stations, "Messages from the kitchen". The app must be open: nothing is sent to a closed app yet.
+- The database gets one new step (0057), copied first as always.
+
 ## Next: pop-up messages on the remaining screens
 
 - An error or a "done" message now also pops up at the bottom of the screen for a while in Shifty, in the stock app, on the remaining back office screens (Roles, Screens, Menus, Schedules, Slides, Stations, Clock rules, Apps, Business options, Two-step sign-in, the security log) and on the remaining phone app screens, so it is seen on a long page. The message in the page stays where it was.

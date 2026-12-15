@@ -6,8 +6,15 @@ export interface TimedLine {
   plateMinutes: number | null;
   acceptedAt: number | null;
   doneAt: number | null;
+  /** Minutes the kitchen added to the wait, and when it said the dish is out of stock (it is not made any more). */
+  extraMinutes?: number;
+  outAt?: number | null;
   own: boolean;
 }
+
+/** The minutes a dish takes from its accept: its minutes to plate and the wait the kitchen added. */
+export const minutesOf = (l: TimedLine): number => (l.plateMinutes ?? 0) + (l.extraMinutes ?? 0);
+const open = (l: TimedLine) => l.doneAt == null && l.outAt == null;
 
 export interface OthersLine {
   /** The dishes other stations still make for the same course as this display's open dishes. */
@@ -29,20 +36,20 @@ export interface OthersLine {
  * from the moment its station accepted the order. A dish without a course goes with the other dishes without one.
  */
 export function othersOf(lines: readonly TimedLine[], now: number): OthersLine {
-  const courses = new Set(lines.filter((l) => l.own && l.doneAt == null).map((l) => l.course ?? ""));
-  const others = lines.filter((l) => !l.own && l.doneAt == null && courses.has(l.course ?? ""));
-  const timed = others.filter((l) => l.plateMinutes != null && l.plateMinutes > 0);
+  const courses = new Set(lines.filter((l) => l.own && open(l)).map((l) => l.course ?? ""));
+  const others = lines.filter((l) => !l.own && open(l) && courses.has(l.course ?? ""));
+  const timed = others.filter((l) => minutesOf(l) > 0);
   if (!timed.length) return { lines: others, state: "none", minutesLeft: 0, fraction: 0 };
   const started = timed.filter((l) => l.acceptedAt != null);
   if (!started.length) return { lines: others, state: "waiting", minutesLeft: 0, fraction: 1 };
-  const whole = Math.max(...started.map((l) => l.plateMinutes! * 60_000));
-  const left = Math.max(...started.map((l) => l.acceptedAt! + l.plateMinutes! * 60_000)) - now;
+  const whole = Math.max(...started.map((l) => minutesOf(l) * 60_000));
+  const left = Math.max(...started.map((l) => l.acceptedAt! + minutesOf(l) * 60_000)) - now;
   if (left <= 0) return { lines: others, state: "late", minutesLeft: 0, fraction: 0 };
   return { lines: others, state: "running", minutesLeft: Math.ceil(left / 60_000), fraction: Math.min(1, left / whole) };
 }
 
 /** Minutes a dish of the display's own still has, from its accept; null before the accept or without minutes to plate. */
 export function ownLeft(line: TimedLine, now: number): number | null {
-  if (line.acceptedAt == null || line.doneAt != null || !line.plateMinutes) return null;
-  return Math.ceil((line.acceptedAt + line.plateMinutes * 60_000 - now) / 60_000);
+  if (line.acceptedAt == null || !open(line) || !minutesOf(line)) return null;
+  return Math.ceil((line.acceptedAt + minutesOf(line) * 60_000 - now) / 60_000);
 }

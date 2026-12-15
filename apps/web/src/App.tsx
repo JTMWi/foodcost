@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
-import { runsBusiness, api, ApiError, type Apps, type Me } from "./api.ts";
+import { runsBusiness, booksOrders, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
@@ -28,6 +28,7 @@ const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
 const ChangesScreen = later(() => import("./screens/Changes.tsx").then((m) => m.ChangesScreen));
 const OrderHistoryScreen = later(() => import("./screens/OrderHistory.tsx").then((m) => m.OrderHistoryScreen));
+const KitchenNotices = later(() => import("./screens/KitchenNotices.tsx").then((m) => m.KitchenNotices));
 const BookOrder = later(() => import("./screens/BookOrder.tsx").then((m) => m.BookOrder));
 const PasswordScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.PasswordScreen));
 const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.TwoStepScreen));
@@ -357,6 +358,12 @@ export function App() {
 
     return (
       <Screen>
+        {/* What the kitchen says about an order reaches whoever books orders, on every screen. */}
+        {apps.kitchen && booksOrders(role) ? (
+          <Suspense fallback={null}>
+            <KitchenNotices />
+          </Suspense>
+        ) : null}
         <div className="app-main">
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>

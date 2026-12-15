@@ -117,6 +117,7 @@ GET /open-on: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /options: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /orders/history: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/menu: owner admin manager front_of_house cook kitchen_help chef
+GET /orders/notices: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/open: owner admin manager front_of_house cook kitchen_help chef
 GET /packs: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /people: owner admin manager chef viewer
@@ -248,6 +249,7 @@ POST /my/time-off: owner admin manager front_of_house cook kitchen_help chef vie
 POST /nutrition/test: owner admin manager
 POST /orders: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/sent-back: owner admin manager front_of_house cook kitchen_help chef
+POST /orders/notices/:id/seen: owner admin manager front_of_house cook kitchen_help chef
 POST /packs: owner admin manager
 POST /people: owner admin
 POST /people/:id/contracts: owner admin
@@ -351,6 +353,7 @@ PUT /shifts/:id: owner admin manager chef
 PUT /stations/category: owner admin manager
 PUT /stations/courses: owner admin manager
 PUT /stations/dish: owner admin manager
+PUT /stations/notice: owner admin manager
 PUT /stock/count: owner admin manager cook kitchen_help chef
 PUT /stock/orders/:id: owner admin manager
 PUT /stock/production/:id: owner admin manager
