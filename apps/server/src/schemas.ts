@@ -151,6 +151,7 @@ export const BODY = {
   "PUT /backoffice/two-step": obj({ twoStep: any }),
 
   "POST /screens": obj({ code: any, siteId: any, name: any, mode: any, config: any }),
+  "POST /screens/:id/pair": obj({ code: any }),
   "PATCH /screens/:id": obj({ name: any, mode: any, config: any }),
   "POST /screens/:id/orders": obj({ on: any, stationId: any }),
   "POST /orders": obj({ siteId: any, label: any, note: any, lines: any }),

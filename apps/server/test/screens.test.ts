@@ -95,6 +95,39 @@ describe("pairing a screen", () => {
     expect((await call("/kitchen/screens", "", "POST", { code: q.code, siteId, name: "Anon", mode: "display" })).status).toBe(401);
   });
 
+  it("pairs a code onto a screen that is listed without a pairing, and never onto one that is paired", async () => {
+    const tv = await paired("display", { notice: "Open till late" }, "Window");
+    // What a restored backup leaves: the screen's row, and no token for it.
+    await db.kysely.deleteFrom("device_tokens").where("device_id", "=", tv.id).execute();
+    const listed = async () =>
+      ((await (await call("/kitchen/screens", owner)).json()) as { screens: { id: string; paired: boolean }[] }).screens.find(
+        (x) => x.id === tv.id,
+      );
+    expect(await listed()).toMatchObject({ paired: false });
+    expect((await call("/screen/config", tv.cookie)).status).toBe(401);
+
+    expect((await call(`/kitchen/screens/${tv.id}/pair`, owner, "POST", { code: "ZZZZZZ" })).status).toBe(400);
+    expect((await call(`/kitchen/screens/${tv.id}/pair`, owner, "POST", { code: 12 })).status).toBe(400);
+    expect((await call("/kitchen/screens/no-such-screen/pair", owner, "POST", { code: "ZZZZZZ" })).status).toBe(400);
+    const p = await pair();
+    expect((await call(`/kitchen/screens/${tv.id}/pair`, owner, "POST", { code: p.code })).status).toBe(200);
+    const res = await poll(p.secret);
+    expect(await res.clone().json()).toEqual({ state: "paired" });
+    const cookie = cookies(res.headers);
+    // The same screen as before: its name and what it shows.
+    const config = (await (await call("/screen/config", cookie)).json()) as { name: string; mode: string };
+    expect(config).toMatchObject({ name: "Window", mode: "display" });
+    expect(await listed()).toMatchObject({ paired: true });
+
+    // A paired screen can't be taken over with a code, and the code stays free for a new screen.
+    const other = await pair();
+    const refused = await call(`/kitchen/screens/${tv.id}/pair`, owner, "POST", { code: other.code });
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/paired already/);
+    expect((await call("/screen/config", cookie)).status).toBe(200);
+    expect((await call("/kitchen/screens", owner, "POST", { code: other.code, siteId, name: "Bar", mode: "display" })).status).toBe(201);
+  });
+
   it("says what is wrong with the name or the mode", async () => {
     const p = await pair();
     const noName = await call("/kitchen/screens", owner, "POST", { code: p.code, siteId, name: "  ", mode: "display" });

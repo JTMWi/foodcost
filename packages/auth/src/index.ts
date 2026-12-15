@@ -49,6 +49,7 @@ export {
   listTills,
   setTillNationalNumbers,
   type TillRow,
+  pairOnto,
 } from "./devices.ts";
 export {
   clearFailures,
