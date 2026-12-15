@@ -6,12 +6,16 @@ import { InputError } from "@foodcost/db";
  * `person_settings` under one key as the list of what they switched off, so no row means everything is on and a
  * kind added later starts on. It is the person's own choice in one business: never in a backup, never another's.
  */
-export const NOTIFY_KINDS = ["published", "timeoff", "swap"] as const;
+export const NOTIFY_KINDS = ["published", "timeoff", "swap", "asks", "task"] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 export const NOTIFY_CHANNELS = ["push", "mail"] as const;
 export type NotifyChannel = (typeof NOTIFY_CHANNELS)[number];
 export const NOTIFY_OFF = "notify.off";
-export type NotifyChoices = Record<NotifyChannel, Record<NotifyKind, boolean>>;
+/** What mail is sent about. The other kinds (what planners are asked, a task given) only come to the phone. */
+export const MAIL_KINDS: readonly NotifyKind[] = ["published", "timeoff", "swap"];
+/** The kinds one way of telling knows. */
+export const kindsOf = (channel: NotifyChannel): readonly NotifyKind[] => (channel === "mail" ? MAIL_KINDS : NOTIFY_KINDS);
+export type NotifyChoices = Record<NotifyChannel, Partial<Record<NotifyKind, boolean>>>;
 
 const isKind = (k: string): k is NotifyKind => (NOTIFY_KINDS as readonly string[]).includes(k);
 
@@ -34,7 +38,7 @@ async function offList(scope: CompanyScope, userId: string): Promise<Set<string>
 export async function notifyChoices(scope: CompanyScope, userId: string): Promise<NotifyChoices> {
   const off = await offList(scope, userId);
   const of = (channel: NotifyChannel) =>
-    Object.fromEntries(NOTIFY_KINDS.map((kind) => [kind, !off.has(`${channel}.${kind}`)])) as Record<NotifyKind, boolean>;
+    Object.fromEntries(kindsOf(channel).map((kind) => [kind, !off.has(`${channel}.${kind}`)])) as Partial<Record<NotifyKind, boolean>>;
   return { push: of("push"), mail: of("mail") };
 }
 
@@ -52,7 +56,7 @@ export async function setNotifyChoices(scope: CompanyScope, userId: string, inpu
     const part = sent[channel];
     if (part == null) continue;
     if (typeof part !== "object") throw new InputError("Choose on or off for each kind.", channel);
-    for (const kind of NOTIFY_KINDS) {
+    for (const kind of kindsOf(channel)) {
       const v = (part as Record<string, unknown>)[kind];
       if (v === undefined) continue;
       if (typeof v !== "boolean") throw new InputError("Choose on or off.", `${channel}.${kind}`);
@@ -61,7 +65,7 @@ export async function setNotifyChoices(scope: CompanyScope, userId: string, inpu
     }
   }
   // Only names that exist are kept, so the row can never grow with what a body made up.
-  const clean = [...off].filter((name) => NOTIFY_CHANNELS.some((c) => NOTIFY_KINDS.some((k) => name === `${c}.${k}`))).sort();
+  const clean = [...off].filter((name) => NOTIFY_CHANNELS.some((c) => kindsOf(c).some((k) => name === `${c}.${k}`))).sort();
   if (clean.length === 0) await scope.deleteFrom("person_settings").where("user_id", "=", userId).where("key", "=", NOTIFY_OFF).execute();
   else {
     const value = JSON.stringify(clean);

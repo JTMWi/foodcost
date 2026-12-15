@@ -202,7 +202,11 @@ its code is in git history. Tests that compared against it now compare against r
   never a time, a site, a note, a reason or a price. `choices.ts` (`NOTIFY_KINDS`, person setting `notify.off` = what a person switched off as
   `<push|mail>.<kind>`; `wantsNotice` is asked by `queuePush` and by `recipient` in `mailbox.ts`), routes `GET`/`PUT /push/choices`, tick boxes
   `NotifyKinds.tsx` on both cards of My shifts. A new kind of push is a `queuePush` call next to the mail it goes with and, when people may switch it
-  off, a name in `NOTIFY_KINDS`. No quiet hours (John, W5).
+  off, a name in `NOTIFY_KINDS`. No quiet hours (John, W5). Phase 2: kinds `asks` and `task` (phone only: `MAIL_KINDS`, `kindsOf`). Planners are told by
+  `queuePlannerPushes` (`pushbox.ts`: days off asked, open shift asked, swap taken; reach as in `planGuard`, a swap only to who may publish, never the asker);
+  the route reads who plans first with `plannersOf` (`@foodcost/auth`, memberships are never asked inside a company transaction). `queueTaskPush`
+  (`packages/tasks/src/notify.ts`) in `giveTask` and `changeAssignment`: only the day, and nothing for a task on a shift staff were not told about.
+  `/push/choices` answers `offered` (the kinds worth a box for this person); `pushFigures` has `kinds` and `failures` over `KEPT_DAYS`.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it speaks `packages/till-contract` on `/api/till/v1` (below) and uses no `TillAdapter`: that contract is for tills we pull from.
