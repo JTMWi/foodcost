@@ -209,11 +209,16 @@ leaves the database exactly as it was.
 
 Owners and admins make, download and restore backups under Account > Backups. A backup is one company's
 data in a zip (encrypted with AES-256-GCM when the company sets a passphrase): price list, recipes with
-their pictures, menu, stock, staff (sealed details stay sealed) and settings. Keys and passwords for other
+their pictures, menu, stock, staff (sealed details stay sealed), planned production, tasks with their pictures,
+menus on screens with their schedules, the screens with their pictures, and settings. A screen in a backup is its
+name, its site and what it shows, never its pairing: after a restore it is listed as "Not paired" in the back
+office under Screens, where the code of the screen in front of you pairs it again. Videos of tasks, invoice files
+and uploaded staff papers are not in the file; the nightly copy of the whole database keeps them. Keys and passwords for other
 services and sign-in accounts are not in it: after restoring on a new server, set those up again and invite
 people back. Backups can also be copied to S3-compatible storage, WebDAV (Nextcloud, a NAS) or Azure Blob
 Storage after each backup. A restore compares the backup with what is there item by item, makes a safety
-copy first, and can be undone in one step under Admin, Changes (settings stay as restored).
+copy first, and can be undone in one step under Admin, Changes (settings, menus on screens, schedules and screens
+stay as restored; the safety copy has them as they were).
 
 `FOODCOST_SEAL_KEY` is part of backups in two ways, so keep a copy of it apart from the server and from the
 backups themselves:

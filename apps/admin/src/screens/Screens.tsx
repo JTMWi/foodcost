@@ -30,6 +30,8 @@ interface Screen {
   unsent?: { count: number; oldest: number | null } | null;
   config: Record<string, unknown>;
   lastSeenAt: number | null;
+  /** False for a screen a restored backup brought back: it is listed, and no screen shows it until one is paired onto it. */
+  paired?: boolean;
 }
 interface Site {
   id: string;
@@ -73,6 +75,43 @@ function seen(at: number | null, now: number): string {
   if (min < 2) return t("screens.seenJustNow");
   if (min < 120) return t("screens.seenMinutes", { count: min });
   return t("screens.seenHours", { count: Math.round(min / 60) });
+}
+
+/** A screen that came back with a restored backup: the code of the screen in front of you pairs it, and it keeps its name, what it shows and its pictures. */
+function PairAgain({ screen, onDone }: { screen: Screen; onDone: (text: string) => void }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function pair(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      await api(`/kitchen/screens/${screen.id}/pair`, { method: "POST", body: { code } });
+      onDone(t("screens.paired", { name: screen.name }));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={pair} noValidate>
+      <p className="fc-line__sub">{t("screens.notPairedHint")}</p>
+      <TextField
+        label={t("screens.codeFor", { name: screen.name })}
+        value={code}
+        onChange={setCode}
+        hint={t("screens.codeHint")}
+        error={error}
+      />
+      <Actions>
+        <Button type="submit" variant="secondary" disabled={busy || !code.trim()}>
+          {t("screens.pairAgain")}
+        </Button>
+      </Actions>
+    </form>
+  );
 }
 
 /** Pair a screen with the code it shows, say what it shows, change that later, or remove it. Managers see the list; owners and admins change it. */
@@ -147,9 +186,10 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
                         <div key={s.id} className="bo-screen">
                           <Line
                             label={s.name}
-                            sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${seen(s.lastSeenAt, Date.now())}${unsentText(s.unsent)}`}
+                            sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${s.paired === false ? t("screens.notPaired") : seen(s.lastSeenAt, Date.now())}${unsentText(s.unsent)}`}
                             value={modeName(s.mode)}
                           />
+                          {s.paired === false && canWrite ? <PairAgain screen={s} onDone={done} /> : null}
                           {helping ? (
                             <p className="fc-line__sub">
                               {helped

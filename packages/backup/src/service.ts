@@ -73,6 +73,8 @@ export async function checkBackupFile(env: BackupEnv, companyId: string, name: s
   }
   if (back.pictures.size !== bundle.pictures.size)
     throw new Error(`the file has ${back.pictures.size} pictures and the database ${bundle.pictures.size}`);
+  if (back.media.size !== bundle.media.size)
+    throw new Error(`the file has ${back.media.size} pictures of tasks and the database ${bundle.media.size}`);
 }
 
 /**

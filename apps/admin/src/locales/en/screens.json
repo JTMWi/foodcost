@@ -132,5 +132,9 @@
   "screens.clockEntryBoth": "A QR code, with a button for the PIN pad",
   "screens.clockEntryPin": "Only the PIN pad",
   "screens.clockEntryHintQr": "The kiosk shows a square code that changes every 30 seconds. People scan it with their own phone, signed in to the app. Without a connection the kiosk shows the PIN pad instead. The site's Clock rules must accept the QR code on the kiosk. Only a clock kiosk can show this code.",
-  "screens.clockEntryHintPin": "People tap their name and type their PIN. No clock-in code is shown."
+  "screens.clockEntryHintPin": "People tap their name and type their PIN. No clock-in code is shown.",
+  "screens.notPaired": "Not paired",
+  "screens.notPairedHint": "This screen came back with a restored backup. Open /screen/ on the screen that should show it and type its code here.",
+  "screens.codeFor": "Code on the screen for {{name}}",
+  "screens.pairAgain": "Pair this screen"
 }
