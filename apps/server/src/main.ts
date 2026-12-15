@@ -298,7 +298,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     serverSettings: { file, env, source, replaced },
   });
   if (mailer) startMailSender(db, mailer, log);
-  if (pusher) startPushSender(db, pusher, log);
+  if (pusher) startPushSender(db, pusher, log, startApp);
   startAllergenRefresh(db, log);
   startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
   // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.

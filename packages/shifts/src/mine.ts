@@ -1,6 +1,7 @@
 import { createRow, deleteRow, InputError, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { forStaff, readTold, refuseBusy, updateShift, type ShiftRow, type Told } from "./shifts.ts";
 import { toldShifts } from "./publish.ts";
+import { queueRequestRefusedPush } from "./timed.ts";
 
 /*
  * What a person sees and does for themselves (ADR 0019): their own published shifts, their colleagues' where
@@ -235,6 +236,10 @@ export async function answerRequest(
         { status: o.id === id ? "accepted" : "refused", decided_at: now },
         "Request for an open shift",
       );
-  } else await updateRow(scope, ctx, "shift_requests", id, { status: "refused", decided_at: now }, "Request for an open shift");
+    for (const o of others) if (o.id !== id) await queueRequestRefusedPush(scope, o.id, ctx.userId, now);
+  } else {
+    await updateRow(scope, ctx, "shift_requests", id, { status: "refused", decided_at: now }, "Request for an open shift");
+    await queueRequestRefusedPush(scope, id, ctx.userId, now);
+  }
   return { accepted: input.accept, shiftId: row.shift_id };
 }

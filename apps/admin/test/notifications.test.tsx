@@ -13,6 +13,7 @@ afterEach(() => {
 const answer = (patch: object = {}) => ({
   available: true,
   enabled: false,
+  taskLateMinutes: null,
   people: 0,
   devices: 0,
   queued: 0,
@@ -54,9 +55,27 @@ describe("the Notifications screen", () => {
     expect(screen.getByText("Requests for planners: 2 sent, 0 not delivered.")).toBeTruthy();
     expect(screen.getByText("Other: 1 sent, 0 not delivered.")).toBeTruthy();
     expect(screen.getByText(/^1 time, last on .+: The push service answered 403$/)).toBeTruthy();
+    // No tasks in this business: nothing about late tasks.
+    expect(screen.queryByLabelText("Minutes of room a task needs besides its own time")).toBeNull();
     fireEvent.click(within(group).getByRole("button", { name: "On" }));
     await waitFor(() => expect(server.sent("/kitchen/push/settings").at(-1)?.body).toEqual({ enabled: true }));
     expect((await screen.findAllByText("Saved. People can now switch notifications on for their phone.")).length).toBeGreaterThan(0);
+  });
+
+  it("lets a business that uses tasks say how long after its time a task counts as late", async () => {
+    const server = fakeServer({
+      "GET /kitchen/push/settings": { body: answer({ enabled: true, taskLateMinutes: 30 }) },
+      "PUT /kitchen/push/settings": { body: { enabled: true, taskLateMinutes: 45 } },
+    });
+    render(<NotificationsScreen />);
+    const field = (await screen.findByLabelText("Minutes of room a task needs besides its own time")) as HTMLInputElement;
+    expect(field.value).toBe("30");
+    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(field, { target: { value: "45" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(server.sent("/kitchen/push/settings").at(-1)?.body).toEqual({ taskLateMinutes: 45 }));
+    expect((await screen.findAllByText("Saved.")).length).toBeGreaterThan(0);
   });
 
   it("says why there is no switch on a server without an https address", async () => {

@@ -37,12 +37,28 @@ export interface Planner {
  * a request goes to. Read before a company transaction is opened, like every other look at memberships.
  */
 export async function plannersOf(db: Db, companyId: string): Promise<Planner[]> {
+  return (await noticePeople(db, companyId)).planners;
+}
+/** Someone who may correct the clock (`clock correct`), with the sites their roles cover. */
+export interface ClockCorrector {
+  userId: string;
+  reach: PlanReach;
+}
+/**
+ * The people the timed notifications go to, read in one go before a company transaction: who plans the roster and
+ * who corrects the clock. A corrector whose roles plan nobody (no reach at all) looks after every site.
+ */
+export async function noticePeople(db: Db, companyId: string): Promise<{ planners: Planner[]; correctors: ClockCorrector[] }> {
   const { rows } = await sql<{ userId: string; role: string }>`
     select m."userId" as "userId", m.role from memberships m
     where m."organizationId" = ${companyId} order by m."userId" limit 500`.execute(db.kysely);
   const stored = await loadStoredRoles(db, companyId, [...new Set(rows.flatMap((r) => rolesOf(r.role)))]);
-  return rows.flatMap((r) => {
+  const planners: Planner[] = [];
+  const correctors: ClockCorrector[] = [];
+  for (const r of rows) {
     const access = accessFor(r.role, stored);
-    return access.has("roster", "write") ? [{ userId: r.userId, reach: access.plan, publishes: access.has("roster", "publish") }] : [];
-  });
+    if (access.has("roster", "write")) planners.push({ userId: r.userId, reach: access.plan, publishes: access.has("roster", "publish") });
+    if (access.has("clock", "correct")) correctors.push({ userId: r.userId, reach: access.plan });
+  }
+  return { planners, correctors };
 }

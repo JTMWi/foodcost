@@ -102,3 +102,30 @@ of a phone are never sent back and never logged.
   days a row of the queue is kept; the fields are `sentLately`/`failedLately` (they were named for a week, which
   the queue never held).
 - Not done: a notification when a request is taken back, and one for a late task (phase 3, with the other timed ones).
+
+## Amendment: notifications that follow the clock (phase 3, 2026-12-15)
+
+- Nothing happens in the app at these moments, so the push sender asks once a minute (`queueTimedPushes` in
+  `apps/server/src/push-service.ts`, every second tick): per business with notifications on and shift planning in
+  use, it reads who plans and who corrects the clock (`noticePeople`, outside the transaction) and then queues inside
+  one. Every timed notification has a key with the shift or task and its moment, and is only queued while that moment
+  is less than `FRESH_MIN` (30 minutes) ago: a server that was down sends nothing stale.
+- Shift reminder (W9): the person setting `notify.reminder` (30, 60 or 120; no row = none), `getReminder`,
+  `setReminder`, `remindersSet` in `packages/push/src/choices.ts`; `reminder` on `GET`/`PUT /push/choices`.
+  `queueShiftReminders` (`packages/shifts/src/timed.ts`) reads told shifts only, on the site's own clock, and says
+  how long until the start. Kind `reminder`, which has no tick box: the setting is the switch.
+- Not clocked in (W10): `queueNotClockedIn`, from the same limit as the day board (`lateMinutes`), to everyone with
+  `clock correct`; a watcher whose roles name sites hears about those only. Skipped for someone absent, in, or who
+  was in that day, for the person themself, and in a business with no clock event in 15 days. Kind `notclocked`.
+- Late task: the rule is John's (2026-12-15): late when its planned start has passed, or when its preparation time
+  plus a margin (default 30 minutes) would exceed the person's scheduled work time, so that people hear a task has
+  to be started to be finished before their shift ends. `queueLateTaskPushes` (`packages/tasks/src/notify.ts`), only
+  for a task with no step ticked: "not started" at the start typed on the task; "start now" at the end of the shift
+  minus the task's minutes minus the company setting `tasks.lateMinutes` (`taskLateMinutes`, 0 to 240, on
+  `GET`/`PUT /push/settings` for a business that uses tasks). The shift is the one the task is on, or the person's
+  last one at that site that day; a task without minutes counts as the margin alone; no shift, no second moment. To
+  the person and the planners in whose reach they are. Kind `tasklate`. The tasks package now depends on
+  `@foodcost/push`.
+- Left over from phase 2: `queueRequestRefusedPush` in `answerRequest` tells a person they did not get an open
+  shift (kind `published`); a yes is told by the publish.
+- No quiet hours (W5).

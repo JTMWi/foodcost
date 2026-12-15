@@ -4,12 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany } from "@foodcost/db";
+import { momentOf } from "@foodcost/roster";
 import { createPusher, makePushKeys, queuePush, type PushRequest } from "@foodcost/push";
 import { APP_ONLY } from "../src/api-v1.ts";
 import { appOfPath } from "../src/app-routes.ts";
 import { behindTheDoor } from "../src/backoffice-routes.ts";
 import { pushSetup } from "../src/push-keys.ts";
-import { sendDuePushes } from "../src/push-service.ts";
+import { queueTimedPushes, sendDuePushes } from "../src/push-service.ts";
 import { parseSettings } from "../src/settings-file.ts";
 import { install, PASSWORD, type Install } from "./shift-install.ts";
 
@@ -90,6 +91,7 @@ describe("the push routes", () => {
     expect(await json(await call("/push/settings", owner))).toEqual({
       available: true,
       enabled: false,
+      taskLateMinutes: null,
       people: 0,
       devices: 0,
       queued: 0,
@@ -103,7 +105,7 @@ describe("the push routes", () => {
     expect(early.status).toBe(400);
     expect((await json(early)).error).toMatch(/switched off for this business/);
     expect((await call("/push/settings", owner, "PUT", { enabled: "yes" })).status).toBe(400);
-    expect(await json(await call("/push/settings", owner, "PUT", { enabled: true }))).toEqual({ enabled: true });
+    expect(await json(await call("/push/settings", owner, "PUT", { enabled: true }))).toEqual({ enabled: true, taskLateMinutes: 30 });
     expect(await json(await call("/push", cook))).toEqual({ available: true, businessOn: true, publicKey: keys.publicKey, devices: [] });
   });
 
@@ -137,18 +139,23 @@ describe("the push routes", () => {
   it("keep what each person wants to hear about, per kind, for the phone and for mail, to that person", async () => {
     const { call, cook, manager } = alone;
     const mail = { published: true, timeoff: true, swap: true };
-    const all = { ...mail, asks: true, task: true };
+    const all = { ...mail, asks: true, task: true, tasklate: true, notclocked: true };
     // A cook is asked nothing as a planner, so that box is not offered; a manager plans the roster and gets it.
     // A task given is offered only once the business uses tasks.
     const before = await json(await call("/push/choices", cook));
     expect(before.offered).toEqual({ push: ["published", "timeoff", "swap"], mail: ["published", "timeoff", "swap"] });
     expect((await call("/apps", alone.owner, "PUT", { tasks: true })).status).toBe(200);
-    const forCook = { push: ["published", "timeoff", "swap", "task"], mail: ["published", "timeoff", "swap"] };
-    const forManager = { push: ["published", "timeoff", "swap", "asks", "task"], mail: ["published", "timeoff", "swap"] };
-    expect(await json(await call("/push/choices", cook))).toEqual({ choices: { push: all, mail }, offered: forCook });
+    const forCook = { push: ["published", "timeoff", "swap", "task", "tasklate"], mail: ["published", "timeoff", "swap"] };
+    // A manager plans the roster and corrects the clock.
+    const forManager = {
+      push: ["published", "timeoff", "swap", "asks", "task", "tasklate", "notclocked"],
+      mail: ["published", "timeoff", "swap"],
+    };
+    expect(await json(await call("/push/choices", cook))).toEqual({ choices: { push: all, mail }, offered: forCook, reminder: 0 });
     expect(await json(await call("/push/choices", cook, "PUT", { push: { swap: false }, mail: { published: false } }))).toEqual({
       choices: { push: { ...all, swap: false }, mail: { ...mail, published: false } },
       offered: forCook,
+      reminder: 0,
     });
     // A later save of one box leaves the others as they were, and nobody else's change.
     expect((await json(await call("/push/choices", cook, "PUT", { push: { swap: true, task: false } }))).choices).toEqual({
@@ -156,7 +163,15 @@ describe("the push routes", () => {
       mail: { ...mail, published: false },
     });
     await call("/push/choices", cook, "PUT", { push: { task: true } });
-    expect(await json(await call("/push/choices", manager))).toEqual({ choices: { push: all, mail }, offered: forManager });
+    expect(await json(await call("/push/choices", manager))).toEqual({ choices: { push: all, mail }, offered: forManager, reminder: 0 });
+    // The reminder before a shift: off until picked, the person's own, and only 30, 60 or 120 minutes.
+    expect((await json(await call("/push/choices", cook, "PUT", { reminder: 60 }))).reminder).toBe(60);
+    expect((await json(await call("/push/choices", cook, "PUT", { push: { swap: true } }))).reminder).toBe(60);
+    expect((await json(await call("/push/choices", manager))).reminder).toBe(0);
+    const odd = await call("/push/choices", cook, "PUT", { reminder: 45 });
+    expect(odd.status).toBe(400);
+    expect((await json(odd)).error).toBe("Choose no reminder, or 30 minutes, 1 hour or 2 hours before.");
+    expect((await json(await call("/push/choices", cook, "PUT", { reminder: 0 }))).reminder).toBe(0);
     const wrong = await call("/push/choices", cook, "PUT", { push: { swap: "no" } });
     expect(wrong.status).toBe(400);
     expect((await json(wrong)).error).toBe("Choose on or off.");
@@ -189,6 +204,51 @@ describe("the push routes", () => {
     ]);
     // Out of the queue again, so the tests below count what they queue themselves.
     await withCompany(alone.db, alone.companyId, (s) => s.deleteFrom("push_outbox").where("kind", "=", "asks").execute());
+  });
+
+  it("queue what follows the clock once a minute: the reminder a person picked, for a business with notifications on", async () => {
+    const { call, cook, owner, manager, userIds } = alone;
+    const site = (await json<{ id: string; timeZone?: string }[]>(await call("/sites", owner)))[0]!;
+    const people = await json<{ people: { id: string; name: string }[] }>(await call("/people", owner));
+    const ann = people.people.find((p) => p.name === "Ann Peeters")!;
+    // Ann Peeters (the cook's login) works on Monday 4 January 2027 from 09:00, and was told.
+    const made = await call("/shifts", manager, "POST", {
+      siteId: site.id,
+      day: "2027-01-04",
+      staffId: ann.id,
+      start: "09:00",
+      end: "17:00",
+    });
+    expect(made.status).toBeLessThan(300);
+    expect((await call("/roster/publish", manager, "POST", { siteId: site.id, from: "2027-01-04", to: "2027-01-04" })).status).toBe(200);
+    const zone = (
+      await withCompany(alone.db, alone.companyId, (s) =>
+        s.selectFrom("sites").select("time_zone").where("id", "=", site.id).executeTakeFirstOrThrow(),
+      )
+    ).time_zone;
+    const start = momentOf("2027-01-04", 9 * 60, zone);
+    const reminders = () =>
+      withCompany(alone.db, alone.companyId, (s) =>
+        s.selectFrom("push_outbox").select(["user_id", "body"]).where("kind", "=", "reminder").execute(),
+      );
+    // Nobody picked a reminder: nothing, also half an hour before the shift.
+    expect(await queueTimedPushes(alone.db, "shifts", start - 30 * 60_000)).toBe(0);
+    await call("/push/choices", cook, "PUT", { reminder: 30 });
+    expect(await queueTimedPushes(alone.db, "shifts", start - 31 * 60_000)).toBe(0);
+    expect(await queueTimedPushes(alone.db, "shifts", start - 30 * 60_000)).toBe(1);
+    expect(await reminders()).toEqual([{ user_id: userIds.cook, body: "Your shift starts in 30 minutes." }]);
+    expect(await queueTimedPushes(alone.db, "shifts", start - 29 * 60_000)).toBe(0);
+    // The business without notifications on is never asked.
+    expect(await queueTimedPushes(bare.db, "shifts", start - 30 * 60_000)).toBe(0);
+    // How long after its time a task counts as late is the business's choice, kept with the switch.
+    expect(await json(await call("/push/settings", owner, "PUT", { taskLateMinutes: 45 }))).toEqual({ enabled: true, taskLateMinutes: 45 });
+    expect((await json(await call("/push/settings", owner))).taskLateMinutes).toBe(45);
+    expect((await call("/push/settings", owner, "PUT", { taskLateMinutes: 1000 })).status).toBe(400);
+    expect((await call("/push/settings", manager, "PUT", { taskLateMinutes: 10 })).status).toBe(403);
+    await call("/push/choices", cook, "PUT", { reminder: 0 });
+    await withCompany(alone.db, alone.companyId, (s) =>
+      s.deleteFrom("push_outbox").where("kind", "in", ["reminder", "published"]).execute(),
+    );
   });
 
   it("send a test to the asker's own phones only, open the app it was switched on in, and wait between two tests", async () => {
