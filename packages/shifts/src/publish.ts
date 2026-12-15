@@ -1,4 +1,5 @@
 import { queueRosterMails } from "./mailbox.ts";
+import { queueRosterPushes } from "./pushbox.ts";
 import { InputError, type CompanyScope } from "@foodcost/db";
 import { rangeOf, readTold, shiftRows, toldOf, viewOf, type ShiftRow, type ShiftView, type Told } from "./shifts.ts";
 
@@ -92,6 +93,7 @@ export async function publish(
     })
     .execute();
   await queueRosterMails(scope, eventId, payload, by.productName ?? "Shifty", now);
+  await queueRosterPushes(scope, eventId, payload, now);
   return { eventId, ...count, staffIds: [...staff].sort() };
 }
 

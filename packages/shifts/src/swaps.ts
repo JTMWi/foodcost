@@ -1,6 +1,7 @@
 import { ConflictError, InputError, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { momentOf } from "./local.ts";
 import { queueSwapRefusedMail } from "./mailbox.ts";
+import { queueSwapPush } from "./pushbox.ts";
 import { publishChecked } from "./findings.ts";
 import { forStaff, readTold, refuseBusy, updateShift, type Told } from "./shifts.ts";
 
@@ -208,6 +209,11 @@ export async function offerShift(
       created_at: now,
     })
     .execute();
+  // Only a colleague named in the offer hears of it; an offer to anyone who can do the shift waits in the app.
+  if (toStaffId) {
+    const me = await activeStaff(scope, staffId);
+    await queueSwapPush(scope, { id, staffId: toStaffId, day: mine.day, news: { what: "offered", from: me?.display_name ?? "" } }, now);
+  }
   return { id };
 }
 
@@ -233,6 +239,12 @@ export async function takeSwap(scope: CompanyScope, id: string, staffId: string,
   if (!row.swap_shift_id)
     await refuseBusy(scope, [{ id: shift.id, staff_id: staffId, day: shift.day, start_min: shift.startMin, end_min: shift.endMin }]);
   await scope.updateTable("shift_swaps").set({ taker_staff_id: staffId, status: "taken" }).where("id", "=", id).execute();
+  const taker = await activeStaff(scope, staffId);
+  await queueSwapPush(
+    scope,
+    { id, staffId: row.from_staff_id, day: shift.day, news: { what: "taken", by: taker?.display_name ?? "" } },
+    now,
+  );
 }
 
 /** The named colleague says no. */
@@ -244,6 +256,14 @@ export async function declineSwap(scope: CompanyScope, id: string, staffId: stri
     .set({ status: "refused", answer: "Your colleague said no.", decided_at: now })
     .where("id", "=", id)
     .execute();
+  const shift = (await shiftInfos(scope, [row.shift_id])).get(row.shift_id);
+  const me = await activeStaff(scope, staffId);
+  if (shift)
+    await queueSwapPush(
+      scope,
+      { id, staffId: row.from_staff_id, day: shift.day, news: { what: "declined", by: me?.display_name ?? "" } },
+      now,
+    );
 }
 
 /** The person who offered takes it back, as long as no planner has said yes. */
@@ -370,6 +390,10 @@ export async function answerSwap(
       .where("id", "=", id)
       .execute();
     await queueSwapRefusedMail(scope, { id, staffIds: [row.from_staff_id, row.taker_staff_id], answer }, by.productName ?? "Shifty", now);
+    const offered = (await shiftInfos(scope, [row.shift_id])).get(row.shift_id);
+    if (offered)
+      for (const staffId of [row.from_staff_id, row.taker_staff_id])
+        await queueSwapPush(scope, { id, staffId, day: offered.day, news: { what: "refused" } }, now);
     return { approved: false };
   }
   const ids = [row.shift_id, ...(row.swap_shift_id ? [row.swap_shift_id] : [])];

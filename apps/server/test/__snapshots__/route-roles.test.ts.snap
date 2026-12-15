@@ -134,6 +134,7 @@ GET /price-alerts: owner admin manager viewer
 GET /price-alerts/threshold: owner admin manager viewer
 GET /price-changes: owner admin manager viewer
 GET /push: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /push/choices: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /push/settings: owner admin
 GET /recipes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -358,6 +359,7 @@ PUT /people/:id/national-number: owner admin
 PUT /people/:id/student-year: owner admin
 PUT /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /price-alerts/threshold: owner admin
+PUT /push/choices: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /push/settings: owner admin
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
 PUT /roles/:key: owner

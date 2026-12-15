@@ -4,9 +4,11 @@ import {
   addSubscription,
   deviceOfEndpoint,
   listDevices,
+  notifyChoices,
   pushFigures,
   pushOn,
   removeDevice,
+  setNotifyChoices,
   setPushOn,
   type NewSubscription,
 } from "@foodcost/push";
@@ -31,6 +33,15 @@ export function pushRoutes(app: Hono<Env>, k: Kit) {
   app.get("/push", async (c) => {
     const { on, devices } = await run(c, async (s) => ({ on: await pushOn(s), devices: await listDevices(s, c.get("member").userId) }));
     return c.json({ available: k.pusher !== null, businessOn: on, publicKey: k.pusher?.publicKey ?? null, devices });
+  });
+  /**
+   * What the person wants to hear about, per kind, on the phone and by mail (the mail card reads it here too). Theirs
+   * alone: found from the login, and it only ever switches their own messages.
+   */
+  app.get("/push/choices", async (c) => c.json({ choices: await run(c, (s) => notifyChoices(s, c.get("member").userId)) }));
+  app.put("/push/choices", async (c) => {
+    const input = await body<{ push?: unknown; mail?: unknown }>(c);
+    return c.json({ choices: await run(c, (s) => setNotifyChoices(s, c.get("member").userId, input)) });
   });
   app.post("/push/devices", async (c) => {
     const input = await body<NewSubscription>(c);

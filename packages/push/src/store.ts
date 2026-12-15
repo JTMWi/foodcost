@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { CompanyScope } from "@foodcost/db";
 import { InputError } from "@foodcost/db";
+import { wantsNotice } from "./choices.ts";
 import { cleanEndpoint } from "./hosts.ts";
 import type { PushMessage, PushTarget } from "./send.ts";
 
@@ -167,19 +168,21 @@ export async function noteResult(scope: CompanyScope, id: string, result: "ok" |
 
 export interface QueuedPush extends PushMessage {
   userId: string;
-  /** What it is about, such as "roster.published"; people switch kinds off by this name. */
+  /** What it is about: one of `NOTIFY_KINDS`, which the person can switch off, or another name ("test") nobody can. */
   kind: string;
   /** Queuing the same key again is a no-op. */
   key: string;
 }
 /**
  * Queues a push for every phone of one person, inside the transaction of what it is about. Nothing is queued while
- * the business has push off or the person has no phone switched on. Returns whether a row was written.
+ * the business has push off, the person has no phone switched on, or they switched this kind off. Returns whether a
+ * row was written.
  */
 export async function queuePush(scope: CompanyScope, push: QueuedPush, now = Date.now()): Promise<boolean> {
   if (!(await pushOn(scope))) return false;
   const phone = await scope.selectFrom("push_subscriptions").select("id").where("user_id", "=", push.userId).limit(1).executeTakeFirst();
   if (!phone) return false;
+  if (!(await wantsNotice(scope, push.userId, "push", push.kind))) return false;
   const there = await scope.selectFrom("push_outbox").select("id").where("key", "=", push.key).executeTakeFirst();
   if (there) return false;
   await scope
