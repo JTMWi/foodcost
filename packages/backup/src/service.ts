@@ -11,11 +11,13 @@ import {
   type BackupKind,
 } from "./files.ts";
 import type { Part } from "./parts.ts";
+import { InputError } from "@foodcost/kitchen";
 import { applyBackup, type RestoreOptions, type RestoreResult } from "./restore.ts";
 import { listServerCopies, recordServerCopy, writeServerCopy } from "./server-copy.ts";
 import {
   getBackupKeep,
   PassphraseBrokenError,
+  PassphraseNeededError,
   providerFor,
   readLocations,
   readPassphrase,
@@ -82,7 +84,8 @@ export async function checkBackupFile(env: BackupEnv, companyId: string, name: s
  * Makes a backup file, reads it back, and only then removes older ones and copies it elsewhere. A business that
  * chose encryption whose passphrase can't be opened gets no backup at all (PassphraseBrokenError), never a plain one.
  * With `parts` (only for a backup someone asks for by hand) the file holds those parts and is named for them; the
- * nightly backup and the safety copy before a restore are always of everything.
+ * nightly backup and the safety copy before a restore are always of everything. `typed` counts only for that safety
+ * copy, and only while the saved passphrase can't be opened.
  */
 export async function makeBackup(
   env: BackupEnv,
@@ -90,6 +93,7 @@ export async function makeBackup(
   kind: BackupKind,
   now = new Date(),
   parts: Part[] | null = null,
+  typed = "",
 ): Promise<MadeBackup> {
   if (parts && kind !== "manual") throw new Error("Only a backup made by hand can be of parts.");
   const company = await companyOf(env.db, companyId);
@@ -99,8 +103,12 @@ export async function makeBackup(
     bundle: await gatherBackup(s, company, now.getTime(), parts),
     keep: await getBackupKeep(s, env.keep),
   }));
-  if (pass.state === "broken") throw new PassphraseBrokenError();
-  const passphrase = pass.state === "open" ? pass.passphrase : "";
+  // The one way past a passphrase that can't be opened: the safety copy before a restore, under a passphrase typed
+  // for it. Nothing is saved, so the nightly backups stay stopped until the passphrase is set again.
+  const forRestore = pass.state === "broken" && kind === "pre-restore" ? typed : "";
+  if (pass.state === "broken" && !forRestore) throw kind === "pre-restore" ? new PassphraseNeededError() : new PassphraseBrokenError();
+  if (forRestore && forRestore.length < 8) throw new InputError("Use a passphrase of at least 8 characters.", "passphrase");
+  const passphrase = pass.state === "open" ? pass.passphrase : forRestore;
   const bytes = await encodeBackup(bundle, passphrase);
   const file = (env.writeFile ?? writeBackupFile)(env.dir, companyId, kind, bytes, !!passphrase, now, bundle.meta.parts ?? null);
   try {
@@ -159,15 +167,19 @@ export async function openBackup(env: BackupEnv, companyId: string, bytes: Uint8
   return decodeBackup(bytes, [typed, stored.state === "open" ? stored.passphrase : ""]);
 }
 
-/** Makes a safety copy, then restores in one transaction. */
+/**
+ * Makes a safety copy, then restores in one transaction. `typedPassphrase` encrypts the safety copy of a business
+ * whose saved passphrase can't be opened (`PassphraseNeededError` without one); otherwise it is not used.
+ */
 export async function restoreBackup(
   env: BackupEnv,
   companyId: string,
   bundle: Bundle,
   opts: RestoreOptions,
   ctx: ChangeContext,
+  typedPassphrase = "",
 ): Promise<RestoreResult & { safetyCopy: string }> {
-  const safety = await makeBackup(env, companyId, "pre-restore");
+  const safety = await makeBackup(env, companyId, "pre-restore", new Date(), null, typedPassphrase);
   const result = await withCompany(env.db, companyId, (s) => applyBackup(s, ctx, bundle, opts, env.sealer));
   return { ...result, safetyCopy: safety.name };
 }

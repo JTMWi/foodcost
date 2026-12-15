@@ -188,6 +188,61 @@ describe("a backup of parts", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
+  it("asks for a passphrase for the safety copy when the saved one can't be opened, and sends it with the restore", async () => {
+    const file = { name: "foodcost-manual-20261215-090000.zip", kind: "manual", encrypted: false, size: 2048, at };
+    const server = fakeServer({
+      "GET /kitchen/backups": { body: overview({ encryption: "broken", notice: "broken", files: [file] }) },
+      [`POST /kitchen/backups/files/${file.name}/compare`]: {
+        body: {
+          id: "cmp-2",
+          name: file.name,
+          info: { createdAt: at, company: "Bistro", sameBusiness: true, parts: null },
+          identical: 4,
+          conflicts: [],
+          onlyBackup: {},
+          onlyHere: {},
+          newPictures: 0,
+          notes: [],
+          labels: {},
+          needsPassphrase: true,
+        },
+      },
+      "POST /kitchen/backups/restore": {
+        body: {
+          mode: "merge",
+          added: {},
+          replaced: {},
+          removed: {},
+          kept: 0,
+          pictures: 0,
+          events: 0,
+          skipped: [],
+          batchId: "b2",
+          safetyCopy: "foodcost-pre-restore-20261215-090500.zip.enc",
+          from: file.name,
+        },
+      },
+    });
+    render(<BackupScreen go={vi.fn()} />);
+    fireEvent.click(await screen.findByText("Compare and restore"));
+    const pass = await screen.findByLabelText("Passphrase for the safety copy", { exact: true });
+    const restore = screen.getByRole("button", { name: "Restore" }) as HTMLButtonElement;
+    // No restore until a passphrase of 8 characters is typed.
+    expect(restore.disabled).toBe(true);
+    fireEvent.change(pass, { target: { value: "short" } });
+    expect(restore.disabled).toBe(true);
+    fireEvent.change(pass, { target: { value: "long enough" } });
+    expect(restore.disabled).toBe(false);
+    fireEvent.click(restore);
+    await waitFor(() => expect(server.sent("/kitchen/backups/restore")).toHaveLength(1));
+    expect(server.sent("/kitchen/backups/restore")[0]!.body).toEqual({
+      id: "cmp-2",
+      mode: "merge",
+      choices: {},
+      passphrase: "long enough",
+    });
+  });
+
   it("compares again for the ticked parts before it restores, and restores what was compared", async () => {
     const file = { name: "foodcost-manual-20261215-090000.zip", kind: "manual", encrypted: false, size: 2048, at };
     const cmp = (chosen: string[] | null, onlyHere: Record<string, number>) => ({

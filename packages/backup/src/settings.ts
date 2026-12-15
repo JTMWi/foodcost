@@ -101,6 +101,17 @@ export class PassphraseBrokenError extends InputError {
   }
 }
 
+/** A restore of a business whose saved passphrase can't be opened: the safety copy needs one typed for it. */
+export class PassphraseNeededError extends InputError {
+  constructor() {
+    super(
+      "The saved backup passphrase can't be opened with this server's key. Type the passphrase to encrypt the safety copy with, then restore.",
+      "passphrase",
+    );
+    this.name = "PassphraseNeededError";
+  }
+}
+
 export async function setPassphrase(scope: CompanyScope, sealer: Sealer | null, input: { passphrase?: unknown; again?: unknown }) {
   if (!sealer)
     throw new InputError(

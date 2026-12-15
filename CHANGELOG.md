@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a restore when the saved backup passphrase can't be opened
+
+- Back office, Backups: when the saved passphrase can't be opened on this server (the seal key was lost or changed), a restore no longer stops at the safety copy. The restore screen asks for a passphrase, encrypts the safety copy with it and restores. The passphrase is not saved, so keep it: the safety copy opens only with it.
+- Nightly backups stay stopped in that state until the passphrase is set again under Encryption, as before. A backup is still never written unencrypted for a business that chose encryption.
+
 ## Next: wording of "Messages from the kitchen"
 
 - Back office, Kitchen stations, "Messages from the kitchen": the explanation now ends "If they don't confirm in this many minutes, everyone who books orders gets it." (the word "confirm" was missing), and points at the minutes field right under it.
