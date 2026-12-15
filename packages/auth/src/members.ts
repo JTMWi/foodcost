@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import type { Db } from "@foodcost/db";
+import { accessFor, loadStoredRoles, rolesOf, type PlanReach } from "./access.ts";
 
 /** Display names of people who are members of a company; ids of others are left out. */
 export async function memberNames(db: Db, companyId: string, userIds: string[]): Promise<Map<string, string>> {
@@ -22,4 +23,26 @@ export async function listLogins(db: Db, companyId: string): Promise<Login[]> {
     select u.id, u.name, u.email from memberships m join users u on u.id = m."userId"
     where m."organizationId" = ${companyId} order by u.name, u.id limit 500`.execute(db.kysely);
   return rows.map((r) => ({ userId: r.id, name: r.name, email: r.email }));
+}
+
+/** Someone who plans the roster, and whom they plan for. */
+export interface Planner {
+  userId: string;
+  reach: PlanReach;
+  /** Whether they may also publish: a swap is answered by publishing the moved shifts. */
+  publishes: boolean;
+}
+/**
+ * Everyone in a company who may write the roster (`roster write`), with their reach: the people a notification about
+ * a request goes to. Read before a company transaction is opened, like every other look at memberships.
+ */
+export async function plannersOf(db: Db, companyId: string): Promise<Planner[]> {
+  const { rows } = await sql<{ userId: string; role: string }>`
+    select m."userId" as "userId", m.role from memberships m
+    where m."organizationId" = ${companyId} order by m."userId" limit 500`.execute(db.kysely);
+  const stored = await loadStoredRoles(db, companyId, [...new Set(rows.flatMap((r) => rolesOf(r.role)))]);
+  return rows.flatMap((r) => {
+    const access = accessFor(r.role, stored);
+    return access.has("roster", "write") ? [{ userId: r.userId, reach: access.plan, publishes: access.has("roster", "publish") }] : [];
+  });
 }

@@ -1,4 +1,5 @@
 import type { Context, Hono } from "hono";
+import { plannersOf } from "@foodcost/auth";
 import { InputError, type CompanyScope } from "@foodcost/db";
 import {
   addAvailability,
@@ -9,6 +10,7 @@ import {
   markSeen,
   myNotices,
   myRoster,
+  queuePlannerPushes,
   rangeOf,
   removeAvailability,
   staffOfUser,
@@ -59,7 +61,14 @@ export function myRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<{ shiftId?: unknown }>(c);
     const ctx = changeContext(c);
     const today = todayOf(c);
-    return c.json({ request: await run(c, async (s) => askForShift(s, ctx, (await me(c, s)).id, input.shiftId, { today })) }, 201);
+    // Who plans is read first: memberships are never asked inside the company transaction.
+    const planners = await plannersOf(k.db, c.get("member").companyId);
+    const request = await run(c, async (s) => {
+      const made = await askForShift(s, ctx, (await me(c, s)).id, input.shiftId, { today });
+      await queuePlannerPushes(s, planners, { what: "shift", id: made.id });
+      return made;
+    });
+    return c.json({ request }, 201);
   });
   app.delete("/my/shift-requests/:id", async (c) => {
     const ctx = changeContext(c);
@@ -94,7 +103,13 @@ export function myRoutes(app: Hono<Env>, k: Kit) {
   app.post("/my/time-off", async (c) => {
     const input = await body<{ from?: unknown; to?: unknown; note?: unknown }>(c);
     const ctx = changeContext(c);
-    return c.json({ request: await run(c, async (s) => askTimeOff(s, ctx, (await me(c, s)).id, input)) }, 201);
+    const planners = await plannersOf(k.db, c.get("member").companyId);
+    const request = await run(c, async (s) => {
+      const made = await askTimeOff(s, ctx, (await me(c, s)).id, input);
+      await queuePlannerPushes(s, planners, { what: "timeoff", id: made.id });
+      return made;
+    });
+    return c.json({ request }, 201);
   });
   app.delete("/my/time-off/:id", async (c) => {
     const ctx = changeContext(c);
