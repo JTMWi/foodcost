@@ -480,6 +480,8 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   push_outbox: "a notification waiting to go out or already sent belongs to the server; a restore must not send old ones again",
   mail_outbox: "mail waiting to go out or already sent belongs to the server and its mail host; a restore must not send old mail again",
   shift_requests: "a question about one open shift, answered within days; the shift it led to is in the backup",
+  menu_fonts: "a font added by name is fetched again by typing the name; until then a restored menu that names it shows the standard font",
+  menu_font_files: "the files of an added font, fetched again with the font",
   food_lookups: "a cache of what outside food databases said; it is fetched again when needed and only ever suggests",
   person_settings:
     "what a person chose for themselves; logins are not in the file, so a restore could not tell whose choice it was, and people choose again in a tap",

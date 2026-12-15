@@ -173,9 +173,11 @@ export function PlanToMake({
     if (n == null || n <= 0) return setError(t("plan.needsNumber"));
     if (!day) return setError(t("plan.needsDay"));
     if (makeTasks && !preview) return setError(t("plan.needsTasks"));
+    // The form can be opened before the list of sites has arrived: the site is then the first one, as the form shows.
+    const at = site || sites[0]?.id;
     const sent: { siteId: string; servings: number }[] = [];
     for (const [siteId, text] of Object.entries(shares)) {
-      if (!text.trim() || siteId === (site || sites[0]?.id)) continue;
+      if (!text.trim() || siteId === at) continue;
       const v = parseNumber(text);
       if (v == null || v <= 0) return setError(t("plan.needsShare"));
       sent.push({ siteId, servings: v });
@@ -205,7 +207,7 @@ export function PlanToMake({
             servings: n,
             day,
             note: note || null,
-            ...(site ? { siteId: site } : {}),
+            ...(at ? { siteId: at } : {}),
             ...(tasks ? { tasks } : hadTasks ? { tasks: null } : {}),
             ...(sites.length > 1 ? { shares: sent } : {}),
           },
@@ -218,7 +220,7 @@ export function PlanToMake({
             servings: n,
             day,
             note: note || null,
-            ...(site ? { siteId: site } : {}),
+            ...(at ? { siteId: at } : {}),
             ...(tasks ? { tasks } : {}),
             ...(sent.length ? { shares: sent } : {}),
           },
