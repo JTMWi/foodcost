@@ -237,6 +237,11 @@ export interface GroupComparison {
   spreadPercent: number;
   /** Members left out: no price, no supplier, or priced per something else (kg against pieces). */
   leftOut: number;
+  /**
+   * What buying everything of this product at the cheapest supplier would have saved, on what was spent on it in the last
+   * twelve months (from the applied invoices) at today's prices. null when the caller gave no spend, or nothing was bought.
+   */
+  saving: { spentCents: number; savingCents: number; vendorName: string } | null;
 }
 
 /**
@@ -244,7 +249,10 @@ export interface GroupComparison {
  * kg, l or piece from the price list. One offer per supplier (its cheapest in the group); only prices per the same thing are
  * compared, the kind most members are priced in. Biggest difference first.
  */
-export async function groupComparison(scope: CompanyScope): Promise<GroupComparison[]> {
+export async function groupComparison(
+  scope: CompanyScope,
+  opts: { spendByIngredient?: Map<string, number> } = {},
+): Promise<GroupComparison[]> {
   const groups = await scope.selectFrom("ingredient_groups").select(["id", "name", "default_ingredient_id"]).execute();
   if (!groups.length) return [];
   const vendors = new Map((await scope.selectFrom("vendors").select(["id", "name"]).execute()).map((v) => [v.id, v.name]));
@@ -273,6 +281,14 @@ export async function groupComparison(scope: CompanyScope): Promise<GroupCompari
     const list = [...bySupplier.values()];
     const lo = list[0]!.u.cents;
     const hi = list.at(-1)!.u.cents;
+    // Every member priced per the same thing counts, also a second, dearer product of a supplier already in the list.
+    let spent = 0;
+    let saved = 0;
+    for (const x of priced.filter((x) => x.u.per === per)) {
+      const cents = opts.spendByIngredient?.get(x.i.id) ?? 0;
+      spent += cents;
+      if (x.u.cents > lo) saved += cents * (1 - lo / x.u.cents);
+    }
     out.push({
       groupId: g.id,
       group: g.name,
@@ -291,6 +307,10 @@ export async function groupComparison(scope: CompanyScope): Promise<GroupCompari
       })),
       spreadPercent: r4(((hi - lo) / lo) * 100),
       leftOut: members.length - priced.filter((x) => x.u.per === per).length,
+      saving:
+        spent > 0
+          ? { spentCents: Math.round(spent), savingCents: Math.round(saved), vendorName: vendors.get(list[0]!.i.vendor_id!)! }
+          : null,
     });
   }
   return out.sort((a, b) => b.spreadPercent - a.spreadPercent || a.group.localeCompare(b.group));
@@ -317,6 +337,8 @@ export function comparisonTable(
       ["per", "Per"],
       ["cheapest", "Cheapest"],
       ["spread", "Dearest above cheapest %"],
+      ["bought", "Bought in 12 months"],
+      ["saving", "Saved per year at the cheapest"],
     ],
     rows: [
       ...groups.flatMap((g) =>
@@ -329,6 +351,8 @@ export function comparisonTable(
           per: per(g.per),
           cheapest: o.cheapest,
           spread: Math.round(g.spreadPercent * 100) / 100,
+          bought: g.saving ? euros(g.saving.spentCents) : null,
+          saving: g.saving ? euros(g.saving.savingCents) : null,
         })),
       ),
       ...invoices.flatMap((r) =>
@@ -341,6 +365,8 @@ export function comparisonTable(
           per: per(r.per),
           cheapest: s.cheapest,
           spread: Math.round(r.spreadPercent * 100) / 100,
+          bought: null,
+          saving: null,
         })),
       ),
     ],

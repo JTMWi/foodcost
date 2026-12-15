@@ -1,6 +1,6 @@
 import type { CompanyScope } from "@foodcost/db";
 import { convertQty } from "@foodcost/costing";
-import { conditionsOf, type VendorConditions } from "@foodcost/kitchen";
+import { conditionsOf, nextOrderDeadline, type NextDeadline, type VendorConditions } from "@foodcost/kitchen";
 
 /** An ingredient is offered as "keeps long" from this many days of shelf life. */
 export const KEEPS_FROM_DAYS = 30;
@@ -32,6 +32,8 @@ export interface OrderAdvice {
   toFreeDeliveryCents: number | null;
   /** Only while the order is under one of the two amounts: low stock first, then what keeps longest. */
   topUps: TopUp[];
+  /** The last moment to send this order for the supplier's next delivery; null when the supplier has no deadline in numbers. */
+  deadline: NextDeadline | null;
 }
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
@@ -39,6 +41,7 @@ const r4 = (n: number) => Math.round(n * 10000) / 10000;
 export async function orderAdvice(
   scope: CompanyScope,
   order: { id: string; siteId: string; vendorId: string; totalCents: number; ingredientIds: string[] },
+  now = Date.now(),
 ): Promise<OrderAdvice | null> {
   const vendor = await scope.selectFrom("vendors").selectAll().where("id", "=", order.vendorId).executeTakeFirst();
   if (!vendor) return null;
@@ -46,7 +49,9 @@ export async function orderAdvice(
   const short = (limit: number | null) => (limit != null && order.totalCents < limit ? limit - order.totalCents : null);
   const underMinimumCents = short(conditions.minOrderCents);
   const toFreeDeliveryCents = short(conditions.freeDeliveryCents);
-  const advice: OrderAdvice = { totalCents: order.totalCents, conditions, underMinimumCents, toFreeDeliveryCents, topUps: [] };
+  const site = await scope.selectFrom("sites").select("time_zone").where("id", "=", order.siteId).executeTakeFirst();
+  const deadline = nextOrderDeadline(conditions, now, site?.time_zone ?? "Europe/Brussels");
+  const advice: OrderAdvice = { totalCents: order.totalCents, conditions, underMinimumCents, toFreeDeliveryCents, topUps: [], deadline };
   if (underMinimumCents == null && toFreeDeliveryCents == null) return advice;
 
   const taken = new Set(order.ingredientIds);

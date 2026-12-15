@@ -159,6 +159,10 @@ export interface VendorConditions {
   deliveryDays: Weekday[];
   /** By when to order, in the supplier's words. */
   orderDeadline: string | null;
+  /** The order must be in this many days before the delivery day; 0 is the delivery day itself. */
+  orderDaysBefore: number | null;
+  /** Until what time on that day, as "HH:MM" on the business's clock; empty means the whole day. */
+  orderByTime: string | null;
   /** Days to pay an invoice. */
   paymentDays: number | null;
 }
@@ -186,6 +190,20 @@ function cleanPaymentDays(v: unknown): number | null {
   }
   return v;
 }
+function cleanDaysBefore(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 14) {
+    throw new InputError("Days before delivery is a whole number from 0 to 14, or empty.", "orderDaysBefore");
+  }
+  return v;
+}
+function cleanByTime(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  const m = typeof v === "string" ? /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(v.trim()) : null;
+  if (!m) throw new InputError("Type the time as hours and minutes, for example 14:00, or leave it empty.", "orderByTime");
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+const pad2 = (n: number) => String(n).padStart(2, "0");
 /** The condition columns for the fields that were sent; a field left out is left as it is. */
 function conditionColumns(input: Partial<VendorConditions>) {
   const out: {
@@ -194,6 +212,8 @@ function conditionColumns(input: Partial<VendorConditions>) {
     free_delivery_cents?: number | null;
     delivery_days?: string | null;
     order_deadline?: string | null;
+    order_days_before?: number | null;
+    order_by_minute?: number | null;
     payment_days?: number | null;
   } = {};
   if (input.minOrderCents !== undefined) out.min_order_cents = cleanAmount(input.minOrderCents, "minOrderCents", "The minimum order");
@@ -205,6 +225,8 @@ function conditionColumns(input: Partial<VendorConditions>) {
   }
   if (input.deliveryDays !== undefined) out.delivery_days = cleanDays(input.deliveryDays);
   if (input.orderDeadline !== undefined) out.order_deadline = optionalText(input.orderDeadline, 120);
+  if (input.orderDaysBefore !== undefined) out.order_days_before = cleanDaysBefore(input.orderDaysBefore);
+  if (input.orderByTime !== undefined) out.order_by_minute = cleanByTime(input.orderByTime);
   if (input.paymentDays !== undefined) out.payment_days = cleanPaymentDays(input.paymentDays);
   return out;
 }
@@ -214,6 +236,8 @@ export function conditionsOf(v: {
   free_delivery_cents: number | null;
   delivery_days: string | null;
   order_deadline: string | null;
+  order_days_before: number | null;
+  order_by_minute: number | null;
   payment_days: number | null;
 }): VendorConditions {
   const days = (v.delivery_days ?? "").split(",");
@@ -223,6 +247,8 @@ export function conditionsOf(v: {
     freeDeliveryCents: v.free_delivery_cents,
     deliveryDays: WEEKDAYS.filter((d) => days.includes(d)),
     orderDeadline: v.order_deadline,
+    orderDaysBefore: v.order_days_before,
+    orderByTime: v.order_by_minute == null ? null : `${pad2(Math.floor(v.order_by_minute / 60))}:${pad2(v.order_by_minute % 60)}`,
     paymentDays: v.payment_days,
   };
 }
@@ -249,6 +275,8 @@ export async function createVendor(
       free_delivery_cents: null,
       delivery_days: null,
       order_deadline: null,
+      order_days_before: null,
+      order_by_minute: null,
       payment_days: null,
       ...conditionColumns(input),
       archived_at: null,

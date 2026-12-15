@@ -13,7 +13,7 @@ import {
   supplierPricesTable,
   toCsv,
 } from "@foodcost/kitchen";
-import { supplierPrices } from "@foodcost/importer";
+import { spendByIngredient, supplierPrices } from "@foodcost/importer";
 import { csvOr, type Env, type Kit } from "./route-kit.ts";
 
 /** Cost reports (JSON or CSV). */
@@ -71,7 +71,7 @@ export function reportRoutes(app: Hono<Env>, k: Kit) {
     const reads = allowed(c, "report", "read") && allowed(c, "price", "read") && allowed(c, "cost", "read");
     if (!reads && !(allowed(c, "price", "write") && allowed(c, "cost", "read"))) return refuse(c);
     const answer = await run(c, async (s) => ({
-      groups: await groupComparison(s),
+      groups: await groupComparison(s, { spendByIngredient: await spendByIngredient(s) }),
       ...(await supplierPrices(s, { all: c.req.query("all") === "1" })),
     }));
     return csvOr(c, answer, comparisonTable(answer.groups, answer.data), "supplier-comparison");

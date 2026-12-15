@@ -40,7 +40,17 @@ interface Conditions {
   freeDeliveryCents: number | null;
   deliveryDays: Weekday[];
   orderDeadline: string | null;
+  orderDaysBefore?: number | null;
+  orderByTime?: string | null;
   paymentDays: number | null;
+}
+/** By when to order, from the numbers when there are any, else in the supplier's words. */
+export function deadlineText(c: Conditions): string {
+  const time = c.orderByTime ?? null;
+  const before = c.orderDaysBefore ?? null;
+  if (before == null && time == null) return c.orderDeadline ? t("vendors.orderBy", { when: c.orderDeadline }) : "";
+  if (!before) return time ? t("vendors.orderSameDayTime", { time }) : t("vendors.orderSameDay");
+  return time ? t("vendors.orderDaysBeforeTime", { count: before, time }) : t("vendors.orderDaysBefore", { count: before });
 }
 const DAYS = (): [Weekday, string][] => [
   ["mon", t("vendors.mon")],
@@ -67,7 +77,7 @@ export function conditionsLine(c: Conditions | undefined, currency: string): str
             .join(", "),
         })
       : "",
-    c.orderDeadline ? t("vendors.orderBy", { when: c.orderDeadline }) : "",
+    deadlineText(c),
     c.paymentDays != null ? t("vendors.payWithin", { count: c.paymentDays }) : "",
   ]
     .filter(Boolean)
@@ -152,7 +162,9 @@ function VendorFormBody({
   const [deliveryCost, setDeliveryCost] = useState(euros(v?.conditions?.deliveryCostCents));
   const [freeFrom, setFreeFrom] = useState(euros(v?.conditions?.freeDeliveryCents));
   const [days, setDays] = useState<Weekday[]>(v?.conditions?.deliveryDays ?? []);
-  const [deadline, setDeadline] = useState(v?.conditions?.orderDeadline ?? "");
+  const oldDeadline = v?.conditions?.orderDeadline ?? "";
+  const [daysBefore, setDaysBefore] = useState(v?.conditions?.orderDaysBefore != null ? String(v.conditions.orderDaysBefore) : "");
+  const [byTime, setByTime] = useState(v?.conditions?.orderByTime ?? "");
   const [payment, setPayment] = useState(v?.conditions?.paymentDays != null ? String(v.conditions.paymentDays) : "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -186,6 +198,11 @@ function VendorFormBody({
     const minOrderCents = cents(minOrder, "minOrderCents");
     const deliveryCostCents = cents(deliveryCost, "deliveryCostCents");
     const freeDeliveryCents = cents(freeFrom, "freeDeliveryCents");
+    const orderDaysBefore = daysBefore.trim() === "" ? null : Number(daysBefore);
+    if (orderDaysBefore != null && (!Number.isInteger(orderDaysBefore) || orderDaysBefore < 0 || orderDaysBefore > 14)) {
+      errs.orderDaysBefore = t("vendors.orderDaysBeforeError");
+    }
+    if (byTime.trim() && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(byTime.trim())) errs.orderByTime = t("vendors.orderByTimeError");
     const paymentDays = payment.trim() === "" ? null : Number(payment);
     if (paymentDays != null && (!Number.isInteger(paymentDays) || paymentDays < 0 || paymentDays > 365)) {
       errs.paymentDays = t("vendors.daysToPayError");
@@ -201,7 +218,10 @@ function VendorFormBody({
       deliveryCostCents,
       freeDeliveryCents,
       deliveryDays: days,
-      orderDeadline: deadline || null,
+      orderDaysBefore,
+      orderByTime: byTime.trim() || null,
+      // The older deadline in words makes way once the numbers say it.
+      ...(orderDaysBefore != null || byTime.trim() ? { orderDeadline: null } : {}),
       paymentDays,
     });
   };
@@ -267,11 +287,19 @@ function VendorFormBody({
             onChange={setDays}
           />
           <TextField
-            label={t("vendors.orderDeadline")}
-            value={deadline}
-            onChange={setDeadline}
-            error={errors.orderDeadline}
-            hint={t("vendors.orderDeadlineHint")}
+            label={t("vendors.orderDaysBeforeLabel")}
+            value={daysBefore}
+            onChange={setDaysBefore}
+            error={errors.orderDaysBefore}
+            inputMode="numeric"
+            hint={oldDeadline ? t("vendors.orderDaysBeforeHintOld", { old: oldDeadline }) : t("vendors.orderDaysBeforeHint")}
+          />
+          <TextField
+            label={t("vendors.orderByTimeLabel")}
+            value={byTime}
+            onChange={setByTime}
+            error={errors.orderByTime}
+            hint={t("vendors.orderByTimeHint")}
           />
           <TextField label={t("vendors.daysToPay")} value={payment} onChange={setPayment} error={errors.paymentDays} inputMode="numeric" />
           <Actions>

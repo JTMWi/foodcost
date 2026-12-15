@@ -708,8 +708,18 @@ describe("audit scenarios", () => {
       freeDeliveryCents: 15000,
       deliveryDays: ["mon", "thu"],
       orderDeadline: "the day before, 14:00",
+      orderDaysBefore: null,
+      orderByTime: null,
       paymentDays: 30,
     });
+    // The deadline in numbers: a day before delivery, until 14:00. A time that is none is refused.
+    expect((await call(`/vendors/${vendorId}`, manager, "PATCH", { orderByTime: "25:00" })).status).toBe(400);
+    expect((await call(`/vendors/${vendorId}`, manager, "PATCH", { orderDaysBefore: 15 })).status).toBe(400);
+    expect(
+      (await call(`/vendors/${vendorId}`, manager, "PATCH", { orderDaysBefore: 1, orderByTime: "14:00", orderDeadline: null })).status,
+    ).toBeLessThan(300);
+    const numbered = (await (await call("/vendors", manager)).json()).find((v: { id: string }) => v.id === vendorId);
+    expect(numbered.conditions).toMatchObject({ orderDeadline: null, orderDaysBefore: 1, orderByTime: "14:00" });
     const make = async (name: string, priceCents: number, shelfLifeDays: number | null) =>
       (
         await (

@@ -22,7 +22,8 @@ describe("the vendor form", () => {
       deliveryCostCents: null,
       freeDeliveryCents: null,
       deliveryDays: [],
-      orderDeadline: null,
+      orderDaysBefore: null,
+      orderByTime: null,
       paymentDays: null,
     });
   });
@@ -49,7 +50,8 @@ describe("the vendor form", () => {
       deliveryCostCents: null,
       freeDeliveryCents: null,
       deliveryDays: [],
-      orderDeadline: null,
+      orderDaysBefore: null,
+      orderByTime: null,
       paymentDays: null,
     });
   });
@@ -68,7 +70,12 @@ describe("the vendor form", () => {
     fireEvent.change(screen.getByLabelText(/^Free delivery from/), { target: { value: "150" } });
     fireEvent.click(screen.getByRole("button", { name: "Friday" }));
     fireEvent.click(screen.getByRole("button", { name: "Tuesday" }));
-    fireEvent.change(screen.getByLabelText(/^Order by/), { target: { value: "the day before, 14:00" } });
+    fireEvent.change(screen.getByLabelText(/^Order how many days before delivery/), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText(/^Order before, time/), { target: { value: "25:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/Type the time as hours and minutes/)).toBeTruthy();
+    expect(server.sent("/kitchen/vendors")).toEqual([]);
+    fireEvent.change(screen.getByLabelText(/^Order before, time/), { target: { value: "14:00" } });
     fireEvent.change(screen.getByLabelText(/^Days to pay/), { target: { value: "30" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(went).toEqual(["prices/vendors"]));
@@ -77,7 +84,9 @@ describe("the vendor form", () => {
       deliveryCostCents: 1250,
       freeDeliveryCents: 15000,
       deliveryDays: ["fri", "tue"],
-      orderDeadline: "the day before, 14:00",
+      orderDaysBefore: 1,
+      orderByTime: "14:00",
+      orderDeadline: null,
       paymentDays: 30,
     });
   });

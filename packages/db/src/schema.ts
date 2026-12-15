@@ -786,6 +786,9 @@ export interface VendorsTable {
   delivery_days: string | null;
   /** By when to order, in the supplier's own words ("the day before, 14:00"). */
   order_deadline: string | null;
+  /** The order must be in this many days before the delivery day (0 = that day), until `order_by_minute` (minutes from midnight). */
+  order_days_before: number | null;
+  order_by_minute: number | null;
   payment_days: number | null;
   archived_at: number | null;
   created_at: number;

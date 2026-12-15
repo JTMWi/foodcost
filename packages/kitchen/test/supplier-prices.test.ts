@@ -161,6 +161,19 @@ for (const target of TARGETS) {
         ["Bio", "Tomato Bio crate", 250, true, false],
         ["Metro", "Tomato Metro", 300, false, true],
       ]);
+      // No invoices given: no saving is claimed.
+      expect(g.saving).toBeNull();
+      // €600 spent on Tomato Metro at 3.00 while Bio asks 2.50: 600 x (1 - 2.50 / 3.00) = €100. The €50 at Bio saves nothing.
+      const withSpend = await withCompany(db, "a", (s) =>
+        groupComparison(s, {
+          spendByIngredient: new Map([
+            [ids.tomatoMetro!, 60_000],
+            [g.offers[0]!.ingredientId, 5_000],
+          ]),
+        }),
+      );
+      expect(withSpend[0]!.saving).toEqual({ spentCents: 65_000, savingCents: 10_000, vendorName: "Bio" });
+      expect(toCsv(comparisonTable(withSpend, []), true)).toContain("Price list;Tomato;Metro;Tomato Metro;3;kg;no;20;650;100");
       const csv = toCsv(
         comparisonTable(list, [
           { ingredient: "Salt", per: "kg", spreadPercent: 10, suppliers: [{ vendorName: "Bio", unitCents: 110, cheapest: false }] },

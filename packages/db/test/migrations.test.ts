@@ -125,6 +125,7 @@ describe("pendingMigrations", () => {
         "0058-pin-lock-count",
         "0059-push",
         "0060-menu-fonts",
+        "0061-order-deadline",
       ],
       isNew: false,
       unknown: [],
@@ -343,6 +344,8 @@ for (const target of TARGETS) {
             "free_delivery_cents",
             "delivery_days",
             "order_deadline",
+            "order_days_before",
+            "order_by_minute",
             "payment_days",
           ])
           .where("company_id", "=", "up")
@@ -357,6 +360,9 @@ for (const target of TARGETS) {
           free_delivery_cents: null,
           delivery_days: null,
           order_deadline: null,
+          // 0061: nor a deadline in numbers.
+          order_days_before: null,
+          order_by_minute: null,
           payment_days: null,
         },
       ]);
