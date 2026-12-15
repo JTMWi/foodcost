@@ -1,12 +1,21 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { HOME_DEFAULT, type HomeData, type KitchenData, type PlannerData } from "../src/index";
-import { drawnBlocks, HomeBlocks, type HomeLinks } from "../src/home";
+import {
+  arrangedOrder,
+  HOME_DEFAULT,
+  placeBlock,
+  shownOrder,
+  type HomeData,
+  type HomeLayout,
+  type KitchenData,
+  type PlannerData,
+} from "../src/index";
+import { availableBlocks, drawnBlocks, HomeBlocks, type HomeLinks } from "../src/home";
 
 /* Home's blocks: which ones there are for an answer, and the order they are drawn in. */
 /** The words of the page, one line per piece of text. */
-const words = (order?: readonly (typeof HOME_DEFAULT)[number][]) =>
-  renderToStaticMarkup(<HomeBlocks sources={{ personal, planner, kitchen }} links={links} {...(order ? { order } : {})} />)
+const words = (layout?: HomeLayout, who: HomeData = personal) =>
+  renderToStaticMarkup(<HomeBlocks sources={{ personal: who, planner, kitchen }} links={links} layout={layout ?? null} />)
     .replace(/<[^>]+>/g, "\n")
     .replace(/\n+/g, "\n");
 
@@ -71,12 +80,22 @@ describe("Home's blocks", () => {
     expect(places).toEqual([...places].sort((a, b) => a - b));
   });
 
-  it("draws the blocks in the order it is given", () => {
-    const text = words(["low-stock", "clock", "next-shift"]);
+  it("draws a person's own order first and leaves out what they hid", () => {
+    const text = words({ order: ["low-stock", "clock", "next-shift"], hidden: ["hours", "sold"] });
     expect(text.indexOf("Butter")).toBeLessThan(text.indexOf("Not clocked in"));
     expect(text.indexOf("Not clocked in")).toBeLessThan(text.indexOf("Next shift"));
-    // A block the order does not name is not drawn.
     expect(text).not.toContain("31 h 15 min");
+    expect(text).not.toContain("dishes sold today");
+    // A block they never placed is still there.
+    expect(text).toContain("1 supplier raised prices");
+  });
+
+  it("says a student is near or over the limit even when the block is hidden", () => {
+    const near = { ...personal, student: { ...personal.student!, warn: true } };
+    const hidden = words({ order: [], hidden: ["student"] }, near);
+    expect(hidden).not.toContain("Student hours in 2026");
+    expect(hidden).toContain("close to the limit");
+    expect(words({ order: [], hidden: ["student"] })).not.toContain("close to the limit");
   });
 
   it("leaves out a block with nothing to show, and the personal ones for a login with no staff record", () => {
@@ -95,5 +114,65 @@ describe("Home's blocks", () => {
       "sold",
       "supplier-prices",
     ]);
+  });
+});
+
+describe("a person's order of the blocks", () => {
+  const standard = ["a", "b", "c", "d", "e"] as unknown as typeof HOME_DEFAULT;
+  const order = (o: string[], hidden: string[] = []) => ({ order: o, hidden }) as unknown as HomeLayout;
+
+  it("is the standard order while nobody chose", () => {
+    expect(arrangedOrder(null)).toEqual([...HOME_DEFAULT]);
+    expect(arrangedOrder(order([]), standard)).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  it("puts a block the order does not name after the one before it in the standard order", () => {
+    // e, a and c were placed; b follows a, d follows c.
+    expect(arrangedOrder(order(["e", "a", "c"]), standard)).toEqual(["e", "a", "b", "c", "d"]);
+    // The first standard block, never placed, goes to the top.
+    expect(arrangedOrder(order(["c", "b"]), standard)).toEqual(["a", "c", "d", "e", "b"]);
+  });
+
+  it("drops a block that no longer exists and one named twice", () => {
+    expect(arrangedOrder(order(["z", "b", "b", "a"]), standard)).toEqual(["b", "c", "d", "e", "a"]);
+  });
+
+  it("shows the order without the hidden blocks, and a hidden list never hides a block it does not name", () => {
+    expect(shownOrder(order(["e", "a"], ["a", "c"]), standard)).toEqual(["e", "b", "d"]);
+  });
+});
+
+describe("moving a block while arranging", () => {
+  type Ids = Parameters<typeof placeBlock>[0];
+  const order = ["a", "x", "b", "c", "y", "d"] as unknown as Ids;
+  const listed = ["a", "b", "c", "d"] as unknown as Ids;
+  const place = (id: string, to: number) => placeBlock(order, id as Ids[number], to, listed);
+
+  it("moves among the listed blocks and leaves the others where they were", () => {
+    // d to the top of the four listed: x and y keep the second and fifth place.
+    expect(place("d", 0)).toEqual(["d", "x", "a", "b", "y", "c"]);
+    expect(place("a", 1)).toEqual(["b", "x", "a", "c", "y", "d"]);
+    expect(place("b", 3)).toEqual(["a", "x", "c", "d", "y", "b"]);
+  });
+
+  it("stops at the ends and ignores a block that is not listed", () => {
+    expect(place("a", -3)).toEqual([...order]);
+    expect(place("a", 99)).toEqual(["b", "x", "c", "d", "y", "a"]);
+    expect(place("x", 0)).toEqual([...order]);
+  });
+});
+
+describe("the blocks a person can arrange", () => {
+  it("are the ones the answers gave them, also when there is nothing to show now", () => {
+    const quiet = {
+      personal: { ...personal, student: null, extra: null, tasks: { open: 0 } },
+      planner: { board: { in: 0, break: 0, waiting: 0, late: 0, missed: 0, stillIn: 0 }, asks: null, reminders: null },
+      kitchen: { low: { count: 0, names: [] }, orders: null, sold: null, may: { sold: true, suppliers: false } },
+    };
+    expect(availableBlocks(quiet, links)).toEqual(["next-shift", "clock", "hours", "tasks", "who-is-in", "low-stock", "sold"]);
+    // No staff record and no kitchen answer: nothing to arrange.
+    expect(availableBlocks({ personal: { ...personal, me: null } }, links)).toEqual([]);
+    // Without a link to the supplier report (shift planning has none) that block is not offered.
+    expect(availableBlocks({ kitchen }, { ...links, suppliers: undefined })).toEqual(["low-stock", "orders", "sold"]);
   });
 });

@@ -883,3 +883,64 @@ label.fc-button {
 .fc-changebar__down {
   fill: var(--fc-good);
 }
+
+/* Arranging Home: a list of the blocks by name, each with its box and its two buttons. */
+.fc-arrange__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fc-arrange__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--fc-rule);
+}
+.fc-arrange__row--off .fc-arrange__name {
+  color: var(--fc-ink-muted);
+}
+.fc-arrange__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fc-arrange__show {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+}
+.fc-arrange__show input {
+  width: 22px;
+  height: 22px;
+}
+.fc-arrange__move {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--fc-ink);
+  background: transparent;
+  border: 1px solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+}
+.fc-arrange__move:disabled {
+  color: var(--fc-ink-muted);
+  border-color: var(--fc-rule);
+}
+.fc-arrange__said {
+  min-height: 1.4em;
+  color: var(--fc-ink-muted);
+}
+.fc-arrange__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+}
+.fc-arrange__open {
+  margin: 16px 0 0;
+}

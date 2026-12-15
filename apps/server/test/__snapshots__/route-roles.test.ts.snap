@@ -10,6 +10,7 @@ DELETE /backups/locations/:id: owner admin
 DELETE /backups/locations/:id/files/:name: owner admin
 DELETE /barcodes/:id: owner admin manager
 DELETE /clock/pins/:staffId: owner admin manager
+DELETE /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /import/learned: owner admin manager
 DELETE /ingredients/:id: owner admin manager
 DELETE /ingredients/:id/allergen-proposal: owner admin manager
@@ -71,6 +72,7 @@ GET /groups: owner admin manager viewer
 GET /history: owner admin manager viewer
 GET /history/saves: owner admin manager viewer
 GET /home: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /hours-export: owner admin manager
 GET /images/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /import/mealie/recipes: owner admin manager
@@ -321,6 +323,7 @@ PUT /backups/upload: owner admin manager front_of_house cook kitchen_help chef v
 PUT /barcodes/services: owner admin
 PUT /clock/rules/:siteId: owner admin manager
 PUT /clock/settings: owner admin
+PUT /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /import/settings: owner admin
 PUT /invoices/settings: owner admin
 PUT /mail/settings: owner admin

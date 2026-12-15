@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppearanceProvider } from "@foodcost/ui";
 import type { Apps, Me } from "../src/api.ts";
@@ -144,6 +144,130 @@ describe("Home", () => {
     const server = fakeServer({});
     show(apps(false));
     expect(await screen.findByText(/Recipes, prices, the menu and stock are on the tabs below/)).toBeTruthy();
-    expect(server.calls.map((c) => c.path.split("?")[0])).toEqual(["/kitchen/home"]);
+    // Its own order of the blocks is asked for whichever apps are on.
+    expect(server.calls.map((c) => c.path.split("?")[0])).toEqual(["/kitchen/home-layout", "/kitchen/home"]);
+  });
+});
+
+describe("Home in a person's own order", () => {
+  it("draws the blocks as the person arranged them and leaves out the hidden ones", async () => {
+    fakeServer({
+      "GET /kitchen/my/home": { body: answer },
+      "GET /kitchen/home-layout": { body: { layout: { order: ["tasks", "clock", "next-shift"], hidden: ["hours"] } } },
+    });
+    show(apps(true));
+    const tasks = await screen.findByText("2 tasks still open today");
+    const clock = screen.getByText("Not clocked in");
+    const next = screen.getByText("Next shift");
+    // 4 = the second comes after the first in the page.
+    expect(tasks.compareDocumentPosition(clock) & 4).toBe(4);
+    expect(clock.compareDocumentPosition(next) & 4).toBe(4);
+    expect(screen.queryByText("31 h 15 min")).toBeNull();
+  });
+});
+
+describe("arranging Home", () => {
+  // A cook with shifts and stock to read: five blocks (next shift, clock, hours, my tasks, running low).
+  const kitchen = { low: { count: 2, names: ["Butter", "Flour"] }, orders: null, sold: null, may: { sold: false, suppliers: false } };
+  const routes = (extra: Parameters<typeof fakeServer>[0] = {}) =>
+    fakeServer({
+      "GET /kitchen/my/home": { body: answer },
+      "GET /kitchen/home": { body: { kitchen } },
+      "GET /kitchen/home-layout": { body: { layout: null } },
+      "PUT /kitchen/home-layout": (call) => ({ body: { layout: call.body } }),
+      "DELETE /kitchen/home-layout": { body: { layout: null } },
+      ...extra,
+    });
+  const names = () =>
+    within(screen.getByRole("list"))
+      .getAllByRole("listitem")
+      .map((li) => li.textContent?.replace(/(Hidden|Nothing to show right now)?Show.*$/, ""));
+  const open = async () => {
+    show(apps(true));
+    await screen.findByText("2 items are running low");
+    fireEvent.click(await screen.findByRole("button", { name: "Arrange this screen" }));
+    await screen.findByRole("heading", { name: "Arrange Home" });
+  };
+
+  it("lists only the blocks this person has, moves one with the buttons, hides one and saves once on Done", async () => {
+    const server = routes();
+    await open();
+    expect(names()).toEqual(["Next shift", "Clock", "Hours", "My tasks", "Running low"]);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Move Next shift earlier" }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Move Running low later" }).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Move Hours earlier" }));
+    expect(names()).toEqual(["Next shift", "Hours", "Clock", "My tasks", "Running low"]);
+    expect(screen.getByRole("status").textContent).toBe("Hours, place 2 of 5");
+    // The same button keeps the focus, so a second press works without looking for it.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Hours earlier" }));
+    fireEvent.click(document.activeElement!);
+    expect(names()).toEqual(["Hours", "Next shift", "Clock", "My tasks", "Running low"]);
+    // At the top there is no earlier: the focus goes to "later".
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Hours later" }));
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show My tasks on Home" }));
+    expect(server.sent("/kitchen/home-layout").filter((c) => c.method !== "GET")).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    // Blocks this person does not have keep their place in the order that is saved.
+    await waitFor(() => expect(server.sent("/kitchen/home-layout").filter((c) => c.method === "PUT")).toHaveLength(1));
+    expect(server.sent("/kitchen/home-layout").find((c) => c.method === "PUT")?.body).toEqual({
+      order: [
+        "hours",
+        "next-shift",
+        "clock",
+        "student",
+        "extra-days",
+        "tasks",
+        "who-is-in",
+        "answers",
+        "due",
+        "low-stock",
+        "orders",
+        "sold",
+        "supplier-prices",
+      ],
+      hidden: ["tasks"],
+    });
+    // Home again, in the new order and without the hidden block.
+    const hours = await screen.findByText("7 h 30 min");
+    expect(hours.compareDocumentPosition(screen.getByText("Next shift")) & 4).toBe(4);
+    expect(screen.queryByText("2 tasks still open today")).toBeNull();
+  });
+
+  it("changes nothing on Cancel, and goes back to the standard order after a second tap", async () => {
+    const server = routes({
+      "GET /kitchen/home-layout": {
+        body: { layout: { order: ["low-stock", "next-shift", "clock", "hours", "tasks"], hidden: ["hours"] } },
+      },
+    });
+    await open();
+    expect(names()).toEqual(["Running low", "Next shift", "Clock", "Hours", "My tasks"]);
+    fireEvent.click(screen.getByRole("button", { name: "Move Clock earlier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await screen.findByRole("button", { name: "Arrange this screen" });
+    expect(server.sent("/kitchen/home-layout").filter((c) => c.method !== "GET")).toEqual([]);
+    expect(screen.queryByText("7 h 30 min")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Arrange this screen" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Back to the standard order" }));
+    expect(server.sent("/kitchen/home-layout").filter((c) => c.method !== "GET")).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Tap again to go back to the standard order" }));
+    expect(await screen.findByText("7 h 30 min")).toBeTruthy();
+    expect(
+      server
+        .sent("/kitchen/home-layout")
+        .filter((c) => c.method !== "GET")
+        .map((c) => c.method),
+    ).toEqual(["DELETE"]);
+  });
+
+  it("says so and stays on the arranging screen when the order could not be saved", async () => {
+    routes({ "PUT /kitchen/home-layout": "no signal" });
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Your order was not saved. Check the connection and tap Done again.");
+    expect(screen.getByRole("heading", { name: "Arrange Home" })).toBeTruthy();
   });
 });

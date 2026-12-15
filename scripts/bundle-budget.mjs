@@ -12,7 +12,9 @@ const BUDGETS = [
   // 136 kB on 2026-12-13: the allergen marks and the fold-out list on recipes and dishes (ADR 0028).
   // 138 kB on 2026-12-13: Home, the new first screen (the numbers on it are fetched after it, in their own file).
   // 139 kB on 2026-12-13: the cook's "contains none" note on a recipe's gaps list (ADR 0028).
-  { app: "apps/web", kB: 139 },
+  // 140 kB on 2026-12-15: it stood at the limit and Home asking for and saving a person's own order of the blocks (about 0.1 kB) tipped it over;
+  // the arranging screen and its words are fetched on first use.
+  { app: "apps/web", kB: 140 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   { app: "apps/inventory", kB: 110 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.

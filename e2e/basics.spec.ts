@@ -70,6 +70,29 @@ test.describe("home", () => {
     await tabs.getByRole("link", { name: "Recipes" }).click();
     await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
   });
+
+  test("the blocks on Home can be put in another order, which is kept for the person", async () => {
+    await owner.goto("/#home");
+    await owner.getByRole("button", { name: "Arrange this screen" }).click();
+    // The two kitchen blocks an owner always has, whatever else is listed around them.
+    const two = owner
+      .getByRole("region", { name: "Arrange Home" })
+      .getByRole("listitem")
+      .filter({ hasText: /Running low|Orders/ });
+    await expect(two.first()).toContainText("Running low");
+    await owner.getByRole("button", { name: "Move Running low later" }).click();
+    await expect(owner.getByText(/^Running low, place \d+ of \d+$/)).toBeVisible();
+    await expect(two.first()).toContainText("Orders");
+    await owner.getByRole("button", { name: "Done" }).click();
+    await owner.reload();
+    await owner.getByRole("button", { name: "Arrange this screen" }).click();
+    await expect(two.first()).toContainText("Orders");
+    await owner.getByRole("button", { name: "Back to the standard order" }).click();
+    await owner.getByRole("button", { name: "Tap again to go back to the standard order" }).click();
+    await owner.getByRole("button", { name: "Arrange this screen" }).click();
+    await expect(two.first()).toContainText("Running low");
+    await owner.getByRole("button", { name: "Cancel" }).click();
+  });
 });
 
 test.describe("team", () => {
