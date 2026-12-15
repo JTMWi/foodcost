@@ -90,7 +90,16 @@ export {
   type HomeLayout,
   type PersonKey,
 } from "./person-settings.ts";
-export { memberNames, listLogins, noticePeople, plannersOf, type ClockCorrector, type Login, type Planner } from "./members.ts";
+export {
+  memberNames,
+  listLogins,
+  noticePeople,
+  plannersOf,
+  type ClockCorrector,
+  type Login,
+  type NoticePeople,
+  type Planner,
+} from "./members.ts";
 export { BACK_OFFICE_TWO_STEP, entrantsWithoutTwoStep, getBackOfficeTwoStep, hasTwoStep, setBackOfficeTwoStep } from "./backoffice.ts";
 export { APP_NAMES, appDefaults, getCompanyApps, setCompanyApps, type CompanyApps, type StartApp } from "./apps.ts";
 export {

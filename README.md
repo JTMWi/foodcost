@@ -122,9 +122,10 @@ menu, stock counts, deliveries and orders. Three things do not, because browsers
 `localhost`):
 
 - **The camera for barcodes.** Type the code or use a hand scanner instead; the app says so.
-- **Notifications on the phone.** A person can get a notification when the app is closed (for now a test; the
-  roster messages follow). An owner or admin switches it on in the back office, Notifications; each person then
-  switches it on for their own phone under My shifts. The server makes its own key pair at the first start on https
+- **Notifications on the phone.** A person can get a notification when the app is closed: roster changes, days
+  off answered, swaps, tasks, reminders before a shift, a late clock-in, a failed backup, an order that has to go
+  out today and allergens to check. An owner or admin switches it on in the back office, Notifications; each person then
+  switches it on for their own phone, under My shifts (Shifty) or on the last tab of the phone app, Notifications. The server makes its own key pair at the first start on https
   and keeps it in the settings file (see `VAPID_PRIVATE_KEY` below), and must be able to reach the push services
   of the browser makers on port 443: `fcm.googleapis.com`, `*.push.apple.com`, `updates.push.services.mozilla.com`
   and `*.notify.windows.com`. On an iPhone or iPad the app must be on the Home Screen first.

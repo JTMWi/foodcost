@@ -6,7 +6,18 @@ import { InputError } from "@foodcost/db";
  * `person_settings` under one key as the list of what they switched off, so no row means everything is on and a
  * kind added later starts on. It is the person's own choice in one business: never in a backup, never another's.
  */
-export const NOTIFY_KINDS = ["published", "timeoff", "swap", "asks", "task", "tasklate", "notclocked"] as const;
+export const NOTIFY_KINDS = [
+  "published",
+  "timeoff",
+  "swap",
+  "asks",
+  "task",
+  "tasklate",
+  "notclocked",
+  "backup",
+  "orderdue",
+  "allergen",
+] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 export const NOTIFY_CHANNELS = ["push", "mail"] as const;
 export type NotifyChannel = (typeof NOTIFY_CHANNELS)[number];

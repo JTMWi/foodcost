@@ -43,6 +43,35 @@ export const REMIND_WITHIN_MS = 24 * 3_600_000;
 const NAMES = 5;
 const RAISED_DAYS = 30;
 
+/** The suppliers among `wants` (supplier id to whether a draft waits) whose next deadline falls within a day, soonest first. */
+async function remindersFor(scope: CompanyScope, wants: Map<string, boolean>, now: number): Promise<OrderReminder[]> {
+  const site = await scope.selectFrom("sites").select("time_zone").orderBy("created_at").orderBy("id").executeTakeFirst();
+  const vendors = await scope
+    .selectFrom("vendors")
+    .selectAll()
+    .where("id", "in", [...wants.keys()])
+    .where("archived_at", "is", null)
+    .execute();
+  const list = vendors.flatMap((v): OrderReminder[] => {
+    const d = nextOrderDeadline(conditionsOf(v), now, site?.time_zone ?? "Europe/Brussels");
+    if (!d || d.at - now > REMIND_WITHIN_MS) return [];
+    return [{ vendorId: v.id, name: v.name, at: d.at, time: d.time, today: d.today, deliveryDay: d.deliveryDay, draft: wants.get(v.id)! }];
+  });
+  list.sort((a, b) => a.at - b.at || a.name.localeCompare(b.name));
+  return list;
+}
+
+/**
+ * Every supplier an order has to go out to within a day: a draft order waits for them, or something of theirs runs low. The
+ * same list Home shows, whole and for nobody in particular: the notification about it goes to whoever sets orders up.
+ */
+export async function orderReminders(scope: CompanyScope, now = Date.now()): Promise<OrderReminder[]> {
+  const wants = new Map<string, boolean>();
+  for (const s of await orderSuggestions(scope, { now })) if (s.vendorId && s.lines.length) wants.set(s.vendorId, false);
+  for (const o of await listOrders(scope, { now })) if (o.status === "draft" && o.vendorId) wants.set(o.vendorId, true);
+  return wants.size ? remindersFor(scope, wants, now) : [];
+}
+
 export async function kitchenHome(
   scope: CompanyScope,
   opts: { stock: boolean; orders: boolean; sold: boolean; suppliers?: boolean; hours: number; now?: number },
@@ -63,22 +92,7 @@ export async function kitchenHome(
   }
   let orderBy: KitchenHome["orderBy"] = null;
   if (wants.size > 0) {
-    const now = opts.now ?? Date.now();
-    const site = await scope.selectFrom("sites").select("time_zone").orderBy("created_at").orderBy("id").executeTakeFirst();
-    const vendors = await scope
-      .selectFrom("vendors")
-      .selectAll()
-      .where("id", "in", [...wants.keys()])
-      .where("archived_at", "is", null)
-      .execute();
-    const list = vendors.flatMap((v): OrderReminder[] => {
-      const d = nextOrderDeadline(conditionsOf(v), now, site?.time_zone ?? "Europe/Brussels");
-      if (!d || d.at - now > REMIND_WITHIN_MS) return [];
-      return [
-        { vendorId: v.id, name: v.name, at: d.at, time: d.time, today: d.today, deliveryDay: d.deliveryDay, draft: wants.get(v.id)! },
-      ];
-    });
-    list.sort((a, b) => a.at - b.at || a.name.localeCompare(b.name));
+    const list = await remindersFor(scope, wants, opts.now ?? Date.now());
     if (list.length) orderBy = list.slice(0, NAMES);
   }
   let sold: KitchenHome["sold"] = null;

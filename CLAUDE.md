@@ -213,6 +213,11 @@ its code is in git history. Tests that compared against it now compare against r
   Late task (John's rule, only while no step is ticked): "not started" at the task's own start, "start now" at the shift's end minus the task's minutes minus
   `tasks.lateMinutes` (`taskLateMinutes`, default 15, on `/push/settings`). `queueRequestRefusedPush` tells a person they did not get an open shift. A new timed push goes into
   `queueTimedPushes` with a key and the fresh window.
+  Phase 4 (food costing side): `apps/server/src/kitchen-pushes.ts` (`queueBackupPushes` from `readLastRun`: a failed night told at its last try + `RETRY_MS` + 5 minutes, a failed copy at once, kind `backup`,
+  to `noticePeople(...).keepers` = `settings write` + `hr write`; `queueOrderDuePushes` from `orderReminders` in `packages/stock/src/home.ts`, kind `orderdue`, to `orderers` = `stock setup`, naming the delivery day only, never the supplier; `tellAllergenCheckers`
+  called by `allergen-refresh.ts` after the scheduled look, kind `allergen`, to `checkers` = `allergen confirm`). `queueTimedPushes` queues the backup push for any business with push on; `queueKitchenPushes` (every 20th sender tick) the order push for those with food costing. These three kinds are phone only
+  and `offered` in `push-routes.ts` by permission. The phone app has `apps/web/public/sw.js` (shows notifications, no fetch handler; a tap focuses a window of the app the address belongs to by its first path segment), registered in `apps/web/src/main.tsx` on https, and the lazy screen
+  `Notifications.tsx` (`#account/notifications`, phones saved with `app: "web"`); a new kind there is a line in `KINDS` and its words.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it speaks `packages/till-contract` on `/api/till/v1` (below) and uses no `TillAdapter`: that contract is for tills we pull from.
