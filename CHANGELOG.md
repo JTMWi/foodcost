@@ -3,6 +3,17 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: reminders that follow the clock (web push, phase 3)
+
+- **A reminder before your shift.** Shift planning app, My shifts, under "Notifications on this phone": "Remind me before a shift starts", with no reminder (the standard), 30 minutes, 1 hour or 2 hours before. The notification says how long until the shift starts, not the hour or the place.
+- **Someone has not clocked in.** Whoever may correct the clock gets a notification once a person is later than the late limit of the day board (5 minutes unless the business changed it): the first name and the day. Someone whose role only covers some sites hears about those sites only. Nothing for a person marked absent, nothing about yourself, and nothing at all in a business where nobody has clocked in for two weeks.
+- **A late task.** A task nobody began (no step ticked) gives a notification in two cases: its planned start has passed ("not started"), or it has to be started now to be finished before the person's shift ends: the time the task takes plus a margin no longer fits before the end of the shift. The margin is 15 minutes, and a business changes it in the back office, Notifications, "Late tasks" (0 to 240). The person and whoever plans them are told, once each. A task without a shift that day only has the first case.
+- **The answer to a request for an open shift.** A person who asked for an open shift and did not get it is told. Getting it is a change to the roster, so that comes with the publish, as before.
+- Two more tick boxes on My shifts: "A task that was not started in time" (while the business uses tasks) and "Someone who has not clocked in" (only for someone who may correct the clock). Both start on.
+- The server looks once a minute. A notification is only sent while it is still news (half an hour): after the server was down, yesterday's reminders are not sent.
+- There are no quiet hours, as decided: a reminder for a 06:00 shift comes at the time the person picked.
+- Database change: none.
+
 ## Next: the proxies in front of the server can be set in the app
 
 - Back office, Server settings: "Reverse proxies in front" can now be changed there (password again, used from the next restart), so setting up a proxy no longer needs the `.env` file. Type IP addresses or ranges with commas between, such as 172.18.0.0/16.

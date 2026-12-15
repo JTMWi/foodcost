@@ -167,7 +167,7 @@ its code is in git history. Tests that compared against it now compare against r
   (`dimonaLines` worked out from the roster, hand-filed records in `dimona_declarations` by `line_key`, sealed
   national numbers, CSV), `reminders.ts` (what is due; `lateChanges` from the publish events). Check messages are
   English sentences from the server.
-- `packages/tasks` (`@foodcost/tasks`, ADR 0022), on `@foodcost/db` and `@foodcost/roster` only: the add-on `apps.tasks`. `tasks.ts`
+- `packages/tasks` (`@foodcost/tasks`, ADR 0022), on `@foodcost/db`, `@foodcost/roster` and `@foodcost/push` only: the add-on `apps.tasks`. `tasks.ts`
   (library: task, steps saved by id, level), `assign.ts` (`giveTask`, `listGiven`: planners read the live shift, staff
   `told`; `tickStep`, `completeTask` writes a `task.completed` event, `clock_out_confirmed_at` waits for Phase 4),
   `media.ts` (pictures and videos in `task_media`, type from the bytes, never in the change history; the pictures are in the backup file, a video never is),
@@ -206,6 +206,13 @@ its code is in git history. Tests that compared against it now compare against r
   the route reads who plans first with `plannersOf` (`@foodcost/auth`, memberships are never asked inside a company transaction). `queueTaskPush`
   (`packages/tasks/src/notify.ts`) in `giveTask` and `changeAssignment`: only the day, and nothing for a task on a shift staff were not told about.
   `/push/choices` answers `offered` (the kinds worth a box for this person); `pushFigures` has `kinds` and `failures` over `KEPT_DAYS`.
+  Phase 3 (what follows the clock): `queueTimedPushes` (`push-service.ts`, once a minute, per business with push and shifts on; `noticePeople` first) calls
+  `queueShiftReminders` and `queueNotClockedIn` (`packages/shifts/src/timed.ts`) and `queueLateTaskPushes` (tasks). Each has a key with its moment and is only
+  queued within `FRESH_MIN` (30) of it. The reminder is the person setting `notify.reminder` (30/60/120, off by default; `reminder` on `/push/choices`, kind
+  `reminder` with no tick box). Not clocked in: after `lateMinutes`, to `clock correct` (sites of their reach), never in a business with no clock event in 15 days.
+  Late task (John's rule, only while no step is ticked): "not started" at the task's own start, "start now" at the shift's end minus the task's minutes minus
+  `tasks.lateMinutes` (`taskLateMinutes`, default 15, on `/push/settings`). `queueRequestRefusedPush` tells a person they did not get an open shift. A new timed push goes into
+  `queueTimedPushes` with a key and the fresh window.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it speaks `packages/till-contract` on `/api/till/v1` (below) and uses no `TillAdapter`: that contract is for tills we pull from.

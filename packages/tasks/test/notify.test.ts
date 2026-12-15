@@ -3,7 +3,7 @@ import { withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import { addSubscription, setNotifyChoices, setPushOn } from "@foodcost/push";
 import { addShift, publish } from "@foodcost/roster";
-import { changeAssignment, createTask, giveTask } from "../src/index.ts";
+import { changeAssignment, createTask, giveTask, queueLateTaskPushes, setTaskLateMinutes, taskLateMinutes } from "../src/index.ts";
 import { NOW, world } from "../../shifts/test/setup.ts";
 
 /*
@@ -101,6 +101,129 @@ for (const target of TARGETS) {
       expect(await fresh()).toEqual([
         { user_id: "u-bob", kind: "task", title: "New task", body: "You have a task for Fri 8 Jan.", url: "/shifts/#tasks" },
       ]);
+    });
+  });
+}
+
+/*
+ * Late tasks (John's rule, 2026-12-15), worked by hand. Main is in Brussels, an hour ahead of UTC in January.
+ * Monday 11 January 2027: Ann works 09:00-17:00 (told). The margin is the standard 15 minutes.
+ *   "Stock" takes 45 minutes and starts at 10:00: not started at 10:00 (09:00 UTC) while no step is ticked.
+ *     It must be started by 17:00 - 45 - 15 = 16:00 (15:00 UTC) to be finished before the shift ends.
+ *   "Fridge" takes 60 minutes and has no start: start now at 17:00 - 60 - 15 = 15:45 (14:45 UTC).
+ *   "Bins" says no minutes and no start: start now at 17:00 - 15 = 16:45 (15:45 UTC).
+ */
+const DAY = "2027-01-11";
+const utc = (hhmm: string) => Date.parse(`${DAY}T${hhmm}:00Z`);
+const everyone = { all: true, positions: [], sites: [] };
+
+for (const target of TARGETS) {
+  describe(`late tasks on ${target.name}`, () => {
+    let db: Db;
+    let close: () => Promise<void>;
+    const ids: Record<string, string> = {};
+    const a = <T>(fn: Parameters<typeof withCompany<T>>[2]) => withCompany(db, "a", fn);
+    const seen = new Set<string>();
+    const fresh = async () => {
+      const rows = await a((s) => s.selectFrom("push_outbox").select(["id", "user_id", "kind", "title", "body"]).execute());
+      const out = rows.filter((r) => !seen.has(r.id)).sort((x, y) => x.user_id.localeCompare(y.user_id) || x.body.localeCompare(y.body));
+      for (const r of out) seen.add(r.id);
+      return out.map(({ id: _id, ...rest }) => rest);
+    };
+    // The boss plans everyone; the floor planner plans servers only and Ann has no position, so she is out of their reach.
+    const planners = [
+      { userId: "u-boss", reach: everyone, publishes: true },
+      { userId: "u-floor", reach: { all: false, positions: ["server-a"], sites: [] }, publishes: true },
+    ];
+
+    beforeAll(async () => {
+      let admin: Awaited<ReturnType<typeof world>>["admin"];
+      ({ db, admin, close } = await world(target));
+      await admin.kysely.updateTable("staff").set({ user_id: "u-ann" }).where("id", "=", "ann-a").execute();
+      await a(async (s) => {
+        await setPushOn(s, true);
+        for (const user of ["u-ann", "u-boss", "u-floor"])
+          await addSubscription(
+            s,
+            user,
+            { endpoint: `https://fcm.googleapis.com/fcm/send/${user}`, keys: KEY, app: "shifts", label: "Chrome on Android" },
+            NOW,
+          );
+        await addShift(s, by("u1"), { siteId: "main-a", staffId: "ann-a", day: DAY, start: "09:00", end: "17:00" }, NOW);
+        await publish(s, { siteId: "main-a", from: DAY, to: DAY }, { userId: "u1" }, NOW);
+        const stock = await createTask(s, by("u1"), "manager", { title: "Stock", minutes: 45, steps: ["Count", "Write down"] });
+        const fridge = await createTask(s, by("u1"), "manager", { title: "Fridge", minutes: 60, steps: ["Empty it"] });
+        const bins = await createTask(s, by("u1"), "manager", { title: "Bins", steps: ["Out"] });
+        ids.stock = await giveTask(s, by("u1"), { taskId: stock.id, siteId: "main-a", day: DAY, staffId: "ann-a", start: "10:00" }, NOW);
+        ids.fridge = await giveTask(s, by("u1"), { taskId: fridge.id, siteId: "main-a", day: DAY, staffId: "ann-a" }, NOW);
+        ids.bins = await giveTask(s, by("u1"), { taskId: bins.id, siteId: "main-a", day: DAY, staffId: "ann-a" }, NOW);
+      });
+      await fresh(); // the publish and the three tasks given
+    }, 60_000);
+    afterAll(async () => close());
+
+    it("keeps the business's margin, 15 minutes until it says otherwise", async () => {
+      expect(await a((s) => taskLateMinutes(s))).toBe(15);
+      await expect(a((s) => setTaskLateMinutes(s, 500))).rejects.toThrow("Give a whole number of minutes from 0 to 240.");
+      await expect(a((s) => setTaskLateMinutes(s, "30"))).rejects.toThrow(/whole number/);
+    });
+
+    it("says a task was not started at its planned start, to the person and the planner who plans them, once", async () => {
+      // 08:59 UTC: a minute before the planned start of Stock. Nothing is late.
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("08:59")))).toBe(0);
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("09:00")))).toBe(2);
+      expect(await fresh()).toEqual([
+        { user_id: "u-ann", kind: "tasklate", title: "Task not started", body: "A task of Mon 11 Jan has not been started." },
+        { user_id: "u-boss", kind: "tasklate", title: "Task not started", body: "Ann has a task of Mon 11 Jan that has not been started." },
+      ]);
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("09:01")))).toBe(0);
+    });
+
+    it("says a task has to be started now once its time and the margin no longer fit before the shift ends", async () => {
+      // 14:44 UTC: Fridge still fits (an hour of work and a quarter to spare end at 17:00 exactly). 14:45: start now.
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("14:44")))).toBe(0);
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("14:45")))).toBe(2);
+      expect(await fresh()).toEqual([
+        {
+          user_id: "u-ann",
+          kind: "tasklate",
+          title: "Start your task now",
+          body: "A task of Mon 11 Jan has to be started now to be finished before your shift ends.",
+        },
+        {
+          user_id: "u-boss",
+          kind: "tasklate",
+          title: "Task not started",
+          body: "Ann has a task of Mon 11 Jan that has to be started now to be finished before the shift ends.",
+        },
+      ]);
+      // 15:00 UTC: Stock (45 minutes). Ann ticked a step of it a minute before: she is at it, so nothing.
+      await a(async (s) => {
+        await s
+          .updateTable("task_assignments")
+          .set({ done_steps: JSON.stringify(["x"]) })
+          .where("id", "=", ids.stock!)
+          .execute();
+      });
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("15:00")))).toBe(0);
+    });
+
+    it("counts a task without minutes as the margin alone, follows a changed margin, and says nothing about a finished one", async () => {
+      // A longer margin moves Bins from 16:45 to 16:15 local (15:15 UTC).
+      expect(await a((s) => setTaskLateMinutes(s, 45))).toBe(45);
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("15:14")))).toBe(0);
+      // Finished in the meantime: nothing.
+      await a(async (s) => {
+        await s.updateTable("task_assignments").set({ completed_at: NOW }).where("id", "=", ids.bins!).execute();
+      });
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("15:15")))).toBe(0);
+      await a(async (s) => {
+        await s.updateTable("task_assignments").set({ completed_at: null }).where("id", "=", ids.bins!).execute();
+      });
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("15:15")))).toBe(2);
+      expect((await fresh()).map((r) => r.user_id)).toEqual(["u-ann", "u-boss"]);
+      // After the shift there is nothing left to start in time.
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("16:30")))).toBe(0);
     });
   });
 }

@@ -6,7 +6,7 @@ import { InputError } from "@foodcost/db";
  * `person_settings` under one key as the list of what they switched off, so no row means everything is on and a
  * kind added later starts on. It is the person's own choice in one business: never in a backup, never another's.
  */
-export const NOTIFY_KINDS = ["published", "timeoff", "swap", "asks", "task"] as const;
+export const NOTIFY_KINDS = ["published", "timeoff", "swap", "asks", "task", "tasklate", "notclocked"] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 export const NOTIFY_CHANNELS = ["push", "mail"] as const;
 export type NotifyChannel = (typeof NOTIFY_CHANNELS)[number];
@@ -75,4 +75,42 @@ export async function setNotifyChoices(scope: CompanyScope, userId: string, inpu
       .execute();
   }
   return notifyChoices(scope, userId);
+}
+
+/*
+ * The reminder before a shift (ADR 0033, phase 3): off until the person picks how long before. Kept per person and
+ * business like the switches above; no row means no reminder.
+ */
+export const REMINDER_KEY = "notify.reminder";
+export const REMINDER_MINUTES = [30, 60, 120] as const;
+/** How many minutes before a shift this person wants a reminder; 0 = none. */
+export async function getReminder(scope: CompanyScope, userId: string): Promise<number> {
+  const row = await scope
+    .selectFrom("person_settings")
+    .select("value")
+    .where("user_id", "=", userId)
+    .where("key", "=", REMINDER_KEY)
+    .executeTakeFirst();
+  const n = row ? Number(row.value) : 0;
+  return (REMINDER_MINUTES as readonly number[]).includes(n) ? n : 0;
+}
+/** 0 (or nothing) switches it off; anything but 30, 60 or 120 is refused. */
+export async function setReminder(scope: CompanyScope, userId: string, raw: unknown, now = Date.now()): Promise<number> {
+  const n = raw == null ? 0 : raw;
+  if (n !== 0 && !(REMINDER_MINUTES as readonly unknown[]).includes(n))
+    throw new InputError("Choose no reminder, or 30 minutes, 1 hour or 2 hours before.", "reminder");
+  if (n === 0) await scope.deleteFrom("person_settings").where("user_id", "=", userId).where("key", "=", REMINDER_KEY).execute();
+  else
+    await scope
+      .insertInto("person_settings", { user_id: userId, key: REMINDER_KEY, value: String(n), updated_at: now })
+      .onConflict((oc) => oc.columns(["company_id", "user_id", "key"]).doUpdateSet({ value: String(n), updated_at: now }))
+      .execute();
+  return n as number;
+}
+/** Everyone in the business who asked for a reminder, and how long before. */
+export async function remindersSet(scope: CompanyScope): Promise<{ userId: string; minutes: number }[]> {
+  const rows = await scope.selectFrom("person_settings").select(["user_id", "value"]).where("key", "=", REMINDER_KEY).execute();
+  return rows
+    .map((r) => ({ userId: r.user_id, minutes: Number(r.value) }))
+    .filter((r) => (REMINDER_MINUTES as readonly number[]).includes(r.minutes));
 }

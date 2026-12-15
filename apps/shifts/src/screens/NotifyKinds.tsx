@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
-import { textsOf } from "@foodcost/ui";
+import { FilterChips, textsOf } from "@foodcost/ui";
 import { api } from "../api.ts";
 import { Check } from "../form.tsx";
 import en from "../locales/en/notify.json";
 
 const t = textsOf("shifts", en);
-type Kind = "published" | "timeoff" | "swap" | "asks" | "task";
+type Kind = "published" | "timeoff" | "swap" | "asks" | "task" | "tasklate" | "notclocked";
 type Channel = "push" | "mail";
 type Choices = Record<Channel, Partial<Record<Kind, boolean>>>;
 /** `offered`: the kinds that make sense for this person, per way of telling (the server knows who plans and whether tasks are on). */
 interface Answer {
   choices: Choices;
   offered: Record<Channel, Kind[]>;
+  /** Minutes before a shift the person wants a reminder on the phone; 0 = none. */
+  reminder: number;
 }
 
 /**
@@ -32,11 +34,22 @@ export function NotifyKinds({ channel }: { channel: Channel }) {
     swap: t("notify.swap"),
     asks: t("notify.asks"),
     task: t("notify.task"),
+    tasklate: t("notify.tasklate"),
+    notclocked: t("notify.notclocked"),
   };
   async function choose(kind: Kind, on: boolean) {
     setSaid(null);
     try {
       setAnswer(await api<Answer>("/kitchen/push/choices", { method: "PUT", body: { [channel]: { [kind]: on } } }));
+      setSaid(t("notify.saved"));
+    } catch {
+      setSaid(t("notify.notSaved"));
+    }
+  }
+  async function remind(minutes: number) {
+    setSaid(null);
+    try {
+      setAnswer(await api<Answer>("/kitchen/push/choices", { method: "PUT", body: { reminder: minutes } }));
       setSaid(t("notify.saved"));
     } catch {
       setSaid(t("notify.notSaved"));
@@ -48,6 +61,22 @@ export function NotifyKinds({ channel }: { channel: Channel }) {
       {offered[channel].map((kind) => (
         <Check key={kind} label={labels[kind]} checked={choices[channel][kind] !== false} onChange={(on) => void choose(kind, on)} />
       ))}
+      {channel === "push" ? (
+        <>
+          <p className="fc-line__label">{t("notify.reminder")}</p>
+          <FilterChips
+            label={t("notify.reminder")}
+            value={String(answer.reminder ?? 0)}
+            onChange={(v) => void remind(Number(v))}
+            options={[
+              { value: "0", label: t("notify.reminderOff") },
+              { value: "30", label: t("notify.reminder30") },
+              { value: "60", label: t("notify.reminder60") },
+              { value: "120", label: t("notify.reminder120") },
+            ]}
+          />
+        </>
+      ) : null}
       {said ? (
         <p className="fc-muted" role="status">
           {said}

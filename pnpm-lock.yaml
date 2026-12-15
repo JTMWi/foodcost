@@ -809,13 +809,13 @@ importers:
       '@foodcost/db':
         specifier: workspace:*
         version: link:../db
+      '@foodcost/push':
+        specifier: workspace:*
+        version: link:../push
       '@foodcost/roster':
         specifier: workspace:*
         version: link:../shifts
     devDependencies:
-      '@foodcost/push':
-        specifier: workspace:*
-        version: link:../push
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
