@@ -196,6 +196,7 @@ describe("what a screen is given", () => {
         "mayContain",
         "menuName",
         "name",
+        "ownFonts",
         "priceCents",
         "priceColumns",
         "priceHeaders",

@@ -219,6 +219,7 @@ export const BODY = {
   "POST /my/shift-requests": obj({ shiftId: any }),
   "PUT /my/pin": obj({ pin: any }),
   "POST /menus/preview": obj({ name: any, channel: any, categories: any, look: any }),
+  "POST /menus/fonts": obj({ name: any }),
   "POST /menus": obj({ name: any, channel: any, categories: any, look: any, kind: any, layout: any }),
   "POST /menus/:id/layout-file": obj({ file: any }),
   "PUT /menus/:id": obj({ name: any, channel: any, categories: any, look: any, kind: any, layout: any }),

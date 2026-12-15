@@ -2,7 +2,8 @@
  * The fonts a built menu may use (ADR 0029, phase 6): a fixed list of open-licence families, grouped by mood so an owner picks a feel
  * and not a file name. The files are not in git: `scripts/copy-fonts.mjs` copies them from pinned `@fontsource` packages into the screen
  * app's static folder at build time, with each family's licence text. A font that is not on this list is refused; owners cannot upload
- * fonts because a font file has its own licence.
+ * fonts because a font file has its own licence. A business can add more families by name (`added-fonts.ts`): the server fetches the
+ * same open-licence files once and serves them itself.
  */
 export const FONT_MOODS = ["serif", "sans", "rounded", "slab", "display", "script", "condensed"] as const;
 export type FontMood = (typeof FONT_MOODS)[number];
@@ -57,6 +58,17 @@ export const FONTS: readonly FontFamily[] = [
   f("archivo-narrow", "Archivo Narrow", "condensed"),
   f("saira-condensed", "Saira Condensed", "condensed"),
 ];
+
+/** What a font id looks like, built in or added by a business. Whether a business has it is checked where a menu is saved. */
+export const fontShaped = (id: unknown): id is string => typeof id === "string" && id.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id);
+
+/** The letters each kind of font file holds, for the style sheet that names the files. */
+export const FONT_RANGES = {
+  latin:
+    "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+  "latin-ext":
+    "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF",
+} as const;
 
 export const fontById = (id: unknown): FontFamily | undefined => FONTS.find((x) => x.id === id);
 

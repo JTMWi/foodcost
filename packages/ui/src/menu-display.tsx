@@ -44,14 +44,21 @@ export interface BuiltMenuData {
   categories: { name: string | null; items: BuiltItem[] }[];
   /** CSS font-family lists for the headings and the text, with a fallback behind the chosen family. */
   fontStacks?: { heading: string | null; body: string | null };
+  /** The fonts of this menu that the business added itself. */
+  ownFonts?: string[];
 }
 
-/** Loads the style sheet of a font family once (served by this server, next to the page). */
-function useFonts(base: string, ids: (string | null)[]) {
+/**
+ * Loads the style sheet of a font family once. A built-in family is a folder of the screen app (`base`); one the business added itself
+ * (`own`) comes from the business's own font address (`ownBase`), still on this server.
+ */
+function useFonts(base: string, ids: (string | null)[], own: string[] = [], ownBase?: string) {
   const key = ids.filter(Boolean).join(",");
+  const ownKey = own.join(",");
   useEffect(() => {
+    const mine = ownKey.split(",");
     for (const id of key.split(",").filter(Boolean)) {
-      const href = `${base}${id}/faces.css`;
+      const href = `${ownBase && mine.includes(id) ? ownBase : base}${id}/faces.css`;
       if (document.querySelector(`link[data-menu-font="${id}"]`)) continue;
       const link = document.createElement("link");
       link.rel = "stylesheet";
@@ -59,7 +66,7 @@ function useFonts(base: string, ids: (string | null)[]) {
       link.dataset.menuFont = id;
       document.head.appendChild(link);
     }
-  }, [base, key]);
+  }, [base, key, ownKey, ownBase]);
 }
 
 export function BuiltMenuView(props: {
@@ -70,12 +77,14 @@ export function BuiltMenuView(props: {
   logoSrc: string | null;
   /** Where the font folders are (the screen app's `/screen/fonts/`). */
   fontsBase: string;
+  /** Where the fonts the business added itself are served (the same folders, behind the page's own sign-in). */
+  ownFontsBase?: string;
   /** Shows a small "no connection" line above the menu. */
   notice?: string | null;
 }) {
-  const { data, fallbackTitle, logoSrc, fontsBase, notice } = props;
+  const { data, fallbackTitle, logoSrc, fontsBase, ownFontsBase, notice } = props;
   const { look } = data;
-  useFonts(fontsBase, [look.headingFont, look.bodyFont]);
+  useFonts(fontsBase, [look.headingFont, look.bodyFont], data.ownFonts, ownFontsBase);
   const money = (cents: number) => numberFormatter({ style: "currency", currency: data.currency }).format(cents / 100);
   const vars: Record<string, string> = {};
   if (look.brand) vars["--mb-brand"] = look.brand;

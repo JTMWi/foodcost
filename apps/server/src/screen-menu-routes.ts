@@ -2,8 +2,9 @@ import type { Hono } from "hono";
 import { withCompany, type Db } from "@foodcost/db";
 import { menuForDisplay } from "@foodcost/kitchen";
 import type { SalesChannel } from "@foodcost/db";
-import { logoPicture, menuPicture, schedulePicture } from "@foodcost/media";
+import { addedFontFile, logoPicture, menuPicture, schedulePicture } from "@foodcost/media";
 import { builtAnswer } from "./built-menu.ts";
+import { serveFontFile } from "./menu-build-routes.ts";
 import { servePicture } from "./slide-routes.ts";
 import type { ScreenKit, Vars } from "./screen-routes.ts";
 
@@ -62,6 +63,13 @@ export function screenMenuRoutes(db: Db) {
       c.header("Cache-Control", "no-cache");
       if (c.req.header("if-none-match") === `"${menu.version}"`) return c.body(null, 304);
       return c.json({ ...menu, currency: co.currency });
+    });
+    // A font the business added by name: its style sheet and files, kept by this server. The built-in fonts are plain files of the page.
+    app.get("/fonts/:id/:file", kit.need("menu"), async (c) => {
+      const file = await withCompany(db, c.get("screen").companyId, (s) =>
+        addedFontFile(s, c.req.param("id") ?? "", c.req.param("file") ?? ""),
+      );
+      return file ? serveFontFile(c, file) : c.json({ error: "That font file isn't here." }, 404);
     });
     // The business's logo, for a screen that shows a built menu. The address carries the picture's id, so a changed logo is a new address.
     app.get("/menu-logo", kit.need("menu"), async (c) => {

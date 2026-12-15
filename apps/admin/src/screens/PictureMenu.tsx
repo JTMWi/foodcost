@@ -71,6 +71,8 @@ interface Font {
   id: string;
   name: string;
   mood: string;
+  /** True for a font the business added by name. */
+  added?: boolean;
 }
 
 const CHANNELS = () => [
@@ -414,6 +416,7 @@ function Editor(props: {
     // A box without its own kind of price shows the menu's, as chosen here (also before it is saved).
     dishes: Object.fromEntries(dishes.map((d) => [d.id, d.prices ? { ...d, priceCents: d.prices[channel] ?? null } : d])),
     fontStacks: Object.fromEntries(fonts.map((f) => [f.id, stackOf(f)])),
+    ownFonts: fonts.filter((f) => f.added).map((f) => f.id),
   };
 
   function add(kind: PictureBox["kind"], own: Channel | null = null) {
@@ -764,6 +767,7 @@ function Editor(props: {
               data={data}
               pictureSrc={pictureSrc}
               fontsBase="/screen/fonts/"
+              ownFontsBase="/api/kitchen/menus/fonts/"
               fill="frame"
               ghostText={ghost}
               onShrunk={onShrunk}

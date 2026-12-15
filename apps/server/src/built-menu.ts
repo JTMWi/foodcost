@@ -6,7 +6,7 @@ import {
   FALLBACK,
   fallbackMenu,
   fallbackPicture,
-  fontById,
+  fontsFor,
   getMenu,
   noDish,
   type BuiltMenu,
@@ -35,6 +35,8 @@ export type BuiltAnswer =
       })[];
       /** CSS font-family lists with a fallback behind the chosen family, so the text shows while a font loads. */
       fontStacks: { heading: string | null; body: string | null };
+      /** The fonts of this menu that the business added itself: their files come from the business's own font address. */
+      ownFonts: string[];
       version: string;
     }
   | PictureAnswer
@@ -77,6 +79,8 @@ export interface PictureAnswer {
   dishes: Record<string, BoxDish>;
   /** CSS font-family lists by font id, with a fallback behind each family. */
   fontStacks: Record<string, string>;
+  /** The fonts of this menu that the business added itself: their files come from the business's own font address. */
+  ownFonts: string[];
   version: string;
 }
 
@@ -152,9 +156,12 @@ async function pictureFromMenu(
     channels,
   }))
     if (named.has(id)) dishes[id] = dish;
+  // A box whose font the business no longer has shows the page's own font.
+  const fonts = await fontsFor(scope);
+  const boxes = menu.layout.boxes.map((b) => (b.font && !fonts.has(b.font) ? { ...b, font: null } : b));
   const fontStacks: Record<string, string> = {};
-  for (const b of menu.layout.boxes) {
-    const st = stack(b.font);
+  for (const b of boxes) {
+    const st = stack(fonts, b.font);
     if (b.font && st) fontStacks[b.font] = st;
   }
   const body = {
@@ -166,17 +173,21 @@ async function pictureFromMenu(
     soldOut: menu.layout.soldOut,
     channel: menu.channel,
     priceFormat: menu.layout.price,
-    boxes: menu.layout.boxes,
+    boxes,
     dishes,
     fontStacks,
+    ownFonts: own(fonts, Object.keys(fontStacks)),
   };
   return { ...body, version: versionOf(body) };
 }
 
-const stack = (id: string | null): string | null => {
-  const f = fontById(id);
+type Fonts = Awaited<ReturnType<typeof fontsFor>>;
+const stack = (fonts: Fonts, id: string | null): string | null => {
+  const f = id ? fonts.get(id) : undefined;
   return f ? `"${f.name}", ${FALLBACK[f.mood]}` : null;
 };
+const own = (fonts: Fonts, ids: (string | null)[]): string[] =>
+  [...new Set(ids.filter((id): id is string => !!id && !!fonts.get(id)?.added))].sort();
 const versionOf = (body: object) => createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 16);
 
 export async function builtAnswer(
@@ -234,14 +245,19 @@ export async function builtFromMenu(
       }))
     : live.categories;
   const logo = menu.look.showLogo ? await logoId(scope) : null;
+  // A font the business no longer has is left out, so the page shows its own and asks for no file that isn't there.
+  const fonts = await fontsFor(scope);
+  const known = (id: string | null) => (id && fonts.has(id) ? id : null);
+  const look = { ...menu.look, headingFont: known(menu.look.headingFont), bodyFont: known(menu.look.bodyFont) };
   const body = {
     kind: "built" as const,
     menuName: menu.name,
-    look: menu.look,
+    look,
     currency: opts.currency,
     logo,
     categories,
-    fontStacks: { heading: stack(menu.look.headingFont), body: stack(menu.look.bodyFont) },
+    fontStacks: { heading: stack(fonts, look.headingFont), body: stack(fonts, look.bodyFont) },
+    ownFonts: own(fonts, [look.headingFont, look.bodyFont]),
   };
   return { ...body, version: versionOf(body) };
 }
