@@ -217,6 +217,7 @@ POST /backups/locations/:id/copy: owner admin
 POST /backups/locations/:id/fetch: owner admin
 POST /backups/locations/test: owner admin
 POST /backups/restore: owner admin
+POST /backups/restore/parts: owner admin
 POST /barcodes: owner admin manager
 POST /barcodes/services/:id/test: owner admin
 POST /clock/corrections: owner admin manager

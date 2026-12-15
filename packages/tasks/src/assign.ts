@@ -3,6 +3,7 @@ import { addDays, isDay, parseTime, readTold } from "@foodcost/roster";
 import { cleanDepartment, getDepartments } from "./departments.ts";
 import { levelOf, seesLevel, type Level } from "./levels.ts";
 import { mediaOf, type MediaView } from "./media.ts";
+import { queueTaskPush } from "./notify.ts";
 import type { Step } from "./tasks.ts";
 
 /*
@@ -127,6 +128,7 @@ export async function giveTask(scope: CompanyScope, ctx: ChangeContext, input: G
     },
     `Task ${task.title} on ${day}`,
   );
+  await queueTaskPush(scope, id, ctx.userId, now);
   return id;
 }
 
@@ -165,6 +167,7 @@ export async function changeAssignment(
   if (input.department !== undefined) patch.department = await cleanDepartment(scope, input.department);
   if (input.start !== undefined) patch.start_min = input.start == null || input.start === "" ? null : parseTime(input.start, "start");
   await updateRow(scope, ctx, "task_assignments", id, patch, `Task given on ${row.day}`);
+  if (patch.staff_id && patch.staff_id !== row.staff_id) await queueTaskPush(scope, id, ctx.userId, ctx.now ?? Date.now());
 }
 
 /**

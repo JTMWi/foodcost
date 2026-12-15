@@ -8,6 +8,23 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Prices, Vendors, a supplier: the order deadline is now two numbers, how many days before delivery the order must be in (0 is the delivery day itself) and until what time. A deadline typed in words before stays visible until the numbers are filled in.
 - With those numbers the app works out the next deadline from the supplier's delivery days. Home says "Order from Metro before 14:00 today" from a day before the deadline, while a draft order for that supplier waits or something of theirs runs low. A draft order says by when to send it and for which delivery day.
 - Prices, Compare suppliers: each product now says what buying all of it at the cheapest supplier would save in a year, going by what you bought in the last 12 months (from your imported invoices) at today's prices, with a total above the list. The download has the two figures too. A product no invoice names gets no figure.
+## Next: notifications for whoever plans the roster, and for a task given (web push, phase 2)
+
+- Someone who plans the roster and has notifications on now gets one when a person asks for days off, asks for an open shift, or when a colleague said yes to a shift swap that now waits for an answer. A tap opens the requests in the shift planning app.
+- It only goes to planners who plan that person: a chef who plans the cooks hears nothing about the servers. A swap goes only to planners who may publish, because answering it publishes the moved shifts. Nobody is told about what they asked themselves.
+- A person who is given a task gets a notification with the day. A task on a shift that is not published yet says nothing: the publish tells them about the shift, and the task is on it.
+- What shows on a locked screen stays short: a first name and the days for a request ("Bob asks for days off. Mon 4 Jan to Tue 5 Jan."), only the day for a task. Never the note someone wrote, a time, a site or the name of the task.
+- Shift planning app, My shifts: two more tick boxes under "Notifications on this phone": "Requests that wait for my answer" (only shown to someone who plans the roster) and "A task given to me" (only while the business uses tasks). Both start on. These two are for the phone only; mail is unchanged.
+- Back office, Notifications: the figures are now per kind (sent and not delivered), and when notifications could not be delivered the page says what the push service answered and how often. The figures are of the last 3 days, which is how long the server keeps the queue; the page said 7 days before, which was wrong.
+- Database change: none.
+
+## Next: restore only some parts of a backup (third step of fuller backups)
+
+- Back office, Backups, "Compare and restore": under the notes there is "Which parts to restore?" with a tickbox for every part the file holds. This works for any backup, also a nightly one or one made before this update.
+- Untick what should stay as it is here, press "Compare these parts", and the lists show only what those parts would change. A part that can't be restored without another brings it along.
+- The restore takes exactly the parts that were compared. With "replace everything" only those parts are made like the backup; the other parts are not touched, and an ingredient or recipe another part still uses is kept and named in the result.
+- The result and the security log say which parts were restored. The safety copy made first still holds everything.
+- No database change.
 
 ## Next: notifications about your shifts (web push, phase 1)
 
@@ -82,6 +99,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A clock tablet that works with no connection now needs a PIN of 6 digits (was 5 or 6). People with a 5-digit PIN can still clock in there while the connection is up and are asked to choose a new one; with no connection their name is not on the tablet until they did.
 - Clocking in on your own phone: someone with no shift who picks a site without place rules, while another site has rules, is clocked in and shown to the manager as "from outside the site".
 - Database change: one new column (`staff_pins.lock_count`, migration 0058).
+
+## Next: task level per screen, who is told what, and wait buttons +1, +2, +5
+
+- Back office, Screens, a kitchen or prep display: "Tasks this screen lists" (staff, cook, chef or manager tasks and below). It starts at cook, so tasks made from a recipe show on the screen. Before this a screen listed staff tasks only.
+- Kitchen notices: a dish that is out of stock (or back in stock) is shown to everyone who books orders at once. What the kitchen changes for one order (more wait, another quantity or add-ons, a dish taken off) goes to the person who booked it, and to the others if that person does not confirm in time.
+- Tell front of house: the wait buttons are now +1, +2 and +5 minutes, each tap adds to the wait, and "Clear wait" takes it all off again.
 
 ## Next: clock-in QR code on the clock kiosk
 

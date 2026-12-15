@@ -12,9 +12,19 @@ interface Answer {
   people: number;
   devices: number;
   queued: number;
-  sentLastWeek: number;
-  failedLastWeek: number;
+  sentLately: number;
+  failedLately: number;
+  kinds: { kind: string; sent: number; failed: number }[];
+  failures: { reason: string; count: number; lastAt: number }[];
 }
+/** The kinds this screen has a name for; a list of labels is a function, so the words are read when it is drawn. */
+const kindNames = (): Record<string, string> => ({
+  published: t("notifications.kind.published"),
+  timeoff: t("notifications.kind.timeoff"),
+  swap: t("notifications.kind.swap"),
+  asks: t("notifications.kind.asks"),
+  task: t("notifications.kind.task"),
+});
 
 /** Business > Notifications (ADR 0033): the business's switch for web push and a few figures. Owners and admins. */
 export function NotificationsScreen() {
@@ -68,9 +78,38 @@ export function NotificationsScreen() {
                 ? t("notifications.nobody")
                 : t("notifications.people", { count: answer.people, devices: answer.devices })}
             </p>
-            <p>{t("notifications.sent", { count: answer.sentLastWeek })}</p>
-            {answer.failedLastWeek > 0 ? <p>{t("notifications.failed", { count: answer.failedLastWeek })}</p> : null}
+            <p>{t("notifications.sent", { count: answer.sentLately })}</p>
+            {answer.failedLately > 0 ? <p>{t("notifications.failed", { count: answer.failedLately })}</p> : null}
             {answer.queued > 0 ? <p>{t("notifications.queued", { count: answer.queued })}</p> : null}
+            {answer.kinds.length > 0 ? (
+              <>
+                <h2 className="fc-h2">{t("notifications.perKind")}</h2>
+                <ul>
+                  {answer.kinds.map((k) => (
+                    <li key={k.kind}>
+                      {t("notifications.kindLine", {
+                        kind: kindNames()[k.kind] ?? t("notifications.kind.other"),
+                        sent: k.sent,
+                        failed: k.failed,
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {answer.failures.length > 0 ? (
+              <>
+                <h2 className="fc-h2">{t("notifications.failures")}</h2>
+                <ul>
+                  {answer.failures.map((f) => (
+                    <li key={f.reason}>
+                      {t("notifications.failure", { count: f.count, when: new Date(f.lastAt).toLocaleDateString(), reason: f.reason })}
+                    </li>
+                  ))}
+                </ul>
+                <p className="fc-line__sub">{t("notifications.failuresHelp")}</p>
+              </>
+            ) : null}
           </>
         ) : null}
       </Body>

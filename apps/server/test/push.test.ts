@@ -93,8 +93,10 @@ describe("the push routes", () => {
       people: 0,
       devices: 0,
       queued: 0,
-      sentLastWeek: 0,
-      failedLastWeek: 0,
+      sentLately: 0,
+      failedLately: 0,
+      kinds: [],
+      failures: [],
     });
     // Off for the business: nobody can switch a phone on.
     const early = await call("/push/devices", cook, "POST", phone("cook-1"));
@@ -134,17 +136,27 @@ describe("the push routes", () => {
 
   it("keep what each person wants to hear about, per kind, for the phone and for mail, to that person", async () => {
     const { call, cook, manager } = alone;
-    const all = { published: true, timeoff: true, swap: true };
-    expect(await json(await call("/push/choices", cook))).toEqual({ choices: { push: all, mail: all } });
+    const mail = { published: true, timeoff: true, swap: true };
+    const all = { ...mail, asks: true, task: true };
+    // A cook is asked nothing as a planner, so that box is not offered; a manager plans the roster and gets it.
+    // A task given is offered only once the business uses tasks.
+    const before = await json(await call("/push/choices", cook));
+    expect(before.offered).toEqual({ push: ["published", "timeoff", "swap"], mail: ["published", "timeoff", "swap"] });
+    expect((await call("/apps", alone.owner, "PUT", { tasks: true })).status).toBe(200);
+    const forCook = { push: ["published", "timeoff", "swap", "task"], mail: ["published", "timeoff", "swap"] };
+    const forManager = { push: ["published", "timeoff", "swap", "asks", "task"], mail: ["published", "timeoff", "swap"] };
+    expect(await json(await call("/push/choices", cook))).toEqual({ choices: { push: all, mail }, offered: forCook });
     expect(await json(await call("/push/choices", cook, "PUT", { push: { swap: false }, mail: { published: false } }))).toEqual({
-      choices: { push: { ...all, swap: false }, mail: { ...all, published: false } },
+      choices: { push: { ...all, swap: false }, mail: { ...mail, published: false } },
+      offered: forCook,
     });
     // A later save of one box leaves the others as they were, and nobody else's change.
-    expect((await json(await call("/push/choices", cook, "PUT", { push: { swap: true } }))).choices).toEqual({
-      push: all,
-      mail: { ...all, published: false },
+    expect((await json(await call("/push/choices", cook, "PUT", { push: { swap: true, task: false } }))).choices).toEqual({
+      push: { ...all, task: false },
+      mail: { ...mail, published: false },
     });
-    expect(await json(await call("/push/choices", manager))).toEqual({ choices: { push: all, mail: all } });
+    await call("/push/choices", cook, "PUT", { push: { task: true } });
+    expect(await json(await call("/push/choices", manager))).toEqual({ choices: { push: all, mail }, offered: forManager });
     const wrong = await call("/push/choices", cook, "PUT", { push: { swap: "no" } });
     expect(wrong.status).toBe(400);
     expect((await json(wrong)).error).toBe("Choose on or off.");
@@ -155,6 +167,28 @@ describe("the push routes", () => {
       s.selectFrom("person_settings").select("value").where("key", "=", "notify.off").execute(),
     );
     expect(kept).toEqual([]);
+  });
+
+  it("tell the planners with a phone when someone asks for days off: found from the memberships, never the asker", async () => {
+    const { call, cook, owner, userIds } = alone;
+    // The cook's login is Ann Peeters on the staff list. The manager has a phone (above), the owner has none.
+    expect((await call("/people", owner, "POST", { name: "Ann Peeters", userId: userIds.cook })).status).toBeLessThan(300);
+    const asked = await call("/my/time-off", cook, "POST", { from: "2027-02-01", to: "2027-02-02", note: "Wedding" });
+    expect(asked.status).toBe(201);
+    const rows = await withCompany(alone.db, alone.companyId, (s) =>
+      s.selectFrom("push_outbox").select(["user_id", "kind", "title", "body", "url"]).where("kind", "=", "asks").execute(),
+    );
+    expect(rows).toEqual([
+      {
+        user_id: userIds.manager,
+        kind: "asks",
+        title: "Days off asked",
+        body: "Ann asks for days off. Mon 1 Feb to Tue 2 Feb.",
+        url: "/shifts/#roster/asks",
+      },
+    ]);
+    // Out of the queue again, so the tests below count what they queue themselves.
+    await withCompany(alone.db, alone.companyId, (s) => s.deleteFrom("push_outbox").where("kind", "=", "asks").execute());
   });
 
   it("send a test to the asker's own phones only, open the app it was switched on in, and wait between two tests", async () => {

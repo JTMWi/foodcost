@@ -816,6 +816,72 @@ describe("audit scenarios", () => {
     expect(await ingredient("Paprika")).toBeUndefined();
   });
 
+  it("restores only the chosen parts of a backup, and offers only the parts a file holds", async () => {
+    type Cmp = {
+      id: string;
+      info: { parts: string[] | null };
+      choose: { id: string; needs: string[] }[];
+      chosen: string[] | null;
+      onlyHere: Record<string, number>;
+    };
+    const json = async <T>(r: Promise<Response> | Response) => (await r).json() as Promise<T>;
+    const whole = await json<{ name: string }>(call("/backups", owner, "POST"));
+    // Since the backup: one more ingredient and one more recipe.
+    expect((await call("/ingredients", owner, "POST", { name: "Nutmeg" })).status).toBe(201);
+    const soup = await json<{ id: string }>(call("/recipes", owner, "POST", { name: "Night soup", servings: 2, lines: [] }));
+    const cmp = await json<Cmp>(call(`/backups/files/${whole.name}/compare`, owner, "POST", {}));
+    expect(cmp.info.parts).toBeNull();
+    expect(cmp.chosen).toBeNull();
+    expect(cmp.choose.map((p) => p.id)).toEqual(["inventory", "stock", "recipes", "menu", "production", "shifts", "tasks"]);
+    expect(cmp.onlyHere).toEqual({ ingredient: 1, recipe: 1 });
+
+    for (const parts of [["accounts"], []])
+      expect((await call("/backups/restore/parts", owner, "POST", { id: cmp.id, parts })).status).toBe(400);
+    expect((await call("/backups/restore/parts", owner, "POST", { id: "nothing", parts: ["inventory"] })).status).toBe(410);
+    expect((await call("/backups/restore/parts", cook, "POST", { id: cmp.id, parts: ["inventory"] })).status).toBe(403);
+    // Stock brings inventory along; the recipe that is only here is no longer the comparison's business.
+    const stock = await json<Cmp>(call("/backups/restore/parts", owner, "POST", { id: cmp.id, parts: ["stock"] }));
+    expect(stock).toMatchObject({ id: cmp.id, chosen: ["inventory", "stock"], onlyHere: { ingredient: 1 } });
+    expect(stock.info.parts).toBeNull();
+    const inventory = await json<Cmp>(call("/backups/restore/parts", owner, "POST", { id: cmp.id, parts: ["inventory"] }));
+    expect(inventory.chosen).toEqual(["inventory"]);
+    expect(inventory.onlyHere).toEqual({ ingredient: 1 });
+
+    expect((await call("/confirm-password", owner, "POST", { password: PASSWORD })).status).toBe(200);
+    const done = await json<{ removed: Record<string, number>; parts: string[] }>(
+      call("/backups/restore", owner, "POST", { id: cmp.id, mode: "replace", defaultChoice: "backup" }),
+    );
+    // "Replace everything" for the inventory alone: the new ingredient goes, the new recipe stays.
+    expect(done).toMatchObject({ removed: { ingredient: 1 }, parts: ["inventory"] });
+    expect(JSON.stringify(await json(call("/ingredients", owner)))).not.toContain("Nutmeg");
+    expect(JSON.stringify(await json(call("/recipes", owner)))).toContain("Night soup");
+
+    // All the parts there are is the whole file again.
+    const again = await json<Cmp>(call(`/backups/files/${whole.name}/compare`, owner, "POST", {}));
+    const all = await json<Cmp>(
+      call("/backups/restore/parts", owner, "POST", { id: again.id, parts: ["stock", "menu", "production", "tasks"] }),
+    );
+    expect(all.chosen).toBeNull();
+    expect(all.onlyHere).toEqual({ recipe: 1 });
+
+    // A file of parts offers its own parts and no others.
+    const part = await json<{ name: string }>(call("/backups", owner, "POST", { parts: ["recipes"] }));
+    const opened = await json<Cmp>(call(`/backups/files/${part.name}/compare`, owner, "POST", {}));
+    expect(opened.info.parts).toEqual(["inventory", "recipes"]);
+    expect(opened.choose.map((p) => p.id)).toEqual(["inventory", "recipes"]);
+    expect(opened.chosen).toBeNull();
+    const refused = await call("/backups/restore/parts", owner, "POST", { id: opened.id, parts: ["shifts"] });
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/does not hold that part/);
+    expect((await json<Cmp>(call("/backups/restore/parts", owner, "POST", { id: opened.id, parts: ["recipes"] }))).chosen).toBeNull();
+    expect((await json<Cmp>(call("/backups/restore/parts", owner, "POST", { id: opened.id, parts: ["inventory"] }))).chosen).toEqual([
+      "inventory",
+    ]);
+
+    expect((await call(`/recipes/${soup.id}`, owner, "DELETE")).status).toBe(200);
+    for (const name of [whole.name, part.name]) expect((await call(`/backups/files/${name}`, owner, "DELETE")).status).toBe(200);
+  });
+
   it("refuses a comparison from another company or one older than 30 minutes with 410", async () => {
     const file = (await (await call("/backups", owner)).json()).files[0];
     const cmp = await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json();

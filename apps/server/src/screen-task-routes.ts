@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { ordersUntilOf, type DeviceIdentity } from "@foodcost/auth";
+import { ordersUntilOf, taskLevelOf, type DeviceIdentity } from "@foodcost/auth";
 import { InputError, withCompany, type CompanyScope, type Db } from "@foodcost/db";
 import { localOf } from "@foodcost/roster";
 import { listSites } from "@foodcost/staff";
@@ -9,10 +9,11 @@ import type { ScreenKit, Vars } from "./screen-routes.ts";
 /**
  * Tasks on a kitchen display (ADR 0029, amendment "tasks on the kitchen display"): today's open tasks at the screen's own site, one
  * of them opened with its steps and pictures, a step ticked, a task finished. Nobody signs in on a wall screen, so a tick or a finish
- * is the screen's: the `task.completed` event names the device. The screen sees what the lowest level sees and nothing of another
+ * is the screen's: the `task.completed` event names the device. The screen sees the tasks up to the level its settings say (cook to start with) and nothing of another
  * day or site, and an id it sends is looked up in that same list, never on its own. Only shift planning code is imported.
  */
-const SCREEN: Viewer = { level: "staff", staffId: null, plans: false, ticksAll: true };
+/** What a screen sees: tasks up to the level its settings say ("cook" to start with, so tasks made from recipes show). */
+const viewerOf = (d: DeviceIdentity): Viewer => ({ level: taskLevelOf(d.config), staffId: null, plans: false, ticksAll: true });
 
 /**
  * What the screen's settings say it shows; a kitchen display set before the choice existed shows both. A prep display shows tasks,
@@ -29,7 +30,7 @@ export const KITCHEN_SCREENS = ["kitchen", "prep"] as const;
 export async function todayOnScreen(s: CompanyScope, d: DeviceIdentity, at: number): Promise<GivenTask[]> {
   const tz = (await listSites(s)).find((x) => x.id === d.siteId)?.timeZone ?? "Europe/Brussels";
   const day = localOf(at, tz).day;
-  return (await listGiven(s, { from: day, to: day, siteId: d.siteId }, SCREEN)).filter((t) => t.day === day);
+  return (await listGiven(s, { from: day, to: day, siteId: d.siteId }, viewerOf(d))).filter((t) => t.day === day);
 }
 /** One of them by its id; an id that is not in today's list of this screen is "not there", whatever it names. */
 export async function taskOnScreen(s: CompanyScope, d: DeviceIdentity, id: string, at: number): Promise<GivenTask> {
@@ -95,7 +96,7 @@ export function screenTasks(app: Hono<Vars>, kit: ScreenKit, opts: { db: Db; now
     if (typeof input.done !== "boolean") throw new InputError("Say whether the step is done.", "done");
     const task = await withCompany(db, d.companyId, async (s) => {
       const t = await mine(s, d, c.req.param("id") ?? "");
-      return tickStep(s, { id: t.id, stepId: c.req.param("stepId") ?? "", done: input.done as boolean }, SCREEN);
+      return tickStep(s, { id: t.id, stepId: c.req.param("stepId") ?? "", done: input.done as boolean }, viewerOf(d));
     });
     return c.json({ task: whole(task) });
   });
@@ -106,7 +107,7 @@ export function screenTasks(app: Hono<Vars>, kit: ScreenKit, opts: { db: Db; now
     const d = c.get("screen");
     const task = await withCompany(db, d.companyId, async (s) => {
       const t = await mine(s, d, c.req.param("id") ?? "");
-      return completeTask(s, { id: t.id, userId: null, deviceId: d.deviceId }, SCREEN, now());
+      return completeTask(s, { id: t.id, userId: null, deviceId: d.deviceId }, viewerOf(d), now());
     });
     return c.json({ task: whole(task) });
   });

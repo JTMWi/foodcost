@@ -90,7 +90,16 @@ describe("the Screens screen", () => {
       siteId: "s1",
       name: "Pass",
       mode: "kitchen",
-      config: { shows: "both", flash: false, sound: true, volume: 100, stations: [], othersLine: true, timerNumbers: true },
+      config: {
+        shows: "both",
+        flash: false,
+        sound: true,
+        volume: 100,
+        stations: [],
+        othersLine: true,
+        timerNumbers: true,
+        taskLevel: "cook",
+      },
     });
   });
 
@@ -137,6 +146,7 @@ describe("the Screens screen", () => {
       stations: ["st1"],
       othersLine: true,
       timerNumbers: false,
+      taskLevel: "cook",
     });
   });
 

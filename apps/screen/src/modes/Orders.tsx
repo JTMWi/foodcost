@@ -98,7 +98,7 @@ interface Draft {
   addons: Record<string, string[]>;
   unaccept: boolean;
 }
-const WAIT_STEPS = [5, 10, 15];
+const WAIT_STEPS = [1, 2, 5];
 
 function Tickets({ look }: { look: OrderLook }) {
   const { data, offline, refresh } = useAnswer<Answer>("/tickets", 5_000);

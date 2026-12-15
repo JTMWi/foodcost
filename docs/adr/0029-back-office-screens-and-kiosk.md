@@ -128,6 +128,14 @@ method `code`, `codeFor`/`codeMatches`, the screen option `placeCode`, `GET /scr
 are saved again. Clock events already written with `place: {method: "code"}` stay as they are. Where the text above names the code,
 it describes what was built first.
 
+## Amendment (2026-12-15): task level per screen, and who is told what
+
+A kitchen or prep display lists tasks up to the level in its config `taskLevel` (`staff`, `cook`, `chef`, `manager`; `cook` to start), so tasks made
+from a recipe (level cook) show unless someone lowers it; John asked to keep the choice open rather than hide them. Kitchen notices: what the
+kitchen changes for one order's guests (wait, quantity or add-ons changed, a dish taken off) is for the person who booked it, then the others after
+`orders.noticeMinutes`; a dish out of stock, or back, touches other guests too and goes to everyone who books orders at once. Wait steps are +1, +2
+and +5 minutes, each adding to the wait, with a button that clears it.
+
 ## Amendment (2026-12-15): the clock-in code is back, on the clock kiosk only
 
 John's rule: a clock-in QR code is shown only on a clock kiosk, never on a kitchen display, prep display, menu or pictures screen,

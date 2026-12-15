@@ -370,6 +370,15 @@ export async function correctOrder(
       .set("remove" in a ? { removed_at: now } : a.set)
       .where("id", "=", a.id)
       .execute();
+    // The kitchen changed what a guest gets: the person who booked the order is told (taking back the accept changes nothing for a guest).
+    await tell(scope, {
+      ticket,
+      line: open.find((l) => l.id === a.id)!,
+      siteId: input.siteId,
+      kind: "remove" in a ? "removed" : "changed",
+      minutes: null,
+      now,
+    });
   }
   if (input.unaccept === true) {
     const ids = open.filter((l) => l.acceptedAt != null && !asked.some((a) => a.id === l.id && "remove" in a)).map((l) => l.id);
@@ -442,11 +451,12 @@ export async function markOut(
 }
 
 /**
- * Notices: what the kitchen said about an order. A notice is for the person who booked the order; when that person does not confirm
- * it within the business's minutes (`orders.noticeMinutes`, 2 to start with), everyone who books orders gets it. One tap by anyone
- * who got it confirms it for all.
+ * Notices: what the kitchen said about an order. What changes only that order (extra wait, a dish changed or taken off) is for the person
+ * who booked it; when that person does not confirm it within the business's minutes (`orders.noticeMinutes`, 2 to start with), everyone
+ * who books orders gets it. What touches other guests too (a dish out of stock, or back) goes to everyone who books orders at once.
+ * One tap by anyone who got it confirms it for all.
  */
-export type NoticeKind = "wait" | "out" | "back";
+export type NoticeKind = "wait" | "out" | "back" | "changed" | "removed";
 export interface OrderNotice {
   id: string;
   kind: NoticeKind;
@@ -458,6 +468,8 @@ export interface OrderNotice {
   at: number;
   /** True for the person who booked the order; false for someone who got it because it was not confirmed in time. */
   mine: boolean;
+  /** True when the notice is for everyone who books orders from the start (out of stock, in stock again). */
+  everyone: boolean;
 }
 
 const NOTICE_KEY = "orders.noticeMinutes";
@@ -519,7 +531,7 @@ async function tell(
       label: input.ticket.label,
       dish: line.name,
       minutes: kind === "wait" ? input.minutes : null,
-      for_user: order?.created_by ?? null,
+      for_user: kind === "out" || kind === "back" ? null : (order?.created_by ?? null),
       created_at: now,
       seen_at: null,
       seen_by: null,
@@ -547,6 +559,7 @@ export async function orderNotices(
       minutes: r.minutes,
       at: Number(r.created_at),
       mine: r.for_user === input.userId,
+      everyone: r.for_user == null,
     }));
 }
 
