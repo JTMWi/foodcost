@@ -93,6 +93,9 @@ interface Comparison {
   newPictures: number;
   notes: string[];
   labels: Record<Kind, string>;
+  /** The parts that can be picked from this file, and the ones this comparison is about (null: all of them). */
+  choose?: PartInfo[];
+  chosen?: Part[] | null;
 }
 interface Restored {
   mode: "merge" | "replace";
@@ -108,6 +111,8 @@ interface Restored {
   batchId: string;
   safetyCopy: string;
   from: string;
+  /** The parts that were restored, when not all the file holds. */
+  parts?: Part[] | null;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : t("backups.somethingWentWrong"));
@@ -601,7 +606,13 @@ function Trouble({ o }: { o: Overview }) {
   return <Notice tone="error">{text}</Notice>;
 }
 
-function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => void; go: (path: string) => void }) {
+function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: () => void; go: (path: string) => void }) {
+  // The comparison on the screen: the one the file was opened with, until other parts are compared.
+  const [cmp, setCmp] = useState(opened);
+  const choose = cmp.choose ?? [];
+  const compared = cmp.chosen ?? choose.map((p) => p.id);
+  const [parts, setParts] = useState<Part[]>(compared);
+  const partsChanged = parts.join() !== compared.join();
   const [mode, setMode] = useState<"merge" | "replace">("merge");
   const [pick, setPick] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -616,6 +627,21 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
     try {
       const choices = Object.fromEntries(cmp.conflicts.map((c) => [c.id, pick[c.id] ? "backup" : "current"]));
       setDone(await api<Restored>("/kitchen/backups/restore", { method: "POST", body: { id: cmp.id, mode, choices } }));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+  /** Compares again for the ticked parts; the restore then takes exactly those. */
+  async function compareParts() {
+    setBusy("parts");
+    setError(null);
+    try {
+      const next = await api<Comparison>("/kitchen/backups/restore/parts", { method: "POST", body: { id: cmp.id, parts } });
+      setCmp(next);
+      setParts(next.chosen ?? (next.choose ?? []).map((p) => p.id));
+      setPick({});
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -661,6 +687,7 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
                   done.kept ? t("backups.keptAsTheyWereHere", { kept: done.kept }) : "",
                   done.pictures ? t("backups.picturesCameBack", { pictures: done.pictures }) : "",
                   done.plans ? t("backups.plansCameBack", { count: done.plans }) : "",
+                  done.parts?.length ? t("backups.onlyThesePartsRestored", { parts: partNames(done.parts) }) : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}
@@ -707,6 +734,35 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
         {cmp.notes.map((n) => (
           <Notice key={n}>{n}</Notice>
         ))}
+        {choose.length > 1 ? (
+          <>
+            <fieldset>
+              <legend>{t("backups.whichPartsToRestore")}</legend>
+              <p className="fc-muted">{t("backups.restorePartsHint")}</p>
+              {choose.map((p) => (
+                <label key={p.id} className="fc-check">
+                  <input
+                    type="checkbox"
+                    checked={parts.includes(p.id)}
+                    disabled={!!busy}
+                    onChange={(e) => setParts(togglePart(choose, parts, p.id, e.target.checked))}
+                  />{" "}
+                  {PART()[p.id] ?? p.id}
+                </label>
+              ))}
+            </fieldset>
+            {partsChanged ? (
+              <>
+                <p className="fc-muted">{t("backups.compareTickedFirst")}</p>
+                <Actions>
+                  <Button onClick={() => void compareParts()} disabled={!!busy || !parts.length}>
+                    {busy === "parts" ? t("backups.comparing") : t("backups.compareTheseParts")}
+                  </Button>
+                </Actions>
+              </>
+            ) : null}
+          </>
+        ) : null}
         {counts(cmp.onlyBackup, cmp.labels) ? (
           <Line label={t("backups.onlyInTheBackup")} sub={t("backups.addedBackByARestore")} value={counts(cmp.onlyBackup, cmp.labels)} />
         ) : null}
@@ -760,8 +816,8 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
         ) : null}
         <p className="fc-muted">{t("backups.aSafetyCopyIsMadeFirst")}</p>
         <Actions>
-          <Button onClick={() => void restore()} disabled={!!busy}>
-            {busy
+          <Button onClick={() => void restore()} disabled={!!busy || partsChanged}>
+            {busy === "restore"
               ? t("backups.restoring")
               : mode === "replace"
                 ? t("backups.replaceWithTheBackup")

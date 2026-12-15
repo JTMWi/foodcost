@@ -3,6 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: restore only some parts of a backup (third step of fuller backups)
+
+- Back office, Backups, "Compare and restore": under the notes there is "Which parts to restore?" with a tickbox for every part the file holds. This works for any backup, also a nightly one or one made before this update.
+- Untick what should stay as it is here, press "Compare these parts", and the lists show only what those parts would change. A part that can't be restored without another brings it along.
+- The restore takes exactly the parts that were compared. With "replace everything" only those parts are made like the backup; the other parts are not touched, and an ingredient or recipe another part still uses is kept and named in the result.
+- The result and the security log say which parts were restored. The safety copy made first still holds everything.
+- No database change.
+
 ## Next: notifications about your shifts (web push, phase 1)
 
 - A phone with notifications switched on now gets one when the roster is published with a change for that person, when their days off are answered, and when something happens in a shift swap they are part of: a colleague offers them a shift by name, a colleague says yes or no to their offer, or the manager says no. A manager's yes to a swap is a roster change, so it comes as that.
