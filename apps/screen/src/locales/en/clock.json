@@ -31,7 +31,7 @@
   "clock.choosePinAgain": "Type the new PIN again",
   "clock.pinsDiffer": "The two PINs are not the same. Try again.",
   "clock.pinChanged": "Your PIN is changed.",
-  "clock.shortPin": "This screen works with no connection, so your PIN should have 5 or 6 digits.",
+  "clock.shortPin": "This screen works with no connection, so your PIN should have 6 digits.",
   "clock.changePin": "Choose a longer PIN",
   "clock.skip": "Not now",
   "clock.strip.offline": "No connection. Times are saved on this tablet and sent when it is back.",
@@ -45,5 +45,5 @@
   "clock.problems_other": "{{count}} times could not be saved. Tell your manager.",
   "clock.problem": "{{name}}, {{action}} at {{time}}: {{message}}",
   "clock.problemsClear": "Got it",
-  "clock.queueNoOfflinePin": "Your PIN is not on this tablet. It needs 5 or 6 digits and a connection once."
+  "clock.queueNoOfflinePin": "Your PIN is not on this tablet. It needs 6 digits and a connection once."
 }

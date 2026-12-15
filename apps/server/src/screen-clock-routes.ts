@@ -8,6 +8,7 @@ import {
   clockEvents,
   localOf,
   offlineEntries,
+  PIN_MIN_OFFLINE,
   punchSignatureOk,
   readTold,
   runningOf,
@@ -178,8 +179,8 @@ export function clockKiosk(
       const row = await s.selectFrom("staff").select("display_name").where("id", "=", staffId).executeTakeFirst();
       return { status, name: ctx.shortName(row?.display_name ?? "") };
     });
-    // Offline use needs 5 or more digits: a shorter PIN works here but is asked to be changed.
-    return c.json({ ok: true, ...out, shortPin: d.config.offline === true && r.digits < 5 });
+    // Offline use needs 6 digits: a shorter PIN works here but is asked to be changed.
+    return c.json({ ok: true, ...out, shortPin: d.config.offline === true && r.digits < PIN_MIN_OFFLINE });
   });
 
   app.post("/clock/change-pin", need, async (c) => {
@@ -195,8 +196,8 @@ export function clockKiosk(
     await withCompany(db, d.companyId, async (s) => {
       if (b.newPin === b.pin) throw new InputError("Choose a PIN that is different from the one you have.", "pin");
       const digits = typeof b.newPin === "string" ? b.newPin.length : 0;
-      if (d.config.offline === true && digits > 0 && digits < 5)
-        throw new InputError("This screen works with no connection, so a PIN needs 5 or 6 digits.", "pin");
+      if (d.config.offline === true && digits > 0 && digits < PIN_MIN_OFFLINE)
+        throw new InputError("This screen works with no connection, so a PIN needs 6 digits.", "pin");
       await setPin(s, staffId, b.newPin, { now: now() });
     });
     await logSecurity(

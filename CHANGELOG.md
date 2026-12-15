@@ -11,7 +11,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A clock tablet that keeps asking too fast writes one line a minute in the security log, not one per ask.
 - PDFs for screens are drawn one at a time. When two are already waiting, the next upload is asked to send it again in a moment.
 - An invitation whose roles could not be saved is withdrawn again, so nobody joins with the wrong role.
-- Database change: none.
+- Clock-in PIN: the lock after five wrong tries grows. The first lasts ten minutes, the second in a row an hour, every later one a day, until the right PIN is typed or a new PIN is chosen. Someone locked out for a day chooses a new PIN in the app, or a manager clears it or gives a one-time PIN.
+- A clock tablet that works with no connection now needs a PIN of 6 digits (was 5 or 6). People with a 5-digit PIN can still clock in there while the connection is up and are asked to choose a new one; with no connection their name is not on the tablet until they did.
+- Clocking in on your own phone: someone with no shift who picks a site without place rules, while another site has rules, is clocked in and shown to the manager as "from outside the site".
+- Database change: one new column (`staff_pins.lock_count`, migration 0058).
 
 ## Next: the till's staff list, clocking in on the till, and what the kitchen tells it (fourth step of our own till)
 

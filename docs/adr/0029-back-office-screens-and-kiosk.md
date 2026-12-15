@@ -284,3 +284,31 @@ for the other stations, the timer bar, and correcting an order are the next part
   them yet.
 - Not built: a notice for a correction (quantity, add-ons, a dish taken off), the same dish twice on one booking with different
   add-ons, and an add-on's stock coming back when a guest sends the dish back.
+
+## Amendment, 2026-12-15: after the security audit (PIN lock, offline PINs, a site without rules)
+The audit of 14 December left three questions about the clock; John chose to fix all three.
+- **The PIN lock grows.** Five wrong tries locked a person for ten minutes every time, so a 4-digit PIN fell to patient
+  guessing at the kiosk in about two weeks. Now the first lock lasts ten minutes, the second in a row an hour and every
+  later one a day (`staff_pins.lock_count`, migration 0058, `PIN_LOCKS_MS`); a right PIN or a new PIN starts again. After
+  the first two locks that is five tries a day. The price: a colleague can lock someone out for a day by typing wrong
+  PINs under their name. The way out is the one that was there: the person chooses a new PIN in the app, or a manager
+  clears it or gives a one-time one. The lock a tablet keeps for itself while offline stays ten minutes: it only slows
+  down someone at the pad, and whoever has the tablet's storage is not held by it anyway.
+- **What a stolen tablet gives away, and six digits.** A tablet with offline use on holds, per person with a shift at
+  its site, a salt and a check value (a hash of the PBKDF2 verifier). The AES key that wraps them is not extractable in
+  the browser, which stops a copy of the files alone but not someone who runs code in that browser profile. Whoever
+  gets the check values can try every PIN against them without any lock: 600,000 rounds per try, so all 100,000
+  5-digit PINs or all 1,000,000 6-digit ones are a matter of hours on one graphics card, not of years. Six digits
+  (`PIN_MIN_OFFLINE`, was 5) make it ten times the work and no more; a PIN stays a PIN. What such a guess gives is
+  a way to clock in or out as that person at a kiosk and to sign queued punches, nothing else: no login, no data.
+  Hence the rules that stay: offline use is off unless switched on per tablet, on https only; removing the screen in
+  the back office makes the tablet wipe itself and its punches refused; a person whose PIN may be known chooses a new
+  one, which makes every older signature worthless. People with a 5-digit PIN keep it at an online kiosk and are asked
+  to choose six digits at an offline one.
+- **A site without rules is no way around another site's rules.** Rules are per site, and someone with no shift picks
+  the site they clock in at. Picking a site without rules skipped the rules of the site they should be at. Now, when the
+  person picked the site themselves (`chosen` on `placeCheck`: no shift of theirs said where they are), that site has
+  no rules and another active site has some, the clock-in goes through and is recorded as from outside
+  (`{ method: "outside", flagged: true }`), which the manager's board already shows. It is never refused: a business
+  may well have one site with rules and one without, and then the mark is only a note. With a shift at the site, or
+  where no site has rules, nothing changes.
