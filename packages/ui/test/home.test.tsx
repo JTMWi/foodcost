@@ -170,7 +170,7 @@ describe("the blocks a person can arrange", () => {
       planner: { board: { in: 0, break: 0, waiting: 0, late: 0, missed: 0, stillIn: 0 }, asks: null, reminders: null },
       kitchen: { low: { count: 0, names: [] }, orders: null, sold: null, may: { sold: true, suppliers: false } },
     };
-    expect(availableBlocks(quiet, links)).toEqual(["next-shift", "clock", "hours", "tasks", "who-is-in", "low-stock", "sold"]);
+    expect(availableBlocks(quiet, links)).toEqual(["clock", "next-shift", "tasks", "who-is-in", "low-stock", "sold", "hours"]);
     // No staff record and no kitchen answer: nothing to arrange.
     expect(availableBlocks({ personal: { ...personal, me: null } }, links)).toEqual([]);
     // Without a link to the supplier report (shift planning has none) that block is not offered.
