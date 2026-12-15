@@ -51,6 +51,8 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
   }, []);
   async function signOut() {
     try {
+      // Told while the sign-in still holds (ADR 0033).
+      await (await import("../forget-push.ts")).forgetPush();
       await api("/auth/sign-out", { method: "POST", body: {} });
       onSignedOut();
     } catch (e) {

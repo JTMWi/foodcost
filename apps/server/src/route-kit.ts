@@ -1,4 +1,5 @@
 import type { Mailer } from "@foodcost/mail";
+import type { Pusher } from "@foodcost/push";
 import type { Context } from "hono";
 import type { Access, can, SecurityEvent } from "@foodcost/auth";
 import type { ChangeContext, CompanyScope, Db } from "@foodcost/db";
@@ -35,6 +36,8 @@ export interface Kit {
   productName: string;
   /** Sends mail; null when no mail host is set (SMTP_HOST). */
   mailer: Mailer | null;
+  /** Sends web push; null when the install has no https address (ADR 0033). */
+  pusher: Pusher | null;
   /** The address people open (BASE_URL); empty in tests that set none. */
   baseURL: string;
 }

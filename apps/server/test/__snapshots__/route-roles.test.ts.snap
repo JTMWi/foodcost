@@ -27,6 +27,7 @@ DELETE /packs/:id: owner admin manager
 DELETE /people/:id/contracts/:contractId: owner admin
 DELETE /people/:id/documents/:documentId: owner admin
 DELETE /people/:id/documents/:documentId/file: owner admin
+DELETE /push/devices/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /recipes/:id: owner admin manager
 DELETE /roles/:key: owner
 DELETE /roster/templates/:id: owner admin manager chef
@@ -132,6 +133,8 @@ GET /positions: owner admin manager chef viewer
 GET /price-alerts: owner admin manager viewer
 GET /price-alerts/threshold: owner admin manager viewer
 GET /price-changes: owner admin manager viewer
+GET /push: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /push/settings: owner admin
 GET /recipes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id/cost-trend: owner admin manager viewer
@@ -260,6 +263,10 @@ POST /people/:id/documents: owner admin
 POST /positions: owner admin
 POST /positions/delete: owner admin
 POST /positions/usual: owner admin
+POST /push/devices: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /push/forget: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /push/here: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /push/test: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /recipes: owner admin manager cook kitchen_help chef
 POST /roles: owner
 POST /roster/copy-week: owner admin manager chef
@@ -350,6 +357,7 @@ PUT /people/:id/national-number: owner admin
 PUT /people/:id/student-year: owner admin
 PUT /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /price-alerts/threshold: owner admin
+PUT /push/settings: owner admin
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
 PUT /roles/:key: owner
 PUT /roster/checks: owner admin

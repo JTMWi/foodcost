@@ -1,0 +1,263 @@
+import { createECDH, randomBytes } from "node:crypto";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withCompany } from "@foodcost/db";
+import { createPusher, makePushKeys, queuePush, type PushRequest } from "@foodcost/push";
+import { APP_ONLY } from "../src/api-v1.ts";
+import { appOfPath } from "../src/app-routes.ts";
+import { behindTheDoor } from "../src/backoffice-routes.ts";
+import { pushSetup } from "../src/push-keys.ts";
+import { sendDuePushes } from "../src/push-service.ts";
+import { parseSettings } from "../src/settings-file.ts";
+import { install, PASSWORD, type Install } from "./shift-install.ts";
+
+/* Web push over the routes (ADR 0033): the business switch, a person's own phones, the test, the queue. Encryption is tested in packages/push. */
+let alone: Install;
+let bare: Install;
+const posted: PushRequest[] = [];
+/** What the pretend push service answers per address; 201 when nothing is said. */
+const answers = new Map<string, number>();
+const keys = makePushKeys();
+const pusher = createPusher({ ...keys, subject: "https://food.example.com" }, async (req) => {
+  posted.push(req);
+  return { status: answers.get(req.endpoint) ?? 201, text: "" };
+});
+const json = async <T = Record<string, any>>(r: Response) => (await r.json()) as T; // eslint-disable-line @typescript-eslint/no-explicit-any
+const log = () => {};
+function phone(name: string, app = "shifts", label = "Chrome on Android") {
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  return {
+    endpoint: `https://fcm.googleapis.com/fcm/send/${name}`,
+    keys: { p256dh: ecdh.getPublicKey().toString("base64url"), auth: randomBytes(16).toString("base64url") },
+    app,
+    label,
+  };
+}
+const outbox = () =>
+  withCompany(alone.db, alone.companyId, (s) =>
+    s.selectFrom("push_outbox").select(["user_id", "status", "attempts", "last_error"]).orderBy("created_at").orderBy("key").execute(),
+  );
+
+beforeAll(async () => {
+  alone = await install("shifts", undefined, undefined, undefined, pusher);
+  bare = await install("shifts");
+}, 60_000);
+afterAll(async () => {
+  await alone.db.close();
+  await bare.db.close();
+});
+
+describe("the push routes", () => {
+  it("are shared by every app, stay out of the API, and the business switch is behind the back office door", () => {
+    for (const p of ["/push", "/push/devices", "/push/devices/x", "/push/forget", "/push/here", "/push/test", "/push/settings"]) {
+      expect(appOfPath(p), p).toBeNull();
+      expect(APP_ONLY.test(p), p).toBe(true);
+    }
+    expect(behindTheDoor("PUT", "/api/kitchen/push/settings")).toBe(true);
+    expect(behindTheDoor("POST", "/api/kitchen/push/devices")).toBe(false);
+  });
+
+  it("say when the server can't send, and switch nothing on there", async () => {
+    const { call, owner, cook } = bare;
+    expect(await json(await call("/push", cook))).toEqual({ available: false, businessOn: false, publicKey: null, devices: [] });
+    const on = await call("/push/settings", owner, "PUT", { enabled: true });
+    expect(on.status).toBe(400);
+    expect((await json(on)).error).toMatch(/only allow them when the app is opened at an https address/);
+    expect((await call("/push/devices", cook, "POST", phone("x"))).status).toBe(400);
+    expect((await call("/push/test", cook, "POST")).status).toBe(400);
+    // Switching off always works.
+    expect((await call("/push/settings", owner, "PUT", { enabled: false })).status).toBe(200);
+  });
+
+  it("let an owner or admin switch push on for the business, nobody else", async () => {
+    const { call, owner, manager, cook } = alone;
+    for (const who of [manager, cook]) {
+      expect((await call("/push/settings", who)).status).toBe(403);
+      expect((await call("/push/settings", who, "PUT", { enabled: true })).status).toBe(403);
+    }
+    expect(await json(await call("/push/settings", owner))).toEqual({
+      available: true,
+      enabled: false,
+      people: 0,
+      devices: 0,
+      queued: 0,
+      sentLastWeek: 0,
+      failedLastWeek: 0,
+    });
+    // Off for the business: nobody can switch a phone on.
+    const early = await call("/push/devices", cook, "POST", phone("cook-1"));
+    expect(early.status).toBe(400);
+    expect((await json(early)).error).toMatch(/switched off for this business/);
+    expect((await call("/push/settings", owner, "PUT", { enabled: "yes" })).status).toBe(400);
+    expect(await json(await call("/push/settings", owner, "PUT", { enabled: true }))).toEqual({ enabled: true });
+    expect(await json(await call("/push", cook))).toEqual({ available: true, businessOn: true, publicKey: keys.publicKey, devices: [] });
+  });
+
+  it("keep each person's phones to themselves and never send an address back", async () => {
+    const { call, cook, manager } = alone;
+    const added = await call("/push/devices", cook, "POST", phone("cook-1"));
+    expect(added.status).toBe(201);
+    const { device } = await json<{ device: { id: string } }>(added);
+    expect(device).toEqual({ id: device.id, app: "shifts", label: "Chrome on Android", createdAt: expect.any(Number), lastOkAt: null });
+    await call("/push/devices", manager, "POST", phone("manager-1", "web", "Safari on iPhone"));
+    const mine = await call("/push", cook);
+    const text = await mine.clone().text();
+    expect(text).not.toContain("fcm.googleapis.com");
+    expect(text).not.toContain("p256dh");
+    expect((await json(mine)).devices).toEqual([device]);
+    // A browser asks which row it is by naming its own address; somebody else's address is nobody's.
+    const mineIs = (who: string, name: string) =>
+      call("/push/here", who, "POST", { endpoint: `https://fcm.googleapis.com/fcm/send/${name}` });
+    expect(await json(await mineIs(cook, "cook-1"))).toEqual({ id: device.id });
+    expect(await json(await mineIs(manager, "cook-1"))).toEqual({ id: null });
+    expect(await json(await mineIs(cook, "never"))).toEqual({ id: null });
+    // Someone else's phone is not there to take off.
+    expect((await call(`/push/devices/${device.id}`, manager, "DELETE")).status).toBe(404);
+    // What is not a subscription is refused with words, a wrong shape with a 400.
+    const elsewhere = await call("/push/devices", cook, "POST", { ...phone("x"), endpoint: "https://192.168.1.5/push" });
+    expect(elsewhere.status).toBe(400);
+    expect((await json(elsewhere)).error).toMatch(/not one this server knows/);
+    expect((await call("/push/devices", cook, "POST", { ...phone("x"), keys: "abc" })).status).toBe(400);
+  });
+
+  it("send a test to the asker's own phones only, open the app it was switched on in, and wait between two tests", async () => {
+    const { call, cook, manager, viewer } = alone;
+    posted.length = 0;
+    expect(await json(await call("/push/test", manager, "POST"))).toEqual({ phones: 1, sent: 1, problems: [] });
+    expect(posted.map((p) => p.endpoint)).toEqual(["https://fcm.googleapis.com/fcm/send/manager-1"]);
+    const again = await call("/push/test", manager, "POST");
+    expect(again.status).toBe(429);
+    expect((await json(again)).error).toBe("Wait 10 seconds between two tests.");
+    // Someone with no phone switched on is told so.
+    const none = await call("/push/test", viewer, "POST");
+    expect(none.status).toBe(400);
+    expect((await json(none)).error).toMatch(/no phone or browser switched on yet/);
+    expect(await json(await call("/push/test", cook, "POST"))).toMatchObject({ phones: 1, sent: 1 });
+    expect((await json(await call("/push", cook))).devices[0].lastOkAt).toEqual(expect.any(Number));
+  });
+
+  it("forget a phone that is gone, and the one a person signs out on", async () => {
+    const { call, cook } = alone;
+    const second = phone("cook-2");
+    await call("/push/devices", cook, "POST", second);
+    answers.set(second.endpoint, 410);
+    // Another person, so the wait between two tests of one person is not in the way.
+    await withCompany(alone.db, alone.companyId, (s) =>
+      queuePush(s, { userId: alone.userIds.cook!, kind: "test", key: "gone-1", title: "Shifty", body: "Hello", url: "/shifts/" }),
+    );
+    expect(await sendDuePushes(alone.db, pusher, log)).toEqual({ sent: 1, retry: 0, failed: 0 });
+    expect((await json(await call("/push", cook))).devices.map((d: { label: string }) => d.label)).toHaveLength(1);
+    // Signing out: the browser names its own address. Somebody else's address, or none, changes nothing.
+    expect(
+      await json(await call("/push/forget", alone.manager, "POST", { endpoint: "https://fcm.googleapis.com/fcm/send/cook-1" })),
+    ).toEqual({
+      removed: false,
+    });
+    expect(await json(await call("/push/forget", cook, "POST", { endpoint: 42 }))).toEqual({ removed: false });
+    expect(await json(await call("/push/forget", cook, "POST", { endpoint: "https://fcm.googleapis.com/fcm/send/cook-1" }))).toEqual({
+      removed: true,
+    });
+    expect((await json(await call("/push", cook))).devices).toEqual([]);
+  });
+});
+
+describe("the queue", () => {
+  it("tries a push no phone took again, gives up after three tries, and never logs an address", async () => {
+    const { call, cook } = alone;
+    const p = phone("cook-3");
+    await call("/push/devices", cook, "POST", p);
+    answers.set(p.endpoint, 500);
+    const NOW = Date.now();
+    const MIN = 60_000;
+    await withCompany(alone.db, alone.companyId, (s) =>
+      queuePush(
+        s,
+        {
+          userId: alone.userIds.cook!,
+          kind: "roster.published",
+          key: "fail-1",
+          title: "Shifty",
+          body: "Your roster changed",
+          url: "/shifts/#mine",
+        },
+        NOW,
+      ),
+    );
+    const lines: string[] = [];
+    const keep = (_: string, detail?: unknown) => lines.push(String(detail));
+    expect(await sendDuePushes(alone.db, pusher, keep, NOW)).toEqual({ sent: 0, retry: 1, failed: 0 });
+    expect(await sendDuePushes(alone.db, pusher, keep, NOW + MIN)).toEqual({ sent: 0, retry: 0, failed: 0 });
+    expect(await sendDuePushes(alone.db, pusher, keep, Date.now() + 3 * MIN)).toEqual({ sent: 0, retry: 1, failed: 0 });
+    expect(await sendDuePushes(alone.db, pusher, keep, Date.now() + 20 * MIN)).toEqual({ sent: 0, retry: 0, failed: 1 });
+    expect((await outbox()).at(-1)).toEqual({
+      user_id: alone.userIds.cook,
+      status: "failed",
+      attempts: 3,
+      last_error: "The push service answered 500",
+    });
+    expect(lines.join("\n")).not.toContain("fcm.googleapis.com");
+    answers.delete(p.endpoint);
+  });
+
+  it("sends nothing to someone taken off the team, and forgets their phones", async () => {
+    const { call, owner, help } = alone;
+    await call("/push/devices", help, "POST", phone("help-0"));
+    await withCompany(alone.db, alone.companyId, (s) =>
+      queuePush(s, { userId: alone.userIds.kitchen_help!, kind: "test", key: "left-1", title: "Shifty", body: "Hello", url: "/shifts/" }),
+    );
+    // Not yet taken off the team, but no longer a member when the push is due: nothing goes out and the phone is forgotten.
+    const gone = "nobody-here";
+    await call("/push/devices", help, "POST", phone("help-1"));
+    await withCompany(alone.db, alone.companyId, async (s) => {
+      await s.updateTable("push_subscriptions").set({ user_id: gone }).where("user_id", "=", alone.userIds.kitchen_help!).execute();
+      await s.updateTable("push_outbox").set({ user_id: gone }).where("key", "=", "left-1").execute();
+    });
+    posted.length = 0;
+    await sendDuePushes(alone.db, pusher, log);
+    expect(posted).toEqual([]);
+    expect(
+      await withCompany(alone.db, alone.companyId, (s) =>
+        s.selectFrom("push_subscriptions").select("id").where("user_id", "=", gone).execute(),
+      ),
+    ).toEqual([]);
+    expect((await outbox()).find((r) => r.user_id === gone)).toMatchObject({ status: "nobody" });
+    // Taken off the team (the password again first): their phones go at once.
+    await call("/push/devices", help, "POST", phone("help-2"));
+    expect((await call("/confirm-password", owner, "POST", { password: PASSWORD })).status).toBe(200);
+    const team = await json<{ members: { id: string; userId: string }[] }>(await call("/team", owner));
+    const row = team.members.find((m) => m.userId === alone.userIds.kitchen_help)!;
+    expect((await call(`/team/members/${row.id}`, owner, "DELETE")).status).toBe(200);
+    expect(
+      await withCompany(alone.db, alone.companyId, (s) =>
+        s.selectFrom("push_subscriptions").select("id").where("user_id", "=", alone.userIds.kitchen_help!).execute(),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("the key pair at the first start", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "fc-push-")), "foodcost.env");
+  it("is made once on an https address, kept in the settings file for the server's user only, and used from then on", () => {
+    writeFileSync(file, "BETTER_AUTH_SECRET=abc\n");
+    const env: Record<string, string | undefined> = { BASE_URL: "https://food.example.com" };
+    const first = pushSetup(env, file, log)!;
+    expect(first.subject).toBe("https://food.example.com");
+    const kept = parseSettings(readFileSync(file, "utf8"));
+    expect(kept).toEqual({ BETTER_AUTH_SECRET: "abc", VAPID_PUBLIC_KEY: first.publicKey, VAPID_PRIVATE_KEY: first.privateKey });
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    // The next start reads the same pair (main.ts merges the file into the settings).
+    expect(pushSetup({ BASE_URL: "https://food.example.com", ...kept }, file, log)).toEqual(first);
+    expect(parseSettings(readFileSync(file, "utf8"))).toEqual(kept);
+  });
+  it("makes nothing on plain http, and says what to do with a broken pair", () => {
+    const other = join(mkdtempSync(join(tmpdir(), "fc-push-")), "foodcost.env");
+    expect(pushSetup({ BASE_URL: "http://192.168.1.10:8081" }, other, log)).toBeNull();
+    expect(() => readFileSync(other)).toThrow();
+    expect(() => pushSetup({ BASE_URL: "https://food.example.com", VAPID_PUBLIC_KEY: "x", VAPID_PRIVATE_KEY: "y" }, other, log)).toThrow(
+      /Take both lines out/,
+    );
+  });
+});

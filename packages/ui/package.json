@@ -10,6 +10,7 @@
     "./tokens.css": "./src/tokens.css",
     "./scanner": "./src/scanner.tsx",
     "./home": "./src/home.tsx",
+    "./push": "./src/push.ts",
     "./menu-display": "./src/menu-display.tsx",
     "./picture-menu": "./src/picture-menu.tsx"
   },

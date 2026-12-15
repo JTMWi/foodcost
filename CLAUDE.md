@@ -183,6 +183,19 @@ its code is in git history. Tests that compared against it now compare against r
   publish or a time-off answer into `mail_outbox`, off until an owner switches it on, `mail.optOut` per person) and sent by
   `apps/server/src/mail-service.ts` between transactions (3 tries; the table is `NOT_BACKED_UP`). `mail-routes.ts`: settings, test mail
   (password again), `/my/mail`. Mail is English. `SMTP_PASSWORD` is a secret: from `.env`, or, where that sets none, typed on Server settings (`mailPassword` on `PUT /server-settings`, kept in the settings file, never sent back, dropped when `SMTP_HOST` changes there).
+- `packages/push` (`@foodcost/push`, ADR 0033), on `@foodcost/db` only: web push. `lib.ts` is the one file importing `web-push` (pinned; types by hand in
+  `web-push.d.ts`); `keys.ts` (`pushConfigOf(env)`: `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` and an https `BASE_URL`, else null = no push);
+  `hosts.ts` (`PUSH_HOSTS`, `cleanEndpoint`: a new browser maker is a line there); `send.ts` (`payloadOf`: Declarative Web Push, `navigate` always in
+  this install; `createPusher`: the library encrypts and signs, `httpsPost` makes the request and refuses private addresses; 404/410 = gone, anything else
+  only failed); `store.ts` (company setting `push.enabled`, off by default; `push_subscriptions`: one row per browser found by the hash of its address,
+  ten per person, forgotten after five failures; `queuePush` into `push_outbox` inside the transaction of what it is about, a no-op while the business
+  is off or the person has no phone; both tables `NOT_BACKED_UP`). `apps/server/src/push-keys.ts` makes the key pair at the first start on https and
+  writes it to the settings file (the private key is in `SECRETS`); `push-service.ts` (`pushToPerson`, `sendDuePushes`: between transactions, 3 tries,
+  nothing for someone no longer a member); `push-routes.ts` (`/push...`, `SHARED` and `APP_ONLY`; the person from the login, an address or key of a
+  phone is never sent back or logged; `/push/settings` is `settings write` and behind the back office door). Browser side: `@foodcost/ui/push` (its own entry, so it stays out of the first scripts;
+  `pushSupport`, `switchPushOn` only from a tap, `forgetPushHere` at sign-out), Shifty's `public/sw.js` (shows notifications only: no fetch handler, keeps no
+  files) and `PushChoice.tsx` on My shifts; back office `Notifications.tsx`. Phase 0 sends only the test; a new kind of push is a `queuePush` call next to
+  the mail it goes with, counts and days only (never a price, a reason or personal data), and no quiet hours (John, W5).
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it speaks `packages/till-contract` on `/api/till/v1` (below) and uses no `TillAdapter`: that contract is for tills we pull from.
@@ -351,7 +364,7 @@ its code is in git history. Tests that compared against it now compare against r
 - Sign-in throttling keys on the connection's address (`apps/server/src/client-ip.ts`, `TRUSTED_PROXIES`), never on a
   header the client writes. Every account after the first signs up with `X-Invitation-Id`.
 - Anything unpacked from an upload (zip, PDF streams, backups) has a total size limit, not only a per-entry one.
-- Outbound requests go through `safeGet` or backup `remote.ts`; both check every resolved address with `isPrivateIp`.
+- Outbound requests go through `safeGet`, backup `remote.ts` or push `httpsPost`; each checks every resolved address with `isPrivateIp` (`packages/db/src/net.ts`).
 - No inline scripts or styles: the CSP is `'self'` only (`apps/server/src/app.ts`).
 - The apps must work on plain http at a network address (not a secure context): ids in the browser come from
   `newId()` (`packages/ui/src/ids.ts`), never `crypto.randomUUID` (ESLint refuses it). Copying is `copyText` (`packages/ui/src/copy.ts`), never
