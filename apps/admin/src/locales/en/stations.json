@@ -86,7 +86,7 @@
   "stations.addonsSaved": "The add-ons of {{dish}} are saved.",
   "stations.addonWrong": "Give every add-on a name, an ingredient, an amount above 0 and a unit.",
   "stations.noticeTitle": "Messages from the kitchen",
-  "stations.noticeHint": "When the kitchen adds wait to a dish or says it is out of stock, the person who booked the order gets a message in the app and confirms it with one tap. If they don't in time, everyone who books orders gets it.",
+  "stations.noticeHint": "When the kitchen adds wait to a dish or says it is out of stock, the person who booked the order gets a message in the app and confirms it with one tap. If they don't confirm in this many minutes, everyone who books orders gets it.",
   "stations.noticeMinutes": "Minutes to confirm before the others get it",
   "stations.noticeSave": "Save the minutes",
   "stations.noticeSaved_one": "The others now get a message after {{count}} minute.",

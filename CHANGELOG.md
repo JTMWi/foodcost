@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: wording of "Messages from the kitchen"
+
+- Back office, Kitchen stations, "Messages from the kitchen": the explanation now ends "If they don't confirm in this many minutes, everyone who books orders gets it." (the word "confirm" was missing), and points at the minutes field right under it.
+- Database change: none.
+
 ## Next: notifications for the food costing side (web push, phase 4)
 
 - **The phone app can show notifications too.** Last tab, "Notifications": switch them on for this phone, send a test, and tick what you want to hear about. It has a service worker of its own that only shows notifications (no files kept, so it can never serve an old app). On an iPhone the app must be on the Home Screen first. A phone with notifications on in both apps gets each message once per app that registered it, so one app per phone is enough.
