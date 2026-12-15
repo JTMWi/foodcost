@@ -331,10 +331,10 @@ export function PersonForm({
   );
 }
 
-const CONTRACT_FIELDS = ["kind", "startsOn", "endsOn", "weeklyHours", "siteId"];
+const CONTRACT_FIELDS = ["kind", "startsOn", "endsOn", "weeklyHours", "hourlyWage", "siteId"];
 const KINDS: ContractKind[] = ["fixed", "student", "flexi", "extra"];
 
-/** New terms from a date, or a correction of terms that were typed wrong. No wages: those stay out of the app. */
+/** New terms from a date, or a correction of terms that were typed wrong. The hourly wage is optional and for HR eyes only. */
 export function ContractForm({ personId, id, go }: { personId: string; id: string | null; go: (path: string) => void }) {
   const [person, setPerson] = useState<Person | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
@@ -342,6 +342,7 @@ export function ContractForm({ personId, id, go }: { personId: string; id: strin
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
   const [weekly, setWeekly] = useState("");
+  const [wage, setWage] = useState("");
   const [siteId, setSiteId] = useState("");
   const [variableRoster, setVariableRoster] = useState(false);
   const [written, setWritten] = useState(true);
@@ -363,6 +364,7 @@ export function ContractForm({ personId, id, go }: { personId: string; id: strin
           setStartsOn(c.startsOn);
           setEndsOn(c.endsOn ?? "");
           setWeekly(c.weeklyHours == null ? "" : String(c.weeklyHours));
+          setWage(c.hourlyWageCents == null ? "" : String(c.hourlyWageCents / 100));
           setSiteId(c.siteId ?? "");
           setVariableRoster(c.variableRoster);
           setWritten(c.written);
@@ -387,6 +389,7 @@ export function ContractForm({ personId, id, go }: { personId: string; id: strin
               startsOn,
               endsOn,
               weeklyHours: hours,
+              hourlyWage: wage.trim() === "" ? null : (parseDecimal(wage) ?? wage),
               siteId: siteId || null,
               variableRoster,
               written: kind === "flexi" ? written : true,
@@ -445,6 +448,14 @@ export function ContractForm({ personId, id, go }: { personId: string; id: strin
               inputMode="decimal"
               hint={t("people.leaveEmptyForSomeoneWhoWorks")}
               error={at("weeklyHours")}
+            />
+            <TextField
+              label={t("people.hourlyWageOptional")}
+              value={wage}
+              onChange={setWage}
+              inputMode="decimal"
+              hint={t("people.hourlyWageHint")}
+              error={at("hourlyWage")}
             />
             <SelectField
               label={t("people.site")}

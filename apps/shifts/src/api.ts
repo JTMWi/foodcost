@@ -96,6 +96,7 @@ export interface Contract {
   startsOn: string;
   endsOn: string | null;
   weeklyHours: number | null;
+  hourlyWageCents: number | null;
   siteId: string | null;
   variableRoster: boolean;
   written: boolean;

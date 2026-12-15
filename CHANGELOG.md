@@ -8,6 +8,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A mail host without a sender address (or any other mail setting that is wrong) no longer stops the server from starting. Mail stays off, the log says why in one line, and the back office, Server settings, shows the same reason under "Mail status".
 - Mail can be set up there: fill in the mail host, the sender address and, when the host asks for one, the user name and password, save and restart. Nothing about mail needs to be in `.env`.
 
+## Next: wages, bank account and home address on people
+
+- A contract can now carry a gross hourly wage, and a person a bank account (IBAN) and a home address, for the pay slip. Only owners and admins see them. The IBAN and address are kept encrypted and need the server's seal key; every time they are shown is written to the security log.
+- Nothing is paid or exported with them: no list, notice or file carries a wage, IBAN or address.
+
 ## Next: order deadlines you are reminded of, and what switching supplier would save
 
 - Prices, Vendors, a supplier: the order deadline is now two numbers, how many days before delivery the order must be in (0 is the delivery day itself) and until what time. A deadline typed in words before stays visible until the numbers are filled in.

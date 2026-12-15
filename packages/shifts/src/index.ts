@@ -21,6 +21,7 @@ export * from "./rules.ts";
 export * from "./checks.ts";
 export * from "./documents.ts";
 export * from "./dimona.ts";
+export * from "./private-details.ts";
 export * from "./findings.ts";
 export * from "./reminders.ts";
 export * from "./mailbox.ts";
