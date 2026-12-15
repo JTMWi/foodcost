@@ -128,6 +128,18 @@ method `code`, `codeFor`/`codeMatches`, the screen option `placeCode`, `GET /scr
 are saved again. Clock events already written with `place: {method: "code"}` stay as they are. Where the text above names the code,
 it describes what was built first.
 
+## Amendment (2026-12-15): the clock-in code is back, on the clock kiosk only
+
+John's rule: a clock-in QR code is shown only on a clock kiosk, never on a kitchen display, prep display, menu or pictures screen,
+and it is a choice per kiosk. The method `code` returns in the place rules (`codeFor`, `codeMatches`, `#here/<code>` on the phone, the
+code field on the clock card). The screen option `placeCode` stays gone. A clock kiosk's config has `clockEntry`: `qr` (the default),
+`both` or `pin`. With `qr` the kiosk shows one square code, big, and the PIN pad instead while it has no connection; with `both` a
+button switches between the two; with `pin` there is no code and the route answers 403. One code per kiosk, made from that kiosk's
+token and changing every 30 seconds: a code per person, per day or per site could be photographed and passed on, a code that lives
+for half a minute is worth nothing later. The route `GET /screen/place-code` answers only a clock kiosk; `placeKeysBySite` has keys
+only for such kiosks. Phones need a connection and a login, so the PIN stays for offline use and for people without a login. This
+replaces the amendment of 2026-12-14 for the clock kiosk; other screens are as that amendment says.
+
 ## Amendment (2026-12-14): tasks on the kitchen display
 
 John asked for a kitchen display that can be used for orders or for tasks. Decided with him the same day:

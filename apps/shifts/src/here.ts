@@ -1,12 +1,14 @@
 /*
- * Links that say where a person is (ADR 0029, phase 4): `#tag/<site>.<token>` from the tag
+ * Links that say where a person is (ADR 0029, phase 4): `#here/<code>` from the QR code on a screen and `#tag/<site>.<token>` from the tag
  * at the door. The page notes what it was given for the next clock-in, in this tab only, and goes on to My shifts. Nothing is sent
- * until the person taps Clock in.
+ * until the person taps Clock in, and a code is dropped after three minutes (it only lives for one).
  */
 const KEY = "foodcost.here";
+const CODE_MS = 3 * 60_000;
 const TAG_MS = 30 * 60_000;
 
 interface Kept {
+  code?: { value: string; at: number };
   tag?: { site: string; token: string; at: number };
 }
 const read = (): Kept => {
@@ -27,15 +29,21 @@ const write = (k: Kept) => {
 /** Takes a place link out of the address, keeps what it carries and points the address at My shifts. True when it was one. */
 export function takePlaceLink(now = Date.now()): boolean {
   const hash = window.location.hash;
+  const code = /^#here\/(\d{6})$/.exec(hash);
   const tag = /^#tag\/([A-Za-z0-9_-]{8,64})\.([A-Za-z0-9_-]{8,64})$/.exec(hash);
-  if (!tag) return false;
+  if (!code && !tag) return false;
   const kept = read();
-  kept.tag = { site: tag[1]!, token: tag[2]!, at: now };
+  if (code) kept.code = { value: code[1]!, at: now };
+  if (tag) kept.tag = { site: tag[1]!, token: tag[2]!, at: now };
   write(kept);
   window.location.replace("#my");
   return true;
 }
 
+export function keptCode(now = Date.now()): string {
+  const c = read().code;
+  return c && now - c.at < CODE_MS ? c.value : "";
+}
 export function keptTag(site: string, now = Date.now()) {
   const t = read().tag;
   return t && t.site === site && now - t.at < TAG_MS ? t.token : null;

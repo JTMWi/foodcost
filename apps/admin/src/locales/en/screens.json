@@ -126,5 +126,11 @@
   "screens.kitchenOthers": "Line for the other stations",
   "screens.kitchenOthersHint": "On each order, one line names the dishes of the same course that other stations make, with a bar that empties as their time counts down from the moment they accepted the order.",
   "screens.kitchenMinutes": "Minutes left in numbers",
-  "screens.kitchenMinutesHint": "Off shows only the bar. On also writes the minutes left, for this screen's own dishes too."
+  "screens.kitchenMinutesHint": "Off shows only the bar. On also writes the minutes left, for this screen's own dishes too.",
+  "screens.clockEntry": "Clock in on this kiosk with",
+  "screens.clockEntryQr": "A QR code",
+  "screens.clockEntryBoth": "A QR code, with a button for the PIN pad",
+  "screens.clockEntryPin": "Only the PIN pad",
+  "screens.clockEntryHintQr": "The kiosk shows a square code that changes every 30 seconds. People scan it with their own phone, signed in to the app. Without a connection the kiosk shows the PIN pad instead. The site's Clock rules must accept the QR code on the kiosk. Only a clock kiosk can show this code.",
+  "screens.clockEntryHintPin": "People tap their name and type their PIN. No clock-in code is shown."
 }

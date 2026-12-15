@@ -273,6 +273,10 @@ function ScreenForm({
     );
   }, [mode]);
   const [offline, setOffline] = useState(cfg.offline === true);
+  // What a clock kiosk clocks in with: a QR code for a phone (the default; the PIN pad shows while there is no connection), the PIN pad, or both.
+  const [clockEntry, setClockEntry] = useState<"pin" | "qr" | "both">(
+    cfg.clockEntry === "pin" || cfg.clockEntry === "both" ? cfg.clockEntry : "qr",
+  );
   // A kitchen display: orders, tasks, or both with a switch; with both, what a new order does while the tasks are open.
   const [shown, setShown] = useState<string[]>(
     Array.isArray(cfg.stations) ? cfg.stations.filter((x): x is string => typeof x === "string") : [],
@@ -310,7 +314,7 @@ function ScreenForm({
       : mode === "display"
         ? { notice, special, showHours, showAllergenReminder: reminder }
         : mode === "clock"
-          ? { offline }
+          ? { offline, clockEntry }
           : mode === "other"
             ? { page, notice }
             : mode === "kitchen"
@@ -631,6 +635,17 @@ function ScreenForm({
       ) : null}
       {mode === "clock" ? (
         <>
+          <FilterChips
+            label={t("screens.clockEntry")}
+            value={clockEntry}
+            onChange={(v) => setClockEntry(v === "pin" || v === "both" ? v : "qr")}
+            options={[
+              { value: "qr", label: t("screens.clockEntryQr") },
+              { value: "both", label: t("screens.clockEntryBoth") },
+              { value: "pin", label: t("screens.clockEntryPin") },
+            ]}
+          />
+          <p className="fc-line__sub">{clockEntry === "pin" ? t("screens.clockEntryHintPin") : t("screens.clockEntryHintQr")}</p>
           <FilterChips
             label={t("screens.offlineUse")}
             value={offline ? "on" : "off"}

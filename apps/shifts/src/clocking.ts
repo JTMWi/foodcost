@@ -16,7 +16,7 @@ export interface MyClock {
   sites?: {
     id: string;
     name: string;
-    place?: { own: "anywhere" | "place" | "off"; circle: boolean; tag: boolean; ip: boolean };
+    place?: { own: "anywhere" | "place" | "off"; circle: boolean; code: boolean; tag: boolean; ip: boolean };
   }[];
   openTasks?: number;
   canClock?: boolean;

@@ -45,5 +45,7 @@
   "clock.problems_other": "{{count}} times could not be saved. Tell your manager.",
   "clock.problem": "{{name}}, {{action}} at {{time}}: {{message}}",
   "clock.problemsClear": "Got it",
-  "clock.queueNoOfflinePin": "Your PIN is not on this tablet. It needs 6 digits and a connection once."
+  "clock.queueNoOfflinePin": "Your PIN is not on this tablet. It needs 6 digits and a connection once.",
+  "clock.showQr": "Clock in with a QR code",
+  "clock.showPin": "Clock in with a PIN"
 }
