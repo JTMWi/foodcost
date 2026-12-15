@@ -23,7 +23,7 @@ describe("a menu's look", () => {
     }
   });
 
-  it("refuses a font that is not on the list, however it is spelled, and takes one that is", () => {
+  it("refuses a font that is not spelled like one, and takes one that is", () => {
     expect(cleanLook({ headingFont: "lora", bodyFont: "inter" })).toMatchObject({ headingFont: "lora", bodyFont: "inter" });
     expect(() => cleanLook({ headingFont: "Comic Sans MS" })).toThrow(/from the list/);
     expect(() => cleanLook({ bodyFont: "../../etc/passwd" })).toThrow(/from the list/);

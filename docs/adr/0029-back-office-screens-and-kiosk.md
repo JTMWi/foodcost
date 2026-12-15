@@ -332,3 +332,37 @@ The audit of 14 December left three questions about the clock; John chose to fix
   (`{ method: "outside", flagged: true }`), which the manager's board already shows. It is never refused: a business
   may well have one site with rules and one without, and then the mark is only a note. With a shift at the site, or
   where no site has rules, nothing changes.
+
+## Amendment, 2026-12-15: Google fonts added by name
+
+Asked by John on 15 December 2026, after the page "Fonts and licences" was taken out: 38 families are not always enough, and
+loading a font from Google on every TV was turned down (each screen would give its address to Google, a screen without
+internet would lose its font, and the content policy would have to name another site).
+
+- **What is added.** In the back office, Menus on screens, "Extra fonts": the owner types the name of a Google font (or
+  pastes the address of its page). The server fetches that family once, keeps it, and serves it itself. A screen and the
+  editor ask only this server for it. D12 stands otherwise: owners still cannot upload a font file.
+- **Where it comes from.** The same Fontsource packages the built-in list is copied from at build time, read over
+  `cdn.jsdelivr.net` through `safeGet` at one pinned version: the package's facts, its licence text, and at most eight
+  files (regular and bold, or the nearest weights the family has, with their italics, for Latin and Latin Extended).
+  Fetching happens before the company transaction opens. `FONT_SOURCE_BASE` names another place (tests).
+- **What is refused.** A name that is no font there; a font that is not from Google Fonts; a font whose licence is not
+  the SIL Open Font License, judged by the package's facts and by the licence text itself (the same rule that stops the
+  build for a built-in family); a family without upright Latin letters; a family name that could not stand between quotes
+  in a style sheet; a file that is not a WOFF2 font or is over 1 MB. At most 20 added families a business.
+- **Where it is kept.** Two company tables (migration 0060): `menu_fonts` (family, licence text, the style sheet that
+  names the files) and `menu_font_files` (the bytes). Per business, like every other company table, so one business
+  never sees or removes another's; neither is in the backup file, because a font is fetched again by typing its name and
+  a restored menu that names a missing font shows the standard one. The licence text travels with the files: the
+  back office links it per font and it is served next to them (`LICENSE.txt`), as for the built-in families.
+- **How a menu names it.** By the family's id, as a built-in one. The pure checks (`cleanLook`, `cleanLayout`) now only
+  ask whether an id is spelled like one (`fontShaped`); whether the business has the font is asked where a menu is saved
+  (`refuseUnknownFonts`). `builtAnswer` leaves out a font the business no longer has, so a page asks for no file that
+  is not there, and says in `ownFonts` which of the menu's fonts are the business's own.
+- **How a page gets it.** Built-in families stay plain files of the screen app (`/screen/fonts/<id>/`). An added one is
+  company data, so it is served behind the page's own sign-in: `GET /api/screen/fonts/<id>/<file>` for a paired menu
+  screen (its cookie) and `GET /api/kitchen/menus/fonts/<id>/<file>` for the editor (`device read`). The two menu views
+  take `ownFontsBase` for those. `POST /menus/fonts` and `DELETE /menus/fonts/:id` need `device write`; a font a menu
+  still uses is not removed.
+- **Not done.** No refresh when a family gets a new version (remove and add again does it), no other sets of letters
+  than Latin and Latin Extended, no other licences (Apache 2.0 and the Ubuntu licence would need their own notices).

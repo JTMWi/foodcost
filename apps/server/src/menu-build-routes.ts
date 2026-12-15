@@ -1,7 +1,13 @@
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { InputError } from "@foodcost/db";
-import { FONTS } from "@foodcost/media";
+import { safeGet } from "@foodcost/importer";
 import {
+  addedFontFile,
+  addFont,
+  fetchFont,
+  FONTS,
+  listAddedFonts,
+  removeFont,
   draftMenu,
   getMenu,
   layoutFile,
@@ -61,10 +67,35 @@ export function menuBuildRoutes(app: Hono<Env>, k: Kit) {
           logo: await logoId(s),
           // Categories of the live menu, to choose from.
           categories: [...new Set(items.map((i) => i.category).filter((n): n is string => !!n))].sort((a, b) => a.localeCompare(b)),
-          fonts: FONTS,
+          // The built-in families and, marked `added`, the ones this business fetched by name.
+          fonts: [...FONTS, ...(await listAddedFonts(s))],
         };
       }),
     );
+  });
+  /**
+   * Adds a Google font by its name: the server fetches the family once (before the company transaction opens), checks its licence and
+   * keeps the files, so screens get them from here and never from another site.
+   */
+  app.post("/menus/fonts", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ name?: unknown }>(c);
+    const fetched = await fetchFont((url, opts) => safeGet(url, opts), input.name);
+    const font = await run(c, (s) => addFont(s, fetched, { userId: c.get("member").userId }));
+    await log(c, "menus.font", { id: font.id, added: 1 });
+    return c.json({ font }, 201);
+  });
+  app.delete("/menus/fonts/:id", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    if (!(await run(c, (s) => removeFont(s, c.req.param("id"))))) return c.json({ error: "That font isn't in your list any more." }, 404);
+    await log(c, "menus.font", { id: c.req.param("id"), removed: 1 });
+    return c.json({ ok: true });
+  });
+  /** The style sheet, licence text and files of an added font, for the editor's preview (a screen has its own address for them). */
+  app.get("/menus/fonts/:id/:file", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    const file = await run(c, (s) => addedFontFile(s, c.req.param("id"), c.req.param("file")));
+    return file ? serveFontFile(c, file) : c.json({ error: "That font file isn't here." }, 404);
   });
   app.post("/menus", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);
@@ -249,4 +280,12 @@ export function menuBuildRoutes(app: Hono<Env>, k: Kit) {
     const picture = await run(c, (s) => logoPicture(s));
     return picture ? servePicture(c, picture) : c.json({ error: "There is no logo." }, 404);
   });
+}
+
+/** Sends one file of an added font. The files of a family never change under one name; the style sheet and licence are asked again. */
+export function serveFontFile(c: Context, file: { type: string; body: string | Uint8Array }) {
+  c.header("Content-Type", file.type);
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Cache-Control", typeof file.body === "string" ? "no-cache" : "private, max-age=86400");
+  return typeof file.body === "string" ? c.body(file.body) : c.body(file.body as Uint8Array<ArrayBuffer>);
 }
