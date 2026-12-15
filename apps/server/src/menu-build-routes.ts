@@ -14,6 +14,8 @@ import {
   putBackLayout,
   readLayoutFile,
   removeLogo,
+  schedulePicture,
+  setSchedulePicture,
   removeMenu,
   removeSchedule,
   saveMenu,
@@ -207,6 +209,25 @@ export function menuBuildRoutes(app: Hono<Env>, k: Kit) {
     if (!(await run(c, (s) => removeSchedule(s, c.req.param("id"))))) return c.json({ error: "That schedule isn't here any more." }, 404);
     await log(c, "menus.schedule", { id: c.req.param("id"), removed: 1 });
     return c.json({ ok: true });
+  });
+  /**
+   * The picture a schedule shows when nothing is scheduled: a PNG, JPG or WebP, or one page of a PDF (`?page=`, the first when not said).
+   * Uploading one makes the picture the schedule's choice for that time.
+   */
+  app.put("/menu-schedules/:id/picture", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    if (bytes.length === 0) throw new InputError("Choose a file first.", "file");
+    const page = c.req.query("page") ? Number(c.req.query("page")) : 1;
+    const { picture, pages } = await prepareMenuPicture(bytes, page);
+    const schedule = await run(c, (s) => setSchedulePicture(s, c.req.param("id"), picture, { userId: c.get("member").userId }));
+    await log(c, "menus.schedule", { id: schedule.id, picture: 1 });
+    return c.json({ schedule, pages });
+  });
+  app.get("/menu-schedules/:id/picture", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    const picture = await run(c, (s) => schedulePicture(s, { scheduleId: c.req.param("id") }));
+    return picture ? servePicture(c, picture) : c.json({ error: "That schedule has no picture yet." }, 404);
   });
 
   app.put("/menu-logo", async (c) => {

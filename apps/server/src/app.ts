@@ -8,6 +8,7 @@ import {
   getCompanyApps,
   invitationInfo,
   loadAccess,
+  mayCreateCompany,
   verifyDeviceToken,
   type Auth,
   type DeviceIdentity,
@@ -198,7 +199,8 @@ export function createApp({
           ? invoiceLimit
           : method === "PUT" && path === "/backups/upload"
             ? backupLimit
-            : (method === "POST" && /^\/screens\/[^/]+\/slides$/.test(path)) || (method === "PUT" && /^\/menus\/[^/]+\/picture$/.test(path))
+            : (method === "POST" && /^\/screens\/[^/]+\/slides$/.test(path)) ||
+                (method === "PUT" && /^\/(menus|menu-schedules)\/[^/]+\/picture$/.test(path))
               ? slideLimit
               : method === "PUT" && path === "/menu-logo"
                 ? logoLimit
@@ -307,6 +309,8 @@ export function createApp({
     return c.json({
       user: { id: user.id, name: user.name, email: user.email, twoFactorEnabled: Boolean(user.twoFactorEnabled) },
       companies: companies.map((co) => ({ id: co.id, name: co.name })),
+      // Only asked for someone in no business: the app then offers the first business of a new install, or says to ask for an invitation.
+      ...(companies.length === 0 ? { mayCreateCompany: await mayCreateCompany(db, user.id) } : {}),
       activeCompany:
         active && member
           ? {

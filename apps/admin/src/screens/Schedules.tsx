@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Actions, Button, FilterChips, Line, Notice, SelectField, TextField, textsOf, ToggleChips } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import type { Menu } from "./Menus.tsx";
+import { FileDrop } from "./PictureMenu.tsx";
 import en from "../locales/en/menus.json";
 
 const t = textsOf("admin", en);
@@ -28,8 +29,31 @@ export interface Schedule {
   id: string;
   name: string;
   entries: Entry[];
-  /** `menuId`: the fallback menu, shown when no line fits the time; it comes before the notice. */
-  outside: { kind: "nothing" | "notice"; notice: string; menuId?: string };
+  /** `menuId`: the fallback menu, shown when no line fits the time; it comes before the picture and the notice. */
+  outside: {
+    kind: "nothing" | "notice" | "picture";
+    notice: string;
+    menuId?: string;
+    picture?: { imageId: string; width: number; height: number };
+  };
+}
+
+/** Sends the picture as the body, as the server wants it (a size up front, no wrapping). */
+async function sendPicture(scheduleId: string, file: File): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/kitchen/menu-schedules/${scheduleId}/picture`, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "content-type": "application/octet-stream" },
+      body: file,
+    });
+  } catch {
+    throw new ApiError(0, t("menus.outsidePictureCantReach"));
+  }
+  if (res.ok) return;
+  const data = (await res.json().catch(() => ({}))) as { error?: string; field?: string };
+  throw new ApiError(res.status, data.error ?? t("menus.outsidePictureNotSaved"), data.field ?? null);
 }
 
 /** Week plans that pick a menu by day and time (ADR 0029, phase 6). The first line that holds the moment wins. */
@@ -105,14 +129,23 @@ function ScheduleForm({
   const [outside, setOutside] = useState<Schedule["outside"]>(schedule?.outside ?? { kind: "nothing", notice: "" });
   const [error, setError] = useState<{ field: string | null; message: string } | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  /** Once a new schedule is saved, a second try (after a picture the server refused) changes that one instead of making another. */
+  const [madeId, setMadeId] = useState<string | null>(null);
   const change = (i: number, patch: Partial<Entry>) => setEntries((all) => all.map((e, j) => (j === i ? { ...e, ...patch } : e)));
   async function save() {
     setError(null);
     try {
-      const { menuId, ...shown } = outside;
+      const { menuId, picture: _picture, ...shown } = outside;
       const body = { name, entries, outside: menuId ? { ...shown, menuId } : shown };
-      if (schedule) await api(`/kitchen/menu-schedules/${schedule.id}`, { method: "PUT", body });
-      else await api("/kitchen/menu-schedules", { method: "POST", body });
+      let id = schedule?.id ?? madeId;
+      if (id) await api(`/kitchen/menu-schedules/${id}`, { method: "PUT", body });
+      else {
+        id = (await api<{ schedule: Schedule }>("/kitchen/menu-schedules", { method: "POST", body })).schedule.id;
+        setMadeId(id);
+      }
+      // The picture goes after the schedule, which it belongs to. A menu chosen above comes first, so no picture is sent then.
+      if (file && !menuId && outside.kind === "picture") await sendPicture(id, file);
       onDone(t("menus.scheduleSaved", { name }));
     } catch (e) {
       setError({ field: e instanceof ApiError ? e.field : null, message: errorText(e) });
@@ -195,8 +228,28 @@ function ScheduleForm({
             options={[
               { value: "nothing", label: t("menus.outsideNothing") },
               { value: "notice", label: t("menus.outsideNotice") },
+              { value: "picture", label: t("menus.outsidePicture") },
             ]}
           />
+          {outside.kind === "picture" ? (
+            <>
+              {schedule?.outside.picture ? (
+                <img
+                  className="ad-outside-picture"
+                  src={`/api/kitchen/menu-schedules/${schedule.id}/picture?v=${encodeURIComponent(schedule.outside.picture.imageId)}`}
+                  alt={t("menus.outsidePictureNow")}
+                />
+              ) : null}
+              <FileDrop
+                id="schedule-outside-picture"
+                label={schedule?.outside.picture ? t("menus.outsidePictureReplace") : t("menus.outsidePictureFile")}
+                file={file}
+                onFile={setFile}
+                error={error?.field === "file" || error?.field === "page" ? error.message : null}
+              />
+              <p className="fc-line__sub">{t("menus.outsidePictureHint")}</p>
+            </>
+          ) : null}
           {outside.kind === "notice" ? (
             <TextField
               label={t("menus.outsideNoticeField")}

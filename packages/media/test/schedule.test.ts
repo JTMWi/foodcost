@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { cleanEntries, cleanOutside, fallbackMenu, parseWindows, pickMenu, wallClock, type ScheduleEntry } from "../src/schedule.ts";
+import {
+  cleanEntries,
+  cleanOutside,
+  fallbackMenu,
+  fallbackPicture,
+  parseWindows,
+  pickMenu,
+  wallClock,
+  type ScheduleEntry,
+} from "../src/schedule.ts";
 
 /* Which built menu a screen shows (ADR 0029, phase 6): by day and time on the site's own clock. */
 const TZ = "Europe/Brussels";
@@ -102,6 +111,17 @@ describe("what a schedule keeps", () => {
     expect(() => cleanOutside({ menuId: "other" }, ids)).toThrow(/Choose one of your menus/);
     // A stored row is read as it is.
     expect(cleanOutside({ menuId: "other" })).toEqual({ kind: "nothing", notice: "", menuId: "other" });
+  });
+  it("takes a picture as the choice, but never the picture itself from a save's body", () => {
+    const picture = { imageId: "img-1", width: 1920, height: 1080 };
+    // A save: the kind is kept, the picture is the upload's to set.
+    expect(cleanOutside({ kind: "picture", picture }, new Set<string>())).toEqual({ kind: "picture", notice: "" });
+    // A stored row is read with its picture; one without an id names none.
+    expect(cleanOutside({ kind: "picture", picture })).toEqual({ kind: "picture", notice: "", picture });
+    expect(cleanOutside({ kind: "picture", picture: { imageId: "" } })).toEqual({ kind: "picture", notice: "" });
+    expect(fallbackPicture({ outside: { kind: "picture", notice: "", picture } })).toEqual(picture);
+    expect(fallbackPicture({ outside: { kind: "picture", notice: "" } })).toBeNull();
+    expect(fallbackPicture({ outside: { kind: "notice", notice: "Closed", picture } })).toBeNull();
   });
   it("falls back to the schedule's own menu, then to the one fallback the business set, then to nothing", () => {
     const s = (menuId?: string) => ({ outside: { kind: "nothing" as const, notice: "", ...(menuId ? { menuId } : {}) } });

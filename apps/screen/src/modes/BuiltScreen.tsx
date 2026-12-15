@@ -7,10 +7,17 @@ import "./built.css";
 // The owner's artwork with boxes on it: only a screen that shows a picture menu fetches this.
 const PictureMenuView = lazy(() => import("@foodcost/ui/picture-menu").then((m) => ({ default: m.PictureMenuView })));
 
-/** A built menu on a screen (phase 6), a picture menu, or what a schedule shows between its windows: a notice, or nothing. Loaded only when a screen names a built menu. */
+/** A built menu on a screen (phase 6), a picture menu, or what a schedule shows between its windows: its picture, a notice, or nothing. Loaded only when a screen names a built menu. */
 export function BuiltScreen({ answer, config, offlineNote }: { answer: BuiltAnswer; config: Config; offlineNote: string | null }) {
   if (answer.kind === "outside")
-    return <main className="sc sc-outside">{answer.notice ? <p className="sc-outside-notice">{answer.notice}</p> : null}</main>;
+    return answer.picture ? (
+      <main className="sc sc-outside sc-outside--picture">
+        {/* Decoration for guests: what the picture says is the owner's, and the screen can't read it. */}
+        <img className="sc-outside-picture" src={`/api/screen/menu-picture/${encodeURIComponent(answer.picture.id)}`} alt="" />
+      </main>
+    ) : (
+      <main className="sc sc-outside">{answer.notice ? <p className="sc-outside-notice">{answer.notice}</p> : null}</main>
+    );
   if (answer.kind === "picture")
     return (
       <Suspense fallback={null}>

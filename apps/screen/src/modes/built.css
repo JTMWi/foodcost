@@ -12,3 +12,16 @@
   font-size: 4vw;
   margin: 0;
 }
+
+/* The picture a schedule shows when nothing is scheduled: whole, as large as the screen allows, black around it. */
+.sc-outside--picture {
+  padding: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+.sc-outside-picture {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}

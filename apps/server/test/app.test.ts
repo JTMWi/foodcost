@@ -104,6 +104,8 @@ describe("sign-in over HTTP", () => {
     expect(await me.json()).toMatchObject({
       user: { email: "john@example.com", twoFactorEnabled: false },
       companies: [],
+      // The first account of a new install makes the first business.
+      mayCreateCompany: true,
       activeCompany: null,
     });
     expect(await (await req("/api/setup")).json()).toEqual({

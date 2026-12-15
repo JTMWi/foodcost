@@ -1,0 +1,9 @@
+{
+  "noBusiness.title": "No business",
+  "noBusiness.signedInAs": "Signed in as",
+  "noBusiness.lead": "You are not part of a business here. If you worked with one before, you were taken off its team.",
+  "noBusiness.whatToDo": "Ask an owner or admin of the business for a new invitation, and open the link in it. Your account and password stay the same.",
+  "noBusiness.signOut": "Sign out",
+  "noBusiness.again": "Check again",
+  "noBusiness.signOutFailed": "Signing out didn't work. Check the connection and try again."
+}

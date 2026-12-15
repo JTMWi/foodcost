@@ -92,6 +92,16 @@ describe("a built menu on a screen", () => {
     expect(container.querySelector("p")).toBeNull();
   });
 
+  it("shows the schedule's picture outside its times, full screen, from this server", async () => {
+    fakeServer({
+      "GET /menu": { body: { kind: "outside", notice: null, picture: { id: "img 1", width: 1920, height: 1080 }, version: "p" } },
+    });
+    const { container } = render(<Menu config={config} />);
+    await waitFor(() => expect(container.querySelector("main.sc-outside img")).toBeTruthy());
+    expect(container.querySelector("img")!.getAttribute("src")).toBe("/api/screen/menu-picture/img%201");
+    expect(container.querySelector("p")).toBeNull();
+  });
+
   it("keeps the last good built menu when the connection drops, and says so", async () => {
     fakeServer({ "GET /menu": { body: built() } });
     render(<Menu config={config} />);

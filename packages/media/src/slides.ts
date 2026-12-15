@@ -113,10 +113,29 @@ export async function slideBytes(scope: CompanyScope): Promise<number> {
   return rows.reduce((n, r) => n + Number(r.size), 0);
 }
 
-/** Bytes of the artwork of all picture menus of the business: they share the total with the slides. */
+/** The picture ids the schedules name for when nothing is scheduled, read from their stored JSON. */
+export async function schedulePictureIds(scope: CompanyScope): Promise<string[]> {
+  const ids: string[] = [];
+  for (const r of await scope.selectFrom("menu_schedules").select("outside").execute()) {
+    try {
+      const id = (JSON.parse(r.outside) as { picture?: { imageId?: unknown } } | null)?.picture?.imageId;
+      if (typeof id === "string" && id) ids.push(id);
+    } catch {
+      /* an unreadable row names no picture */
+    }
+  }
+  return ids;
+}
+
+/**
+ * Bytes of the artwork of all picture menus of the business, and of the pictures its schedules show when nothing is scheduled: they share
+ * the total with the slides.
+ */
 export async function menuPictureBytes(scope: CompanyScope): Promise<number> {
   const rows = await scope.selectFrom("menus").innerJoin("images", "images.id", "menus.image_id").select("images.size").execute();
-  return rows.reduce((n, r) => n + Number(r.size), 0);
+  const ids = await schedulePictureIds(scope);
+  const more = ids.length ? await scope.selectFrom("images").select("size").where("id", "in", ids).execute() : [];
+  return [...rows, ...more].reduce((n, r) => n + Number(r.size), 0);
 }
 
 /** Saves the pictures as slides at the end of the screen's list, with the limits for one screen and for the business. */

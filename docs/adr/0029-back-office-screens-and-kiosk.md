@@ -245,3 +245,14 @@ for the other stations, the timer bar, and correcting an order are the next part
   accept taken back, sent with one save. Only the display's own dishes that are not done: a done dish was sold and is
   corrected like any sale. Taking the last open dish off closes the order. A dish taken off keeps its row (`removed_at`).
 - History is the button on the orders page from part 1.
+
+## Amendment, 2026-12-15: a picture when nothing is scheduled
+- This closes the "different from the plan" point of phase 6: a schedule's "Outside every time" can be a picture (`outside.kind`
+  `picture`). The picture is uploaded to the schedule (`PUT /menu-schedules/:id/picture`, `setSchedulePicture`), is a row of `images`
+  named in the schedule's `outside` JSON (no new column), and counts in the business's total for pictures on screens.
+- Order when no line fits the time: the schedule's own fallback menu, its own picture, the one fallback menu the business set on its
+  other schedules, the notice, a blank screen. The screen's answer is still kind `outside`, now with `picture` (id and size), and the
+  bytes come from `GET /screen/menu-picture/:imageId`, which serves only a menu's artwork or a schedule's picture of that business.
+- A save never takes the picture from its body: it keeps the stored one while the choice is still a picture and deletes it when the
+  choice changes; removing the schedule deletes it too. `sweepImages` keeps it while a schedule names it.
+
