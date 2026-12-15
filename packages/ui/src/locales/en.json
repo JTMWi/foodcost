@@ -137,6 +137,7 @@
   "home.extraDays": "Days as an extra in {{year}}",
   "home.extraDaysValue": "{{days}} of {{limit}}",
   "home.extraDaysSub": "Days worked or planned this year",
+  "home.arrange": "Arrange this screen",
   "menuDisplay.soldOut": "Sold out",
   "menuDisplay.askStaff": "Ask our staff about allergens",
   "menuDisplay.contains": "Contains: {{list}}",

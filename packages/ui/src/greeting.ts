@@ -36,6 +36,8 @@ export interface KitchenData {
   orders: { waiting: number; drafts: number } | null;
   sold: { entries: number; dishes: number } | null;
   suppliers?: { raised: number; names: string[] } | null;
+  /** The two parts that are empty both when there is nothing and when the person may not see them: which of them the person may see. */
+  may?: { sold: boolean; suppliers: boolean };
 }
 
 export function greeting(name: string | null | undefined, hour: number): string {
