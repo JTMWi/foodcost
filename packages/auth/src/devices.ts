@@ -216,7 +216,8 @@ export async function reportUnsent(db: Db, companyId: string, deviceId: string, 
 /** The screens of a business that are still paired, newest first. */
 export async function listScreens(db: Db, companyId: string): Promise<ScreenRow[]> {
   const rows = await withCompany(db, companyId, (s) =>
-    s.selectFrom("devices").selectAll().where("revoked_at", "is", null).orderBy("created_at", "desc").execute(),
+    // A till hub is a device too, but not a screen: it has its own list (`listTills`).
+    s.selectFrom("devices").selectAll().where("revoked_at", "is", null).where("kind", "!=", "pos").orderBy("created_at", "desc").execute(),
   );
   return rows.map((r) => ({
     id: r.id,
@@ -407,4 +408,110 @@ export async function collectPairing(
     return { state: "paired", token: row.token };
   }
   return row.expires_at < now ? { state: "expired" } : { state: "waiting" };
+}
+
+export interface TillRow {
+  id: string;
+  name: string;
+  siteId: string;
+  lastSeenAt: number | null;
+  createdAt: number;
+  /** True: this till receives staff members' national numbers (off until someone who may read them switches it on). */
+  nationalNumbers: boolean;
+}
+
+/** The till hubs of a business that are still enrolled (ADR 0011): at most one per site. */
+export async function listTills(db: Db, companyId: string): Promise<TillRow[]> {
+  const rows = await withCompany(db, companyId, (s) =>
+    s
+      .selectFrom("devices")
+      .select(["id", "name", "site_id", "last_seen_at", "created_at", "config"])
+      .where("revoked_at", "is", null)
+      .where("kind", "=", "pos")
+      .orderBy("created_at", "desc")
+      .execute(),
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    siteId: r.site_id,
+    lastSeenAt: r.last_seen_at == null ? null : Number(r.last_seen_at),
+    createdAt: Number(r.created_at),
+    nationalNumbers: parseConfig(r.config).nationalNumbers === true,
+  }));
+}
+
+/**
+ * Whether a till receives national numbers (ADR 0011): kept in the hub's own settings, off for a new hub. False when no such hub
+ * is enrolled. The caller checks who may switch it and writes the security log.
+ */
+export async function setTillNationalNumbers(db: Db, companyId: string, deviceId: string, on: boolean): Promise<boolean> {
+  return withCompany(db, companyId, async (s) => {
+    const hub = await s
+      .selectFrom("devices")
+      .select(["id", "config"])
+      .where("id", "=", deviceId)
+      .where("kind", "=", "pos")
+      .where("revoked_at", "is", null)
+      .executeTakeFirst();
+    if (!hub) return false;
+    const config = { ...parseConfig(hub.config), nationalNumbers: on };
+    await s
+      .updateTable("devices")
+      .set({ config: JSON.stringify(config) })
+      .where("id", "=", hub.id)
+      .execute();
+    return true;
+  });
+}
+
+/**
+ * Enrols the hub of our own till at a site (ADR 0011): someone types the code the hub shows, the hub becomes a device of kind
+ * "pos" and collects its token once, like a screen. A site has one hub, and a site that uses a bought registered till has none:
+ * a site is fiscal one way (ADR 0010). Enrolling sets the site to "own_till".
+ */
+export async function claimTill(
+  db: Db,
+  companyId: string,
+  input: { code: string; siteId: string; name: string },
+  now: number = Date.now(),
+): Promise<{ deviceId: string }> {
+  const site = await withCompany(db, companyId, async (s) => {
+    const row = await s.selectFrom("sites").select(["id", "fiscal_mode"]).where("id", "=", input.siteId).executeTakeFirst();
+    if (!row) return null;
+    const hub = await s
+      .selectFrom("devices")
+      .select("id")
+      .where("site_id", "=", row.id)
+      .where("kind", "=", "pos")
+      .where("revoked_at", "is", null)
+      .executeTakeFirst();
+    return { ...row, hasHub: !!hub };
+  });
+  if (!site) throw new InputError("Choose the site.", "siteId");
+  if (site.fiscal_mode === "external_till")
+    throw new InputError("This site uses a registered till from another maker. A site has one kind of till.", "siteId");
+  if (site.hasHub) throw new InputError("This site already has a till. Remove that one first.", "siteId");
+  const row = await db.kysely
+    .selectFrom("device_pairings")
+    .select(["id", "device_id"])
+    .where("code_hash", "=", hash(normalCode(input.code)))
+    .where("expires_at", ">", now)
+    .executeTakeFirst();
+  if (!row || row.device_id)
+    throw new InputError("That code isn't on a till right now. Check the code, or restart the till's set-up to get a new one.", "code");
+  const { deviceId, token } = await addDevice(db, companyId, { siteId: site.id, kind: "pos", name: input.name }, now);
+  const won = await db.kysely
+    .updateTable("device_pairings")
+    .set({ company_id: companyId, device_id: deviceId, token })
+    .where("id", "=", row.id)
+    .where("device_id", "is", null)
+    .executeTakeFirst();
+  if (Number(won.numUpdatedRows) === 0) {
+    await revokeDevice(db, companyId, deviceId, now);
+    throw new InputError("That code was just used for something else.", "code");
+  }
+  if (site.fiscal_mode !== "own_till")
+    await withCompany(db, companyId, (s) => s.updateTable("sites").set({ fiscal_mode: "own_till" }).where("id", "=", site.id).execute());
+  return { deviceId };
 }

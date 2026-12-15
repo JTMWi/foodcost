@@ -64,8 +64,18 @@ const owns = (stations: readonly string[], stationId: string | null) => !station
 /** Books an order: a table or a name, and its dishes. Returns the order's id. */
 export async function bookOrder(
   scope: CompanyScope,
-  input: { siteId: unknown; label: unknown; note?: unknown; lines: unknown; userId: string | null; now?: number },
+  input: {
+    siteId: unknown;
+    label: unknown;
+    note?: unknown;
+    lines: unknown;
+    userId: string | null;
+    now?: number;
+    /** A till's own id for the order (and `id` on each line): sending it again books nothing twice. */
+    id?: string;
+  },
 ): Promise<string> {
+  if (input.id && (await scope.selectFrom("kitchen_orders").select("id").where("id", "=", input.id).executeTakeFirst())) return input.id;
   const site =
     typeof input.siteId === "string"
       ? await scope.selectFrom("sites").select("id").where("id", "=", input.siteId).executeTakeFirst()
@@ -81,7 +91,13 @@ export async function bookOrder(
     if (typeof o.menuItemId !== "string") throw new InputError("Choose a dish from the menu.", "lines");
     if (typeof qty !== "number" || !Number.isInteger(qty) || qty < 1 || qty > 99)
       throw new InputError("How many is a whole number from 1 to 99.", "lines");
-    return { menuItemId: o.menuItemId, qty, note: text(o.note, 120), addons: o.addons };
+    return {
+      menuItemId: o.menuItemId,
+      qty,
+      note: text(o.note, 120),
+      addons: o.addons,
+      id: typeof o.id === "string" ? o.id : crypto.randomUUID(),
+    };
   });
   const ids = [...new Set(asked.map((l) => l.menuItemId))];
   const dishes = new Map(
@@ -98,7 +114,7 @@ export async function bookOrder(
   const stations = await stationOfDishes(scope, site.id);
   const now = input.now ?? Date.now();
   await sweepNotices(scope, now);
-  const id = crypto.randomUUID();
+  const id = input.id ?? crypto.randomUUID();
   await scope
     .insertInto("kitchen_orders", {
       id,
@@ -115,7 +131,7 @@ export async function bookOrder(
     const d = dishes.get(l.menuItemId)!;
     await scope
       .insertInto("kitchen_order_lines", {
-        id: crypto.randomUUID(),
+        id: l.id,
         order_id: id,
         position: position++,
         menu_item_id: d.id,

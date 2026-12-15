@@ -59,7 +59,12 @@ export function screensRoutes(app: Hono<Env>, k: Kit) {
   });
   app.delete("/screens/:id", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);
-    if (!(await revokeDevice(db, c.get("member").companyId, c.req.param("id"))))
+    const companyId = c.get("member").companyId;
+    // Only a screen: a till hub is removed on its own page, which asks for the password again.
+    if (
+      !(await listScreens(db, companyId)).some((r) => r.id === c.req.param("id")) ||
+      !(await revokeDevice(db, companyId, c.req.param("id")))
+    )
       return c.json({ error: "That screen isn't paired any more." }, 404);
     await log(c, "screen.removed", { id: c.req.param("id") });
     return c.json({ ok: true });

@@ -178,7 +178,42 @@ its code is in git history. Tests that compared against it now compare against r
   (password again), `/my/mail`. Mail is English. `SMTP_PASSWORD` is a secret: from `.env`, or, where that sets none, typed on Server settings (`mailPassword` on `PUT /server-settings`, kept in the settings file, never sent back, dropped when `SMTP_HOST` changes there).
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
-  it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
+  it speaks `packages/till-contract` on `/api/till/v1` (below) and uses no `TillAdapter`: that contract is for tills we pull from.
+- `packages/till-contract` (`@foodcost/till-contract`, **MIT**, not GPL: its own `LICENSE`): the messages Foodcost and a till send each
+  other, as types, JSON Schemas (`check.ts` is the small checker: `problems`, `fits`), and one sample per message (`samples.ts`). It
+  imports nothing from the repository and has no dependency (its test checks), every schema refuses fields it does not name, and
+  `CONTRACT_VERSION` is the package version: a change an older till can't read is a new major version. First message: `MenuVersion`.
+  Menu versions (ADR 0011): `packages/kitchen/src/menu-versions.ts` (`draftMenuVersion`: the site's dishes that have a product code,
+  a department, a price and a VAT code a till knows, the rest in `leftOut` with reasons; `publishMenuVersion` writes the next number
+  into `menu_versions`, or answers the last version when the menu is the same; prices go over with VAT, an open price as 0; never a
+  cost), routes `apps/server/src/menu-version-routes.ts` (`GET`/`POST /menu-versions`, `GET /menu-versions/:number|latest`, `menu write`).
+  No function or route changes or deletes a published version.
+  The hub of our own till (contract 0.2.0): enrolled like a screen but with its own routes. The hub asks for a code (`POST /api/till/v1/pair`),
+  someone types it in the back office (`POST /kitchen/tills`, `till-routes.ts`, `device write`; `claimTill` in `packages/auth/src/devices.ts`
+  makes a device of kind `pos`, one live hub per site, and sets the site's `fiscal_mode` to `own_till`; never at an `external_till` site), and the
+  hub collects its token once in the answer of `/pair/poll`. `listScreens` leaves `pos` devices out and `DELETE /screens/:id` removes screens only;
+  a hub is removed with `DELETE /tills/:id` (password again). `apps/server/src/till-v1-routes.ts` (mounted in `app.ts`, Bearer token of a `pos`
+  device only, closed while food costing is off): `GET /site` (`TillSettings`), `GET /menu/:number|latest` (the published bytes, ETag = their
+  SHA-256), `POST /events` (Content-Length, at most `EVENTS_MAX`, one answer per event, each event in a transaction of its own).
+  `recordTillEvent` (`packages/stock/src/till-events.ts`) is the one place that acts on a till's event: checked against the contract first;
+  training events are ignored; `order.sent` books a kitchen order under the till's ids (`bookOrder` with `id`), `order.changed` changes lines the
+  kitchen has not finished, `sale.closed` is kept as a `till.sale` event (a management figure: no fiscal data, no signature) and books as sold only
+  its lines that never went to the kitchen (the kitchen's Done books the others); a refund moves no stock. The event id makes a resend a no-op.
+  Contract 0.3.0: `GET /staff` (`TillStaff`: names, and national numbers only while the hub's own setting says so: `setTillNationalNumbers`,
+  `PUT /tills/:id/national-numbers`, which asks `device write` and `hr read` and the password again; each answer that carries numbers is logged
+  as `till.national_numbers_sent`, a 304 is not), `GET /kitchen` (`KitchenState` from `kitchenState` in `till-events.ts`: sold out, and each
+  dish's state for orders open or closed in the last 12 hours) and the events `clock.in`/`clock.out`: `recordTillEvent` hands them to its `clock`
+  callback with the same scope (never a second `withCompany`), and the route calls `clockAction` with source `till` (one clock for the till and
+  the timesheet); refused while shift planning is off.
+  Till fields of a dish: `packages/kitchen/src/till-fields.ts` (`listDepartments`, `saveDepartments`: a department left out is archived, never
+  deleted; `tillDishes`; `setTillFields`: two products never share a code, capitals or not; a code a published version carried is never given to
+  another product, also after its dish is gone (`publishedCodes` reads the snapshots); a dish keeps the code it was published with; written with a
+  plain update on purpose, never `updateRow`, so no undo can move a code). Routes in `till-routes.ts`: `GET /tills/products`, `PUT /tills/products/:id`,
+  `PUT /tills/departments` (`menu write`); all of `/tills` is behind the back office door and `APP_ONLY`. Back office page `apps/admin/src/screens/Till.tsx`
+  (`#till`: connected tills for `device read|write`; departments, dishes and Publish for `menu write`).
+  The contract package also holds the till's side of the routes (`client.ts`: `tillClient(server, fetch)`) and a pretend service (`simulate.ts`:
+  `simulateService`), both without imports, so the till repository uses the same ones; `bin/simulate.ts` is the simulator
+  (`node packages/till-contract/bin/simulate.ts <server address> [--tables n] [--training] [--state file]`): the only file there that imports `node:` modules.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
   `src/upgrade.ts` is the only place that migrates at start: copy first, then migrate; a copy that can't be written
   stops the start (`UPGRADE_WITHOUT_COPY=1` goes on), and every refusal says what to do.
@@ -271,11 +306,11 @@ its code is in git history. Tests that compared against it now compare against r
   (`apps/server/test/shifts-alone.test.ts`). What both sides need goes into `@foodcost/db`, `auth` or `ui`. A screen
   never writes "Foodcost": the name is `productName()` (`@foodcost/ui`).
 - Foodcost holds no fiscal code or fiscal tables and never talks to an FDM: signing, VAT receipts and payments
-  belong to a till (ADR 0010, 0011). Each site is fiscal one way (`sites.fiscal_mode`); sales from any till arrive
-  through a `TillAdapter` and are management figures, checked against the till's Z report.
+  belong to a till (ADR 0010, 0011). Each site is fiscal one way (`sites.fiscal_mode`); sales from another till arrive
+  through a `TillAdapter`, sales from our own through `recordTillEvent` (the till contract), and both are management figures, checked against the till's Z report.
 - Never copy code between this repository (GPL-3.0) and the till's (closed). Shared code goes into an MIT package first.
 - A published `menu_versions` row is never edited or deleted. A menu item's `product_code` is never given to another
-  product. National numbers leave foodcost only to an enrolled till hub at an `own_till` site (ADR 0011).
+  product. National numbers leave foodcost only to an enrolled till hub at an `own_till` site for which someone who may read them switched that on (ADR 0011).
 - Kitchen screens, kitchen printers and the inventory app never receive prices, totals or payment actions (ADR 0013).
 - Staff may use their own phones for every foodcost app; only our registered till needs company handhelds, and
   that rule lives in the till.
@@ -329,8 +364,6 @@ its code is in git history. Tests that compared against it now compare against r
 Built ahead of the features that need them, and parked on 2026-12-10 after a code review: they stay as they are and
 get no new code, columns or screens until that feature is actually being built. Starting one is a decision to take
 with John first, not a side effect of other work.
-- Tables `departments`, `menu_versions`: no feature reads or
-  writes them (backups carry them, and undo knows who may restore them; that is all). Nothing is lost by waiting.
 - `packages/staff/src/dimona-mode.ts` (who files Dimona, ADR 0004: `getDimonaSchedule`, `setDimonaMode`, `modeOn`,
   `DimonaModePeriod`) and `packages/till` (the `TillAdapter` contract, ADR 0006): nothing uses them.
 - Columns of people that no screen asks for yet: the sealed bank account and address on `staff`, and
