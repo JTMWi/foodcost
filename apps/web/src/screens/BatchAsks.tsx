@@ -165,12 +165,20 @@ export function BatchAsks({
           </ul>
         </>
       ) : null}
-      {error && !open ? <Notice tone="error">{error}</Notice> : null}
+      {error && !open ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       {!canAsk ? null : open ? (
         <form onSubmit={submit} noValidate>
           <h2 className="fc-h2">{t("asks.formTitle")}</h2>
           <p className="fc-muted">{t("asks.intro")}</p>
-          {error ? <Notice tone="error">{error}</Notice> : null}
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : null}
           <SelectField
             label={t("asks.forSite")}
             value={site || sites[0]?.id || ""}

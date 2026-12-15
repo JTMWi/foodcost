@@ -18,8 +18,10 @@ import {
   removeSchedule,
   saveMenu,
   saveSchedule,
+  schedulePicture,
   setLogo,
   setMenuPicture,
+  setSchedulePicture,
   FONTS,
 } from "../src/index.ts";
 
@@ -150,6 +152,46 @@ for (const target of TARGETS) {
       const others = await a((s) => listSchedules(s));
       for (const o of others) await a((s) => removeSchedule(s, o.id));
       expect(await a((s) => removeMenu(s, dinner.id))).toBe(true);
+    });
+
+    it("keeps a schedule's picture for when nothing is scheduled, through saves, until the choice changes or the schedule goes", async () => {
+      const lunch = (await a((s) => listMenus(s)))[0]!;
+      const entries = [{ menuId: lunch.id, days: ["mon"], windows: "11:30-14:30" }];
+      const plan = await a((s) => saveSchedule(s, null, { name: "With picture", entries, outside: { kind: "picture" } }));
+      expect(plan.outside).toEqual({ kind: "picture", notice: "" });
+      const images = () => a(async (s) => (await s.selectFrom("images").select("id").execute()).map((r) => r.id));
+      const before = await images();
+      const { picture } = await prepareMenuPicture(wide(1920, 1080));
+      const set = await a((s) => setSchedulePicture(s, plan.id, picture, { userId: null }));
+      expect(set.outside).toMatchObject({ kind: "picture", picture: { width: 1920, height: 1080 } });
+      const first = set.outside.picture!.imageId;
+      // Another business can't set or read it, and a total that is full refuses.
+      await expect(b((s) => setSchedulePicture(s, plan.id, picture, { userId: null }))).rejects.toThrow("isn't here any more");
+      expect(await b((s) => schedulePicture(s, { imageId: first }))).toBeNull();
+      await expect(a((s) => setSchedulePicture(s, plan.id, picture, { userId: null, totalMax: 10 }))).rejects.toThrow(
+        /Pictures on screens may take/,
+      );
+      expect(await a((s) => schedulePicture(s, { scheduleId: plan.id }))).toMatchObject({ mime: "image/png" });
+      expect(await a((s) => schedulePicture(s, { imageId: first }))).toMatchObject({ mime: "image/png" });
+      // A save that still says "a picture" keeps it, whatever the body says about the picture itself; so does a save of the name alone.
+      const stolen = { imageId: "someone-elses", width: 1, height: 1 };
+      const kept = await a((s) => saveSchedule(s, plan.id, { outside: { kind: "picture", picture: stolen } }));
+      expect(kept.outside.picture!.imageId).toBe(first);
+      expect((await a((s) => saveSchedule(s, plan.id, { name: "Renamed" }))).outside.picture!.imageId).toBe(first);
+      // A new picture replaces the old one.
+      const tall = (await prepareMenuPicture(wide(1080, 1920))).picture;
+      const again = await a((s) => setSchedulePicture(s, plan.id, tall, { userId: null }));
+      const second = again.outside.picture!.imageId;
+      expect(await images()).toEqual(expect.not.arrayContaining([first]));
+      // Choosing a notice instead deletes the picture.
+      const notice = await a((s) => saveSchedule(s, plan.id, { outside: { kind: "notice", notice: "Closed" } }));
+      expect(notice.outside).toEqual({ kind: "notice", notice: "Closed" });
+      expect((await images()).sort()).toEqual(before.sort());
+      expect(await a((s) => schedulePicture(s, { imageId: second }))).toBeNull();
+      // And removing the schedule takes its picture along.
+      await a((s) => setSchedulePicture(s, plan.id, picture, { userId: null }));
+      expect(await a((s) => removeSchedule(s, plan.id))).toBe(true);
+      expect((await images()).sort()).toEqual(before.sort());
     });
 
     it("won't remove a menu a screen shows, and a schedule a screen follows", async () => {

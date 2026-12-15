@@ -207,7 +207,11 @@ describe("the kiosk", () => {
       ok: false,
       reason: "locked",
     });
-    const log = JSON.stringify(await json(await alone.call("/security-log", alone.owner)));
+    // Ids and times are left out before looking for the PIN: a random id or a time in milliseconds holds its five
+    // digits now and then, and the test then failed for nothing.
+    const log = JSON.stringify(await json(await alone.call("/security-log", alone.owner)))
+      .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "id")
+      .replace(/"at":\d+/g, '"at":0');
     expect(log).toContain("kiosk.pin_locked");
     expect(log).toContain("kiosk.pin_wrong");
     expect(log).not.toContain("90413");

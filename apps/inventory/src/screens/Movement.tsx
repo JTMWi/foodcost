@@ -190,8 +190,12 @@ export function Movement({
     <>
       <ScreenHeader kicker={t("movement.stock")} title={TITLE()[kind]} />
       <Body>
-        {done ? <Notice>{done}</Notice> : null}
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {done ? <Notice toast>{done}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {unsaved.askedFor !== null ? (
           <div className="inv-panel" role="alertdialog" aria-label={t("movement.notSavedYet")}>
             <p>{t("movement.notSavedYet")}</p>

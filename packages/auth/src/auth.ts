@@ -262,12 +262,8 @@ export function authOptions(cfg: AuthConfig) {
         ac,
         roles,
         // Hardening 3.1: the library lets every signed-in person make a business and become its owner. Here only
-        // someone who owns one already may make another, and someone who has no business at all may make their first
-        // (the very first account, or a person who set up and was then removed). A cook, manager or admin may not.
-        allowUserToCreateOrganization: async (user: { id: string }) => {
-          const { rows } = await sql<{ role: string }>`select role from memberships where "userId" = ${user.id}`.execute(db.kysely);
-          return rows.length === 0 || rows.some((r) => r.role.split(",").includes("owner"));
-        },
+        // an owner may make another; see `mayCreateCompany`.
+        allowUserToCreateOrganization: (user: { id: string }) => mayCreateCompany(db, user.id),
         creatorRole: "owner",
         invitationExpiresIn: 7 * DAY,
         schema: {
@@ -327,4 +323,17 @@ export type Auth = ReturnType<typeof createAuth>;
 export async function migrateAuth(cfg: AuthConfig): Promise<void> {
   const { runMigrations } = await getMigrations(authOptions(cfg));
   await runMigrations();
+}
+
+/**
+ * Who may make a business: someone who owns one already, and the person who starts a new install (no business exists yet). Anyone else
+ * without a business, such as someone removed from every team or invited and not yet joined, may not: they would become the owner of a
+ * business of their own on somebody else's server. The app shows them a page that says to ask for an invitation.
+ */
+export async function mayCreateCompany(db: Db, userId: string): Promise<boolean> {
+  const { rows } = await sql<{ role: string }>`select role from memberships where "userId" = ${userId}`.execute(db.kysely);
+  if (rows.some((r) => r.role.split(",").includes("owner"))) return true;
+  if (rows.length > 0) return false;
+  const any = await sql<{ id: string }>`select id from companies limit 1`.execute(db.kysely);
+  return any.rows.length === 0;
 }

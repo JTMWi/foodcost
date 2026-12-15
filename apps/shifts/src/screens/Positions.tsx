@@ -83,8 +83,12 @@ export function PositionList({ company, go }: { company: Company; go: (path: str
     <>
       <ScreenHeader kicker={company.name} title={t("positions.positions")} />
       <Body>
-        {problem && problem.field !== "name" ? <Notice tone="error">{problem.message}</Notice> : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {problem && problem.field !== "name" ? (
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
+        ) : null}
+        {said ? <Notice toast>{said}</Notice> : null}
         {!positions ? (
           <p>{t("positions.loading")}</p>
         ) : (
@@ -218,7 +222,11 @@ export function PositionForm({ id, go }: { id: string; go: (path: string) => voi
     <>
       <ScreenHeader kicker={t("positions.positions")} title={position?.name ?? t("positions.position")} />
       <Body>
-        {problem && problem.field !== "name" ? <Notice tone="error">{problem.message}</Notice> : null}
+        {problem && problem.field !== "name" ? (
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
+        ) : null}
         {position ? (
           <form
             onSubmit={(e) => {

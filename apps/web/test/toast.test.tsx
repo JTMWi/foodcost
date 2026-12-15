@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearToasts, Notice, showToast, Toaster, TOAST_MS } from "@foodcost/ui";
+import { clearToasts, Notice, showToast, Toaster, TOAST_FADE_MS, TOAST_MS } from "@foodcost/ui";
 import { ImportScreen } from "../src/screens/Import.tsx";
 import { fakeServer } from "./server.ts";
 
@@ -21,24 +21,44 @@ describe("pop-up messages", () => {
     expect(screen.getByRole("status").textContent).toContain("Recipe saved.");
     expect(screen.getByRole("alert").textContent).toContain("Could not save.");
     act(() => void vi.advanceTimersByTime(TOAST_MS.info + 10));
+    // Its time is up: it fades, then it is gone.
+    expect(screen.getByText("Recipe saved.").closest(".fc-toast")!.className).toContain("fc-toast--leaving");
+    act(() => void vi.advanceTimersByTime(TOAST_FADE_MS));
     expect(screen.queryByText("Recipe saved.")).toBeNull();
     expect(screen.getByText("Could not save.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss this message" }));
     expect(screen.queryByText("Could not save.")).toBeNull();
   });
 
-  it("does not add the same words twice, and stays while the pointer is on it", () => {
+  it("does not add the same words twice, and goes when its time is up even with the pointer on it", () => {
     vi.useFakeTimers();
     render(<Toaster />);
     act(() => void showToast("Same.", "error"));
     act(() => void showToast("Same.", "error"));
     expect(screen.getAllByText("Same.")).toHaveLength(1);
     fireEvent.mouseEnter(screen.getByRole("alert"));
-    act(() => void vi.advanceTimersByTime(TOAST_MS.error * 2));
-    expect(screen.getByText("Same.")).toBeTruthy();
-    fireEvent.mouseLeave(screen.getByRole("alert"));
-    act(() => void vi.advanceTimersByTime(TOAST_MS.error + 10));
+    act(() => void vi.advanceTimersByTime(TOAST_MS.error + TOAST_FADE_MS + 10));
     expect(screen.queryByText("Same.")).toBeNull();
+  });
+
+  it("fades out on a tap anywhere else, but not on a tap on the message, and work in progress stays", () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <Toaster />
+      </>,
+    );
+    act(() => void showToast("Could not save.", "error"));
+    act(() => void showToast("Saving 5 recipes…", "info", { sticky: true }));
+    fireEvent.pointerDown(screen.getByText("Could not save."));
+    act(() => void vi.advanceTimersByTime(TOAST_FADE_MS + 10));
+    expect(screen.getByText("Could not save.")).toBeTruthy();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.getByText("Could not save.").closest(".fc-toast")!.className).toContain("fc-toast--leaving");
+    act(() => void vi.advanceTimersByTime(TOAST_FADE_MS + 10));
+    expect(screen.queryByText("Could not save.")).toBeNull();
+    expect(screen.getByText("Saving 5 recipes…")).toBeTruthy();
   });
 
   it("a notice with toast shows twice (inline and pop-up) but is announced once", () => {

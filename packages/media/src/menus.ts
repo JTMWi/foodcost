@@ -323,6 +323,12 @@ export async function saveSchedule(
     entries: input.entries === undefined && before ? before.entries : cleanEntries(input.entries, menuIds),
     outside: input.outside === undefined && before ? before.outside : cleanOutside(input.outside, menuIds),
   };
+  // The picture is the upload's to set: a save keeps it while the schedule still shows a picture, and deletes it when it no longer does.
+  const kept = before?.outside.picture;
+  if (kept && input.outside !== undefined) {
+    if (s.outside.kind === "picture") s.outside = { ...s.outside, picture: kept };
+    else await scope.deleteFrom("images").where("id", "=", kept.imageId).execute();
+  }
   const row = { name: s.name, entries: JSON.stringify(s.entries), outside: JSON.stringify(s.outside), updated_at: now };
   if (before) await scope.updateTable("menu_schedules").set(row).where("id", "=", s.id).execute();
   else await scope.insertInto("menu_schedules", { id: s.id, ...row, created_at: now }).execute();
@@ -333,8 +339,71 @@ export async function removeSchedule(scope: CompanyScope, id: string): Promise<b
   for (const d of await scope.selectFrom("devices").select(["name", "config"]).where("revoked_at", "is", null).execute())
     if ((JSON.parse(d.config || "{}") as { scheduleId?: unknown }).scheduleId === id)
       throw new InputError(`That schedule is still used by the screen "${d.name}". Change the screen first.`, "schedule");
+  const picture = (await getSchedule(scope, id))?.outside.picture;
   const done = await scope.deleteFrom("menu_schedules").where("id", "=", id).executeTakeFirst();
+  if (picture) await scope.deleteFrom("images").where("id", "=", picture.imageId).execute();
   return Number(done.numDeletedRows) > 0;
+}
+
+/**
+ * Sets or replaces the picture a schedule shows when nothing is scheduled, and makes that its choice. The old picture is deleted. Counts
+ * in the business's total for pictures on screens.
+ */
+export async function setSchedulePicture(
+  scope: CompanyScope,
+  id: string,
+  picture: Prepared,
+  opts: { userId: string | null; now?: number; /** Tests only: a smaller business total. */ totalMax?: number },
+): Promise<Schedule> {
+  const schedule = await getSchedule(scope, id);
+  if (!schedule) throw new InputError("That schedule isn't here any more.", "schedule");
+  const size = pictureSize(picture.bytes, picture.mime);
+  if (!size) throw new InputError("That picture can't be read. Save it again as a PNG or JPG and try once more.", "file");
+  const totalMax = opts.totalMax ?? SLIDES_TOTAL_MAX_BYTES;
+  const before = schedule.outside.picture;
+  const old = before
+    ? Number((await scope.selectFrom("images").select("size").where("id", "=", before.imageId).executeTakeFirst())?.size ?? 0)
+    : 0;
+  if ((await slideBytes(scope)) + (await menuPictureBytes(scope)) - old + picture.bytes.length > totalMax)
+    throw new InputError(
+      `Pictures on screens may take ${totalMax / 1024 / 1024} MB together. Remove some you no longer show first.`,
+      "file",
+    );
+  const now = opts.now ?? Date.now();
+  const imageId = crypto.randomUUID();
+  await scope
+    .insertInto("images", {
+      id: imageId,
+      mime: picture.mime,
+      size: picture.bytes.length,
+      data: picture.bytes,
+      created_by: opts.userId,
+      created_at: now,
+    })
+    .execute();
+  const { menuId } = schedule.outside;
+  const outside: Outside = { kind: "picture", notice: "", ...(menuId ? { menuId } : {}), picture: { imageId, ...size } };
+  await scope
+    .updateTable("menu_schedules")
+    .set({ outside: JSON.stringify(outside), updated_at: now })
+    .where("id", "=", id)
+    .execute();
+  if (before) await scope.deleteFrom("images").where("id", "=", before.imageId).execute();
+  return { ...schedule, outside };
+}
+
+/** A schedule's picture, by the schedule (back office) or by the picture's own id (a screen, whose answer names it). */
+export async function schedulePicture(
+  scope: CompanyScope,
+  by: { scheduleId: string } | { imageId: string },
+): Promise<{ mime: string; data: Uint8Array } | null> {
+  const imageId =
+    "scheduleId" in by
+      ? (await getSchedule(scope, by.scheduleId))?.outside.picture?.imageId
+      : (await listSchedules(scope)).find((s) => s.outside.picture?.imageId === by.imageId)?.outside.picture?.imageId;
+  if (!imageId) return null;
+  const r = await scope.selectFrom("images").select(["mime", "data"]).where("id", "=", imageId).executeTakeFirst();
+  return r ? { mime: r.mime, data: new Uint8Array(r.data) } : null;
 }
 
 /** The business's logo: one picture, PNG or JPG, kept in `images`. Returns the new image id. */

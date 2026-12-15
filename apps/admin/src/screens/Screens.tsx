@@ -115,7 +115,11 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
       <ScreenHeader kicker={t("screens.backOffice")} title={t("screens.screens")} />
       <Body>
         {message ? <Notice tone="info">{message}</Notice> : null}
-        {failed ? <Notice tone="error">{failed}</Notice> : null}
+        {failed ? (
+          <Notice tone="error" toast>
+            {failed}
+          </Notice>
+        ) : null}
         <RecordGate record={record}>
           {(loaded) => {
             const data = loaded!;
@@ -350,7 +354,11 @@ function ScreenForm({
   const bad = (field: string) => (error?.field === field ? error.message : null);
   return (
     <form onSubmit={save} noValidate>
-      {error && !error.field ? <Notice tone="error">{error.message}</Notice> : null}
+      {error && !error.field ? (
+        <Notice tone="error" toast>
+          {error.message}
+        </Notice>
+      ) : null}
       {screen ? null : (
         <TextField
           label={t("screens.code")}

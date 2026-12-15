@@ -168,7 +168,11 @@ export function ItemDetail({ id, company, go, back }: { id: string; company: Com
           </Actions>
         ) : null}
         <h2 className="fc-h2">{t("items.whatHappened")}</h2>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {history?.length === 0 ? <p className="fc-muted">{t("items.nothingYet")}</p> : null}
         {history?.map((e) => (
           <Line

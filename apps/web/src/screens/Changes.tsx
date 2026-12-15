@@ -104,8 +104,12 @@ export function ChangesScreen({ role }: { role: string }) {
           {t("changes.backToYou")}
         </ButtonLink>
         <p className="fc-lead">{t("changes.everySaveToRecipesPricesDishes")}</p>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {status ? <Notice>{status}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {status ? <Notice toast>{status}</Notice> : null}
         {saves === null && !error ? <p>{t("changes.loading")}</p> : null}
         {saves?.length === 0 ? <p>{t("changes.nothingSavedYet")}</p> : null}
         <ul className="fc-changes">

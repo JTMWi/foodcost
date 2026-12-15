@@ -98,7 +98,11 @@ export function DimonaLines({
 
   return (
     <>
-      {problem ? <Notice tone="error">{problem}</Notice> : null}
+      {problem ? (
+        <Notice tone="error" toast>
+          {problem}
+        </Notice>
+      ) : null}
       {!data ? (
         problem ? null : (
           <p>{t("dimona.loading")}</p>

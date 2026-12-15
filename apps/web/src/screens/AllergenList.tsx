@@ -64,7 +64,11 @@ export function AllergenList({ role, go }: { role: string; go: (path: string) =>
     <>
       <ScreenHeader kicker={t("allergenList.recipes")} title={t("allergenList.allergensOfIngredients")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <p className="fc-lead">{t("allergenList.basedOn")}</p>
         {rows && unchecked ? <Notice>{t("allergenList.notCheckedCount", { count: unchecked })}</Notice> : null}
         <TextField label={t("allergenList.findAnIngredient")} type="search" value={q} onChange={setQ} />

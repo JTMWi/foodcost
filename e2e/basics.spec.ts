@@ -140,7 +140,7 @@ test.describe("team", () => {
     await owner.getByRole("button", { name: "Can see costs" }).click();
     await expect(owner.getByRole("button", { name: "See costs", exact: true })).toHaveAttribute("aria-pressed", "true");
     await owner.getByRole("button", { name: "Save role" }).click();
-    await expect(owner.getByText("Pastry is saved.")).toBeVisible();
+    await expect(owner.getByText("Pastry is saved.").first()).toBeVisible();
     await owner.goto("/admin/#team");
     await owner.getByRole("button", { name: `Change ${COOK.name}` }).click();
     await owner.locator(".team-panel").getByRole("button", { name: "Pastry", exact: true }).click();
@@ -292,7 +292,7 @@ test.describe("change history", () => {
     await expect(latest).toContainText("Saffron threads");
     await expect(latest).toContainText(`by ${OWNER.name}`);
     await latest.getByRole("button", { name: "Undo" }).click();
-    await expect(owner.getByText(/^Undone:/)).toBeVisible();
+    await expect(owner.getByText(/^Undone:/).first()).toBeVisible();
     const names = (await (await owner.request.get("/api/kitchen/ingredients")).json()).map((i: { name: string }) => i.name);
     expect(names).toContain("Saffron");
   });
@@ -530,7 +530,7 @@ test.describe("screens", () => {
     await owner.getByLabel("Title").fill("Today at the bistro");
     // Pale yellow on white: the preview says so before anything is saved.
     await owner.getByLabel("Brand colour").fill("#ffff99");
-    await expect(owner.getByText(/That colour is hard to read on the white background/)).toBeVisible();
+    await expect(owner.getByText(/That colour is hard to read on the white background/).first()).toBeVisible();
     await owner.getByLabel("Brand colour").fill("#b4472a");
     await expect(owner.getByRole("heading", { name: "Today at the bistro" })).toBeVisible();
     await expect(owner.getByText("Onion soup")).toBeVisible();
@@ -593,7 +593,8 @@ test.describe("screens", () => {
     await expect(owner.getByLabel("Patch colour behind the text")).toHaveValue("#18283c");
     await owner.getByLabel("Patch colour behind the text").fill("");
     await owner.getByLabel("Text colour").fill("#ffffff");
-    await expect(owner.getByText(/hard to read/)).toHaveCount(0);
+    // The notice goes at once; its pop-up copy stays for a while.
+    await expect(owner.getByRole("alert").filter({ hasText: /hard to read/ })).toHaveCount(0);
     await owner.getByLabel("Font", { exact: true }).selectOption({ label: "Lora (classic serif)" });
     // Prices without the currency sign, as this design has its own.
     await owner.getByRole("button", { name: "12.00 and 12.50", exact: true }).click();
@@ -741,7 +742,7 @@ test.describe("business options", () => {
     await owner.getByLabel("Keep changes for").selectOption({ label: "6 months" });
     await expect(owner.getByText("Changes older than 6 months are removed within the hour and can't be brought back.")).toBeVisible();
     await owner.getByRole("button", { name: "Save options" }).click();
-    await expect(owner.getByText("Saved.")).toBeVisible();
+    await expect(owner.getByText("Saved.").first()).toBeVisible();
     await owner.reload();
     await expect(owner.getByLabel("Time zone")).toHaveValue("Europe/Amsterdam");
     await expect(owner.getByLabel("Keep changes for")).toHaveValue("6");
@@ -768,7 +769,7 @@ test.describe("allergen display", () => {
     await expect(owner.getByRole("heading", { name: "Business options" })).toBeVisible();
     await owner.getByLabel("Allergen display").selectOption({ label: "On: marks on recipe lines, a fold-out list, who checked" });
     await owner.getByRole("button", { name: "Save options" }).click();
-    await expect(owner.getByText("Saved.")).toBeVisible();
+    await expect(owner.getByText("Saved.").first()).toBeVisible();
 
     // The owner may confirm "contains none"; a name nobody checked stays "Not checked".
     const post = (name: string, allergens: object | null) =>
@@ -840,6 +841,6 @@ test.describe("signing in", () => {
     await owner.getByRole("link", { name: "2FA", exact: true }).click();
     await owner.getByLabel("Your password", { exact: true }).fill(OWNER.password);
     await owner.getByRole("button", { name: "Turn off 2FA" }).click();
-    await expect(owner.getByText("2FA is off. Signing in now needs only your password.")).toBeVisible();
+    await expect(owner.getByText("2FA is off. Signing in now needs only your password.").first()).toBeVisible();
   });
 });

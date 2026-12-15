@@ -77,7 +77,11 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
       <Body>
         <SyncBar />
         {!secureConnection() ? <Notice>{t("home.foodcostIsOpenedOverPlainHttp", { product: productName() })}</Notice> : null}
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {!stock ? (
           <p>{t("home.loading")}</p>
         ) : stock.locations.length === 0 ? (

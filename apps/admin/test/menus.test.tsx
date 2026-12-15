@@ -270,6 +270,66 @@ describe("schedules", () => {
   });
 });
 
+describe("a picture for when nothing is scheduled", () => {
+  it("saves the schedule first and then sends the picture to it as the body", async () => {
+    owner();
+    const fetched: { path: string; init?: RequestInit }[] = [];
+    const server = fakeServer({
+      "GET /kitchen/menus": { body: loaded() },
+      "POST /kitchen/menu-schedules": { status: 201, body: { schedule: { id: "s1" } } },
+    });
+    const inner = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "/api/kitchen/menu-schedules/s1/picture") {
+        fetched.push({ path: String(input), init });
+        return new Response("{}", { status: 200 });
+      }
+      return inner(input, init);
+    });
+    render(<MenusScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a schedule" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Week" } });
+    fireEvent.click(screen.getByRole("button", { name: "A picture" }));
+    const file = new File([new Uint8Array([1, 2, 3])], "closed.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText("Picture to show"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(fetched).toHaveLength(1));
+    expect((server.sent("/kitchen/menu-schedules")[0]!.body as { outside: unknown }).outside).toEqual({ kind: "picture", notice: "" });
+    expect(fetched[0]!.init?.method).toBe("PUT");
+    expect(fetched[0]!.init?.body).toBe(file);
+    expect(await screen.findByText("Saved the schedule “Week”.")).toBeTruthy();
+  });
+
+  it("shows the picture a schedule has, and says what went wrong when a new one is refused", async () => {
+    owner();
+    const week = {
+      id: "sc1",
+      name: "Week",
+      entries: [{ menuId: "m1", days: ["mon"], windows: "" }],
+      outside: { kind: "picture", notice: "", picture: { imageId: "img1", width: 1920, height: 1080 } },
+    };
+    const server = fakeServer({
+      "GET /kitchen/menus": { body: loaded({ schedules: [week] }) },
+      "PUT /kitchen/menu-schedules/sc1": { body: { schedule: week } },
+    });
+    const inner = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === "/api/kitchen/menu-schedules/sc1/picture"
+        ? new Response(JSON.stringify({ error: "That file isn't a picture.", field: "file" }), { status: 400 })
+        : inner(input, init),
+    );
+    render(<MenusScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change Week" }));
+    const img = screen.getByAltText("The picture shown when nothing is scheduled") as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe("/api/kitchen/menu-schedules/sc1/picture?v=img1");
+    fireEvent.change(screen.getByLabelText("Replace the picture"), { target: { files: [new File(["x"], "notes.txt")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findAllByText("That file isn't a picture.")).length).toBeGreaterThan(0);
+    // The picture is never part of what the form saves: the upload sets it.
+    expect((server.sent("/kitchen/menu-schedules/sc1")[0]!.body as { outside: unknown }).outside).toEqual({ kind: "picture", notice: "" });
+  });
+});
+
 describe("the logo", () => {
   it("sends the picture as the body with its size, and shows it from this server", async () => {
     owner();

@@ -3,6 +3,7 @@ export {
   CLIENT_IP_HEADER,
   createAuth,
   INVITATION_HEADER,
+  mayCreateCompany,
   migrateAuth,
   type Auth,
   type AuthConfig,

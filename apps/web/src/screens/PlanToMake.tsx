@@ -434,8 +434,12 @@ export function PlanToMake({
       ) : null}
       {canFinish && plans?.length ? <p className="fc-muted">{t("plan.finishHint")}</p> : null}
       <BatchAsks recipeId={id} servings={servings} sites={sites} canAsk={canFinish} canAnswer={canPlan} onChanged={() => void load()} />
-      {error && !open ? <Notice tone="error">{error}</Notice> : null}
-      {said ? <Notice>{said}</Notice> : null}
+      {error && !open ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
+      {said ? <Notice toast>{said}</Notice> : null}
       {booked ? <UsageNotice what={booked.what} r={booked.r} where={(l) => booked.places.find((x) => x.id === l)?.name ?? ""} /> : null}
       {putting ? (
         <form
@@ -459,7 +463,11 @@ export function PlanToMake({
         <form onSubmit={submit} noValidate>
           <h2 className="fc-h2">{editing ? t("plan.changeTitle") : t("plan.title")}</h2>
           <p className="fc-muted">{t("plan.intro")}</p>
-          {error ? <Notice tone="error">{error}</Notice> : null}
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : null}
           <TextField label={t("plan.servings")} value={amount} onChange={setAmount} inputMode="decimal" />
           <TextField label={t("plan.day")} type="date" value={day} onChange={setDay} />
           {sites.length > 1 ? (

@@ -312,6 +312,9 @@ body {
 .sc-turn .sc-outside-notice {
   font-size: 4vh;
 }
+.sc-turn .sc-outside--picture {
+  height: 100vw;
+}
 
 /* The kitchen display: the switch between orders and tasks, the alert for a new order, a task opened. */
 .sc-tabs {

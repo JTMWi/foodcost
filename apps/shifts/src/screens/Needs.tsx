@@ -68,7 +68,11 @@ export function NeedsForm({ go }: { go: (path: string) => void }) {
     <>
       <ScreenHeader kicker={t("needs.roster")} title={t("needs.staffingNeeds")} />
       <Body>
-        {problem ? <Notice tone="error">{problem}</Notice> : null}
+        {problem ? (
+          <Notice tone="error" toast>
+            {problem}
+          </Notice>
+        ) : null}
         {saved ? <Notice>{t("needs.saved")}</Notice> : null}
         {!base ? (
           problem ? null : (

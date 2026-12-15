@@ -301,7 +301,9 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
       <ScreenHeader kicker={t("serverSettings.backOffice")} title={t("serverSettings.serverSettings")} />
       <Body>
         {problem && !fields.some((s) => s.name === problem.field) && !(problem.field === MAIL_PASSWORD && passwordRow?.writable) ? (
-          <Notice tone="error">{problem.message}</Notice>
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
         ) : null}
         {!answer ? (
           !problem ? (

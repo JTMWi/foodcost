@@ -42,3 +42,13 @@ Level 2. Several future apps (scheduling, inventory, KDS, POS) must share one si
   own routes that ask for the password again. A test reads the library's route list and fails for a route nobody decided on.
 - Sending a backup out (a new place, a copy to it, a new passphrase) asks for the password again like downloading one, and a
   saved password, key or token never follows a changed address (backup places and Mealie).
+
+## Note, 2026-12-15 (the page for someone in no business)
+- The rule above is narrowed: `mayCreateCompany` (`packages/auth/src/auth.ts`) says yes to an owner of at least one business, and to
+  someone in no business only while the install has no business at all (the person who starts it). Someone removed from every team, or
+  invited and not yet joined, is refused: before this they landed on the "Your business" form and could become the owner of a business
+  of their own on somebody else's server.
+- They are not left without a way in: `/api/me` sends `mayCreateCompany` for a person in no business, and the phone app then shows
+  "No business" (`apps/web/src/screens/NoBusiness.tsx`): ask an owner or admin for a new invitation, with Sign out and Check again. An
+  invitation link still works for them as before.
+- A second, separate business on one install is made by an owner, who can then invite the other person as its owner.

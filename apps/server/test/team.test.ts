@@ -297,6 +297,19 @@ describe("team", () => {
     expect(team.members.some((m: { id: string }) => m.id === cookMember)).toBe(false);
   });
 
+  it("tells someone who is in no business any more that they can't make one, and refuses when they try", async () => {
+    // Their password was changed by the reset above, which ended the older sessions: they sign in again.
+    const signIn = await call("/auth/sign-in/email", "", "POST", { email: "sam@example.com", password: "sam new long password again" });
+    expect(signIn.status).toBe(200);
+    const sam = cookies(signIn.headers);
+    const me = await (await call("/me", sam)).json();
+    expect(me).toMatchObject({ companies: [], activeCompany: null, mayCreateCompany: false });
+    const made = await call("/auth/organization/create", sam, "POST", { name: "My own", slug: "my-own", country: "BE", currency: "EUR" });
+    expect(made.status).toBe(403);
+    // Someone in a business is not told either way: the question only comes up without one.
+    expect("mayCreateCompany" in (await (await call("/me", owner)).json())).toBe(false);
+  });
+
   it("cancels an invitation, after which its link stops working", async () => {
     const inv = await (await call("/kitchen/team/invitations", owner, "POST", { email: "late@example.com", role: "viewer" })).json();
     expect((await call(`/kitchen/team/invitations/${inv.id}`, owner, "DELETE")).status).toBe(200);

@@ -147,7 +147,18 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
     queue.current.set(key, (queue.current.get(key) ?? Promise.resolve()).then(send));
   }
 
-  if (!view) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("stock.loading")}</p>}</Body>;
+  if (!view)
+    return (
+      <Body>
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : (
+          <p>{t("stock.loading")}</p>
+        )}
+      </Body>
+    );
   const setup = setsUpStock(role);
   const shownLocations = view.locations.filter((l) => where.length === 0 || where.includes(l.id));
   const one = shownLocations.length === 1 && view.locations.length > 1 ? shownLocations[0]! : null;
@@ -319,7 +330,18 @@ export function StockSetup({ go }: { go: (path: string) => void }) {
   useEffect(() => {
     api<StockView>("/kitchen/stock").then(setView, (e: Error) => setError(e.message));
   }, []);
-  if (!view) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("stock.loading")}</p>}</Body>;
+  if (!view)
+    return (
+      <Body>
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : (
+          <p>{t("stock.loading")}</p>
+        )}
+      </Body>
+    );
   const where = (i: StockView["items"][number]) =>
     view.locations
       .filter((l) => l.id in i.levels)
@@ -378,7 +400,18 @@ export function LocationItems({ id, go }: { id: string; go: (path: string) => vo
   useEffect(() => {
     api<StockView>("/kitchen/stock").then(setView, (e: Error) => setError(e.message));
   }, []);
-  if (!view) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("stock.loading")}</p>}</Body>;
+  if (!view)
+    return (
+      <Body>
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : (
+          <p>{t("stock.loading")}</p>
+        )}
+      </Body>
+    );
   const place = view.locations.find((l) => l.id === id);
   if (!place)
     return (

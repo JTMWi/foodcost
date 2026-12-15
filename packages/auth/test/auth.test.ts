@@ -223,7 +223,7 @@ for (const target of TARGETS) {
       });
       const logged = await admin.kysely.selectFrom("security_events").selectAll().where("kind", "=", "company.created").execute();
       expect(logged.map((e) => e.company_id)).toContain(second!.id);
-      // Someone with no business at all (nothing accepted yet) may make their first.
+      // Someone with no business at all (nothing accepted yet) may not: businesses exist here, so they wait for their invitation.
       await auth.api.createInvitation({
         headers: ownerHeaders,
         body: { email: "nobody@example.com", role: "cook", organizationId: companyId },
@@ -233,11 +233,12 @@ for (const target of TARGETS) {
         body: { email: "nobody@example.com", password: PASSWORD, name: "Nobody" },
         returnHeaders: true,
       });
-      const first = await auth.api.createOrganization({
-        headers: cookieFrom(nobody.headers),
-        body: { name: "Their own", slug: "their-own", country: "BE", currency: "EUR" },
-      });
-      expect(first!.id).toBeTruthy();
+      await expect(
+        auth.api.createOrganization({
+          headers: cookieFrom(nobody.headers),
+          body: { name: "Their own", slug: "their-own", country: "BE", currency: "EUR" },
+        }),
+      ).rejects.toThrow(/not allowed/i);
     });
 
     it("logs role changes in the company's security log", async () => {

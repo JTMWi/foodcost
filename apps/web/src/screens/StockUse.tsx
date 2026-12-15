@@ -147,7 +147,11 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
       <Body>
         {result ? <UsageNotice what={result.what} r={result.r} where={where} /> : null}
         <form onSubmit={submit} noValidate>
-          {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+          {errors.form ? (
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
+          ) : null}
           <FilterChips label={t("stockUse.whatHappened")} value={kind} onChange={pickKind} options={kinds} />
           <p className="fc-lead">{t("stockUse.recordEachDishOneWayAs")}</p>
           {kind === "wasted" ? (

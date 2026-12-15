@@ -80,7 +80,11 @@ export function TimesheetList({ week, go }: { week: string; go: (path: string) =
     <>
       <ScreenHeader kicker={t("timesheets.kicker")} title={t("timesheets.title")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <h2 className="fc-h2">{weekTitle(week)}</h2>
         <div className="fc-row">
           <Button variant="secondary" onClick={() => go(`timesheets/${addDays(week, -7)}`)}>
@@ -158,15 +162,27 @@ export function TimesheetDetail({ week, staffId, role, go }: { week: string; sta
     return (
       <>
         <ScreenHeader kicker={weekTitle(week)} title={t("timesheets.title")} />
-        <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("timesheets.loading")}</p>}</Body>
+        <Body>
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : (
+            <p>{t("timesheets.loading")}</p>
+          )}
+        </Body>
       </>
     );
   return (
     <>
       <ScreenHeader kicker={weekTitle(sheet.weekStart)} title={sheet.name} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {said ? <Notice toast>{said}</Notice> : null}
         <Days lines={sheet.lines} />
         <Line total label={t("timesheets.total", { planned: duration(sheet.plannedMin), worked: duration(sheet.workedMin) })} value="" />
         <p>{sheet.remark ? `${t("timesheets.remark", { name: sheet.name })}: ${sheet.remark}` : t("timesheets.noRemark")}</p>
@@ -247,7 +263,15 @@ export function MyHours({ week, go }: { week: string; go: (path: string) => void
     return (
       <>
         {header}
-        <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("timesheets.loading")}</p>}</Body>
+        <Body>
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : (
+            <p>{t("timesheets.loading")}</p>
+          )}
+        </Body>
       </>
     );
   if (sheet === "none")
@@ -263,8 +287,12 @@ export function MyHours({ week, go }: { week: string; go: (path: string) => void
     <>
       {header}
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {said ? <Notice toast>{said}</Notice> : null}
         <div className="fc-row">
           <Button variant="secondary" onClick={() => go(`my/hours/${addDays(week, -7)}`)}>
             {t("timesheets.previous")}

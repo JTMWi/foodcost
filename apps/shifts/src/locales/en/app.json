@@ -10,9 +10,9 @@
   "app.loading": "Loading…",
   "app.somethingWentWrong": "Something went wrong.",
   "app.signInFirstShiftPlanningUses": "Sign in to {{product}} first. Shift planning uses the same account.",
-  "app.chooseOrSetUpYourBusiness": "Choose or set up your business in {{product}} first.",
+  "app.chooseOrSetUpYourBusiness": "You are not part of a business here yet. Open {{product}} to see what to do.",
   "app.signIn": "Sign in",
-  "app.setUpYourBusiness": "Set up your business",
+  "app.setUpYourBusiness": "Open {{product}}",
   "app.shiftPlanningIsSwitchedOffFor": "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   "app.openYou": "Open You"
 }

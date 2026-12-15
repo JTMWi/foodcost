@@ -52,11 +52,15 @@ export function MyPinSection() {
     <>
       <h2 className="fc-h2">{t("pin.title")}</h2>
       <p className="fc-muted">{state.set ? t("pin.has") : t("pin.none")}</p>
-      {said ? <Notice>{said}</Notice> : null}
+      {said ? <Notice toast>{said}</Notice> : null}
       {open ? (
         <form onSubmit={(e) => void save(e)}>
           <p className="fc-muted">{t("pin.rules")}</p>
-          {error ? <Notice tone="error">{error}</Notice> : null}
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : null}
           <TextField label={t("pin.new")} type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={setPin} />
           <TextField label={t("pin.again")} type="password" inputMode="numeric" autoComplete="off" value={again} onChange={setAgain} />
           <Actions>
@@ -114,8 +118,12 @@ export function PersonPinSection({ staffId, hasLogin }: { staffId: string; hasLo
     <>
       <h2 className="fc-h2">{t("pin.managerTitle")}</h2>
       <p className="fc-muted">{info ? (info.mustChange ? t("pin.managerOneTime") : t("pin.managerHas")) : t("pin.managerNone")}</p>
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      {said ? <Notice>{said}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
+      {said ? <Notice toast>{said}</Notice> : null}
       {given ? <Notice>{t("pin.oneTimeIs", { pin: given })}</Notice> : null}
       <Actions>
         {info ? (
