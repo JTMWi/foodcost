@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono";
 import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { InputError, type CompanyScope } from "@foodcost/db";
+import { getAllergenDisplay } from "@foodcost/kitchen";
 import {
   addSubscription,
   deviceOfEndpoint,
@@ -49,15 +50,22 @@ export function pushRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
    * task given only while the business uses tasks. It only shortens the list; a kind left out is never sent anyway.
    */
   const offered = async (c: Context<Env>, s: CompanyScope) => {
-    const tasksOn = (await getCompanyApps(s, startApp)).tasks;
+    const apps = await getCompanyApps(s, startApp);
+    const allergensOn = apps.kitchen && allowed(c, "allergen", "confirm") ? await getAllergenDisplay(s) : false;
     const fits = (kind: NotifyKind) =>
       kind === "asks"
         ? allowed(c, "roster", "write")
         : kind === "notclocked"
           ? allowed(c, "clock", "correct")
           : kind === "task" || kind === "tasklate"
-            ? tasksOn
-            : true;
+            ? apps.tasks
+            : kind === "backup"
+              ? allowed(c, "settings", "write") && allowed(c, "hr", "write")
+              : kind === "orderdue"
+                ? apps.kitchen && allowed(c, "stock", "setup")
+                : kind === "allergen"
+                  ? allergensOn
+                  : true;
     return { push: kindsOf("push").filter(fits), mail: kindsOf("mail").filter(fits) };
   };
   app.get("/push/choices", async (c) =>

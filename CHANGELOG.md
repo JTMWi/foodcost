@@ -8,6 +8,15 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Back office, Backups: when the saved passphrase can't be opened on this server (the seal key was lost or changed), a restore no longer stops at the safety copy. The restore screen asks for a passphrase, encrypts the safety copy with it and restores. The passphrase is not saved, so keep it: the safety copy opens only with it.
 - Nightly backups stay stopped in that state until the passphrase is set again under Encryption, as before. A backup is still never written unencrypted for a business that chose encryption.
 
+## Next: notifications for the food costing side (web push, phase 4)
+
+- **The phone app can show notifications too.** Last tab, "Notifications": switch them on for this phone, send a test, and tick what you want to hear about. It has a service worker of its own that only shows notifications (no files kept, so it can never serve an old app). On an iPhone the app must be on the Home Screen first. A phone with notifications on in both apps gets each message once per app that registered it, so one app per phone is enough.
+- **A nightly backup failed.** Owners and admins are told after the last try has failed ("Backup failed"), and when the backup was made but a copy did not reach its place ("Backup copy failed"). The words never name the place or the reason: the back office, Backups, says that.
+- **An order has to go out today.** Whoever sets stock up is told, for each supplier whose order deadline is today and for whom a draft order waits or something runs low: two hours before the deadline, or from eight in the morning when the deadline is the end of the day. It names the delivery day, never the supplier or what is in the order.
+- **Allergens to check.** After the scheduled look at the food databases marks ingredients for a second look at their allergens, whoever may confirm allergens is told how many (only while the allergen display is on).
+- Three more tick boxes ("A nightly backup that failed", "An order that has to go out today", "Ingredients whose allergens need a second look"), shown only to people who get that kind. All start on, phone only.
+- Database change: none.
+
 ## Next: reminders that follow the clock (web push, phase 3)
 
 - **A reminder before your shift.** Shift planning app, My shifts, under "Notifications on this phone": "Remind me before a shift starts", with no reminder (the standard), 30 minutes, 1 hour or 2 hours before. The notification says how long until the shift starts, not the hour or the place.

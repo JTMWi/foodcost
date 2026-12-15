@@ -1,0 +1,123 @@
+import { noticePeople } from "@foodcost/auth";
+import { RETRY_MS, readLastRun } from "@foodcost/backup";
+import type { CompanyScope, Db } from "@foodcost/db";
+import { withCompany } from "@foodcost/db";
+import { queuePush } from "@foodcost/push";
+import { pushDay } from "@foodcost/roster";
+import { orderReminders } from "@foodcost/stock";
+
+/*
+ * The notifications of the food costing side (ADR 0033, phase 4): a backup that failed, an order that has to go out
+ * today, ingredients whose allergens need a second look. Like the roster's they are queued once, from a key that holds
+ * their moment, and only while it is still news. What they say is what happened and a day or a count: never a
+ * supplier, a price, a file, a place a backup is copied to, or what went wrong (the screen says that).
+ */
+
+const MIN = 60_000;
+/** How long after its moment something is still worth telling (as in the roster's timed notifications). */
+const FRESH_MS = 30 * MIN;
+/** A failed night is told once its retries are over: nothing newer than this since the last try means none is coming. */
+const RETRIES_OVER_MS = RETRY_MS + 5 * MIN;
+/** An order with a time is reminded of this long before it; one that holds until the day ends, from eight in the morning. */
+const ORDER_LEAD_MS = 2 * 60 * MIN;
+const ORDER_LEAD_UNTIMED_MS = 16 * 60 * MIN;
+
+/**
+ * "The nightly backup failed" to whoever sees the backups (owners and admins): after the last of its tries, and when it was
+ * made but a copy to another place did not arrive. Reads the same note the Backups screen reads, so the two never disagree.
+ */
+export async function queueBackupPushes(scope: CompanyScope, keepers: string[], now = Date.now()): Promise<number> {
+  if (keepers.length === 0) return 0;
+  const run = await readLastRun(scope);
+  if (!run) return 0;
+  const failed = !run.ok;
+  const copyFailed = run.ok && run.copies.some((c) => !c.ok);
+  if (!failed && !copyFailed) return 0;
+  const moment = failed ? run.at + RETRIES_OVER_MS : run.at;
+  if (now < moment || now - moment >= FRESH_MS) return 0;
+  let n = 0;
+  for (const userId of keepers) {
+    const queued = await queuePush(
+      scope,
+      {
+        userId,
+        kind: "backup",
+        title: failed ? "Backup failed" : "Backup copy failed",
+        body: failed
+          ? "The nightly backup could not be made. Open the back office, Backups, to see why."
+          : "The nightly backup was made, but not every copy reached its place. Open the back office, Backups.",
+        url: "/admin/#backups",
+        tag: "backup",
+        key: `backup:${run.at}:${userId}`,
+      },
+      now,
+    );
+    if (queued) n++;
+  }
+  return n;
+}
+
+/**
+ * "An order has to go out today" to whoever sets orders up, for each supplier whose deadline is today and for whom a draft
+ * order waits or something runs low (what Home shows as a reminder). Two hours before the deadline, or from eight in the
+ * morning when it holds until the day ends. It names the delivery, never the supplier or what is in the order.
+ */
+export async function queueOrderDuePushes(scope: CompanyScope, orderers: string[], now = Date.now()): Promise<number> {
+  if (orderers.length === 0) return 0;
+  let n = 0;
+  for (const r of await orderReminders(scope, now)) {
+    if (!r.today || now >= r.at) continue;
+    const moment = r.at - (r.time ? ORDER_LEAD_MS : ORDER_LEAD_UNTIMED_MS);
+    if (now < moment || now - moment >= FRESH_MS) continue;
+    for (const userId of orderers) {
+      const queued = await queuePush(
+        scope,
+        {
+          userId,
+          kind: "orderdue",
+          title: "An order is due",
+          body: `An order for the delivery of ${pushDay(r.deliveryDay)} has to go out today.`,
+          url: "/inventory/#orders",
+          tag: `orderdue-${r.vendorId}`,
+          key: `orderdue:${r.vendorId}:${r.at}:${userId}`,
+        },
+        now,
+      );
+      if (queued) n++;
+    }
+  }
+  return n;
+}
+
+/** "N ingredients need a second look at their allergens", to the people who may confirm them, after a look at the food databases. */
+export async function queueAllergenPushes(scope: CompanyScope, checkers: string[], count: number, at: number): Promise<number> {
+  if (count <= 0 || checkers.length === 0) return 0;
+  let n = 0;
+  for (const userId of checkers) {
+    const queued = await queuePush(
+      scope,
+      {
+        userId,
+        kind: "allergen",
+        title: "Allergens to check",
+        body:
+          count === 1
+            ? "1 ingredient needs a second look at its allergens."
+            : `${count} ingredients need a second look at their allergens.`,
+        url: "/#recipes/allergens",
+        tag: "allergen",
+        key: `allergen:${at}:${userId}`,
+      },
+      at,
+    );
+    if (queued) n++;
+  }
+  return n;
+}
+
+/** After the scheduled look at the allergen records: tells one business's checkers how many ingredients it marked. */
+export async function tellAllergenCheckers(db: Db, companyId: string, count: number, at: number): Promise<number> {
+  if (count <= 0) return 0;
+  const people = await noticePeople(db, companyId);
+  return withCompany(db, companyId, (s) => queueAllergenPushes(s, people.checkers, count, at));
+}

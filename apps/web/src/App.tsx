@@ -33,6 +33,7 @@ const BookOrder = later(() => import("./screens/BookOrder.tsx").then((m) => m.Bo
 const PasswordScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.PasswordScreen));
 const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.TwoStepScreen));
 const ApiTokens = later(() => import("./screens/ApiTokens.tsx").then((m) => m.ApiTokens));
+const Notifications = later(() => import("./screens/Notifications.tsx").then((m) => m.Notifications));
 const AllergenList = later(() => import("./screens/AllergenList.tsx").then((m) => m.AllergenList));
 const ImportScreen = later(() => import("./screens/Import.tsx").then((m) => m.ImportScreen));
 const VendorForm = later(() => import("./screens/Vendors.tsx").then((m) => m.VendorForm));
@@ -323,6 +324,8 @@ export function App() {
         );
     } else if (section === "account" && id === "api-tokens") {
       screen = <ApiTokens />;
+    } else if (section === "account" && id === "notifications") {
+      screen = <Notifications />;
     } else if (section === "account" && id === "password") {
       screen = <PasswordScreen go={go} />;
     } else if (section === "account" && id === "two-step") {

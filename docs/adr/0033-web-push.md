@@ -1,6 +1,6 @@
 # 0033 Web push: notifications on a person's own phone
 
-Date: 2026-12-15 · Status: accepted (phase 0 built: the foundation and a test notification; phases 1 to 4 follow)
+Date: 2026-12-15 · Status: accepted (phases 0 to 4 built)
 
 ## Context
 People learn that their roster changed from a mail or by opening the app. John wants a notification on the phone as a
@@ -48,9 +48,7 @@ in 10 seconds), and `GET`/`PUT /push/settings` (`settings write`, behind the bac
 of a phone are never sent back and never logged.
 
 ## Not done
-- Phase 2: planner pushes and "a task was given to you". Phase 3: the shift reminder a person picks (W9), "not
-  clocked in" after the day board's late limit (W10), late tasks. Phase 4: the phone app's service worker, backup
-  failed, order due, allergen re-check.
+- Nothing of the plan is left; the amendments below say what each phase added and left out.
 - The encryption is the library's; our test reads a push back the way a browser does (RFC 8291) and checks the
   signature, so a library update that breaks either fails the test. No real phone is in CI.
 - The plan named the routes `/my/push`; they are `/push/...` because `/my` is closed while shift planning is off.
@@ -129,3 +127,26 @@ of a phone are never sent back and never logged.
 - Left over from phase 2: `queueRequestRefusedPush` in `answerRequest` tells a person they did not get an open
   shift (kind `published`); a yes is told by the publish.
 - No quiet hours (W5).
+
+## Amendment: the food costing side and the phone app (phase 4, 2026-12-15)
+- The phone app has its own service worker (`apps/web/public/sw.js`, registered in `main.tsx` on https only), the same
+  as Shifty's: it shows notifications and nothing else. On a tap it focuses an open window of the app the address
+  belongs to (`/admin/`, `/inventory/`, `/shifts/` or the phone app) and opens one when there is none. Screen:
+  `Notifications.tsx` (lazy, `#account/notifications`): switch on or off, test, other phones, and a box for each of
+  the three kinds below that the person is offered; phones are saved with `app: "web"`. A phone switched on in both
+  apps is two subscriptions and gets each message twice; the screens say one app per phone is enough.
+- Backup failed (`queueBackupPushes`, `apps/server/src/kitchen-pushes.ts`): reads the same `backup.lastRun` as the
+  Backups screen. A failed night is told at the last try plus the retry wait and five minutes, once (the key holds the run's time); a
+  made backup whose copy did not arrive is told at once. To `settings write` together with `hr write` (owners and
+  admins), in any business with push on, also one without food costing. Kind `backup`.
+- Order due (`queueOrderDuePushes`, run by `queueKitchenPushes` about every 10 minutes for businesses with food
+  costing): `orderReminders` (`packages/stock/src/home.ts`, the list Home draws from, for nobody in particular)
+  gives the suppliers whose deadline is today; told two hours before a timed deadline, from eight in the morning
+  for one that holds until the day ends, to `stock setup`. One push per supplier and deadline, naming the delivery
+  day only: the supplier, the order and its lines never go on the lock screen. Kind `orderdue`.
+- Allergen re-check (`tellAllergenCheckers`, from `allergen-refresh.ts` after the scheduled look): how many
+  ingredients were marked, to `allergen confirm`, only while the allergen display is on. Kind `allergen`.
+- The three kinds are phone only (no mail) and have tick boxes on both cards (Shifty's `NotifyKinds`, the phone app's
+  screen). `noticePeople` (`@foodcost/auth`) now also lists keepers, orderers and checkers.
+- Not done: nothing for a price rise, a delivery that came in short, or a stocktake due; each would be a new kind
+  with its own key and window.
