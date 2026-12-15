@@ -41,6 +41,7 @@ DELETE /tasks/library/:id: owner admin manager
 DELETE /tasks/media/:id: owner admin manager
 DELETE /team/invitations/:id: owner admin
 DELETE /team/members/:id: owner admin
+DELETE /tills/:id: owner admin manager
 DELETE /time-off/:id: owner admin manager chef
 DELETE /vendor-papers/:id: owner admin manager
 GET /absences: owner admin manager chef viewer
@@ -180,6 +181,7 @@ GET /tasks/media/:id: owner admin manager front_of_house cook kitchen_help chef 
 GET /tasks/recipes: owner admin manager
 GET /tasks/recipes/:id/plan: owner admin manager
 GET /team: owner admin
+GET /tills: owner admin manager viewer
 GET /time-off: owner admin manager chef viewer
 GET /timesheets: owner admin manager
 GET /timesheets/:staffId: owner admin manager
@@ -301,6 +303,7 @@ POST /tasks/recipes/:id/plan: owner admin manager
 POST /team/invitations: owner admin
 POST /team/members/:id/reset-link: owner admin
 POST /team/members/:id/reset-password: owner admin
+POST /tills: owner admin manager
 POST /time-off: owner admin manager chef
 POST /time-off/:id/answer: owner admin manager chef
 POST /timesheets/:staffId/approve: owner admin manager

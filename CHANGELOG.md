@@ -3,6 +3,15 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a till can be connected and send its orders and sales (second step of our own till)
+
+- New, for the till that is being built (no screen yet, and no till to connect yet): a till's hub is connected to a site with a six-character code, like a screen. A site has one hub, connecting one makes the site an "own till" site, and removing a hub asks for your password again.
+- A connected hub can read its site's settings and published menu versions, and send orders and closed sales. An order from the till reaches the kitchen displays like an order booked on a phone, without prices. Stock moves when the kitchen marks a dish done; a dish that never went to the kitchen is booked as sold when the sale closes. A refund moves no stock.
+- A sale from the till is kept as a management figure only. Foodcost still signs nothing and holds no fiscal data: that stays in the till.
+- The same message sent twice is recorded once, a message made in training mode is ignored, and a message that does not fit the contract is refused with the reason.
+- Fixed on the way: removing a screen can no longer remove a till's hub.
+- Database change: none.
+
 ## Next: a menu can be published for a till (first step of our own till)
 
 - New, for the till that is being built (no screen yet): the menu of a site can be published as a numbered version, the form in which a till will import it. A version holds each dish's product code, department, prices with VAT and VAT code, course, kitchen station, description and allergens, and never a cost. A published version is never changed; a changed menu is the next number, and publishing the same menu twice gives the same version.

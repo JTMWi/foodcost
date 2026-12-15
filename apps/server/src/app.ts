@@ -26,6 +26,7 @@ import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
 import { calendarOf, MAX_FILE_BYTES, splitToken } from "@foodcost/roster";
 import { staticFiles } from "./static.ts";
 import { screenRoutes } from "./screen-routes.ts";
+import { tillV1Routes } from "./till-v1-routes.ts";
 import { screenMenuRoutes } from "./screen-menu-routes.ts";
 import { screenOrdersRoutes } from "./screen-orders-routes.ts";
 import { screenRecipeRoutes } from "./screen-recipe-routes.ts";
@@ -361,6 +362,9 @@ export function createApp({
       },
     }),
   );
+
+  // The hub of our own till (ADR 0011): a code to enrol, then a device token as a Bearer token. Not a person's session.
+  app.route("/api/till/v1", tillV1Routes(db, { ip: (c) => clientIp(c, trustedProxies), startApp: startApp ?? "kitchen" }));
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
   app.use("/api/device/*", async (c, next) => {

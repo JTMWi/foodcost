@@ -3,11 +3,17 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CONTRACT_VERSION,
+  eventSchemas,
   fits,
   menuVersionFaults,
   menuVersionSchema,
   problems,
+  saleFaults,
+  sampleEventBatch,
   sampleMenuVersion,
+  sampleSaleClosed,
+  sampleTillSettings,
+  tillSettingsSchema,
   type MenuVersion,
   type Schema,
 } from "../src/index.ts";
@@ -99,6 +105,38 @@ describe("menu version", () => {
   });
 });
 
+describe("till settings and events", () => {
+  it("every sample fits its schema", () => {
+    expect(problems(tillSettingsSchema, sampleTillSettings)).toEqual([]);
+    expect(sampleTillSettings.contract).toBe(CONTRACT_VERSION);
+    for (const e of sampleEventBatch.events) expect(problems(eventSchemas[e.type], e), e.type).toEqual([]);
+    expect(sampleEventBatch.events.map((e) => e.type).sort()).toEqual(Object.keys(eventSchemas).sort());
+    expect(saleFaults(sampleSaleClosed)).toEqual([]);
+  });
+
+  it("an event of one type does not pass as another, and an order carries no price", () => {
+    const [sent, , sale] = sampleEventBatch.events;
+    expect(problems(eventSchemas["sale.closed"], sent).length).toBeGreaterThan(0);
+    expect(problems(eventSchemas["order.sent"], sale).length).toBeGreaterThan(0);
+    const priced = copy(sent) as unknown as { lines: Record<string, unknown>[] };
+    priced.lines[0]!.priceCents = 2600;
+    expect(problems(eventSchemas["order.sent"], priced)).toEqual([{ path: "lines[0].priceCents", message: "is not part of the contract" }]);
+  });
+
+  it("refuses an id that is not a UUID and a nullable field of the wrong kind", () => {
+    const bad = { ...copy(sampleSaleClosed), eventId: "42", refundOf: 7, receiptLanguage: undefined };
+    expect(problems(eventSchemas["sale.closed"], bad).map((p) => p.path)).toEqual(["eventId", "refundOf"]);
+    expect(problems(tillSettingsSchema, { ...sampleTillSettings, receiptLanguage: "en" })).toEqual([
+      { path: "receiptLanguage", message: "must be one of nl, fr, de, " },
+    ]);
+  });
+
+  it("finds a sale whose lines do not add up, or a refund that names no sale", () => {
+    expect(saleFaults({ ...sampleSaleClosed, totalCents: 3400 })).toEqual(["The lines do not add up to the total"]);
+    expect(saleFaults({ ...sampleSaleClosed, kind: "refund" })).toEqual(["A refund names the sale it gives back, and a sale names none"]);
+  });
+});
+
 describe("the package stands alone", () => {
   const root = join(import.meta.dirname, "..");
   it("imports nothing but its own files, so a till under another licence can use it (ADR 0011)", () => {
@@ -146,5 +184,7 @@ describe("the package stands alone", () => {
       if (s.items) look(s.items, `${path}[]`);
     };
     look(menuVersionSchema, "MenuVersion");
+    look(tillSettingsSchema, "TillSettings");
+    for (const [type, schema] of Object.entries(eventSchemas)) look(schema, type);
   });
 });

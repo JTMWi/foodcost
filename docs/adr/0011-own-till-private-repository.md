@@ -61,3 +61,17 @@ John decided to start the till (plan: https://claude.ai/artifact/MYmhLJC6kakA5Ti
   after the first certified version.
 - Decided the same day: stock moves when the kitchen marks a dish done (a dish with no kitchen step at payment),
   and clocking in on the till is also the timesheet's clock-in.
+
+## Amendment, 2026-12-15: enrolling the hub, and events instead of an adapter
+- A hub is enrolled the way a screen is paired: it shows a code, someone who may change devices types it in the back
+  office and picks the site. Unlike a screen, the hub is no browser, so it gets its token once in the answer to its
+  poll and sends it as a Bearer token afterwards. A site has one live hub; enrolling one sets the site to `own_till`,
+  and a site on another till is refused until that is changed on purpose.
+- Our own till pushes what happened (`EventBatch` on `POST /api/till/v1/events`); Foodcost never asks it for sales.
+  So the own till is not a `TillAdapter` (that contract, ADR 0006, is for tills we read from and stays parked).
+  `recordTillEvent` is the one function acting on an event. It answers per event (recorded, duplicate, ignored,
+  refused), so one bad event never holds up the batch, and the event id makes a resend harmless.
+- A sale arrives after the till signed it and is stored as a `till.sale` event: lines, total and how it was paid,
+  no signature, no FDM data. It is a figure for reports, to be checked against the till's Z report.
+- Training-mode events are answered `ignored`: nothing of a training session reaches the kitchen, stock or figures.
+- Still to come in phase 1: till staff and clock events, what the kitchen tells the till, the simulator and the screens.

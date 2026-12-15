@@ -13,8 +13,11 @@ nothing from the rest of the repository, and a test keeps it that way.
 | Message | Direction | Since |
 | --- | --- | --- |
 | `MenuVersion` | Foodcost to till | 0.1.0 |
+| `TillSettings` | Foodcost to till | 0.2.0 |
+| `EventBatch` of `order.sent`, `order.changed`, `sale.closed` | Till to Foodcost | 0.2.0 |
+| `EventAnswer` | Foodcost to till | 0.2.0 |
 
-Till settings, till staff, and sale, order, clock and kitchen events come with the `/till/v1` routes.
+Till staff, clock events and what the kitchen tells the till (ready, sold out) are still to come.
 
 ## Rules
 

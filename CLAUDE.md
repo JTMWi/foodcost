@@ -178,7 +178,7 @@ its code is in git history. Tests that compared against it now compare against r
   (password again), `/my/mail`. Mail is English. `SMTP_PASSWORD` is a secret: from `.env`, or, where that sets none, typed on Server settings (`mailPassword` on `PUT /server-settings`, kept in the settings file, never sent back, dropped when `SMTP_HOST` changes there).
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
-  it will be one more adapter, fed by `packages/till-contract` on `/till/v1` (routes and adapter not built yet).
+  it speaks `packages/till-contract` on `/api/till/v1` (below) and uses no `TillAdapter`: that contract is for tills we pull from.
 - `packages/till-contract` (`@foodcost/till-contract`, **MIT**, not GPL: its own `LICENSE`): the messages Foodcost and a till send each
   other, as types, JSON Schemas (`check.ts` is the small checker: `problems`, `fits`), and one sample per message (`samples.ts`). It
   imports nothing from the repository and has no dependency (its test checks), every schema refuses fields it does not name, and
@@ -188,6 +188,17 @@ its code is in git history. Tests that compared against it now compare against r
   into `menu_versions`, or answers the last version when the menu is the same; prices go over with VAT, an open price as 0; never a
   cost), routes `apps/server/src/menu-version-routes.ts` (`GET`/`POST /menu-versions`, `GET /menu-versions/:number|latest`, `menu write`).
   No function or route changes or deletes a published version.
+  The hub of our own till (contract 0.2.0): enrolled like a screen but with its own routes. The hub asks for a code (`POST /api/till/v1/pair`),
+  someone types it in the back office (`POST /kitchen/tills`, `till-routes.ts`, `device write`; `claimTill` in `packages/auth/src/devices.ts`
+  makes a device of kind `pos`, one live hub per site, and sets the site's `fiscal_mode` to `own_till`; never at an `external_till` site), and the
+  hub collects its token once in the answer of `/pair/poll`. `listScreens` leaves `pos` devices out and `DELETE /screens/:id` removes screens only;
+  a hub is removed with `DELETE /tills/:id` (password again). `apps/server/src/till-v1-routes.ts` (mounted in `app.ts`, Bearer token of a `pos`
+  device only, closed while food costing is off): `GET /site` (`TillSettings`), `GET /menu/:number|latest` (the published bytes, ETag = their
+  SHA-256), `POST /events` (Content-Length, at most `EVENTS_MAX`, one answer per event, each event in a transaction of its own).
+  `recordTillEvent` (`packages/stock/src/till-events.ts`) is the one place that acts on a till's event: checked against the contract first;
+  training events are ignored; `order.sent` books a kitchen order under the till's ids (`bookOrder` with `id`), `order.changed` changes lines the
+  kitchen has not finished, `sale.closed` is kept as a `till.sale` event (a management figure: no fiscal data, no signature) and books as sold only
+  its lines that never went to the kitchen (the kitchen's Done books the others); a refund moves no stock. The event id makes a resend a no-op.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
   `src/upgrade.ts` is the only place that migrates at start: copy first, then migrate; a copy that can't be written
   stops the start (`UPGRADE_WITHOUT_COPY=1` goes on), and every refusal says what to do.
@@ -280,8 +291,8 @@ its code is in git history. Tests that compared against it now compare against r
   (`apps/server/test/shifts-alone.test.ts`). What both sides need goes into `@foodcost/db`, `auth` or `ui`. A screen
   never writes "Foodcost": the name is `productName()` (`@foodcost/ui`).
 - Foodcost holds no fiscal code or fiscal tables and never talks to an FDM: signing, VAT receipts and payments
-  belong to a till (ADR 0010, 0011). Each site is fiscal one way (`sites.fiscal_mode`); sales from any till arrive
-  through a `TillAdapter` and are management figures, checked against the till's Z report.
+  belong to a till (ADR 0010, 0011). Each site is fiscal one way (`sites.fiscal_mode`); sales from another till arrive
+  through a `TillAdapter`, sales from our own through `recordTillEvent` (the till contract), and both are management figures, checked against the till's Z report.
 - Never copy code between this repository (GPL-3.0) and the till's (closed). Shared code goes into an MIT package first.
 - A published `menu_versions` row is never edited or deleted. A menu item's `product_code` is never given to another
   product. National numbers leave foodcost only to an enrolled till hub at an `own_till` site (ADR 0011).
