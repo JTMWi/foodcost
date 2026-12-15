@@ -5,7 +5,7 @@ import en from "../locales/en/clockRules.json";
 
 const t = textsOf("admin", en);
 
-type Method = "ip" | "tag" | "circle";
+type Method = "ip" | "code" | "tag" | "circle";
 interface Rules {
   own: "anywhere" | "place" | "off";
   methods: Method[];
@@ -22,6 +22,7 @@ interface SiteRules {
 
 const methodOptions = (): { value: Method; label: string }[] => [
   { value: "ip", label: t("clockRules.methodIp") },
+  { value: "code", label: t("clockRules.methodCode") },
   { value: "tag", label: t("clockRules.methodTag") },
   { value: "circle", label: t("clockRules.methodCircle") },
 ];
@@ -208,6 +209,7 @@ function SiteForm({ site, only }: { site: SiteRules; only: boolean }) {
               </Actions>
             </>
           ) : null}
+          {methods.includes("code") ? <p className="fc-line__sub">{t("clockRules.codeHint")}</p> : null}
           {methods.includes("tag") ? (
             <>
               <h3>{t("clockRules.tag")}</h3>

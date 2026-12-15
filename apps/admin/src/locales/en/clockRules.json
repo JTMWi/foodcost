@@ -13,6 +13,8 @@
   "clockRules.methods": "What shows someone is at the site",
   "clockRules.methodHint": "Select one or multiple.",
   "clockRules.methodIp": "The site's internet address",
+  "clockRules.methodCode": "The QR code on the kiosk",
+  "clockRules.codeHint": "A clock kiosk at this site shows the code. Under Screens, set the kiosk's clock-in to a QR code. People scan it with their own phone.",
   "clockRules.methodTag": "Tag at the door",
   "clockRules.methodCircle": "Phone location",
   "clockRules.outside": "Allowed to clock in if none of the above condition(s) are met?",

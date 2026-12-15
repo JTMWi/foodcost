@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Line, Notice, SelectField, couldNotTellIfSaved, textsOf, useAttemptId } from "@foodcost/ui";
+import { Button, Line, Notice, SelectField, TextField, couldNotTellIfSaved, textsOf, useAttemptId } from "@foodcost/ui";
 import { api, ApiError, problemOf } from "../api.ts";
 import { duration, timeOfDay, type MyClock } from "../clocking.ts";
-import { forgetPlace, keptTag, readPosition } from "../here.ts";
+import { forgetPlace, keptCode, keptTag, readPosition } from "../here.ts";
 import en from "../locales/en/clock.json";
 
 const t = textsOf("shifts", en);
@@ -18,6 +18,7 @@ export function ClockCard() {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState(() => keptCode());
   const [locating, setLocating] = useState(false);
   const attempt = useAttemptId();
 
@@ -48,7 +49,7 @@ export function ClockCard() {
     let place: Record<string, unknown> | undefined;
     if (action === "in" && here?.own === "place") {
       const tag = keptTag(site || sites[0]?.id || "");
-      place = tag ? { tag, tagSite: site || sites[0]?.id } : {};
+      place = { ...(code.trim() ? { code: code.trim() } : {}), ...(tag ? { tag, tagSite: site || sites[0]?.id } : {}) };
       if (here.circle) {
         setLocating(true);
         const at = await readPosition();
@@ -59,7 +60,10 @@ export function ClockCard() {
     try {
       await api("/kitchen/my/clock", { method: "POST", body: { ...sent, ...(place ? { place } : {}), eventId: attempt.idFor(sent) } });
       attempt.settled();
-      if (action === "in") forgetPlace();
+      if (action === "in") {
+        forgetPlace();
+        setCode("");
+      }
       setAsking(false);
       await load();
     } catch (e) {
@@ -115,6 +119,16 @@ export function ClockCard() {
               value={site}
               onChange={setSite}
               options={sites.map((s) => ({ value: s.id, label: s.name }))}
+            />
+          ) : null}
+          {(sites.find((s) => s.id === (site || sites[0]?.id))?.place?.code ?? false) ? (
+            <TextField
+              label={t("clock.code")}
+              hint={t("clock.codeHint")}
+              value={code}
+              onChange={setCode}
+              inputMode="numeric"
+              autoComplete="one-time-code"
             />
           ) : null}
           {keptTag(site || sites[0]?.id || "") ? <Notice>{t("clock.tagRead")}</Notice> : null}

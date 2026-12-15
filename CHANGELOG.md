@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: clock-in QR code on the clock kiosk
+
+- Back office, Screens, a clock kiosk: "Clock in on this kiosk with": a QR code (the default; the kiosk shows the PIN pad while it has no connection), a QR code with a button for the PIN pad, or only the PIN pad.
+- The code is one per kiosk and changes every 30 seconds. People scan it with their own phone, signed in to the app. The site's Clock rules must accept "The QR code on the kiosk".
+- No other screen (kitchen display, prep display, menus, pictures) shows a clock-in code.
+
 ## Next: the till's staff list, clocking in on the till, and what the kitchen tells it (fourth step of our own till)
 
 - A connected till can read the staff list by name. National numbers, which a registered till must print on its records, are sent only after someone who may read them switches that on for that till (back office, Till; your password is asked). It is off for every new till, and each time numbers are sent is written in the security log.
