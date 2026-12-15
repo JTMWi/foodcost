@@ -388,6 +388,7 @@ export const BODY = {
   "PUT /backups/keep": obj({ keep: num }),
   "PUT /person-settings": obj({ showNutrition: flag }),
   "PUT /open-on": obj({ openOn: str }),
+  "PUT /home-layout": obj({ order: strings, hidden: strings }),
   "PUT /options": obj({
     historyKeepMonths: num,
     timeZone: str,

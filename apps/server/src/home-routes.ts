@@ -16,6 +16,8 @@ export function homeRoutes(app: Hono<Env>, k: Kit) {
     if (!may.stock && !may.sold && !suppliers) return c.json({ kitchen: null });
     // The phone says how many hours the day has had, so "today" is the person's own day.
     const hours = Math.min(Math.max(Math.ceil(Number(c.req.query("hours")) || 12), 1), 24);
-    return c.json({ kitchen: await run(c, (s) => kitchenHome(s, { ...may, suppliers, hours })) });
+    const kitchen = await run(c, (s) => kitchenHome(s, { ...may, suppliers, hours }));
+    // "Sold" and "suppliers" are empty both when there is nothing and when the person may not see them, so say which they may arrange on Home.
+    return c.json({ kitchen: { ...kitchen, may: { sold: may.sold, suppliers } } });
   });
 }

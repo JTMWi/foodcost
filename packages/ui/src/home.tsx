@@ -1,13 +1,13 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
 import { Figure, Line, LinkLine, Notice } from "./components";
-import { HOME_DEFAULT, type HomeBlockId } from "./home-blocks";
+import { HOME_DEFAULT, shownOrder, type HomeBlockId, type HomeLayout } from "./home-blocks";
 import { t } from "./texts";
 import type { HomeData, KitchenData, PlannerData } from "./greeting";
 
 /*
  * Home's blocks (ADR 0032): the person's next shift, clock and hours, a planner's counts and the kitchen's. Each block draws
  * a part of what `GET /my/home`, `/my/home/planner` and `/kitchen/home` answered and nothing else, so an app only fetches and
- * passes it on. A block with nothing to show is not drawn; the order is `HOME_DEFAULT` unless another is given.
+ * passes it on. A block with nothing to show is not drawn; the order is the person's own (`shownOrder`), the standard one while they have none.
  */
 const pad = (n: number) => String(n).padStart(2, "0");
 const clockTime = (min: number) => `${pad(Math.floor(min / 60) % 24)}:${pad(min % 60)}`;
@@ -40,6 +40,9 @@ export interface HomeLinks {
   sold?: string;
   suppliers?: string;
 }
+// The arranging screen is fetched when someone asks for it.
+const ArrangeHome = lazy(() => import("./home-arrange"));
+
 type Drawn = Partial<Record<HomeBlockId, ReactNode>>;
 
 function personalBlocks(data: HomeData, links: HomeLinks): Drawn {
@@ -126,9 +129,18 @@ function StudentHours({ student }: { student: NonNullable<HomeData["student"]> }
       {student.plannedHours > 0 ? (
         <div className="fc-meter__note">{t("home.studentPlanned", { planned: student.plannedHours })}</div>
       ) : null}
+      <StudentWarnings student={student} />
+    </div>
+  );
+}
+
+/** Near or over the yearly limit: said even when the person hid the block, because it is a warning and not a number to look at. */
+function StudentWarnings({ student }: { student: NonNullable<HomeData["student"]> }) {
+  return (
+    <>
       {student.over ? <Notice tone="error">{t("home.studentOver", { limit: student.limit })}</Notice> : null}
       {student.warn ? <Notice>{t("home.studentNear")}</Notice> : null}
-    </div>
+    </>
   );
 }
 
@@ -244,16 +256,72 @@ export function drawnBlocks(sources: HomeSources, links: HomeLinks): Drawn {
   return Object.fromEntries(Object.entries(all).filter(([, node]) => node != null)) as Drawn;
 }
 
-/** Home's blocks, one after another in `order`. */
+/**
+ * The blocks this person has in this app, whether or not there is something to show now: what they can arrange. It follows what
+ * the server answered (a part it left out is a part the person may not see), never a role.
+ */
+export function availableBlocks(sources: HomeSources, links: HomeLinks): HomeBlockId[] {
+  const { personal, planner, kitchen } = sources;
+  const has: Record<HomeBlockId, boolean> = {
+    "next-shift": !!personal?.me,
+    clock: !!personal?.me,
+    hours: !!personal?.me,
+    student: !!personal?.me && personal.student != null,
+    "extra-days": !!personal?.me && personal.extra != null,
+    tasks: !!personal?.me && personal.tasks != null,
+    "who-is-in": planner?.board != null,
+    answers: planner?.asks != null,
+    due: planner?.reminders != null,
+    "low-stock": kitchen?.low != null,
+    orders: kitchen?.orders != null,
+    sold: kitchen != null && (kitchen.may?.sold ?? kitchen.sold != null),
+    "supplier-prices": kitchen != null && !!links.suppliers && (kitchen.may?.suppliers ?? kitchen.suppliers != null),
+  };
+  return HOME_DEFAULT.filter((id) => has[id]);
+}
+
+/**
+ * Home's blocks, one after another in the person's order, without the ones they hid. A warning is never hidden. With `save`, a
+ * button under the blocks opens the arranging of them.
+ */
 export function HomeBlocks({
   sources,
   links,
-  order = HOME_DEFAULT,
+  layout,
+  save,
 }: {
   sources: HomeSources;
   links: HomeLinks;
-  order?: readonly HomeBlockId[];
+  layout?: HomeLayout | null;
+  save?: (layout: HomeLayout | null) => Promise<void>;
 }) {
+  const [arranging, setArranging] = useState(false);
   const drawn = drawnBlocks(sources, links);
-  return <>{order.map((id) => (drawn[id] ? <Fragment key={id}>{drawn[id]}</Fragment> : null))}</>;
+  const student = sources.personal?.me ? sources.personal.student : null;
+  const listed = save ? availableBlocks(sources, links) : [];
+  if (arranging && save)
+    return (
+      <Suspense fallback={null}>
+        <ArrangeHome
+          layout={layout ?? null}
+          listed={listed}
+          empty={listed.filter((id) => !drawn[id])}
+          save={save}
+          onClose={() => setArranging(false)}
+        />
+      </Suspense>
+    );
+  return (
+    <>
+      {student && layout?.hidden.includes("student") ? <StudentWarnings student={student} /> : null}
+      {shownOrder(layout).map((id) => (drawn[id] ? <Fragment key={id}>{drawn[id]}</Fragment> : null))}
+      {listed.length > 1 ? (
+        <p className="fc-arrange__open">
+          <button type="button" className="fc-button fc-button--secondary" onClick={() => setArranging(true)}>
+            {t("home.arrange")}
+          </button>
+        </p>
+      ) : null}
+    </>
+  );
 }

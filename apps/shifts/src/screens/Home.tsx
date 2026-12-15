@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Body, greeting, LinkLine, Notice, ScreenHeader, textsOf, type HomeData, type PlannerData } from "@foodcost/ui";
+import { Body, greeting, LinkLine, Notice, ScreenHeader, textsOf, type HomeData, type HomeLayout, type PlannerData } from "@foodcost/ui";
 import {
   api,
   changesPeople,
@@ -26,10 +26,16 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
   const [error, setError] = useState<string | null>(null);
   const [mine, setMine] = useState<HomeData | null>(null);
   const [planner, setPlanner] = useState<PlannerData | null>(null);
+  // The person's own order of the blocks, the same one the phone app uses; undefined until asked.
+  const [layout, setLayout] = useState<HomeLayout | null | undefined>(undefined);
   const sees = seesPeople(company.role);
 
   useEffect(() => {
     api<HomeData>(`/kitchen/my/home?today=${today()}`).then(setMine, (e: Error) => setError(e.message));
+    api<{ layout: HomeLayout | null }>("/kitchen/home-layout").then(
+      (r) => setLayout(r.layout),
+      () => setLayout(null),
+    );
     api<{ planner: PlannerData | null }>(`/kitchen/my/home/planner?today=${today()}`).then(
       (r) => setPlanner(r.planner),
       () => setPlanner(null),
@@ -44,6 +50,11 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
     );
   }, [sees]);
 
+  /** Saves the person's order of the blocks; null goes back to the standard order. */
+  const saveLayout = async (next: HomeLayout | null) => {
+    const r = await api<{ layout: HomeLayout | null }>("/kitchen/home-layout", next ? { method: "PUT", body: next } : { method: "DELETE" });
+    setLayout(r.layout);
+  };
   return (
     <>
       <ScreenHeader kicker={company.name} title={appName()} />
@@ -54,10 +65,12 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
           </Notice>
         ) : null}
         {mine?.me ? <h2 className="fc-h2">{greeting(mine.me.name, new Date().getHours())}</h2> : null}
-        {mine?.me || planner ? (
+        {layout !== undefined && (mine?.me || planner) ? (
           <Suspense fallback={null}>
             {/* What is due is listed below by RemindersList, so only who is in and the answers are counted here. */}
             <HomeBlocks
+              layout={layout}
+              save={saveLayout}
               sources={{ personal: mine, planner: planner ? { ...planner, reminders: null } : null }}
               links={{ shifts: "#my", tasks: "#tasks", clock: "#clock", asks: "#roster/asks", checks: "#roster/checks" }}
             />
