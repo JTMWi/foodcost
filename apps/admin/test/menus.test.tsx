@@ -216,6 +216,83 @@ describe("menus on screens", () => {
   });
 });
 
+describe("extra fonts", () => {
+  const josefin = { id: "josefin-sans", name: "Josefin Sans", mood: "sans", added: true };
+  it("adds a Google font by the name typed, says so, and shows the server's reason when a name is refused", async () => {
+    owner();
+    let refuse = true;
+    const server = fakeServer({
+      "GET /kitchen/menus": { body: loaded() },
+      "POST /kitchen/menus/fonts": () =>
+        refuse
+          ? {
+              status: 400,
+              body: { error: "No Google font with that name was found. Check the spelling on fonts.google.com.", field: "name" },
+            }
+          : { status: 201, body: { font: josefin } },
+    });
+    render(<MenusScreen role="owner" go={() => {}} />);
+    const fontsPart = within(await screen.findByRole("region", { name: "Extra fonts" }));
+    // Three fonts come with this stand-in server; none was added yet.
+    expect(fontsPart.getByText(/^Menus come with 3 fonts\./)).toBeTruthy();
+    expect(fontsPart.getByText("No extra fonts yet.")).toBeTruthy();
+    const add = fontsPart.getByRole("button", { name: "Add this font" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    fireEvent.change(fontsPart.getByLabelText(/^Name of the Google font/), { target: { value: "Josefine Sans" } });
+    fireEvent.click(add);
+    expect(await screen.findByText(/No Google font with that name was found/)).toBeTruthy();
+    expect((screen.getByLabelText(/^Name of the Google font/) as HTMLInputElement).value).toBe("Josefine Sans");
+    refuse = false;
+    fireEvent.change(screen.getByLabelText(/^Name of the Google font/), { target: { value: "Josefin Sans" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add this font" }));
+    expect(await screen.findByText("Josefin Sans is added. Choose it as the font of a menu.")).toBeTruthy();
+    expect(server.sent("/kitchen/menus/fonts").map((c) => c.body)).toEqual([{ name: "Josefine Sans" }, { name: "Josefin Sans" }]);
+    // The list is read again after a font was added.
+    expect(server.sent("/kitchen/menus")).toHaveLength(2);
+  });
+
+  it("lists an added font with its licence text, offers it for a menu, loads it from this server, and removes it", async () => {
+    owner();
+    const server = fakeServer({
+      "GET /kitchen/menus": { body: loaded({ fonts: [...fonts, josefin] }) },
+      "POST /kitchen/menus/preview": {
+        body: answer({
+          look: { ...look, headingFont: "josefin-sans", bodyFont: "lora" },
+          fontStacks: { heading: '"Josefin Sans", sans-serif', body: '"Lora", serif' },
+          ownFonts: ["josefin-sans"],
+        }),
+      },
+      "DELETE /kitchen/menus/fonts/josefin-sans": { body: { ok: true } },
+    });
+    render(<MenusScreen role="owner" go={() => {}} />);
+    const licence = await screen.findByRole("link", { name: "Licence text of Josefin Sans" });
+    expect(licence.getAttribute("href")).toBe("/api/kitchen/menus/fonts/josefin-sans/LICENSE.txt");
+    fireEvent.click(screen.getByRole("button", { name: "Change Lunch" }));
+    const heading = (await screen.findByLabelText("Heading font")) as HTMLSelectElement;
+    expect([...heading.options].map((o) => o.textContent)).toContain("Josefin Sans (modern sans)");
+    // The added font comes from the business's own font address, the built-in one from the screen app's folder.
+    await waitFor(() =>
+      expect(document.head.querySelector('link[data-menu-font="josefin-sans"]')?.getAttribute("href")).toBe(
+        "/api/kitchen/menus/fonts/josefin-sans/faces.css",
+      ),
+    );
+    expect(document.head.querySelector('link[data-menu-font="lora"]')?.getAttribute("href")).toBe("/screen/fonts/lora/faces.css");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove the font Josefin Sans" }));
+    expect(await screen.findByText("Josefin Sans is removed.")).toBeTruthy();
+    expect(server.sent("/kitchen/menus/fonts/josefin-sans").map((c) => c.method)).toEqual(["DELETE"]);
+  });
+
+  it("shows a person who may only read the added fonts, with nothing to add or remove", async () => {
+    rememberAccess("viewer", ["device.read"]);
+    fakeServer({ "GET /kitchen/menus": { body: loaded({ fonts: [...fonts, josefin] }) } });
+    render(<MenusScreen role="viewer" go={() => {}} />);
+    expect(await screen.findByRole("link", { name: "Licence text of Josefin Sans" })).toBeTruthy();
+    expect(screen.queryByLabelText(/^Name of the Google font/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove the font Josefin Sans" })).toBeNull();
+  });
+});
+
 describe("schedules", () => {
   it("makes a schedule from lines of menu, days and times, and what to show outside them", async () => {
     owner();

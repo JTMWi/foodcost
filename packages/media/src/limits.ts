@@ -17,3 +17,8 @@ export const SLIDE_SECONDS_MAX = 60;
 
 /** The business's logo (ADR 0029, phase 6). */
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Fonts a business adds by name: files of one family (regular, bold and their italics, two sets of letters), and families per business. */
+export const FONT_FILE_MAX_BYTES = 1024 * 1024;
+export const FONT_LICENCE_MAX_BYTES = 100 * 1024;
+export const ADDED_FONTS_MAX = 20;
