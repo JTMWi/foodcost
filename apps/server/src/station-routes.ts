@@ -9,9 +9,12 @@ import {
   setCategoryCourse,
   setCategoryStation,
   setCourses,
+  setDishAddons,
   setDishService,
   setDishStation,
 } from "@foodcost/kitchen";
+import { getNoticeMinutes, setNoticeMinutes } from "@foodcost/stock";
+import { UNIT_NAMES } from "@foodcost/db";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -28,6 +31,12 @@ export function stationRoutes(app: Hono<Env>, k: Kit) {
         stations: await listStations(s, siteId),
         dishes: siteId ? await dishStations(s, siteId) : [],
         courses: await getCourses(s),
+        // For a dish's add-ons: the ingredients by name (never a price), and the minutes a server has to confirm a kitchen notice.
+        ingredients: siteId
+          ? await s.selectFrom("ingredients").select(["id", "name"]).where("archived_at", "is", null).orderBy("name").execute()
+          : [],
+        units: [...UNIT_NAMES],
+        noticeMinutes: await getNoticeMinutes(s),
       })),
     );
   });
@@ -41,12 +50,20 @@ export function stationRoutes(app: Hono<Env>, k: Kit) {
   // What is sent is changed and what is left out stays: the station (per site), the course and the minutes to plate (per dish).
   app.put("/stations/dish", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);
-    const input = await body<{ siteId?: unknown; menuItemId?: unknown; stationId?: unknown; course?: unknown; plateMinutes?: unknown }>(c);
+    const input = await body<{
+      siteId?: unknown;
+      menuItemId?: unknown;
+      stationId?: unknown;
+      course?: unknown;
+      plateMinutes?: unknown;
+      addons?: unknown;
+    }>(c);
     await run(c, async (s) => {
       if (input.stationId !== undefined)
         await setDishStation(s, changeContext(c), { siteId: input.siteId, menuItemId: input.menuItemId, stationId: input.stationId });
       if (input.course !== undefined || input.plateMinutes !== undefined)
         await setDishService(s, changeContext(c), { menuItemId: input.menuItemId, course: input.course, plateMinutes: input.plateMinutes });
+      if (input.addons !== undefined) await setDishAddons(s, changeContext(c), { menuItemId: input.menuItemId, addons: input.addons });
     });
     return c.json({ ok: true });
   });
@@ -66,6 +83,12 @@ export function stationRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "device", "write")) return refuse(c);
     const input = await body<{ courses?: unknown }>(c);
     return c.json({ courses: await run(c, (s) => setCourses(s, changeContext(c), input.courses)) });
+  });
+  // How long the person who booked an order has to confirm what the kitchen said, before the others who book orders get it.
+  app.put("/stations/notice", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ minutes?: unknown }>(c);
+    return c.json({ noticeMinutes: await run(c, (s) => setNoticeMinutes(s, input.minutes)) });
   });
   app.patch("/stations/:id", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);

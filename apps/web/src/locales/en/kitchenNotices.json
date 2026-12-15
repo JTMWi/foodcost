@@ -1,0 +1,10 @@
+{
+  "kitchenNotices.title": "From the kitchen",
+  "kitchenNotices.wait_one": "Kitchen: {{dish}} for {{label}} takes {{count}} minute longer.",
+  "kitchenNotices.wait_other": "Kitchen: {{dish}} for {{label}} takes {{count}} minutes longer.",
+  "kitchenNotices.out": "Kitchen: {{dish}} for {{label}} is out of stock and will not be made.",
+  "kitchenNotices.back": "Kitchen: {{dish}} for {{label}} is in stock again and will be made.",
+  "kitchenNotices.notYours": "The person who booked this order has not confirmed it yet.",
+  "kitchenNotices.gotIt": "Got it",
+  "kitchenNotices.gotItNamed": "Got it: {{dish}} for {{label}}"
+}

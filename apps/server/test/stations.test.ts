@@ -125,10 +125,10 @@ describe("kitchen stations", () => {
     ).toBe(400);
     const now = await listed();
     expect(now.dishes).toEqual([
-      { id: ids.bread, name: "Bread", category: null, stationId: null, course: null, plateMinutes: null },
-      { id: ids.penne, name: "Penne", category: "Pasta", stationId: ids.pasta, course: null, plateMinutes: null },
-      { id: ids.ravioli, name: "Ravioli", category: "Pasta", stationId: ids.pasta, course: null, plateMinutes: null },
-      { id: ids.tiramisu, name: "Tiramisu", category: "Desserts", stationId: ids.dessert, course: null, plateMinutes: null },
+      { id: ids.bread, name: "Bread", category: null, stationId: null, course: null, plateMinutes: null, addons: [] },
+      { id: ids.penne, name: "Penne", category: "Pasta", stationId: ids.pasta, course: null, plateMinutes: null, addons: [] },
+      { id: ids.ravioli, name: "Ravioli", category: "Pasta", stationId: ids.pasta, course: null, plateMinutes: null, addons: [] },
+      { id: ids.tiramisu, name: "Tiramisu", category: "Desserts", stationId: ids.dessert, course: null, plateMinutes: null, addons: [] },
     ]);
     expect(now.stations.map((s) => s.dishes)).toEqual([2, 1]);
     expect(JSON.stringify(now)).not.toMatch(/price|cost|cents/i);

@@ -137,7 +137,7 @@ describe("an order for the kitchen", () => {
   it("is booked by who may, for a table or a name, from a list without prices", async () => {
     const menu = await json(await both.call(`/orders/menu?siteId=${ids.site}`, both.cook));
     expect(menu.dishes.map((d: { name: string }) => d.name)).toEqual(["Penne", "Steak", "Tiramisu"]);
-    expect(Object.keys(menu.dishes[0]).sort()).toEqual(["category", "course", "id", "name", "soldOut"]);
+    expect(Object.keys(menu.dishes[0]).sort()).toEqual(["addons", "category", "course", "id", "name", "soldOut"]);
     expect(JSON.stringify(menu)).not.toMatch(/price|cost|cents/i);
     const book = (who: string, body: object) => both.call("/orders", who, "POST", { siteId: ids.site, ...body });
     expect((await book(both.viewer, { label: "Table 4", lines: [{ menuItemId: ids.penne }] })).status).toBe(403);
@@ -253,5 +253,207 @@ describe("an order for the kitchen", () => {
     expect((await json(await both.call(`/orders/open?siteId=${ids.site}`, both.cook))).orders).toEqual([]);
     const sold = await json<{ name: string; qty: number }[]>(await both.call(`/orders/history?siteId=${ids.site}`, both.owner));
     expect(sold.map((e) => `${e.qty} ${e.name}`).sort()).toEqual(["1 Steak", "1 Steak", "2 Penne", "2 Tiramisu"]);
+  });
+});
+
+/*
+ * Amendment "correct, wait and out of stock": add-ons of a dish (an ingredient and an amount, taken from the stock with the dish),
+ * extra wait and out of stock said from a display, and the notice that goes to the person who booked the order first.
+ */
+describe("correcting an order, and what the kitchen tells front of house", () => {
+  const notices = async (who: string) =>
+    (
+      await json<{ notices: { id: string; kind: string; dish: string; label: string; minutes: number | null; mine: boolean }[] }>(
+        await both.call(`/orders/notices?siteId=${ids.site}`, who),
+      )
+    ).notices;
+  const level = async () => {
+    const stock = await json<{ items: { name: string; total: number }[] }>(await both.call(`/stock?site=${ids.site}`, both.owner));
+    return stock.items.find((i) => i.name === "Cheese")?.total;
+  };
+
+  it("gives a dish add-ons that name an ingredient and an amount; a list on the phone carries their names only", async () => {
+    const { call, owner } = both;
+    ids.cheese = (await json<{ id: string }>(await call("/ingredients", owner, "POST", { name: "Cheese" }))).id;
+    const loc = await json<{ id: string }>(await call("/stock/locations", owner, "POST", { name: "Fridge", siteId: ids.site }));
+    const item = await call("/stock/items", owner, "POST", {
+      ingredientId: ids.cheese,
+      unit: "g",
+      locationIds: [loc.id],
+      siteId: ids.site,
+    });
+    expect(item.status, await item.clone().text()).toBe(201);
+    ids.cheeseItem = (await json<{ id: string }>(item)).id;
+    expect(
+      (await call("/stock/counts", owner, "POST", { counts: [{ itemId: ids.cheeseItem, locationId: loc.id, qty: 1000 }] })).status,
+    ).toBeLessThan(300);
+
+    const put = (who: string, addons: unknown) => call("/stations/dish", who, "PUT", { siteId: ids.site, menuItemId: ids.penne, addons });
+    expect((await put(both.cook, [])).status).toBe(403);
+    expect((await put(owner, "cheese")).status).toBe(400);
+    expect((await put(owner, [{ name: "Extra cheese", ingredientId: "nope", qty: 30, unit: "g" }])).status).toBe(400);
+    expect((await put(owner, [{ name: "Extra cheese", ingredientId: ids.cheese, qty: 0, unit: "g" }])).status).toBe(400);
+    expect((await put(owner, [{ name: "Extra cheese", ingredientId: ids.cheese, qty: 30, unit: "handful" }])).status).toBe(400);
+    expect(
+      (
+        await put(owner, [
+          { name: "Extra cheese", ingredientId: ids.cheese, qty: 30, unit: "g" },
+          { name: "Double cheese", ingredientId: ids.cheese, qty: 60, unit: "g" },
+        ])
+      ).status,
+    ).toBe(200);
+    const back = await json(await call(`/stations?siteId=${ids.site}`, owner));
+    const penne = back.dishes.find((d: { name: string }) => d.name === "Penne");
+    expect(penne.addons.map((a: { name: string; qty: number; unit: string }) => `${a.name} ${a.qty} ${a.unit}`)).toEqual([
+      "Extra cheese 30 g",
+      "Double cheese 60 g",
+    ]);
+    ids.extra = penne.addons[0].id;
+    ids.double = penne.addons[1].id;
+    expect(back.ingredients.some((i: { name: string }) => i.name === "Cheese")).toBe(true);
+    expect(JSON.stringify(back)).not.toMatch(/cents|price/i);
+    const menu = await json(await call(`/orders/menu?siteId=${ids.site}`, both.cook));
+    expect(menu.dishes.find((d: { name: string }) => d.name === "Penne").addons).toEqual([
+      { id: ids.extra, name: "Extra cheese" },
+      { id: ids.double, name: "Double cheese" },
+    ]);
+  });
+
+  it("books and corrects add-ons, and Done takes the add-on's ingredient from the stock for every portion", async () => {
+    const made = await both.call("/orders", both.cook, "POST", {
+      siteId: ids.site,
+      label: "Table 9",
+      lines: [
+        { menuItemId: ids.penne, qty: 2, addons: [ids.extra, "not-one"] },
+        { menuItemId: ids.steak, qty: 1, addons: [ids.extra] },
+      ],
+    });
+    expect(made.status).toBe(201);
+    ids.order9 = (await json<{ id: string }>(made)).id;
+    type L = Line & { addons: { id: string; name: string }[]; addonChoices: { id: string }[]; extraMinutes: number; outAt: number | null };
+    const mine = async () => (await tickets(ids.pastaTv!)).find((o) => o.id === ids.order9)!.lines as L[];
+    let lines = await mine();
+    const penne = lines.find((l) => l.name === "Penne")!;
+    // Only what the dish offers is kept: the steak has no add-ons.
+    expect(penne.addons).toEqual([{ id: ids.extra, name: "Extra cheese" }]);
+    expect(penne.addonChoices.map((a) => a.id)).toEqual([ids.extra, ids.double]);
+    expect(lines.find((l) => l.name === "Steak")!.addons).toEqual([]);
+    expect(JSON.stringify(lines)).not.toMatch(/ingredientId|cents|price/i);
+
+    // Correct: the whole list as it should be now, with how many.
+    const correct = (body: object) => screen(`/tickets/${ids.order9}/correct`, ids.pastaTv!, "POST", body);
+    expect((await correct({ lines: [{ lineId: penne.id }] })).status).toBe(400);
+    expect((await correct({ lines: [{ lineId: penne.id, addons: "all" }] })).status).toBe(400);
+    expect((await correct({ lines: [{ lineId: penne.id, qty: 3, addons: [ids.double] }] })).status).toBe(200);
+    lines = await mine();
+    expect(lines.find((l) => l.name === "Penne")!.addons).toEqual([{ id: ids.double, name: "Double cheese" }]);
+
+    // Done: 3 portions with 60 g each leave 1000 - 180 g.
+    expect(await level()).toBe(1000);
+    expect((await screen(`/tickets/${ids.order9}/done`, ids.pastaTv!, "POST", { lineId: penne.id })).status).toBe(200);
+    expect(await level()).toBe(820);
+    // Asked again, nothing comes off twice.
+    await screen(`/tickets/${ids.order9}/done`, ids.pastaTv!, "POST", {});
+    expect(await level()).toBe(820);
+  });
+
+  it("adds wait to a dish from a display and tells the person who booked the order; the others get it when it is not confirmed in time", async () => {
+    const made = await both.call("/orders", both.cook, "POST", {
+      siteId: ids.site,
+      label: "Table 3",
+      lines: [
+        { menuItemId: ids.penne, qty: 1 },
+        { menuItemId: ids.steak, qty: 1 },
+      ],
+    });
+    ids.order3 = (await json<{ id: string }>(made)).id;
+    const lines = (await tickets(ids.pastaTv!)).find((o) => o.id === ids.order3)!.lines;
+    ids.penne3 = lines.find((l) => l.name === "Penne")!.id;
+    ids.steak3 = lines.find((l) => l.name === "Steak")!.id;
+    const wait = (cookie: string, body: object) => screen(`/tickets/${ids.order3}/wait`, cookie, "POST", body);
+    // Only a display's own dishes, whole minutes, never under what was added.
+    expect((await wait(ids.sweetTv!, { lineId: ids.penne3, minutes: 5 })).status).toBe(400);
+    expect((await wait(ids.pastaTv!, { lineId: ids.penne3, minutes: 2.5 })).status).toBe(400);
+    expect((await wait(ids.pastaTv!, { lineId: ids.penne3, minutes: -5 })).status).toBe(400);
+    expect((await wait(ids.pastaTv!, { lineId: ids.penne3, minutes: 5 })).status).toBe(200);
+    const again = await json(await wait(ids.pastaTv!, { lineId: ids.penne3, minutes: 10 }));
+    expect(again.order.lines.find((l: { id: string }) => l.id === ids.penne3).extraMinutes).toBe(15);
+
+    // One notice with the total, for the cook who booked it; the manager books orders too but is not told yet.
+    const mine = await notices(both.cook);
+    expect(mine.map((n) => [n.kind, n.dish, n.label, n.minutes, n.mine])).toEqual([["wait", "Penne", "Table 3", 15, true]]);
+    expect(await notices(both.manager)).toEqual([]);
+    expect((await both.call(`/orders/notices?siteId=${ids.site}`, both.viewer)).status).toBe(403);
+
+    // Not confirmed within the business's minutes (2 to start with): the others get it too, marked as not theirs.
+    await both.db.kysely
+      .updateTable("kitchen_order_notices")
+      .set({ created_at: Date.now() - 3 * 60_000 })
+      .where("id", "=", mine[0]!.id)
+      .execute();
+    expect((await notices(both.manager)).map((n) => [n.dish, n.mine])).toEqual([["Penne", false]]);
+    // A longer time to confirm, set in the back office, takes it back from them.
+    expect((await both.call("/stations/notice", both.cook, "PUT", { minutes: 10 })).status).toBe(403);
+    expect((await both.call("/stations/notice", both.owner, "PUT", { minutes: 0 })).status).toBe(400);
+    expect((await both.call("/stations/notice", both.owner, "PUT", { minutes: 10 })).status).toBe(200);
+    expect((await json(await both.call(`/stations?siteId=${ids.site}`, both.owner))).noticeMinutes).toBe(10);
+    expect(await notices(both.manager)).toEqual([]);
+    expect((await both.call("/stations/notice", both.owner, "PUT", { minutes: 2 })).status).toBe(200);
+
+    // One tap by anyone who got it confirms it for all.
+    expect((await both.call(`/orders/notices/${mine[0]!.id}/seen`, both.viewer, "POST")).status).toBe(403);
+    expect((await both.call(`/orders/notices/${mine[0]!.id}/seen`, both.manager, "POST")).status).toBe(200);
+    expect((await both.call("/orders/notices/nope/seen", both.manager, "POST")).status).toBe(404);
+    expect(await notices(both.cook)).toEqual([]);
+    expect(await notices(both.manager)).toEqual([]);
+
+    // Wait taken back before anyone confirmed leaves no notice.
+    await wait(ids.pastaTv!, { lineId: ids.steak3, minutes: 5 });
+    expect((await notices(both.cook)).length).toBe(1);
+    await wait(ids.pastaTv!, { lineId: ids.steak3, minutes: -5 });
+    expect(await notices(both.cook)).toEqual([]);
+  });
+
+  it("says a dish is out of stock from a display: it is not made, the menu marks it sold out, and the booker is told", async () => {
+    const out = (cookie: string, body: object) => screen(`/tickets/${ids.order3}/out`, cookie, "POST", body);
+    expect((await out(ids.sweetTv!, { lineId: ids.penne3 })).status).toBe(400);
+    expect((await out(ids.pastaTv!, { lineId: ids.penne3, out: "yes" })).status).toBe(400);
+    const done = await json(await out(ids.pastaTv!, { lineId: ids.penne3 }));
+    expect(typeof done.order.lines.find((l: { id: string }) => l.id === ids.penne3).outAt).toBe("number");
+    const soldOut = async () =>
+      (await json(await both.call(`/orders/menu?siteId=${ids.site}`, both.cook))).dishes.find((d: { name: string }) => d.name === "Penne")
+        .soldOut;
+    expect(await soldOut()).toBe(true);
+    expect((await notices(both.cook)).map((n) => [n.kind, n.dish, n.label])).toEqual([["out", "Penne", "Table 3"]]);
+    // It can't be marked done or accepted any more, and "All done" leaves it alone: nothing is sold.
+    expect((await screen(`/tickets/${ids.order3}/done`, ids.pastaTv!, "POST", { lineId: ids.penne3 })).status).toBe(400);
+
+    // In stock again before anyone confirmed: the notice is taken back, the dish is made and on the menu again.
+    expect((await out(ids.pastaTv!, { lineId: ids.penne3, out: false })).status).toBe(200);
+    expect(await soldOut()).toBe(false);
+    expect(await notices(both.cook)).toEqual([]);
+
+    // Out of stock, confirmed, then in stock again: that is a message of its own.
+    await out(ids.pastaTv!, { lineId: ids.penne3 });
+    const told = await notices(both.cook);
+    expect((await both.call(`/orders/notices/${told[0]!.id}/seen`, both.cook, "POST")).status).toBe(200);
+    await out(ids.pastaTv!, { lineId: ids.penne3, out: false });
+    expect((await notices(both.cook)).map((n) => n.kind)).toEqual(["back"]);
+
+    // Out of stock is the end of a dish: with the steak done, the order is closed although the penne was never made.
+    await out(ids.pastaTv!, { lineId: ids.penne3 });
+    expect((await screen(`/tickets/${ids.order3}/done`, ids.pastaTv!, "POST", {})).status).toBe(200);
+    expect((await tickets(ids.pastaTv!)).some((o) => o.id === ids.order3)).toBe(false);
+    expect(
+      (await json(await both.call(`/orders/open?siteId=${ids.site}`, both.cook))).orders.some((o: { id: string }) => o.id === ids.order3),
+    ).toBe(false);
+    const sold = await json<{ name: string; qty: number }[]>(await both.call(`/orders/history?siteId=${ids.site}`, both.owner));
+    expect(
+      sold
+        .filter((e) => e.name === "Penne")
+        .map((e) => e.qty)
+        .sort(),
+    ).toEqual([2, 3]);
+    await both.call(`/menu/${ids.penne}/sold-out`, both.owner, "PUT", { soldOut: false });
   });
 });
