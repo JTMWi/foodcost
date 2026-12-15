@@ -85,6 +85,7 @@ export const TABLE_PART: Record<BackupTable, Part | "base" | "split"> = {
   tasks: "tasks",
   task_steps: "tasks",
   task_media: "tasks",
+  supplier_papers: "inventory",
   task_assignments: "tasks",
 };
 
@@ -174,6 +175,7 @@ export function narrowBundle(b: Bundle, asked: readonly Part[] | null | undefine
     tables,
     pictures,
     media: parts.includes("tasks") ? b.media : new Map(),
+    papers: parts.includes("inventory") ? b.papers : new Map(),
     absent,
     priceHistory: parts.includes("inventory") ? b.priceHistory : [],
   };

@@ -109,6 +109,7 @@ interface Restored {
   events: number;
   /** Planned production that was gone and is back; older servers send none. */
   plans?: number;
+  papers?: number;
   skipped: string[];
   batchId: string;
   safetyCopy: string;
@@ -695,6 +696,7 @@ function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: (
                   changed.length ? changed.join(" ") : t("backups.nothingNeededToChange"),
                   done.kept ? t("backups.keptAsTheyWereHere", { kept: done.kept }) : "",
                   done.pictures ? t("backups.picturesCameBack", { pictures: done.pictures }) : "",
+                  done.papers ? t("backups.papersCameBack", { count: done.papers }) : "",
                   done.plans ? t("backups.plansCameBack", { count: done.plans }) : "",
                   done.parts?.length ? t("backups.onlyThesePartsRestored", { parts: partNames(done.parts) }) : "",
                 ]
