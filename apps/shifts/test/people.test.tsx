@@ -16,6 +16,7 @@ const fixed: Contract = {
   startsOn: "2026-01-05",
   endsOn: null,
   weeklyHours: 38,
+  hourlyWageCents: 1450,
   siteId: "s1",
   variableRoster: false,
   written: true,
@@ -135,7 +136,15 @@ describe("a person", () => {
   });
 
   it("lists the contracts of someone an owner opens, with the one that runs now marked", async () => {
-    const student: Contract = { ...fixed, id: "c0", kind: "student", startsOn: "2025-07-01", endsOn: "2025-08-31", weeklyHours: null };
+    const student: Contract = {
+      ...fixed,
+      id: "c0",
+      kind: "student",
+      startsOn: "2025-07-01",
+      endsOn: "2025-08-31",
+      weeklyHours: null,
+      hourlyWageCents: null,
+    };
     fakeServer({
       "GET /kitchen/people/p1": { body: person({ contract: fixed, contracts: [fixed, student] }) },
       "GET /kitchen/positions": { body: positions },
@@ -226,6 +235,7 @@ describe("a contract", () => {
       startsOn: "2027-02-01",
       endsOn: "",
       weeklyHours: 19.5,
+      hourlyWage: null,
       siteId: null,
       variableRoster: false,
       written: false,
@@ -233,13 +243,13 @@ describe("a contract", () => {
     });
   });
 
-  it("asks about writing only for a flexi-job, and never about wages", async () => {
+  it("asks about writing only for a flexi-job, and shows the wage as euros", async () => {
     const server = fakeServer({ ...routes, "PUT /kitchen/people/p1/contracts/c1": { body: person() } });
     const go = vi.fn();
     render(<ContractForm personId="p1" id="c1" go={go} />);
     expect(((await screen.findByLabelText("Kind of contract")) as HTMLSelectElement).value).toBe("fixed");
     expect(screen.queryByLabelText(/agreed in writing/)).toBeNull();
-    expect(document.body.textContent).not.toMatch(/wage|salary|pay|€/i);
+    expect((screen.getByLabelText("Gross hourly wage in euros (optional)") as HTMLInputElement).value).toBe("14.5");
     // A correction keeps the dates; nothing is said about another contract ending.
     expect(screen.queryByRole("status")).toBeNull();
     fireEvent.click(screen.getByLabelText(/^Variable roster/));
@@ -250,6 +260,7 @@ describe("a contract", () => {
       startsOn: "2026-01-05",
       endsOn: "",
       weeklyHours: 38,
+      hourlyWage: 14.5,
       siteId: "s1",
       variableRoster: true,
       written: true,

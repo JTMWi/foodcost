@@ -33,8 +33,8 @@ until the feature was being built. It is being built now.
   staff, student, flexi-job, extra: Dimona's OTH, STU, FLX, EXT), from when until when, hours a week, the site, whether
   the roster is variable, whether a flexi-job's jobs are agreed in writing (`written`) and whether the person comes
   through an agency (`via_agency`, new). New terms are a new contract from a date, which ends the running one the day
-  before; editing a contract is for correcting a mistake. **Wages stay out of the app**: `hourly_wage_cents` exists
-  and nothing writes or shows it.
+  before; editing a contract is for correcting a mistake. **Wages: see the amendment below** (15 Dec 2026): they no
+  longer stay out of the app.
 - **Positions are a company's own list** (`positions`, `staff_positions`; migration 0019), with the usual five
   (Cook, Bartender, Server, Runner, Busser) offered once. They are separate from `departments`, which is a till's
   word and stays parked.
@@ -59,3 +59,13 @@ until the feature was being built. It is being built now.
   except the small shell at `/` that signs them in.
 - A person is linked to a login by hand (You, Team invites; People links). Staff with a login see an empty first
   screen until Phase 2 gives them their shifts.
+
+## Amendment, 2026-12-15: wages, bank account and address
+John chose to reverse the "no wages" line. A contract may now carry a gross hourly wage (`hourly_wage_cents`, optional),
+and a person may have a bank account (IBAN) and a home address (`staff.iban_sealed`, `staff.address_sealed`). The rules:
+all three are `hr` data (owners and admins). The IBAN and the address are sealed with the context
+`"staff.iban_sealed:<id>"` and `"staff.address_sealed:<id>"` and come out only through `GET /people/:id/private-details`,
+which writes `private_details.read` to the security log; changes are logged as `bank_account.changed` and
+`address.changed`. They are in no list, notice or export. The wage is a plain column of the contract, so it is in the
+change history and in the business backup like the rest of the contract (a backup file is the owner's); no export
+(hours, Dimona) carries it. Nothing computes pay: Foodcost still does no payroll.

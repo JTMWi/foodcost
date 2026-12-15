@@ -5,7 +5,7 @@ import { fakeServer } from "./server.ts";
 
 /* A person's papers: documents with dates and files, student hours, the national number, and what each form sends. */
 const person = { "GET /kitchen/people/p1": { body: { id: "p1", name: "Ann" } } };
-const empty = { documents: [], studentYears: [], hasNationalNumber: false, canSeal: true };
+const empty = { documents: [], studentYears: [], hasNationalNumber: false, hasBankAccount: false, hasAddress: false, canSeal: true };
 const doc = { id: "d1", kind: "student_contract", from: "2027-01-01", to: "2027-06-30", note: "signed 2 Jan", file: null };
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 
@@ -173,5 +173,52 @@ describe("a person's papers", () => {
     expect(screen.queryByLabelText("National number")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back to Ann" }));
     expect(go).toHaveBeenCalledWith("people/p1");
+  });
+
+  it("keeps a bank account and an address, and shows them only on a tap", async () => {
+    let now = { ...empty };
+    const server = fakeServer({
+      ...person,
+      "GET /kitchen/people/p1/documents": () => ({ body: now }),
+      "PUT /kitchen/people/p1/bank-account": (call) => {
+        if ((call.body as { iban: string }).iban === "BE00") return { status: 400, body: { error: "That is not an IBAN.", field: "iban" } };
+        now = { ...now, hasBankAccount: true };
+        return { body: { ok: true } };
+      },
+      "PUT /kitchen/people/p1/address": () => {
+        now = { ...now, hasAddress: true };
+        return { body: { ok: true } };
+      },
+      "GET /kitchen/people/p1/private-details": {
+        body: { iban: "BE68539007547034", address: { street: "Rue 1", postalCode: "1000", city: "Brussels", country: "Belgium" } },
+      },
+    });
+    render(<Papers personId="p1" go={vi.fn()} />);
+    expect(await screen.findByText("No bank account on file yet.")).toBeTruthy();
+    fireEvent.change(field("IBAN"), { target: { value: "BE00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the bank account" }));
+    expect(await screen.findByText("That is not an IBAN.")).toBeTruthy();
+    fireEvent.change(field("IBAN"), { target: { value: "BE68 5390 0754 7034" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the bank account" }));
+    expect(await screen.findByText("A bank account is on file.")).toBeTruthy();
+    expect(server.sent("/kitchen/people/p1/bank-account").at(-1)!.body).toEqual({ iban: "BE68 5390 0754 7034" });
+    expect(field("IBAN").value).toBe("");
+
+    fireEvent.change(field("Street and number"), { target: { value: "Rue 1" } });
+    fireEvent.change(field("Postal code"), { target: { value: "1000" } });
+    fireEvent.change(field("City"), { target: { value: "Brussels" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the address" }));
+    expect(await screen.findByText("An address is on file.")).toBeTruthy();
+    expect(server.sent("/kitchen/people/p1/address").at(-1)!.body).toEqual({
+      street: "Rue 1",
+      postalCode: "1000",
+      city: "Brussels",
+      country: "",
+    });
+    // Nothing is shown until asked for.
+    expect(document.body.textContent).not.toContain("BE68539007547034");
+    fireEvent.click(screen.getByRole("button", { name: "Show the bank account and address" }));
+    expect(await screen.findByText("The IBAN is BE68539007547034.")).toBeTruthy();
+    expect(screen.getByText("The address is Rue 1, 1000 Brussels, Belgium.")).toBeTruthy();
   });
 });

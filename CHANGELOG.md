@@ -3,6 +3,41 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: notifications for the food costing side (web push, phase 4)
+
+- **The phone app can show notifications too.** Last tab, "Notifications": switch them on for this phone, send a test, and tick what you want to hear about. It has a service worker of its own that only shows notifications (no files kept, so it can never serve an old app). On an iPhone the app must be on the Home Screen first. A phone with notifications on in both apps gets each message once per app that registered it, so one app per phone is enough.
+- **A nightly backup failed.** Owners and admins are told after the last try has failed ("Backup failed"), and when the backup was made but a copy did not reach its place ("Backup copy failed"). The words never name the place or the reason: the back office, Backups, says that.
+- **An order has to go out today.** Whoever sets stock up is told, for each supplier whose order deadline is today and for whom a draft order waits or something runs low: two hours before the deadline, or from eight in the morning when the deadline is the end of the day. It names the delivery day, never the supplier or what is in the order.
+- **Allergens to check.** After the scheduled look at the food databases marks ingredients for a second look at their allergens, whoever may confirm allergens is told how many (only while the allergen display is on).
+- Three more tick boxes ("A nightly backup that failed", "An order that has to go out today", "Ingredients whose allergens need a second look"), shown only to people who get that kind. All start on, phone only.
+- Database change: none.
+
+## Next: reminders that follow the clock (web push, phase 3)
+
+- **A reminder before your shift.** Shift planning app, My shifts, under "Notifications on this phone": "Remind me before a shift starts", with no reminder (the standard), 30 minutes, 1 hour or 2 hours before. The notification says how long until the shift starts, not the hour or the place.
+- **Someone has not clocked in.** Whoever may correct the clock gets a notification once a person is later than the late limit of the day board (5 minutes unless the business changed it): the first name and the day. Someone whose role only covers some sites hears about those sites only. Nothing for a person marked absent, nothing about yourself, and nothing at all in a business where nobody has clocked in for two weeks.
+- **A late task.** A task nobody began (no step ticked) gives a notification in two cases: its planned start has passed ("not started"), or it has to be started now to be finished before the person's shift ends: the time the task takes plus a margin no longer fits before the end of the shift. The margin is 15 minutes, and a business changes it in the back office, Notifications, "Late tasks" (0 to 240). The person and whoever plans them are told, once each. A task without a shift that day only has the first case.
+- **The answer to a request for an open shift.** A person who asked for an open shift and did not get it is told. Getting it is a change to the roster, so that comes with the publish, as before.
+- Two more tick boxes on My shifts: "A task that was not started in time" (while the business uses tasks) and "Someone who has not clocked in" (only for someone who may correct the clock). Both start on.
+- The server looks once a minute. A notification is only sent while it is still news (half an hour): after the server was down, yesterday's reminders are not sent.
+- There are no quiet hours, as decided: a reminder for a 06:00 shift comes at the time the person picked.
+- Database change: none.
+
+## Next: the proxies in front of the server can be set in the app
+
+- Back office, Server settings: "Reverse proxies in front" can now be changed there (password again, used from the next restart), so setting up a proxy no longer needs the `.env` file. Type IP addresses or ranges with commas between, such as 172.18.0.0/16.
+- A value that is not an address or range is refused, and so is a range that covers nearly every address, because then anyone could pretend to come from any address.
+
+## Next: the server starts without mail settings
+
+- A mail host without a sender address (or any other mail setting that is wrong) no longer stops the server from starting. Mail stays off, the log says why in one line, and the back office, Server settings, shows the same reason under "Mail status".
+- Mail can be set up there: fill in the mail host, the sender address and, when the host asks for one, the user name and password, save and restart. Nothing about mail needs to be in `.env`.
+
+## Next: wages, bank account and home address on people
+
+- A contract can now carry a gross hourly wage, and a person a bank account (IBAN) and a home address, for the pay slip. Only owners and admins see them. The IBAN and address are kept encrypted and need the server's seal key; every time they are shown is written to the security log.
+- Nothing is paid or exported with them: no list, notice or file carries a wage, IBAN or address.
+
 ## Next: order deadlines you are reminded of, and what switching supplier would save
 
 - Prices, Vendors, a supplier: the order deadline is now two numbers, how many days before delivery the order must be in (0 is the delivery day itself) and until what time. A deadline typed in words before stays visible until the numbers are filled in.

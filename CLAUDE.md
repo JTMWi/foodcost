@@ -132,8 +132,7 @@ its code is in git history. Tests that compared against it now compare against r
   `foodcost-before-upgrade-*.db`, newest 3, never counted by the nightly pruning).
 - `packages/staff`: what shift planning stands on (ADR 0017), depending on `@foodcost/db` only: people (`people.ts`:
   `staff` rows with positions and an optional login; contracts in `employment_contracts`, where new terms are a new
-  contract from a date that ends the running one the day before, and an edit is a correction; no wages are written
-  or shown), positions (`positions.ts`; `removePositions` deletes what nothing names and archives the rest), sites and their opening hours (`sites.ts`, `hours.ts`: typed per weekday as
+  contract from a date that ends the running one the day before, and an edit is a correction; the hourly wage is an optional field of a contract, shown only with `hr`), positions (`positions.ts`; `removePositions` deletes what nothing names and archives the rest), sites and their opening hours (`sites.ts`, `hours.ts`: typed per weekday as
   "11:30-14:30, 18:00-23:00"). `dimona-mode.ts` (who files Dimona, per quarter, ADR 0004) is parked.
 - `packages/shifts` (package name `@foodcost/roster`; the app is `@foodcost/shifts`): the roster (ADR 0019), on
   `@foodcost/db` and `@foodcost/push` (which is on `@foodcost/db` only). `shifts.ts`: a shift is a row (site, day, minutes from midnight with an end past 1440 on the
@@ -168,7 +167,7 @@ its code is in git history. Tests that compared against it now compare against r
   (`dimonaLines` worked out from the roster, hand-filed records in `dimona_declarations` by `line_key`, sealed
   national numbers, CSV), `reminders.ts` (what is due; `lateChanges` from the publish events). Check messages are
   English sentences from the server.
-- `packages/tasks` (`@foodcost/tasks`, ADR 0022), on `@foodcost/db` and `@foodcost/roster` only: the add-on `apps.tasks`. `tasks.ts`
+- `packages/tasks` (`@foodcost/tasks`, ADR 0022), on `@foodcost/db`, `@foodcost/roster` and `@foodcost/push` only: the add-on `apps.tasks`. `tasks.ts`
   (library: task, steps saved by id, level), `assign.ts` (`giveTask`, `listGiven`: planners read the live shift, staff
   `told`; `tickStep`, `completeTask` writes a `task.completed` event, `clock_out_confirmed_at` waits for Phase 4),
   `media.ts` (pictures and videos in `task_media`, type from the bytes, never in the change history; the pictures are in the backup file, a video never is),
@@ -207,6 +206,18 @@ its code is in git history. Tests that compared against it now compare against r
   the route reads who plans first with `plannersOf` (`@foodcost/auth`, memberships are never asked inside a company transaction). `queueTaskPush`
   (`packages/tasks/src/notify.ts`) in `giveTask` and `changeAssignment`: only the day, and nothing for a task on a shift staff were not told about.
   `/push/choices` answers `offered` (the kinds worth a box for this person); `pushFigures` has `kinds` and `failures` over `KEPT_DAYS`.
+  Phase 3 (what follows the clock): `queueTimedPushes` (`push-service.ts`, once a minute, per business with push and shifts on; `noticePeople` first) calls
+  `queueShiftReminders` and `queueNotClockedIn` (`packages/shifts/src/timed.ts`) and `queueLateTaskPushes` (tasks). Each has a key with its moment and is only
+  queued within `FRESH_MIN` (30) of it. The reminder is the person setting `notify.reminder` (30/60/120, off by default; `reminder` on `/push/choices`, kind
+  `reminder` with no tick box). Not clocked in: after `lateMinutes`, to `clock correct` (sites of their reach), never in a business with no clock event in 15 days.
+  Late task (John's rule, only while no step is ticked): "not started" at the task's own start, "start now" at the shift's end minus the task's minutes minus
+  `tasks.lateMinutes` (`taskLateMinutes`, default 15, on `/push/settings`). `queueRequestRefusedPush` tells a person they did not get an open shift. A new timed push goes into
+  `queueTimedPushes` with a key and the fresh window.
+  Phase 4 (food costing side): `apps/server/src/kitchen-pushes.ts` (`queueBackupPushes` from `readLastRun`: a failed night told at its last try + `RETRY_MS` + 5 minutes, a failed copy at once, kind `backup`,
+  to `noticePeople(...).keepers` = `settings write` + `hr write`; `queueOrderDuePushes` from `orderReminders` in `packages/stock/src/home.ts`, kind `orderdue`, to `orderers` = `stock setup`, naming the delivery day only, never the supplier; `tellAllergenCheckers`
+  called by `allergen-refresh.ts` after the scheduled look, kind `allergen`, to `checkers` = `allergen confirm`). `queueTimedPushes` queues the backup push for any business with push on; `queueKitchenPushes` (every 20th sender tick) the order push for those with food costing. These three kinds are phone only
+  and `offered` in `push-routes.ts` by permission. The phone app has `apps/web/public/sw.js` (shows notifications, no fetch handler; a tap focuses a window of the app the address belongs to by its first path segment), registered in `apps/web/src/main.tsx` on https, and the lazy screen
+  `Notifications.tsx` (`#account/notifications`, phones saved with `app: "web"`); a new kind there is a line in `KINDS` and its words.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
   it speaks `packages/till-contract` on `/api/till/v1` (below) and uses no `TillAdapter`: that contract is for tills we pull from.
@@ -256,8 +267,8 @@ its code is in git history. Tests that compared against it now compare against r
   route is added there. `people-routes.ts` (people, contracts, positions), `site-routes.ts`,
   `roster-routes.ts` (the planners' roster), `leave-routes.ts` (availability, time off, requests and "seen" for planners;
   notes only with `roster write`), `check-routes.ts` (checks, counters, reminders, Dimona list; letting a shift
-  through needs `roster override`), `document-routes.ts` (papers, uploads, student year, national number: `hr`
-  only, downloads and looks logged, files and numbers in `APP_ONLY`) and `my-routes.ts` (`/my/*`: the signed-in person's own, any role, the person found
+  through needs `roster override`), `document-routes.ts` (papers, uploads, student year, national number, bank account (`PUT /people/:id/bank-account`), home address, `GET /people/:id/private-details`: `hr`
+  only, sealed, downloads and looks logged, files and numbers in `APP_ONLY`) and `my-routes.ts` (`/my/*`: the signed-in person's own, any role, the person found
   from the login and never from an id in the request) are the shift routes.
   `START_APP` (`kitchen` or `shifts`) and `PRODUCT_NAME` say what the install is; `GET /api/setup` tells the browser (also the version from `apps/server/package.json` and the build from `BUILD_SHA`, set by the image build; `CHANGELOG.md` says what each version changed: add a line with every release). `proxyWatcher` (`client-ip.ts`) logs once when proxy headers arrive and `TRUSTED_PROXIES` is empty.
   ADR 0018: `main.ts` reads settings from the environment first and, for what that leaves open (empty counts as not
@@ -267,8 +278,7 @@ its code is in git history. Tests that compared against it now compare against r
   `server-routes.ts` is Admin, Server settings: for the owner of the oldest business, password again to change or
   download, only the names in `CHANGEABLE`, secrets never sent, used from the next restart. A `CHANGEABLE` setting
   the environment sets can be changed there too: the file then holds the value and names it in `SET_ON_SCREEN`,
-  and `mergeSettings` takes the file's value for those names only (never a secret, the database, a folder, the port
-  or the proxies). A new server-wide setting goes into `CHANGEABLE`, `READ_ONLY` or `SECRETS` there.
+  and `mergeSettings` takes the file's value for those names only (never a secret, the database, a folder or the port; `TRUSTED_PROXIES` is changeable since 2026-12-15: checked like the start checks it, and a range of nearly every address is refused). A new server-wide setting goes into `CHANGEABLE`, `READ_ONLY` or `SECRETS` there.
 - `apps/web`: the phone app (React + Vite, hash routes `#home` (the default), `#recipes`, `#prices`, `#menu`, `#stock`, `#account`).
   Home (ADR 0032): `GET /my/home` and `/my/home/planner` (`myHome`, `plannerHome` in `@foodcost/roster`, shift routes, app only) drawn by `HomeBlocks` (`@foodcost/ui/home`: one block per id in `HOME_DEFAULT`, `packages/ui/src/home-blocks.ts`; a new block is an id there, in `HOME_BLOCKS` (`@foodcost/auth`) and a case in `home.tsx`; a person's own order and hidden blocks are the person setting `home.layout`, `GET`/`PUT`/`DELETE /home-layout` in `home-layout-routes.ts`, a `SHARED` path, app only, merged with the standard order by `arrangedOrder`; a layout never shows a block, the routes behind the blocks decide; arranging is `ArrangeHome` (`packages/ui/src/home-arrange/`, lazy, its words in the part `ui-arrange` with their own `locales`, named in `scripts/texts.mjs`): `availableBlocks` lists, `placeBlock` moves and keeps unlisted blocks in place, saved only on Done; a row's grip drags (rows stay put until let go, `dropPlace` says where it lands) and takes Space, arrows and Escape; `GET /kitchen/home`, `kitchenHome` in `@foodcost/stock`, lazy, shared with Shifty's Home); tiles follow permissions, a new one is a new route per app, never a role name.
   Deletes use `DeleteButton` and `offerUndo` (`src/undo.tsx`: two taps, then an Undo bar that calls the history);
@@ -397,8 +407,6 @@ get no new code, columns or screens until that feature is actually being built. 
 with John first, not a side effect of other work.
 - `packages/staff/src/dimona-mode.ts` (who files Dimona, ADR 0004: `getDimonaSchedule`, `setDimonaMode`, `modeOn`,
   `DimonaModePeriod`) and `packages/till` (the `TillAdapter` contract, ADR 0006): nothing uses them.
-- Columns of people that no screen asks for yet: the sealed bank account and address on `staff`, and
-  `hourly_wage_cents` on `employment_contracts` (wages stay out of the app, ADR 0017).
 - The till ADRs (0006, 0010, 0011, 0013) still describe where this is going; they are plans, not work in progress.
 `apps/server/test/reserved.test.ts` fails when a feature starts using one of these: take it off this list and that
 test's list in the same change.

@@ -1,6 +1,6 @@
 # 0033 Web push: notifications on a person's own phone
 
-Date: 2026-12-15 · Status: accepted (phase 0 built: the foundation and a test notification; phases 1 to 4 follow)
+Date: 2026-12-15 · Status: accepted (phases 0 to 4 built)
 
 ## Context
 People learn that their roster changed from a mail or by opening the app. John wants a notification on the phone as a
@@ -48,9 +48,7 @@ in 10 seconds), and `GET`/`PUT /push/settings` (`settings write`, behind the bac
 of a phone are never sent back and never logged.
 
 ## Not done
-- Phase 2: planner pushes and "a task was given to you". Phase 3: the shift reminder a person picks (W9), "not
-  clocked in" after the day board's late limit (W10), late tasks. Phase 4: the phone app's service worker, backup
-  failed, order due, allergen re-check.
+- Nothing of the plan is left; the amendments below say what each phase added and left out.
 - The encryption is the library's; our test reads a push back the way a browser does (RFC 8291) and checks the
   signature, so a library update that breaks either fails the test. No real phone is in CI.
 - The plan named the routes `/my/push`; they are `/push/...` because `/my` is closed while shift planning is off.
@@ -102,3 +100,53 @@ of a phone are never sent back and never logged.
   days a row of the queue is kept; the fields are `sentLately`/`failedLately` (they were named for a week, which
   the queue never held).
 - Not done: a notification when a request is taken back, and one for a late task (phase 3, with the other timed ones).
+
+## Amendment: notifications that follow the clock (phase 3, 2026-12-15)
+
+- Nothing happens in the app at these moments, so the push sender asks once a minute (`queueTimedPushes` in
+  `apps/server/src/push-service.ts`, every second tick): per business with notifications on and shift planning in
+  use, it reads who plans and who corrects the clock (`noticePeople`, outside the transaction) and then queues inside
+  one. Every timed notification has a key with the shift or task and its moment, and is only queued while that moment
+  is less than `FRESH_MIN` (30 minutes) ago: a server that was down sends nothing stale.
+- Shift reminder (W9): the person setting `notify.reminder` (30, 60 or 120; no row = none), `getReminder`,
+  `setReminder`, `remindersSet` in `packages/push/src/choices.ts`; `reminder` on `GET`/`PUT /push/choices`.
+  `queueShiftReminders` (`packages/shifts/src/timed.ts`) reads told shifts only, on the site's own clock, and says
+  how long until the start. Kind `reminder`, which has no tick box: the setting is the switch.
+- Not clocked in (W10): `queueNotClockedIn`, from the same limit as the day board (`lateMinutes`), to everyone with
+  `clock correct`; a watcher whose roles name sites hears about those only. Skipped for someone absent, in, or who
+  was in that day, for the person themself, and in a business with no clock event in 15 days. Kind `notclocked`.
+- Late task: the rule is John's (2026-12-15): late when its planned start has passed, or when its preparation time
+  plus a margin (default 15 minutes, his choice the same day) would exceed the person's scheduled work time, so that people hear a task has
+  to be started to be finished before their shift ends. `queueLateTaskPushes` (`packages/tasks/src/notify.ts`), only
+  for a task with no step ticked: "not started" at the start typed on the task; "start now" at the end of the shift
+  minus the task's minutes minus the company setting `tasks.lateMinutes` (`taskLateMinutes`, 0 to 240, on
+  `GET`/`PUT /push/settings` for a business that uses tasks). The shift is the one the task is on, or the person's
+  last one at that site that day; a task without minutes counts as the margin alone; no shift, no second moment. To
+  the person and the planners in whose reach they are. Kind `tasklate`. The tasks package now depends on
+  `@foodcost/push`.
+- Left over from phase 2: `queueRequestRefusedPush` in `answerRequest` tells a person they did not get an open
+  shift (kind `published`); a yes is told by the publish.
+- No quiet hours (W5).
+
+## Amendment: the food costing side and the phone app (phase 4, 2026-12-15)
+- The phone app has its own service worker (`apps/web/public/sw.js`, registered in `main.tsx` on https only), the same
+  as Shifty's: it shows notifications and nothing else. On a tap it focuses an open window of the app the address
+  belongs to (`/admin/`, `/inventory/`, `/shifts/` or the phone app) and opens one when there is none. Screen:
+  `Notifications.tsx` (lazy, `#account/notifications`): switch on or off, test, other phones, and a box for each of
+  the three kinds below that the person is offered; phones are saved with `app: "web"`. A phone switched on in both
+  apps is two subscriptions and gets each message twice; the screens say one app per phone is enough.
+- Backup failed (`queueBackupPushes`, `apps/server/src/kitchen-pushes.ts`): reads the same `backup.lastRun` as the
+  Backups screen. A failed night is told at the last try plus the retry wait and five minutes, once (the key holds the run's time); a
+  made backup whose copy did not arrive is told at once. To `settings write` together with `hr write` (owners and
+  admins), in any business with push on, also one without food costing. Kind `backup`.
+- Order due (`queueOrderDuePushes`, run by `queueKitchenPushes` about every 10 minutes for businesses with food
+  costing): `orderReminders` (`packages/stock/src/home.ts`, the list Home draws from, for nobody in particular)
+  gives the suppliers whose deadline is today; told two hours before a timed deadline, from eight in the morning
+  for one that holds until the day ends, to `stock setup`. One push per supplier and deadline, naming the delivery
+  day only: the supplier, the order and its lines never go on the lock screen. Kind `orderdue`.
+- Allergen re-check (`tellAllergenCheckers`, from `allergen-refresh.ts` after the scheduled look): how many
+  ingredients were marked, to `allergen confirm`, only while the allergen display is on. Kind `allergen`.
+- The three kinds are phone only (no mail) and have tick boxes on both cards (Shifty's `NotifyKinds`, the phone app's
+  screen). `noticePeople` (`@foodcost/auth`) now also lists keepers, orderers and checkers.
+- Not done: nothing for a price rise, a delivery that came in short, or a stocktake due; each would be a new kind
+  with its own key and window.

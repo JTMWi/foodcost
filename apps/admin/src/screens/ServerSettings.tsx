@@ -55,6 +55,7 @@ export interface ServerSettingsAnswer {
 const hints = (): Record<string, string> => ({
   SESSION_IDLE_HOURS: t("serverSettings.idleHoursHint"),
   SESSION_MAX_DAYS: t("serverSettings.maxDaysHint"),
+  TRUSTED_PROXIES: t("serverSettings.proxiesHint"),
   SMTP_HOST: t("serverSettings.mailHostHint"),
   SMTP_PORT: t("serverSettings.mailPortHint"),
   SMTP_USER: t("serverSettings.mailUserHint"),

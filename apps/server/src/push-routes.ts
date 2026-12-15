@@ -1,9 +1,11 @@
 import type { Context, Hono } from "hono";
 import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { InputError, type CompanyScope } from "@foodcost/db";
+import { getAllergenDisplay } from "@foodcost/kitchen";
 import {
   addSubscription,
   deviceOfEndpoint,
+  getReminder,
   kindsOf,
   listDevices,
   notifyChoices,
@@ -12,9 +14,11 @@ import {
   removeDevice,
   setNotifyChoices,
   setPushOn,
+  setReminder,
   type NewSubscription,
   type NotifyKind,
 } from "@foodcost/push";
+import { setTaskLateMinutes, taskLateMinutes } from "@foodcost/tasks";
 import { pushToPerson } from "./push-service.ts";
 import { type Env, type Kit } from "./route-kit.ts";
 
@@ -46,17 +50,43 @@ export function pushRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
    * task given only while the business uses tasks. It only shortens the list; a kind left out is never sent anyway.
    */
   const offered = async (c: Context<Env>, s: CompanyScope) => {
-    const tasksOn = (await getCompanyApps(s, startApp)).tasks;
-    const fits = (kind: NotifyKind) => (kind === "asks" ? allowed(c, "roster", "write") : kind === "task" ? tasksOn : true);
+    const apps = await getCompanyApps(s, startApp);
+    const allergensOn = apps.kitchen && allowed(c, "allergen", "confirm") ? await getAllergenDisplay(s) : false;
+    const fits = (kind: NotifyKind) =>
+      kind === "asks"
+        ? allowed(c, "roster", "write")
+        : kind === "notclocked"
+          ? allowed(c, "clock", "correct")
+          : kind === "task" || kind === "tasklate"
+            ? apps.tasks
+            : kind === "backup"
+              ? allowed(c, "settings", "write") && allowed(c, "hr", "write")
+              : kind === "orderdue"
+                ? apps.kitchen && allowed(c, "stock", "setup")
+                : kind === "allergen"
+                  ? allergensOn
+                  : true;
     return { push: kindsOf("push").filter(fits), mail: kindsOf("mail").filter(fits) };
   };
   app.get("/push/choices", async (c) =>
-    c.json(await run(c, async (s) => ({ choices: await notifyChoices(s, c.get("member").userId), offered: await offered(c, s) }))),
+    c.json(
+      await run(c, async (s) => ({
+        choices: await notifyChoices(s, c.get("member").userId),
+        offered: await offered(c, s),
+        reminder: await getReminder(s, c.get("member").userId),
+      })),
+    ),
   );
+  /** `reminder`: how many minutes before a shift the person wants a reminder (0 = none); left out, it stays as it is. */
   app.put("/push/choices", async (c) => {
-    const input = await body<{ push?: unknown; mail?: unknown }>(c);
+    const input = await body<{ push?: unknown; mail?: unknown; reminder?: unknown }>(c);
+    const userId = c.get("member").userId;
     return c.json(
-      await run(c, async (s) => ({ choices: await setNotifyChoices(s, c.get("member").userId, input), offered: await offered(c, s) })),
+      await run(c, async (s) => ({
+        choices: await setNotifyChoices(s, userId, input),
+        offered: await offered(c, s),
+        reminder: input.reminder === undefined ? await getReminder(s, userId) : await setReminder(s, userId, input.reminder),
+      })),
     );
   });
   app.post("/push/devices", async (c) => {
@@ -115,15 +145,28 @@ export function pushRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   /** The business's switch and a few figures, for the back office. */
   app.get("/push/settings", async (c) => {
     if (!allowed(c, "settings", "write")) return refuse(c);
-    const { enabled, figures } = await run(c, async (s) => ({ enabled: await pushOn(s), figures: await pushFigures(s) }));
-    return c.json({ available: k.pusher !== null, enabled, ...figures });
+    const {
+      enabled,
+      figures,
+      taskLateMinutes: late,
+    } = await run(c, async (s) => ({
+      enabled: await pushOn(s),
+      figures: await pushFigures(s),
+      // Only a business that uses tasks has a late task to be told about.
+      taskLateMinutes: (await getCompanyApps(s, startApp)).tasks ? await taskLateMinutes(s) : null,
+    }));
+    return c.json({ available: k.pusher !== null, enabled, taskLateMinutes: late, ...figures });
   });
   app.put("/push/settings", async (c) => {
     if (!allowed(c, "settings", "write")) return refuse(c);
-    const input = await body<{ enabled?: unknown }>(c);
+    const input = await body<{ enabled?: unknown; taskLateMinutes?: unknown }>(c);
     if (input.enabled === true && !k.pusher) throw new InputError(NOT_HERE, "enabled");
-    const enabled = await run(c, (s) => setPushOn(s, input.enabled));
-    await log(c, "push.settings", { enabled });
-    return c.json({ enabled });
+    // Either part may be sent alone: the switch, or how long after its time a task counts as late.
+    const saved = await run(c, async (s) => ({
+      enabled: input.enabled === undefined && input.taskLateMinutes !== undefined ? await pushOn(s) : await setPushOn(s, input.enabled),
+      taskLateMinutes: input.taskLateMinutes === undefined ? await taskLateMinutes(s) : await setTaskLateMinutes(s, input.taskLateMinutes),
+    }));
+    await log(c, "push.settings", saved);
+    return c.json(saved);
   });
 }

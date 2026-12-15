@@ -96,9 +96,11 @@ test("a person is added with a position and a flexi-job contract", async () => {
     endsOn: null,
     written: false,
     viaAgency: false,
+    // The wage is optional (ADR 0017, amendment of 2026-12-15): none was typed, so none is kept.
+    hourlyWageCents: null,
   });
-  // Wages are not kept: nothing in the answer is about money.
-  expect(JSON.stringify(people)).not.toMatch(/wage|cents/i);
+  // The only money in the answer is that one field of the contract.
+  expect(JSON.stringify(people).replaceAll("hourlyWageCents", "")).not.toMatch(/wage|cents|iban|address/i);
 });
 
 test("a shift is planned, published, changed and copied to the next week", async () => {

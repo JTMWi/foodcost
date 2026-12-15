@@ -62,7 +62,12 @@ describe("the check routes", () => {
   it("give ordinary staff none of it, a viewer the findings only, a manager no papers and no override", async () => {
     const { call, cook, viewer, manager } = alone;
     const planners = [`/roster/counters`, "/roster/reminders", `/roster/late?${week}`, `/dimona?${week}`];
-    const papers = [`/people/${ids.ann}/documents`, `/people/${ids.ann}/documents/x/file`, `/people/${ids.ann}/national-number`];
+    const papers = [
+      `/people/${ids.ann}/documents`,
+      `/people/${ids.ann}/documents/x/file`,
+      `/people/${ids.ann}/national-number`,
+      `/people/${ids.ann}/private-details`,
+    ];
     for (const path of [`/roster/checks?${week}`, "/roster/rules", ...planners, ...papers])
       expect((await call(path, cook)).status, path).toBe(403);
     expect((await call(`/roster/checks?${week}`, viewer)).status).toBe(200);
@@ -173,7 +178,14 @@ describe("the check routes", () => {
   it("keep a person's papers for owners and admins: dates, the file, a student's year", async () => {
     const { call, owner } = alone;
     const base = `/people/${ids.ann}/documents`;
-    expect(await json(await call(base, owner))).toEqual({ documents: [], studentYears: [], hasNationalNumber: false, canSeal: true });
+    expect(await json(await call(base, owner))).toEqual({
+      documents: [],
+      studentYears: [],
+      hasNationalNumber: false,
+      hasBankAccount: false,
+      hasAddress: false,
+      canSeal: true,
+    });
     expect((await call(base, owner, "POST", { kind: "student_contract", from: "2027-01-01" })).status).toBe(400);
     expect((await call(base, owner, "POST", { kind: ["x"] })).status).toBe(400);
     const made = await call(base, owner, "POST", { kind: "student_contract", from: "2027-01-01", to: "2027-06-30" });
@@ -243,6 +255,38 @@ describe("the check routes", () => {
     expect(await logged(alone, "national_number.changed")).toEqual([{ staffId: ids.bob }]);
     expect(await logged(alone, "national_number.read")).toEqual([{ staffId: ids.bob }]);
     expect((await json<{ hasNationalNumber: boolean }>(await call(`/people/${ids.bob}/documents`, owner))).hasNationalNumber).toBe(true);
+  });
+
+  it("keep the bank account and the address sealed, show them to hr only and write that down", async () => {
+    const { call, owner, manager, db } = alone;
+    const base = `/people/${ids.bob}`;
+    expect((await call(`${base}/bank-account`, owner, "PUT", { iban: "BE68 5390 0754 7035" })).status).toBe(400);
+    expect((await call(`${base}/bank-account`, owner, "PUT", { iban: "BE68 5390 0754 7034" })).status).toBe(200);
+    expect((await call(`${base}/address`, owner, "PUT", { street: "Rue 1", postalCode: "", city: "Brussels" })).status).toBe(400);
+    expect((await call(`${base}/address`, owner, "PUT", { street: "Rue 1", postalCode: "1000", city: "Brussels" })).status).toBe(200);
+    const row = await db.kysely
+      .selectFrom("staff")
+      .select(["iban_sealed", "address_sealed"])
+      .where("id", "=", ids.bob!)
+      .executeTakeFirstOrThrow();
+    expect(row.iban_sealed).not.toContain("5390");
+    expect(row.address_sealed).not.toContain("Rue");
+    expect(await json(await call(`${base}/private-details`, owner))).toEqual({
+      iban: "BE68539007547034",
+      address: { street: "Rue 1", postalCode: "1000", city: "Brussels", country: "Belgium" },
+    });
+    expect(await logged(alone, "private_details.read")).toEqual([{ staffId: ids.bob }]);
+    expect(await logged(alone, "bank_account.changed")).toEqual([{ staffId: ids.bob }]);
+    expect(await logged(alone, "address.changed")).toEqual([{ staffId: ids.bob }]);
+    const docs = await json<{ hasBankAccount: boolean; hasAddress: boolean }>(await call(`${base}/documents`, owner));
+    expect([docs.hasBankAccount, docs.hasAddress]).toEqual([true, true]);
+    // A manager sees none of it and changes none of it.
+    expect((await call(`${base}/private-details`, manager)).status).toBe(403);
+    expect((await call(`${base}/bank-account`, manager, "PUT", { iban: "BE68 5390 0754 7034" })).status).toBe(403);
+    expect((await call(`${base}/address`, manager, "PUT", { street: "a", postalCode: "b", city: "c" })).status).toBe(403);
+    // An empty IBAN takes it away.
+    expect((await call(`${base}/bank-account`, owner, "PUT", { iban: "" })).status).toBe(200);
+    expect((await json<{ iban: string | null }>(await call(`${base}/private-details`, owner))).iban).toBeNull();
   });
 
   it("say so on a server without a seal key instead of keeping personal data open", async () => {

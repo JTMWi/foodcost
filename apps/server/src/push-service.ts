@@ -1,4 +1,4 @@
-import { memberNames } from "@foodcost/auth";
+import { getCompanyApps, memberNames, noticePeople, type StartApp } from "@foodcost/auth";
 import type { Db } from "@foodcost/db";
 import { withCompany } from "@foodcost/db";
 import {
@@ -7,13 +7,57 @@ import {
   markPushFailed,
   noteResult,
   prunePushOutbox,
+  pushOn,
   removeDevicesOf,
   targetsOf,
   type PushMessage,
   type Pusher,
 } from "@foodcost/push";
 
+import { queueNotClockedIn, queueShiftReminders } from "@foodcost/roster";
+import { queueLateTaskPushes } from "@foodcost/tasks";
+import { queueBackupPushes, queueOrderDuePushes } from "./kitchen-pushes.ts";
+
 type Log = (what: string, detail?: unknown) => void;
+
+/**
+ * The notifications that follow the clock (ADR 0033, phase 3): the reminder before a shift, "not clocked in" and a
+ * task that is late; and, from phase 4, a backup that failed. Asked once a minute per business that has notifications
+ * on; who plans, who corrects the clock and who sees the backups is read from the memberships first, outside the
+ * company transaction. The shift ones only where shifts are planned.
+ */
+export async function queueTimedPushes(db: Db, startApp: StartApp, now = Date.now()): Promise<number> {
+  let queued = 0;
+  for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
+    const state = await withCompany(db, id, async (s) => ({ on: await pushOn(s), apps: await getCompanyApps(s, startApp) }));
+    if (!state.on) continue;
+    const people = await noticePeople(db, id);
+    queued += await withCompany(db, id, async (s) => {
+      let n = await queueBackupPushes(s, people.keepers, now);
+      if (!state.apps.shifts) return n;
+      n += (await queueShiftReminders(s, now)) + (await queueNotClockedIn(s, people.correctors, now));
+      if (state.apps.tasks) n += await queueLateTaskPushes(s, people.planners, now);
+      return n;
+    });
+  }
+  return queued;
+}
+
+/**
+ * What the food costing side has to say about the day (phase 4): an order that has to go out. Heavier than the rest (it
+ * works out what is low and what is on order), so the sender asks for it every ten minutes, not every minute; every
+ * notification is still only queued within half an hour of its moment.
+ */
+export async function queueKitchenPushes(db: Db, startApp: StartApp, now = Date.now()): Promise<number> {
+  let queued = 0;
+  for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
+    const state = await withCompany(db, id, async (s) => ({ on: await pushOn(s), apps: await getCompanyApps(s, startApp) }));
+    if (!state.on || !state.apps.kitchen) continue;
+    const people = await noticePeople(db, id);
+    queued += await withCompany(db, id, (s) => queueOrderDuePushes(s, people.orderers, now));
+  }
+  return queued;
+}
 
 /**
  * One push to every phone of one person (ADR 0033). The phones are read in one transaction, the sending happens
@@ -78,8 +122,8 @@ export async function sendDuePushes(
   return total;
 }
 
-/** Twice a minute, and once an hour the old rows go. */
-export function startPushSender(db: Db, pusher: Pusher, log: Log): () => void {
+/** Twice a minute; once a minute what follows the clock is queued first (every ten minutes the food costing side's), and once an hour the old rows go. */
+export function startPushSender(db: Db, pusher: Pusher, log: Log, startApp: StartApp = "kitchen"): () => void {
   let running = false;
   let ticks = 0;
   const timer = setInterval(() => {
@@ -87,6 +131,8 @@ export function startPushSender(db: Db, pusher: Pusher, log: Log): () => void {
     running = true;
     void (async () => {
       try {
+        if (ticks % 2 === 0) await queueTimedPushes(db, startApp);
+        if (ticks % 20 === 0) await queueKitchenPushes(db, startApp);
         await sendDuePushes(db, pusher, log);
         if (++ticks % 120 === 0)
           for (const { id } of await db.kysely.selectFrom("companies").select("id").execute())

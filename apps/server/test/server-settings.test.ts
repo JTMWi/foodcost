@@ -156,7 +156,8 @@ describe("server settings", () => {
       envValue: null,
     });
     expect(s.of("DATABASE_URL")).toMatchObject({ value: null, set: false, secret: true });
-    expect(s.of("TRUSTED_PROXIES")).toMatchObject({ changeable: false });
+    expect(s.of("TRUSTED_PROXIES")).toMatchObject({ changeable: true });
+    expect(s.of("PORT")).toMatchObject({ changeable: false });
   });
 
   it("need the password typed again for a change or a download", async () => {
@@ -190,6 +191,11 @@ describe("server settings", () => {
     // Clearing a setting takes it out of the file.
     await call("/server-settings", owner, "PUT", { values: { SESSION_IDLE_HOURS: "" } });
     expect(readSettingsFile(file).SESSION_IDLE_HOURS).toBeUndefined();
+    // The proxies in front of the server are written tidied, and empty takes them out again.
+    expect((await call("/server-settings", owner, "PUT", { values: { TRUSTED_PROXIES: " 172.18.0.0/16, 10.0.0.5 " } })).status).toBe(200);
+    expect(readSettingsFile(file).TRUSTED_PROXIES).toBe("172.18.0.0/16,10.0.0.5");
+    await call("/server-settings", owner, "PUT", { values: { TRUSTED_PROXIES: "" } });
+    expect(readSettingsFile(file).TRUSTED_PROXIES).toBeUndefined();
   });
 
   it("take a change to what the .env sets: the file holds it and names it, and the way back takes both out", async () => {
@@ -228,7 +234,11 @@ describe("server settings", () => {
     await refused({ PORT: "80" }, "PORT");
     await refused({ BETTER_AUTH_SECRET: "x".repeat(40) }, "BETTER_AUTH_SECRET");
     await refused({ DATABASE_URL: "postgres://elsewhere" }, "DATABASE_URL");
+    // Proxies: a range of every address, a typing mistake and a name are refused; nothing would start with them or be safe.
     await refused({ TRUSTED_PROXIES: "0.0.0.0/0" }, "TRUSTED_PROXIES");
+    await refused({ TRUSTED_PROXIES: "::/0" }, "TRUSTED_PROXIES");
+    await refused({ TRUSTED_PROXIES: "172.18.0.0/33" }, "TRUSTED_PROXIES");
+    await refused({ TRUSTED_PROXIES: "proxy.local" }, "TRUSTED_PROXIES");
     await refused({ SESSION_MAX_DAYS: "0" }, "SESSION_MAX_DAYS");
     await refused({ BASE_URL: "not an address" }, "BASE_URL");
     await refused({ PRODUCT_NAME: "Bar\nBETTER_AUTH_SECRET=mine" }, "PRODUCT_NAME");

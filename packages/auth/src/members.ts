@@ -37,12 +37,43 @@ export interface Planner {
  * a request goes to. Read before a company transaction is opened, like every other look at memberships.
  */
 export async function plannersOf(db: Db, companyId: string): Promise<Planner[]> {
+  return (await noticePeople(db, companyId)).planners;
+}
+/** Someone who may correct the clock (`clock correct`), with the sites their roles cover. */
+export interface ClockCorrector {
+  userId: string;
+  reach: PlanReach;
+}
+/** Everyone the notifications of the food costing side go to, by what they may do. */
+export interface NoticePeople {
+  planners: Planner[];
+  correctors: ClockCorrector[];
+  /** Who sees the state of the backups (`settings write` and `hr write`: owners and admins). */
+  keepers: string[];
+  /** Who sets up purchase orders (`stock setup`). */
+  orderers: string[];
+  /** Who may say an ingredient "contains none" (`allergen confirm`): they look at an allergen re-check. */
+  checkers: string[];
+}
+/**
+ * The people the timed notifications go to, read in one go before a company transaction: who plans the roster, who
+ * corrects the clock, who is told about backups, about orders that must go out and about allergens to look at again.
+ * A corrector whose roles plan nobody (no reach at all) looks after every site.
+ */
+export async function noticePeople(db: Db, companyId: string): Promise<NoticePeople> {
   const { rows } = await sql<{ userId: string; role: string }>`
     select m."userId" as "userId", m.role from memberships m
     where m."organizationId" = ${companyId} order by m."userId" limit 500`.execute(db.kysely);
   const stored = await loadStoredRoles(db, companyId, [...new Set(rows.flatMap((r) => rolesOf(r.role)))]);
-  return rows.flatMap((r) => {
+  const out: NoticePeople = { planners: [], correctors: [], keepers: [], orderers: [], checkers: [] };
+  for (const r of rows) {
     const access = accessFor(r.role, stored);
-    return access.has("roster", "write") ? [{ userId: r.userId, reach: access.plan, publishes: access.has("roster", "publish") }] : [];
-  });
+    if (access.has("roster", "write"))
+      out.planners.push({ userId: r.userId, reach: access.plan, publishes: access.has("roster", "publish") });
+    if (access.has("clock", "correct")) out.correctors.push({ userId: r.userId, reach: access.plan });
+    if (access.has("settings", "write") && access.has("hr", "write")) out.keepers.push(r.userId);
+    if (access.has("stock", "setup")) out.orderers.push(r.userId);
+    if (access.has("allergen", "confirm")) out.checkers.push(r.userId);
+  }
+  return out;
 }

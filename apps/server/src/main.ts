@@ -7,11 +7,12 @@ import { parseBackupTime, startNightlyBackups } from "@foodcost/backup";
 import { configFromEnv, connect, isolationWarning, sealerFromKey, withCompany } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
 import { pruneOldChanges, sweepImages } from "@foodcost/kitchen";
-import { createMailer, mailConfigOf, type Mailer } from "@foodcost/mail";
+import type { Mailer } from "@foodcost/mail";
 import { createPusher, type Pusher } from "@foodcost/push";
 import { createApp } from "./app.ts";
 import { startAllergenRefresh } from "./allergen-refresh.ts";
 import { startMailSender } from "./mail-service.ts";
+import { mailAtStart } from "./mail-start.ts";
 import { pushSetup } from "./push-keys.ts";
 import { startPushSender } from "./push-service.ts";
 import { parseTrustedProxies } from "./client-ip.ts";
@@ -178,15 +179,8 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     console.error(e.message);
     process.exit(1);
   }
-  // Mail (ADR 0025): off until a mail host is set. A wrong value stops the start with what to change.
-  let mailer: Mailer | null = null;
-  try {
-    const config = mailConfigOf(env);
-    mailer = config ? createMailer(config) : null;
-  } catch (e) {
-    console.error((e as Error).message);
-    process.exit(1);
-  }
+  // Mail (ADR 0025): off until a mail host is set, and off (with a warning) while its settings are wrong.
+  const mailer: Mailer | null = mailAtStart(env, (message) => console.warn(message));
   // Web push (ADR 0033): only on an https address; the key pair is made at the first such start.
   let pusher: Pusher | null = null;
   try {
@@ -298,7 +292,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     serverSettings: { file, env, source, replaced },
   });
   if (mailer) startMailSender(db, mailer, log);
-  if (pusher) startPushSender(db, pusher, log);
+  if (pusher) startPushSender(db, pusher, log, startApp);
   startAllergenRefresh(db, log);
   startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
   // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.

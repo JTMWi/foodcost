@@ -122,9 +122,10 @@ menu, stock counts, deliveries and orders. Three things do not, because browsers
 `localhost`):
 
 - **The camera for barcodes.** Type the code or use a hand scanner instead; the app says so.
-- **Notifications on the phone.** A person can get a notification when the app is closed (for now a test; the
-  roster messages follow). An owner or admin switches it on in the back office, Notifications; each person then
-  switches it on for their own phone under My shifts. The server makes its own key pair at the first start on https
+- **Notifications on the phone.** A person can get a notification when the app is closed: roster changes, days
+  off answered, swaps, tasks, reminders before a shift, a late clock-in, a failed backup, an order that has to go
+  out today and allergens to check. An owner or admin switches it on in the back office, Notifications; each person then
+  switches it on for their own phone, under My shifts (Shifty) or on the last tab of the phone app, Notifications. The server makes its own key pair at the first start on https
   and keeps it in the settings file (see `VAPID_PRIVATE_KEY` below), and must be able to reach the push services
   of the browser makers on port 443: `fcm.googleapis.com`, `*.push.apple.com`, `updates.push.services.mozilla.com`
   and `*.notify.windows.com`. On an iPhone or iPad the app must be on the Home Screen first.
@@ -132,7 +133,7 @@ menu, stock counts, deliveries and orders. Three things do not, because browsers
   and sent when the signal is back, but the app cannot be opened fresh in a cellar with no signal.
 
 For these, put Foodcost behind a reverse proxy with a certificate, set `BASE_URL` to the `https://` address and
-set `TRUSTED_PROXIES` to the proxy's address.
+set `TRUSTED_PROXIES` to the proxy's address (in `.env`, or in the back office under Server settings).
 
 ## Settings (environment variables)
 
@@ -147,7 +148,7 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `FOODCOST_PORT` | no | The port on the machine that Docker maps to it (compose file, default 8081). The compose file also passes it to the server, only so the back office, Server settings, can show it; with an older compose file that screen shows the port inside the container instead |
 | `BREACHED_PASSWORD_CHECK` | no | `true` to refuse passwords found in known breaches (needs internet) |
 | `BACKUP_DIR` | no | Where backups are kept, one folder per company (default `backups` next to the SQLite file, or `data/backups` with PostgreSQL) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_FROM` | no | The mail host that sends invitations and Shifty's roster mail. Empty `SMTP_HOST`: no mail. `SMTP_SECURITY` is `starttls` (always STARTTLS, usual on port 587; a host that can't is refused), `tls` (encrypted from the start, usual on port 465), `none` (never encrypted) or empty (STARTTLS when the host offers it; with a password set, a host that offers none is refused, so the password never goes out unencrypted). Port defaults to 587 (465 with `tls`). `SMTP_FROM` is an address or `Name <address>`; a wrong value stops the start. Can also be set in the back office, Server settings, which has a connection test and shows the mail status |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_FROM` | no | The mail host that sends invitations and Shifty's roster mail. Empty `SMTP_HOST`: no mail. `SMTP_SECURITY` is `starttls` (always STARTTLS, usual on port 587; a host that can't is refused), `tls` (encrypted from the start, usual on port 465), `none` (never encrypted) or empty (STARTTLS when the host offers it; with a password set, a host that offers none is refused, so the password never goes out unencrypted). Port defaults to 587 (465 with `tls`). `SMTP_FROM` is an address or `Name <address>`; a wrong value, or a host without a sender address, never stops the start: mail stays off and the log and Server settings say why. Can also be set in the back office, Server settings, which has a connection test and shows the mail status |
 | `SMTP_SECURE` | no | Older: `true` means `SMTP_SECURITY=tls` where `SMTP_SECURITY` is empty |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | no | The key pair for notifications on phones. Leave them alone: on an https address the server makes the pair at its first start and writes it to the settings file in the data folder. Keep that file with your backups of the data folder: without it every phone has to switch notifications on again. Set them in `.env` only to move a pair to another server |
 | `SMTP_PASSWORD` | no | The mail host's password, never shown or backed up. Where `.env` sets none, it can be typed in the back office, Server settings: it is then kept in the settings file, and removed when the mail host is changed there |

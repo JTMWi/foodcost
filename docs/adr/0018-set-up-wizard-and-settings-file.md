@@ -52,3 +52,11 @@ what was taken from the file. Saving the environment's own value, or nothing, ta
 Still only in the environment or by hand: the sign-in secret (a new one signs everyone out), the seal key (a new one
 makes sealed data unreadable), the database and the folders (the server would start empty), the port and the
 proxies. `SET_ON_SCREEN` is ignored for those, whatever the file says.
+
+## Amendment, 2026-12-15: the proxies can be changed on the settings screen
+John chose to make `TRUSTED_PROXIES` changeable on Server settings (not in the wizard). The worry above was a value
+that stops the server or locks people out. The rule now checks the value with the same parser the start uses, so a
+typing mistake is refused at save and can never stop a start; it takes at most 20 entries; and it refuses a range
+wider than /8 (IPv4) or /16 (IPv6), because trusting every address would let any visitor write their own address into
+`X-Forwarded-For` and walk around the sign-in limits. A wrong but valid value is put right on the same screen.
+

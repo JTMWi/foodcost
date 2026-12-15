@@ -3,13 +3,17 @@ import { InputError, type Sealer } from "@foodcost/db";
 import {
   addDocument,
   hasNationalNumber,
+  hasPrivateDetails,
   listDocuments,
   MAX_FILE_BYTES,
   nationalNumbers,
+  privateDetails,
   putDocumentFile,
   readDocumentFile,
   removeDocument,
   removeDocumentFile,
+  setBankAccount,
+  setHomeAddress,
   setNationalNumber,
   setStudentYear,
   studentYears,
@@ -34,6 +38,8 @@ export function documentRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
         documents: await listDocuments(s, id),
         studentYears: (await studentYears(s, id)).map(({ year, hoursElsewhere, ordinary }) => ({ year, hoursElsewhere, ordinary })),
         hasNationalNumber: (await hasNationalNumber(s)).has(id),
+        hasBankAccount: (await hasPrivateDetails(s, id)).iban,
+        hasAddress: (await hasPrivateDetails(s, id)).address,
         // Without a seal key nothing personal can be kept: the screen says so instead of offering the fields.
         canSeal: sealer !== null,
       })),
@@ -123,5 +129,35 @@ export function documentRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     const numbers = await run(c, (s) => nationalNumbers(s, sealer, [staffId]));
     await log(c, "national_number.read", { staffId });
     return c.json({ nationalNumber: numbers.get(staffId) ?? null });
+  });
+
+  // Bank account and home address (ADR 0017, amendment): sealed like the national number, `hr` only, every look logged.
+  const NO_KEY_PRIVATE =
+    "This server has no seal key (FOODCOST_SEAL_KEY), so it can't keep bank accounts or addresses safely. Ask whoever runs the server to set one.";
+  app.put("/people/:id/bank-account", async (c) => {
+    if (!allowed(c, "hr", "write")) return refuse(c);
+    const input = await body<{ iban?: unknown }>(c);
+    if (!sealer) throw new InputError(NO_KEY_PRIVATE, "iban");
+    const staffId = c.req.param("id");
+    await run(c, (s) => setBankAccount(s, sealer, staffId, input.iban));
+    await log(c, "bank_account.changed", { staffId });
+    return c.json({ ok: true });
+  });
+  app.put("/people/:id/address", async (c) => {
+    if (!allowed(c, "hr", "write")) return refuse(c);
+    const input = await body<{ street?: unknown; postalCode?: unknown; city?: unknown; country?: unknown }>(c);
+    if (!sealer) throw new InputError(NO_KEY_PRIVATE, "street");
+    const staffId = c.req.param("id");
+    await run(c, (s) => setHomeAddress(s, sealer, staffId, input));
+    await log(c, "address.changed", { staffId });
+    return c.json({ ok: true });
+  });
+  app.get("/people/:id/private-details", async (c) => {
+    if (!allowed(c, "hr", "read")) return refuse(c);
+    if (!sealer) throw new InputError(NO_KEY_PRIVATE, "iban");
+    const staffId = c.req.param("id");
+    const details = await run(c, (s) => privateDetails(s, sealer, staffId));
+    await log(c, "private_details.read", { staffId });
+    return c.json(details);
   });
 }
