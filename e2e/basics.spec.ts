@@ -710,6 +710,8 @@ test.describe("screens", () => {
     await owner.getByLabel("Name", { exact: true }).fill("Staff door");
     await owner.getByRole("button", { name: "Clock-in kiosk" }).click();
     await expect(owner.getByText(/Android: turn on Screen pinning/)).toBeVisible();
+    // A kiosk shows a QR code to start with; this one is set to the PIN pad alone.
+    await owner.getByRole("button", { name: "Only the PIN pad" }).click();
     await owner.getByRole("button", { name: "Pair the screen" }).click();
     await expect(owner.getByText("Staff door is paired.")).toBeVisible();
 
