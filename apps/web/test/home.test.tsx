@@ -192,19 +192,19 @@ describe("arranging Home", () => {
   it("lists only the blocks this person has, moves one with the buttons, hides one and saves once on Done", async () => {
     const server = routes();
     await open();
-    expect(names()).toEqual(["Next shift", "Clock", "Hours", "My tasks", "Running low"]);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Move Next shift earlier" }).disabled).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Move Running low later" }).disabled).toBe(true);
+    expect(names()).toEqual(["Clock", "Next shift", "My tasks", "Running low", "Hours"]);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Move Clock earlier" }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Move Hours later" }).disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Move Hours earlier" }));
-    expect(names()).toEqual(["Next shift", "Hours", "Clock", "My tasks", "Running low"]);
-    expect(screen.getByRole("status").textContent).toBe("Hours, place 2 of 5");
+    fireEvent.click(screen.getByRole("button", { name: "Move My tasks earlier" }));
+    expect(names()).toEqual(["Clock", "My tasks", "Next shift", "Running low", "Hours"]);
+    expect(screen.getByRole("status").textContent).toBe("My tasks, place 2 of 5");
     // The same button keeps the focus, so a second press works without looking for it.
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Hours earlier" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move My tasks earlier" }));
     fireEvent.click(document.activeElement!);
-    expect(names()).toEqual(["Hours", "Next shift", "Clock", "My tasks", "Running low"]);
+    expect(names()).toEqual(["My tasks", "Clock", "Next shift", "Running low", "Hours"]);
     // At the top there is no earlier: the focus goes to "later".
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Hours later" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move My tasks later" }));
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Show My tasks on Home" }));
     expect(server.sent("/kitchen/home-layout").filter((c) => c.method !== "GET")).toEqual([]);
@@ -214,25 +214,26 @@ describe("arranging Home", () => {
     await waitFor(() => expect(server.sent("/kitchen/home-layout").filter((c) => c.method === "PUT")).toHaveLength(1));
     expect(server.sent("/kitchen/home-layout").find((c) => c.method === "PUT")?.body).toEqual({
       order: [
-        "hours",
-        "next-shift",
-        "clock",
-        "student",
-        "extra-days",
         "tasks",
-        "who-is-in",
+        "clock",
+        "next-shift",
         "answers",
+        "who-is-in",
         "due",
         "low-stock",
         "orders",
         "sold",
         "supplier-prices",
+        "hours",
+        "student",
+        "extra-days",
       ],
       hidden: ["tasks"],
     });
     // Home again, in the new order and without the hidden block.
-    const hours = await screen.findByText("7 h 30 min");
-    expect(hours.compareDocumentPosition(screen.getByText("Next shift")) & 4).toBe(4);
+    const clock = await screen.findByText("Not clocked in");
+    expect(clock.compareDocumentPosition(screen.getByText("Next shift")) & 4).toBe(4);
+    expect(screen.getByText("Next shift").compareDocumentPosition(screen.getByText("7 h 30 min")) & 4).toBe(4);
     expect(screen.queryByText("2 tasks still open today")).toBeNull();
   });
 
@@ -266,37 +267,38 @@ describe("arranging Home", () => {
   it("picks a block up with the keyboard, moves it with the arrow keys, and puts it back on Escape", async () => {
     const server = routes();
     await open();
-    const grip = () => screen.getByRole("button", { name: /^Move Clock: drag it/ });
+    const grip = () => screen.getByRole("button", { name: /^Move My tasks: drag it/ });
     grip().focus();
     fireEvent.keyDown(grip(), { key: " " });
     expect(grip().getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("status").textContent).toMatch(/^Clock picked up\./);
+    expect(screen.getByRole("status").textContent).toMatch(/^My tasks picked up\./);
     fireEvent.keyDown(grip(), { key: "ArrowDown" });
     fireEvent.keyDown(grip(), { key: "ArrowDown" });
-    expect(names()).toEqual(["Next shift", "Hours", "My tasks", "Clock", "Running low"]);
-    expect(screen.getByRole("status").textContent).toBe("Clock, place 4 of 5");
+    expect(names()).toEqual(["Clock", "Next shift", "Running low", "Hours", "My tasks"]);
+    expect(screen.getByRole("status").textContent).toBe("My tasks, place 5 of 5");
     await waitFor(() => expect(document.activeElement).toBe(grip()));
     fireEvent.keyDown(grip(), { key: "Escape" });
-    expect(names()).toEqual(["Next shift", "Clock", "Hours", "My tasks", "Running low"]);
+    expect(names()).toEqual(["Clock", "Next shift", "My tasks", "Running low", "Hours"]);
     expect(grip().getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByRole("status").textContent).toBe("Clock is back where it was");
+    expect(screen.getByRole("status").textContent).toBe("My tasks is back where it was");
 
     // Up to the top, where another arrow up changes nothing, then put down and saved.
     fireEvent.keyDown(grip(), { key: "Enter" });
     fireEvent.keyDown(grip(), { key: "ArrowUp" });
     fireEvent.keyDown(grip(), { key: "ArrowUp" });
+    fireEvent.keyDown(grip(), { key: "ArrowUp" });
     fireEvent.keyDown(grip(), { key: "Enter" });
-    expect(screen.getByRole("status").textContent).toBe("Clock put down at place 1 of 5");
+    expect(screen.getByRole("status").textContent).toBe("My tasks put down at place 1 of 5");
     expect(grip().getAttribute("aria-pressed")).toBe("false");
     // The arrow keys do nothing to a block that is not picked up.
     fireEvent.keyDown(grip(), { key: "ArrowDown" });
-    expect(names()).toEqual(["Clock", "Next shift", "Hours", "My tasks", "Running low"]);
+    expect(names()).toEqual(["My tasks", "Clock", "Next shift", "Running low", "Hours"]);
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(server.sent("/kitchen/home-layout").filter((c) => c.method === "PUT")).toHaveLength(1));
     expect((server.sent("/kitchen/home-layout").find((c) => c.method === "PUT")?.body as { order: string[] }).order.slice(0, 3)).toEqual([
+      "tasks",
       "clock",
       "next-shift",
-      "hours",
     ]);
   });
 

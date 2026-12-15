@@ -1,22 +1,23 @@
 /**
  * The blocks of Home (ADR 0032, "Blocks a person can arrange"), by the id a saved layout names them with, in the order Home
  * draws them while nobody chose another. A block is drawn only when the server answered something for it, so this list
- * says where a block goes, never who may see it. A new block is a new id here and a case in `@foodcost/ui/home`.
+ * says where a block goes, never who may see it. The order is John's choice of 2026-12-15: what needs doing now first (clock, next shift,
+ * tasks, then a planner's and the kitchen's counts), the numbers that change slowly (hours and the counters) last. A new block is a new id here and a case in `@foodcost/ui/home`.
  */
 export const HOME_DEFAULT = [
-  "next-shift",
   "clock",
-  "hours",
-  "student",
-  "extra-days",
+  "next-shift",
   "tasks",
-  "who-is-in",
   "answers",
+  "who-is-in",
   "due",
   "low-stock",
   "orders",
   "sold",
   "supplier-prices",
+  "hours",
+  "student",
+  "extra-days",
 ] as const;
 export type HomeBlockId = (typeof HOME_DEFAULT)[number];
 
