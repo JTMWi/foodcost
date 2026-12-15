@@ -201,6 +201,8 @@ for (const target of TARGETS) {
               freeDeliveryCents: null,
               deliveryDays: [],
               orderDeadline: null,
+              orderDaysBefore: null,
+              orderByTime: null,
               paymentDays: null,
             },
             archived: false,

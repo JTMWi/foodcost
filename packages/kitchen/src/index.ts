@@ -96,6 +96,7 @@ export {
   type SupplierPriceReport,
   type SupplierPrices,
 } from "./supplier-prices.ts";
+export { localDay, localMoment, nextOrderDeadline, type NextDeadline } from "./order-deadline.ts";
 export { allergenReport, menuReport, recipeReport, toCsv, type Report, type ReportRow } from "./reports.ts";
 export {
   checkImages,

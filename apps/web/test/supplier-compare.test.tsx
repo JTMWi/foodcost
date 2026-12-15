@@ -36,6 +36,7 @@ const tomato = {
   per: "kg",
   spreadPercent: 20, // (300 - 250) / 250
   leftOut: 2,
+  saving: { spentCents: 65000, savingCents: 10000, vendorName: "Bio" },
   offers: [
     offer("Bio", "t2", "Tomato Bio crate", 250, 1250, 5, true, false),
     offer("Metro", "t1", "Tomato Metro", 300, 300, 1, false, true),
@@ -63,6 +64,12 @@ describe("compare suppliers", () => {
     expect(links[1]!.textContent).toMatch(/Metro · used in recipes/);
     expect(links[1]!.textContent).toMatch(/3\.00.*\/ kg/);
     expect(within(g).getByText(/2 ingredients of this group are left out/)).toBeTruthy();
+    expect(
+      within(g).getByText(
+        /Buying all of it from Bio would save about €\s?100\.00 a year\. You bought for €\s?650\.00 in the last 12 months\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/at its cheapest supplier would save about €\s?100\.00 a year/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Download as a spreadsheet/ }).getAttribute("href")).toContain(
       "/api/kitchen/reports/suppliers/compare?format=csv",
     );

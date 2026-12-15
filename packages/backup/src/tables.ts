@@ -42,6 +42,8 @@ export const COLUMNS = {
     free_delivery_cents: true,
     delivery_days: true,
     order_deadline: true,
+    order_days_before: true,
+    order_by_minute: true,
     payment_days: true,
     archived_at: true,
     created_at: true,

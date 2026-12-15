@@ -202,11 +202,15 @@ export interface OrderAdvice {
     freeDeliveryCents: number | null;
     deliveryDays: string[];
     orderDeadline: string | null;
+    orderDaysBefore?: number | null;
+    orderByTime?: string | null;
     paymentDays: number | null;
   };
   underMinimumCents: number | null;
   toFreeDeliveryCents: number | null;
   topUps: TopUp[];
+  /** The last moment to send this order for the supplier's next delivery, on the business's clock. */
+  deadline?: { at: number; orderDay: string; time: string | null; deliveryDay: string; today: boolean } | null;
 }
 export interface Order {
   id: string;

@@ -76,6 +76,14 @@ export async function supplierSpend(scope: CompanyScope, opts: { from: number; t
   return [...by.values()];
 }
 
+/** What was spent on each ingredient in the twelve months before `now`, over all suppliers: the product lines of applied invoices. */
+export async function spendByIngredient(scope: CompanyScope, now = Date.now()): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  for (const s of await supplierSpend(scope, { from: now - 365 * DAY, to: now + DAY }))
+    for (const [id, cents] of s.byIngredient) out.set(id, (out.get(id) ?? 0) + cents);
+  return out;
+}
+
 export interface SupplierOverviewRow {
   vendorId: string | null;
   name: string;

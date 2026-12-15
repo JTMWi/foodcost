@@ -979,6 +979,7 @@ interface GroupRow {
   per: string;
   spreadPercent: number;
   leftOut: number;
+  saving?: { spentCents: number; savingCents: number; vendorName: string } | null;
   offers: {
     vendorId: string;
     vendorName: string;
@@ -1075,6 +1076,7 @@ export function SupplierComparison({ currency, role, go }: { currency: string; r
     api<Comparison>(`/kitchen/reports/suppliers/compare${all ? "?all=1" : ""}`).then(setData, (e) => setError(errorText(e)));
   }, [all, round]);
   const groups = data?.groups ?? [];
+  const yearSaving = groups.reduce((sum, g) => sum + (g.saving?.savingCents ?? 0), 0);
   const spread = (percent: number) =>
     percent ? (
       <span className="fc-muted">{` · ${t("invoices.betweenCheapestAndDearest", { spreadPercent: Math.round(percent) })}`}</span>
@@ -1091,6 +1093,7 @@ export function SupplierComparison({ currency, role, go }: { currency: string; r
         ) : null}
         {data && !groups.length && !data.data.length ? <p>{t("invoices.nothingToCompareYet")}</p> : null}
         {groups.length ? <h2 className="fc-h2">{t("invoices.fromYourPriceList")}</h2> : null}
+        {yearSaving > 0 ? <Notice>{t("invoices.savingAll", { saving: money(yearSaving, currency) })}</Notice> : null}
         {groups.map((g) => (
           <section key={g.groupId} className="fc-compare" aria-label={g.group}>
             <h3 className="fc-h2">
@@ -1118,6 +1121,17 @@ export function SupplierComparison({ currency, role, go }: { currency: string; r
                 value={`${money(o.unitCents, currency)} / ${unitShort(g.per)}`}
               />
             ))}
+            <p className="fc-line__sub">
+              {!g.saving
+                ? t("invoices.savingUnknown")
+                : g.saving.savingCents > 0
+                  ? t("invoices.savingBySwitching", {
+                      name: g.saving.vendorName,
+                      saving: money(g.saving.savingCents, currency),
+                      spent: money(g.saving.spentCents, currency),
+                    })
+                  : t("invoices.savingNone", { spent: money(g.saving.spentCents, currency) })}
+            </p>
             {g.leftOut ? <p className="fc-line__sub">{t("invoices.leftOut", { count: g.leftOut })}</p> : null}
           </section>
         ))}

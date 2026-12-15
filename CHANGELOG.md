@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: order deadlines you are reminded of, and what switching supplier would save
+
+- Prices, Vendors, a supplier: the order deadline is now two numbers, how many days before delivery the order must be in (0 is the delivery day itself) and until what time. A deadline typed in words before stays visible until the numbers are filled in.
+- With those numbers the app works out the next deadline from the supplier's delivery days. Home says "Order from Metro before 14:00 today" from a day before the deadline, while a draft order for that supplier waits or something of theirs runs low. A draft order says by when to send it and for which delivery day.
+- Prices, Compare suppliers: each product now says what buying all of it at the cheapest supplier would save in a year, going by what you bought in the last 12 months (from your imported invoices) at today's prices, with a total above the list. The download has the two figures too. A product no invoice names gets no figure.
+
 ## Next: notifications about your shifts (web push, phase 1)
 
 - A phone with notifications switched on now gets one when the roster is published with a change for that person, when their days off are answered, and when something happens in a shift swap they are part of: a colleague offers them a shift by name, a colleague says yes or no to their offer, or the manager says no. A manager's yes to a swap is a roster change, so it comes as that.

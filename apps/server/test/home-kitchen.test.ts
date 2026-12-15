@@ -56,7 +56,14 @@ const may = { sold: true, suppliers: true };
 
 describe("GET /kitchen/home", () => {
   it("hides every part while there is nothing to count", async () => {
-    expect(await home()).toEqual({ low: { count: 0, names: [] }, orders: { waiting: 0, drafts: 0 }, sold: null, suppliers: null, may });
+    expect(await home()).toEqual({
+      low: { count: 0, names: [] },
+      orders: { waiting: 0, drafts: 0 },
+      sold: null,
+      suppliers: null,
+      orderBy: null,
+      may,
+    });
   });
 
   it("counts what runs low, what is on order and the dishes sold by hand, with names and counts only", async () => {
@@ -101,9 +108,33 @@ describe("GET /kitchen/home", () => {
       orders: { waiting: 1, drafts: 1 },
       sold: { entries: 1, dishes: 3 },
       suppliers: null,
+      orderBy: null,
       may,
     });
     expect(text).not.toMatch(/price|cents|total|payment/i);
+  });
+
+  it("reminds of a supplier's order deadline within a day while a draft waits, by name and never with a figure", async () => {
+    const vendorId = ((await (await call("/kitchen/vendors", owner, "POST", { name: "Groothandel" })).json()) as { id: string }).id;
+    const rice = ((await (await call("/kitchen/ingredients", owner, "POST", { name: "Rice", vendorId })).json()) as { id: string }).id;
+    await call("/kitchen/stock/orders", owner, "POST", { vendorId, lines: [{ ingredientId: rice, packs: 1, packQty: 5, packUnit: "kg" }] });
+    // Only a deadline in words: nothing to work out.
+    await call(`/kitchen/vendors/${vendorId}`, owner, "PATCH", { orderDeadline: "the same day" });
+    expect((await home()).orderBy).toBeNull();
+    // Order on the delivery day itself, any time: the deadline is the end of today.
+    await call(`/kitchen/vendors/${vendorId}`, owner, "PATCH", { orderDaysBefore: 0 });
+    const res = await call("/kitchen/home?hours=24", owner);
+    const text = await res.text();
+    const list = JSON.parse(text).kitchen.orderBy as { name: string; time: string | null; today: boolean; draft: boolean; at: number }[];
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ name: "Groothandel", time: null, today: true, draft: true });
+    expect(list[0]!.at).toBeGreaterThan(Date.now());
+    expect(text).not.toMatch(/price|cents|total|payment/i);
+    // Once the order is sent and nothing of theirs runs low, there is nothing to remind of.
+    const orders = (await (await call("/kitchen/stock/orders", owner)).json()) as { id: string; vendorId: string | null; status: string }[];
+    const draft = orders.find((o) => o.vendorId === vendorId && o.status === "draft")!;
+    await call(`/kitchen/stock/orders/${draft.id}/ordered`, owner, "POST", {});
+    expect((await home()).orderBy).toBeNull();
   });
 
   it("says how many suppliers raised a price in the last 30 days, by name and never with a figure", async () => {
