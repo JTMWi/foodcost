@@ -1,4 +1,4 @@
-import { memberNames } from "@foodcost/auth";
+import { getCompanyApps, memberNames, noticePeople, type StartApp } from "@foodcost/auth";
 import type { Db } from "@foodcost/db";
 import { withCompany } from "@foodcost/db";
 import {
@@ -7,13 +7,37 @@ import {
   markPushFailed,
   noteResult,
   prunePushOutbox,
+  pushOn,
   removeDevicesOf,
   targetsOf,
   type PushMessage,
   type Pusher,
 } from "@foodcost/push";
 
+import { queueNotClockedIn, queueShiftReminders } from "@foodcost/roster";
+import { queueLateTaskPushes } from "@foodcost/tasks";
+
 type Log = (what: string, detail?: unknown) => void;
+
+/**
+ * The notifications that follow the clock (ADR 0033, phase 3): the reminder before a shift, "not clocked in" and a
+ * task that is late. Asked once a minute per business that has notifications on and plans shifts; who plans and who
+ * corrects the clock is read from the memberships first, outside the company transaction.
+ */
+export async function queueTimedPushes(db: Db, startApp: StartApp, now = Date.now()): Promise<number> {
+  let queued = 0;
+  for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
+    const state = await withCompany(db, id, async (s) => ({ on: await pushOn(s), apps: await getCompanyApps(s, startApp) }));
+    if (!state.on || !state.apps.shifts) continue;
+    const people = await noticePeople(db, id);
+    queued += await withCompany(db, id, async (s) => {
+      let n = (await queueShiftReminders(s, now)) + (await queueNotClockedIn(s, people.correctors, now));
+      if (state.apps.tasks) n += await queueLateTaskPushes(s, people.planners, now);
+      return n;
+    });
+  }
+  return queued;
+}
 
 /**
  * One push to every phone of one person (ADR 0033). The phones are read in one transaction, the sending happens
@@ -78,8 +102,8 @@ export async function sendDuePushes(
   return total;
 }
 
-/** Twice a minute, and once an hour the old rows go. */
-export function startPushSender(db: Db, pusher: Pusher, log: Log): () => void {
+/** Twice a minute; once a minute what follows the clock is queued first, and once an hour the old rows go. */
+export function startPushSender(db: Db, pusher: Pusher, log: Log, startApp: StartApp = "kitchen"): () => void {
   let running = false;
   let ticks = 0;
   const timer = setInterval(() => {
@@ -87,6 +111,7 @@ export function startPushSender(db: Db, pusher: Pusher, log: Log): () => void {
     running = true;
     void (async () => {
       try {
+        if (ticks % 2 === 0) await queueTimedPushes(db, startApp);
         await sendDuePushes(db, pusher, log);
         if (++ticks % 120 === 0)
           for (const { id } of await db.kysely.selectFrom("companies").select("id").execute())

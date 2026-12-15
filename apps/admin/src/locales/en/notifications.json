@@ -26,10 +26,18 @@
   "notifications.kind.swap": "Shift swaps",
   "notifications.kind.asks": "Requests for planners",
   "notifications.kind.task": "Task given",
+  "notifications.kind.tasklate": "Late task",
+  "notifications.kind.notclocked": "Not clocked in",
+  "notifications.kind.reminder": "Shift reminder",
   "notifications.kind.other": "Other",
   "notifications.failures": "Why some were not delivered",
   "notifications.failuresHelp": "A notification is tried three times. After five failures in a row a phone is taken off the list, and the person switches notifications on again there.",
   "notifications.failure_one": "{{count}} time, last on {{when}}: {{reason}}",
   "notifications.failure_other": "{{count}} times, last on {{when}}: {{reason}}",
-  "notifications.kindLine": "{{kind}}: {{sent}} sent, {{failed}} not delivered."
+  "notifications.kindLine": "{{kind}}: {{sent}} sent, {{failed}} not delivered.",
+  "notifications.lateTitle": "Late tasks",
+  "notifications.lateLabel": "Minutes of room a task needs besides its own time",
+  "notifications.lateHelp": "A task has to be started while its own time plus this many minutes still fits before the person's shift ends. When that moment passes and nobody began the task, the person and whoever plans them get a notification to start it now. A task with a start time that nobody began also gives a notification at that time.",
+  "notifications.lateSave": "Save",
+  "notifications.lateSaved": "Saved."
 }

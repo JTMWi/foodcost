@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Body, FilterChips, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Body, Button, FilterChips, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import en from "../locales/en/notifications.json";
 
@@ -9,6 +9,8 @@ interface Answer {
   /** Whether this server can send at all (an https address). */
   available: boolean;
   enabled: boolean;
+  /** Minutes after a task should be done before it counts as late; null where the business does not use tasks. */
+  taskLateMinutes: number | null;
   people: number;
   devices: number;
   queued: number;
@@ -24,6 +26,9 @@ const kindNames = (): Record<string, string> => ({
   swap: t("notifications.kind.swap"),
   asks: t("notifications.kind.asks"),
   task: t("notifications.kind.task"),
+  tasklate: t("notifications.kind.tasklate"),
+  notclocked: t("notifications.kind.notclocked"),
+  reminder: t("notifications.kind.reminder"),
 });
 
 /** Business > Notifications (ADR 0033): the business's switch for web push and a few figures. Owners and admins. */
@@ -31,9 +36,32 @@ export function NotificationsScreen() {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [late, setLate] = useState("");
   useEffect(() => {
-    api<Answer>("/kitchen/push/settings").then(setAnswer, (e) => setError(errorText(e)));
+    api<Answer>("/kitchen/push/settings").then(
+      (a) => {
+        setAnswer(a);
+        setLate(a.taskLateMinutes == null ? "" : String(a.taskLateMinutes));
+      },
+      (e) => setError(errorText(e)),
+    );
   }, []);
+  async function saveLate() {
+    if (!answer) return;
+    setError(null);
+    setSaved(null);
+    try {
+      const r = await api<{ taskLateMinutes: number }>("/kitchen/push/settings", {
+        method: "PUT",
+        body: { taskLateMinutes: late.trim() === "" ? null : Number(late) },
+      });
+      setAnswer({ ...answer, taskLateMinutes: r.taskLateMinutes });
+      setLate(String(r.taskLateMinutes));
+      setSaved(t("notifications.lateSaved"));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
   async function choose(on: boolean) {
     if (!answer || on === answer.enabled) return;
     setError(null);
@@ -72,6 +100,26 @@ export function NotificationsScreen() {
             />
             <p className="fc-line__sub">{t("notifications.privacy")}</p>
             <p className="fc-line__sub">{t("notifications.iphone")}</p>
+            {answer.taskLateMinutes != null ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void saveLate();
+                }}
+              >
+                <h2 className="fc-h2">{t("notifications.lateTitle")}</h2>
+                <TextField
+                  label={t("notifications.lateLabel")}
+                  inputMode="numeric"
+                  value={late}
+                  onChange={setLate}
+                  hint={t("notifications.lateHelp")}
+                />
+                <Button type="submit" variant="secondary" disabled={late === String(answer.taskLateMinutes)}>
+                  {t("notifications.lateSave")}
+                </Button>
+              </form>
+            ) : null}
             <h2 className="fc-h2">{t("notifications.figures")}</h2>
             <p>
               {answer.people === 0
