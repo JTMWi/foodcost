@@ -1,10 +1,12 @@
-import type { EventBatch, OrderChanged, OrderSent, SaleClosed } from "./events.ts";
+import type { ClockPunch, EventBatch, OrderChanged, OrderSent, SaleClosed } from "./events.ts";
+import type { KitchenState } from "./kitchen-state.ts";
 import type { MenuVersion } from "./menu-version.ts";
 import type { TillSettings } from "./settings.ts";
+import type { TillStaff } from "./staff.ts";
 
 /** One sample per message. Both sides test against these; the product codes are those of the official GKS test restaurant's style. */
 export const sampleMenuVersion: MenuVersion = {
-  contract: "0.2.0",
+  contract: "0.3.0",
   siteId: "site-1",
   number: 3,
   publishedAt: 1_765_780_000_000,
@@ -74,7 +76,7 @@ export const sampleMenuVersion: MenuVersion = {
 };
 
 export const sampleTillSettings: TillSettings = {
-  contract: "0.2.0",
+  contract: "0.3.0",
   companyId: "company-1",
   companyName: "Bistro BV",
   vatNumber: "BE0123456749",
@@ -149,4 +151,40 @@ export const sampleSaleClosed: SaleClosed = {
   payments: [{ method: "card", amountCents: 3500 }],
 };
 
-export const sampleEventBatch: EventBatch = { events: [sampleOrderSent, sampleOrderChanged, sampleSaleClosed] };
+export const sampleClockIn: ClockPunch = {
+  eventId: "0b0e6a52-0001-4000-8000-000000000004",
+  type: "clock.in",
+  at: 1_765_780_000_000,
+  training: false,
+  staffId: "staff-1",
+};
+export const sampleClockOut: ClockPunch = {
+  ...sampleClockIn,
+  eventId: "0b0e6a52-0001-4000-8000-000000000005",
+  type: "clock.out",
+  at: 1_765_800_000_000,
+};
+
+export const sampleEventBatch: EventBatch = {
+  events: [sampleClockIn, sampleOrderSent, sampleOrderChanged, sampleSaleClosed, sampleClockOut],
+};
+
+/** The second person's number is not sent: not filled in, or this till may not receive it. The first is a made-up number that passes the check. */
+export const sampleTillStaff: TillStaff = {
+  staff: [
+    { staffId: "staff-1", name: "An", nationalNumber: "85073003328" },
+    { staffId: "staff-2", name: "Bram", nationalNumber: null },
+  ],
+};
+
+export const sampleKitchenState: KitchenState = {
+  at: 1_765_781_600_000,
+  soldOut: ["dish-soup"],
+  orders: [
+    {
+      orderId: "0b0e6a52-0002-4000-8000-000000000001",
+      closed: false,
+      lines: [{ lineId: "0b0e6a52-0003-4000-8000-000000000001", state: "accepted", extraMinutes: 5 }],
+    },
+  ],
+};

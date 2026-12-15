@@ -52,6 +52,9 @@ try {
   const key = await token();
   const site = await client.site(key);
   say(`${site.siteName} (${site.companyName}), contract ${site.contract}, newest menu version: ${site.latestMenuVersion ?? "none"}`);
+  const { staff } = await client.staff(key);
+  // How many, never which: a national number is not something to print.
+  say(`Staff: ${staff.length} people, ${staff.filter((p) => p.nationalNumber !== null).length} with a national number sent.`);
   const menu = await client.menu(key, "latest");
   if (!menu) throw new Error("No menu is published for this site yet. Publish one in the back office under Till.");
   const faults = problems(menuVersionSchema, menu);
@@ -82,6 +85,8 @@ try {
         : `order for ${"label" in e ? e.label : ""}`;
     say(`${r.status.padEnd(9)} ${what}${r.reason ? `: ${r.reason}` : ""}`);
   });
+  const kitchen = await client.kitchen(key);
+  say(`Kitchen: ${kitchen.orders.filter((o) => !o.closed).length} orders open, ${kitchen.soldOut.length} products sold out.`);
   if (!training) say("The orders are on the kitchen display now; marking a dish done there takes it from stock.");
 } catch (e) {
   if (e instanceof TillRefused && e.status === 401) console.error(`${e.message} Delete ${stateFile} and start again to connect anew.`);

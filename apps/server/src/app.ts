@@ -364,7 +364,7 @@ export function createApp({
   );
 
   // The hub of our own till (ADR 0011): a code to enrol, then a device token as a Bearer token. Not a person's session.
-  app.route("/api/till/v1", tillV1Routes(db, { ip: (c) => clientIp(c, trustedProxies), startApp: startApp ?? "kitchen" }));
+  app.route("/api/till/v1", tillV1Routes(db, { ip: (c) => clientIp(c, trustedProxies), startApp: startApp ?? "kitchen", sealer }));
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
   app.use("/api/device/*", async (c, next) => {

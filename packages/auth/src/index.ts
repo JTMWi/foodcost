@@ -45,6 +45,7 @@ export {
   stationsShown,
   claimTill,
   listTills,
+  setTillNationalNumbers,
   type TillRow,
 } from "./devices.ts";
 export {

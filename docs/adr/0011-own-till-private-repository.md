@@ -85,3 +85,17 @@ John decided to start the till (plan: https://claude.ai/artifact/MYmhLJC6kakA5Ti
 - The till's side of the routes (`tillClient`) and a pretend service (`simulateService`) are in the MIT contract package rather
   than in a package of their own: the till repository needs the same client and the same test data, and both are a few lines
   without a dependency. The simulator command is the only file there that touches the file system.
+
+## Amendment, 2026-12-15: national numbers are off until switched on per till
+The decision above lets a national number leave foodcost on the till staff route, to an enrolled hub at an `own_till` site.
+Enrolling a hub only takes the right to change devices, which a manager has, while national numbers are for `hr` readers only.
+Anyone who can enrol a hub could enrol a program of their own and read every number. So:
+- The staff route sends names always and national numbers only while the hub's own setting says so. A new hub has it off.
+- Switching it on or off takes both rights (devices and reading `hr` data) and the password again, and is logged.
+- Each answer that carries numbers is logged with the till and the count, never a number. A hub that asks with the ETag of
+  what it has gets a 304 and no log line, so the log shows when numbers actually went out.
+- A till that is not sent a number asks for it on its own screen; that is the till's matter.
+
+Also decided here: a clock event from the till goes through the same `clockAction` as a phone or the kiosk (source `till`),
+so the till and the timesheet can never disagree; and the kitchen's state is asked by the till (`GET /kitchen`), not pushed,
+because the hub sits behind the site's router and Foodcost can't reach it.

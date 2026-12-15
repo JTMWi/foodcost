@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withCompany } from "@foodcost/db";
+import { sealerFromKey, withCompany } from "@foodcost/db";
 import {
   CONTRACT_VERSION,
+  kitchenStateSchema,
   menuVersionSchema,
   problems,
   sampleOrderSent,
@@ -10,7 +11,11 @@ import {
   simulateService,
   tillClient,
   tillSettingsSchema,
+  tillStaffSchema,
+  type ClockPunch,
   type EventAnswer,
+  type KitchenState,
+  type TillStaff,
   type OrderChanged,
   type OrderSent,
   type SaleClosed,
@@ -43,7 +48,7 @@ const uuid = (n: number) => `7a000000-0000-4000-8000-${String(n).padStart(12, "0
 const companyOf = async () => (await both.db.kysely.selectFrom("companies").select("id").executeTakeFirstOrThrow()).id;
 
 beforeAll(async () => {
-  both = await install();
+  both = await install(undefined, undefined, sealerFromKey(Buffer.alloc(32, 7).toString("base64")));
   const { call, owner } = both;
   ids.site = (await json<{ id: string }[]>(await call("/sites", owner)))[0]!.id;
   const dish = async (name: string) => {
@@ -303,6 +308,126 @@ describe("what a hub sends", () => {
   });
 });
 
+describe("staff, the clock and the kitchen", () => {
+  const NUMBER = "85073003328";
+  it("refuses a clock-in while the business does not use shift planning, since there is no timesheet to count it on", async () => {
+    const punch: ClockPunch = { eventId: uuid(59), type: "clock.in", at: Date.now() - 1000, training: false, staffId: "someone" };
+    expect(await send(punch)).toEqual([
+      { eventId: uuid(59), status: "refused", reason: "Shift planning is switched off, so clocking in on the till is not counted." },
+    ]);
+    expect((await json(await both.call("/apps", both.owner, "PUT", { shifts: true }))).shifts).toBe(true);
+  });
+
+  it("sends names, and national numbers only once someone who may read them switched that on with the password", async () => {
+    ids.ann = (await json<{ id: string }>(await both.call("/people", both.owner, "POST", { name: "Ann" }))).id;
+    ids.bob = (await json<{ id: string }>(await both.call("/people", both.owner, "POST", { name: "Bob" }))).id;
+    expect((await both.call(`/people/${ids.ann}/national-number`, both.owner, "PUT", { nationalNumber: NUMBER })).status).toBe(200);
+    const sentLog = () =>
+      both.db.kysely.selectFrom("security_events").select("detail").where("kind", "=", "till.national_numbers_sent").execute();
+
+    const before = await json<TillStaff>(await hub("/staff"));
+    expect(problems(tillStaffSchema, before)).toEqual([]);
+    expect(before.staff.filter((p) => ["Ann", "Bob"].includes(p.name))).toEqual([
+      { staffId: ids.ann, name: "Ann", nationalNumber: null },
+      { staffId: ids.bob, name: "Bob", nationalNumber: null },
+    ]);
+    expect(await sentLog()).toEqual([]);
+
+    // A manager changes devices but reads no national numbers; a cook does neither; the owner is asked for the password.
+    const put = (who: string) => both.call(`/tills/${ids.hub}/national-numbers`, who, "PUT", { send: true });
+    expect((await put(both.cook)).status).toBe(403);
+    expect((await put(both.manager)).status).toBe(403);
+    expect((await put(both.owner)).status).not.toBe(200);
+    expect((await json<TillStaff>(await hub("/staff"))).staff.every((p) => p.nationalNumber === null)).toBe(true);
+    expect((await both.call("/confirm-password", both.owner, "POST", { password: PASSWORD })).status).toBe(200);
+    expect((await put(both.owner)).status).toBe(200);
+    expect((await json(await both.call("/tills", both.owner))).tills[0].nationalNumbers).toBe(true);
+
+    const r = await hub("/staff");
+    const after = (await r.json()) as TillStaff;
+    expect(problems(tillStaffSchema, after)).toEqual([]);
+    expect(after.staff.find((p) => p.staffId === ids.ann)!.nationalNumber).toBe(NUMBER);
+    expect(after.staff.find((p) => p.staffId === ids.bob)!.nationalNumber).toBeNull();
+    expect((await sentLog()).map((e) => JSON.parse(e.detail!))).toEqual([{ till: ids.hub, people: 1 }]);
+    // Asked again with what it has, the hub is sent nothing, and nothing more is logged.
+    expect((await hub("/staff", "GET", undefined, token, { "if-none-match": r.headers.get("etag")! })).status).toBe(304);
+    expect((await sentLog()).length).toBe(1);
+    // The number is nowhere else: not in the log, not in the list of tills.
+    expect(JSON.stringify(await both.db.kysely.selectFrom("security_events").select("detail").execute())).not.toContain(NUMBER);
+  });
+
+  it("a clock-in on the till is the timesheet's clock-in: once, in order, and for people on the staff list", async () => {
+    const base = Date.now();
+    const punch = (n: number, type: ClockPunch["type"], minutesAgo: number, staffId = ids.ann!): ClockPunch => ({
+      eventId: uuid(n),
+      type,
+      at: base - minutesAgo * 60_000,
+      training: false,
+      staffId,
+    });
+    expect(await send(punch(60, "clock.in", 120))).toEqual([{ eventId: uuid(60), status: "recorded", reason: null }]);
+    expect(await send(punch(60, "clock.in", 120))).toEqual([{ eventId: uuid(60), status: "duplicate", reason: null }]);
+    expect(await send(punch(61, "clock.in", 100))).toEqual([
+      { eventId: uuid(61), status: "refused", reason: "You are already clocked in. Clock out first." },
+    ]);
+    expect(await send({ ...punch(62, "clock.out", 90), training: true })).toEqual([{ eventId: uuid(62), status: "ignored", reason: null }]);
+    expect(await send(punch(63, "clock.out", 60), punch(64, "clock.in", 50, "nobody"))).toEqual([
+      { eventId: uuid(63), status: "recorded", reason: null },
+      { eventId: uuid(64), status: "refused", reason: "That person isn't in the staff list." },
+    ]);
+    const events = await both.db.kysely
+      .selectFrom("events")
+      .select(["id", "type", "site_id", "device_id", "payload", "at"])
+      .where("id", "in", [uuid(60), uuid(61), uuid(62), uuid(63)])
+      .orderBy("at")
+      .execute();
+    expect(events.map((e) => [e.id, e.type, e.site_id, e.device_id])).toEqual([
+      [uuid(60), "clock.in", ids.site, ids.hub],
+      [uuid(63), "clock.out", ids.site, ids.hub],
+    ]);
+    expect(JSON.parse(events[0]!.payload)).toMatchObject({ staffId: ids.ann, source: "till" });
+    // An hour between the two, at the till's own moments.
+    expect(Number(events[1]!.at) - Number(events[0]!.at)).toBe(3_600_000);
+  });
+
+  it("tells the till what is sold out and how far the kitchen is, without a price", async () => {
+    const order: OrderSent = {
+      ...sampleOrderSent,
+      eventId: uuid(70),
+      orderId: uuid(71),
+      at: Date.now() - 30_000,
+      lines: [
+        { lineId: uuid(72), productId: ids.steak!, quantity: 1, note: null },
+        { lineId: uuid(73), productId: ids.water!, quantity: 1, note: null },
+      ],
+    };
+    expect((await send(order))[0]!.status).toBe("recorded");
+    await withCompany(both.db, await companyOf(), async (s) => {
+      await s.updateTable("kitchen_order_lines").set({ accepted_at: Date.now(), extra_minutes: 5 }).where("id", "=", uuid(72)).execute();
+    });
+    expect((await both.call(`/menu/${ids.water}/sold-out`, both.owner, "PUT", { soldOut: true })).status).toBe(200);
+    const state = await json<KitchenState>(await hub("/kitchen"));
+    expect(problems(kitchenStateSchema, state)).toEqual([]);
+    expect(state.soldOut).toEqual([ids.water]);
+    expect(state.orders.find((o) => o.orderId === uuid(71))).toEqual({
+      orderId: uuid(71),
+      closed: false,
+      lines: [
+        { lineId: uuid(72), state: "accepted", extraMinutes: 5 },
+        { lineId: uuid(73), state: "waiting", extraMinutes: 0 },
+      ],
+    });
+    // The order whose only dish was taken off earlier is closed, and still told.
+    expect(state.orders.find((o) => o.orderId === uuid(2))).toEqual({
+      orderId: uuid(2),
+      closed: true,
+      lines: [{ lineId: uuid(3), state: "removed", extraMinutes: 0 }],
+    });
+    expect(JSON.stringify(state)).not.toMatch(/price|cents/i);
+    expect((await both.call(`/menu/${ids.water}/sold-out`, both.owner, "PUT", { soldOut: false })).status).toBe(200);
+  });
+});
+
 describe("the simulator", () => {
   it("talks to the real routes through the contract's own client: a table's order and sale are both recorded", async () => {
     const client = tillClient(BASE, async (url, init) => both.app.request(url, init));
@@ -338,14 +463,15 @@ describe("the simulator", () => {
 });
 
 describe("removing a hub", () => {
-  it("asks for the password again, and the hub is then shut out", async () => {
+  it("asks for the password again, and the hub is then shut out with all it could read", async () => {
     expect((await both.call(`/tills/${ids.hub}`, both.cook, "DELETE")).status).toBe(403);
-    const first = await both.call(`/tills/${ids.hub}`, both.owner, "DELETE");
-    expect(first.status).not.toBe(200);
-    expect((await both.call("/confirm-password", both.owner, "POST", { password: PASSWORD })).status).toBe(200);
+    // The manager has not typed a password again in this test file; the owner did, for the national numbers.
+    expect((await both.call(`/tills/${ids.hub}`, both.manager, "DELETE")).status).not.toBe(200);
     expect((await both.call(`/tills/${ids.hub}`, both.owner, "DELETE")).status).toBe(200);
     expect((await both.call(`/tills/${ids.hub}`, both.owner, "DELETE")).status).toBe(404);
     expect((await hub("/site")).status).toBe(401);
+    expect((await hub("/staff")).status).toBe(401);
+    expect((await hub("/kitchen")).status).toBe(401);
     expect((await json(await both.call("/tills", both.owner))).tills).toEqual([]);
   });
 });

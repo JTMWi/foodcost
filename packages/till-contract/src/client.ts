@@ -1,6 +1,8 @@
 import type { EventAnswer, TillEvent } from "./events.ts";
 import type { MenuVersion } from "./menu-version.ts";
+import type { KitchenState } from "./kitchen-state.ts";
 import type { TillSettings } from "./settings.ts";
+import type { TillStaff } from "./staff.ts";
 
 /**
  * The till's side of the routes under `/api/till/v1`, as plain calls: what a hub, a test or the simulator uses to talk to Foodcost.
@@ -34,6 +36,10 @@ export interface TillClient {
   site(token: string): Promise<TillSettings>;
   /** A published menu version, or null when the site has none (or not that number). */
   menu(token: string, number: number | "latest"): Promise<MenuVersion | null>;
+  /** The people who may work on the till. */
+  staff(token: string): Promise<TillStaff>;
+  /** What is sold out, and how far the kitchen is with the open orders. */
+  kitchen(token: string): Promise<KitchenState>;
   /** Sends events, oldest first; one answer per event in the same order. */
   send(token: string, events: TillEvent[]): Promise<EventAnswer>;
 }
@@ -64,6 +70,8 @@ export function tillClient(server: string, fetcher: Fetch = (url, init) => fetch
     poll: (secret) => call<PairingState>("/pair/poll", { method: "POST", body: { secret } }),
     site: (token) => call<TillSettings>("/site", { token }),
     menu: (token, number) => call<MenuVersion | null>(`/menu/${number}`, { token }, null),
+    staff: (token) => call<TillStaff>("/staff", { token }),
+    kitchen: (token) => call<KitchenState>("/kitchen", { token }),
     send: (token, events) => call<EventAnswer>("/events", { method: "POST", token, body: { events } }),
   };
 }

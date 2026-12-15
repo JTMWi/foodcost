@@ -364,6 +364,7 @@ PUT /tasks/assignments/:id/steps/:stepId: owner admin manager front_of_house coo
 PUT /tasks/departments: owner admin manager
 PUT /tasks/library/:id: owner admin manager
 PUT /tasks/library/:id/media: owner admin manager
+PUT /tills/:id/national-numbers: owner admin
 PUT /tills/departments: owner admin manager
 PUT /tills/products/:id: owner admin manager"
 `;

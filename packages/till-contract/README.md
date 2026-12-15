@@ -16,8 +16,11 @@ nothing from the rest of the repository, and a test keeps it that way.
 | `TillSettings` | Foodcost to till | 0.2.0 |
 | `EventBatch` of `order.sent`, `order.changed`, `sale.closed` | Till to Foodcost | 0.2.0 |
 | `EventAnswer` | Foodcost to till | 0.2.0 |
+| `TillStaff` | Foodcost to till | 0.3.0 |
+| `KitchenState` | Foodcost to till | 0.3.0 |
+| `clock.in`, `clock.out` in an `EventBatch` | Till to Foodcost | 0.3.0 |
 
-Till staff, clock events and what the kitchen tells the till (ready, sold out) are still to come.
+Still to come: breaks on the clock, money in and out, and the day's totals for checking against Foodcost's figures.
 
 Besides the messages:
 

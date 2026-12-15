@@ -14,6 +14,7 @@ interface Hub {
   name: string;
   siteId: string;
   lastSeenAt: number | null;
+  nationalNumbers?: boolean;
 }
 interface Department {
   id?: string;
@@ -58,7 +59,9 @@ export function TillScreen({ role, go }: { role: string; go: (path: string) => v
         <RecordGate record={sites}>
           {(loaded) => (
             <>
-              {may(role, "device", "read") ? <Hubs sites={loaded!} canWrite={may(role, "device", "write")} /> : null}
+              {may(role, "device", "read") ? (
+                <Hubs sites={loaded!} canWrite={may(role, "device", "write")} seesNumbers={may(role, "hr", "read")} />
+              ) : null}
               {menu ? <Departments onSaved={() => setChanged((n) => n + 1)} key={`d${changed}`} /> : null}
               {menu ? <Dishes onSaved={() => setChanged((n) => n + 1)} stamp={changed} /> : null}
               {menu ? <Publish sites={loaded!} stamp={changed} /> : null}
@@ -75,7 +78,7 @@ export function TillScreen({ role, go }: { role: string; go: (path: string) => v
   );
 }
 
-function Hubs({ sites, canWrite }: { sites: Site[]; canWrite: boolean }) {
+function Hubs({ sites, canWrite, seesNumbers }: { sites: Site[]; canWrite: boolean; seesNumbers: boolean }) {
   const [reload, setReload] = useState(0);
   const record = useRecord<{ tills: Hub[] }>(() => api<{ tills: Hub[] }>("/kitchen/tills"), `tills-${reload}`);
   const [code, setCode] = useState("");
@@ -113,6 +116,20 @@ function Hubs({ sites, canWrite }: { sites: Site[]; canWrite: boolean }) {
       setError(said(err));
     }
   }
+  /** National numbers go to a till only when someone who may read them says so, with the password again. */
+  async function numbers(hub: Hub, send: boolean) {
+    setError(null);
+    setMessage(null);
+    try {
+      const { recent } = await api<{ recent: boolean }>("/kitchen/confirm-password");
+      if (!recent && !(await confirmPassword())) return;
+      await api(`/kitchen/tills/${hub.id}/national-numbers`, { method: "PUT", body: { send } });
+      setMessage(send ? t("till.numbersNowOn", { name: hub.name }) : t("till.numbersNowOff", { name: hub.name }));
+      setReload((n) => n + 1);
+    } catch (err) {
+      setError(said(err));
+    }
+  }
   return (
     <section aria-labelledby="till-hubs">
       <h2 className="fc-h2" id="till-hubs">
@@ -138,6 +155,25 @@ function Hubs({ sites, canWrite }: { sites: Site[]; canWrite: boolean }) {
                     }
                     value=""
                   />
+                  {canWrite && seesNumbers ? (
+                    <>
+                      <p className="fc-line__sub">{h.nationalNumbers ? t("till.numbersOn") : t("till.numbersOff")}</p>
+                      <p className="fc-line__sub">{t("till.numbersHint")}</p>
+                      <Actions>
+                        <Button
+                          variant="secondary"
+                          onClick={() => void numbers(h, !h.nationalNumbers)}
+                          label={
+                            h.nationalNumbers
+                              ? t("till.numbersTurnOffNamed", { name: h.name })
+                              : t("till.numbersTurnOnNamed", { name: h.name })
+                          }
+                        >
+                          {h.nationalNumbers ? t("till.numbersTurnOff") : t("till.numbersTurnOn")}
+                        </Button>
+                      </Actions>
+                    </>
+                  ) : null}
                   {canWrite && removing === h.id ? (
                     <>
                       <p className="fc-line__sub">{t("till.removeHint")}</p>

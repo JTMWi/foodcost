@@ -82,7 +82,17 @@ export interface SaleLine {
   orderLineId: string | null;
 }
 
-export type TillEvent = OrderSent | OrderChanged | SaleClosed;
+/**
+ * Someone starts or ends work on the till. A registered till must record this; Foodcost counts the same moment for the timesheet, so
+ * nobody clocks in twice. A person who is already clocked in (or out) is `refused` with the reason, which the till may show.
+ */
+export interface ClockPunch extends EventBase {
+  type: "clock.in" | "clock.out";
+  /** Foodcost's id of the person, from `TillStaff`. */
+  staffId: string;
+}
+
+export type TillEvent = OrderSent | OrderChanged | SaleClosed | ClockPunch;
 export type TillEventType = TillEvent["type"];
 
 /** What a till posts: at most `EVENTS_MAX` events, oldest first. */
@@ -220,10 +230,22 @@ export const saleClosedSchema: Schema = {
 };
 
 /** The schema of each event, by its `type`. */
+function clockPunchSchema(type: ClockPunch["type"]): Schema {
+  return {
+    title: "ClockPunch",
+    type: "object",
+    additionalProperties: false,
+    required: ["eventId", "type", "at", "training", "staffId"],
+    properties: { ...base, type: { type: "string", const: type }, staffId: text(64) },
+  };
+}
+
 export const eventSchemas: Record<TillEventType, Schema> = {
   "order.sent": orderSentSchema,
   "order.changed": orderChangedSchema,
   "sale.closed": saleClosedSchema,
+  "clock.in": clockPunchSchema("clock.in"),
+  "clock.out": clockPunchSchema("clock.out"),
 };
 
 /** What a schema can't say about a sale. */

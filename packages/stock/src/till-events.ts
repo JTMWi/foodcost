@@ -4,6 +4,9 @@ import {
   eventSchemas,
   problems,
   saleFaults,
+  type ClockPunch,
+  type KitchenState,
+  type LineState,
   type OrderChanged,
   type OrderSent,
   type SaleClosed,
@@ -18,6 +21,7 @@ import { recordUsage } from "./usage.ts";
  * - `order.sent` books a kitchen order, exactly like front of house booking one by hand: the kitchen displays show it, and a dish
  *   marked done there is booked as sold (stock moves at that moment, John's choice of 15 Dec 2026).
  * - `order.changed` changes or takes off dishes the kitchen has not made yet.
+ * - `clock.in` and `clock.out` are handed to the caller's `clock`, so this file knows nothing of shift planning.
  * - `sale.closed` is kept as a `till.sale` event: a management figure, to be checked against the till's Z report. Its lines that
  *   never went to the kitchen (no `orderLineId`) are booked as sold now; the others were, or will be, by the kitchen.
  *
@@ -36,6 +40,7 @@ export interface TillSource {
   deviceId: string;
 }
 
+const isClock = (e: TillEvent): e is ClockPunch => e.type === "clock.in" || e.type === "clock.out";
 const refused = (eventId: string | null, reason: string): TillEventResult => ({ eventId, status: "refused", reason });
 
 async function orderSent(scope: CompanyScope, from: TillSource, e: OrderSent, now: number): Promise<TillEventResult> {
@@ -200,6 +205,8 @@ export async function recordTillEvent(
   from: TillSource,
   raw: unknown,
   now: number = Date.now(),
+  /** What to do with a clock event, in this same transaction: the caller's, because clocking belongs to shift planning. Without one it is refused. */
+  clock?: (scope: CompanyScope, e: ClockPunch) => Promise<TillEventResult>,
 ): Promise<TillEventResult> {
   const o = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const eventId = typeof o.eventId === "string" ? o.eventId.slice(0, 64) : null;
@@ -209,6 +216,7 @@ export async function recordTillEvent(
   if (wrong.length) return refused(eventId, `${wrong[0]!.path} ${wrong[0]!.message}.`);
   const e = raw as TillEvent;
   if (e.training) return { eventId: e.eventId, status: "ignored", reason: null };
+  if (isClock(e)) return clock ? clock(scope, e) : refused(e.eventId, "Clocking in on the till is not counted on this server.");
   if (e.type === "order.sent") return orderSent(scope, from, e, now);
   // An event that is not an order is recorded under its own id: the same id again is the same event.
   if (await scope.selectFrom("events").select("id").where("id", "=", e.eventId).executeTakeFirst())
@@ -232,4 +240,61 @@ export async function recordTillEvent(
       })
       .execute();
   return done;
+}
+
+/** How long a finished order stays in what the till is told. */
+const TOLD_FOR_MS = 12 * 3_600_000;
+
+/**
+ * What the kitchen tells the till (the contract's `KitchenState`): the dishes marked sold out, and the state of each dish of the
+ * site's orders that are open or were finished in the last 12 hours. Names and ids only, as everything about the kitchen.
+ */
+export async function kitchenState(scope: CompanyScope, siteId: string, now: number = Date.now()): Promise<KitchenState> {
+  const soldOut = await scope
+    .selectFrom("menu_items")
+    .select("id")
+    .where("sold_out", "=", 1)
+    .where("archived_at", "is", null)
+    .orderBy("id")
+    .execute();
+  const orders = await scope
+    .selectFrom("kitchen_orders")
+    .select(["id", "closed_at"])
+    .where("site_id", "=", siteId)
+    .where((w) => w.or([w("closed_at", "is", null), w("closed_at", ">", now - TOLD_FOR_MS)]))
+    .orderBy("created_at")
+    .orderBy("id")
+    .execute();
+  const lines = orders.length
+    ? await scope
+        .selectFrom("kitchen_order_lines")
+        .select(["id", "order_id", "accepted_at", "done_at", "removed_at", "out_at", "extra_minutes"])
+        .where(
+          "order_id",
+          "in",
+          orders.map((o) => o.id),
+        )
+        .orderBy("position")
+        .orderBy("id")
+        .execute()
+    : [];
+  const stateOf = (l: (typeof lines)[number]): LineState =>
+    l.removed_at != null
+      ? "removed"
+      : l.done_at != null
+        ? "done"
+        : l.out_at != null
+          ? "out_of_stock"
+          : l.accepted_at != null
+            ? "accepted"
+            : "waiting";
+  return {
+    at: now,
+    soldOut: soldOut.map((m) => m.id),
+    orders: orders.map((o) => ({
+      orderId: o.id,
+      closed: o.closed_at != null,
+      lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ lineId: l.id, state: stateOf(l), extraMinutes: l.extra_minutes ?? 0 })),
+    })),
+  };
 }

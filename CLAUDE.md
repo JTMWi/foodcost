@@ -199,6 +199,12 @@ its code is in git history. Tests that compared against it now compare against r
   training events are ignored; `order.sent` books a kitchen order under the till's ids (`bookOrder` with `id`), `order.changed` changes lines the
   kitchen has not finished, `sale.closed` is kept as a `till.sale` event (a management figure: no fiscal data, no signature) and books as sold only
   its lines that never went to the kitchen (the kitchen's Done books the others); a refund moves no stock. The event id makes a resend a no-op.
+  Contract 0.3.0: `GET /staff` (`TillStaff`: names, and national numbers only while the hub's own setting says so: `setTillNationalNumbers`,
+  `PUT /tills/:id/national-numbers`, which asks `device write` and `hr read` and the password again; each answer that carries numbers is logged
+  as `till.national_numbers_sent`, a 304 is not), `GET /kitchen` (`KitchenState` from `kitchenState` in `till-events.ts`: sold out, and each
+  dish's state for orders open or closed in the last 12 hours) and the events `clock.in`/`clock.out`: `recordTillEvent` hands them to its `clock`
+  callback with the same scope (never a second `withCompany`), and the route calls `clockAction` with source `till` (one clock for the till and
+  the timesheet); refused while shift planning is off.
   Till fields of a dish: `packages/kitchen/src/till-fields.ts` (`listDepartments`, `saveDepartments`: a department left out is archived, never
   deleted; `tillDishes`; `setTillFields`: two products never share a code, capitals or not; a code a published version carried is never given to
   another product, also after its dish is gone (`publishedCodes` reads the snapshots); a dish keeps the code it was published with; written with a
@@ -304,7 +310,7 @@ its code is in git history. Tests that compared against it now compare against r
   through a `TillAdapter`, sales from our own through `recordTillEvent` (the till contract), and both are management figures, checked against the till's Z report.
 - Never copy code between this repository (GPL-3.0) and the till's (closed). Shared code goes into an MIT package first.
 - A published `menu_versions` row is never edited or deleted. A menu item's `product_code` is never given to another
-  product. National numbers leave foodcost only to an enrolled till hub at an `own_till` site (ADR 0011).
+  product. National numbers leave foodcost only to an enrolled till hub at an `own_till` site for which someone who may read them switched that on (ADR 0011).
 - Kitchen screens, kitchen printers and the inventory app never receive prices, totals or payment actions (ADR 0013).
 - Staff may use their own phones for every foodcost app; only our registered till needs company handhelds, and
   that rule lives in the till.

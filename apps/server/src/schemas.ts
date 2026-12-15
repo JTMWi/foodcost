@@ -158,6 +158,7 @@ export const BODY = {
   "POST /tills": obj({ code: any, siteId: any, name: any }),
   "PUT /tills/products/:id": obj({ productCode: any, departmentId: any }),
   "PUT /tills/departments": obj({ departments: any }),
+  "PUT /tills/:id/national-numbers": obj({ send: any }),
   "POST /stations": obj({ siteId: any, name: any }),
   "PUT /stations/courses": obj({ courses: any }),
   "PATCH /stations/:id": obj({ name: any }),

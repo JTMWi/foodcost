@@ -416,6 +416,8 @@ export interface TillRow {
   siteId: string;
   lastSeenAt: number | null;
   createdAt: number;
+  /** True: this till receives staff members' national numbers (off until someone who may read them switches it on). */
+  nationalNumbers: boolean;
 }
 
 /** The till hubs of a business that are still enrolled (ADR 0011): at most one per site. */
@@ -423,7 +425,7 @@ export async function listTills(db: Db, companyId: string): Promise<TillRow[]> {
   const rows = await withCompany(db, companyId, (s) =>
     s
       .selectFrom("devices")
-      .select(["id", "name", "site_id", "last_seen_at", "created_at"])
+      .select(["id", "name", "site_id", "last_seen_at", "created_at", "config"])
       .where("revoked_at", "is", null)
       .where("kind", "=", "pos")
       .orderBy("created_at", "desc")
@@ -435,7 +437,32 @@ export async function listTills(db: Db, companyId: string): Promise<TillRow[]> {
     siteId: r.site_id,
     lastSeenAt: r.last_seen_at == null ? null : Number(r.last_seen_at),
     createdAt: Number(r.created_at),
+    nationalNumbers: parseConfig(r.config).nationalNumbers === true,
   }));
+}
+
+/**
+ * Whether a till receives national numbers (ADR 0011): kept in the hub's own settings, off for a new hub. False when no such hub
+ * is enrolled. The caller checks who may switch it and writes the security log.
+ */
+export async function setTillNationalNumbers(db: Db, companyId: string, deviceId: string, on: boolean): Promise<boolean> {
+  return withCompany(db, companyId, async (s) => {
+    const hub = await s
+      .selectFrom("devices")
+      .select(["id", "config"])
+      .where("id", "=", deviceId)
+      .where("kind", "=", "pos")
+      .where("revoked_at", "is", null)
+      .executeTakeFirst();
+    if (!hub) return false;
+    const config = { ...parseConfig(hub.config), nationalNumbers: on };
+    await s
+      .updateTable("devices")
+      .set({ config: JSON.stringify(config) })
+      .where("id", "=", hub.id)
+      .execute();
+    return true;
+  });
 }
 
 /**

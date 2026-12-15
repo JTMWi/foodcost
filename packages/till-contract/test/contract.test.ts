@@ -5,20 +5,25 @@ import {
   CONTRACT_VERSION,
   eventSchemas,
   fits,
+  kitchenStateSchema,
   menuVersionFaults,
   menuVersionSchema,
   orderSentSchema,
   problems,
   saleClosedSchema,
   saleFaults,
+  sampleClockIn,
   sampleEventBatch,
+  sampleKitchenState,
   sampleMenuVersion,
   sampleOrderSent,
   sampleSaleClosed,
   sampleTillSettings,
+  sampleTillStaff,
   simulateService,
   tillClient,
   tillSettingsSchema,
+  tillStaffSchema,
   type MenuVersion,
   type Schema,
 } from "../src/index.ts";
@@ -115,12 +120,24 @@ describe("till settings and events", () => {
     expect(problems(tillSettingsSchema, sampleTillSettings)).toEqual([]);
     expect(sampleTillSettings.contract).toBe(CONTRACT_VERSION);
     for (const e of sampleEventBatch.events) expect(problems(eventSchemas[e.type], e), e.type).toEqual([]);
-    expect(sampleEventBatch.events.map((e) => e.type).sort()).toEqual(Object.keys(eventSchemas).sort());
+    expect([...new Set(sampleEventBatch.events.map((e) => e.type))].sort()).toEqual(Object.keys(eventSchemas).sort());
     expect(saleFaults(sampleSaleClosed)).toEqual([]);
+    expect(problems(tillStaffSchema, sampleTillStaff)).toEqual([]);
+    expect(problems(kitchenStateSchema, sampleKitchenState)).toEqual([]);
+  });
+
+  it("a national number is 11 digits or null, and a kitchen line has a state the contract names", () => {
+    const staff = copy(sampleTillStaff);
+    staff.staff[0]!.nationalNumber = "85.07.30-033.28";
+    expect(problems(tillStaffSchema, staff).map((p) => p.path)).toEqual(["staff[0].nationalNumber"]);
+    const state = copy(sampleKitchenState) as unknown as { orders: { lines: { state: string }[] }[] };
+    state.orders[0]!.lines[0]!.state = "burnt";
+    expect(problems(kitchenStateSchema, state).map((p) => p.path)).toEqual(["orders[0].lines[0].state"]);
+    expect(problems(eventSchemas["clock.in"], { ...sampleClockIn, type: "clock.out" }).map((p) => p.path)).toEqual(["type"]);
   });
 
   it("an event of one type does not pass as another, and an order carries no price", () => {
-    const [sent, , sale] = sampleEventBatch.events;
+    const [sent, sale] = [sampleOrderSent, sampleSaleClosed];
     expect(problems(eventSchemas["sale.closed"], sent).length).toBeGreaterThan(0);
     expect(problems(eventSchemas["order.sent"], sale).length).toBeGreaterThan(0);
     const priced = copy(sent) as unknown as { lines: Record<string, unknown>[] };

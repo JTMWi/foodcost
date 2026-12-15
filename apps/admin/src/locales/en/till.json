@@ -64,5 +64,14 @@
   "till.publish": "Publish the menu",
   "till.published_one": "Version {{number}} is published, with {{count}} dish.",
   "till.published_other": "Version {{number}} is published, with {{count}} dishes.",
-  "till.publishedSame": "The menu is the same as version {{number}}, so no new version was made."
+  "till.publishedSame": "The menu is the same as version {{number}}, so no new version was made.",
+  "till.numbersOn": "This till receives staff members' national numbers.",
+  "till.numbersOff": "This till does not receive national numbers.",
+  "till.numbersHint": "A registered till must name the person behind every ticket by their national number. Switch this on only for a real till you trust: it then receives the number of everyone on the staff list. Each time numbers are sent is written in the security log.",
+  "till.numbersTurnOn": "Send national numbers",
+  "till.numbersTurnOnNamed": "Send national numbers to {{name}}",
+  "till.numbersTurnOff": "Stop sending national numbers",
+  "till.numbersTurnOffNamed": "Stop sending national numbers to {{name}}",
+  "till.numbersNowOn": "{{name}} now receives national numbers.",
+  "till.numbersNowOff": "{{name}} no longer receives national numbers. It keeps the ones it already has."
 }

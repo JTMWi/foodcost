@@ -66,6 +66,27 @@ describe("the Till screen", () => {
     expect(server.sent("/kitchen/confirm-password").length).toBe(1);
   });
 
+  it("switches national numbers on for a till only for someone who may read them, after the password", async () => {
+    rememberAccess("owner", ["device.read", "device.write", "hr.read"]);
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/confirm-password": { body: { recent: true } },
+      "PUT /kitchen/tills/h1/national-numbers": { body: { ok: true } },
+    });
+    render(<TillScreen role="owner" go={() => {}} />);
+    expect(await screen.findByText("This till does not receive national numbers.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Send national numbers to Counter" }));
+    expect(await screen.findByText("Counter now receives national numbers.")).toBeTruthy();
+    expect(server.sent("/kitchen/tills/h1/national-numbers")[0]!.body).toEqual({ send: true });
+    expect(server.sent("/kitchen/confirm-password").length).toBe(1);
+    cleanup();
+    // Someone who changes devices but may not read national numbers is not offered the switch.
+    rememberAccess("manager", ["device.read", "device.write"]);
+    render(<TillScreen role="manager" go={() => {}} />);
+    expect(await screen.findByRole("button", { name: "Remove Counter" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send national numbers to Counter" })).toBeNull();
+  });
+
   it("saves the departments as typed, without the rows left empty", async () => {
     all();
     const server = fakeServer({ ...base, "PUT /kitchen/tills/departments": { body: { departments: [] } } });

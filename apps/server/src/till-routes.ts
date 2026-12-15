@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { claimTill, listTills, revokeDevice } from "@foodcost/auth";
+import { claimTill, listTills, revokeDevice, setTillNationalNumbers } from "@foodcost/auth";
 import { InputError } from "@foodcost/db";
 import { listDepartments, saveDepartments, setTillFields, tillDishes } from "@foodcost/kitchen";
 import { type Env, type Kit } from "./route-kit.ts";
@@ -42,6 +42,19 @@ export function tillRoutes(app: Hono<Env>, k: Kit) {
     const made = await claimTill(db, c.get("member").companyId, { code: input.code, siteId: input.siteId, name: input.name });
     await log(c, "till.enrolled", { till: input.name, site: input.siteId });
     return c.json({ id: made.deviceId }, 201);
+  });
+  // National numbers go to a till only when someone who may read them says so, with the password again (ADR 0011). Whoever may
+  // change devices could otherwise enrol a "till" of their own and read every number.
+  app.put("/tills/:id/national-numbers", async (c) => {
+    if (!allowed(c, "device", "write") || !allowed(c, "hr", "read")) return refuse(c);
+    const input = await body<{ send?: unknown }>(c);
+    if (typeof input.send !== "boolean") throw new InputError("Say whether this till receives national numbers.", "send");
+    const again = passwordAgain(c);
+    if (again) return again;
+    if (!(await setTillNationalNumbers(db, c.get("member").companyId, c.req.param("id"), input.send)))
+      return c.json({ error: "That till isn't enrolled any more." }, 404);
+    await log(c, "till.national_numbers", { id: c.req.param("id"), send: input.send });
+    return c.json({ ok: true });
   });
   app.delete("/tills/:id", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);

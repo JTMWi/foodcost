@@ -3,6 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the till's staff list, clocking in on the till, and what the kitchen tells it (fourth step of our own till)
+
+- A connected till can read the staff list by name. National numbers, which a registered till must print on its records, are sent only after someone who may read them switches that on for that till (back office, Till; your password is asked). It is off for every new till, and each time numbers are sent is written in the security log.
+- Clocking in or out on the till counts for the timesheet: it is the same clock as the phone and the tablet, shown as "On the till". While shift planning is off the till is told it is not counted.
+- A till can ask what is sold out and how far the kitchen is with each order (waiting, accepted, done, out of stock), including the extra minutes the kitchen announced.
+- Publishing a menu that did not change still answers the last version after an update that only changed the contract's version.
+- Database change: none.
+
 ## Next: a Till page in the back office, and a till simulator (third step of our own till)
 
 - Back office, new page "Till" (for our own till, which is still being built and can't sell yet). Four parts: connect a till with the code it shows; the list of departments; the product code and department of each dish; publish the menu for the till, with the dishes that would be left out and what each still needs.

@@ -206,7 +206,9 @@ export async function publishMenuVersion(
     .orderBy("number", "desc")
     .limit(1)
     .executeTakeFirst();
-  if (last && JSON.stringify(bodyOf(JSON.parse(last.snapshot) as MenuVersion)) === JSON.stringify(body))
+  // The same menu is the same version, also after an update of Foodcost that only raised the contract's version.
+  const menuOf = (b: Body) => JSON.stringify({ ...b, contract: "" });
+  if (last && menuOf(bodyOf(JSON.parse(last.snapshot) as MenuVersion)) === menuOf(body))
     return { version: info(last), isNew: false, leftOut };
   const now = opts.now ?? Date.now();
   const version: MenuVersion = { ...body, number: (last?.number ?? 0) + 1, publishedAt: now };
