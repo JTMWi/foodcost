@@ -1,5 +1,6 @@
 import { createRow, deleteRow, InputError, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { queueTimeOffMail } from "./mailbox.ts";
+import { queueTimeOffPush } from "./pushbox.ts";
 import { shiftRows } from "./shifts.ts";
 import { dayOf, daysBetween } from "./time.ts";
 
@@ -148,6 +149,7 @@ export async function decideTimeOff(
     productName,
     now,
   );
+  await queueTimeOffPush(scope, { id, staffId: row.staff_id, from: row.from_day, to: row.to_day, approved: input.approve }, now);
   const planned = input.approve
     ? (await shiftRows(scope, { from: row.from_day, to: row.to_day })).filter((s) => s.staff_id === row.staff_id && !s.removed).length
     : 0;

@@ -52,7 +52,16 @@ afterAll(async () => {
 
 describe("the push routes", () => {
   it("are shared by every app, stay out of the API, and the business switch is behind the back office door", () => {
-    for (const p of ["/push", "/push/devices", "/push/devices/x", "/push/forget", "/push/here", "/push/test", "/push/settings"]) {
+    for (const p of [
+      "/push",
+      "/push/choices",
+      "/push/devices",
+      "/push/devices/x",
+      "/push/forget",
+      "/push/here",
+      "/push/test",
+      "/push/settings",
+    ]) {
       expect(appOfPath(p), p).toBeNull();
       expect(APP_ONLY.test(p), p).toBe(true);
     }
@@ -121,6 +130,31 @@ describe("the push routes", () => {
     expect(elsewhere.status).toBe(400);
     expect((await json(elsewhere)).error).toMatch(/not one this server knows/);
     expect((await call("/push/devices", cook, "POST", { ...phone("x"), keys: "abc" })).status).toBe(400);
+  });
+
+  it("keep what each person wants to hear about, per kind, for the phone and for mail, to that person", async () => {
+    const { call, cook, manager } = alone;
+    const all = { published: true, timeoff: true, swap: true };
+    expect(await json(await call("/push/choices", cook))).toEqual({ choices: { push: all, mail: all } });
+    expect(await json(await call("/push/choices", cook, "PUT", { push: { swap: false }, mail: { published: false } }))).toEqual({
+      choices: { push: { ...all, swap: false }, mail: { ...all, published: false } },
+    });
+    // A later save of one box leaves the others as they were, and nobody else's change.
+    expect((await json(await call("/push/choices", cook, "PUT", { push: { swap: true } }))).choices).toEqual({
+      push: all,
+      mail: { ...all, published: false },
+    });
+    expect(await json(await call("/push/choices", manager))).toEqual({ choices: { push: all, mail: all } });
+    const wrong = await call("/push/choices", cook, "PUT", { push: { swap: "no" } });
+    expect(wrong.status).toBe(400);
+    expect((await json(wrong)).error).toBe("Choose on or off.");
+    expect((await call("/push/choices", cook, "PUT", { push: "all" })).status).toBe(400);
+    // A kind nobody knows is not kept.
+    await call("/push/choices", cook, "PUT", { push: { prices: false }, mail: { published: true } });
+    const kept = await withCompany(alone.db, alone.companyId, (s) =>
+      s.selectFrom("person_settings").select("value").where("key", "=", "notify.off").execute(),
+    );
+    expect(kept).toEqual([]);
   });
 
   it("send a test to the asker's own phones only, open the app it was switched on in, and wait between two tests", async () => {

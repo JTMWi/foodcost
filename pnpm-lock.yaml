@@ -767,6 +767,9 @@ importers:
       '@foodcost/db':
         specifier: workspace:*
         version: link:../db
+      '@foodcost/push':
+        specifier: workspace:*
+        version: link:../push
     devDependencies:
       vitest:
         specifier: 5.1.2

@@ -1,5 +1,6 @@
 import type { CompanyScope } from "@foodcost/db";
 import { InputError } from "@foodcost/db";
+import { wantsNotice, type NotifyKind } from "@foodcost/push";
 import type { PublishedPayload } from "./publish.ts";
 import { forStaff, type Told } from "./shifts.ts";
 import { formatTime, weekdayOf } from "./time.ts";
@@ -116,14 +117,16 @@ const shiftText = (t: Told, sites: Map<string, string>) => {
   const span = s.hideEnd ? `from ${formatTime(s.startMin)}` : `${formatTime(s.startMin)}–${formatTime(s.endMin % 1440)}`;
   return `${dayText(s.day)}, ${span}${sites.size > 1 ? ` at ${sites.get(s.siteId) ?? "the site"}` : ""}`;
 };
-async function recipient(scope: CompanyScope, staffId: string, optOut: Set<string>) {
+/** Who gets a mail of this kind: not someone who asked for no mail, nor someone with a login who switched this kind off. */
+async function recipient(scope: CompanyScope, staffId: string, optOut: Set<string>, kind: NotifyKind) {
   if (optOut.has(staffId)) return null;
   const row = await scope
     .selectFrom("staff")
-    .select(["id", "display_name", "email", "archived_at"])
+    .select(["id", "display_name", "email", "archived_at", "user_id"])
     .where("id", "=", staffId)
     .executeTakeFirst();
   if (!row || row.archived_at != null || !row.email?.trim()) return null;
+  if (row.user_id && !(await wantsNotice(scope, row.user_id, "mail", kind))) return null;
   return { id: row.id, name: row.display_name, email: row.email.trim() };
 }
 const FOOT = "\n\nYou get this mail because your manager planned you in Shifty. Open the app to see your shifts and to stop these mails.";
@@ -144,7 +147,7 @@ export async function queueRosterMails(
   const optOut = new Set(settings.optOut);
   let queued = 0;
   for (const staffId of people) {
-    const who = await recipient(scope, staffId, optOut);
+    const who = await recipient(scope, staffId, optOut, "published");
     if (!who) continue;
     const got: string[] = [];
     const changed: string[] = [];
@@ -188,7 +191,7 @@ export async function queueTimeOffMail(
 ): Promise<boolean> {
   const settings = await mailSettings(scope);
   if (!settings.enabled || !settings.timeoff) return false;
-  const who = await recipient(scope, input.staffId, new Set(settings.optOut));
+  const who = await recipient(scope, input.staffId, new Set(settings.optOut), "timeoff");
   if (!who) return false;
   const days = input.from === input.to ? dayText(input.from) : `${dayText(input.from)} to ${dayText(input.to)}`;
   const body = [
@@ -303,7 +306,7 @@ export async function queueSwapRefusedMail(
   if (!settings.enabled || !settings.published) return 0;
   let queued = 0;
   for (const staffId of input.staffIds) {
-    const who = await recipient(scope, staffId, new Set(settings.optOut));
+    const who = await recipient(scope, staffId, new Set(settings.optOut), "swap");
     if (!who) continue;
     const body = [
       `Hello ${who.name},`,

@@ -19,7 +19,10 @@ import {
   pushConfigOf,
   pushFigures,
   pushOn,
+  notifyChoices,
   queuePush,
+  setNotifyChoices,
+  wantsNotice,
   removeDevice,
   removeDevicesOf,
   setPushOn,
@@ -286,6 +289,30 @@ for (const target of TARGETS) {
       expect(await a((s) => queuePush(s, { ...push, key: "pub-2:u-ann" }, NOW))).toBe(false);
       await a((s) => setPushOn(s, true));
       expect(await a((s) => pushFigures(s, NOW))).toEqual({ people: 1, devices: 1, queued: 1, sentLastWeek: 0, failedLastWeek: 0 });
+    });
+
+    it("keeps what a person switched off per kind, for the phone and for mail, and queues nothing of a kind that is off", async () => {
+      const all = { published: true, timeoff: true, swap: true };
+      expect(await a((s) => notifyChoices(s, "u-ann"))).toEqual({ push: all, mail: all });
+      expect(await a((s) => setNotifyChoices(s, "u-ann", { push: { swap: false }, mail: { timeoff: false } }, NOW))).toEqual({
+        push: { ...all, swap: false },
+        mail: { ...all, timeoff: false },
+      });
+      expect(await a((s) => wantsNotice(s, "u-ann", "push", "swap"))).toBe(false);
+      expect(await a((s) => wantsNotice(s, "u-ann", "mail", "swap"))).toBe(true);
+      // A kind nobody can switch, such as the test, is always wanted; another person and another business are not touched.
+      expect(await a((s) => wantsNotice(s, "u-ann", "push", "test"))).toBe(true);
+      expect(await a((s) => notifyChoices(s, "u-bob"))).toEqual({ push: all, mail: all });
+      expect(await b((s) => notifyChoices(s, "u-ann"))).toEqual({ push: all, mail: all });
+      const swap = { userId: "u-ann", kind: "swap", key: "swap-1", title: "Shift swap", body: "x", url: "/shifts/#my" };
+      expect(await a((s) => queuePush(s, swap, NOW))).toBe(false);
+      await expect(a((s) => setNotifyChoices(s, "u-ann", { push: { swap: 1 } }))).rejects.toThrow("Choose on or off.");
+      await expect(a((s) => setNotifyChoices(s, "u-ann", { mail: "none" }))).rejects.toThrow("Choose on or off for each kind.");
+      // Everything on again leaves no row behind.
+      await a((s) => setNotifyChoices(s, "u-ann", { push: { swap: true }, mail: { timeoff: true } }, NOW));
+      expect(await a((s) => s.selectFrom("person_settings").select("key").execute())).toEqual([]);
+      expect(await a((s) => queuePush(s, swap, NOW))).toBe(true);
+      await a((s) => s.deleteFrom("push_outbox").where("key", "=", "swap-1").execute());
     });
 
     it("holds a claimed push, tries a failed one after 2 and 15 minutes, and gives up after the third try", async () => {

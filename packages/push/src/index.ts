@@ -1,3 +1,14 @@
+export {
+  NOTIFY_CHANNELS,
+  NOTIFY_KINDS,
+  NOTIFY_OFF,
+  notifyChoices,
+  setNotifyChoices,
+  wantsNotice,
+  type NotifyChannel,
+  type NotifyChoices,
+  type NotifyKind,
+} from "./choices.ts";
 export { cleanEndpoint, PUSH_HOSTS } from "./hosts.ts";
 export { makePushKeys, pushAddress, pushConfigOf, PUSH_PRIVATE_KEY, PUSH_PUBLIC_KEY, type PushConfig } from "./keys.ts";
 export {

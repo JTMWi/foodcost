@@ -3,6 +3,7 @@ import { Actions, Button, textsOf } from "@foodcost/ui";
 import { deviceNames, pushEndpoint, pushSupport, switchPushOff, switchPushOn, type PushSupport } from "@foodcost/ui/push";
 import { api, ApiError } from "../api.ts";
 import { TwoTap } from "../form.tsx";
+import { NotifyKinds } from "./NotifyKinds.tsx";
 import en from "../locales/en/push.json";
 
 const t = textsOf("shifts", en);
@@ -139,6 +140,8 @@ export function PushChoice() {
           {said}
         </p>
       ) : null}
+      {/* The kinds are the person's, for all their phones: shown once any phone is on. */}
+      {mine.devices.length ? <NotifyKinds channel="push" /> : null}
       {others.length ? (
         <>
           <p className="fc-muted">{t("push.others")}</p>

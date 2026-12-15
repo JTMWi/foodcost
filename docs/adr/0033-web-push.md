@@ -48,10 +48,31 @@ in 10 seconds), and `GET`/`PUT /push/settings` (`settings write`, behind the bac
 of a phone are never sent back and never logged.
 
 ## Not done
-- No real event sends a push yet. Phase 1: roster published, days off answered, swaps (W3), decided together with
-  the mail, with a switch per kind and channel for each person (W8). Phase 2: planner pushes and "a task was given to
-  you". Phase 3: the shift reminder a person picks (W9), "not clocked in" after the day board's late limit (W10), late
-  tasks. Phase 4: the phone app's service worker, backup failed, order due, allergen re-check.
+- Phase 2: planner pushes and "a task was given to you". Phase 3: the shift reminder a person picks (W9), "not
+  clocked in" after the day board's late limit (W10), late tasks. Phase 4: the phone app's service worker, backup
+  failed, order due, allergen re-check.
 - The encryption is the library's; our test reads a push back the way a browser does (RFC 8291) and checks the
   signature, so a library update that breaks either fails the test. No real phone is in CI.
 - The plan named the routes `/my/push`; they are `/push/...` because `/my` is closed while shift planning is off.
+
+## Amendment: the first real notifications (phase 1, 2026-12-15)
+- `packages/shifts/src/pushbox.ts` decides them, next to the mail about the same thing and inside the same
+  transaction: `queueRosterPushes` (from `publish`), `queueTimeOffPush` (from `decideTimeOff`) and `queueSwapPush`
+  (from `offerShift` to a named colleague, `takeSwap`, `declineSwap` and a planner's no in `answerSwap`). The roster
+  package now depends on `@foodcost/push` as well as `@foodcost/db`; push itself depends on `@foodcost/db` only, so
+  shift planning still runs without food costing.
+- The person is found from `staff.user_id`; someone without a login gets none. The push is decided whether or not
+  the business has mail on: the two are switched separately.
+- Words (W4): counts and days only. A roster push says how many shifts are new, changed and taken off and the first
+  and last day; days off say yes or no and the days; a swap says the colleague's first name (the first word of the
+  name) and the day. Never a time, a site, a position, a note or the planner's answer. All open `/shifts/#my`.
+- A planner's yes to a swap sends no swap push: the publish it causes tells both people, as with mail. An offer to
+  anyone who can do the shift tells nobody, because it would reach everyone with that position.
+- A switch per kind and channel for each person (W8): `choices.ts` in `packages/push` keeps the person setting
+  `notify.off`, the list of `<channel>.<kind>` they switched off (`push`/`mail` times `published`/`timeoff`/`swap`).
+  No row means everything is on. `queuePush` asks it for push; `recipient` in `mailbox.ts` asks it for mail, for
+  people with a login. The older "no mail at all" (`mail.optOut`) and the business's own mail switches stay as they
+  are. Routes `GET`/`PUT /push/choices`: the person from the login, any role. Screens: `NotifyKinds.tsx` on the
+  notifications card and on the mail card of My shifts.
+- Not done: the phone app has no service worker yet (phase 4), so a phone switched on there does not exist yet
+  either. No quiet hours (W5).
