@@ -105,7 +105,7 @@ describe("the push routes", () => {
     expect(early.status).toBe(400);
     expect((await json(early)).error).toMatch(/switched off for this business/);
     expect((await call("/push/settings", owner, "PUT", { enabled: "yes" })).status).toBe(400);
-    expect(await json(await call("/push/settings", owner, "PUT", { enabled: true }))).toEqual({ enabled: true, taskLateMinutes: 30 });
+    expect(await json(await call("/push/settings", owner, "PUT", { enabled: true }))).toEqual({ enabled: true, taskLateMinutes: 15 });
     expect(await json(await call("/push", cook))).toEqual({ available: true, businessOn: true, publicKey: keys.publicKey, devices: [] });
   });
 

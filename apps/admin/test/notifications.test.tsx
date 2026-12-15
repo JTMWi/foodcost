@@ -64,12 +64,12 @@ describe("the Notifications screen", () => {
 
   it("lets a business that uses tasks say how long after its time a task counts as late", async () => {
     const server = fakeServer({
-      "GET /kitchen/push/settings": { body: answer({ enabled: true, taskLateMinutes: 30 }) },
+      "GET /kitchen/push/settings": { body: answer({ enabled: true, taskLateMinutes: 15 }) },
       "PUT /kitchen/push/settings": { body: { enabled: true, taskLateMinutes: 45 } },
     });
     render(<NotificationsScreen />);
     const field = (await screen.findByLabelText("Minutes of room a task needs besides its own time")) as HTMLInputElement;
-    expect(field.value).toBe("30");
+    expect(field.value).toBe("15");
     const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     fireEvent.change(field, { target: { value: "45" } });

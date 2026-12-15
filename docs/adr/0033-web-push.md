@@ -118,7 +118,7 @@ of a phone are never sent back and never logged.
   `clock correct`; a watcher whose roles name sites hears about those only. Skipped for someone absent, in, or who
   was in that day, for the person themself, and in a business with no clock event in 15 days. Kind `notclocked`.
 - Late task: the rule is John's (2026-12-15): late when its planned start has passed, or when its preparation time
-  plus a margin (default 30 minutes) would exceed the person's scheduled work time, so that people hear a task has
+  plus a margin (default 15 minutes, his choice the same day) would exceed the person's scheduled work time, so that people hear a task has
   to be started to be finished before their shift ends. `queueLateTaskPushes` (`packages/tasks/src/notify.ts`), only
   for a task with no step ticked: "not started" at the start typed on the task; "start now" at the end of the shift
   minus the task's minutes minus the company setting `tasks.lateMinutes` (`taskLateMinutes`, 0 to 240, on

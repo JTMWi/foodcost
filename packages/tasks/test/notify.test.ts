@@ -107,11 +107,11 @@ for (const target of TARGETS) {
 
 /*
  * Late tasks (John's rule, 2026-12-15), worked by hand. Main is in Brussels, an hour ahead of UTC in January.
- * Monday 11 January 2027: Ann works 09:00-17:00 (told). The margin is the standard 30 minutes.
+ * Monday 11 January 2027: Ann works 09:00-17:00 (told). The margin is the standard 15 minutes.
  *   "Stock" takes 45 minutes and starts at 10:00: not started at 10:00 (09:00 UTC) while no step is ticked.
- *     It must be started by 17:00 - 45 - 30 = 15:45 (14:45 UTC) to be finished before the shift ends.
- *   "Fridge" takes 60 minutes and has no start: start now at 17:00 - 60 - 30 = 15:30 (14:30 UTC).
- *   "Bins" says no minutes and no start: start now at 17:00 - 30 = 16:30 (15:30 UTC).
+ *     It must be started by 17:00 - 45 - 15 = 16:00 (15:00 UTC) to be finished before the shift ends.
+ *   "Fridge" takes 60 minutes and has no start: start now at 17:00 - 60 - 15 = 15:45 (14:45 UTC).
+ *   "Bins" says no minutes and no start: start now at 17:00 - 15 = 16:45 (15:45 UTC).
  */
 const DAY = "2027-01-11";
 const utc = (hhmm: string) => Date.parse(`${DAY}T${hhmm}:00Z`);
@@ -162,8 +162,8 @@ for (const target of TARGETS) {
     }, 60_000);
     afterAll(async () => close());
 
-    it("keeps the business's margin, 30 minutes until it says otherwise", async () => {
-      expect(await a((s) => taskLateMinutes(s))).toBe(30);
+    it("keeps the business's margin, 15 minutes until it says otherwise", async () => {
+      expect(await a((s) => taskLateMinutes(s))).toBe(15);
       await expect(a((s) => setTaskLateMinutes(s, 500))).rejects.toThrow("Give a whole number of minutes from 0 to 240.");
       await expect(a((s) => setTaskLateMinutes(s, "30"))).rejects.toThrow(/whole number/);
     });
@@ -180,9 +180,9 @@ for (const target of TARGETS) {
     });
 
     it("says a task has to be started now once its time and the margin no longer fit before the shift ends", async () => {
-      // 14:29 UTC: Fridge still fits (an hour of work and half an hour to spare end at 17:00 exactly). 14:30: start now.
-      expect(await a((s) => queueLateTaskPushes(s, planners, utc("14:29")))).toBe(0);
-      expect(await a((s) => queueLateTaskPushes(s, planners, utc("14:30")))).toBe(2);
+      // 14:44 UTC: Fridge still fits (an hour of work and a quarter to spare end at 17:00 exactly). 14:45: start now.
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("14:44")))).toBe(0);
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("14:45")))).toBe(2);
       expect(await fresh()).toEqual([
         {
           user_id: "u-ann",
@@ -197,7 +197,7 @@ for (const target of TARGETS) {
           body: "Ann has a task of Mon 11 Jan that has to be started now to be finished before the shift ends.",
         },
       ]);
-      // 14:45 UTC: Stock (45 minutes). Ann ticked a step of it a minute before: she is at it, so nothing.
+      // 15:00 UTC: Stock (45 minutes). Ann ticked a step of it a minute before: she is at it, so nothing.
       await a(async (s) => {
         await s
           .updateTable("task_assignments")
@@ -205,11 +205,11 @@ for (const target of TARGETS) {
           .where("id", "=", ids.stock!)
           .execute();
       });
-      expect(await a((s) => queueLateTaskPushes(s, planners, utc("14:45")))).toBe(0);
+      expect(await a((s) => queueLateTaskPushes(s, planners, utc("15:00")))).toBe(0);
     });
 
     it("counts a task without minutes as the margin alone, follows a changed margin, and says nothing about a finished one", async () => {
-      // A longer margin moves Bins from 16:30 to 16:15 local (15:15 UTC).
+      // A longer margin moves Bins from 16:45 to 16:15 local (15:15 UTC).
       expect(await a((s) => setTaskLateMinutes(s, 45))).toBe(45);
       expect(await a((s) => queueLateTaskPushes(s, planners, utc("15:14")))).toBe(0);
       // Finished in the meantime: nothing.

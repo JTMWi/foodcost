@@ -50,7 +50,7 @@ const FRESH_MS = FRESH_MIN * 60_000;
  * many minutes still fits before the end of the person's shift. A choice of the business, 30 until it says otherwise.
  */
 export const LATE_KEY = "tasks.lateMinutes";
-export const LATE_TASK_DEFAULT = 30;
+export const LATE_TASK_DEFAULT = 15;
 export const LATE_TASK_MAX = 240;
 export async function taskLateMinutes(scope: CompanyScope): Promise<number> {
   const row = await scope.selectFrom("company_settings").select("value").where("key", "=", LATE_KEY).executeTakeFirst();

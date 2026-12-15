@@ -212,7 +212,7 @@ its code is in git history. Tests that compared against it now compare against r
   queued within `FRESH_MIN` (30) of it. The reminder is the person setting `notify.reminder` (30/60/120, off by default; `reminder` on `/push/choices`, kind
   `reminder` with no tick box). Not clocked in: after `lateMinutes`, to `clock correct` (sites of their reach), never in a business with no clock event in 15 days.
   Late task (John's rule, only while no step is ticked): "not started" at the task's own start, "start now" at the shift's end minus the task's minutes minus
-  `tasks.lateMinutes` (`taskLateMinutes`, default 30, on `/push/settings`). `queueRequestRefusedPush` tells a person they did not get an open shift. A new timed push goes into
+  `tasks.lateMinutes` (`taskLateMinutes`, default 15, on `/push/settings`). `queueRequestRefusedPush` tells a person they did not get an open shift. A new timed push goes into
   `queueTimedPushes` with a key and the fresh window.
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
