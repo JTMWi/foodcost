@@ -102,6 +102,8 @@ for (const target of TARGETS) {
         freeDeliveryCents: 15000,
         deliveryDays: ["tue", "fri"],
         orderDeadline: "The day before, 14:00",
+        orderDaysBefore: null,
+        orderByTime: null,
         paymentDays: 30,
       });
       const other = (await a((s) => listVendors(s))).find((v) => v.id === ids.other)!;
@@ -111,6 +113,8 @@ for (const target of TARGETS) {
         freeDeliveryCents: null,
         deliveryDays: [],
         orderDeadline: null,
+        orderDaysBefore: null,
+        orderByTime: null,
         paymentDays: null,
       });
       await expect(a((s) => updateVendor(s, ctx(), ids.metro!, { minOrderCents: -1 }))).rejects.toThrow(/minimum order is an amount/);
@@ -171,6 +175,20 @@ for (const target of TARGETS) {
         topUps: [],
       });
       expect((await a((s) => getOrder(s, sent, { withPrices: true }))).advice).toBeUndefined();
+    });
+
+    it("says by when a draft must go out once the supplier's deadline is in numbers", async () => {
+      // In words only, the app cannot know: no deadline.
+      expect((await a((s) => getOrder(s, ids.order!, { withPrices: true }))).advice!.deadline).toBeNull();
+      await a((s) => updateVendor(s, ctx(), ids.metro!, { orderDaysBefore: 1, orderByTime: "14:00", orderDeadline: null }));
+      const d = (await a((s) => getOrder(s, ids.order!, { withPrices: true }))).advice!.deadline!;
+      // Metro delivers on Tuesday and Friday: the order is due the day before, a Monday or a Thursday, at 14:00.
+      expect(d.time).toBe("14:00");
+      expect(d.at).toBeGreaterThan(Date.now());
+      expect([2, 5]).toContain(new Date(`${d.deliveryDay}T12:00:00Z`).getUTCDay());
+      expect([1, 4]).toContain(new Date(`${d.orderDay}T12:00:00Z`).getUTCDay());
+      await expect(a((s) => updateVendor(s, ctx(), ids.metro!, { orderByTime: "2 pm" }))).rejects.toThrow(/hours and minutes/);
+      await expect(a((s) => updateVendor(s, ctx(), ids.metro!, { orderDaysBefore: 15 }))).rejects.toThrow(/0 to 14/);
     });
   });
 }

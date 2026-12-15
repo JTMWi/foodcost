@@ -490,6 +490,27 @@ describe("kitchen API", () => {
     expect((await call(`/backups/files/${file.name}`, owner, "DELETE")).status).toBe(200);
   });
 
+  it("makes a backup of parts, with what they need, and refuses a part it does not know", async () => {
+    const info = (await (await call("/backups", owner)).json()) as { parts: { id: string; needs: string[] }[] };
+    expect(info.parts.map((p) => p.id)).toEqual(["inventory", "stock", "recipes", "menu", "production", "shifts", "tasks"]);
+    expect(info.parts.find((p) => p.id === "menu")!.needs).toEqual(["recipes", "inventory"]);
+    expect((await call("/backups", cook, "POST", { parts: ["recipes"] })).status).toBe(403);
+    for (const parts of [["accounts"], [], "recipes", [1]]) expect((await call("/backups", owner, "POST", { parts })).status).toBe(400);
+    const made = await call("/backups", owner, "POST", { parts: ["recipes"] });
+    expect(made.status).toBe(201);
+    const file = (await made.json()) as { name: string; kind: string; parts: string[]; counts: Record<string, number> };
+    expect(file).toMatchObject({ kind: "part", parts: ["inventory", "recipes"], counts: { ingredients: 3, staff: 0, events: 0 } });
+    expect(file.name).toMatch(/^foodcost-part-ir-\d{8}-\d{6}\.zip$/);
+    // Compared like any backup: the answer says which parts the file holds.
+    const cmp = (await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json()) as { info: { parts: string[] } };
+    expect(cmp.info.parts).toEqual(["inventory", "recipes"]);
+    // All seven parts is a backup of everything.
+    const all = await call("/backups", owner, "POST", { parts: ["stock", "menu", "production", "tasks"] });
+    const whole = (await all.json()) as { name: string; kind: string };
+    expect(whole.kind).toBe("manual");
+    expect((await call("/confirm-password", owner, "POST", { password: PASSWORD })).status).toBe(200);
+    for (const name of [file.name, whole.name]) expect((await call(`/backups/files/${name}`, owner, "DELETE")).status).toBe(200);
+  });
   it("asks for the password again before a backup is sent out: a new place, a copy to it, a new passphrase", async () => {
     // A session that has not typed the password lately (a new sign-in), for the owner.
     const o = await auth.api.signInEmail({ body: { email: "owner@example.com", password: PASSWORD }, returnHeaders: true });
@@ -687,8 +708,18 @@ describe("audit scenarios", () => {
       freeDeliveryCents: 15000,
       deliveryDays: ["mon", "thu"],
       orderDeadline: "the day before, 14:00",
+      orderDaysBefore: null,
+      orderByTime: null,
       paymentDays: 30,
     });
+    // The deadline in numbers: a day before delivery, until 14:00. A time that is none is refused.
+    expect((await call(`/vendors/${vendorId}`, manager, "PATCH", { orderByTime: "25:00" })).status).toBe(400);
+    expect((await call(`/vendors/${vendorId}`, manager, "PATCH", { orderDaysBefore: 15 })).status).toBe(400);
+    expect(
+      (await call(`/vendors/${vendorId}`, manager, "PATCH", { orderDaysBefore: 1, orderByTime: "14:00", orderDeadline: null })).status,
+    ).toBeLessThan(300);
+    const numbered = (await (await call("/vendors", manager)).json()).find((v: { id: string }) => v.id === vendorId);
+    expect(numbered.conditions).toMatchObject({ orderDeadline: null, orderDaysBefore: 1, orderByTime: "14:00" });
     const make = async (name: string, priceCents: number, shelfLifeDays: number | null) =>
       (
         await (
@@ -783,6 +814,72 @@ describe("audit scenarios", () => {
     expect(replaced).toMatchObject({ mode: "replace", replaced: { ingredient: 1 }, removed: { ingredient: 1 } });
     expect((await ingredient("Flour")).pack.priceCents).toBe(flourBefore);
     expect(await ingredient("Paprika")).toBeUndefined();
+  });
+
+  it("restores only the chosen parts of a backup, and offers only the parts a file holds", async () => {
+    type Cmp = {
+      id: string;
+      info: { parts: string[] | null };
+      choose: { id: string; needs: string[] }[];
+      chosen: string[] | null;
+      onlyHere: Record<string, number>;
+    };
+    const json = async <T>(r: Promise<Response> | Response) => (await r).json() as Promise<T>;
+    const whole = await json<{ name: string }>(call("/backups", owner, "POST"));
+    // Since the backup: one more ingredient and one more recipe.
+    expect((await call("/ingredients", owner, "POST", { name: "Nutmeg" })).status).toBe(201);
+    const soup = await json<{ id: string }>(call("/recipes", owner, "POST", { name: "Night soup", servings: 2, lines: [] }));
+    const cmp = await json<Cmp>(call(`/backups/files/${whole.name}/compare`, owner, "POST", {}));
+    expect(cmp.info.parts).toBeNull();
+    expect(cmp.chosen).toBeNull();
+    expect(cmp.choose.map((p) => p.id)).toEqual(["inventory", "stock", "recipes", "menu", "production", "shifts", "tasks"]);
+    expect(cmp.onlyHere).toEqual({ ingredient: 1, recipe: 1 });
+
+    for (const parts of [["accounts"], []])
+      expect((await call("/backups/restore/parts", owner, "POST", { id: cmp.id, parts })).status).toBe(400);
+    expect((await call("/backups/restore/parts", owner, "POST", { id: "nothing", parts: ["inventory"] })).status).toBe(410);
+    expect((await call("/backups/restore/parts", cook, "POST", { id: cmp.id, parts: ["inventory"] })).status).toBe(403);
+    // Stock brings inventory along; the recipe that is only here is no longer the comparison's business.
+    const stock = await json<Cmp>(call("/backups/restore/parts", owner, "POST", { id: cmp.id, parts: ["stock"] }));
+    expect(stock).toMatchObject({ id: cmp.id, chosen: ["inventory", "stock"], onlyHere: { ingredient: 1 } });
+    expect(stock.info.parts).toBeNull();
+    const inventory = await json<Cmp>(call("/backups/restore/parts", owner, "POST", { id: cmp.id, parts: ["inventory"] }));
+    expect(inventory.chosen).toEqual(["inventory"]);
+    expect(inventory.onlyHere).toEqual({ ingredient: 1 });
+
+    expect((await call("/confirm-password", owner, "POST", { password: PASSWORD })).status).toBe(200);
+    const done = await json<{ removed: Record<string, number>; parts: string[] }>(
+      call("/backups/restore", owner, "POST", { id: cmp.id, mode: "replace", defaultChoice: "backup" }),
+    );
+    // "Replace everything" for the inventory alone: the new ingredient goes, the new recipe stays.
+    expect(done).toMatchObject({ removed: { ingredient: 1 }, parts: ["inventory"] });
+    expect(JSON.stringify(await json(call("/ingredients", owner)))).not.toContain("Nutmeg");
+    expect(JSON.stringify(await json(call("/recipes", owner)))).toContain("Night soup");
+
+    // All the parts there are is the whole file again.
+    const again = await json<Cmp>(call(`/backups/files/${whole.name}/compare`, owner, "POST", {}));
+    const all = await json<Cmp>(
+      call("/backups/restore/parts", owner, "POST", { id: again.id, parts: ["stock", "menu", "production", "tasks"] }),
+    );
+    expect(all.chosen).toBeNull();
+    expect(all.onlyHere).toEqual({ recipe: 1 });
+
+    // A file of parts offers its own parts and no others.
+    const part = await json<{ name: string }>(call("/backups", owner, "POST", { parts: ["recipes"] }));
+    const opened = await json<Cmp>(call(`/backups/files/${part.name}/compare`, owner, "POST", {}));
+    expect(opened.info.parts).toEqual(["inventory", "recipes"]);
+    expect(opened.choose.map((p) => p.id)).toEqual(["inventory", "recipes"]);
+    expect(opened.chosen).toBeNull();
+    const refused = await call("/backups/restore/parts", owner, "POST", { id: opened.id, parts: ["shifts"] });
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/does not hold that part/);
+    expect((await json<Cmp>(call("/backups/restore/parts", owner, "POST", { id: opened.id, parts: ["recipes"] }))).chosen).toBeNull();
+    expect((await json<Cmp>(call("/backups/restore/parts", owner, "POST", { id: opened.id, parts: ["inventory"] }))).chosen).toEqual([
+      "inventory",
+    ]);
+
+    expect((await call(`/recipes/${soup.id}`, owner, "DELETE")).status).toBe(200);
+    for (const name of [whole.name, part.name]) expect((await call(`/backups/files/${name}`, owner, "DELETE")).status).toBe(200);
   });
 
   it("refuses a comparison from another company or one older than 30 minutes with 410", async () => {

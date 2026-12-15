@@ -3,6 +3,170 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: order deadlines you are reminded of, and what switching supplier would save
+
+- Prices, Vendors, a supplier: the order deadline is now two numbers, how many days before delivery the order must be in (0 is the delivery day itself) and until what time. A deadline typed in words before stays visible until the numbers are filled in.
+- With those numbers the app works out the next deadline from the supplier's delivery days. Home says "Order from Metro before 14:00 today" from a day before the deadline, while a draft order for that supplier waits or something of theirs runs low. A draft order says by when to send it and for which delivery day.
+- Prices, Compare suppliers: each product now says what buying all of it at the cheapest supplier would save in a year, going by what you bought in the last 12 months (from your imported invoices) at today's prices, with a total above the list. The download has the two figures too. A product no invoice names gets no figure.
+
+## Next: more fonts for menus on screens (Google fonts by name)
+
+- Back office, Menus on screens, new part "Extra fonts": type the name of a Google font as it is written on fonts.google.com (such as Josefin Sans) and press "Add this font". It then shows in the font lists of both kinds of menu, next to the 38 that come with the server.
+- The server fetches the font once and keeps it. Your screens get it from your own server and never ask Google or any other site for anything. Adding a font needs the server to reach cdn.jsdelivr.net at that moment.
+- Only Google fonts under the free SIL Open Font License can be added (almost all of them). Another one is refused with the reason. The licence text of each added font is one tap away in the list.
+- A font a menu still uses can't be removed; choose another font in that menu first. A business can add 20 fonts.
+- Added fonts are not in the backup file: after a restore on a new server, add them again by name. Until then a menu that names one shows the standard font.
+- Database change: two new tables (`menu_fonts`, `menu_font_files`).
+
+## Next: a new standard order for Home
+
+- Home now starts with what needs doing: clock, next shift, my tasks, then for planners the answers that wait, who is in and what is due, then the kitchen (running low, orders, sold today, supplier prices). The hours for the week, month and year, student hours and extra days come last.
+- Anyone who arranged their own Home keeps their order. Nothing is hidden by default.
+
+## Next: notifications for whoever plans the roster, and for a task given (web push, phase 2)
+
+- Someone who plans the roster and has notifications on now gets one when a person asks for days off, asks for an open shift, or when a colleague said yes to a shift swap that now waits for an answer. A tap opens the requests in the shift planning app.
+- It only goes to planners who plan that person: a chef who plans the cooks hears nothing about the servers. A swap goes only to planners who may publish, because answering it publishes the moved shifts. Nobody is told about what they asked themselves.
+- A person who is given a task gets a notification with the day. A task on a shift that is not published yet says nothing: the publish tells them about the shift, and the task is on it.
+- What shows on a locked screen stays short: a first name and the days for a request ("Bob asks for days off. Mon 4 Jan to Tue 5 Jan."), only the day for a task. Never the note someone wrote, a time, a site or the name of the task.
+- Shift planning app, My shifts: two more tick boxes under "Notifications on this phone": "Requests that wait for my answer" (only shown to someone who plans the roster) and "A task given to me" (only while the business uses tasks). Both start on. These two are for the phone only; mail is unchanged.
+- Back office, Notifications: the figures are now per kind (sent and not delivered), and when notifications could not be delivered the page says what the push service answered and how often. The figures are of the last 3 days, which is how long the server keeps the queue; the page said 7 days before, which was wrong.
+- Database change: none.
+
+## Next: restore only some parts of a backup (third step of fuller backups)
+
+- Back office, Backups, "Compare and restore": under the notes there is "Which parts to restore?" with a tickbox for every part the file holds. This works for any backup, also a nightly one or one made before this update.
+- Untick what should stay as it is here, press "Compare these parts", and the lists show only what those parts would change. A part that can't be restored without another brings it along.
+- The restore takes exactly the parts that were compared. With "replace everything" only those parts are made like the backup; the other parts are not touched, and an ingredient or recipe another part still uses is kept and named in the result.
+- The result and the security log say which parts were restored. The safety copy made first still holds everything.
+- No database change.
+
+## Next: notifications about your shifts (web push, phase 1)
+
+- A phone with notifications switched on now gets one when the roster is published with a change for that person, when their days off are answered, and when something happens in a shift swap they are part of: a colleague offers them a shift by name, a colleague says yes or no to their offer, or the manager says no. A manager's yes to a swap is a roster change, so it comes as that.
+- What shows on a locked screen is short on purpose: how many shifts are new, changed or taken off and which days, "Days off approved" with the days, and on a swap the colleague's first name and the day. Never a time, a site, a note or the manager's reason. A tap opens My shifts, where the rest is.
+- Shift planning app, My shifts: under "Notifications on this phone" each person ticks what they want to hear about (changes to my shifts, the answer to my days off, shift swaps). Under "Email about my shifts" the same three boxes are there for mail. Everything starts on; the choice is the person's and counts on all their phones.
+- An offer to "anyone who can do it" sends no notification: it waits in the app, as before.
+- Nothing changes for a business that has notifications off, and mail goes out as before for everyone who changes nothing.
+- Database change: none.
+
+## Next: a backup of only some parts (second step of fuller backups)
+
+- Back office, Backups: next to "Make a backup now" there is "Back up only some parts". Tick what the file should hold: Inventory, Stock, Recipes, Menu and screens, Planned production, Shifts and staff, Tasks. A part that can't be restored without another brings it along (Stock ticks Inventory, Menu ticks Recipes and Inventory, Tasks ticks Shifts).
+- Sites, kitchen stations, roles and which apps are on are in every backup. Pictures, events and settings go with the part they belong to.
+- The file is named for its parts (`foodcost-part-...`), the list says which parts it holds, and it stays until you delete it, like a backup made by hand.
+- Restoring such a file leaves every other part alone, also with "replace everything": nothing of a part the file does not hold is removed or reset, and an ingredient or recipe that another part still uses is kept and named in the result.
+- The nightly backup and the safety copy before a restore always hold everything.
+- A server from before this update refuses a file of parts ("comes from a newer version"); backups of everything are unchanged.
+- No database change.
+
+## Next: notifications on the phone, the foundation (web push, phase 0)
+
+- New: a person can get a notification on their own phone, also when the app is closed. This first step has everything except the messages themselves: for now a person can send a test notification to their own phone. The messages about the roster, days off and swaps follow in the next update.
+- It only works when the app is opened at an https address. On plain http nothing changes and nothing about it is shown.
+- Back office, new page "Notifications": an owner or admin switches notifications on for the business (off by default).
+- Shift planning app, My shifts, "Notifications on this phone": switch on (the browser asks once), send a test, switch off, and take other phones off your list. On an iPhone or iPad the app must first be added to the Home Screen; the page says how. The shift planning app can now be added to the Home Screen.
+- The server makes its own key pair at the first start on https and keeps it in the settings file in the data folder (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`). Nothing is registered with Google or Apple. If that file is lost, people switch notifications on again.
+- The server must be able to reach `fcm.googleapis.com`, `*.push.apple.com`, `updates.push.services.mozilla.com` and `*.notify.windows.com` on port 443.
+- Signing out on a phone, and being taken off the team, ends the notifications for that phone.
+- Database change: migration 0059 adds the tables `push_subscriptions` and `push_outbox`. Neither is in business backups.
+
+## Next: fuller business backups (first step)
+
+- A business backup now also holds menus on screens (built and picture menus), menu schedules, the screens with their pictures, the logo and the pictures of tasks. Videos of tasks stay out; the nightly copy of the whole database keeps them.
+- Restore compares menus on screens, schedules and screens like recipes: what differs, what is only in the backup. A backup from another business brings them over with new ids, and a box on a picture menu follows the dish with the same name.
+- A screen that comes back with a restore is listed as "Not paired" (back office, Screens). Type the code of the screen in front of you to pair it again; it keeps its name, what it shows and its pictures. A backup never holds a pairing, and a restore makes none.
+- Fixed: planned production was written into the backup file but a restore never put it back. Plans that are gone now come back, with their shares for other sites.
+- Fixed: a task given out for a shift that came back in the same restore keeps that shift.
+- A backup made before this update still restores; with "replace everything" it leaves the logo alone, because it says nothing about it. "Replace everything" never removes menus on screens, schedules or screens.
+- No database change.
+
+## Next: drag the blocks on Home
+
+- Arranging Home: every block now has a grip in front of its name. Drag it with a finger or the mouse and a line shows where the block will land; it moves when you let go. Only the grip catches the finger, so the page still scrolls everywhere else, and it scrolls by itself when you drag near the top or bottom.
+- With a keyboard: Space or Enter on the grip picks the block up, the arrow keys move it, Space or Enter puts it down and Escape puts it back.
+- "Earlier" and "Later" stay, so nothing needs dragging.
+- Database change: none.
+
+## Next: arrange Home yourself
+
+- Home has a new button under its blocks, "Arrange this screen", in the phone app and in shift planning. It lists your blocks by name. "Earlier" and "Later" move a block, the box next to it shows or hides it, and nothing is saved until you tap Done. "Back to the standard order" (two taps) undoes your own order.
+- The order is yours alone and is the same on every phone you sign in on, and in both apps. It works for a business that uses only shift planning or only food costing.
+- What you may see does not change: arranging never shows a block your role does not give you. A warning (a student close to the hour limit) shows even when its block is hidden.
+- Everything works with single taps, from the keyboard and with a screen reader, which hears the new place after every move. Dragging blocks comes in the next step.
+- Like the other personal choices, the order is not in the business backup file.
+- Database change: none.
+
+## Next: Home is made of blocks (first step of arranging Home yourself)
+
+- Nothing looks different yet. Home is now a list of thirteen blocks (next shift, clock, hours, student hours, extra days, my tasks, who is in, answers, due soon, running low, orders, sold today, supplier prices), which the next steps let each person put in their own order and hide.
+- Database change: none.
+
+## Next: fixes from the security audit of 14 December
+
+- Mail: with a user name and password and no connection security chosen, a mail host that offers no STARTTLS is now refused, so the password is never sent unencrypted. If mail stops after this update, choose the connection security on Server settings (TLS on port 465, or "No encryption" if the host really has none).
+- A kitchen display can mark a dish as sent back only for an order of its own site.
+- A calendar address stops working when the person's login is taken off them or they leave the business.
+- A clock tablet that keeps asking too fast writes one line a minute in the security log, not one per ask.
+- PDFs for screens are drawn one at a time. When two are already waiting, the next upload is asked to send it again in a moment.
+- An invitation whose roles could not be saved is withdrawn again, so nobody joins with the wrong role.
+- Clock-in PIN: the lock after five wrong tries grows. The first lasts ten minutes, the second in a row an hour, every later one a day, until the right PIN is typed or a new PIN is chosen. Someone locked out for a day chooses a new PIN in the app, or a manager clears it or gives a one-time PIN.
+- A clock tablet that works with no connection now needs a PIN of 6 digits (was 5 or 6). People with a 5-digit PIN can still clock in there while the connection is up and are asked to choose a new one; with no connection their name is not on the tablet until they did.
+- Clocking in on your own phone: someone with no shift who picks a site without place rules, while another site has rules, is clocked in and shown to the manager as "from outside the site".
+- Database change: one new column (`staff_pins.lock_count`, migration 0058).
+
+## Next: task level per screen, who is told what, and wait buttons +1, +2, +5
+
+- Back office, Screens, a kitchen or prep display: "Tasks this screen lists" (staff, cook, chef or manager tasks and below). It starts at cook, so tasks made from a recipe show on the screen. Before this a screen listed staff tasks only.
+- Kitchen notices: a dish that is out of stock (or back in stock) is shown to everyone who books orders at once. What the kitchen changes for one order (more wait, another quantity or add-ons, a dish taken off) goes to the person who booked it, and to the others if that person does not confirm in time.
+- Tell front of house: the wait buttons are now +1, +2 and +5 minutes, each tap adds to the wait, and "Clear wait" takes it all off again.
+
+## Next: clock-in QR code on the clock kiosk
+
+- Back office, Screens, a clock kiosk: "Clock in on this kiosk with": a QR code (the default; the kiosk shows the PIN pad while it has no connection), a QR code with a button for the PIN pad, or only the PIN pad.
+- The code is one per kiosk and changes every 30 seconds. People scan it with their own phone, signed in to the app. The site's Clock rules must accept "The QR code on the kiosk".
+- No other screen (kitchen display, prep display, menus, pictures) shows a clock-in code.
+
+## Next: the till's staff list, clocking in on the till, and what the kitchen tells it (fourth step of our own till)
+
+- A connected till can read the staff list by name. National numbers, which a registered till must print on its records, are sent only after someone who may read them switches that on for that till (back office, Till; your password is asked). It is off for every new till, and each time numbers are sent is written in the security log.
+- Clocking in or out on the till counts for the timesheet: it is the same clock as the phone and the tablet, shown as "On the till". While shift planning is off the till is told it is not counted.
+- A till can ask what is sold out and how far the kitchen is with each order (waiting, accepted, done, out of stock), including the extra minutes the kitchen announced.
+- Publishing a menu that did not change still answers the last version after an update that only changed the contract's version.
+- Database change: none.
+
+## Next: a Till page in the back office, and a till simulator (third step of our own till)
+
+- Back office, new page "Till" (for our own till, which is still being built and can't sell yet). Four parts: connect a till with the code it shows; the list of departments; the product code and department of each dish; publish the menu for the till, with the dishes that would be left out and what each still needs.
+- Product codes: two dishes never share one, and a code that was published to a till is never given to another dish, also after its dish is deleted. A dish keeps the code it was published with. "Give the dishes without a code a number" fills in the next free numbers.
+- A till simulator for trying this without a till: `node packages/till-contract/bin/simulate.ts <server address>`. It shows a code to type on the Till page, then sends a few tables (an order for the kitchen, then the sale). With `--training` everything it sends is ignored, as for a real till in training mode. Use it on a test server.
+- Tills can no longer be connected or removed with an API token, only in the app (as for screens).
+- Database change: none.
+
+## Next: a till can be connected and send its orders and sales (second step of our own till)
+
+- New, for the till that is being built (no screen yet, and no till to connect yet): a till's hub is connected to a site with a six-character code, like a screen. A site has one hub, connecting one makes the site an "own till" site, and removing a hub asks for your password again.
+- A connected hub can read its site's settings and published menu versions, and send orders and closed sales. An order from the till reaches the kitchen displays like an order booked on a phone, without prices. Stock moves when the kitchen marks a dish done; a dish that never went to the kitchen is booked as sold when the sale closes. A refund moves no stock.
+- A sale from the till is kept as a management figure only. Foodcost still signs nothing and holds no fiscal data: that stays in the till.
+- The same message sent twice is recorded once, a message made in training mode is ignored, and a message that does not fit the contract is refused with the reason.
+- Fixed on the way: removing a screen can no longer remove a till's hub.
+- Database change: none.
+
+## Next: a menu can be published for a till (first step of our own till)
+
+- New, for the till that is being built (no screen yet): the menu of a site can be published as a numbered version, the form in which a till will import it. A version holds each dish's product code, department, prices with VAT and VAT code, course, kitchen station, description and allergens, and never a cost. A published version is never changed; a changed menu is the next number, and publishing the same menu twice gives the same version.
+- A dish goes into a version only when it has a product code, a department, a price and a VAT rate a Belgian till knows (21, 12, 6 or 0 %, or a code set by hand). The answer lists the dishes left out and what each still needs.
+- New package `@foodcost/till-contract`, under the MIT licence unlike the rest of Foodcost: the messages Foodcost and a till send each other. Nothing in the app changes for a business without a till.
+- Database change: none (the tables came with an earlier update).
+
+## Next: correct an order, add-ons, extra wait and out of stock from the kitchen display
+
+- Kitchen display, an order card: "Edit" is now "Correct", with three parts: "Change quantity" (also takes a dish off), "Add-ons" and "Undo accept" (the order is waiting to be accepted again).
+- Add-ons: back office, Kitchen stations, a dish, "Change add-ons". An add-on has a name, an ingredient and an amount per portion (for example "Extra cheese", Cheese, 30 g). Front of house picks them when booking an order, the kitchen adds or takes them off under "Correct", and when the dish is marked done the add-on's ingredient is taken from the stock with the dish.
+- Kitchen display, an order card, "Tell front of house": "+5 min", "+10 min" or "+15 min" on a dish (every timer counts it), or "Out of stock". An out-of-stock dish is not made any more and is marked sold out on the menu, so nobody books it again; "In stock again" takes both back.
+- Whoever booked the order gets that as a message at the top of the app, on every screen, with "Got it". If they don't confirm within 2 minutes, everyone who books orders gets it. The minutes are set in the back office, Kitchen stations, "Messages from the kitchen". The app must be open: nothing is sent to a closed app yet.
+- The database gets one new step (0057), copied first as always.
+
 ## Next: pop-up messages on the remaining screens
 
 - An error or a "done" message now also pops up at the bottom of the screen for a while in Shifty, in the stock app, on the remaining back office screens (Roles, Screens, Menus, Schedules, Slides, Stations, Clock rules, Apps, Business options, Two-step sign-in, the security log) and on the remaining phone app screens, so it is seen on a long page. The message in the page stays where it was.

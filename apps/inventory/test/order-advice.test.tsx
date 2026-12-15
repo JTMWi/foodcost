@@ -78,6 +78,8 @@ describe("a draft order and the supplier's delivery conditions", () => {
       within(box).getByText(/This order is €\s?10\.00 under the minimum order of €\s?50\.00 at Metro\. You can still send it\./),
     ).toBeTruthy();
     expect(within(box).getByText(/€\s?110\.00 more and delivery is free \(from €\s?150\.00\)\. Now it costs €\s?15\.00\./)).toBeTruthy();
+    // No deadline in numbers: nothing is said about when to send.
+    expect(within(box).queryByText(/Send this order/)).toBeNull();
     expect(within(box).getByText(/Running low · 1 kg for €\s?1\.00/)).toBeTruthy();
     expect(within(box).getByText(/Keeps 720 days · 5 kg for €\s?9\.00/)).toBeTruthy();
     // The order can still be marked as ordered: the warning blocks nothing.
@@ -107,5 +109,21 @@ describe("a draft order and the supplier's delivery conditions", () => {
     expect(screen.getByText("Save the changes to see how far this order is from the supplier's amounts.")).toBeTruthy();
     expect(screen.queryByText(/under the minimum order/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Add 1 pack of Rice" })).toBeNull();
+  });
+
+  it("says by when to send the order once the supplier's deadline is in numbers", async () => {
+    const deadline = { at: 1, orderDay: "2026-12-17", time: "14:00", deliveryDay: "2026-12-18", today: false };
+    fakeServer({
+      "GET /kitchen/stock/orders/o1": { body: { ...order, advice: { ...advice, deadline } } },
+      "GET /kitchen/stock": { body: { site: { name: "Main" } } },
+    });
+    const offline = await import("../src/offline.ts");
+    offline.setCompany(company.id);
+    const { OrderDetail } = await import("../src/screens/Orders.tsx");
+    render(<OrderDetail id="o1" company={company} go={vi.fn()} />);
+    const box = await screen.findByRole("region", { name: "Delivery conditions" });
+    expect(within(box).getByText(/Send this order by Thursday.*17.*, before 14:00, to have it delivered on Friday.*18/)).toBeTruthy();
+    // The deadline in words gives way to the worked-out one.
+    expect(within(box).queryByText(/Order by: the day before/)).toBeNull();
   });
 });

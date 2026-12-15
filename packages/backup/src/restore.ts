@@ -12,7 +12,8 @@ import {
 } from "@foodcost/db";
 import { IMAGE_MAX_BYTES, InputError, sniffImage } from "@foodcost/kitchen";
 import type { Bundle, Row } from "./bundle.ts";
-import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SEALED_STAFF_COLUMNS, type BackupTable } from "./tables.ts";
+import { settingInParts, type Part } from "./parts.ts";
+import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SCREEN_STATE, SEALED_STAFF_COLUMNS, type BackupTable } from "./tables.ts";
 
 /**
  * Comparing a backup with what is here, and restoring it whole or item by
@@ -25,6 +26,10 @@ import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SEALED_STAFF_COLUMNS, type 
  * or a recreated "Flour", lands on the "Flour" that is here). A backup from
  * another business gets new ids, so it can never collide with rows of the
  * business it came from on the same server.
+ *
+ * Menus on screens, their schedules and the screens themselves are items too,
+ * written directly (they are not in the change history). A screen never comes
+ * back paired: the file holds no token, and a restore makes none.
  *
  * Every row is written through createRow/updateRow/deleteRow in one batch,
  * so one undo on the History screen takes the whole restore back. Settings,
@@ -40,6 +45,9 @@ export type UnitKind =
   | "recipe"
   | "department"
   | "menu"
+  | "screenMenu"
+  | "schedule"
+  | "screen"
   | "location"
   | "stock"
   | "position"
@@ -54,6 +62,9 @@ export const KIND_LABELS: Record<UnitKind, string> = {
   recipe: "Recipes",
   department: "Till departments",
   menu: "Menu items",
+  screenMenu: "Screen menus",
+  schedule: "Menu schedules",
+  screen: "Screens",
   location: "Stock locations",
   stock: "Tracked stock",
   position: "Positions",
@@ -72,6 +83,8 @@ interface KindSpec {
   removable: boolean;
   /** Children are deleted and written again (false: matched by id, for contracts that Dimona declarations point at). */
   recreate: boolean;
+  /** Written with plain inserts and updates: the table is not in the change history, so Undo does not take it back. */
+  direct?: boolean;
 }
 
 const low = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().toLowerCase() : null);
@@ -122,6 +135,19 @@ const KINDS: KindSpec[] = [
       { table: "menu_item_stations", fk: "menu_item_id", label: "stations" },
     ],
   },
+  // Never removed by "replace everything": a screen that stays may still show the menu or follow the schedule.
+  { kind: "screenMenu", table: "menus", children: [], natural: (r) => low(r.name), removable: false, recreate: true, direct: true },
+  { kind: "schedule", table: "menu_schedules", children: [], natural: (r) => low(r.name), removable: false, recreate: true, direct: true },
+  {
+    kind: "screen",
+    table: "devices",
+    children: [{ table: "display_slides", fk: "device_id", label: "pictures" }],
+    // A removed screen or a till hub here is never matched by name.
+    natural: (r) => (r.revoked_at != null || !isScreenRow(r) ? null : `${r.site_id}|${low(r.name)}`),
+    removable: false,
+    recreate: true,
+    direct: true,
+  },
   {
     kind: "location",
     table: "stock_locations",
@@ -153,6 +179,10 @@ const KINDS: KindSpec[] = [
   },
 ];
 const KIND_OF_TABLE = new Map(KINDS.map((k) => [k.table, k]));
+const DIRECT = new Set<BackupTable>(KINDS.filter((k) => k.direct).flatMap((k) => [k.table, ...k.children.map((c) => c.table)]));
+function isScreenRow(r: Row) {
+  return r.kind === "kds" || r.kind === "other";
+}
 
 /** Columns that hold another row's id. */
 const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
@@ -167,11 +197,14 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   menu_item_prices: { menu_item_id: "menu_items" },
   menu_item_components: { menu_item_id: "menu_items", recipe_id: "recipes", ingredient_id: "ingredients" },
   menu_item_stations: { menu_item_id: "menu_items", site_id: "sites", station_id: "stations" },
+  menus: { image_id: "images" },
+  devices: { site_id: "sites" },
+  display_slides: { device_id: "devices", image_id: "images" },
   stock_locations: { site_id: "sites" },
   stock_items: { site_id: "sites", ingredient_id: "ingredients" },
   stock_levels: { stock_item_id: "stock_items", location_id: "stock_locations" },
   invoice_matches: { ingredient_id: "ingredients" },
-  production_plans: { recipe_id: "recipes", site_id: "sites" },
+  production_plans: { recipe_id: "recipes", site_id: "sites", staff_id: "staff", assignment_id: "task_assignments" },
   production_plan_shares: { plan_id: "production_plans", site_id: "sites" },
   purchase_orders: { site_id: "sites", vendor_id: "vendors" },
   purchase_order_lines: { order_id: "purchase_orders", ingredient_id: "ingredients" },
@@ -188,6 +221,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   shift_absences: { staff_id: "staff", site_id: "sites", shift_id: "shifts" },
   timesheets: { staff_id: "staff" },
   task_steps: { task_id: "tasks" },
+  task_media: { task_id: "tasks" },
   task_assignments: { task_id: "tasks", site_id: "sites", shift_id: "shifts", staff_id: "staff" },
   events: { site_id: "sites" },
 };
@@ -200,6 +234,9 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   menu_item_prices: ["menu_item_id"],
   menu_item_components: ["menu_item_id"],
   menu_item_stations: ["menu_item_id", "site_id", "station_id"],
+  devices: ["site_id"],
+  display_slides: ["device_id", "image_id"],
+  task_media: ["task_id"],
   stock_locations: ["site_id"],
   stock_items: ["site_id", "ingredient_id"],
   stock_levels: ["stock_item_id", "location_id"],
@@ -248,6 +285,7 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "timesheets",
   "tasks",
   "task_steps",
+  "task_media",
   "task_assignments",
 ];
 
@@ -288,6 +326,24 @@ async function readCurrent(scope: CompanyScope): Promise<Tables> {
 
 const hash = (b: Uint8Array | undefined) => (b ? createHash("sha256").update(b).digest("hex") : null);
 
+/** Changes what is inside JSON text. The text stays exactly as written when nothing in it changes, so an unchanged row compares as the same. */
+function inJson(text: unknown, change: (v: unknown) => unknown): unknown {
+  if (typeof text !== "string") return text;
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  const next = change(v);
+  return stable(next) === stable(v) ? text : JSON.stringify(next);
+}
+const isObject = (v: unknown): v is Row => !!v && typeof v === "object" && !Array.isArray(v);
+/** A screen's options are a few short values; anything larger is not one. */
+const CONFIG_MAX = 8000;
+/** What a box of a picture menu names when its dish did not come along: no dish has this id, so the editor shows the box as gone. */
+const GONE_DISH = "gone";
+
 /** Rewrites the backup's ids onto this business: matched rows take the id that is here. */
 function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null) {
   const ids = new Map<BackupTable, Map<string, string>>();
@@ -303,6 +359,8 @@ function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null)
     return out;
   };
 
+  // A till hub here is never a screen: a file can't land on one.
+  const tills = new Set(cur.devices.filter((r) => !isScreenRow(r)).map((r) => String(r.id)));
   for (const t of BACKUP_TABLES) {
     if (t === "company_settings") continue;
     const m = new Map<string, string>();
@@ -344,13 +402,33 @@ function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null)
   let sealedLost = 0;
   const pictureOf = new Map<string, string>();
   const tables = {} as Tables;
+  const lost: string[] = [];
+  // Ids inside the JSON of menus, schedules and screens go through the same map as a column does.
+  const dishRef = (v: unknown) => mapRef("menu_items", v) ?? (same ? String(v) : GONE_DISH);
+  const layoutWith = (v: unknown) =>
+    isObject(v) && Array.isArray(v.boxes)
+      ? {
+          ...v,
+          boxes: v.boxes.map((b: unknown) =>
+            isObject(b) && typeof b.itemId === "string" && b.itemId ? { ...b, itemId: dishRef(b.itemId) } : b,
+          ),
+        }
+      : v;
+  const idList = (t: BackupTable, v: unknown) =>
+    (Array.isArray(v) ? v : []).flatMap((id: unknown) => {
+      const here = typeof id === "string" ? mapRef(t, id) : null;
+      return here ? [here] : [];
+    });
   for (const t of BACKUP_TABLES) {
     if (!same && SAME_BUSINESS_ONLY.includes(t)) {
       tables[t] = [];
       continue;
     }
     if (t === "company_settings") {
-      tables[t] = b.tables[t].filter((r) => BACKED_UP_SETTINGS.includes(String(r.key))).map((r) => ({ ...r }));
+      tables[t] = b.tables[t]
+        .filter((r) => BACKED_UP_SETTINGS.includes(String(r.key)))
+        // The logo is a picture's id: it follows the picture, and is left out when the picture did not come along.
+        .flatMap((r) => (r.key !== LOGO_SETTING ? [{ ...r }] : imageRef(r.value) ? [{ ...r, value: imageRef(r.value) }] : []));
       continue;
     }
     const out: Row[] = [];
@@ -366,6 +444,68 @@ function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null)
       if (t === "menu_items" && row.product_code != null && (codeOwner.get(String(row.product_code)) ?? row.id) !== row.id)
         row.product_code = null;
       if (t === "images") pictureOf.set(String(row.id), String(r.id));
+      if (t === "menus") {
+        if (row.image_id == null) row.picture_w = row.picture_h = null;
+        row.layout = inJson(row.layout, layoutWith);
+        row.layout_before = inJson(row.layout_before, layoutWith);
+      }
+      if (t === "menu_schedules") {
+        row.entries = inJson(row.entries, (v) => {
+          if (!Array.isArray(v)) return v;
+          const kept = v.flatMap((e: unknown) => {
+            const menuId = isObject(e) ? mapRef("menus", e.menuId) : null;
+            return menuId ? [{ ...(e as Row), menuId }] : [];
+          });
+          if (kept.length < v.length)
+            lost.push(
+              `${v.length - kept.length} ${v.length - kept.length === 1 ? "line" : "lines"} of the schedule “${String(row.name)}” ${v.length - kept.length === 1 ? "names a menu" : "name menus"} that did not come along, so ${v.length - kept.length === 1 ? "it is" : "they are"} left out.`,
+            );
+          return kept;
+        });
+        row.outside = inJson(row.outside, (v) => {
+          if (!isObject(v)) return v;
+          const { menuId: menu, picture, ...rest } = v;
+          const menuId = mapRef("menus", menu);
+          const imageId = isObject(picture) ? imageRef(picture.imageId) : null;
+          return {
+            ...rest,
+            // A schedule that showed its picture and lost it shows nothing then.
+            ...(rest.kind === "picture" && !imageId ? { kind: "nothing" } : {}),
+            ...(menuId ? { menuId } : {}),
+            ...(imageId ? { picture: { ...(picture as Row), imageId } } : {}),
+          };
+        });
+      }
+      if (t === "devices") {
+        // Only a screen, whatever a file says, and never onto a till hub that is here.
+        if (tills.has(String(row.id)) || !isScreenRow(row)) continue;
+        if (typeof row.mode !== "string" || row.mode.length > 20) row.mode = null;
+        // A screen in a backup was paired when the backup was made; one that was removed here since comes back to the list.
+        row.revoked_at = null;
+        if (!here) for (const col of SCREEN_STATE) row[col] = null;
+        let helping: Row = {};
+        try {
+          const v: unknown = typeof here?.config === "string" ? JSON.parse(here.config) : null;
+          if (isObject(v)) helping = v;
+        } catch {
+          /* nothing to keep */
+        }
+        row.config =
+          typeof row.config === "string" && row.config.length <= CONFIG_MAX
+            ? inJson(row.config, (v) => {
+                if (!isObject(v)) return {};
+                const o: Row = { ...v };
+                if ("menuId" in o) o.menuId = mapRef("menus", o.menuId);
+                if ("scheduleId" in o) o.scheduleId = mapRef("menu_schedules", o.scheduleId);
+                if ("menuIds" in o) o.menuIds = idList("menus", o.menuIds);
+                if ("stations" in o) o.stations = idList("stations", o.stations);
+                // Whether a prep display is helping with orders today is not the backup's to say.
+                if ("ordersUntil" in o) o.ordersUntil = helping.ordersUntil ?? null;
+                if ("ordersStation" in o) o.ordersStation = helping.ordersStation ?? null;
+                return o;
+              })
+            : null;
+      }
       // Picture ids inside recipes; left as written when none of them changes.
       if (t === "recipes" && row.photos != null) {
         try {
@@ -412,8 +552,12 @@ function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null)
     }
     tables[t] = out;
   }
-  return { tables, sealedLost, pictureOf, ids };
+  return { tables, sealedLost, pictureOf, ids, lost };
 }
+const LOGO_SETTING = "menus.logo";
+/** The limits of `@foodcost/tasks` for a task's pictures (5 MB each, ten pictures and videos per task). */
+const TASK_PICTURE_MAX = 5 * 1024 * 1024;
+const TASK_MEDIA_MAX = 10;
 
 const IGNORE = new Set(["created_at", "updated_at", "company_id"]);
 function stable(v: unknown): string {
@@ -474,6 +618,7 @@ const SETTING_NAMES: Record<string, string> = {
   "apps.inventory": "Inventory app on or off",
   "apps.shifts": "Shift planning app on or off",
   "apps.tasks": "Tasks add-on on or off",
+  [LOGO_SETTING]: "Logo on menus",
 };
 
 function valueOf(u: Unit): string {
@@ -517,7 +662,8 @@ export interface Conflict {
   diff: string;
 }
 export interface Analysis {
-  info: { createdAt: number; company: string; sameBusiness: boolean };
+  /** `parts`: what a backup of parts holds; null for a backup of everything. */
+  info: { createdAt: number; company: string; sameBusiness: boolean; parts: Part[] | null };
   identical: number;
   conflicts: Conflict[];
   onlyBackup: Partial<Record<UnitKind, number>>;
@@ -549,8 +695,29 @@ async function plan(scope: CompanyScope, b: Bundle, sealer: Sealer | null) {
   refuseUnknownUnits(b);
   const same = b.meta.company.id === scope.companyId;
   const cur = await readCurrent(scope);
-  const { tables: bak, sealedLost, pictureOf, ids } = mapBackup(b, cur, same, sealer);
-  return { same, cur, bak, sealedLost, pictureOf, ids, curUnits: unitsOf(cur), bakUnits: unitsOf(bak) };
+  const { tables: bak, sealedLost, pictureOf, ids, lost } = mapBackup(b, cur, same, sealer);
+  // Of the devices here, the items are the screens: those still listed, and a removed one the backup would bring back.
+  const inFile = new Set(bak.devices.map((r) => String(r.id)));
+  const screens = cur.devices.filter((r) => isScreenRow(r) && (r.revoked_at == null || inFile.has(String(r.id))));
+  // A file made before a table was in backups says nothing about it: what is here is not "missing from the backup".
+  const silent = new Set<string>(KINDS.filter((k) => b.absent?.includes(k.table)).map((k) => k.kind as string));
+  // The same holds for a backup of parts: it says nothing about the other parts, their settings included.
+  const outside = (u: Unit) =>
+    silent.has(u.kind) ||
+    (u.kind === "setting" && ((u.key === LOGO_SETTING && silent.has("screenMenu")) || !settingInParts(b.meta.parts, u.key)));
+  const curUnits = unitsOf({ ...cur, devices: screens });
+  for (const [id, u] of curUnits) if (outside(u)) curUnits.delete(id);
+  // What the rows of those other tables use here. "Replace everything" leaves such an item alone: a restore never
+  // takes something away from under a part the backup does not cover.
+  const usedOutside = new Map<BackupTable, Set<string>>();
+  for (const t of b.absent ?? [])
+    for (const [col, target] of Object.entries(FKS[t] ?? {}))
+      for (const r of cur[t]) {
+        if (r[col] == null) continue;
+        if (!usedOutside.has(target)) usedOutside.set(target, new Set());
+        usedOutside.get(target)!.add(String(r[col]));
+      }
+  return { same, cur, bak, sealedLost, pictureOf, ids, lost, curUnits, bakUnits: unitsOf(bak), usedOutside };
 }
 
 export async function analyseBackup(
@@ -592,12 +759,15 @@ export async function analyseBackup(
         : "Menu prices in this backup are without VAT, but this business enters them with VAT. Change that in the business settings before restoring, or the menu prices will be read wrongly.",
     );
   }
+  notes.push(...p.lost);
+  if (p.bak.devices.some((r) => !p.cur.devices.some((d) => d.id === r.id && d.revoked_at == null)))
+    notes.push("A screen that comes back is listed as not paired: pair a screen onto it with a code, in the back office under Screens.");
   if (p.sealedLost)
     notes.push(
       `${p.sealedLost} staff ${p.sealedLost === 1 ? "record has" : "records have"} a national number, bank account or address that this server can't open (another seal key). Those details come back empty.`,
     );
   return {
-    info: { createdAt: b.meta.createdAt, company: b.meta.company.name, sameBusiness: p.same },
+    info: { createdAt: b.meta.createdAt, company: b.meta.company.name, sameBusiness: p.same, parts: b.meta.parts ?? null },
     identical,
     conflicts,
     onlyBackup,
@@ -628,6 +798,8 @@ export interface RestoreResult {
   shifts: number;
   /** Purchase orders that were gone and are back. */
   orders: number;
+  /** Planned production that was gone and is back. */
+  plans: number;
   skipped: string[];
   batchId: string;
 }
@@ -656,7 +828,8 @@ export async function applyBackup(
     priceChanges: 0,
     shifts: 0,
     orders: 0,
-    skipped: [],
+    plans: 0,
+    skipped: [...p.lost],
     batchId: ctx.batchId,
   };
   const bump = (m: Partial<Record<UnitKind, number>>, k: UnitKind) => {
@@ -675,12 +848,23 @@ export async function applyBackup(
     }
     write.push(u);
   }
+  const stays: Partial<Record<UnitKind, number>> = {};
   const remove: Unit[] =
     mode === "replace"
-      ? [...p.curUnits.values()].filter(
-          (c) => !p.bakUnits.has(c.id) && (c.kind === "setting" || KINDS.find((k) => k.kind === c.kind)!.removable),
-        )
+      ? [...p.curUnits.values()].filter((c) => {
+          if (p.bakUnits.has(c.id)) return false;
+          if (c.kind === "setting") return true;
+          const spec = KINDS.find((k) => k.kind === c.kind)!;
+          if (!spec.removable) return false;
+          if (!p.usedOutside.get(spec.table)?.has(c.key)) return true;
+          bump(stays, c.kind);
+          return false;
+        })
       : [];
+  for (const [kind, count] of Object.entries(stays))
+    result.skipped.push(
+      `${count} of the ${KIND_LABELS[kind as UnitKind].toLowerCase()} that the backup does not have ${count === 1 ? "was" : "were"} kept: something this backup does not cover still uses ${count === 1 ? "it" : "them"}.`,
+    );
 
   // Live view of what exists, kept up to date as rows are written.
   const present = new Map<BackupTable, Set<string>>(BACKUP_TABLES.map((t) => [t, new Set(p.cur[t].map((r) => String(r.id)))]));
@@ -718,13 +902,17 @@ export async function applyBackup(
     return !one || one.some((c) => r[c] != null);
   };
   const del = async (t: BackupTable, id: string, what: string) => {
-    await deleteRow(scope, ctx, t as HistoryTable, id, what);
+    if (DIRECT.has(t)) await q.deleteFrom(t).where("id", "=", id).execute();
+    else await deleteRow(scope, ctx, t as HistoryTable, id, what);
     forget(t, id);
   };
   const put = async (t: BackupTable, r: Row, what: string) => {
-    if (present.get(t)!.has(String(r.id))) {
-      const { id, ...patch } = r;
-      await updateRow(scope, ctx, t as HistoryTable, String(id), patch as never, what);
+    const { id, ...patch } = r;
+    if (present.get(t)!.has(String(id))) {
+      if (DIRECT.has(t)) await q.updateTable(t).set(patch).where("id", "=", id).execute();
+      else await updateRow(scope, ctx, t as HistoryTable, String(id), patch as never, what);
+    } else if (DIRECT.has(t)) {
+      await q.insertInto(t, r).execute();
     } else {
       await createRow(scope, ctx, t as HistoryTable, r as never, what);
     }
@@ -941,6 +1129,7 @@ export async function applyBackup(
         series_id: has("shift_series", r.series_id),
       })
       .execute();
+    present.get("shifts")!.add(String(r.id));
     result.shifts++;
   }
   // What goes with the roster comes back the same way, where what it is about still exists.
@@ -982,11 +1171,55 @@ export async function applyBackup(
       if (t === "task_assignments") {
         if (!has("sites", r.site_id)) continue;
         await q.insertInto(t, { ...r, shift_id: has("shifts", r.shift_id), staff_id: has("staff", r.staff_id) }).execute();
+        present.get(t)!.add(String(r.id));
         continue;
       }
       await q.insertInto(t, r).execute();
       result.shifts++;
     }
+  }
+  // The pictures of tasks: the ones that are gone, for tasks that are here, with the type read from the bytes again.
+  const mediaOfTask = new Map<string, number>();
+  for (const r of p.cur.task_media) mediaOfTask.set(String(r.task_id), (mediaOfTask.get(String(r.task_id)) ?? 0) + 1);
+  for (const r of p.bak.task_media) {
+    const data = b.media.get(String(r.id));
+    const mime = data ? (sniffImage(data) ?? (data.subarray(0, 4).toString("latin1") === "GIF8" ? "image/gif" : null)) : null;
+    const held = mediaOfTask.get(String(r.task_id)) ?? 0;
+    if (present.get("task_media")!.has(String(r.id)) || !has("tasks", r.task_id)) continue;
+    if (!data || !mime || data.length > TASK_PICTURE_MAX || held >= TASK_MEDIA_MAX) continue;
+    await q
+      .insertInto("task_media", { ...r, name: String(r.name ?? "").slice(0, 120) || "picture", mime, size: data.length, data })
+      .execute();
+    mediaOfTask.set(String(r.task_id), held + 1);
+    result.pictures++;
+  }
+  // Planned production is a record of this business too: a plan that is gone comes back as it was, open or closed, and moves no
+  // stock. One given to a person or made into tasks that are gone comes back given to nobody.
+  for (const r of p.bak.production_plans) {
+    if (present.get("production_plans")!.has(String(r.id)) || !has("recipes", r.recipe_id) || !has("sites", r.site_id)) continue;
+    await q
+      .insertInto("production_plans", {
+        ...r,
+        staff_id: has("staff", r.staff_id),
+        assignment_id: has("task_assignments", r.assignment_id),
+        task_parts: inJson(r.task_parts, (v) =>
+          Array.isArray(v)
+            ? v.map((part: unknown) =>
+                isObject(part)
+                  ? { ...part, staffId: has("staff", part.staffId), assignmentId: has("task_assignments", part.assignmentId) }
+                  : part,
+              )
+            : v,
+        ),
+      })
+      .execute();
+    present.get("production_plans")!.add(String(r.id));
+    result.plans++;
+  }
+  for (const r of p.bak.production_plan_shares) {
+    if (present.get("production_plan_shares")!.has(String(r.id)) || !has("production_plans", r.plan_id) || !has("sites", r.site_id))
+      continue;
+    await q.insertInto("production_plan_shares", r).execute();
   }
   for (const r of p.bak.events) {
     if (present.get("events")!.has(String(r.id))) continue;
@@ -1002,6 +1235,7 @@ export async function applyBackup(
     !result.events &&
     !result.shifts &&
     !result.orders &&
+    !result.plans &&
     !result.priceChanges &&
     !result.kept
   )

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 
 /**
@@ -37,7 +37,6 @@ export async function addDevice(
   const name = input.name.trim();
   if (!name || name.length > 80) throw new InputError("Give the device a name of 1 to 80 characters.");
   const deviceId = crypto.randomUUID();
-  const token = PREFIX + randomBytes(32).toString("base64url");
   await withCompany(db, companyId, async (s) => {
     // The site must belong to this company; withCompany limits the lookup to it.
     const site = await s.selectFrom("sites").select("id").where("id", "=", input.siteId).executeTakeFirst();
@@ -58,6 +57,12 @@ export async function addDevice(
       })
       .execute();
   });
+  return { deviceId, token: await newToken(db, companyId, deviceId, now) };
+}
+
+/** Makes a token for a device and keeps only its hash. */
+async function newToken(db: Db, companyId: string, deviceId: string, now: number): Promise<string> {
+  const token = PREFIX + randomBytes(32).toString("base64url");
   await db.kysely
     .insertInto("device_tokens")
     .values({
@@ -69,7 +74,36 @@ export async function addDevice(
       revoked_at: null,
     })
     .execute();
-  return { deviceId, token };
+  return token;
+}
+
+export const CLOCK_ENTRIES = ["pin", "qr", "both"] as const;
+export type ClockEntry = (typeof CLOCK_ENTRIES)[number];
+const placeKey = (tokenHash: string) => createHmac("sha256", tokenHash).update("place-code").digest("hex");
+/** The key behind the clock-in code a screen shows, made from its own token: only that screen (and the server, from the hash) can make it. */
+export const placeKeyOfToken = (token: string): string => placeKey(hash(token));
+/**
+ * The keys of every clock kiosk of a business that shows a clock-in code, by site. Read before the company transaction, never inside it
+ * (the token hashes are not company data). A revoked screen's key is gone with its token.
+ */
+export async function placeKeysBySite(db: Db, companyId: string): Promise<Map<string, string[]>> {
+  const tokens = await db.kysely
+    .selectFrom("device_tokens")
+    .select(["device_id", "token_hash"])
+    .where("company_id", "=", companyId)
+    .where("revoked_at", "is", null)
+    .execute();
+  const out = new Map<string, string[]>();
+  if (tokens.length === 0) return out;
+  const devices = await withCompany(db, companyId, (s) =>
+    s.selectFrom("devices").select(["id", "site_id", "mode", "config"]).where("revoked_at", "is", null).execute(),
+  );
+  for (const d of devices) {
+    // Only a clock kiosk that shows a QR code (the default) has a key.
+    if (d.mode !== "clock" || parseConfig(d.config).clockEntry === "pin") continue;
+    for (const t of tokens) if (t.device_id === d.id) out.set(d.site_id, [...(out.get(d.site_id) ?? []), placeKey(t.token_hash)]);
+  }
+  return out;
 }
 
 /** Finds the device a token belongs to, or null for unknown or revoked tokens. */
@@ -171,10 +205,11 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       // On an order: the line for the same course at the other stations with its timer bar, and whether minutes are written out.
       othersLine: flag(o.othersLine, true),
       timerNumbers: flag(o.timerNumbers, true),
+      taskLevel: taskLevelOf(o),
     };
   // A prep display shows tasks and never orders, until someone switches orders on for the rest of the day. That switch is not an
   // option of the form: `setPrepOrders` writes it, and nothing typed in the back office can.
-  if (mode === "prep") return { ordersUntil: null, ordersStation: null };
+  if (mode === "prep") return { ordersUntil: null, ordersStation: null, taskLevel: taskLevelOf(o) };
   if (mode === "display")
     return {
       notice: text(o.notice, 300),
@@ -184,7 +219,10 @@ export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, un
       seconds: whole(o.seconds, 5, 60, 10),
     };
   // A clock kiosk: whether it may keep a copy of the check values and queue punches while the connection is down (https only).
-  if (mode === "clock") return { offline: flag(o.offline, false) };
+  // `clockEntry`: what the kiosk shows to clock in with: a QR code a phone scans (to start with; the PIN pad takes over while there is no connection), the PIN pad alone, or the QR code with a button to switch to the PIN pad. Only a
+  // clock kiosk has it: no other screen can show a clock-in code.
+  if (mode === "clock")
+    return { offline: flag(o.offline, false), clockEntry: CLOCK_ENTRIES.includes(o.clockEntry as ClockEntry) ? o.clockEntry : "qr" };
   if (mode === "other") return { page: o.page === "notice" ? "notice" : "whoWorks", notice: text(o.notice, 300) };
   return {};
 }
@@ -199,6 +237,11 @@ export interface ScreenRow {
   createdAt: number;
   /** A clock kiosk's own report: punches it holds unsent and when the oldest was made. Null until it has said. */
   unsent: { count: number; oldest: number | null } | null;
+  /**
+   * False for a screen that is listed and has no token: one a restored backup brought back. It shows nothing until a screen is
+   * paired onto it with a code (`pairOnto`).
+   */
+  paired: boolean;
 }
 
 /** What a clock kiosk says about the punches it holds unsent; shown in the back office. */
@@ -213,10 +256,22 @@ export async function reportUnsent(db: Db, companyId: string, deviceId: string, 
   );
 }
 
-/** The screens of a business that are still paired, newest first. */
+/** The screens of a business that are still listed, newest first: paired ones, and ones a restored backup brought back. */
 export async function listScreens(db: Db, companyId: string): Promise<ScreenRow[]> {
+  // Read before the company transaction: token hashes are not company data.
+  const live = new Set(
+    (
+      await db.kysely
+        .selectFrom("device_tokens")
+        .select("device_id")
+        .where("company_id", "=", companyId)
+        .where("revoked_at", "is", null)
+        .execute()
+    ).map((t) => t.device_id),
+  );
   const rows = await withCompany(db, companyId, (s) =>
-    s.selectFrom("devices").selectAll().where("revoked_at", "is", null).orderBy("created_at", "desc").execute(),
+    // A till hub is a device too, but not a screen: it has its own list (`listTills`).
+    s.selectFrom("devices").selectAll().where("revoked_at", "is", null).where("kind", "!=", "pos").orderBy("created_at", "desc").execute(),
   );
   return rows.map((r) => ({
     id: r.id,
@@ -227,6 +282,7 @@ export async function listScreens(db: Db, companyId: string): Promise<ScreenRow[
     lastSeenAt: r.last_seen_at,
     createdAt: r.created_at,
     unsent: r.queue_count == null ? null : { count: r.queue_count, oldest: r.queue_oldest == null ? null : Number(r.queue_oldest) },
+    paired: live.has(r.id),
   }));
 }
 
@@ -259,6 +315,12 @@ export async function updateScreen(
   );
   return true;
 }
+
+/** The highest level of task a kitchen or prep display lists (a task is seen by its level and every level above it); "cook" to start, so tasks made from recipes show. */
+export const SCREEN_TASK_LEVELS = ["staff", "cook", "chef", "manager"] as const;
+export type ScreenTaskLevel = (typeof SCREEN_TASK_LEVELS)[number];
+export const taskLevelOf = (config: Record<string, unknown>): ScreenTaskLevel =>
+  SCREEN_TASK_LEVELS.includes(config.taskLevel as ScreenTaskLevel) ? (config.taskLevel as ScreenTaskLevel) : "cook";
 
 /**
  * The stations whose orders a screen shows now: a kitchen display's own list, or the one station a prep display is helping. An empty
@@ -388,6 +450,36 @@ export async function claimPairing(
   return { deviceId };
 }
 
+/**
+ * Pairs the screen that shows `code` onto a screen that is already listed and has no token (one a restored backup brought back): it keeps
+ * its name, what it shows and its pictures. A screen that is paired is refused, so a code can never take over a screen in use.
+ */
+export async function pairOnto(db: Db, companyId: string, deviceId: string, code: string, now: number = Date.now()): Promise<void> {
+  const screen = (await listScreens(db, companyId)).find((r) => r.id === deviceId);
+  if (!screen) throw new InputError("That screen isn't listed any more.");
+  if (screen.paired) throw new InputError("That screen is paired already. To move it to another screen, remove it and pair the new one.");
+  const row = await db.kysely
+    .selectFrom("device_pairings")
+    .select(["id", "device_id"])
+    .where("code_hash", "=", hash(normalCode(code)))
+    .where("expires_at", ">", now)
+    .executeTakeFirst();
+  if (!row || row.device_id)
+    throw new InputError("That code isn't on a screen right now. Check the code, or reload the screen to get a new one.");
+  const token = await newToken(db, companyId, deviceId, now);
+  // Only one claim wins: the row must still be unclaimed.
+  const won = await db.kysely
+    .updateTable("device_pairings")
+    .set({ company_id: companyId, device_id: deviceId, token })
+    .where("id", "=", row.id)
+    .where("device_id", "is", null)
+    .executeTakeFirst();
+  if (Number(won.numUpdatedRows) === 0) {
+    await db.kysely.updateTable("device_tokens").set({ revoked_at: now }).where("token_hash", "=", hash(token)).execute();
+    throw new InputError("That code was just used for another screen.");
+  }
+}
+
 /** The screen asks with its secret: "waiting", gone (code ran out), or its token, handed over once. */
 export async function collectPairing(
   db: Db,
@@ -407,4 +499,110 @@ export async function collectPairing(
     return { state: "paired", token: row.token };
   }
   return row.expires_at < now ? { state: "expired" } : { state: "waiting" };
+}
+
+export interface TillRow {
+  id: string;
+  name: string;
+  siteId: string;
+  lastSeenAt: number | null;
+  createdAt: number;
+  /** True: this till receives staff members' national numbers (off until someone who may read them switches it on). */
+  nationalNumbers: boolean;
+}
+
+/** The till hubs of a business that are still enrolled (ADR 0011): at most one per site. */
+export async function listTills(db: Db, companyId: string): Promise<TillRow[]> {
+  const rows = await withCompany(db, companyId, (s) =>
+    s
+      .selectFrom("devices")
+      .select(["id", "name", "site_id", "last_seen_at", "created_at", "config"])
+      .where("revoked_at", "is", null)
+      .where("kind", "=", "pos")
+      .orderBy("created_at", "desc")
+      .execute(),
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    siteId: r.site_id,
+    lastSeenAt: r.last_seen_at == null ? null : Number(r.last_seen_at),
+    createdAt: Number(r.created_at),
+    nationalNumbers: parseConfig(r.config).nationalNumbers === true,
+  }));
+}
+
+/**
+ * Whether a till receives national numbers (ADR 0011): kept in the hub's own settings, off for a new hub. False when no such hub
+ * is enrolled. The caller checks who may switch it and writes the security log.
+ */
+export async function setTillNationalNumbers(db: Db, companyId: string, deviceId: string, on: boolean): Promise<boolean> {
+  return withCompany(db, companyId, async (s) => {
+    const hub = await s
+      .selectFrom("devices")
+      .select(["id", "config"])
+      .where("id", "=", deviceId)
+      .where("kind", "=", "pos")
+      .where("revoked_at", "is", null)
+      .executeTakeFirst();
+    if (!hub) return false;
+    const config = { ...parseConfig(hub.config), nationalNumbers: on };
+    await s
+      .updateTable("devices")
+      .set({ config: JSON.stringify(config) })
+      .where("id", "=", hub.id)
+      .execute();
+    return true;
+  });
+}
+
+/**
+ * Enrols the hub of our own till at a site (ADR 0011): someone types the code the hub shows, the hub becomes a device of kind
+ * "pos" and collects its token once, like a screen. A site has one hub, and a site that uses a bought registered till has none:
+ * a site is fiscal one way (ADR 0010). Enrolling sets the site to "own_till".
+ */
+export async function claimTill(
+  db: Db,
+  companyId: string,
+  input: { code: string; siteId: string; name: string },
+  now: number = Date.now(),
+): Promise<{ deviceId: string }> {
+  const site = await withCompany(db, companyId, async (s) => {
+    const row = await s.selectFrom("sites").select(["id", "fiscal_mode"]).where("id", "=", input.siteId).executeTakeFirst();
+    if (!row) return null;
+    const hub = await s
+      .selectFrom("devices")
+      .select("id")
+      .where("site_id", "=", row.id)
+      .where("kind", "=", "pos")
+      .where("revoked_at", "is", null)
+      .executeTakeFirst();
+    return { ...row, hasHub: !!hub };
+  });
+  if (!site) throw new InputError("Choose the site.", "siteId");
+  if (site.fiscal_mode === "external_till")
+    throw new InputError("This site uses a registered till from another maker. A site has one kind of till.", "siteId");
+  if (site.hasHub) throw new InputError("This site already has a till. Remove that one first.", "siteId");
+  const row = await db.kysely
+    .selectFrom("device_pairings")
+    .select(["id", "device_id"])
+    .where("code_hash", "=", hash(normalCode(input.code)))
+    .where("expires_at", ">", now)
+    .executeTakeFirst();
+  if (!row || row.device_id)
+    throw new InputError("That code isn't on a till right now. Check the code, or restart the till's set-up to get a new one.", "code");
+  const { deviceId, token } = await addDevice(db, companyId, { siteId: site.id, kind: "pos", name: input.name }, now);
+  const won = await db.kysely
+    .updateTable("device_pairings")
+    .set({ company_id: companyId, device_id: deviceId, token })
+    .where("id", "=", row.id)
+    .where("device_id", "is", null)
+    .executeTakeFirst();
+  if (Number(won.numUpdatedRows) === 0) {
+    await revokeDevice(db, companyId, deviceId, now);
+    throw new InputError("That code was just used for something else.", "code");
+  }
+  if (site.fiscal_mode !== "own_till")
+    await withCompany(db, companyId, (s) => s.updateTable("sites").set({ fiscal_mode: "own_till" }).where("id", "=", site.id).execute());
+  return { deviceId };
 }

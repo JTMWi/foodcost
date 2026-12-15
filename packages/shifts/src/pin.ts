@@ -13,10 +13,16 @@ const derive = promisify(pbkdf2);
 export const PIN_SETTINGS = { iterations: 600_000 };
 export const PIN_TRIES = 5;
 export const PIN_LOCK_MS = 10 * 60_000;
+/** How long each lock in a row lasts: ten minutes, an hour, then a day every time, until a right PIN or a new PIN. */
+export const PIN_LOCKS_MS = [PIN_LOCK_MS, 60 * 60_000, 24 * 60 * 60_000];
 export const PIN_MIN = 4;
 export const PIN_MAX = 6;
-/** Offline kiosks accept only PINs this long: a short PIN cannot withstand a copy of the check value. */
-export const PIN_MIN_OFFLINE = 5;
+/**
+ * Offline kiosks accept only PINs this long. A tablet that works offline holds a check value per person, and whoever copies it off the
+ * tablet can try every PIN against it without the lock: six digits make that ten times the work of five, no more (ADR 0029, "what a
+ * stolen tablet gives away"). Was 5 until the security audit of 14 December 2026.
+ */
+export const PIN_MIN_OFFLINE = 6;
 
 const COMMON = new Set(["0000", "1212", "2000", "2580", "0852", "1004", "6969", "1122", "4200", "5683", "1313", "2001", "1999", "2468"]);
 
@@ -78,6 +84,7 @@ export async function setPin(
     set_at: opts.now ?? Date.now(),
     failed_count: 0,
     locked_until: null,
+    lock_count: 0,
   };
   const had = await scope.selectFrom("staff_pins").select("staff_id").where("staff_id", "=", staffId).executeTakeFirst();
   if (had) await scope.updateTable("staff_pins").set(row).where("staff_id", "=", staffId).execute();
@@ -114,8 +121,9 @@ export type PinCheck =
   | { ok: false; reason: "wrong"; triesLeft: number; justLocked: boolean; lockedUntil: number | null };
 
 /**
- * Checks a typed PIN. Five wrong tries lock the person at every kiosk for ten minutes; a right one clears the count. The answer is returned,
- * never thrown, so the count it wrote is kept when the caller's transaction ends.
+ * Checks a typed PIN. Five wrong tries lock the person at every kiosk for ten minutes, five more after that for an hour, and every five
+ * after that for a day, so guessing a PIN at the kiosk takes months and not hours; a right PIN (or a new one) starts again from ten minutes.
+ * The answer is returned, never thrown, so the count it wrote is kept when the caller's transaction ends.
  */
 export async function checkPin(scope: CompanyScope, staffId: string, pin: unknown, now = Date.now()): Promise<PinCheck> {
   await scope.lock(`pin:${staffId}`);
@@ -126,16 +134,20 @@ export async function checkPin(scope: CompanyScope, staffId: string, pin: unknow
   const mine = Buffer.from(r.verifier, "base64");
   const theirs = typed ? await derived(typed, Buffer.from(r.salt, "base64"), r.iterations) : Buffer.alloc(0);
   if (theirs.length === mine.length && timingSafeEqual(theirs, mine)) {
-    if (r.failed_count !== 0 || r.locked_until != null)
-      await scope.updateTable("staff_pins").set({ failed_count: 0, locked_until: null }).where("staff_id", "=", staffId).execute();
+    if (r.failed_count !== 0 || r.locked_until != null || r.lock_count !== 0)
+      await scope
+        .updateTable("staff_pins")
+        .set({ failed_count: 0, locked_until: null, lock_count: 0 })
+        .where("staff_id", "=", staffId)
+        .execute();
     return { ok: true, digits: r.digits, mustChange: r.must_change === 1 };
   }
   const failed = r.failed_count + 1;
   const lock = failed >= PIN_TRIES;
-  const lockedUntil = lock ? now + PIN_LOCK_MS : null;
+  const lockedUntil = lock ? now + PIN_LOCKS_MS[Math.min(r.lock_count, PIN_LOCKS_MS.length - 1)]! : null;
   await scope
     .updateTable("staff_pins")
-    .set({ failed_count: lock ? 0 : failed, locked_until: lockedUntil })
+    .set({ failed_count: lock ? 0 : failed, locked_until: lockedUntil, ...(lock ? { lock_count: r.lock_count + 1 } : {}) })
     .where("staff_id", "=", staffId)
     .execute();
   return { ok: false, reason: "wrong", triesLeft: Math.max(0, PIN_TRIES - failed), justLocked: lock, lockedUntil };

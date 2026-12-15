@@ -24,8 +24,10 @@ COPY packages/shifts/package.json packages/shifts/
 COPY packages/tasks/package.json packages/tasks/
 COPY packages/stock/package.json packages/stock/
 COPY packages/mail/package.json packages/mail/
+COPY packages/push/package.json packages/push/
 COPY packages/media/package.json packages/media/
 COPY packages/till/package.json packages/till/
+COPY packages/till-contract/package.json packages/till-contract/
 COPY packages/ui/package.json packages/ui/
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json turbo.json ./
@@ -53,8 +55,10 @@ COPY --from=build /src/packages/shifts/package.json packages/shifts/
 COPY --from=build /src/packages/tasks/package.json packages/tasks/
 COPY --from=build /src/packages/stock/package.json packages/stock/
 COPY --from=build /src/packages/mail/package.json packages/mail/
+COPY --from=build /src/packages/push/package.json packages/push/
 COPY --from=build /src/packages/media/package.json packages/media/
 COPY --from=build /src/packages/till/package.json packages/till/
+COPY --from=build /src/packages/till-contract/package.json packages/till-contract/
 COPY --from=build /src/packages/ui/package.json packages/ui/
 # Better Auth lists test and front-end tools as optional peers (vitest with its bundler and CSS
 # tools, React), so pnpm installs them with the production packages. The server never loads them.
@@ -77,8 +81,10 @@ COPY --from=build /src/packages/shifts/src packages/shifts/src
 COPY --from=build /src/packages/tasks/src packages/tasks/src
 COPY --from=build /src/packages/stock/src packages/stock/src
 COPY --from=build /src/packages/mail/src packages/mail/src
+COPY --from=build /src/packages/push/src packages/push/src
 COPY --from=build /src/packages/media/src packages/media/src
 COPY --from=build /src/packages/till/src packages/till/src
+COPY --from=build /src/packages/till-contract/src packages/till-contract/src
 COPY --from=build /src/packages/ui/src packages/ui/src
 COPY --from=build /src/apps/web/dist apps/web/dist
 COPY --from=build /src/apps/inventory/dist apps/inventory/dist

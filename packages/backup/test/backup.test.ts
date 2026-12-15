@@ -360,6 +360,7 @@ for (const target of TARGETS) {
       const b: Bundle = {
         meta: { format: "foodcost-backup", version: 2, schema: 1, createdAt: 1, company: company("b") },
         tables: Object.fromEntries(BACKUP_TABLES.map((t) => [t, []])) as unknown as Bundle["tables"],
+        media: new Map(),
         pictures: new Map([
           ["js", Buffer.from("alert(document.cookie)")],
           ["png", Buffer.from(PNG2)],

@@ -11,7 +11,8 @@
     "test": "vitest run --testTimeout=20000"
   },
   "dependencies": {
-    "@foodcost/db": "workspace:*"
+    "@foodcost/db": "workspace:*",
+    "@foodcost/push": "workspace:*"
   },
   "devDependencies": {
     "vitest": "5.1.2"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newId, textsOf } from "@foodcost/ui";
 import { ask, Refused, Unpaired, type Config } from "../../api.ts";
 import {
@@ -20,6 +20,9 @@ import {
 import { Pad } from "./Pad.tsx";
 import { useClock } from "../poll.ts";
 import en from "../../locales/en/clock.json";
+
+// The square code and its small library are fetched only by a kiosk that was set to show it.
+const PlaceCode = lazy(() => import("../../PlaceCode.tsx").then((m) => ({ default: m.PlaceCode })));
 
 const t = textsOf("screen", en);
 const POLL_MS = 20_000;
@@ -61,6 +64,11 @@ const doneText = (a: Action, name: string) =>
 const stripText = (why: "full" | "old" | "expired") =>
   why === "full" ? t("clock.strip.full") : why === "old" ? t("clock.strip.old") : t("clock.strip.expired");
 const timeOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+/** Until when someone is locked out: the time, with the day when that is not today (a lock can last a day). */
+const untilOf = (ms: number) =>
+  new Date(ms).toDateString() === new Date().toDateString()
+    ? timeOf(ms)
+    : new Date(ms).toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" });
 const actionsFor = (d: Doing): Action[] => (d === "out" ? ["in"] : d === "in" ? ["break_start", "out"] : ["break_end"]);
 
 /**
@@ -70,6 +78,10 @@ const actionsFor = (d: Doing): Action[] => (d === "out" ? ["in"] : d === "in" ? 
  */
 export function Clock({ config, backend }: { config: Config; backend?: Backend }) {
   const wantsOffline = (config.config as { offline?: boolean }).offline === true;
+  // What the kiosk clocks in with, set in the back office: a square code a phone scans (to start with), the PIN pad alone, or the code with a button to the PIN pad. Without a connection the PIN pad is shown.
+  const asked = (config.config as { clockEntry?: string }).clockEntry;
+  const entry = asked === "pin" || asked === "both" ? asked : "qr";
+  const [view, setView] = useState<"pin" | "qr">(entry === "pin" ? "pin" : "qr");
   // `backend` is for tests, which have no browser database.
   const canOffline = wantsOffline && (backend ? true : offlineSupported());
   const vault = useMemo(() => (canOffline ? new Vault(backend ?? idbBackend()) : null), [canOffline, backend]);
@@ -192,7 +204,7 @@ export function Clock({ config, backend }: { config: Config; backend?: Backend }
     r.reason === "none"
       ? t("clock.noPin")
       : r.reason === "locked"
-        ? t("clock.locked", { time: timeOf(r.lockedUntil ?? Date.now()) })
+        ? t("clock.locked", { time: untilOf(r.lockedUntil ?? Date.now()) })
         : t("clock.wrong", { count: r.triesLeft ?? 0 });
 
   /** Online first; with no connection, and offline use on, the tablet checks the PIN itself and queues the punch. */
@@ -302,6 +314,32 @@ export function Clock({ config, backend }: { config: Config; backend?: Backend }
         })()
       : "";
 
+  if (entry !== "pin" && view === "qr" && !offline)
+    return (
+      <main className="sc sc--clock">
+        <header className="sc-head">
+          <h1>{config.siteName || config.name}</h1>
+          <span className="sc-time">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+        </header>
+        <Suspense fallback={null}>
+          <PlaceCode big />
+        </Suspense>
+        {entry === "both" ? (
+          <button
+            type="button"
+            className="sc-btn sc-btn--big"
+            onClick={() => {
+              setMessage("");
+              setStep({ k: "list" });
+              setView("pin");
+            }}
+          >
+            {t("clock.showPin")}
+          </button>
+        ) : null}
+      </main>
+    );
+
   return (
     <main className="sc sc--clock">
       <header className="sc-head">
@@ -340,6 +378,20 @@ export function Clock({ config, backend }: { config: Config; backend?: Backend }
         <p className="sc-message" role="alert">
           {message}
         </p>
+      ) : null}
+
+      {entry === "both" ? (
+        <button
+          type="button"
+          className="sc-btn"
+          onClick={() => {
+            setMessage("");
+            setStep({ k: "list" });
+            setView("qr");
+          }}
+        >
+          {t("clock.showQr")}
+        </button>
       ) : null}
 
       {step.k === "list" ? (

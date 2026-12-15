@@ -1,0 +1,266 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  CONTRACT_VERSION,
+  eventSchemas,
+  fits,
+  kitchenStateSchema,
+  menuVersionFaults,
+  menuVersionSchema,
+  orderSentSchema,
+  problems,
+  saleClosedSchema,
+  saleFaults,
+  sampleClockIn,
+  sampleEventBatch,
+  sampleKitchenState,
+  sampleMenuVersion,
+  sampleOrderSent,
+  sampleSaleClosed,
+  sampleTillSettings,
+  sampleTillStaff,
+  simulateService,
+  tillClient,
+  tillSettingsSchema,
+  tillStaffSchema,
+  type MenuVersion,
+  type Schema,
+} from "../src/index.ts";
+
+const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+describe("the checker", () => {
+  const schema: Schema = {
+    type: "object",
+    additionalProperties: false,
+    required: ["n", "tags"],
+    properties: {
+      n: { type: "integer", minimum: 1, maximum: 3 },
+      tags: { type: "array", minItems: 1, items: { type: "string", pattern: "^[a-z]+$", maxLength: 4 } },
+      note: { type: ["string", "null"] },
+      kind: { type: "string", enum: ["a", "b"] },
+    },
+  };
+  it("accepts what fits", () => {
+    expect(problems(schema, { n: 2, tags: ["ab"], note: null, kind: "a" })).toEqual([]);
+    expect(fits(schema, { n: 1, tags: ["x"] })).toBe(true);
+  });
+  it("says what is wrong and where", () => {
+    expect(problems(schema, { n: 4, tags: ["ok", "Bad", "toolong"], extra: 1, kind: "c" })).toEqual([
+      { path: "n", message: "must be at most 3" },
+      { path: "tags[1]", message: "must match ^[a-z]+$" },
+      { path: "tags[2]", message: "must have at most 4 characters" },
+      { path: "extra", message: "is not part of the contract" },
+      { path: "kind", message: "must be one of a, b" },
+    ]);
+    expect(problems(schema, { n: 1.5, tags: [] })).toEqual([
+      { path: "n", message: "must be integer, not number" },
+      { path: "tags", message: "must have at least 1" },
+    ]);
+    expect(problems(schema, { tags: "x" })).toEqual([
+      { path: "n", message: "is missing" },
+      { path: "tags", message: "must be array, not string" },
+    ]);
+    expect(problems(schema, null)).toEqual([{ path: "", message: "must be object, not null" }]);
+    expect(problems({ type: "number" }, 3)).toEqual([]);
+  });
+});
+
+describe("menu version", () => {
+  it("the sample fits its schema, is written in this version and points only at itself", () => {
+    expect(problems(menuVersionSchema, sampleMenuVersion)).toEqual([]);
+    expect(sampleMenuVersion.contract).toBe(CONTRACT_VERSION);
+    expect(menuVersionFaults(sampleMenuVersion)).toEqual([]);
+    // It survives being sent: nothing in it is lost as JSON.
+    expect(copy(sampleMenuVersion)).toEqual(sampleMenuVersion);
+  });
+
+  it("refuses a field nobody named, at every level", () => {
+    const top = { ...copy(sampleMenuVersion), costCents: 1 };
+    expect(problems(menuVersionSchema, top)).toEqual([{ path: "costCents", message: "is not part of the contract" }]);
+    const deep = copy(sampleMenuVersion) as MenuVersion & { products: { prices: { marginCents?: number }[] }[] };
+    deep.products[0]!.prices[0]!.marginCents = 5;
+    expect(problems(menuVersionSchema, deep)).toEqual([
+      { path: "products[0].prices[0].marginCents", message: "is not part of the contract" },
+    ]);
+  });
+
+  it("refuses a missing field, a price in fractions of a cent and an unknown VAT code", () => {
+    const v = copy(sampleMenuVersion) as unknown as { products: Record<string, unknown>[] };
+    delete v.products[0]!.code;
+    (v.products[1]!.prices as { priceCents: number; vatCode: string }[])[0]!.priceCents = 4.5;
+    (v.products[2]!.prices as { priceCents: number; vatCode: string }[])[0]!.vatCode = "E";
+    expect(problems(menuVersionSchema, v).map((p) => p.path)).toEqual([
+      "products[0].code",
+      "products[1].prices[0].priceCents",
+      "products[2].prices[0].vatCode",
+    ]);
+  });
+
+  it("finds what a schema can't: doubles and ids that point nowhere", () => {
+    const v = copy(sampleMenuVersion);
+    v.products[1]!.code = v.products[0]!.code;
+    v.products[1]!.departmentId = "gone";
+    v.products[0]!.course = "cheese";
+    v.products[0]!.stationId = "pass";
+    v.products[0]!.prices.push({ channel: "dine_in", priceCents: 1, vatCode: "B" });
+    expect(menuVersionFaults(v)).toEqual([
+      'Product code "10006" is in the version twice',
+      "Product 10006 names a course that is not in the version",
+      "Product 10006 names a station that is not in the version",
+      'Product 10006: the price for "dine_in" is in the version twice',
+      "Product 10006 names a department that is not in the version",
+    ]);
+  });
+});
+
+describe("till settings and events", () => {
+  it("every sample fits its schema", () => {
+    expect(problems(tillSettingsSchema, sampleTillSettings)).toEqual([]);
+    expect(sampleTillSettings.contract).toBe(CONTRACT_VERSION);
+    for (const e of sampleEventBatch.events) expect(problems(eventSchemas[e.type], e), e.type).toEqual([]);
+    expect([...new Set(sampleEventBatch.events.map((e) => e.type))].sort()).toEqual(Object.keys(eventSchemas).sort());
+    expect(saleFaults(sampleSaleClosed)).toEqual([]);
+    expect(problems(tillStaffSchema, sampleTillStaff)).toEqual([]);
+    expect(problems(kitchenStateSchema, sampleKitchenState)).toEqual([]);
+  });
+
+  it("a national number is 11 digits or null, and a kitchen line has a state the contract names", () => {
+    const staff = copy(sampleTillStaff);
+    staff.staff[0]!.nationalNumber = "85.07.30-033.28";
+    expect(problems(tillStaffSchema, staff).map((p) => p.path)).toEqual(["staff[0].nationalNumber"]);
+    const state = copy(sampleKitchenState) as unknown as { orders: { lines: { state: string }[] }[] };
+    state.orders[0]!.lines[0]!.state = "burnt";
+    expect(problems(kitchenStateSchema, state).map((p) => p.path)).toEqual(["orders[0].lines[0].state"]);
+    expect(problems(eventSchemas["clock.in"], { ...sampleClockIn, type: "clock.out" }).map((p) => p.path)).toEqual(["type"]);
+  });
+
+  it("an event of one type does not pass as another, and an order carries no price", () => {
+    const [sent, sale] = [sampleOrderSent, sampleSaleClosed];
+    expect(problems(eventSchemas["sale.closed"], sent).length).toBeGreaterThan(0);
+    expect(problems(eventSchemas["order.sent"], sale).length).toBeGreaterThan(0);
+    const priced = copy(sent) as unknown as { lines: Record<string, unknown>[] };
+    priced.lines[0]!.priceCents = 2600;
+    expect(problems(eventSchemas["order.sent"], priced)).toEqual([{ path: "lines[0].priceCents", message: "is not part of the contract" }]);
+  });
+
+  it("refuses an id that is not a UUID and a nullable field of the wrong kind", () => {
+    const bad = { ...copy(sampleSaleClosed), eventId: "42", refundOf: 7, receiptLanguage: undefined };
+    expect(problems(eventSchemas["sale.closed"], bad).map((p) => p.path)).toEqual(["eventId", "refundOf"]);
+    expect(problems(tillSettingsSchema, { ...sampleTillSettings, receiptLanguage: "en" })).toEqual([
+      { path: "receiptLanguage", message: "must be one of nl, fr, de, " },
+    ]);
+  });
+
+  it("finds a sale whose lines do not add up, or a refund that names no sale", () => {
+    expect(saleFaults({ ...sampleSaleClosed, totalCents: 3400 })).toEqual(["The lines do not add up to the total"]);
+    expect(saleFaults({ ...sampleSaleClosed, kind: "refund" })).toEqual(["A refund names the sale it gives back, and a sale names none"]);
+  });
+});
+
+describe("the pretend service", () => {
+  let n = 0;
+  const newId = () => `5e000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
+  const steps = (...values: number[]) => {
+    let i = 0;
+    return () => values[i++ % values.length]!;
+  };
+  const opts = { at: 1_765_800_000_000, businessDate: "2026-12-15", newId };
+
+  it("makes an order and a sale that fit the contract, and the sale adds up", () => {
+    for (const random of [steps(0), steps(0.99), steps(0.1, 0.7, 0.4, 0.9)]) {
+      const made = simulateService(sampleMenuVersion, { ...opts, random })!;
+      expect(problems(saleClosedSchema, made.sale)).toEqual([]);
+      expect(saleFaults(made.sale)).toEqual([]);
+      if (made.order) expect(problems(orderSentSchema, made.order)).toEqual([]);
+      // Every dish sent to the kitchen is named by its sale line, so it is taken from stock once.
+      const sent = (made.order?.lines ?? []).map((l) => l.lineId).sort();
+      expect(made.sale.lines.flatMap((l) => (l.orderLineId ? [l.orderLineId] : [])).sort()).toEqual(sent);
+      for (const l of made.sale.lines) {
+        const p = sampleMenuVersion.products.find((x) => x.id === l.productId)!;
+        expect(l.totalCents).toBe(l.quantity * p.prices.find((x) => x.channel === "dine_in")!.priceCents);
+        expect(p.openPrice).toBe(false);
+      }
+    }
+  });
+
+  it("marks training when asked, and says null for a menu with nothing to sell on the channel", () => {
+    const made = simulateService(sampleMenuVersion, { ...opts, random: steps(0.5), training: true })!;
+    expect(made.sale.training).toBe(true);
+    expect(made.order?.training ?? true).toBe(true);
+    expect(simulateService({ ...sampleMenuVersion, products: [] }, { ...opts, random: steps(0.5) })).toBeNull();
+  });
+});
+
+describe("the till client", () => {
+  it("sends the token as a Bearer token, the body with its length in bytes, and reads a missing menu as null", async () => {
+    const calls: { url: string; init: { method?: string; headers?: Record<string, string>; body?: string } }[] = [];
+    const client = tillClient("https://foodcost.test/", async (url, init = {}) => {
+      calls.push({ url, init });
+      if (url.endsWith("/menu/7")) return new Response("{}", { status: 404 });
+      if (url.endsWith("/site"))
+        return new Response(JSON.stringify({ error: "This till is not enrolled, or was removed." }), { status: 401 });
+      return new Response(JSON.stringify({ results: [] }));
+    });
+    expect(await client.menu("t", 7)).toBeNull();
+    await expect(client.site("t")).rejects.toMatchObject({ status: 401, message: "This till is not enrolled, or was removed." });
+    await client.send("fcd_x", [{ ...sampleOrderSent, label: "Café" }]);
+    const sent = calls.at(-1)!;
+    expect(sent.url).toBe("https://foodcost.test/api/till/v1/events");
+    expect(sent.init.headers).toMatchObject({ authorization: "Bearer fcd_x", "content-type": "application/json" });
+    expect(Number(sent.init.headers!["content-length"])).toBe(sent.init.body!.length + 1);
+  });
+});
+
+describe("the package stands alone", () => {
+  const root = join(import.meta.dirname, "..");
+  it("imports nothing but its own files, so a till under another licence can use it (ADR 0011)", () => {
+    const files = readdirSync(join(root, "src")).filter((f) => f.endsWith(".ts"));
+    expect(files.length).toBeGreaterThan(3);
+    for (const f of files) {
+      const from = [...readFileSync(join(root, "src", f), "utf8").matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]!);
+      expect(
+        from.filter((x) => !x.startsWith("./")),
+        f,
+      ).toEqual([]);
+    }
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { license: string; version: string; dependencies?: object };
+    expect(pkg.license).toBe("MIT");
+    expect(pkg.dependencies).toBeUndefined();
+    expect(pkg.version).toBe(CONTRACT_VERSION);
+    expect(readFileSync(join(root, "LICENSE"), "utf8")).toContain("MIT License");
+  });
+
+  it("its schemas use only what the checker knows", () => {
+    const known = new Set([
+      "$id",
+      "title",
+      "description",
+      "type",
+      "enum",
+      "const",
+      "properties",
+      "required",
+      "additionalProperties",
+      "items",
+      "minimum",
+      "maximum",
+      "minLength",
+      "maxLength",
+      "pattern",
+      "minItems",
+      "maxItems",
+    ]);
+    const look = (s: Schema, path: string) => {
+      for (const key of Object.keys(s)) expect(known.has(key), `${path}.${key}`).toBe(true);
+      // Every object says no to fields it does not name.
+      if (s.type === "object") expect(s.additionalProperties, path).toBe(false);
+      for (const [name, sub] of Object.entries(s.properties ?? {})) look(sub, `${path}.${name}`);
+      if (s.items) look(s.items, `${path}[]`);
+    };
+    look(menuVersionSchema, "MenuVersion");
+    look(tillSettingsSchema, "TillSettings");
+    for (const [type, schema] of Object.entries(eventSchemas)) look(schema, type);
+  });
+});

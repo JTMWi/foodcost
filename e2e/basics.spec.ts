@@ -70,6 +70,38 @@ test.describe("home", () => {
     await tabs.getByRole("link", { name: "Recipes" }).click();
     await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
   });
+
+  test("the blocks on Home can be put in another order, which is kept for the person", async () => {
+    await owner.goto("/#home");
+    await owner.getByRole("button", { name: "Arrange this screen" }).click();
+    // The two kitchen blocks an owner always has, whatever else is listed around them.
+    const two = owner
+      .getByRole("region", { name: "Arrange Home" })
+      .getByRole("listitem")
+      .filter({ hasText: /Running low|Orders/ });
+    await expect(two.first()).toContainText("Running low");
+    await owner.getByRole("button", { name: "Move Running low later" }).click();
+    await expect(owner.getByText(/^Running low, place \d+ of \d+$/)).toBeVisible();
+    await expect(two.first()).toContainText("Orders");
+    await owner.getByRole("button", { name: "Done" }).click();
+    await owner.reload();
+    await owner.getByRole("button", { name: "Arrange this screen" }).click();
+    await expect(two.first()).toContainText("Orders");
+    await owner.getByRole("button", { name: "Back to the standard order" }).click();
+    await owner.getByRole("button", { name: "Tap again to go back to the standard order" }).click();
+    await owner.getByRole("button", { name: "Arrange this screen" }).click();
+    await expect(two.first()).toContainText("Running low");
+    // Dragged by its grip below the other block, it lands there when let go; Cancel then leaves Home as it was.
+    const grip = owner.getByRole("button", { name: /^Move Running low: drag it/ });
+    const from = (await grip.boundingBox())!;
+    const target = (await two.nth(1).boundingBox())!;
+    await owner.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await owner.mouse.down();
+    await owner.mouse.move(from.x + from.width / 2, target.y + target.height - 4, { steps: 8 });
+    await owner.mouse.up();
+    await expect(two.first()).toContainText("Orders");
+    await owner.getByRole("button", { name: "Cancel" }).click();
+  });
 });
 
 test.describe("team", () => {
@@ -352,11 +384,14 @@ test.describe("delivery conditions", () => {
     await owner.getByLabel("Minimum order (optional)").fill("50");
     await owner.getByLabel("Delivery cost (optional)").fill("15");
     await owner.getByLabel("Free delivery from (optional)").fill("150");
+    await owner.getByLabel("Order how many days before delivery (optional)").fill("1");
+    await owner.getByLabel("Order before, time (optional)").fill("14:00");
     await owner.getByRole("button", { name: "Thursday" }).click();
     await owner.getByRole("button", { name: "Save" }).click();
     const row = owner.getByRole("link", { name: /Horeca Totaal/ });
     await expect(row).toContainText("Minimum order");
     await expect(row).toContainText("Delivers on Thursday");
+    await expect(row).toContainText("Order 1 day before delivery, before 14:00");
     const vendorId = (await (await owner.request.get("/api/kitchen/vendors")).json()).find(
       (v: { name: string }) => v.name === "Horeca Totaal",
     ).id;
@@ -710,6 +745,8 @@ test.describe("screens", () => {
     await owner.getByLabel("Name", { exact: true }).fill("Staff door");
     await owner.getByRole("button", { name: "Clock-in kiosk" }).click();
     await expect(owner.getByText(/Android: turn on Screen pinning/)).toBeVisible();
+    // A kiosk shows a QR code to start with; this one is set to the PIN pad alone.
+    await owner.getByRole("button", { name: "Only the PIN pad" }).click();
     await owner.getByRole("button", { name: "Pair the screen" }).click();
     await expect(owner.getByText("Staff door is paired.")).toBeVisible();
 

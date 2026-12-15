@@ -32,6 +32,8 @@ const MenusScreen = later(() => import("./screens/Menus.tsx").then((m) => m.Menu
 const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").then((m) => m.ServerSettingsScreen));
 const ScreensScreen = later(() => import("./screens/Screens.tsx").then((m) => m.ScreensScreen));
 const StationsScreen = later(() => import("./screens/Stations.tsx").then((m) => m.StationsScreen));
+const TillScreen = later(() => import("./screens/Till.tsx").then((m) => m.TillScreen));
+const NotificationsScreen = later(() => import("./screens/Notifications.tsx").then((m) => m.NotificationsScreen));
 const TwoStepScreen = later(() => import("./screens/TwoStep.tsx").then((m) => m.TwoStepScreen));
 const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
 
@@ -68,8 +70,10 @@ const words = () => ({
     clockRules: [t("app.clockRules"), t("app.clockRulesHint")],
     menus: [t("app.menus"), t("app.menusHint")],
     stations: [t("app.stations"), t("app.stationsHint")],
+    till: [t("app.till"), t("app.tillHint")],
     business: [t("app.business"), t("app.businessHint")],
     apps: [t("app.apps"), t("app.appsHint")],
+    notifications: [t("app.notifications"), t("app.notificationsHint")],
     apiTokens: [t("app.apiTokens"), t("app.apiTokensHint")],
     nutrition: [t("app.nutrition"), t("app.nutritionHint")],
     invoiceReaders: [t("app.invoiceReaders"), t("app.invoiceReadersHint")],
@@ -200,7 +204,9 @@ export function App() {
     else if (section === "clockRules") screen = <ClockRulesScreen />;
     else if (section === "menus") screen = <MenusScreen role={company.role} go={go} />;
     else if (section === "stations") screen = <StationsScreen role={company.role} go={go} />;
+    else if (section === "till") screen = <TillScreen role={company.role} go={go} />;
     else if (section === "apps") screen = <AppsScreen onChanged={() => void load()} />;
+    else if (section === "notifications") screen = <NotificationsScreen />;
     else if (section === "twoStep") screen = <TwoStepScreen />;
     else if (section === "security") screen = <SecurityLog />;
     else if (section === "server") screen = <ServerSettingsScreen go={go} />;

@@ -62,6 +62,7 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/shifts` | The roster (package `@foodcost/roster`): shifts and repeats, draft and publish, hours, public holidays, staffing needs, templates, availability, time off, requests for open shifts and notices; the checks, rule values, a person's papers, the Dimona list and reminders |
 | `packages/tasks` | The Tasks add-on (ADR 0022): standard tasks with steps, shown by level (staff, cook, chef, manager, owner), given to people, days or shifts, completed with a log, pictures and videos |
 | `packages/till` | The contract every till connection implements (Unipos, Odoo, Lightspeed, our own) |
+| `packages/till-contract` | The messages Foodcost and our own till send each other. MIT licence, unlike the rest (see its `LICENSE`) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
 | `apps/inventory` | The Stock app (called Inventory before) at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |
@@ -117,14 +118,20 @@ nightly copy of the whole database holds them.
 ## Plain http or https
 
 Foodcost works at a plain address on your own network, such as `http://192.168.1.10:8081`: prices, recipes,
-menu, stock counts, deliveries and orders. Two things do not, because browsers only allow them on https (or on
+menu, stock counts, deliveries and orders. Three things do not, because browsers only allow them on https (or on
 `localhost`):
 
 - **The camera for barcodes.** Type the code or use a hand scanner instead; the app says so.
+- **Notifications on the phone.** A person can get a notification when the app is closed (for now a test; the
+  roster messages follow). An owner or admin switches it on in the back office, Notifications; each person then
+  switches it on for their own phone under My shifts. The server makes its own key pair at the first start on https
+  and keeps it in the settings file (see `VAPID_PRIVATE_KEY` below), and must be able to reach the push services
+  of the browser makers on port 443: `fcm.googleapis.com`, `*.push.apple.com`, `updates.push.services.mozilla.com`
+  and `*.notify.windows.com`. On an iPhone or iPad the app must be on the Home Screen first.
 - **Opening the inventory app without signal.** Counts made while the app is open are still kept on the phone
   and sent when the signal is back, but the app cannot be opened fresh in a cellar with no signal.
 
-For both, put Foodcost behind a reverse proxy with a certificate, set `BASE_URL` to the `https://` address and
+For these, put Foodcost behind a reverse proxy with a certificate, set `BASE_URL` to the `https://` address and
 set `TRUSTED_PROXIES` to the proxy's address.
 
 ## Settings (environment variables)
@@ -140,8 +147,9 @@ set `TRUSTED_PROXIES` to the proxy's address.
 | `FOODCOST_PORT` | no | The port on the machine that Docker maps to it (compose file, default 8081). The compose file also passes it to the server, only so the back office, Server settings, can show it; with an older compose file that screen shows the port inside the container instead |
 | `BREACHED_PASSWORD_CHECK` | no | `true` to refuse passwords found in known breaches (needs internet) |
 | `BACKUP_DIR` | no | Where backups are kept, one folder per company (default `backups` next to the SQLite file, or `data/backups` with PostgreSQL) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_FROM` | no | The mail host that sends invitations and Shifty's roster mail. Empty `SMTP_HOST`: no mail. `SMTP_SECURITY` is `starttls` (always STARTTLS, usual on port 587; a host that can't is refused), `tls` (encrypted from the start, usual on port 465), `none` (never encrypted) or empty (STARTTLS when the host offers it). Port defaults to 587 (465 with `tls`). `SMTP_FROM` is an address or `Name <address>`; a wrong value stops the start. Can also be set in the back office, Server settings, which has a connection test and shows the mail status |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_FROM` | no | The mail host that sends invitations and Shifty's roster mail. Empty `SMTP_HOST`: no mail. `SMTP_SECURITY` is `starttls` (always STARTTLS, usual on port 587; a host that can't is refused), `tls` (encrypted from the start, usual on port 465), `none` (never encrypted) or empty (STARTTLS when the host offers it; with a password set, a host that offers none is refused, so the password never goes out unencrypted). Port defaults to 587 (465 with `tls`). `SMTP_FROM` is an address or `Name <address>`; a wrong value stops the start. Can also be set in the back office, Server settings, which has a connection test and shows the mail status |
 | `SMTP_SECURE` | no | Older: `true` means `SMTP_SECURITY=tls` where `SMTP_SECURITY` is empty |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | no | The key pair for notifications on phones. Leave them alone: on an https address the server makes the pair at its first start and writes it to the settings file in the data folder. Keep that file with your backups of the data folder: without it every phone has to switch notifications on again. Set them in `.env` only to move a pair to another server |
 | `SMTP_PASSWORD` | no | The mail host's password, never shown or backed up. Where `.env` sets none, it can be typed in the back office, Server settings: it is then kept in the settings file, and removed when the mail host is changed there |
 | `BACKUP_TIME` | no | Time of the nightly backup of every company, server time (default `02:30`; `off` turns it off) |
 | `SESSION_IDLE_HOURS` | no | Signed out after this many hours without using the app (default 24, 1 to 720) |
@@ -208,11 +216,22 @@ leaves the database exactly as it was.
 
 Owners and admins make, download and restore backups under Account > Backups. A backup is one company's
 data in a zip (encrypted with AES-256-GCM when the company sets a passphrase): price list, recipes with
-their pictures, menu, stock, staff (sealed details stay sealed) and settings. Keys and passwords for other
+their pictures, menu, stock, staff (sealed details stay sealed), planned production, tasks with their pictures,
+menus on screens with their schedules, the screens with their pictures, and settings. A screen in a backup is its
+name, its site and what it shows, never its pairing: after a restore it is listed as "Not paired" in the back
+office under Screens, where the code of the screen in front of you pairs it again. Videos of tasks, invoice files
+and uploaded staff papers are not in the file; the nightly copy of the whole database keeps them. Keys and passwords for other
 services and sign-in accounts are not in it: after restoring on a new server, set those up again and invite
 people back. Backups can also be copied to S3-compatible storage, WebDAV (Nextcloud, a NAS) or Azure Blob
 Storage after each backup. A restore compares the backup with what is there item by item, makes a safety
-copy first, and can be undone in one step under Admin, Changes (settings stay as restored).
+copy first, and can be undone in one step under Admin, Changes (settings, menus on screens, schedules and screens
+stay as restored; the safety copy has them as they were).
+
+A backup made by hand can hold only some parts ("Back up only some parts"): inventory, stock, recipes, menu and
+screens, planned production, shifts and staff, tasks. A part brings along what it can't be restored without, and
+sites, kitchen stations, roles and which apps are on are in every file. Restoring such a file leaves the other
+parts as they are. The nightly backup always holds everything. When restoring any backup, also a complete one,
+you can tick which of its parts to restore; the rest of the business stays as it is.
 
 `FOODCOST_SEAL_KEY` is part of backups in two ways, so keep a copy of it apart from the server and from the
 backups themselves:

@@ -42,6 +42,16 @@ export {
   type MenuListItem,
   type MenuSettings,
 } from "./menu.ts";
+export {
+  draftMenuVersion,
+  getMenuVersion,
+  listMenuVersions,
+  publishMenuVersion,
+  type LeftOut,
+  type LeftOutReason,
+  type MenuVersionInfo,
+  type Published,
+} from "./menu-versions.ts";
 export { menuForDisplay, type DisplayCategory, type DisplayItem, type DisplayMenu } from "./display.ts";
 export {
   addStation,
@@ -55,6 +65,7 @@ export {
   type DishStation,
   type Station,
 } from "./stations.ts";
+export { ADDONS_MAX, readAddons, setDishAddons, type Addon } from "./addons.ts";
 export { DEFAULT_COURSES, getCourses, PLATE_MINUTES_MAX, setCategoryCourse, setCourses, setDishService, type Course } from "./courses.ts";
 export { prepCard, recipeTree, type PrepCard, type PrepLine, type PrepStep } from "./prep-card.ts";
 export {
@@ -85,6 +96,7 @@ export {
   type SupplierPriceReport,
   type SupplierPrices,
 } from "./supplier-prices.ts";
+export { localDay, localMoment, nextOrderDeadline, type NextDeadline } from "./order-deadline.ts";
 export { allergenReport, menuReport, recipeReport, toCsv, type Report, type ReportRow } from "./reports.ts";
 export {
   checkImages,
@@ -119,3 +131,4 @@ export {
   cleanVatNumber,
   showVatNumber,
 } from "./options.ts";
+export { listDepartments, saveDepartments, setTillFields, tillDishes, type Department, type TillDish } from "./till-fields.ts";

@@ -90,10 +90,21 @@ export function splitToken(token: string): { companyId: string; secret: string }
   return m ? { companyId: m[1]!, secret: m[2]! } : null;
 }
 /** The calendar for a secret, or null for one that is unknown, replaced, or of someone no longer in the list. */
-export async function calendarOf(scope: CompanyScope, secret: string, now = Date.now()): Promise<{ ics: string } | null> {
+export async function calendarOf(
+  scope: CompanyScope,
+  secret: string,
+  now = Date.now(),
+): Promise<{
+  ics: string;
+  /** The login the person is linked to, if any: the caller checks it still belongs to the business. */ userId: string | null;
+} | null> {
   const feed = await scope.selectFrom("calendar_feeds").select("staff_id").where("secret_hash", "=", hash(secret)).executeTakeFirst();
   if (!feed) return null;
-  const person = await scope.selectFrom("staff").select(["display_name", "archived_at"]).where("id", "=", feed.staff_id).executeTakeFirst();
+  const person = await scope
+    .selectFrom("staff")
+    .select(["display_name", "archived_at", "user_id"])
+    .where("id", "=", feed.staff_id)
+    .executeTakeFirst();
   if (!person || person.archived_at != null) return null;
   const today = new Date(now).toISOString().slice(0, 10);
   const shifts = await toldShifts(scope, {
@@ -116,5 +127,5 @@ export async function calendarOf(scope: CompanyScope, secret: string, now = Date
       description: s.note,
     };
   });
-  return { ics: icsOf({ name: "My shifts", now, events }) };
+  return { ics: icsOf({ name: "My shifts", now, events }), userId: person.user_id };
 }

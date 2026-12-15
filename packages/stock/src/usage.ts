@@ -62,6 +62,11 @@ export interface UsageInput {
   note?: string | null;
   /** wasted: why, one of the company's waste reasons (see wasteReasons). */
   reason?: string | null;
+  /**
+   * sold: what the dish got on top (add-ons of a kitchen order), each an ingredient and the whole amount for this sale. They come off
+   * the stock in the same event as the dish.
+   */
+  extras?: { ingredientId: string; qty: number; unit: string; name?: string }[] | null;
   /** The sender's own id for this event: sending it again does nothing (tills retry). */
   eventId?: string | null;
   at?: number;
@@ -105,6 +110,11 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   if (input.kind === "received" && !input.ingredientId) throw new InputError("Choose the ingredient that came in.", "ingredientId");
   const qty = Number(input.qty);
   if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000) throw new InputError("The amount is a number above 0.", "qty");
+  const extras = input.extras ?? [];
+  if (extras.length && input.kind !== "sold") throw new InputError("Only a dish that was sold has add-ons.", "extras");
+  for (const e of extras)
+    if (!Number.isFinite(e.qty) || e.qty <= 0 || e.qty > 1_000_000 || !isUnit(e.unit))
+      throw new InputError("An add-on is an amount above 0 in a unit from the list.", "extras");
   if (input.eventId != null && !ID.test(input.eventId)) throw new InputError("The event id is not valid.", "eventId");
 
   let reason: string | null = null;
@@ -183,6 +193,8 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
         problems.push(...x.problems);
       } else if (p.ingredient_id) amounts.push({ ref: p.ingredient_id, qty: p.qty * qty, unit: p.unit });
     }
+    // Add-ons come off with the dish. One whose ingredient is not kept track of here is listed as skipped, like any other.
+    for (const e of extras) amounts.push({ ref: e.ingredientId, qty: e.qty, unit: e.unit });
   } else {
     const i = await scope.selectFrom("ingredients").select("id").where("id", "=", input.ingredientId!).executeTakeFirst();
     if (!i) throw new InputError("That ingredient doesn't exist any more.", "ingredientId");
@@ -379,6 +391,7 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
         note: input.note?.slice(0, 500) || undefined,
         reason: reason ?? undefined,
         sentBackOf: input.sentBackOf ?? undefined,
+        extras: extras.length ? extras.map((e) => ({ ingredientId: e.ingredientId, qty: e.qty, unit: e.unit, name: e.name })) : undefined,
         moves: training
           ? []
           : [

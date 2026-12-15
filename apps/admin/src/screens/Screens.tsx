@@ -30,6 +30,8 @@ interface Screen {
   unsent?: { count: number; oldest: number | null } | null;
   config: Record<string, unknown>;
   lastSeenAt: number | null;
+  /** False for a screen a restored backup brought back: it is listed, and no screen shows it until one is paired onto it. */
+  paired?: boolean;
 }
 interface Site {
   id: string;
@@ -73,6 +75,43 @@ function seen(at: number | null, now: number): string {
   if (min < 2) return t("screens.seenJustNow");
   if (min < 120) return t("screens.seenMinutes", { count: min });
   return t("screens.seenHours", { count: Math.round(min / 60) });
+}
+
+/** A screen that came back with a restored backup: the code of the screen in front of you pairs it, and it keeps its name, what it shows and its pictures. */
+function PairAgain({ screen, onDone }: { screen: Screen; onDone: (text: string) => void }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function pair(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      await api(`/kitchen/screens/${screen.id}/pair`, { method: "POST", body: { code } });
+      onDone(t("screens.paired", { name: screen.name }));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={pair} noValidate>
+      <p className="fc-line__sub">{t("screens.notPairedHint")}</p>
+      <TextField
+        label={t("screens.codeFor", { name: screen.name })}
+        value={code}
+        onChange={setCode}
+        hint={t("screens.codeHint")}
+        error={error}
+      />
+      <Actions>
+        <Button type="submit" variant="secondary" disabled={busy || !code.trim()}>
+          {t("screens.pairAgain")}
+        </Button>
+      </Actions>
+    </form>
+  );
 }
 
 /** Pair a screen with the code it shows, say what it shows, change that later, or remove it. Managers see the list; owners and admins change it. */
@@ -147,9 +186,10 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
                         <div key={s.id} className="bo-screen">
                           <Line
                             label={s.name}
-                            sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${seen(s.lastSeenAt, Date.now())}${unsentText(s.unsent)}`}
+                            sub={`${data.sites.find((x) => x.id === s.siteId)?.name ?? ""} · ${s.paired === false ? t("screens.notPaired") : seen(s.lastSeenAt, Date.now())}${unsentText(s.unsent)}`}
                             value={modeName(s.mode)}
                           />
+                          {s.paired === false && canWrite ? <PairAgain screen={s} onDone={done} /> : null}
                           {helping ? (
                             <p className="fc-line__sub">
                               {helped
@@ -273,6 +313,10 @@ function ScreenForm({
     );
   }, [mode]);
   const [offline, setOffline] = useState(cfg.offline === true);
+  // What a clock kiosk clocks in with: a QR code for a phone (the default; the PIN pad shows while there is no connection), the PIN pad, or both.
+  const [clockEntry, setClockEntry] = useState<"pin" | "qr" | "both">(
+    cfg.clockEntry === "pin" || cfg.clockEntry === "both" ? cfg.clockEntry : "qr",
+  );
   // A kitchen display: orders, tasks, or both with a switch; with both, what a new order does while the tasks are open.
   const [shown, setShown] = useState<string[]>(
     Array.isArray(cfg.stations) ? cfg.stations.filter((x): x is string => typeof x === "string") : [],
@@ -281,6 +325,9 @@ function ScreenForm({
   const [flash, setFlash] = useState(cfg.flash !== false);
   const [sound, setSound] = useState(cfg.sound !== false);
   const [othersLine, setOthersLine] = useState(cfg.othersLine !== false);
+  const [taskLevel, setTaskLevel] = useState<"staff" | "cook" | "chef" | "manager">(
+    cfg.taskLevel === "staff" || cfg.taskLevel === "chef" || cfg.taskLevel === "manager" ? cfg.taskLevel : "cook",
+  );
   const [timerNumbers, setTimerNumbers] = useState(cfg.timerNumbers !== false);
   const [volume, setVolume] = useState(typeof cfg.volume === "number" ? (cfg.volume <= 35 ? "30" : cfg.volume >= 85 ? "100" : "60") : "60");
   const [page, setPage] = useState<"whoWorks" | "notice">(cfg.page === "notice" ? "notice" : "whoWorks");
@@ -310,7 +357,7 @@ function ScreenForm({
       : mode === "display"
         ? { notice, special, showHours, showAllergenReminder: reminder }
         : mode === "clock"
-          ? { offline }
+          ? { offline, clockEntry }
           : mode === "other"
             ? { page, notice }
             : mode === "kitchen"
@@ -322,8 +369,11 @@ function ScreenForm({
                   stations: shown.filter((id) => atSite.some((x) => x.id === id)),
                   othersLine,
                   timerNumbers,
+                  taskLevel,
                 }
-              : {};
+              : mode === "prep"
+                ? { taskLevel }
+                : {};
   async function save(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -530,6 +580,26 @@ function ScreenForm({
           />
         </>
       ) : null}
+      {mode === "kitchen" || mode === "prep" ? (
+        <>
+          {mode === "prep" || shows !== "orders" ? (
+            <>
+              <FilterChips
+                label={t("screens.taskLevel")}
+                value={taskLevel}
+                onChange={setTaskLevel}
+                options={[
+                  { value: "staff", label: t("screens.taskLevelStaff") },
+                  { value: "cook", label: t("screens.taskLevelCook") },
+                  { value: "chef", label: t("screens.taskLevelChef") },
+                  { value: "manager", label: t("screens.taskLevelManager") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.taskLevelHint")}</p>
+            </>
+          ) : null}
+        </>
+      ) : null}
       {mode === "kitchen" ? (
         <>
           <FilterChips
@@ -631,6 +701,17 @@ function ScreenForm({
       ) : null}
       {mode === "clock" ? (
         <>
+          <FilterChips
+            label={t("screens.clockEntry")}
+            value={clockEntry}
+            onChange={(v) => setClockEntry(v === "pin" || v === "both" ? v : "qr")}
+            options={[
+              { value: "qr", label: t("screens.clockEntryQr") },
+              { value: "both", label: t("screens.clockEntryBoth") },
+              { value: "pin", label: t("screens.clockEntryPin") },
+            ]}
+          />
+          <p className="fc-line__sub">{clockEntry === "pin" ? t("screens.clockEntryHintPin") : t("screens.clockEntryHintQr")}</p>
           <FilterChips
             label={t("screens.offlineUse")}
             value={offline ? "on" : "off"}

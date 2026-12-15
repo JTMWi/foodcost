@@ -53,6 +53,8 @@ interface Font {
   id: string;
   name: string;
   mood: string;
+  /** True for a font the business added by name; the others come with the server. */
+  added?: boolean;
 }
 interface Loaded {
   menus: Menu[];
@@ -176,6 +178,7 @@ export function MenusScreen({ role, go }: { role: string; go: (path: string) => 
                   </Button>
                 </Actions>
                 <Logo logo={data.logo} canWrite={canWrite} onDone={done} />
+                <AddedFonts fonts={data.fonts} canWrite={canWrite} onDone={done} />
                 <Schedules menus={data.menus} schedules={data.schedules} canWrite={canWrite} onDone={done} />
                 <Actions>
                   <Button variant="secondary" onClick={() => go("home")}>
@@ -249,6 +252,96 @@ function Logo({ logo, canWrite, onDone }: { logo: string | null; canWrite: boole
             ) : null}
           </Actions>
         </>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * Fonts the business added by name, on top of the ones that come with the server. The server fetches a Google font once and keeps it, so
+ * the screens get it from here; the licence text of each is one tap away because the licence asks for it to travel with the font.
+ */
+function AddedFonts({ fonts, canWrite, onDone }: { fonts: Font[]; canWrite: boolean; onDone: (m: string) => void }) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const added = fonts.filter((f) => f.added);
+  async function act(what: string, fn: () => Promise<string>) {
+    setError(null);
+    setBusy(what);
+    try {
+      onDone(await fn());
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+  const add = () =>
+    act("add", async () => {
+      const { font } = await api<{ font: Font }>("/kitchen/menus/fonts", { method: "POST", body: { name } });
+      setName("");
+      return t("menus.fontAdded", { name: font.name });
+    });
+  return (
+    <section aria-label={t("menus.fontsTitle")}>
+      <h3>{t("menus.fontsTitle")}</h3>
+      <p className="fc-line__sub">{t("menus.fontsIntro", { count: fonts.length - added.length })}</p>
+      {added.length === 0 ? <p>{t("menus.fontsNone")}</p> : null}
+      {added.map((f) => (
+        <div key={f.id}>
+          <Line
+            label={f.name}
+            value={
+              <a
+                href={`/api/kitchen/menus/fonts/${encodeURIComponent(f.id)}/LICENSE.txt`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={t("menus.fontLicenceOf", { name: f.name })}
+              >
+                {t("menus.fontLicence")}
+              </a>
+            }
+          />
+          {canWrite ? (
+            <Actions>
+              <Button
+                variant="secondary"
+                disabled={busy !== null}
+                label={t("menus.fontRemoveNamed", { name: f.name })}
+                onClick={() =>
+                  void act(f.id, async () => {
+                    await api(`/kitchen/menus/fonts/${encodeURIComponent(f.id)}`, { method: "DELETE" });
+                    return t("menus.fontRemoved", { name: f.name });
+                  })
+                }
+              >
+                {t("menus.fontRemove")}
+              </Button>
+            </Actions>
+          ) : null}
+        </div>
+      ))}
+      {canWrite ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim() && busy === null) void add();
+          }}
+        >
+          <TextField
+            label={t("menus.fontName")}
+            hint={t("menus.fontNameHint")}
+            value={name}
+            onChange={setName}
+            error={error ?? undefined}
+          />
+          <Actions>
+            <Button type="submit" disabled={busy !== null || !name.trim()}>
+              {busy === "add" ? t("menus.fontAdding") : t("menus.fontAdd")}
+            </Button>
+          </Actions>
+        </form>
       ) : null}
     </section>
   );
@@ -536,6 +629,7 @@ function MenuForm({
             fallbackTitle={name}
             logoSrc={preview.logo ? `/api/kitchen/menu-logo?v=${encodeURIComponent(preview.logo)}` : null}
             fontsBase="/screen/fonts/"
+            ownFontsBase="/api/kitchen/menus/fonts/"
           />
         </div>
       ) : null}

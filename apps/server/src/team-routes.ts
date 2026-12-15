@@ -12,7 +12,8 @@ import {
   type Access,
   type Auth,
 } from "@foodcost/auth";
-import { InputError, type Db } from "@foodcost/db";
+import { InputError, withCompany, type Db } from "@foodcost/db";
+import { removeDevicesOf } from "@foodcost/push";
 import type { SessionVars } from "./session.ts";
 
 type Member = { userId: string; companyId: string; role: string; access: Access };
@@ -134,7 +135,13 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
         headers: headers(c),
         body: { email, role: "cook", organizationId: c.get("member").companyId },
       });
-      await setInvitationRoles(db, c.get("member").companyId, made.id, give.keys);
+      try {
+        await setInvitationRoles(db, c.get("member").companyId, made.id, give.keys);
+      } catch (e) {
+        // Never leave the invitation behind with the role it was made with: that may be more than was meant.
+        await auth.api.cancelInvitation({ headers: headers(c), body: { invitationId: made.id } }).catch(() => undefined);
+        throw e;
+      }
       return c.json(
         {
           id: made.id,
@@ -189,6 +196,8 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
         throw new TeamError("Only an owner can remove an owner.", 403);
       if (target.userId === c.get("member").userId) throw new TeamError("You can't remove yourself here. Ask another owner or admin.", 400);
       await auth.api.removeMember({ headers: headers(c), body: { memberIdOrEmail: target.id, organizationId: c.get("member").companyId } });
+      // Their phones get no more notifications from this business (ADR 0033).
+      await withCompany(db, c.get("member").companyId, (s) => removeDevicesOf(s, target.userId));
       return c.json({ ok: true });
     } catch (e) {
       return fail(c, e);

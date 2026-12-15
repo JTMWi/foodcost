@@ -207,10 +207,59 @@ describe("a kitchen display", () => {
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
-  it("corrects an order on the display: how many, a dish taken off, the accept taken back, all sent with one save", async () => {
+  it("tells front of house from a card: more wait on a dish, out of stock, and in stock again", async () => {
+    const own = (id: string, name: string, extra: object = {}) => ({
+      ...ticket("x", "", name, "accepted").lines[0]!,
+      id,
+      plateMinutes: 10,
+      ...extra,
+    });
+    let lines: object[] = [own("l1", "Penne"), own("l2", "Steak")];
+    const server = fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": () => tickets([{ ...ticket("o1", "Table 4", "x"), lines }]),
+      "POST /tickets/o1/wait": () => {
+        lines = [own("l1", "Penne", { extraMinutes: 5 }), own("l2", "Steak")];
+        return { body: { order: null } };
+      },
+      "POST /tickets/o1/out": (sent: { body?: unknown }) => {
+        const out = (sent.body as { out: boolean }).out;
+        lines = [own("l1", "Penne", { extraMinutes: 5 }), own("l2", "Steak", out ? { outAt: 5 } : {})];
+        return { body: { order: null } };
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Tell front of house about the order for Table 4" }));
+    expect(screen.getByText(/The person who booked the order gets a message/)).toBeTruthy();
+    // While telling there is nothing to mark done.
+    expect(screen.queryByRole("button", { name: "Penne for Table 4 is done" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Penne takes 5 minutes longer" }));
+    await waitFor(() => expect(server.sent("/tickets/o1/wait").map((c) => c.body)).toEqual([{ lineId: "l1", minutes: 5 }]));
+    // The card is back, with the wait on the dish: 10 to plate and 5 more.
+    expect(await screen.findByText(/5 minutes extra wait/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Penne for Table 4 is done" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Tell front of house about the order for Table 4" }));
+    expect(screen.getByRole("button", { name: "Clear the extra wait of Penne" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear the extra wait of Steak" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Steak is out of stock" }));
+    await waitFor(() => expect(server.sent("/tickets/o1/out").map((c) => c.body)).toEqual([{ lineId: "l2", out: true }]));
+    // An out-of-stock dish is not made: no Done for it, and it can be taken back from the same place.
+    expect(await screen.findByText("out of stock")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Steak for Table 4 is done" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Tell front of house about the order for Table 4" }));
+    expect(screen.queryByRole("button", { name: "Steak is out of stock" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Steak is in stock again" }));
+    await waitFor(() => expect(server.sent("/tickets/o1/out").map((c) => c.body)[1]).toEqual({ lineId: "l2", out: false }));
+    expect(await screen.findByRole("button", { name: "Steak for Table 4 is done" })).toBeTruthy();
+  });
+
+  it("corrects an order on the display: how many, add-ons, a dish taken off, the accept taken back, all sent with one save", async () => {
     const own = (id: string, name: string, qty: number) => ({ ...ticket("x", "", name, "accepted").lines[0]!, id, qty });
     const done = { ...ticket("x", "", "Soup", "done").lines[0]!, id: "l9" };
-    let lines: object[] = [own("l1", "Penne", 2), own("l2", "Steak", 1), done];
+    const cheese = { id: "a1", name: "Extra cheese" };
+    const bacon = { id: "a2", name: "Bacon" };
+    let lines: object[] = [{ ...own("l1", "Penne", 2), addons: [cheese], addonChoices: [cheese, bacon] }, own("l2", "Steak", 1), done];
     const server = fakeServer({
       "GET /config": config({ shows: "orders" }),
       "GET /tickets": () => tickets([{ ...ticket("o1", "Table 4", "x"), lines }]),
@@ -220,7 +269,7 @@ describe("a kitchen display", () => {
       },
     });
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Edit the order for Table 4" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Correct the order for Table 4" }));
     // While editing there is nothing to mark done, and the dish that is done has nothing to change.
     expect(screen.queryByRole("button", { name: "Penne for Table 4 is done" })).toBeNull();
     expect(screen.queryByRole("button", { name: "One Soup more" })).toBeNull();
@@ -230,7 +279,14 @@ describe("a kitchen display", () => {
     fireEvent.click(screen.getByRole("button", { name: "Take Steak off the order" }));
     fireEvent.click(screen.getByRole("button", { name: "Keep Steak on the order" }));
     fireEvent.click(screen.getByRole("button", { name: "Take Steak off the order" }));
-    fireEvent.click(screen.getByRole("button", { name: "Take back the accept" }));
+    // The three parts of Correct. The penne came with extra cheese: bacon goes on, the cheese comes off.
+    for (const part of ["Change quantity", "Add-ons", "Undo accept"]) expect(screen.getByRole("heading", { name: part })).toBeTruthy();
+    expect(screen.getByText(/with Extra cheese/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Extra cheese on Penne" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Bacon on Penne" }));
+    fireEvent.click(screen.getByRole("button", { name: "Extra cheese on Penne" }));
+    expect(screen.queryByRole("button", { name: /on Steak/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Set the order back to not accepted" }));
     // Nothing was sent yet.
     expect(server.sent("/tickets/o1/correct")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Save the changes" }));
@@ -240,7 +296,7 @@ describe("a kitchen display", () => {
           unaccept: true,
           lines: [
             { lineId: "l2", remove: true },
-            { lineId: "l1", qty: 3 },
+            { lineId: "l1", qty: 3, addons: ["a2"] },
           ],
         },
       ]),
@@ -249,7 +305,7 @@ describe("a kitchen display", () => {
     expect(await screen.findByRole("button", { name: "Accept the order for Table 4" })).toBeTruthy();
     expect(screen.queryByText(/Steak/)).toBeNull();
     // Cancel sends nothing.
-    fireEvent.click(screen.getByRole("button", { name: "Edit the order for Table 4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Correct the order for Table 4" }));
     fireEvent.click(screen.getByRole("button", { name: "One Penne more" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByText("3 × Penne")).toBeTruthy();

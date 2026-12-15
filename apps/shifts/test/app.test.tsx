@@ -76,7 +76,13 @@ describe("the shift planning app", () => {
       expect(
         server.calls.map((c) => c.path),
         hash,
-      ).toEqual(["/me", "/kitchen/apps", `/kitchen/my/home?today=${today()}`, `/kitchen/my/home/planner?today=${today()}`]);
+      ).toEqual([
+        "/me",
+        "/kitchen/apps",
+        `/kitchen/my/home?today=${today()}`,
+        "/kitchen/home-layout",
+        `/kitchen/my/home/planner?today=${today()}`,
+      ]);
       cleanup();
     }
   });

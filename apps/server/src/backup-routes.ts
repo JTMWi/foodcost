@@ -16,6 +16,10 @@ import {
   LOCATION_TYPES,
   locationById,
   locationFromInput,
+  cleanParts,
+  narrowBundle,
+  PART_NEEDS,
+  PARTS,
   makeBackup,
   nextBackupRun,
   openBackup,
@@ -32,6 +36,7 @@ import {
   NAME_RE,
   type BackupEnv,
   type Bundle,
+  type Part,
   type LocationInput,
   type RestoreOptions,
 } from "@foodcost/backup";
@@ -66,6 +71,8 @@ interface Staged {
   userId: string;
   name: string;
   bundle: Bundle;
+  /** The parts of it to restore; null for all it holds. */
+  parts: Part[] | null;
   at: number;
 }
 const STAGE_MS = 30 * 60_000;
@@ -97,13 +104,30 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     const now = Date.now();
     for (const [k, v] of staged) if (now - v.at > STAGE_MS || v.companyId === cid(c)) staged.delete(k);
     const id = crypto.randomUUID();
-    staged.set(id, { companyId: cid(c), userId: c.get("member").userId, name, bundle, at: now });
+    staged.set(id, { companyId: cid(c), userId: c.get("member").userId, name, bundle, parts: null, at: now });
     return id;
   }
-  async function compare(c: Context<Env>, bundle: Bundle, name: string) {
+  /**
+   * What a restore of the staged backup would change, for the parts chosen so far. `info.parts` is what the file
+   * holds (null: everything), `choose` the parts that can be picked from it, `chosen` the ones this answer is about
+   * (null: all the file holds).
+   */
+  async function review(c: Context<Env>, id: string, s: Staged) {
     const co = await h.company(c);
-    const analysis = await run(c, (s) => analyseBackup(s, bundle, sealer, co));
-    return c.json({ id: stage(c, bundle, name), name, ...analysis });
+    const analysis = await run(c, (scope) => analyseBackup(scope, narrowBundle(s.bundle, s.parts), sealer, co));
+    const inFile = s.bundle.meta.parts ?? null;
+    return c.json({
+      id,
+      name: s.name,
+      ...analysis,
+      info: { ...analysis.info, parts: inFile },
+      choose: PARTS.filter((p) => !inFile || inFile.includes(p)).map((p) => ({ id: p, needs: PART_NEEDS[p] })),
+      chosen: s.parts,
+    });
+  }
+  async function compare(c: Context<Env>, bundle: Bundle, name: string) {
+    const id = stage(c, bundle, name);
+    return review(c, id, staged.get(id)!);
   }
   const download = (c: Context<Env>, name: string, bytes: Buffer) => {
     c.header("Content-Type", name.endsWith(".enc") ? "application/octet-stream" : "application/zip");
@@ -144,6 +168,8 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
       serverCopy: readServerCopyStatus(env.dir),
       locations: locations.map(publicLocation),
       types: LOCATION_TYPES,
+      // The parts a backup can be made of, each with the parts it brings along.
+      parts: PARTS.map((id) => ({ id, needs: PART_NEEDS[id] })),
       sealKey: !!sealer,
     });
   });
@@ -156,7 +182,10 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
 
   app.post("/backups", async (c) => {
     if (!ok(c)) return h.refuse(c);
-    return oneAtATime(c, async () => c.json(await makeBackup(env, cid(c), "manual"), 201));
+    // No body: everything. `parts`: only those, with what they need (the answer's `parts` says what the file holds).
+    const input = (c.req.header("content-type") ?? "").includes("json") ? await h.body<{ parts?: unknown }>(c) : {};
+    const parts = cleanParts(input.parts);
+    return oneAtATime(c, async () => c.json(await makeBackup(env, cid(c), "manual", new Date(), parts), 201));
   });
 
   app.get("/backups/files/:name", async (c) => {
@@ -203,6 +232,27 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
     });
   });
 
+  /**
+   * Chooses which parts of the opened backup to restore, and compares again. A part brings along what it needs; every
+   * part the file holds (or none named) is the whole file. Nothing is changed here: the restore itself asks the password.
+   */
+  app.post("/backups/restore/parts", async (c) => {
+    if (!ok(c)) return h.refuse(c);
+    const input = await h.body<{ id?: unknown; parts?: unknown }>(c);
+    const id = String(input.id ?? "");
+    const s = staged.get(id);
+    if (!s || s.companyId !== cid(c) || Date.now() - s.at > STAGE_MS)
+      return c.json({ error: "That comparison has expired. Open the backup again." }, 410);
+    const asked = cleanParts(input.parts);
+    const inFile = s.bundle.meta.parts ?? null;
+    if (asked && inFile && asked.some((p) => !inFile.includes(p)))
+      throw new InputError("This backup does not hold that part. Choose from the parts it has.", "parts");
+    return oneAtATime(c, async () => {
+      s.parts = asked && inFile && inFile.every((p) => asked.includes(p)) ? null : asked;
+      return review(c, id, s);
+    });
+  });
+
   app.post("/backups/restore", async (c) => {
     if (!ok(c)) return h.refuse(c);
     const input = await h.body<RestoreOptions & { id?: unknown }>(c);
@@ -217,12 +267,18 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
       const result = await restoreBackup(
         env,
         cid(c),
-        s.bundle,
+        // Only the parts that were chosen and compared; the rest of the file is not read for this restore.
+        narrowBundle(s.bundle, s.parts),
         { mode: input.mode, defaultChoice: input.defaultChoice, choices: input.choices },
         ctx,
       );
-      await h.log(c, "backup.restored", { from: s.name, mode: input.mode ?? null, batchId: ctx.batchId });
-      return c.json({ ...result, from: s.name });
+      await h.log(c, "backup.restored", {
+        from: s.name,
+        mode: input.mode ?? null,
+        batchId: ctx.batchId,
+        ...(s.parts ? { parts: s.parts.join(",") } : {}),
+      });
+      return c.json({ ...result, from: s.name, parts: s.parts });
     });
   });
 

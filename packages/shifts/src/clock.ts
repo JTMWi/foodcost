@@ -8,7 +8,8 @@ import { addDays, dayOf, mondayOf, parseTime } from "./time.ts";
  * a mistake is put right by a `clock.corrected` event that says who, why and what it replaced. What a person
  * is doing now, and the sessions of a day, are worked out from the events each time they are asked for.
  */
-export const SOURCES = ["phone", "kiosk", "nfc", "manual"] as const;
+/** "till": clocked in on our own till, which sends it over the till contract (one clock for the till and the timesheet). */
+export const SOURCES = ["phone", "kiosk", "nfc", "manual", "till"] as const;
 export type ClockSource = (typeof SOURCES)[number];
 export const ACTIONS = ["in", "break_start", "break_end", "out"] as const;
 export type ClockAction = (typeof ACTIONS)[number];
@@ -260,9 +261,10 @@ export interface ClockInput {
   madeAt?: number | null;
   /**
    * Own-device clock-in (ADR 0029, phase 4): asked once the place of a clock-in is known and before anything is written. It returns
-   * what is recorded as `place` (a method, never coordinates or an address) or throws the refusal the person is shown.
+   * what is recorded as `place` (a method, never coordinates or an address) or throws the refusal the person is shown. `chosen` says
+   * the person picked the site themselves (no shift of theirs said where they are), so a site without rules is no way around another's.
    */
-  placeCheck?: (scope: CompanyScope, siteId: string, now: number) => Promise<Record<string, unknown> | null>;
+  placeCheck?: (scope: CompanyScope, siteId: string, now: number, how: { chosen: boolean }) => Promise<Record<string, unknown> | null>;
 }
 
 /** Clock in, start or end a break, clock out. The moment is the server's, never the phone's. */
@@ -296,6 +298,7 @@ export async function clockAction(scope: CompanyScope, input: ClockInput, receiv
   let siteId = status.siteId;
   let shiftId = status.shiftId;
   let day: string;
+  let chosen = false;
   if (input.action === "in") {
     if (status.status !== "out") throw new InputError("You are already clocked in. Clock out first.", "action");
     const match = await matchShift(scope, input.staffId, now, sites);
@@ -305,6 +308,7 @@ export async function clockAction(scope: CompanyScope, input: ClockInput, receiv
       day = match.day;
     } else {
       siteId = input.siteId ?? null;
+      chosen = siteId != null;
       if (!siteId) {
         const active = [...sites.entries()].filter(([, s]) => s.active);
         if (active.length === 1) siteId = active[0]![0];
@@ -325,7 +329,7 @@ export async function clockAction(scope: CompanyScope, input: ClockInput, receiv
     const open = runningOf(sessionsOf(events), input.staffId, now);
     day = open?.day ?? (site ? businessDayOf(now, site.zone, site.startsMinute) : new Date(now).toISOString().slice(0, 10));
   }
-  const place = input.action === "in" && input.placeCheck && siteId ? await input.placeCheck(scope, siteId, now) : null;
+  const place = input.action === "in" && input.placeCheck && siteId ? await input.placeCheck(scope, siteId, now, { chosen }) : null;
   const id = input.eventId ?? crypto.randomUUID();
   await scope
     .insertInto("events", {

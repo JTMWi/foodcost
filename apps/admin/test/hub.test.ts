@@ -11,8 +11,8 @@ describe("what the back office offers", () => {
     const all = [
       "access: team, roles",
       "staff: people, positions, sites",
-      "screens: screens, stations, menus, clockRules",
-      "business: business, apps",
+      "screens: screens, stations, menus, till, clockRules",
+      "business: business, apps, notifications",
       "integrations: apiTokens, nutrition, invoiceReaders, barcodeServices",
       "security: password, twoStep, security",
       "data: backups, changes, supplierPrices",
@@ -26,7 +26,7 @@ describe("what the back office offers", () => {
     rememberAccess("manager", ["staff.read", "cost.read", "settings.read", "backoffice.enter", "device.read"]);
     expect(ids("manager")).toEqual([
       "staff: people, positions, sites",
-      "screens: screens, stations, menus",
+      "screens: screens, stations, menus, till",
       "integrations: apiTokens",
       "security: password",
       "data: changes",
@@ -38,7 +38,7 @@ describe("what the back office offers", () => {
       "access: team, roles",
       "staff: people, positions, sites",
       "screens: screens, clockRules",
-      "business: business, apps",
+      "business: business, apps, notifications",
       "integrations: apiTokens",
       "security: password, twoStep, security",
       "data: backups",
@@ -51,7 +51,7 @@ describe("what the back office offers", () => {
     expect(ids("night_lead", { ...apps, kitchen: false })).toEqual([
       "access: team, roles",
       "staff: people, positions, sites",
-      "business: business, apps",
+      "business: business, apps, notifications",
       "integrations: apiTokens",
       "security: password, twoStep, security",
       "data: backups",

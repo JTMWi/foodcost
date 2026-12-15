@@ -8,7 +8,7 @@ import { InputError } from "@foodcost/db";
  * (which method passed, or "outside") is all that is recorded on the clock event.
  */
 export const OWN_MODES = ["anywhere", "place", "off"] as const;
-export const METHODS = ["ip", "tag", "circle"] as const;
+export const METHODS = ["ip", "code", "tag", "circle"] as const;
 export type OwnMode = (typeof OWN_MODES)[number];
 export type Method = (typeof METHODS)[number];
 
@@ -181,8 +181,21 @@ export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng
 }
 export const inCircle = (c: NonNullable<PlaceRules["circle"]>, p: { lat: number; lng: number }) => distanceM(c, p) <= c.radius;
 
-/* ---- the tag at the door ---- */
+/* ---- the code on a screen, and the tag at the door ---- */
 
+export const CODE_SECONDS = 30;
+/** The six digits a screen shows for the 30 seconds that begin at `slot` (a number of 30-second steps), made from a key only the server and that screen's record hold. */
+export function codeFor(key: string, slot: number): string {
+  const h = createHmac("sha256", key).update(`code|${slot}`).digest();
+  return String(h.readUInt32BE(0) % 1_000_000).padStart(6, "0");
+}
+export const slotOf = (now: number) => Math.floor(now / (CODE_SECONDS * 1000));
+/** True when `code` is the one of any of these keys for this 30 seconds or the one before it (a phone's camera takes a moment). */
+export function codeMatches(keys: readonly string[], code: unknown, now: number): boolean {
+  if (typeof code !== "string" || !/^\d{6}$/.test(code)) return false;
+  const slot = slotOf(now);
+  return keys.some((k) => [slot, slot - 1].some((s) => safeEqual(codeFor(k, s), code)));
+}
 /** What a tag at the door carries for a site: the same every time it is touched, until a new tag address is made. */
 export const tagToken = (key: string, siteId: string): string =>
   createHmac("sha256", key).update(`tag|${siteId}`).digest("base64url").slice(0, 32);
@@ -202,6 +215,7 @@ export interface Evidence {
   ip: string | null;
   /** A position read once at the tap; used here and dropped. */
   position?: { lat: number; lng: number } | null;
+  codeOk: boolean;
   tagOk: boolean;
 }
 /** What is written on the clock event: which way passed, or that the person was outside and let through. Never a place or an address. */
@@ -213,6 +227,7 @@ export function evaluate(rules: PlaceRules, e: Evidence): Verdict {
   if (rules.own === "anywhere") return { ok: true, place: { method: "anywhere" } };
   const passes: Record<Method, boolean> = {
     ip: rules.methods.includes("ip") && ipInRanges(e.ip, rules.ips),
+    code: rules.methods.includes("code") && e.codeOk,
     tag: rules.methods.includes("tag") && e.tagOk,
     circle: rules.methods.includes("circle") && !!rules.circle && !!e.position && inCircle(rules.circle, e.position),
   };
@@ -226,6 +241,7 @@ export function outsideMessage(rules: PlaceRules): string {
   const asks: string[] = [];
   if (rules.methods.includes("ip")) asks.push("connect to the site's WiFi");
   if (rules.methods.includes("circle")) asks.push("allow your location while you are at the site");
+  if (rules.methods.includes("code")) asks.push("scan the code on the screen at the site");
   if (rules.methods.includes("tag")) asks.push("touch the tag at the door");
   const list = asks.length <= 1 ? (asks[0] ?? "") : `${asks.slice(0, -1).join(", ")} or ${asks.at(-1)!}`;
   return `You don't seem to be at the site.${list ? ` Please ${list}, then try again.` : ""} Or ask a manager to add your time.`;

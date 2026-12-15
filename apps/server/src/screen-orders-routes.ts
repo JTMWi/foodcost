@@ -2,8 +2,8 @@ import type { Hono } from "hono";
 import { InputError, withCompany, type CompanyScope, type Db } from "@foodcost/db";
 import type { DeviceIdentity } from "@foodcost/auth";
 import { stationsShown } from "@foodcost/auth";
-import { getCourses, listStations, stationOfDishes } from "@foodcost/kitchen";
-import { acceptOrder, correctOrder, finishLines, openOrders, orderHistory, sendBack } from "@foodcost/stock";
+import { getCourses, listStations, setSoldOut, stationOfDishes } from "@foodcost/kitchen";
+import { acceptOrder, addWait, correctOrder, finishLines, markOut, openOrders, orderHistory, sendBack } from "@foodcost/stock";
 
 import type { ScreenKit, Vars } from "./screen-routes.ts";
 import { KITCHEN_SCREENS, showsOf } from "./screen-task-routes.ts";
@@ -99,6 +99,49 @@ export function screenOrdersRoutes(db: Db) {
       return c.json({ order });
     });
 
+    // The kitchen tells front of house: more wait on a dish (`minutes`, negative takes some back), counted by every display's timer.
+    app.post("/tickets/:id/wait", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const no = await closed(d);
+      if (no) return c.json({ error: no }, 403);
+      const input = (await c.req.json().catch(() => ({}))) as { lineId?: unknown; minutes?: unknown };
+      const order = await withCompany(db, d.companyId, async (s) =>
+        addWait(s, {
+          orderId: c.req.param("id") ?? "",
+          siteId: d.siteId,
+          stations: (await mine(s, d)).map((x) => x.id),
+          lineId: input.lineId,
+          minutes: input.minutes,
+          now: kit.now(),
+        }),
+      );
+      return c.json({ order });
+    });
+    // ... or that a dish is out of stock (`out` false: it is there after all). The dish is marked sold out on the menu as well, like
+    // the tap in the app, so nobody books it again; the change is the screen's, and can be undone like any other.
+    app.post("/tickets/:id/out", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const no = await closed(d);
+      if (no) return c.json({ error: no }, 403);
+      const input = (await c.req.json().catch(() => ({}))) as { lineId?: unknown; out?: unknown };
+      if (input.out != null && typeof input.out !== "boolean") throw new InputError("Say whether it is out of stock.", "out");
+      const out = input.out !== false;
+      const order = await withCompany(db, d.companyId, async (s) => {
+        const done = await markOut(s, {
+          orderId: c.req.param("id") ?? "",
+          siteId: d.siteId,
+          stations: (await mine(s, d)).map((x) => x.id),
+          lineId: input.lineId,
+          out,
+          now: kit.now(),
+        });
+        if (done.menuItemId)
+          await setSoldOut(s, { userId: null, source: "device", batchId: crypto.randomUUID(), now: kit.now() }, done.menuItemId, out);
+        return done.order;
+      });
+      return c.json({ order });
+    });
+
     app.get("/orders", kit.need(KITCHEN_SCREENS), async (c) => {
       const d = c.get("screen");
       if (showsOf(d, kit.now()) === "tasks") return c.json({ error: "This screen shows tasks only." }, 403);
@@ -138,6 +181,7 @@ export function screenOrdersRoutes(db: Db) {
           eventId: (input.eventId as string | null | undefined) ?? null,
           userId: null,
           deviceId: d.deviceId,
+          siteId: d.siteId,
         }),
       );
       return c.json({ ok: true, duplicate: done.duplicate }, 201);

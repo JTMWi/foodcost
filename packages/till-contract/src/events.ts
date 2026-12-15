@@ -1,0 +1,258 @@
+import type { Schema } from "./check.ts";
+import { SALES_CHANNELS, VAT_CODES, type SalesChannel, type VatCode } from "./menu-version.ts";
+
+/**
+ * What a till tells Foodcost, each as an event with an id the till made (a UUID). Sending an event again changes nothing: the
+ * answer says `duplicate`. These are management figures and kitchen work; the fiscal record of a sale is the till's own journal.
+ */
+interface EventBase {
+  /** A UUID made by the till. The same id is the same event. */
+  eventId: string;
+  /** When it happened on the till, epoch milliseconds. */
+  at: number;
+  /** True for training mode: Foodcost counts nothing, moves no stock and sends nothing to the kitchen. */
+  training: boolean;
+}
+
+/** An order (or a further round of one) goes to the kitchen. No price: a kitchen never sees one. */
+export interface OrderSent extends EventBase {
+  type: "order.sent";
+  /** The till's id of this round, a UUID; later events name it. */
+  orderId: string;
+  /** The table or the name it is for. */
+  label: string;
+  note: string | null;
+  lines: OrderLine[];
+}
+export interface OrderLine {
+  /** A UUID; a sale line names it in `orderLineId` so the dish is taken from stock once. */
+  lineId: string;
+  /** A product id from the menu version. */
+  productId: string;
+  /** 1 to 99. */
+  quantity: number;
+  note: string | null;
+}
+
+/** Lines of a sent order change before the kitchen made them: another quantity, or 0 to take the dish off. */
+export interface OrderChanged extends EventBase {
+  type: "order.changed";
+  orderId: string;
+  lines: { lineId: string; quantity: number }[];
+}
+
+export const PAYMENT_METHODS = ["cash", "card", "voucher", "other"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** A sale or a refund was signed and closed on the till. */
+export interface SaleClosed extends EventBase {
+  type: "sale.closed";
+  /** The till's id of the ticket, a UUID. */
+  saleId: string;
+  kind: "sale" | "refund";
+  /** For a refund: the sale it gives back; null for a sale. */
+  refundOf: string | null;
+  /** The number printed on the receipt. */
+  ticketNumber: string;
+  /** The booking date the till counted it on, YYYY-MM-DD. */
+  businessDate: string;
+  channel: SalesChannel;
+  /** The till's own id of the terminal it was made on. */
+  terminalId: string;
+  /** Foodcost's id of the staff member; null when the till can't tell (the robot user). */
+  staffId: string | null;
+  lines: SaleLine[];
+  /** What the guest paid, VAT included; the sum of the lines. Positive for a refund too: `kind` says which way. */
+  totalCents: number;
+  payments: { method: PaymentMethod; amountCents: number }[];
+}
+export interface SaleLine {
+  /** A UUID. */
+  lineId: string;
+  /** A product id from the menu version; null for something the menu does not hold. */
+  productId: string | null;
+  code: string;
+  name: string;
+  /** Pieces, grams or millilitres, as the product's quantity type says. */
+  quantity: number;
+  /** VAT included. */
+  totalCents: number;
+  vatCode: VatCode;
+  /** The order line this was sent to the kitchen as; null: it never went to the kitchen, so the sale itself takes it from stock. */
+  orderLineId: string | null;
+}
+
+/**
+ * Someone starts or ends work on the till. A registered till must record this; Foodcost counts the same moment for the timesheet, so
+ * nobody clocks in twice. A person who is already clocked in (or out) is `refused` with the reason, which the till may show.
+ */
+export interface ClockPunch extends EventBase {
+  type: "clock.in" | "clock.out";
+  /** Foodcost's id of the person, from `TillStaff`. */
+  staffId: string;
+}
+
+export type TillEvent = OrderSent | OrderChanged | SaleClosed | ClockPunch;
+export type TillEventType = TillEvent["type"];
+
+/** What a till posts: at most `EVENTS_MAX` events, oldest first. */
+export interface EventBatch {
+  events: TillEvent[];
+}
+export const EVENTS_MAX = 100;
+
+/**
+ * One answer per event, in the order sent. `recorded` and `duplicate` are both "done, don't send it again"; `ignored` is a training
+ * event; `refused` will never be accepted as it is (`reason` says why), so the till keeps it aside instead of retrying.
+ */
+export interface EventAnswer {
+  results: { eventId: string | null; status: "recorded" | "duplicate" | "ignored" | "refused"; reason: string | null }[];
+}
+
+const UUID = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
+const id: Schema = { type: "string", pattern: UUID };
+const text = (max: number): Schema => ({ type: "string", minLength: 1, maxLength: max });
+const textOrNull = (max: number): Schema => ({ type: ["string", "null"], maxLength: max });
+const base = { eventId: id, at: { type: "integer", minimum: 0 }, training: { type: "boolean" } } satisfies Record<string, Schema>;
+
+export const orderSentSchema: Schema = {
+  title: "OrderSent",
+  type: "object",
+  additionalProperties: false,
+  required: ["eventId", "type", "at", "training", "orderId", "label", "note", "lines"],
+  properties: {
+    ...base,
+    type: { type: "string", const: "order.sent" },
+    orderId: id,
+    label: text(40),
+    note: textOrNull(200),
+    lines: {
+      type: "array",
+      minItems: 1,
+      maxItems: 60,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["lineId", "productId", "quantity", "note"],
+        properties: { lineId: id, productId: text(64), quantity: { type: "integer", minimum: 1, maximum: 99 }, note: textOrNull(120) },
+      },
+    },
+  },
+};
+
+export const orderChangedSchema: Schema = {
+  title: "OrderChanged",
+  type: "object",
+  additionalProperties: false,
+  required: ["eventId", "type", "at", "training", "orderId", "lines"],
+  properties: {
+    ...base,
+    type: { type: "string", const: "order.changed" },
+    orderId: id,
+    lines: {
+      type: "array",
+      minItems: 1,
+      maxItems: 60,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["lineId", "quantity"],
+        properties: { lineId: id, quantity: { type: "integer", minimum: 0, maximum: 99 } },
+      },
+    },
+  },
+};
+
+export const saleClosedSchema: Schema = {
+  title: "SaleClosed",
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "eventId",
+    "type",
+    "at",
+    "training",
+    "saleId",
+    "kind",
+    "refundOf",
+    "ticketNumber",
+    "businessDate",
+    "channel",
+    "terminalId",
+    "staffId",
+    "lines",
+    "totalCents",
+    "payments",
+  ],
+  properties: {
+    ...base,
+    type: { type: "string", const: "sale.closed" },
+    saleId: id,
+    kind: { type: "string", enum: ["sale", "refund"] },
+    refundOf: { type: ["string", "null"], pattern: UUID },
+    ticketNumber: text(40),
+    businessDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+    channel: { type: "string", enum: SALES_CHANNELS },
+    terminalId: text(64),
+    staffId: textOrNull(64),
+    lines: {
+      type: "array",
+      minItems: 1,
+      maxItems: 200,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["lineId", "productId", "code", "name", "quantity", "totalCents", "vatCode", "orderLineId"],
+        properties: {
+          lineId: id,
+          productId: textOrNull(64),
+          code: text(40),
+          name: text(200),
+          quantity: { type: "number", minimum: 0.001, maximum: 1000000 },
+          totalCents: { type: "integer", minimum: 0 },
+          vatCode: { type: "string", enum: VAT_CODES },
+          orderLineId: { type: ["string", "null"], pattern: UUID },
+        },
+      },
+    },
+    totalCents: { type: "integer", minimum: 0 },
+    payments: {
+      type: "array",
+      maxItems: 20,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["method", "amountCents"],
+        properties: { method: { type: "string", enum: PAYMENT_METHODS }, amountCents: { type: "integer" } },
+      },
+    },
+  },
+};
+
+/** The schema of each event, by its `type`. */
+function clockPunchSchema(type: ClockPunch["type"]): Schema {
+  return {
+    title: "ClockPunch",
+    type: "object",
+    additionalProperties: false,
+    required: ["eventId", "type", "at", "training", "staffId"],
+    properties: { ...base, type: { type: "string", const: type }, staffId: text(64) },
+  };
+}
+
+export const eventSchemas: Record<TillEventType, Schema> = {
+  "order.sent": orderSentSchema,
+  "order.changed": orderChangedSchema,
+  "sale.closed": saleClosedSchema,
+  "clock.in": clockPunchSchema("clock.in"),
+  "clock.out": clockPunchSchema("clock.out"),
+};
+
+/** What a schema can't say about a sale. */
+export function saleFaults(s: SaleClosed): string[] {
+  const out: string[] = [];
+  if (s.lines.reduce((n, l) => n + l.totalCents, 0) !== s.totalCents) out.push("The lines do not add up to the total");
+  if ((s.kind === "refund") !== (s.refundOf !== null)) out.push("A refund names the sale it gives back, and a sale names none");
+  if (new Set(s.lines.map((l) => l.lineId)).size !== s.lines.length) out.push("A line id is in the sale twice");
+  return out;
+}

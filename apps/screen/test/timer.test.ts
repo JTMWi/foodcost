@@ -55,3 +55,20 @@ describe("the line for the other stations", () => {
     expect(ownLeft({ ...penne, plateMinutes: null, acceptedAt: min(1) }, min(4))).toBeNull();
   });
 });
+
+describe("extra wait and out of stock", () => {
+  it("counts the wait the kitchen added to a dish, and leaves an out-of-stock dish out", () => {
+    const penne = line("Penne", { own: true, plateMinutes: 12, acceptedAt: 0 });
+    // The steak takes 20 minutes and got 10 more: 30 minutes from its accept. After 15, half the bar is left.
+    const steak = line("Steak", { plateMinutes: 20, extraMinutes: 10, acceptedAt: 0 });
+    const got = othersOf([penne, steak], min(15));
+    expect([got.state, got.minutesLeft, got.fraction]).toEqual(["running", 15, 0.5]);
+    // A dish with no minutes to plate of its own still counts the wait it was given.
+    expect(ownLeft(line("Soup", { own: true, extraMinutes: 5, acceptedAt: 0 }), min(2))).toBe(3);
+    expect(ownLeft({ ...penne, extraMinutes: 5 }, min(10))).toBe(7);
+    // Out of stock: it is not made any more, so nobody waits for it.
+    const out = othersOf([penne, { ...steak, outAt: 1 }], min(15));
+    expect([out.lines.length, out.state]).toEqual([0, "none"]);
+    expect(ownLeft({ ...penne, outAt: 1 }, min(1))).toBeNull();
+  });
+});

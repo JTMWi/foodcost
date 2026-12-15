@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { textsOf } from "@foodcost/ui";
 import { api } from "../api.ts";
 import { Check } from "../form.tsx";
+import { NotifyKinds } from "./NotifyKinds.tsx";
 import en from "../locales/en/mine.json";
 
 const t = textsOf("shifts", en);
@@ -34,7 +35,10 @@ export function MailChoice() {
     <>
       <h2 className="fc-h2">{t("mine.mailTitle")}</h2>
       {mine.hasEmail ? (
-        <Check label={t("mine.mailOn")} checked={!mine.optedOut} onChange={(on) => void choose(on)} />
+        <>
+          <Check label={t("mine.mailOn")} checked={!mine.optedOut} onChange={(on) => void choose(on)} />
+          {mine.optedOut ? null : <NotifyKinds channel="mail" />}
+        </>
       ) : (
         <p className="fc-muted">{t("mine.mailNoAddress")}</p>
       )}

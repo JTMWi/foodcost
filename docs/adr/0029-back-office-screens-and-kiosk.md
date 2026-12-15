@@ -128,6 +128,26 @@ method `code`, `codeFor`/`codeMatches`, the screen option `placeCode`, `GET /scr
 are saved again. Clock events already written with `place: {method: "code"}` stay as they are. Where the text above names the code,
 it describes what was built first.
 
+## Amendment (2026-12-15): task level per screen, and who is told what
+
+A kitchen or prep display lists tasks up to the level in its config `taskLevel` (`staff`, `cook`, `chef`, `manager`; `cook` to start), so tasks made
+from a recipe (level cook) show unless someone lowers it; John asked to keep the choice open rather than hide them. Kitchen notices: what the
+kitchen changes for one order's guests (wait, quantity or add-ons changed, a dish taken off) is for the person who booked it, then the others after
+`orders.noticeMinutes`; a dish out of stock, or back, touches other guests too and goes to everyone who books orders at once. Wait steps are +1, +2
+and +5 minutes, each adding to the wait, with a button that clears it.
+
+## Amendment (2026-12-15): the clock-in code is back, on the clock kiosk only
+
+John's rule: a clock-in QR code is shown only on a clock kiosk, never on a kitchen display, prep display, menu or pictures screen,
+and it is a choice per kiosk. The method `code` returns in the place rules (`codeFor`, `codeMatches`, `#here/<code>` on the phone, the
+code field on the clock card). The screen option `placeCode` stays gone. A clock kiosk's config has `clockEntry`: `qr` (the default),
+`both` or `pin`. With `qr` the kiosk shows one square code, big, and the PIN pad instead while it has no connection; with `both` a
+button switches between the two; with `pin` there is no code and the route answers 403. One code per kiosk, made from that kiosk's
+token and changing every 30 seconds: a code per person, per day or per site could be photographed and passed on, a code that lives
+for half a minute is worth nothing later. The route `GET /screen/place-code` answers only a clock kiosk; `placeKeysBySite` has keys
+only for such kiosks. Phones need a connection and a login, so the PIN stays for offline use and for people without a login. This
+replaces the amendment of 2026-12-14 for the clock kiosk; other screens are as that amendment says.
+
 ## Amendment (2026-12-14): tasks on the kitchen display
 
 John asked for a kitchen display that can be used for orders or for tasks. Decided with him the same day:
@@ -256,3 +276,93 @@ for the other stations, the timer bar, and correcting an order are the next part
 - A save never takes the picture from its body: it keeps the stored one while the choice is still a picture and deletes it when the
   choice changes; removing the schedule deletes it too. `sweepImages` keeps it while a schedule names it.
 
+
+## Amendment, 2026-12-15: correct, wait and out of stock
+- "Edit" on an order card is now "Correct", with three parts: change quantity (and take a dish off), add-ons, undo accept. Still own
+  dishes that are not done only, and one save (`correctOrder`; a line entry takes `qty`, `addons` (the whole list of ids) or
+  `remove`).
+- An add-on is something an order of a dish can get on top. It names an ingredient and an amount (John's choice), so it is stock, not
+  a note: `menu_items.addons` is a JSON list `{ id, name, ingredientId, qty, unit }` (`packages/kitchen/src/addons.ts`,
+  `setDishAddons`, set from Kitchen stations through `PUT /stations/dish`). No table: a dish has a handful, nothing else reads them,
+  and the unit is checked in code against the same list as every unit column. An order line keeps a copy of the add-ons chosen for it
+  (`kitchen_order_lines.addons`), so a later change of the dish does not change an order under way. Done books the dish as sold with
+  `extras` on `recordUsage`: each add-on's amount times the portions comes off the stock in the same `sale.recorded` event, so
+  `checkLevels` agrees and a resend still does nothing. No answer for a screen or the booking page carries more than an add-on's id
+  and name; never a price (what an add-on costs the guest is the till's).
+- The kitchen tells front of house, from the card ("Tell front of house"): more wait on a dish (`extra_minutes`, +5/10/15, at most
+  240; every timer counts minutes to plate plus the wait) or out of stock (`out_at`: the dish is not made any more, counts as
+  finished for closing the order, and the dish is marked sold out on the menu through `setSoldOut` as the screen's own undoable
+  change; "In stock again" reverses both while the order is open).
+- Either is a notice (`kitchen_order_notices`, migration 0057, not in the backup): for the person who booked the order
+  (`kitchen_orders.created_by`). `orderNotices` gives a person their own at once, and everyone else who books orders the ones not
+  confirmed within the business's minutes (company setting `orders.noticeMinutes`, 2 to start with, 1 to 30, set on Kitchen
+  stations). One tap by anyone who got it confirms it for all (`POST /orders/notices/:id/seen`, switch `order book`). A notice
+  nobody confirmed is replaced, not stacked: more wait is one notice with the total, and "in stock again" takes back an unconfirmed
+  "out of stock".
+- The phone app asks for notices every 15 seconds while it is open and shows them above every screen (`KitchenNotices.tsx`, fetched
+  apart from the first script). Nothing reaches a closed app: that needs web push, which is planned separately. Shifty does not show
+  them yet.
+- Not built: a notice for a correction (quantity, add-ons, a dish taken off), the same dish twice on one booking with different
+  add-ons, and an add-on's stock coming back when a guest sends the dish back.
+
+## Amendment, 2026-12-15: after the security audit (PIN lock, offline PINs, a site without rules)
+The audit of 14 December left three questions about the clock; John chose to fix all three.
+- **The PIN lock grows.** Five wrong tries locked a person for ten minutes every time, so a 4-digit PIN fell to patient
+  guessing at the kiosk in about two weeks. Now the first lock lasts ten minutes, the second in a row an hour and every
+  later one a day (`staff_pins.lock_count`, migration 0058, `PIN_LOCKS_MS`); a right PIN or a new PIN starts again. After
+  the first two locks that is five tries a day. The price: a colleague can lock someone out for a day by typing wrong
+  PINs under their name. The way out is the one that was there: the person chooses a new PIN in the app, or a manager
+  clears it or gives a one-time one. The lock a tablet keeps for itself while offline stays ten minutes: it only slows
+  down someone at the pad, and whoever has the tablet's storage is not held by it anyway.
+- **What a stolen tablet gives away, and six digits.** A tablet with offline use on holds, per person with a shift at
+  its site, a salt and a check value (a hash of the PBKDF2 verifier). The AES key that wraps them is not extractable in
+  the browser, which stops a copy of the files alone but not someone who runs code in that browser profile. Whoever
+  gets the check values can try every PIN against them without any lock: 600,000 rounds per try, so all 100,000
+  5-digit PINs or all 1,000,000 6-digit ones are a matter of hours on one graphics card, not of years. Six digits
+  (`PIN_MIN_OFFLINE`, was 5) make it ten times the work and no more; a PIN stays a PIN. What such a guess gives is
+  a way to clock in or out as that person at a kiosk and to sign queued punches, nothing else: no login, no data.
+  Hence the rules that stay: offline use is off unless switched on per tablet, on https only; removing the screen in
+  the back office makes the tablet wipe itself and its punches refused; a person whose PIN may be known chooses a new
+  one, which makes every older signature worthless. People with a 5-digit PIN keep it at an online kiosk and are asked
+  to choose six digits at an offline one.
+- **A site without rules is no way around another site's rules.** Rules are per site, and someone with no shift picks
+  the site they clock in at. Picking a site without rules skipped the rules of the site they should be at. Now, when the
+  person picked the site themselves (`chosen` on `placeCheck`: no shift of theirs said where they are), that site has
+  no rules and another active site has some, the clock-in goes through and is recorded as from outside
+  (`{ method: "outside", flagged: true }`), which the manager's board already shows. It is never refused: a business
+  may well have one site with rules and one without, and then the mark is only a note. With a shift at the site, or
+  where no site has rules, nothing changes.
+
+## Amendment, 2026-12-15: Google fonts added by name
+
+Asked by John on 15 December 2026, after the page "Fonts and licences" was taken out: 38 families are not always enough, and
+loading a font from Google on every TV was turned down (each screen would give its address to Google, a screen without
+internet would lose its font, and the content policy would have to name another site).
+
+- **What is added.** In the back office, Menus on screens, "Extra fonts": the owner types the name of a Google font (or
+  pastes the address of its page). The server fetches that family once, keeps it, and serves it itself. A screen and the
+  editor ask only this server for it. D12 stands otherwise: owners still cannot upload a font file.
+- **Where it comes from.** The same Fontsource packages the built-in list is copied from at build time, read over
+  `cdn.jsdelivr.net` through `safeGet` at one pinned version: the package's facts, its licence text, and at most eight
+  files (regular and bold, or the nearest weights the family has, with their italics, for Latin and Latin Extended).
+  Fetching happens before the company transaction opens. `FONT_SOURCE_BASE` names another place (tests).
+- **What is refused.** A name that is no font there; a font that is not from Google Fonts; a font whose licence is not
+  the SIL Open Font License, judged by the package's facts and by the licence text itself (the same rule that stops the
+  build for a built-in family); a family without upright Latin letters; a family name that could not stand between quotes
+  in a style sheet; a file that is not a WOFF2 font or is over 1 MB. At most 20 added families a business.
+- **Where it is kept.** Two company tables (migration 0060): `menu_fonts` (family, licence text, the style sheet that
+  names the files) and `menu_font_files` (the bytes). Per business, like every other company table, so one business
+  never sees or removes another's; neither is in the backup file, because a font is fetched again by typing its name and
+  a restored menu that names a missing font shows the standard one. The licence text travels with the files: the
+  back office links it per font and it is served next to them (`LICENSE.txt`), as for the built-in families.
+- **How a menu names it.** By the family's id, as a built-in one. The pure checks (`cleanLook`, `cleanLayout`) now only
+  ask whether an id is spelled like one (`fontShaped`); whether the business has the font is asked where a menu is saved
+  (`refuseUnknownFonts`). `builtAnswer` leaves out a font the business no longer has, so a page asks for no file that
+  is not there, and says in `ownFonts` which of the menu's fonts are the business's own.
+- **How a page gets it.** Built-in families stay plain files of the screen app (`/screen/fonts/<id>/`). An added one is
+  company data, so it is served behind the page's own sign-in: `GET /api/screen/fonts/<id>/<file>` for a paired menu
+  screen (its cookie) and `GET /api/kitchen/menus/fonts/<id>/<file>` for the editor (`device read`). The two menu views
+  take `ownFontsBase` for those. `POST /menus/fonts` and `DELETE /menus/fonts/:id` need `device write`; a font a menu
+  still uses is not removed.
+- **Not done.** No refresh when a family gets a new version (remove and add again does it), no other sets of letters
+  than Latin and Latin Extended, no other licences (Apache 2.0 and the Ubuntu licence would need their own notices).

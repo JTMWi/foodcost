@@ -1,4 +1,5 @@
 import type { Mailer } from "@foodcost/mail";
+import type { Pusher } from "@foodcost/push";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
@@ -26,6 +27,7 @@ import { BACKUP_UPLOAD_MAX } from "@foodcost/backup";
 import { calendarOf, MAX_FILE_BYTES, splitToken } from "@foodcost/roster";
 import { staticFiles } from "./static.ts";
 import { screenRoutes } from "./screen-routes.ts";
+import { tillV1Routes } from "./till-v1-routes.ts";
 import { screenMenuRoutes } from "./screen-menu-routes.ts";
 import { screenOrdersRoutes } from "./screen-orders-routes.ts";
 import { screenRecipeRoutes } from "./screen-recipe-routes.ts";
@@ -54,6 +56,8 @@ export interface AppDeps {
   productName?: string;
   /** Sends mail (SMTP_*); null when no mail host is set. */
   mailer?: Mailer | null;
+  /** Sends web push (ADR 0033); null when the install has no https address. */
+  pusher?: Pusher | null;
   /** What the install is for (START_APP): the app the front page opens, and the apps a business uses when it has not chosen. */
   startApp?: StartApp;
   /** The server's own settings and where its settings file is (the server settings screen). */
@@ -118,6 +122,7 @@ export function createApp({
   startApp = "kitchen",
   productName = startApp === "shifts" ? "Shifty" : "Foodcost",
   mailer = null,
+  pusher = null,
   sealer = null,
   backups = null,
   trustedProxies = null,
@@ -288,6 +293,16 @@ export function createApp({
       (await getCompanyApps(s, startApp)).shifts ? calendarOf(s, token.secret, now) : null,
     ).catch(() => null);
     if (!found) return miss();
+    // An address is made by a signed-in person, so it ends when that login is unlinked or leaves the business (read outside the
+    // company transaction: the table is the sign-in library's).
+    if (!found.userId) return miss();
+    const member = await db.kysely
+      .selectFrom("memberships" as never)
+      .select("id" as never)
+      .where("userId" as never, "=", found.userId as never)
+      .where("organizationId" as never, "=", token.companyId as never)
+      .executeTakeFirst();
+    if (!member) return miss();
     return c.body(found.ics, 200, {
       "Content-Type": "text/calendar; charset=utf-8",
       "Cache-Control": "private, max-age=300",
@@ -340,6 +355,7 @@ export function createApp({
       startApp,
       productName,
       mailer,
+      pusher,
       trustedProxies,
       ...(serverSettings ? { serverSettings } : {}),
     }),
@@ -361,6 +377,9 @@ export function createApp({
       },
     }),
   );
+
+  // The hub of our own till (ADR 0011): a code to enrol, then a device token as a Bearer token. Not a person's session.
+  app.route("/api/till/v1", tillV1Routes(db, { ip: (c) => clientIp(c, trustedProxies), startApp: startApp ?? "kitchen", sealer }));
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
   app.use("/api/device/*", async (c, next) => {

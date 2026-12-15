@@ -16,7 +16,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const config = (offline = false) => ({ name: "Front", mode: "clock" as const, siteName: "Main", config: { offline }, now: Date.now() });
+const config = (offline = false) => ({
+  name: "Front",
+  mode: "clock" as const,
+  siteName: "Main",
+  config: { offline, clockEntry: "pin" },
+  now: Date.now(),
+});
 const people = [
   { id: "ann", name: "Ann M.", status: "out" },
   { id: "bob", name: "Bob P.", status: "in" },

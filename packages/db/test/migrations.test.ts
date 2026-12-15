@@ -121,6 +121,11 @@ describe("pendingMigrations", () => {
         "0054-vendor-conditions",
         "0055-kitchen-orders",
         "0056-supplier-papers",
+        "0057-order-corrections",
+        "0058-pin-lock-count",
+        "0059-push",
+        "0060-menu-fonts",
+        "0061-order-deadline",
       ],
       isNew: false,
       unknown: [],
@@ -339,6 +344,8 @@ for (const target of TARGETS) {
             "free_delivery_cents",
             "delivery_days",
             "order_deadline",
+            "order_days_before",
+            "order_by_minute",
             "payment_days",
           ])
           .where("company_id", "=", "up")
@@ -353,6 +360,9 @@ for (const target of TARGETS) {
           free_delivery_cents: null,
           delivery_days: null,
           order_deadline: null,
+          // 0061: nor a deadline in numbers.
+          order_days_before: null,
+          order_by_minute: null,
           payment_days: null,
         },
       ]);
@@ -363,6 +373,7 @@ for (const target of TARGETS) {
       // 0055: nobody has booked an order for the kitchen before anyone does.
       expect(await db.selectFrom("kitchen_orders").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       expect(await db.selectFrom("kitchen_order_lines").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      expect(await db.selectFrom("kitchen_order_notices").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0053: a dish that existed before has no station at any site.
       expect(await db.selectFrom("menu_item_stations").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0050: no site has asked another for a batch before anyone does.
@@ -404,6 +415,10 @@ for (const target of TARGETS) {
         "shift_absences",
         "timesheets",
         "mail_outbox",
+        "push_subscriptions",
+        "push_outbox",
+        "menu_fonts",
+        "menu_font_files",
         "shift_swaps",
         "calendar_feeds",
         "company_roles",
@@ -415,7 +430,8 @@ for (const target of TARGETS) {
         (await db.selectFrom("sites").select("clock_rules").where("company_id", "=", "up").execute()).every((r) => r.clock_rules === null),
       ).toBe(true);
       // 0039: nobody has a PIN yet, and a screen that was there has told nothing about unsent punches.
-      expect(await db.selectFrom("staff_pins").select("staff_id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0058: the table counts locks in a row, from 0.
+      expect(await db.selectFrom("staff_pins").select(["staff_id", "lock_count"]).where("company_id", "=", "up").execute()).toEqual([]);
       expect(await db.selectFrom("devices").select(["id", "queue_count", "queue_oldest"]).where("company_id", "=", "up").execute()).toEqual(
         [{ id: "d1", queue_count: null, queue_oldest: null }],
       );
@@ -427,11 +443,13 @@ for (const target of TARGETS) {
       expect(
         await db
           .selectFrom("menu_items")
-          .select(["id", "customer_description", "hidden_from_display", "sold_out", "course", "plate_minutes"])
+          .select(["id", "customer_description", "hidden_from_display", "sold_out", "course", "plate_minutes", "addons"])
           .where("company_id", "=", "up")
           .execute(),
-        // 0055: a dish that was there has no course and no minutes to plate.
-      ).toEqual([{ id: "mi1", customer_description: null, hidden_from_display: 0, sold_out: 0, course: null, plate_minutes: null }]);
+        // 0055: a dish that was there has no course and no minutes to plate. 0057: and no add-ons.
+      ).toEqual([
+        { id: "mi1", customer_description: null, hidden_from_display: 0, sold_out: 0, course: null, plate_minutes: null, addons: null },
+      ]);
       // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
       expect(
         await db

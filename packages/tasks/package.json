@@ -15,6 +15,7 @@
     "@foodcost/roster": "workspace:*"
   },
   "devDependencies": {
+    "@foodcost/push": "workspace:*",
     "vitest": "5.1.2"
   }
 }

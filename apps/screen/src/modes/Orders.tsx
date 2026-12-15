@@ -3,7 +3,7 @@ import { textsOf } from "@foodcost/ui";
 import { ask } from "../api.ts";
 import { useAnswer } from "./poll.ts";
 import { OrderHistory } from "./OrderHistory.tsx";
-import { othersOf, ownLeft } from "./timer.ts";
+import { minutesOf, othersOf, ownLeft } from "./timer.ts";
 import en from "../locales/en/tickets.json";
 
 const t = textsOf("screen", en);
@@ -18,7 +18,15 @@ export interface TicketLine {
   plateMinutes: number | null;
   acceptedAt: number | null;
   doneAt: number | null;
+  addons?: Addon[];
+  addonChoices?: Addon[];
+  extraMinutes?: number;
+  outAt?: number | null;
   own: boolean;
+}
+interface Addon {
+  id: string;
+  name: string;
 }
 export interface Ticket {
   id: string;
@@ -48,7 +56,8 @@ const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digi
 /**
  * The orders page of a kitchen display: the orders this display still has work on, and behind a button the history of what was sold.
  * An order is accepted with a tap, which starts the time of this display's dishes; a dish is marked done one at a time or all at
- * once. Never a price (ADR 0013).
+ * once. "Correct" changes how many, the add-ons, or takes back the accept; "Tell front of house" adds wait to a dish or says it is out
+ * of stock, which the person who booked the order gets as a message. Never a price (ADR 0013).
  */
 export function Orders({ look }: { look: OrderLook }) {
   const [history, setHistory] = useState(false);
@@ -85,14 +94,18 @@ interface Draft {
   /** How many of each dish, by line id. */
   qty: Record<string, number>;
   off: string[];
+  /** The add-ons of a dish as they should be, by line id (only for the dishes that were changed). */
+  addons: Record<string, string[]>;
   unaccept: boolean;
 }
+const WAIT_STEPS = [1, 2, 5];
 
 function Tickets({ look }: { look: OrderLook }) {
   const { data, offline, refresh } = useAnswer<Answer>("/tickets", 5_000);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string; draft: Draft } | null>(null);
+  const [telling, setTelling] = useState<string | null>(null);
   const now = useServerNow(data?.now);
 
   async function send(path: string, body?: object) {
@@ -102,6 +115,7 @@ function Tickets({ look }: { look: OrderLook }) {
     try {
       await ask(path, { method: "POST", ...(body ? { body } : {}) });
       setEditing(null);
+      setTelling(null);
     } catch {
       setFailed(true);
     } finally {
@@ -124,32 +138,40 @@ function Tickets({ look }: { look: OrderLook }) {
       <div className="sc-tickets">
         {data?.orders.map((o) => {
           const own = o.lines.filter((l) => l.own);
-          const waiting = own.filter((l) => !l.doneAt);
+          const waiting = own.filter((l) => !l.doneAt && !l.outAt);
           const fresh = waiting.some((l) => !l.acceptedAt);
           const accepted = Math.min(...own.filter((l) => l.acceptedAt).map((l) => l.acceptedAt!));
           const others = othersOf(o.lines, now);
           const draft = editing?.id === o.id ? editing.draft : null;
+          const tell = telling === o.id;
           const set = (d: Draft) => setEditing({ id: o.id, draft: d });
+          const withChoices = waiting.filter((l) => l.addonChoices?.length && !draft?.off.includes(l.id));
           return (
-            <article key={o.id} className={fresh ? "sc-ticket sc-ticket--new" : "sc-ticket"}>
+            <article key={o.id} className={`sc-ticket${fresh ? " sc-ticket--new" : ""}${draft || tell ? " sc-ticket--tools" : ""}`}>
               <h3>{o.label}</h3>
               <p className="sc-small">
                 {t("tickets.booked", { time: time(o.at) })}
                 {Number.isFinite(accepted) ? ` · ${t("tickets.accepted", { time: time(accepted) })}` : ""}
               </p>
               {o.note ? <p>{o.note}</p> : null}
+              {draft ? <h4 className="sc-ticket__part">{t("tickets.changeQty")}</h4> : null}
               <ul className="sc-list sc-list--tight">
                 {own.map((l) => {
                   const left = ownLeft(l, now);
                   const qty = draft?.qty[l.id] ?? l.qty;
                   const off = draft?.off.includes(l.id) ?? false;
+                  const total = minutesOf(l);
                   return (
-                    <li key={l.id} className={l.doneAt || off ? "sc-ticket__done" : undefined}>
+                    <li key={l.id} className={l.doneAt || l.outAt || off ? "sc-ticket__done" : undefined}>
                       <span>
                         <strong>{t("tickets.line", { qty, name: l.name })}</strong>
+                        {l.addons?.length ? <span> · {t("tickets.with", { addons: l.addons.map((a) => a.name).join(", ") })}</span> : null}
                         {l.note ? <span> · {l.note}</span> : null}
-                        {l.doneAt || draft || !l.plateMinutes || !look.timerNumbers ? null : left == null ? (
-                          <span className="sc-small"> · {t("tickets.minutes", { count: l.plateMinutes })}</span>
+                        {l.extraMinutes && !l.doneAt && !l.outAt ? (
+                          <span className="sc-small"> · {t("tickets.extraWait", { count: l.extraMinutes })}</span>
+                        ) : null}
+                        {l.doneAt || l.outAt || draft || !total || !look.timerNumbers ? null : left == null ? (
+                          <span className="sc-small"> · {t("tickets.minutes", { count: total })}</span>
                         ) : left > 0 ? (
                           <span className="sc-small"> · {t("tickets.left", { count: left })}</span>
                         ) : (
@@ -158,6 +180,55 @@ function Tickets({ look }: { look: OrderLook }) {
                       </span>
                       {l.doneAt ? (
                         <span className="sc-small">{t("tickets.isDone")}</span>
+                      ) : l.outAt ? (
+                        tell ? (
+                          <button
+                            type="button"
+                            className="sc-button"
+                            disabled={busy}
+                            aria-label={t("tickets.backInNamed", { name: l.name })}
+                            onClick={() => void send(`/tickets/${o.id}/out`, { lineId: l.id, out: false })}
+                          >
+                            {t("tickets.backIn")}
+                          </button>
+                        ) : (
+                          <span className="sc-small sc-late">{t("tickets.isOut")}</span>
+                        )
+                      ) : tell ? (
+                        <span className="sc-actions">
+                          {WAIT_STEPS.map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              className="sc-button"
+                              disabled={busy}
+                              aria-label={t("tickets.waitNamed", { count: m, name: l.name })}
+                              onClick={() => void send(`/tickets/${o.id}/wait`, { lineId: l.id, minutes: m })}
+                            >
+                              {t("tickets.wait", { count: m })}
+                            </button>
+                          ))}
+                          {l.extraMinutes ? (
+                            <button
+                              type="button"
+                              className="sc-button sc-button--quiet"
+                              disabled={busy}
+                              aria-label={t("tickets.noWaitNamed", { name: l.name })}
+                              onClick={() => void send(`/tickets/${o.id}/wait`, { lineId: l.id, minutes: -l.extraMinutes! })}
+                            >
+                              {t("tickets.noWait")}
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="sc-button sc-button--quiet"
+                            disabled={busy}
+                            aria-label={t("tickets.outNamed", { name: l.name })}
+                            onClick={() => void send(`/tickets/${o.id}/out`, { lineId: l.id, out: true })}
+                          >
+                            {t("tickets.out")}
+                          </button>
+                        </span>
                       ) : draft ? (
                         off ? (
                           <button
@@ -239,15 +310,45 @@ function Tickets({ look }: { look: OrderLook }) {
               ) : null}
               {draft ? (
                 <>
+                  <h4 className="sc-ticket__part">{t("tickets.addons")}</h4>
+                  {withChoices.length === 0 ? <p className="sc-small">{t("tickets.noAddons")}</p> : null}
+                  {withChoices.map((l) => {
+                    const has = draft.addons[l.id] ?? (l.addons ?? []).map((a) => a.id);
+                    return (
+                      <p key={l.id} className="sc-actions">
+                        <span className="sc-small">{l.name}</span>
+                        {l.addonChoices!.map((a) => {
+                          const on = has.includes(a.id);
+                          return (
+                            <button
+                              key={a.id}
+                              type="button"
+                              className={on ? "sc-button sc-button--main" : "sc-button"}
+                              aria-pressed={on}
+                              aria-label={t("tickets.addonNamed", { addon: a.name, name: l.name })}
+                              onClick={() =>
+                                set({ ...draft, addons: { ...draft.addons, [l.id]: on ? has.filter((x) => x !== a.id) : [...has, a.id] } })
+                              }
+                            >
+                              {a.name}
+                            </button>
+                          );
+                        })}
+                      </p>
+                    );
+                  })}
                   {waiting.some((l) => l.acceptedAt) ? (
-                    <button
-                      type="button"
-                      className="sc-button sc-button--quiet"
-                      aria-pressed={draft.unaccept}
-                      onClick={() => set({ ...draft, unaccept: !draft.unaccept })}
-                    >
-                      {t("tickets.unaccept")}
-                    </button>
+                    <>
+                      <h4 className="sc-ticket__part">{t("tickets.unaccept")}</h4>
+                      <button
+                        type="button"
+                        className={draft.unaccept ? "sc-button sc-button--main" : "sc-button"}
+                        aria-pressed={draft.unaccept}
+                        onClick={() => set({ ...draft, unaccept: !draft.unaccept })}
+                      >
+                        {t("tickets.unacceptDo")}
+                      </button>
+                    </>
                   ) : null}
                   <p className="sc-small">{t("tickets.editHint")}</p>
                   <span className="sc-actions">
@@ -261,8 +362,13 @@ function Tickets({ look }: { look: OrderLook }) {
                           lines: [
                             ...draft.off.map((lineId) => ({ lineId, remove: true })),
                             ...waiting
-                              .filter((l) => !draft.off.includes(l.id) && draft.qty[l.id] != null && draft.qty[l.id] !== l.qty)
-                              .map((l) => ({ lineId: l.id, qty: draft.qty[l.id] })),
+                              .filter((l) => !draft.off.includes(l.id))
+                              .map((l) => ({
+                                lineId: l.id,
+                                ...(draft.qty[l.id] != null && draft.qty[l.id] !== l.qty ? { qty: draft.qty[l.id] } : {}),
+                                ...(draft.addons[l.id] ? { addons: draft.addons[l.id] } : {}),
+                              }))
+                              .filter((l) => "qty" in l || "addons" in l),
                           ],
                         })
                       }
@@ -273,6 +379,13 @@ function Tickets({ look }: { look: OrderLook }) {
                       {t("tickets.cancelEdit")}
                     </button>
                   </span>
+                </>
+              ) : tell ? (
+                <>
+                  <p className="sc-small">{t("tickets.tellHint")}</p>
+                  <button type="button" className="sc-button sc-button--quiet" onClick={() => setTelling(null)}>
+                    {t("tickets.cancelEdit")}
+                  </button>
                 </>
               ) : (
                 <>
@@ -300,14 +413,30 @@ function Tickets({ look }: { look: OrderLook }) {
                       {t("tickets.allDone")}
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    className="sc-button sc-button--quiet"
-                    aria-label={t("tickets.editNamed", { label: o.label })}
-                    onClick={() => set({ qty: {}, off: [], unaccept: false })}
-                  >
-                    {t("tickets.edit")}
-                  </button>
+                  <span className="sc-actions">
+                    <button
+                      type="button"
+                      className="sc-button sc-button--quiet"
+                      aria-label={t("tickets.editNamed", { label: o.label })}
+                      onClick={() => {
+                        setTelling(null);
+                        set({ qty: {}, off: [], addons: {}, unaccept: false });
+                      }}
+                    >
+                      {t("tickets.edit")}
+                    </button>
+                    <button
+                      type="button"
+                      className="sc-button sc-button--quiet"
+                      aria-label={t("tickets.tellNamed", { label: o.label })}
+                      onClick={() => {
+                        setEditing(null);
+                        setTelling(o.id);
+                      }}
+                    >
+                      {t("tickets.tell")}
+                    </button>
+                  </span>
                 </>
               )}
             </article>

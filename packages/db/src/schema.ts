@@ -399,6 +399,47 @@ export interface MailOutboxTable {
   sent_at: number | null;
 }
 
+/** A phone or browser a person switched notifications on for (ADR 0033). The address is a secret: never shown or logged. */
+export interface PushSubscriptionsTable {
+  id: string;
+  company_id: string;
+  user_id: string;
+  /** Which app's service worker holds it: "shifts" or "web". */
+  app: string;
+  endpoint: string;
+  /** SHA-256 of the address, to find a row without comparing long secrets. */
+  endpoint_hash: string;
+  p256dh: string;
+  auth: string;
+  /** What the person reads in their list, such as "Chrome on Android". */
+  label: string;
+  /** Failed tries in a row; the row goes after five. */
+  failures: number;
+  created_at: number;
+  last_ok_at: number | null;
+}
+/** A push waiting to go to every phone of one person, or already sent (ADR 0033). */
+export interface PushOutboxTable {
+  id: string;
+  company_id: string;
+  user_id: string;
+  kind: string;
+  title: string;
+  body: string;
+  /** Where a tap goes: a path in the install, such as "/shifts/#mine". */
+  url: string;
+  /** A later push with the same tag replaces the earlier one on the phone. */
+  tag: string | null;
+  key: string;
+  /** "nobody": the person had no phone to send to when it was due. */
+  status: "queued" | "sent" | "failed" | "nobody";
+  attempts: number;
+  next_try_at: number;
+  last_error: string | null;
+  created_at: number;
+  sent_at: number | null;
+}
+
 /** One person's week, Monday to Sunday: their remark and, once a manager approved it, a copy of its lines (ADR 0024). */
 export interface TimesheetsTable {
   id: string;
@@ -568,6 +609,29 @@ export interface DevicesTable {
  * A screen waiting to be paired, or paired and waiting to collect its token (ADR 0029). Shared on purpose: the screen has no
  * company until an owner types its code. Only SHA-256 hashes of the code and of the screen's secret are kept.
  */
+/** A font a business added to its menus by name: the family, its licence text and the style sheet that names its files. */
+export interface MenuFontsTable {
+  id: string;
+  company_id: string;
+  /** The family's id at the source and in a menu's look or box, such as "josefin-sans". */
+  font_id: string;
+  name: string;
+  mood: string;
+  version: string;
+  licence: string;
+  faces: string;
+  created_by: string | null;
+  created_at: number;
+}
+/** The files of an added font, served by this server. */
+export interface MenuFontFilesTable {
+  id: string;
+  company_id: string;
+  font_id: string;
+  name: string;
+  size: number;
+  data: Uint8Array;
+}
 /** A named built menu (ADR 0029, phase 6): its look and the categories of the live menu it shows, as JSON text. */
 export interface MenusTable {
   id: string;
@@ -628,13 +692,15 @@ export interface StaffPinsTable {
   salt: string;
   verifier: string;
   iterations: number;
-  /** How many digits the PIN has: offline kiosks need 5 or more. */
+  /** How many digits the PIN has: offline kiosks need 6. */
   digits: number;
   /** A one-time PIN from a manager: the person must choose their own at the next use. */
   must_change: number;
   set_at: number;
   failed_count: number;
   locked_until: number | null;
+  /** Locks in a row since a right PIN: each one lasts longer (`PIN_LOCKS_MS`). */
+  lock_count: number;
 }
 
 export interface DevicePairingsTable {
@@ -720,6 +786,9 @@ export interface VendorsTable {
   delivery_days: string | null;
   /** By when to order, in the supplier's own words ("the day before, 14:00"). */
   order_deadline: string | null;
+  /** The order must be in this many days before the delivery day (0 = that day), until `order_by_minute` (minutes from midnight). */
+  order_days_before: number | null;
+  order_by_minute: number | null;
   payment_days: number | null;
   archived_at: number | null;
   created_at: number;
@@ -999,6 +1068,8 @@ export interface MenuItemsTable {
   course: string | null;
   /** Minutes from accepting the order to the plate; null: not said. */
   plate_minutes: number | null;
+  /** JSON list of the add-ons an order of this dish can get: `{ id, name, ingredientId, qty, unit }`; null: none. */
+  addons: string | null;
   archived_at: number | null;
   created_at: number;
   updated_at: number;
@@ -1086,6 +1157,35 @@ export interface KitchenOrderLinesTable {
   done_at: number | null;
   /** Taken off the order before it was made. */
   removed_at: number | null;
+  /** JSON list of the add-ons chosen for this line, each as the dish had it when chosen; null: none. */
+  addons: string | null;
+  /** Minutes the kitchen added to the wait; null: none. */
+  extra_minutes: number | null;
+  /** When the kitchen said the dish is out of stock: the line is not made any more. */
+  out_at: number | null;
+}
+
+/**
+ * What the kitchen said about an order (extra wait, out of stock, in stock again): a notice for the person who booked it
+ * (`for_user`), and for everyone who books orders once it was not confirmed in time. Confirming is one tap (`seen_at`, `seen_by`).
+ */
+export interface KitchenOrderNoticesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  order_id: string;
+  line_id: string | null;
+  /** "wait" | "out" | "back" */
+  kind: string;
+  /** The order's table or name, and the dish, as they were. */
+  label: string;
+  dish: string;
+  /** wait: the extra minutes the dish now has in all. */
+  minutes: number | null;
+  for_user: string | null;
+  created_at: number;
+  seen_at: number | null;
+  seen_by: string | null;
 }
 
 /** The kitchen station that prepares a menu item at one site (at most one row per item and site). No row: no station there. */
@@ -1219,6 +1319,8 @@ export interface Database {
   shift_absences: ShiftAbsencesTable;
   timesheets: TimesheetsTable;
   mail_outbox: MailOutboxTable;
+  push_subscriptions: PushSubscriptionsTable;
+  push_outbox: PushOutboxTable;
   shift_swaps: ShiftSwapsTable;
   calendar_feeds: CalendarFeedsTable;
   company_roles: CompanyRolesTable;
@@ -1251,6 +1353,8 @@ export interface Database {
   staff_pins: StaffPinsTable;
   display_slides: DisplaySlidesTable;
   menus: MenusTable;
+  menu_fonts: MenuFontsTable;
+  menu_font_files: MenuFontFilesTable;
   menu_schedules: MenuSchedulesTable;
   invoices: InvoicesTable;
   invoice_matches: InvoiceMatchesTable;
@@ -1261,6 +1365,7 @@ export interface Database {
   menu_item_stations: MenuItemStationsTable;
   kitchen_orders: KitchenOrdersTable;
   kitchen_order_lines: KitchenOrderLinesTable;
+  kitchen_order_notices: KitchenOrderNoticesTable;
   departments: DepartmentsTable;
   menu_versions: MenuVersionsTable;
   stock_locations: StockLocationsTable;

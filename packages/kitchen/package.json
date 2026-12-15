@@ -13,6 +13,7 @@
   "dependencies": {
     "@foodcost/costing": "workspace:*",
     "@foodcost/db": "workspace:*",
+    "@foodcost/till-contract": "workspace:*",
     "kysely": "0.29.9"
   },
   "devDependencies": {

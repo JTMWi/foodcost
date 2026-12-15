@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { claimPairing, listScreens, revokeDevice, setPrepOrders, updateScreen, type ScreenMode } from "@foodcost/auth";
+import { claimPairing, listScreens, pairOnto, revokeDevice, setPrepOrders, updateScreen, type ScreenMode } from "@foodcost/auth";
 import { InputError, withCompany } from "@foodcost/db";
 import { type Env, type Kit } from "./route-kit.ts";
 import { endOfDay, helpedStation } from "./screen-prep-routes.ts";
@@ -28,6 +28,15 @@ export function screensRoutes(app: Hono<Env>, k: Kit) {
     });
     await log(c, "screen.paired", { screen: input.name, mode: String(input.mode) });
     return c.json({ id: made.deviceId }, 201);
+  });
+  // A screen a restored backup brought back is listed without a pairing: the code of the screen in front of you pairs it again.
+  app.post("/screens/:id/pair", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ code?: unknown }>(c);
+    if (typeof input.code !== "string") throw new InputError("Type the code the screen shows.", "code");
+    await pairOnto(db, c.get("member").companyId, c.req.param("id"), input.code);
+    await log(c, "screen.paired", { id: c.req.param("id"), again: 1 });
+    return c.json({ ok: true });
   });
   app.patch("/screens/:id", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);
@@ -59,7 +68,12 @@ export function screensRoutes(app: Hono<Env>, k: Kit) {
   });
   app.delete("/screens/:id", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);
-    if (!(await revokeDevice(db, c.get("member").companyId, c.req.param("id"))))
+    const companyId = c.get("member").companyId;
+    // Only a screen: a till hub is removed on its own page, which asks for the password again.
+    if (
+      !(await listScreens(db, companyId)).some((r) => r.id === c.req.param("id")) ||
+      !(await revokeDevice(db, companyId, c.req.param("id")))
+    )
       return c.json({ error: "That screen isn't paired any more." }, 404);
     await log(c, "screen.removed", { id: c.req.param("id") });
     return c.json({ ok: true });

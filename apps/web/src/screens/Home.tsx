@@ -1,13 +1,21 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Body, greeting, Notice, ScreenHeader, textsOf, type HomeData, type KitchenData, type PlannerData } from "@foodcost/ui";
+import {
+  Body,
+  greeting,
+  Notice,
+  ScreenHeader,
+  textsOf,
+  type HomeData,
+  type HomeLayout,
+  type KitchenData,
+  type PlannerData,
+} from "@foodcost/ui";
 import { api, type Apps, type Me } from "../api.ts";
 import en from "../locales/en/home.json";
 
 const t = textsOf("web", en);
 // The numbers are drawn by code fetched only once there is something to draw (the first script has a size budget).
-const PersonalHome = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.PersonalHome })));
-const KitchenTiles = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.KitchenTiles })));
-const PlannerTiles = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.PlannerTiles })));
+const HomeBlocks = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.HomeBlocks })));
 
 /** The day on this phone, as the server wants it (YYYY-MM-DD). */
 const localDay = () => new Date().toLocaleDateString("en-CA");
@@ -21,6 +29,14 @@ export function Home({ me, apps }: { me: Me & { activeCompany: NonNullable<Me["a
   const [planner, setPlanner] = useState<PlannerData | null>(null);
   const [kitchen, setKitchen] = useState<KitchenData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The person's own order of the blocks; undefined until asked, so Home is not drawn in one order and then another.
+  const [layout, setLayout] = useState<HomeLayout | null | undefined>(undefined);
+  useEffect(() => {
+    api<{ layout: HomeLayout | null }>("/kitchen/home-layout").then(
+      (r) => setLayout(r.layout),
+      () => setLayout(null),
+    );
+  }, []);
   useEffect(() => {
     if (!apps.kitchen) return;
     // How many hours today has had on this phone, so "today" is the person's own day.
@@ -39,6 +55,11 @@ export function Home({ me, apps }: { me: Me & { activeCompany: NonNullable<Me["a
       () => setPlanner(null),
     );
   }, [apps.shifts]);
+  /** Saves the person's order of the blocks; null goes back to the standard order. */
+  const saveLayout = async (next: HomeLayout | null) => {
+    const r = await api<{ layout: HomeLayout | null }>("/kitchen/home-layout", next ? { method: "PUT", body: next } : { method: "DELETE" });
+    setLayout(r.layout);
+  };
   return (
     <>
       <ScreenHeader kicker={me.activeCompany.name} title={greeting(me.user.name, new Date().getHours())} />
@@ -49,24 +70,23 @@ export function Home({ me, apps }: { me: Me & { activeCompany: NonNullable<Me["a
           </Notice>
         ) : null}
         {!apps.shifts && !kitchen ? <p className="fc-lead">{t("home.nothingYet")}</p> : null}
-        {data?.me ? (
+        {layout !== undefined && (data?.me || planner || kitchen) ? (
           <Suspense fallback={null}>
-            <PersonalHome data={data} links={{ shifts: "/shifts/#my", tasks: "/shifts/#tasks" }} />
-          </Suspense>
-        ) : null}
-        {planner ? (
-          <Suspense fallback={null}>
-            <PlannerTiles
-              data={planner}
-              links={{ clock: "/shifts/#clock", asks: "/shifts/#roster/asks", checks: "/shifts/#roster/checks" }}
-            />
-          </Suspense>
-        ) : null}
-        {kitchen ? (
-          <Suspense fallback={null}>
-            <KitchenTiles
-              data={kitchen}
-              links={{ stock: "#stock", orders: "/inventory/#orders", sold: "#stock/orders", suppliers: "#prices/supplier-prices" }}
+            <HomeBlocks
+              layout={layout}
+              save={saveLayout}
+              sources={{ personal: data, planner, kitchen }}
+              links={{
+                shifts: "/shifts/#my",
+                tasks: "/shifts/#tasks",
+                clock: "/shifts/#clock",
+                asks: "/shifts/#roster/asks",
+                checks: "/shifts/#roster/checks",
+                stock: "#stock",
+                orders: "/inventory/#orders",
+                sold: "#stock/orders",
+                suppliers: "#prices/supplier-prices",
+              }}
             />
           </Suspense>
         ) : null}

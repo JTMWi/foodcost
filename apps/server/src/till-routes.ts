@@ -1,0 +1,72 @@
+import type { Hono } from "hono";
+import { claimTill, listTills, revokeDevice, setTillNationalNumbers } from "@foodcost/auth";
+import { InputError } from "@foodcost/db";
+import { listDepartments, saveDepartments, setTillFields, tillDishes } from "@foodcost/kitchen";
+import { type Env, type Kit } from "./route-kit.ts";
+
+/**
+ * The hubs of our own till, from the back office (ADR 0011): whoever may change devices types the code a hub shows and picks its
+ * site; the hub then collects its token once. A site has one hub. Removing one stops it at once and asks for the password again,
+ * because a till that can't reach Foodcost keeps selling but sends nothing back. Also here: the till fields of a dish (product code,
+ * department) and the list of departments, for whoever may change the menu.
+ */
+export function tillRoutes(app: Hono<Env>, k: Kit) {
+  const { db, allowed, refuse, body, log, passwordAgain, run, changeContext } = k;
+  // What a till needs to know of each dish: its product code and department. The fixed paths come before "/tills/:id".
+  app.get("/tills/products", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    return c.json(await run(c, async (s) => ({ departments: await listDepartments(s), ...(await tillDishes(s)) })));
+  });
+  app.put("/tills/products/:id", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<{ productCode?: unknown; departmentId?: unknown }>(c);
+    await run(c, (s) =>
+      setTillFields(s, { menuItemId: c.req.param("id"), productCode: input.productCode, departmentId: input.departmentId }),
+    );
+    return c.json({ ok: true });
+  });
+  app.put("/tills/departments", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<{ departments?: unknown }>(c);
+    return c.json({ departments: await run(c, (s) => saveDepartments(s, changeContext(c), input.departments)) });
+  });
+  app.get("/tills", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    return c.json({ tills: await listTills(db, c.get("member").companyId) });
+  });
+  app.post("/tills", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ code?: unknown; siteId?: unknown; name?: unknown }>(c);
+    if (typeof input.code !== "string" || typeof input.siteId !== "string" || typeof input.name !== "string")
+      throw new InputError("Type the code the till shows, choose its site and give it a name.", "code");
+    const made = await claimTill(db, c.get("member").companyId, { code: input.code, siteId: input.siteId, name: input.name });
+    await log(c, "till.enrolled", { till: input.name, site: input.siteId });
+    return c.json({ id: made.deviceId }, 201);
+  });
+  // National numbers go to a till only when someone who may read them says so, with the password again (ADR 0011). Whoever may
+  // change devices could otherwise enrol a "till" of their own and read every number.
+  app.put("/tills/:id/national-numbers", async (c) => {
+    if (!allowed(c, "device", "write") || !allowed(c, "hr", "read")) return refuse(c);
+    const input = await body<{ send?: unknown }>(c);
+    if (typeof input.send !== "boolean") throw new InputError("Say whether this till receives national numbers.", "send");
+    const again = passwordAgain(c);
+    if (again) return again;
+    if (!(await setTillNationalNumbers(db, c.get("member").companyId, c.req.param("id"), input.send)))
+      return c.json({ error: "That till isn't enrolled any more." }, 404);
+    await log(c, "till.national_numbers", { id: c.req.param("id"), send: input.send });
+    return c.json({ ok: true });
+  });
+  app.delete("/tills/:id", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const again = passwordAgain(c);
+    if (again) return again;
+    const companyId = c.get("member").companyId;
+    if (
+      !(await listTills(db, companyId)).some((t) => t.id === c.req.param("id")) ||
+      !(await revokeDevice(db, companyId, c.req.param("id")))
+    )
+      return c.json({ error: "That till isn't enrolled any more." }, 404);
+    await log(c, "till.removed", { id: c.req.param("id") });
+    return c.json({ ok: true });
+  });
+}

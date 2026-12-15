@@ -1,5 +1,5 @@
 import type { CompanyScope } from "@foodcost/db";
-import { InputError, stationOfDishes } from "@foodcost/kitchen";
+import { InputError, readAddons, stationOfDishes, type Addon } from "@foodcost/kitchen";
 import { recordUsage } from "./usage.ts";
 
 /**
@@ -11,7 +11,10 @@ import { recordUsage } from "./usage.ts";
  *   plate count down from that moment.
  * - Done books the dish as sold through `recordUsage`, with the line's id as the event's id, so it is recorded once and shows in the
  *   Order History, where a guest sending it back is marked. Booking an order moves no stock by itself.
- * - An order is closed when every line is done or taken off.
+ * - An order is closed when every line is done, taken off or out of stock.
+ * - Amendment "correct, wait and out of stock": a line carries the add-ons chosen for it (a copy of the dish's, so Done can take their
+ *   ingredients from the stock with the dish), minutes of extra wait, and when the kitchen said it is out of stock. What the kitchen
+ *   says (wait, out of stock) is a notice for the person who booked the order: see `orderNotices`.
  */
 export interface TicketLine {
   id: string;
@@ -23,6 +26,13 @@ export interface TicketLine {
   plateMinutes: number | null;
   acceptedAt: number | null;
   doneAt: number | null;
+  /** The add-ons chosen for this line, and those that can be chosen (the dish's now, and what the line has). Names only. */
+  addons: { id: string; name: string }[];
+  addonChoices: { id: string; name: string }[];
+  /** Minutes the kitchen added to the wait. */
+  extraMinutes: number;
+  /** When the kitchen said it is out of stock: it is not made any more. */
+  outAt: number | null;
   /** True when the asking display makes it: one of its stations, or a dish without a station. */
   own: boolean;
 }
@@ -39,13 +49,33 @@ const text = (raw: unknown, max: number): string | null => {
   const s = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
   return s ? s.slice(0, max) : null;
 };
+/** Of the add-ons that can be chosen, those asked for by id (or by name), each once. */
+function chosen(asked: unknown, offered: readonly Addon[]): Addon[] {
+  if (asked == null) return [];
+  if (!Array.isArray(asked)) throw new InputError("Send the add-ons as a list.", "lines");
+  const want = asked.filter((x): x is string => typeof x === "string");
+  return offered.filter((o) => want.includes(o.id) || want.some((w) => w.toLowerCase() === o.name.toLowerCase()));
+}
+const brief = (list: readonly Addon[]) => list.map((a) => ({ id: a.id, name: a.name }));
+/** Still to make: not done, not taken off, not out of stock. */
+const toMake = (l: { doneAt: number | null; outAt: number | null }) => l.doneAt == null && l.outAt == null;
 const owns = (stations: readonly string[], stationId: string | null) => !stations.length || !stationId || stations.includes(stationId);
 
 /** Books an order: a table or a name, and its dishes. Returns the order's id. */
 export async function bookOrder(
   scope: CompanyScope,
-  input: { siteId: unknown; label: unknown; note?: unknown; lines: unknown; userId: string | null; now?: number },
+  input: {
+    siteId: unknown;
+    label: unknown;
+    note?: unknown;
+    lines: unknown;
+    userId: string | null;
+    now?: number;
+    /** A till's own id for the order (and `id` on each line): sending it again books nothing twice. */
+    id?: string;
+  },
 ): Promise<string> {
+  if (input.id && (await scope.selectFrom("kitchen_orders").select("id").where("id", "=", input.id).executeTakeFirst())) return input.id;
   const site =
     typeof input.siteId === "string"
       ? await scope.selectFrom("sites").select("id").where("id", "=", input.siteId).executeTakeFirst()
@@ -61,14 +91,20 @@ export async function bookOrder(
     if (typeof o.menuItemId !== "string") throw new InputError("Choose a dish from the menu.", "lines");
     if (typeof qty !== "number" || !Number.isInteger(qty) || qty < 1 || qty > 99)
       throw new InputError("How many is a whole number from 1 to 99.", "lines");
-    return { menuItemId: o.menuItemId, qty, note: text(o.note, 120) };
+    return {
+      menuItemId: o.menuItemId,
+      qty,
+      note: text(o.note, 120),
+      addons: o.addons,
+      id: typeof o.id === "string" ? o.id : crypto.randomUUID(),
+    };
   });
   const ids = [...new Set(asked.map((l) => l.menuItemId))];
   const dishes = new Map(
     (
       await scope
         .selectFrom("menu_items")
-        .select(["id", "name", "course", "plate_minutes"])
+        .select(["id", "name", "course", "plate_minutes", "addons"])
         .where("id", "in", ids)
         .where("archived_at", "is", null)
         .execute()
@@ -77,7 +113,8 @@ export async function bookOrder(
   if (dishes.size !== ids.length) throw new InputError("One of the dishes is no longer on the menu.", "lines");
   const stations = await stationOfDishes(scope, site.id);
   const now = input.now ?? Date.now();
-  const id = crypto.randomUUID();
+  await sweepNotices(scope, now);
+  const id = input.id ?? crypto.randomUUID();
   await scope
     .insertInto("kitchen_orders", {
       id,
@@ -94,7 +131,7 @@ export async function bookOrder(
     const d = dishes.get(l.menuItemId)!;
     await scope
       .insertInto("kitchen_order_lines", {
-        id: crypto.randomUUID(),
+        id: l.id,
         order_id: id,
         position: position++,
         menu_item_id: d.id,
@@ -107,6 +144,9 @@ export async function bookOrder(
         accepted_at: null,
         done_at: null,
         removed_at: null,
+        addons: JSON.stringify(chosen(l.addons, readAddons(d.addons))),
+        extra_minutes: null,
+        out_at: null,
       })
       .execute();
   }
@@ -134,6 +174,15 @@ async function tickets(
     .where("removed_at", "is", null)
     .orderBy("position")
     .execute();
+  const dishIds = [...new Set(lines.map((l) => l.menu_item_id).filter((x): x is string => !!x))];
+  const offered = new Map(
+    dishIds.length
+      ? (await scope.selectFrom("menu_items").select(["id", "addons"]).where("id", "in", dishIds).execute()).map((d) => [
+          d.id,
+          readAddons(d.addons),
+        ])
+      : [],
+  );
   return orders.map((o) => ({
     id: o.id,
     label: o.label,
@@ -141,18 +190,26 @@ async function tickets(
     at: Number(o.created_at),
     lines: lines
       .filter((l) => l.order_id === o.id)
-      .map((l) => ({
-        id: l.id,
-        name: l.name,
-        qty: Number(l.qty),
-        note: l.note,
-        course: l.course,
-        stationId: l.station_id,
-        plateMinutes: l.plate_minutes,
-        acceptedAt: l.accepted_at == null ? null : Number(l.accepted_at),
-        doneAt: l.done_at == null ? null : Number(l.done_at),
-        own: owns(stations, l.station_id),
-      })),
+      .map((l) => {
+        const has = readAddons(l.addons);
+        const dish = offered.get(l.menu_item_id ?? "") ?? [];
+        return {
+          id: l.id,
+          name: l.name,
+          qty: Number(l.qty),
+          note: l.note,
+          course: l.course,
+          stationId: l.station_id,
+          plateMinutes: l.plate_minutes,
+          acceptedAt: l.accepted_at == null ? null : Number(l.accepted_at),
+          doneAt: l.done_at == null ? null : Number(l.done_at),
+          addons: brief(has),
+          addonChoices: brief([...dish, ...has.filter((h) => !dish.some((d) => d.id === h.id))]),
+          extraMinutes: l.extra_minutes ?? 0,
+          outAt: l.out_at == null ? null : Number(l.out_at),
+          own: owns(stations, l.station_id),
+        };
+      }),
   }));
 }
 
@@ -161,7 +218,20 @@ async function tickets(
  * display shows (already checked to exist); none means every line is its own. Every line of such an order is returned, own or not.
  */
 export async function openOrders(scope: CompanyScope, opts: { siteId: string; stations?: readonly string[] }): Promise<Ticket[]> {
-  return (await tickets(scope, opts.siteId, opts.stations ?? [], "open")).filter((t) => t.lines.some((l) => l.own && l.doneAt == null));
+  return (await tickets(scope, opts.siteId, opts.stations ?? [], "open")).filter((t) => t.lines.some((l) => l.own && toMake(l)));
+}
+
+/** Closes the order when nothing is left to make (done, taken off or out of stock). True when it closed. */
+async function closeIfFinished(scope: CompanyScope, orderId: string, now: number): Promise<boolean> {
+  const rows = await scope
+    .selectFrom("kitchen_order_lines")
+    .select(["done_at", "out_at"])
+    .where("order_id", "=", orderId)
+    .where("removed_at", "is", null)
+    .execute();
+  if (rows.some((r) => r.done_at == null && r.out_at == null)) return false;
+  await scope.updateTable("kitchen_orders").set({ closed_at: now }).where("id", "=", orderId).where("closed_at", "is", null).execute();
+  return true;
 }
 
 async function one(scope: CompanyScope, siteId: string, stations: readonly string[], orderId: string): Promise<Ticket> {
@@ -178,7 +248,7 @@ export async function acceptOrder(
   const stations = input.stations ?? [];
   const now = input.now ?? Date.now();
   const ticket = await one(scope, input.siteId, stations, input.orderId);
-  const ids = ticket.lines.filter((l) => l.own && l.acceptedAt == null && l.doneAt == null).map((l) => l.id);
+  const ids = ticket.lines.filter((l) => l.own && l.acceptedAt == null && toMake(l)).map((l) => l.id);
   if (ids.length) await scope.updateTable("kitchen_order_lines").set({ accepted_at: now }).where("id", "in", ids).execute();
   return one(scope, input.siteId, stations, input.orderId);
 }
@@ -202,12 +272,12 @@ export async function finishLines(
   const stations = input.stations ?? [];
   const now = input.now ?? Date.now();
   const ticket = await one(scope, input.siteId, stations, input.orderId);
-  const mine = ticket.lines.filter((l) => l.own && l.doneAt == null && (!input.lineId || l.id === input.lineId));
+  const mine = ticket.lines.filter((l) => l.own && toMake(l) && (!input.lineId || l.id === input.lineId));
   if (input.lineId && !mine.length) throw new InputError("That dish isn't open on this display.", "lineId");
   const rows = mine.length
     ? await scope
         .selectFrom("kitchen_order_lines")
-        .select(["id", "menu_item_id"])
+        .select(["id", "menu_item_id", "addons"])
         .where(
           "id",
           "in",
@@ -221,7 +291,8 @@ export async function finishLines(
       .set({ done_at: now, accepted_at: l.acceptedAt ?? now })
       .where("id", "=", l.id)
       .execute();
-    const dish = rows.find((r) => r.id === l.id)?.menu_item_id;
+    const row = rows.find((r) => r.id === l.id);
+    const dish = row?.menu_item_id;
     if (!dish) continue;
     try {
       await recordUsage(scope, {
@@ -232,6 +303,8 @@ export async function finishLines(
         userId: input.userId,
         deviceId: input.deviceId ?? null,
         stationId: l.stationId,
+        // What the dish got on top comes off the stock with it: the add-on's amount for each portion.
+        extras: readAddons(row.addons).map((a) => ({ ingredientId: a.ingredientId, qty: a.qty * l.qty, unit: a.unit, name: a.name })),
         eventId: l.id,
         at: now,
       });
@@ -239,20 +312,7 @@ export async function finishLines(
       if (!(e instanceof InputError)) throw e;
     }
   }
-  const left = await scope
-    .selectFrom("kitchen_order_lines")
-    .select("id")
-    .where("order_id", "=", input.orderId)
-    .where("removed_at", "is", null)
-    .where("done_at", "is", null)
-    .executeTakeFirst();
-  if (!left)
-    await scope
-      .updateTable("kitchen_orders")
-      .set({ closed_at: now })
-      .where("id", "=", input.orderId)
-      .where("closed_at", "is", null)
-      .execute();
+  await closeIfFinished(scope, input.orderId, now);
   return one(scope, input.siteId, stations, input.orderId);
 }
 
@@ -268,43 +328,259 @@ export async function correctOrder(
   const stations = input.stations ?? [];
   const now = input.now ?? Date.now();
   const ticket = await one(scope, input.siteId, stations, input.orderId);
-  const open = ticket.lines.filter((l) => l.own && l.doneAt == null);
+  const open = ticket.lines.filter((l) => l.own && toMake(l));
+  const stored = open.length
+    ? await scope
+        .selectFrom("kitchen_order_lines")
+        .leftJoin("menu_items", "menu_items.id", "kitchen_order_lines.menu_item_id")
+        .select(["kitchen_order_lines.id", "kitchen_order_lines.addons as has", "menu_items.addons as dish"])
+        .where(
+          "kitchen_order_lines.id",
+          "in",
+          open.map((l) => l.id),
+        )
+        .execute()
+    : [];
   if (input.lines != null && !Array.isArray(input.lines)) throw new InputError("Send the dishes to change as a list.", "lines");
   const asked = ((input.lines as unknown[] | null | undefined) ?? []).map((raw) => {
     const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
     const line = open.find((l) => l.id === o.lineId);
     if (!line) throw new InputError("That dish isn't open on this display, so it can't be changed here.", "lines");
     if (o.remove === true) return { id: line.id, remove: true as const };
-    if (typeof o.qty !== "number" || !Number.isInteger(o.qty) || o.qty < 1 || o.qty > 99)
-      throw new InputError("How many is a whole number from 1 to 99.", "lines");
-    return { id: line.id, qty: o.qty };
+    const set: { qty?: number; addons?: string } = {};
+    if (o.qty !== undefined) {
+      if (typeof o.qty !== "number" || !Number.isInteger(o.qty) || o.qty < 1 || o.qty > 99)
+        throw new InputError("How many is a whole number from 1 to 99.", "lines");
+      set.qty = o.qty;
+    }
+    // Add-ons: the whole list of ids as it should be now; only what the dish offers (or the line already had) is kept.
+    if (o.addons !== undefined) {
+      if (!Array.isArray(o.addons)) throw new InputError("Send the add-ons as a list.", "lines");
+      const row = stored.find((r) => r.id === line.id);
+      const has = readAddons(row?.has);
+      const dish = readAddons(row?.dish);
+      set.addons = JSON.stringify(chosen(o.addons, [...dish, ...has.filter((h) => !dish.some((d) => d.id === h.id))]));
+    }
+    if (!Object.keys(set).length) throw new InputError("Say what to change on the dish.", "lines");
+    return { id: line.id, set };
   });
   for (const a of asked) {
     await scope
       .updateTable("kitchen_order_lines")
-      .set("remove" in a ? { removed_at: now } : { qty: a.qty })
+      .set("remove" in a ? { removed_at: now } : a.set)
       .where("id", "=", a.id)
       .execute();
+    // The kitchen changed what a guest gets: the person who booked the order is told (taking back the accept changes nothing for a guest).
+    await tell(scope, {
+      ticket,
+      line: open.find((l) => l.id === a.id)!,
+      siteId: input.siteId,
+      kind: "remove" in a ? "removed" : "changed",
+      minutes: null,
+      now,
+    });
   }
   if (input.unaccept === true) {
     const ids = open.filter((l) => l.acceptedAt != null && !asked.some((a) => a.id === l.id && "remove" in a)).map((l) => l.id);
     if (ids.length) await scope.updateTable("kitchen_order_lines").set({ accepted_at: null }).where("id", "in", ids).execute();
   }
-  const left = await scope
-    .selectFrom("kitchen_order_lines")
-    .select("id")
-    .where("order_id", "=", input.orderId)
-    .where("removed_at", "is", null)
-    .where("done_at", "is", null)
-    .executeTakeFirst();
-  if (!left) {
-    await scope
-      .updateTable("kitchen_orders")
-      .set({ closed_at: now })
-      .where("id", "=", input.orderId)
-      .where("closed_at", "is", null)
-      .execute();
-    return null;
-  }
+  if (await closeIfFinished(scope, input.orderId, now)) return null;
   return one(scope, input.siteId, stations, input.orderId);
+}
+
+const WAIT_MAX = 240;
+function ownOpenLine(ticket: Ticket, lineId: unknown): TicketLine {
+  const line = ticket.lines.find((l) => l.id === lineId && l.own && toMake(l));
+  if (!line) throw new InputError("That dish isn't open on this display.", "lineId");
+  return line;
+}
+
+/**
+ * The kitchen adds wait to a dish of an order (or takes some back with a negative number): the timers of every display count it, and
+ * the person who booked the order is told. Own dishes that are still to make only.
+ */
+export async function addWait(
+  scope: CompanyScope,
+  input: { orderId: string; siteId: string; stations?: readonly string[]; lineId: unknown; minutes: unknown; now?: number },
+): Promise<Ticket> {
+  const stations = input.stations ?? [];
+  const ticket = await one(scope, input.siteId, stations, input.orderId);
+  const line = ownOpenLine(ticket, input.lineId);
+  const m = input.minutes;
+  if (typeof m !== "number" || !Number.isInteger(m) || m === 0 || Math.abs(m) > 60)
+    throw new InputError("Extra wait is a whole number of minutes, at most 60 at a time.", "minutes");
+  const total = line.extraMinutes + m;
+  if (total < 0) throw new InputError("That is more than was added.", "minutes");
+  if (total > WAIT_MAX) throw new InputError(`A dish gets at most ${WAIT_MAX} minutes of extra wait.`, "minutes");
+  await scope
+    .updateTable("kitchen_order_lines")
+    .set({ extra_minutes: total || null })
+    .where("id", "=", line.id)
+    .execute();
+  await tell(scope, { ticket, line, siteId: input.siteId, kind: "wait", minutes: total, now: input.now ?? Date.now() });
+  return one(scope, input.siteId, stations, input.orderId);
+}
+
+/**
+ * The kitchen says a dish of an order is out of stock (`out` true), or that it is there after all (false). An out-of-stock dish is not
+ * made any more, and the person who booked the order is told. Returns the dish, so the caller can mark it sold out on the menu, and the
+ * order as the display now has it.
+ */
+export async function markOut(
+  scope: CompanyScope,
+  input: { orderId: string; siteId: string; stations?: readonly string[]; lineId: unknown; out: boolean; now?: number },
+): Promise<{ menuItemId: string | null; order: Ticket | null }> {
+  const stations = input.stations ?? [];
+  const now = input.now ?? Date.now();
+  const ticket = await one(scope, input.siteId, stations, input.orderId);
+  const line = input.out
+    ? ownOpenLine(ticket, input.lineId)
+    : ticket.lines.find((l) => l.id === input.lineId && l.own && l.outAt != null && l.doneAt == null);
+  if (!line) throw new InputError("That dish isn't marked out of stock on this order.", "lineId");
+  await scope
+    .updateTable("kitchen_order_lines")
+    .set({ out_at: input.out ? now : null })
+    .where("id", "=", line.id)
+    .execute();
+  const row = await scope.selectFrom("kitchen_order_lines").select("menu_item_id").where("id", "=", line.id).executeTakeFirst();
+  if (input.out) await closeIfFinished(scope, input.orderId, now);
+  else await scope.updateTable("kitchen_orders").set({ closed_at: null }).where("id", "=", input.orderId).execute();
+  await tell(scope, { ticket, line, siteId: input.siteId, kind: input.out ? "out" : "back", minutes: null, now });
+  const after = (await tickets(scope, input.siteId, stations, { id: input.orderId }))[0] ?? null;
+  return { menuItemId: row?.menu_item_id ?? null, order: after };
+}
+
+/**
+ * Notices: what the kitchen said about an order. What changes only that order (extra wait, a dish changed or taken off) is for the person
+ * who booked it; when that person does not confirm it within the business's minutes (`orders.noticeMinutes`, 2 to start with), everyone
+ * who books orders gets it. What touches other guests too (a dish out of stock, or back) goes to everyone who books orders at once.
+ * One tap by anyone who got it confirms it for all.
+ */
+export type NoticeKind = "wait" | "out" | "back" | "changed" | "removed";
+export interface OrderNotice {
+  id: string;
+  kind: NoticeKind;
+  /** The order's table or name, and the dish. */
+  label: string;
+  dish: string;
+  /** wait: the extra minutes the dish has in all. */
+  minutes: number | null;
+  at: number;
+  /** True for the person who booked the order; false for someone who got it because it was not confirmed in time. */
+  mine: boolean;
+  /** True when the notice is for everyone who books orders from the start (out of stock, in stock again). */
+  everyone: boolean;
+}
+
+const NOTICE_KEY = "orders.noticeMinutes";
+export const NOTICE_MINUTES = { start: 2, min: 1, max: 30 };
+
+/** Minutes the person who booked an order has to confirm a notice before the others who book orders get it. */
+export async function getNoticeMinutes(scope: CompanyScope): Promise<number> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", NOTICE_KEY).executeTakeFirst();
+  const n = row ? Number(row.value) : NaN;
+  return Number.isInteger(n) && n >= NOTICE_MINUTES.min && n <= NOTICE_MINUTES.max ? n : NOTICE_MINUTES.start;
+}
+export async function setNoticeMinutes(scope: CompanyScope, raw: unknown, now = Date.now()): Promise<number> {
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < NOTICE_MINUTES.min || raw > NOTICE_MINUTES.max)
+    throw new InputError(`Minutes to confirm is a whole number from ${NOTICE_MINUTES.min} to ${NOTICE_MINUTES.max}.`, "noticeMinutes");
+  await scope
+    .insertInto("company_settings", { key: NOTICE_KEY, value: String(raw), updated_at: now })
+    .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: String(raw), updated_at: now }))
+    .execute();
+  return raw;
+}
+
+/**
+ * Writes the notice of what the kitchen just said about a line. A message nobody confirmed yet about the same thing is replaced: more
+ * wait on a dish is one notice with the new total (none when the wait is back to nothing), and "in stock again" takes back an
+ * unconfirmed "out of stock" without a second notice.
+ */
+async function tell(
+  scope: CompanyScope,
+  input: { ticket: Ticket; line: TicketLine; siteId: string; kind: NoticeKind; minutes: number | null; now: number },
+): Promise<void> {
+  const { line, kind, now } = input;
+  const before = kind === "back" ? "out" : kind;
+  const open = await scope
+    .selectFrom("kitchen_order_notices")
+    .select("id")
+    .where("line_id", "=", line.id)
+    .where("kind", "=", before)
+    .where("seen_at", "is", null)
+    .execute();
+  if (open.length)
+    await scope
+      .deleteFrom("kitchen_order_notices")
+      .where(
+        "id",
+        "in",
+        open.map((n) => n.id),
+      )
+      .execute();
+  if (kind === "back" && open.length) return;
+  if (kind === "wait" && !input.minutes) return;
+  const order = await scope.selectFrom("kitchen_orders").select("created_by").where("id", "=", input.ticket.id).executeTakeFirst();
+  await scope
+    .insertInto("kitchen_order_notices", {
+      id: crypto.randomUUID(),
+      site_id: input.siteId,
+      order_id: input.ticket.id,
+      line_id: line.id,
+      kind,
+      label: input.ticket.label,
+      dish: line.name,
+      minutes: kind === "wait" ? input.minutes : null,
+      for_user: kind === "out" || kind === "back" ? null : (order?.created_by ?? null),
+      created_at: now,
+      seen_at: null,
+      seen_by: null,
+    })
+    .execute();
+}
+
+/** The notices one person should see now, oldest first: their own orders' at once, the others' once the time to confirm is over. */
+export async function orderNotices(
+  scope: CompanyScope,
+  input: { userId: string; siteId?: string | null; now?: number },
+): Promise<OrderNotice[]> {
+  const now = input.now ?? Date.now();
+  const late = now - (await getNoticeMinutes(scope)) * 60_000;
+  let q = scope.selectFrom("kitchen_order_notices").selectAll().where("seen_at", "is", null);
+  if (input.siteId) q = q.where("site_id", "=", input.siteId);
+  const rows = await q.orderBy("created_at").limit(100).execute();
+  return rows
+    .filter((r) => r.for_user === input.userId || r.for_user == null || Number(r.created_at) <= late)
+    .map((r) => ({
+      id: r.id,
+      kind: r.kind as NoticeKind,
+      label: r.label,
+      dish: r.dish,
+      minutes: r.minutes,
+      at: Number(r.created_at),
+      mine: r.for_user === input.userId,
+      everyone: r.for_user == null,
+    }));
+}
+
+/** One tap: this person saw the notice. Asked twice, or by a second person, nothing changes. False when it is not there. */
+export async function confirmNotice(scope: CompanyScope, input: { id: string; userId: string; now?: number }): Promise<boolean> {
+  const row = await scope.selectFrom("kitchen_order_notices").select(["id", "seen_at"]).where("id", "=", input.id).executeTakeFirst();
+  if (!row) return false;
+  if (row.seen_at == null)
+    await scope
+      .updateTable("kitchen_order_notices")
+      .set({ seen_at: input.now ?? Date.now(), seen_by: input.userId })
+      .where("id", "=", row.id)
+      .where("seen_at", "is", null)
+      .execute();
+  return true;
+}
+
+/** Notices are work under way: those of more than a day ago are swept when an order is booked. */
+export async function sweepNotices(scope: CompanyScope, now = Date.now()): Promise<void> {
+  await scope
+    .deleteFrom("kitchen_order_notices")
+    .where("created_at", "<", now - 24 * 3_600_000)
+    .execute();
 }

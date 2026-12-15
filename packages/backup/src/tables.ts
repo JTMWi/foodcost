@@ -1,4 +1,5 @@
 import type { CompanyTable, Database } from "@foodcost/db";
+import type { Part } from "./parts.ts";
 
 /**
  * What a backup holds, table by table, in the order rows can be written
@@ -41,6 +42,8 @@ export const COLUMNS = {
     free_delivery_cents: true,
     delivery_days: true,
     order_deadline: true,
+    order_days_before: true,
+    order_by_minute: true,
     payment_days: true,
     archived_at: true,
     created_at: true,
@@ -145,6 +148,7 @@ export const COLUMNS = {
     sold_out: true,
     course: true,
     plate_minutes: true,
+    addons: true,
     archived_at: true,
     created_at: true,
     updated_at: true,
@@ -167,6 +171,47 @@ export const COLUMNS = {
     qty: true,
     unit: true,
     price_share_cents: true,
+  }),
+  menus: c<"menus">({
+    id: true,
+    name: true,
+    channel: true,
+    categories: true,
+    look: true,
+    kind: true,
+    image_id: true,
+    picture_w: true,
+    picture_h: true,
+    layout: true,
+    layout_before: true,
+    created_at: true,
+    updated_at: true,
+  }),
+  menu_schedules: c<"menu_schedules">({ id: true, name: true, entries: true, outside: true, created_at: true, updated_at: true }),
+  /** Screens only (never a till hub), and never a token: a screen comes back "not paired" (see SCREEN_STATE). */
+  devices: c<"devices">({
+    id: true,
+    site_id: true,
+    kind: true,
+    name: true,
+    created_at: true,
+    last_seen_at: true,
+    revoked_at: true,
+    mode: true,
+    config: true,
+    queue_count: true,
+    queue_oldest: true,
+  }),
+  display_slides: c<"display_slides">({
+    id: true,
+    device_id: true,
+    image_id: true,
+    seconds: true,
+    fit: true,
+    show_from: true,
+    show_until: true,
+    sort: true,
+    created_at: true,
   }),
   stock_locations: c<"stock_locations">({
     id: true,
@@ -318,6 +363,8 @@ export const COLUMNS = {
     created_at: true,
   }),
   task_steps: c<"task_steps">({ id: true, task_id: true, position: true, text: true }),
+  /** Pictures only: a video stays with the nightly copy of the whole database. The bytes travel apart, like those of `images`. */
+  task_media: c<"task_media">({ id: true, task_id: true, name: true, mime: true, size: true, data: true, created_at: true }),
   task_assignments: c<"task_assignments">({
     id: true,
     task_id: true,
@@ -418,25 +465,23 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   invoices: "invoice files can be large and are kept only as a record; the prices they set are in the backup",
   supplier_papers:
     "kept papers are files like the invoices and can be large; the nightly copy of the whole database keeps them (a fuller business backup is planned)",
-  devices: "screens and tills are paired again after a restore, so a copied backup can't act as one",
   staff_files:
     "an uploaded paper is sealed with this server's key and would not open elsewhere; the nightly copy of the whole database keeps it, and the document's kind and dates are in the backup",
   shift_swaps: "offers end at the shift's start and the roster itself is in the backup, so an old offer is not worth bringing back",
   kitchen_orders: "an order for the kitchen is done within the hour; what was sold is in the events",
   kitchen_order_lines: "the dishes of a kitchen order, gone with it",
+  kitchen_order_notices: "what the kitchen said about an order under way, gone with it",
   production_requests: "an ask from one site to another is answered within days, and the plan and share it became are in the backup",
-  display_slides:
-    "a slide belongs to a paired screen, and screens are paired again after a restore; the pictures themselves are in the backup with the other images and are swept when nothing uses them",
-  menus:
-    "the look of a built menu and the boxes of a picture menu are kept by the nightly copy of the whole database; boxes name dishes by id, which a restore into another business would have to rewrite (a layout file to download and load is planned)",
-  menu_schedules: "a week plan names built menus, which are not in the file; it is kept by the nightly copy of the whole database",
   staff_pins:
     "a PIN is a secret kept only as a salted check value; after a restore people choose their PIN again and nobody can read the old one",
   calendar_feeds: "a calendar address is a secret that was handed out; after a restore people make a new one",
+  push_subscriptions:
+    "the address of a phone is a secret its browser handed out for this server's key; after a restore people switch notifications on again",
+  push_outbox: "a notification waiting to go out or already sent belongs to the server; a restore must not send old ones again",
   mail_outbox: "mail waiting to go out or already sent belongs to the server and its mail host; a restore must not send old mail again",
-  task_media:
-    "pictures and videos can be large; the nightly copy of the whole database keeps them, and the task with its steps is in the backup",
   shift_requests: "a question about one open shift, answered within days; the shift it led to is in the backup",
+  menu_fonts: "a font added by name is fetched again by typing the name; until then a restored menu that names it shows the standard font",
+  menu_font_files: "the files of an added font, fetched again with the font",
   food_lookups: "a cache of what outside food databases said; it is fetched again when needed and only ever suggests",
   person_settings:
     "what a person chose for themselves; logins are not in the file, so a restore could not tell whose choice it was, and people choose again in a tap",
@@ -444,25 +489,30 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
 };
 
 /**
- * Settings that go into a backup. Settings that hold keys or passwords
- * (Mealie, nutrition and barcode services, invoice readers, backup
- * locations and passphrase) stay on the server: they are sealed with this
- * server's key and name this company, so they would not open elsewhere.
+ * The settings that go into a backup, each with its part. Settings that hold keys or passwords (Mealie, nutrition
+ * and barcode services, invoice readers, backup locations and passphrase) stay on the server: they are sealed with
+ * this server's key and name this company, so they would not open elsewhere.
  */
-export const BACKED_UP_SETTINGS = [
-  "prices.alertPercent",
-  "menu.defaults",
-  "dimona.mode",
-  "apps.inventory",
-  "apps.kitchen",
-  "apps.shifts",
-  "apps.tasks",
-  "apps.dimona",
-  "stock.wasteReasons",
-  "roster.checksOff",
-  "production.lookAheadDays",
-  "tasks.departments",
-];
+export const SETTING_PART: Record<string, Part | "base"> = {
+  "prices.alertPercent": "inventory",
+  "menu.defaults": "menu",
+  "dimona.mode": "shifts",
+  "apps.inventory": "base",
+  "apps.kitchen": "base",
+  "apps.shifts": "base",
+  "apps.tasks": "base",
+  "apps.dimona": "base",
+  "stock.wasteReasons": "stock",
+  "roster.checksOff": "shifts",
+  "production.lookAheadDays": "production",
+  "tasks.departments": "tasks",
+  "menus.logo": "menu",
+};
+/** The settings that go into a backup: an allow list. */
+export const BACKED_UP_SETTINGS = Object.keys(SETTING_PART);
+
+/** What a screen is doing right now. It stays out of the file, and a screen that comes back starts without it. */
+export const SCREEN_STATE = ["last_seen_at", "revoked_at", "queue_count", "queue_oldest"] as const;
 
 /** Staff columns sealed with context "staff.<column>:<staff id>". */
 export const SEALED_STAFF_COLUMNS = ["national_number_sealed", "iban_sealed", "address_sealed"] as const;

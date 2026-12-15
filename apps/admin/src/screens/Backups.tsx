@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Actions, Body, Button, ButtonLink, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, downloadWithPassword } from "../api.ts";
 import { shortDate } from "../format.ts";
+import { togglePart, type Part, type PartInfo } from "./backup-parts.ts";
 import en from "../locales/en/backups.json";
 
 const t = textsOf("admin", en);
@@ -13,7 +14,9 @@ const t = textsOf("admin", en);
  */
 interface BackupFile {
   name: string;
-  kind: "auto" | "manual" | "pre-restore";
+  kind: "auto" | "manual" | "pre-restore" | "part";
+  /** For a backup of parts: which. */
+  parts?: Part[];
   encrypted: boolean;
   size: number;
   at: number;
@@ -58,13 +61,31 @@ interface Overview {
   serverCopy: { at: number; ok: boolean } | null;
   locations: Location[];
   types: Record<LocationType, string>;
+  /** The parts a backup can be made of; a server from before parts sends none. */
+  parts?: PartInfo[];
   sealKey: boolean;
 }
-type Kind = "site" | "station" | "vendor" | "group" | "ingredient" | "recipe" | "menu" | "location" | "stock" | "staff" | "setting";
+type Kind =
+  | "site"
+  | "station"
+  | "vendor"
+  | "group"
+  | "ingredient"
+  | "recipe"
+  | "department"
+  | "menu"
+  | "screenMenu"
+  | "schedule"
+  | "screen"
+  | "location"
+  | "stock"
+  | "position"
+  | "staff"
+  | "setting";
 interface Comparison {
   id: string;
   name: string;
-  info: { createdAt: number; company: string; sameBusiness: boolean };
+  info: { createdAt: number; company: string; sameBusiness: boolean; parts?: Part[] | null };
   identical: number;
   conflicts: { id: string; kind: Kind; name: string; diff: string }[];
   onlyBackup: Partial<Record<Kind, number>>;
@@ -72,6 +93,9 @@ interface Comparison {
   newPictures: number;
   notes: string[];
   labels: Record<Kind, string>;
+  /** The parts that can be picked from this file, and the ones this comparison is about (null: all of them). */
+  choose?: PartInfo[];
+  chosen?: Part[] | null;
 }
 interface Restored {
   mode: "merge" | "replace";
@@ -81,10 +105,14 @@ interface Restored {
   kept: number;
   pictures: number;
   events: number;
+  /** Planned production that was gone and is back; older servers send none. */
+  plans?: number;
   skipped: string[];
   batchId: string;
   safetyCopy: string;
   from: string;
+  /** The parts that were restored, when not all the file holds. */
+  parts?: Part[] | null;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : t("backups.somethingWentWrong"));
@@ -95,7 +123,21 @@ const KIND = (): Record<BackupFile["kind"], string> => ({
   auto: t("backups.nightly"),
   manual: t("backups.madeByHand"),
   "pre-restore": t("backups.safetyCopyBeforeARestore"),
+  part: t("backups.madeByHand"),
 });
+const PART = (): Record<Part, string> => ({
+  inventory: t("backups.partInventory"),
+  stock: t("backups.partStock"),
+  recipes: t("backups.partRecipes"),
+  menu: t("backups.partMenu"),
+  production: t("backups.partProduction"),
+  shifts: t("backups.partShifts"),
+  tasks: t("backups.partTasks"),
+});
+const partNames = (parts: Part[]) => parts.map((p) => PART()[p] ?? p).join(", ");
+/** What a file on the list is: nightly, by hand, and for a backup of parts which ones. */
+const fileKind = (f: BackupFile) =>
+  f.kind === "part" && f.parts?.length ? t("backups.onlyParts", { parts: partNames(f.parts) }) : KIND()[f.kind];
 const ONE = (): Record<Kind, string> => ({
   site: "site",
   station: t("backups.kitchenStation"),
@@ -103,7 +145,12 @@ const ONE = (): Record<Kind, string> => ({
   group: t("backups.ingredientGroup"),
   ingredient: "ingredient",
   recipe: "recipe",
+  department: t("backups.tillDepartment"),
   menu: t("backups.menuItem"),
+  screenMenu: t("backups.screenMenu"),
+  schedule: t("backups.menuSchedule"),
+  screen: t("backups.screen"),
+  position: t("backups.position"),
   location: t("backups.stockLocation"),
   stock: t("backups.trackedStockItem"),
   staff: t("backups.staffMember"),
@@ -148,6 +195,8 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
   const [askPass, setAskPass] = useState<string | null>(null);
   const [cmp, setCmp] = useState<Comparison | null>(null);
   const [keep, setKeep] = useState("");
+  const [choosing, setChoosing] = useState(false);
+  const [parts, setParts] = useState<Part[]>([]);
   const load = () =>
     api<Overview>("/kitchen/backups").then(
       (overview) => {
@@ -189,13 +238,22 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
       setBusy(null);
     }
   }
-  const make = () =>
-    act("make", async () => {
-      const r = await api<BackupFile & { copies: { name: string; ok: boolean; error: string }[] }>("/kitchen/backups", { method: "POST" });
+  const make = (only?: Part[]) =>
+    act(only ? "parts" : "make", async () => {
+      const r = await api<BackupFile & { copies: { name: string; ok: boolean; error: string }[] }>("/kitchen/backups", {
+        method: "POST",
+        ...(only ? { body: { parts: only } } : {}),
+      });
       const failed = r.copies.filter((c) => !c.ok);
+      if (only) {
+        setChoosing(false);
+        setParts([]);
+      }
       setStatus(
         [
-          t("backups.backupIsReady", { name: r.name }),
+          r.parts?.length
+            ? t("backups.backupOfPartsIsReady", { name: r.name, parts: partNames(r.parts) })
+            : t("backups.backupIsReady", { name: r.name }),
           r.copies.length ? t("backups.copiedToOfLocations", { value: r.copies.length - failed.length, length: r.copies.length }) : "",
           ...failed.map((f) => `${f.name}: ${f.error}`),
         ]
@@ -279,7 +337,52 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
               <Button onClick={() => void make()} disabled={!!busy}>
                 {busy === "make" ? t("backups.makingTheBackup") : t("backups.makeABackupNow")}
               </Button>
+              {o.parts?.length && !choosing ? (
+                <Button variant="secondary" onClick={() => setChoosing(true)} disabled={!!busy}>
+                  {t("backups.backUpOnlyParts")}
+                </Button>
+              ) : null}
             </Actions>
+            {o.parts?.length && choosing ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void make(parts);
+                }}
+                noValidate
+              >
+                <fieldset>
+                  <legend>{t("backups.whichParts")}</legend>
+                  <p className="fc-muted">{t("backups.partsHint")}</p>
+                  {o.parts.map((p) => (
+                    <label key={p.id} className="fc-check">
+                      <input
+                        type="checkbox"
+                        checked={parts.includes(p.id)}
+                        onChange={(e) => setParts(togglePart(o.parts!, parts, p.id, e.target.checked))}
+                      />{" "}
+                      {PART()[p.id] ?? p.id}
+                    </label>
+                  ))}
+                </fieldset>
+                <p className="fc-muted">{t("backups.partsAlways")}</p>
+                <Actions>
+                  <Button type="submit" disabled={!!busy || !parts.length}>
+                    {busy === "parts" ? t("backups.makingTheBackup") : t("backups.makeBackupOfParts")}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setChoosing(false);
+                      setParts([]);
+                    }}
+                    disabled={!!busy}
+                  >
+                    {t("backups.cancel")}
+                  </Button>
+                </Actions>
+              </form>
+            ) : null}
             {o.serverCopy ? (
               <p className="fc-muted">
                 {o.serverCopy.ok
@@ -310,7 +413,7 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
                 <div key={f.name} className="fc-invoice-line">
                   <Line
                     label={when(f.at)}
-                    sub={f.encrypted ? t("backups.encrypted", { what: KIND()[f.kind] }) : KIND()[f.kind]}
+                    sub={f.encrypted ? t("backups.encrypted", { what: fileKind(f) }) : fileKind(f)}
                     value={size(f.size)}
                   />
                   <p className="fc-links">
@@ -503,7 +606,13 @@ function Trouble({ o }: { o: Overview }) {
   return <Notice tone="error">{text}</Notice>;
 }
 
-function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => void; go: (path: string) => void }) {
+function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: () => void; go: (path: string) => void }) {
+  // The comparison on the screen: the one the file was opened with, until other parts are compared.
+  const [cmp, setCmp] = useState(opened);
+  const choose = cmp.choose ?? [];
+  const compared = cmp.chosen ?? choose.map((p) => p.id);
+  const [parts, setParts] = useState<Part[]>(compared);
+  const partsChanged = parts.join() !== compared.join();
   const [mode, setMode] = useState<"merge" | "replace">("merge");
   const [pick, setPick] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -518,6 +627,21 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
     try {
       const choices = Object.fromEntries(cmp.conflicts.map((c) => [c.id, pick[c.id] ? "backup" : "current"]));
       setDone(await api<Restored>("/kitchen/backups/restore", { method: "POST", body: { id: cmp.id, mode, choices } }));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+  /** Compares again for the ticked parts; the restore then takes exactly those. */
+  async function compareParts() {
+    setBusy("parts");
+    setError(null);
+    try {
+      const next = await api<Comparison>("/kitchen/backups/restore/parts", { method: "POST", body: { id: cmp.id, parts } });
+      setCmp(next);
+      setParts(next.chosen ?? (next.choose ?? []).map((p) => p.id));
+      setPick({});
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -562,6 +686,8 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
                   changed.length ? changed.join(" ") : t("backups.nothingNeededToChange"),
                   done.kept ? t("backups.keptAsTheyWereHere", { kept: done.kept }) : "",
                   done.pictures ? t("backups.picturesCameBack", { pictures: done.pictures }) : "",
+                  done.plans ? t("backups.plansCameBack", { count: done.plans }) : "",
+                  done.parts?.length ? t("backups.onlyThesePartsRestored", { parts: partNames(done.parts) }) : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}
@@ -604,9 +730,39 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
               ? t("backups.madeBySame", { createdAt: when(cmp.info.createdAt), company: cmp.info.company, identical: cmp.identical })
               : t("backups.madeByAnotherSame", { createdAt: when(cmp.info.createdAt), identical: cmp.identical })}
         </p>
+        {cmp.info.parts?.length ? <Notice>{t("backups.holdsOnlyParts", { parts: partNames(cmp.info.parts) })}</Notice> : null}
         {cmp.notes.map((n) => (
           <Notice key={n}>{n}</Notice>
         ))}
+        {choose.length > 1 ? (
+          <>
+            <fieldset>
+              <legend>{t("backups.whichPartsToRestore")}</legend>
+              <p className="fc-muted">{t("backups.restorePartsHint")}</p>
+              {choose.map((p) => (
+                <label key={p.id} className="fc-check">
+                  <input
+                    type="checkbox"
+                    checked={parts.includes(p.id)}
+                    disabled={!!busy}
+                    onChange={(e) => setParts(togglePart(choose, parts, p.id, e.target.checked))}
+                  />{" "}
+                  {PART()[p.id] ?? p.id}
+                </label>
+              ))}
+            </fieldset>
+            {partsChanged ? (
+              <>
+                <p className="fc-muted">{t("backups.compareTickedFirst")}</p>
+                <Actions>
+                  <Button onClick={() => void compareParts()} disabled={!!busy || !parts.length}>
+                    {busy === "parts" ? t("backups.comparing") : t("backups.compareTheseParts")}
+                  </Button>
+                </Actions>
+              </>
+            ) : null}
+          </>
+        ) : null}
         {counts(cmp.onlyBackup, cmp.labels) ? (
           <Line label={t("backups.onlyInTheBackup")} sub={t("backups.addedBackByARestore")} value={counts(cmp.onlyBackup, cmp.labels)} />
         ) : null}
@@ -660,8 +816,8 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
         ) : null}
         <p className="fc-muted">{t("backups.aSafetyCopyIsMadeFirst")}</p>
         <Actions>
-          <Button onClick={() => void restore()} disabled={!!busy}>
-            {busy
+          <Button onClick={() => void restore()} disabled={!!busy || partsChanged}>
+            {busy === "restore"
               ? t("backups.restoring")
               : mode === "replace"
                 ? t("backups.replaceWithTheBackup")

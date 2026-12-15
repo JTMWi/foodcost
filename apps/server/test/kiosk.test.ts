@@ -61,7 +61,7 @@ beforeAll(async () => {
         T,
       );
     await publish(s, { siteId, from: day, to: day }, { userId: userIds.owner! }, T);
-    await setPin(s, ids.dee!, "58260", { now: T });
+    await setPin(s, ids.dee!, "582604", { now: T });
   });
 }, 60_000);
 afterAll(async () => alone.db.close());
@@ -233,7 +233,9 @@ describe("the kiosk", () => {
     let last = 0;
     for (let i = 0; i < 25; i++) last = (await punch(third.cookie, { staffId: ids.cy, pin: "00000", action: "in" })).status;
     expect(last).toBe(429);
-    expect(JSON.stringify(await json(await alone.call("/security-log", alone.owner)))).toContain("kiosk.rate_limited");
+    const log = JSON.stringify(await json(await alone.call("/security-log", alone.owner)));
+    // Several asks were refused, and the log has one line for them.
+    expect(log.split("kiosk.rate_limited").length - 1).toBe(1);
     // Another kiosk is not held up by it.
     expect((await punch(k.cookie, { staffId: ids.cy, pin: "00000", action: "in" })).status).toBe(200);
   });
@@ -274,34 +276,44 @@ describe("a kiosk with no connection", () => {
       await raw("/clock/people?offline=1", k.cookie),
     );
     expect(r.offlineOn).toBe(true);
-    // Ann (5 digits), Bob (6) and Dee (5) have PINs long enough; Cy has none. A person with no PIN is simply not there.
-    expect(r.offline.entries.map((e) => e.id).sort()).toEqual([ids.ann, ids.bob, ids.dee].sort());
+    // Bob and Dee have six digits; Ann's five are too short for a tablet to keep, and Cy has no PIN.
+    expect(r.offline.entries.map((e) => e.id).sort()).toEqual([ids.bob, ids.dee].sort());
     expect(r.offline.validUntil).toBeGreaterThan(Date.now() + 47 * 3_600_000);
-    entry = r.offline.entries.find((e) => e.id === ids.ann)!;
-    const verifier = verifierOf("90413", entry);
+    entry = r.offline.entries.find((e) => e.id === ids.dee)!;
+    const verifier = verifierOf("582604", entry);
     expect(entry.check).toBe(createHash("sha256").update(verifier).digest("base64"));
     expect(JSON.stringify(r)).not.toContain(verifier.toString("base64"));
-    expect(verifierOf("90414", entry).equals(verifier)).toBe(false);
+    expect(verifierOf("582605", entry).equals(verifier)).toBe(false);
   });
 
-  it("is told to change a short PIN, because offline use needs 5 digits", async () => {
+  it("is told to change a short PIN, because offline use needs 6 digits", async () => {
     await alone.call("/my/pin", alone.cook, "PUT", { pin: "2847" });
     expect(await json(await punch(k.cookie, { staffId: ids.ann, pin: "2847", action: "in", eventId: "short-pin-0001" }))).toMatchObject({
       ok: true,
       shortPin: true,
     });
     await punch(k.cookie, { staffId: ids.ann, pin: "2847", action: "out" });
-    const refused = await raw("/clock/change-pin", k.cookie, "POST", { staffId: ids.ann, pin: "2847", newPin: "9041" });
-    expect(await json(refused)).toMatchObject({ field: "pin", error: expect.stringContaining("5 or 6 digits") });
-    expect(await json(await raw("/clock/change-pin", k.cookie, "POST", { staffId: ids.ann, pin: "2847", newPin: "90413" }))).toEqual({
+    for (const short of ["9041", "90413"]) {
+      const refused = await raw("/clock/change-pin", k.cookie, "POST", { staffId: ids.ann, pin: "2847", newPin: short });
+      expect(await json(refused)).toMatchObject({ field: "pin", error: expect.stringContaining("needs 6 digits") });
+    }
+    expect(await json(await raw("/clock/change-pin", k.cookie, "POST", { staffId: ids.ann, pin: "2847", newPin: "904137" }))).toEqual({
       ok: true,
     });
+    // Five digits still work at a screen that needs a connection, and are asked to be changed here.
+    await alone.call("/my/pin", alone.cook, "PUT", { pin: "90413" });
+    expect(await json(await punch(k.cookie, { staffId: ids.ann, pin: "90413", action: "in", eventId: "short-pin-0002" }))).toMatchObject({
+      ok: true,
+      shortPin: true,
+    });
+    await punch(k.cookie, { staffId: ids.ann, pin: "90413", action: "out" });
+    await alone.call("/my/pin", alone.cook, "PUT", { pin: "904137" });
   });
 
   it("saves queued punches with the moment they were made, and refuses any that were edited, invented or are too old", async () => {
     const r = await json<{ offline: { entries: (typeof entry)[] } }>(await raw("/clock/people?offline=1", k.cookie));
     entry = r.offline.entries.find((e) => e.id === ids.dee)!;
-    const key = verifierOf("58260", entry);
+    const key = verifierOf("582604", entry);
     const t1 = Date.now() - 5 * 3_600_000;
     const p1 = { eventId: "queued-in-0001", staffId: ids.dee!, action: "in", at: t1 };
     const p2 = { eventId: "queued-out-0002", staffId: ids.dee!, action: "out", at: t1 + 4 * 3_600_000 };
@@ -353,10 +365,10 @@ describe("a kiosk with no connection", () => {
   it("refuses a punch signed with a PIN that was changed since, so the tablet's old copy cannot go on", async () => {
     const r = await json<{ offline: { entries: (typeof entry)[] } }>(await raw("/clock/people?offline=1", k.cookie));
     const oldKey = verifierOf(
-      "90413",
+      "904137",
       r.offline.entries.find((e) => e.id === ids.ann)!,
     );
-    await alone.call("/my/pin", alone.cook, "PUT", { pin: "62914" });
+    await alone.call("/my/pin", alone.cook, "PUT", { pin: "629148" });
     const p = { eventId: "queued-in-0007", staffId: ids.ann!, action: "in", at: Date.now() - 3_600_000 };
     const out = await json<{ results: { state: string; message: string }[] }>(
       await raw("/clock/sync", k.cookie, "POST", { punches: [{ ...p, sig: sign(oldKey, p) }] }),

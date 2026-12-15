@@ -4,6 +4,8 @@ export {
   drawPdf,
   drawPdfHere,
   pageScale,
+  PDF_WAITING_MAX,
+  PdfBusyError,
   PdfLockedError,
   PdfTooHeavyError,
   PdfTooManyPagesError,
@@ -11,6 +13,7 @@ export {
 } from "./pdf-pages.ts";
 export * from "./slides.ts";
 export * from "./fonts.ts";
+export * from "./added-fonts.ts";
 export * from "./look.ts";
 export * from "./boxes.ts";
 export * from "./size.ts";

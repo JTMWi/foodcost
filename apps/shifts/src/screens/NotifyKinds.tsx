@@ -1,0 +1,58 @@
+import { useEffect, useState } from "react";
+import { textsOf } from "@foodcost/ui";
+import { api } from "../api.ts";
+import { Check } from "../form.tsx";
+import en from "../locales/en/notify.json";
+
+const t = textsOf("shifts", en);
+type Kind = "published" | "timeoff" | "swap" | "asks" | "task";
+type Channel = "push" | "mail";
+type Choices = Record<Channel, Partial<Record<Kind, boolean>>>;
+/** `offered`: the kinds that make sense for this person, per way of telling (the server knows who plans and whether tasks are on). */
+interface Answer {
+  choices: Choices;
+  offered: Record<Channel, Kind[]>;
+}
+
+/**
+ * What a person wants to hear about, one tick box per kind, for the phone or for mail (ADR 0033, phase 1). The
+ * choice is the person's, the same on every phone; a box that could not be saved goes back to what it was.
+ */
+export function NotifyKinds({ channel }: { channel: Channel }) {
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => {
+    api<Answer>("/kitchen/push/choices").then(setAnswer, () => setAnswer(null));
+  }, []);
+  if (!answer) return null;
+  const { choices, offered } = answer;
+  const labels: Record<Kind, string> = {
+    published: t("notify.published"),
+    timeoff: t("notify.timeoff"),
+    swap: t("notify.swap"),
+    asks: t("notify.asks"),
+    task: t("notify.task"),
+  };
+  async function choose(kind: Kind, on: boolean) {
+    setSaid(null);
+    try {
+      setAnswer(await api<Answer>("/kitchen/push/choices", { method: "PUT", body: { [channel]: { [kind]: on } } }));
+      setSaid(t("notify.saved"));
+    } catch {
+      setSaid(t("notify.notSaved"));
+    }
+  }
+  return (
+    <fieldset className="sh-kinds">
+      <legend>{channel === "push" ? t("notify.pushAbout") : t("notify.mailAbout")}</legend>
+      {offered[channel].map((kind) => (
+        <Check key={kind} label={labels[kind]} checked={choices[channel][kind] !== false} onChange={(on) => void choose(kind, on)} />
+      ))}
+      {said ? (
+        <p className="fc-muted" role="status">
+          {said}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}

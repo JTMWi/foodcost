@@ -3,6 +3,7 @@ import { getCookie, setCookie } from "hono/cookie";
 import {
   collectPairing,
   getCompanyApps,
+  placeKeyOfToken,
   startPairing,
   verifyDeviceToken,
   type DeviceIdentity,
@@ -11,7 +12,7 @@ import {
 } from "@foodcost/auth";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 import { listGiven } from "@foodcost/tasks";
-import { localOf, readTold, shiftRows } from "@foodcost/roster";
+import { CODE_SECONDS, codeFor, localOf, readTold, shiftRows, slotOf } from "@foodcost/roster";
 import { DAYS, listSites } from "@foodcost/staff";
 import { activeSlides, slidePicture } from "@foodcost/media";
 import { clockKiosk } from "./screen-clock-routes.ts";
@@ -114,6 +115,24 @@ export function screenRoutes(
     // A prep display may offer "Start receiving orders" only where there are orders to receive.
     const canOrders = d.mode === "prep" ? await appOn(d, "kitchen") : undefined;
     return c.json({ name: d.name, mode: d.mode, siteName: site?.name ?? "", config: d.config, now: now(), canOrders });
+  });
+
+  /**
+   * The code a clock kiosk shows for own-device clock-in (ADR 0029, phase 4): six digits that change every 30 seconds, made from a key
+   * that only this kiosk's token gives. Only a clock kiosk not set to the PIN pad alone answers it: no other screen ever does. It says
+   * nothing about the business.
+   */
+  app.get("/place-code", async (c) => {
+    const d = c.get("screen");
+    if (d.mode !== "clock" || d.config.clockEntry === "pin") return c.json({ error: "This screen does not show a clock-in code." }, 403);
+    const key = placeKeyOfToken(getCookie(c, COOKIE) ?? "");
+    const t = now();
+    const slot = slotOf(t);
+    return c.json({
+      code: codeFor(key, slot),
+      secondsLeft: Math.max(1, Math.ceil(((slot + 1) * CODE_SECONDS * 1000 - t) / 1000)),
+      seconds: CODE_SECONDS,
+    });
   });
 
   const need = (mode: ScreenMode | readonly ScreenMode[]) => async (c: Context<Vars>, next: () => Promise<void>) => {

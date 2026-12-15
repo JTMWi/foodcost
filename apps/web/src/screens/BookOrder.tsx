@@ -13,7 +13,12 @@ interface Dish {
   id: string;
   name: string;
   category: string | null;
+  addons?: Addon[];
   soldOut: boolean;
+}
+interface Addon {
+  id: string;
+  name: string;
 }
 interface OpenLine {
   id: string;
@@ -21,6 +26,9 @@ interface OpenLine {
   qty: number;
   acceptedAt: number | null;
   doneAt: number | null;
+  addons?: Addon[];
+  extraMinutes?: number;
+  outAt?: number | null;
 }
 interface OpenOrder {
   id: string;
@@ -32,6 +40,9 @@ interface Chosen {
   name: string;
   qty: number;
   note: string;
+  /** What the dish can get on top, and the ids of what this order's dish gets. */
+  choices: Addon[];
+  addons: string[];
 }
 
 /**
@@ -104,7 +115,7 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
     setLines((now) =>
       now.some((l) => l.menuItemId === d.id)
         ? now.map((l) => (l.menuItemId === d.id ? { ...l, qty: l.qty + 1 } : l))
-        : [...now, { menuItemId: d.id, name: d.name, qty: 1, note: "" }],
+        : [...now, { menuItemId: d.id, name: d.name, qty: 1, note: "", choices: d.addons ?? [], addons: [] }],
     );
   const less = (id: string) =>
     setLines((now) => now.flatMap((l) => (l.menuItemId !== id ? [l] : l.qty > 1 ? [{ ...l, qty: l.qty - 1 }] : [])));
@@ -123,7 +134,12 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
           siteId,
           label: label.trim(),
           ...(note.trim() ? { note: note.trim() } : {}),
-          lines: lines.map((l) => ({ menuItemId: l.menuItemId, qty: l.qty, ...(l.note.trim() ? { note: l.note.trim() } : {}) })),
+          lines: lines.map((l) => ({
+            menuItemId: l.menuItemId,
+            qty: l.qty,
+            ...(l.note.trim() ? { note: l.note.trim() } : {}),
+            ...(l.addons.length ? { addons: l.addons } : {}),
+          })),
         },
       });
       setMessage({ tone: "info", text: t("bookOrder.sent", { label: label.trim() }) });
@@ -189,6 +205,27 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
                     onChange={(v) => setLines((now) => now.map((x) => (x.menuItemId === l.menuItemId ? { ...x, note: v } : x)))}
                   />
                   <Actions>
+                    {l.choices.map((a) => {
+                      const on = l.addons.includes(a.id);
+                      return (
+                        <Button
+                          key={a.id}
+                          variant={on ? "primary" : "secondary"}
+                          label={t(on ? "bookOrder.addonOff" : "bookOrder.addonOn", { addon: a.name, name: l.name })}
+                          onClick={() =>
+                            setLines((now) =>
+                              now.map((x) =>
+                                x.menuItemId === l.menuItemId
+                                  ? { ...x, addons: on ? x.addons.filter((i) => i !== a.id) : [...x.addons, a.id] }
+                                  : x,
+                              ),
+                            )
+                          }
+                        >
+                          {a.name}
+                        </Button>
+                      );
+                    })}
                     <Button variant="secondary" label={t("bookOrder.oneLess", { name: l.name })} onClick={() => less(l.menuItemId)}>
                       {t("bookOrder.one")}
                     </Button>
@@ -220,8 +257,18 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
                     .map((l) =>
                       t("bookOrder.openLine", {
                         qty: l.qty,
-                        name: l.name,
-                        state: l.doneAt ? t("bookOrder.stateDone") : l.acceptedAt ? t("bookOrder.stateAccepted") : t("bookOrder.stateNew"),
+                        name: l.addons?.length
+                          ? t("bookOrder.withAddons", { name: l.name, addons: l.addons.map((a) => a.name).join(", ") })
+                          : l.name,
+                        state: l.outAt
+                          ? t("bookOrder.stateOut")
+                          : l.doneAt
+                            ? t("bookOrder.stateDone")
+                            : l.extraMinutes
+                              ? t("bookOrder.stateWait", { count: l.extraMinutes })
+                              : l.acceptedAt
+                                ? t("bookOrder.stateAccepted")
+                                : t("bookOrder.stateNew"),
                       }),
                     )
                     .join(" · ")}

@@ -1,4 +1,5 @@
 import type { Mailer } from "@foodcost/mail";
+import type { Pusher } from "@foodcost/push";
 import { Hono, type Context } from "hono";
 import { routePath } from "hono/route";
 import { ApiTokenError, loadAccess, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
@@ -23,7 +24,10 @@ import { historyRoutes } from "./history-routes.ts";
 import { importRoutes } from "./import-routes.ts";
 import { invoiceRoutes } from "./invoice-routes.ts";
 import { menuRoutes } from "./menu-routes.ts";
+import { menuVersionRoutes } from "./menu-version-routes.ts";
 import { stationRoutes } from "./station-routes.ts";
+import { tillRoutes } from "./till-routes.ts";
+import { homeLayoutRoutes } from "./home-layout-routes.ts";
 import { homeRoutes } from "./home-routes.ts";
 import { kitchenOrderRoutes } from "./kitchen-order-routes.ts";
 import { orderHistoryRoutes } from "./order-history-routes.ts";
@@ -47,6 +51,7 @@ import { slideRoutes } from "./slide-routes.ts";
 import { menuBuildRoutes } from "./menu-build-routes.ts";
 import type { BlockList } from "node:net";
 import { mailRoutes } from "./mail-routes.ts";
+import { pushRoutes } from "./push-routes.ts";
 import { swapRoutes } from "./swap-routes.ts";
 import { myRoutes } from "./my-routes.ts";
 import { taskRecipeRoutes } from "./task-recipe-routes.ts";
@@ -86,6 +91,8 @@ export function kitchenRoutes(
     productName?: string;
     /** Sends mail (SMTP_*); null or missing when no mail host is set. */
     mailer?: Mailer | null;
+    /** Sends web push; null or missing when the install has no https address. */
+    pusher?: Pusher | null;
     /** TRUSTED_PROXIES, so a place rule by address can tell whether the visitor's address is known. */
     trustedProxies?: BlockList | null;
   } = {},
@@ -170,6 +177,7 @@ export function kitchenRoutes(
     company,
     productName: opts.productName ?? (opts.startApp === "shifts" ? "Shifty" : "Foodcost"),
     mailer: opts.mailer ?? null,
+    pusher: opts.pusher ?? null,
     baseURL: opts.baseURL ?? "",
   };
 
@@ -187,6 +195,7 @@ export function kitchenRoutes(
   myRoutes(app, kit);
   clockRoutes(app, kit, opts.startApp ?? "kitchen", opts.trustedProxies ?? null);
   mailRoutes(app, kit);
+  pushRoutes(app, kit, opts.startApp ?? "kitchen");
   swapRoutes(app, kit);
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
@@ -208,12 +217,15 @@ export function kitchenRoutes(
 
   menuRoutes(app, kit);
   stationRoutes(app, kit);
+  menuVersionRoutes(app, kit);
+  tillRoutes(app, kit);
 
   stockRoutes(app, kit);
   // Before the history routes: "/orders/menu" and "/orders/open" are fixed paths, not an order's id.
   kitchenOrderRoutes(app, kit);
   orderHistoryRoutes(app, kit);
   homeRoutes(app, kit);
+  homeLayoutRoutes(app, kit);
 
   orderRoutes(app, kit);
   productionRoutes(app, kit, opts.startApp ?? "kitchen");

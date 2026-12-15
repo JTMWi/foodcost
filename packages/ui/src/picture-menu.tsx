@@ -56,6 +56,8 @@ export interface PictureMenuData {
   boxes: PictureBox[];
   dishes: Record<string, PictureDish>;
   fontStacks: Record<string, string>;
+  /** The fonts of this menu that the business added itself. */
+  ownFonts?: string[];
 }
 
 export type PriceFormat = "symbol" | "plain" | "short";
@@ -137,15 +139,18 @@ export function allergenText(a: NonNullable<PictureDish["allergens"]>): string {
 }
 
 /** Loads the style sheet of each font family once (served by this server, next to the page). */
-function useFonts(base: string, ids: string[]): number {
+function useFonts(base: string, ids: string[], own: string[] = [], ownBase?: string): number {
   const key = [...new Set(ids)].sort().join(",");
+  const ownKey = own.join(",");
   const [loaded, setLoaded] = useState(0);
   useEffect(() => {
+    const mine = ownKey.split(",");
     for (const id of key.split(",").filter(Boolean)) {
       if (document.querySelector(`link[data-menu-font="${id}"]`)) continue;
       const link = document.createElement("link");
       link.rel = "stylesheet";
-      link.href = `${base}${id}/faces.css`;
+      // A font the business added itself comes from the business's own font address, still on this server.
+      link.href = `${ownBase && mine.includes(id) ? ownBase : base}${id}/faces.css`;
       link.dataset.menuFont = id;
       document.head.appendChild(link);
     }
@@ -155,7 +160,7 @@ function useFonts(base: string, ids: string[]): number {
     const again = () => setLoaded((n) => n + 1);
     fonts.addEventListener("loadingdone", again);
     return () => fonts.removeEventListener("loadingdone", again);
-  }, [base, key]);
+  }, [base, key, ownKey, ownBase]);
   return loaded;
 }
 
@@ -240,6 +245,8 @@ export function PictureMenuView(props: {
   pictureSrc: string | null;
   /** Where the font folders are (the screen app's `/screen/fonts/`). */
   fontsBase: string;
+  /** Where the fonts the business added itself are served (the same folders, behind the page's own sign-in). */
+  ownFontsBase?: string;
   /** "screen" fills the window; "frame" fills the element it is in. */
   fill?: "screen" | "frame";
   /** Shows a small "no connection" line above the menu. */
@@ -253,12 +260,14 @@ export function PictureMenuView(props: {
   /** Drawn over the boxes, in the same stage (the editor's handles). */
   children?: ReactNode;
 }) {
-  const { data, pictureSrc, fontsBase, notice, ghostText, onShrunk, stageRef, children } = props;
+  const { data, pictureSrc, fontsBase, ownFontsBase, notice, ghostText, onShrunk, stageRef, children } = props;
   const room = useRef<HTMLDivElement | null>(null);
   const { width, height } = useRoom(room);
   const fontsLoaded = useFonts(
     fontsBase,
     data.boxes.map((b) => b.font).filter((f): f is string => !!f),
+    data.ownFonts,
+    ownFontsBase,
   );
   // The picture's own size wins over the saved one once it has loaded (a picture turned by its camera data is the shape the browser shows).
   const [natural, setNatural] = useState<{ id: string; width: number; height: number } | null>(null);

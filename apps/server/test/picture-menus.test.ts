@@ -226,6 +226,7 @@ describe("a picture menu on a screen", () => {
         "fontStacks",
         "kind",
         "menuName",
+        "ownFonts",
         "picture",
         "priceFormat",
         "soldOut",

@@ -1,0 +1,20 @@
+{
+  "push.title": "Notifications on this phone",
+  "push.about": "Get a notification when something about your shifts changes, also when the app is closed.",
+  "push.switchOn": "Switch notifications on",
+  "push.switchOff": "Switch off on this phone",
+  "push.isOn": "Notifications are on for this phone.",
+  "push.test": "Send a test notification",
+  "push.testSent": "Sent. It should show on this phone within a few seconds.",
+  "push.testNone": "The test could not be delivered: {{reason}}",
+  "push.install": "On an iPhone or iPad, notifications only work once this app is on your Home Screen. Tap the Share button, choose Add to Home Screen, open the app from there and come back to this page.",
+  "push.none": "This browser can't show notifications. Chrome, Safari, Firefox and Edge can.",
+  "push.blocked": "Notifications are blocked for this app on this phone. Allow them in the phone's or the browser's settings for this address, then come back.",
+  "push.failed": "The browser could not switch notifications on. Check the connection and try again.",
+  "push.off": "Notifications are switched off on this phone.",
+  "push.others": "Also switched on",
+  "push.device": "{{browser}} on {{system}}",
+  "push.deviceUnknown": "A browser",
+  "push.remove": "Take off the list",
+  "push.removeAgain": "Tap again to take it off"
+}
