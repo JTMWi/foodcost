@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: order deadlines you are reminded of, and what switching supplier would save
+
+- Prices, Vendors, a supplier: the order deadline is now two numbers, how many days before delivery the order must be in (0 is the delivery day itself) and until what time. A deadline typed in words before stays visible until the numbers are filled in.
+- With those numbers the app works out the next deadline from the supplier's delivery days. Home says "Order from Metro before 14:00 today" from a day before the deadline, while a draft order for that supplier waits or something of theirs runs low. A draft order says by when to send it and for which delivery day.
+- Prices, Compare suppliers: each product now says what buying all of it at the cheapest supplier would save in a year, going by what you bought in the last 12 months (from your imported invoices) at today's prices, with a total above the list. The download has the two figures too. A product no invoice names gets no figure.
+
 ## Next: more fonts for menus on screens (Google fonts by name)
 
 - Back office, Menus on screens, new part "Extra fonts": type the name of a Google font as it is written on fonts.google.com (such as Josefin Sans) and press "Add this font". It then shows in the font lists of both kinds of menu, next to the 38 that come with the server.
@@ -11,6 +17,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A font a menu still uses can't be removed; choose another font in that menu first. A business can add 20 fonts.
 - Added fonts are not in the backup file: after a restore on a new server, add them again by name. Until then a menu that names one shows the standard font.
 - Database change: two new tables (`menu_fonts`, `menu_font_files`).
+
 ## Next: a new standard order for Home
 
 - Home now starts with what needs doing: clock, next shift, my tasks, then for planners the answers that wait, who is in and what is due, then the kitchen (running low, orders, sold today, supplier prices). The hours for the week, month and year, student hours and extra days come last.

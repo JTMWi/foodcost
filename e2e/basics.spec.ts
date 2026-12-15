@@ -384,11 +384,14 @@ test.describe("delivery conditions", () => {
     await owner.getByLabel("Minimum order (optional)").fill("50");
     await owner.getByLabel("Delivery cost (optional)").fill("15");
     await owner.getByLabel("Free delivery from (optional)").fill("150");
+    await owner.getByLabel("Order how many days before delivery (optional)").fill("1");
+    await owner.getByLabel("Order before, time (optional)").fill("14:00");
     await owner.getByRole("button", { name: "Thursday" }).click();
     await owner.getByRole("button", { name: "Save" }).click();
     const row = owner.getByRole("link", { name: /Horeca Totaal/ });
     await expect(row).toContainText("Minimum order");
     await expect(row).toContainText("Delivers on Thursday");
+    await expect(row).toContainText("Order 1 day before delivery, before 14:00");
     const vendorId = (await (await owner.request.get("/api/kitchen/vendors")).json()).find(
       (v: { name: string }) => v.name === "Horeca Totaal",
     ).id;

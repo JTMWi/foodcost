@@ -90,6 +90,7 @@ describe("Home", () => {
             orders: { waiting: 2, drafts: 1 },
             sold: { entries: 3, dishes: 11 },
             suppliers: { raised: 2, names: ["Metro", "Bakker Jan"] },
+            orderBy: [{ vendorId: "v1", name: "Metro", time: "14:00", today: true, deliveryDay: "2026-12-15", draft: true }],
           },
         },
       },
@@ -100,6 +101,8 @@ describe("Home", () => {
     expect(screen.getByText("2 orders are on their way")).toBeTruthy();
     expect(screen.getByText("1 more order is made but not sent yet.")).toBeTruthy();
     expect(screen.getByText("11 dishes sold today")).toBeTruthy();
+    expect(screen.getByText("Order from Metro before 14:00 today")).toBeTruthy();
+    expect(screen.getByText(/For delivery on .*15.*\. A draft order is waiting to be sent\./)).toBeTruthy();
     const raised = screen.getByText("2 suppliers raised prices").closest("a");
     expect(raised?.getAttribute("href")).toBe("#prices/supplier-prices");
     expect(screen.getByText("In the last 30 days: Metro, Bakker Jan.")).toBeTruthy();
