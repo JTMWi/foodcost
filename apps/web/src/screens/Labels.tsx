@@ -176,7 +176,11 @@ export function Labels({
         <>
           <h2 className="fc-h2">{t("labels.missingTitle")}</h2>
           <p className="fc-lead">{t("labels.missingLead")}</p>
-          {problem ? <Notice tone="error">{problem}</Notice> : null}
+          {problem ? (
+            <Notice tone="error" toast>
+              {problem}
+            </Notice>
+          ) : null}
           <ul className="fc-gaps">
             {incomplete.map((m) => {
               const path = `${m.recipe ? "recipes" : "prices"}/${m.id}`;

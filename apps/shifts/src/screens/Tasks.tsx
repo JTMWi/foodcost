@@ -85,7 +85,11 @@ export function TasksDay({ company, day, go }: { company: Company; day: string; 
     <>
       {header}
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <h2 className="fc-h2">{`${dayName(day)}, ${dateName(day)}`}</h2>
         <Actions>
           <Button variant="secondary" onClick={() => go(`tasks/${addDays(day, -1)}`)}>
@@ -170,7 +174,11 @@ function WhoFor({ task, onSaved }: { task: Given; onSaved: (task: Given) => void
   return (
     <>
       <h2 className="fc-h2">{t("tasks.whoFor")}</h2>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       {task.shiftId ? null : (
         <SelectField
           label={t("tasks.giveWho")}
@@ -229,7 +237,13 @@ export function TaskDetail({ id, company, go }: { id: string; company: Company; 
       <>
         {header}
         <Body>
-          {error ? <Notice tone="error">{error}</Notice> : <p>{t("tasks.loading")}</p>}
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : (
+            <p>{t("tasks.loading")}</p>
+          )}
           <Actions>
             <Button variant="secondary" onClick={() => back()}>
               {t("tasks.back")}
@@ -243,8 +257,12 @@ export function TaskDetail({ id, company, go }: { id: string; company: Company; 
     <>
       {header}
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {said ? <Notice toast>{said}</Notice> : null}
         <p className="fc-muted">
           {[
             t(task.startMin != null ? "tasks.when" : "tasks.whenNoTime", {

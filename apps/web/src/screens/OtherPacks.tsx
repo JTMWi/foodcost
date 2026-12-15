@@ -71,7 +71,11 @@ export function OtherPacks({
       <h2 className="fc-h2">{t("packs.title")}</h2>
       <p className="fc-muted">{t("packs.intro")}</p>
       {first.qty && first.unit ? <p>{t("packs.firstPack", { size: text({ qty: first.qty, unit: first.unit }) })}</p> : null}
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       {packs?.length === 0 ? <p className="fc-muted">{t("packs.none")}</p> : null}
       <ul className="fc-barcodes__list">
         {packs?.map((p) => (

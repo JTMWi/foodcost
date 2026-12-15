@@ -101,7 +101,12 @@ function Worth({ currency, group }: { currency: string; group: StockGroupChoice 
     setV(null);
     api<ValueReport>(`/kitchen/stock/reports/value${group === "all" ? "" : `?group=${group}`}`).then(setV, (e) => setError(errorText(e)));
   }, [group]);
-  if (error) return <Notice tone="error">{error}</Notice>;
+  if (error)
+    return (
+      <Notice tone="error" toast>
+        {error}
+      </Notice>
+    );
   if (!v) return <p>{t("numbers.loading")}</p>;
   return (
     <>
@@ -200,7 +205,14 @@ function Usage({ currency, group }: { currency: string; group: StockGroupChoice 
       setError(errorText(e)),
     );
   }, [from, to, group]);
-  if (!takes) return error ? <Notice tone="error">{error}</Notice> : <p>{t("numbers.loading")}</p>;
+  if (!takes)
+    return error ? (
+      <Notice tone="error" toast>
+        {error}
+      </Notice>
+    ) : (
+      <p>{t("numbers.loading")}</p>
+    );
   if (takes.length < 2) return <p className="fc-lead">{takes.length ? t("numbers.usageNeedsOneMore") : t("numbers.usageNeedsTwo")}</p>;
   const options = takes.map((take) => ({
     value: take.id,
@@ -210,7 +222,11 @@ function Usage({ currency, group }: { currency: string; group: StockGroupChoice 
     <>
       <SelectField label={t("numbers.fromTheStocktakeOf")} value={from} onChange={setFrom} options={options} />
       <SelectField label={t("numbers.toTheStocktakeOf")} value={to} onChange={setTo} options={options} />
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       {u ? (
         <>
           <Figure
@@ -305,7 +321,11 @@ function Waste({ currency, group }: { currency: string; group: StockGroupChoice 
         <TextField label={t("numbers.from")} type="date" value={from} onChange={setFrom} />
         <TextField label={t("numbers.to")} type="date" value={to} onChange={setTo} />
       </div>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       {w ? (
         <>
           <Figure
@@ -368,7 +388,12 @@ function Check() {
   useEffect(() => {
     api<LevelCheck>("/kitchen/stock/reports/check").then(setC, (e) => setError(errorText(e)));
   }, []);
-  if (error) return <Notice tone="error">{error}</Notice>;
+  if (error)
+    return (
+      <Notice tone="error" toast>
+        {error}
+      </Notice>
+    );
   if (!c) return <p>{t("numbers.workingItOut")}</p>;
   const sites = [...new Set(c.differences.map((d) => d.site))];
   return (

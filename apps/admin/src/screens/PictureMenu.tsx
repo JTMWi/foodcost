@@ -236,7 +236,11 @@ function NewPictureMenu({
       <h3>{t("pictureMenu.newTitle")}</h3>
       <p className="fc-line__sub">{t("pictureMenu.newIntro")}</p>
       <p className="fc-line__sub">{t("pictureMenu.brief")}</p>
-      {error && !["name", "file"].includes(error.field ?? "") ? <Notice tone="error">{error.message}</Notice> : null}
+      {error && !["name", "file"].includes(error.field ?? "") ? (
+        <Notice tone="error" toast>
+          {error.message}
+        </Notice>
+      ) : null}
       <TextField label={t("pictureMenu.name")} value={name} onChange={setName} hint={t("pictureMenu.nameHint")} error={bad("name")} />
       {/* At least one kind stays chosen: the last one can't be switched off. */}
       <ToggleChips label={t("pictureMenu.kinds")} value={kinds} onChange={(v) => setKinds(v.length ? v : kinds)} options={CHANNELS()} />
@@ -729,7 +733,11 @@ function Editor(props: {
 
   return (
     <form onSubmit={save} noValidate {...leave}>
-      {error && error.field !== "name" && error.field !== "bars" ? <Notice tone="error">{error.message}</Notice> : null}
+      {error && error.field !== "name" && error.field !== "bars" ? (
+        <Notice tone="error" toast>
+          {error.message}
+        </Notice>
+      ) : null}
       {note ? <Notice tone="info">{note}</Notice> : null}
       <TextField label={t("pictureMenu.name")} value={name} onChange={setName} hint={t("pictureMenu.nameHint")} error={bad("name")} />
       <FilterChips

@@ -85,7 +85,11 @@ export function SecurityLog() {
       </ButtonLink>
       <ScreenHeader kicker={t("securityLog.account")} title={t("securityLog.securityLog")} />
       <p className="fc-lead">{t("securityLog.keptFor180DaysWrongPasswords")}</p>
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      )}
       {events === null && !error ? <p>{t("securityLog.loading")}</p> : null}
       {events?.length === 0 ? <p>{t("securityLog.nothingLoggedYet")}</p> : null}
       {events?.map((e) => (

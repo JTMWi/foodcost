@@ -123,7 +123,7 @@ test("a shift is planned, published, changed and copied to the next week", async
   // A flexi-job without its papers on record is blocked: the publish is refused and says why.
   await page.getByRole("button", { name: "Publish" }).click();
   await page.getByRole("button", { name: "Yes, tell staff now" }).click();
-  await expect(page.getByText(/^1 shift is blocked by a check\./)).toBeVisible();
+  await expect(page.getByText(/^1 shift is blocked by a check\./).first()).toBeVisible();
   await page.getByRole("button", { name: "Checks: 1 shift is blocked" }).click();
   await expect(page.getByText(/Bo has no signed flexi-job framework agreement on record/)).toBeVisible();
   await expect(page.getByText(/No OK from the RSZ is on record for Bo's flexi-job/)).toBeVisible();
@@ -168,7 +168,7 @@ test("a shift is planned, published, changed and copied to the next week", async
   await expect(page.getByRole("button", { name: /^Checks($|: 1 warning)/ })).toBeVisible();
   await page.getByRole("button", { name: "Publish" }).click();
   await page.getByRole("button", { name: "Yes, tell staff now" }).click();
-  await expect(page.getByText("Published. 1 person has something new to see.")).toBeVisible();
+  await expect(page.getByText("Published. 1 person has something new to see.").first()).toBeVisible();
   await expect(shift).not.toContainText("Not published");
 
   // The declaration this shift needs is on the Dimona list, and is marked once it is filed.
@@ -206,7 +206,7 @@ test("a shift is planned, published, changed and copied to the next week", async
 
   await page.getByRole("button", { name: "Later" }).click();
   await page.getByRole("button", { name: "Copy last week" }).click();
-  await expect(page.getByText("1 shift copied. It is not published yet.")).toBeVisible();
+  await expect(page.getByText("1 shift copied. It is not published yet.").first()).toBeVisible();
   await expect(page.getByRole("link", { name: /19:00–23:00/ })).toContainText("Not published");
   // The record of what staff were told.
   const events = (await (await page.request.get("/api/kitchen/roster/pending?from=2020-01-01&to=2020-01-02")).json()) as {
@@ -244,7 +244,7 @@ test("someone sees their published shifts, confirms them, asks for an open shift
   await page.getByRole("button", { name: "Save as draft" }).click();
   await page.getByRole("button", { name: "Publish" }).click();
   await page.getByRole("button", { name: "Yes, tell staff now" }).click();
-  await expect(page.getByText("Published. 1 person has something new to see.")).toBeVisible();
+  await expect(page.getByText("Published. 1 person has something new to see.").first()).toBeVisible();
 
   // Sam's own login is the person Bo.
   await page.getByRole("navigation").getByRole("link", { name: "People" }).click();
@@ -268,7 +268,7 @@ test("someone sees their published shifts, confirms them, asks for an open shift
   await expect(page.getByText("You are not clocked in.")).toBeVisible();
 
   await page.getByRole("button", { name: /^Ask for the shift on .*10:00–14:00$/ }).click();
-  await expect(page.getByText("Asked. Your manager answers; you see the answer here.")).toBeVisible();
+  await expect(page.getByText("Asked. Your manager answers; you see the answer here.").first()).toBeVisible();
 
   await page.getByRole("button", { name: "When I can work and days off" }).click();
   await page.getByLabel("When", { exact: true }).selectOption("week");
@@ -284,9 +284,9 @@ test("someone sees their published shifts, confirms them, asks for an open shift
   await page.getByRole("navigation").getByRole("link", { name: "Roster" }).click();
   await page.getByRole("button", { name: "Requests and days off (2 waiting)" }).click();
   await page.getByRole("button", { name: /^Approve Bo/ }).click();
-  await expect(page.getByText("Approved. Bo can't be planned on those days.")).toBeVisible();
+  await expect(page.getByText("Approved. Bo can't be planned on those days.").first()).toBeVisible();
   await page.getByRole("button", { name: /^Give it to Bo/ }).click();
-  await expect(page.getByText("Bo has the shift. Publish the roster to tell them.")).toBeVisible();
+  await expect(page.getByText("Bo has the shift. Publish the roster to tell them.").first()).toBeVisible();
   // Bo confirmed the publish of next week.
   await expect(page.locator(".fc-line", { hasText: "Bo" }).filter({ hasText: "Seen" }).first()).toBeVisible();
 
@@ -332,7 +332,7 @@ test("a shift is moved by hand: with the keyboard, by dragging, to a person, and
     .getByRole("button", { name: /^Move to/ })
     .focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText(`09:00–12:00, Open shift moved to ${name(at(2))}.`)).toBeVisible();
+  await expect(page.getByText(`09:00–12:00, Open shift moved to ${name(at(2))}.`).first()).toBeVisible();
   await expect(day(2).getByRole("link", { name: /^09:00–12:00/ })).toBeVisible();
   await expect(handle).toBeFocused();
 
@@ -346,16 +346,16 @@ test("a shift is moved by hand: with the keyboard, by dragging, to a person, and
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   await expect(day(1)).toHaveClass(/sh-daycol--over/);
   await page.mouse.up();
-  await expect(page.getByText(`09:00–12:00, Open shift moved to ${name(at(1))}.`)).toBeVisible();
+  await expect(page.getByText(`09:00–12:00, Open shift moved to ${name(at(1))}.`).first()).toBeVisible();
   await expect(day(1).getByRole("link", { name: /^09:00–12:00/ })).toBeVisible();
 
   // Given to Bo, and taken back.
   await handle.click();
   await page.getByRole("button", { name: "Give to Bo" }).click();
-  await expect(page.getByText(`09:00–12:00 on ${name(at(1))} is now Bo's.`)).toBeVisible();
+  await expect(page.getByText(`09:00–12:00 on ${name(at(1))} is now Bo's.`).first()).toBeVisible();
   await expect(day(1).getByRole("link", { name: /^09:00–12:00/ })).toContainText("Bo");
   await page.getByRole("button", { name: "Undo the move" }).click();
-  await expect(page.getByText("The shift is back where it was.")).toBeVisible();
+  await expect(page.getByText("The shift is back where it was.").first()).toBeVisible();
   await expect(day(1).getByRole("link", { name: /^09:00–12:00/ })).toContainText("Open shift");
 
   // Nothing sideways on a phone while a shift is held, and every place is big enough for a finger.

@@ -240,7 +240,9 @@ export function NutritionSettingsForm({ go }: { go: (path: string) => void }) {
         <p className="fc-lead">{t("nutrition.lookingUpAnIngredientFillsIn")}</p>
         {!s ? (
           errors.form ? (
-            <Notice tone="error">{errors.form}</Notice>
+            <Notice tone="error" toast>
+              {errors.form}
+            </Notice>
           ) : (
             <p>{t("nutrition.loading")}</p>
           )

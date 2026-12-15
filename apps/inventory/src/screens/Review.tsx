@@ -56,7 +56,13 @@ export function Review({ id, company, go }: { id: string; company: Company; go: 
     return (
       <Body>
         <SyncBar />
-        {error ? <Notice tone="error">{error}</Notice> : <p>{t("review.comparing")}</p>}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : (
+          <p>{t("review.comparing")}</p>
+        )}
         <Actions>
           <Button variant="secondary" onClick={() => go(`take/${id}`)}>
             {t("review.backToCounting")}
@@ -75,7 +81,11 @@ export function Review({ id, company, go }: { id: string; company: Company; go: 
       />
       <Body>
         <SyncBar />
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <p className="fc-lead">
           {t("review.ofPlacesCounted", { counted: take.counted, places: take.places })}
           {take.notCounted.length && open ? ` ${t("review.placesYouDonTCountKeep")}` : ""}

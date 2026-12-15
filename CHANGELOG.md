@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: pop-up messages on the remaining screens
+
+- An error or a "done" message now also pops up at the bottom of the screen for a while in Shifty, in the stock app, on the remaining back office screens (Roles, Screens, Menus, Schedules, Slides, Stations, Clock rules, Apps, Business options, Two-step sign-in, the security log) and on the remaining phone app screens, so it is seen on a long page. The message in the page stays where it was.
+- Every pop-up message now fades out by itself: when its time is up (5 seconds, 12 for an error), or at once when you tap or click anywhere else on the screen. It no longer stays for as long as the pointer rests on it, so it can't keep covering a button. "Saving…" still stays until the saving is done.
+- Not changed on purpose: messages beside one field, lists of warnings, and the short pages for signing in, joining, a new password and typing the password again.
+- Database change: none.
+
 ## Next: a picture when nothing is scheduled, and a page for someone in no business
 
 - Back office, Menus on screens, a schedule: "Outside every time" now also offers "A picture". Upload a PNG, JPG or WebP picture, or a PDF (its first page), and the screens on that schedule show it full screen whenever no line of the schedule fits the time. A menu chosen under "Menu to show when nothing is scheduled" still comes first; the picture comes before a menu borrowed from another schedule. Choosing a notice or a blank screen again deletes the picture.

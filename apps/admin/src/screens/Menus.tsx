@@ -211,7 +211,11 @@ function Logo({ logo, canWrite, onDone }: { logo: string | null; canWrite: boole
     <section aria-label={t("menus.logoTitle")}>
       <h3>{t("menus.logoTitle")}</h3>
       <p className="fc-line__sub">{t("menus.logoIntro")}</p>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       {logo ? (
         <img className="bo-logo" src={`/api/kitchen/menu-logo?v=${encodeURIComponent(logo)}`} alt={t("menus.logoAlt")} />
       ) : (
@@ -349,7 +353,11 @@ function MenuForm({
   const bad = (field: string) => (error?.field === field ? error.message : null);
   return (
     <form onSubmit={save} noValidate>
-      {error && !error.field ? <Notice tone="error">{error.message}</Notice> : null}
+      {error && !error.field ? (
+        <Notice tone="error" toast>
+          {error.message}
+        </Notice>
+      ) : null}
       <TextField label={t("menus.name")} value={name} onChange={setName} hint={t("menus.nameHint")} error={bad("name")} />
       <div className="bo-choice">
         <span className="bo-choice__name" aria-hidden="true">
@@ -502,7 +510,11 @@ function MenuForm({
         <span aria-hidden="true">{t("menus.showLogoAfter")}</span>
       </div>
       <h3>{t("menus.preview")}</h3>
-      {previewError && !error ? <Notice tone="error">{previewError}</Notice> : null}
+      {previewError && !error ? (
+        <Notice tone="error" toast>
+          {previewError}
+        </Notice>
+      ) : null}
       <div className="bo-choice">
         <span className="bo-choice__name" aria-hidden="true">
           {t("menus.previewShape")}

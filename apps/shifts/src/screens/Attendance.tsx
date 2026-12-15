@@ -43,8 +43,12 @@ export function AttendanceScreen({ from, role, go }: { from: string; role: strin
     <>
       <ScreenHeader kicker={t("attendance.kicker")} title={t("attendance.title")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {said ? <Notice toast>{said}</Notice> : null}
         <TextField
           label={t("attendance.from")}
           type="date"

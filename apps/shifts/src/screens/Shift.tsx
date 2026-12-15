@@ -318,7 +318,11 @@ export function ShiftForm({
     <>
       <ScreenHeader kicker={t("shift.roster")} title={title} />
       <Body>
-        {problem && !placed ? <Notice tone="error">{problem.message}</Notice> : null}
+        {problem && !placed ? (
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
+        ) : null}
         {!base || (id !== null && !shift) ? (
           problem ? (
             <Actions>
@@ -362,7 +366,11 @@ export function ShiftForm({
                 })}
               </Notice>
             ) : null}
-            {kept ? <Notice tone="error">{kept}</Notice> : null}
+            {kept ? (
+              <Notice tone="error" toast>
+                {kept}
+              </Notice>
+            ) : null}
             <TextField label={t("shift.day")} type="date" value={on} onChange={setOn} error={at("day")} />
             {id === null ? (
               <SelectField

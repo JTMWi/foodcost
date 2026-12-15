@@ -70,7 +70,11 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
     <>
       <ScreenHeader kicker={me.user.email} title={me.user.name || t("account.yourAccount")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {admin ? <BackupNotice /> : null}
         {me.activeCompany ? (
           <Line

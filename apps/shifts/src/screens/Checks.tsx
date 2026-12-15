@@ -113,7 +113,11 @@ export function Checks({
     <>
       <ScreenHeader kicker={t("checks.roster")} title={t("checks.title")} />
       <Body>
-        {problem && problem.shiftId === null ? <Notice tone="error">{problem.message}</Notice> : null}
+        {problem && problem.shiftId === null ? (
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
+        ) : null}
         <h2 className="fc-h2">{t("checks.weekOf", { day: dateName(from) })}</h2>
         <Actions>
           <Button variant="secondary" onClick={() => go(`roster/checks/${addDays(from, -7)}`)}>
@@ -157,7 +161,11 @@ export function Checks({
                     ))}
                   </ul>
                   {kept ? <p className="fc-muted">{t("checks.letThroughBecause", { reason: kept.reason })}</p> : null}
-                  {problem?.shiftId === shiftId ? <Notice tone="error">{problem.message}</Notice> : null}
+                  {problem?.shiftId === shiftId ? (
+                    <Notice tone="error" toast>
+                      {problem.message}
+                    </Notice>
+                  ) : null}
                   {blocked && overrides ? (
                     <>
                       <TextField
@@ -341,7 +349,11 @@ export function Rules({ role, go }: { role: string; go: (path: string) => void }
     <>
       <ScreenHeader kicker={t("checks.roster")} title={t("checks.rulesTitle")} />
       <Body>
-        {problem ? <Notice tone="error">{problem}</Notice> : null}
+        {problem ? (
+          <Notice tone="error" toast>
+            {problem}
+          </Notice>
+        ) : null}
         {!rules ? (
           problem ? null : (
             <p>{t("checks.loading")}</p>

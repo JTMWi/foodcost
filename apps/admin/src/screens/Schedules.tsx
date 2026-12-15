@@ -169,7 +169,11 @@ function ScheduleForm({
       }}
       noValidate
     >
-      {error ? <Notice tone="error">{error.message}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error.message}
+        </Notice>
+      ) : null}
       <TextField label={t("menus.scheduleName")} value={name} onChange={setName} error={error?.field === "name" ? error.message : null} />
       {entries.map((e, i) => (
         <fieldset key={i}>

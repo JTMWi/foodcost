@@ -38,7 +38,11 @@ export function AppsScreen({ onChanged }: { onChanged: () => void }) {
     <>
       <ScreenHeader kicker={t("apps.backOffice")} title={t("apps.apps")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <p className="fc-line__sub">{t("apps.intro", { product: productName() })}</p>
         {choice("kitchen", t("apps.foodCosting"), t("apps.foodCostingHint"))}
         {apps?.kitchen ? choice("inventory", t("apps.stockApp"), t("apps.stockAppHint")) : null}

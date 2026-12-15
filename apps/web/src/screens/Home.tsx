@@ -43,7 +43,11 @@ export function Home({ me, apps }: { me: Me & { activeCompany: NonNullable<Me["a
     <>
       <ScreenHeader kicker={me.activeCompany.name} title={greeting(me.user.name, new Date().getHours())} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {!apps.shifts && !kitchen ? <p className="fc-lead">{t("home.nothingYet")}</p> : null}
         {data?.me ? (
           <Suspense fallback={null}>

@@ -49,7 +49,11 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
     <>
       <ScreenHeader kicker={company.name} title={appName()} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {mine?.me ? (
           <>
             <h2 className="fc-h2">{greeting(mine.me.name, new Date().getHours())}</h2>

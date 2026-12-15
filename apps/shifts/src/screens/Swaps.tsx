@@ -116,8 +116,12 @@ export function SwapSection({
   const active = data.mine.filter((m) => m.status === "open" || m.status === "taken");
   return (
     <>
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      {said ? <Notice>{said}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
+      {said ? <Notice toast>{said}</Notice> : null}
       {data.forMe.length > 0 ? (
         <>
           <h2 className="fc-h2">{t("swaps.forMeTitle")}</h2>
@@ -249,8 +253,12 @@ export function CalendarSection() {
     <>
       <h2 className="fc-h2">{t("swaps.calendarTitle")}</h2>
       <p className="fc-muted">{state.exists ? t("swaps.calendarHas") : t("swaps.calendarLead")}</p>
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      {said ? <Notice>{said}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
+      {said ? <Notice toast>{said}</Notice> : null}
       {url ? (
         <>
           <p className="sh-url">{t("swaps.calendarShown", { url })}</p>
@@ -303,8 +311,12 @@ export function SwapAnswers() {
   return (
     <>
       <h2 className="fc-h2">{t("swaps.answerTitle")}</h2>
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      {said ? <Notice>{said}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
+      {said ? <Notice toast>{said}</Notice> : null}
       {data && data.taken.length === 0 ? <p className="fc-muted">{t("swaps.answerNothing")}</p> : null}
       {data && data.open.length > 0 ? <p className="fc-muted">{t("swaps.answerWaiting", { count: data.open.length })}</p> : null}
       {data?.taken.map((v) => (

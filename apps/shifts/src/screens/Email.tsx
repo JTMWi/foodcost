@@ -60,8 +60,12 @@ export function EmailScreen({ go }: { go: (path: string) => void }) {
     <>
       <ScreenHeader kicker={t("email.kicker")} title={t("email.title")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {said ? <Notice toast>{said}</Notice> : null}
         {!data ? (
           error ? null : (
             <p>{t("email.loading")}</p>

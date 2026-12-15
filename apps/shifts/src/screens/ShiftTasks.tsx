@@ -54,7 +54,11 @@ export function ShiftTasks({
   return (
     <section aria-label={t("tasks.shiftTasks")}>
       <h2 className="fc-h2">{t("tasks.shiftTasks")}</h2>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       {library && library.length === 0 ? <p className="fc-muted">{t("tasks.shiftNoLibrary")}</p> : null}
       {shiftId === null ? (
         library && library.length > 0 ? (

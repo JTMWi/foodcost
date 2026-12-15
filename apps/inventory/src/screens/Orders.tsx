@@ -122,7 +122,11 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
     <>
       <ScreenHeader kicker={t("orders.inventory")} title={t("orders.orders")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {sites.length > 1 ? (
           <SelectField
             label={t("orders.site")}
@@ -426,7 +430,18 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
       () => {},
     );
   }, [id]);
-  if (!o) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("orders.loading")}</p>}</Body>;
+  if (!o)
+    return (
+      <Body>
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : (
+          <p>{t("orders.loading")}</p>
+        )}
+      </Body>
+    );
 
   const draft = o.status === "draft";
   const changed = draft && (o.lines.some((l) => packs[l.id] !== l.packs) || (o.note ?? "") !== note);
@@ -519,8 +534,12 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
     <>
       <ScreenHeader kicker={STATUS()[o.status]} title={supplier(o.vendorName)} />
       <Body>
-        {done ? <Notice>{done}</Notice> : null}
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {done ? <Notice toast>{done}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {draft && o.plansChanged ? <Notice>{t("orders.plansChanged")}</Notice> : null}
         {o.together?.length ? (
           <Notice>
