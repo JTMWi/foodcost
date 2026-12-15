@@ -132,6 +132,11 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
         ) : null}
         {me.activeCompany ? (
           <>
+            <h2 className="fc-h2">{t("account.notifications")}</h2>
+            <p className="fc-line__sub">{t("account.noticesOnThisPhone")}</p>
+            <Actions>
+              <ButtonLink href="#account/notifications">{t("account.notifications")}</ButtonLink>
+            </Actions>
             <h2 className="fc-h2">{t("account.apiTokens")}</h2>
             <p className="fc-line__sub">{t("account.letAScriptSpreadsheetOrOther")}</p>
             <Actions>
