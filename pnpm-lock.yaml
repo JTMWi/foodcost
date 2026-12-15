@@ -504,6 +504,9 @@ importers:
       '@foodcost/tasks':
         specifier: workspace:*
         version: link:../../packages/tasks
+      '@foodcost/till-contract':
+        specifier: workspace:*
+        version: link:../../packages/till-contract
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@5.0.0)
@@ -514,9 +517,6 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@foodcost/till-contract':
-        specifier: workspace:*
-        version: link:../../packages/till-contract
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
