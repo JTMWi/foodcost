@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: pop-up messages on the remaining screens
+
+- An error or a "done" message now also pops up at the bottom of the screen for a while in Shifty, in the stock app, on the remaining back office screens (Roles, Screens, Menus, Schedules, Slides, Stations, Clock rules, Apps, Business options, Two-step sign-in, the security log) and on the remaining phone app screens, so it is seen on a long page. The message in the page stays where it was.
+- Not changed on purpose: messages beside one field, lists of warnings, and the short pages for signing in, joining, a new password and typing the password again.
+- Database change: none.
+
 ## Next: Home says when suppliers raised prices
 
 - Home shows "N suppliers raised prices" when a supplier made at least one product dearer in the last 30 days, with their names; a tap opens Prices, Supplier price changes. Only people who read that report see it (never a cook), and it is hidden when no supplier raised anything.

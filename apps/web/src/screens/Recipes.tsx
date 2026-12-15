@@ -411,7 +411,11 @@ function MepForm({ id, servings }: { id: string; servings: number }) {
       {done ? <UsageNotice what={done.what} r={done.r} where={(l) => done.places.find((p) => p.id === l)?.name ?? ""} /> : null}
       {open ? (
         <form onSubmit={submit} noValidate>
-          {error ? <Notice tone="error">{error}</Notice> : null}
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : null}
           <TextField label={t("recipes.mepServings")} value={amount} onChange={setAmount} inputMode="decimal" hint={t("recipes.mepHint")} />
           <PutAwayField places={choice} value={place} onChange={setPlace} />
           <TextField label={t("recipes.mepNote")} value={note} onChange={setNote} />

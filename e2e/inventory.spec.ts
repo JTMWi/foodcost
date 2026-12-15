@@ -59,14 +59,14 @@ test("a delivery is put in stock", async () => {
   await expect(page.getByRole("button", { name: "Put it in stock" })).toBeDisabled();
   await page.getByLabel("Item").selectOption({ label: "Flour" });
   await page.getByRole("button", { name: "Put it in stock" }).click();
-  await expect(page.getByText("Enter how much.")).toBeVisible();
+  await expect(page.getByText("Enter how much.").first()).toBeVisible();
 
   // The places are listed with what they hold now ("Dry store (0 kg)").
   await expect(page.getByLabel("Put in").locator("option", { hasText: "Dry store" })).toHaveCount(1);
   await page.getByLabel("Put in").selectOption(dryStore);
   await setAmount("bags", "2");
   await page.getByRole("button", { name: "Put it in stock" }).click();
-  await expect(page.getByText("2 bags Flour put in Dry store.")).toBeVisible();
+  await expect(page.getByText("2 bags Flour put in Dry store.").first()).toBeVisible();
 
   // 2 bags of 25 kg at 0.50 a kg: 25.00 on the shelf.
   await page.getByRole("button", { name: "See Flour" }).click();

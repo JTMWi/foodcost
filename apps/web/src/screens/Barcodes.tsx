@@ -734,7 +734,7 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
                 {tests[s.id] ? <Notice tone={tests[s.id]!.ok ? "info" : "error"}>{tests[s.id]!.text}</Notice> : null}
               </fieldset>
             ))}
-            {saved ? <Notice>{saved}</Notice> : null}
+            {saved ? <Notice toast>{saved}</Notice> : null}
             <Actions>
               <Button type="submit" disabled={busy}>
                 {busy ? t("barcodes.saving") : t("barcodes.save")}

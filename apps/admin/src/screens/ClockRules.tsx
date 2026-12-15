@@ -40,7 +40,11 @@ export function ClockRulesScreen() {
     <>
       <ScreenHeader kicker={t("clockRules.backOffice")} title={t("clockRules.title")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <p className="fc-line__sub">{t("clockRules.intro")}</p>
         {!sites ? (
           error ? null : (
@@ -157,8 +161,12 @@ function SiteForm({ site, only }: { site: SiteRules; only: boolean }) {
   return (
     <form onSubmit={save} noValidate aria-label={site.name}>
       <h2 className="fc-h2">{heading}</h2>
-      {error && error.field !== "ips" && error.field !== "circle" ? <Notice tone="error">{error.message}</Notice> : null}
-      {note ? <Notice>{note}</Notice> : null}
+      {error && error.field !== "ips" && error.field !== "circle" ? (
+        <Notice tone="error" toast>
+          {error.message}
+        </Notice>
+      ) : null}
+      {note ? <Notice toast>{note}</Notice> : null}
       <FilterChips
         label={t("clockRules.own")}
         value={own}

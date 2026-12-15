@@ -109,9 +109,11 @@ export function Papers({ personId, go }: { personId: string; go: (path: string) 
       <ScreenHeader kicker={name || t("papers.people")} title={t("papers.title")} />
       <Body>
         {problem && !["kind", "from", "to", "quarter", "note", "year", "hoursElsewhere", "nationalNumber"].includes(problem.field ?? "") ? (
-          <Notice tone="error">{problem.message}</Notice>
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
         ) : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {said ? <Notice toast>{said}</Notice> : null}
         {!data ? (
           problem ? null : (
             <p>{t("papers.loading")}</p>

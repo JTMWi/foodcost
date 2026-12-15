@@ -75,7 +75,11 @@ export function Slides({ screenId }: { screenId: string }) {
     <section aria-label={t("slides.title")}>
       <h3>{t("slides.title")}</h3>
       <p className="fc-line__sub">{t("slides.intro")}</p>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       {slides === null ? <p>{t("slides.loading")}</p> : null}
       {slides?.length === 0 ? <p>{t("slides.none")}</p> : null}
       {slides?.map((s, i) => (

@@ -131,7 +131,15 @@ export function TimesForm({ staffId, go }: { staffId: string | null; go: (path: 
     return (
       <>
         {header}
-        <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("times.loading")}</p>}</Body>
+        <Body>
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : (
+            <p>{t("times.loading")}</p>
+          )}
+        </Body>
       </>
     );
   if (!data.linked)
@@ -154,8 +162,16 @@ export function TimesForm({ staffId, go }: { staffId: string | null; go: (path: 
     <>
       {header}
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {problem && !placed ? <Notice tone="error">{problem.message}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {problem && !placed ? (
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
+        ) : null}
         <p className="fc-lead">{mine ? t("times.lead") : t("times.leadPlanner")}</p>
         {data.availability.length === 0 ? <p className="fc-muted">{t("times.nothingYet")}</p> : null}
         {data.availability.map((a) => {

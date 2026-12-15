@@ -79,7 +79,11 @@ export function PasswordScreen({ go }: { go: (path: string) => void }) {
           </>
         ) : (
           <form onSubmit={submit} noValidate>
-            {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
+            {errors.form ? (
+              <Notice tone="error" toast>
+                {errors.form}
+              </Notice>
+            ) : null}
             <TextField
               label={t("signInSettings.currentPassword")}
               type="password"
@@ -168,7 +172,7 @@ export function BackupCodes({ codes }: { codes: string[] }) {
           </li>
         ))}
       </ul>
-      {said ? <Notice>{said}</Notice> : null}
+      {said ? <Notice toast>{said}</Notice> : null}
       <Actions>
         <Button variant="secondary" onClick={() => void copy()}>
           {t("signInSettings.copyTheCodes")}
@@ -260,8 +264,12 @@ export function TwoStepScreen({ me, onChanged, go }: { me: Me; onChanged: () => 
     <>
       <ScreenHeader kicker={t("signInSettings.you")} title={t("signInSettings.twoStepSignIn")} />
       <Body>
-        {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
-        {notice ? <Notice>{notice}</Notice> : null}
+        {errors.form ? (
+          <Notice tone="error" toast>
+            {errors.form}
+          </Notice>
+        ) : null}
+        {notice ? <Notice toast>{notice}</Notice> : null}
         {step.kind === "scan" ? (
           <form onSubmit={confirm} noValidate>
             <p className="fc-lead">{t("signInSettings.1OpenAnAuthenticatorAppOn")}</p>

@@ -51,7 +51,11 @@ export function SiteList({ company, go }: { company: Company; go: (path: string)
     <>
       <ScreenHeader kicker={company.name} title={t("sites.sites")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {!sites ? (
           <p>{t("sites.loading")}</p>
         ) : (
@@ -129,7 +133,11 @@ export function SiteForm({ id, go }: { id: string | null; go: (path: string) => 
     <>
       <ScreenHeader kicker={t("sites.sites")} title={id === null ? t("sites.newSite") : (site?.name ?? t("sites.site"))} />
       <Body>
-        {problem && !placed ? <Notice tone="error">{problem.message}</Notice> : null}
+        {problem && !placed ? (
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
+        ) : null}
         {ready ? (
           <form
             onSubmit={(e) => {

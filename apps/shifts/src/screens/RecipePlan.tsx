@@ -106,7 +106,11 @@ export function RecipePlan({
     <>
       <ScreenHeader kicker={company.name} title={plan ? t("tasks.planTitle", { name: plan.name }) : t("tasks.planTitleLoading")} />
       <Body>
-        {problem && !problem.field ? <Notice tone="error">{problem.message}</Notice> : null}
+        {problem && !problem.field ? (
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
+        ) : null}
         <p className="fc-muted">{t("tasks.planHint")}</p>
         <TextField label={t("tasks.giveDay")} type="date" value={on} onChange={setOn} error={at("day")} />
         <TextField label={t("tasks.planStart")} type="time" value={start} onChange={setStart} error={at("start")} />

@@ -129,7 +129,11 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
         return (
           <>
             {message ? <Notice tone="info">{message}</Notice> : null}
-            {failed ? <Notice tone="error">{failed}</Notice> : null}
+            {failed ? (
+              <Notice tone="error" toast>
+                {failed}
+              </Notice>
+            ) : null}
             {canWrite ? null : <p className="fc-line__sub">{t("stations.readOnly")}</p>}
             {stations.length === 0 ? <p>{t("stations.none")}</p> : null}
             {stations.map((s) => (

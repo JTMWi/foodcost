@@ -251,7 +251,15 @@ export function Roster({
     return (
       <>
         <ScreenHeader kicker={company.name} title={t("roster.roster")} />
-        <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("roster.loading")}</p>}</Body>
+        <Body>
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : (
+            <p>{t("roster.loading")}</p>
+          )}
+        </Body>
       </>
     );
   }
@@ -353,8 +361,12 @@ export function Roster({
     <>
       <ScreenHeader kicker={company.name} title={t("roster.roster")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {said ? <Notice toast>{said}</Notice> : null}
         {undo && said && mover ? <mover.UndoMove busy={busy} onUndo={undoMove} /> : null}
         {dimonaTodo ? (
           <>

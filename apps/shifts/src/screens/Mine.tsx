@@ -76,7 +76,15 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
     return (
       <>
         {header}
-        <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("mine.loading")}</p>}</Body>
+        <Body>
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : (
+            <p>{t("mine.loading")}</p>
+          )}
+        </Body>
       </>
     );
   if (!data.me)
@@ -102,8 +110,12 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
     <>
       {header}
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {said ? <Notice toast>{said}</Notice> : null}
         {news.map((n) => (
           <section key={n.eventId} className="sh-news" aria-label={t("mine.newRoster", { from: dateName(n.from), to: dateName(n.to) })}>
             <h2 className="fc-h2">{t("mine.newRoster", { from: dateName(n.from), to: dateName(n.to) })}</h2>

@@ -78,7 +78,11 @@ export function ClockBoard({ day, go }: { day: string; go: (path: string) => voi
     <>
       {header}
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <div className="fc-row">
           <Button variant="secondary" onClick={() => go(`clock/${addDays(day, -1)}`)}>
             {t("clock.previous")}
@@ -196,7 +200,15 @@ export function ClockPerson({ day, staffId, go }: { day: string; staffId: string
       <>
         {header}
         <Body>
-          {loadError ? <Notice tone="error">{loadError}</Notice> : rows ? <p>{t("clock.notFound")}</p> : <p>{t("clock.loading")}</p>}
+          {loadError ? (
+            <Notice tone="error" toast>
+              {loadError}
+            </Notice>
+          ) : rows ? (
+            <p>{t("clock.notFound")}</p>
+          ) : (
+            <p>{t("clock.loading")}</p>
+          )}
           <Actions>
             <Button variant="secondary" onClick={back}>
               {t("clock.back")}
@@ -211,8 +223,12 @@ export function ClockPerson({ day, staffId, go }: { day: string; staffId: string
     <>
       {header}
       <Body>
-        {error && !field ? <Notice tone="error">{error}</Notice> : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {error && !field ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {said ? <Notice toast>{said}</Notice> : null}
         <Line
           label={statusText(row)}
           sub={

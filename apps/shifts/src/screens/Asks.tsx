@@ -88,7 +88,15 @@ export function Asks({ go }: { go: (path: string) => void }) {
     return (
       <>
         {header}
-        <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("asks.loading")}</p>}</Body>
+        <Body>
+          {error ? (
+            <Notice tone="error" toast>
+              {error}
+            </Notice>
+          ) : (
+            <p>{t("asks.loading")}</p>
+          )}
+        </Body>
       </>
     );
   const nameOf = (id: string) => data.people.find((p) => p.id === id)?.name ?? t("asks.someone");
@@ -113,8 +121,12 @@ export function Asks({ go }: { go: (path: string) => void }) {
     <>
       {header}
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {said ? <Notice toast>{said}</Notice> : null}
 
         <SwapAnswers />
 

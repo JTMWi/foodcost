@@ -99,7 +99,11 @@ export function ApiTokens() {
       </ButtonLink>
       <ScreenHeader kicker={t("apiTokens.account")} title={t("apiTokens.apiTokens")} />
       <p className="fc-lead">{t("apiTokens.aTokenLetsAScriptSpreadsheet")}</p>
-      {error && !field && <Notice tone="error">{error}</Notice>}
+      {error && !field && (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      )}
       {made && (
         <Notice>
           {t("apiTokens.copyThisTokenNowItWon")} <code>{t("apiTokens.authorizationBearer")}</code>.<code className="fc-token">{made}</code>

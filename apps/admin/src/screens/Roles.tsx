@@ -183,7 +183,18 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
     void load();
   }, [load]);
 
-  if (!data) return <Body>{error ? <Notice tone="error">{error}</Notice> : <p>{t("roles.loading")}</p>}</Body>;
+  if (!data)
+    return (
+      <Body>
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : (
+          <p>{t("roles.loading")}</p>
+        )}
+      </Body>
+    );
   const role = open && open !== "new" ? data.roles.find((r) => r.key === open) : null;
   const editing = open != null && (open === "new" || (role != null && !role.locked));
   const wholePresets = data.presets.filter((p) => p.whole);
@@ -270,8 +281,12 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
     <>
       <ScreenHeader kicker={company} title={t("roles.title")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {note ? <Notice>{note}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {note ? <Notice toast>{note}</Notice> : null}
         <p className="fc-line__sub">{t("roles.intro")}</p>
         {data.roles.map((r) => (
           <div key={r.key} className="team-person">

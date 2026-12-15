@@ -37,8 +37,12 @@ export function TwoStepScreen() {
     <>
       <ScreenHeader kicker={t("twoStep.backOffice")} title={t("twoStep.title")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {saved ? <Notice>{saved}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        {saved ? <Notice toast>{saved}</Notice> : null}
         <p className="fc-line__sub">{t("twoStep.intro")}</p>
         {answer ? (
           <>

@@ -84,7 +84,11 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
     <>
       <ScreenHeader kicker={company.name} title={t("people.people")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {!people ? (
           <p>{t("people.loading")}</p>
         ) : (
@@ -197,7 +201,9 @@ export function PersonForm({
       <ScreenHeader kicker={t("people.people")} title={id === null ? t("people.newPerson") : (person?.name ?? t("people.person"))} />
       <Body>
         {problem && !(problem.field && PERSON_FIELDS.includes(problem.field) && problem.field !== "positionIds") ? (
-          <Notice tone="error">{problem.message}</Notice>
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
         ) : null}
         {ready ? (
           <>
@@ -405,7 +411,11 @@ export function ContractForm({ personId, id, go }: { personId: string; id: strin
     <>
       <ScreenHeader kicker={person?.name ?? t("people.people")} title={id === null ? t("people.newContract") : t("people.contract")} />
       <Body>
-        {problem && !(problem.field && CONTRACT_FIELDS.includes(problem.field)) ? <Notice tone="error">{problem.message}</Notice> : null}
+        {problem && !(problem.field && CONTRACT_FIELDS.includes(problem.field)) ? (
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
+        ) : null}
         {ready ? (
           <form
             onSubmit={(e) => {

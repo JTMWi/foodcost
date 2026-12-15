@@ -1,10 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { clearToasts, Toaster } from "@foodcost/ui";
 import { EmailScreen } from "../src/screens/Email.tsx";
 import { MailChoice } from "../src/screens/MailChoice.tsx";
 import { fakeServer } from "./server.ts";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  clearToasts();
+});
 const answer = (patch: object = {}) => ({
   hostSet: true,
   enabled: false,
@@ -36,6 +40,29 @@ describe("the email screen", () => {
     expect(server.sent("/kitchen/mail/settings").find((c) => c.method === "PUT")!.body).toEqual({ enabled: true });
     expect(await screen.findByText("Saved.")).toBeTruthy();
     expect((screen.getByLabelText(/Send mail to my staff/) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("says Saved in a pop-up too, and an error the same way", async () => {
+    let fail = false;
+    fakeServer({
+      "GET /kitchen/mail/settings": { body: answer() },
+      "PUT /kitchen/mail/settings": () =>
+        fail
+          ? { status: 400, body: { error: "Mail can't be switched on now." } }
+          : { body: { enabled: true, published: true, timeoff: true } },
+    });
+    render(
+      <>
+        <EmailScreen go={() => {}} />
+        <Toaster />
+      </>,
+    );
+    fireEvent.click(await screen.findByLabelText(/Send mail to my staff/));
+    await waitFor(() => expect(screen.getAllByText("Saved.")).toHaveLength(2));
+    fail = true;
+    fireEvent.click(screen.getByLabelText(/Send mail to my staff/));
+    await waitFor(() => expect(screen.getAllByText("Mail can't be switched on now.")).toHaveLength(2));
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
   it("says when the server has no mail host, and keeps mail off", async () => {

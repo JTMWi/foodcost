@@ -47,7 +47,11 @@ function Departments() {
     <>
       <h2 className="fc-h2">{t("tasks.departments")}</h2>
       <p className="fc-muted">{t("tasks.departmentsHint")}</p>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       {list.map((d) => (
         <Actions key={d.id}>
           <span>{d.name}</span>
@@ -105,7 +109,11 @@ export function TaskLibrary({ company, go, kitchenOn = false }: { company: Compa
       <ScreenHeader kicker={company.name} title={t("tasks.library")} />
       <Body>
         <p className="fc-muted">{t("tasks.librarySub")}</p>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         {tasks === null ? error ? null : <p>{t("tasks.loading")}</p> : null}
         {tasks?.length === 0 ? <p className="fc-muted">{t("tasks.noLibrary")}</p> : null}
         {tasks?.map((x) => (
@@ -244,8 +252,12 @@ export function TaskForm({ id, company, go }: { id: string | null; company: Comp
     <>
       <ScreenHeader kicker={company.name} title={title_} />
       <Body>
-        {problem && !problem.field ? <Notice tone="error">{problem.message}</Notice> : null}
-        {said ? <Notice>{said}</Notice> : null}
+        {problem && !problem.field ? (
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
+        ) : null}
+        {said ? <Notice toast>{said}</Notice> : null}
         <form onSubmit={save} noValidate>
           <TextField label={t("tasks.title")} value={title} onChange={setTitle} error={at("title")} />
           <TextAreaField label={t("tasks.instructionsField")} value={instructions} onChange={setInstructions} error={at("instructions")} />
@@ -400,7 +412,11 @@ export function GiveForm({ day, company, go }: { day: string; company: Company; 
     <>
       <ScreenHeader kicker={company.name} title={t("tasks.giveTitle")} />
       <Body>
-        {problem && !problem.field ? <Notice tone="error">{problem.message}</Notice> : null}
+        {problem && !problem.field ? (
+          <Notice tone="error" toast>
+            {problem.message}
+          </Notice>
+        ) : null}
         {base && base.tasks.length === 0 ? <p className="fc-muted">{t("tasks.noLibraryToGive")}</p> : null}
         {base ? (
           <form onSubmit={(e) => void give(e)} noValidate>

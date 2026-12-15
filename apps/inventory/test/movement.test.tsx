@@ -1,11 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { heldBack } from "@foodcost/ui";
+import { clearToasts, heldBack, Toaster } from "@foodcost/ui";
 import { Movement } from "../src/screens/Movement.tsx";
 import type { StockView } from "../src/api.ts";
 import { fakeServer } from "./server.ts";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  clearToasts();
+});
 
 /* A delivery tried again after no answer is counted once: the same movement is sent with the same id. */
 const company = { id: "co9", name: "Bistro", role: "cook", currency: "EUR" };
@@ -61,6 +64,27 @@ describe("a delivery tried again", () => {
     fireEvent.click(screen.getByRole("button", { name: "Put it in stock" }));
     await waitFor(() => expect(eventIds(server)).toHaveLength(3));
     expect(eventIds(server)[2]).not.toBe(first);
+  });
+
+  it("also says it in a pop-up, so it is seen at the bottom of a long form", async () => {
+    fakeServer({
+      "GET /kitchen/stock": { body: stock },
+      "GET /kitchen/barcodes": { body: [] },
+      "GET /kitchen/stock/waste-reasons": { body: [] },
+      "POST /kitchen/stock/used": "no signal",
+    });
+    render(
+      <>
+        <Movement kind="received" itemId="flour" company={company as never} go={() => {}} />
+        <Toaster />
+      </>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "More kg" }));
+    fireEvent.click(screen.getByRole("button", { name: "Put it in stock" }));
+    const words = "We could not tell whether this was saved. Try again: it will not be counted twice.";
+    await waitFor(() => expect(screen.getAllByText(words)).toHaveLength(2));
+    // Announced once: the notice speaks, the pop-up stays quiet.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
   it("sends a new id when the amount was changed between tries", async () => {

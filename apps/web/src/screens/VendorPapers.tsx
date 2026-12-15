@@ -103,8 +103,12 @@ export function VendorPapers({ vendorId, mayAdd }: { vendorId: string; mayAdd: b
     <section aria-label={t("vendorPapers.title")}>
       <h2 className="fc-h2">{t("vendorPapers.title")}</h2>
       <p className="fc-line__sub">{t("vendorPapers.hint")}</p>
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      {done ? <Notice>{done}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
+      {done ? <Notice toast>{done}</Notice> : null}
       {papers && !papers.length ? <p>{t("vendorPapers.noneYet")}</p> : null}
       {(papers ?? []).map((p) => (
         <Line

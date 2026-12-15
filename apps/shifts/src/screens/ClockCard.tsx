@@ -78,7 +78,11 @@ export function ClockCard() {
   return (
     <section aria-label={t("clock.title")} className="sh-news">
       <h2 className="fc-h2">{t("clock.title")}</h2>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       <Line
         label={
           status.status === "out"

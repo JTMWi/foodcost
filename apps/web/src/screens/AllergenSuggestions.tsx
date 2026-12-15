@@ -45,7 +45,11 @@ export function Suggestions({ id, use }: { id: string; use: (s: Suggestion) => v
           {busy ? t("allergenSuggestions.lookingUp") : out ? t("allergenSuggestions.lookAgain") : t("allergenSuggestions.lookUpAllergens")}
         </Button>
       </Actions>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
       {out && !out.hasBarcode ? <p className="fc-line__sub">{t("allergenSuggestions.noBarcodeToLookUp")}</p> : null}
       {out?.errors.map((e) => (
         <Notice key={e.code} tone="error">

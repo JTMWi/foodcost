@@ -114,7 +114,11 @@ export function PriceChanges({ currency, go }: { currency: string; go: (path: st
     <>
       <ScreenHeader kicker={t("priceHistory.prices")} title={t("priceHistory.priceChanges")} />
       <Body>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
         <FilterChips
           label={t("priceHistory.period")}
           value={days}
@@ -145,7 +149,7 @@ export function PriceChanges({ currency, go }: { currency: string; go: (path: st
         {alerts?.editable ? (
           <>
             <h2 className="fc-h2">{t("priceHistory.whenToFlagARise")}</h2>
-            {saved ? <Notice>{saved}</Notice> : null}
+            {saved ? <Notice toast>{saved}</Notice> : null}
             <TextField label={t("priceHistory.flagRisesOfThisManyPercent")} value={threshold} onChange={setThreshold} inputMode="decimal" />
             <Actions>
               <Button variant="secondary" onClick={() => void saveThreshold()}>

@@ -112,7 +112,9 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
     return (
       <Body>
         {message ? (
-          <Notice tone="error">{message.text}</Notice>
+          <Notice tone="error" toast>
+            {message.text}
+          </Notice>
         ) : (
           <p>{take || stock ? t("stocktake.loading") : t("stocktake.openingTheStocktake")}</p>
         )}
