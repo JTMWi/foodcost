@@ -37,7 +37,6 @@ export async function addDevice(
   const name = input.name.trim();
   if (!name || name.length > 80) throw new InputError("Give the device a name of 1 to 80 characters.");
   const deviceId = crypto.randomUUID();
-  const token = PREFIX + randomBytes(32).toString("base64url");
   await withCompany(db, companyId, async (s) => {
     // The site must belong to this company; withCompany limits the lookup to it.
     const site = await s.selectFrom("sites").select("id").where("id", "=", input.siteId).executeTakeFirst();
@@ -58,6 +57,12 @@ export async function addDevice(
       })
       .execute();
   });
+  return { deviceId, token: await newToken(db, companyId, deviceId, now) };
+}
+
+/** Makes a token for a device and keeps only its hash. */
+async function newToken(db: Db, companyId: string, deviceId: string, now: number): Promise<string> {
+  const token = PREFIX + randomBytes(32).toString("base64url");
   await db.kysely
     .insertInto("device_tokens")
     .values({
@@ -69,7 +74,7 @@ export async function addDevice(
       revoked_at: null,
     })
     .execute();
-  return { deviceId, token };
+  return token;
 }
 
 export const CLOCK_ENTRIES = ["pin", "qr", "both"] as const;
@@ -231,6 +236,11 @@ export interface ScreenRow {
   createdAt: number;
   /** A clock kiosk's own report: punches it holds unsent and when the oldest was made. Null until it has said. */
   unsent: { count: number; oldest: number | null } | null;
+  /**
+   * False for a screen that is listed and has no token: one a restored backup brought back. It shows nothing until a screen is
+   * paired onto it with a code (`pairOnto`).
+   */
+  paired: boolean;
 }
 
 /** What a clock kiosk says about the punches it holds unsent; shown in the back office. */
@@ -245,8 +255,19 @@ export async function reportUnsent(db: Db, companyId: string, deviceId: string, 
   );
 }
 
-/** The screens of a business that are still paired, newest first. */
+/** The screens of a business that are still listed, newest first: paired ones, and ones a restored backup brought back. */
 export async function listScreens(db: Db, companyId: string): Promise<ScreenRow[]> {
+  // Read before the company transaction: token hashes are not company data.
+  const live = new Set(
+    (
+      await db.kysely
+        .selectFrom("device_tokens")
+        .select("device_id")
+        .where("company_id", "=", companyId)
+        .where("revoked_at", "is", null)
+        .execute()
+    ).map((t) => t.device_id),
+  );
   const rows = await withCompany(db, companyId, (s) =>
     // A till hub is a device too, but not a screen: it has its own list (`listTills`).
     s.selectFrom("devices").selectAll().where("revoked_at", "is", null).where("kind", "!=", "pos").orderBy("created_at", "desc").execute(),
@@ -260,6 +281,7 @@ export async function listScreens(db: Db, companyId: string): Promise<ScreenRow[
     lastSeenAt: r.last_seen_at,
     createdAt: r.created_at,
     unsent: r.queue_count == null ? null : { count: r.queue_count, oldest: r.queue_oldest == null ? null : Number(r.queue_oldest) },
+    paired: live.has(r.id),
   }));
 }
 
@@ -419,6 +441,36 @@ export async function claimPairing(
     throw new InputError("That code was just used for another screen.");
   }
   return { deviceId };
+}
+
+/**
+ * Pairs the screen that shows `code` onto a screen that is already listed and has no token (one a restored backup brought back): it keeps
+ * its name, what it shows and its pictures. A screen that is paired is refused, so a code can never take over a screen in use.
+ */
+export async function pairOnto(db: Db, companyId: string, deviceId: string, code: string, now: number = Date.now()): Promise<void> {
+  const screen = (await listScreens(db, companyId)).find((r) => r.id === deviceId);
+  if (!screen) throw new InputError("That screen isn't listed any more.");
+  if (screen.paired) throw new InputError("That screen is paired already. To move it to another screen, remove it and pair the new one.");
+  const row = await db.kysely
+    .selectFrom("device_pairings")
+    .select(["id", "device_id"])
+    .where("code_hash", "=", hash(normalCode(code)))
+    .where("expires_at", ">", now)
+    .executeTakeFirst();
+  if (!row || row.device_id)
+    throw new InputError("That code isn't on a screen right now. Check the code, or reload the screen to get a new one.");
+  const token = await newToken(db, companyId, deviceId, now);
+  // Only one claim wins: the row must still be unclaimed.
+  const won = await db.kysely
+    .updateTable("device_pairings")
+    .set({ company_id: companyId, device_id: deviceId, token })
+    .where("id", "=", row.id)
+    .where("device_id", "is", null)
+    .executeTakeFirst();
+  if (Number(won.numUpdatedRows) === 0) {
+    await db.kysely.updateTable("device_tokens").set({ revoked_at: now }).where("token_hash", "=", hash(token)).execute();
+    throw new InputError("That code was just used for another screen.");
+  }
 }
 
 /** The screen asks with its secret: "waiting", gone (code ran out), or its token, handed over once. */

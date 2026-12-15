@@ -14,6 +14,16 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Signing out on a phone, and being taken off the team, ends the notifications for that phone.
 - Database change: migration 0059 adds the tables `push_subscriptions` and `push_outbox`. Neither is in business backups.
 
+## Next: fuller business backups (first step)
+
+- A business backup now also holds menus on screens (built and picture menus), menu schedules, the screens with their pictures, the logo and the pictures of tasks. Videos of tasks stay out; the nightly copy of the whole database keeps them.
+- Restore compares menus on screens, schedules and screens like recipes: what differs, what is only in the backup. A backup from another business brings them over with new ids, and a box on a picture menu follows the dish with the same name.
+- A screen that comes back with a restore is listed as "Not paired" (back office, Screens). Type the code of the screen in front of you to pair it again; it keeps its name, what it shows and its pictures. A backup never holds a pairing, and a restore makes none.
+- Fixed: planned production was written into the backup file but a restore never put it back. Plans that are gone now come back, with their shares for other sites.
+- Fixed: a task given out for a shift that came back in the same restore keeps that shift.
+- A backup made before this update still restores; with "replace everything" it leaves the logo alone, because it says nothing about it. "Replace everything" never removes menus on screens, schedules or screens.
+- No database change.
+
 ## Next: drag the blocks on Home
 
 - Arranging Home: every block now has a grip in front of its name. Drag it with a finger or the mouse and a line shows where the block will land; it moves when you let go. Only the grip catches the finger, so the page still scrolls everywhere else, and it scrolls by itself when you drag near the top or bottom.

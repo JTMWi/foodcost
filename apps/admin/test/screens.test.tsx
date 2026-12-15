@@ -23,6 +23,24 @@ describe("the Screens screen", () => {
     expect(screen.getByText(/Seen 5 minutes ago/)).toBeTruthy();
   });
 
+  it("shows a screen that came back with a backup as not paired, and pairs it with a code", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const server = fakeServer({
+      "GET /kitchen/screens": { body: { screens: [{ ...pass, lastSeenAt: null, paired: false }] } },
+      "GET /kitchen/sites": { body: [site] },
+      "POST /kitchen/screens/d1/pair": { body: { ok: true } },
+    });
+    render(<ScreensScreen role="owner" go={() => {}} />);
+    expect(await screen.findByText(/Main · Not paired/)).toBeTruthy();
+    const button = screen.getByRole("button", { name: "Pair this screen" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Code on the screen for Kitchen pass/), { target: { value: "ABC234" } });
+    fireEvent.click(button);
+    await waitFor(() => expect(server.sent("/kitchen/screens/d1/pair").length).toBe(1));
+    expect(server.sent("/kitchen/screens/d1/pair")[0]!.body).toEqual({ code: "ABC234" });
+    expect(await screen.findByText(/Kitchen pass is paired/)).toBeTruthy();
+  });
+
   it("sends the code, name, site and options when a screen is paired", async () => {
     rememberAccess("owner", ["device.read", "device.write"]);
     const server = fakeServer({

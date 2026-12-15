@@ -60,7 +60,23 @@ interface Overview {
   types: Record<LocationType, string>;
   sealKey: boolean;
 }
-type Kind = "site" | "station" | "vendor" | "group" | "ingredient" | "recipe" | "menu" | "location" | "stock" | "staff" | "setting";
+type Kind =
+  | "site"
+  | "station"
+  | "vendor"
+  | "group"
+  | "ingredient"
+  | "recipe"
+  | "department"
+  | "menu"
+  | "screenMenu"
+  | "schedule"
+  | "screen"
+  | "location"
+  | "stock"
+  | "position"
+  | "staff"
+  | "setting";
 interface Comparison {
   id: string;
   name: string;
@@ -81,6 +97,8 @@ interface Restored {
   kept: number;
   pictures: number;
   events: number;
+  /** Planned production that was gone and is back; older servers send none. */
+  plans?: number;
   skipped: string[];
   batchId: string;
   safetyCopy: string;
@@ -103,7 +121,12 @@ const ONE = (): Record<Kind, string> => ({
   group: t("backups.ingredientGroup"),
   ingredient: "ingredient",
   recipe: "recipe",
+  department: t("backups.tillDepartment"),
   menu: t("backups.menuItem"),
+  screenMenu: t("backups.screenMenu"),
+  schedule: t("backups.menuSchedule"),
+  screen: t("backups.screen"),
+  position: t("backups.position"),
   location: t("backups.stockLocation"),
   stock: t("backups.trackedStockItem"),
   staff: t("backups.staffMember"),
@@ -562,6 +585,7 @@ function RestoreReview({ cmp, onDone, go }: { cmp: Comparison; onDone: () => voi
                   changed.length ? changed.join(" ") : t("backups.nothingNeededToChange"),
                   done.kept ? t("backups.keptAsTheyWereHere", { kept: done.kept }) : "",
                   done.pictures ? t("backups.picturesCameBack", { pictures: done.pictures }) : "",
+                  done.plans ? t("backups.plansCameBack", { count: done.plans }) : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}

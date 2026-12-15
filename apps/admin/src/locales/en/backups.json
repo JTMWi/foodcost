@@ -142,5 +142,12 @@
   "backups.twoWaysOut": "There are two ways: ask whoever runs the server to put the earlier key back, or set the passphrase again here.",
   "backups.twoWaysOutWithoutAKey": "There are two ways: ask whoever runs the server to put the earlier key back, or stop encrypting new backups.",
   "backups.setThePassphraseAgainHere": "Backups made until now still open only with the passphrase they were made with.",
-  "backups.setThePassphraseAgain": "Set the passphrase again"
+  "backups.setThePassphraseAgain": "Set the passphrase again",
+  "backups.tillDepartment": "till department",
+  "backups.screenMenu": "screen menu",
+  "backups.menuSchedule": "menu schedule",
+  "backups.screen": "screen",
+  "backups.position": "position",
+  "backups.plansCameBack_one": "{{count}} planned batch came back.",
+  "backups.plansCameBack_other": "{{count}} planned batches came back."
 }
