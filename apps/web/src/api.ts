@@ -95,6 +95,8 @@ export async function api<T>(
 export interface Me {
   user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
   companies: { id: string; name: string }[];
+  /** Sent only for someone in no business: true for the person who starts a new install, who makes the first business. */
+  mayCreateCompany?: boolean;
   activeCompany: {
     id: string;
     name: string;

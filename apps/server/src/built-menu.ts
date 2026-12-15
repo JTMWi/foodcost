@@ -5,6 +5,7 @@ import {
   type Box,
   FALLBACK,
   fallbackMenu,
+  fallbackPicture,
   fontById,
   getMenu,
   noDish,
@@ -37,7 +38,13 @@ export type BuiltAnswer =
       version: string;
     }
   | PictureAnswer
-  | { kind: "outside"; notice: string | null; version: string };
+  | {
+      kind: "outside";
+      notice: string | null;
+      /** The schedule's own picture for this time (its id changes when the picture does); null when it shows a notice or nothing. */
+      picture: { id: string; width: number; height: number } | null;
+      version: string;
+    };
 
 /** What a dish gives a box: customer fields only. */
 export interface BoxDish {
@@ -182,12 +189,17 @@ export async function builtAnswer(
     if (!schedule) return null;
     const site = await scope.selectFrom("sites").select("time_zone").where("id", "=", opts.siteId).executeTakeFirst();
     menuId = pickMenu(schedule.entries, opts.at, site?.time_zone || "Europe/Brussels");
-    // Nothing scheduled now: the schedule's fallback menu, or the one fallback the business set; a menu that is gone is no fallback.
+    // Nothing scheduled now: the schedule's own fallback menu, then its own picture, then the one fallback menu the business set; a menu
+    // that is gone is no fallback. Last comes the notice, or a blank screen.
     if (!menuId) {
-      const fallback = fallbackMenu(schedule, await listSchedules(scope));
+      const own = schedule.outside.menuId ? await getMenu(scope, schedule.outside.menuId) : null;
+      if (own) return builtFromMenu(scope, own, opts);
+      const shown = fallbackPicture(schedule);
+      const picture = shown ? { id: shown.imageId, width: shown.width, height: shown.height } : null;
+      const fallback = picture ? null : fallbackMenu(schedule, await listSchedules(scope));
       const menu = fallback ? await getMenu(scope, fallback) : null;
       if (menu) return builtFromMenu(scope, menu, opts);
-      const body = { kind: "outside" as const, notice: schedule.outside.kind === "notice" ? schedule.outside.notice : null };
+      const body = { kind: "outside" as const, notice: schedule.outside.kind === "notice" ? schedule.outside.notice : null, picture };
       return { ...body, version: versionOf(body) };
     }
   }

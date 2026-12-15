@@ -90,5 +90,34 @@ for (const target of TARGETS) {
       await withCompany(db, "a", (s) => sweepImages(s, { now: T0 + 10 * DAY + 1000 }));
       expect(await withCompany(db, "a", (s) => getImage(s, fresh))).not.toBeNull();
     });
+
+    it("keeps the picture a schedule shows when nothing is scheduled, until the schedule lets go of it", async () => {
+      const shown = await withCompany(db, "a", (s) => saveImage(s, PNG, { userId: "u1", now: T0 + 20 * DAY }));
+      const outside = (picture: boolean) =>
+        JSON.stringify({ kind: "picture", notice: "", ...(picture ? { picture: { imageId: shown, width: 1, height: 1 } } : {}) });
+      await withCompany(db, "a", (s) =>
+        s
+          .insertInto("menu_schedules", {
+            id: "sched-1",
+            name: "Week",
+            entries: "[]",
+            outside: outside(true),
+            created_at: T0,
+            updated_at: T0,
+          })
+          .execute(),
+      );
+      await withCompany(db, "a", (s) => sweepImages(s, { now: T0 + 30 * DAY }));
+      expect(await withCompany(db, "a", (s) => getImage(s, shown))).not.toBeNull();
+      await withCompany(db, "a", (s) =>
+        s
+          .updateTable("menu_schedules")
+          .set({ outside: outside(false) })
+          .where("id", "=", "sched-1")
+          .execute(),
+      );
+      await withCompany(db, "a", (s) => sweepImages(s, { now: T0 + 30 * DAY }));
+      expect(await withCompany(db, "a", (s) => getImage(s, shown))).toBeNull();
+    });
   });
 }

@@ -145,7 +145,13 @@ export function PictureMenuScreen(props: {
 const DESIGN_FILES = ".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf";
 
 /** A file field that also takes a file dropped on it. What kind of file it is stays the server's to judge. */
-function FileDrop(props: { id: string; label: string; file: File | null; onFile: (file: File | null) => void; error?: string | null }) {
+export function FileDrop(props: {
+  id: string;
+  label: string;
+  file: File | null;
+  onFile: (file: File | null) => void;
+  error?: string | null;
+}) {
   const [over, setOver] = useState(false);
   const [many, setMany] = useState(false);
   const stay = (e: DragEvent<HTMLDivElement>) => {
