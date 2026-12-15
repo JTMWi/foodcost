@@ -8,6 +8,8 @@ export {
   type NotifyChannel,
   type NotifyChoices,
   type NotifyKind,
+  kindsOf,
+  MAIL_KINDS,
 } from "./choices.ts";
 export { cleanEndpoint, PUSH_HOSTS } from "./hosts.ts";
 export { makePushKeys, pushAddress, pushConfigOf, PUSH_PRIVATE_KEY, PUSH_PUBLIC_KEY, type PushConfig } from "./keys.ts";

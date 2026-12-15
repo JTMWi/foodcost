@@ -195,7 +195,7 @@ export function kitchenRoutes(
   myRoutes(app, kit);
   clockRoutes(app, kit, opts.startApp ?? "kitchen", opts.trustedProxies ?? null);
   mailRoutes(app, kit);
-  pushRoutes(app, kit);
+  pushRoutes(app, kit, opts.startApp ?? "kitchen");
   swapRoutes(app, kit);
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");

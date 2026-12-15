@@ -255,34 +255,59 @@ export async function markPushFailed(scope: CompanyScope, push: DuePush, error: 
     .execute();
   return "retry";
 }
+/** How long a row of the queue is kept: it holds the words that were sent, so not longer than the figures need. */
+export const KEPT_DAYS = 3;
 export interface PushFigures {
   /** People with at least one phone switched on, and how many phones that is. */
   people: number;
   devices: number;
   queued: number;
-  sentLastWeek: number;
-  failedLastWeek: number;
+  /** Sent and not delivered in the days the queue is kept (`KEPT_DAYS`). */
+  sentLately: number;
+  failedLately: number;
+  /** Those days per kind of notification, most sent first; a kind nothing was queued for is left out. */
+  kinds: { kind: string; sent: number; failed: number }[];
+  /** Why notifications could not be delivered, most frequent first: what the push service answered, never an address. */
+  failures: { reason: string; count: number; lastAt: number }[];
 }
 export async function pushFigures(scope: CompanyScope, now = Date.now()): Promise<PushFigures> {
   const phones = await scope.selectFrom("push_subscriptions").select("user_id").execute();
   const rows = await scope
     .selectFrom("push_outbox")
-    .select("status")
-    .where("created_at", ">=", now - 7 * 86_400_000)
+    .select(["status", "kind", "last_error", "created_at"])
+    .where("created_at", ">=", now - KEPT_DAYS * 86_400_000)
     .execute();
+  const kinds = new Map<string, { kind: string; sent: number; failed: number }>();
+  const failures = new Map<string, { reason: string; count: number; lastAt: number }>();
+  for (const r of rows) {
+    if (r.status !== "sent" && r.status !== "failed") continue;
+    const k = kinds.get(r.kind) ?? { kind: r.kind, sent: 0, failed: 0 };
+    k[r.status]++;
+    kinds.set(r.kind, k);
+    if (r.status !== "failed") continue;
+    const reason = (r.last_error ?? "").slice(0, 160) || "No reason was kept.";
+    const f = failures.get(reason) ?? { reason, count: 0, lastAt: 0 };
+    f.count++;
+    f.lastAt = Math.max(f.lastAt, Number(r.created_at));
+    failures.set(reason, f);
+  }
   return {
+    kinds: [...kinds.values()].sort((a, b) => b.sent + b.failed - (a.sent + a.failed) || a.kind.localeCompare(b.kind)),
+    failures: [...failures.values()]
+      .sort((a, b) => b.count - a.count || b.lastAt - a.lastAt || a.reason.localeCompare(b.reason))
+      .slice(0, 5),
     people: new Set(phones.map((p) => p.user_id)).size,
     devices: phones.length,
     queued: rows.filter((r) => r.status === "queued").length,
-    sentLastWeek: rows.filter((r) => r.status === "sent").length,
-    failedLastWeek: rows.filter((r) => r.status === "failed").length,
+    sentLately: rows.filter((r) => r.status === "sent").length,
+    failedLately: rows.filter((r) => r.status === "failed").length,
   };
 }
-/** Rows that ended go after 3 days, and so does one still queued by then: it would be old news. */
+/** Rows that ended go after `KEPT_DAYS` days, and so does one still queued by then: it would be old news. */
 export async function prunePushOutbox(scope: CompanyScope, now = Date.now()): Promise<number> {
   const done = await scope
     .deleteFrom("push_outbox")
-    .where("created_at", "<", now - 3 * 86_400_000)
+    .where("created_at", "<", now - KEPT_DAYS * 86_400_000)
     .executeTakeFirst();
   return Number(done?.numDeletedRows ?? 0);
 }

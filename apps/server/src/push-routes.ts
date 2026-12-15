@@ -1,8 +1,10 @@
-import type { Hono } from "hono";
-import { InputError } from "@foodcost/db";
+import type { Context, Hono } from "hono";
+import { getCompanyApps, type StartApp } from "@foodcost/auth";
+import { InputError, type CompanyScope } from "@foodcost/db";
 import {
   addSubscription,
   deviceOfEndpoint,
+  kindsOf,
   listDevices,
   notifyChoices,
   pushFigures,
@@ -11,6 +13,7 @@ import {
   setNotifyChoices,
   setPushOn,
   type NewSubscription,
+  type NotifyKind,
 } from "@foodcost/push";
 import { pushToPerson } from "./push-service.ts";
 import { type Env, type Kit } from "./route-kit.ts";
@@ -25,7 +28,7 @@ const TEST_EVERY_S = 10;
  * switches it on per phone and sees only their own phones, found from the login and never from an id in the request.
  * The address of a phone is never sent back. Shared by every app, and kept out of `/api/v1`.
  */
-export function pushRoutes(app: Hono<Env>, k: Kit) {
+export function pushRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   const { allowed, refuse, run, body, log } = k;
   const lastTest = new Map<string, number>();
 
@@ -38,10 +41,23 @@ export function pushRoutes(app: Hono<Env>, k: Kit) {
    * What the person wants to hear about, per kind, on the phone and by mail (the mail card reads it here too). Theirs
    * alone: found from the login, and it only ever switches their own messages.
    */
-  app.get("/push/choices", async (c) => c.json({ choices: await run(c, (s) => notifyChoices(s, c.get("member").userId)) }));
+  /**
+   * The kinds worth a tick box for this person: what planners are asked only for someone who plans the roster, a
+   * task given only while the business uses tasks. It only shortens the list; a kind left out is never sent anyway.
+   */
+  const offered = async (c: Context<Env>, s: CompanyScope) => {
+    const tasksOn = (await getCompanyApps(s, startApp)).tasks;
+    const fits = (kind: NotifyKind) => (kind === "asks" ? allowed(c, "roster", "write") : kind === "task" ? tasksOn : true);
+    return { push: kindsOf("push").filter(fits), mail: kindsOf("mail").filter(fits) };
+  };
+  app.get("/push/choices", async (c) =>
+    c.json(await run(c, async (s) => ({ choices: await notifyChoices(s, c.get("member").userId), offered: await offered(c, s) }))),
+  );
   app.put("/push/choices", async (c) => {
     const input = await body<{ push?: unknown; mail?: unknown }>(c);
-    return c.json({ choices: await run(c, (s) => setNotifyChoices(s, c.get("member").userId, input)) });
+    return c.json(
+      await run(c, async (s) => ({ choices: await setNotifyChoices(s, c.get("member").userId, input), offered: await offered(c, s) })),
+    );
   });
   app.post("/push/devices", async (c) => {
     const input = await body<NewSubscription>(c);

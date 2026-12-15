@@ -76,3 +76,29 @@ of a phone are never sent back and never logged.
   notifications card and on the mail card of My shifts.
 - Not done: the phone app has no service worker yet (phase 4), so a phone switched on there does not exist yet
   either. No quiet hours (W5).
+
+## Amendment: what planners are asked, and a task given (phase 2, 2026-12-15)
+
+- Two more kinds in `NOTIFY_KINDS`, for the phone only (`MAIL_KINDS` is the first three; `kindsOf(channel)`):
+  `asks` (something waits for a planner's answer) and `task` (a task was given to the person).
+- Who the planners are is in the memberships, which a company transaction never asks (SQLite has one connection).
+  So the route reads them first with `plannersOf` (`packages/auth/src/members.ts`: everyone with `roster write`,
+  their reach, and whether they may publish) and hands the list to `queuePlannerPushes` (`pushbox.ts`) inside the
+  transaction of the request. The roster package still does not depend on `@foodcost/auth`.
+- `queuePlannerPushes` reads the row as it is now (a request already answered says nothing) and tells each planner
+  in whose reach it is, with the rules of `planGuard`: days off by the person, an open shift by the shift and the
+  person, a swap by both shifts and the taker, and a swap only to planners who may publish. Never the people in the
+  request themselves. Called from `POST /my/time-off`, `POST /my/shift-requests` and `POST /my/swaps/:id/take`.
+  Days off a planner writes down as agreed ask nobody anything.
+- `queueTaskPush` (`packages/tasks/src/notify.ts`, through `tellStaff` of the roster package) is called by
+  `giveTask` and by `changeAssignment` when the person changes. Nothing for a task for nobody, for the giver
+  themself, or for a task on a shift staff were not told about (they would not see it; the publish tells them).
+- Words: the asker's first name and the days; for a task only the day. Never a note, a time, a site or the task's
+  name, which is whatever a planner typed. They open `/shifts/#roster/asks` and `/shifts/#tasks`.
+- `GET`/`PUT /push/choices` also answer `offered`: the kinds worth a tick box for this person (`asks` for
+  `roster write`, `task` while the business uses tasks). It only shortens the list on the screen.
+- Back office: `pushFigures` answers `kinds` (sent and failed per kind) and `failures` (the reasons, most frequent
+  first, five at most; a reason is what `reasonOf` wrote, never an address). The figures cover `KEPT_DAYS` (3), the
+  days a row of the queue is kept; the fields are `sentLately`/`failedLately` (they were named for a week, which
+  the queue never held).
+- Not done: a notification when a request is taken back, and one for a late task (phase 3, with the other timed ones).

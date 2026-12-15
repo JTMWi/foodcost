@@ -5,17 +5,19 @@ import { fakeServer } from "./server.ts";
 
 /* What a person wants to hear about, per kind, on the phone and by mail (ADR 0033, phase 1). */
 const all = { published: true, timeoff: true, swap: true };
+/** What the server offers someone who plans nothing, in a business with tasks. */
+const offered = { push: ["published", "timeoff", "swap", "task"], mail: ["published", "timeoff", "swap"] };
 afterEach(cleanup);
 
 describe("the kinds a person is told about", () => {
   it("shows one box per kind for the phone and sends only the box that was tapped", async () => {
-    let choices = { push: { ...all }, mail: { ...all, swap: false } };
+    let choices = { push: { ...all, asks: true, task: true }, mail: { ...all, swap: false } };
     const server = fakeServer({
-      "GET /kitchen/push/choices": () => ({ body: { choices } }),
+      "GET /kitchen/push/choices": () => ({ body: { choices, offered } }),
       "PUT /kitchen/push/choices": (call) => {
         const sent = call.body as { push?: Partial<typeof all>; mail?: Partial<typeof all> };
         choices = { push: { ...choices.push, ...sent.push }, mail: { ...choices.mail, ...sent.mail } };
-        return { body: { choices } };
+        return { body: { choices, offered } };
       },
     });
     render(<NotifyKinds channel="push" />);
@@ -28,11 +30,28 @@ describe("the kinds a person is told about", () => {
     expect(server.sent("/kitchen/push/choices").find((c) => c.method === "PUT")!.body).toEqual({ push: { timeoff: false } });
     expect((screen.getByLabelText("The answer to my days off") as HTMLInputElement).checked).toBe(false);
     expect((screen.getByLabelText("Changes to my shifts") as HTMLInputElement).checked).toBe(true);
+    // Only the kinds the server offers this person: a task given, and not what planners are asked.
+    expect((screen.getByLabelText("A task given to me") as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByLabelText(/Requests that wait for my answer/)).toBeNull();
+  });
+
+  it("offers a planner the requests that wait for an answer, on the phone only", async () => {
+    const forPlanner = { push: ["published", "timeoff", "swap", "asks"], mail: ["published", "timeoff", "swap"] };
+    const choices = { push: { ...all, asks: false, task: true }, mail: all };
+    fakeServer({ "GET /kitchen/push/choices": { body: { choices, offered: forPlanner } } });
+    const { unmount } = render(<NotifyKinds channel="push" />);
+    const asks = (await screen.findByLabelText("Requests that wait for my answer (days off, open shifts, swaps)")) as HTMLInputElement;
+    expect(asks.checked).toBe(false);
+    expect(screen.queryByLabelText("A task given to me")).toBeNull();
+    unmount();
+    render(<NotifyKinds channel="mail" />);
+    await screen.findByLabelText("Shift swaps I am part of");
+    expect(screen.queryByLabelText(/Requests that wait for my answer/)).toBeNull();
   });
 
   it("shows the mail choices on the mail card, and leaves a box as it was when saving fails", async () => {
     const server = fakeServer({
-      "GET /kitchen/push/choices": { body: { choices: { push: all, mail: { ...all, swap: false } } } },
+      "GET /kitchen/push/choices": { body: { choices: { push: all, mail: { ...all, swap: false } }, offered } },
       "PUT /kitchen/push/choices": { status: 500, body: { error: "no" } },
     });
     render(<NotifyKinds channel="mail" />);

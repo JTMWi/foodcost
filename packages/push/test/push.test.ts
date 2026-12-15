@@ -288,22 +288,34 @@ for (const target of TARGETS) {
       await a((s) => setPushOn(s, false));
       expect(await a((s) => queuePush(s, { ...push, key: "pub-2:u-ann" }, NOW))).toBe(false);
       await a((s) => setPushOn(s, true));
-      expect(await a((s) => pushFigures(s, NOW))).toEqual({ people: 1, devices: 1, queued: 1, sentLastWeek: 0, failedLastWeek: 0 });
+      expect(await a((s) => pushFigures(s, NOW))).toEqual({
+        people: 1,
+        devices: 1,
+        queued: 1,
+        sentLately: 0,
+        failedLately: 0,
+        kinds: [],
+        failures: [],
+      });
     });
 
     it("keeps what a person switched off per kind, for the phone and for mail, and queues nothing of a kind that is off", async () => {
-      const all = { published: true, timeoff: true, swap: true };
-      expect(await a((s) => notifyChoices(s, "u-ann"))).toEqual({ push: all, mail: all });
+      const mailAll = { published: true, timeoff: true, swap: true };
+      const all = { ...mailAll, asks: true, task: true };
+      expect(await a((s) => notifyChoices(s, "u-ann"))).toEqual({ push: all, mail: mailAll });
       expect(await a((s) => setNotifyChoices(s, "u-ann", { push: { swap: false }, mail: { timeoff: false } }, NOW))).toEqual({
         push: { ...all, swap: false },
-        mail: { ...all, timeoff: false },
+        mail: { ...mailAll, timeoff: false },
       });
       expect(await a((s) => wantsNotice(s, "u-ann", "push", "swap"))).toBe(false);
+      // Mail is only sent about the first three kinds: a choice for another kind by mail is not kept.
+      await a((s) => setNotifyChoices(s, "u-ann", { mail: { asks: false, task: false } }, NOW));
+      expect((await a((s) => notifyChoices(s, "u-ann"))).mail).toEqual({ ...mailAll, timeoff: false });
       expect(await a((s) => wantsNotice(s, "u-ann", "mail", "swap"))).toBe(true);
       // A kind nobody can switch, such as the test, is always wanted; another person and another business are not touched.
       expect(await a((s) => wantsNotice(s, "u-ann", "push", "test"))).toBe(true);
-      expect(await a((s) => notifyChoices(s, "u-bob"))).toEqual({ push: all, mail: all });
-      expect(await b((s) => notifyChoices(s, "u-ann"))).toEqual({ push: all, mail: all });
+      expect(await a((s) => notifyChoices(s, "u-bob"))).toEqual({ push: all, mail: mailAll });
+      expect(await b((s) => notifyChoices(s, "u-ann"))).toEqual({ push: all, mail: mailAll });
       const swap = { userId: "u-ann", kind: "swap", key: "swap-1", title: "Shift swap", body: "x", url: "/shifts/#my" };
       expect(await a((s) => queuePush(s, swap, NOW))).toBe(false);
       await expect(a((s) => setNotifyChoices(s, "u-ann", { push: { swap: 1 } }))).rejects.toThrow("Choose on or off.");
@@ -334,7 +346,11 @@ for (const target of TARGETS) {
       expect(await a((s) => claimDuePushes(s, NOW + 16 * MIN))).toEqual([]);
       const [third] = await a((s) => claimDuePushes(s, NOW + 17 * MIN));
       expect(await a((s) => markPushFailed(s, third!, "still", NOW + 17 * MIN))).toBe("failed");
-      expect(await a((s) => pushFigures(s, NOW + 20 * MIN))).toMatchObject({ queued: 0, failedLastWeek: 1 });
+      const figures = await a((s) => pushFigures(s, NOW + 20 * MIN));
+      expect(figures).toMatchObject({ queued: 0, failedLately: 1 });
+      // Per kind and per reason: one row failed for good, with the last reason it was given.
+      expect(figures.kinds.filter((k) => k.failed > 0).map((k) => k.failed)).toEqual([1]);
+      expect(figures.failures.map(({ reason, count }) => ({ reason, count }))).toEqual([{ reason: "still", count: 1 }]);
     });
 
     it("records what was sent and drops rows after three days", async () => {
@@ -344,7 +360,10 @@ for (const target of TARGETS) {
       const due = await a((s) => claimDuePushes(s, NOW));
       await a((s) => markPushDone(s, due[0]!.id, "sent", NOW));
       await a((s) => markPushDone(s, due[1]!.id, "nobody", NOW));
-      expect(await a((s) => pushFigures(s, NOW))).toMatchObject({ sentLastWeek: 1, queued: 0 });
+      const figures = await a((s) => pushFigures(s, NOW));
+      expect(figures).toMatchObject({ sentLately: 1, queued: 0 });
+      // "nobody" (the person had no phone left) is neither sent nor failed.
+      expect(figures.kinds.find((k) => k.kind === "test")).toEqual({ kind: "test", sent: 1, failed: 0 });
       expect(await a((s) => prunePushOutbox(s, NOW + 2 * 86_400_000))).toBe(0);
       expect(await a((s) => prunePushOutbox(s, NOW + 4 * 86_400_000))).toBe(3);
     });

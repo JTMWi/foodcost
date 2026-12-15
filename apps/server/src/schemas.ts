@@ -232,7 +232,7 @@ export const BODY = {
   "POST /mail/test": obj({}),
   "PUT /my/mail": obj({ optOut: any }),
   "PUT /push/choices": obj({
-    push: obj({ published: any, timeoff: any, swap: any }).nullish(),
+    push: obj({ published: any, timeoff: any, swap: any, asks: any, task: any }).nullish(),
     mail: obj({ published: any, timeoff: any, swap: any }).nullish(),
   }),
   "POST /push/devices": obj({ endpoint: any, keys: obj({ p256dh: any, auth: any }).nullish(), app: any, label: any }),
