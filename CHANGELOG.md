@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a picture when nothing is scheduled, and a page for someone in no business
+
+- Back office, Menus on screens, a schedule: "Outside every time" now also offers "A picture". Upload a PNG, JPG or WebP picture, or a PDF (its first page), and the screens on that schedule show it full screen whenever no line of the schedule fits the time. A menu chosen under "Menu to show when nothing is scheduled" still comes first; the picture comes before a menu borrowed from another schedule. Choosing a notice or a blank screen again deletes the picture.
+- Someone who signs in and belongs to no business (taken off every team, or invited and not joined yet) now sees a page that says so and whom to ask, with Sign out. Before, they got the "Your business" form and could set up a business of their own on the server.
+- Change of rights: only an owner makes a business, or the first account of a new install. Someone in no business no longer can. A second, separate business is made by an owner, who then invites the other person as its owner.
+
 ## Next: Home says when suppliers raised prices
 
 - Home shows "N suppliers raised prices" when a supplier made at least one product dearer in the last 30 days, with their names; a tap opens Prices, Supplier price changes. Only people who read that report see it (never a cook), and it is hidden when no supplier raised anything.

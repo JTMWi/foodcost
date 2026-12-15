@@ -322,6 +322,91 @@ describe("schedules", () => {
   });
 });
 
+describe("a picture for when nothing is scheduled", () => {
+  const putPicture = (id: string, bytes: Uint8Array, sendLength = true) =>
+    app.request(`${BASE}/api/kitchen/menu-schedules/${id}/picture`, {
+      method: "PUT",
+      headers: {
+        cookie: owner,
+        origin: BASE,
+        "content-type": "application/octet-stream",
+        ...(sendLength ? { "content-length": String(bytes.length) } : {}),
+      },
+      body: bytes as Uint8Array<ArrayBuffer>,
+    });
+  // A PNG header that says how large the picture is (never drawn here).
+  const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  const sized = new Uint8Array([
+    0x89,
+    0x50,
+    0x4e,
+    0x47,
+    0x0d,
+    0x0a,
+    0x1a,
+    0x0a,
+    0,
+    0,
+    0,
+    13,
+    0x49,
+    0x48,
+    0x44,
+    0x52,
+    ...u32(1920),
+    ...u32(1080),
+    8,
+    2,
+    0,
+    0,
+    0,
+  ]);
+
+  it("is uploaded to the schedule, shown on its screens between the times, and gives way to the schedule's own menu", async () => {
+    // Wednesday 15:00 in Brussels: between lunch and dinner on "Week".
+    const quiet = async () =>
+      (await (
+        await call(`/kitchen/menu-schedules/${scheduleId}/preview?at=${Date.parse("2027-01-13T14:00:00Z")}&site=${siteId}`, owner)
+      ).json()) as Json;
+    const put = (outside: unknown) => call(`/kitchen/menu-schedules/${scheduleId}`, owner, "PUT", { outside });
+    expect((await call(`/kitchen/menu-schedules/${scheduleId}/picture`, owner)).status).toBe(404);
+    expect((await putPicture(scheduleId, sized, false)).status).toBe(411);
+    expect((await putPicture(scheduleId, new TextEncoder().encode("not a picture"))).status).toBe(400);
+    expect((await putPicture("nope", sized)).status).toBe(400);
+    // Chosen but not uploaded yet: a blank screen.
+    expect((await put({ kind: "picture" })).status).toBe(200);
+    expect(await quiet()).toMatchObject({ kind: "outside", notice: null, picture: null });
+    const set = await putPicture(scheduleId, sized);
+    expect(set.status).toBe(200);
+    const pictureId = ((await set.json()) as Json).schedule.outside.picture.imageId as string;
+    expect(await quiet()).toMatchObject({ kind: "outside", notice: null, picture: { id: pictureId, width: 1920, height: 1080 } });
+    expect((await call(`/kitchen/menu-schedules/${scheduleId}/picture`, owner)).headers.get("content-type")).toBe("image/png");
+    // The schedule's own picture comes before a menu borrowed from another schedule, and after its own menu.
+    expect(
+      (await call(`/kitchen/menu-schedules/${allSchedule}`, owner, "PUT", { outside: { kind: "nothing", menuId: lunchId } })).status,
+    ).toBe(200);
+    expect(await quiet()).toMatchObject({ kind: "outside", picture: { id: pictureId } });
+    expect((await put({ kind: "picture", menuId: dinnerId })).status).toBe(200);
+    expect(await quiet()).toMatchObject({ kind: "built", menuName: "Dinner" });
+    expect((await put({ kind: "picture" })).status).toBe(200);
+    expect((await call(`/kitchen/menu-schedules/${allSchedule}`, owner, "PUT", { outside: { kind: "nothing" } })).status).toBe(200);
+    // A menu screen gets the picture by the id its answer names; another kind of screen and a stranger get nothing.
+    const tv = await pair("menu", { scheduleId });
+    const served = await call(`/screen/menu-picture/${pictureId}`, tv.cookie);
+    expect(served.status).toBe(200);
+    expect(served.headers.get("content-type")).toBe("image/png");
+    const display = await pair("display", {});
+    expect((await call(`/screen/menu-picture/${pictureId}`, display.cookie)).status).toBe(403);
+    expect((await call(`/screen/menu-picture/${pictureId}`, "")).status).toBe(401);
+    // Back to the notice: the picture is deleted with the choice.
+    expect((await put({ kind: "notice", notice: "Closed. Back at 18:00." })).status).toBe(200);
+    expect((await call(`/screen/menu-picture/${pictureId}`, tv.cookie)).status).toBe(404);
+    expect(await quiet()).toMatchObject({ kind: "outside", notice: "Closed. Back at 18:00.", picture: null });
+    expect((await call(`/kitchen/screens/${tv.id}`, owner, "DELETE")).status).toBeLessThan(500);
+    expect((await call(`/kitchen/screens/${display.id}`, owner, "DELETE")).status).toBeLessThan(500);
+  });
+});
+
 describe("the logo", () => {
   it("is one PNG or JPG up to 2 MB, sent with its size, and shown on a screen from this server only", async () => {
     expect((await putLogo(png(), false)).status).toBe(411);

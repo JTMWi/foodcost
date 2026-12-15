@@ -20,10 +20,13 @@ export interface ScheduleEntry {
   windows: string;
 }
 export interface Outside {
-  kind: "nothing" | "notice";
+  /** `picture`: the schedule's own picture fills the screen (a blank screen until one is uploaded). */
+  kind: "nothing" | "notice" | "picture";
   notice: string;
-  /** The fallback: a menu to show when no line holds the moment. Left out when none is chosen; it comes before the notice. */
+  /** The fallback: a menu to show when no line holds the moment. Left out when none is chosen; it comes before the picture and the notice. */
   menuId?: string;
+  /** The uploaded picture and its size in pixels. Never taken from a save's body: the upload sets it (`setSchedulePicture`). */
+  picture?: { imageId: string; width: number; height: number };
 }
 
 const minutes = (text: string): number | null => {
@@ -69,7 +72,10 @@ export function cleanEntries(input: unknown, menuIds: ReadonlySet<string>): Sche
   });
 }
 
-/** With `menuIds` (a save) a fallback menu must be one of the business's menus; without (a read) it is kept as stored. */
+/**
+ * With `menuIds` (a save) a fallback menu must be one of the business's menus, and a picture in the body is dropped (the save keeps the
+ * stored one); without (a read) both are kept as stored.
+ */
 export function cleanOutside(input: unknown, menuIds?: ReadonlySet<string>): Outside {
   const o = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const notice = String(o.notice ?? "").trim();
@@ -77,14 +83,28 @@ export function cleanOutside(input: unknown, menuIds?: ReadonlySet<string>): Out
   const menuId = typeof o.menuId === "string" && o.menuId ? o.menuId : null;
   if (menuId && menuIds && !menuIds.has(menuId))
     throw new InputError("Choose one of your menus to show when nothing is scheduled, or none.", "outside");
-  const shown: Outside = o.kind === "notice" && notice ? { kind: "notice", notice } : { kind: "nothing", notice: "" };
-  return menuId ? { ...shown, menuId } : shown;
+  const shown: Outside =
+    o.kind === "picture"
+      ? { kind: "picture", notice: "" }
+      : o.kind === "notice" && notice
+        ? { kind: "notice", notice }
+        : { kind: "nothing", notice: "" };
+  const p = !menuIds && o.picture && typeof o.picture === "object" ? (o.picture as Record<string, unknown>) : null;
+  const size = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+  const picture =
+    p && typeof p.imageId === "string" && p.imageId ? { imageId: p.imageId, width: size(p.width), height: size(p.height) } : null;
+  return { ...shown, ...(menuId ? { menuId } : {}), ...(picture ? { picture } : {}) };
 }
 
 /**
  * The menu to show when no line of `schedule` holds the moment: its own fallback, or, when it has none, the one fallback
  * the business set on its schedules (two different ones are no answer). Null: show the schedule's notice or a blank screen.
  */
+/** The schedule's own picture for when nothing is scheduled, when that is what it shows then. */
+export function fallbackPicture(schedule: { outside: Outside }): NonNullable<Outside["picture"]> | null {
+  return schedule.outside.kind === "picture" ? (schedule.outside.picture ?? null) : null;
+}
+
 export function fallbackMenu(schedule: { outside: Outside }, all: { outside: Outside }[]): string | null {
   if (schedule.outside.menuId) return schedule.outside.menuId;
   const set = new Set(all.flatMap((s) => (s.outside.menuId ? [s.outside.menuId] : [])));

@@ -137,7 +137,7 @@ export function App() {
             </p>
             <Actions>
               <ButtonLink href="/" variant="primary">
-                {state.kind === "signin" ? t("app.signIn") : t("app.setUpYourBusiness")}
+                {state.kind === "signin" ? t("app.signIn") : t("app.setUpYourBusiness", { product: productName() })}
               </ButtonLink>
             </Actions>
           </Body>

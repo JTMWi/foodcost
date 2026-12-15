@@ -23,6 +23,7 @@ const t = textsOf("web", en);
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
 const StockUse = later(() => import("./screens/StockUse.tsx").then((m) => m.StockUse));
 const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
+const NoBusiness = later(() => import("./screens/NoBusiness.tsx").then((m) => m.NoBusiness));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
 const ChangesScreen = later(() => import("./screens/Changes.tsx").then((m) => m.ChangesScreen));
@@ -226,7 +227,14 @@ export function App() {
     if (state.kind === "company")
       return (
         <Screen>
-          <NewCompany onDone={() => void load()} />
+          {/* Only the person who starts a new install makes a business here; anyone else in no business is told whom to ask. */}
+          {state.me.mayCreateCompany ? (
+            <NewCompany onDone={() => void load()} />
+          ) : (
+            <Suspense fallback={<Loading />}>
+              <NoBusiness me={state.me} onDone={() => void load()} />
+            </Suspense>
+          )}
         </Screen>
       );
 

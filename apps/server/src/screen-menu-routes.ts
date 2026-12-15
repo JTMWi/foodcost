@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import { withCompany, type Db } from "@foodcost/db";
 import { menuForDisplay } from "@foodcost/kitchen";
 import type { SalesChannel } from "@foodcost/db";
-import { logoPicture, menuPicture } from "@foodcost/media";
+import { logoPicture, menuPicture, schedulePicture } from "@foodcost/media";
 import { builtAnswer } from "./built-menu.ts";
 import { servePicture } from "./slide-routes.ts";
 import type { ScreenKit, Vars } from "./screen-routes.ts";
@@ -49,7 +49,7 @@ export function screenMenuRoutes(db: Db) {
         );
         c.header("Cache-Control", "no-cache");
         // A menu of the turn that was removed shows nothing for its time; the others go on.
-        if (!found) return c.json({ kind: "outside", notice: null, version: "none", ...(turn ? { turn } : {}) });
+        if (!found) return c.json({ kind: "outside", notice: null, picture: null, version: "none", ...(turn ? { turn } : {}) });
         const answer = turn ? { ...found, turn, version: `${found.version}-${turn.count}-${turn.seconds}` } : found;
         c.header("ETag", `"${answer.version}"`);
         if (c.req.header("if-none-match") === `"${answer.version}"`) return c.body(null, 304);
@@ -68,9 +68,15 @@ export function screenMenuRoutes(db: Db) {
       const picture = await withCompany(db, c.get("screen").companyId, (s) => logoPicture(s));
       return picture ? servePicture(c, picture) : c.json({ error: "There is no logo." }, 404);
     });
-    // The artwork of a picture menu, by the id the menu answer gave: only a picture that is a menu's artwork in this business is served.
+    // The artwork of a picture menu, or the picture a schedule shows when nothing is scheduled, by the id the menu answer gave: only a
+    // picture that is one of those in this business is served.
     app.get("/menu-picture/:imageId", kit.need("menu"), async (c) => {
-      const picture = await withCompany(db, c.get("screen").companyId, (s) => menuPicture(s, { imageId: c.req.param("imageId") ?? "" }));
+      const imageId = c.req.param("imageId") ?? "";
+      const picture = await withCompany(
+        db,
+        c.get("screen").companyId,
+        async (s) => (await menuPicture(s, { imageId })) ?? (await schedulePicture(s, { imageId })),
+      );
       return picture ? servePicture(c, picture) : c.json({ error: "That picture isn't here." }, 404);
     });
   };

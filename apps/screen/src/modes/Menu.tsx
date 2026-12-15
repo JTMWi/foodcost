@@ -26,7 +26,7 @@ interface Answer {
 export type BuiltAnswer = (
   | ({ kind: "built"; version: string } & BuiltMenuData)
   | ({ kind: "picture"; version: string } & PictureMenuData)
-  | { kind: "outside"; notice: string | null; version: string }
+  | { kind: "outside"; notice: string | null; picture?: { id: string; width: number; height: number } | null; version: string }
 ) & {
   /** Set when the screen shows several menus in turn: how many there are and how many seconds each stays. */
   turn?: { count: number; seconds: number };
