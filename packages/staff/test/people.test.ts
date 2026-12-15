@@ -214,6 +214,7 @@ for (const target of TARGETS) {
             endsOn: "2027-06-30",
             // 12.5 hours are kept as 750 minutes.
             weeklyHours: 12.5,
+            hourlyWageCents: null,
             siteId: "main-a",
             variableRoster: true,
             written: true,
@@ -228,6 +229,33 @@ for (const target of TARGETS) {
           null,
           null,
         ]);
+
+        // An hourly wage is kept in cents and read back in cents; nonsense is refused with the field named.
+        await correctContract(s, ctx(), ana, student, {
+          kind: "student",
+          startsOn: "2026-09-01",
+          endsOn: "2027-06-30",
+          weeklyHours: 12.5,
+          siteId: "main-a",
+          variableRoster: true,
+          hourlyWage: 14.555,
+        });
+        expect((await getPerson(s, ana, { withContracts: true, today: TODAY })).contracts![0]!.hourlyWageCents).toBe(1456);
+        for (const bad of [-1, 0, "abc", 5000])
+          await expect(
+            correctContract(s, ctx(), ana, student, { kind: "student", startsOn: "2026-09-01", hourlyWage: bad }),
+          ).rejects.toMatchObject({ field: "hourlyWage" });
+        // A manager's list carries no contract and so no wage.
+        expect((await listPeople(s, { withContracts: false, today: TODAY })).every((p) => p.contract === undefined)).toBe(true);
+        await correctContract(s, ctx(), ana, student, {
+          kind: "student",
+          startsOn: "2026-09-01",
+          endsOn: "2027-06-30",
+          weeklyHours: 12.5,
+          siteId: "main-a",
+          variableRoster: true,
+          hourlyWage: "",
+        });
 
         // New terms from 1 February: the student contract ends on 31 January.
         const flexi = await addContract(s, ctx(), ana, { kind: "flexi", startsOn: "2027-02-01", written: false, viaAgency: true }, NOW);

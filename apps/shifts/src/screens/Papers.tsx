@@ -26,6 +26,8 @@ interface Loaded {
   documents: Doc[];
   studentYears: Year[];
   hasNationalNumber: boolean;
+  hasBankAccount: boolean;
+  hasAddress: boolean;
   canSeal: boolean;
 }
 const kindNames = (): Record<Kind, string> => ({
@@ -55,6 +57,9 @@ export function Papers({ personId, go }: { personId: string; go: (path: string) 
   const [ordinary, setOrdinary] = useState(false);
   const [number, setNumber] = useState("");
   const [shown, setShown] = useState<string | null>(null);
+  const [iban, setIban] = useState("");
+  const [address, setAddress] = useState({ street: "", postalCode: "", city: "", country: "" });
+  const [opened, setOpened] = useState<{ iban: string | null; address: typeof address | null } | null>(null);
 
   const load = useCallback(async () => setData(await api<Loaded>(`${base}/documents`)), [base]);
   useEffect(() => {
@@ -108,7 +113,22 @@ export function Papers({ personId, go }: { personId: string; go: (path: string) 
     <>
       <ScreenHeader kicker={name || t("papers.people")} title={t("papers.title")} />
       <Body>
-        {problem && !["kind", "from", "to", "quarter", "note", "year", "hoursElsewhere", "nationalNumber"].includes(problem.field ?? "") ? (
+        {problem &&
+        ![
+          "kind",
+          "from",
+          "to",
+          "quarter",
+          "note",
+          "year",
+          "hoursElsewhere",
+          "nationalNumber",
+          "iban",
+          "street",
+          "postalCode",
+          "city",
+          "country",
+        ].includes(problem.field ?? "") ? (
           <Notice tone="error" toast>
             {problem.message}
           </Notice>
@@ -307,6 +327,101 @@ export function Papers({ personId, go }: { personId: string; go: (path: string) 
                   ) : null}
                 </Actions>
               </form>
+            ) : null}
+
+            {data.canSeal ? (
+              <>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void act(() => api(`${base}/bank-account`, { method: "PUT", body: { iban } }), t("papers.savedBank")).then((ok) => {
+                      if (!ok) return;
+                      setIban("");
+                      setOpened(null);
+                    });
+                  }}
+                >
+                  <h2 className="fc-h2">{t("papers.bankAccount")}</h2>
+                  <p className="fc-muted">{t("papers.privateLead")}</p>
+                  <p>{data.hasBankAccount ? t("papers.bankOnFile") : t("papers.bankNotOnFile")}</p>
+                  {opened?.iban ? <p>{t("papers.ibanIs", { iban: opened.iban })}</p> : null}
+                  <TextField label={t("papers.ibanField")} hint={t("papers.ibanHint")} value={iban} onChange={setIban} error={at("iban")} />
+                  <Actions>
+                    <Button type="submit" variant="secondary" disabled={busy}>
+                      {t("papers.saveBank")}
+                    </Button>
+                  </Actions>
+                </form>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void act(() => api(`${base}/address`, { method: "PUT", body: address }), t("papers.savedAddress")).then((ok) => {
+                      if (!ok) return;
+                      setAddress({ street: "", postalCode: "", city: "", country: "" });
+                      setOpened(null);
+                    });
+                  }}
+                >
+                  <h2 className="fc-h2">{t("papers.homeAddress")}</h2>
+                  <p>{data.hasAddress ? t("papers.addressOnFile") : t("papers.addressNotOnFile")}</p>
+                  {opened?.address ? (
+                    <p>
+                      {t("papers.addressIs", {
+                        street: opened.address.street,
+                        postalCode: opened.address.postalCode,
+                        city: opened.address.city,
+                        country: opened.address.country,
+                      })}
+                    </p>
+                  ) : null}
+                  <TextField
+                    label={t("papers.street")}
+                    value={address.street}
+                    onChange={(v) => setAddress({ ...address, street: v })}
+                    error={at("street")}
+                  />
+                  <div className="fc-row">
+                    <TextField
+                      label={t("papers.postalCode")}
+                      value={address.postalCode}
+                      onChange={(v) => setAddress({ ...address, postalCode: v })}
+                      error={at("postalCode")}
+                    />
+                    <TextField
+                      label={t("papers.city")}
+                      value={address.city}
+                      onChange={(v) => setAddress({ ...address, city: v })}
+                      error={at("city")}
+                    />
+                  </div>
+                  <TextField
+                    label={t("papers.country")}
+                    hint={t("papers.countryHint")}
+                    value={address.country}
+                    onChange={(v) => setAddress({ ...address, country: v })}
+                    error={at("country")}
+                  />
+                  <Actions>
+                    <Button type="submit" variant="secondary" disabled={busy}>
+                      {t("papers.saveAddress")}
+                    </Button>
+                    {(data.hasBankAccount || data.hasAddress) && !opened ? (
+                      <Button
+                        variant="secondary"
+                        disabled={busy}
+                        onClick={() =>
+                          void api<{ iban: string | null; address: typeof address | null }>(`${base}/private-details`).then(
+                            setOpened,
+                            (e: unknown) => setProblem(problemOf(e)),
+                          )
+                        }
+                      >
+                        {t("papers.showPrivate")}
+                      </Button>
+                    ) : null}
+                  </Actions>
+                </form>
+              </>
             ) : null}
           </>
         )}
