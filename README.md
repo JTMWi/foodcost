@@ -230,7 +230,8 @@ stay as restored; the safety copy has them as they were).
 A backup made by hand can hold only some parts ("Back up only some parts"): inventory, stock, recipes, menu and
 screens, planned production, shifts and staff, tasks. A part brings along what it can't be restored without, and
 sites, kitchen stations, roles and which apps are on are in every file. Restoring such a file leaves the other
-parts as they are. The nightly backup always holds everything.
+parts as they are. The nightly backup always holds everything. When restoring any backup, also a complete one,
+you can tick which of its parts to restore; the rest of the business stays as it is.
 
 `FOODCOST_SEAL_KEY` is part of backups in two ways, so keep a copy of it apart from the server and from the
 backups themselves:

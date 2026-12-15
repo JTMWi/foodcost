@@ -164,5 +164,11 @@
   "backups.partsAlways": "Sites, kitchen stations, roles and which apps are switched on are in every backup. The nightly backup always holds everything.",
   "backups.makeBackupOfParts": "Make a backup of these parts",
   "backups.backupOfPartsIsReady": "Backup {{name}} is ready. It holds only: {{parts}}.",
-  "backups.holdsOnlyParts": "This backup holds only: {{parts}}. Everything else in this business stays as it is, whichever way you restore."
+  "backups.holdsOnlyParts": "This backup holds only: {{parts}}. Everything else in this business stays as it is, whichever way you restore.",
+  "backups.whichPartsToRestore": "Which parts to restore?",
+  "backups.restorePartsHint": "Untick a part to leave it as it is here. A part that can't be restored without another one brings it along.",
+  "backups.compareTickedFirst": "The list below is for the parts compared before. Compare the ticked parts first, then restore.",
+  "backups.compareTheseParts": "Compare these parts",
+  "backups.comparing": "Comparing…",
+  "backups.onlyThesePartsRestored": "Only these parts were restored: {{parts}}."
 }

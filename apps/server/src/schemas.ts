@@ -389,6 +389,7 @@ export const BODY = {
 
   "POST /backups": obj({ parts: list(z.string(), 20).nullish() }),
   "POST /backups/files/:name/compare": obj({ passphrase: any }),
+  "POST /backups/restore/parts": obj({ id: any, parts: list(z.string(), 20).nullish() }),
   "POST /backups/restore": obj({ id: any, mode: str, defaultChoice: str, choices: z.record(z.string(), z.string()).nullish() }),
   "PUT /backups/encryption": obj({ passphrase: any, again: any }),
   "PUT /backups/keep": obj({ keep: num }),
