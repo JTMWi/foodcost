@@ -234,4 +234,22 @@ describe("outside the place", () => {
     expect((await clock("break_end")).status).toBe(200);
     expect((await clock("out")).status).toBe(200);
   });
+  it("marks a clock-in at a site without rules that the person picked themselves, while another site has rules", async () => {
+    const { call, owner, cook } = alone;
+    const made = await call("/sites", owner, "POST", { name: "Second" });
+    expect(made.status).toBe(201);
+    const second = (await json<{ id: string }>(made)).id;
+    const at = (site: string) => call("/my/clock", cook, "POST", { action: "in", siteId: site });
+    // The first site blocks a phone outside it. Picking the second, which has no rules, is not a way around that: it goes through, marked.
+    await rules({ own: "place", methods: ["tag"], outside: "block" });
+    expect((await at(siteId)).status).toBe(400);
+    expect((await at(second)).status).toBe(200);
+    expect((await placeOf())[0]!.place).toEqual({ method: "outside", flagged: true });
+    await out();
+    // With no rules anywhere there is nothing to get around, and nothing is marked.
+    await rules({ own: "anywhere" });
+    expect((await at(second)).status).toBe(200);
+    expect((await placeOf())[0]!.place).toBeNull();
+    await out();
+  });
 });

@@ -12,7 +12,25 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - The server makes its own key pair at the first start on https and keeps it in the settings file in the data folder (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`). Nothing is registered with Google or Apple. If that file is lost, people switch notifications on again.
 - The server must be able to reach `fcm.googleapis.com`, `*.push.apple.com`, `updates.push.services.mozilla.com` and `*.notify.windows.com` on port 443.
 - Signing out on a phone, and being taken off the team, ends the notifications for that phone.
-- Database change: migration 0058 adds the tables `push_subscriptions` and `push_outbox`. Neither is in business backups.
+- Database change: migration 0059 adds the tables `push_subscriptions` and `push_outbox`. Neither is in business backups.
+
+## Next: Home is made of blocks (first step of arranging Home yourself)
+
+- Nothing looks different yet. Home is now a list of thirteen blocks (next shift, clock, hours, student hours, extra days, my tasks, who is in, answers, due soon, running low, orders, sold today, supplier prices), which the next steps let each person put in their own order and hide.
+- Database change: none.
+
+## Next: fixes from the security audit of 14 December
+
+- Mail: with a user name and password and no connection security chosen, a mail host that offers no STARTTLS is now refused, so the password is never sent unencrypted. If mail stops after this update, choose the connection security on Server settings (TLS on port 465, or "No encryption" if the host really has none).
+- A kitchen display can mark a dish as sent back only for an order of its own site.
+- A calendar address stops working when the person's login is taken off them or they leave the business.
+- A clock tablet that keeps asking too fast writes one line a minute in the security log, not one per ask.
+- PDFs for screens are drawn one at a time. When two are already waiting, the next upload is asked to send it again in a moment.
+- An invitation whose roles could not be saved is withdrawn again, so nobody joins with the wrong role.
+- Clock-in PIN: the lock after five wrong tries grows. The first lasts ten minutes, the second in a row an hour, every later one a day, until the right PIN is typed or a new PIN is chosen. Someone locked out for a day chooses a new PIN in the app, or a manager clears it or gives a one-time PIN.
+- A clock tablet that works with no connection now needs a PIN of 6 digits (was 5 or 6). People with a 5-digit PIN can still clock in there while the connection is up and are asked to choose a new one; with no connection their name is not on the tablet until they did.
+- Clocking in on your own phone: someone with no shift who picks a site without place rules, while another site has rules, is clocked in and shown to the manager as "from outside the site".
+- Database change: one new column (`staff_pins.lock_count`, migration 0058).
 
 ## Next: clock-in QR code on the clock kiosk
 

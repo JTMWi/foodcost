@@ -57,10 +57,17 @@ export function placeRoutes(app: Hono<Env>, k: Kit, trustedProxies: BlockList | 
   function checker(c: Context<Env>, place: unknown, keys: Map<string, string[]>) {
     const ev = evidenceOf(c, place);
     const who = c.get("member").userId;
-    return async (s: CompanyScope, siteId: string, now: number) => {
+    return async (s: CompanyScope, siteId: string, now: number, how?: { chosen: boolean }) => {
       const row = await s.selectFrom("sites").select("clock_rules").where("id", "=", siteId).executeTakeFirst();
       const rules = readRules(row?.clock_rules ?? null);
-      if (rules.own === "anywhere") return null;
+      if (rules.own === "anywhere") {
+        if (!how?.chosen) return null;
+        // No shift says where this person is and they picked a site without rules. Where another site has rules that would be the
+        // way around them, so it goes through and is shown to a manager as a clock-in from outside. Nothing is refused.
+        const others = await s.selectFrom("sites").select(["id", "clock_rules"]).where("archived_at", "is", null).execute();
+        const ruled = others.some((o) => o.id !== siteId && readRules(o.clock_rules).own !== "anywhere");
+        return ruled ? { method: "outside", flagged: true } : null;
+      }
       if (rules.own === "off")
         throw new InputError(
           "This place doesn't take clock-ins from your own phone. Use the tablet here, or ask a manager to add your time.",

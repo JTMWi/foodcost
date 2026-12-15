@@ -85,6 +85,8 @@ export async function sendBack(
     deviceId?: string | null;
     eventId?: string | null;
     now?: number;
+    /** A screen sends its own site: an entry sold at another site is not on its list, so it is not its to send back. */
+    siteId?: string | null;
   },
 ): Promise<UsageResult> {
   const sold = await scope
@@ -94,7 +96,8 @@ export async function sendBack(
     .where("type", "=", "sale.recorded")
     .where("training", "=", 0)
     .executeTakeFirst();
-  if (!sold) throw new InputError("That order isn't on the list any more.", "orderId");
+  if (!sold || (input.siteId != null && sold.site_id !== input.siteId))
+    throw new InputError("That order isn't on the list any more.", "orderId");
   const p = JSON.parse(sold.payload) as { menuItemId?: string; qty?: number; channel?: "dine_in" | "takeaway" | "delivery" };
   if (!p.menuItemId) throw new InputError("Only a dish that was sold can be sent back.", "orderId");
   // A retry of the same send changes nothing: the event id answers first.

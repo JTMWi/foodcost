@@ -8,6 +8,7 @@ import {
   clockEvents,
   localOf,
   offlineEntries,
+  PIN_MIN_OFFLINE,
   punchSignatureOk,
   readTold,
   runningOf,
@@ -143,10 +144,17 @@ export function clockKiosk(
     if (!v || typeof v !== "object" || Array.isArray(v)) throw new InputError("The request was not understood.");
     return v;
   };
+  const limitLogged = new Map<string, number>();
   const limited = async (c: Context<Vars>) => {
     const d = c.get("screen");
     if (!over(`kiosk:${d.deviceId}`, PUNCH_LIMIT_PER_MINUTE)) return null;
-    await logSecurity(db, { kind: "kiosk.rate_limited", companyId: d.companyId, ip: ctx.ip(c), detail: { deviceId: d.deviceId } }, now());
+    // One line a minute for a screen that goes on asking: the refusals themselves must not fill the log.
+    const at = now();
+    if (at - (limitLogged.get(d.deviceId) ?? 0) >= 60_000) {
+      if (limitLogged.size > 5000) limitLogged.clear();
+      limitLogged.set(d.deviceId, at);
+      await logSecurity(db, { kind: "kiosk.rate_limited", companyId: d.companyId, ip: ctx.ip(c), detail: { deviceId: d.deviceId } }, at);
+    }
     return tooMany(c);
   };
 
@@ -171,8 +179,8 @@ export function clockKiosk(
       const row = await s.selectFrom("staff").select("display_name").where("id", "=", staffId).executeTakeFirst();
       return { status, name: ctx.shortName(row?.display_name ?? "") };
     });
-    // Offline use needs 5 or more digits: a shorter PIN works here but is asked to be changed.
-    return c.json({ ok: true, ...out, shortPin: d.config.offline === true && r.digits < 5 });
+    // Offline use needs 6 digits: a shorter PIN works here but is asked to be changed.
+    return c.json({ ok: true, ...out, shortPin: d.config.offline === true && r.digits < PIN_MIN_OFFLINE });
   });
 
   app.post("/clock/change-pin", need, async (c) => {
@@ -188,8 +196,8 @@ export function clockKiosk(
     await withCompany(db, d.companyId, async (s) => {
       if (b.newPin === b.pin) throw new InputError("Choose a PIN that is different from the one you have.", "pin");
       const digits = typeof b.newPin === "string" ? b.newPin.length : 0;
-      if (d.config.offline === true && digits > 0 && digits < 5)
-        throw new InputError("This screen works with no connection, so a PIN needs 5 or 6 digits.", "pin");
+      if (d.config.offline === true && digits > 0 && digits < PIN_MIN_OFFLINE)
+        throw new InputError("This screen works with no connection, so a PIN needs 6 digits.", "pin");
       await setPin(s, staffId, b.newPin, { now: now() });
     });
     await logSecurity(

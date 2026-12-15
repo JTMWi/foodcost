@@ -17,8 +17,7 @@ import en from "../locales/en/home.json";
 
 const t = textsOf("shifts", en);
 // What a planner should not forget is fetched after the first screen is up.
-const PersonalHome = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.PersonalHome })));
-const PlannerTiles = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.PlannerTiles })));
+const HomeBlocks = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.HomeBlocks })));
 const RemindersList = lazy(() => import("./Checks.tsx").then((m) => ({ default: m.RemindersList })));
 
 /** The first screen: what is set up so far, and the way to the other apps. */
@@ -54,20 +53,13 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
             {error}
           </Notice>
         ) : null}
-        {mine?.me ? (
-          <>
-            <h2 className="fc-h2">{greeting(mine.me.name, new Date().getHours())}</h2>
-            <Suspense fallback={null}>
-              <PersonalHome data={mine} links={{ shifts: "#my", tasks: "#tasks" }} />
-            </Suspense>
-          </>
-        ) : null}
-        {planner ? (
+        {mine?.me ? <h2 className="fc-h2">{greeting(mine.me.name, new Date().getHours())}</h2> : null}
+        {mine?.me || planner ? (
           <Suspense fallback={null}>
             {/* What is due is listed below by RemindersList, so only who is in and the answers are counted here. */}
-            <PlannerTiles
-              data={{ ...planner, reminders: null }}
-              links={{ clock: "#clock", asks: "#roster/asks", checks: "#roster/checks" }}
+            <HomeBlocks
+              sources={{ personal: mine, planner: planner ? { ...planner, reminders: null } : null }}
+              links={{ shifts: "#my", tasks: "#tasks", clock: "#clock", asks: "#roster/asks", checks: "#roster/checks" }}
             />
           </Suspense>
         ) : null}

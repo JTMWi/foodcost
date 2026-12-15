@@ -64,6 +64,11 @@ const doneText = (a: Action, name: string) =>
 const stripText = (why: "full" | "old" | "expired") =>
   why === "full" ? t("clock.strip.full") : why === "old" ? t("clock.strip.old") : t("clock.strip.expired");
 const timeOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+/** Until when someone is locked out: the time, with the day when that is not today (a lock can last a day). */
+const untilOf = (ms: number) =>
+  new Date(ms).toDateString() === new Date().toDateString()
+    ? timeOf(ms)
+    : new Date(ms).toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" });
 const actionsFor = (d: Doing): Action[] => (d === "out" ? ["in"] : d === "in" ? ["break_start", "out"] : ["break_end"]);
 
 /**
@@ -199,7 +204,7 @@ export function Clock({ config, backend }: { config: Config; backend?: Backend }
     r.reason === "none"
       ? t("clock.noPin")
       : r.reason === "locked"
-        ? t("clock.locked", { time: timeOf(r.lockedUntil ?? Date.now()) })
+        ? t("clock.locked", { time: untilOf(r.lockedUntil ?? Date.now()) })
         : t("clock.wrong", { count: r.triesLeft ?? 0 });
 
   /** Online first; with no connection, and offline use on, the tablet checks the PIN itself and queues the punch. */

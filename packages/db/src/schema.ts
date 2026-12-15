@@ -669,13 +669,15 @@ export interface StaffPinsTable {
   salt: string;
   verifier: string;
   iterations: number;
-  /** How many digits the PIN has: offline kiosks need 5 or more. */
+  /** How many digits the PIN has: offline kiosks need 6. */
   digits: number;
   /** A one-time PIN from a manager: the person must choose their own at the next use. */
   must_change: number;
   set_at: number;
   failed_count: number;
   locked_until: number | null;
+  /** Locks in a row since a right PIN: each one lasts longer (`PIN_LOCKS_MS`). */
+  lock_count: number;
 }
 
 export interface DevicePairingsTable {

@@ -122,7 +122,8 @@ describe("pendingMigrations", () => {
         "0055-kitchen-orders",
         "0056-supplier-papers",
         "0057-order-corrections",
-        "0058-push",
+        "0058-pin-lock-count",
+        "0059-push",
       ],
       isNew: false,
       unknown: [],
@@ -420,7 +421,8 @@ for (const target of TARGETS) {
         (await db.selectFrom("sites").select("clock_rules").where("company_id", "=", "up").execute()).every((r) => r.clock_rules === null),
       ).toBe(true);
       // 0039: nobody has a PIN yet, and a screen that was there has told nothing about unsent punches.
-      expect(await db.selectFrom("staff_pins").select("staff_id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0058: the table counts locks in a row, from 0.
+      expect(await db.selectFrom("staff_pins").select(["staff_id", "lock_count"]).where("company_id", "=", "up").execute()).toEqual([]);
       expect(await db.selectFrom("devices").select(["id", "queue_count", "queue_oldest"]).where("company_id", "=", "up").execute()).toEqual(
         [{ id: "d1", queue_count: null, queue_oldest: null }],
       );
