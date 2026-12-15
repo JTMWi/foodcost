@@ -12,6 +12,7 @@ import {
 } from "@foodcost/db";
 import { IMAGE_MAX_BYTES, InputError, sniffImage } from "@foodcost/kitchen";
 import type { Bundle, Row } from "./bundle.ts";
+import { settingInParts, type Part } from "./parts.ts";
 import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SCREEN_STATE, SEALED_STAFF_COLUMNS, type BackupTable } from "./tables.ts";
 
 /**
@@ -661,7 +662,8 @@ export interface Conflict {
   diff: string;
 }
 export interface Analysis {
-  info: { createdAt: number; company: string; sameBusiness: boolean };
+  /** `parts`: what a backup of parts holds; null for a backup of everything. */
+  info: { createdAt: number; company: string; sameBusiness: boolean; parts: Part[] | null };
   identical: number;
   conflicts: Conflict[];
   onlyBackup: Partial<Record<UnitKind, number>>;
@@ -699,10 +701,23 @@ async function plan(scope: CompanyScope, b: Bundle, sealer: Sealer | null) {
   const screens = cur.devices.filter((r) => isScreenRow(r) && (r.revoked_at == null || inFile.has(String(r.id))));
   // A file made before a table was in backups says nothing about it: what is here is not "missing from the backup".
   const silent = new Set<string>(KINDS.filter((k) => b.absent?.includes(k.table)).map((k) => k.kind as string));
-  const outside = (u: Unit) => silent.has(u.kind) || (u.kind === "setting" && u.key === LOGO_SETTING && silent.has("screenMenu"));
+  // The same holds for a backup of parts: it says nothing about the other parts, their settings included.
+  const outside = (u: Unit) =>
+    silent.has(u.kind) ||
+    (u.kind === "setting" && ((u.key === LOGO_SETTING && silent.has("screenMenu")) || !settingInParts(b.meta.parts, u.key)));
   const curUnits = unitsOf({ ...cur, devices: screens });
   for (const [id, u] of curUnits) if (outside(u)) curUnits.delete(id);
-  return { same, cur, bak, sealedLost, pictureOf, ids, lost, curUnits, bakUnits: unitsOf(bak) };
+  // What the rows of those other tables use here. "Replace everything" leaves such an item alone: a restore never
+  // takes something away from under a part the backup does not cover.
+  const usedOutside = new Map<BackupTable, Set<string>>();
+  for (const t of b.absent ?? [])
+    for (const [col, target] of Object.entries(FKS[t] ?? {}))
+      for (const r of cur[t]) {
+        if (r[col] == null) continue;
+        if (!usedOutside.has(target)) usedOutside.set(target, new Set());
+        usedOutside.get(target)!.add(String(r[col]));
+      }
+  return { same, cur, bak, sealedLost, pictureOf, ids, lost, curUnits, bakUnits: unitsOf(bak), usedOutside };
 }
 
 export async function analyseBackup(
@@ -752,7 +767,7 @@ export async function analyseBackup(
       `${p.sealedLost} staff ${p.sealedLost === 1 ? "record has" : "records have"} a national number, bank account or address that this server can't open (another seal key). Those details come back empty.`,
     );
   return {
-    info: { createdAt: b.meta.createdAt, company: b.meta.company.name, sameBusiness: p.same },
+    info: { createdAt: b.meta.createdAt, company: b.meta.company.name, sameBusiness: p.same, parts: b.meta.parts ?? null },
     identical,
     conflicts,
     onlyBackup,
@@ -833,12 +848,23 @@ export async function applyBackup(
     }
     write.push(u);
   }
+  const stays: Partial<Record<UnitKind, number>> = {};
   const remove: Unit[] =
     mode === "replace"
-      ? [...p.curUnits.values()].filter(
-          (c) => !p.bakUnits.has(c.id) && (c.kind === "setting" || KINDS.find((k) => k.kind === c.kind)!.removable),
-        )
+      ? [...p.curUnits.values()].filter((c) => {
+          if (p.bakUnits.has(c.id)) return false;
+          if (c.kind === "setting") return true;
+          const spec = KINDS.find((k) => k.kind === c.kind)!;
+          if (!spec.removable) return false;
+          if (!p.usedOutside.get(spec.table)?.has(c.key)) return true;
+          bump(stays, c.kind);
+          return false;
+        })
       : [];
+  for (const [kind, count] of Object.entries(stays))
+    result.skipped.push(
+      `${count} of the ${KIND_LABELS[kind as UnitKind].toLowerCase()} that the backup does not have ${count === 1 ? "was" : "were"} kept: something this backup does not cover still uses ${count === 1 ? "it" : "them"}.`,
+    );
 
   // Live view of what exists, kept up to date as rows are written.
   const present = new Map<BackupTable, Set<string>>(BACKUP_TABLES.map((t) => [t, new Set(p.cur[t].map((r) => String(r.id)))]));

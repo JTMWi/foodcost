@@ -1,4 +1,5 @@
 import type { CompanyTable, Database } from "@foodcost/db";
+import type { Part } from "./parts.ts";
 
 /**
  * What a backup holds, table by table, in the order rows can be written
@@ -484,26 +485,27 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
 };
 
 /**
- * Settings that go into a backup. Settings that hold keys or passwords
- * (Mealie, nutrition and barcode services, invoice readers, backup
- * locations and passphrase) stay on the server: they are sealed with this
- * server's key and name this company, so they would not open elsewhere.
+ * The settings that go into a backup, each with its part. Settings that hold keys or passwords (Mealie, nutrition
+ * and barcode services, invoice readers, backup locations and passphrase) stay on the server: they are sealed with
+ * this server's key and name this company, so they would not open elsewhere.
  */
-export const BACKED_UP_SETTINGS = [
-  "prices.alertPercent",
-  "menu.defaults",
-  "dimona.mode",
-  "apps.inventory",
-  "apps.kitchen",
-  "apps.shifts",
-  "apps.tasks",
-  "apps.dimona",
-  "stock.wasteReasons",
-  "roster.checksOff",
-  "production.lookAheadDays",
-  "tasks.departments",
-  "menus.logo",
-];
+export const SETTING_PART: Record<string, Part | "base"> = {
+  "prices.alertPercent": "inventory",
+  "menu.defaults": "menu",
+  "dimona.mode": "shifts",
+  "apps.inventory": "base",
+  "apps.kitchen": "base",
+  "apps.shifts": "base",
+  "apps.tasks": "base",
+  "apps.dimona": "base",
+  "stock.wasteReasons": "stock",
+  "roster.checksOff": "shifts",
+  "production.lookAheadDays": "production",
+  "tasks.departments": "tasks",
+  "menus.logo": "menu",
+};
+/** The settings that go into a backup: an allow list. */
+export const BACKED_UP_SETTINGS = Object.keys(SETTING_PART);
 
 /** What a screen is doing right now. It stays out of the file, and a screen that comes back starts without it. */
 export const SCREEN_STATE = ["last_seen_at", "revoked_at", "queue_count", "queue_oldest"] as const;

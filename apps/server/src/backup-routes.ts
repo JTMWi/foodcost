@@ -16,6 +16,9 @@ import {
   LOCATION_TYPES,
   locationById,
   locationFromInput,
+  cleanParts,
+  PART_NEEDS,
+  PARTS,
   makeBackup,
   nextBackupRun,
   openBackup,
@@ -144,6 +147,8 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
       serverCopy: readServerCopyStatus(env.dir),
       locations: locations.map(publicLocation),
       types: LOCATION_TYPES,
+      // The parts a backup can be made of, each with the parts it brings along.
+      parts: PARTS.map((id) => ({ id, needs: PART_NEEDS[id] })),
       sealKey: !!sealer,
     });
   });
@@ -156,7 +161,10 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
 
   app.post("/backups", async (c) => {
     if (!ok(c)) return h.refuse(c);
-    return oneAtATime(c, async () => c.json(await makeBackup(env, cid(c), "manual"), 201));
+    // No body: everything. `parts`: only those, with what they need (the answer's `parts` says what the file holds).
+    const input = (c.req.header("content-type") ?? "").includes("json") ? await h.body<{ parts?: unknown }>(c) : {};
+    const parts = cleanParts(input.parts);
+    return oneAtATime(c, async () => c.json(await makeBackup(env, cid(c), "manual", new Date(), parts), 201));
   });
 
   app.get("/backups/files/:name", async (c) => {

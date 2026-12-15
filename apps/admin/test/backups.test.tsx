@@ -128,6 +128,77 @@ describe("the Backups screen", () => {
   });
 });
 
+describe("a backup of parts", () => {
+  const PARTS = [
+    { id: "inventory", needs: [] },
+    { id: "stock", needs: ["inventory"] },
+    { id: "recipes", needs: ["inventory"] },
+    { id: "menu", needs: ["recipes", "inventory"] },
+    { id: "production", needs: ["recipes", "inventory"] },
+    { id: "shifts", needs: [] },
+    { id: "tasks", needs: ["shifts"] },
+  ];
+  const ticked = () =>
+    screen
+      .getAllByRole("checkbox")
+      .filter((b) => (b as HTMLInputElement).checked)
+      .map((b) => b.parentElement!.textContent!.trim());
+
+  it("ticks what a part needs, unticks what needs it, and sends the ticked parts", async () => {
+    const made = {
+      name: "foodcost-part-irm-20261215-090000.zip",
+      kind: "part",
+      parts: ["inventory", "recipes", "menu"],
+      encrypted: false,
+      size: 2048,
+      at,
+      copies: [],
+    };
+    const server = fakeServer({
+      "GET /kitchen/backups": { body: overview({ parts: PARTS, files: [made] }) },
+      "POST /kitchen/backups": { status: 201, body: made },
+    });
+    render(<BackupScreen go={vi.fn()} />);
+    // The file on the list says which parts it holds.
+    expect(await screen.findByText("Only Inventory (ingredients, suppliers, prices), Recipes, Menu and screens")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back up only some parts" }));
+    const send = screen.getByRole("button", { name: "Make a backup of these parts" }) as HTMLButtonElement;
+    expect(screen.getAllByRole("checkbox")).toHaveLength(7);
+    expect(ticked()).toEqual([]);
+    expect(send.disabled).toBe(true);
+
+    fireEvent.click(screen.getByLabelText("Menu and screens"));
+    expect(ticked()).toEqual(["Inventory (ingredients, suppliers, prices)", "Recipes", "Menu and screens"]);
+    fireEvent.click(screen.getByLabelText("Tasks"));
+    expect(ticked()).toEqual(["Inventory (ingredients, suppliers, prices)", "Recipes", "Menu and screens", "Shifts and staff", "Tasks"]);
+    // Without shifts there are no tasks; without recipes no menu.
+    fireEvent.click(screen.getByLabelText("Shifts and staff"));
+    expect(ticked()).toEqual(["Inventory (ingredients, suppliers, prices)", "Recipes", "Menu and screens"]);
+    fireEvent.click(screen.getByLabelText("Recipes"));
+    expect(ticked()).toEqual(["Inventory (ingredients, suppliers, prices)"]);
+    fireEvent.click(screen.getByLabelText("Menu and screens"));
+
+    fireEvent.click(send);
+    await waitFor(() => expect(server.sent("/kitchen/backups").filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(server.sent("/kitchen/backups").find((c) => c.method === "POST")!.body).toEqual({ parts: ["inventory", "recipes", "menu"] });
+    expect(
+      (await screen.findAllByText(/It holds only: Inventory \(ingredients, suppliers, prices\), Recipes, Menu and screens\./)).length,
+    ).toBeGreaterThan(0);
+    // The choice closes again.
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("makes a backup of everything with no body, and offers no parts where the server names none", async () => {
+    const made = { name: "foodcost-manual-20261215-090000.zip", kind: "manual", encrypted: false, size: 2048, at, copies: [] };
+    const server = fakeServer({ "GET /kitchen/backups": { body: overview() }, "POST /kitchen/backups": { status: 201, body: made } });
+    render(<BackupScreen go={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Make a backup now" }));
+    await waitFor(() => expect(server.sent("/kitchen/backups").filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(server.sent("/kitchen/backups").find((c) => c.method === "POST")!.body).toBeUndefined();
+    expect(screen.queryByRole("button", { name: "Back up only some parts" })).toBeNull();
+  });
+});
+
 describe("a new place to send backups to", () => {
   it("asks for the password before it is saved, saves nothing when that is cancelled, and saves after it is typed", async () => {
     let asked = 0;

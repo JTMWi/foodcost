@@ -12,6 +12,16 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Nothing changes for a business that has notifications off, and mail goes out as before for everyone who changes nothing.
 - Database change: none.
 
+## Next: a backup of only some parts (second step of fuller backups)
+
+- Back office, Backups: next to "Make a backup now" there is "Back up only some parts". Tick what the file should hold: Inventory, Stock, Recipes, Menu and screens, Planned production, Shifts and staff, Tasks. A part that can't be restored without another brings it along (Stock ticks Inventory, Menu ticks Recipes and Inventory, Tasks ticks Shifts).
+- Sites, kitchen stations, roles and which apps are on are in every backup. Pictures, events and settings go with the part they belong to.
+- The file is named for its parts (`foodcost-part-...`), the list says which parts it holds, and it stays until you delete it, like a backup made by hand.
+- Restoring such a file leaves every other part alone, also with "replace everything": nothing of a part the file does not hold is removed or reset, and an ingredient or recipe that another part still uses is kept and named in the result.
+- The nightly backup and the safety copy before a restore always hold everything.
+- A server from before this update refuses a file of parts ("comes from a newer version"); backups of everything are unchanged.
+- No database change.
+
 ## Next: notifications on the phone, the foundation (web push, phase 0)
 
 - New: a person can get a notification on their own phone, also when the app is closed. This first step has everything except the messages themselves: for now a person can send a test notification to their own phone. The messages about the roster, days off and swaps follow in the next update.
