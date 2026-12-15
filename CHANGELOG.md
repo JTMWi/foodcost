@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a new standard order for Home
+
+- Home now starts with what needs doing: clock, next shift, my tasks, then for planners the answers that wait, who is in and what is due, then the kitchen (running low, orders, sold today, supplier prices). The hours for the week, month and year, student hours and extra days come last.
+- Anyone who arranged their own Home keeps their order. Nothing is hidden by default.
+- Database change: none.
+
 ## Next: restore only some parts of a backup (third step of fuller backups)
 
 - Back office, Backups, "Compare and restore": under the notes there is "Which parts to restore?" with a tickbox for every part the file holds. This works for any backup, also a nightly one or one made before this update.
