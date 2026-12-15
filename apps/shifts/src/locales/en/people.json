@@ -66,5 +66,7 @@
   "people.papers": "Papers, student hours and national number",
   "people.dimona": "Dimona",
   "people.dimonaLead": "What is to be declared for this person from two weeks ago to three months ahead, and what you have marked as filed.",
-  "people.dimonaAll": "Dimona list for everyone"
+  "people.dimonaAll": "Dimona list for everyone",
+  "people.hourlyWageOptional": "Gross hourly wage in euros (optional)",
+  "people.hourlyWageHint": "Only owners and admins see this. It appears in no list, export or notice."
 }

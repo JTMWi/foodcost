@@ -132,8 +132,7 @@ its code is in git history. Tests that compared against it now compare against r
   `foodcost-before-upgrade-*.db`, newest 3, never counted by the nightly pruning).
 - `packages/staff`: what shift planning stands on (ADR 0017), depending on `@foodcost/db` only: people (`people.ts`:
   `staff` rows with positions and an optional login; contracts in `employment_contracts`, where new terms are a new
-  contract from a date that ends the running one the day before, and an edit is a correction; no wages are written
-  or shown), positions (`positions.ts`; `removePositions` deletes what nothing names and archives the rest), sites and their opening hours (`sites.ts`, `hours.ts`: typed per weekday as
+  contract from a date that ends the running one the day before, and an edit is a correction; the hourly wage is an optional field of a contract, shown only with `hr`), positions (`positions.ts`; `removePositions` deletes what nothing names and archives the rest), sites and their opening hours (`sites.ts`, `hours.ts`: typed per weekday as
   "11:30-14:30, 18:00-23:00"). `dimona-mode.ts` (who files Dimona, per quarter, ADR 0004) is parked.
 - `packages/shifts` (package name `@foodcost/roster`; the app is `@foodcost/shifts`): the roster (ADR 0019), on
   `@foodcost/db` and `@foodcost/push` (which is on `@foodcost/db` only). `shifts.ts`: a shift is a row (site, day, minutes from midnight with an end past 1440 on the
@@ -256,8 +255,8 @@ its code is in git history. Tests that compared against it now compare against r
   route is added there. `people-routes.ts` (people, contracts, positions), `site-routes.ts`,
   `roster-routes.ts` (the planners' roster), `leave-routes.ts` (availability, time off, requests and "seen" for planners;
   notes only with `roster write`), `check-routes.ts` (checks, counters, reminders, Dimona list; letting a shift
-  through needs `roster override`), `document-routes.ts` (papers, uploads, student year, national number: `hr`
-  only, downloads and looks logged, files and numbers in `APP_ONLY`) and `my-routes.ts` (`/my/*`: the signed-in person's own, any role, the person found
+  through needs `roster override`), `document-routes.ts` (papers, uploads, student year, national number, bank account (`PUT /people/:id/bank-account`), home address, `GET /people/:id/private-details`: `hr`
+  only, sealed, downloads and looks logged, files and numbers in `APP_ONLY`) and `my-routes.ts` (`/my/*`: the signed-in person's own, any role, the person found
   from the login and never from an id in the request) are the shift routes.
   `START_APP` (`kitchen` or `shifts`) and `PRODUCT_NAME` say what the install is; `GET /api/setup` tells the browser (also the version from `apps/server/package.json` and the build from `BUILD_SHA`, set by the image build; `CHANGELOG.md` says what each version changed: add a line with every release). `proxyWatcher` (`client-ip.ts`) logs once when proxy headers arrive and `TRUSTED_PROXIES` is empty.
   ADR 0018: `main.ts` reads settings from the environment first and, for what that leaves open (empty counts as not
@@ -397,8 +396,6 @@ get no new code, columns or screens until that feature is actually being built. 
 with John first, not a side effect of other work.
 - `packages/staff/src/dimona-mode.ts` (who files Dimona, ADR 0004: `getDimonaSchedule`, `setDimonaMode`, `modeOn`,
   `DimonaModePeriod`) and `packages/till` (the `TillAdapter` contract, ADR 0006): nothing uses them.
-- Columns of people that no screen asks for yet: the sealed bank account and address on `staff`, and
-  `hourly_wage_cents` on `employment_contracts` (wages stay out of the app, ADR 0017).
 - The till ADRs (0006, 0010, 0011, 0013) still describe where this is going; they are plans, not work in progress.
 `apps/server/test/reserved.test.ts` fails when a feature starts using one of these: take it off this list and that
 test's list in the same change.

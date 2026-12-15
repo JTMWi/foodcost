@@ -29,6 +29,8 @@ export interface ContractView {
   endsOn: string | null;
   /** Hours a week in the contract; null when it names none (an extra, a flexi-job). */
   weeklyHours: number | null;
+  /** Gross hourly wage in cents; null when none is written. Only with HR access, like the rest of the contract. */
+  hourlyWageCents: number | null;
   siteId: string | null;
   /** A roster that changes from week to week. */
   variableRoster: boolean;
@@ -68,6 +70,8 @@ export interface ContractInput {
   startsOn?: unknown;
   endsOn?: unknown;
   weeklyHours?: unknown;
+  /** Euros an hour as a number, or empty for none. */
+  hourlyWage?: unknown;
   siteId?: unknown;
   variableRoster?: unknown;
   written?: unknown;
@@ -82,6 +86,7 @@ type ContractRow = {
   starts_on: string;
   ends_on: string | null;
   weekly_minutes: number | null;
+  hourly_wage_cents: number | null;
   written: number;
   via_agency: number;
   variable_roster: number;
@@ -92,6 +97,7 @@ const contractView = (r: ContractRow): ContractView => ({
   startsOn: r.starts_on,
   endsOn: r.ends_on,
   weeklyHours: r.weekly_minutes == null ? null : r.weekly_minutes / 60,
+  hourlyWageCents: r.hourly_wage_cents,
   siteId: r.site_id,
   variableRoster: r.variable_roster === 1,
   written: r.written === 1,
@@ -109,6 +115,7 @@ const contractRows = (scope: CompanyScope): Promise<ContractRow[]> =>
       "starts_on",
       "ends_on",
       "weekly_minutes",
+      "hourly_wage_cents",
       "written",
       "via_agency",
       "variable_roster",
@@ -310,6 +317,7 @@ interface Terms {
   starts_on: string;
   ends_on: string | null;
   weekly_minutes: number | null;
+  hourly_wage_cents: number | null;
   site_id: string | null;
   variable_roster: number;
   written: number;
@@ -335,6 +343,13 @@ async function terms(scope: CompanyScope, input: ContractInput): Promise<Terms> 
       throw new InputError("Give the hours a week as a number above 0, at most 60, or leave it empty.", "weeklyHours");
     weekly = Math.round(hours * 60);
   }
+  let wage: number | null = null;
+  if (input.hourlyWage != null && input.hourlyWage !== "") {
+    const euros = input.hourlyWage;
+    if (typeof euros !== "number" || !Number.isFinite(euros) || euros <= 0 || euros > 1000)
+      throw new InputError("Give the hourly wage in euros as a number above 0, or leave it empty.", "hourlyWage");
+    wage = Math.round(euros * 100);
+  }
   let siteId: string | null = null;
   if (input.siteId != null && input.siteId !== "") {
     const site = await scope
@@ -353,6 +368,7 @@ async function terms(scope: CompanyScope, input: ContractInput): Promise<Terms> 
     starts_on: startsOn,
     ends_on: endsOn,
     weekly_minutes: weekly,
+    hourly_wage_cents: wage,
     site_id: siteId,
     variable_roster: flagOf(input.variableRoster, "variableRoster") ? 1 : 0,
     written: written ? 1 : 0,
@@ -402,7 +418,6 @@ export async function addContract(
       id,
       staff_id: staffId,
       joint_committee: null,
-      hourly_wage_cents: null,
       function_class: null,
       flexi_agreement_signed_on: null,
       created_at: now,
