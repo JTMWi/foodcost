@@ -128,6 +128,7 @@ GET /people/:id: owner admin manager chef viewer
 GET /people/:id/documents: owner admin
 GET /people/:id/documents/:documentId/file: owner admin
 GET /people/:id/national-number: owner admin
+GET /people/:id/private-details: owner admin
 GET /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /positions: owner admin manager chef viewer
 GET /price-alerts: owner admin manager viewer
@@ -352,6 +353,8 @@ PUT /nutrition/settings: owner admin
 PUT /open-on: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /options: owner admin
 PUT /people/:id: owner admin
+PUT /people/:id/address: owner admin
+PUT /people/:id/bank-account: owner admin
 PUT /people/:id/contracts/:contractId: owner admin
 PUT /people/:id/documents/:documentId: owner admin
 PUT /people/:id/documents/:documentId/file: owner admin manager front_of_house cook kitchen_help chef viewer
