@@ -31,6 +31,8 @@ const conditions = {
   freeDeliveryCents: num,
   deliveryDays: strings,
   orderDeadline: str,
+  orderDaysBefore: num,
+  orderByTime: str,
   paymentDays: num,
 };
 const ingredient = obj({

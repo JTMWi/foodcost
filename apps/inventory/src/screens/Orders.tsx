@@ -343,12 +343,24 @@ function DeliveryAdvice({
   const c = a.conditions;
   const facts = [
     c.deliveryDays.length ? t("orders.deliversOn", { days: c.deliveryDays.map((d) => DAY_NAMES()[d] ?? d).join(", ") }) : "",
-    c.orderDeadline ? t("orders.supplierOrderBy", { when: c.orderDeadline }) : "",
+    !a.deadline && c.orderDeadline ? t("orders.supplierOrderBy", { when: c.orderDeadline }) : "",
   ].filter(Boolean);
+  const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
+  const d = a.deadline;
+  const remind = !d
+    ? ""
+    : d.today
+      ? d.time
+        ? t("orders.sendTodayBefore", { time: d.time, delivery: day(d.deliveryDay) })
+        : t("orders.sendToday", { delivery: day(d.deliveryDay) })
+      : d.time
+        ? t("orders.sendByDayBefore", { day: day(d.orderDay), time: d.time, delivery: day(d.deliveryDay) })
+        : t("orders.sendByDay", { day: day(d.orderDay), delivery: day(d.deliveryDay) });
   const cost = c.deliveryCostCents != null ? money(c.deliveryCostCents, currency) : null;
   return (
     <section className="inv-noprint" aria-label={t("orders.deliveryConditions")}>
       {facts.length ? <p className="fc-muted">{facts.join(" · ")}</p> : null}
+      {remind ? d?.today ? <Notice>{remind}</Notice> : <p className="fc-muted">{remind}</p> : null}
       {stale && (a.underMinimumCents != null || a.toFreeDeliveryCents != null) ? (
         <p className="fc-muted">{t("orders.adviceAfterSaving")}</p>
       ) : null}

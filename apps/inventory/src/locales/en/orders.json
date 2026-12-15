@@ -109,5 +109,9 @@
   "orders.onePackFor": "{{packQty}} {{packUnit}} for {{price}}",
   "orders.addOnePack": "Add 1 pack of {{name}}",
   "orders.addedOnePack": "One pack of {{name}} added.",
-  "orders.supplierOrderBy": "Order by: {{when}}"
+  "orders.supplierOrderBy": "Order by: {{when}}",
+  "orders.sendTodayBefore": "Send this order before {{time}} today to have it delivered on {{delivery}}.",
+  "orders.sendToday": "Send this order today to have it delivered on {{delivery}}.",
+  "orders.sendByDayBefore": "Send this order by {{day}}, before {{time}}, to have it delivered on {{delivery}}.",
+  "orders.sendByDay": "Send this order by {{day}} to have it delivered on {{delivery}}."
 }

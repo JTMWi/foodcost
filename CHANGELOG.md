@@ -8,6 +8,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A contract can now carry a gross hourly wage, and a person a bank account (IBAN) and a home address, for the pay slip. Only owners and admins see them. The IBAN and address are kept encrypted and need the server's seal key; every time they are shown is written to the security log.
 - Nothing is paid or exported with them: no list, notice or file carries a wage, IBAN or address.
 
+## Next: order deadlines you are reminded of, and what switching supplier would save
+
+- Prices, Vendors, a supplier: the order deadline is now two numbers, how many days before delivery the order must be in (0 is the delivery day itself) and until what time. A deadline typed in words before stays visible until the numbers are filled in.
+- With those numbers the app works out the next deadline from the supplier's delivery days. Home says "Order from Metro before 14:00 today" from a day before the deadline, while a draft order for that supplier waits or something of theirs runs low. A draft order says by when to send it and for which delivery day.
+- Prices, Compare suppliers: each product now says what buying all of it at the cheapest supplier would save in a year, going by what you bought in the last 12 months (from your imported invoices) at today's prices, with a total above the list. The download has the two figures too. A product no invoice names gets no figure.
+
 ## Next: more fonts for menus on screens (Google fonts by name)
 
 - Back office, Menus on screens, new part "Extra fonts": type the name of a Google font as it is written on fonts.google.com (such as Josefin Sans) and press "Add this font". It then shows in the font lists of both kinds of menu, next to the 38 that come with the server.

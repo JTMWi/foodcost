@@ -203,6 +203,21 @@ function plannerBlocks(data: PlannerData, links: HomeLinks): Drawn {
  */
 function kitchenBlocks(data: KitchenData, links: HomeLinks): Drawn {
   const { low, orders, sold, suppliers } = data;
+  const reminders = (data.orderBy ?? []).map((r) => (
+    <LinkLine
+      key={r.vendorId}
+      href={links.orders ?? "#"}
+      label={
+        r.time == null
+          ? t("home.orderByToday", { name: r.name })
+          : r.today
+            ? t("home.orderByTodayTime", { name: r.name, time: r.time })
+            : t("home.orderByTomorrowTime", { name: r.name, time: r.time })
+      }
+      value=""
+      sub={r.draft ? t("home.orderByDraft", { day: dayText(r.deliveryDay) }) : t("home.orderByLow", { day: dayText(r.deliveryDay) })}
+    />
+  ));
   return {
     "low-stock":
       low && low.count > 0 ? (
@@ -214,13 +229,18 @@ function kitchenBlocks(data: KitchenData, links: HomeLinks): Drawn {
         />
       ) : null,
     orders:
-      orders && orders.waiting + orders.drafts > 0 ? (
-        <LinkLine
-          href={links.orders ?? "#"}
-          label={t("home.ordersWaiting", { count: orders.waiting })}
-          value=""
-          sub={orders.drafts > 0 ? t("home.ordersDrafts", { count: orders.drafts }) : t("home.ordersWaitingSub")}
-        />
+      reminders.length > 0 || (orders && orders.waiting + orders.drafts > 0) ? (
+        <>
+          {reminders}
+          {orders && orders.waiting + orders.drafts > 0 ? (
+            <LinkLine
+              href={links.orders ?? "#"}
+              label={t("home.ordersWaiting", { count: orders.waiting })}
+              value=""
+              sub={orders.drafts > 0 ? t("home.ordersDrafts", { count: orders.drafts }) : t("home.ordersWaitingSub")}
+            />
+          ) : null}
+        </>
       ) : null,
     sold: sold ? (
       <LinkLine

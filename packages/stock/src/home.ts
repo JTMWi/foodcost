@@ -1,5 +1,5 @@
 import type { CompanyScope } from "@foodcost/db";
-import { supplierPriceChanges } from "@foodcost/kitchen";
+import { conditionsOf, nextOrderDeadline, supplierPriceChanges } from "@foodcost/kitchen";
 import { orderHistory } from "./order-history.ts";
 import { listOrders, orderSuggestions } from "./orders.ts";
 
@@ -20,7 +20,25 @@ export interface KitchenHome {
    * null when none did or the person may not read the report. A count and names, never a price or a percentage.
    */
   suppliers: { raised: number; names: string[] } | null;
+  /**
+   * Reminders to order: suppliers whose deadline (in numbers) falls within a day, and for whom a draft order waits or something
+   * runs low. Soonest first; null when there is none or the person may not see the stock.
+   */
+  orderBy: OrderReminder[] | null;
 }
+export interface OrderReminder {
+  vendorId: string;
+  name: string;
+  at: number;
+  /** "14:00" on the business's clock; null = until the day ends. */
+  time: string | null;
+  today: boolean;
+  deliveryDay: string;
+  /** A draft order for this supplier is waiting to be sent; otherwise something of theirs runs low. */
+  draft: boolean;
+}
+/** A deadline is reminded of from this long before it. */
+export const REMIND_WITHIN_MS = 24 * 3_600_000;
 
 const NAMES = 5;
 const RAISED_DAYS = 30;
@@ -31,15 +49,37 @@ export async function kitchenHome(
 ): Promise<KitchenHome> {
   let low: KitchenHome["low"] = null;
   let orders: KitchenHome["orders"] = null;
+  const wants = new Map<string, boolean>();
   if (opts.stock) {
-    const lines = (await orderSuggestions(scope, { now: opts.now }))
-      .flatMap((s) => s.lines)
-      .filter((l) => l.kind !== "production" && l.lowQty > 0);
+    const suggestions = await orderSuggestions(scope, { now: opts.now });
+    for (const s of suggestions) if (s.vendorId && s.lines.length) wants.set(s.vendorId, false);
+    const lines = suggestions.flatMap((s) => s.lines).filter((l) => l.kind !== "production" && l.lowQty > 0);
     low = { count: lines.length, names: lines.slice(0, NAMES).map((l) => l.name) };
   }
   if (opts.orders) {
     const list = await listOrders(scope, { now: opts.now });
     orders = { waiting: list.filter((o) => o.status === "ordered").length, drafts: list.filter((o) => o.status === "draft").length };
+    for (const o of list) if (o.status === "draft" && o.vendorId) wants.set(o.vendorId, true);
+  }
+  let orderBy: KitchenHome["orderBy"] = null;
+  if (wants.size > 0) {
+    const now = opts.now ?? Date.now();
+    const site = await scope.selectFrom("sites").select("time_zone").orderBy("created_at").orderBy("id").executeTakeFirst();
+    const vendors = await scope
+      .selectFrom("vendors")
+      .selectAll()
+      .where("id", "in", [...wants.keys()])
+      .where("archived_at", "is", null)
+      .execute();
+    const list = vendors.flatMap((v): OrderReminder[] => {
+      const d = nextOrderDeadline(conditionsOf(v), now, site?.time_zone ?? "Europe/Brussels");
+      if (!d || d.at - now > REMIND_WITHIN_MS) return [];
+      return [
+        { vendorId: v.id, name: v.name, at: d.at, time: d.time, today: d.today, deliveryDay: d.deliveryDay, draft: wants.get(v.id)! },
+      ];
+    });
+    list.sort((a, b) => a.at - b.at || a.name.localeCompare(b.name));
+    if (list.length) orderBy = list.slice(0, NAMES);
   }
   let sold: KitchenHome["sold"] = null;
   if (opts.sold) {
@@ -54,5 +94,5 @@ export async function kitchenHome(
     raised.sort((a, b) => b.up - a.up || a.name.localeCompare(b.name));
     if (raised.length > 0) suppliers = { raised: raised.length, names: raised.slice(0, NAMES).map((s) => s.name) };
   }
-  return { low, orders, sold, suppliers };
+  return { low, orders, sold, suppliers, orderBy };
 }

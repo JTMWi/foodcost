@@ -36,6 +36,8 @@ export interface KitchenData {
   orders: { waiting: number; drafts: number } | null;
   sold: { entries: number; dishes: number } | null;
   suppliers?: { raised: number; names: string[] } | null;
+  /** Suppliers to order from within a day: a draft waits or something of theirs runs low. */
+  orderBy?: { vendorId: string; name: string; time: string | null; today: boolean; deliveryDay: string; draft: boolean }[] | null;
   /** The two parts that are empty both when there is nothing and when the person may not see them: which of them the person may see. */
   may?: { sold: boolean; suppliers: boolean };
 }
