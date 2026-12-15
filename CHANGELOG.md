@@ -8,6 +8,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Back office, Server settings: "Reverse proxies in front" can now be changed there (password again, used from the next restart), so setting up a proxy no longer needs the `.env` file. Type IP addresses or ranges with commas between, such as 172.18.0.0/16.
 - A value that is not an address or range is refused, and so is a range that covers nearly every address, because then anyone could pretend to come from any address.
 
+## Next: the server starts without mail settings
+
+- A mail host without a sender address (or any other mail setting that is wrong) no longer stops the server from starting. Mail stays off, the log says why in one line, and the back office, Server settings, shows the same reason under "Mail status".
+- Mail can be set up there: fill in the mail host, the sender address and, when the host asks for one, the user name and password, save and restart. Nothing about mail needs to be in `.env`.
+
 ## Next: wages, bank account and home address on people
 
 - A contract can now carry a gross hourly wage, and a person a bank account (IBAN) and a home address, for the pay slip. Only owners and admins see them. The IBAN and address are kept encrypted and need the server's seal key; every time they are shown is written to the security log.
