@@ -143,10 +143,17 @@ export function clockKiosk(
     if (!v || typeof v !== "object" || Array.isArray(v)) throw new InputError("The request was not understood.");
     return v;
   };
+  const limitLogged = new Map<string, number>();
   const limited = async (c: Context<Vars>) => {
     const d = c.get("screen");
     if (!over(`kiosk:${d.deviceId}`, PUNCH_LIMIT_PER_MINUTE)) return null;
-    await logSecurity(db, { kind: "kiosk.rate_limited", companyId: d.companyId, ip: ctx.ip(c), detail: { deviceId: d.deviceId } }, now());
+    // One line a minute for a screen that goes on asking: the refusals themselves must not fill the log.
+    const at = now();
+    if (at - (limitLogged.get(d.deviceId) ?? 0) >= 60_000) {
+      if (limitLogged.size > 5000) limitLogged.clear();
+      limitLogged.set(d.deviceId, at);
+      await logSecurity(db, { kind: "kiosk.rate_limited", companyId: d.companyId, ip: ctx.ip(c), detail: { deviceId: d.deviceId } }, at);
+    }
     return tooMany(c);
   };
 

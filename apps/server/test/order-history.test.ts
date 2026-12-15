@@ -114,6 +114,23 @@ describe("order history", () => {
     expect(JSON.stringify(waste)).toMatch(/Sent back by a guest/);
   });
 
+  it("refuses a kitchen screen of another site", async () => {
+    const made = await call("/kitchen/sites", owner, "POST", { name: "Second" });
+    expect(made.status).toBe(201);
+    const second = ((await made.json()) as { id: string }).id;
+    const p = (await (await call("/screen/pair", "", "POST")).json()) as { code: string; secret: string };
+    await call("/kitchen/screens", owner, "POST", { code: p.code, siteId: second, name: "Other pass", mode: "kitchen", config: {} });
+    const other = cookies((await call("/screen/pair/poll", "", "POST", { secret: p.secret })).headers);
+    const fresh = crypto.randomUUID();
+    await call("/kitchen/stock/used", owner, "POST", { kind: "sold", menuItemId: soup, qty: 2, eventId: fresh, siteId });
+    expect(((await (await call("/screen/orders", other)).json()) as { orders: unknown[] }).orders).toEqual([]);
+    const res = await call(`/screen/orders/${fresh}/sent-back`, other, "POST", { qty: 1, eventId: crypto.randomUUID() });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toMatch(/isn't on the list/);
+    // The screen of the site that sold it still can.
+    expect((await call(`/screen/orders/${fresh}/sent-back`, kitchen, "POST", { qty: 1, eventId: crypto.randomUUID() })).status).toBe(201);
+  });
+
   it("is closed to other modes and to anyone not signed in", async () => {
     const p = (await (await call("/screen/pair", "", "POST")).json()) as { code: string; secret: string };
     await call("/kitchen/screens", owner, "POST", { code: p.code, siteId, name: "Window", mode: "display", config: {} });

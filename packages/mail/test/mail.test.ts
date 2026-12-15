@@ -156,6 +156,16 @@ describe("connection security", () => {
     await createMailer(plain.config).send(mail);
     expect(plain.smtp.mails[0]!.encrypted).toBe(false);
   });
+  it("not chosen, with a password: never signs in or sends in the clear", async () => {
+    const { smtp, config } = await host({ login: { user: "u", password: "p" } }, { user: "u", password: "p" });
+    const mailer = createMailer(config);
+    await expect(mailer.send(mail)).rejects.toThrow();
+    expect(smtp.seen.logins).toBe(0);
+    expect(smtp.mails).toHaveLength(0);
+    const offered = await host({ starttls: true, login: { user: "u", password: "p" } }, { user: "u", password: "p" });
+    await createMailer(offered.config, { ca }).send(mail);
+    expect(offered.smtp.seen).toEqual({ logins: 1, encrypted: 1 });
+  });
   it("none: stays in the clear although the host offers STARTTLS, and says so when the host insists", async () => {
     const { smtp, config } = await host({ starttls: true }, { security: "none" });
     await createMailer(config, { ca }).send(mail);

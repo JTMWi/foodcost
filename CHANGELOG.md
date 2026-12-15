@@ -3,6 +3,16 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: fixes from the security audit of 14 December
+
+- Mail: with a user name and password and no connection security chosen, a mail host that offers no STARTTLS is now refused, so the password is never sent unencrypted. If mail stops after this update, choose the connection security on Server settings (TLS on port 465, or "No encryption" if the host really has none).
+- A kitchen display can mark a dish as sent back only for an order of its own site.
+- A calendar address stops working when the person's login is taken off them or they leave the business.
+- A clock tablet that keeps asking too fast writes one line a minute in the security log, not one per ask.
+- PDFs for screens are drawn one at a time. When two are already waiting, the next upload is asked to send it again in a moment.
+- An invitation whose roles could not be saved is withdrawn again, so nobody joins with the wrong role.
+- Database change: none.
+
 ## Next: the till's staff list, clocking in on the till, and what the kitchen tells it (fourth step of our own till)
 
 - A connected till can read the staff list by name. National numbers, which a registered till must print on its records, are sent only after someone who may read them switches that on for that till (back office, Till; your password is asked). It is off for every new till, and each time numbers are sent is written in the security log.

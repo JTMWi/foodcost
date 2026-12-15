@@ -233,7 +233,9 @@ describe("the kiosk", () => {
     let last = 0;
     for (let i = 0; i < 25; i++) last = (await punch(third.cookie, { staffId: ids.cy, pin: "00000", action: "in" })).status;
     expect(last).toBe(429);
-    expect(JSON.stringify(await json(await alone.call("/security-log", alone.owner)))).toContain("kiosk.rate_limited");
+    const log = JSON.stringify(await json(await alone.call("/security-log", alone.owner)));
+    // Several asks were refused, and the log has one line for them.
+    expect(log.split("kiosk.rate_limited").length - 1).toBe(1);
     // Another kiosk is not held up by it.
     expect((await punch(k.cookie, { staffId: ids.cy, pin: "00000", action: "in" })).status).toBe(200);
   });
