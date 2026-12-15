@@ -435,6 +435,9 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   staff_pins:
     "a PIN is a secret kept only as a salted check value; after a restore people choose their PIN again and nobody can read the old one",
   calendar_feeds: "a calendar address is a secret that was handed out; after a restore people make a new one",
+  push_subscriptions:
+    "the address of a phone is a secret its browser handed out for this server's key; after a restore people switch notifications on again",
+  push_outbox: "a notification waiting to go out or already sent belongs to the server; a restore must not send old ones again",
   mail_outbox: "mail waiting to go out or already sent belongs to the server and its mail host; a restore must not send old mail again",
   task_media:
     "pictures and videos can be large; the nightly copy of the whole database keeps them, and the task with its steps is in the backup",

@@ -8,9 +8,12 @@ import { configFromEnv, connect, isolationWarning, sealerFromKey, withCompany } 
 import { sweepInvoices } from "@foodcost/importer";
 import { pruneOldChanges, sweepImages } from "@foodcost/kitchen";
 import { createMailer, mailConfigOf, type Mailer } from "@foodcost/mail";
+import { createPusher, type Pusher } from "@foodcost/push";
 import { createApp } from "./app.ts";
 import { startAllergenRefresh } from "./allergen-refresh.ts";
 import { startMailSender } from "./mail-service.ts";
+import { pushSetup } from "./push-keys.ts";
+import { startPushSender } from "./push-service.ts";
 import { parseTrustedProxies } from "./client-ip.ts";
 import { dataFolderProblem } from "./data-folder.ts";
 import { mergeSettings, readSettingsFile, settingsPath, writeSettingsFile, type Env, type Source } from "./settings-file.ts";
@@ -184,6 +187,15 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     console.error((e as Error).message);
     process.exit(1);
   }
+  // Web push (ADR 0033): only on an https address; the key pair is made at the first such start.
+  let pusher: Pusher | null = null;
+  try {
+    const config = pushSetup(env, file, log);
+    pusher = config ? createPusher(config) : null;
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
   const authConfig: AuthConfig = {
     db,
     secret,
@@ -282,9 +294,11 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     startApp,
     productName,
     mailer,
+    pusher,
     serverSettings: { file, env, source, replaced },
   });
   if (mailer) startMailSender(db, mailer, log);
+  if (pusher) startPushSender(db, pusher, log);
   startAllergenRefresh(db, log);
   startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
   // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.

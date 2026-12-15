@@ -3,6 +3,17 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: notifications on the phone, the foundation (web push, phase 0)
+
+- New: a person can get a notification on their own phone, also when the app is closed. This first step has everything except the messages themselves: for now a person can send a test notification to their own phone. The messages about the roster, days off and swaps follow in the next update.
+- It only works when the app is opened at an https address. On plain http nothing changes and nothing about it is shown.
+- Back office, new page "Notifications": an owner or admin switches notifications on for the business (off by default).
+- Shift planning app, My shifts, "Notifications on this phone": switch on (the browser asks once), send a test, switch off, and take other phones off your list. On an iPhone or iPad the app must first be added to the Home Screen; the page says how. The shift planning app can now be added to the Home Screen.
+- The server makes its own key pair at the first start on https and keeps it in the settings file in the data folder (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`). Nothing is registered with Google or Apple. If that file is lost, people switch notifications on again.
+- The server must be able to reach `fcm.googleapis.com`, `*.push.apple.com`, `updates.push.services.mozilla.com` and `*.notify.windows.com` on port 443.
+- Signing out on a phone, and being taken off the team, ends the notifications for that phone.
+- Database change: migration 0058 adds the tables `push_subscriptions` and `push_outbox`. Neither is in business backups.
+
 ## Next: clock-in QR code on the clock kiosk
 
 - Back office, Screens, a clock kiosk: "Clock in on this kiosk with": a QR code (the default; the kiosk shows the PIN pad while it has no connection), a QR code with a button for the PIN pad, or only the PIN pad.

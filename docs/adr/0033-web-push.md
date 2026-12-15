@@ -1,0 +1,57 @@
+# 0033 Web push: notifications on a person's own phone
+
+Date: 2026-12-15 · Status: accepted (phase 0 built: the foundation and a test notification; phases 1 to 4 follow)
+
+## Context
+People learn that their roster changed from a mail or by opening the app. John wants a notification on the phone as a
+third way, without a mobile app and without an account at Google or Apple. The plan doc "Web push notifications plan"
+and his ten answers of 15 December 2026 (W1 to W10) are the source.
+
+## Decision
+- **Like mail (ADR 0025), with its own package.** `packages/push` (`@foodcost/push`, on `@foodcost/db` only) holds the
+  one library (`web-push`, pinned, MPL-2.0; W6) and nothing about the business: the key pair, which hosts a push may go
+  to, the encryption and the request. A push about something is queued inside the transaction of that something
+  (`queuePush`, table `push_outbox`) and sent by a timer between transactions (`apps/server/src/push-service.ts`): three
+  tries, 2 and then 15 minutes apart, rows gone after 3 days. Neither table is in business backups: a restore must not
+  revive phones or send old news.
+- **The server's own key pair, in the settings file (W7).** VAPID needs no account anywhere. An install with an https
+  `BASE_URL` makes the pair at its first start (`push-keys.ts`) and keeps it in the settings file in the data folder,
+  the private half as a secret. Losing the file costs no data: the push services forget every phone and people switch
+  on again; the app notices by itself. No https address means no push, and no screen offers it.
+- **Two switches (W2).** An owner or admin switches push on for the business (company setting `push.enabled`, off by
+  default; back office, Notifications). Each person then switches it on per phone, after a tap, and sees a list of
+  their own phones. A row of `push_subscriptions` is one browser; the same browser again is the same row and belongs
+  to whoever switched it on last.
+- **The request is made by us, not by the library.** A subscription's address comes from a browser, so it is checked
+  twice: `cleanEndpoint` takes only the push services of the browser makers (`PUSH_HOSTS`: Google, Apple, Mozilla,
+  Microsoft) over https on the usual port, and the request (`httpsPost`) refuses a name that resolves to a private
+  address (`isPrivateIp`, which moved to `@foodcost/db` so that shift planning can use it without the importer).
+- **One message format: Declarative Web Push.** `payloadOf` writes `{ web_push: 8030, notification: { title, body,
+  navigate, tag } }`. A newer Safari shows it without the service worker; every other browser hands it to the app's
+  service worker, which shows the same words. `navigate` is always an address of this install.
+- **What a push says (W4).** What happened and a count or a day. Never a price, a cost, a reason, a note or anything
+  from a person's papers. The words are made on the server, in English, like mail.
+- **When a phone is forgotten.** On "Switch off", at sign-out on that phone (the browser names its own address,
+  `POST /push/forget`), when the person is taken off the team, when the push service answers 404 or 410, and after five
+  failed tries in a row. A 403 does not forget a phone: a wrong server clock gives 403 for everyone. A person who is
+  no longer a member when a push is due gets nothing.
+- **Shifty first (W1).** Shifty gets a manifest (it can be added to the Home Screen, which an iPhone needs for push)
+  and a service worker that only shows notifications: it keeps no files and answers no request, so it can never
+  serve an old app. The card is on My shifts. The phone app follows in phase 4.
+- **No quiet hours (W5).** Every push goes out at once; a person uses the phone's own Do Not Disturb.
+
+## Routes
+`apps/server/src/push-routes.ts`, all under `/push`, shared by every app (`SHARED`) and kept out of `/api/v1`
+(`APP_ONLY`): `GET /push` (can it work here, the public key, my phones), `POST /push/devices`, `DELETE
+/push/devices/:id`, `POST /push/here` and `/push/forget` (the browser names its own address), `POST /push/test` (once
+in 10 seconds), and `GET`/`PUT /push/settings` (`settings write`, behind the back office door). The address and keys
+of a phone are never sent back and never logged.
+
+## Not done
+- No real event sends a push yet. Phase 1: roster published, days off answered, swaps (W3), decided together with
+  the mail, with a switch per kind and channel for each person (W8). Phase 2: planner pushes and "a task was given to
+  you". Phase 3: the shift reminder a person picks (W9), "not clocked in" after the day board's late limit (W10), late
+  tasks. Phase 4: the phone app's service worker, backup failed, order due, allergen re-check.
+- The encryption is the library's; our test reads a push back the way a browser does (RFC 8291) and checks the
+  signature, so a library update that breaks either fails the test. No real phone is in CI.
+- The plan named the routes `/my/push`; they are `/push/...` because `/my` is closed while shift planning is off.

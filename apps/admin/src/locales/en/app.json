@@ -42,6 +42,8 @@
   "app.barcodeServicesHint": "Where product barcodes are looked up.",
   "app.password": "Password and 2FA",
   "app.passwordHint": "Your own sign-in: change the password, turn on 2FA.",
+  "app.notifications": "Notifications",
+  "app.notificationsHint": "Let people get a notification on their phone, also when the app is closed.",
   "app.twoStep": "Two-step sign-in",
   "app.twoStepHint": "Ask for a code from a phone to enter the back office.",
   "app.security": "Security log",
