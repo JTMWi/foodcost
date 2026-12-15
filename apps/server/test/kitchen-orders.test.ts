@@ -261,12 +261,14 @@ describe("an order for the kitchen", () => {
  * extra wait and out of stock said from a display, and the notice that goes to the person who booked the order first.
  */
 describe("correcting an order, and what the kitchen tells front of house", () => {
-  const notices = async (who: string) =>
+  const allNotices = async (who: string) =>
     (
-      await json<{ notices: { id: string; kind: string; dish: string; label: string; minutes: number | null; mine: boolean }[] }>(
-        await both.call(`/orders/notices?siteId=${ids.site}`, who),
-      )
+      await json<{
+        notices: { id: string; kind: string; dish: string; label: string; minutes: number | null; mine: boolean; everyone: boolean }[];
+      }>(await both.call(`/orders/notices?siteId=${ids.site}`, who))
     ).notices;
+  /** The notices about the order of Table 3 (the corrections of another order leave their own). */
+  const notices = async (who: string) => (await allNotices(who)).filter((n) => n.label === "Table 3");
   const level = async () => {
     const stock = await json<{ items: { name: string; total: number }[] }>(await both.call(`/stock?site=${ids.site}`, both.owner));
     return stock.items.find((i) => i.name === "Cheese")?.total;
@@ -347,6 +349,11 @@ describe("correcting an order, and what the kitchen tells front of house", () =>
     expect((await correct({ lines: [{ lineId: penne.id, qty: 3, addons: [ids.double] }] })).status).toBe(200);
     lines = await mine();
     expect(lines.find((l) => l.name === "Penne")!.addons).toEqual([{ id: ids.double, name: "Double cheese" }]);
+    // What the kitchen changed for a guest is told to the person who booked the order, and to the others only when it is not confirmed.
+    const changed = (await allNotices(both.cook)).filter((n) => n.kind === "changed");
+    expect(changed.length).toBeGreaterThan(0);
+    expect(changed.every((n) => n.dish === "Penne" && n.mine && !n.everyone)).toBe(true);
+    expect((await allNotices(both.manager)).filter((n) => n.kind === "changed")).toEqual([]);
 
     // Done: 3 portions with 60 g each leave 1000 - 180 g.
     expect(await level()).toBe(1000);
@@ -425,6 +432,8 @@ describe("correcting an order, and what the kitchen tells front of house", () =>
         .soldOut;
     expect(await soldOut()).toBe(true);
     expect((await notices(both.cook)).map((n) => [n.kind, n.dish, n.label])).toEqual([["out", "Penne", "Table 3"]]);
+    // Out of stock touches other guests too: everyone who books orders is told at once, not only the person who booked this order.
+    expect((await notices(both.manager)).map((n) => [n.kind, n.dish, n.everyone])).toEqual([["out", "Penne", true]]);
     // It can't be marked done or accepted any more, and "All done" leaves it alone: nothing is sold.
     expect((await screen(`/tickets/${ids.order3}/done`, ids.pastaTv!, "POST", { lineId: ids.penne3 })).status).toBe(400);
 

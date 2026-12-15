@@ -219,12 +219,12 @@ describe("a kitchen display", () => {
       "GET /config": config({ shows: "orders" }),
       "GET /tickets": () => tickets([{ ...ticket("o1", "Table 4", "x"), lines }]),
       "POST /tickets/o1/wait": () => {
-        lines = [own("l1", "Penne", { extraMinutes: 10 }), own("l2", "Steak")];
+        lines = [own("l1", "Penne", { extraMinutes: 5 }), own("l2", "Steak")];
         return { body: { order: null } };
       },
       "POST /tickets/o1/out": (sent: { body?: unknown }) => {
         const out = (sent.body as { out: boolean }).out;
-        lines = [own("l1", "Penne", { extraMinutes: 10 }), own("l2", "Steak", out ? { outAt: 5 } : {})];
+        lines = [own("l1", "Penne", { extraMinutes: 5 }), own("l2", "Steak", out ? { outAt: 5 } : {})];
         return { body: { order: null } };
       },
     });
@@ -233,15 +233,15 @@ describe("a kitchen display", () => {
     expect(screen.getByText(/The person who booked the order gets a message/)).toBeTruthy();
     // While telling there is nothing to mark done.
     expect(screen.queryByRole("button", { name: "Penne for Table 4 is done" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Penne takes 10 minutes longer" }));
-    await waitFor(() => expect(server.sent("/tickets/o1/wait").map((c) => c.body)).toEqual([{ lineId: "l1", minutes: 10 }]));
-    // The card is back, with the wait on the dish: 10 to plate and 10 more.
-    expect(await screen.findByText(/10 minutes extra wait/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Penne takes 5 minutes longer" }));
+    await waitFor(() => expect(server.sent("/tickets/o1/wait").map((c) => c.body)).toEqual([{ lineId: "l1", minutes: 5 }]));
+    // The card is back, with the wait on the dish: 10 to plate and 5 more.
+    expect(await screen.findByText(/5 minutes extra wait/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Penne for Table 4 is done" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Tell front of house about the order for Table 4" }));
-    expect(screen.getByRole("button", { name: "Take the extra wait off Penne" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Take the extra wait off Steak" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Clear the extra wait of Penne" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear the extra wait of Steak" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Steak is out of stock" }));
     await waitFor(() => expect(server.sent("/tickets/o1/out").map((c) => c.body)).toEqual([{ lineId: "l2", out: true }]));
     // An out-of-stock dish is not made: no Done for it, and it can be taken back from the same place.

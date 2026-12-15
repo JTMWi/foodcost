@@ -85,6 +85,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Clocking in on your own phone: someone with no shift who picks a site without place rules, while another site has rules, is clocked in and shown to the manager as "from outside the site".
 - Database change: one new column (`staff_pins.lock_count`, migration 0058).
 
+## Next: task level per screen, who is told what, and wait buttons +1, +2, +5
+
+- Back office, Screens, a kitchen or prep display: "Tasks this screen lists" (staff, cook, chef or manager tasks and below). It starts at cook, so tasks made from a recipe show on the screen. Before this a screen listed staff tasks only.
+- Kitchen notices: a dish that is out of stock (or back in stock) is shown to everyone who books orders at once. What the kitchen changes for one order (more wait, another quantity or add-ons, a dish taken off) goes to the person who booked it, and to the others if that person does not confirm in time.
+- Tell front of house: the wait buttons are now +1, +2 and +5 minutes, each tap adds to the wait, and "Clear wait" takes it all off again.
+
 ## Next: clock-in QR code on the clock kiosk
 
 - Back office, Screens, a clock kiosk: "Clock in on this kiosk with": a QR code (the default; the kiosk shows the PIN pad while it has no connection), a QR code with a button for the PIN pad, or only the PIN pad.

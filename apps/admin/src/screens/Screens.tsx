@@ -325,6 +325,9 @@ function ScreenForm({
   const [flash, setFlash] = useState(cfg.flash !== false);
   const [sound, setSound] = useState(cfg.sound !== false);
   const [othersLine, setOthersLine] = useState(cfg.othersLine !== false);
+  const [taskLevel, setTaskLevel] = useState<"staff" | "cook" | "chef" | "manager">(
+    cfg.taskLevel === "staff" || cfg.taskLevel === "chef" || cfg.taskLevel === "manager" ? cfg.taskLevel : "cook",
+  );
   const [timerNumbers, setTimerNumbers] = useState(cfg.timerNumbers !== false);
   const [volume, setVolume] = useState(typeof cfg.volume === "number" ? (cfg.volume <= 35 ? "30" : cfg.volume >= 85 ? "100" : "60") : "60");
   const [page, setPage] = useState<"whoWorks" | "notice">(cfg.page === "notice" ? "notice" : "whoWorks");
@@ -366,8 +369,11 @@ function ScreenForm({
                   stations: shown.filter((id) => atSite.some((x) => x.id === id)),
                   othersLine,
                   timerNumbers,
+                  taskLevel,
                 }
-              : {};
+              : mode === "prep"
+                ? { taskLevel }
+                : {};
   async function save(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -572,6 +578,26 @@ function ScreenForm({
               { value: "off", label: t("screens.off") },
             ]}
           />
+        </>
+      ) : null}
+      {mode === "kitchen" || mode === "prep" ? (
+        <>
+          {mode === "prep" || shows !== "orders" ? (
+            <>
+              <FilterChips
+                label={t("screens.taskLevel")}
+                value={taskLevel}
+                onChange={setTaskLevel}
+                options={[
+                  { value: "staff", label: t("screens.taskLevelStaff") },
+                  { value: "cook", label: t("screens.taskLevelCook") },
+                  { value: "chef", label: t("screens.taskLevelChef") },
+                  { value: "manager", label: t("screens.taskLevelManager") },
+                ]}
+              />
+              <p className="fc-line__sub">{t("screens.taskLevelHint")}</p>
+            </>
+          ) : null}
         </>
       ) : null}
       {mode === "kitchen" ? (

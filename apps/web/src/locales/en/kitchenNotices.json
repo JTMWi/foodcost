@@ -6,5 +6,7 @@
   "kitchenNotices.back": "Kitchen: {{dish}} for {{label}} is in stock again and will be made.",
   "kitchenNotices.notYours": "The person who booked this order has not confirmed it yet.",
   "kitchenNotices.gotIt": "Got it",
-  "kitchenNotices.gotItNamed": "Got it: {{dish}} for {{label}}"
+  "kitchenNotices.gotItNamed": "Got it: {{dish}} for {{label}}",
+  "kitchenNotices.changed": "Kitchen: {{dish}} for {{label}} was changed. Check the order with your guests.",
+  "kitchenNotices.removed": "Kitchen: {{dish}} for {{label}} was taken off the order."
 }

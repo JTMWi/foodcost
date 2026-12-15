@@ -136,5 +136,11 @@
   "screens.notPaired": "Not paired",
   "screens.notPairedHint": "This screen came back with a restored backup. Open /screen/ on the screen that should show it and type its code here.",
   "screens.codeFor": "Code on the screen for {{name}}",
-  "screens.pairAgain": "Pair this screen"
+  "screens.pairAgain": "Pair this screen",
+  "screens.taskLevel": "Tasks this screen lists",
+  "screens.taskLevelStaff": "Staff tasks only",
+  "screens.taskLevelCook": "Up to cook tasks",
+  "screens.taskLevelChef": "Up to chef tasks",
+  "screens.taskLevelManager": "Up to manager tasks",
+  "screens.taskLevelHint": "A task is made for a level, and the screen lists tasks of that level and below. Tasks made from a recipe are cook tasks, so \"Up to cook tasks\" (the start) shows them."
 }

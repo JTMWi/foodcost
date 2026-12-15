@@ -59,6 +59,7 @@ describe("tasks on a kitchen display", () => {
       stations: [],
       othersLine: true,
       timerNumbers: true,
+      taskLevel: "cook",
     });
     const plain = await paired({});
     const again = (await json(await alone.call("/screens", alone.owner))).screens.find((s: { id: string }) => s.id === plain.id);
@@ -70,6 +71,7 @@ describe("tasks on a kitchen display", () => {
       stations: [],
       othersLine: true,
       timerNumbers: true,
+      taskLevel: "cook",
     });
   });
 
@@ -84,6 +86,16 @@ describe("tasks on a kitchen display", () => {
     expect((await screen(`/tasks/${ids.chefs}`, cookie)).status).toBe(400);
     expect((await screen(`/tasks/${ids.elsewhere}`, cookie)).status).toBe(400);
     expect((await screen("/tasks", "")).status).toBe(401);
+  });
+
+  it("lists tasks up to the level its settings say, and cook to start with", async () => {
+    const titles = async (config: object) =>
+      (await json(await screen("/tasks", (await paired(config)).cookie))).tasks.map((t: { title: string }) => t.title);
+    expect(await titles({ shows: "tasks" })).toEqual(["Open the bar"]);
+    expect(await titles({ shows: "tasks", taskLevel: "chef" })).toEqual(["Open the bar", "Order the fish"]);
+    expect(await titles({ shows: "tasks", taskLevel: "staff" })).toEqual(["Open the bar"]);
+    const { cookie } = await paired({ shows: "tasks", taskLevel: "chef" });
+    expect((await screen(`/tasks/${ids.chefs}`, cookie)).status).toBe(200);
   });
 
   it("shows the pictures of a task that is on the screen, and of no other", async () => {
