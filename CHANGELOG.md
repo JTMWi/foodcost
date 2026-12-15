@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the server starts without mail settings
+
+- A mail host without a sender address (or any other mail setting that is wrong) no longer stops the server from starting. Mail stays off, the log says why in one line, and the back office, Server settings, shows the same reason under "Mail status".
+- Mail can be set up there: fill in the mail host, the sender address and, when the host asks for one, the user name and password, save and restart. Nothing about mail needs to be in `.env`.
+
 ## Next: order deadlines you are reminded of, and what switching supplier would save
 
 - Prices, Vendors, a supplier: the order deadline is now two numbers, how many days before delivery the order must be in (0 is the delivery day itself) and until what time. A deadline typed in words before stays visible until the numbers are filled in.
