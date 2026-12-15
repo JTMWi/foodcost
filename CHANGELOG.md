@@ -6,6 +6,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: pop-up messages on the remaining screens
 
 - An error or a "done" message now also pops up at the bottom of the screen for a while in Shifty, in the stock app, on the remaining back office screens (Roles, Screens, Menus, Schedules, Slides, Stations, Clock rules, Apps, Business options, Two-step sign-in, the security log) and on the remaining phone app screens, so it is seen on a long page. The message in the page stays where it was.
+- Every pop-up message now fades out by itself: when its time is up (5 seconds, 12 for an error), or at once when you tap or click anywhere else on the screen. It no longer stays for as long as the pointer rests on it, so it can't keep covering a button. "Saving…" still stays until the saving is done.
 - Not changed on purpose: messages beside one field, lists of warnings, and the short pages for signing in, joining, a new password and typing the password again.
 - Database change: none.
 

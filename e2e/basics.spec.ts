@@ -409,8 +409,6 @@ test.describe("supplier figures and papers", () => {
       .setInputFiles({ name: "leverbon-12.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n") });
     await papers.getByRole("button", { name: "Keep this paper" }).click();
     await expect(papers.getByText("leverbon-12.pdf is kept.")).toBeVisible();
-    // The pop-up stays while the pointer rests on it, and would then cover a button of the next screen.
-    await owner.getByRole("button", { name: "Dismiss this message" }).click();
     await expect(papers.getByRole("link", { name: "leverbon-12.pdf" })).toBeVisible();
   });
 });

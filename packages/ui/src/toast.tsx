@@ -3,7 +3,8 @@ import { t } from "./texts";
 
 /*
  * Pop-up messages at the bottom of the screen, for what happened while the person looked elsewhere on a long page.
- * They come on top of the inline notices, never instead of them. One shared list, so any screen (or a plain function
+ * They come on top of the inline notices, never instead of them. A message fades out by itself: when its time is up,
+ * or as soon as the person taps or clicks anywhere else on the screen. Only work in progress stays until it is done. One shared list, so any screen (or a plain function
  * such as a save handler) can add one; `Screen` shows them.
  */
 
@@ -17,10 +18,14 @@ export interface ToastItem {
   announce: boolean;
   /** Stays until `dismissToast` (work in progress), instead of going after a while. */
   sticky: boolean;
+  /** Fading out: gone after `TOAST_FADE_MS`. */
+  leaving?: boolean;
 }
 
 /** How long a message stays: errors stay longer, because they say something went wrong and what to do. */
 export const TOAST_MS: Record<ToastTone, number> = { info: 5000, error: 12000 };
+/** How long the fade out takes (the same time as in the stylesheet). */
+export const TOAST_FADE_MS = 200;
 const MAX_SHOWN = 3;
 
 let items: ToastItem[] = [];
@@ -42,6 +47,20 @@ export function showToast(text: string, tone: ToastTone = "info", options: { ann
 
 export function dismissToast(id: number): void {
   publish(items.filter((i) => i.id !== id));
+}
+
+/** Fades a message out, then removes it. */
+export function fadeToast(id: number): void {
+  const item = items.find((i) => i.id === id);
+  if (!item || item.leaving) return;
+  publish(items.map((i) => (i.id === id ? { ...i, leaving: true } : i)));
+  setTimeout(() => dismissToast(id), TOAST_FADE_MS);
+}
+
+/** A tap or click outside the messages: every message but work in progress fades out. */
+function tappedElsewhere(e: Event) {
+  if (e.target instanceof Element && e.target.closest(".fc-toasts")) return;
+  for (const i of items) if (!i.sticky) fadeToast(i.id);
 }
 
 /** For tests: removes everything. */
@@ -69,6 +88,10 @@ function subscribe(l: () => void) {
 /** Shown once per screen (`Screen` does it). */
 export function Toaster() {
   const list = useSyncExternalStore(subscribe, () => items);
+  useEffect(() => {
+    document.addEventListener("pointerdown", tappedElsewhere);
+    return () => document.removeEventListener("pointerdown", tappedElsewhere);
+  }, []);
   if (!list.length) return null;
   return (
     <div className="fc-toasts">
@@ -83,7 +106,7 @@ function Toast({ item }: { item: ToastItem }) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const start = () => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => dismissToast(item.id), TOAST_MS[item.tone]);
+    timer.current = setTimeout(() => fadeToast(item.id), TOAST_MS[item.tone]);
   };
   const hold = () => clearTimeout(timer.current);
   useEffect(() => {
@@ -94,10 +117,12 @@ function Toast({ item }: { item: ToastItem }) {
   const role = item.announce ? (item.tone === "error" ? "alert" : "status") : undefined;
   return (
     <div
-      className={item.tone === "error" ? "fc-toast fc-toast--error" : "fc-toast"}
+      className={["fc-toast", item.tone === "error" ? "fc-toast--error" : "", item.leaving ? "fc-toast--leaving" : ""]
+        .filter(Boolean)
+        .join(" ")}
       role={role}
-      onMouseEnter={hold}
-      onMouseLeave={item.sticky ? undefined : start}
+      // The time runs on while the pointer rests on a message (it would otherwise cover what is under it for good);
+      // it waits only while the keyboard is on the message's own button.
       onFocus={hold}
       onBlur={item.sticky ? undefined : start}
     >
