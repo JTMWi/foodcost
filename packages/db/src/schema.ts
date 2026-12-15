@@ -399,6 +399,47 @@ export interface MailOutboxTable {
   sent_at: number | null;
 }
 
+/** A phone or browser a person switched notifications on for (ADR 0033). The address is a secret: never shown or logged. */
+export interface PushSubscriptionsTable {
+  id: string;
+  company_id: string;
+  user_id: string;
+  /** Which app's service worker holds it: "shifts" or "web". */
+  app: string;
+  endpoint: string;
+  /** SHA-256 of the address, to find a row without comparing long secrets. */
+  endpoint_hash: string;
+  p256dh: string;
+  auth: string;
+  /** What the person reads in their list, such as "Chrome on Android". */
+  label: string;
+  /** Failed tries in a row; the row goes after five. */
+  failures: number;
+  created_at: number;
+  last_ok_at: number | null;
+}
+/** A push waiting to go to every phone of one person, or already sent (ADR 0033). */
+export interface PushOutboxTable {
+  id: string;
+  company_id: string;
+  user_id: string;
+  kind: string;
+  title: string;
+  body: string;
+  /** Where a tap goes: a path in the install, such as "/shifts/#mine". */
+  url: string;
+  /** A later push with the same tag replaces the earlier one on the phone. */
+  tag: string | null;
+  key: string;
+  /** "nobody": the person had no phone to send to when it was due. */
+  status: "queued" | "sent" | "failed" | "nobody";
+  attempts: number;
+  next_try_at: number;
+  last_error: string | null;
+  created_at: number;
+  sent_at: number | null;
+}
+
 /** One person's week, Monday to Sunday: their remark and, once a manager approved it, a copy of its lines (ADR 0024). */
 export interface TimesheetsTable {
   id: string;
@@ -1252,6 +1293,8 @@ export interface Database {
   shift_absences: ShiftAbsencesTable;
   timesheets: TimesheetsTable;
   mail_outbox: MailOutboxTable;
+  push_subscriptions: PushSubscriptionsTable;
+  push_outbox: PushOutboxTable;
   shift_swaps: ShiftSwapsTable;
   calendar_feeds: CalendarFeedsTable;
   company_roles: CompanyRolesTable;

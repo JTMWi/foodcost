@@ -1,4 +1,5 @@
 import type { Mailer } from "@foodcost/mail";
+import type { Pusher } from "@foodcost/push";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
@@ -55,6 +56,8 @@ export interface AppDeps {
   productName?: string;
   /** Sends mail (SMTP_*); null when no mail host is set. */
   mailer?: Mailer | null;
+  /** Sends web push (ADR 0033); null when the install has no https address. */
+  pusher?: Pusher | null;
   /** What the install is for (START_APP): the app the front page opens, and the apps a business uses when it has not chosen. */
   startApp?: StartApp;
   /** The server's own settings and where its settings file is (the server settings screen). */
@@ -119,6 +122,7 @@ export function createApp({
   startApp = "kitchen",
   productName = startApp === "shifts" ? "Shifty" : "Foodcost",
   mailer = null,
+  pusher = null,
   sealer = null,
   backups = null,
   trustedProxies = null,
@@ -351,6 +355,7 @@ export function createApp({
       startApp,
       productName,
       mailer,
+      pusher,
       trustedProxies,
       ...(serverSettings ? { serverSettings } : {}),
     }),

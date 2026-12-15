@@ -16,6 +16,7 @@
     "@foodcost/kitchen": "workspace:*",
     "@foodcost/mail": "workspace:*",
     "@foodcost/media": "workspace:*",
+    "@foodcost/push": "workspace:*",
     "@foodcost/roster": "workspace:*",
     "@foodcost/staff": "workspace:*",
     "@foodcost/stock": "workspace:*",

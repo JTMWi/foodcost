@@ -46,7 +46,7 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
         ...(may("clock", "correct") && apps.shifts ? [here("clockRules")] : []),
       ],
     },
-    { id: "business", entries: manages ? [here("business"), here("apps")] : [] },
+    { id: "business", entries: manages ? [here("business"), here("apps"), here("notifications")] : [] },
     {
       id: "integrations",
       entries: [

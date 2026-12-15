@@ -228,6 +228,7 @@ export const CHANGEABLE: SettingRule[] = [
 /** Shown as set or not set, never in full. */
 export const SECRETS = [
   "SMTP_PASSWORD",
+  "VAPID_PRIVATE_KEY",
   "BETTER_AUTH_SECRET",
   "FOODCOST_SEAL_KEY",
   "DATABASE_URL",

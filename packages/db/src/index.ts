@@ -9,6 +9,7 @@ export {
   pendingMigrations,
   type MigrationState,
 } from "./migrations/index.ts";
+export { isPrivateIp } from "./net.ts";
 export { withCompany, CompanyScope } from "./scope.ts";
 export {
   DOCUMENT_KINDS,

@@ -1,0 +1,23 @@
+{
+  "notifications.backOffice": "Back office",
+  "notifications.title": "Notifications",
+  "notifications.intro": "A notification reaches a person's phone also when the app is closed. Once you switch this on, each person can switch notifications on for their own phone, under My shifts in the shift planning app. For now they can send themselves a test; the messages about the roster follow in a next update.",
+  "notifications.ask": "Let people get notifications on their phone",
+  "notifications.on": "On",
+  "notifications.off": "Off",
+  "notifications.savedOn": "Saved. People can now switch notifications on for their phone.",
+  "notifications.savedOff": "Saved. Nothing is sent any more; phones that were switched on stay on the list.",
+  "notifications.notHere": "This server can't send notifications yet: browsers only allow them when the app is opened at an https address. Whoever runs the server puts it behind a certificate and sets its address to the https one in Server settings.",
+  "notifications.privacy": "Notifications travel through the phone maker's push service (Google, Apple, Mozilla or Microsoft). They can't read the message, but they see that this server sent something to that phone, and when. A notification says what happened in a few words, never a price, a reason or personal details.",
+  "notifications.iphone": "On an iPhone or iPad a person first adds the app to the Home Screen; the app explains how.",
+  "notifications.figures": "This week",
+  "notifications.people_one": "{{count}} person has notifications on, on {{devices}} phones and browsers.",
+  "notifications.people_other": "{{count}} people have notifications on, on {{devices}} phones and browsers.",
+  "notifications.nobody": "Nobody has switched notifications on yet.",
+  "notifications.sent_one": "{{count}} notification was sent in the last 7 days.",
+  "notifications.sent_other": "{{count}} notifications were sent in the last 7 days.",
+  "notifications.failed_one": "{{count}} could not be delivered.",
+  "notifications.failed_other": "{{count}} could not be delivered.",
+  "notifications.queued_one": "{{count}} is waiting to be sent.",
+  "notifications.queued_other": "{{count}} are waiting to be sent."
+}
