@@ -154,6 +154,7 @@ export const BODY = {
   "PATCH /screens/:id": obj({ name: any, mode: any, config: any }),
   "POST /screens/:id/orders": obj({ on: any, stationId: any }),
   "POST /orders": obj({ siteId: any, label: any, note: any, lines: any }),
+  "POST /menu-versions": obj({ siteId: any }),
   "POST /stations": obj({ siteId: any, name: any }),
   "PUT /stations/courses": obj({ courses: any }),
   "PATCH /stations/:id": obj({ name: any }),

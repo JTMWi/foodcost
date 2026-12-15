@@ -42,6 +42,16 @@ export {
   type MenuListItem,
   type MenuSettings,
 } from "./menu.ts";
+export {
+  draftMenuVersion,
+  getMenuVersion,
+  listMenuVersions,
+  publishMenuVersion,
+  type LeftOut,
+  type LeftOutReason,
+  type MenuVersionInfo,
+  type Published,
+} from "./menu-versions.ts";
 export { menuForDisplay, type DisplayCategory, type DisplayItem, type DisplayMenu } from "./display.ts";
 export {
   addStation,

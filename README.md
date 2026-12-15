@@ -62,6 +62,7 @@ To update: pull the image again and recreate the container (Dockge: Update). Mig
 | `packages/shifts` | The roster (package `@foodcost/roster`): shifts and repeats, draft and publish, hours, public holidays, staffing needs, templates, availability, time off, requests for open shifts and notices; the checks, rule values, a person's papers, the Dimona list and reminders |
 | `packages/tasks` | The Tasks add-on (ADR 0022): standard tasks with steps, shown by level (staff, cook, chef, manager, owner), given to people, days or shifts, completed with a log, pictures and videos |
 | `packages/till` | The contract every till connection implements (Unipos, Odoo, Lightspeed, our own) |
+| `packages/till-contract` | The messages Foodcost and our own till send each other. MIT licence, unlike the rest (see its `LICENSE`) |
 | `apps/server` | HTTP server (Hono): security headers, sign-in, kitchen API, device routes; serves the phone app |
 | `apps/web` | The phone app (React): sign-in, first business, prices, recipes, menu, stock counts, appearance |
 | `apps/inventory` | The Stock app (called Inventory before) at `/inventory/` (React): stocktakes in packs and loose units, counting without signal, what changed and what it is worth; deliveries, moves between places, waste with a reason, each item's history; numbers (worth per place, usage between stocktakes, waste by reason, CSV); orders per supplier in whole packs, shared, printed or downloaded, ticked off on delivery |

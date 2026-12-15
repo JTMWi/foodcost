@@ -48,3 +48,16 @@ https://claude.ai/artifact/Pa7M1nd7aHUsdbsgWxKwWk, "How the private till integra
   the till wait for certification, while recipes, stock and the kitchen display keep their own pace.
 - Not built yet: the contract package, the `/till/v1` routes, the own-till adapter and the simulator. They come
   with the kitchen display, their first user.
+
+## Amendment, 2026-12-15: the build starts with the contract
+John decided to start the till (plan: https://claude.ai/artifact/MYmhLJC6kakA5TiFt4s27X). Phase 1 is on this side:
+- `packages/till-contract` exists, MIT, with its own `LICENSE`, no dependency and no import from the repository. It
+  brings its own small schema checker, so neither side needs a schema library. Its first message is `MenuVersion`.
+- A menu version holds only dishes a till can sell: with a product code, a department, a price and a VAT code. The
+  others are left out and named with the reason, so publishing never fails on one unfinished dish. Prices go over
+  VAT included, because a till sells to guests; a price typed at the till goes over as 0.
+- Publishing the same menu again answers the last version instead of using a new number.
+- Menus with parts at different VAT rates (price shares) are not in the first contract: they come with combos,
+  after the first certified version.
+- Decided the same day: stock moves when the kitchen marks a dish done (a dish with no kitchen step at payment),
+  and clocking in on the till is also the timesheet's clock-in.

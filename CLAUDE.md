@@ -178,7 +178,16 @@ its code is in git history. Tests that compared against it now compare against r
   (password again), `/my/mail`. Mail is English. `SMTP_PASSWORD` is a secret: from `.env`, or, where that sets none, typed on Server settings (`mailPassword` on `PUT /server-settings`, kept in the settings file, never sent back, dropped when `SMTP_HOST` changes there).
 - `packages/till`: `TillAdapter` contract for till connections (ADR 0006). No till API code outside adapters.
   Our own till is a separate, closed-licence product in the private repository `JTMWi/foodcost-till` (ADR 0011);
-  it will be one more adapter, fed by a public `packages/till-contract` (MIT) on `/till/v1`. Not built yet.
+  it will be one more adapter, fed by `packages/till-contract` on `/till/v1` (routes and adapter not built yet).
+- `packages/till-contract` (`@foodcost/till-contract`, **MIT**, not GPL: its own `LICENSE`): the messages Foodcost and a till send each
+  other, as types, JSON Schemas (`check.ts` is the small checker: `problems`, `fits`), and one sample per message (`samples.ts`). It
+  imports nothing from the repository and has no dependency (its test checks), every schema refuses fields it does not name, and
+  `CONTRACT_VERSION` is the package version: a change an older till can't read is a new major version. First message: `MenuVersion`.
+  Menu versions (ADR 0011): `packages/kitchen/src/menu-versions.ts` (`draftMenuVersion`: the site's dishes that have a product code,
+  a department, a price and a VAT code a till knows, the rest in `leftOut` with reasons; `publishMenuVersion` writes the next number
+  into `menu_versions`, or answers the last version when the menu is the same; prices go over with VAT, an open price as 0; never a
+  cost), routes `apps/server/src/menu-version-routes.ts` (`GET`/`POST /menu-versions`, `GET /menu-versions/:number|latest`, `menu write`).
+  No function or route changes or deletes a published version.
 - `apps/server`: Hono app (`src/app.ts`, testable without a socket) and `src/main.ts` (env, migrations, listen).
   `src/upgrade.ts` is the only place that migrates at start: copy first, then migrate; a copy that can't be written
   stops the start (`UPGRADE_WITHOUT_COPY=1` goes on), and every refusal says what to do.
@@ -329,8 +338,6 @@ its code is in git history. Tests that compared against it now compare against r
 Built ahead of the features that need them, and parked on 2026-12-10 after a code review: they stay as they are and
 get no new code, columns or screens until that feature is actually being built. Starting one is a decision to take
 with John first, not a side effect of other work.
-- Tables `departments`, `menu_versions`: no feature reads or
-  writes them (backups carry them, and undo knows who may restore them; that is all). Nothing is lost by waiting.
 - `packages/staff/src/dimona-mode.ts` (who files Dimona, ADR 0004: `getDimonaSchedule`, `setDimonaMode`, `modeOn`,
   `DimonaModePeriod`) and `packages/till` (the `TillAdapter` contract, ADR 0006): nothing uses them.
 - Columns of people that no screen asks for yet: the sealed bank account and address on `staff`, and

@@ -514,6 +514,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@foodcost/till-contract':
+        specifier: workspace:*
+        version: link:../../packages/till-contract
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
@@ -700,6 +703,9 @@ importers:
       '@foodcost/db':
         specifier: workspace:*
         version: link:../db
+      '@foodcost/till-contract':
+        specifier: workspace:*
+        version: link:../till-contract
       kysely:
         specifier: 0.29.9
         version: 0.29.9
@@ -787,6 +793,12 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
 
   packages/till:
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.4))
+
+  packages/till-contract:
     devDependencies:
       vitest:
         specifier: 5.1.2

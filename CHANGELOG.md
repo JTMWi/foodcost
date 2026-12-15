@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a menu can be published for a till (first step of our own till)
+
+- New, for the till that is being built (no screen yet): the menu of a site can be published as a numbered version, the form in which a till will import it. A version holds each dish's product code, department, prices with VAT and VAT code, course, kitchen station, description and allergens, and never a cost. A published version is never changed; a changed menu is the next number, and publishing the same menu twice gives the same version.
+- A dish goes into a version only when it has a product code, a department, a price and a VAT rate a Belgian till knows (21, 12, 6 or 0 %, or a code set by hand). The answer lists the dishes left out and what each still needs.
+- New package `@foodcost/till-contract`, under the MIT licence unlike the rest of Foodcost: the messages Foodcost and a till send each other. Nothing in the app changes for a business without a till.
+- Database change: none (the tables came with an earlier update).
+
 ## Next: pop-up messages on the remaining screens
 
 - An error or a "done" message now also pops up at the bottom of the screen for a while in Shifty, in the stock app, on the remaining back office screens (Roles, Screens, Menus, Schedules, Slides, Stations, Clock rules, Apps, Business options, Two-step sign-in, the security log) and on the remaining phone app screens, so it is seen on a long page. The message in the page stays where it was.

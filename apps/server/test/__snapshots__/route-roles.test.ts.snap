@@ -88,6 +88,8 @@ GET /menu-logo: owner admin manager viewer
 GET /menu-schedules/:id/picture: owner admin manager viewer
 GET /menu-schedules/:id/preview: owner admin manager viewer
 GET /menu-settings: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /menu-versions: owner admin manager
+GET /menu-versions/:number: owner admin manager
 GET /menu/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /menu/:id/cost-trend: owner admin manager viewer
 GET /menus: owner admin manager viewer
@@ -227,6 +229,7 @@ POST /invoices/settings/test: owner admin
 POST /mail/test: owner admin
 POST /menu: owner admin manager
 POST /menu-schedules: owner admin manager
+POST /menu-versions: owner admin manager
 POST /menus: owner admin manager
 POST /menus/:id/layout-back: owner admin manager
 POST /menus/:id/layout-file: owner admin manager

@@ -15,8 +15,12 @@ import { describe, expect, it } from "vitest";
  *
  * Taken off on 2026-12-12, with the Dimona list (ADR 0020): the table `dimona_declarations`, which now keeps
  * the declarations people file by hand, and the sealed national number on `staff`, which the list's file needs.
+ *
+ * Taken off on 2026-12-15, when John started the build of our own till (phase 1 of the till plan, ADR 0011): the tables
+ * `menu_versions` and `departments`, which publishing a menu for a till writes and reads. `packages/till` stays parked until the
+ * own-till adapter is built.
  */
-const RESERVED_TABLES = ["departments", "menu_versions"];
+const RESERVED_TABLES: string[] = [];
 const RESERVED_PACKAGES = ["@foodcost/till"];
 /** Parked parts of a package that is otherwise in use: nothing outside the package names them. */
 const RESERVED_NAMES = ["getDimonaSchedule", "setDimonaMode", "modeOn", "DimonaModePeriod"];
@@ -82,5 +86,6 @@ describe("parked scope", () => {
     // What shift planning took off the list is not named as a parked table any more.
     expect(section).not.toMatch(/Tables[^\n]*`staff`/);
     expect(section).not.toMatch(/Tables[^\n]*`employment_contracts`/);
+    expect(section).not.toMatch(/Tables[^\n]*`menu_versions`/);
   });
 });
