@@ -5,6 +5,7 @@ import {
   drawPdf,
   PAGE_LONG_EDGE,
   pageScale,
+  PdfBusyError,
   PdfLockedError,
   PdfTooHeavyError,
   PdfTooManyPagesError,
@@ -99,6 +100,16 @@ describe("drawing a PDF", () => {
     expect(b.width).toBeGreaterThan(b.height);
     // A4 is 1 : 1.4143, so 2160 pixels long is 1527 across (rounded).
     expect(Math.abs(a.width - 1527)).toBeLessThanOrEqual(2);
+  });
+
+  it("draws one file at a time and refuses the ones that would wait too long", async () => {
+    // One is being drawn, PDF_WAITING_MAX (2) wait, and the two after that are told to come back.
+    const pdf = makePdf([[595, 842]]);
+    const all = await Promise.allSettled([1, 2, 3, 4, 5].map(() => drawPdf(pdf)));
+    expect(all.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled", "rejected", "rejected"]);
+    for (const r of all.slice(3)) expect((r as PromiseRejectedResult).reason).toBeInstanceOf(PdfBusyError);
+    // Once they are done the next one is drawn again.
+    expect(await drawPdf(pdf)).toHaveLength(1);
   });
 
   it("draws the importer's own invoice", async () => {

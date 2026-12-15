@@ -27,6 +27,11 @@ export class PdfTooHeavyError extends Error {
     this.why = why;
   }
 }
+export class PdfBusyError extends Error {
+  constructor() {
+    super("Other PDFs are being drawn right now. Wait a moment and send this one again.");
+  }
+}
 export class PdfUnreadableError extends Error {
   constructor() {
     super("This PDF could not be read. Save it again from the program that made it, or upload a picture (PNG or JPG).");
@@ -80,8 +85,32 @@ export interface DrawLimits {
 const DRAW_MS = 30_000;
 const DRAW_GROW = 512 * 1024 * 1024;
 
-/** The pages of a PDF as JPEG pictures, drawn on a thread of its own that is stopped by the clock and the memory watch. */
-export function drawPdf(input: Uint8Array, limits: DrawLimits = {}): Promise<Buffer[]> {
+/** How many PDFs may wait while one is drawn; one more is told to try again. */
+export const PDF_WAITING_MAX = 2;
+let drawing: Promise<unknown> = Promise.resolve();
+let waiting = 0;
+
+/**
+ * The pages of a PDF as JPEG pictures. One PDF is drawn at a time on this server: each drawing may take half a gigabyte, so several
+ * at once could use up the machine. A few wait their turn; more than that are refused with `PdfBusyError`.
+ */
+export async function drawPdf(input: Uint8Array, limits: DrawLimits = {}): Promise<Buffer[]> {
+  if (waiting > PDF_WAITING_MAX) throw new PdfBusyError();
+  waiting++;
+  const before = drawing;
+  let free!: () => void;
+  drawing = new Promise<void>((done) => (free = done));
+  try {
+    await before;
+    return await drawOne(input, limits);
+  } finally {
+    waiting--;
+    free();
+  }
+}
+
+/** Draws on a thread of its own that is stopped by the clock and the memory watch. */
+function drawOne(input: Uint8Array, limits: DrawLimits): Promise<Buffer[]> {
   const ms = limits.ms ?? DRAW_MS;
   const grow = limits.growBytes ?? DRAW_GROW;
   return new Promise((resolve, reject) => {

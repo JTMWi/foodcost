@@ -289,6 +289,16 @@ export function createApp({
       (await getCompanyApps(s, startApp)).shifts ? calendarOf(s, token.secret, now) : null,
     ).catch(() => null);
     if (!found) return miss();
+    // An address is made by a signed-in person, so it ends when that login is unlinked or leaves the business (read outside the
+    // company transaction: the table is the sign-in library's).
+    if (!found.userId) return miss();
+    const member = await db.kysely
+      .selectFrom("memberships" as never)
+      .select("id" as never)
+      .where("userId" as never, "=", found.userId as never)
+      .where("organizationId" as never, "=", token.companyId as never)
+      .executeTakeFirst();
+    if (!member) return miss();
     return c.body(found.ics, 200, {
       "Content-Type": "text/calendar; charset=utf-8",
       "Cache-Control": "private, max-age=300",

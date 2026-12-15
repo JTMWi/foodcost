@@ -4,6 +4,8 @@ export {
   drawPdf,
   drawPdfHere,
   pageScale,
+  PDF_WAITING_MAX,
+  PdfBusyError,
   PdfLockedError,
   PdfTooHeavyError,
   PdfTooManyPagesError,
