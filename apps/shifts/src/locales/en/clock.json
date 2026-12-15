@@ -73,5 +73,6 @@
   "clock.locating": "Checking where you are…",
   "clock.outsideNote": "Clocked in from outside the site",
   "clock.viaPhone": "Own phone",
-  "clock.viaKiosk": "At the tablet"
+  "clock.viaKiosk": "At the tablet",
+  "clock.viaTill": "On the till"
 }

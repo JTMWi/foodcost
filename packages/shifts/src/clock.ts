@@ -8,7 +8,8 @@ import { addDays, dayOf, mondayOf, parseTime } from "./time.ts";
  * a mistake is put right by a `clock.corrected` event that says who, why and what it replaced. What a person
  * is doing now, and the sessions of a day, are worked out from the events each time they are asked for.
  */
-export const SOURCES = ["phone", "kiosk", "nfc", "manual"] as const;
+/** "till": clocked in on our own till, which sends it over the till contract (one clock for the till and the timesheet). */
+export const SOURCES = ["phone", "kiosk", "nfc", "manual", "till"] as const;
 export type ClockSource = (typeof SOURCES)[number];
 export const ACTIONS = ["in", "break_start", "break_end", "out"] as const;
 export type ClockAction = (typeof ACTIONS)[number];

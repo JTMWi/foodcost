@@ -13,7 +13,8 @@
   "dependencies": {
     "@foodcost/costing": "workspace:*",
     "@foodcost/db": "workspace:*",
-    "@foodcost/kitchen": "workspace:*"
+    "@foodcost/kitchen": "workspace:*",
+    "@foodcost/till-contract": "workspace:*"
   },
   "devDependencies": {
     "vitest": "5.1.2"

@@ -1,0 +1,63 @@
+/**
+ * The messages Foodcost and a till send each other (ADR 0011). MIT-licensed, and on purpose without a single
+ * import from the rest of the repository: a till under another licence uses exactly this and nothing more.
+ */
+export const CONTRACT_VERSION = "0.3.0";
+
+export { fits, problems, type JsonType, type Problem, type Schema } from "./check.ts";
+export {
+  ALLERGENS,
+  menuVersionFaults,
+  menuVersionSchema,
+  PRODUCT_KINDS,
+  QUANTITY_TYPES,
+  SALES_CHANNELS,
+  VAT_CODES,
+  type Allergen,
+  type MenuCourse,
+  type MenuDepartment,
+  type MenuPrice,
+  type MenuProduct,
+  type MenuStation,
+  type MenuVersion,
+  type ProductKind,
+  type QuantityType,
+  type SalesChannel,
+  type VatCode,
+} from "./menu-version.ts";
+export { tillSettingsSchema, type TillSettings } from "./settings.ts";
+export { tillStaffSchema, type TillStaff, type TillStaffMember } from "./staff.ts";
+export { kitchenStateSchema, LINE_STATES, type KitchenOrderState, type KitchenState, type LineState } from "./kitchen-state.ts";
+export {
+  eventSchemas,
+  EVENTS_MAX,
+  orderChangedSchema,
+  orderSentSchema,
+  PAYMENT_METHODS,
+  saleClosedSchema,
+  saleFaults,
+  type ClockPunch,
+  type EventAnswer,
+  type EventBatch,
+  type OrderChanged,
+  type OrderLine,
+  type OrderSent,
+  type PaymentMethod,
+  type SaleClosed,
+  type SaleLine,
+  type TillEvent,
+  type TillEventType,
+} from "./events.ts";
+export {
+  sampleClockIn,
+  sampleEventBatch,
+  sampleKitchenState,
+  sampleMenuVersion,
+  sampleOrderChanged,
+  sampleOrderSent,
+  sampleSaleClosed,
+  sampleTillSettings,
+  sampleTillStaff,
+} from "./samples.ts";
+export { tillClient, TillRefused, type Fetch, type Pairing, type PairingState, type TillClient } from "./client.ts";
+export { simulateService, type Service, type SimulateOptions } from "./simulate.ts";

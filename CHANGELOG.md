@@ -9,6 +9,38 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - The code is one per kiosk and changes every 30 seconds. People scan it with their own phone, signed in to the app. The site's Clock rules must accept "The QR code on the kiosk".
 - No other screen (kitchen display, prep display, menus, pictures) shows a clock-in code.
 
+## Next: the till's staff list, clocking in on the till, and what the kitchen tells it (fourth step of our own till)
+
+- A connected till can read the staff list by name. National numbers, which a registered till must print on its records, are sent only after someone who may read them switches that on for that till (back office, Till; your password is asked). It is off for every new till, and each time numbers are sent is written in the security log.
+- Clocking in or out on the till counts for the timesheet: it is the same clock as the phone and the tablet, shown as "On the till". While shift planning is off the till is told it is not counted.
+- A till can ask what is sold out and how far the kitchen is with each order (waiting, accepted, done, out of stock), including the extra minutes the kitchen announced.
+- Publishing a menu that did not change still answers the last version after an update that only changed the contract's version.
+- Database change: none.
+
+## Next: a Till page in the back office, and a till simulator (third step of our own till)
+
+- Back office, new page "Till" (for our own till, which is still being built and can't sell yet). Four parts: connect a till with the code it shows; the list of departments; the product code and department of each dish; publish the menu for the till, with the dishes that would be left out and what each still needs.
+- Product codes: two dishes never share one, and a code that was published to a till is never given to another dish, also after its dish is deleted. A dish keeps the code it was published with. "Give the dishes without a code a number" fills in the next free numbers.
+- A till simulator for trying this without a till: `node packages/till-contract/bin/simulate.ts <server address>`. It shows a code to type on the Till page, then sends a few tables (an order for the kitchen, then the sale). With `--training` everything it sends is ignored, as for a real till in training mode. Use it on a test server.
+- Tills can no longer be connected or removed with an API token, only in the app (as for screens).
+- Database change: none.
+
+## Next: a till can be connected and send its orders and sales (second step of our own till)
+
+- New, for the till that is being built (no screen yet, and no till to connect yet): a till's hub is connected to a site with a six-character code, like a screen. A site has one hub, connecting one makes the site an "own till" site, and removing a hub asks for your password again.
+- A connected hub can read its site's settings and published menu versions, and send orders and closed sales. An order from the till reaches the kitchen displays like an order booked on a phone, without prices. Stock moves when the kitchen marks a dish done; a dish that never went to the kitchen is booked as sold when the sale closes. A refund moves no stock.
+- A sale from the till is kept as a management figure only. Foodcost still signs nothing and holds no fiscal data: that stays in the till.
+- The same message sent twice is recorded once, a message made in training mode is ignored, and a message that does not fit the contract is refused with the reason.
+- Fixed on the way: removing a screen can no longer remove a till's hub.
+- Database change: none.
+
+## Next: a menu can be published for a till (first step of our own till)
+
+- New, for the till that is being built (no screen yet): the menu of a site can be published as a numbered version, the form in which a till will import it. A version holds each dish's product code, department, prices with VAT and VAT code, course, kitchen station, description and allergens, and never a cost. A published version is never changed; a changed menu is the next number, and publishing the same menu twice gives the same version.
+- A dish goes into a version only when it has a product code, a department, a price and a VAT rate a Belgian till knows (21, 12, 6 or 0 %, or a code set by hand). The answer lists the dishes left out and what each still needs.
+- New package `@foodcost/till-contract`, under the MIT licence unlike the rest of Foodcost: the messages Foodcost and a till send each other. Nothing in the app changes for a business without a till.
+- Database change: none (the tables came with an earlier update).
+
 ## Next: correct an order, add-ons, extra wait and out of stock from the kitchen display
 
 - Kitchen display, an order card: "Edit" is now "Correct", with three parts: "Change quantity" (also takes a dish off), "Add-ons" and "Undo accept" (the order is waiting to be accepted again).

@@ -1,0 +1,42 @@
+# @foodcost/till-contract
+
+The messages Foodcost and a till send each other (ADR 0011): the shapes as TypeScript types, the same shapes as
+JSON Schemas, one sample message per shape, and a small checker. Nothing else: no database, no network, no
+dependency.
+
+**Licence: MIT** (see `LICENSE`), unlike the rest of this repository, which is GPL-3.0. That is on purpose: a till
+under another licence can use this package without taking on the GPL. For the same reason this package imports
+nothing from the rest of the repository, and a test keeps it that way.
+
+## What is in it
+
+| Message | Direction | Since |
+| --- | --- | --- |
+| `MenuVersion` | Foodcost to till | 0.1.0 |
+| `TillSettings` | Foodcost to till | 0.2.0 |
+| `EventBatch` of `order.sent`, `order.changed`, `sale.closed` | Till to Foodcost | 0.2.0 |
+| `EventAnswer` | Foodcost to till | 0.2.0 |
+| `TillStaff` | Foodcost to till | 0.3.0 |
+| `KitchenState` | Foodcost to till | 0.3.0 |
+| `clock.in`, `clock.out` in an `EventBatch` | Till to Foodcost | 0.3.0 |
+
+Still to come: breaks on the clock, money in and out, and the day's totals for checking against Foodcost's figures.
+
+Besides the messages:
+
+- `tillClient(server, fetch)` (`src/client.ts`): the till's side of the routes under `/api/till/v1` as plain calls (`pair`, `poll`, `site`,
+  `menu`, `send`).
+- `simulateService(menu, options)` (`src/simulate.ts`): a pretend table that orders from a menu version and pays, as the events a till
+  would send. It signs nothing.
+- `bin/simulate.ts`: the simulator, a command that uses both against a running server:
+  `node packages/till-contract/bin/simulate.ts http://localhost:3000 [--tables 3] [--training] [--state till-simulator.json]`.
+  The state file holds the till's key: keep it to yourself and out of git.
+
+## Rules
+
+- `CONTRACT_VERSION` follows the package version. A change that an older till can't read (a field removed, renamed
+  or given another meaning, a new required field) is a new major version and a new route version; a new optional
+  field is a minor version.
+- Every schema refuses fields it does not name, so a typo fails a test on either side instead of being ignored.
+- Both sides test against the samples in `src/samples.ts`.
+- Money is integer cents, VAT included. Times are epoch milliseconds. Ids are text.

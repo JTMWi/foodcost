@@ -48,3 +48,54 @@ https://claude.ai/artifact/Pa7M1nd7aHUsdbsgWxKwWk, "How the private till integra
   the till wait for certification, while recipes, stock and the kitchen display keep their own pace.
 - Not built yet: the contract package, the `/till/v1` routes, the own-till adapter and the simulator. They come
   with the kitchen display, their first user.
+
+## Amendment, 2026-12-15: the build starts with the contract
+John decided to start the till (plan: https://claude.ai/artifact/MYmhLJC6kakA5TiFt4s27X). Phase 1 is on this side:
+- `packages/till-contract` exists, MIT, with its own `LICENSE`, no dependency and no import from the repository. It
+  brings its own small schema checker, so neither side needs a schema library. Its first message is `MenuVersion`.
+- A menu version holds only dishes a till can sell: with a product code, a department, a price and a VAT code. The
+  others are left out and named with the reason, so publishing never fails on one unfinished dish. Prices go over
+  VAT included, because a till sells to guests; a price typed at the till goes over as 0.
+- Publishing the same menu again answers the last version instead of using a new number.
+- Menus with parts at different VAT rates (price shares) are not in the first contract: they come with combos,
+  after the first certified version.
+- Decided the same day: stock moves when the kitchen marks a dish done (a dish with no kitchen step at payment),
+  and clocking in on the till is also the timesheet's clock-in.
+
+## Amendment, 2026-12-15: enrolling the hub, and events instead of an adapter
+- A hub is enrolled the way a screen is paired: it shows a code, someone who may change devices types it in the back
+  office and picks the site. Unlike a screen, the hub is no browser, so it gets its token once in the answer to its
+  poll and sends it as a Bearer token afterwards. A site has one live hub; enrolling one sets the site to `own_till`,
+  and a site on another till is refused until that is changed on purpose.
+- Our own till pushes what happened (`EventBatch` on `POST /api/till/v1/events`); Foodcost never asks it for sales.
+  So the own till is not a `TillAdapter` (that contract, ADR 0006, is for tills we read from and stays parked).
+  `recordTillEvent` is the one function acting on an event. It answers per event (recorded, duplicate, ignored,
+  refused), so one bad event never holds up the batch, and the event id makes a resend harmless.
+- A sale arrives after the till signed it and is stored as a `till.sale` event: lines, total and how it was paid,
+  no signature, no FDM data. It is a figure for reports, to be checked against the till's Z report.
+- Training-mode events are answered `ignored`: nothing of a training session reaches the kitchen, stock or figures.
+- Still to come in phase 1: till staff and clock events, what the kitchen tells the till, the simulator and the screens.
+
+## Amendment, 2026-12-15: product codes, and the simulator lives in the contract package
+- A product code is compared without minding capitals and is never given to another product: not while a dish has it, and not
+  later once a published menu version carried it, because the till's records name products by code. A published dish keeps its
+  code; before the first version with it, the code may still change. Setting a code is not an undoable edit, so the change history
+  can never move one.
+- A department that is taken off the list is archived, not deleted: older versions name it.
+- The till's side of the routes (`tillClient`) and a pretend service (`simulateService`) are in the MIT contract package rather
+  than in a package of their own: the till repository needs the same client and the same test data, and both are a few lines
+  without a dependency. The simulator command is the only file there that touches the file system.
+
+## Amendment, 2026-12-15: national numbers are off until switched on per till
+The decision above lets a national number leave foodcost on the till staff route, to an enrolled hub at an `own_till` site.
+Enrolling a hub only takes the right to change devices, which a manager has, while national numbers are for `hr` readers only.
+Anyone who can enrol a hub could enrol a program of their own and read every number. So:
+- The staff route sends names always and national numbers only while the hub's own setting says so. A new hub has it off.
+- Switching it on or off takes both rights (devices and reading `hr` data) and the password again, and is logged.
+- Each answer that carries numbers is logged with the till and the count, never a number. A hub that asks with the ETag of
+  what it has gets a 304 and no log line, so the log shows when numbers actually went out.
+- A till that is not sent a number asks for it on its own screen; that is the till's matter.
+
+Also decided here: a clock event from the till goes through the same `clockAction` as a phone or the kiosk (source `till`),
+so the till and the timesheet can never disagree; and the kitchen's state is asked by the till (`GET /kitchen`), not pushed,
+because the hub sits behind the site's router and Foodcost can't reach it.

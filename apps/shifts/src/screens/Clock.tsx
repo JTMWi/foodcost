@@ -251,7 +251,13 @@ export function ClockPerson({ day, staffId, go }: { day: string; staffId: string
                   [
                     e.corrected ? t("clock.moved") : null,
                     e.outside ? t("clock.outsideNote") : null,
-                    e.source === "phone" ? t("clock.viaPhone") : e.source === "kiosk" ? t("clock.viaKiosk") : null,
+                    e.source === "phone"
+                      ? t("clock.viaPhone")
+                      : e.source === "kiosk"
+                        ? t("clock.viaKiosk")
+                        : e.source === "till"
+                          ? t("clock.viaTill")
+                          : null,
                   ]
                     .filter(Boolean)
                     .join(" · ") || undefined

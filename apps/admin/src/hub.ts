@@ -41,6 +41,8 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
       entries: [
         ...(may("device", "read") ? [here("screens")] : []),
         ...(may("device", "read") && apps.kitchen ? [here("stations"), here("menus")] : []),
+        // Our own till (ADR 0011): connecting one is a device matter, its menu a menu matter; the screen shows each part to who may.
+        ...((may("device", "read") || may("menu", "write")) && apps.kitchen ? [here("till")] : []),
         ...(may("clock", "correct") && apps.shifts ? [here("clockRules")] : []),
       ],
     },
