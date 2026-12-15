@@ -96,6 +96,8 @@ interface Comparison {
   /** The parts that can be picked from this file, and the ones this comparison is about (null: all of them). */
   choose?: PartInfo[];
   chosen?: Part[] | null;
+  /** The saved passphrase can't be opened: the safety copy of a restore needs one typed for it. */
+  needsPassphrase?: boolean;
 }
 interface Restored {
   mode: "merge" | "replace";
@@ -619,6 +621,8 @@ function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: (
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Restored | null>(null);
   const [undone, setUndone] = useState(false);
+  const [safetyPass, setSafetyPass] = useState("");
+  const passMissing = !!cmp.needsPassphrase && safetyPass.length < 8;
   const fromBackup = cmp.conflicts.filter((c) => pick[c.id]).length;
 
   async function restore() {
@@ -626,7 +630,12 @@ function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: (
     setError(null);
     try {
       const choices = Object.fromEntries(cmp.conflicts.map((c) => [c.id, pick[c.id] ? "backup" : "current"]));
-      setDone(await api<Restored>("/kitchen/backups/restore", { method: "POST", body: { id: cmp.id, mode, choices } }));
+      setDone(
+        await api<Restored>("/kitchen/backups/restore", {
+          method: "POST",
+          body: { id: cmp.id, mode, choices, ...(cmp.needsPassphrase ? { passphrase: safetyPass } : {}) },
+        }),
+      );
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -815,8 +824,17 @@ function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: (
           </>
         ) : null}
         <p className="fc-muted">{t("backups.aSafetyCopyIsMadeFirst")}</p>
+        {cmp.needsPassphrase ? (
+          <TextField
+            label={t("backups.passphraseForTheSafetyCopy")}
+            type="password"
+            value={safetyPass}
+            onChange={setSafetyPass}
+            hint={t("backups.safetyCopyPassphraseHint")}
+          />
+        ) : null}
         <Actions>
-          <Button onClick={() => void restore()} disabled={!!busy || partsChanged}>
+          <Button onClick={() => void restore()} disabled={!!busy || partsChanged || passMissing}>
             {busy === "restore"
               ? t("backups.restoring")
               : mode === "replace"

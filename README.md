@@ -247,7 +247,8 @@ backup locations that need a password can't be used.
 A business that set a passphrase never gets an unencrypted backup. When the server can't open the passphrase
 (`FOODCOST_SEAL_KEY` was lost or changed), it makes **no** backup for that business, says so in the log at every
 start, and shows it on the Backups screen with the two ways out: put the earlier key back, or set the passphrase
-again there.
+again there. A restore still works in that state: the restore screen asks for a passphrase and encrypts the safety
+copy with it (it is not saved, so keep it).
 
 ### When a backup fails
 

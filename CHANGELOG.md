@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a restore when the saved backup passphrase can't be opened
+
+- Back office, Backups: when the saved passphrase can't be opened on this server (the seal key was lost or changed), a restore no longer stops at the safety copy. The restore screen asks for a passphrase, encrypts the safety copy with it and restores. The passphrase is not saved, so keep it: the safety copy opens only with it.
+- Nightly backups stay stopped in that state until the passphrase is set again under Encryption, as before. A backup is still never written unencrypted for a business that chose encryption.
+
 ## Next: the proxies in front of the server can be set in the app
 
 - Back office, Server settings: "Reverse proxies in front" can now be changed there (password again, used from the next restart), so setting up a proxy no longer needs the `.env` file. Type IP addresses or ranges with commas between, such as 172.18.0.0/16.
