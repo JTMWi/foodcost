@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: drag the blocks on Home
+
+- Arranging Home: every block now has a grip in front of its name. Drag it with a finger or the mouse and a line shows where the block will land; it moves when you let go. Only the grip catches the finger, so the page still scrolls everywhere else, and it scrolls by itself when you drag near the top or bottom.
+- With a keyboard: Space or Enter on the grip picks the block up, the arrow keys move it, Space or Enter puts it down and Escape puts it back.
+- "Earlier" and "Later" stay, so nothing needs dragging.
+- Database change: none.
+
 ## Next: arrange Home yourself
 
 - Home has a new button under its blocks, "Arrange this screen", in the phone app and in shift planning. It lists your blocks by name. "Earlier" and "Later" move a block, the box next to it shows or hides it, and nothing is saved until you tap Done. "Back to the standard order" (two taps) undoes your own order.

@@ -263,6 +263,43 @@ describe("arranging Home", () => {
     ).toEqual(["DELETE"]);
   });
 
+  it("picks a block up with the keyboard, moves it with the arrow keys, and puts it back on Escape", async () => {
+    const server = routes();
+    await open();
+    const grip = () => screen.getByRole("button", { name: /^Move Clock: drag it/ });
+    grip().focus();
+    fireEvent.keyDown(grip(), { key: " " });
+    expect(grip().getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("status").textContent).toMatch(/^Clock picked up\./);
+    fireEvent.keyDown(grip(), { key: "ArrowDown" });
+    fireEvent.keyDown(grip(), { key: "ArrowDown" });
+    expect(names()).toEqual(["Next shift", "Hours", "My tasks", "Clock", "Running low"]);
+    expect(screen.getByRole("status").textContent).toBe("Clock, place 4 of 5");
+    await waitFor(() => expect(document.activeElement).toBe(grip()));
+    fireEvent.keyDown(grip(), { key: "Escape" });
+    expect(names()).toEqual(["Next shift", "Clock", "Hours", "My tasks", "Running low"]);
+    expect(grip().getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("status").textContent).toBe("Clock is back where it was");
+
+    // Up to the top, where another arrow up changes nothing, then put down and saved.
+    fireEvent.keyDown(grip(), { key: "Enter" });
+    fireEvent.keyDown(grip(), { key: "ArrowUp" });
+    fireEvent.keyDown(grip(), { key: "ArrowUp" });
+    fireEvent.keyDown(grip(), { key: "Enter" });
+    expect(screen.getByRole("status").textContent).toBe("Clock put down at place 1 of 5");
+    expect(grip().getAttribute("aria-pressed")).toBe("false");
+    // The arrow keys do nothing to a block that is not picked up.
+    fireEvent.keyDown(grip(), { key: "ArrowDown" });
+    expect(names()).toEqual(["Clock", "Next shift", "Hours", "My tasks", "Running low"]);
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(server.sent("/kitchen/home-layout").filter((c) => c.method === "PUT")).toHaveLength(1));
+    expect((server.sent("/kitchen/home-layout").find((c) => c.method === "PUT")?.body as { order: string[] }).order.slice(0, 3)).toEqual([
+      "clock",
+      "next-shift",
+      "hours",
+    ]);
+  });
+
   it("says so and stays on the arranging screen when the order could not be saved", async () => {
     routes({ "PUT /kitchen/home-layout": "no signal" });
     await open();

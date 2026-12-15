@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
   arrangedOrder,
+  dropPlace,
   HOME_DEFAULT,
   placeBlock,
   shownOrder,
@@ -174,5 +175,26 @@ describe("the blocks a person can arrange", () => {
     expect(availableBlocks({ personal: { ...personal, me: null } }, links)).toEqual([]);
     // Without a link to the supplier report (shift planning has none) that block is not offered.
     expect(availableBlocks({ kitchen }, { ...links, suppliers: undefined })).toEqual(["low-stock", "orders", "sold"]);
+  });
+});
+
+describe("where a dragged block lands", () => {
+  // Four rows of 60 px from the top of the page: their middles.
+  const middles = [30, 90, 150, 210];
+
+  it("passes a row once the pointer is past its middle", () => {
+    // The second row (place 1) dragged down: still second at 140, third from 151, last below 210.
+    expect(dropPlace(middles, 1, 140)).toBe(1);
+    expect(dropPlace(middles, 1, 151)).toBe(2);
+    expect(dropPlace(middles, 1, 400)).toBe(3);
+    // And up: first once above the first row's middle.
+    expect(dropPlace(middles, 1, 31)).toBe(1);
+    expect(dropPlace(middles, 1, 29)).toBe(0);
+    expect(dropPlace(middles, 3, -50)).toBe(0);
+  });
+
+  it("stays where it is while the pointer is over its own row", () => {
+    expect(dropPlace(middles, 2, 150)).toBe(2);
+    expect(dropPlace(middles, 0, 30)).toBe(0);
   });
 });

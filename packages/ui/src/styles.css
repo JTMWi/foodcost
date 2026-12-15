@@ -892,17 +892,69 @@ label.fc-button {
 }
 .fc-arrange__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 8px 0;
   border-bottom: 1px solid var(--fc-rule);
 }
+.fc-arrange__row--lifted {
+  background: var(--fc-field);
+  outline: 2px solid var(--fc-ink);
+  outline-offset: -2px;
+}
+/* Where a dragged block will land: a thick line above or below the row it passes. */
+.fc-arrange__row--before {
+  box-shadow: inset 0 4px 0 var(--fc-action);
+}
+.fc-arrange__row--after {
+  box-shadow: inset 0 -4px 0 var(--fc-action);
+}
+.fc-arrange__grip {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fc-ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--fc-radius-control);
+  cursor: grab;
+  /* A finger on the grip moves the block, not the page; anywhere else the page scrolls as usual. */
+  touch-action: none;
+}
+.fc-arrange__grip[aria-pressed="true"] {
+  background: var(--fc-ink);
+  color: var(--fc-paper);
+}
+/* Six dots, drawn with one element. */
+.fc-arrange__dots {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow:
+    8px 0 0 currentColor,
+    0 -8px 0 currentColor,
+    8px -8px 0 currentColor,
+    0 8px 0 currentColor,
+    8px 8px 0 currentColor;
+  transform: translateX(-4px);
+}
+.fc-arrange__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
 .fc-arrange__row--off .fc-arrange__name {
   color: var(--fc-ink-muted);
 }
 .fc-arrange__name {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 40%;
+  min-width: 40%;
   display: flex;
   flex-direction: column;
 }

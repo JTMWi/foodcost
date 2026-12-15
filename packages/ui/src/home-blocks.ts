@@ -62,3 +62,11 @@ export function placeBlock(order: readonly HomeBlockId[], id: HomeBlockId, to: n
   slots.forEach((slot, n) => (out[slot] = seq[n]!));
   return out;
 }
+
+/**
+ * Where a dragged row lands: its place (from 0) in the list once it is let go at height `y`, given the middle of every row
+ * as they stand now and the place it came `from`. It passes a row when the pointer is past that row's middle.
+ */
+export function dropPlace(middles: readonly number[], from: number, y: number): number {
+  return middles.filter((mid, i) => i !== from && mid < y).length;
+}

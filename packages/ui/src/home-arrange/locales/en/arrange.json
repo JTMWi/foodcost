@@ -1,6 +1,6 @@
 {
   "arrange.title": "Arrange Home",
-  "arrange.lead": "Put the blocks in the order you want and hide the ones you do not use. This is your own Home, the same on every phone you sign in on.",
+  "arrange.lead": "Put the blocks in the order you want and hide the ones you do not use. Drag a block by its grip, or use Earlier and Later. This is your own Home, the same on every phone you sign in on.",
   "arrange.earlier": "Earlier",
   "arrange.later": "Later",
   "arrange.earlierNamed": "Move {{name}} earlier",
@@ -8,6 +8,10 @@
   "arrange.show": "Show",
   "arrange.showNamed": "Show {{name}} on Home",
   "arrange.place": "{{name}}, place {{place}} of {{count}}",
+  "arrange.gripNamed": "Move {{name}}: drag it, or press Space and use the arrow keys",
+  "arrange.pickedUp": "{{name}} picked up. The arrow keys move it, Space puts it down, Escape puts it back.",
+  "arrange.putDown": "{{name}} put down at place {{place}} of {{count}}",
+  "arrange.putBack": "{{name}} is back where it was",
   "arrange.hidden": "Hidden",
   "arrange.empty": "Nothing to show right now",
   "arrange.done": "Done",

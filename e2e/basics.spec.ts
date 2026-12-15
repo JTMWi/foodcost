@@ -91,6 +91,15 @@ test.describe("home", () => {
     await owner.getByRole("button", { name: "Tap again to go back to the standard order" }).click();
     await owner.getByRole("button", { name: "Arrange this screen" }).click();
     await expect(two.first()).toContainText("Running low");
+    // Dragged by its grip below the other block, it lands there when let go; Cancel then leaves Home as it was.
+    const grip = owner.getByRole("button", { name: /^Move Running low: drag it/ });
+    const from = (await grip.boundingBox())!;
+    const target = (await two.nth(1).boundingBox())!;
+    await owner.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await owner.mouse.down();
+    await owner.mouse.move(from.x + from.width / 2, target.y + target.height - 4, { steps: 8 });
+    await owner.mouse.up();
+    await expect(two.first()).toContainText("Orders");
     await owner.getByRole("button", { name: "Cancel" }).click();
   });
 });
