@@ -220,6 +220,11 @@ Storage after each backup. A restore compares the backup with what is there item
 copy first, and can be undone in one step under Admin, Changes (settings, menus on screens, schedules and screens
 stay as restored; the safety copy has them as they were).
 
+A backup made by hand can hold only some parts ("Back up only some parts"): inventory, stock, recipes, menu and
+screens, planned production, shifts and staff, tasks. A part brings along what it can't be restored without, and
+sites, kitchen stations, roles and which apps are on are in every file. Restoring such a file leaves the other
+parts as they are. The nightly backup always holds everything.
+
 `FOODCOST_SEAL_KEY` is part of backups in two ways, so keep a copy of it apart from the server and from the
 backups themselves:
 
