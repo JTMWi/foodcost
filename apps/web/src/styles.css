@@ -783,3 +783,32 @@ body {
 .fc-scale {
   margin-block: var(--fc-space-3, 12px);
 }
+
+/* A dish's food cost against its target, in the Menu list */
+.fc-dishbar {
+  position: relative;
+  display: block;
+  width: 96px;
+  height: 8px;
+  margin: 6px 0 2px auto;
+  background: var(--fc-track);
+}
+.fc-dishbar__fill {
+  display: block;
+  height: 100%;
+  background: var(--fc-ink);
+}
+.fc-dishbar__fill--good {
+  background: var(--fc-good);
+}
+.fc-dishbar__fill--over {
+  background: var(--fc-bad);
+}
+.fc-dishbar__target {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 66.67%;
+  width: 2px;
+  background: var(--fc-bad);
+}

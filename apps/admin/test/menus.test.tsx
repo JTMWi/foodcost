@@ -248,7 +248,7 @@ describe("extra fonts", () => {
     expect(await screen.findByText("Josefin Sans is added. Choose it as the font of a menu.")).toBeTruthy();
     expect(server.sent("/kitchen/menus/fonts").map((c) => c.body)).toEqual([{ name: "Josefine Sans" }, { name: "Josefin Sans" }]);
     // The list is read again after a font was added.
-    expect(server.sent("/kitchen/menus")).toHaveLength(2);
+    await waitFor(() => expect(server.sent("/kitchen/menus")).toHaveLength(2));
   });
 
   it("lists an added font with its licence text, offers it for a menu, loads it from this server, and removes it", async () => {

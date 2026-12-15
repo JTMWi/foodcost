@@ -904,6 +904,42 @@ describe("audit scenarios", () => {
     }
   });
 
+  it("asks for a passphrase for the safety copy when the saved one can't be opened, and keeps the comparison until it has one", async () => {
+    const file = (await (await call("/backups", owner)).json()).files[0];
+    // A passphrase this server can't open: it has no seal key.
+    const setting = (value: string | null) =>
+      withCompany(db, companyId, async (s) => {
+        await s.deleteFrom("company_settings").where("key", "=", "backup.passphrase").execute();
+        if (value) await s.insertInto("company_settings", { key: "backup.passphrase", value, updated_at: Date.now() }).execute();
+      });
+    await setting("sealed with a key that is gone");
+    try {
+      expect((await (await call("/backups", owner)).json()).encryption).toBe("broken");
+      const cmp = await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json();
+      expect(cmp.needsPassphrase).toBe(true);
+      for (const passphrase of [undefined, "", "short"]) {
+        const asked = await call("/backups/restore", owner, "POST", { id: cmp.id, defaultChoice: "backup", passphrase });
+        expect(asked.status).toBe(400);
+        expect(await asked.json()).toEqual({
+          error: "Type the passphrase to encrypt the safety copy with (at least 8 characters).",
+          field: "passphrase",
+        });
+      }
+      const before = (await (await call("/backups", owner)).json()).files.length;
+      // With one typed the restore starts: the safety copy is made, encrypted, and the comparison is used up.
+      const done = await call("/backups/restore", owner, "POST", { id: cmp.id, defaultChoice: "backup", passphrase: "long enough" });
+      expect((await done.json()).error ?? "").not.toMatch(/passphrase/i);
+      const files: { kind: string; encrypted: boolean }[] = (await (await call("/backups", owner)).json()).files;
+      expect(files.length).toBe(before + 1);
+      expect(files.filter((f) => f.kind === "pre-restore" && f.encrypted)).toHaveLength(1);
+      expect((await call("/backups/restore", owner, "POST", { id: cmp.id, passphrase: "long enough" })).status).toBe(410);
+    } finally {
+      await setting(null);
+    }
+    expect((await (await call("/backups", owner)).json()).encryption).toBe("off");
+    expect((await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json()).needsPassphrase).toBe(false);
+  });
+
   it("lets only roles with HR rights undo a save that changed staff", async () => {
     const batchId = crypto.randomUUID();
     await withCompany(db, companyId, (s) =>

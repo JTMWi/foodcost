@@ -20,6 +20,8 @@ import {
   openBackup,
   OVERDUE_MS,
   PassphraseBrokenError,
+  PassphraseNeededError,
+  restoreBackup,
   readLastRun,
   readLocations,
   readServerCopyStatus,
@@ -214,6 +216,28 @@ for (const target of TARGETS) {
       const oldBytes = readFileSync(join(dirs.at(-1)!, "a", old.name));
       await expect(openBackup(env, "a", oldBytes)).rejects.toThrow(/encrypted/);
       expect((await openBackup(env, "a", oldBytes, "correct horse")).tables.ingredients).toHaveLength(1);
+
+      // A restore in that state: no safety copy without a typed passphrase, and never a plain one.
+      const ctx: ChangeContext = { userId: null, source: "app", batchId: "restore-broken" };
+      const bundle = await openBackup(env, "a", oldBytes, "correct horse");
+      const asked = await restoreBackup(env, "a", bundle, { mode: "merge" }, ctx).catch((e: unknown) => e);
+      expect(asked).toBeInstanceOf(PassphraseNeededError);
+      expect(asked).toMatchObject({ field: "passphrase" });
+      await expect(restoreBackup(env, "a", bundle, { mode: "merge" }, ctx, "short")).rejects.toThrow(/at least 8 characters/);
+      expect(files(dir, "a")).toEqual([]);
+      // With one typed, the safety copy is encrypted with it, and nothing is saved.
+      const copy = await makeBackup(env, "a", "pre-restore", new Date(), null, "typed for this restore");
+      expect(copy.name.endsWith(".zip.enc")).toBe(true);
+      expect(files(dir, "a")).toEqual([copy.name]);
+      const safety = readFileSync(join(dir, "a", copy.name));
+      await expect(openBackup(env, "a", safety, "correct horse")).rejects.toThrow();
+      expect((await openBackup(env, "a", safety, "typed for this restore")).tables.ingredients).toHaveLength(1);
+      expect(await withCompany(db, "a", (s) => encryptionState(s, keyB))).toBe("broken");
+      // The typed passphrase is for the safety copy only: a backup by hand is still refused.
+      await expect(makeBackup(env, "a", "manual", new Date(), null, "typed for this restore")).rejects.toBeInstanceOf(
+        PassphraseBrokenError,
+      );
+      rmSync(join(dir, "a", copy.name));
 
       // Setting the passphrase again works in that state, and the next backup is encrypted with the new one.
       remote.puts = [];

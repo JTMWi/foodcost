@@ -114,7 +114,10 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
    */
   async function review(c: Context<Env>, id: string, s: Staged) {
     const co = await h.company(c);
-    const analysis = await run(c, (scope) => analyseBackup(scope, narrowBundle(s.bundle, s.parts), sealer, co));
+    const { analysis, encryption } = await run(c, async (scope) => ({
+      analysis: await analyseBackup(scope, narrowBundle(s.bundle, s.parts), sealer, co),
+      encryption: await encryptionState(scope, sealer),
+    }));
     const inFile = s.bundle.meta.parts ?? null;
     return c.json({
       id,
@@ -123,6 +126,8 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
       info: { ...analysis.info, parts: inFile },
       choose: PARTS.filter((p) => !inFile || inFile.includes(p)).map((p) => ({ id: p, needs: PART_NEEDS[p] })),
       chosen: s.parts,
+      // The saved passphrase can't be opened, so the safety copy of a restore needs one typed for it.
+      needsPassphrase: encryption === "broken",
     });
   }
   async function compare(c: Context<Env>, bundle: Bundle, name: string) {
@@ -255,12 +260,16 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
 
   app.post("/backups/restore", async (c) => {
     if (!ok(c)) return h.refuse(c);
-    const input = await h.body<RestoreOptions & { id?: unknown }>(c);
+    const input = await h.body<RestoreOptions & { id?: unknown; passphrase?: unknown }>(c);
     const s = staged.get(String(input.id ?? ""));
     if (!s || s.companyId !== cid(c) || Date.now() - s.at > STAGE_MS)
       return c.json({ error: "That comparison has expired. Open the backup again." }, 410);
     const again = h.passwordAgain(c);
     if (again) return again;
+    const typed = String(input.passphrase ?? "");
+    // Asked before the comparison is given up, so a forgotten passphrase costs no second upload.
+    if ((await run(c, (scope) => encryptionState(scope, sealer))) === "broken" && typed.length < 8)
+      return c.json({ error: "Type the passphrase to encrypt the safety copy with (at least 8 characters).", field: "passphrase" }, 400);
     return oneAtATime(c, async () => {
       staged.delete(String(input.id));
       const ctx = h.changeContext(c);
@@ -271,6 +280,7 @@ export function backupRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, sett
         narrowBundle(s.bundle, s.parts),
         { mode: input.mode, defaultChoice: input.defaultChoice, choices: input.choices },
         ctx,
+        typed,
       );
       await h.log(c, "backup.restored", {
         from: s.name,

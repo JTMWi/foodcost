@@ -77,6 +77,8 @@
   "backups.tickTheOnesToTakeFrom": "Tick the ones to take from the backup; the others stay as they are here.",
   "backups.tickAll": "Tick all",
   "backups.untickAll": "Untick all",
+  "backups.passphraseForTheSafetyCopy": "Passphrase for the safety copy",
+  "backups.safetyCopyPassphraseHint": "The saved backup passphrase can't be opened on this server, so type the one to encrypt the safety copy with (at least 8 characters). Keep it: the safety copy opens only with it. Nightly backups stay stopped until you set the passphrase again under Encryption.",
   "backups.aSafetyCopyIsMadeFirst": "A safety copy is made first, and you can undo the restore on the next screen or in the history.",
   "backups.restoring": "Restoring…",
   "backups.replaceWithTheBackup": "Replace with the backup",
