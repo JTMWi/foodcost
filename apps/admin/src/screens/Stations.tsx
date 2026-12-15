@@ -21,6 +21,14 @@ interface Dish {
   stationId: string | null;
   course: string | null;
   plateMinutes: number | null;
+  addons?: Addon[];
+}
+interface Addon {
+  id?: string;
+  name: string;
+  ingredientId: string;
+  qty: number;
+  unit: string;
 }
 interface Course {
   id: string;
@@ -30,6 +38,9 @@ interface Loaded {
   stations: Station[];
   dishes: Dish[];
   courses?: Course[];
+  ingredients?: { id: string; name: string }[];
+  units?: string[];
+  noticeMinutes?: number;
 }
 const said = (e: unknown) => (e instanceof Error && e.message ? e.message : t("stations.failed"));
 
@@ -213,6 +224,9 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
               </form>
             ) : null}
             {canWrite ? <CoursesForm key={`courses-${reload}`} courses={courses} change={change} /> : null}
+            {canWrite ? (
+              <NoticeForm key={`notice-${loaded!.noticeMinutes ?? 2}`} minutes={loaded!.noticeMinutes ?? 2} change={change} />
+            ) : null}
             {
               <section>
                 <h2>{t("stations.dishesTitle")}</h2>
@@ -311,6 +325,18 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
                                   })
                                 }
                               />
+                              <AddonsForm
+                                key={`addons-${reload}`}
+                                dish={d}
+                                ingredients={loaded!.ingredients ?? []}
+                                units={loaded!.units ?? []}
+                                save={(addons) =>
+                                  change(async () => {
+                                    await api("/kitchen/stations/dish", { method: "PUT", body: { siteId, menuItemId: d.id, addons } });
+                                    return t("stations.addonsSaved", { dish: d.name });
+                                  })
+                                }
+                              />
                             </div>
                           ) : (
                             <Line
@@ -359,6 +385,136 @@ function MinutesField({ dish, save }: { dish: Dish; save: (minutes: number | nul
         </Actions>
       ) : null}
     </form>
+  );
+}
+
+/**
+ * What an order of one dish can get on top: a name, the ingredient it is and how much of it one portion gets. Marking the dish done on
+ * a kitchen display takes that from the stock with the dish. Closed until asked for; one save for the whole list.
+ */
+function AddonsForm({
+  dish,
+  ingredients,
+  units,
+  save,
+}: {
+  dish: Dish;
+  ingredients: { id: string; name: string }[];
+  units: string[];
+  save: (addons: Addon[]) => Promise<void>;
+}) {
+  const had = dish.addons ?? [];
+  const [list, setList] = useState<(Omit<Addon, "qty"> & { qty: string })[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!list)
+    return (
+      <>
+        <p className="fc-line__sub">
+          {had.length ? t("stations.addonsOf", { names: had.map((a) => a.name).join(", ") }) : t("stations.addonsNone")}
+        </p>
+        <Actions>
+          <Button
+            variant="secondary"
+            label={t("stations.addonsChangeNamed", { name: dish.name })}
+            onClick={() => setList(had.map((a) => ({ ...a, qty: String(a.qty) })))}
+          >
+            {t("stations.addonsChange")}
+          </Button>
+        </Actions>
+      </>
+    );
+  const set = (i: number, patch: Partial<(typeof list)[number]>) => setList(list.map((a, n) => (n === i ? { ...a, ...patch } : a)));
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const out: Addon[] = [];
+        for (const a of list) {
+          const qty = Number(a.qty.trim().replace(",", "."));
+          if (!a.name.trim() || !a.ingredientId || !a.unit || !Number.isFinite(qty) || qty <= 0) return setError(t("stations.addonWrong"));
+          out.push({ ...(a.id ? { id: a.id } : {}), name: a.name.trim(), ingredientId: a.ingredientId, qty, unit: a.unit });
+        }
+        setError(null);
+        void save(out);
+      }}
+    >
+      <p className="fc-line__sub">{t("stations.addonsHint")}</p>
+      {list.map((a, i) => (
+        <div key={a.id ?? `new-${i}`} className="bo-screen">
+          <TextField label={t("stations.addonName", { number: i + 1 })} value={a.name} onChange={(v) => set(i, { name: v })} />
+          <SelectField
+            label={t("stations.addonIngredient", { number: i + 1 })}
+            value={a.ingredientId}
+            onChange={(v) => set(i, { ingredientId: v })}
+            options={[{ value: "", label: t("stations.addonChoose") }, ...ingredients.map((x) => ({ value: x.id, label: x.name }))]}
+          />
+          <TextField
+            label={t("stations.addonQty", { number: i + 1 })}
+            value={a.qty}
+            onChange={(v) => set(i, { qty: v })}
+            inputMode="decimal"
+          />
+          <SelectField
+            label={t("stations.addonUnit", { number: i + 1 })}
+            value={a.unit}
+            onChange={(v) => set(i, { unit: v })}
+            options={[{ value: "", label: t("stations.addonChoose") }, ...units.map((u) => ({ value: u, label: u }))]}
+          />
+          <Actions>
+            <Button
+              variant="secondary"
+              label={t("stations.addonRemoveNamed", { number: i + 1 })}
+              onClick={() => setList(list.filter((_, n) => n !== i))}
+            >
+              {t("stations.addonRemove")}
+            </Button>
+          </Actions>
+        </div>
+      ))}
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <Actions>
+        <Button variant="secondary" onClick={() => setList([...list, { name: "", ingredientId: "", qty: "", unit: "" }])}>
+          {t("stations.addonAdd")}
+        </Button>
+        <Button type="submit" label={t("stations.addonsSaveNamed", { name: dish.name })}>
+          {t("stations.addonsSave")}
+        </Button>
+        <Button variant="secondary" onClick={() => setList(null)}>
+          {t("stations.cancel")}
+        </Button>
+      </Actions>
+    </form>
+  );
+}
+
+/** How long the person who booked an order has to confirm a message from the kitchen before the others who book orders get it. */
+function NoticeForm({ minutes, change }: { minutes: number; change: (send: () => Promise<string>) => Promise<void> }) {
+  const [text, setText] = useState(String(minutes));
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section>
+      <h2>{t("stations.noticeTitle")}</h2>
+      <p className="fc-line__sub">{t("stations.noticeHint")}</p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = Number(text.trim());
+          if (!Number.isInteger(n) || n < 1 || n > 30) return setError(t("stations.noticeWrong"));
+          setError(null);
+          void change(async () => {
+            await api("/kitchen/stations/notice", { method: "PUT", body: { minutes: n } });
+            return t("stations.noticeSaved", { count: n });
+          });
+        }}
+      >
+        <TextField label={t("stations.noticeMinutes")} value={text} onChange={setText} inputMode="numeric" error={error} />
+        {text.trim() !== String(minutes) ? (
+          <Actions>
+            <Button type="submit">{t("stations.noticeSave")}</Button>
+          </Actions>
+        ) : null}
+      </form>
+    </section>
   );
 }
 

@@ -256,3 +256,31 @@ for the other stations, the timer bar, and correcting an order are the next part
 - A save never takes the picture from its body: it keeps the stored one while the choice is still a picture and deletes it when the
   choice changes; removing the schedule deletes it too. `sweepImages` keeps it while a schedule names it.
 
+
+## Amendment, 2026-12-15: correct, wait and out of stock
+- "Edit" on an order card is now "Correct", with three parts: change quantity (and take a dish off), add-ons, undo accept. Still own
+  dishes that are not done only, and one save (`correctOrder`; a line entry takes `qty`, `addons` (the whole list of ids) or
+  `remove`).
+- An add-on is something an order of a dish can get on top. It names an ingredient and an amount (John's choice), so it is stock, not
+  a note: `menu_items.addons` is a JSON list `{ id, name, ingredientId, qty, unit }` (`packages/kitchen/src/addons.ts`,
+  `setDishAddons`, set from Kitchen stations through `PUT /stations/dish`). No table: a dish has a handful, nothing else reads them,
+  and the unit is checked in code against the same list as every unit column. An order line keeps a copy of the add-ons chosen for it
+  (`kitchen_order_lines.addons`), so a later change of the dish does not change an order under way. Done books the dish as sold with
+  `extras` on `recordUsage`: each add-on's amount times the portions comes off the stock in the same `sale.recorded` event, so
+  `checkLevels` agrees and a resend still does nothing. No answer for a screen or the booking page carries more than an add-on's id
+  and name; never a price (what an add-on costs the guest is the till's).
+- The kitchen tells front of house, from the card ("Tell front of house"): more wait on a dish (`extra_minutes`, +5/10/15, at most
+  240; every timer counts minutes to plate plus the wait) or out of stock (`out_at`: the dish is not made any more, counts as
+  finished for closing the order, and the dish is marked sold out on the menu through `setSoldOut` as the screen's own undoable
+  change; "In stock again" reverses both while the order is open).
+- Either is a notice (`kitchen_order_notices`, migration 0057, not in the backup): for the person who booked the order
+  (`kitchen_orders.created_by`). `orderNotices` gives a person their own at once, and everyone else who books orders the ones not
+  confirmed within the business's minutes (company setting `orders.noticeMinutes`, 2 to start with, 1 to 30, set on Kitchen
+  stations). One tap by anyone who got it confirms it for all (`POST /orders/notices/:id/seen`, switch `order book`). A notice
+  nobody confirmed is replaced, not stacked: more wait is one notice with the total, and "in stock again" takes back an unconfirmed
+  "out of stock".
+- The phone app asks for notices every 15 seconds while it is open and shows them above every screen (`KitchenNotices.tsx`, fetched
+  apart from the first script). Nothing reaches a closed app: that needs web push, which is planned separately. Shifty does not show
+  them yet.
+- Not built: a notice for a correction (quantity, add-ons, a dish taken off), the same dish twice on one booking with different
+  add-ons, and an add-on's stock coming back when a guest sends the dish back.

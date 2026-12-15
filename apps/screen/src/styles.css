@@ -560,8 +560,19 @@ body {
   border-style: dashed;
 }
 .sc-ticket h3,
+.sc-ticket h4,
 .sc-ticket p {
   margin: 0;
+}
+/* While a card is corrected or tells front of house, a dish's buttons go under its name, side by side. */
+.sc-ticket--tools .sc-list--tight li {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5vmin;
+}
+/* A part of "Correct": change quantity, add-ons, undo accept. */
+.sc-ticket__part {
+  font-size: 0.9em;
 }
 .sc-ticket__done {
   opacity: 0.6;
