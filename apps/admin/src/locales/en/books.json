@@ -59,6 +59,8 @@
   "books.exportCsv": "Download the year for the accountant (CSV)",
   "books.readOnly": "You can read the books but not change them.",
   "books.tabBills": "Bills",
+  "books.tabTakings": "Takings",
+  "books.tabSales": "Sales",
   "books.tabSuppliers": "Suppliers",
   "books.owedTotal": "Owed to suppliers",
   "books.noBills": "No bills booked yet.",

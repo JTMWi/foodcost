@@ -234,3 +234,17 @@ describe("accounting and food costing together (ADR 0035, phase 2)", () => {
     expect(await off(await call("/books", owner))).toEqual({ status: 403, appOff: "accounting" });
   });
 });
+
+describe("accounting and the till together (ADR 0035, phase 3)", () => {
+  it("offers the till's day figures for the takings only while both are on, and typed takings without the till", async () => {
+    const { call, owner } = both;
+    await call("/apps", owner, "PUT", { accounting: true, kitchen: true, till: true });
+    expect((await call("/books/takings/from-till?date=2026-12-01", owner)).status).toBe(200);
+    await call("/apps", owner, "PUT", { till: false });
+    expect(await off(await call("/books/takings/from-till?date=2026-12-01", owner))).toEqual({ status: 403, appOff: "till" });
+    await call("/apps", owner, "PUT", { till: true, kitchen: false, shifts: true });
+    expect(await off(await call("/books/takings/from-till?date=2026-12-01", owner))).toEqual({ status: 403, appOff: "kitchen" });
+    await call("/apps", owner, "PUT", { kitchen: true, accounting: false });
+    expect(await off(await call("/books/takings/from-till?date=2026-12-01", owner))).toEqual({ status: 403, appOff: "accounting" });
+  });
+});

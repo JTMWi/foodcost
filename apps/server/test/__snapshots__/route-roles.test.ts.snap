@@ -70,14 +70,20 @@ GET /books: owner admin
 GET /books/accounts: owner admin
 GET /books/bills: owner admin
 GET /books/bills/:id: owner admin
+GET /books/customers: owner admin
 GET /books/entries: owner admin
 GET /books/entries/:id: owner admin
 GET /books/export: owner admin
 GET /books/from-invoice/:invoiceId: owner admin
 GET /books/payables: owner admin
+GET /books/receivables: owner admin
 GET /books/reports/ledger: owner admin
 GET /books/reports/trial: owner admin
+GET /books/sales: owner admin
+GET /books/suppliers: owner admin
 GET /books/suppliers/:vendorId: owner admin
+GET /books/takings: owner admin
+GET /books/takings/from-till: owner admin
 GET /clock/board: owner admin manager
 GET /clock/my-address: owner admin manager
 GET /clock/pins: owner admin manager
@@ -245,11 +251,16 @@ POST /books/accounts: owner admin
 POST /books/accounts/:id/archive: owner admin
 POST /books/bills: owner admin
 POST /books/bills/:id/pay: owner admin
+POST /books/customers: owner admin
+POST /books/customers/:id/archive: owner admin
 POST /books/entries: owner admin
 POST /books/entries/:id/post: owner admin
 POST /books/entries/:id/reverse: owner admin
 POST /books/payments/sepa: owner admin
+POST /books/sales: owner admin
+POST /books/sales/:id/receive: owner admin
 POST /books/setup: owner admin
+POST /books/takings: owner admin
 POST /books/years: owner admin
 POST /books/years/:id/close: owner admin
 POST /clock/corrections: owner admin manager
@@ -365,6 +376,7 @@ PUT /backups/keep: owner admin
 PUT /backups/upload: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /barcodes/services: owner admin
 PUT /books/accounts/:id: owner admin
+PUT /books/customers/:id: owner admin
 PUT /books/entries/:id: owner admin
 PUT /books/suppliers/:vendorId: owner admin
 PUT /clock/rules/:siteId: owner admin manager

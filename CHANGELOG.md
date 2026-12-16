@@ -7,6 +7,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - The Sites screen's "Establishment unit number" now also goes to the own till as ten digits (till contract 0.4.0), however it was typed. A number that is not ten digits is left out and the till asks for it to be filled in.
 
+## Next: Accounting, sales and customers (phase 3), and two screens of phase 2
+
+- **Back office, Books, Takings:** type a day's takings by VAT rate and by how they were paid (cash, card, vouchers); both must add up to the same amount. With the till on, one button fills the figures in from what the till closed that day, for you to check and book. A day is booked once; take its entry back to book it again.
+- **Back office, Books, Sales:** keep customers, issue numbered invoices and credit notes to them (numbers run without gaps per year, as `2027/0001`), mark them received, and see what customers owe by how late it is. Nothing is sent to the customer yet: send the invoice yourself.
+- **Back office, Books, Suppliers and Bills:** the screens for a supplier's VAT number, address and bank account, and for the payment file (tick open invoices, type your own account, download the file for your bank; asks your password again).
+- Database change: migration 0067 (three new tables). Not in the backup file yet.
+
 ## Next: Accounting, purchases and payables (phase 2)
 
 - **Back office, Books, Bills:** type in a supplier's invoice or credit note and it is booked at once (costs, VAT to recover, what is owed to the supplier), see what is owed per supplier, and mark a bill paid, which writes the bank entry. The same supplier and number is refused a second time. A bill is due after the supplier's payment days (30 days when none is set).

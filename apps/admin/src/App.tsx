@@ -208,7 +208,7 @@ export function App() {
     else if (section === "clockRules") screen = <ClockRulesScreen />;
     else if (section === "menus") screen = <MenusScreen role={company.role} go={go} />;
     else if (section === "stations") screen = <StationsScreen role={company.role} go={go} />;
-    else if (section === "books") screen = <BooksScreen role={company.role} go={go} />;
+    else if (section === "books") screen = <BooksScreen role={company.role} go={go} tillOn={apps.kitchen && apps.till !== false} />;
     else if (section === "till") screen = <TillScreen role={company.role} go={go} />;
     else if (section === "apps") screen = <AppsScreen onChanged={() => void load()} />;
     else if (section === "notifications") screen = <NotificationsScreen />;

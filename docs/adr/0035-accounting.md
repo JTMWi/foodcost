@@ -1,6 +1,6 @@
 # 0035 Accounting: the books
 
-Date: 2026-12-16 · Status: accepted (phases 1 and 2 built; later phases wait for John's go)
+Date: 2026-12-16 · Status: accepted (phases 1 to 3 built; phase 4 waits for John's go)
 
 ## Context
 John wants Accounting as an optional component: double-entry books with personnel, VAT, invoices, reconciliation,
@@ -49,6 +49,23 @@ everything below that touches them is unconfirmed and says so.
   only and does not import the importer.
 - **Not yet built in phase 2**: screens for a supplier's details and the SEPA file (the routes exist), reading a Peppol or PDF
   invoice into a bill by itself, matching a bill to a bank line (phase 4).
+
+## Phase 3: sales and customers
+- **Customers** (`ledger_customers`, migration 0067): name, VAT number, address, email, days to pay. Archived, never removed.
+- **Invoices and credit notes to customers** (`ledger_sales`): posted at once in the sales journal (customers on 400, income on the
+  chosen accounts, VAT payable on 451). The invoice number runs without gaps per financial year (`2027/0001`, a lock and a unique
+  index) and is its own series, apart from the entry numbers of the sales journal. Money received writes a bank entry (550
+  against 400). Receivables are listed by customer and lateness, credit notes taken off. Nothing is sent to the customer: the
+  invoice goes by hand for now, and the legal mentions on an invoice are not checked (the law text was not readable).
+- **Daily takings** (A9: typed first): by VAT code (VAT included) and by how it was paid, booked as one entry in the sales
+  journal (cash on 570; card, voucher and other on the clearing account 580; income by rate on 7000 to 7003; VAT on 451). Both
+  sides must add up to the same amount, a day is booked once (take the entry back to book it again), and a day not yet over is
+  refused. No table: the entries carry source `takings` and the day.
+- **Link with the till** appears only while both parts are on: `GET /books/takings/from-till` (`appsOfPath` names accounting
+  and the till) reads the closed sales of the till for a business day, refunds taken off and training left out, and the screen
+  fills the figures in to check and book. It changes nothing by itself. With the till off, takings are typed.
+- **Not yet in phase 3**: sending an invoice (Peppol or mail), a printed or PDF invoice, matching card payments on 580 to the bank
+  (phase 4), a cash difference line.
 
 ## Phases (John, A4 and A12)
 Phases 1 (books) and 2 (purchases and payables) are built in a row; then John is asked again. Phases 3 to 4 (sales and

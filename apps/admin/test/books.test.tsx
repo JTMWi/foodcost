@@ -192,4 +192,94 @@ describe("the Books screen", () => {
     });
     expect(await screen.findByText(/The file is ready and was downloaded: 1 payments, 121.00 in all/)).toBeTruthy();
   });
+
+  const rates = [
+    { code: "A", percent: 21 },
+    { code: "B", percent: 12 },
+  ];
+  const open = {
+    "GET /kitchen/books": { body: { set: true, years: [year], journals, vatRates: rates, may: { write: true, close: true } } },
+    "GET /kitchen/books/entries": { body: { entries: [], more: false } },
+  };
+
+  it("fills the takings from the till, then books them in whole cents", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const server = fakeServer({
+      ...open,
+      "GET /kitchen/books/takings": {
+        body: { days: [{ date: "2031-01-03", entryId: "e1", ref: "SAL/2031/0001", totalCents: 5000, reversed: false }] },
+      },
+      "GET /kitchen/books/takings/from-till": {
+        body: {
+          date: "2031-01-04",
+          tickets: 2,
+          sales: [{ vatCode: "A", grossCents: 12100 }],
+          payments: [{ method: "card", cents: 12100 }],
+        },
+      },
+      "POST /kitchen/books/takings": { status: 201, body: { ref: "SAL/2031/0002" } },
+    });
+    render(<BooksScreen role="owner" go={() => {}} tillOn />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Takings" }));
+    expect(await screen.findByText(/SAL\/2031\/0001/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2031-01-04" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fill in from the till" }));
+    await screen.findByText(/Filled in from 2 tickets/);
+    expect((screen.getByLabelText("Sold at VAT A (21%)") as HTMLInputElement).value).toBe("121.00");
+    expect((screen.getByLabelText("Paid by card") as HTMLInputElement).value).toBe("121.00");
+    fireEvent.click(screen.getByRole("button", { name: "Book the takings" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/takings").filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(server.sent("/kitchen/books/takings").find((c) => c.method === "POST")!.body).toEqual({
+      date: "2031-01-04",
+      sales: [{ vatCode: "A", grossCents: 12100 }],
+      payments: [{ method: "card", cents: 12100 }],
+    });
+  });
+
+  it("offers no till button without the till, and issues an invoice to a customer", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const sale = {
+      id: "s1",
+      customerName: "Catering Co",
+      number: "2031/0001",
+      dueDate: "2031-02-04",
+      kind: "invoice",
+      totalCents: 12100,
+      openCents: 12100,
+    };
+    const server = fakeServer({
+      ...open,
+      "GET /kitchen/books/takings": { body: { days: [] } },
+      "GET /kitchen/books/sales": { body: { sales: [sale] } },
+      "GET /kitchen/books/receivables": {
+        body: { rows: [{ customerName: "Catering Co", openCents: 12100 }], totals: { openCents: 12100 } },
+      },
+      "GET /kitchen/books/customers": {
+        body: { customers: [{ id: "c1", name: "Catering Co", vatNumber: null, paymentDays: 14, archived: false }] },
+      },
+      "GET /kitchen/books/accounts": {
+        body: { accounts: [{ id: "a7", code: "7000", name: "Sales at 21% VAT", kind: "income", archived: false }] },
+      },
+      "POST /kitchen/books/sales": { status: 201, body: { number: "2031/0002" } },
+      "POST /kitchen/books/sales/s1/receive": { body: {} },
+    });
+    render(<BooksScreen role="owner" go={() => {}} />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Takings" }));
+    await screen.findByText("No takings booked yet.");
+    expect(screen.queryByRole("button", { name: "Fill in from the till" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sales" }));
+    expect(await screen.findByText("2031/0001 · Catering Co")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mark 2031/0001 as received today" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/sales/s1/receive")).toHaveLength(1));
+    fireEvent.change(await screen.findByLabelText("Customer"), { target: { value: "c1" } });
+    fireEvent.change(screen.getByLabelText("Income account"), { target: { value: "a7" } });
+    fireEvent.change(screen.getByLabelText("Amount before VAT"), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Issue the invoice" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/sales").filter((c) => c.method === "POST")).toHaveLength(1));
+    const sent = server.sent("/kitchen/books/sales").find((c) => c.method === "POST")!.body as { customerId: string; lines: unknown[] };
+    expect(sent.customerId).toBe("c1");
+    expect(sent.lines).toEqual([{ accountId: "a7", netCents: 10000, vatCode: "A" }]);
+  });
 });
