@@ -48,7 +48,10 @@ export async function transferRecipe(scope: CompanyScope, input: TransferInput):
   if (!recipe || !row) throw new InputError("That recipe doesn't exist any more.", "recipeId");
   const name = row.name;
   if (!ref || !recipe.yield || !(recipe.servings > 0))
-    throw new InputError(`${name} doesn't say how much it makes, so it can't be kept ready-made and sent on.`, "recipeId");
+    throw new InputError(`${name} doesn't say how much it makes, so it can't be kept ready-made and sent on.`, "recipeId", {
+      key: "{{name}} doesn't say how much it makes, so it can't be kept ready-made and sent on.",
+      values: { name },
+    });
   if (input.fromSiteId === input.toSiteId) throw new InputError("Choose another site than the one that makes it.", "siteId");
   const from = await siteOf(scope, input.fromSiteId);
   const to = await siteOf(scope, input.toSiteId);
@@ -72,13 +75,23 @@ export async function transferRecipe(scope: CompanyScope, input: TransferInput):
   const source = items.find((i) => i.site_id === from.id);
   const target = items.find((i) => i.site_id === to.id);
   if (!source)
-    throw new InputError(`${name} is not kept in stock at ${from.name}. Keep it there first, so what is made can be sent.`, "siteId");
-  if (!target) throw new InputError(`${name} is not kept in stock at ${to.name}. Keep it there first, so it can receive it.`, "siteId");
+    throw new InputError(`${name} is not kept in stock at ${from.name}. Keep it there first, so what is made can be sent.`, "siteId", {
+      key: "{{name}} is not kept in stock at {{name2}}. Keep it there first, so what is made can be sent.",
+      values: { name, name2: from.name },
+    });
+  if (!target)
+    throw new InputError(`${name} is not kept in stock at ${to.name}. Keep it there first, so it can receive it.`, "siteId", {
+      key: "{{name}} is not kept in stock at {{name2}}. Keep it there first, so it can receive it.",
+      values: { name, name2: to.name },
+    });
   const batch = (servings: number, unit: string) => convertQty((servings / recipe.servings) * recipe.yield!.qty, recipe.yield!.unit, unit);
   const outQty = batch(input.servings, source.unit);
   const inQty = batch(input.servings, target.unit);
   if (outQty == null || inQty == null || !(outQty > 0))
-    throw new InputError(`The amount of ${name} can't be worked out in the unit it is kept in.`, "servings");
+    throw new InputError(`The amount of ${name} can't be worked out in the unit it is kept in.`, "servings", {
+      key: "The amount of {{name}} can't be worked out in the unit it is kept in.",
+      values: { name },
+    });
   const taken = round(outQty);
   const arrives = round(inQty);
 
@@ -98,6 +111,10 @@ export async function transferRecipe(scope: CompanyScope, input: TransferInput):
     throw new InputError(
       `Only ${have} ${source.unit} of ${name} is kept at ${from.name}; ${taken} ${source.unit} is to go. Record that it was made first, or count it.`,
       "servings",
+      {
+        key: "Only {{have}} {{unit}} of {{name}} is kept at {{name2}}; {{taken}} {{unit}} is to go. Record that it was made first, or count it.",
+        values: { have, unit: source.unit, name, name2: from.name, taken },
+      },
     );
   const moves: { itemId: string; locationId: string; qty: number; unit: string; unitCents?: number }[] = [];
   const price = unitCentsNow(book.pack(ref), source.unit);
@@ -123,7 +140,11 @@ export async function transferRecipe(scope: CompanyScope, input: TransferInput):
     .orderBy("position")
     .orderBy("name_key")
     .executeTakeFirst();
-  if (!place) throw new InputError(`Add a stock location at ${to.name} first.`, "siteId");
+  if (!place)
+    throw new InputError(`Add a stock location at ${to.name} first.`, "siteId", {
+      key: "Add a stock location at {{name}} first.",
+      values: { name: to.name },
+    });
   const own = await scope
     .selectFrom("stock_levels")
     .select(["id", "qty"])

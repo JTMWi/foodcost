@@ -66,7 +66,11 @@ async function rowOf(scope: CompanyScope, id: string): Promise<Row> {
 }
 const text = (raw: unknown, field: string, what: string) => {
   const t = String(raw ?? "").trim() || null;
-  if (t && t.length > 300) throw new InputError(`Keep the ${what} under 300 characters.`, field);
+  if (t && t.length > 300)
+    throw new InputError(`Keep the ${what} under 300 characters.`, field, {
+      key: "Keep the {{what}} under 300 characters.",
+      values: { what },
+    });
   return t;
 };
 
@@ -96,6 +100,10 @@ export async function askTimeOff(
     throw new InputError(
       `There is already a request from ${clash.from} to ${clash.to}. Take that one back first, or choose other days.`,
       "from",
+      {
+        key: "There is already a request from {{from}} to {{to}}. Take that one back first, or choose other days.",
+        values: { from: clash.from, to: clash.to },
+      },
     );
   const id = crypto.randomUUID();
   await createRow(

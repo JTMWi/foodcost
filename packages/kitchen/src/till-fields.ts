@@ -42,21 +42,34 @@ export async function listDepartments(scope: CompanyScope): Promise<Department[]
  */
 export async function saveDepartments(scope: CompanyScope, ctx: ChangeContext, raw: unknown): Promise<Department[]> {
   if (!Array.isArray(raw)) throw new InputError("Send the list of departments.", "departments");
-  if (raw.length > DEPARTMENTS_MAX) throw new InputError(`A list of at most ${DEPARTMENTS_MAX} departments.`, "departments");
+  if (raw.length > DEPARTMENTS_MAX)
+    throw new InputError(`A list of at most ${DEPARTMENTS_MAX} departments.`, "departments", {
+      key: "A list of at most {{DEPARTMENTS_MAX}} departments.",
+      values: { DEPARTMENTS_MAX },
+    });
   const asked = raw.map((d) => {
     const o = d && typeof d === "object" ? (d as Record<string, unknown>) : {};
     const name = typeof o.name === "string" ? o.name.trim().replace(/\s+/g, " ") : "";
     const code = typeof o.code === "string" ? o.code.trim() : "";
     if (!name || name.length > 40) throw new InputError("Give every department a name of 1 to 40 characters.", "departments");
     if (!CODE.test(code))
-      throw new InputError(`Give "${name}" a code of 1 to 20 letters or digits (a dot, dash or underscore may be inside).`, "departments");
+      throw new InputError(`Give "${name}" a code of 1 to 20 letters or digits (a dot, dash or underscore may be inside).`, "departments", {
+        key: 'Give "{{name}}" a code of 1 to 20 letters or digits (a dot, dash or underscore may be inside).',
+        values: { name },
+      });
     return { id: typeof o.id === "string" ? o.id : null, code, name };
   });
   for (const [i, d] of asked.entries()) {
     if (asked.some((x, j) => j !== i && x.code.toLowerCase() === d.code.toLowerCase()))
-      throw new InputError(`The code ${d.code} is in the list twice.`, "departments");
+      throw new InputError(`The code ${d.code} is in the list twice.`, "departments", {
+        key: "The code {{code}} is in the list twice.",
+        values: { code: d.code },
+      });
     if (asked.some((x, j) => j !== i && x.name.toLowerCase() === d.name.toLowerCase()))
-      throw new InputError(`"${d.name}" is in the list twice.`, "departments");
+      throw new InputError(`"${d.name}" is in the list twice.`, "departments", {
+        key: '"{{name}}" is in the list twice.',
+        values: { name: d.name },
+      });
   }
   const now = ctx.now ?? Date.now();
   const stored = await scope.selectFrom("departments").selectAll().execute();
@@ -78,7 +91,11 @@ export async function saveDepartments(scope: CompanyScope, ctx: ChangeContext, r
     }
     kept.add(row.id);
     const clash = stored.find((r) => r.id !== row.id && r.code.toLowerCase() === d.code.toLowerCase());
-    if (clash) throw new InputError(`The code ${d.code} belongs to the department "${clash.name}".`, "departments");
+    if (clash)
+      throw new InputError(`The code ${d.code} belongs to the department "${clash.name}".`, "departments", {
+        key: 'The code {{code}} belongs to the department "{{name}}".',
+        values: { code: d.code, name: clash.name },
+      });
     const patch: { code?: string; name?: string; position?: number; archived_at?: null } = {};
     if (row.code !== d.code) patch.code = d.code;
     if (row.name !== d.name) patch.name = d.name;
@@ -162,6 +179,10 @@ export async function setTillFields(
         throw new InputError(
           `${dish.name} was published to a till with the code ${dish.product_code}, so it keeps that code. For another code, make a new dish.`,
           "productCode",
+          {
+            key: "{{name}} was published to a till with the code {{product_code}}, so it keeps that code. For another code, make a new dish.",
+            values: { name: dish.name, product_code: dish.product_code },
+          },
         );
       if (code && !CODE.test(code))
         throw new InputError("A product code is 1 to 20 letters or digits (a dot, dash or underscore may be inside).", "productCode");
@@ -173,12 +194,20 @@ export async function setTillFields(
           .where("product_code", "is not", null)
           .execute();
         const other = others.find((o) => o.id !== dish.id && o.product_code!.toLowerCase() === code.toLowerCase());
-        if (other) throw new InputError(`The code ${code} is the code of ${other.name}. Two products never share a code.`, "productCode");
+        if (other)
+          throw new InputError(`The code ${code} is the code of ${other.name}. Two products never share a code.`, "productCode", {
+            key: "The code {{code}} is the code of {{name}}. Two products never share a code.",
+            values: { code, name: other.name },
+          });
         const before = published.get(code.toLowerCase());
         if (before !== undefined && before !== dish.id)
           throw new InputError(
             `The code ${code} was used for a product that a till knows. A code is never given to another product.`,
             "productCode",
+            {
+              key: "The code {{code}} was used for a product that a till knows. A code is never given to another product.",
+              values: { code },
+            },
           );
       }
       patch.product_code = code || null;

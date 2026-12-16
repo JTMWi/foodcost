@@ -24,7 +24,11 @@ export function sniffImage(b: Uint8Array): ImageMime | null {
 }
 
 export async function saveImage(scope: CompanyScope, bytes: Uint8Array, opts: { userId: string | null; now?: number }): Promise<string> {
-  if (bytes.length > IMAGE_MAX_BYTES) throw new InputError(`That picture is too large. The limit is ${IMAGE_MAX_BYTES / 1024 / 1024} MB.`);
+  if (bytes.length > IMAGE_MAX_BYTES)
+    throw new InputError(`That picture is too large. The limit is ${IMAGE_MAX_BYTES / 1024 / 1024} MB.`, undefined, {
+      key: "That picture is too large. The limit is {{v1}} MB.",
+      values: { v1: IMAGE_MAX_BYTES / 1024 / 1024 },
+    });
   const mime = sniffImage(bytes);
   if (!mime) throw new InputError("That file isn't a JPEG, PNG or WebP picture.");
   const id = crypto.randomUUID();

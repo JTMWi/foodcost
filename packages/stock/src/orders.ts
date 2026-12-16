@@ -401,17 +401,33 @@ async function cleanLines(scope: CompanyScope, lines: unknown): Promise<Omit<Ord
   const extras = await scope.selectFrom("ingredient_packs").select(["ingredient_id", "qty", "unit", "price_cents"]).execute();
   return lines.map((raw: OrderLineInput, n) => {
     const ing = ings.get(String(raw?.ingredientId ?? ""));
-    if (!ing) throw new InputError(`Line ${n + 1}: choose an ingredient from the price list.`, `lines.${n}.ingredientId`);
+    if (!ing)
+      throw new InputError(`Line ${n + 1}: choose an ingredient from the price list.`, `lines.${n}.ingredientId`, {
+        key: "Line {{v1}}: choose an ingredient from the price list.",
+        values: { v1: n + 1 },
+      });
     const packs = Number(raw.packs);
-    if (!(packs > 0 && packs <= 100_000)) throw new InputError(`Line ${n + 1}: order more than 0.`, `lines.${n}.packs`);
+    if (!(packs > 0 && packs <= 100_000))
+      throw new InputError(`Line ${n + 1}: order more than 0.`, `lines.${n}.packs`, {
+        key: "Line {{v1}}: order more than 0.",
+        values: { v1: n + 1 },
+      });
     let packQty = raw.packQty == null ? ing.pack_qty : Number(raw.packQty);
     let packUnit = raw.packUnit == null ? ing.pack_unit : String(raw.packUnit);
     if (packQty == null || !packUnit) {
       packQty = 1;
       packUnit = packUnit ?? "each";
     }
-    if (!(packQty > 0 && packQty < 1_000_000)) throw new InputError(`Line ${n + 1}: the pack size is more than 0.`, `lines.${n}.packQty`);
-    if (!isUnit(packUnit)) throw new InputError(`Line ${n + 1}: choose a unit from the list.`, `lines.${n}.packUnit`);
+    if (!(packQty > 0 && packQty < 1_000_000))
+      throw new InputError(`Line ${n + 1}: the pack size is more than 0.`, `lines.${n}.packQty`, {
+        key: "Line {{v1}}: the pack size is more than 0.",
+        values: { v1: n + 1 },
+      });
+    if (!isUnit(packUnit))
+      throw new InputError(`Line ${n + 1}: choose a unit from the list.`, `lines.${n}.packUnit`, {
+        key: "Line {{v1}}: choose a unit from the list.",
+        values: { v1: n + 1 },
+      });
     // The price list's price holds only for the price list's pack; another pack size has the price saved with it.
     const samePack = ing.pack_qty === packQty && ing.pack_unit === packUnit;
     const other = samePack ? undefined : extras.find((e) => e.ingredient_id === ing.id && e.qty === packQty && e.unit === packUnit);
@@ -634,10 +650,18 @@ export async function receiveOrder(
   const want = Array.isArray(input.lines) ? input.lines : [];
   for (const [n, w] of want.entries()) {
     const line = lines.find((l) => l.id === w?.lineId);
-    if (!line) throw new InputError(`Line ${n + 1} is not on this order.`, `lines.${n}.lineId`);
+    if (!line)
+      throw new InputError(`Line ${n + 1} is not on this order.`, `lines.${n}.lineId`, {
+        key: "Line {{v1}} is not on this order.",
+        values: { v1: n + 1 },
+      });
     const packs = Number(w.packs);
     if (packs === 0) continue;
-    if (!(packs > 0 && packs <= 100_000)) throw new InputError(`${line.name}: enter how many packs came in.`, `lines.${n}.packs`);
+    if (!(packs > 0 && packs <= 100_000))
+      throw new InputError(`${line.name}: enter how many packs came in.`, `lines.${n}.packs`, {
+        key: "{{name}}: enter how many packs came in.",
+        values: { name: line.name },
+      });
     const r = await recordUsage(scope, {
       kind: "received",
       ingredientId: line.ingredient_id,

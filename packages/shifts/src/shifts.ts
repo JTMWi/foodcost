@@ -287,6 +287,10 @@ async function refuseOverlap(scope: CompanyScope, wanted: Slot[]) {
     throw new InputError(
       `${person?.display_name ?? "This person"} already works on ${hit.day} from ${formatTime(hit.start_min)} to ${formatTime(hit.end_min)}. Move one of the two shifts or give this one to someone else.`,
       "staffId",
+      {
+        key: "{{v1}} already works on {{day}} from {{v2}} to {{v3}}. Move one of the two shifts or give this one to someone else.",
+        values: { v1: person?.display_name ?? "This person", day: hit.day, v2: formatTime(hit.start_min), v3: formatTime(hit.end_min) },
+      },
     );
   }
 }
@@ -311,6 +315,10 @@ async function refuseTimeOff(scope: CompanyScope, wanted: Slot[]) {
     throw new InputError(
       `${person?.display_name ?? "This person"} has approved time off from ${hit.from_day} to ${hit.to_day}. Choose someone else or another day.`,
       "staffId",
+      {
+        key: "{{v1}} has approved time off from {{from_day}} to {{to_day}}. Choose someone else or another day.",
+        values: { v1: person?.display_name ?? "This person", from_day: hit.from_day, to_day: hit.to_day },
+      },
     );
   }
 }
@@ -500,7 +508,11 @@ export async function placeWeek(
   const site = await scope.selectFrom("sites").select("id").where("id", "=", siteId).where("archived_at", "is", null).executeTakeFirst();
   if (!site) throw new InputError("That site isn't in the list any more. Choose again.", "siteId");
   const there = (await shiftRows(scope, { from: to, to: addDays(to, span - 1), siteId })).filter((r) => !r.removed);
-  if (there.length > 0) throw new InputError(`That ${what} already has shifts at this site. Choose an empty ${what}.`, "to");
+  if (there.length > 0)
+    throw new InputError(`That ${what} already has shifts at this site. Choose an empty ${what}.`, "to", {
+      key: "That {{what}} already has shifts at this site. Choose an empty {{what}}.",
+      values: { what },
+    });
   const active = async (table: "staff" | "positions") =>
     new Set((await scope.selectFrom(table).select("id").where("archived_at", "is", null).execute()).map((r) => r.id));
   const people = await active("staff");

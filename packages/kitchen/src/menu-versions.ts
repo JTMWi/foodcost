@@ -213,7 +213,11 @@ export async function publishMenuVersion(
   const now = opts.now ?? Date.now();
   const version: MenuVersion = { ...body, number: (last?.number ?? 0) + 1, publishedAt: now };
   const wrong = [...problems(menuVersionSchema, version).map((p) => `${p.path} ${p.message}`), ...menuVersionFaults(version)];
-  if (wrong.length) throw new InputError(`This menu can't be published: ${wrong.slice(0, 3).join("; ")}.`);
+  if (wrong.length)
+    throw new InputError(`This menu can't be published: ${wrong.slice(0, 3).join("; ")}.`, undefined, {
+      key: "This menu can't be published: {{v1}}.",
+      values: { v1: wrong.slice(0, 3).join("; ") },
+    });
   const snapshot = JSON.stringify(version);
   const row = {
     id: crypto.randomUUID(),

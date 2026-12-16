@@ -53,7 +53,10 @@ export async function setNeeds(
       throw new InputError("A weekday is a number from 0 (Monday) to 6 (Sunday).", "needs");
     const count = raw.count ?? 0;
     if (typeof count !== "number" || !Number.isInteger(count) || count < 0 || count > MAX_NEED)
-      throw new InputError(`Give the number of people as a whole number from 0 to ${MAX_NEED}.`, "needs");
+      throw new InputError(`Give the number of people as a whole number from 0 to ${MAX_NEED}.`, "needs", {
+        key: "Give the number of people as a whole number from 0 to {{MAX_NEED}}.",
+        values: { MAX_NEED },
+      });
     wanted.set(`${positionId}|${weekday}`, { positionId, weekday, count });
   }
   const have = await scope

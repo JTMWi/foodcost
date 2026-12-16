@@ -36,17 +36,32 @@ export function parseDay(text: unknown, field: string): Period[] {
     .split(/[,;]|\band\b/i)
     .map((p) => p.trim())
     .filter(Boolean);
-  if (parts.length > MAX_PERIODS) throw new InputError(`Give at most ${MAX_PERIODS} periods for one day.`, field);
+  if (parts.length > MAX_PERIODS)
+    throw new InputError(`Give at most ${MAX_PERIODS} periods for one day.`, field, {
+      key: "Give at most {{MAX_PERIODS}} periods for one day.",
+      values: { MAX_PERIODS },
+    });
   const out: Period[] = [];
   let end = -1;
   for (const [i, part] of parts.entries()) {
     const sides = part.split(/\s*(?:-|–|—|\bto\b|\buntil\b)\s*/i);
     const from = sides.length === 2 ? minutes(sides[0]!) : null;
     const to = sides.length === 2 ? minutes(sides[1]!) : null;
-    if (from === null || to === null) throw new InputError(`"${part}" isn't a period. ${EXAMPLE}`, field);
-    if (from < end) throw new InputError(`"${part}" starts before the period in front of it ends. Put the periods in order.`, field);
+    if (from === null || to === null)
+      throw new InputError(`"${part}" isn't a period. ${EXAMPLE}`, field, {
+        key: '"{{part}}" isn\'t a period. {{EXAMPLE}}',
+        values: { part, EXAMPLE },
+      });
+    if (from < end)
+      throw new InputError(`"${part}" starts before the period in front of it ends. Put the periods in order.`, field, {
+        key: '"{{part}}" starts before the period in front of it ends. Put the periods in order.',
+        values: { part },
+      });
     if (to <= from && i < parts.length - 1)
-      throw new InputError(`"${part}" runs past midnight, so it has to be the last period of the day.`, field);
+      throw new InputError(`"${part}" runs past midnight, so it has to be the last period of the day.`, field, {
+        key: '"{{part}}" runs past midnight, so it has to be the last period of the day.',
+        values: { part },
+      });
     out.push({ from: clock(from), to: clock(to) });
     end = to <= from ? 1440 : to;
   }

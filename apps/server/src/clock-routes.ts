@@ -124,8 +124,16 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp, trustedP
         const open = question ? await openTasksOf(s, person.id, before.day!, await viewerOf(c, s, person.id)) : [];
         if (open.length && typeof input.tasksDone !== "boolean")
           throw new InputError(
-            `You have ${open.length} ${open.length === 1 ? "task" : "tasks"} still open today. Say whether they were done, then clock out.`,
+            open.length === 1
+              ? "You have 1 task still open today. Say whether they were done, then clock out."
+              : `You have ${open.length} tasks still open today. Say whether they were done, then clock out.`,
             "tasksDone",
+            open.length === 1
+              ? { key: "You have 1 task still open today. Say whether they were done, then clock out." }
+              : {
+                  key: "You have {{count}} tasks still open today. Say whether they were done, then clock out.",
+                  values: { count: open.length },
+                },
           );
         const status = await clockAction(s, {
           staffId: person.id,

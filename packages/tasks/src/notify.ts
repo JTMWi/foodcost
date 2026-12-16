@@ -59,7 +59,10 @@ export async function taskLateMinutes(scope: CompanyScope): Promise<number> {
 }
 export async function setTaskLateMinutes(scope: CompanyScope, raw: unknown, now = Date.now()): Promise<number> {
   if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 0 || raw > LATE_TASK_MAX)
-    throw new InputError(`Give a whole number of minutes from 0 to ${LATE_TASK_MAX}.`, "taskLateMinutes");
+    throw new InputError(`Give a whole number of minutes from 0 to ${LATE_TASK_MAX}.`, "taskLateMinutes", {
+      key: "Give a whole number of minutes from 0 to {{LATE_TASK_MAX}}.",
+      values: { LATE_TASK_MAX },
+    });
   await scope
     .insertInto("company_settings", { key: LATE_KEY, value: String(raw), updated_at: now })
     .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: String(raw), updated_at: now }))

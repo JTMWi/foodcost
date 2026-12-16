@@ -36,7 +36,10 @@ function countryVat(country: string): Record<SalesChannel, number> {
 const percent = (v: unknown, field: string, what: string, { min = 0, max = 100, allowZero = true } = {}) => {
   const n = Number(v);
   if (!Number.isFinite(n) || n < min || n > max || (!allowZero && n === 0))
-    throw new InputError(`${what} is a percentage from ${allowZero ? min : ">" + min} to ${max}.`, field);
+    throw new InputError(`${what} is a percentage from ${allowZero ? min : ">" + min} to ${max}.`, field, {
+      key: "{{what}} is a percentage from {{v1}} to {{max}}.",
+      values: { what, v1: allowZero ? min : ">" + min, max },
+    });
   return n;
 };
 
@@ -112,16 +115,27 @@ async function cleanComponents(scope: CompanyScope, list: ComponentInput[]) {
           throw new InputError(
             `${ok.name} doesn't say how much it makes. Add that to the recipe ("Makes"), or take servings of it.`,
             `${field}.unit`,
+            {
+              key: '{{name}} doesn\'t say how much it makes. Add that to the recipe ("Makes"), or take servings of it.',
+              values: { name: ok.name },
+            },
           );
         if (convertQty(1, unit, ok.yield_unit) == null)
-          throw new InputError(`${ok.name} makes an amount in ${ok.yield_unit}; choose a unit like that, or servings.`, `${field}.unit`);
+          throw new InputError(`${ok.name} makes an amount in ${ok.yield_unit}; choose a unit like that, or servings.`, `${field}.unit`, {
+            key: "{{name}} makes an amount in {{yield_unit}}; choose a unit like that, or servings.",
+            values: { name: ok.name, yield_unit: ok.yield_unit },
+          });
       }
       out.push({ position: i, recipe_id: c.recipeId, ingredient_id: null, qty: Number(c.qty), unit });
     } else {
       if (!isUnit(c.unit)) throw new InputError("Choose a unit from the list.", `${field}.unit`);
       const ok = await scope.selectFrom("ingredients").select(["id", "name", "kind"]).where("id", "=", c.ingredientId).executeTakeFirst();
       if (!ok) throw new InputError("That ingredient no longer exists.", field);
-      if (ok.kind === "prep") throw new InputError(`${ok.name} is made here: add its recipe to the dish instead.`, field);
+      if (ok.kind === "prep")
+        throw new InputError(`${ok.name} is made here: add its recipe to the dish instead.`, field, {
+          key: "{{name}} is made here: add its recipe to the dish instead.",
+          values: { name: ok.name },
+        });
       out.push({ position: i, recipe_id: null, ingredient_id: c.ingredientId, qty: Number(c.qty), unit: c.unit });
     }
   }
@@ -156,7 +170,11 @@ export const SERVING_WORDS_MAX = 2000;
 async function cleanServingPhotos(scope: CompanyScope, photos: MenuItemInput["servingPhotos"]): Promise<string | null> {
   if (photos == null) return null;
   if (!Array.isArray(photos)) throw new InputError("Pictures must be a list.", "servingPhotos");
-  if (photos.length > MAX_PHOTOS) throw new InputError(`A dish can have up to ${MAX_PHOTOS} pictures.`, "servingPhotos");
+  if (photos.length > MAX_PHOTOS)
+    throw new InputError(`A dish can have up to ${MAX_PHOTOS} pictures.`, "servingPhotos", {
+      key: "A dish can have up to {{MAX_PHOTOS}} pictures.",
+      values: { MAX_PHOTOS },
+    });
   const ids = await checkImages(scope, photos, "servingPhotos");
   return ids.length ? JSON.stringify(ids) : null;
 }

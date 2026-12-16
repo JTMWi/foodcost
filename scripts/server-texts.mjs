@@ -27,6 +27,15 @@ for (const file of sources) {
     const text = JSON.parse(`"${m[1]}"`);
     if (/^[A-Z]/.test(text) && text.includes(" ") && /[.?!]$/.test(text)) found.set(text, file);
   }
+  // A sentence with values: its name is the English text with {{values}} in it (`say.key`), written in the code beside the sentence.
+  for (const m of code.matchAll(/"((?:[^"\\\n]|\\.)*\{\{\w+\}\}(?:[^"\\\n]|\\.)*)"/g)) {
+    const text = JSON.parse(`"${m[1]}"`);
+    if (/^[A-Z{]/.test(text) && text.includes(" ")) found.set(text, file);
+  }
+  for (const m of code.matchAll(/\bkey:\s*"((?:[^"\\\n]|\\.)+)"/g)) {
+    const text = JSON.parse(`"${m[1]}"`);
+    if (/^[A-Z]/.test(text) && text.includes(" ") && /[.?!]$/.test(text)) found.set(text, file);
+  }
   templated += [...code.matchAll(/new (?:InputError|ConflictError)\(\s*`/g)].length;
 }
 const english = Object.fromEntries([...found.keys()].sort().map((t) => [t, t]));
@@ -43,13 +52,17 @@ for (const name of readdirSync(DIR).filter((f) => f.endsWith(".json") && f !== "
     if (!(key in english))
       problems.push(`${name}: "${key}" is not a sentence the server sends (any more). Take it out or fix the spelling.`);
     else if (typeof translated !== "string" || !translated.trim()) problems.push(`${name}: "${key}" has no text.`);
+    else {
+      const holes = (x) => (String(x).match(/\{\{\w+\}\}/g) ?? []).sort().join(" ");
+      if (holes(key) !== holes(translated)) problems.push(`${name}: "${key}" must use the same {{values}} as the English text.`);
+    }
   }
   const left = Object.keys(english).filter((k) => !(k in language)).length;
   console.log(
     `server messages (${name.replace(".json", "")}): ${left} of ${Object.keys(english).length} not translated yet; they are shown in English.`,
   );
 }
-console.log(`server messages: ${Object.keys(english).length} fixed sentences, ${templated} with values in them (not listed yet).`);
+console.log(`server messages: ${Object.keys(english).length} sentences; ${templated} written as a template (each needs a say key).`);
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);
