@@ -15,5 +15,22 @@
   "labour.kind_EXT": "Extra (%)",
   "labour.save": "Save mark-ups",
   "labour.saved": "Mark-ups saved.",
-  "labour.cantLoad": "The wage estimate could not be loaded."
+  "labour.cantLoad": "The wage estimate could not be loaded.",
+  "labour.limitSite": "Hours at this site: {{used}} of {{limit}}.",
+  "labour.limitMoney": "Wages: {{used}} of {{limit}}.",
+  "labour.limitPosition": "{{name}}: {{used}} of {{limit}}.",
+  "labour.limitKind": "{{name}}: {{used}} of {{limit}}.",
+  "labour.over": "Over the limit. {{line}}",
+  "labour.otherPosition": "A position",
+  "labour.limits": "Weekly limits for this site",
+  "labour.limitsHelp": "Hours or an amount a week for this site. They only warn: nothing is blocked. Leave a box empty for no limit.",
+  "labour.limitHours": "Hours a week at this site",
+  "labour.limitAmount": "Wages a week at this site (amount)",
+  "labour.limitFor": "Hours a week: {{name}}",
+  "labour.saveLimits": "Save limits",
+  "labour.limitsSaved": "Limits saved.",
+  "labour.name_OTH": "Fixed staff",
+  "labour.name_STU": "Student",
+  "labour.name_FLX": "Flexi-job",
+  "labour.name_EXT": "Extra"
 }

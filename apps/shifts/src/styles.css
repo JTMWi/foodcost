@@ -544,3 +544,11 @@ body {
 .sh-labour__markups {
   margin-top: 8px;
 }
+
+.sh-labour__limits {
+  margin: 0.25rem 0;
+  padding-left: 1.1rem;
+}
+.sh-labour__over {
+  font-weight: 600;
+}
