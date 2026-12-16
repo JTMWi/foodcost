@@ -202,6 +202,8 @@ export interface PositionsTable {
   id: string;
   company_id: string;
   name: string;
+  /** The colour chosen for it on the roster, 1 to 10 from the fixed set; null: the colour its place in the list gives it. */
+  color: number | null;
   archived_at: number | null;
   created_at: number;
 }

@@ -268,6 +268,7 @@ export function Roster({
   const shifts = loaded?.shifts ?? null;
   const nameOf = new Map(base.people.map((p) => [p.id, p.name]));
   const positionOf = new Map(base.positions.map((p) => [p.id, p.name]));
+  const colourOf = new Map(base.positions.map((p) => [p.id, p.color]));
   const who = (id: string | null) => (id === null ? t("roster.openShift") : (nameOf.get(id) ?? t("roster.someoneWhoLeft")));
   const shown = applyFilters(shifts ?? [], filters, base.people);
   // A month is shown in whole weeks; what is published is the month itself.
@@ -278,7 +279,7 @@ export function Roster({
   const kinds = kindNames();
   const states: Record<Shift["state"], string> = {
     same: "",
-    never: t("roster.notPublished"),
+    never: "",
     changed: t("roster.changed"),
     removed: t("roster.takenOff"),
   };
@@ -550,13 +551,29 @@ export function Roster({
                         const note = [stopped ? t("roster.blockedByCheck") : "", states[s.state], clash ? t("roster.saidCantWork") : ""]
                           .filter(Boolean)
                           .join(" · ");
+                        // The position's colour is the shift's edge; the edge is dashed while staff were not told about the shift
+                        // as it is now. A new shift says so by that edge alone, with the words kept for whoever can't see it.
+                        const colour = s.positionId ? colourOf.get(s.positionId) : undefined;
+                        const edge = ["sh-shift", colour ? `sh-pos--${colour}` : "", s.state === "same" ? "" : "sh-shift--draft"]
+                          .filter(Boolean)
+                          .join(" ");
+                        const value =
+                          s.state === "never" ? (
+                            <>
+                              {note}
+                              <span className="fc-visually-hidden">
+                                {note ? ` · ${t("roster.notPublished")}` : t("roster.notPublished")}
+                              </span>
+                            </>
+                          ) : (
+                            note
+                          );
                         const link = (
                           <LinkLine
-                            key={s.id}
                             href={`#roster/shift/${s.id}`}
                             label={label}
                             sub={sub}
-                            value={note}
+                            value={value}
                             {...status}
                             onOpen={() => go(`roster/shift/${s.id}`)}
                           />
@@ -565,7 +582,7 @@ export function Roster({
                         if (mover && s.state !== "removed") {
                           const picked = moving?.shift.id === s.id;
                           return (
-                            <div key={s.id} className={picked ? "sh-shiftrow sh-shiftrow--moving" : "sh-shiftrow"}>
+                            <div key={s.id} className={`${edge} ${picked ? "sh-shiftrow sh-shiftrow--moving" : "sh-shiftrow"}`}>
                               {link}
                               <mover.MoveHandle
                                 id={s.id}
@@ -582,7 +599,11 @@ export function Roster({
                             </div>
                           );
                         }
-                        return plans ? link : <Line key={s.id} label={label} sub={sub} value={note} {...status} />;
+                        return (
+                          <div key={s.id} className={edge}>
+                            {plans ? link : <Line label={label} sub={sub} value={value} {...status} />}
+                          </div>
+                        );
                       })}
                       {moving && mover ? (
                         <mover.DayPlace day={d} moving={moving} {...places} />

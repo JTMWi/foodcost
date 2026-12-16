@@ -13,6 +13,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Back office, Roles: the switches of a part that is off are not shown. A role keeps them, and they show again when the part is on.
 - Database change: none.
 
+## Next: a colour per position on the roster
+
+- Shift planning: every position has a colour, one of ten that read in every look. Positions get one by themselves; an owner or manager can choose another on the position's form. On the roster a shift has an edge in its position's colour, and the position's name is still written.
+- Shift planning, roster: a shift staff have not been told about has a dashed edge. The words "Not published" are no longer on every such shift (a screen reader still gets them); the line above the roster and the Publish button say what waits.
+
 ## Next: small fixes from the design review
 
 - Store screens (kitchen display, prep display, clock kiosk, pictures): text is now in the same font as the other apps. It was shown in the browser's serif by mistake.

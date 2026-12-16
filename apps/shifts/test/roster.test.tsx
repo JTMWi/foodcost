@@ -12,8 +12,8 @@ const sites = [
   { id: "s2", name: "Bar" },
 ];
 const positions = [
-  { id: "c1", name: "Cook" },
-  { id: "c2", name: "Server" },
+  { id: "c1", name: "Cook", color: 4 },
+  { id: "c2", name: "Server", color: 7 },
 ];
 const people = [
   { id: "p1", name: "Ann", contract: { kind: "fixed" } },
@@ -75,6 +75,15 @@ describe("the roster of a week", () => {
       /Open shift · Server · Terrace.*Not published$/,
     );
     expect(dayOf("2027-01-06").getByRole("link", { name: /10:00–14:00/ }).textContent).toMatch(/Bob · Cook.*Changed$/);
+    // A shift has an edge in its position's colour; the edge is dashed while staff were not told. "Not published" is no
+    // longer written on the shift for the eye: the words are there only for whoever can't see the edge.
+    const edgeOf = (day: string, times: RegExp) =>
+      dayOf(day).getByRole("link", { name: times }).closest(".sh-shift")!.className.replace(" sh-shiftrow", "");
+    expect(edgeOf("2027-01-04", /18:00–23:00/)).toBe("sh-shift sh-pos--4");
+    expect(edgeOf("2027-01-05", /09:00–12:00/)).toBe("sh-shift sh-pos--7 sh-shift--draft");
+    expect(edgeOf("2027-01-06", /10:00–14:00/)).toBe("sh-shift sh-pos--4 sh-shift--draft");
+    expect(edgeOf("2027-01-06", /12:00–15:00/)).toBe("sh-shift sh-shift--draft");
+    expect(dayOf("2027-01-05").getByText("Not published").className).toBe("fc-visually-hidden");
     expect(dayOf("2027-01-06").getByRole("link", { name: /12:00–15:00/ }).textContent).toMatch(/Someone who left.*Taken off$/);
     expect(dayOf("2027-01-07").getByText("No shifts")).toBeTruthy();
     expect(screen.getAllByRole("region")).toHaveLength(7);

@@ -7,6 +7,20 @@ import en from "../locales/en/positions.json";
 
 const t = textsOf("shifts", en);
 
+/** The ten colours a position can have, by name, in the order of their numbers (1 to 10). */
+const COLOUR_NAMES = () => [
+  t("positions.red"),
+  t("positions.orange"),
+  t("positions.ochre"),
+  t("positions.green"),
+  t("positions.teal"),
+  t("positions.blue"),
+  t("positions.indigo"),
+  t("positions.purple"),
+  t("positions.pink"),
+  t("positions.grey"),
+];
+
 /** The jobs a shift can be for. A business starts with none, and can take the usual five in one tap. */
 export function PositionList({ company, go }: { company: Company; go: (path: string) => void }) {
   const [positions, setPositions] = useState<Position[] | null>(null);
@@ -111,7 +125,12 @@ export function PositionList({ company, go }: { company: Company; go: (path: str
                 <LinkLine
                   key={p.id}
                   href={`#positions/${p.id}`}
-                  label={p.name}
+                  label={
+                    <>
+                      <span className={`sh-dot sh-pos--${p.color}`} aria-hidden="true" />
+                      {p.name}
+                    </>
+                  }
                   sub={sub}
                   value={value}
                   onOpen={() => go(`positions/${p.id}`)}
@@ -190,6 +209,7 @@ export function PositionList({ company, go }: { company: Company; go: (path: str
 export function PositionForm({ id, go }: { id: string; go: (path: string) => void }) {
   const [position, setPosition] = useState<Position | null>(null);
   const [name, setName] = useState("");
+  const [color, setColor] = useState(1);
   const [problem, setProblem] = useState<{ message: string; field: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -200,12 +220,13 @@ export function PositionForm({ id, go }: { id: string; go: (path: string) => voi
         if (!found) return setProblem({ message: t("positions.thatPositionIsntInTheList"), field: null });
         setPosition(found);
         setName(found.name);
+        setColor(found.color);
       },
       (e: unknown) => setProblem(problemOf(e)),
     );
   }, [id]);
 
-  async function save(body: { name?: string; archived?: boolean }) {
+  async function save(body: { name?: string; archived?: boolean; color?: number }) {
     setBusy(true);
     setProblem(null);
     try {
@@ -231,7 +252,7 @@ export function PositionForm({ id, go }: { id: string; go: (path: string) => voi
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void save({ name });
+              void save({ name, color });
             }}
           >
             <TextField
@@ -240,6 +261,21 @@ export function PositionForm({ id, go }: { id: string; go: (path: string) => voi
               onChange={setName}
               error={problem?.field === "name" ? problem.message : null}
             />
+            <fieldset className="sh-swatches">
+              <legend>{t("positions.colour")}</legend>
+              {COLOUR_NAMES().map((colourName, i) => (
+                <label key={colourName} className={`sh-swatch sh-pos--${i + 1}`}>
+                  <input
+                    type="radio"
+                    name="position-colour"
+                    aria-label={colourName}
+                    checked={color === i + 1}
+                    onChange={() => setColor(i + 1)}
+                  />
+                </label>
+              ))}
+            </fieldset>
+            <p className="fc-muted">{t("positions.colourHint")}</p>
             <p className="fc-muted">
               {position.archived ? t("positions.thisPositionIsArchivedPeopleKeep") : t("positions.archivingKeepsItOnThePeople")}
             </p>
