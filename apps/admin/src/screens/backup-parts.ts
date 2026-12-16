@@ -1,5 +1,5 @@
 /** The parts a backup can be made of, as the server names them, each with the parts it can't do without. */
-export type Part = "inventory" | "stock" | "recipes" | "menu" | "production" | "shifts" | "tasks";
+export type Part = "inventory" | "stock" | "recipes" | "menu" | "production" | "shifts" | "tasks" | "books";
 export interface PartInfo {
   id: Part;
   needs: Part[];
