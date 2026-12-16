@@ -17,6 +17,8 @@ const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
 const STOCK = /^\/(stock|stocktakes)(\/|$)/;
 /** Our own till's side of the back office: enrolled hubs, the till fields of dishes, published menu versions. */
 const TILL = /^\/(tills|menu-versions)(\/|$)/;
+/** Accounting (ADR 0035): the books. Stands on nothing, so it is closed or open whatever else is on. */
+const ACCOUNTING = /^\/books(\/|$)/;
 /** Store screens in the back office: pairing and settings, and their pictures. */
 const SCREENS = /^\/screens(\/|$)/;
 /** The menus and schedules a screen shows are made of dishes: they need the store screens and food costing both. */
@@ -29,6 +31,7 @@ const SCREEN_MENUS = /^\/(menus|menu-schedules|menu-logo)(\/|$)/;
 export function appsOfPath(path: string): (keyof CompanyApps)[] {
   const p = path.replace(/^\/api\/(kitchen|v1)(?=\/|$)/, "");
   if (SHARED.test(p)) return [];
+  if (ACCOUNTING.test(p)) return ["accounting"];
   if (SCREENS.test(p)) return ["screens"];
   if (SCREEN_MENUS.test(p)) return ["kitchen", "screens"];
   if (TASKS.test(p)) return ["tasks"];
@@ -43,6 +46,7 @@ const OFF: Record<keyof CompanyApps, string> = {
   stock: "Stock is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   screens: "Store screens are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   till: "The till is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  accounting: "Accounting is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   inventory: "The Stock app is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   shifts: "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   tasks: "Tasks are switched off for this business. An owner or admin can switch them on in the back office, Apps.",

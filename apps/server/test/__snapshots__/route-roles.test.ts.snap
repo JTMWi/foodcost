@@ -10,6 +10,7 @@ DELETE /backups/files/:name: owner admin
 DELETE /backups/locations/:id: owner admin
 DELETE /backups/locations/:id/files/:name: owner admin
 DELETE /barcodes/:id: owner admin manager
+DELETE /books/entries/:id: owner admin
 DELETE /clock/pins/:staffId: owner admin manager
 DELETE /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /import/learned: owner admin manager
@@ -65,6 +66,13 @@ GET /backups/locations/:id/files/:name: owner admin
 GET /barcodes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /barcodes/lookup: owner admin manager cook kitchen_help chef
 GET /barcodes/services: owner admin manager cook kitchen_help chef
+GET /books: owner admin
+GET /books/accounts: owner admin
+GET /books/entries: owner admin
+GET /books/entries/:id: owner admin
+GET /books/export: owner admin
+GET /books/reports/ledger: owner admin
+GET /books/reports/trial: owner admin
 GET /clock/board: owner admin manager
 GET /clock/my-address: owner admin manager
 GET /clock/pins: owner admin manager
@@ -228,6 +236,14 @@ POST /backups/restore: owner admin
 POST /backups/restore/parts: owner admin
 POST /barcodes: owner admin manager
 POST /barcodes/services/:id/test: owner admin
+POST /books/accounts: owner admin
+POST /books/accounts/:id/archive: owner admin
+POST /books/entries: owner admin
+POST /books/entries/:id/post: owner admin
+POST /books/entries/:id/reverse: owner admin
+POST /books/setup: owner admin
+POST /books/years: owner admin
+POST /books/years/:id/close: owner admin
 POST /clock/corrections: owner admin manager
 POST /clock/pins/:staffId/one-time: owner admin manager
 POST /clock/rules/:siteId/new-tag: owner admin manager
@@ -340,6 +356,8 @@ PUT /backups/encryption: owner admin
 PUT /backups/keep: owner admin
 PUT /backups/upload: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /barcodes/services: owner admin
+PUT /books/accounts/:id: owner admin
+PUT /books/entries/:id: owner admin
 PUT /clock/rules/:siteId: owner admin manager
 PUT /clock/settings: owner admin
 PUT /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer

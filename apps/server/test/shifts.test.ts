@@ -57,6 +57,7 @@ describe("an install for food costing", () => {
       dimona: true,
       stock: true,
       screens: true,
+      accounting: false,
       till: true,
     });
     expect((await call("/recipes", owner)).status).toBe(200);
@@ -81,6 +82,7 @@ describe("an install for food costing", () => {
       dimona: true,
       stock: true,
       screens: true,
+      accounting: false,
       till: true,
     });
     expect((await call("/people", owner)).status).toBe(200);
@@ -96,6 +98,7 @@ describe("an install for food costing", () => {
       dimona: true,
       stock: false,
       screens: true,
+      accounting: false,
       till: false,
     });
     for (const path of ["/recipes", "/ingredients", "/menu", "/stock", "/stocktakes", "/vendors", "/price-changes", "/invoices"]) {
@@ -121,6 +124,7 @@ describe("an install for food costing", () => {
       dimona: true,
       stock: true,
       screens: true,
+      accounting: false,
       till: true,
     });
     expect((await call("/recipes", owner)).status).toBe(200);
@@ -153,6 +157,7 @@ describe("an install for shift planning alone", () => {
       dimona: true,
       stock: false,
       screens: true,
+      accounting: false,
       till: false,
     });
     for (const who of [owner, manager, cook])

@@ -55,6 +55,7 @@ import { mailRoutes } from "./mail-routes.ts";
 import { pushRoutes } from "./push-routes.ts";
 import { swapRoutes } from "./swap-routes.ts";
 import { announcementRoutes } from "./announcement-routes.ts";
+import { booksRoutes } from "./books-routes.ts";
 import { myRoutes } from "./my-routes.ts";
 import { taskRecipeRoutes } from "./task-recipe-routes.ts";
 import { taskRoutes } from "./task-routes.ts";
@@ -200,6 +201,7 @@ export function kitchenRoutes(
   pushRoutes(app, kit, opts.startApp ?? "kitchen");
   swapRoutes(app, kit);
   announcementRoutes(app, kit);
+  booksRoutes(app, kit);
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);

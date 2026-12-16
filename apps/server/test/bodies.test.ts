@@ -110,6 +110,14 @@ const good = (): Record<string, unknown> => ({
   "PUT /tasks/assignments/:id": { start: "09:00" },
   "PUT /tasks/departments": { departments: [{ name: "Bar" }] },
   "PATCH /positions/:id": { name: "Chef" },
+  "POST /books/setup": { start: "2031-01-01", end: "2031-12-31" },
+  "POST /books/accounts": { code: "799999", name: "Test account", kind: "expense" },
+  "PUT /books/accounts/:id": { name: "Renamed" },
+  "POST /books/accounts/:id/archive": { archived: true },
+  "POST /books/years": { end: "2032-12-31" },
+  "POST /books/entries": { journalId: "none", date: "2031-02-01", description: "Test", lines: [] },
+  "PUT /books/entries/:id": { journalId: "none", date: "2031-02-01", description: "Test", lines: [] },
+  "POST /books/entries/:id/reverse": { date: "2031-02-02", description: "Back" },
 });
 /** The row a route with an id in its path works on. */
 const fill = (route: string) =>
@@ -173,7 +181,7 @@ beforeAll(async () => {
   ids.order = await made("/stock/orders", { lines: [{ ingredientId: ids.ingredient, packs: 1, packQty: 25, packUnit: "kg" }] });
   ids.plan = await made("/stock/production", { recipeId: ids.recipe, day: "2031-01-04", servings: 2 });
   // Shift planning is off in an install for food costing until the business switches it on.
-  expect((await call("PUT", "/apps", { shifts: true, tasks: true })).status).toBe(200);
+  expect((await call("PUT", "/apps", { shifts: true, tasks: true, accounting: true })).status).toBe(200);
   ids.site = await made("/sites", { name: "Second" });
   ids.position = await made("/positions", { name: "Cook" });
   ids.person = await made("/people", { name: "Bo" });
