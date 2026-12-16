@@ -362,6 +362,20 @@ export const COLUMNS = {
     archived_at: true,
     created_at: true,
   }),
+  /** Kept papers of a supplier, with the bytes apart like those of `images`; the type is read from them again at a restore. */
+  supplier_papers: c<"supplier_papers">({
+    id: true,
+    vendor_id: true,
+    kind: true,
+    filename: true,
+    mime: true,
+    size: true,
+    data: true,
+    paper_date: true,
+    note: true,
+    created_by: true,
+    created_at: true,
+  }),
   task_steps: c<"task_steps">({ id: true, task_id: true, position: true, text: true }),
   /** Pictures only: a video stays with the nightly copy of the whole database. The bytes travel apart, like those of `images`. */
   task_media: c<"task_media">({ id: true, task_id: true, name: true, mime: true, size: true, data: true, created_at: true }),
@@ -463,8 +477,6 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   changes:
     "the change history stays with the server, except what it says about ingredients (their prices over time), which has its own list in the file; a restore is recorded as one change of its own",
   invoices: "invoice files can be large and are kept only as a record; the prices they set are in the backup",
-  supplier_papers:
-    "kept papers are files like the invoices and can be large; the nightly copy of the whole database keeps them (a fuller business backup is planned)",
   staff_files:
     "an uploaded paper is sealed with this server's key and would not open elsewhere; the nightly copy of the whole database keeps it, and the document's kind and dates are in the backup",
   shift_swaps: "offers end at the shift's start and the roster itself is in the backup, so an old offer is not worth bringing back",

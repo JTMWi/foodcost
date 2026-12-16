@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: kept supplier papers are in the business backup
+
+- Backups: the papers kept for a supplier (delivery notes, contracts, price lists, credit notes) are now in the business backup file, as part of Inventory, and come back with a restore when they are gone. A restore reads each file's type from its bytes again and keeps the limits of 12 MB per paper and 500 per supplier.
+- Papers only come back into the business they came from and for a supplier that is still there. A restore that replaces everything keeps a supplier that holds papers.
+- Backup files grow with the papers: a backup of everything, which the nightly one always is, holds them all.
+
 ## Next: a food cost bar on each dish in the Menu list
 
 - Menu: each dish now shows its food cost as a small bar under the figure, with the target marked by a line, green within the target and red past it. While a part of the dish has no cost yet the bar stays plain, because the percentage is then too low to call good.
