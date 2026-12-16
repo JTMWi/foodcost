@@ -106,7 +106,18 @@ export function TaskLibrary({ company, go, kitchenOn = false }: { company: Compa
   const picked = recipes.find((r) => r.id === recipeId);
   return (
     <>
-      <ScreenHeader kicker={company.name} title={t("tasks.library")} />
+      <ScreenHeader
+        kicker={company.name}
+        title={t("tasks.library")}
+        tools={
+          <>
+            <Button onClick={() => go("tasks/library/new")}>{t("tasks.newTask")}</Button>
+            <Button variant="secondary" onClick={() => go("tasks")}>
+              {t("tasks.back")}
+            </Button>
+          </>
+        }
+      />
       <Body>
         <p className="fc-muted">{t("tasks.librarySub")}</p>
         {error ? (
@@ -150,12 +161,6 @@ export function TaskLibrary({ company, go, kitchenOn = false }: { company: Compa
             </Actions>
           </>
         ) : null}
-        <Actions>
-          <Button onClick={() => go("tasks/library/new")}>{t("tasks.newTask")}</Button>
-          <Button variant="secondary" onClick={() => go("tasks")}>
-            {t("tasks.back")}
-          </Button>
-        </Actions>
         <Departments />
       </Body>
     </>

@@ -82,7 +82,11 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
   const nameOf = new Map(positions.map((p) => [p.id, p.name]));
   return (
     <>
-      <ScreenHeader kicker={company.name} title={t("people.people")} />
+      <ScreenHeader
+        kicker={company.name}
+        title={t("people.people")}
+        tools={edits ? <Button onClick={() => go("people/new")}>{t("people.addAPerson")}</Button> : undefined}
+      />
       <Body>
         {error ? (
           <Notice tone="error" toast>
@@ -105,11 +109,6 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
                 <Line key={p.id} label={p.name} sub={sub} value={value} />
               );
             })}
-            {edits ? (
-              <Actions>
-                <Button onClick={() => go("people/new")}>{t("people.addAPerson")}</Button>
-              </Actions>
-            ) : null}
             <Check label={t("people.showArchivedPeople")} checked={archived} onChange={setArchived} />
           </>
         )}

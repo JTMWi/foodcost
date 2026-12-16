@@ -100,7 +100,22 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
   const shown = (items ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
-      <ScreenHeader kicker={items ? t("recipes.recipes", { count: items.length }) : t("recipes.loading")} title={t("recipes.recipes2")} />
+      <ScreenHeader
+        kicker={items ? t("recipes.recipes", { count: items.length }) : t("recipes.loading")}
+        title={t("recipes.recipes2")}
+        tools={
+          editsRecipes(role) ? (
+            <>
+              <Button onClick={() => go("recipes/new")}>{t("recipes.addARecipe")}</Button>
+              {editsPrices(role) ? (
+                <Button variant="secondary" onClick={() => go("recipes/import")}>
+                  {t("recipes.importRecipes")}
+                </Button>
+              ) : null}
+            </>
+          ) : undefined
+        }
+      />
       <Body>
         {error ? (
           <Notice tone="error" toast>
@@ -138,16 +153,6 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
           />
         ))}
         {items && shown.length === 0 ? <p>{items.length === 0 ? t("recipes.noRecipesYet") : t("recipes.nothingMatches", { q })}</p> : null}
-        {editsRecipes(role) ? (
-          <Actions>
-            <Button onClick={() => go("recipes/new")}>{t("recipes.addARecipe")}</Button>
-            {editsPrices(role) ? (
-              <Button variant="secondary" onClick={() => go("recipes/import")}>
-                {t("recipes.importRecipes")}
-              </Button>
-            ) : null}
-          </Actions>
-        ) : null}
         {plansProduction(role) ? (
           <Suspense fallback={null}>
             <AsksWaiting go={go} />
@@ -228,14 +233,24 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             }
             error={want.trim() && factor == null ? t("recipes.scaleNeedsNumber") : undefined}
           />
-          <Actions>
+          <div className="fc-chips">
             {[0.5, 2, 3].map((m) => (
-              <Button key={m} onClick={() => setWant(qty(r.servings * m))}>
+              <button
+                key={m}
+                type="button"
+                className="fc-chip"
+                aria-pressed={want === qty(r.servings * m)}
+                onClick={() => setWant(qty(r.servings * m))}
+              >
                 {t("recipes.times", { factor: qty(m) })}
-              </Button>
+              </button>
             ))}
-            {want ? <Button onClick={() => setWant("")}>{t("recipes.backToTheSavedAmounts")}</Button> : null}
-          </Actions>
+            {want ? (
+              <button type="button" className="fc-chip" onClick={() => setWant("")}>
+                {t("recipes.backToTheSavedAmounts")}
+              </button>
+            ) : null}
+          </div>
         </div>
         {totals ? (
           <Figure
@@ -320,7 +335,9 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
         ) : null}
         {editsRecipes(role) ? (
           <Actions>
-            <Button onClick={() => go(`recipes/${id}/edit`)}>{t("recipes.editRecipe")}</Button>
+            <Button variant={countsStock(role) ? "secondary" : "primary"} onClick={() => go(`recipes/${id}/edit`)}>
+              {t("recipes.editRecipe")}
+            </Button>
           </Actions>
         ) : null}
         {editsPrices(role) ? (
@@ -661,7 +678,7 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
                     hint={t("recipes.noPriceNeededYouCanAddIt")}
                   />
                   <Actions>
-                    <Button disabled={adding.busy} onClick={() => addIngredient(l)}>
+                    <Button variant="secondary" disabled={adding.busy} onClick={() => addIngredient(l)}>
                       {t("recipes.addIngredient")}
                     </Button>
                     <Button variant="secondary" onClick={() => setAdding(null)}>

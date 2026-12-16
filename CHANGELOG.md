@@ -13,6 +13,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Back office, Roles: the switches of a part that is off are not shown. A role keeps them, and they show again when the part is on.
 - Database change: none.
 
+## Next: one main button per screen
+
+- Every app: a screen has one filled button, its main action. On the lists of recipes, dishes, suppliers, people, sites and tasks that button (Add a recipe, Add a dish, Give a task and so on) is now in the bar under the title, which stays at the top while the list scrolls; it was under the list before.
+- Recipes: × 0.5, × 2 and × 3 are small chips under "Servings I need", and the one in use is marked. On a recipe's page "Prepped" is the main button for someone who counts stock, "Edit recipe" for someone who does not.
+- Shift planning, clock corrections and Roles: the buttons that are not the screen's main action are outlined.
+
 ## Next: a colour per position on the roster
 
 - Shift planning: every position has a colour, one of ten that read in every look. Positions get one by themselves; an owner or manager can choose another on the position's form. On the roster a shift has an edge in its position's colour, and the position's name is still written.

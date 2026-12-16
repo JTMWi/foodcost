@@ -441,6 +441,7 @@ test's list in the same change.
 - Database tests also run on PostgreSQL when `FOODCOST_TEST_PG_URL` is set to a superuser URL (they create a
   throwaway database and a normal role, so row-level security is really applied).
 - UI copy: plain, specific, no jargon; say what happened and what to do next.
+- One filled button per screen (or per form: its submit): the screen's main action, in `ScreenHeader`'s `tools` on a list screen; everything else is `variant="secondary"`, small choices are `.fc-chip`, and Delete or Archive comes last. A confirm step of a two-tap may be filled while it shows.
 - The last tab (`#account`) is called "Admin" for owners and admins and "You" for everyone else (`runsBusiness` in
   `apps/web/src/api.ts`). The business is run in the back office at `/admin/`: a text only owners, admins and managers read says "in the back
   office, Team"; one that anyone may read names the screen without the tab ("under Password, on the last tab of the app").
