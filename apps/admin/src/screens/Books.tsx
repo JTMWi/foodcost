@@ -3,6 +3,7 @@ import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectFi
 import { api, may } from "../api.ts";
 import en from "../locales/en/books.json";
 import { Bank, Cash } from "./BookBank.tsx";
+import { Figures } from "./BookFigures.tsx";
 import { Vat } from "./BookVat.tsx";
 import { Wages } from "./BookWages.tsx";
 import { YearEndTab } from "./BookYearEnd.tsx";
@@ -134,7 +135,20 @@ function SetUp({ onDone }: { onDone: () => void }) {
 }
 
 type Tab =
-  "entries" | "new" | "takings" | "sales" | "bills" | "suppliers" | "bank" | "cash" | "vat" | "wages" | "yearEnd" | "accounts" | "trial";
+  | "entries"
+  | "new"
+  | "takings"
+  | "sales"
+  | "bills"
+  | "suppliers"
+  | "bank"
+  | "cash"
+  | "vat"
+  | "figures"
+  | "wages"
+  | "yearEnd"
+  | "accounts"
+  | "trial";
 
 function OpenBooks({ overview, tillOn, onReload }: { overview: Overview; tillOn: boolean; onReload: () => void }) {
   const years = overview.years;
@@ -154,6 +168,7 @@ function OpenBooks({ overview, tillOn, onReload }: { overview: Overview; tillOn:
     ["cash", t("books.tabCash")],
     ["vat", t("books.tabVat")],
     ...(overview.may.write ? ([["wages", t("books.tabWages")]] as [Tab, string][]) : []),
+    ["figures", t("books.tabFigures")],
     ["yearEnd", t("books.tabYearEnd")],
     ["accounts", t("books.tabAccounts")],
     ["trial", t("books.tabTrial")],
@@ -198,6 +213,7 @@ function OpenBooks({ overview, tillOn, onReload }: { overview: Overview; tillOn:
       {tab === "suppliers" ? <SupplierDetails canWrite={overview.may.write} /> : null}
       {tab === "bank" ? <Bank canWrite={overview.may.write} /> : null}
       {tab === "cash" ? <Cash canWrite={overview.may.write} /> : null}
+      {tab === "figures" && yearId ? <Figures key={`${yearId}-${version}`} yearId={yearId} tillOn={tillOn} /> : null}
       {tab === "yearEnd" && yearId ? <YearEndTab key={yearId} yearId={yearId} canClose={overview.may.close} onClosed={onReload} /> : null}
       {tab === "wages" ? <Wages /> : null}
       {tab === "vat" ? <Vat canWrite={overview.may.write} /> : null}

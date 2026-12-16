@@ -432,4 +432,25 @@ describe("the Books screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, close the year and open the next" }));
     await waitFor(() => expect(server.sent("/kitchen/books/years/y1/close-and-carry")).toHaveLength(1));
   });
+  it("shows food and staff against income per month, and the till against the books only when the till is on", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const server = fakeServer({
+      ...open,
+      "GET /kitchen/books/figures": {
+        body: {
+          months: [{ month: "2031-01", revenueCents: 20000, foodCents: 5000, staffCents: 6000, otherCostsCents: 1000, resultCents: 8000 }],
+        },
+      },
+      "GET /kitchen/books/figures/till": {
+        body: { months: [{ month: "2031-01", tillCents: 18150, bookedCents: 12100, differenceCents: 6050 }], unbookedDays: ["2031-01-07"] },
+      },
+    });
+    render(<BooksScreen role="owner" go={() => {}} tillOn />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Figures" }));
+    expect(await screen.findByText("2031-01 · income 200.00")).toBeTruthy();
+    expect(screen.getByText("Food 50.00 (25% of income) · staff 60.00 (30% of income)")).toBeTruthy();
+    expect(await screen.findByText("Days with till sales and no takings entry yet: 2031-01-07.")).toBeTruthy();
+    expect(server.sent("/kitchen/books/figures/till").length).toBeGreaterThan(0);
+  });
 });
