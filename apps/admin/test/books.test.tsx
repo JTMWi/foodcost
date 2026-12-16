@@ -282,4 +282,70 @@ describe("the Books screen", () => {
     expect(sent.customerId).toBe("c1");
     expect(sent.lines).toEqual([{ accountId: "a7", netCents: 10000, vatCode: "A" }]);
   });
+
+  it("books a bank line on a suggestion or an account, and sets one aside", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const line = (id: string, message: string, amountCents: number, suggestions: unknown[]) => ({
+      id,
+      date: "2031-01-20",
+      amountCents,
+      counterparty: "Metro",
+      message,
+      status: "open",
+      bookedAs: null,
+      suggestions,
+    });
+    const server = fakeServer({
+      ...open,
+      "GET /kitchen/books/bank/status": { body: { open: 2, booked: 0, bookBalanceCents: 0 } },
+      "GET /kitchen/books/bank/lines": {
+        body: {
+          more: false,
+          lines: [
+            line("l1", "F-1", -12100, [{ kind: "bill", id: "b1", label: "Bill F-1 from Metro", reason: "The number is in the message" }]),
+            line("l2", "Kosten", -310, []),
+          ],
+        },
+      },
+      "POST /kitchen/books/bank/lines/l1/book": { body: {} },
+      "POST /kitchen/books/bank/lines/l2/book": { body: {} },
+    });
+    render(<BooksScreen role="owner" go={() => {}} />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Bank" }));
+    expect(await screen.findByText(/2 lines wait to be booked/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Book as Bill F-1 from Metro" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/bank/lines/l1/book")).toHaveLength(1));
+    expect(server.sent("/kitchen/books/bank/lines/l1/book")[0]!.body).toEqual({ kind: "bill", id: "b1" });
+    const second = (await screen.findAllByLabelText("Or book on account number"))[1]!;
+    fireEvent.click(screen.getAllByRole("button", { name: "Book on this account" })[1]!);
+    expect(await screen.findByText("Type an account number first.")).toBeTruthy();
+    fireEvent.change((await screen.findAllByLabelText("Or book on account number"))[1] ?? second, { target: { value: "656" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Book on this account" })[1]!);
+    await waitFor(() => expect(server.sent("/kitchen/books/bank/lines/l2/book")).toHaveLength(1));
+    expect(server.sent("/kitchen/books/bank/lines/l2/book")[0]!.body).toEqual({ kind: "account", code: "656" });
+  });
+
+  it("counts the cash in whole cents and says what the difference was", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const server = fakeServer({
+      ...open,
+      "GET /kitchen/books/cash": { body: { openingCents: 0, closingCents: 8000, rows: [] } },
+      "GET /kitchen/books/cash/counts": { body: { counts: [] } },
+      "POST /kitchen/books/cash/counts": {
+        status: 201,
+        body: { id: "c1", date: "2031-02-03", countedCents: 7750, expectedCents: 8000, differenceCents: -250 },
+      },
+    });
+    render(<BooksScreen role="owner" go={() => {}} />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Cash" }));
+    expect(await screen.findByText("No cash moves in this period.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Counted"), { target: { value: "77,50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the count" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/cash/counts").filter((c) => c.method === "POST")).toHaveLength(1));
+    const sent = server.sent("/kitchen/books/cash/counts").find((c) => c.method === "POST")!.body as { countedCents: number };
+    expect(sent.countedCents).toBe(7750);
+    expect(await screen.findByText("Counted 77.50; the books expected 80.00. The difference is -2.50.")).toBeTruthy();
+  });
 });

@@ -57,6 +57,7 @@ import { pushRoutes } from "./push-routes.ts";
 import { swapRoutes } from "./swap-routes.ts";
 import { announcementRoutes } from "./announcement-routes.ts";
 import { billRoutes } from "./bill-routes.ts";
+import { bankRoutes } from "./bank-routes.ts";
 import { salesRoutes } from "./sales-routes.ts";
 import { booksRoutes } from "./books-routes.ts";
 import { myRoutes } from "./my-routes.ts";
@@ -207,6 +208,7 @@ export function kitchenRoutes(
   booksRoutes(app, kit);
   billRoutes(app, kit, opts.sealer ?? null);
   salesRoutes(app, kit);
+  bankRoutes(app, kit);
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);

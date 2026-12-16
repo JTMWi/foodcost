@@ -1,6 +1,6 @@
 # 0035 Accounting: the books
 
-Date: 2026-12-16 · Status: accepted (phases 1 to 3 built; phase 4 waits for John's go)
+Date: 2026-12-16 · Status: accepted (phases 1 to 4 built; phase 5 and later wait for John's answer)
 
 ## Context
 John wants Accounting as an optional component: double-entry books with personnel, VAT, invoices, reconciliation,
@@ -66,6 +66,24 @@ everything below that touches them is unconfirmed and says so.
   fills the figures in to check and book. It changes nothing by itself. With the till off, takings are typed.
 - **Not yet in phase 3**: sending an invoice (Peppol or mail), a printed or PDF invoice, matching card payments on 580 to the bank
   (phase 4), a cash difference line.
+
+## Phase 4: bank and cash
+- **Statement files only** (A6): `bank-read.ts` reads CODA, CAMT.053 (XML) and CSV into lines (date, signed amount in cents, the other side,
+  message). Pure and size-limited (12 MB, 20,000 lines); a line it cannot read is listed as skipped with the reason, never guessed. CAMT
+  files with their own entity declarations are refused; pending and foreign-currency lines are left out and said so. The CODA and CAMT layouts
+  follow the published formats but were checked here only against hand-made files, not a real bank file: try one early.
+- **Bank lines** (`ledger_bank_lines`, migration 0068): kept as `open`, `booked` or `ignored`; a fingerprint (own account, date, amount, other
+  side, message, and a count for identical lines in one file) makes a second or overlapping file add nothing. Upload route: raw body,
+  Content-Length required, 12 MB.
+- **Suggest, never book**: `listBankLines` suggests a bill (money out), an invoice (money in) or a credit note by the number in the message,
+  the name, and the amount; and an account for words like card payout (clearing 580), bank charges (656) and interest. A person books each line
+  (`bookBankLine`): against a bill or an invoice (through `payBillEntry` and `receiveSaleEntry`, so it counts as paid) or against an account
+  (bank entry on 550). A booked line is final; a mistake is corrected by reversing its entry. A line can be set aside and put back.
+- **Cash book**: the cash account (570) with a running balance for a period, plain moves (`cashMove`: a deposit to the bank, a withdrawal, a
+  small expense, cash received) in the cash journal, and a count (`ledger_cash_counts`): what was counted beside what the books expected on
+  that day; a difference is its own entry, a shortage on 613 and a surplus on 740 unless another account is typed.
+- **Not yet**: matching card payouts on 580 to the days' card takings, matching by the supplier's IBAN, VAT on a cash expense, a bank
+  balance check against a statement's closing balance, a bank feed (A6), books in the backup file.
 
 ## Phases (John, A4 and A12)
 Phases 1 (books) and 2 (purchases and payables) are built in a row; then John is asked again. Phases 3 to 4 (sales and

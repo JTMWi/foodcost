@@ -538,6 +538,38 @@ export interface LedgerSaleReceiptsTable {
   created_at: number;
 }
 
+/** One line of a bank statement as the file said it. `status`: open, booked or ignored; a booked line names its entry. */
+export interface LedgerBankLinesTable {
+  id: string;
+  company_id: string;
+  fingerprint: string;
+  iban: string | null;
+  line_date: string;
+  amount_cents: number;
+  counterparty: string | null;
+  counterparty_iban: string | null;
+  message: string | null;
+  status: string;
+  entry_id: string | null;
+  booked_as: string | null;
+  file_name: string | null;
+  imported_by: string;
+  imported_at: number;
+}
+/** What was counted in the cash on a day, beside what the books expected; the difference has its own entry. */
+export interface LedgerCashCountsTable {
+  id: string;
+  company_id: string;
+  count_date: string;
+  counted_cents: number;
+  expected_cents: number;
+  difference_cents: number;
+  entry_id: string | null;
+  note: string | null;
+  created_by: string;
+  created_at: number;
+}
+
 /** Something a planner tells all staff, one way; shown until `until` (an ISO date) or until it is taken away. */
 export interface AnnouncementsTable {
   id: string;
@@ -1518,6 +1550,8 @@ export interface Database {
   ledger_customers: LedgerCustomersTable;
   ledger_sales: LedgerSalesTable;
   ledger_sale_receipts: LedgerSaleReceiptsTable;
+  ledger_bank_lines: LedgerBankLinesTable;
+  ledger_cash_counts: LedgerCashCountsTable;
   company_roles: CompanyRolesTable;
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;

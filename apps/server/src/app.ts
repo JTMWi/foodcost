@@ -200,7 +200,7 @@ export function createApp({
     const raw =
       method === "POST" && path === "/images"
         ? imageLimit
-        : method === "POST" && (path === "/invoices/preview" || /^\/vendors\/[^/]+\/papers$/.test(path))
+        : method === "POST" && (path === "/invoices/preview" || path === "/books/bank/import" || /^\/vendors\/[^/]+\/papers$/.test(path))
           ? invoiceLimit
           : method === "PUT" && path === "/backups/upload"
             ? backupLimit
