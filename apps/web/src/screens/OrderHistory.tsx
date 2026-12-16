@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, textsOf, useAttemptId, useRecord } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, textsOf, useAttemptId, useRecord, dateLocale } from "@foodcost/ui";
 import { api, booksOrders, errorText, sendsBack, stockOn } from "../api.ts";
 import en from "../locales/en/orderHistory.json";
 
@@ -14,7 +14,7 @@ interface Order {
   sentBackQty: number;
 }
 
-const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const time = (ms: number) => new Date(ms).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 
 /** What was sold lately, and a guest sending a dish back (the same list the kitchen screen shows). No prices. */
 export function OrderHistoryScreen({ role, go }: { role: string; go: (path: string) => void }) {

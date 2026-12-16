@@ -1,4 +1,4 @@
-import { numberFormatter, unitShort } from "@foodcost/ui";
+import { numberFormatter, unitShort, dateLocale } from "@foodcost/ui";
 
 /** Prices and amounts are written the way the business chose (setNumberFormat), else by the app's language, else the browser. */
 export function money(cents: number | null | undefined, currency: string): string {
@@ -24,7 +24,7 @@ export function packsAndLoose(total: number, unit: string, packName: string | nu
 export const plural = (w: string) => (/(s|x|z|ch|sh)$/i.test(w) ? `${w}es` : `${w}s`);
 
 export function time(ms: number): string {
-  return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(ms);
+  return new Intl.DateTimeFormat(dateLocale(), { hour: "2-digit", minute: "2-digit" }).format(ms);
 }
 export function dayAndTime(ms: number): string {
   const d = new Date(ms);
@@ -32,7 +32,11 @@ export function dayAndTime(ms: number): string {
   const same = d.toDateString() === today.toDateString();
   return same
     ? `today ${time(ms)}`
-    : new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(
-        d,
-      );
+    : new Intl.DateTimeFormat(dateLocale(), {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(d);
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Button, Notice, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import { parseNumber, qty } from "../format.ts";
 import { PutAwayField, readPlaces, type Places } from "../put-away.tsx";
@@ -39,7 +39,7 @@ interface PartEdit {
 }
 
 const dayText = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+  new Intl.DateTimeFormat(dateLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${iso}T00:00:00Z`),
   );
 /** Tomorrow on this device's clock, as an ISO date. */

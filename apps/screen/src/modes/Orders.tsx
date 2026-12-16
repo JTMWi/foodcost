@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { textsOf } from "@foodcost/ui";
+import { textsOf, dateLocale } from "@foodcost/ui";
 import { ask } from "../api.ts";
 import { useAnswer } from "./poll.ts";
 import { OrderHistory } from "./OrderHistory.tsx";
@@ -58,7 +58,7 @@ export const lookOf = (config: Record<string, unknown>): OrderLook => ({
   timerNumbers: config.timerNumbers !== false,
 });
 
-const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const time = (ms: number) => new Date(ms).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 
 /**
  * The orders page of a kitchen display: the orders this display still has work on, and behind a button the history of what was sold.

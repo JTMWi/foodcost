@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { textsOf, useAttemptId } from "@foodcost/ui";
+import { textsOf, useAttemptId, dateLocale } from "@foodcost/ui";
 import { ask } from "../api.ts";
 import { useAnswer } from "./poll.ts";
 import en from "../locales/en/orders.json";
@@ -15,7 +15,7 @@ interface Order {
   sentBackAt: number | null;
 }
 
-const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const time = (ms: number) => new Date(ms).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 
 /**
  * What front of house sold today, as the kitchen sees it: names, amounts and times, never a price (ADR 0013). A guest sending a dish

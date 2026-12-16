@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { textsOf, unitShort } from "@foodcost/ui";
+import { numberFormatter, textsOf, unitShort } from "@foodcost/ui";
 import { ask } from "../api.ts";
 import { allergenList } from "./Menu.tsx";
 import en from "../locales/en/tasks.json";
@@ -33,7 +33,7 @@ interface Answer {
 }
 
 /** An amount as a kitchen reads it: at most three decimals, in the reader's own number style. */
-const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 3 });
+const number = (n: number) => numberFormatter({ maximumFractionDigits: 3 }).format(n);
 const amount = (qty: number, unit: string) =>
   unit === "serving" ? t("tasks.servings", { count: qty, n: number(qty) }) : `${number(qty)} ${unitShort(unit)}`;
 

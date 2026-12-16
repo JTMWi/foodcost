@@ -165,5 +165,7 @@
   "menuDisplay.allergen.molluscs": "molluscs",
   "menuDisplay.channelDineIn": "Dine in",
   "menuDisplay.channelTakeaway": "Takeaway",
-  "menuDisplay.channelDelivery": "Delivery"
+  "menuDisplay.channelDelivery": "Delivery",
+  "language.label": "Language",
+  "language.hint": "The app opens again in the language you choose. Anything not translated yet stays in English. The choice is kept on this device."
 }

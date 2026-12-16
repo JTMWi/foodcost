@@ -13,6 +13,7 @@ import {
   ToggleChips,
   textsOf,
   useRecord,
+  dateLocale,
 } from "@foodcost/ui";
 import { api, errorText, may, ApiError } from "../api.ts";
 import { Slides } from "./Slides.tsx";
@@ -66,7 +67,7 @@ const unsentText = (u: Screen["unsent"]) =>
 /** Until when a prep display is helping with orders; null when it is not. */
 const helpingUntil = (s: Screen, now: number): number | null =>
   s.mode === "prep" && typeof s.config.ordersUntil === "number" && s.config.ordersUntil > now ? s.config.ordersUntil : null;
-const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const clock = (at: number) => new Date(at).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 const modeName = (mode: string | null) => MODES().find((m) => m.value === mode)?.label ?? t("screens.modeUnknown");
 
 function seen(at: number | null, now: number): string {

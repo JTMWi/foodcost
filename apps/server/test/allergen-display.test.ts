@@ -327,6 +327,28 @@ describe("the tab each person opens the app on (Home dashboard plan, phase 5)", 
   });
 });
 
+describe("the language each person chose (ADR 0015)", () => {
+  const get = async (who: string) => (await call("/language", who)).json();
+
+  it("starts empty, keeps a person's choice as theirs alone and takes it back", async () => {
+    expect(await get(cook)).toEqual({ language: null, languages: ["en", "nl", "fr"] });
+    const put = await call("/language", cook, "PUT", { language: "nl" });
+    expect(put.status).toBe(200);
+    expect((await put.json()).language).toBe("nl");
+    expect((await get(cook)).language).toBe("nl");
+    expect((await get(manager)).language).toBeNull();
+    expect((await (await call("/language", cook, "PUT", { language: null })).json()).language).toBeNull();
+  });
+
+  it("refuses a language that does not exist, ignores a person named in the request and is app only", async () => {
+    for (const bad of ["de", "", 3, undefined]) expect((await call("/language", cook, "PUT", { language: bad })).status).toBe(400);
+    expect((await call("/language", cook, "PUT", { language: "fr", userId: owner })).status).toBe(200);
+    expect((await get(owner)).language).toBeNull();
+    const { APP_ONLY } = await import("../src/api-v1.ts");
+    expect(APP_ONLY.test("/language")).toBe(true);
+  });
+});
+
 describe('a cook proposes "contains none" (ADR 0028)', () => {
   let pepper: string;
   let flourId: string;

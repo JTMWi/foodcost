@@ -82,6 +82,7 @@ export {
   getHomeLayout,
   getPersonSetting,
   HOME_BLOCKS,
+  LANGUAGES,
   OPEN_ON,
   PERSON_KEYS,
   setHomeLayout,

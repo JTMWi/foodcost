@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, problemOf, type PeopleList, type Person, type Position, type Site } from "../api.ts";
 import { dateName, dayName, today } from "../days.ts";
 import { timesOf, type ShiftRequest, type TimeOff } from "../mine.ts";
@@ -24,7 +24,7 @@ interface Loaded {
   shifts: Shift[];
 }
 const atName = (at: number) =>
-  new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(at);
+  new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(at);
 
 /**
  * What waits for a planner: days off to approve or refuse, requests for open shifts, and who has confirmed

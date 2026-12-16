@@ -8,7 +8,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  * whatever the screens show. What every app shares (account, team, sites, backups, history, options) is always open.
  */
 const SHARED =
-  /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|server-settings|backoffice|home-layout|push)(\/|$)/;
+  /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|server-settings|backoffice|home-layout|language|push)(\/|$)/;
 const SHIFTS =
   /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona|clock|mail|swaps|announcements|absences|timesheets|attendance|hours-export)(\/|$)/;
 /** The tasks add-on (ADR 0022): needs shift planning too, which a path of its own already asks for. */

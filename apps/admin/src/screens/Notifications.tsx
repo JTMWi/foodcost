@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Body, Button, FilterChips, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { Body, Button, FilterChips, Notice, ScreenHeader, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import en from "../locales/en/notifications.json";
 
@@ -152,7 +152,11 @@ export function NotificationsScreen() {
                 <ul>
                   {answer.failures.map((f) => (
                     <li key={f.reason}>
-                      {t("notifications.failure", { count: f.count, when: new Date(f.lastAt).toLocaleDateString(), reason: f.reason })}
+                      {t("notifications.failure", {
+                        count: f.count,
+                        when: new Date(f.lastAt).toLocaleDateString(dateLocale()),
+                        reason: f.reason,
+                      })}
                     </li>
                   ))}
                 </ul>

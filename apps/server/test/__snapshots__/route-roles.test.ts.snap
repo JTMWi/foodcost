@@ -89,6 +89,7 @@ GET /invoices/:id: owner admin manager
 GET /invoices/:id/file: owner admin manager
 GET /invoices/settings: owner admin manager
 GET /invoices/suppliers: owner admin manager
+GET /language: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /mail/settings: owner admin
 GET /menu: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /menu-logo: owner admin manager viewer
@@ -344,6 +345,7 @@ PUT /clock/settings: owner admin
 PUT /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /import/settings: owner admin
 PUT /invoices/settings: owner admin
+PUT /language: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /mail/settings: owner admin
 PUT /menu-logo: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /menu-schedules/:id: owner admin manager
