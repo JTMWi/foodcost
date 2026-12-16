@@ -11,7 +11,7 @@
   "stock.everything": "Everything",
   "stock.belowMinimum": "Below minimum ({{lowCount}})",
   "stock.belowOrderNow": "Below {{minQty}} {{unit}}, order now",
-  "stock.keep": "{{unit}}, keep {{minQty}}",
+  "stock.keep": "keep {{minQty}} {{unit}}",
   "stock.inAll": "{{place}}, {{total}} in all",
   "stock.noIngredientsAreKeptTrackOf": "No ingredients are kept track of yet.",
   "stock.nothingHereWithThisFilter": "Nothing here with this filter.",

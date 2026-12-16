@@ -30,7 +30,12 @@ export function AppsScreen({ onChanged }: { onChanged: () => void }) {
     apps ? (
       <>
         <p className="fc-line__label">{label}</p>
-        <FilterChips label={label} value={apps[name] ? "on" : "off"} onChange={(v) => void setApp(name, v === "on")} options={onOff()} />
+        <FilterChips
+          label={label}
+          value={apps[name] === false ? "off" : "on"}
+          onChange={(v) => void setApp(name, v === "on")}
+          options={onOff()}
+        />
         <p className="fc-line__sub">{hint}</p>
       </>
     ) : null;
@@ -45,10 +50,13 @@ export function AppsScreen({ onChanged }: { onChanged: () => void }) {
         ) : null}
         <p className="fc-line__sub">{t("apps.intro", { product: productName() })}</p>
         {choice("kitchen", t("apps.foodCosting"), t("apps.foodCostingHint"))}
-        {apps?.kitchen ? choice("inventory", t("apps.stockApp"), t("apps.stockAppHint")) : null}
+        {apps?.kitchen ? choice("stock", t("apps.stock"), t("apps.stockHint")) : null}
+        {apps?.kitchen && apps.stock !== false ? choice("inventory", t("apps.stockApp"), t("apps.stockAppHint")) : null}
+        {apps?.kitchen ? choice("till", t("apps.till"), t("apps.tillHint")) : null}
         {choice("shifts", t("apps.shiftPlanning"), t("apps.shiftPlanningHint"))}
         {apps?.shifts ? choice("tasks", t("apps.tasks"), t("apps.tasksHint")) : null}
         {apps?.shifts ? choice("dimona", t("apps.dimona"), t("apps.dimonaHint")) : null}
+        {choice("screens", t("apps.screens"), t("apps.screensHint"))}
       </Body>
     </>
   );

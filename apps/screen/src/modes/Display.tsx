@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { textsOf } from "@foodcost/ui";
+import { textsOf, dateLocale } from "@foodcost/ui";
 import type { Config } from "../api.ts";
 import { useAnswer, useClock } from "./poll.ts";
 import en from "../locales/en/display.json";
@@ -39,7 +39,7 @@ export function Display({ config }: { config: Config }) {
     <main className="sc">
       <header className="sc-head">
         <h1>{config.siteName || config.name}</h1>
-        <span className="sc-time">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+        <span className="sc-time">{now.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" })}</span>
       </header>
       {slide ? (
         <section key={slide.id} className="sc-slide">
@@ -59,5 +59,5 @@ export function Display({ config }: { config: Config }) {
 
 function dayName(day: string): string {
   const i = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].indexOf(day);
-  return new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(new Date(Date.UTC(2024, 0, 1 + Math.max(0, i))));
+  return new Intl.DateTimeFormat(dateLocale(), { weekday: "long" }).format(new Date(Date.UTC(2024, 0, 1 + Math.max(0, i))));
 }

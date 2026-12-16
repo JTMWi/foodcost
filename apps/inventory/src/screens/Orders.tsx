@@ -18,6 +18,7 @@ import {
   useAttemptId,
   textsOf,
   unitShort,
+  dateLocale,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
 import {
@@ -59,7 +60,7 @@ const SITE_KEY = "inventory.orderSite";
 
 type KindChoice = "all" | "low_stock" | "production";
 const planDay = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+  new Intl.DateTimeFormat(dateLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${iso}T00:00:00Z`),
   );
 const kindTag = (k: SuggestedLine["kind"]) =>
@@ -345,7 +346,8 @@ function DeliveryAdvice({
     c.deliveryDays.length ? t("orders.deliversOn", { days: c.deliveryDays.map((d) => DAY_NAMES()[d] ?? d).join(", ") }) : "",
     !a.deadline && c.orderDeadline ? t("orders.supplierOrderBy", { when: c.orderDeadline }) : "",
   ].filter(Boolean);
-  const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
+  const day = (d: string) =>
+    new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "short" });
   const d = a.deadline;
   const remind = !d
     ? ""

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf } from "@foodcost/ui";
-import { api, ApiError } from "../api.ts";
+import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf } from "@foodcost/ui";
+import { api, ApiError, type Apps } from "../api.ts";
+import { areaShown } from "../hub.ts";
 import en from "../locales/en/roles.json";
 
 const t = textsOf("admin", en);
@@ -165,6 +166,8 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
   const [plan, setPlan] = useState<Plan>({ all: false, positions: [], sites: [] });
   const [lists, setLists] = useState<{ positions: Named[]; sites: Named[] }>({ positions: [], sites: [] });
   const [sure, setSure] = useState<"delete" | "reset" | null>(null);
+  /** The parts the business uses: the switches of a part that is off are left out of the form (the role keeps them). */
+  const [apps, setApps] = useState<Apps | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -175,6 +178,7 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
         api<Named[]>("/kitchen/sites").catch(() => []),
       ]);
       setLists({ positions, sites });
+      setApps(await api<Apps>("/kitchen/apps").catch(() => null));
     } catch (e) {
       setError(e instanceof Error ? e.message : "");
     }
@@ -269,13 +273,151 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
     });
 
   const groups: [string, string[]][] = [];
+  let partsOff = false;
   for (const s of data.switches) {
     const area = s.split(".")[0]!;
+    if (!areaShown(area, apps)) {
+      partsOff = true;
+      continue;
+    }
     const groupName = ["cost", "price"].includes(area) ? "cost" : area;
     const found = groups.find((g) => g[0] === groupName);
     if (found) found[1].push(s);
     else groups.push([groupName, [s]]);
   }
+
+  const panel = (
+    <>
+      {open && !editing && role ? (
+        <div className="team-panel">
+          <p className="fc-line__sub">{t("roles.locked")}</p>
+          <ul>
+            {role.switches.map((s) => (
+              <li key={s}>{WORDS(SWITCH_WORDS(), s)}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {editing ? (
+        <div className="team-panel">
+          {role?.builtIn ? (
+            <h2 className="fc-h2">{roleName(role)}</h2>
+          ) : (
+            <TextField label={t("roles.name")} value={name} onChange={setName} error={fieldErrors.name} required />
+          )}
+          <SelectField
+            label={t("roles.level")}
+            value={level}
+            onChange={setLevel}
+            error={fieldErrors.taskLevel}
+            options={data.levels.map((l) => ({ value: l, label: WORDS(LEVEL_WORDS(), l) }))}
+          />
+          <p className="fc-line__sub">{t("roles.levelHint")}</p>
+          {open === "new" ? (
+            <SelectField
+              label={t("roles.startFrom")}
+              value={preset ?? ""}
+              onChange={(k) => {
+                const p = wholePresets.find((x) => x.key === k);
+                if (p) choose(p);
+              }}
+              options={[{ value: "", label: "" }, ...wholePresets.map((p) => ({ value: p.key, label: WORDS(PRESET_WORDS(), p.key) }))]}
+            />
+          ) : null}
+          <p className="fc-line__sub">{t("roles.startFromHint")}</p>
+          <div className="fc-chips" role="group" aria-label={t("roles.addOn")}>
+            {smallPresets.map((p) => (
+              <button key={p.key} type="button" className="fc-chip" onClick={() => choose(p)}>
+                {WORDS(PRESET_WORDS(), p.key)}
+              </button>
+            ))}
+          </div>
+          {before ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setSwitches(before.switches);
+                setBefore(null);
+              }}
+            >
+              {t("roles.undoPreset", { name: WORDS(PRESET_WORDS(), before.preset) })}
+            </Button>
+          ) : null}
+          {groups.map(([area, list2]) => (
+            <ToggleChips
+              key={area}
+              label={WORDS(AREA_WORDS(), area)}
+              options={list2.map((s) => ({ value: s, label: WORDS(SWITCH_WORDS(), s), disabled: !mine.has(s) && !switches.includes(s) }))}
+              value={switches.filter((s) => list2.includes(s))}
+              onChange={(v) => setSwitches([...switches.filter((s) => !list2.includes(s)), ...v])}
+            />
+          ))}
+          {partsOff ? <p className="fc-line__sub">{t("roles.partsOff")}</p> : null}
+          {switches.includes("roster.write") && areaShown("roster", apps) ? (
+            <>
+              <h3 className="fc-h3">{t("roles.plansHeading")}</h3>
+              <ToggleChips
+                label={t("roles.plansWho")}
+                options={[{ value: "all", label: t("roles.plansEveryone") }]}
+                value={plan.all ? ["all"] : []}
+                onChange={(v) => setPlan({ ...plan, all: v.includes("all") })}
+              />
+              {plan.all ? null : (
+                <>
+                  <ToggleChips
+                    label={t("roles.plansPositions")}
+                    options={lists.positions.map((p) => ({ value: p.id, label: p.name }))}
+                    value={plan.positions}
+                    onChange={(v) => setPlan({ ...plan, positions: v })}
+                  />
+                  <p className="fc-line__sub">{plan.positions.length ? t("roles.plansPositionsHint") : t("roles.plansNobody")}</p>
+                  <ToggleChips
+                    label={t("roles.plansSites")}
+                    options={lists.sites.map((p) => ({ value: p.id, label: p.name }))}
+                    value={plan.sites}
+                    onChange={(v) => setPlan({ ...plan, sites: v })}
+                  />
+                  <p className="fc-line__sub">{t("roles.plansSitesHint")}</p>
+                </>
+              )}
+              {fieldErrors.plan ? <Notice tone="error">{fieldErrors.plan}</Notice> : null}
+            </>
+          ) : null}
+          {fieldErrors.switches ? <Notice tone="error">{fieldErrors.switches}</Notice> : null}
+          {diff && (diff.on.length || diff.off.length) ? (
+            <p className="fc-line__sub">
+              {t("roles.differences", {
+                preset: WORDS(PRESET_WORDS(), preset ?? ""),
+                on: diff.on.length,
+                off: diff.off.length,
+              })}{" "}
+              {diff.on.length ? t("roles.differencesOn", { list: list(diff.on) }) : ""}{" "}
+              {diff.off.length ? t("roles.differencesOff", { list: list(diff.off) }) : ""}
+            </p>
+          ) : null}
+          <Actions>
+            <Button disabled={busy} onClick={save}>
+              {busy ? t("roles.saving") : t("roles.save")}
+            </Button>
+            {open !== "new" && role && (role.builtIn ? role.saved : true) ? (
+              sure ? (
+                <Button variant="secondary" disabled={busy} onClick={remove}>
+                  {sure === "reset" ? t("roles.resetSure", { name: roleName(role) }) : t("roles.deleteSure", { name: roleName(role) })}
+                </Button>
+              ) : (
+                <Button variant="secondary" onClick={() => setSure(role.builtIn ? "reset" : "delete")}>
+                  {role.builtIn ? t("roles.resetToReadyMade") : t("roles.delete")}
+                </Button>
+              )
+            ) : null}
+            <Button variant="secondary" onClick={() => setOpen(null)}>
+              {t("roles.cancel")}
+            </Button>
+          </Actions>
+        </div>
+      ) : null}
+    </>
+  );
 
   return (
     <>
@@ -288,158 +430,42 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
         ) : null}
         {note ? <Notice toast>{note}</Notice> : null}
         <p className="fc-line__sub">{t("roles.intro")}</p>
-        {data.roles.map((r) => (
-          <div key={r.key} className="team-person">
-            <Line
-              label={<strong>{roleName(r)}</strong>}
-              sub={[
-                r.holders ? t("roles.holders", { count: r.holders }) : t("roles.nobody"),
-                r.invited ? t("roles.invited", { count: r.invited }) : "",
-                r.locked ? t("roles.locked") : r.saved ? t("roles.saved") : "",
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              value={r.changed && (r.changed.on.length || r.changed.off.length) ? t("roles.modified") : ""}
-            />
-            <Button variant="secondary" onClick={() => (open === r.key ? setOpen(null) : start(r))}>
-              {t("roles.open", { name: roleName(r) })}
-            </Button>
-          </div>
-        ))}
+        <SelectField
+          label={t("roles.pick")}
+          value={open && open !== "new" ? open : ""}
+          onChange={(key) => {
+            const r = data.roles.find((x) => x.key === key);
+            if (r) start(r);
+            else setOpen(null);
+          }}
+          options={[
+            { value: "", label: t("roles.pickNone") },
+            ...data.roles.map((r) => ({
+              value: r.key,
+              label:
+                r.changed && (r.changed.on.length || r.changed.off.length) ? t("roles.pickModified", { name: roleName(r) }) : roleName(r),
+            })),
+          ]}
+        />
+        {role && open !== "new" ? (
+          <p className="fc-line__sub">
+            {[
+              role.holders ? t("roles.holders", { count: role.holders }) : t("roles.nobody"),
+              role.invited ? t("roles.invited", { count: role.invited }) : "",
+              role.saved && !role.locked ? t("roles.saved") : "",
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </p>
+        ) : null}
+        {open && open !== "new" ? panel : null}
         {canWrite && open !== "new" ? (
           <Actions>
             <Button onClick={() => start(null)}>{t("roles.newRole")}</Button>
           </Actions>
         ) : null}
 
-        {open && !editing && role ? (
-          <div className="team-panel">
-            <p className="fc-line__sub">{t("roles.locked")}</p>
-            <ul>
-              {role.switches.map((s) => (
-                <li key={s}>{WORDS(SWITCH_WORDS(), s)}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        {editing ? (
-          <div className="team-panel">
-            {role?.builtIn ? (
-              <h2 className="fc-h2">{roleName(role)}</h2>
-            ) : (
-              <TextField label={t("roles.name")} value={name} onChange={setName} error={fieldErrors.name} required />
-            )}
-            <SelectField
-              label={t("roles.level")}
-              value={level}
-              onChange={setLevel}
-              error={fieldErrors.taskLevel}
-              options={data.levels.map((l) => ({ value: l, label: WORDS(LEVEL_WORDS(), l) }))}
-            />
-            <p className="fc-line__sub">{t("roles.levelHint")}</p>
-            {open === "new" ? (
-              <SelectField
-                label={t("roles.startFrom")}
-                value={preset ?? ""}
-                onChange={(k) => {
-                  const p = wholePresets.find((x) => x.key === k);
-                  if (p) choose(p);
-                }}
-                options={[{ value: "", label: "" }, ...wholePresets.map((p) => ({ value: p.key, label: WORDS(PRESET_WORDS(), p.key) }))]}
-              />
-            ) : null}
-            <p className="fc-line__sub">{t("roles.startFromHint")}</p>
-            <div className="fc-chips" role="group" aria-label={t("roles.addOn")}>
-              {smallPresets.map((p) => (
-                <button key={p.key} type="button" className="fc-chip" onClick={() => choose(p)}>
-                  {WORDS(PRESET_WORDS(), p.key)}
-                </button>
-              ))}
-            </div>
-            {before ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setSwitches(before.switches);
-                  setBefore(null);
-                }}
-              >
-                {t("roles.undoPreset", { name: WORDS(PRESET_WORDS(), before.preset) })}
-              </Button>
-            ) : null}
-            {groups.map(([area, list2]) => (
-              <ToggleChips
-                key={area}
-                label={WORDS(AREA_WORDS(), area)}
-                options={list2.map((s) => ({ value: s, label: WORDS(SWITCH_WORDS(), s), disabled: !mine.has(s) && !switches.includes(s) }))}
-                value={switches.filter((s) => list2.includes(s))}
-                onChange={(v) => setSwitches([...switches.filter((s) => !list2.includes(s)), ...v])}
-              />
-            ))}
-            {switches.includes("roster.write") ? (
-              <>
-                <h3 className="fc-h3">{t("roles.plansHeading")}</h3>
-                <ToggleChips
-                  label={t("roles.plansWho")}
-                  options={[{ value: "all", label: t("roles.plansEveryone") }]}
-                  value={plan.all ? ["all"] : []}
-                  onChange={(v) => setPlan({ ...plan, all: v.includes("all") })}
-                />
-                {plan.all ? null : (
-                  <>
-                    <ToggleChips
-                      label={t("roles.plansPositions")}
-                      options={lists.positions.map((p) => ({ value: p.id, label: p.name }))}
-                      value={plan.positions}
-                      onChange={(v) => setPlan({ ...plan, positions: v })}
-                    />
-                    <p className="fc-line__sub">{plan.positions.length ? t("roles.plansPositionsHint") : t("roles.plansNobody")}</p>
-                    <ToggleChips
-                      label={t("roles.plansSites")}
-                      options={lists.sites.map((p) => ({ value: p.id, label: p.name }))}
-                      value={plan.sites}
-                      onChange={(v) => setPlan({ ...plan, sites: v })}
-                    />
-                    <p className="fc-line__sub">{t("roles.plansSitesHint")}</p>
-                  </>
-                )}
-                {fieldErrors.plan ? <Notice tone="error">{fieldErrors.plan}</Notice> : null}
-              </>
-            ) : null}
-            {fieldErrors.switches ? <Notice tone="error">{fieldErrors.switches}</Notice> : null}
-            {diff && (diff.on.length || diff.off.length) ? (
-              <p className="fc-line__sub">
-                {t("roles.differences", {
-                  preset: WORDS(PRESET_WORDS(), preset ?? ""),
-                  on: diff.on.length,
-                  off: diff.off.length,
-                })}{" "}
-                {diff.on.length ? t("roles.differencesOn", { list: list(diff.on) }) : ""}{" "}
-                {diff.off.length ? t("roles.differencesOff", { list: list(diff.off) }) : ""}
-              </p>
-            ) : null}
-            <Actions>
-              <Button disabled={busy} onClick={save}>
-                {busy ? t("roles.saving") : t("roles.save")}
-              </Button>
-              {open !== "new" && role && (role.builtIn ? role.saved : true) ? (
-                sure ? (
-                  <Button disabled={busy} onClick={remove}>
-                    {sure === "reset" ? t("roles.resetSure", { name: roleName(role) }) : t("roles.deleteSure", { name: roleName(role) })}
-                  </Button>
-                ) : (
-                  <Button variant="secondary" onClick={() => setSure(role.builtIn ? "reset" : "delete")}>
-                    {role.builtIn ? t("roles.resetToReadyMade") : t("roles.delete")}
-                  </Button>
-                )
-              ) : null}
-              <Button variant="secondary" onClick={() => setOpen(null)}>
-                {t("roles.cancel")}
-              </Button>
-            </Actions>
-          </div>
-        ) : null}
+        {open === "new" ? panel : null}
         <Actions>
           <Button variant="secondary" onClick={() => go("home")}>
             {t("roles.back")}

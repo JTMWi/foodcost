@@ -28,6 +28,8 @@ interface Helpers {
   body: <T>(c: Context<Env>) => Promise<T>;
   changeContext: (c: Context<Env>) => ChangeContext;
   company: (c: Context<Env>) => Promise<{ pricesIncludeTax: boolean }>;
+  /** Whether the business keeps stock (ADR 0034): with stock switched off an invoice still sets prices, and puts nothing into stock. */
+  stockOn: (c: Context<Env>) => Promise<boolean>;
 }
 
 /**
@@ -91,6 +93,14 @@ export function invoiceRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: 
     if (!imports(c)) return h.refuse(c);
     const input = await h.body<ApplyInput>(c);
     if (input.toStock && !h.allowed(c, "stock", "count")) return h.refuse(c);
+    if (input.toStock && !(await h.stockOn(c)))
+      return c.json(
+        {
+          error: "Stock is switched off for this business, so nothing can be put into stock. The prices can still be updated.",
+          appOff: "stock",
+        },
+        403,
+      );
     const ctx = h.changeContext(c);
     const co = await h.company(c);
     return c.json(await run(c, (s) => applyInvoice(s, ctx, input, co)));

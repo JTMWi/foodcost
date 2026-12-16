@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ALLERGEN_NAMES, type Allergen, type Diet } from "@foodcost/costing";
-import { Actions, Button, Notice, textsOf } from "@foodcost/ui";
+import { Actions, Button, Notice, textsOf, dateLocale } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import en from "../locales/en/allergenSuggestions.json";
 
@@ -79,7 +79,9 @@ export function Suggestions({ id, use }: { id: string; use: (s: Suggestion) => v
             <p>{t("allergenSuggestions.nothingListedThere")}</p>
           )}
           {s.stale ? (
-            <p className="fc-line__sub">{t("allergenSuggestions.oldAnswer", { day: new Date(s.fetchedAt).toLocaleDateString() })}</p>
+            <p className="fc-line__sub">
+              {t("allergenSuggestions.oldAnswer", { day: new Date(s.fetchedAt).toLocaleDateString(dateLocale()) })}
+            </p>
           ) : null}
         </div>
       ))}

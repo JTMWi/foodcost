@@ -13,7 +13,7 @@ import {
 import { cleanName, InputError } from "./errors.ts";
 import { loadPriceBook, SERVING } from "./pricebook.ts";
 import { getAllergenDisplay } from "./options.ts";
-import { lineAllergens, recipeLabels, type LabelView, type LineAllergens } from "./labels.ts";
+import { lineAllergens, lineGaps, recipeLabels, type LabelView, type LineAllergens, type LineGaps } from "./labels.ts";
 import { checkImages, MAX_PHOTOS } from "./images.ts";
 import { deleteIngredient } from "./catalog.ts";
 import { prepStockUnits, renamePrep } from "./prep.ts";
@@ -323,6 +323,8 @@ export interface RecipeView {
     problem?: CostProblem;
     /** Only while the allergen display is switched on (ADR 0028). Shown to every role. */
     allergens?: LineAllergens;
+    /** What the line lacks: allergens nobody checked, nutrition left out of the numbers. Shown to every role. */
+    gaps?: LineGaps;
   }[];
   /** Left out for roles that may not see costs. */
   totals?: RecipeTotals;
@@ -365,6 +367,14 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
     })),
     labels: recipeLabels(book, id, { detail }),
   };
+  {
+    // What each line lacks (never a price): the marks of the folded ingredient list.
+    const recipe = book.recipe(id)!;
+    view.lines.forEach((vl, i) => {
+      const line = recipe.lines[i]!;
+      vl.gaps = lineGaps(book, view.labels.incomplete, line.kind === "recipe" ? { recipeId: line.recipeId } : { ref: line.ref });
+    });
+  }
   if (detail) {
     const recipe = book.recipe(id)!;
     view.lines.forEach((vl, i) => {

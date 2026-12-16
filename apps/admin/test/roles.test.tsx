@@ -64,9 +64,10 @@ describe("roles screen", () => {
   it("shows holders and which role is modified", async () => {
     fakeServer({ "GET /kitchen/roles": { body: answer } });
     render(<RolesScreen company="Cafe" go={() => {}} canWrite />);
-    expect(await screen.findByText("Show Pastry")).toBeTruthy();
+    expect(await screen.findByRole("option", { name: "Pastry (modified)" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Show / })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "cook" } });
     expect(screen.getByText(/2 people/)).toBeTruthy();
-    expect(screen.getByText("Modified")).toBeTruthy();
   });
 
   it("makes a role from a whole preset, then a small one, and sends exactly the switches shown", async () => {
@@ -97,7 +98,7 @@ describe("roles screen", () => {
   it("takes a small preset back with Undo", async () => {
     fakeServer({ "GET /kitchen/roles": { body: answer } });
     render(<RolesScreen company="Cafe" go={() => {}} canWrite />);
-    fireEvent.click(await screen.findByRole("button", { name: "Show Pastry" }));
+    fireEvent.change(await screen.findByLabelText("Role"), { target: { value: "r_pastry1" } });
     expect(screen.getByRole("button", { name: "See costs" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "No prices" }));
     expect(screen.getByRole("button", { name: "See costs" }).getAttribute("aria-pressed")).toBe("false");

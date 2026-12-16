@@ -95,5 +95,11 @@
   "menu.thatIsServings_one": "That is {{servings}} serving",
   "menu.thatIsServings_other": "That is {{servings}} servings",
   "menu.amountNeedsMakes": "This recipe no longer says how much it makes in a unit like this, so the amount can't be worked out. Add \"Makes\" to the recipe, or take servings.",
-  "menu.amountHint": "To take a weight or a volume of this recipe instead of servings, first say on the recipe how much it makes (\"Makes\")."
+  "menu.amountHint": "To take a weight or a volume of this recipe instead of servings, first say on the recipe how much it makes (\"Makes\").",
+  "menu.parts_one": "On the plate: {{count}} part",
+  "menu.parts_other": "On the plate: {{count}} parts",
+  "menu.howServed": "How it is served",
+  "menu.howServedField": "How it is served (optional)",
+  "menu.howServedHint": "For the people who plate it: what goes where, the plate, the garnish. Guests never see this.",
+  "menu.howServedPhotos": "Pictures of the finished plate"
 }

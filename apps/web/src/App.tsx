@@ -1,10 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
-import { runsBusiness, booksOrders, api, ApiError, type Apps, type Me } from "./api.ts";
+import { runsBusiness, booksOrders, entersBackOffice, seesOrders, setParts, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
-import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import type { SetupNeeds } from "./screens/ServerSetup.tsx";
@@ -23,6 +22,7 @@ const t = textsOf("web", en);
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
 const StockUse = later(() => import("./screens/StockUse.tsx").then((m) => m.StockUse));
 const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
+const NewCompany = later(() => import("./screens/NewCompany.tsx").then((m) => m.NewCompany));
 const NoBusiness = later(() => import("./screens/NoBusiness.tsx").then((m) => m.NoBusiness));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
@@ -65,7 +65,12 @@ const NAV = (apps: Apps, role: string) => [
         { id: "recipes", label: t("app.recipes"), href: "#recipes" },
         { id: "prices", label: t("app.prices"), href: "#prices" },
         { id: "menu", label: t("app.menu"), href: "#menu" },
-        { id: "stock", label: t("app.stock"), href: "#stock" },
+        // Stock is a part of its own (ADR 0034). Without it the orders for the kitchen, which sit under Stock, get the tab.
+        ...(apps.stock !== false
+          ? [{ id: "stock", label: t("app.stock"), href: "#stock" }]
+          : seesOrders(role) || booksOrders(role)
+            ? [{ id: "stock", label: t("app.orders"), href: "#stock/orders" }]
+            : []),
       ]
     : apps.shifts
       ? [{ id: "shifts", label: t("app.shifts"), href: SHIFTS }]
@@ -123,6 +128,7 @@ export function App() {
           setPath(readHash());
         }
       }
+      setParts(apps);
       setState({ kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps });
     } catch (e) {
       // A server that is not set up yet answers 503 to everything but its wizard.
@@ -230,13 +236,13 @@ export function App() {
       return (
         <Screen>
           {/* Only the person who starts a new install makes a business here; anyone else in no business is told whom to ask. */}
-          {state.me.mayCreateCompany ? (
-            <NewCompany onDone={() => void load()} />
-          ) : (
-            <Suspense fallback={<Loading />}>
+          <Suspense fallback={<Loading />}>
+            {state.me.mayCreateCompany ? (
+              <NewCompany onDone={() => void load()} />
+            ) : (
               <NoBusiness me={state.me} onDone={() => void load()} />
-            </Suspense>
-          )}
+            )}
+          </Suspense>
         </Screen>
       );
 
@@ -290,6 +296,9 @@ export function App() {
         ) : (
           <MenuList currency={currency} role={role} go={go} />
         );
+    } else if (section === "stock" && apps.stock === false && id !== "orders" && id !== "barcode-services") {
+      // Stock is switched off: of what sits under this tab only the kitchen's orders and the barcode services are left.
+      screen = seesOrders(role) ? <OrderHistoryScreen role={role} go={go} /> : <Home key={me.activeCompany.id} me={me} apps={apps} />;
     } else if (section === "stock") {
       screen =
         id === "scan" ? (
@@ -360,7 +369,7 @@ export function App() {
     }
 
     return (
-      <Screen>
+      <Screen desk={entersBackOffice(role)}>
         {/* What the kitchen says about an order reaches whoever books orders, on every screen. */}
         {apps.kitchen && booksOrders(role) ? (
           <Suspense fallback={null}>

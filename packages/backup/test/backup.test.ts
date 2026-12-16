@@ -121,6 +121,8 @@ for (const target of TARGETS) {
           name: "Pizza margherita",
           prices: [{ channel: "dine_in", priceCents: 1200, vatPercent: 12 }],
           components: [{ recipeId: ids.pizza, qty: 1 }],
+          servingInstructions: "Cut in six, basil on top.",
+          servingPhotos: [ids.photo],
         });
         ids.cooler = await createLocation(s, ctx(), { name: "Cooler" });
         ids.stock = await trackItem(s, ctx(), { ingredientId: ids.butter, unit: "kg", locationIds: [ids.cooler] });
@@ -290,6 +292,9 @@ for (const target of TARGETS) {
         expect(photo).not.toBe(ids.photo);
         expect(JSON.parse(dough.steps!)[0].imageId).toBe(photo);
         expect((await s.selectFrom("images").select("id").where("id", "=", photo).executeTakeFirst())?.id).toBe(photo);
+        // How the dish is served comes along, and its picture is the same new picture.
+        const dish = await s.selectFrom("menu_items").selectAll().where("name", "=", "Pizza margherita").executeTakeFirstOrThrow();
+        expect([dish.serving_instructions, JSON.parse(dish.serving_photos!)]).toEqual(["Cut in six, basil on top.", [photo]]);
         const group = await s.selectFrom("ingredient_groups").selectAll().executeTakeFirstOrThrow();
         const roma = await s.selectFrom("ingredients").select("id").where("name", "=", "Roma tomato").executeTakeFirstOrThrow();
         expect(group.default_ingredient_id).toBe(roma.id);
@@ -361,6 +366,7 @@ for (const target of TARGETS) {
         meta: { format: "foodcost-backup", version: 2, schema: 1, createdAt: 1, company: company("b") },
         tables: Object.fromEntries(BACKUP_TABLES.map((t) => [t, []])) as unknown as Bundle["tables"],
         media: new Map(),
+        papers: new Map(),
         pictures: new Map([
           ["js", Buffer.from("alert(document.cookie)")],
           ["png", Buffer.from(PNG2)],

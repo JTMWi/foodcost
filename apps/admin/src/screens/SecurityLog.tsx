@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Line, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, Line, Notice, ScreenHeader, textsOf, dateLocale } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/securityLog.json";
 
@@ -58,7 +58,8 @@ const WHAT = (): Record<string, string> => ({
   "backoffice.two_step": t("securityLog.backOfficeTwoStepChanged"),
 });
 
-const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const when = (ms: number) =>
+  new Date(ms).toLocaleString(dateLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const errorText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : t("securityLog.somethingWentWrongTryAgain"));
 
 /** Account > Security log (owners and admins): sign-ins, lock-outs, role changes, restores and refusals, newest first. */

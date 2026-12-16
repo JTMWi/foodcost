@@ -12,6 +12,7 @@ import {
   SelectField,
   TextField,
   textsOf,
+  dateLocale,
 } from "@foodcost/ui";
 import { api, editsPrices, readsReports } from "../api.ts";
 import { qty } from "../format.ts";
@@ -59,7 +60,7 @@ export function AllergenList({ role, go }: { role: string; go: (path: string) =>
   const unchecked = (rows ?? []).filter((r) => statusOf(r) === "unchecked").length;
   const names = (list: Allergen[]) => list.map((k) => ALLERGEN_NAMES[k]).join(", ");
   const usesOff = (rows ?? []).some((r) => r.allergenCheck?.source?.startsWith("Open Food Facts"));
-  const day = (at: number) => new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const day = (at: number) => new Date(at).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
   return (
     <>
       <ScreenHeader kicker={t("allergenList.recipes")} title={t("allergenList.allergensOfIngredients")} />

@@ -12,7 +12,7 @@ import {
   ScreenHeader,
   textsOf,
 } from "@foodcost/ui";
-import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
+import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, worksAtDesk, type Apps, type Me } from "./api.ts";
 import { isDay, mondayOf, today } from "./days.ts";
 import { VIEWS } from "./roster.ts";
 import { Home } from "./screens/Home.tsx";
@@ -33,6 +33,7 @@ const PositionForm = later(() => import("./screens/Positions.tsx").then((m) => m
 const MyShifts = later(() => import("./screens/Mine.tsx").then((m) => m.MyShifts));
 const TimesForm = later(() => import("./screens/Times.tsx").then((m) => m.TimesForm));
 const Asks = later(() => import("./screens/Asks.tsx").then((m) => m.Asks));
+const Announcements = later(() => import("./screens/Announcements.tsx").then((m) => m.Announcements));
 const NeedsForm = later(() => import("./screens/Needs.tsx").then((m) => m.NeedsForm));
 const Checks = later(() => import("./screens/Checks.tsx").then((m) => m.Checks));
 const Rules = later(() => import("./screens/Checks.tsx").then((m) => m.Rules));
@@ -68,6 +69,8 @@ const ACCOUNT = "/#account";
 const readHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
 /** This app's name: the install's own where it only plans shifts, "Shifts" next to food costing. */
 export const appName = () => (install().startApp === "shifts" ? productName() : t("app.shifts"));
+/** The first tab and its screen: "Home" beside "My shifts" and "Roster"; an install that only plans shifts keeps the product's name. */
+export const homeName = () => (install().startApp === "shifts" ? productName() : t("app.home"));
 
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -200,6 +203,7 @@ export function App() {
     else if (section === "tasks")
       screen = <TasksDay key={isDay(id) ? id : "today"} company={company} day={isDay(id) ? id : today()} go={go} />;
     else if (section === "roster" && id === "asks" && plansRoster(role)) screen = <Asks go={go} />;
+    else if (section === "roster" && id === "announcements" && plansRoster(role)) screen = <Announcements go={go} />;
     else if (section === "roster" && id === "times" && sub && plansRoster(role)) screen = <TimesForm key={sub} staffId={sub} go={go} />;
     else if (section === "people" && id && sub === "papers" && changesPeople(role)) screen = <Papers key={id} personId={id} go={go} />;
     else if (section === "people" && id && sub === "contract" && subId)
@@ -236,7 +240,7 @@ export function App() {
     else screen = <Home company={company} apps={state.apps} go={go} />;
 
     const nav = [
-      { id: "home", label: appName(), href: "#home" },
+      { id: "home", label: homeName(), href: "#home" },
       { id: "my", label: t("app.myShifts"), href: "#my" },
       ...(seesPeople(role) ? [{ id: "roster", label: t("app.roster"), href: "#roster" }] : []),
       ...(tasksOn ? [{ id: "tasks", label: t("app.tasks"), href: "#tasks" }] : []),
@@ -245,7 +249,7 @@ export function App() {
       { id: "account", label: changesPeople(role) ? t("app.admin") : t("app.you"), href: ACCOUNT },
     ];
     return (
-      <Screen>
+      <Screen desk={worksAtDesk(role)}>
         <div className="app-main">
           <Suspense
             fallback={

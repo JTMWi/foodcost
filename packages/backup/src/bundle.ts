@@ -30,6 +30,8 @@ export interface Bundle {
   pictures: Map<string, Buffer>;
   /** The pictures of tasks, by `task_media` id. Videos are never in a backup; older files have neither. */
   media: Map<string, Buffer>;
+  /** The kept papers of suppliers, by `supplier_papers` id; older files have none. */
+  papers: Map<string, Buffer>;
   /** Tables the file does not mention at all (it was made before they were in backups); left out for a backup just gathered. */
   absent?: BackupTable[];
   /**
@@ -61,6 +63,7 @@ export async function gatherBackup(
   const tables = {} as Record<BackupTable, Row[]>;
   const pictures = new Map<string, Buffer>();
   const media = new Map<string, Buffer>();
+  const papers = new Map<string, Buffer>();
   const screens = new Set<string>();
   const wanted = new Set(tablesOf(parts));
   for (const t of BACKUP_TABLES) {
@@ -92,6 +95,11 @@ export async function gatherBackup(
     }
     if (t === "display_slides") rows = rows.filter((r) => screens.has(String(r.device_id)));
     if (t === "company_settings") rows = rows.filter((r) => BACKED_UP_SETTINGS.includes(String(r.key)));
+    if (t === "supplier_papers")
+      rows = rows.map(({ data, ...r }) => {
+        papers.set(String(r.id), Buffer.from(data as Uint8Array));
+        return r;
+      });
     if (t === "images")
       rows = rows.map(({ data, ...r }) => {
         pictures.set(String(r.id), Buffer.from(data as Uint8Array));
@@ -114,6 +122,7 @@ export async function gatherBackup(
     tables,
     pictures,
     media,
+    papers,
     priceHistory,
   };
   return narrowBundle(all, parts);
@@ -143,6 +152,7 @@ export async function encodeBackup(b: Bundle, passphrase: string): Promise<Buffe
   ];
   for (const [id, data] of b.pictures) entries.push({ name: `images/${id}`, data });
   for (const [id, data] of b.media) entries.push({ name: `task-media/${id}`, data });
+  for (const [id, data] of b.papers) entries.push({ name: `supplier-papers/${id}`, data });
   const zip = writeZip(entries, new Date(b.meta.createdAt));
   return passphrase ? encryptBackup(zip, passphrase) : zip;
 }
@@ -226,12 +236,15 @@ export async function decodeBackup(input: Uint8Array, passphrases: string[]): Pr
   const priceHistory = (history as Row[]).map((r) => Object.fromEntries(HISTORY_COLUMNS.filter((k) => k in r).map((k) => [k, r[k]])));
   const pictures = new Map<string, Buffer>();
   const media = new Map<string, Buffer>();
+  const papers = new Map<string, Buffer>();
   for (const e of entries) {
     if (e.name.startsWith("images/")) pictures.set(e.name.slice(7), e.data);
     else if (e.name.startsWith("task-media/")) media.set(e.name.slice(11), e.data);
+    else if (e.name.startsWith("supplier-papers/")) papers.set(e.name.slice(16), e.data);
   }
   out.images = out.images.filter((r) => pictures.has(String(r.id)));
   out.task_media = out.task_media.filter((r) => media.has(String(r.id)));
+  out.supplier_papers = out.supplier_papers.filter((r) => papers.has(String(r.id)));
   const company = (raw.company ?? {}) as Row;
   const whole: Bundle = {
     meta: {
@@ -249,6 +262,7 @@ export async function decodeBackup(input: Uint8Array, passphrases: string[]): Pr
     tables: out,
     pictures,
     media,
+    papers,
     absent: BACKUP_TABLES.filter((t) => !(t in tables)),
     priceHistory,
   };

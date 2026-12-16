@@ -13,6 +13,7 @@ import {
   numberFormatter,
   textsOf,
   unitShort,
+  dateLocale,
 } from "@foodcost/ui";
 import { unitPrice } from "@foodcost/costing";
 import { api, ApiError, countsStock, editsPrices } from "../api.ts";
@@ -484,7 +485,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
           ))}
           {preview.earlier ? (
             <Notice tone="error">
-              {t("invoices.alreadyApplied", { date: new Date(preview.earlier.appliedAt).toLocaleDateString() })}{" "}
+              {t("invoices.alreadyApplied", { date: new Date(preview.earlier.appliedAt).toLocaleDateString(dateLocale()) })}{" "}
               <label className="fc-check">
                 <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} /> {t("invoices.differentDelivery")}
               </label>

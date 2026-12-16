@@ -3,6 +3,69 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the hourly wage is kept out of backups and the change history
+
+- Backup files no longer hold the hourly wage of a contract, and a restore never writes one: a contract that comes back after a restore has no wage until someone types it again, and the wage of a contract that is still here is left as it is.
+- The change history keeps no wage either. Changing only the wage leaves no line, and Undo of a contract change or removal never brings a wage back.
+- Change lines about contracts that were written before this and still held a wage are removed on the next hourly clean-up. Older backup files that hold wages are still read; the wages in them are ignored.
+
+## Next: Stock, Store screens and the Till can be switched off
+
+- **Back office, Apps:** three new switches. "Stock" (an add-on of food costing), "Till" (an add-on of food costing) and "Store screens". All three start on, so nothing changes until an owner or admin switches one off.
+- **Off closes the part for everyone.** Its screens' routes answer "switched off" whoever asks. Nothing is deleted: stock, counts, paired screens and an enrolled till stay, and come back when the part is switched on again. A paired screen and a till stay paired while off.
+- With Stock off, recipes, prices, the menu and the kitchen's orders go on as before, and what is sold is still written down. The Stock app at /inventory/ is part of Stock and goes off with it.
+- Menus on screens need both food costing and Store screens.
+- **Every screen follows the switches.** With Stock off the Stock tab is gone and "Orders" takes its place for whoever books or reads the kitchen's orders; recipes no longer offer "made" or a planned batch, an invoice no longer offers "into stock", Home shows nothing about stock, and nobody gets "an order is due". With Store screens off the back office leaves out Screens, Kitchen stations and Menus on screens, and each paired screen says it is switched off and starts again by itself. With the Till off the Till page is gone.
+- Back office, Roles: the switches of a part that is off are not shown. A role keeps them, and they show again when the part is on.
+- Database change: none.
+
+## Next: announcements to staff
+
+- Shift planning: someone who plans for everyone can tell all staff something (Roster, Announcements): a new house rule, a staff meal, a closed day. It shows at the top of My shifts until its last day (7 days when none is chosen) or until it is taken away. People with notifications on get one on their phone that says there is an announcement, never its words, and can switch that kind off. It is one way: nobody can answer, and nobody is counted as having read it. The words can't be changed afterwards; take it away and write a new one.
+- Announcements are not in the backup file: they are news of the day.
+
+## Next: the back office overview says how things stand
+
+- Back office, Overview: each card now says how its part stands: how many people and open invitations, how many screens and whether one is not paired or has not been seen for an hour, whether the backups need looking at, whether two-step sign-in is asked at the door, whether notifications are on, and which apps the business uses. What needs a look (a failed or overdue backup, a screen that is not paired or silent) is listed first. Each line comes from that screen's own route, so nobody sees more than the screen would show them.
+
+## Next: the whole window on a monitor
+
+- Owners, admins and managers (whoever may open the back office): on a screen of 1100 px or wider the food costing app and shift planning take the whole window. The tabs stand at the left, lists use the width, forms stay a column that reads well, and buttons are as wide as their words. The week roster uses every pixel. Phones, tablets and staff see no change.
+- Back office: the page is no longer capped at 1120 px; lists and cards use the window, forms keep a readable width.
+
+## Next: one main button per screen
+
+- Every app: a screen has one filled button, its main action. On the lists of recipes, dishes, suppliers, people, sites and tasks that button (Add a recipe, Add a dish, Give a task and so on) is now in the bar under the title, which stays at the top while the list scrolls; it was under the list before.
+- Recipes: × 0.5, × 2 and × 3 are small chips under "Servings I need", and the one in use is marked. On a recipe's page "Prepped" is the main button for someone who counts stock, "Edit recipe" for someone who does not.
+- Shift planning, clock corrections and Roles: the buttons that are not the screen's main action are outlined.
+
+## Next: a colour per position on the roster
+
+- Shift planning: every position has a colour, one of ten that read in every look. Positions get one by themselves; an owner or manager can choose another on the position's form. On the roster a shift has an edge in its position's colour, and the position's name is still written.
+- Shift planning, roster: a shift staff have not been told about has a dashed edge. The words "Not published" are no longer on every such shift (a screen reader still gets them); the line above the roster and the Publish button say what waits.
+
+## Next: small fixes from the design review
+
+- Store screens (kitchen display, prep display, clock kiosk, pictures): text is now in the same font as the other apps. It was shown in the browser's serif by mistake.
+- Shift planning, roster: Earlier, This week, Later, Publish and the result of the checks are in a bar that stays at the top while the roster scrolls. A shift that a check stops from being published says "Stopped by a check" on the roster itself.
+- Shift planning: the first tab is called "Home" (an install that only plans shifts keeps its own name there).
+- Words: "two-step sign-in" everywhere, no longer "2FA" in some places. The stock list says "keep 3 kg" as the stock app does.
+- The links to an ingredient in "Ingredients with gaps" and to "Lookup settings" are as tall as the other things to tap.
+
+## Next: serving instructions on a dish, a folded ingredient list and shorter prep buttons
+
+- Menu: a dish can say how it is served, in words and in up to 12 pictures (the dish form, "How it is served"). They are for the people who plate it and are shown on the dish's page to everyone who may read dishes; guests never see them, and menu screens are unchanged. They are in the business backup.
+- Kitchen display: on an order, a dish that says how it is served can be tapped to see the words and pictures under the order, and tapped again (or "Close") to put them away. They are never on the order by themselves, and the display fetches them only at the tap.
+- Recipes and dishes: the list of ingredients (or of a dish's parts) is now folded until it is tapped. Folded, it is highlighted and says "Information is missing" while an ingredient has unchecked allergens or lacks nutrition information; opened, each such line carries one mark for allergens and one for nutrition. Someone who chose not to see nutrition gets no nutrition mark. The worded list "Ingredients with gaps" is folded too.
+- Recipes and dishes: while none of the ingredients has been checked for allergens, the page says so in one line with a button "Check them now", which opens the list of ingredients to check. Once some are checked, the list "Ingredients with gaps" is there as before.
+- Recipes: the button "Record as prepped" is now "Prepped", "Plan to make this" is "Plan prep" and "Delete this recipe" is "Delete recipe".
+
+## Next: kept supplier papers are in the business backup
+
+- Backups: the papers kept for a supplier (delivery notes, contracts, price lists, credit notes) are now in the business backup file, as part of Inventory, and come back with a restore when they are gone. A restore reads each file's type from its bytes again and keeps the limits of 12 MB per paper and 500 per supplier.
+- Papers only come back into the business they came from and for a supplier that is still there. A restore that replaces everything keeps a supplier that holds papers.
+- Backup files grow with the papers: a backup of everything, which the nightly one always is, holds them all.
+
 ## Next: a food cost bar on each dish in the Menu list
 
 - Menu: each dish now shows its food cost as a small bar under the figure, with the target marked by a line, green within the target and red past it. While a part of the dish has no cost yet the bar stays plain, because the percentage is then too low to call good.

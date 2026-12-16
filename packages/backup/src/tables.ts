@@ -8,8 +8,12 @@ import type { Part } from "./parts.ts";
  * silently drop data. The test checks that every company table is either
  * here or in NOT_BACKED_UP with a reason.
  */
-type Columns<T extends CompanyTable> = Record<Exclude<keyof Database[T], "company_id" | "seq">, true>;
-const c = <T extends CompanyTable>(cols: Columns<T>) => Object.keys(cols);
+type Columns<T extends CompanyTable> = Record<Exclude<keyof Database[T], "company_id" | "seq">, boolean>;
+/** `true` goes in the file; `false` is a column that is known and left out on purpose (never in a backup, never restored). */
+const c = <T extends CompanyTable>(cols: Columns<T>) =>
+  Object.entries(cols)
+    .filter(([, inFile]) => inFile)
+    .map(([k]) => k);
 
 export const COLUMNS = {
   sites: c<"sites">({
@@ -149,6 +153,8 @@ export const COLUMNS = {
     course: true,
     plate_minutes: true,
     addons: true,
+    serving_instructions: true,
+    serving_photos: true,
     archived_at: true,
     created_at: true,
     updated_at: true,
@@ -266,7 +272,7 @@ export const COLUMNS = {
     received_packs: true,
   }),
   invoice_matches: c<"invoice_matches">({ id: true, vendor_key: true, description_key: true, ingredient_id: true, updated_at: true }),
-  positions: c<"positions">({ id: true, name: true, archived_at: true, created_at: true }),
+  positions: c<"positions">({ id: true, name: true, color: true, archived_at: true, created_at: true }),
   staff: c<"staff">({
     id: true,
     user_id: true,
@@ -291,7 +297,8 @@ export const COLUMNS = {
     starts_on: true,
     ends_on: true,
     weekly_minutes: true,
-    hourly_wage_cents: true,
+    // The hourly wage stays out of backups: after a restore it is typed again (John, 16 Dec).
+    hourly_wage_cents: false,
     function_class: true,
     written: true,
     flexi_agreement_signed_on: true,
@@ -360,6 +367,20 @@ export const COLUMNS = {
     recipe_from_step: true,
     recipe_to_step: true,
     archived_at: true,
+    created_at: true,
+  }),
+  /** Kept papers of a supplier, with the bytes apart like those of `images`; the type is read from them again at a restore. */
+  supplier_papers: c<"supplier_papers">({
+    id: true,
+    vendor_id: true,
+    kind: true,
+    filename: true,
+    mime: true,
+    size: true,
+    data: true,
+    paper_date: true,
+    note: true,
+    created_by: true,
     created_at: true,
   }),
   task_steps: c<"task_steps">({ id: true, task_id: true, position: true, text: true }),
@@ -463,8 +484,6 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   changes:
     "the change history stays with the server, except what it says about ingredients (their prices over time), which has its own list in the file; a restore is recorded as one change of its own",
   invoices: "invoice files can be large and are kept only as a record; the prices they set are in the backup",
-  supplier_papers:
-    "kept papers are files like the invoices and can be large; the nightly copy of the whole database keeps them (a fuller business backup is planned)",
   staff_files:
     "an uploaded paper is sealed with this server's key and would not open elsewhere; the nightly copy of the whole database keeps it, and the document's kind and dates are in the backup",
   shift_swaps: "offers end at the shift's start and the roster itself is in the backup, so an old offer is not worth bringing back",
@@ -474,6 +493,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   production_requests: "an ask from one site to another is answered within days, and the plan and share it became are in the backup",
   staff_pins:
     "a PIN is a secret kept only as a salted check value; after a restore people choose their PIN again and nobody can read the old one",
+  announcements: "an announcement is news of the day for the staff of that moment; it is not worth bringing back weeks later",
   calendar_feeds: "a calendar address is a secret that was handed out; after a restore people make a new one",
   push_subscriptions:
     "the address of a phone is a secret its browser handed out for this server's key; after a restore people switch notifications on again",
@@ -502,6 +522,9 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "apps.shifts": "base",
   "apps.tasks": "base",
   "apps.dimona": "base",
+  "apps.stock": "base",
+  "apps.screens": "base",
+  "apps.till": "base",
   "stock.wasteReasons": "stock",
   "roster.checksOff": "shifts",
   "production.lookAheadDays": "production",

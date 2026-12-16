@@ -6,6 +6,7 @@ import {
   ButtonLink,
   DENSITIES,
   FilterChips,
+  LanguageChoice,
   Line,
   MODES,
   Notice,
@@ -108,6 +109,7 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
           </ButtonLink>
           <ButtonLink href="#account/password">{t("account.changePassword")}</ButtonLink>
         </Actions>
+        <LanguageChoice />
         {apps.kitchen ? <OpenOnChoice /> : null}
         {apps.kitchen ? <NutritionChoice /> : null}
         {me.companies.length > 1 ? (

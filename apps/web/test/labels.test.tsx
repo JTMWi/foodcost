@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Labels, type LabelView } from "../src/screens/Labels.tsx";
+import { GapIcons, IngredientFold, Labels, type LabelView } from "../src/screens/Labels.tsx";
 import { fakeServer } from "./server.ts";
 
 afterEach(() => {
@@ -52,6 +52,34 @@ describe("allergens and nutrition on a dish", () => {
   });
 });
 
+describe("when nothing is checked yet", () => {
+  const three = [row("i1", "Salt", true, "data"), row("i2", "Egg", true, null), row("i3", "Oil", true, "data")];
+
+  it("says so once, and lists the ingredients only after Check them now", () => {
+    const go = vi.fn();
+    render(<Labels labels={view({ notChecked: ["Salt", "Egg", "Oil"] }, three)} per="serving" go={go} count={3} />);
+    expect(screen.getByText("None of the 3 ingredients has been checked for allergens.")).toBeTruthy();
+    expect(screen.queryByRole("listitem")).toBeNull();
+    expect(screen.queryByText("Ingredients with gaps")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check them now" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.queryByText(/None of the 3 ingredients/)).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Fix Egg" }));
+    expect(go).toHaveBeenCalledWith("prices/i2");
+  });
+
+  it("keeps the list as it was once some ingredient is checked", () => {
+    // Four ingredients, three of them not checked: the list, folded, and no single line.
+    render(<Labels labels={view({ notChecked: ["Salt", "Egg", "Oil"] }, three)} per="serving" count={4} />);
+    expect(screen.queryByText(/has been checked for allergens/)).toBeNull();
+    expect(screen.getByText("Ingredients with gaps")).toBeTruthy();
+    // A gap in nutrition alone is not "not checked".
+    cleanup();
+    render(<Labels labels={view({}, [row("i1", "Salt", false, "data")])} per="serving" count={1} />);
+    expect(screen.queryByText(/has not been checked/)).toBeNull();
+  });
+});
+
 describe("saying an unchecked ingredient contains none (ADR 0028)", () => {
   const detail = { contains: [], mayContain: [], none: [], notChecked: ["Pepper", "Salt"] };
   const labels = view({ notChecked: ["Pepper", "Salt"], detail }, [row("i1", "Pepper", true, null), row("i2", "Salt", true, null)]);
@@ -85,5 +113,66 @@ describe("saying an unchecked ingredient contains none (ADR 0028)", () => {
     cleanup();
     render(<Labels labels={labels} per="portion" role="viewer" />);
     expect(screen.queryByRole("button", { name: /contains none/ })).toBeNull();
+  });
+});
+
+describe("the folded ingredient list", () => {
+  const lines = (showNutrition: boolean) => (
+    <ul>
+      <li>
+        Salt <GapIcons gaps={{ allergens: true, nutrition: true }} nutrition={showNutrition} />
+      </li>
+      <li>
+        Egg <GapIcons gaps={{ allergens: false, nutrition: false }} nutrition={showNutrition} />
+      </li>
+    </ul>
+  );
+
+  it("is folded, and highlighted with words while a line lacks information", () => {
+    const { container } = render(
+      <IngredientFold
+        title="2 ingredients"
+        gaps={[
+          { allergens: true, nutrition: true },
+          { allergens: false, nutrition: false },
+        ]}
+      >
+        {lines}
+      </IngredientFold>,
+    );
+    const fold = container.querySelector("details")!;
+    expect(fold.open).toBe(false);
+    expect(fold.className).toContain("fc-fold--gaps");
+    expect(within(fold.querySelector("summary")!).getByText("⚠ Information is missing")).toBeTruthy();
+    // One icon per kind on the line that lacks both, none on the line that lacks nothing.
+    expect(screen.getAllByRole("img").map((i) => i.getAttribute("aria-label"))).toEqual([
+      "Allergens not checked",
+      "Nutrition information missing",
+    ]);
+  });
+
+  it("is plain when nothing is missing", () => {
+    const { container } = render(
+      <IngredientFold title="1 ingredient" gaps={[{ allergens: false, nutrition: false }, undefined]}>
+        {() => <p>Egg</p>}
+      </IngredientFold>,
+    );
+    const fold = container.querySelector("details")!;
+    expect(fold.open).toBe(false);
+    expect(fold.className).not.toContain("fc-fold--gaps");
+    expect(screen.queryByText(/Information is missing/)).toBeNull();
+  });
+
+  it("says nothing about nutrition to someone who chose not to see it", async () => {
+    fakeServer({ "GET /kitchen/person-settings": { body: { canChoose: true, showNutrition: false, effective: false } } });
+    const { container } = render(
+      <IngredientFold title="2 ingredients" gaps={[{ allergens: false, nutrition: true }]}>
+        {lines}
+      </IngredientFold>,
+    );
+    // Before the answer the list is highlighted for the missing nutrition; once it is known, no more.
+    expect(container.querySelector("details")!.className).toContain("fc-fold--gaps");
+    await waitFor(() => expect(container.querySelector("details")!.className).not.toContain("fc-fold--gaps"));
+    expect(screen.getAllByRole("img").map((i) => i.getAttribute("aria-label"))).toEqual(["Allergens not checked"]);
   });
 });

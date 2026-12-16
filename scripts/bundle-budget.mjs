@@ -14,16 +14,20 @@ const BUDGETS = [
   // 139 kB on 2026-12-13: the cook's "contains none" note on a recipe's gaps list (ADR 0028).
   // 140 kB on 2026-12-15: it stood at the limit and Home asking for and saving a person's own order of the blocks (about 0.1 kB) tipped it over;
   // the arranging screen and its words are fetched on first use.
-  { app: "apps/web", kB: 140 },
+  // 141 kB on 2026-12-16: it stood at 139.8 and the tabs that follow the optional parts (ADR 0034: the Orders tab without stock, the
+  // helpers that ask the switches, about 0.2 kB) tipped it over, together with the serving instructions of the same day.
+  { app: "apps/web", kB: 141 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   { app: "apps/inventory", kB: 110 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
   // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
   // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.
-  { app: "apps/shifts", kB: 103 },
+  // 104 kB on 2026-12-16: it stood at 103.0 and the language code every app shares (the saved choice, dates in the app's language) tipped it over.
+  { app: "apps/shifts", kB: 104 },
   // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
   // 96 kB on 2026-12-14: it stood at 95.0 and one more link in the hub (supplier price changes, two short texts) tipped it over.
-  { app: "apps/admin", kB: 96 },
+  // 97 kB on 2026-12-16: it stood at 96.1 and the same shared language code tipped it over.
+  { app: "apps/admin", kB: 97 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
   { app: "apps/screen", kB: 93 },

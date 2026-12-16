@@ -144,3 +144,17 @@ export function lineAllergens(book: KitchenBook, line: { ref: string } | { recip
     mayContain: a.mayContain,
   };
 }
+
+/** What a line lacks, for the marks on a recipe's or dish's ingredient list: unchecked allergens, nutrition left out of the numbers. */
+export type LineGaps = { allergens: boolean; nutrition: boolean };
+
+/** The gaps of one line: an ingredient (or a group's usual ingredient) by itself, a recipe by anything inside it. */
+export function lineGaps(book: KitchenBook, incomplete: LabelView["incomplete"], line: { ref: string } | { recipeId: string }): LineGaps {
+  if ("recipeId" in line)
+    return {
+      allergens: recipeAllergens(book, line.recipeId).unknown.length > 0,
+      nutrition: recipeNutrition(book, line.recipeId).missing.length > 0,
+    };
+  const e = incomplete.find((m) => m.id === line.ref);
+  return { allergens: !!e?.allergens, nutrition: !!e?.nutrition };
+}

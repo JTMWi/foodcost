@@ -61,5 +61,13 @@
   "tickets.outNamed": "{{name}} is out of stock",
   "tickets.isOut": "out of stock",
   "tickets.backIn": "In stock again",
-  "tickets.backInNamed": "{{name}} is in stock again"
+  "tickets.backInNamed": "{{name}} is in stock again",
+  "tickets.servedNamed": "How {{name}} is served",
+  "tickets.servedTitle": "How it is served",
+  "tickets.servedFor": "How {{name}} is served",
+  "tickets.servedLoading": "Getting the serving instructions…",
+  "tickets.servedFailed": "The serving instructions could not be fetched. Tap the dish again.",
+  "tickets.servedNone": "This dish has no serving instructions any more.",
+  "tickets.servedPicture": "Picture {{n}} of how {{name}} is served",
+  "tickets.servedClose": "Close"
 }

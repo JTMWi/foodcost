@@ -100,6 +100,19 @@ describe("scaling a recipe", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back to the saved amounts" }));
     expect(screen.getByText(/600 g Carrot/)).toBeTruthy();
   });
+
+  it("has one filled button on the page, and the multipliers are small chips", async () => {
+    open();
+    await screen.findByRole("button", { name: "Edit recipe" });
+    await screen.findByRole("button", { name: "Plan prep" });
+    // The button rule: one main button per screen. The class is the look itself, so it is what is asked here.
+    const filled = [...document.querySelectorAll(".fc-button:not(.fc-button--secondary)")].map((b) => b.textContent);
+    expect(filled).toEqual(["Prepped"]);
+    const twice = screen.getByRole("button", { name: "× 2" });
+    expect(twice.className).toBe("fc-chip");
+    fireEvent.click(twice);
+    expect(twice.getAttribute("aria-pressed")).toBe("true");
+  });
 });
 
 describe("recording a recipe as prepped", () => {
@@ -118,7 +131,7 @@ describe("recording a recipe as prepped", () => {
       },
     });
     render(<RecipeDetail id="soup" currency="EUR" role="cook" go={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Record as prepped" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Prepped" }));
     expect((screen.getByLabelText("Servings made") as HTMLInputElement).value).toBe("4");
     fireEvent.change(screen.getByLabelText("Servings made"), { target: { value: "8" } });
     fireEvent.click(screen.getByRole("button", { name: "Record prepped" }));
@@ -149,7 +162,7 @@ describe("recording a recipe as prepped", () => {
       },
     });
     render(<RecipeDetail id="soup" currency="EUR" role="cook" go={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Record as prepped" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Prepped" }));
     const place = (await screen.findByLabelText("Put it in")) as HTMLSelectElement;
     expect(place.value).toBe("cooler");
     fireEvent.change(place, { target: { value: "freezer" } });
@@ -162,6 +175,6 @@ describe("recording a recipe as prepped", () => {
     fakeServer({ "GET /kitchen/recipes/soup": { body: soup } });
     render(<RecipeDetail id="soup" currency="EUR" role="viewer" go={() => {}} />);
     await screen.findByText("Soup");
-    expect(screen.queryByRole("button", { name: "Record as prepped" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Prepped" })).toBeNull();
   });
 });

@@ -150,6 +150,8 @@
   "backups.menuSchedule": "menu schedule",
   "backups.screen": "screen",
   "backups.position": "position",
+  "backups.papersCameBack_one": "{{count}} kept supplier paper came back.",
+  "backups.papersCameBack_other": "{{count}} kept supplier papers came back.",
   "backups.plansCameBack_one": "{{count}} planned batch came back.",
   "backups.plansCameBack_other": "{{count}} planned batches came back.",
   "backups.partInventory": "Inventory (ingredients, suppliers, prices)",

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Button, Notice, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api } from "../api.ts";
 import { parseNumber, qty } from "../format.ts";
 import en from "../locales/en/asks.json";
@@ -24,7 +24,7 @@ interface Ask {
 }
 
 const dayText = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+  new Intl.DateTimeFormat(dateLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${iso}T00:00:00Z`),
   );
 

@@ -66,6 +66,12 @@ and a person may have a bank account (IBAN) and a home address (`staff.iban_seal
 all three are `hr` data (owners and admins). The IBAN and the address are sealed with the context
 `"staff.iban_sealed:<id>"` and `"staff.address_sealed:<id>"` and come out only through `GET /people/:id/private-details`,
 which writes `private_details.read` to the security log; changes are logged as `bank_account.changed` and
-`address.changed`. They are in no list, notice or export. The wage is a plain column of the contract, so it is in the
-change history and in the business backup like the rest of the contract (a backup file is the owner's); no export
+`address.changed`. They are in no list, notice or export. The wage is a plain column of the contract; no export
 (hours, Dimona) carries it. Nothing computes pay: Foodcost still does no payroll.
+
+Second amendment, 2026-12-16: John chose to keep the wage out of backups and out of the change history. The column is
+`false` in `COLUMNS` (`packages/backup/src/tables.ts`), so a file never holds it and a restore never writes it (a contract
+that comes back has none; one that is still here keeps its wage), and `NOT_IN_HISTORY` in `packages/db/src/history.ts` keeps it
+out of every change row (a save of the wage alone leaves no line; an undo never restores one). Change rows written earlier
+that still held a wage are removed by `scrubHistory` (the history is never rewritten, so the lines go), hourly and harmless
+when nothing is left. The nightly copy of the whole database still holds wages, as it holds everything.

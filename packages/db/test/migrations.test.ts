@@ -126,6 +126,9 @@ describe("pendingMigrations", () => {
         "0059-push",
         "0060-menu-fonts",
         "0061-order-deadline",
+        "0062-serving-instructions",
+        "0063-position-colour",
+        "0064-announcements",
       ],
       isNew: false,
       unknown: [],
@@ -421,6 +424,7 @@ for (const target of TARGETS) {
         "menu_font_files",
         "shift_swaps",
         "calendar_feeds",
+        "announcements",
         "company_roles",
         "device_pairings",
       ])
@@ -443,12 +447,33 @@ for (const target of TARGETS) {
       expect(
         await db
           .selectFrom("menu_items")
-          .select(["id", "customer_description", "hidden_from_display", "sold_out", "course", "plate_minutes", "addons"])
+          .select([
+            "id",
+            "customer_description",
+            "hidden_from_display",
+            "sold_out",
+            "course",
+            "plate_minutes",
+            "addons",
+            "serving_instructions",
+            "serving_photos",
+          ])
           .where("company_id", "=", "up")
           .execute(),
         // 0055: a dish that was there has no course and no minutes to plate. 0057: and no add-ons.
+        // 0062: and nothing about how it is served.
       ).toEqual([
-        { id: "mi1", customer_description: null, hidden_from_display: 0, sold_out: 0, course: null, plate_minutes: null, addons: null },
+        {
+          id: "mi1",
+          customer_description: null,
+          hidden_from_display: 0,
+          sold_out: 0,
+          course: null,
+          plate_minutes: null,
+          addons: null,
+          serving_instructions: null,
+          serving_photos: null,
+        },
       ]);
       // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
       expect(
@@ -457,6 +482,8 @@ for (const target of TARGETS) {
           .select(["id", "contract_id", "kind", "status", "line_key", "staff_id", "filed_by"])
           .execute(),
       ).toEqual([{ id: "d1", contract_id: "e1", kind: "in", status: "pending", line_key: null, staff_id: null, filed_by: null }]);
+      // 0063: positions came later than this database; the table is there with its colour column, and empty.
+      expect(await db.selectFrom("positions").select(["id", "color"]).execute()).toEqual([]);
       for (const table of ["staff_documents", "staff_files", "student_years"])
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
       // 0015 makes the table again, empty, on purpose: a lock in force at the upgrade is lifted.

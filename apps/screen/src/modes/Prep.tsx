@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { textsOf } from "@foodcost/ui";
+import { textsOf, dateLocale } from "@foodcost/ui";
 import { ask, Refused, type Config } from "../api.ts";
 import { lookOf, Orders } from "./Orders.tsx";
 import { useClock } from "./poll.ts";
@@ -93,11 +93,13 @@ export function Prep({ config, reload }: { config: Config; reload: () => void })
     <main className="sc">
       <header className="sc-head">
         <h1>{config.siteName || config.name}</h1>
-        <span className="sc-time">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+        <span className="sc-time">{now.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" })}</span>
       </header>
       {receiving ? (
         <p className="sc-alert sc-prep__bar">
-          <span>{t("prep.receiving", { time: new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span>
+          <span>
+            {t("prep.receiving", { time: new Date(until).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" }) })}
+          </span>
           <button type="button" className="sc-button" disabled={busy} onClick={() => void set(false)}>
             {t("prep.stop")}
           </button>

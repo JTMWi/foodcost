@@ -8,7 +8,7 @@
   "clockRules.ownAt": "Clock in on phone: {{site}}",
   "clockRules.ownAnywhere": "From anywhere",
   "clockRules.ownPlace": "Only at the site",
-  "clockRules.ownOff": "Not allowed",
+  "clockRules.ownOff": "Not allowed (kiosk only)",
   "clockRules.ownOffHint": "Clocking in on phones is disabled. If you don't use the time clock kiosk, a manager needs to record the times.",
   "clockRules.methods": "What shows someone is at the site",
   "clockRules.methodHint": "Select one or multiple.",

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { Actions, Body, Button, ButtonLink, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, Line, Notice, ScreenHeader, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, ApiError, downloadWithPassword } from "../api.ts";
 import { shortDate } from "../format.ts";
 import { togglePart, type Part, type PartInfo } from "./backup-parts.ts";
@@ -109,6 +109,7 @@ interface Restored {
   events: number;
   /** Planned production that was gone and is back; older servers send none. */
   plans?: number;
+  papers?: number;
   skipped: string[];
   batchId: string;
   safetyCopy: string;
@@ -120,7 +121,7 @@ interface Restored {
 const errorText = (e: unknown) => (e instanceof Error ? e.message : t("backups.somethingWentWrong"));
 const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
 const when = (ms: number) =>
-  `${shortDate(ms)}, ${new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date(ms))}`;
+  `${shortDate(ms)}, ${new Intl.DateTimeFormat(dateLocale(), { hour: "2-digit", minute: "2-digit" }).format(new Date(ms))}`;
 const KIND = (): Record<BackupFile["kind"], string> => ({
   auto: t("backups.nightly"),
   manual: t("backups.madeByHand"),
@@ -695,6 +696,7 @@ function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: (
                   changed.length ? changed.join(" ") : t("backups.nothingNeededToChange"),
                   done.kept ? t("backups.keptAsTheyWereHere", { kept: done.kept }) : "",
                   done.pictures ? t("backups.picturesCameBack", { pictures: done.pictures }) : "",
+                  done.papers ? t("backups.papersCameBack", { count: done.papers }) : "",
                   done.plans ? t("backups.plansCameBack", { count: done.plans }) : "",
                   done.parts?.length ? t("backups.onlyThesePartsRestored", { parts: partNames(done.parts) }) : "",
                 ]

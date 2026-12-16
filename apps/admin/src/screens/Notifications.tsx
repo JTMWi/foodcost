@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Body, Button, FilterChips, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { Body, Button, FilterChips, Notice, ScreenHeader, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import en from "../locales/en/notifications.json";
 
@@ -29,6 +29,7 @@ const kindNames = (): Record<string, string> => ({
   tasklate: t("notifications.kind.tasklate"),
   notclocked: t("notifications.kind.notclocked"),
   reminder: t("notifications.kind.reminder"),
+  news: t("notifications.kind.news"),
 });
 
 /** Business > Notifications (ADR 0033): the business's switch for web push and a few figures. Owners and admins. */
@@ -151,7 +152,11 @@ export function NotificationsScreen() {
                 <ul>
                   {answer.failures.map((f) => (
                     <li key={f.reason}>
-                      {t("notifications.failure", { count: f.count, when: new Date(f.lastAt).toLocaleDateString(), reason: f.reason })}
+                      {t("notifications.failure", {
+                        count: f.count,
+                        when: new Date(f.lastAt).toLocaleDateString(dateLocale()),
+                        reason: f.reason,
+                      })}
                     </li>
                   ))}
                 </ul>

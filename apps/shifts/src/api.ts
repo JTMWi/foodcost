@@ -68,6 +68,12 @@ export interface Apps {
   tasks: boolean;
   /** The Dimona list in shift planning; a business that does not use it hides it. */
   dimona?: boolean;
+  /** Stock, an add-on of food costing. Like the two below, a part the business can switch off; not said = on. */
+  stock?: boolean;
+  /** Store screens: paired screens, menus on screens, the clock kiosk. */
+  screens?: boolean;
+  /** Our own till, an add-on of food costing. */
+  till?: boolean;
 }
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
@@ -87,6 +93,8 @@ export interface Position {
   id: string;
   name: string;
   archived: boolean;
+  /** Its colour on the roster, 1 to 10 (`sh-pos--<n>` in the styles). */
+  color: number;
   people: number;
 }
 export type ContractKind = "fixed" | "student" | "flexi" | "extra";
@@ -136,4 +144,7 @@ export const plansRoster = (role: string) =>
 /** Today's clock, timesheets and attendance: owners, admins and managers (`clock correct`). */
 export const correctsClock = (role: string) =>
   mayDo(role, "clock", "correct", () => role === "owner" || role === "admin" || role === "manager");
+/** Who gets the whole window on a monitor: the people who may open the back office (owners, admins, managers). */
+export const worksAtDesk = (role: string) =>
+  mayDo(role, "backoffice", "enter", () => role === "owner" || role === "admin" || role === "manager");
 export const changesPeople = (role: string) => mayDo(role, "staff", "write", () => role === "owner" || role === "admin");

@@ -1,5 +1,5 @@
 import { ALLERGEN_NAMES, NUTRIENT_LABELS, NUTRIENTS, type Allergen, type Diet, type Nutrient } from "@foodcost/costing";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Actions, Button, Line, Notice, textsOf } from "@foodcost/ui";
 import { api, editsRecipes, errorText } from "../api.ts";
 import { qty } from "../format.ts";
@@ -51,6 +51,68 @@ export function LineMark({ a }: { a: LineAllergens }) {
   return <span className="fc-gap fc-gap--nutrition">{`? ${t("labels.lineNotChecked")}`}</span>;
 }
 
+/** What a line of a recipe or a part of a dish lacks, as the server says it. */
+export interface LineGaps {
+  allergens: boolean;
+  nutrition: boolean;
+}
+
+/** One icon per kind of missing information, each with its words for a screen reader and on hover. */
+export function GapIcons({ gaps, nutrition = true }: { gaps?: LineGaps | undefined; nutrition?: boolean }) {
+  if (!gaps || (!gaps.allergens && !(nutrition && gaps.nutrition))) return null;
+  return (
+    <span className="fc-gapicons">
+      {gaps.allergens ? (
+        <span className="fc-gapicon" role="img" aria-label={t("labels.iconAllergens")} title={t("labels.iconAllergens")}>
+          ⚠
+        </span>
+      ) : null}
+      {nutrition && gaps.nutrition ? (
+        <span className="fc-gapicon" role="img" aria-label={t("labels.iconNutrition")} title={t("labels.iconNutrition")}>
+          ▤
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * The ingredient list of a recipe or dish, folded until it is tapped. Folded, it is highlighted and says so when a line
+ * lacks allergen or nutrition information; someone who chose not to see nutrition is not told about missing nutrition.
+ */
+export function IngredientFold({
+  title,
+  gaps,
+  children,
+}: {
+  title: string;
+  gaps: (LineGaps | undefined)[];
+  /** The lines, given whether to mark missing nutrition. */
+  children: (showNutrition: boolean) => ReactNode;
+}) {
+  const { settings } = usePersonSettings();
+  const showNutrition = settings.effective;
+  const allergens = gaps.some((g) => g?.allergens);
+  const nutrition = showNutrition && gaps.some((g) => g?.nutrition);
+  const missing = allergens || nutrition;
+  return (
+    <details className={missing ? "fc-details fc-fold fc-fold--gaps" : "fc-details fc-fold"}>
+      <summary>
+        {title}
+        {missing ? <span className="fc-fold__flag">{`⚠ ${t("labels.foldMissing")}`}</span> : null}
+      </summary>
+      {children(showNutrition)}
+      {missing ? (
+        <p className="fc-line__sub">
+          {allergens ? `⚠ ${t("labels.iconAllergens")}` : null}
+          {allergens && nutrition ? " · " : null}
+          {nutrition ? `▤ ${t("labels.iconNutrition")}` : null}
+        </p>
+      ) : null}
+    </details>
+  );
+}
+
 const WHY = (): Record<string, string> => ({
   data: t("labels.noNutritionData"),
   unit: t("labels.unknownUnit"),
@@ -67,9 +129,12 @@ export function Labels({
   per,
   go,
   role,
+  count,
 }: {
   labels: LabelView;
   per: "serving" | "portion";
+  /** How many different ingredients and recipes it is made of: when none of them is checked, one line says so instead of a list. */
+  count?: number;
   go?: (path: string) => void;
   /** Given where a cook may say an unchecked ingredient contains none (only while the allergen display is on). */
   role?: string;
@@ -77,6 +142,7 @@ export function Labels({
   const { settings, choose } = usePersonSettings();
   const [proposed, setProposed] = useState<Set<string> | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [listed, setListed] = useState(false);
   const mayPropose = !!role && !!labels.allergens.detail && editsRecipes(role);
   const someUnchecked = labels.incomplete.some((m) => m.allergens && !m.recipe);
   useEffect(() => {
@@ -103,6 +169,8 @@ export function Labels({
     ? labels.incomplete
     : labels.incomplete.filter((m) => m.allergens).map((m) => ({ ...m, nutrition: null }));
   const d = a.detail;
+  // Nothing is checked yet: the same warning on every ingredient says one thing, so it is said once, and the list is a tap away.
+  const noneChecked = !!count && incomplete.length >= count && incomplete.every((m) => m.allergens);
   return (
     <>
       <h2 className="fc-h2">{t("labels.allergens")}</h2>
@@ -172,9 +240,18 @@ export function Labels({
           })}
         </>
       ) : null}
-      {incomplete.length ? (
+      {noneChecked && !listed ? (
         <>
-          <h2 className="fc-h2">{t("labels.missingTitle")}</h2>
+          <p className="fc-lead">{t("labels.noneChecked", { count })}</p>
+          <Actions>
+            <Button variant="secondary" onClick={() => setListed(true)}>
+              {t("labels.checkNow")}
+            </Button>
+          </Actions>
+        </>
+      ) : incomplete.length ? (
+        <details className="fc-details" open={noneChecked || undefined}>
+          <summary>{t("labels.missingTitle")}</summary>
           <p className="fc-lead">{t("labels.missingLead")}</p>
           {problem ? (
             <Notice tone="error" toast>
@@ -217,7 +294,7 @@ export function Labels({
               );
             })}
           </ul>
-        </>
+        </details>
       ) : null}
     </>
   );

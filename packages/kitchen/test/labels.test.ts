@@ -93,6 +93,12 @@ for (const target of TARGETS) {
       expect(r!.labels.nutrition!.values.energyKcal).toBeCloseTo((1400 + 673.4) / 4, 6);
       expect(r!.labels.nutrition!.partial).toContain("protein");
       expect(r!.labels.incomplete).toMatchObject([{ name: "Sea salt", recipe: false, allergens: true, nutrition: "data" }]);
+      // Each line says what it lacks, for the marks on the folded ingredient list: only the salt lacks anything.
+      expect(r!.lines.map((l) => [l.name, l.gaps])).toEqual([
+        ["Flour", { allergens: false, nutrition: false }],
+        ["Cooking oil", { allergens: false, nutrition: false }],
+        ["Sea salt", { allergens: true, nutrition: true }],
+      ]);
 
       const batch = ctx();
       await withCompany(db, "a", (s) =>
@@ -122,6 +128,11 @@ for (const target of TARGETS) {
       );
       expect(m!.labels.allergens.contains).toEqual(["gluten", "milk"]);
       expect(m!.labels.nutrition!.values.energyKcal).toBeCloseTo(((1400 + 673.4) / 4) * 2 + 35, 6);
+      // The dough has unchecked salt inside it, so the part that is the dough is marked; the flour by itself is not.
+      expect(m!.components.map((c) => [c.name, c.gaps])).toEqual([
+        ["Dough", { allergens: true, nutrition: true }],
+        ["Flour", { allergens: false, nutrition: false }],
+      ]);
     });
   });
 }

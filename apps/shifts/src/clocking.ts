@@ -1,3 +1,4 @@
+import { dateLocale } from "@foodcost/ui";
 /* What the clock, timesheet and attendance screens share (ADR 0024): shapes the server answers with, and how times show. */
 export interface ClockStatus {
   status: "out" | "in" | "break";
@@ -75,7 +76,7 @@ export interface Attendance {
 
 /** A moment as a time of day on this device's clock: "09:12". */
 export const timeOfDay = (ms: number): string =>
-  new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms);
+  new Intl.DateTimeFormat(dateLocale(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms);
 /** Minutes as hours and minutes: 458 is "7:38". */
 export function duration(min: number): string {
   const m = Math.max(0, Math.round(min));

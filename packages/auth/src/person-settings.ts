@@ -5,10 +5,13 @@ import { InputError, type CompanyScope } from "@foodcost/db";
  * Only the keys listed here exist, so a body can never write an arbitrary key.
  * - `recipe.showNutrition`: "1" or "0", whether nutrition is drawn on recipes and dishes. No row: the person has not chosen.
  * - `app.openOn`: one of `OPEN_ON`, the tab the phone app opens on (Home dashboard plan, phase 5). No row: Home.
+ * - `app.language`: one of `LANGUAGES`, the language of the screens (and later mail and notices) for this person on every device. No row: the browser decides.
  * - `home.layout`: JSON `{ v: 1, order, hidden }`, the person's own order of Home's blocks and the ones they hid (ADR 0032, "Blocks a
  *   person can arrange"). No row: the standard order. It only orders and hides: what a person may see is decided where each block is answered.
  */
-export const PERSON_KEYS = ["recipe.showNutrition", "app.openOn", "home.layout"] as const;
+export const PERSON_KEYS = ["recipe.showNutrition", "app.openOn", "home.layout", "app.language"] as const;
+/** The languages a person may choose for the screens (ADR 0015); a folder of texts is added for each, English is the fallback. */
+export const LANGUAGES = ["en", "nl", "fr"] as const;
 /** The tabs of the phone app a person may open on (never the last one, which is where the business is run). */
 export const OPEN_ON = ["home", "recipes", "prices", "menu", "stock"] as const;
 export type PersonKey = (typeof PERSON_KEYS)[number];

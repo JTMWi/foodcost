@@ -12,8 +12,8 @@ const sites = [
   { id: "s2", name: "Bar" },
 ];
 const positions = [
-  { id: "c1", name: "Cook" },
-  { id: "c2", name: "Server" },
+  { id: "c1", name: "Cook", color: 4 },
+  { id: "c2", name: "Server", color: 7 },
 ];
 const people = [
   { id: "p1", name: "Ann", contract: { kind: "fixed" } },
@@ -75,6 +75,15 @@ describe("the roster of a week", () => {
       /Open shift · Server · Terrace.*Not published$/,
     );
     expect(dayOf("2027-01-06").getByRole("link", { name: /10:00–14:00/ }).textContent).toMatch(/Bob · Cook.*Changed$/);
+    // A shift has an edge in its position's colour; the edge is dashed while staff were not told. "Not published" is no
+    // longer written on the shift for the eye: the words are there only for whoever can't see the edge.
+    const edgeOf = (day: string, times: RegExp) =>
+      dayOf(day).getByRole("link", { name: times }).closest(".sh-shift")!.className.replace(" sh-shiftrow", "");
+    expect(edgeOf("2027-01-04", /18:00–23:00/)).toBe("sh-shift sh-pos--4");
+    expect(edgeOf("2027-01-05", /09:00–12:00/)).toBe("sh-shift sh-pos--7 sh-shift--draft");
+    expect(edgeOf("2027-01-06", /10:00–14:00/)).toBe("sh-shift sh-pos--4 sh-shift--draft");
+    expect(edgeOf("2027-01-06", /12:00–15:00/)).toBe("sh-shift sh-shift--draft");
+    expect(dayOf("2027-01-05").getByText("Not published").className).toBe("fc-visually-hidden");
     expect(dayOf("2027-01-06").getByRole("link", { name: /12:00–15:00/ }).textContent).toMatch(/Someone who left.*Taken off$/);
     expect(dayOf("2027-01-07").getByText("No shifts")).toBeTruthy();
     expect(screen.getAllByRole("region")).toHaveLength(7);
@@ -118,6 +127,42 @@ describe("the roster of a week", () => {
     expect(server.sent("/kitchen/roster/publish")[0]!.body).toEqual({ siteId: "s1", from: "2027-01-04", to: "2027-01-10" });
     // The roster is read again after it.
     await waitFor(() => expect(server.sent("/kitchen/roster")).toHaveLength(2));
+  });
+
+  it("keeps the week buttons, Publish and the check result in the bar at the top, and marks a shift a check stops", async () => {
+    fakeServer({
+      ...routes(),
+      "GET /kitchen/roster/checks": {
+        body: {
+          checked: true,
+          blocked: 1,
+          overrides: [],
+          findings: [
+            {
+              check: "rest",
+              level: "block",
+              overridden: false,
+              shiftId: "a",
+              staffId: "p1",
+              day: "2027-01-04",
+              message: "Too little rest.",
+            },
+            { check: "rest", level: "block", overridden: true, shiftId: "c", staffId: "p2", day: "2027-01-06", message: "Let through." },
+            { check: "hours", level: "warn", overridden: false, shiftId: "b", staffId: "", day: "2027-01-05", message: "A warning." },
+          ],
+        },
+      },
+    });
+    const { container } = render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
+    const bar = within((await screen.findByRole("button", { name: "Publish" })).closest(".fc-header__tools") as HTMLElement);
+    expect(bar.getByRole("button", { name: "Earlier" })).toBeTruthy();
+    expect(bar.getByRole("button", { name: "Later" })).toBeTruthy();
+    // Publish is the one filled button of the bar.
+    expect(bar.getByRole("button", { name: "Publish" }).className).toBe("fc-button");
+    await waitFor(() => expect(container.querySelector(".fc-header__tools")!.textContent).toMatch(/1 shift/));
+    // Only the shift a check stops is marked: not one that was let through, not one with a warning.
+    expect(dayOf("2027-01-04").getByText(/Stopped by a check/)).toBeTruthy();
+    expect(screen.getAllByText(/Stopped by a check/)).toHaveLength(1);
   });
 
   it("tells what to declare to the RSZ right after a publish, with the way to the list", async () => {

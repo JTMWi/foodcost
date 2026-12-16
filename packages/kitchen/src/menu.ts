@@ -13,7 +13,8 @@ import {
 import { cleanName, InputError, nameKey } from "./errors.ts";
 import { getAllergenDisplay } from "./options.ts";
 import { labelPart, loadPriceBook, partLine, partServings, SERVING } from "./pricebook.ts";
-import { dishLabels, type LabelView } from "./labels.ts";
+import { checkImages, MAX_PHOTOS } from "./images.ts";
+import { dishLabels, lineGaps, type LabelView, type LineGaps } from "./labels.ts";
 
 export const CHANNELS: readonly SalesChannel[] = ["dine_in", "takeaway", "delivery"];
 
@@ -78,6 +79,10 @@ export interface MenuItemInput {
   targetPercent?: number | null;
   /** For a menu display (ADR 0029): left out, the saved value stays. */
   customerDescription?: string | null;
+  /** How the dish is served, for the people who plate it. Left out on an update: it stays as it is. */
+  servingInstructions?: string | null;
+  /** Image ids that show how it is served, the main one first. Left out on an update: they stay as they are. */
+  servingPhotos?: string[] | null;
   hidden?: boolean;
   soldOut?: boolean;
   /** Price as shown on the menu: VAT included when the company's prices include it. */
@@ -137,6 +142,25 @@ function cleanPrices(list: MenuItemInput["prices"]) {
   });
 }
 
+function readPhotos(json: string | null): string[] {
+  try {
+    return (JSON.parse(json ?? "[]") as unknown[]).filter((id): id is string => typeof id === "string");
+  } catch {
+    return [];
+  }
+}
+
+/** The longest text of how a dish is served. */
+export const SERVING_WORDS_MAX = 2000;
+
+async function cleanServingPhotos(scope: CompanyScope, photos: MenuItemInput["servingPhotos"]): Promise<string | null> {
+  if (photos == null) return null;
+  if (!Array.isArray(photos)) throw new InputError("Pictures must be a list.", "servingPhotos");
+  if (photos.length > MAX_PHOTOS) throw new InputError(`A dish can have up to ${MAX_PHOTOS} pictures.`, "servingPhotos");
+  const ids = await checkImages(scope, photos, "servingPhotos");
+  return ids.length ? JSON.stringify(ids) : null;
+}
+
 /** Creates or replaces a menu item with its prices and components in one recorded save. */
 export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, input: MenuItemInput, id?: string): Promise<string> {
   const name = cleanName(input.name);
@@ -166,7 +190,26 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
     ...(input.hidden === undefined ? {} : { hidden_from_display: input.hidden ? 1 : 0 }),
     ...(input.soldOut === undefined ? {} : { sold_out: input.soldOut ? 1 : 0 }),
   };
-  const fields = { name, name_key: key, category, station_id: stationId, target_food_cost_percent: target, updated_at: now, ...display };
+  const serving = {
+    ...(input.servingInstructions === undefined
+      ? {}
+      : {
+          serving_instructions: input.servingInstructions
+            ? String(input.servingInstructions).trim().slice(0, SERVING_WORDS_MAX) || null
+            : null,
+        }),
+    ...(input.servingPhotos === undefined ? {} : { serving_photos: await cleanServingPhotos(scope, input.servingPhotos) }),
+  };
+  const fields = {
+    name,
+    name_key: key,
+    category,
+    station_id: stationId,
+    target_food_cost_percent: target,
+    updated_at: now,
+    ...display,
+    ...serving,
+  };
 
   // Till details (ADR 0010) have no input here yet: a price or component that stays is updated in place, so they stay.
   const kept = { prices: new Set<string>(), parts: new Set<string>() };
@@ -185,6 +228,8 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
         course: null,
         plate_minutes: null,
         addons: null,
+        serving_instructions: null,
+        serving_photos: null,
         ...fields,
         product_code: null,
         department_id: null,
@@ -287,6 +332,10 @@ export interface MenuItemView {
   category: string | null;
   stationId: string | null;
   customerDescription: string | null;
+  /** How the dish is served, for the people who plate it (never for guests). */
+  servingInstructions: string | null;
+  /** Image ids that show how it is served. */
+  servingPhotos: string[];
   hidden: boolean;
   soldOut: boolean;
   /** The item's own target; null means the company default (`targetPercent`). */
@@ -305,6 +354,8 @@ export interface MenuItemView {
     costCents?: number | null;
     problem?: CostProblem;
     incomplete?: boolean;
+    /** What the part lacks: allergens nobody checked, nutrition left out of the numbers. Shown to every role. */
+    gaps?: LineGaps;
   }[];
   /** Left out for roles that may not see prices. */
   prices?: { channel: SalesChannel; priceCents: number; vatPercent: number }[];
@@ -386,6 +437,8 @@ export async function getMenuItem(
     category: m.category,
     stationId: m.station_id,
     customerDescription: m.customer_description,
+    servingInstructions: m.serving_instructions,
+    servingPhotos: readPhotos(m.serving_photos),
     hidden: m.hidden_from_display === 1,
     soldOut: m.sold_out === 1,
     ownTargetPercent: m.target_food_cost_percent,
@@ -405,6 +458,10 @@ export async function getMenuItem(
       { detail: await getAllergenDisplay(scope) },
     ),
   };
+  // What each part lacks (never a price): the marks of the folded list of what is on the plate.
+  view.components.forEach((vc) => {
+    vc.gaps = lineGaps(book, view.labels.incomplete, vc.recipeId ? { recipeId: vc.recipeId } : { ref: vc.ingredientId ?? "" });
+  });
   const prices = await scope.selectFrom("menu_item_prices").selectAll().where("menu_item_id", "=", id).execute();
   prices.sort((a, b) => CHANNELS.indexOf(a.channel) - CHANNELS.indexOf(b.channel));
   if (opts.withPrices) view.prices = prices.map((p) => ({ channel: p.channel, priceCents: p.price_cents, vatPercent: p.vat_percent }));

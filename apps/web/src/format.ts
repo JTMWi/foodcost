@@ -1,4 +1,4 @@
-import { numberFormatter, unitShort } from "@foodcost/ui";
+import { numberFormatter, unitShort, dateLocale } from "@foodcost/ui";
 
 /** Prices and amounts are written the way the business chose (setNumberFormat), else by the app's language, else the browser. */
 export function money(cents: number | null | undefined, currency: string): string {
@@ -18,7 +18,7 @@ export const UNITS = ["g", "kg", "ml", "l", "each", "tsp", "tbsp", "cup", "oz", 
 export function shortDate(ms: number): string {
   const d = new Date(ms);
   const sameYear = d.getFullYear() === new Date().getFullYear();
-  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(d);
+  return new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(d);
 }
 export const signedPercent = (p: number) => `${p > 0 ? "+" : ""}${numberFormatter({ maximumFractionDigits: 1 }).format(p)}%`;
 

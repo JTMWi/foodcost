@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createAuth, migrateAuth, pruneSecurityEvents, type AuthConfig } from "@foodcost/auth";
 import { parseBackupTime, startNightlyBackups } from "@foodcost/backup";
-import { configFromEnv, connect, isolationWarning, sealerFromKey, withCompany } from "@foodcost/db";
+import { configFromEnv, connect, isolationWarning, scrubHistory, sealerFromKey, withCompany } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
 import { pruneOldChanges, sweepImages } from "@foodcost/kitchen";
 import type { Mailer } from "@foodcost/mail";
@@ -298,6 +298,9 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
   async function sweepAllImages() {
     for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
+      // Wages are not kept in the change history (John, 16 Dec): older rows lose them here, once, and the check costs nothing after.
+      const scrubbed = await withCompany(db, id, (s) => scrubHistory(s));
+      if (scrubbed) log("history", { company: id, scrubbed });
       const removed = await withCompany(db, id, (s) => sweepImages(s));
       if (removed) log("pictures", { company: id, removed });
       // Invoice files that were read but never applied, also after a day.

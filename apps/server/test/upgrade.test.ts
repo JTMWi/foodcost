@@ -104,6 +104,9 @@ describe("updating the database at start", () => {
       "0059-push",
       "0060-menu-fonts",
       "0061-order-deadline",
+      "0062-serving-instructions",
+      "0063-position-colour",
+      "0064-announcements",
     ]);
     expect(done.copy).toBe(join(home, "server", "foodcost-before-upgrade-20261211-220509.db"));
     expect(serverFiles(home)).toEqual(["foodcost-before-upgrade-20261211-220509.db"]);
@@ -158,6 +161,9 @@ describe("updating the database at start", () => {
           "0059-push",
           "0060-menu-fonts",
           "0061-order-deadline",
+          "0062-serving-instructions",
+          "0063-position-colour",
+          "0064-announcements",
         ],
       },
     ]);
@@ -212,7 +218,7 @@ describe("updating the database at start", () => {
     const refused = await upgradeDatabase(db, opts).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(UpgradeError);
     const message = (refused as Error).message;
-    expect(message).toContain("44 steps");
+    expect(message).toContain("47 steps");
     expect(message).toContain(join(home, "server"));
     expect(message).toMatch(/ENOTDIR|EEXIST|not a directory/);
     expect(message).toContain("Nothing was changed");
@@ -263,6 +269,9 @@ describe("updating the database at start", () => {
       "0059-push",
       "0060-menu-fonts",
       "0061-order-deadline",
+      "0062-serving-instructions",
+      "0063-position-colour",
+      "0064-announcements",
     ]);
 
     // With the override it goes on, and says in the log that there is no copy.
@@ -313,6 +322,9 @@ describe("updating the database at start", () => {
         "0059-push",
         "0060-menu-fonts",
         "0061-order-deadline",
+        "0062-serving-instructions",
+        "0063-position-colour",
+        "0064-announcements",
       ],
       copy: null,
     });

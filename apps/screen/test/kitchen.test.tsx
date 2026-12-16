@@ -585,4 +585,29 @@ describe("a prep display", () => {
     expect(screen.queryByRole("button", { name: "Stop orders" })).toBeNull();
     expect(screen.getByRole("button", { name: "Start receiving orders" })).toBeTruthy();
   });
+
+  it("keeps how a dish is served off the order until the dish is tapped, then shows the words and pictures, and closes again", async () => {
+    const order = ticket("o1", "Table 4", "Steak");
+    (order.lines[0] as { served?: boolean }).served = true;
+    const plain = { ...order.lines[0]!, id: "o1-l2", name: "Fries", served: false };
+    const server = fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([{ ...order, lines: [order.lines[0], plain] }]),
+      "GET /tickets/o1/lines/o1-l1/served": { body: { name: "Steak", instructions: "Slice against the grain.", photos: ["p1"] } },
+    });
+    render(<App />);
+    expect(await screen.findByText("1 × Steak")).toBeTruthy();
+    // Nothing about serving is on the card or asked for until the tap; a dish without instructions is no button.
+    expect(screen.queryByText(/Slice against the grain/)).toBeNull();
+    expect(server.sent("/tickets/o1/lines/o1-l1/served")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "How Fries is served" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "How Steak is served" }));
+    expect(await screen.findByText("Slice against the grain.")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Picture 1 of how Steak is served" }).getAttribute("src")).toBe(
+      "/api/screen/tickets/o1/lines/o1-l1/served-picture/p1",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText("Slice against the grain.")).toBeNull();
+  });
 });

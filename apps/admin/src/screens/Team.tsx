@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, ToggleChips, copyText, productName, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  Line,
+  Notice,
+  ScreenHeader,
+  TextField,
+  ToggleChips,
+  copyText,
+  productName,
+  textsOf,
+  dateLocale,
+} from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { shortDate } from "../format.ts";
 import en from "../locales/en/team.json";
@@ -182,7 +195,7 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
             </p>
             <p className="fc-line__sub">
               {t("team.resetLinkWorksOnce", {
-                expiresAt: new Date(reset.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                expiresAt: new Date(reset.expiresAt).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" }),
               })}
             </p>
             <Actions>

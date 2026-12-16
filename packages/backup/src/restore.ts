@@ -11,6 +11,7 @@ import {
   type Sealer,
 } from "@foodcost/db";
 import { IMAGE_MAX_BYTES, InputError, sniffImage } from "@foodcost/kitchen";
+import { cleanFilename, PAPER_KINDS, PAPER_MAX_BYTES, PAPERS_PER_SUPPLIER, sniffInvoice } from "@foodcost/importer";
 import type { Bundle, Row } from "./bundle.ts";
 import { settingInParts, type Part } from "./parts.ts";
 import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SCREEN_STATE, SEALED_STAFF_COLUMNS, type BackupTable } from "./tables.ts";
@@ -222,6 +223,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   timesheets: { staff_id: "staff" },
   task_steps: { task_id: "tasks" },
   task_media: { task_id: "tasks" },
+  supplier_papers: { vendor_id: "vendors" },
   task_assignments: { task_id: "tasks", site_id: "sites", shift_id: "shifts", staff_id: "staff" },
   events: { site_id: "sites" },
 };
@@ -237,6 +239,7 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   devices: ["site_id"],
   display_slides: ["device_id", "image_id"],
   task_media: ["task_id"],
+  supplier_papers: ["vendor_id"],
   stock_locations: ["site_id"],
   stock_items: ["site_id", "ingredient_id"],
   stock_levels: ["stock_item_id", "location_id"],
@@ -286,6 +289,7 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "tasks",
   "task_steps",
   "task_media",
+  "supplier_papers",
   "task_assignments",
 ];
 
@@ -515,6 +519,15 @@ function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null)
           row.photos = "[]";
         }
       }
+      // The same for the pictures of how a dish is served.
+      if (t === "menu_items" && row.serving_photos != null) {
+        try {
+          const list = JSON.parse(String(row.serving_photos)) as unknown[];
+          if (list.some((id) => imageRef(id) !== id)) row.serving_photos = JSON.stringify(list.map(imageRef).filter(Boolean));
+        } catch {
+          row.serving_photos = null;
+        }
+      }
       if (t === "recipes" && row.steps != null) {
         try {
           const steps = JSON.parse(String(row.steps)) as Row[];
@@ -618,6 +631,10 @@ const SETTING_NAMES: Record<string, string> = {
   "apps.inventory": "Inventory app on or off",
   "apps.shifts": "Shift planning app on or off",
   "apps.tasks": "Tasks add-on on or off",
+  "apps.dimona": "Dimona list shown or hidden",
+  "apps.stock": "Stock on or off",
+  "apps.screens": "Store screens on or off",
+  "apps.till": "Till on or off",
   [LOGO_SETTING]: "Logo on menus",
 };
 
@@ -717,6 +734,11 @@ async function plan(scope: CompanyScope, b: Bundle, sealer: Sealer | null) {
         if (!usedOutside.has(target)) usedOutside.set(target, new Set());
         usedOutside.get(target)!.add(String(r[col]));
       }
+  // Removing a supplier takes its papers with it and an undo would not bring them back: a supplier that holds papers stays.
+  for (const r of cur.supplier_papers) {
+    if (!usedOutside.has("vendors")) usedOutside.set("vendors", new Set());
+    usedOutside.get("vendors")!.add(String(r.vendor_id));
+  }
   return { same, cur, bak, sealedLost, pictureOf, ids, lost, curUnits, bakUnits: unitsOf(bak), usedOutside };
 }
 
@@ -800,6 +822,8 @@ export interface RestoreResult {
   orders: number;
   /** Planned production that was gone and is back. */
   plans: number;
+  /** Kept papers of suppliers that were gone and are back. */
+  papers?: number;
   skipped: string[];
   batchId: string;
 }
@@ -829,6 +853,7 @@ export async function applyBackup(
     shifts: 0,
     orders: 0,
     plans: 0,
+    papers: 0,
     skipped: [...p.lost],
     batchId: ctx.batchId,
   };
@@ -1193,6 +1218,28 @@ export async function applyBackup(
     mediaOfTask.set(String(r.task_id), held + 1);
     result.pictures++;
   }
+  // Kept papers of suppliers: the ones that are gone, for suppliers that are here, with the type read from the bytes again.
+  const papersOf = new Map<string, number>();
+  for (const r of p.cur.supplier_papers) papersOf.set(String(r.vendor_id), (papersOf.get(String(r.vendor_id)) ?? 0) + 1);
+  for (const r of p.bak.supplier_papers) {
+    if (present.get("supplier_papers")!.has(String(r.id)) || !has("vendors", r.vendor_id)) continue;
+    const data = b.papers.get(String(r.id));
+    const sniffed = data ? sniffInvoice(data) : null;
+    const held = papersOf.get(String(r.vendor_id)) ?? 0;
+    if (!data || !sniffed || data.length > PAPER_MAX_BYTES || held >= PAPERS_PER_SUPPLIER) continue;
+    await q
+      .insertInto("supplier_papers", {
+        ...r,
+        kind: PAPER_KINDS.find((k) => k === r.kind) ?? "other",
+        filename: cleanFilename(r.filename || "paper"),
+        mime: sniffed.mime,
+        size: data.length,
+        data,
+      })
+      .execute();
+    papersOf.set(String(r.vendor_id), held + 1);
+    result.papers = (result.papers ?? 0) + 1;
+  }
   // Planned production is a record of this business too: a plan that is gone comes back as it was, open or closed, and moves no
   // stock. One given to a person or made into tasks that are gone comes back given to nobody.
   for (const r of p.bak.production_plans) {
@@ -1236,6 +1283,7 @@ export async function applyBackup(
     !result.shifts &&
     !result.orders &&
     !result.plans &&
+    !result.papers &&
     !result.priceChanges &&
     !result.kept
   )

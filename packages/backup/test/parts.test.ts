@@ -291,6 +291,7 @@ for (const target of TARGETS) {
           "recipes",
           "sites",
           "stations",
+          "supplier_papers",
           "vendors",
         ].sort(),
       );

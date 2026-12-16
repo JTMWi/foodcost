@@ -5,13 +5,19 @@
   "apps.on": "On",
   "apps.off": "Off",
   "apps.foodCosting": "Food costing",
-  "apps.foodCostingHint": "Recipes, prices, menu and stock: the Recipes, Prices, Menu and Stock tabs.",
-  "apps.stockApp": "Stock app",
+  "apps.foodCostingHint": "Recipes, prices and the menu: the Recipes, Prices and Menu tabs. Stock and the till are add-ons of it.",
+  "apps.stock": "Stock (add-on for food costing)",
+  "apps.stockHint": "Stock places, counting, moves, waste, supplier orders and planned batches: the Stock tab. Turning it off hides and closes it; counts and stock stay, and what is sold is still written down.",
+  "apps.stockApp": "Stock app (part of stock)",
   "apps.stockAppHint": "Stocktakes and counting without signal, at /inventory/ on this server. Turning it off hides it; counts and stock stay.",
+  "apps.till": "Till (add-on for food costing)",
+  "apps.tillHint": "The connection to our own till: the Till page here, product codes and published menus. Turning it off closes it for the till too; the till keeps what it could not send and sends it when this is on again.",
   "apps.shiftPlanning": "Shift planning",
   "apps.shiftPlanningHint": "People, positions and sites, in an app of its own at /shifts/.",
   "apps.tasks": "Tasks (add-on for shift planning)",
   "apps.tasksHint": "Standard tasks with steps, given to people and shifts, with a Tasks tab in the shift planning app.",
   "apps.dimona": "Dimona list (part of shift planning)",
-  "apps.dimonaHint": "What to declare to the RSZ for the roster, and what you marked as filed. Turning it off hides the list, its reminders and its check; what was marked stays."
+  "apps.dimonaHint": "What to declare to the RSZ for the roster, and what you marked as filed. Turning it off hides the list, its reminders and its check; what was marked stays.",
+  "apps.screens": "Store screens",
+  "apps.screensHint": "Paired screens: kitchen and prep displays, menus on screens, pictures and the clock kiosk. Turning it off closes them; each screen stays paired and says it is switched off."
 }

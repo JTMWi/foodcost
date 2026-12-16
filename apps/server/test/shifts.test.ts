@@ -23,8 +23,11 @@ afterAll(async () => {
 
 describe("which app a path belongs to", () => {
   it("counts everything not named as food costing, so a new route is closed in a shift-only install by default", () => {
-    for (const p of ["/recipes", "/ingredients/x", "/menu", "/stock/counts", "/stocktakes", "/images/1", "/invoices", "/reports/costs"])
+    for (const p of ["/recipes", "/ingredients/x", "/menu", "/images/1", "/invoices", "/reports/costs"])
       expect(appOfPath(p), p).toBe("kitchen");
+    // Stock and the till are add-ons of food costing with a switch of their own: off whenever food costing is.
+    for (const p of ["/stock/counts", "/stocktakes", "/stock/orders/1"]) expect(appOfPath(p), p).toBe("stock");
+    for (const p of ["/tills", "/tills/products", "/menu-versions/latest"]) expect(appOfPath(p), p).toBe("till");
     expect(appOfPath("/something-new")).toBe("kitchen");
     for (const p of ["/people", "/people/1/contracts", "/positions/usual"]) expect(appOfPath(p), p).toBe("shifts");
     for (const p of ["/apps", "/options", "/team/members/1", "/sites", "/history/saves", "/backups", "/api-tokens", "/security-log"])
@@ -46,7 +49,16 @@ describe("an install for food costing", () => {
       startApp: "kitchen",
       version: { version: "0.0.0", build: null },
     });
-    expect(await (await call("/apps", cook)).json()).toEqual({ kitchen: true, inventory: true, shifts: false, tasks: false, dimona: true });
+    expect(await (await call("/apps", cook)).json()).toEqual({
+      kitchen: true,
+      inventory: true,
+      shifts: false,
+      tasks: false,
+      dimona: true,
+      stock: true,
+      screens: true,
+      till: true,
+    });
     expect((await call("/recipes", owner)).status).toBe(200);
     const off = await call("/people", owner);
     expect(off.status).toBe(403);
@@ -67,6 +79,9 @@ describe("an install for food costing", () => {
       shifts: true,
       tasks: false,
       dimona: true,
+      stock: true,
+      screens: true,
+      till: true,
     });
     expect((await call("/people", owner)).status).toBe(200);
   });
@@ -79,6 +94,9 @@ describe("an install for food costing", () => {
       shifts: true,
       tasks: false,
       dimona: true,
+      stock: false,
+      screens: true,
+      till: false,
     });
     for (const path of ["/recipes", "/ingredients", "/menu", "/stock", "/stocktakes", "/vendors", "/price-changes", "/invoices"]) {
       const res = await call(path, owner);
@@ -101,12 +119,19 @@ describe("an install for food costing", () => {
       shifts: true,
       tasks: false,
       dimona: true,
+      stock: true,
+      screens: true,
+      till: true,
     });
     expect((await call("/recipes", owner)).status).toBe(200);
     // Each switch is in the security log.
     const log = await listSecurityEvents(db, companyId, { limit: 50 });
     expect(log.filter((e) => e.kind === "apps.changed").map((e) => e.detail)).toEqual(
-      expect.arrayContaining([{ shifts: true }, { kitchen: false, inventory: false }, { kitchen: true, inventory: true }]),
+      expect.arrayContaining([
+        { shifts: true },
+        { kitchen: false, stock: false, inventory: false, till: false },
+        { kitchen: true, stock: true, inventory: true, till: true },
+      ]),
     );
   });
 });
@@ -126,6 +151,9 @@ describe("an install for shift planning alone", () => {
       shifts: true,
       tasks: false,
       dimona: true,
+      stock: false,
+      screens: true,
+      till: false,
     });
     for (const who of [owner, manager, cook])
       for (const path of ["/recipes", "/ingredients", "/menu", "/stock", "/stocktakes", "/reports/costs", "/barcodes"])

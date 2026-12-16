@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf, type Status } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  ButtonLink,
+  Line,
+  LinkLine,
+  Notice,
+  ScreenHeader,
+  TextField,
+  textsOf,
+  type Status,
+  dateLocale,
+} from "@foodcost/ui";
 import { api, changesPeople, problemOf } from "../api.ts";
 import { addDays, dateName, dayName, today } from "../days.ts";
 import { duration, timeOfDay, type Attendance, type DayLine, type Timesheet } from "../clocking.ts";
@@ -18,7 +31,7 @@ const kindName = (kind: string): string =>
   })[kind] ?? kind;
 const weekTitle = (start: string) => t("timesheets.week", { from: dateName(start), to: dateName(addDays(start, 6)) });
 const atName = (at: number) =>
-  new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(at);
+  new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(at);
 
 function Days({ lines }: { lines: DayLine[] }) {
   return (

@@ -1,6 +1,8 @@
 /* A screen on a wall: big type that scales with the screen, nothing to tap. Shared look lives in @foodcost/ui. */
 body {
   margin: 0;
+  /* Everything a screen shows is in the body font, as in the other apps; without this the browser falls back to its serif. */
+  font-family: var(--fc-font-body, system-ui, sans-serif);
 }
 .sc {
   min-height: 100vh;
@@ -655,4 +657,31 @@ body {
 .sc-late {
   color: var(--fc-bad);
   font-weight: 700;
+}
+
+/* A dish on an order that says how it is served: the name is a button, and the instructions open under the order after a tap. */
+.sc-ticket__dish {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.sc-serving {
+  border-top: 2px solid currentcolor;
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+}
+.sc-serving__words {
+  white-space: pre-line;
+}
+.sc-serving img {
+  display: block;
+  max-width: 100%;
+  max-height: 50vh;
+  margin: 0.5rem 0;
 }

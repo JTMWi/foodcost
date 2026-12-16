@@ -103,4 +103,76 @@ describe("a dish's part: servings or an amount of a recipe", () => {
     expect((screen.getAllByLabelText("Unit")[0] as HTMLSelectElement).value).toBe("g");
     expect((screen.getAllByLabelText("Unit")[1] as HTMLSelectElement).value).toBe("serving");
   });
+
+  it("shows how a dish is served on its page, and the form keeps and sends the words and pictures", async () => {
+    rememberAccess("manager", ["menu.read", "menu.write"]);
+    const dish = {
+      id: "m2",
+      name: "Cheeseburger",
+      category: null,
+      stationId: null,
+      customerDescription: null,
+      servingInstructions: "Bun, patty, cheese.\nFries on the side.",
+      servingPhotos: ["img-1", "img-2"],
+      hidden: false,
+      soldOut: false,
+      ownTargetPercent: null,
+      targetPercent: 30,
+      components: [{ id: "c1", recipeId: null, ingredientId: "salt", name: "Salt", qty: 1, unit: "g" }],
+      labels,
+    };
+    const server = fakeServer({
+      "GET /kitchen/menu-settings": { body: settings },
+      "GET /kitchen/menu/m2": { body: dish },
+      "GET /kitchen/ingredients": { body: [{ id: "salt", name: "Salt", kind: "food" }] },
+      "GET /kitchen/recipes": { body: recipes },
+      "PUT /kitchen/menu/m2": { body: { id: "m2" } },
+    });
+    render(<MenuDetail id="m2" currency="EUR" role="manager" go={() => {}} />);
+    expect(await screen.findByRole("heading", { name: "How it is served" })).toBeTruthy();
+    expect(screen.getByText(/Fries on the side/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "See the main photo full screen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "See photo 2 full screen" })).toBeTruthy();
+    cleanup();
+
+    render(<MenuEditor id="m2" go={() => {}} />);
+    const words = (await screen.findByLabelText("How it is served (optional)")) as HTMLTextAreaElement;
+    expect(words.value).toBe("Bun, patty, cheese.\nFries on the side.");
+    fireEvent.change(words, { target: { value: "Bun, patty, cheese. Pickle on top. " } });
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save dish" }));
+    const saved = () => server.sent("/kitchen/menu/m2").filter((c) => c.method === "PUT");
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(saved()[0]!.body).toMatchObject({
+      servingInstructions: "Bun, patty, cheese. Pickle on top.",
+      servingPhotos: ["img-1"],
+    });
+  });
+
+  it("says nothing about serving on the page of a dish that has no instructions", async () => {
+    rememberAccess("manager", ["menu.read", "menu.write"]);
+    fakeServer({
+      "GET /kitchen/menu-settings": { body: settings },
+      "GET /kitchen/menu/m3": {
+        body: {
+          id: "m3",
+          name: "Fries",
+          category: null,
+          stationId: null,
+          customerDescription: null,
+          servingInstructions: null,
+          servingPhotos: [],
+          hidden: false,
+          soldOut: false,
+          ownTargetPercent: null,
+          targetPercent: 30,
+          components: [],
+          labels,
+        },
+      },
+    });
+    render(<MenuDetail id="m3" currency="EUR" role="manager" go={() => {}} />);
+    await screen.findByText("Fries");
+    expect(screen.queryByText("How it is served")).toBeNull();
+  });
 });

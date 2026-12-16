@@ -2,7 +2,7 @@ import type { Mailer } from "@foodcost/mail";
 import type { Pusher } from "@foodcost/push";
 import { Hono, type Context } from "hono";
 import { routePath } from "hono/route";
-import { ApiTokenError, loadAccess, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
+import { ApiTokenError, getCompanyApps, loadAccess, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
 import {
   ConflictError,
   InputError,
@@ -28,6 +28,7 @@ import { menuVersionRoutes } from "./menu-version-routes.ts";
 import { stationRoutes } from "./station-routes.ts";
 import { tillRoutes } from "./till-routes.ts";
 import { homeLayoutRoutes } from "./home-layout-routes.ts";
+import { languageRoutes } from "./language-routes.ts";
 import { homeRoutes } from "./home-routes.ts";
 import { kitchenOrderRoutes } from "./kitchen-order-routes.ts";
 import { orderHistoryRoutes } from "./order-history-routes.ts";
@@ -53,6 +54,7 @@ import type { BlockList } from "node:net";
 import { mailRoutes } from "./mail-routes.ts";
 import { pushRoutes } from "./push-routes.ts";
 import { swapRoutes } from "./swap-routes.ts";
+import { announcementRoutes } from "./announcement-routes.ts";
 import { myRoutes } from "./my-routes.ts";
 import { taskRecipeRoutes } from "./task-recipe-routes.ts";
 import { taskRoutes } from "./task-routes.ts";
@@ -197,6 +199,7 @@ export function kitchenRoutes(
   mailRoutes(app, kit);
   pushRoutes(app, kit, opts.startApp ?? "kitchen");
   swapRoutes(app, kit);
+  announcementRoutes(app, kit);
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);
@@ -224,8 +227,9 @@ export function kitchenRoutes(
   // Before the history routes: "/orders/menu" and "/orders/open" are fixed paths, not an order's id.
   kitchenOrderRoutes(app, kit);
   orderHistoryRoutes(app, kit);
-  homeRoutes(app, kit);
+  homeRoutes(app, kit, opts.startApp ?? "kitchen");
   homeLayoutRoutes(app, kit);
+  languageRoutes(app, kit);
 
   orderRoutes(app, kit);
   productionRoutes(app, kit, opts.startApp ?? "kitchen");
@@ -239,7 +243,14 @@ export function kitchenRoutes(
   });
   nutritionRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
   barcodeRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext });
-  invoiceRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext, company });
+  invoiceRoutes(app, db, opts.sealer ?? null, {
+    allowed,
+    refuse,
+    body,
+    changeContext,
+    company,
+    stockOn: async (c) => (await run(c, (s) => getCompanyApps(s, opts.startApp ?? "kitchen"))).stock,
+  });
   if (opts.backups)
     backupRoutes(app, db, opts.sealer ?? null, opts.backups, { allowed, refuse, body, changeContext, company, passwordAgain, log });
 
