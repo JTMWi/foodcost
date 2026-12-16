@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the till gets the establishment unit number from the site
+
+- The Sites screen's "Establishment unit number" now also goes to the own till as ten digits (till contract 0.4.0), however it was typed. A number that is not ten digits is left out and the till asks for it to be filled in.
+
 ## Next: Accounting, purchases and payables (phase 2)
 
 - **Back office, Books, Bills:** type in a supplier's invoice or credit note and it is booked at once (costs, VAT to recover, what is owed to the supplier), see what is owed per supplier, and mark a bill paid, which writes the bank entry. The same supplier and number is refused a second time. A bill is due after the supplier's payment days (30 days when none is set).
