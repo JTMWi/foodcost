@@ -142,6 +142,22 @@ describe("what a hub reads", () => {
     });
   });
 
+  it("the establishment unit number as ten digits, whatever way it was typed, and null when it is not one", async () => {
+    expect((await json(await hub("/site"))).establishmentNumber).toBeNull();
+    for (const [typed, sent] of [
+      [" 2.123.456.789 ", "2123456789"],
+      ["2123 456 789", "2123456789"],
+      ["2.123.456", null],
+      ["BE2123456789", null],
+    ] as const) {
+      expect((await both.call(`/sites/${ids.site}`, both.owner, "PATCH", { establishmentNumber: typed })).status).toBe(200);
+      const settings = await json(await hub("/site"));
+      expect(problems(tillSettingsSchema, settings), typed).toEqual([]);
+      expect(settings.establishmentNumber, typed).toBe(sent);
+    }
+    expect((await both.call(`/sites/${ids.site}`, both.owner, "PATCH", { establishmentNumber: "" })).status).toBe(200);
+  });
+
   it("a menu version as the bytes that were published, with their checksum as the ETag", async () => {
     const r = await hub("/menu/latest");
     expect(r.status).toBe(200);

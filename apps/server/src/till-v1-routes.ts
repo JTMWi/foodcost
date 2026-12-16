@@ -33,6 +33,12 @@ import {
 type Vars = { Variables: { hub: DeviceIdentity } };
 const BODY_MAX = 2_000_000;
 
+/** The establishment unit number as the FDM wants it: ten digits. People type it as 2.123.456.789; anything else is "not filled in". */
+export function establishmentUnit(typed: string | null): string | null {
+  const digits = (typed ?? "").replace(/[\s.-]/g, "");
+  return /^\d{10}$/.test(digits) ? digits : null;
+}
+
 export function tillV1Routes(
   db: Db,
   opts: { ip: (c: Context) => string | null; startApp: StartApp; sealer?: Sealer | null; now?: () => number },
@@ -96,6 +102,7 @@ export function tillV1Routes(
         .select([
           "id",
           "name",
+          "establishment_number",
           "commercial_name",
           "receipt_address",
           "receipt_language",
@@ -111,6 +118,7 @@ export function tillV1Routes(
         companyId: co.id,
         companyName: co.name,
         vatNumber: co.vat_number,
+        establishmentNumber: establishmentUnit(site.establishment_number),
         siteId: site.id,
         siteName: site.commercial_name?.trim() || site.name,
         receiptAddress: (site.receipt_address ?? "")

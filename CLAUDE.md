@@ -243,6 +243,7 @@ its code is in git history. Tests that compared against it now compare against r
   training events are ignored; `order.sent` books a kitchen order under the till's ids (`bookOrder` with `id`), `order.changed` changes lines the
   kitchen has not finished, `sale.closed` is kept as a `till.sale` event (a management figure: no fiscal data, no signature) and books as sold only
   its lines that never went to the kitchen (the kitchen's Done books the others); a refund moves no stock. The event id makes a resend a no-op.
+  Contract 0.4.0: `TillSettings.establishmentNumber` (optional, ten digits or null) is the site's `establishment_number` (typed on the Shifty Sites screen, any spacing) cleaned by `establishmentUnit` in `till-v1-routes.ts`; a value that is not ten digits goes out as null and the till says what to fill in. The till no longer asks for it by hand.
   Contract 0.3.0: `GET /staff` (`TillStaff`: names, and national numbers only while the hub's own setting says so: `setTillNationalNumbers`,
   `PUT /tills/:id/national-numbers`, which asks `device write` and `hr read` and the password again; each answer that carries numbers is logged
   as `till.national_numbers_sent`, a 304 is not), `GET /kitchen` (`KitchenState` from `kitchenState` in `till-events.ts`: sold out, and each
