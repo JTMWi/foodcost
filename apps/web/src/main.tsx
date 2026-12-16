@@ -9,6 +9,7 @@ import {
   loadInstall,
   parseAppearance,
   secureConnection,
+  followSavedLanguage,
   startLanguage,
   type Appearance,
 } from "@foodcost/ui";
@@ -43,6 +44,7 @@ if (import.meta.env.PROD && secureConnection() && "serviceWorker" in navigator) 
 const otherLanguages = import.meta.glob(["./locales/*/*.json", "!./locales/en/*.json"], { import: "default" });
 // What the install is called and opens with is asked at the same time, so the first screen has the right name.
 void Promise.all([startLanguage("web", otherLanguages), loadInstall()]).then(([, { productName }]) => {
+  void followSavedLanguage();
   document.title = productName;
   focusFirstInvalid();
   createRoot(document.getElementById("root")!).render(

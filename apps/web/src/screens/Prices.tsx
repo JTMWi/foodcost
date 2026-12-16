@@ -16,6 +16,7 @@ import {
   textsOf,
   useRecord,
   unitShort,
+  dateLocale,
 } from "@foodcost/ui";
 import { api, ApiError, confirmsAllergens, editsPrices, errorText, readsReports, seesCosts, seesPrices } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
@@ -202,7 +203,7 @@ const listKey = (contains: Allergen[], mayContain: Allergen[], diet: Diet[]) =>
 /** "Checked by Ann on 3 Dec 2026 (typed by hand)": what is known of who saved the list; a list saved before this was recorded says so. */
 function checkedLine(c: { by: string | null; at: number | null; source: string | null }) {
   if (c.at == null) return t("prices.checkedUnknown");
-  const day = new Date(c.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const day = new Date(c.at).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
   return c.by ? t("prices.checkedBy", { name: c.by, day, source: c.source ?? "" }) : t("prices.checkedOn", { day, source: c.source ?? "" });
 }
 

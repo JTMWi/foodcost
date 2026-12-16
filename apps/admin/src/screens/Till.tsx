@@ -1,5 +1,18 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  Line,
+  Notice,
+  RecordGate,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  textsOf,
+  useRecord,
+  dateLocale,
+} from "@foodcost/ui";
 import { api, ApiError, confirmPassword, may } from "../api.ts";
 import en from "../locales/en/till.json";
 
@@ -40,7 +53,7 @@ interface Versions {
   leftOut: { id: string; name: string; reasons: string[] }[];
 }
 const said = (e: unknown) => (e instanceof Error && e.message ? e.message : t("till.failed"));
-const day = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const day = (at: number) => new Date(at).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" });
 
 /**
  * Our own till, from the back office (ADR 0011): connect a till's hub to a site, give each dish the product code and department a

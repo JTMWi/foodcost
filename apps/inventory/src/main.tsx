@@ -3,7 +3,15 @@ import { createRoot } from "react-dom/client";
 import "@foodcost/ui/tokens.css";
 import "@foodcost/ui/styles.css";
 import "./styles.css";
-import { AppearanceProvider, focusFirstInvalid, loadInstall, parseAppearance, startLanguage, type Appearance } from "@foodcost/ui";
+import {
+  AppearanceProvider,
+  focusFirstInvalid,
+  loadInstall,
+  parseAppearance,
+  followSavedLanguage,
+  startLanguage,
+  type Appearance,
+} from "@foodcost/ui";
 import { App } from "./App.tsx";
 
 /* Same look as the phone app on this device: the choice is kept under the same name. */
@@ -35,6 +43,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 const otherLanguages = import.meta.glob(["./locales/*/*.json", "!./locales/en/*.json"], { import: "default" });
 // What the install is called is asked at the same time (kept on the phone for when there is no signal).
 void Promise.all([startLanguage("inventory", otherLanguages), loadInstall()]).then(() => {
+  void followSavedLanguage();
   focusFirstInvalid();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

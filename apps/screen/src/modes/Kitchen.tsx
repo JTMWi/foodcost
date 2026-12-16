@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { textsOf } from "@foodcost/ui";
+import { textsOf, dateLocale } from "@foodcost/ui";
 import type { Config } from "../api.ts";
 import { alarm, soundReady, unlockSound } from "./alarm.ts";
 import { useAnswer, useClock } from "./poll.ts";
@@ -84,7 +84,7 @@ export function Kitchen({ config }: { config: Config }) {
     <main className={fresh > 0 && flash ? "sc sc--flash" : "sc"}>
       <header className="sc-head">
         <h1>{config.siteName || config.name}</h1>
-        <span className="sc-time">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+        <span className="sc-time">{now.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" })}</span>
       </header>
       {shows === "both" ? (
         <nav className="sc-tabs" aria-label={t("kitchen.switch")}>

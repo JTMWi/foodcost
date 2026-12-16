@@ -136,3 +136,26 @@ describe("unit names", () => {
     expect(unitName("kg", 2)).toBe("kilograms");
   });
 });
+
+describe("the choice of language and dates", () => {
+  it("lists English and the languages that have files", async () => {
+    browserSpeaks("en");
+    const { startLanguage, availableLanguages, languageName } = await open();
+    await startLanguage("stock", files());
+    expect(availableLanguages()).toEqual(["en", "nl", "fr"]);
+    expect(languageName("nl")).toBe("Nederlands");
+    expect(languageName("fr")).toBe("Français");
+  });
+  it("writes dates in the app's language, and by the browser while it is English", async () => {
+    browserSpeaks("nl");
+    const dates = await import("../src/dates");
+    const { startLanguage } = await open();
+    expect(dates.dateLocale()).toBeUndefined();
+    vi.resetModules();
+    const again = await import("../src/i18n");
+    const datesAgain = await import("../src/dates");
+    await again.startLanguage("stock", files());
+    expect(datesAgain.dateLocale()).toBe("nl");
+    void startLanguage;
+  });
+});

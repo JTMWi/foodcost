@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, ButtonLink, Notice, ScreenHeader, textsOf, dateLocale } from "@foodcost/ui";
 import { api, editsPrices, errorText, runsBusiness } from "../api.ts";
 import en from "../locales/en/changes.json";
 
@@ -23,7 +23,7 @@ interface Save {
 }
 
 const when = (ms: number) =>
-  new Date(ms).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(ms).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** "Recipe Bread", "Recipe Bread line" … : the labels say what kind of thing it is and its name. */
 function what(s: Save): string {

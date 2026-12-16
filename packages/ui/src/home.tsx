@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
+import { dateLocale } from "./dates";
 import { Figure, Line, LinkLine, Notice } from "./components";
 import { HOME_DEFAULT, shownOrder, type HomeBlockId, type HomeLayout } from "./home-blocks";
 import { t } from "./texts";
@@ -20,7 +21,7 @@ export function hoursText(min: number): string {
 }
 
 const dayText = (day: string) =>
-  new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" });
 
 /** What the server answered, each part only where the app asked for it and the person may see it. */
 export interface HomeSources {
@@ -47,7 +48,7 @@ type Drawn = Partial<Record<HomeBlockId, ReactNode>>;
 
 function personalBlocks(data: HomeData, links: HomeLinks): Drawn {
   const { next, clock, week, month, year, tasks, student, extra } = data;
-  const since = clock.since == null ? "" : new Date(clock.since).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const since = clock.since == null ? "" : new Date(clock.since).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
   const waiting = (min: number) => (min > 0 ? t("home.notApproved", { time: hoursText(min) }) : undefined);
   return {
     "next-shift": (

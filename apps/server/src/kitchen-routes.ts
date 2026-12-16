@@ -28,6 +28,7 @@ import { menuVersionRoutes } from "./menu-version-routes.ts";
 import { stationRoutes } from "./station-routes.ts";
 import { tillRoutes } from "./till-routes.ts";
 import { homeLayoutRoutes } from "./home-layout-routes.ts";
+import { languageRoutes } from "./language-routes.ts";
 import { homeRoutes } from "./home-routes.ts";
 import { kitchenOrderRoutes } from "./kitchen-order-routes.ts";
 import { orderHistoryRoutes } from "./order-history-routes.ts";
@@ -228,6 +229,7 @@ export function kitchenRoutes(
   orderHistoryRoutes(app, kit);
   homeRoutes(app, kit);
   homeLayoutRoutes(app, kit);
+  languageRoutes(app, kit);
 
   orderRoutes(app, kit);
   productionRoutes(app, kit, opts.startApp ?? "kitchen");

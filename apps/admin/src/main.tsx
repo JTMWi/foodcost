@@ -3,7 +3,15 @@ import { createRoot } from "react-dom/client";
 import "@foodcost/ui/tokens.css";
 import "@foodcost/ui/styles.css";
 import "./styles.css";
-import { AppearanceProvider, focusFirstInvalid, loadInstall, parseAppearance, startLanguage, type Appearance } from "@foodcost/ui";
+import {
+  AppearanceProvider,
+  focusFirstInvalid,
+  loadInstall,
+  parseAppearance,
+  followSavedLanguage,
+  startLanguage,
+  type Appearance,
+} from "@foodcost/ui";
 import { App } from "./App.tsx";
 
 /* Same look as the other apps on this device: the choice is kept under the same name. */
@@ -27,6 +35,7 @@ const remember = (a: Appearance) => {
 // first screen is drawn, so nothing is shown in the wrong language first.
 const otherLanguages = import.meta.glob(["./locales/*/*.json", "!./locales/en/*.json"], { import: "default" });
 void Promise.all([startLanguage("admin", otherLanguages), loadInstall()]).then(() => {
+  void followSavedLanguage();
   focusFirstInvalid();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

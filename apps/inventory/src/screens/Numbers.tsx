@@ -15,6 +15,7 @@ import {
   TextField,
   textsOf,
   unitShort,
+  dateLocale,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, type StocktakeHead } from "../api.ts";
@@ -36,7 +37,7 @@ const csv = (path: string, group: StockGroupChoice) =>
   `/api/kitchen/stock/reports/${path}${path.includes("?") ? "&" : "?"}format=csv${group === "all" ? "" : `&group=${group}`}${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`;
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const shortDay = (ms: number) =>
-  new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(ms);
+  new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(ms);
 
 /** What the stock is worth, where it went between two stocktakes, and what was thrown away. Managers and up. */
 export function Numbers({ company, go }: { company: Company; go: (path: string) => void }) {

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { Actions, Body, Button, Line, Notice, productName, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Line, Notice, productName, ScreenHeader, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, ApiError, confirmPassword } from "../api.ts";
 import en from "../locales/en/serverSettings.json";
 
@@ -76,7 +76,8 @@ const OLDER = "SMTP_SECURE";
 /** What a field starts with: its value, and for the security choice what the older setting says while nothing is chosen. */
 const startOf = (s: ServerSetting, all: ServerSetting[]) =>
   s.name === "SMTP_SECURITY" && !s.value && all.find((o) => o.name === OLDER)?.value === "true" ? "tls" : (s.value ?? "");
-const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const when = (ms: number) =>
+  new Date(ms).toLocaleString(dateLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const securityWords = (security: MailShown["security"]) =>
   security === "starttls"
     ? t("serverSettings.securityStarttls")

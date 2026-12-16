@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { newId, textsOf } from "@foodcost/ui";
+import { newId, textsOf, dateLocale } from "@foodcost/ui";
 import { ask, Refused, Unpaired, type Config } from "../../api.ts";
 import {
   doingNow,
@@ -63,12 +63,12 @@ const doneText = (a: Action, name: string) =>
         : t("clock.done.out", { name });
 const stripText = (why: "full" | "old" | "expired") =>
   why === "full" ? t("clock.strip.full") : why === "old" ? t("clock.strip.old") : t("clock.strip.expired");
-const timeOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 /** Until when someone is locked out: the time, with the day when that is not today (a lock can last a day). */
 const untilOf = (ms: number) =>
   new Date(ms).toDateString() === new Date().toDateString()
     ? timeOf(ms)
-    : new Date(ms).toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" });
+    : new Date(ms).toLocaleString(dateLocale(), { weekday: "long", hour: "2-digit", minute: "2-digit" });
 const actionsFor = (d: Doing): Action[] => (d === "out" ? ["in"] : d === "in" ? ["break_start", "out"] : ["break_end"]);
 
 /**
@@ -319,7 +319,7 @@ export function Clock({ config, backend }: { config: Config; backend?: Backend }
       <main className="sc sc--clock">
         <header className="sc-head">
           <h1>{config.siteName || config.name}</h1>
-          <span className="sc-time">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          <span className="sc-time">{now.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" })}</span>
         </header>
         <Suspense fallback={null}>
           <PlaceCode big />
@@ -344,7 +344,7 @@ export function Clock({ config, backend }: { config: Config; backend?: Backend }
     <main className="sc sc--clock">
       <header className="sc-head">
         <h1>{config.siteName || config.name}</h1>
-        <span className="sc-time">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+        <span className="sc-time">{now.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" })}</span>
       </header>
       {strip ? (
         <p className="sc-strip" role="status">

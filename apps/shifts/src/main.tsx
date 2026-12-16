@@ -9,6 +9,7 @@ import {
   loadInstall,
   parseAppearance,
   secureConnection,
+  followSavedLanguage,
   startLanguage,
   type Appearance,
 } from "@foodcost/ui";
@@ -46,6 +47,7 @@ const otherLanguages = import.meta.glob(["./locales/*/*.json", "!./locales/en/*.
 // A link from a screen's code or a door tag is taken first, so the address is My shifts before the app reads it.
 takePlaceLink();
 void Promise.all([startLanguage("shifts", otherLanguages), loadInstall()]).then(([, install]) => {
+  void followSavedLanguage();
   if (install.startApp === "shifts") document.title = install.productName;
   focusFirstInvalid();
   createRoot(document.getElementById("root")!).render(

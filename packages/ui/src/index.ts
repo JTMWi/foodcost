@@ -8,6 +8,8 @@ export * from "./install";
 export * from "./copy";
 export * from "./invalid";
 export * from "./numbers";
+export * from "./dates";
+export * from "./language-choice";
 export * from "./leave";
 export * from "./record";
 export * from "./attempt";

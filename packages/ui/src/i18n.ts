@@ -50,6 +50,14 @@ export function textsOf<C extends Catalogue>(part: string, english: C): (key: Ke
   return (key, values) => fixed(key as string, values ?? {});
 }
 
+/** The languages this app has files for, English first; set by `startLanguage`. */
+let available: string[] = [FALLBACK];
+export const availableLanguages = (): readonly string[] => available;
+/** Each language written in itself, as a person looks for it in a list. */
+export const LANGUAGE_NAMES: Record<string, string> = { en: "English", nl: "Nederlands", fr: "Français" };
+/** The language's own name; the code itself for one we have no name for. */
+export const languageName = (code: string): string => LANGUAGE_NAMES[code] ?? code;
+
 /** The language the screens are in now ("en", "nl", ...). */
 export const language = (): string => texts.language;
 
@@ -91,7 +99,8 @@ const OWN: Record<string, () => Promise<{ default: Catalogue }>> = {
 export async function startLanguage(part: string, files: TextFiles): Promise<void> {
   const mine = (lang: string) => Object.keys(files).filter((path) => languageOf(path) === lang);
   const others = [...new Set(Object.keys(files).map(languageOf))].filter((l): l is string => !!l && l !== FALLBACK);
-  const want = pickLanguage([FALLBACK, ...others]);
+  available = [FALLBACK, ...others];
+  const want = pickLanguage(available);
   if (want !== FALLBACK) {
     try {
       const [own, ...loaded] = await Promise.all([OWN[want]?.().then((m) => m.default), ...mine(want).map((path) => files[path]!())]);
@@ -105,14 +114,46 @@ export async function startLanguage(part: string, files: TextFiles): Promise<voi
   if (typeof document !== "undefined") document.documentElement.lang = texts.language;
 }
 
-/** Remembers the choice on this device and opens the app again in that language. */
+/** Where a person's choice is kept so it follows them to every device (a shared route of the server, `GET`/`PUT /language`). */
+const SAVED_AT = "/api/kitchen/language";
+
+/**
+ * Remembers the choice on this device, tells the server (so every other device of this person follows) and opens the app again
+ * in that language. Not being signed in, or no signal, only means the choice stays on this device.
+ */
 export function chooseLanguage(code: string): void {
   try {
     localStorage.setItem(CHOICE, code);
   } catch {
     // Private mode: the choice lasts until the page is closed, which is now.
   }
-  window.location.reload();
+  const reload = () => window.location.reload();
+  if (typeof fetch !== "function") return reload();
+  fetch(SAVED_AT, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ language: code }),
+    credentials: "same-origin",
+    keepalive: true,
+  }).then(reload, reload);
+}
+
+/**
+ * Follows what the signed-in person saved on another device: when the server holds a language we have files for and it is not the
+ * one this device uses, it is kept here and the app opens again. Quiet when signed out, offline, or nothing was saved. Run once
+ * after the first screen is drawn.
+ */
+export async function followSavedLanguage(): Promise<void> {
+  try {
+    const res = await fetch(SAVED_AT, { credentials: "same-origin" });
+    if (!res.ok) return;
+    const saved = ((await res.json()) as { language?: string | null }).language;
+    if (!saved || saved === texts.language || chosen() === saved || !available.includes(saved)) return;
+    localStorage.setItem(CHOICE, saved);
+    window.location.reload();
+  } catch {
+    // No signal, or not signed in yet: the choice on this device stays.
+  }
 }
 
 /**

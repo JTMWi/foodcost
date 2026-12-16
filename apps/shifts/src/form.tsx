@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Button } from "@foodcost/ui";
+import { Button, dateLocale } from "@foodcost/ui";
 
 /** A yes-or-no on a form, with room for a line that says what it means. */
 export function Check({
@@ -51,7 +51,7 @@ export function TwoTap({
 export function day(iso: string): string {
   const at = Date.parse(`${iso}T00:00:00Z`);
   if (Number.isNaN(at)) return iso;
-  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(at);
+  return new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(at);
 }
 
 /** The day before an ISO date. */

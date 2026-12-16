@@ -1,4 +1,4 @@
-import { textsOf } from "@foodcost/ui";
+import { textsOf, dateLocale } from "@foodcost/ui";
 import type { Config } from "../api.ts";
 import { hhmm, useAnswer, useClock } from "./poll.ts";
 import en from "../locales/en/today.json";
@@ -18,7 +18,7 @@ export function Today({ config }: { config: Config }) {
     <main className="sc">
       <header className="sc-head">
         <h1>{config.siteName || config.name}</h1>
-        <span className="sc-time">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+        <span className="sc-time">{now.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" })}</span>
       </header>
       {o.page === "notice" ? (
         <p className="sc-big">{o.notice}</p>
