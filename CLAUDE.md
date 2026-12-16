@@ -133,7 +133,7 @@ its code is in git history. Tests that compared against it now compare against r
 - `packages/staff`: what shift planning stands on (ADR 0017), depending on `@foodcost/db` only: people (`people.ts`:
   `staff` rows with positions and an optional login; contracts in `employment_contracts`, where new terms are a new
   contract from a date that ends the running one the day before, and an edit is a correction; the hourly wage is an optional field of a contract, shown only with `hr`), positions (`positions.ts`; `removePositions` deletes what nothing names and archives the rest), sites and their opening hours (`sites.ts`, `hours.ts`: typed per weekday as
-  "11:30-14:30, 18:00-23:00"). `dimona-mode.ts` (who files Dimona, per quarter, ADR 0004) is parked.
+  "11:30-14:30, 18:00-23:00"). A position has a colour for the roster (`positions.color`, migration 0063: 1 to `POSITION_COLOURS`, null = the one its place in the list gives it; `listPositions` always answers one). The colours are `.sh-pos--<n>` in `apps/shifts/src/styles.css`, checked against every look's paper by `apps/shifts/test/position-colours.test.ts`; a shift on the roster has that edge, dashed while staff were not told (`sh-shift--draft`, with "Not published" as hidden words). `dimona-mode.ts` (who files Dimona, per quarter, ADR 0004) is parked.
 - `packages/shifts` (package name `@foodcost/roster`; the app is `@foodcost/shifts`): the roster (ADR 0019), on
   `@foodcost/db` and `@foodcost/push` (which is on `@foodcost/db` only). `shifts.ts`: a shift is a row (site, day, minutes from midnight with an end past 1440 on the
   next day, optional position and person; no person is an open shift); a repeat is one row per day linked by

@@ -116,7 +116,7 @@ export function peopleRoutes(app: Hono<Env>, k: Kit) {
   });
   app.patch("/positions/:id", async (c) => {
     if (!allowed(c, "staff", "write")) return refuse(c);
-    const input = await body<{ name?: unknown; archived?: unknown }>(c);
+    const input = await body<{ name?: unknown; archived?: unknown; color?: unknown }>(c);
     const ctx = changeContext(c);
     return c.json(await run(c, (s) => updatePosition(s, ctx, c.req.param("id"), input)));
   });

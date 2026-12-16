@@ -29,5 +29,17 @@
   "positions.save": "Save",
   "positions.bringBack": "Bring back",
   "positions.archive": "Archive",
-  "positions.back": "Back"
+  "positions.back": "Back",
+  "positions.colour": "Colour on the roster",
+  "positions.colourHint": "Shifts for this position get an edge in this colour on the roster.",
+  "positions.red": "Red",
+  "positions.orange": "Orange",
+  "positions.ochre": "Ochre",
+  "positions.green": "Green",
+  "positions.teal": "Teal",
+  "positions.blue": "Blue",
+  "positions.indigo": "Indigo",
+  "positions.purple": "Purple",
+  "positions.pink": "Pink",
+  "positions.grey": "Grey"
 }

@@ -87,6 +87,8 @@ export interface Position {
   id: string;
   name: string;
   archived: boolean;
+  /** Its colour on the roster, 1 to 10 (`sh-pos--<n>` in the styles). */
+  color: number;
   people: number;
 }
 export type ContractKind = "fixed" | "student" | "flexi" | "extra";
