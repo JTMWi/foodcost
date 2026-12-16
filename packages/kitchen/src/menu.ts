@@ -13,7 +13,7 @@ import {
 import { cleanName, InputError, nameKey } from "./errors.ts";
 import { getAllergenDisplay } from "./options.ts";
 import { labelPart, loadPriceBook, partLine, partServings, SERVING } from "./pricebook.ts";
-import { dishLabels, type LabelView } from "./labels.ts";
+import { dishLabels, lineGaps, type LabelView, type LineGaps } from "./labels.ts";
 
 export const CHANNELS: readonly SalesChannel[] = ["dine_in", "takeaway", "delivery"];
 
@@ -305,6 +305,8 @@ export interface MenuItemView {
     costCents?: number | null;
     problem?: CostProblem;
     incomplete?: boolean;
+    /** What the part lacks: allergens nobody checked, nutrition left out of the numbers. Shown to every role. */
+    gaps?: LineGaps;
   }[];
   /** Left out for roles that may not see prices. */
   prices?: { channel: SalesChannel; priceCents: number; vatPercent: number }[];
@@ -405,6 +407,10 @@ export async function getMenuItem(
       { detail: await getAllergenDisplay(scope) },
     ),
   };
+  // What each part lacks (never a price): the marks of the folded list of what is on the plate.
+  view.components.forEach((vc) => {
+    vc.gaps = lineGaps(book, view.labels.incomplete, vc.recipeId ? { recipeId: vc.recipeId } : { ref: vc.ingredientId ?? "" });
+  });
   const prices = await scope.selectFrom("menu_item_prices").selectAll().where("menu_item_id", "=", id).execute();
   prices.sort((a, b) => CHANNELS.indexOf(a.channel) - CHANNELS.indexOf(b.channel));
   if (opts.withPrices) view.prices = prices.map((p) => ({ channel: p.channel, priceCents: p.price_cents, vatPercent: p.vat_percent }));

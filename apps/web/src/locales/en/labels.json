@@ -33,5 +33,8 @@
   "labels.foldNone": "No allergens",
   "labels.notChecked": "Not checked",
   "labels.checkedNone": "Checked, no allergens",
-  "labels.basedOn": "Based on what your business entered. Check the label of the pack in your hands. Cross-contamination in the kitchen is not covered here."
+  "labels.basedOn": "Based on what your business entered. Check the label of the pack in your hands. Cross-contamination in the kitchen is not covered here.",
+  "labels.iconAllergens": "Allergens not checked",
+  "labels.iconNutrition": "Nutrition information missing",
+  "labels.foldMissing": "Information is missing"
 }

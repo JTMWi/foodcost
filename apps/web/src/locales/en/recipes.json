@@ -80,7 +80,7 @@
   "recipes.times": "× {{factor}}",
   "recipes.backToTheSavedAmounts": "Back to the saved amounts",
   "recipes.piecesRounded": "Whole pieces are rounded to the nearest quarter. Check them before you cook.",
-  "recipes.mepOpen": "Record as prepped",
+  "recipes.mepOpen": "Prepped",
   "recipes.mepServings": "Servings made",
   "recipes.mepHint": "Starts at the servings shown above. Change it if you made more or less. The ingredients come off stock.",
   "recipes.mepNote": "Note (optional)",
@@ -94,5 +94,7 @@
   "recipes.readyMade": "Ready-made in stock",
   "recipes.readyServings_one": "{{count}} serving",
   "recipes.readyServings_other": "{{count}} servings",
-  "recipes.readyExact": "{{amount}} exactly. Servings are rounded down to whole ones."
+  "recipes.readyExact": "{{amount}} exactly. Servings are rounded down to whole ones.",
+  "recipes.ingredients_one": "{{count}} ingredient",
+  "recipes.ingredients_other": "{{count}} ingredients"
 }
