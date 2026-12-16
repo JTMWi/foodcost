@@ -6,6 +6,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: serving instructions on a dish, a folded ingredient list and shorter prep buttons
 
 - Menu: a dish can say how it is served, in words and in up to 12 pictures (the dish form, "How it is served"). They are for the people who plate it and are shown on the dish's page to everyone who may read dishes; guests never see them, and menu screens are unchanged. They are in the business backup.
+- Kitchen display: on an order, a dish that says how it is served can be tapped to see the words and pictures under the order, and tapped again (or "Close") to put them away. They are never on the order by themselves, and the display fetches them only at the tap.
 - Recipes and dishes: the list of ingredients (or of a dish's parts) is now folded until it is tapped. Folded, it is highlighted and says "Information is missing" while an ingredient has unchecked allergens or lacks nutrition information; opened, each such line carries one mark for allergens and one for nutrition. Someone who chose not to see nutrition gets no nutrition mark. The worded list "Ingredients with gaps" is folded too.
 - Recipes: the button "Record as prepped" is now "Prepped", and "Plan to make this" is "Plan prep".
 

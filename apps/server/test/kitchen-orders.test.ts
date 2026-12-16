@@ -47,6 +47,7 @@ beforeAll(async () => {
   expect((await call("/apps", owner, "PUT", { shifts: true, tasks: true })).status).toBe(200);
   ids.site = (await json<{ id: string }[]>(await call("/sites", owner)))[0]!.id;
   const water = (await json<{ id: string }>(await call("/ingredients", owner, "POST", { name: "Water" }))).id;
+  ids.water = water;
   const dish = async (name: string, category: string) => {
     const r = await call("/menu", owner, "POST", {
       name,
@@ -176,6 +177,67 @@ describe("an order for the kitchen", () => {
     expect((await tickets(ids.pastaTv!))[0]!.lines[0]).toMatchObject({ name: "Penne", course: "main", plateMinutes: 12 });
     expect((await screen("/tickets", (await paired({ shows: "tasks" })) as string)).status).toBe(403);
     expect((await screen("/tickets", "")).status).toBe(401);
+  });
+
+  it("opens how a dish is served only when asked for that dish: never on the list of orders, and only for an open order here", async () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(40).fill(1)]);
+    const up = await both.app.request(`${BASE}/api/kitchen/images`, {
+      method: "POST",
+      headers: { cookie: both.owner, origin: BASE, "content-type": "image/jpeg", "content-length": String(jpeg.length) },
+      body: jpeg as Uint8Array<ArrayBuffer>,
+    });
+    expect(up.status, await up.clone().text()).toBe(201);
+    const picture = (await json<{ id: string }>(up)).id;
+    const other = (
+      await json<{ id: string }>(
+        await both.app.request(`${BASE}/api/kitchen/images`, {
+          method: "POST",
+          headers: { cookie: both.owner, origin: BASE, "content-type": "image/jpeg", "content-length": String(jpeg.length) },
+          body: jpeg as Uint8Array<ArrayBuffer>,
+        }),
+      )
+    ).id;
+    const saved = await both.call(`/menu/${ids.steak}`, both.owner, "PUT", {
+      name: "Steak",
+      category: "Mains",
+      prices: [{ channel: "dine_in", priceCents: 900, vatPercent: 12 }],
+      components: [{ ingredientId: ids.water, qty: 100, unit: "ml" }],
+      servingInstructions: "Slice against the grain.\nSauce on the side.",
+      servingPhotos: [picture],
+    });
+    expect(saved.status, await saved.clone().text()).toBe(200);
+
+    // The list of orders only says which dish has them; the words and pictures are not in it.
+    const list = await json(await screen("/tickets", ids.pastaTv!));
+    const lines = list.orders[0].lines as (Line & { served: boolean })[];
+    expect(lines.map((l) => `${l.name} ${l.served}`)).toEqual(["Penne false", "Steak true", "Tiramisu false"]);
+    expect(JSON.stringify(list)).not.toMatch(/grain|Sauce on the side/);
+    expect(JSON.stringify(list)).not.toContain(picture);
+
+    const steak = lines.find((l) => l.name === "Steak")!.id;
+    const served = await screen(`/tickets/${ids.order}/lines/${steak}/served`, ids.pastaTv!);
+    expect(served.status).toBe(200);
+    const answer = await json(served);
+    expect(answer).toEqual({ name: "Steak", instructions: "Slice against the grain.\nSauce on the side.", photos: [picture] });
+    expect(JSON.stringify(answer)).not.toMatch(/price|cost|cents/i);
+    // A dish without instructions answers empty; a line or an order that is not there is a 404, as is a screen that shows tasks only.
+    const penne = lines.find((l) => l.name === "Penne")!.id;
+    expect(await json(await screen(`/tickets/${ids.order}/lines/${penne}/served`, ids.pastaTv!))).toEqual({
+      name: "Penne",
+      instructions: null,
+      photos: [],
+    });
+    expect((await screen(`/tickets/${ids.order}/lines/nope/served`, ids.pastaTv!)).status).toBe(404);
+    expect((await screen(`/tickets/nope/lines/${steak}/served`, ids.pastaTv!)).status).toBe(404);
+    expect((await screen(`/tickets/${ids.order}/lines/${steak}/served`, "")).status).toBe(401);
+    expect((await screen(`/tickets/${ids.order}/lines/${steak}/served`, await paired({ shows: "tasks" }))).status).toBe(403);
+
+    // The picture is served for that dish only; another picture of the business is "not there".
+    const shown = await screen(`/tickets/${ids.order}/lines/${steak}/served-picture/${picture}`, ids.pastaTv!);
+    expect([shown.status, shown.headers.get("content-type")]).toEqual([200, "image/jpeg"]);
+    expect((await screen(`/tickets/${ids.order}/lines/${steak}/served-picture/${other}`, ids.pastaTv!)).status).toBe(404);
+    expect((await screen(`/tickets/${ids.order}/lines/${penne}/served-picture/${picture}`, ids.pastaTv!)).status).toBe(404);
+    expect((await screen(`/tickets/${ids.order}/lines/${steak}/served-picture/${picture}`, "")).status).toBe(401);
   });
 
   it("is accepted per display with a tap, which starts the time of its own dishes only", async () => {
