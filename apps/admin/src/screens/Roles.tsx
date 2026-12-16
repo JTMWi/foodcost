@@ -391,7 +391,7 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
             </Button>
             {open !== "new" && role && (role.builtIn ? role.saved : true) ? (
               sure ? (
-                <Button disabled={busy} onClick={remove}>
+                <Button variant="secondary" disabled={busy} onClick={remove}>
                   {sure === "reset" ? t("roles.resetSure", { name: roleName(role) }) : t("roles.deleteSure", { name: roleName(role) })}
                 </Button>
               ) : (

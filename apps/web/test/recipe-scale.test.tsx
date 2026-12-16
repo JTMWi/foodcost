@@ -100,6 +100,19 @@ describe("scaling a recipe", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back to the saved amounts" }));
     expect(screen.getByText(/600 g Carrot/)).toBeTruthy();
   });
+
+  it("has one filled button on the page, and the multipliers are small chips", async () => {
+    open();
+    await screen.findByRole("button", { name: "Edit recipe" });
+    await screen.findByRole("button", { name: "Plan prep" });
+    // The button rule: one main button per screen. The class is the look itself, so it is what is asked here.
+    const filled = [...document.querySelectorAll(".fc-button:not(.fc-button--secondary)")].map((b) => b.textContent);
+    expect(filled).toEqual(["Prepped"]);
+    const twice = screen.getByRole("button", { name: "× 2" });
+    expect(twice.className).toBe("fc-chip");
+    fireEvent.click(twice);
+    expect(twice.getAttribute("aria-pressed")).toBe("true");
+  });
 });
 
 describe("recording a recipe as prepped", () => {

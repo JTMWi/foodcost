@@ -67,7 +67,22 @@ export function TasksDay({ company, day, go }: { company: Company; day: string; 
     void load();
   }, [load]);
 
-  const header = <ScreenHeader kicker={company.name} title={t("tasks.tasks")} />;
+  const header = (
+    <ScreenHeader
+      kicker={company.name}
+      title={t("tasks.tasks")}
+      tools={
+        plans ? (
+          <>
+            <Button onClick={() => go(`tasks/give/${day}`)}>{t("tasks.giveATask")}</Button>
+            <Button variant="secondary" onClick={() => go("tasks/library")}>
+              {t("tasks.library")}
+            </Button>
+          </>
+        ) : undefined
+      }
+    />
+  );
   const shown = data ? shownTasks(data.tasks, data.me.level, hideLower) : [];
   const line = (g: Given) => (
     <LinkLine
@@ -127,14 +142,6 @@ export function TasksDay({ company, day, go }: { company: Company; day: string; 
             {others.map(line)}
           </>
         )}
-        {plans ? (
-          <Actions>
-            <Button onClick={() => go(`tasks/give/${day}`)}>{t("tasks.giveATask")}</Button>
-            <Button variant="secondary" onClick={() => go("tasks/library")}>
-              {t("tasks.library")}
-            </Button>
-          </Actions>
-        ) : null}
       </Body>
     </>
   );

@@ -49,7 +49,11 @@ export function SiteList({ company, go }: { company: Company; go: (path: string)
 
   return (
     <>
-      <ScreenHeader kicker={company.name} title={t("sites.sites")} />
+      <ScreenHeader
+        kicker={company.name}
+        title={t("sites.sites")}
+        tools={edits ? <Button onClick={() => go("sites/new")}>{t("sites.addASite")}</Button> : undefined}
+      />
       <Body>
         {error ? (
           <Notice tone="error" toast>
@@ -70,11 +74,6 @@ export function SiteList({ company, go }: { company: Company; go: (path: string)
                 <Line key={s.id} label={s.name} sub={sub} value={value} />
               );
             })}
-            {edits ? (
-              <Actions>
-                <Button onClick={() => go("sites/new")}>{t("sites.addASite")}</Button>
-              </Actions>
-            ) : null}
             <Check label={t("sites.showArchivedSites")} checked={archived} onChange={setArchived} />
           </>
         )}
