@@ -99,7 +99,11 @@ export async function bookOrder(
   const label = text(input.label, 40);
   if (!label) throw new InputError("Say which table or name the order is for.", "label");
   if (!Array.isArray(input.lines) || input.lines.length === 0) throw new InputError("Add at least one dish.", "lines");
-  if (input.lines.length > LINES_MAX) throw new InputError(`An order has at most ${LINES_MAX} lines.`, "lines");
+  if (input.lines.length > LINES_MAX)
+    throw new InputError(`An order has at most ${LINES_MAX} lines.`, "lines", {
+      key: "An order has at most {{LINES_MAX}} lines.",
+      values: { LINES_MAX },
+    });
   const asked = input.lines.map((l) => {
     const o = l && typeof l === "object" ? (l as Record<string, unknown>) : {};
     const qty = o.qty === undefined ? 1 : o.qty;
@@ -464,7 +468,11 @@ export async function addWait(
     throw new InputError("Extra wait is a whole number of minutes, at most 60 at a time.", "minutes");
   const total = line.extraMinutes + m;
   if (total < 0) throw new InputError("That is more than was added.", "minutes");
-  if (total > WAIT_MAX) throw new InputError(`A dish gets at most ${WAIT_MAX} minutes of extra wait.`, "minutes");
+  if (total > WAIT_MAX)
+    throw new InputError(`A dish gets at most ${WAIT_MAX} minutes of extra wait.`, "minutes", {
+      key: "A dish gets at most {{WAIT_MAX}} minutes of extra wait.",
+      values: { WAIT_MAX },
+    });
   await scope
     .updateTable("kitchen_order_lines")
     .set({ extra_minutes: total || null })
@@ -536,7 +544,10 @@ export async function getNoticeMinutes(scope: CompanyScope): Promise<number> {
 }
 export async function setNoticeMinutes(scope: CompanyScope, raw: unknown, now = Date.now()): Promise<number> {
   if (typeof raw !== "number" || !Number.isInteger(raw) || raw < NOTICE_MINUTES.min || raw > NOTICE_MINUTES.max)
-    throw new InputError(`Minutes to confirm is a whole number from ${NOTICE_MINUTES.min} to ${NOTICE_MINUTES.max}.`, "noticeMinutes");
+    throw new InputError(`Minutes to confirm is a whole number from ${NOTICE_MINUTES.min} to ${NOTICE_MINUTES.max}.`, "noticeMinutes", {
+      key: "Minutes to confirm is a whole number from {{min}} to {{max}}.",
+      values: { min: NOTICE_MINUTES.min, max: NOTICE_MINUTES.max },
+    });
   await scope
     .insertInto("company_settings", { key: NOTICE_KEY, value: String(raw), updated_at: now })
     .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: String(raw), updated_at: now }))

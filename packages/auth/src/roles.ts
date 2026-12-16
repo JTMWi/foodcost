@@ -22,6 +22,8 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * kitchen staff have both, and a business gives them to front of house staff through a role of its own.
  * `backoffice enter` (ADR 0029) opens the back office at /admin/ for owners, admins and managers; every screen in it still asks
  * its own permission, so entering shows a manager only what they may use.
+ * `books` (ADR 0035): `read` sees the accounts, journals and entries, `write` makes and posts entries, `close` closes a financial year.
+ * Owners and admins have all three; a business gives them to a bookkeeper or an outside accountant through a role of its own.
  * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
  * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a
  * block with a reason), `task` (see and set tasks) and `clock` (clock in and out; correct someone's times).
@@ -48,6 +50,7 @@ export const statements = {
   allergen: ["confirm"],
   backoffice: ["enter"],
   order: ["read", "sendback", "book"],
+  books: ["read", "write", "close"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -70,6 +73,7 @@ const adminRights = {
   allergen: ["confirm"],
   backoffice: ["enter"],
   order: ["read", "sendback", "book"],
+  books: ["read", "write", "close"],
 } as const;
 
 const kitchenStaff = {

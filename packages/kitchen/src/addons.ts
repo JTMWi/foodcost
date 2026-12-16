@@ -57,17 +57,33 @@ export async function setDishAddons(
       : undefined;
   if (!dish) throw new InputError("That dish is no longer on the menu.", "menuItemId");
   if (!Array.isArray(input.addons)) throw new InputError("Send the add-ons as a list.", "addons");
-  if (input.addons.length > ADDONS_MAX) throw new InputError(`A dish has at most ${ADDONS_MAX} add-ons.`, "addons");
+  if (input.addons.length > ADDONS_MAX)
+    throw new InputError(`A dish has at most ${ADDONS_MAX} add-ons.`, "addons", {
+      key: "A dish has at most {{ADDONS_MAX}} add-ons.",
+      values: { ADDONS_MAX },
+    });
   const list: Addon[] = [];
   for (const x of input.addons) {
     const o = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
     const name = typeof o.name === "string" ? o.name.trim().replace(/\s+/g, " ") : "";
     if (!name || name.length > 40) throw new InputError("Give every add-on a name of 1 to 40 characters.", "addons");
-    if (list.some((a) => a.name.toLowerCase() === name.toLowerCase())) throw new InputError(`"${name}" is in the list twice.`, "addons");
-    if (typeof o.ingredientId !== "string") throw new InputError(`Choose the ingredient of "${name}".`, "addons");
+    if (list.some((a) => a.name.toLowerCase() === name.toLowerCase()))
+      throw new InputError(`"${name}" is in the list twice.`, "addons", { key: '"{{name}}" is in the list twice.', values: { name } });
+    if (typeof o.ingredientId !== "string")
+      throw new InputError(`Choose the ingredient of "${name}".`, "addons", {
+        key: 'Choose the ingredient of "{{name}}".',
+        values: { name },
+      });
     if (typeof o.qty !== "number" || !Number.isFinite(o.qty) || o.qty <= 0 || o.qty > AMOUNT_MAX)
-      throw new InputError(`The amount of "${name}" is a number above 0.`, "addons");
-    if (!isUnit(o.unit)) throw new InputError(`Choose a unit for "${name}" from the list.`, "addons");
+      throw new InputError(`The amount of "${name}" is a number above 0.`, "addons", {
+        key: 'The amount of "{{name}}" is a number above 0.',
+        values: { name },
+      });
+    if (!isUnit(o.unit))
+      throw new InputError(`Choose a unit for "${name}" from the list.`, "addons", {
+        key: 'Choose a unit for "{{name}}" from the list.',
+        values: { name },
+      });
     const id =
       typeof o.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(o.id) && !list.some((a) => a.id === o.id) ? o.id : crypto.randomUUID();
     list.push({ id, name, ingredientId: o.ingredientId, qty: o.qty, unit: o.unit });
@@ -76,7 +92,11 @@ export async function setDishAddons(
     const ids = [...new Set(list.map((a) => a.ingredientId))];
     const found = await scope.selectFrom("ingredients").select("id").where("id", "in", ids).where("archived_at", "is", null).execute();
     const missing = list.find((a) => !found.some((f) => f.id === a.ingredientId));
-    if (missing) throw new InputError(`The ingredient of "${missing.name}" is not in the price list any more.`, "addons");
+    if (missing)
+      throw new InputError(`The ingredient of "${missing.name}" is not in the price list any more.`, "addons", {
+        key: 'The ingredient of "{{name}}" is not in the price list any more.',
+        values: { name: missing.name },
+      });
   }
   const value = list.length ? JSON.stringify(list) : null;
   if (value !== dish.addons) await updateRow(scope, ctx, "menu_items", dish.id, { addons: value }, `Add-ons of ${dish.name}`);

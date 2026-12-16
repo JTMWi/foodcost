@@ -21,7 +21,10 @@ export async function lateMinutes(scope: CompanyScope): Promise<number> {
 export async function setLateMinutes(scope: CompanyScope, raw: unknown, now = Date.now()): Promise<number> {
   const n = typeof raw === "number" ? raw : Number(raw);
   if (!Number.isInteger(n) || n < 0 || n > LATE_MAX)
-    throw new InputError(`Give a whole number of minutes from 0 to ${LATE_MAX}.`, "lateMinutes");
+    throw new InputError(`Give a whole number of minutes from 0 to ${LATE_MAX}.`, "lateMinutes", {
+      key: "Give a whole number of minutes from 0 to {{LATE_MAX}}.",
+      values: { LATE_MAX },
+    });
   await scope
     .insertInto("company_settings", { key: LATE_KEY, value: String(n), updated_at: now })
     .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: String(n), updated_at: now }))

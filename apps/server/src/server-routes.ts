@@ -183,7 +183,7 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
     const changed: string[] = [];
     for (const [name, raw] of Object.entries(values)) {
       const rule = CHANGEABLE.find((r) => r.name === name);
-      if (!rule) throw new InputError(`${name} can't be changed here.`, name);
+      if (!rule) throw new InputError(`${name} can't be changed here.`, name, { key: "{{name}} can't be changed here.", values: { name } });
       if (typeof raw !== "string" || /[\r\n]/.test(raw)) throw new InputError("Give the value as one line of text.", name);
       const envValue = fromEnv[name]?.trim() ?? "";
       let value: string;

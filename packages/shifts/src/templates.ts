@@ -72,12 +72,17 @@ export async function saveTemplate(
   if (!name) throw new InputError("Give the template a name.", "name");
   if (name.length > 60) throw new InputError("Keep the name under 60 characters.", "name");
   const taken = (await listTemplates(scope, siteId)).some((t) => t.name.toLowerCase() === name.toLowerCase());
-  if (taken) throw new InputError(`There is already a template called ${name} for this site.`, "name");
+  if (taken)
+    throw new InputError(`There is already a template called ${name} for this site.`, "name", {
+      key: "There is already a template called {{name}} for this site.",
+      values: { name },
+    });
   const kind = kindOf(input.kind);
   const given = dayOf(input.from, "from");
   const from = kind === "month" ? `${given.slice(0, 8)}01` : given;
   const shifts = await spanOf(scope, siteId, from, kind === "day" ? 1 : kind === "week" ? 7 : daysIn(from));
-  if (shifts.length === 0) throw new InputError(`That ${kind} has no shifts to save.`, "from");
+  if (shifts.length === 0)
+    throw new InputError(`That ${kind} has no shifts to save.`, "from", { key: "That {{kind}} has no shifts to save.", values: { kind } });
   const id = crypto.randomUUID();
   await createRow(
     scope,
