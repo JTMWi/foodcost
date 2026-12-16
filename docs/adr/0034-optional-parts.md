@@ -48,3 +48,10 @@ set-up between the parts. The assessment doc "Splitting Foodcost into optional c
   `SETTING_PART` and a switch on the Apps screen.
 - Four combinations are tested on every release: shift planning alone, food costing alone, food costing with stock,
   and everything on. Others work by the same rules but get less checking.
+
+## Every combination is tested (John, 2026-12-16)
+
+Not a short list of supported bundles: `apps/server/test/part-combinations.test.ts` saves each of the 96 settings of the
+seven switches that the server accepts (128, less the 32 with food costing and shift planning both off) and asks one
+route per part. What a part stands on leaves 40 different results. It checks the server, which decides; the screens and
+the browser walk-through are not run once per combination.
