@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { rememberAccess } from "@foodcost/ui";
 import { areaShown, groupsFor } from "../src/hub.ts";
+import type { Apps } from "../src/api.ts";
 
-const apps = { kitchen: true, inventory: true, shifts: true, tasks: false };
+const apps: Apps = { kitchen: true, inventory: true, shifts: true, tasks: false };
 const ids = (role: string, a = apps, keeper = false) =>
   groupsFor({ role, apps: a, keeper }).map((g) => `${g.id}: ${g.entries.map((e) => e.id).join(", ")}`);
 
@@ -44,6 +45,14 @@ describe("what the back office offers", () => {
       "data: backups",
     ]);
     expect(ids("owner", { ...apps, shifts: false }).some((g) => g.startsWith("staff"))).toBe(false);
+  });
+
+  it("shows Books only while accounting is switched on and the role may read the books", () => {
+    expect(ids("owner").some((g) => g.startsWith("books"))).toBe(false);
+    expect(ids("owner", { ...apps, accounting: true })).toContain("books: books");
+    expect(ids("owner", { ...apps, accounting: false }).some((g) => g.startsWith("books"))).toBe(false);
+    expect(areaShown("books", { ...apps, accounting: true })).toBe(true);
+    expect(areaShown("books", apps)).toBe(false);
   });
 
   it("follows what a business's own role allows, not its name", () => {

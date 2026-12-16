@@ -141,4 +141,6 @@ export interface Apps {
   screens?: boolean;
   /** Our own till, an add-on of food costing. */
   till?: boolean;
+  /** Accounting: the books. Off until a business chooses it, so only `true` means on. */
+  accounting?: boolean;
 }

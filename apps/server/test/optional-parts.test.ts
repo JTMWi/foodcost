@@ -218,3 +218,19 @@ describe("parts that work together", () => {
     expect(await json<unknown[]>(await call(`/orders/history?siteId=${siteId}`, owner))).toHaveLength(1);
   });
 });
+
+describe("accounting and food costing together (ADR 0035, phase 2)", () => {
+  it("offers a bill from an imported invoice only while both are on, and the rest of the books without food costing", async () => {
+    const { call, owner } = both;
+    await call("/apps", owner, "PUT", { accounting: true, kitchen: true });
+    // Both on: the route is open (this invoice does not exist, so it answers 400, not 403).
+    expect((await call("/books/from-invoice/none", owner)).status).toBe(400);
+    await call("/apps", owner, "PUT", { kitchen: false, shifts: true });
+    expect(await off(await call("/books/from-invoice/none", owner))).toEqual({ status: 403, appOff: "kitchen" });
+    expect((await call("/books", owner)).status).toBe(200);
+    await call("/apps", owner, "PUT", { kitchen: true });
+    await call("/apps", owner, "PUT", { accounting: false });
+    expect(await off(await call("/books/from-invoice/none", owner))).toEqual({ status: 403, appOff: "accounting" });
+    expect(await off(await call("/books", owner))).toEqual({ status: 403, appOff: "accounting" });
+  });
+});

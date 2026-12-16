@@ -43,6 +43,9 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "order.read": t("roles.switch_orderRead"),
   "order.sendback": t("roles.switch_orderSendback"),
   "order.book": t("roles.switch_orderBook"),
+  "books.read": t("roles.switch_booksRead"),
+  "books.write": t("roles.switch_booksWrite"),
+  "books.close": t("roles.switch_booksClose"),
 });
 const PRESET_WORDS = (): Record<string, string> => ({
   admin: t("roles.preset_admin"),
@@ -66,6 +69,7 @@ const PRESET_WORDS = (): Record<string, string> => ({
   confirm_allergens: t("roles.preset_confirmAllergens"),
   enter_back_office: t("roles.preset_enterBackOffice"),
   handle_orders: t("roles.preset_handleOrders"),
+  keep_books: t("roles.preset_keepBooks"),
 });
 const LEVEL_WORDS = (): Record<string, string> => ({
   staff: t("roles.level_staff"),
