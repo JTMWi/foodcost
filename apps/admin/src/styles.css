@@ -316,3 +316,51 @@ body {
   margin-bottom: 0.5rem;
   border: 1px solid var(--fc-line, currentColor);
 }
+
+/* The invoice as a page: printed (or saved as a PDF) it shows only the paper, never the menu or the buttons. */
+.bo-invoice {
+  max-width: 48rem;
+  padding: 1rem;
+  border: 1px solid var(--fc-line, currentColor);
+  background: #fff;
+  color: #000;
+}
+.bo-invoice__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.bo-invoice__lines {
+  white-space: pre-line;
+}
+.bo-invoice__table {
+  width: 100%;
+  margin: 1rem 0;
+  border-collapse: collapse;
+}
+.bo-invoice__table th,
+.bo-invoice__table td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid #ccc;
+  text-align: left;
+}
+.bo-invoice__table td:nth-child(n + 2),
+.bo-invoice__table th:nth-child(n + 2) {
+  text-align: right;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .bo-invoice,
+  .bo-invoice * {
+    visibility: visible;
+  }
+  .bo-invoice {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    border: 0;
+  }
+}

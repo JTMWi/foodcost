@@ -6,6 +6,7 @@ export * from "./chart.ts";
 export * from "./dates.ts";
 export * from "./entry.ts";
 export * from "./figures.ts";
+export * from "./invoice.ts";
 export * from "./sales.ts";
 export * from "./vat-return.ts";
 export * from "./vat.ts";

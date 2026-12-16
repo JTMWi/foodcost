@@ -283,6 +283,63 @@ describe("the Books screen", () => {
     expect(sent.lines).toEqual([{ accountId: "a7", netCents: 10000, vatCode: "A" }]);
   });
 
+  it("shows an invoice as a page and asks for the business details once", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const sale = {
+      id: "s1",
+      customerName: "Catering Co",
+      number: "2031/0001",
+      dueDate: "2031-02-04",
+      kind: "invoice",
+      totalCents: 12100,
+      openCents: 12100,
+    };
+    const doc = (complete: boolean) => ({
+      kind: "invoice",
+      number: "2031/0001",
+      date: "2031-01-05",
+      dueDate: "2031-02-04",
+      seller: {
+        name: complete ? "Mine BV" : "",
+        address: complete ? "Main St 1" : "",
+        vatNumber: complete ? "BE0987654321" : "",
+        iban: "",
+        email: "",
+        phone: "",
+        footer: "",
+      },
+      sellerComplete: complete,
+      customer: { name: "Catering Co", vatNumber: null, address: null },
+      lines: [{ description: "Catering", netCents: 10000, vatCode: "A", vatPercent: 21, vatCents: 2100 }],
+      vat: [{ code: "A", percent: 21, netCents: 10000, vatCents: 2100 }],
+      netCents: 10000,
+      vatCents: 2100,
+      totalCents: 12100,
+      receivedCents: 0,
+      openCents: 12100,
+      note: null,
+    });
+    const server = fakeServer({
+      ...open,
+      "GET /kitchen/books/takings": { body: { days: [] } },
+      "GET /kitchen/books/sales": { body: { sales: [sale] } },
+      "GET /kitchen/books/receivables": { body: { rows: [], totals: { openCents: 0 } } },
+      "GET /kitchen/books/customers": { body: { customers: [] } },
+      "GET /kitchen/books/accounts": { body: { accounts: [] } },
+      "GET /kitchen/books/sales/s1/invoice": { body: doc(false) },
+      "PUT /kitchen/books/seller": { body: {} },
+    });
+    render(<BooksScreen role="owner" go={() => {}} />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Sales" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show invoice 2031/0001" }));
+    fireEvent.change(await screen.findByLabelText("Business name"), { target: { value: "Mine BV" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save my details" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/seller")).toHaveLength(1));
+    expect((server.sent("/kitchen/books/seller")[0]!.body as { name: string }).name).toBe("Mine BV");
+    expect(screen.getByRole("button", { name: "Print or save as PDF" })).toBeTruthy();
+  });
+
   it("books a bank line on a suggestion or an account, and sets one aside", async () => {
     rememberAccess("owner", ["books.read", "books.write", "books.close"]);
     const line = (id: string, message: string, amountCents: number, suggestions: unknown[]) => ({
