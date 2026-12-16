@@ -362,3 +362,6 @@ export function readStatement(bytes: Uint8Array): Statement {
   if (format === "csv") return readCsv(bytes);
   throw new Error("That is not a bank statement we can read. Use a CODA file, a CAMT.053 file or a CSV export.");
 }
+
+/** For the wage journal reader, which reads files the same way. */
+export { splitCsv, text as readText, find as findColumn };

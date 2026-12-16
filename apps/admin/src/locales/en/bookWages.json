@@ -1,0 +1,15 @@
+{
+  "bookWages.failed": "That did not work. Try again.",
+  "bookWages.title": "Wages from your social secretariat",
+  "bookWages.hint": "Ask the secretariat for its accounting file (the wage journal) as a CSV with an account column and debit and credit columns. Foodcost works out no wages: it saves the file as one draft entry in Miscellaneous. Look at it under Entries, then post it.",
+  "bookWages.file": "Wage journal file",
+  "bookWages.date": "Date of the wages",
+  "bookWages.dateHint": "Leave empty to use the latest date in the file, usually the last day of the pay period.",
+  "bookWages.read": "Read the file",
+  "bookWages.reading": "Reading…",
+  "bookWages.pickFile": "Choose a file first.",
+  "bookWages.saved": "Saved as a draft entry dated {{date}}. Post it from Entries when it looks right.",
+  "bookWages.debit": "Debit",
+  "bookWages.credit": "Credit",
+  "bookWages.skippedRow": "Row {{row}} was left out: {{reason}}"
+}

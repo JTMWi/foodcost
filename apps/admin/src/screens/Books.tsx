@@ -4,6 +4,7 @@ import { api, may } from "../api.ts";
 import en from "../locales/en/books.json";
 import { Bank, Cash } from "./BookBank.tsx";
 import { Vat } from "./BookVat.tsx";
+import { Wages } from "./BookWages.tsx";
 import { PaymentFile, SupplierDetails } from "./BookPayments.tsx";
 import { Sales, Takings } from "./BookSales.tsx";
 
@@ -131,7 +132,7 @@ function SetUp({ onDone }: { onDone: () => void }) {
   );
 }
 
-type Tab = "entries" | "new" | "takings" | "sales" | "bills" | "suppliers" | "bank" | "cash" | "vat" | "accounts" | "trial";
+type Tab = "entries" | "new" | "takings" | "sales" | "bills" | "suppliers" | "bank" | "cash" | "vat" | "wages" | "accounts" | "trial";
 
 function OpenBooks({ overview, tillOn }: { overview: Overview; tillOn: boolean }) {
   const years = overview.years;
@@ -150,6 +151,7 @@ function OpenBooks({ overview, tillOn }: { overview: Overview; tillOn: boolean }
     ["bank", t("books.tabBank")],
     ["cash", t("books.tabCash")],
     ["vat", t("books.tabVat")],
+    ...(overview.may.write ? ([["wages", t("books.tabWages")]] as [Tab, string][]) : []),
     ["accounts", t("books.tabAccounts")],
     ["trial", t("books.tabTrial")],
   ];
@@ -193,6 +195,7 @@ function OpenBooks({ overview, tillOn }: { overview: Overview; tillOn: boolean }
       {tab === "suppliers" ? <SupplierDetails canWrite={overview.may.write} /> : null}
       {tab === "bank" ? <Bank canWrite={overview.may.write} /> : null}
       {tab === "cash" ? <Cash canWrite={overview.may.write} /> : null}
+      {tab === "wages" ? <Wages /> : null}
       {tab === "vat" ? <Vat canWrite={overview.may.write} /> : null}
       {tab === "accounts" ? <Accounts key={version} canWrite={overview.may.write} onChanged={changed} /> : null}
       {tab === "trial" ? <Trial key={`${yearId}-${version}`} yearId={yearId} /> : null}

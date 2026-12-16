@@ -377,4 +377,32 @@ describe("the Books screen", () => {
     await waitFor(() => expect(server.sent("/kitchen/books/vat/filed")).toHaveLength(1));
     expect(server.sent("/kitchen/books/vat/filed")[0]!.body).toMatchObject({ quarter: 1, filedOn: "2031-04-10" });
   });
+  it("sends a wage journal file and shows the draft lines it made", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const server = fakeServer({
+      ...open,
+      "POST /kitchen/books/wages/import": {
+        status: 201,
+        body: {
+          entryId: "e1",
+          date: "2031-01-31",
+          lines: [
+            { code: "455", name: "Wages payable", debitCents: 0, creditCents: 10000 },
+            { code: "620", name: "Wages", debitCents: 10000, creditCents: 0 },
+          ],
+          skipped: [],
+        },
+      },
+    });
+    render(<BooksScreen role="owner" go={() => {}} />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Wages" }));
+    const file = new File(["Account;Debit;Credit\n620;100,00;\n455;;100,00\n"], "wages.csv", { type: "text/csv" });
+    Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode("x").buffer });
+    fireEvent.change(await screen.findByLabelText("Wage journal file"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Read the file" }));
+    expect(await screen.findByText("Saved as a draft entry dated 2031-01-31. Post it from Entries when it looks right.")).toBeTruthy();
+    expect(screen.getByText("620 Wages")).toBeTruthy();
+    expect(server.sent("/kitchen/books/wages/import")).toHaveLength(1);
+  });
 });
