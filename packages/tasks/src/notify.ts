@@ -1,6 +1,6 @@
 import { InputError, type CompanyScope } from "@foodcost/db";
-import { queuePush } from "@foodcost/push";
-import { addDays, firstName, FRESH_MIN, momentOf, personInReach, pushDay, readTold, tellStaff, type PushPlanner } from "@foodcost/roster";
+import { queuePush, S } from "@foodcost/push";
+import { addDays, firstName, FRESH_MIN, momentOf, personInReach, readTold, said, tellStaff, type PushPlanner } from "@foodcost/roster";
 
 /*
  * A notification on the phone for a task someone was given (ADR 0033, phase 2). Only once the person can see the
@@ -32,8 +32,7 @@ export async function queueTaskPush(
     row.staff_id,
     "task",
     {
-      title: "New task",
-      body: `You have a task for ${pushDay(day)}.`,
+      ...said(S("New task"), S("You have a task for {{date}}.", { date: day })),
       key: `task:${row.id}:${row.staff_id}`,
       tag: `task:${row.id}`.slice(0, 60),
       url: "/shifts/#tasks",
@@ -141,18 +140,22 @@ export async function queueLateTaskPushes(scope: CompanyScope, planners: readonl
       .at(-1);
     if (!due) continue;
     const person = await scope.selectFrom("staff").select(["display_name", "user_id"]).where("id", "=", staffId).executeTakeFirst();
-    const title = due.what === "start" ? "Task not started" : "Start your task now";
-    const mine =
+    const title = S(due.what === "start" ? "Task not started" : "Start your task now");
+    const mine = S(
       due.what === "start"
-        ? `A task of ${pushDay(day)} has not been started.`
-        : `A task of ${pushDay(day)} has to be started now to be finished before your shift ends.`;
-    const theirs =
+        ? "A task of {{date}} has not been started."
+        : "A task of {{date}} has to be started now to be finished before your shift ends.",
+      { date: day },
+    );
+    const theirs = S(
       due.what === "start"
-        ? `has a task of ${pushDay(day)} that has not been started.`
-        : `has a task of ${pushDay(day)} that has to be started now to be finished before the shift ends.`;
+        ? "{{name}} has a task of {{date}} that has not been started."
+        : "{{name}} has a task of {{date}} that has to be started now to be finished before the shift ends.",
+      { name: firstName(person?.display_name ?? ""), date: day },
+    );
     const tag = `tasklate:${row.id}`.slice(0, 60);
     const key = (who: string) => `tasklate:${row.id}:${due.what}:${due.at}:${who}`;
-    if (await tellStaff(scope, staffId, "tasklate", { title, body: mine, key: key("me"), tag, url: "/shifts/#tasks" }, now)) queued++;
+    if (await tellStaff(scope, staffId, "tasklate", { ...said(title, mine), key: key("me"), tag, url: "/shifts/#tasks" }, now)) queued++;
     for (const planner of planners) {
       if (planner.userId === person?.user_id || !(await personInReach(scope, planner.reach, staffId))) continue;
       const ok = await queuePush(
@@ -160,8 +163,7 @@ export async function queueLateTaskPushes(scope: CompanyScope, planners: readonl
         {
           userId: planner.userId,
           kind: "tasklate",
-          title: due.what === "start" ? title : "Task not started",
-          body: `${firstName(person?.display_name ?? "")} ${theirs}`,
+          ...said(due.what === "start" ? title : S("Task not started"), theirs),
           url: "/shifts/#tasks",
           key: key(planner.userId),
           tag,
