@@ -548,6 +548,7 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "stock.wasteReasons": "stock",
   "roster.checksOff": "shifts",
   "labour.markups": "shifts",
+  "labour.budget": "shifts",
   "production.lookAheadDays": "production",
   "tasks.departments": "tasks",
   "menus.logo": "menu",

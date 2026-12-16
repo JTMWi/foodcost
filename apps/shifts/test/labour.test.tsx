@@ -19,7 +19,7 @@ const week = {
 };
 const routes = (labour: object = week, mayChange = true) => ({
   "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
-  "GET /kitchen/positions": { body: [] },
+  "GET /kitchen/positions": { body: [{ id: "p1", name: "Server", archived: false, color: 1, people: 1 }] },
   "GET /kitchen/people": { body: { people: [] } },
   "GET /kitchen/roster": { body: { shifts: [] } },
   "GET /kitchen/roster/hours": { body: { people: [] } },
@@ -27,6 +27,8 @@ const routes = (labour: object = week, mayChange = true) => ({
   "GET /kitchen/roster/labour": { body: labour },
   "GET /kitchen/roster/labour/markups": { body: { markups: { OTH: 35 }, mayChange } },
   "PUT /kitchen/roster/labour/markups": { body: { markups: {} } },
+  "GET /kitchen/roster/labour/budget": { body: { budget: { hours: 20, cents: null, positions: { p1: 8 }, kinds: { STU: 4 } }, mayChange } },
+  "PUT /kitchen/roster/labour/budget": { body: { budget: {} } },
 });
 
 beforeEach(() => window.localStorage.clear());
@@ -75,5 +77,42 @@ describe("the wage estimate of a week", () => {
     await screen.findByRole("heading", { name: `${dateName("2027-01-04")} to ${dateName("2027-01-10")}` });
     expect(server.calls.some((c) => c.path.startsWith("/kitchen/roster/labour"))).toBe(false);
     expect(screen.queryByText(/Planned this week/)).toBeNull();
+  });
+
+  it("shows each limit against the hours planned and marks the ones that are over", async () => {
+    fakeServer(
+      routes({
+        ...week,
+        budget: {
+          hours: { limitMinutes: 1200, usedMinutes: 1230, over: true },
+          money: null,
+          positions: [{ id: "p1", limitMinutes: 480, usedMinutes: 300, over: false }],
+          kinds: [{ kind: "STU", limitMinutes: 240, usedMinutes: 300, over: true }],
+        },
+      }),
+    );
+    render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
+    expect(await screen.findByText("Over the limit. Hours at this site: 20 h 30 of 20 h.")).toBeTruthy();
+    expect(await screen.findByText("Server: 5 h of 8 h.")).toBeTruthy();
+    expect(screen.getByText("Over the limit. Student: 5 h of 4 h.")).toBeTruthy();
+  });
+
+  it("sends the limits for the site, the position and the kind of contract together, the amount in cents", async () => {
+    const server = fakeServer(routes());
+    render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
+    const amount = await screen.findByLabelText("Wages a week at this site (amount)");
+    await waitFor(() => expect((screen.getByLabelText("Hours a week at this site") as HTMLInputElement).value).toBe("20"));
+    await waitFor(() => expect((screen.getByLabelText("Hours a week: Server") as HTMLInputElement).value).toBe("8"));
+    fireEvent.change(amount, { target: { value: "1500,50" } });
+    fireEvent.change(screen.getByLabelText("Hours a week: Student"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save limits" }));
+    await waitFor(() => expect(server.sent("/kitchen/roster/labour/budget").filter((c) => c.method === "PUT")).toHaveLength(1));
+    expect(server.sent("/kitchen/roster/labour/budget").find((c) => c.method === "PUT")?.body).toEqual({
+      siteId: "s1",
+      hours: 20,
+      cents: 150050,
+      positions: { p1: 8 },
+      kinds: { STU: null },
+    });
   });
 });

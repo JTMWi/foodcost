@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: weekly limits on the roster
+
+- **Shifty, roster:** an owner or admin can set limits for a site's week: hours for the site, an amount, hours per position and hours per kind of contract (fixed, student, flexi-job, extra), all together. The line above the week shows what is planned against each limit and marks the ones that are over. Limits only warn: nothing is blocked and no publish is held back. Each position and contract limit counts the shifts at the site shown.
+- No database change; the limits are a business setting and travel in the backup with shift planning.
+
 ## Next: Accounting, bank and cash (phase 4)
 
 - **Back office, Books, Bank:** read the statement file from your bank (CODA, CAMT.053 or a CSV export). Each line waits until you book it. Foodcost suggests the bill or invoice a line belongs to, or an account for bank charges and card payouts, and never books by itself. A line you read twice is not added twice.

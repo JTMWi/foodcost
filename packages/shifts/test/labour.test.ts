@@ -1,7 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { addShift, getMarkups, labourCost, setMarkups, weekLabour, type PricedContract } from "../src/index.ts";
+import {
+  addShift,
+  budgetStatus,
+  getMarkups,
+  getSiteBudget,
+  setSiteBudget,
+  labourCost,
+  setMarkups,
+  weekLabour,
+  type PricedContract,
+} from "../src/index.ts";
 import { contract, ctx, NOW, world } from "./setup.ts";
 
 /*
@@ -89,6 +99,37 @@ describe("the cost of a week", () => {
   });
 });
 
+describe("the weekly limits of a site", () => {
+  it("counts position and contract hours, and marks what is over, never what is just reached", () => {
+    const withPos = week.map((r, i) => ({ ...r, position_id: i < 2 ? "cook" : i === 4 ? "server" : null }));
+    const w = labourCost("2027-01-04", withPos, contracts, markups, true);
+    // Cook: Ann 7.5 h + Bob 4 h; server: the open shift of 3 h.
+    expect(w.positionMinutes).toEqual({ cook: 690, server: 180 });
+    expect(w.kindMinutes).toEqual({ OTH: 450 + 240, STU: 240, FLX: 120 });
+    const s = budgetStatus(w, { hours: 20.5, cents: 31218, positions: { cook: 11.5, server: 2 }, kinds: { STU: 3, OTH: 20 } })!;
+    expect(s.hours).toEqual({ limitMinutes: 1230, usedMinutes: 1230, over: false });
+    expect(s.money).toEqual({ limitCents: 31218, usedCents: 31218, over: false });
+    expect(s.positions).toEqual([
+      { id: "cook", limitMinutes: 690, usedMinutes: 690, over: false },
+      { id: "server", limitMinutes: 120, usedMinutes: 180, over: true },
+    ]);
+    expect(s.kinds.map((k) => [k.kind, k.over])).toEqual([
+      ["STU", true],
+      ["OTH", false],
+    ]);
+  });
+
+  it("says nothing without limits, and no money status when the amount is left out", () => {
+    const w = labourCost("2027-01-04", [row("2027-01-04", "ann", 600, 1080)], contracts, markups, false);
+    expect(budgetStatus(w, { hours: null, cents: null, positions: {}, kinds: {} })).toBeNull();
+    expect(budgetStatus(w, { hours: null, cents: 100, positions: {}, kinds: {} })!.money).toEqual({
+      limitCents: 100,
+      usedCents: null,
+      over: null,
+    });
+  });
+});
+
 for (const target of TARGETS) {
   describe(`labour cost from the roster on ${target.name}`, () => {
     let db: Db;
@@ -122,6 +163,38 @@ for (const target of TARGETS) {
       // Another business sees none of it.
       await withCompany(db, "b", async (s) => {
         expect(await getMarkups(s)).toEqual({});
+      });
+    });
+
+    it("keeps the limits per site, all together, refuses nonsense and drops an empty one", async () => {
+      await withCompany(db, "a", async (s) => {
+        expect(await getSiteBudget(s, "main-a")).toEqual({ hours: null, cents: null, positions: {}, kinds: {} });
+        const saved = await setSiteBudget(
+          s,
+          "main-a",
+          { hours: 40.04, cents: 250000, positions: { "cook-a": 16, "server-a": "" }, kinds: { STU: 8 } },
+          NOW,
+        );
+        expect(saved).toEqual({ hours: 40, cents: 250000, positions: { "cook-a": 16 }, kinds: { STU: 8 } });
+        expect(await getSiteBudget(s, "bar-a")).toEqual({ hours: null, cents: null, positions: {}, kinds: {} });
+        await addShift(
+          s,
+          ctx(),
+          { siteId: "main-a", staffId: "ann-a", positionId: "cook-a", day: "2027-01-08", start: "10:00", end: "14:00" },
+          NOW,
+        );
+        const w = await weekLabour(s, "2027-01-08", { siteId: "main-a", showSmall: true });
+        expect(w.budget?.positions).toEqual([{ id: "cook-a", limitMinutes: 960, usedMinutes: 240, over: false }]);
+        await expect(setSiteBudget(s, "nope", {})).rejects.toThrow(/site/);
+        await expect(setSiteBudget(s, "main-a", { hours: -1 })).rejects.toThrow(/Hours/);
+        await expect(setSiteBudget(s, "main-a", { cents: 10.5 })).rejects.toThrow(/cents/);
+        await expect(setSiteBudget(s, "main-a", { positions: { "cook-b": 5 } })).rejects.toThrow(/positions/);
+        await expect(setSiteBudget(s, "main-a", { kinds: { XYZ: 5 } })).rejects.toThrow(/kinds/);
+        await setSiteBudget(s, "main-a", {}, NOW);
+        expect(await getSiteBudget(s, "main-a")).toEqual({ hours: null, cents: null, positions: {}, kinds: {} });
+      });
+      await withCompany(db, "b", async (s) => {
+        expect(await getSiteBudget(s, "main-a")).toEqual({ hours: null, cents: null, positions: {}, kinds: {} });
       });
     });
   });

@@ -26,6 +26,8 @@ import {
   weekLabour,
   getMarkups,
   setMarkups,
+  getSiteBudget,
+  setSiteBudget,
   dayOf,
   mayPlan,
   type ShiftInput,
@@ -95,6 +97,21 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "labour", "read") || !allowed(c, "settings", "write")) return refuse(c);
     const input = await body<{ markups?: unknown }>(c);
     return c.json({ markups: await run(c, (s) => setMarkups(s, input.markups)) });
+  });
+  /**
+   * The weekly limits of one site (plan phase 2): hours for the site, an amount, hours per position and per kind of contract. They only
+   * warn; reading needs `labour read`, setting them also `settings write`.
+   */
+  app.get("/roster/labour/budget", async (c) => {
+    if (!allowed(c, "labour", "read")) return refuse(c);
+    const siteId = c.req.query("siteId");
+    if (!siteId) throw new InputError("Choose a site.", "siteId");
+    return c.json({ budget: await run(c, (s) => getSiteBudget(s, siteId)), mayChange: allowed(c, "settings", "write") });
+  });
+  app.put("/roster/labour/budget", async (c) => {
+    if (!allowed(c, "labour", "read") || !allowed(c, "settings", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown } & Record<string, unknown>>(c);
+    return c.json({ budget: await run(c, (s) => setSiteBudget(s, input.siteId, input)) });
   });
   /** Planned hours of the week a day is in, per person, against their contract hours. */
   app.get("/roster/hours", async (c) => {

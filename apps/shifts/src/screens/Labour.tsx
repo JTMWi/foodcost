@@ -13,7 +13,30 @@ interface Week {
   hidden: boolean;
   noWage: number;
   days: { day: string; cents: number | null }[];
+  budget: Status | null;
 }
+interface Limit {
+  limitMinutes: number;
+  usedMinutes: number;
+  over: boolean;
+}
+interface Status {
+  hours: Limit | null;
+  money: { limitCents: number; usedCents: number | null; over: boolean | null } | null;
+  positions: (Limit & { id: string })[];
+  kinds: (Limit & { kind: Kind })[];
+}
+interface Budget {
+  hours: number | null;
+  cents: number | null;
+  positions: Record<string, number>;
+  kinds: Partial<Record<Kind, number>>;
+}
+const hoursText = (minutes: number) => {
+  const h = hoursOf(minutes);
+  return h.minutes ? `${h.hours} h ${String(h.minutes).padStart(2, "0")}` : `${h.hours} h`;
+};
+const typedNumber = (v: string | undefined): number | null => (v?.trim() ? Number(v.replace(",", ".")) : null);
 type Kind = "OTH" | "STU" | "FLX" | "EXT";
 const KINDS: Kind[] = ["OTH", "STU", "FLX", "EXT"];
 const KIND_WORDS = (): Record<Kind, string> => ({
@@ -21,6 +44,13 @@ const KIND_WORDS = (): Record<Kind, string> => ({
   STU: t("labour.kind_STU"),
   FLX: t("labour.kind_FLX"),
   EXT: t("labour.kind_EXT"),
+});
+
+const KIND_NAMES = (): Record<Kind, string> => ({
+  OTH: t("labour.name_OTH"),
+  STU: t("labour.name_STU"),
+  FLX: t("labour.name_FLX"),
+  EXT: t("labour.name_EXT"),
 });
 
 /**
@@ -46,6 +76,17 @@ export function LabourLine({
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [version, setVersion] = useState(0);
+  const [budget, setBudget] = useState<{ value: Budget; mayChange: boolean } | null>(null);
+  const [positions, setPositions] = useState<{ id: string; name: string }[]>([]);
+  const [limits, setLimits] = useState<{ hours: string; amount: string; positions: Record<string, string>; kinds: Record<string, string> }>(
+    {
+      hours: "",
+      amount: "",
+      positions: {},
+      kinds: {},
+    },
+  );
+  const [budgetSaved, setBudgetSaved] = useState(false);
 
   useEffect(() => {
     api<Week>(`/kitchen/roster/labour?day=${day}&siteId=${encodeURIComponent(siteId)}`).then(
@@ -62,6 +103,26 @@ export function LabourLine({
       () => undefined,
     );
   }, []);
+
+  useEffect(() => {
+    api<{ budget: Budget; mayChange: boolean }>(`/kitchen/roster/labour/budget?siteId=${encodeURIComponent(siteId)}`).then(
+      (b) => {
+        setBudget({ value: b.budget, mayChange: b.mayChange });
+        setLimits({
+          hours: b.budget.hours === null ? "" : String(b.budget.hours),
+          amount: b.budget.cents === null ? "" : String(b.budget.cents / 100),
+          positions: Object.fromEntries(Object.entries(b.budget.positions).map(([id, h]) => [id, String(h)])),
+          kinds: Object.fromEntries(Object.entries(b.budget.kinds).map(([k, h]) => [k, String(h)])),
+        });
+        if (b.mayChange || Object.keys(b.budget.positions).length)
+          api<{ id: string; name: string; archived: boolean }[]>("/kitchen/positions").then(
+            (list) => setPositions(list.filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name }))),
+            () => undefined,
+          );
+      },
+      () => undefined,
+    );
+  }, [siteId, version]);
 
   if (!week) return problem ? <Notice>{problem}</Notice> : null;
   const money = (cents: number) => numberFormatter({ style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
@@ -80,6 +141,55 @@ export function LabourLine({
       setProblem(problemOf(e).message);
     }
   }
+
+  async function saveBudget() {
+    setProblem(null);
+    setBudgetSaved(false);
+    try {
+      const amount = typedNumber(limits.amount);
+      await api("/kitchen/roster/labour/budget", {
+        method: "PUT",
+        body: {
+          siteId,
+          hours: typedNumber(limits.hours),
+          cents: amount === null ? null : Math.round(amount * 100),
+          positions: Object.fromEntries(Object.entries(limits.positions).map(([id, v]) => [id, typedNumber(v)])),
+          kinds: Object.fromEntries(Object.entries(limits.kinds).map(([k, v]) => [k, typedNumber(v)])),
+        },
+      });
+      setBudgetSaved(true);
+      setVersion((v) => v + 1);
+    } catch (e) {
+      setProblem(problemOf(e).message);
+    }
+  }
+  const nameOfPosition = (id: string) => positions.find((p) => p.id === id)?.name ?? t("labour.otherPosition");
+  const lines: { key: string; text: string; over: boolean }[] = [];
+  const st = week.budget;
+  if (st?.hours)
+    lines.push({
+      key: "h",
+      over: st.hours.over,
+      text: t("labour.limitSite", { used: hoursText(st.hours.usedMinutes), limit: hoursText(st.hours.limitMinutes) }),
+    });
+  if (st?.money && st.money.usedCents !== null)
+    lines.push({
+      key: "m",
+      over: !!st.money.over,
+      text: t("labour.limitMoney", { used: money(st.money.usedCents), limit: money(st.money.limitCents) }),
+    });
+  for (const p of st?.positions ?? [])
+    lines.push({
+      key: `p${p.id}`,
+      over: p.over,
+      text: t("labour.limitPosition", { name: nameOfPosition(p.id), used: hoursText(p.usedMinutes), limit: hoursText(p.limitMinutes) }),
+    });
+  for (const k of st?.kinds ?? [])
+    lines.push({
+      key: `k${k.kind}`,
+      over: k.over,
+      text: t("labour.limitKind", { name: KIND_NAMES()[k.kind], used: hoursText(k.usedMinutes), limit: hoursText(k.limitMinutes) }),
+    });
 
   return (
     <div className="sh-labour">
@@ -100,7 +210,58 @@ export function LabourLine({
             ))}
         </ul>
       ) : null}
+      {lines.length ? (
+        <ul className="sh-labour__limits">
+          {lines.map((l) => (
+            <li key={l.key} className={l.over ? "sh-labour__over" : undefined}>
+              {l.over ? t("labour.over", { line: l.text }) : l.text}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <p className="fc-muted">{t("labour.estimate")}</p>
+      {budget?.mayChange ? (
+        <details className="sh-labour__markups">
+          <summary>{t("labour.limits")}</summary>
+          <p className="fc-muted">{t("labour.limitsHelp")}</p>
+          {budgetSaved ? <p role="status">{t("labour.limitsSaved")}</p> : null}
+          <TextField
+            label={t("labour.limitHours")}
+            inputMode="decimal"
+            value={limits.hours}
+            onChange={(v) => setLimits({ ...limits, hours: v })}
+          />
+          <TextField
+            label={t("labour.limitAmount")}
+            inputMode="decimal"
+            value={limits.amount}
+            onChange={(v) => setLimits({ ...limits, amount: v })}
+          />
+          {positions.map((p) => (
+            <TextField
+              key={p.id}
+              label={t("labour.limitFor", { name: p.name })}
+              inputMode="decimal"
+              value={limits.positions[p.id] ?? ""}
+              onChange={(v) => setLimits({ ...limits, positions: { ...limits.positions, [p.id]: v } })}
+            />
+          ))}
+          {KINDS.map((k) => (
+            <TextField
+              key={k}
+              label={t("labour.limitFor", { name: KIND_NAMES()[k] })}
+              inputMode="decimal"
+              value={limits.kinds[k] ?? ""}
+              onChange={(v) => setLimits({ ...limits, kinds: { ...limits.kinds, [k]: v } })}
+            />
+          ))}
+          <Actions>
+            <Button variant="secondary" onClick={() => void saveBudget()}>
+              {t("labour.saveLimits")}
+            </Button>
+          </Actions>
+        </details>
+      ) : null}
       {markups?.mayChange ? (
         <details className="sh-labour__markups">
           <summary>{t("labour.markups")}</summary>
