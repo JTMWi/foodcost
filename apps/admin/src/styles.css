@@ -81,6 +81,14 @@ body {
 .bo-card:hover {
   text-decoration: underline;
 }
+.bo-card__status {
+  font-size: 14px;
+  font-weight: 600;
+}
+/* What needs a look: the same card with a heavy edge in the warning colour, and the words say what it is. */
+.bo-card--look {
+  border-left: 6px solid var(--fc-bad);
+}
 @media (min-width: 860px) {
   .bo {
     flex-direction: row;

@@ -14,6 +14,7 @@ import {
 } from "@foodcost/ui";
 import { api, ApiError, entersBackOffice, TWO_STEP_SETUP, type Apps, type Me } from "./api.ts";
 import { groupsFor, type Group } from "./hub.ts";
+import type { Status } from "./overview-status.ts";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
 import en from "./locales/en/app.json";
 
@@ -187,7 +188,7 @@ export function App() {
     const allowed = (entry: string) => section === "home" || groups.some((g) => g.entries.some((e) => !e.away && e.id === entry));
     let screen;
     if (section === "home" || !allowed(section)) {
-      screen = <Home company={company.name} groups={groups} />;
+      screen = <Home company={company.name} groups={groups} apps={apps} />;
     } else if (section === "team") screen = <TeamScreen company={company.name} go={go} />;
     else if (section === "roles") {
       screen = <RolesScreen company={company.name} go={go} canWrite={holdsOwner(company.role)} />;
@@ -212,7 +213,7 @@ export function App() {
     else if (section === "server") screen = <ServerSettingsScreen go={go} />;
     else if (section === "backups") {
       screen = id ? <BackupLocationForm key={id} id={id === "new" ? null : id} go={go} /> : <BackupScreen go={go} />;
-    } else screen = <Home company={company.name} groups={groups} />;
+    } else screen = <Home company={company.name} groups={groups} apps={apps} />;
 
     return (
       <div className="bo">
@@ -256,13 +257,47 @@ export function App() {
   }
 }
 
-function Home({ company, groups }: { company: string; groups: Group[] }) {
+/** The overview is a status page: each card says how its part stands, and what needs a look is listed first. */
+function Home({ company, groups, apps }: { company: string; groups: Group[]; apps: Apps }) {
   const w = words();
+  const [status, setStatus] = useState<Record<string, Status>>({});
+  const ids = groups.flatMap((g) => g.entries.filter((e) => !e.away).map((e) => e.id)).join(",");
+  useEffect(() => {
+    let live = true;
+    // Fetched after the page is drawn: the cards work without it.
+    void import("./overview-status.ts")
+      .then((m) => m.loadStatus(ids.split(","), apps))
+      .then(
+        (s) => live && setStatus(s),
+        () => {},
+      );
+    return () => {
+      live = false;
+    };
+  }, [ids, apps]);
+  const look = groups.flatMap((g) => g.entries.filter((e) => status[e.id]?.attention));
   return (
     <>
       <ScreenHeader kicker={company} title={t("app.backOffice")} />
       <Body>
         <p className="fc-lead">{t("app.homeIntro", { company })}</p>
+        {look.length ? (
+          <section aria-labelledby="bo-look" className="bo-look">
+            <h2 className="fc-h2" id="bo-look">
+              {t("app.needsALook")}
+            </h2>
+            <ul className="bo-cards">
+              {look.map((e) => (
+                <li key={e.id}>
+                  <a href={e.href} className="bo-card bo-card--look">
+                    <strong>{w.entry[e.id]?.[0]}</strong>
+                    <span>{status[e.id]?.text}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {groups.map((g) => (
           <section key={g.id} aria-labelledby={`bo-${g.id}`}>
             <h2 className="fc-h2" id={`bo-${g.id}`}>
@@ -273,6 +308,7 @@ function Home({ company, groups }: { company: string; groups: Group[] }) {
                 <li key={e.id}>
                   <a href={e.href} className="bo-card">
                     <strong>{w.entry[e.id]?.[0]}</strong>
+                    {status[e.id] ? <span className="bo-card__status">{status[e.id]!.text}</span> : null}
                     <span className="fc-line__sub">{w.entry[e.id]?.[1]}</span>
                   </a>
                 </li>
