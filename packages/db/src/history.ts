@@ -30,6 +30,13 @@ export class HistoryConflictError extends UndoRefusedError {
 }
 
 type Row = Record<string, unknown>;
+/** Columns the history never keeps (the change rows hold no wage, so neither an undo nor a restore can bring one back). */
+const NOT_IN_HISTORY: Record<string, string[]> = { employment_contracts: ["hourly_wage_cents"] };
+export function withoutPrivate(table: string, row: Row | undefined): Row | undefined {
+  const drop = NOT_IN_HISTORY[table];
+  if (!row || !drop) return row;
+  return Object.fromEntries(Object.entries(row).filter(([k]) => !drop.includes(k)));
+}
 // The scope's helpers are typed per table; history works on any history
 // table, so it goes through this one untyped view of them.
 /* eslint-disable @typescript-eslint/no-explicit-any -- see the comment above */
@@ -71,8 +78,8 @@ async function record(
       entity_id: change.entityId,
       op: change.op,
       label: change.label,
-      before: change.before ? JSON.stringify(change.before) : null,
-      after: change.after ? JSON.stringify(change.after) : null,
+      before: change.before ? JSON.stringify(withoutPrivate(change.entity, change.before)) : null,
+      after: change.after ? JSON.stringify(withoutPrivate(change.entity, change.after)) : null,
       reverts: change.reverts ?? null,
       at: ctx.now ?? Date.now(),
     })
@@ -108,7 +115,8 @@ export async function updateRow<T extends HistoryTable>(
   if (!Object.values(patch).some((v) => v !== undefined)) return null;
   await loose(scope).updateTable(table).set(patch).where("id", "=", id).execute();
   const after = await currentRow(scope, table, id);
-  if (JSON.stringify(before) === JSON.stringify(after)) return null;
+  // A change to a column the history does not keep leaves no line.
+  if (JSON.stringify(withoutPrivate(table, before)) === JSON.stringify(withoutPrivate(table, after))) return null;
   return record(scope, ctx, { entity: table, entityId: id, op: "update", label, before, after: after! });
 }
 
@@ -350,4 +358,25 @@ export async function pruneChanges(scope: CompanyScope, before: number): Promise
     .where("entity", "not in", [...HISTORY_KEPT_FOREVER])
     .executeTakeFirst();
   return Number(r?.numDeletedRows ?? 0);
+}
+
+/**
+ * Removes change rows written before that rule that still hold such a column (a wage on a contract). The history is never
+ * rewritten (a trigger refuses it), so those lines go, as old history does when it is trimmed; later ones never held the
+ * column. Safe to run again; answers how many it removed.
+ */
+export async function scrubHistory(scope: CompanyScope): Promise<number> {
+  let removed = 0;
+  for (const [table, columns] of Object.entries(NOT_IN_HISTORY)) {
+    const rows = await scope.selectFrom("changes").select(["id", "before", "after"]).where("entity", "=", table).execute();
+    const ids = rows.filter((r) => columns.some((c) => `${r.before ?? ""}${r.after ?? ""}`.includes(`"${c}"`))).map((r) => r.id);
+    for (let i = 0; i < ids.length; i += 200) {
+      await scope
+        .deleteFrom("changes")
+        .where("id", "in", ids.slice(i, i + 200))
+        .execute();
+    }
+    removed += ids.length;
+  }
+  return removed;
 }
