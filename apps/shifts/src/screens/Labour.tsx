@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Actions, Button, Notice, TextField, numberFormatter, textsOf } from "@foodcost/ui";
+import { Actions, Button, ButtonLink, Notice, TextField, numberFormatter, textsOf } from "@foodcost/ui";
 import { api, problemOf } from "../api.ts";
-import { dayName, hoursOf } from "../days.ts";
+import { addDays, dayName, hoursOf, mondayOf } from "../days.ts";
 import en from "../locales/en/labour.json";
 
 const t = textsOf("shifts", en);
@@ -187,6 +187,9 @@ export function LabourLine({
       setProblem(problemOf(e).message);
     }
   }
+  // The twelve weeks up to the one shown, for this site.
+  const exportHref = (extra: string) =>
+    `/api/kitchen/roster/labour/export?from=${addDays(mondayOf(day), -77)}&to=${addDays(mondayOf(day), 6)}&siteId=${encodeURIComponent(siteId)}${extra}`;
   const sales = week.sales;
   const percent = (n: number) => `${String(n).replace(".", ",")} %`;
   const nameOfPosition = (id: string) => positions.find((p) => p.id === id)?.name ?? t("labour.otherPosition");
@@ -257,6 +260,16 @@ export function LabourLine({
         </div>
       ) : null}
       <p className="fc-muted">{t("labour.estimate")}</p>
+      {budget?.mayChange !== undefined ? (
+        <Actions>
+          <ButtonLink href={exportHref("")} variant="secondary">
+            {t("labour.export")}
+          </ButtonLink>
+          <ButtonLink href={exportHref("&sep=semicolon")} variant="secondary">
+            {t("labour.exportSemicolon")}
+          </ButtonLink>
+        </Actions>
+      ) : null}
       {budget?.mayChange ? (
         <details className="sh-labour__markups">
           <summary>{t("labour.salesTitle")}</summary>

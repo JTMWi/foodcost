@@ -92,6 +92,32 @@ describe("the back office", () => {
     expect(main.getByText("On")).toBeTruthy();
   });
 
+  it("says on the wages card what share of last week's sales went on wages, and nothing when there are no sales", async () => {
+    const routes = (lines: object[]) => ({
+      "GET /me": { body: me("owner", ["backoffice.enter", "settings.write", "labour.read"]) },
+      "GET /kitchen/backoffice": { body: { ok: true } },
+      "GET /kitchen/apps": { body: apps },
+      "GET /kitchen/server-settings/mine": { body: { keeper: false } },
+      "GET /kitchen/roster/labour/last-week": { body: { week: "2027-01-04", lines } },
+    });
+    fakeServer(
+      routes([
+        { salesCents: 90000, plannedPercent: 24, workedPercent: 22.5 },
+        { salesCents: 50000, plannedPercent: 30, workedPercent: null },
+        { salesCents: null, plannedPercent: null, workedPercent: null },
+      ]),
+    );
+    show();
+    await screen.findByRole("heading", { name: "Back office" });
+    const link = await screen.findByRole("link", { name: /Wages and sales/ });
+    await waitFor(() => expect(link.textContent).toContain("Last week, wages were 22,5 to 30 % of sales"));
+    expect(link.getAttribute("href")).toBe("/shifts/#roster");
+    cleanup();
+    fakeServer(routes([{ salesCents: null, plannedPercent: null, workedPercent: null }]));
+    show();
+    await waitFor(() => expect(screen.getByRole("link", { name: /Wages and sales/ }).textContent).toContain("No sales for last week yet"));
+  });
+
   it("says a cook can't open it, and asks the server nothing more", async () => {
     const server = fakeServer({ "GET /me": { body: me("cook", ["recipe.read"]) } });
     show();

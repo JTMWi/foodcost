@@ -272,8 +272,9 @@ const limitOf = (hours: number, used: number): Limit => ({
 });
 
 export interface SalesStatus {
-  /** The sales typed for the week, or null. */
+  /** The sales for the week (typed, else from the till), or null. */
   cents: number | null;
+  source: "typed" | "till" | null;
   plannedPercent: number | null;
   /** From approved timesheets only; `approved` counts the approved sheets, so zero says why there is nothing to show. */
   worked: { cents: number | null; minutes: number; approved: number; percent: number | null };
@@ -346,6 +347,34 @@ export async function setWeekSales(
   return value;
 }
 
+/**
+ * What our own till closed at a site in the week, refunds taken off, as printed (VAT included). Read from the `till.sale` events, which
+ * is all there is to know of the till here: shift planning never imports the till or stock code. Null when the till sent nothing.
+ */
+export async function tillSales(scope: CompanyScope, siteId: string, from: string): Promise<number | null> {
+  const events = await scope
+    .selectFrom("events")
+    .select("payload")
+    .where("type", "=", "till.sale")
+    .where("site_id", "=", siteId)
+    .where("business_date", ">=", from)
+    .where("business_date", "<=", addDays(from, 6))
+    .where("training", "=", 0)
+    .execute();
+  if (!events.length) return null;
+  let total = 0;
+  for (const e of events) {
+    try {
+      const p = JSON.parse(e.payload) as { kind?: string; lines?: { totalCents?: number }[] };
+      const sign = p.kind === "refund" ? -1 : 1;
+      for (const l of p.lines ?? []) if (typeof l.totalCents === "number") total += sign * l.totalCents;
+    } catch {
+      continue;
+    }
+  }
+  return total;
+}
+
 /** Labour as a share of sales in percent with one decimal; null without sales or without an amount. */
 export const shareOf = (cents: number | null, sales: number | null): number | null =>
   cents === null || sales === null || sales <= 0 ? null : Math.round((cents / sales) * 1000) / 10;
@@ -407,7 +436,9 @@ export async function weekLabour(
     : [];
   const markups = await getMarkups(scope);
   const week = labourCost(from, shifts, contracts, markups, opts.showSmall);
-  const salesCents = await getWeekSales(scope, opts.siteId, from);
+  // What was typed wins; without it, what the till closed that week.
+  const typedSales = await getWeekSales(scope, opts.siteId, from);
+  const salesCents = typedSales ?? (await tillSales(scope, opts.siteId, from));
   // Worked cost needs every contract of the people who clocked in, not only those on the planned shifts.
   const allContracts: PricedContract[] = (
     await scope
@@ -427,6 +458,7 @@ export async function weekLabour(
     budget: budgetStatus(week, await getSiteBudget(scope, opts.siteId)),
     sales: {
       cents: salesCents,
+      source: typedSales !== null ? ("typed" as const) : salesCents !== null ? ("till" as const) : null,
       plannedPercent: shareOf(week.cents, salesCents),
       worked: { cents: worked.cents, minutes: worked.minutes, approved: worked.approved, percent: shareOf(worked.cents, salesCents) },
     },

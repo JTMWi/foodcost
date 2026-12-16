@@ -4,6 +4,8 @@ import { TARGETS } from "@foodcost/db/testing";
 import {
   addShift,
   approveWeek,
+  labourCsv,
+  labourReport,
   clockAction,
   momentOf,
   publish,
@@ -227,7 +229,12 @@ for (const target of TARGETS) {
         expect(await setWeekSales(s, "main-a", "2027-01-14", 90000, NOW)).toBe(90000);
         let w = await weekLabour(s, "2027-01-13", { siteId: "main-a", showSmall: true });
         expect(w.cents).toBe(21600);
-        expect(w.sales).toEqual({ cents: 90000, plannedPercent: 24, worked: { cents: null, minutes: 0, approved: 0, percent: null } });
+        expect(w.sales).toEqual({
+          cents: 90000,
+          source: "typed",
+          plannedPercent: 24,
+          worked: { cents: null, minutes: 0, approved: 0, percent: null },
+        });
         await clock(s, "in", "09:00");
         await clock(s, "out", "16:30");
         // Worked but not approved: still nothing.
@@ -247,6 +254,60 @@ for (const target of TARGETS) {
         await expect(setWeekSales(s, "nope", "2027-01-13", 5)).rejects.toThrow(/site/);
         expect(await setWeekSales(s, "main-a", "2027-01-11", "", NOW)).toBeNull();
         expect((await weekLabour(s, "2027-01-13", { siteId: "main-a", showSmall: true })).sales.cents).toBeNull();
+      });
+    });
+
+    it("uses what the own till closed when nothing was typed, refunds off and training left out, and writes the weeks as CSV", async () => {
+      // Week of 18 January at main: sales 50000 + 40000, a refund of 5000, a training ticket that does not count: 85000.
+      const sale = (id: string, kind: string, cents: number, training = 0, date = "2027-01-19") => ({
+        id,
+        site_id: "main-a",
+        device_id: null,
+        device_seq: null,
+        user_id: null,
+        type: "till.sale",
+        business_date: date,
+        training,
+        payload: JSON.stringify({ kind, lines: [{ totalCents: cents, vatCode: "6" }] }),
+        at: NOW,
+        recorded_at: NOW,
+      });
+      await withCompany(db, "a", async (s) => {
+        for (const e of [
+          sale("t1", "sale", 50000),
+          sale("t2", "sale", 40000, 0, "2027-01-24"),
+          sale("t3", "refund", 5000),
+          sale("t4", "sale", 99999, 1),
+        ])
+          await s.insertInto("events", e).execute();
+        // Not this week.
+        await s.insertInto("events", sale("t5", "sale", 12345, 0, "2027-01-25")).execute();
+        await addShift(s, ctx(), { siteId: "main-a", staffId: "ann-a", day: "2027-01-19", start: "09:00", end: "17:00" }, NOW);
+        const w = await weekLabour(s, "2027-01-20", { siteId: "main-a", showSmall: true });
+        // 8 h at 20.00 with 35 % = 21600 of 85000 is 25.4 %.
+        expect(w.sales).toMatchObject({ cents: 85000, source: "till", plannedPercent: 25.4 });
+        // A typed figure wins.
+        await setWeekSales(s, "main-a", "2027-01-18", 100000, NOW);
+        expect((await weekLabour(s, "2027-01-20", { siteId: "main-a", showSmall: true })).sales).toMatchObject({
+          cents: 100000,
+          source: "typed",
+          plannedPercent: 21.6,
+        });
+        await setWeekSales(s, "main-a", "2027-01-11", 90000, NOW);
+        const lines = await labourReport(s, { from: "2027-01-11", to: "2027-01-20", showSmall: true, siteId: "main-a" });
+        expect(lines.map((l) => [l.week, l.plannedCents, l.workedCents, l.salesCents, l.plannedPercent, l.workedPercent])).toEqual([
+          ["2027-01-11", 21600, 20250, 90000, 24, 22.5],
+          ["2027-01-18", 21600, null, 100000, 21.6, null],
+        ]);
+        const csv = await labourCsv(s, { from: "2027-01-11", to: "2027-01-20", showSmall: true, siteId: "main-a" });
+        expect(csv.replace("\ufeff", "").split("\r\n").slice(0, 3)).toEqual([
+          "Week from,Site,Planned (hours),Planned wages,Worked (hours, approved timesheets),Worked wages,Sales (VAT included),Planned wages (% of sales),Worked wages (% of sales)".replace(
+            "Worked (hours, approved timesheets)",
+            '"Worked (hours, approved timesheets)"',
+          ),
+          "2027-01-11,main,8.00,216.00,7.50,202.50,900.00,24.0,22.5",
+          "2027-01-18,main,8.00,216.00,0.00,,1000.00,21.6,",
+        ]);
       });
     });
   });

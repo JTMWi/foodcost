@@ -11,7 +11,7 @@ describe("what the back office offers", () => {
   it("shows an owner and an admin the whole hub, the server's own settings only to the keeper", () => {
     const all = [
       "access: team, roles",
-      "staff: people, positions, sites",
+      "staff: people, positions, sites, labour",
       "screens: screens, stations, menus, till, clockRules",
       "business: business, apps, notifications",
       "integrations: apiTokens, nutrition, invoiceReaders, barcodeServices",
@@ -37,7 +37,7 @@ describe("what the back office offers", () => {
   it("leaves out food costing's settings and the changes without food costing, and the staff group without shift planning", () => {
     expect(ids("owner", { kitchen: false, inventory: false, shifts: true, tasks: false })).toEqual([
       "access: team, roles",
-      "staff: people, positions, sites",
+      "staff: people, positions, sites, labour",
       "screens: screens, clockRules",
       "business: business, apps, notifications",
       "integrations: apiTokens",

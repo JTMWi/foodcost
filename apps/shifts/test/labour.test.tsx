@@ -122,7 +122,7 @@ describe("the wage estimate of a week", () => {
       routes({ ...week, sales: { cents: 90000, plannedPercent: 24, worked: { cents: 20250, minutes: 450, approved: 1, percent: 22.5 } } }),
     );
     render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
-    expect(await screen.findByText("Sales this week: €900.")).toBeTruthy();
+    expect(await screen.findByText("Sales this week: €900, VAT included.")).toBeTruthy();
     expect(screen.getByText("Planned wages are 24 % of sales.")).toBeTruthy();
     expect(screen.getByText("Worked wages are 22,5 % of sales, from approved timesheets.")).toBeTruthy();
     cleanup();
@@ -138,7 +138,7 @@ describe("the wage estimate of a week", () => {
       routes({ ...week, sales: { cents: null, plannedPercent: null, worked: { cents: null, minutes: 0, approved: 0, percent: null } } }),
     );
     render(<Roster company={owner} view="week" day="2027-01-06" go={vi.fn()} />);
-    const box = await screen.findByLabelText("Sales this week (amount)");
+    const box = await screen.findByLabelText("Sales this week (amount, VAT included)");
     fireEvent.change(box, { target: { value: "900,50" } });
     fireEvent.click(screen.getByRole("button", { name: "Save sales" }));
     await waitFor(() => expect(server.sent("/kitchen/roster/labour/sales").filter((c) => c.method === "PUT")).toHaveLength(1));
@@ -147,5 +147,13 @@ describe("the wage estimate of a week", () => {
       week: "2027-01-04",
       cents: 90050,
     });
+  });
+
+  it("offers the twelve weeks up to the one shown for this site as a CSV file", async () => {
+    fakeServer(routes());
+    render(<Roster company={owner} view="week" day="2027-01-06" go={vi.fn()} />);
+    const link = await screen.findByRole("link", { name: "Download 12 weeks (CSV)" });
+    expect(link.getAttribute("href")).toBe("/api/kitchen/roster/labour/export?from=2026-10-19&to=2027-01-10&siteId=s1");
+    expect(screen.getByRole("link", { name: /decimal comma/ }).getAttribute("href")).toContain("&sep=semicolon");
   });
 });

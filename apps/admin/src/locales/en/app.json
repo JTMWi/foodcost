@@ -31,6 +31,8 @@
   "app.positions": "Positions",
   "app.positionsHint": "The jobs people do, in shift planning.",
   "app.sites": "Sites",
+  "app.labour": "Wages and sales",
+  "app.labourHint": "What a week costs in wages against what was sold, above the roster in shift planning.",
   "app.sitesHint": "Places you work, with opening hours, in shift planning.",
   "app.business": "Business options",
   "app.businessHint": "Time zone, number format, VAT number and how long saves are kept.",
