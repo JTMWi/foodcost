@@ -58,6 +58,26 @@ export const LANGUAGE_NAMES: Record<string, string> = { en: "English", nl: "Nede
 /** The language's own name; the code itself for one we have no name for. */
 export const languageName = (code: string): string => LANGUAGE_NAMES[code] ?? code;
 
+/** What a server message says to a screen that can write it in its own language (`InputError.say` on the server). */
+export interface Say {
+  key: string;
+  values?: Record<string, string | number>;
+}
+/** The messages the server sends, in other languages: fetched only with that language, never in English. */
+const SERVER: Record<string, () => Promise<{ default: Catalogue }>> = {
+  nl: () => import("./server-texts/nl.json"),
+};
+
+/**
+ * What the server's message says in this language. The server always writes English; a fixed sentence is looked up by itself
+ * ("Choose a unit from the list."), a sentence with values by the name it sends (`say`). A sentence the language lacks stays
+ * in English, as every other text does.
+ */
+export function serverText(message: string, say?: Say | null): string {
+  if (texts.language === FALLBACK) return message;
+  return texts.t(say?.key ?? message, { ns: "server", defaultValue: message, ...(say?.values ?? {}) });
+}
+
 /** The language the screens are in now ("en", "nl", ...). */
 export const language = (): string => texts.language;
 
@@ -103,7 +123,12 @@ export async function startLanguage(part: string, files: TextFiles): Promise<voi
   const want = pickLanguage(available);
   if (want !== FALLBACK) {
     try {
-      const [own, ...loaded] = await Promise.all([OWN[want]?.().then((m) => m.default), ...mine(want).map((path) => files[path]!())]);
+      const [own, server, ...loaded] = await Promise.all([
+        OWN[want]?.().then((m) => m.default),
+        SERVER[want]?.().then((m) => m.default),
+        ...mine(want).map((path) => files[path]!()),
+      ]);
+      if (server) addTexts("server", want, server);
       for (const catalogue of loaded) addTexts(part, want, catalogue as Catalogue);
       if (own) addTexts("ui", want, own);
       await texts.changeLanguage(want);

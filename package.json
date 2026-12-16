@@ -10,13 +10,13 @@
     "dev": "turbo run dev",
     "test": "turbo run test --concurrency=4",
     "typecheck": "turbo run typecheck",
-    "check": "turbo run typecheck test --concurrency=4 && eslint . && prettier --check . && node scripts/texts.mjs",
+    "check": "turbo run typecheck test --concurrency=4 && eslint . && prettier --check . && node scripts/texts.mjs && node scripts/server-texts.mjs",
     "e2e": "playwright test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "budget": "node scripts/bundle-budget.mjs",
-    "texts": "node scripts/texts.mjs"
+    "texts": "node scripts/texts.mjs && node scripts/server-texts.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
