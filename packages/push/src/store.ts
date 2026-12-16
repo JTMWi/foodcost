@@ -94,6 +94,10 @@ export async function addSubscription(scope: CompanyScope, userId: string, input
     throw new InputError(
       `You have notifications on for ${DEVICES_MAX} phones and browsers already. Take one off the list first.`,
       "endpoint",
+      {
+        key: "You have notifications on for {{DEVICES_MAX}} phones and browsers already. Take one off the list first.",
+        values: { DEVICES_MAX },
+      },
     );
   const id = randomUUID();
   await scope.insertInto("push_subscriptions", { id, ...values, endpoint_hash: hash, created_at: now, last_ok_at: null }).execute();

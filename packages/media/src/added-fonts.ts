@@ -90,6 +90,10 @@ export async function fetchFont(get: FontGetter, typed: unknown): Promise<Fetche
       throw new InputError(
         `The font could not be fetched: ${e instanceof Error ? e.message : "no answer"} This server needs to reach cdn.jsdelivr.net once per font. Try again later.`,
         "name",
+        {
+          key: "The font could not be fetched: {{v1}} This server needs to reach cdn.jsdelivr.net once per font. Try again later.",
+          values: { v1: e instanceof Error ? e.message : "no answer" },
+        },
       );
     }
   };
@@ -110,19 +114,30 @@ export async function fetchFont(get: FontGetter, typed: unknown): Promise<Fetche
   // The name goes into a style sheet between quotes, so nothing that could end the quotes is taken.
   if (meta.id !== fontId || !/^[\p{L}\p{N} .+-]{1,80}$/u.test(name))
     throw new InputError("The font could not be fetched: the font service gave an answer that can't be read. Try again later.", "name");
-  if (meta.type !== "google") throw new InputError(`${name} is not a Google font, so it can't be added.`, "name");
+  if (meta.type !== "google")
+    throw new InputError(`${name} is not a Google font, so it can't be added.`, "name", {
+      key: "{{name}} is not a Google font, so it can't be added.",
+      values: { name },
+    });
   const licenceAnswer = await ask(`${at}/LICENSE`, FONT_LICENCE_MAX_BYTES);
   const licence = licenceAnswer.status === 200 ? licenceAnswer.text : "";
   if (!/^OFL/i.test(String(record(meta.license).type ?? "")) || !/SIL OPEN FONT LICENSE/i.test(licence))
     throw new InputError(
       `${name} is not under the SIL Open Font License, so this server may not keep and serve it. Choose another font.`,
       "name",
+      {
+        key: "{{name}} is not under the SIL Open Font License, so this server may not keep and serve it. Choose another font.",
+        values: { name },
+      },
     );
   const numbers = (Array.isArray(meta.weights) ? meta.weights : []).map(Number).filter((n) => Number.isInteger(n) && n >= 100 && n <= 900);
   const styles = (Array.isArray(meta.styles) ? meta.styles : []).map(String);
   const subsets = (Array.isArray(meta.subsets) ? meta.subsets : []).map(String);
   if (!subsets.includes("latin") || numbers.length === 0 || !styles.includes("normal"))
-    throw new InputError(`${name} has no upright Latin letters, so a menu can't use it. Choose another font.`, "name");
+    throw new InputError(`${name} has no upright Latin letters, so a menu can't use it. Choose another font.`, "name", {
+      key: "{{name}} has no upright Latin letters, so a menu can't use it. Choose another font.",
+      values: { name },
+    });
   // Regular is 400 or the nearest the family has; bold is 700, or its heaviest weight when that is clearly heavier than regular.
   const regular = numbers.reduce((best, n) => (Math.abs(n - 400) < Math.abs(best - 400) ? n : best), numbers[0]!);
   const heavier = numbers.filter((n) => n >= regular + 200);
@@ -146,7 +161,10 @@ export async function fetchFont(get: FontGetter, typed: unknown): Promise<Fetche
     }
   }
   if (!files.some((f) => f.name === `${fontId}-latin-${regular}-normal.woff2`))
-    throw new InputError(`The files of ${name} could not be fetched. Try again later.`, "name");
+    throw new InputError(`The files of ${name} could not be fetched. Try again later.`, "name", {
+      key: "The files of {{name}} could not be fetched. Try again later.",
+      values: { name },
+    });
   return { fontId, name, mood: MOOD_OF[String(meta.category)] ?? "sans", version, licence, faces, files };
 }
 
@@ -177,7 +195,10 @@ export async function addFont(scope: CompanyScope, font: FetchedFont, by: { user
   const have = await scope.selectFrom("menu_fonts").select("font_id").execute();
   if (have.some((r) => r.font_id === font.fontId)) throw new InputError("That font is already in the list.", "name");
   if (have.length >= ADDED_FONTS_MAX)
-    throw new InputError(`A business can add ${ADDED_FONTS_MAX} fonts. Remove one you don't use first.`, "name");
+    throw new InputError(`A business can add ${ADDED_FONTS_MAX} fonts. Remove one you don't use first.`, "name", {
+      key: "A business can add {{ADDED_FONTS_MAX}} fonts. Remove one you don't use first.",
+      values: { ADDED_FONTS_MAX },
+    });
   // Files left by a font that was removed in another way than `removeFont` would clash with the new ones.
   await scope.deleteFrom("menu_font_files").where("font_id", "=", font.fontId).execute();
   for (const f of font.files)
@@ -227,6 +248,13 @@ export async function removeFont(scope: CompanyScope, fontId: string): Promise<b
     throw new InputError(
       `${row.name} is used by ${using.length === 1 ? `the menu "${using[0]}"` : `${using.length} menus (${using.map((n) => `"${n}"`).join(", ")})`}. Choose another font there first.`,
       "font",
+      {
+        key: "{{name}} is used by {{v1}}. Choose another font there first.",
+        values: {
+          name: row.name,
+          v1: using.length === 1 ? `the menu "${using[0]}"` : `${using.length} menus (${using.map((n) => `"${n}"`).join(", ")})`,
+        },
+      },
     );
   await scope.deleteFrom("menu_font_files").where("font_id", "=", fontId).execute();
   await scope.deleteFrom("menu_fonts").where("id", "=", row.id).execute();

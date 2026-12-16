@@ -7,6 +7,21 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - The Sites screen's "Establishment unit number" now also goes to the own till as ten digits (till contract 0.4.0), however it was typed. A number that is not ten digits is left out and the till asks for it to be filled in.
 
+## Next: Accounting, purchases and payables (phase 2)
+
+- **Back office, Books, Bills:** type in a supplier's invoice or credit note and it is booked at once (costs, VAT to recover, what is owed to the supplier), see what is owed per supplier, and mark a bill paid, which writes the bank entry. The same supplier and number is refused a second time. A bill is due after the supplier's payment days (30 days when none is set).
+- **Supplier details and a payment file:** a supplier's VAT number, address and bank account can be saved (the bank account is kept sealed and checked), and a SEPA payment file can be made for open bills (asks for your password again). The file pays nothing by itself: you upload it to your bank. These are in the server for now; their screens come later.
+- **With food costing on**, a bill can start from an imported invoice (supplier, number, date and amount are filled in); with it off, you type the bill.
+- Database change: migration 0066 (three new tables). Not in the backup file yet.
+
+## Next: Accounting, the books (phase 1)
+
+- **Back office, Apps:** a new switch "Accounting (the books)", off until an owner or admin switches it on. Off hides the Books section and closes its routes; what was written stays.
+- **Back office, Books:** set up the books (a starting chart of accounts for a restaurant, five journals and the first financial year), write entries as drafts, post them, take a posted entry back with a reversal, add accounts, read the trial balance and download the year as CSV for the accountant. A posted entry is never changed, and numbers have no gaps. The account numbers are a starting point: have the accountant confirm them.
+- **Rights:** `books.read`, `books.write` and `books.close` (owners and admins; the small preset `keep_books` gives read and write). Closing a year asks for the password again.
+- **Not yet:** the books are not in the business backup file (the nightly copy of the whole database holds them), and nothing links purchases, sales or the bank to them yet.
+- Database change: migration 0065 (five new tables).
+
 ## Next: the hourly wage is kept out of backups and the change history
 
 - Backup files no longer hold the hourly wage of a contract, and a restore never writes one: a contract that comes back after a restore has no wage until someone types it again, and the wage of a contract that is still here is left as it is.

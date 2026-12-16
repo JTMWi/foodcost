@@ -26,7 +26,10 @@ export function splitRecipe(steps: RecipeStep[], splitAfter: unknown = []): Reci
   const chosen = new Set<number>();
   for (const n of splitAfter) {
     if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n >= steps.length)
-      throw new InputError(`Split after a step from 1 to ${Math.max(steps.length - 1, 1)}, not after the last one.`, "split");
+      throw new InputError(`Split after a step from 1 to ${Math.max(steps.length - 1, 1)}, not after the last one.`, "split", {
+        key: "Split after a step from 1 to {{v1}}, not after the last one.",
+        values: { v1: Math.max(steps.length - 1, 1) },
+      });
     chosen.add(n - 1);
   }
   const parts: RecipePart[] = [];

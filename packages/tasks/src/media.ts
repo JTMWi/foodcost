@@ -73,7 +73,10 @@ export async function putMedia(
     );
   const held = await scope.selectFrom("task_media").select("id").where("task_id", "=", input.taskId).execute();
   if (held.length >= MAX_MEDIA_PER_TASK)
-    throw new InputError(`A task can have ${MAX_MEDIA_PER_TASK} pictures and videos. Take one off first.`, "file");
+    throw new InputError(`A task can have ${MAX_MEDIA_PER_TASK} pictures and videos. Take one off first.`, "file", {
+      key: "A task can have {{MAX_MEDIA_PER_TASK}} pictures and videos. Take one off first.",
+      values: { MAX_MEDIA_PER_TASK },
+    });
   const base =
     input.name
       .replace(/^.*[\\/]/, "")

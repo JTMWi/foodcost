@@ -328,7 +328,10 @@ async function setShares(scope: CompanyScope, ctx: ChangeContext, planId: string
   let total = 0;
   for (const v of wanted.values()) total += v;
   if (total > plan.servings + 1e-9)
-    throw new InputError(`The shares add up to ${total} servings, more than the ${plan.servings} servings made.`, "shares");
+    throw new InputError(`The shares add up to ${total} servings, more than the ${plan.servings} servings made.`, "shares", {
+      key: "The shares add up to {{total}} servings, more than the {{servings}} servings made.",
+      values: { total, servings: plan.servings },
+    });
   if (wanted.size) {
     if (wanted.has(plan.site_id)) throw new InputError("A share goes to another site than the one that makes it.", "shares");
     const book = await loadPriceBook(scope);
@@ -359,7 +362,11 @@ async function setShares(scope: CompanyScope, ctx: ChangeContext, planId: string
     for (const id of [plan.site_id, ...wanted.keys()]) {
       const site = sites.find((x) => x.id === id);
       if (!site || site.archived_at != null) throw new InputError("Choose a site that is in use.", "shares");
-      if (!held.has(id)) throw new InputError(`${rname} is not kept in stock at ${site.name}. Keep it there first.`, "shares");
+      if (!held.has(id))
+        throw new InputError(`${rname} is not kept in stock at ${site.name}. Keep it there first.`, "shares", {
+          key: "{{rname}} is not kept in stock at {{name}}. Keep it there first.",
+          values: { rname, name: site.name },
+        });
     }
   }
   const now = ctx.now ?? Date.now();

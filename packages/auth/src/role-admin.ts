@@ -194,7 +194,10 @@ function planBeyond(actor: Access, plan: PlanReach): void {
 function beyond(actor: Access, switches: readonly string[], level: TaskLevel): void {
   const more = switches.filter((s) => !actor.switches.has(s));
   if (more.length)
-    throw new InputError(`You can't give a role rights you don't have yourself (${more.length} of them). Ask an owner.`, "switches");
+    throw new InputError(`You can't give a role rights you don't have yourself (${more.length} of them). Ask an owner.`, "switches", {
+      key: "You can't give a role rights you don't have yourself ({{length}} of them). Ask an owner.",
+      values: { length: more.length },
+    });
   if (TASK_LEVELS.indexOf(level) > TASK_LEVELS.indexOf(actor.taskLevel))
     throw new InputError("You can't give a role a higher level for tasks than your own.", "taskLevel");
 }
@@ -320,8 +323,13 @@ export async function removeRole(scope: CompanyScope, ctx: ChangeContext, key: s
   if (!row) throw new InputError("That role isn't there any more. Reload the page.", "key");
   if (!isBuiltIn(key) && held > 0)
     throw new InputError(
-      `${held === 1 ? "One person or invitation has" : `${held} people and invitations have`} this role. Give them another role first.`,
+      held === 1
+        ? "One person or invitation has this role. Give them another role first."
+        : `${held} people and invitations have this role. Give them another role first.`,
       "key",
+      held === 1
+        ? { key: "One person or invitation has this role. Give them another role first." }
+        : { key: "{{held}} people and invitations have this role. Give them another role first.", values: { held } },
     );
   await deleteRow(scope, ctx, "company_roles", row.id, `Role ${row.name}`);
   return { reset: isBuiltIn(key) };

@@ -120,7 +120,11 @@ async function activeStaff(scope: CompanyScope, id: string) {
 }
 const note = (raw: unknown) => {
   const t = String(raw ?? "").trim() || null;
-  if (t && t.length > SWAP_NOTE_MAX) throw new InputError(`Keep the note under ${SWAP_NOTE_MAX} characters.`, "note");
+  if (t && t.length > SWAP_NOTE_MAX)
+    throw new InputError(`Keep the note under ${SWAP_NOTE_MAX} characters.`, "note", {
+      key: "Keep the note under {{SWAP_NOTE_MAX}} characters.",
+      values: { SWAP_NOTE_MAX },
+    });
   return t;
 };
 const ACTIVE: SwapStatus[] = ["open", "taken"];
@@ -430,7 +434,11 @@ export async function answerSwap(
       );
     }
   } catch (e) {
-    if (e instanceof ConflictError) throw new ConflictError(`Not approved: ${e.message}`);
+    if (e instanceof ConflictError)
+      throw new ConflictError(`Not approved: ${e.message}`, undefined, {
+        key: "Not approved: {{message}}",
+        values: { message: e.message },
+      });
     throw e;
   }
   await scope

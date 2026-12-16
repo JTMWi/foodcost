@@ -60,7 +60,11 @@ export async function addPosition(
 ): Promise<PositionView> {
   const name = cleanName(input.name);
   const same = (await rows(scope)).filter((r) => sameName(r.name, name));
-  if (same.some((r) => r.archived_at == null)) throw new ConflictError(`There is already a position called ${name}.`, "name");
+  if (same.some((r) => r.archived_at == null))
+    throw new ConflictError(`There is already a position called ${name}.`, "name", {
+      key: "There is already a position called {{name}}.",
+      values: { name },
+    });
   const back = same[0];
   if (back) {
     await updateRow(scope, ctx, "positions", back.id, { archived_at: null, name }, `Position ${name}`);
@@ -112,7 +116,10 @@ export async function updatePosition(
   const name = patch.name ?? position.name;
   const active = patch.archived_at === undefined ? position.archived_at == null : patch.archived_at === null;
   if (active && all.some((r) => r.id !== id && r.archived_at == null && sameName(r.name, name)))
-    throw new ConflictError(`There is already a position called ${name}.`, "name");
+    throw new ConflictError(`There is already a position called ${name}.`, "name", {
+      key: "There is already a position called {{name}}.",
+      values: { name },
+    });
   await updateRow(scope, ctx, "positions", id, patch, `Position ${name}`);
   return one(scope, id);
 }
@@ -132,7 +139,11 @@ export async function removePositions(
 ): Promise<{ deleted: string[]; archived: string[] }> {
   if (!Array.isArray(input.ids) || input.ids.length === 0 || input.ids.some((id) => typeof id !== "string"))
     throw new InputError("Choose the positions to delete.", "ids");
-  if (input.ids.length > MAX_REMOVED) throw new InputError(`Choose at most ${MAX_REMOVED} positions at a time.`, "ids");
+  if (input.ids.length > MAX_REMOVED)
+    throw new InputError(`Choose at most ${MAX_REMOVED} positions at a time.`, "ids", {
+      key: "Choose at most {{MAX_REMOVED}} positions at a time.",
+      values: { MAX_REMOVED },
+    });
   const ids = [...new Set(input.ids as string[])];
   const chosen = (await rows(scope)).filter((r) => ids.includes(r.id)).sort((a, b) => a.name.localeCompare(b.name));
   if (chosen.length === 0) throw new InputError("Those positions aren't in the list any more.", "ids");

@@ -54,7 +54,11 @@ export function barcodeRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: 
       if (input.create) {
         if (input.code) cleanCode(input.code);
         const taken = input.code ? await findBarcode(s, input.code) : null;
-        if (taken) throw new InputError(`That barcode already belongs to ${taken.ingredient}.`, "code");
+        if (taken)
+          throw new InputError(`That barcode already belongs to ${taken.ingredient}.`, "code", {
+            key: "That barcode already belongs to {{ingredient}}.",
+            values: { ingredient: taken.ingredient },
+          });
         ingredientId = await createIngredient(s, ctx, input.create);
       }
       if (!ingredientId) throw new InputError("Choose an ingredient.", "ingredientId");

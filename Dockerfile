@@ -24,6 +24,7 @@ COPY packages/shifts/package.json packages/shifts/
 COPY packages/tasks/package.json packages/tasks/
 COPY packages/stock/package.json packages/stock/
 COPY packages/mail/package.json packages/mail/
+COPY packages/accounting/package.json packages/accounting/
 COPY packages/push/package.json packages/push/
 COPY packages/media/package.json packages/media/
 COPY packages/till/package.json packages/till/
@@ -55,6 +56,7 @@ COPY --from=build /src/packages/shifts/package.json packages/shifts/
 COPY --from=build /src/packages/tasks/package.json packages/tasks/
 COPY --from=build /src/packages/stock/package.json packages/stock/
 COPY --from=build /src/packages/mail/package.json packages/mail/
+COPY --from=build /src/packages/accounting/package.json packages/accounting/
 COPY --from=build /src/packages/push/package.json packages/push/
 COPY --from=build /src/packages/media/package.json packages/media/
 COPY --from=build /src/packages/till/package.json packages/till/
@@ -81,6 +83,7 @@ COPY --from=build /src/packages/shifts/src packages/shifts/src
 COPY --from=build /src/packages/tasks/src packages/tasks/src
 COPY --from=build /src/packages/stock/src packages/stock/src
 COPY --from=build /src/packages/mail/src packages/mail/src
+COPY --from=build /src/packages/accounting/src packages/accounting/src
 COPY --from=build /src/packages/push/src packages/push/src
 COPY --from=build /src/packages/media/src packages/media/src
 COPY --from=build /src/packages/till/src packages/till/src

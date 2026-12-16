@@ -35,6 +35,7 @@ const AREA_PART: Record<string, (apps: Apps) => boolean> = {
   allergen: (a) => a.kitchen,
   order: (a) => a.kitchen,
   stock: (a) => a.kitchen && a.stock !== false,
+  books: (a) => a.accounting === true,
   roster: (a) => a.shifts,
   clock: (a) => a.shifts,
   hr: (a) => a.shifts,
@@ -71,6 +72,7 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
         ...(may("clock", "correct") && apps.shifts ? [here("clockRules")] : []),
       ],
     },
+    { id: "books", entries: may("books", "read") && apps.accounting === true ? [here("books")] : [] },
     { id: "business", entries: manages ? [here("business"), here("apps"), here("notifications")] : [] },
     {
       id: "integrations",

@@ -37,7 +37,10 @@ export const quantity = (v: unknown, field: string, what = "The amount") => {
   const missing = v == null || typeof v === "boolean" || (typeof v === "string" && !v.trim());
   const n = missing ? Number.NaN : Number(v);
   if (!Number.isFinite(n) || n < 0 || n > QUANTITY_MAX)
-    throw new InputError(`${what} is a number from 0 to ${QUANTITY_MAX.toLocaleString("en")}.`, field);
+    throw new InputError(`${what} is a number from 0 to ${QUANTITY_MAX.toLocaleString("en")}.`, field, {
+      key: "{{what}} is a number from 0 to {{v1}}.",
+      values: { what, v1: QUANTITY_MAX.toLocaleString("en") },
+    });
   return Math.round(n * 10_000) / 10_000;
 };
 
@@ -119,7 +122,10 @@ export async function archiveLocation(scope: CompanyScope, ctx: ChangeContext, i
         .slice(0, 3)
         .map((l) => l.name)
         .join(", ") + (left.length > 3 ? ` and ${left.length - 3} more` : "");
-    throw new InputError(`There is still stock in ${loc.name} (${names}). Move it or count it as 0 first.`);
+    throw new InputError(`There is still stock in ${loc.name} (${names}). Move it or count it as 0 first.`, undefined, {
+      key: "There is still stock in {{name}} ({{names}}). Move it or count it as 0 first.",
+      values: { name: loc.name, names },
+    });
   }
   const open = await scope
     .selectFrom("stock_locations")
@@ -167,6 +173,10 @@ async function setPlaces(
       throw new InputError(
         `There is still some in ${open.find((o) => o.id === l.location_id)!.name}. Move it or count it as 0 first.`,
         "locationIds",
+        {
+          key: "There is still some in {{name}}. Move it or count it as 0 first.",
+          values: { name: open.find((o) => o.id === l.location_id)!.name },
+        },
       );
     await deleteRow(scope, ctx, "stock_levels", l.id, label);
   }
@@ -230,7 +240,10 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
     if (typeof input.recipeId !== "string") throw new InputError("Choose a recipe.", "recipeId");
     const prep = await prepIngredientFor(scope, ctx, input.recipeId);
     if (convertQty(1, input.unit, prep.yieldUnit) == null)
-      throw new InputError(`The recipe says how much it makes in ${prep.yieldUnit}: choose a unit of that kind.`, "unit");
+      throw new InputError(`The recipe says how much it makes in ${prep.yieldUnit}: choose a unit of that kind.`, "unit", {
+        key: "The recipe says how much it makes in {{yieldUnit}}: choose a unit of that kind.",
+        values: { yieldUnit: prep.yieldUnit },
+      });
     ing = { id: prep.ingredientId, name: prep.name };
   } else {
     if (typeof input.ingredientId !== "string") throw new InputError("Choose an ingredient from the price list.", "ingredientId");

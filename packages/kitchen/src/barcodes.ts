@@ -101,7 +101,11 @@ export async function addBarcode(
     if (!code) throw new Error("Couldn't make a free in-store barcode.");
   } else {
     const known = await findBarcode(scope, code);
-    if (known && known.ingredientId !== ing.id) throw new InputError(`That barcode already belongs to ${known.ingredient}.`, "code");
+    if (known && known.ingredientId !== ing.id)
+      throw new InputError(`That barcode already belongs to ${known.ingredient}.`, "code", {
+        key: "That barcode already belongs to {{ingredient}}.",
+        values: { ingredient: known.ingredient },
+      });
     if (known) return { barcode: known, created: false };
   }
   const label = input.label ? String(input.label).trim().slice(0, 80) || null : null;

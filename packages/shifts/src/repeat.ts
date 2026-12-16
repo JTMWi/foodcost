@@ -48,13 +48,19 @@ export function repeatOf(input: RepeatInput, startsOn: string): Repeat {
   let count: number | null = null;
   if (input.count != null && input.count !== "") {
     if (typeof input.count !== "number" || !Number.isInteger(input.count) || input.count < 2 || input.count > MAX_OCCURRENCES)
-      throw new InputError(`Give the number of times as a whole number from 2 to ${MAX_OCCURRENCES}.`, "repeat.count");
+      throw new InputError(`Give the number of times as a whole number from 2 to ${MAX_OCCURRENCES}.`, "repeat.count", {
+        key: "Give the number of times as a whole number from 2 to {{MAX_OCCURRENCES}}.",
+        values: { MAX_OCCURRENCES },
+      });
     count = input.count;
   }
   if (!endsOn && count == null) throw new InputError("Say until which day it repeats, or how many times.", "repeat.until");
   const repeat = { every, interval, startsOn, endsOn, count };
   if (occurrences(repeat, MAX_OCCURRENCES + 1).length > MAX_OCCURRENCES)
-    throw new InputError(`That makes more than ${MAX_OCCURRENCES} shifts. Choose an earlier last day.`, "repeat.until");
+    throw new InputError(`That makes more than ${MAX_OCCURRENCES} shifts. Choose an earlier last day.`, "repeat.until", {
+      key: "That makes more than {{MAX_OCCURRENCES}} shifts. Choose an earlier last day.",
+      values: { MAX_OCCURRENCES },
+    });
   return repeat;
 }
 

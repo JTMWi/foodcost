@@ -57,6 +57,7 @@ describe("an install for food costing", () => {
       dimona: true,
       stock: true,
       screens: true,
+      accounting: false,
       till: true,
     });
     expect((await call("/recipes", owner)).status).toBe(200);
@@ -81,6 +82,7 @@ describe("an install for food costing", () => {
       dimona: true,
       stock: true,
       screens: true,
+      accounting: false,
       till: true,
     });
     expect((await call("/people", owner)).status).toBe(200);
@@ -96,6 +98,7 @@ describe("an install for food costing", () => {
       dimona: true,
       stock: false,
       screens: true,
+      accounting: false,
       till: false,
     });
     for (const path of ["/recipes", "/ingredients", "/menu", "/stock", "/stocktakes", "/vendors", "/price-changes", "/invoices"]) {
@@ -121,6 +124,7 @@ describe("an install for food costing", () => {
       dimona: true,
       stock: true,
       screens: true,
+      accounting: false,
       till: true,
     });
     expect((await call("/recipes", owner)).status).toBe(200);
@@ -153,6 +157,7 @@ describe("an install for shift planning alone", () => {
       dimona: true,
       stock: false,
       screens: true,
+      accounting: false,
       till: false,
     });
     for (const who of [owner, manager, cook])
@@ -205,7 +210,11 @@ describe("people, positions and sites", () => {
     expect((await call("/positions", manager, "POST", { name: "Host" })).status).toBe(403);
     const dup = await call("/positions", owner, "POST", { name: "cook" });
     expect(dup.status).toBe(409);
-    expect(await dup.json()).toEqual({ error: "There is already a position called cook.", field: "name" });
+    expect(await dup.json()).toEqual({
+      error: "There is already a position called cook.",
+      field: "name",
+      say: { key: "There is already a position called {{name}}.", values: { name: "cook" } },
+    });
     const host = await (await call("/positions", owner, "POST", { name: "Host" })).json();
     expect((await (await call(`/positions/${host.id}`, owner, "PATCH", { archived: true })).json()).archived).toBe(true);
     expect((await (await call("/positions", owner)).json()).map((p: { name: string }) => p.name)).not.toContain("Host");

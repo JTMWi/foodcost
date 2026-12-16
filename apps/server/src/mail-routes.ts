@@ -51,7 +51,14 @@ export function mailRoutes(app: Hono<Env>, k: Kit) {
       });
     } catch (e) {
       await log(c, "mail.test_failed");
-      throw new InputError(`The mail host did not take the test mail: ${(e as Error).message.replace(/\s+/g, " ").slice(0, 200)}`);
+      throw new InputError(
+        `The mail host did not take the test mail: ${(e as Error).message.replace(/\s+/g, " ").slice(0, 200)}`,
+        undefined,
+        {
+          key: "The mail host did not take the test mail: {{v1}}",
+          values: { v1: (e as Error).message.replace(/\s+/g, " ").slice(0, 200) },
+        },
+      );
     }
     await log(c, "mail.test");
     return c.json({ sentTo: to });

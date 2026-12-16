@@ -43,8 +43,13 @@ export function cleanAddress(raw: unknown): Address {
   for (const f of FIELDS) {
     const value = input[f.key];
     const text = typeof value === "string" ? value.trim() : "";
-    if (!text && f.key !== "country") throw new InputError(`Enter the ${f.label}.`, f.key);
-    if (text.length > f.max) throw new InputError(`The ${f.label} can have at most ${f.max} characters.`, f.key);
+    if (!text && f.key !== "country")
+      throw new InputError(`Enter the ${f.label}.`, f.key, { key: "Enter the {{label}}.", values: { label: f.label } });
+    if (text.length > f.max)
+      throw new InputError(`The ${f.label} can have at most ${f.max} characters.`, f.key, {
+        key: "The {{label}} can have at most {{max}} characters.",
+        values: { label: f.label, max: f.max },
+      });
     out[f.key] = text || "Belgium";
   }
   return out;

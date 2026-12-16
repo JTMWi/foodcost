@@ -374,6 +374,123 @@ export interface ShiftSwapsTable {
   decided_at: number | null;
   created_at: number;
 }
+/** An account of the books (ADR 0035). `code` is the number in the Belgian standard chart, with the business's own digits after it. */
+export interface LedgerAccountsTable {
+  id: string;
+  company_id: string;
+  code: string;
+  name: string;
+  /** asset, liability, equity, income or expense. */
+  kind: string;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** A journal: purchase, sale, bank, cash or misc. Entries are numbered per journal and financial year. */
+export interface LedgerJournalsTable {
+  id: string;
+  company_id: string;
+  code: string;
+  name: string;
+  kind: string;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** A financial year, first and last day as ISO dates. Years follow each other without a gap. */
+export interface LedgerYearsTable {
+  id: string;
+  company_id: string;
+  start_date: string;
+  end_date: string;
+  closed_at: number | null;
+  created_at: number;
+}
+
+/** An entry: a draft, or posted with a number. The database refuses every change to a posted one. */
+export interface LedgerEntriesTable {
+  id: string;
+  company_id: string;
+  journal_id: string;
+  year_id: string;
+  /** ISO date. */
+  date: string;
+  /** Null while a draft. */
+  number: number | null;
+  /** draft or posted. */
+  status: string;
+  description: string;
+  /** The posted entry this one takes back, when it is a reversal. */
+  reverses_id: string | null;
+  /** Where it came from: manual, reversal, and later invoice, takings, bank. */
+  source: string;
+  source_id: string | null;
+  created_by: string;
+  created_at: number;
+  posted_by: string | null;
+  posted_at: number | null;
+}
+
+/** One line of an entry: a debit or a credit on an account, in cents. */
+export interface LedgerLinesTable {
+  id: string;
+  company_id: string;
+  entry_id: string;
+  position: number;
+  account_id: string;
+  debit_cents: number;
+  credit_cents: number;
+  description: string | null;
+  /** A code from `VAT_CODES` (@foodcost/accounting), or null. */
+  vat_code: string | null;
+  /** The site the line belongs to, as a cost centre; null = the whole business. */
+  site_id: string | null;
+}
+
+/** A supplier's invoice or credit note that was booked (ADR 0035, phase 2). Its entry in the books is locked; this row adds the due date and what was paid. */
+export interface LedgerBillsTable {
+  id: string;
+  company_id: string;
+  vendor_id: string | null;
+  vendor_name: string;
+  number: string;
+  bill_date: string;
+  due_date: string;
+  /** "invoice" or "credit". Amounts are always positive; the kind says which way they go. */
+  kind: string;
+  net_cents: number;
+  vat_cents: number;
+  total_cents: number;
+  paid_cents: number;
+  entry_id: string;
+  /** "manual" or "invoice" (read by the invoice import; `source_id` is that invoice). */
+  source: string;
+  source_id: string | null;
+  created_by: string;
+  created_at: number;
+}
+/** What was paid on a bill, and the bank entry that says so. */
+export interface LedgerBillPaymentsTable {
+  id: string;
+  company_id: string;
+  bill_id: string;
+  entry_id: string;
+  date: string;
+  amount_cents: number;
+  created_by: string;
+  created_at: number;
+}
+/** A supplier's VAT number, address and (sealed) bank account, for bills and payment files. */
+export interface LedgerSupplierDetailsTable {
+  vendor_id: string;
+  company_id: string;
+  vat_number: string | null;
+  address: string | null;
+  /** Sealed, context "ledger_supplier_details.iban:<vendor id>". */
+  iban_sealed: string | null;
+  updated_at: number;
+}
+
 /** Something a planner tells all staff, one way; shown until `until` (an ISO date) or until it is taken away. */
 export interface AnnouncementsTable {
   id: string;
@@ -1343,6 +1460,14 @@ export interface Database {
   shift_swaps: ShiftSwapsTable;
   calendar_feeds: CalendarFeedsTable;
   announcements: AnnouncementsTable;
+  ledger_accounts: LedgerAccountsTable;
+  ledger_journals: LedgerJournalsTable;
+  ledger_years: LedgerYearsTable;
+  ledger_entries: LedgerEntriesTable;
+  ledger_lines: LedgerLinesTable;
+  ledger_bills: LedgerBillsTable;
+  ledger_bill_payments: LedgerBillPaymentsTable;
+  ledger_supplier_details: LedgerSupplierDetailsTable;
   company_roles: CompanyRolesTable;
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;
