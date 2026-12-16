@@ -1,6 +1,7 @@
 import { InputError, type CompanyScope, type WorkerType } from "@foodcost/db";
 import { shiftRows, type ShiftRow } from "./shifts.ts";
-import { addDays, mondayOf } from "./time.ts";
+import { timesheetsOfWeek } from "./timesheets.ts";
+import { addDays, dayOf, mondayOf } from "./time.ts";
 
 /*
  * What a week costs in wages while it is planned (plan "Labour cost on the roster", phase 1). An estimate: the gross hourly wage
@@ -270,6 +271,15 @@ const limitOf = (hours: number, used: number): Limit => ({
   over: used > Math.round(hours * 60),
 });
 
+export interface SalesStatus {
+  /** The sales for the week (typed, else from the till), or null. */
+  cents: number | null;
+  source: "typed" | "till" | null;
+  plannedPercent: number | null;
+  /** From approved timesheets only; `approved` counts the approved sheets, so zero says why there is nothing to show. */
+  worked: { cents: number | null; minutes: number; approved: number; percent: number | null };
+}
+
 /** How the planned week stands against the site's limits. Null when the site has none. */
 export function budgetStatus(week: WeekLabour, b: SiteBudget): BudgetStatus | null {
   const positions = Object.entries(b.positions).map(([id, h]) => ({ id, ...limitOf(h, week.positionMinutes[id] ?? 0) }));
@@ -287,12 +297,124 @@ export function budgetStatus(week: WeekLabour, b: SiteBudget): BudgetStatus | nu
   };
 }
 
+/*
+ * Labour against sales (plan phase 3, John 16 Dec): the sales of a week are typed by hand, per site and Monday (L5), until our own till
+ * supplies them. The share is labour over sales in percent, planned (the roster) and worked (approved timesheets only). Both stay
+ * empty where the amount is left out for too few people, as in phase 1. Kept in the company setting `labour.sales`.
+ */
+const SALES_KEY = "labour.sales";
+const MAX_SALES = 1_000_000_000;
+
+async function readSales(scope: CompanyScope): Promise<Record<string, Record<string, number>>> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", SALES_KEY).executeTakeFirst();
+  try {
+    return JSON.parse(row?.value ?? "{}") as Record<string, Record<string, number>>;
+  } catch {
+    return {};
+  }
+}
+export async function getWeekSales(scope: CompanyScope, siteId: string, from: string): Promise<number | null> {
+  return (await readSales(scope))[siteId]?.[from] ?? null;
+}
+/** Types the sales of the week a day is in at one site, in whole cents; empty takes the figure away. */
+export async function setWeekSales(
+  scope: CompanyScope,
+  siteId: unknown,
+  day: unknown,
+  cents: unknown,
+  now = Date.now(),
+): Promise<number | null> {
+  if (typeof siteId !== "string" || !(await scope.selectFrom("sites").select("id").where("id", "=", siteId).executeTakeFirst()))
+    throw new InputError("Choose a site.", "siteId");
+  const from = mondayOf(dayOf(day, "week"));
+  let value: number | null = null;
+  if (cents !== null && cents !== undefined && cents !== "") {
+    if (typeof cents !== "number" || !Number.isInteger(cents) || cents < 0 || cents > MAX_SALES)
+      throw new InputError("The sales are a sum of money, in whole cents.", "cents");
+    value = cents;
+  }
+  const all = await readSales(scope);
+  const site = { ...(all[siteId] ?? {}) };
+  if (value === null) delete site[from];
+  else site[from] = value;
+  if (Object.keys(site).length) all[siteId] = site;
+  else delete all[siteId];
+  const text = JSON.stringify(all);
+  await scope
+    .insertInto("company_settings", { key: SALES_KEY, value: text, updated_at: now })
+    .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: text, updated_at: now }))
+    .execute();
+  return value;
+}
+
+/**
+ * What our own till closed at a site in the week, refunds taken off, as printed (VAT included). Read from the `till.sale` events, which
+ * is all there is to know of the till here: shift planning never imports the till or stock code. Null when the till sent nothing.
+ */
+export async function tillSales(scope: CompanyScope, siteId: string, from: string): Promise<number | null> {
+  const events = await scope
+    .selectFrom("events")
+    .select("payload")
+    .where("type", "=", "till.sale")
+    .where("site_id", "=", siteId)
+    .where("business_date", ">=", from)
+    .where("business_date", "<=", addDays(from, 6))
+    .where("training", "=", 0)
+    .execute();
+  if (!events.length) return null;
+  let total = 0;
+  for (const e of events) {
+    try {
+      const p = JSON.parse(e.payload) as { kind?: string; lines?: { totalCents?: number }[] };
+      const sign = p.kind === "refund" ? -1 : 1;
+      for (const l of p.lines ?? []) if (typeof l.totalCents === "number") total += sign * l.totalCents;
+    } catch {
+      continue;
+    }
+  }
+  return total;
+}
+
+/** Labour as a share of sales in percent with one decimal; null without sales or without an amount. */
+export const shareOf = (cents: number | null, sales: number | null): number | null =>
+  cents === null || sales === null || sales <= 0 ? null : Math.round((cents / sales) * 1000) / 10;
+
+/** What the approved timesheets of the week cost at one site: worked minutes of each session, same wages and mark-ups as the plan. */
+export async function workedLabour(
+  scope: CompanyScope,
+  from: string,
+  opts: { siteId: string; showSmall: boolean },
+  contracts: readonly PricedContract[],
+  markups: Markups,
+): Promise<{ cents: number | null; minutes: number; approved: number }> {
+  let minutes = 0;
+  let cents = 0;
+  let approved = 0;
+  const paid = new Set<string>();
+  for (const sheet of await timesheetsOfWeek(scope, from)) {
+    if (sheet.status !== "approved") continue;
+    approved += 1;
+    for (const line of sheet.lines) {
+      for (const sess of line.sessions) {
+        if (sess.siteId !== opts.siteId) continue;
+        minutes += sess.workedMin;
+        const c = runningOn(contracts, sheet.staffId, line.day);
+        if (!c || c.wageCents == null) continue;
+        cents += (sess.workedMin / 60) * c.wageCents * (1 + (markups[c.workerType] ?? 0) / 100);
+        paid.add(sheet.staffId);
+      }
+    }
+  }
+  const hidden = paid.size === 0 || (!opts.showSmall && paid.size < MIN_PEOPLE);
+  return { cents: hidden ? null : Math.round(cents), minutes, approved };
+}
+
 /** The week a day is in at one site, costed from the working roster. */
 export async function weekLabour(
   scope: CompanyScope,
   day: string,
   opts: { siteId: string; showSmall: boolean },
-): Promise<WeekLabour & { budget: BudgetStatus | null }> {
+): Promise<WeekLabour & { budget: BudgetStatus | null; sales: SalesStatus }> {
   const from = mondayOf(day);
   const to = addDays(from, 6);
   const shifts = await shiftRows(scope, { from, to, siteId: opts.siteId });
@@ -312,6 +434,33 @@ export async function weekLabour(
         wageCents: c.hourly_wage_cents,
       }))
     : [];
-  const week = labourCost(from, shifts, contracts, await getMarkups(scope), opts.showSmall);
-  return { ...week, budget: budgetStatus(week, await getSiteBudget(scope, opts.siteId)) };
+  const markups = await getMarkups(scope);
+  const week = labourCost(from, shifts, contracts, markups, opts.showSmall);
+  // What was typed wins; without it, what the till closed that week.
+  const typedSales = await getWeekSales(scope, opts.siteId, from);
+  const salesCents = typedSales ?? (await tillSales(scope, opts.siteId, from));
+  // Worked cost needs every contract of the people who clocked in, not only those on the planned shifts.
+  const allContracts: PricedContract[] = (
+    await scope
+      .selectFrom("employment_contracts")
+      .select(["staff_id", "worker_type", "starts_on", "ends_on", "hourly_wage_cents"])
+      .execute()
+  ).map((c) => ({
+    staffId: c.staff_id,
+    workerType: c.worker_type,
+    startsOn: c.starts_on,
+    endsOn: c.ends_on,
+    wageCents: c.hourly_wage_cents,
+  }));
+  const worked = await workedLabour(scope, from, opts, allContracts, markups);
+  return {
+    ...week,
+    budget: budgetStatus(week, await getSiteBudget(scope, opts.siteId)),
+    sales: {
+      cents: salesCents,
+      source: typedSales !== null ? ("typed" as const) : salesCents !== null ? ("till" as const) : null,
+      plannedPercent: shareOf(week.cents, salesCents),
+      worked: { cents: worked.cents, minutes: worked.minutes, approved: worked.approved, percent: shareOf(worked.cents, salesCents) },
+    },
+  };
 }

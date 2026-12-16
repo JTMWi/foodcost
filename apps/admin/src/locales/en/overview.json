@@ -30,5 +30,7 @@
   "overview.app_till": "the till",
   "overview.app_accounting": "accounting",
   "overview.app_shifts": "shift planning",
-  "overview.app_tasks": "tasks"
+  "overview.app_tasks": "tasks",
+  "overview.labourNone": "No sales for last week yet, so no share",
+  "overview.labourShare": "Last week, wages were {{share}} % of sales"
 }

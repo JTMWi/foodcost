@@ -32,5 +32,16 @@
   "labour.name_OTH": "Fixed staff",
   "labour.name_STU": "Student",
   "labour.name_FLX": "Flexi-job",
-  "labour.name_EXT": "Extra"
+  "labour.name_EXT": "Extra",
+  "labour.sales": "Sales this week: {{amount}}, VAT included.",
+  "labour.salesPlanned": "Planned wages are {{percent}} of sales.",
+  "labour.salesWorked": "Worked wages are {{percent}} of sales, from approved timesheets.",
+  "labour.salesNoneApproved": "No timesheet of this week is approved yet, so worked wages are not shown.",
+  "labour.salesTitle": "Sales of this week",
+  "labour.salesHelp": "Type what the site sold this week, VAT included as on the till. Without it, the sales our own till closed are used. Leave it empty to take it away.",
+  "labour.salesField": "Sales this week (amount, VAT included)",
+  "labour.salesSave": "Save sales",
+  "labour.salesSaved": "Sales saved.",
+  "labour.export": "Download 12 weeks (CSV)",
+  "labour.exportSemicolon": "Download 12 weeks (CSV for Excel with a decimal comma)"
 }

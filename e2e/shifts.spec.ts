@@ -343,6 +343,10 @@ test("a shift is moved by hand: with the keyboard, by dragging, to a person, and
   await expect(handle).toBeFocused();
 
   // Dragged with the pointer to the day above it.
+  // The labour block above the week fills in after it is drawn and pushes the days down: measure once the page has settled.
+  await page.waitForLoadState("networkidle");
+  // The day above must be on the screen too, or the pointer has nowhere to land: centre it, the shift is just below.
+  await day(1).evaluate((el) => el.scrollIntoView({ block: "center" }));
   await handle.scrollIntoViewIfNeeded();
   const from = (await handle.boundingBox())!;
   const to = (await day(1).boundingBox())!;

@@ -36,3 +36,4 @@ export * from "./home-planner.ts";
 export * from "./pin.ts";
 export * from "./place.ts";
 export * from "./labour.ts";
+export * from "./labour-report.ts";

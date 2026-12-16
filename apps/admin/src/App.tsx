@@ -69,6 +69,7 @@ const words = () => ({
     people: [t("app.people"), t("app.peopleHint")],
     positions: [t("app.positions"), t("app.positionsHint")],
     sites: [t("app.sites"), t("app.sitesHint")],
+    labour: [t("app.labour"), t("app.labourHint")],
     screens: [t("app.screens"), t("app.screensHint")],
     clockRules: [t("app.clockRules"), t("app.clockRulesHint")],
     menus: [t("app.menus"), t("app.menusHint")],
@@ -265,7 +266,7 @@ export function App() {
 function Home({ company, groups, apps }: { company: string; groups: Group[]; apps: Apps }) {
   const w = words();
   const [status, setStatus] = useState<Record<string, Status>>({});
-  const ids = groups.flatMap((g) => g.entries.filter((e) => !e.away).map((e) => e.id)).join(",");
+  const ids = groups.flatMap((g) => g.entries.map((e) => e.id)).join(",");
   useEffect(() => {
     let live = true;
     // Fetched after the page is drawn: the cards work without it.
