@@ -195,6 +195,7 @@ export const BODY = {
   "POST /roster/publish": days,
   "POST /shifts/:id/override": obj({ reason: any }),
   "PUT /roster/checks": obj({ off: any }),
+  "PUT /roster/labour/markups": obj({ markups: any }),
   "POST /dimona/filed": obj({ key: any, number: any, from: any, to: any }),
   "POST /dimona/unfiled": obj({ key: any }),
   "POST /people/:id/documents": document,

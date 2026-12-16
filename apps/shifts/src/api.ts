@@ -148,3 +148,5 @@ export const correctsClock = (role: string) =>
 export const worksAtDesk = (role: string) =>
   mayDo(role, "backoffice", "enter", () => role === "owner" || role === "admin" || role === "manager");
 export const changesPeople = (role: string) => mayDo(role, "staff", "write", () => role === "owner" || role === "admin");
+/** The wage estimate of a week on the roster: owners and admins, and whoever an owner gave `labour read`. */
+export const seesLabour = (role: string) => mayDo(role, "labour", "read", () => role === "owner" || role === "admin");

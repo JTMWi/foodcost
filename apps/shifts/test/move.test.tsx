@@ -44,6 +44,8 @@ const routes = (more: Record<string, { status?: number; body?: unknown } | ((cal
   "GET /kitchen/roster": { body: { shifts: week } },
   "GET /kitchen/roster/hours": { body: { people: [] } },
   "GET /kitchen/roster/templates": { body: { templates: [] } },
+  "GET /kitchen/roster/labour": { body: { minutes: 0, openMinutes: 0, cents: null, hidden: false, noWage: 0, days: [] } },
+  "GET /kitchen/roster/labour/markups": { body: { markups: {}, mayChange: false } },
   "GET /kitchen/roster/checks": { body: { findings: [] } },
   "PUT /kitchen/shifts/a": { body: {} },
   "PUT /kitchen/shifts/b": { body: {} },
