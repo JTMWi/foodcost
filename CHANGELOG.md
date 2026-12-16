@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the invoice as a document
+
+- **Sales:** each sales invoice or credit note can be shown as a page (Books, Sales, Show invoice): your business details, the customer, the lines, VAT per rate, the total, what is received and what is still open, and where to pay. Print it or save it as a PDF from the print window.
+- **Your details:** name, address, VAT number, bank account, email, phone and a bottom line are typed once on that page and kept for every invoice. They are in the books part of the business backup.
+- **Not yet:** quantity and unit price per line, a structured payment message, and sending the invoice by mail.
+
 ## Next: the books in the business backup
 
 - **Backups:** the books are now a part of the business backup (Books, beside Inventory, Stock, Recipes, Menu, Production, Shifts and Tasks). A backup of everything holds them, and one can be made of the books alone.

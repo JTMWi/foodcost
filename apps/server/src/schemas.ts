@@ -268,6 +268,7 @@ export const BODY = {
   }),
   "POST /books/customers": obj({ name: any, vatNumber: any, address: any, email: any, paymentDays: any }),
   "PUT /books/customers/:id": obj({ name: any, vatNumber: any, address: any, email: any, paymentDays: any }),
+  "PUT /books/seller": obj({ name: any, address: any, vatNumber: any, iban: any, email: any, phone: any, footer: any }),
   "POST /books/customers/:id/archive": obj({ archived: any }),
   "POST /books/sales": obj({ customerId: any, date: any, dueDate: any, kind: any, lines: any, note: any }),
   "POST /books/sales/:id/receive": obj({ date: any, amountCents: any }),

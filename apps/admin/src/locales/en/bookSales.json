@@ -15,6 +15,7 @@
   "bookSales.noDays": "No takings booked yet.",
   "bookSales.dayLine": "{{date}} · {{ref}}",
   "bookSales.taken_back": "taken back",
+  "bookSales.viewInvoice": "Show invoice {{number}}",
   "bookSales.customers": "Customers",
   "bookSales.noCustomers": "No customers yet.",
   "bookSales.customerName": "Name",

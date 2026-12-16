@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api } from "../api.ts";
 import en from "../locales/en/bookSales.json";
+import { InvoiceView } from "./BookInvoice.tsx";
 
 const t = textsOf("admin", en);
 const said = (e: unknown) => (e instanceof Error && e.message ? e.message : t("bookSales.failed"));
@@ -178,6 +179,7 @@ function SalesList({ canWrite, onChanged }: { canWrite: boolean; onChanged: () =
   );
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   async function receive(s: Sale) {
     setError(null);
     setMessage(null);
@@ -189,6 +191,7 @@ function SalesList({ canWrite, onChanged }: { canWrite: boolean; onChanged: () =
       setError(said(e));
     }
   }
+  if (viewing) return <InvoiceView saleId={viewing} onClose={() => setViewing(null)} />;
   return (
     <>
       {message ? <Notice tone="info">{message}</Notice> : null}
@@ -228,13 +231,16 @@ function SalesList({ canWrite, onChanged }: { canWrite: boolean; onChanged: () =
                     .join(" · ")}
                   value={euros(s.totalCents)}
                 />
-                {canWrite && s.openCents > 0 ? (
-                  <Actions>
+                <Actions>
+                  <Button variant="secondary" onClick={() => setViewing(s.id)}>
+                    {t("bookSales.viewInvoice", { number: s.number })}
+                  </Button>
+                  {canWrite && s.openCents > 0 ? (
                     <Button variant="secondary" onClick={() => void receive(s)}>
                       {t(s.kind === "credit" ? "bookSales.markRefunded" : "bookSales.markReceived", { number: s.number })}
                     </Button>
-                  </Actions>
-                ) : null}
+                  ) : null}
+                </Actions>
               </div>
             ))}
           </>

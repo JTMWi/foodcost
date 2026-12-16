@@ -689,6 +689,7 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "production.lookAheadDays": "production",
   "tasks.departments": "tasks",
   "menus.logo": "menu",
+  "books.seller": "books",
 };
 /** The settings that go into a backup: an allow list. */
 export const BACKED_UP_SETTINGS = Object.keys(SETTING_PART);
