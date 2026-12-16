@@ -9,3 +9,4 @@ export * from "./sales.ts";
 export * from "./vat-return.ts";
 export * from "./vat.ts";
 export * from "./wages.ts";
+export * from "./year-end.ts";
