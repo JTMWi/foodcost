@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Accounting, VAT return (phase 5)
+
+- **Back office, Books, VAT:** pick a quarter or a month and see the VAT return worked out from the posted entries: sales by rate (grids 00 to 03), VAT due (54), VAT you may deduct (59), credit notes (49, 63, 64, 85), purchases (81 to 83) and the result (71 to pay, 72 to get back). A check compares the VAT on sales with what the rates give.
+- Download a file for Intervat and upload it yourself; Foodcost never talks to Intervat. Then record that you filed it: one entry on the last day of the period settles the VAT accounts, and the period is closed to a second filing.
+- Limits: the file layout was built from vendor descriptions, not the official schema, and has not been tried at Intervat; grids 44 to 48, 55 to 57, 61, 62, 86 to 88 and 91 are not worked out, so type those by hand in Intervat. Sales under code X are in no grid.
+- Database change: migration 0069 (one new table). Not in the backup file yet.
+
 ## Next: weekly limits on the roster
 
 - **Shifty, roster:** an owner or admin can set limits for a site's week: hours for the site, an amount, hours per position and hours per kind of contract (fixed, student, flexi-job, extra), all together. The line above the week shows what is planned against each limit and marks the ones that are over. Limits only warn: nothing is blocked and no publish is held back. Each position and contract limit counts the shifts at the site shown.
