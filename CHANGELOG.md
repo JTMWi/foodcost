@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the till gets the establishment unit number from the site
+
+- The Sites screen's "Establishment unit number" now also goes to the own till as ten digits (till contract 0.4.0), however it was typed. A number that is not ten digits is left out and the till asks for it to be filled in.
+
 ## Next: the hourly wage is kept out of backups and the change history
 
 - Backup files no longer hold the hourly wage of a contract, and a restore never writes one: a contract that comes back after a restore has no wage until someone types it again, and the wage of a contract that is still here is left as it is.

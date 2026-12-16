@@ -126,6 +126,15 @@ describe("till settings and events", () => {
     expect(problems(kitchenStateSchema, sampleKitchenState)).toEqual([]);
   });
 
+  it("the establishment unit number is ten digits or null, and an older server may leave it out", () => {
+    const settings = copy(sampleTillSettings);
+    for (const ok of ["2000000042", null]) expect(problems(tillSettingsSchema, { ...settings, establishmentNumber: ok })).toEqual([]);
+    for (const bad of ["2.000.000.042", "200000004", "20000000420", 2000000042])
+      expect(problems(tillSettingsSchema, { ...settings, establishmentNumber: bad }), String(bad)).not.toEqual([]);
+    const { establishmentNumber: _left, ...older } = settings;
+    expect(problems(tillSettingsSchema, older)).toEqual([]);
+  });
+
   it("a national number is 11 digits or null, and a kitchen line has a state the contract names", () => {
     const staff = copy(sampleTillStaff);
     staff.staff[0]!.nationalNumber = "85.07.30-033.28";

@@ -99,3 +99,7 @@ Anyone who can enrol a hub could enrol a program of their own and read every num
 Also decided here: a clock event from the till goes through the same `clockAction` as a phone or the kiosk (source `till`),
 so the till and the timesheet can never disagree; and the kitchen's state is asked by the till (`GET /kitchen`), not pushed,
 because the hub sits behind the site's router and Foodcost can't reach it.
+
+Amendment (16 Dec, contract 0.4.0): the establishment unit number a fiscal message needs comes from Foodcost's site
+setting, not from a number typed at the hub. `GET /site` answers `establishmentNumber` as ten digits, or null when the
+site has none or what is typed is not ten digits. One place to type it, so the hub and the Sites screen cannot disagree.
