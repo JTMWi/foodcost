@@ -127,6 +127,7 @@ describe("pendingMigrations", () => {
         "0060-menu-fonts",
         "0061-order-deadline",
         "0062-serving-instructions",
+        "0063-position-colour",
       ],
       isNew: false,
       unknown: [],
@@ -479,6 +480,8 @@ for (const target of TARGETS) {
           .select(["id", "contract_id", "kind", "status", "line_key", "staff_id", "filed_by"])
           .execute(),
       ).toEqual([{ id: "d1", contract_id: "e1", kind: "in", status: "pending", line_key: null, staff_id: null, filed_by: null }]);
+      // 0063: positions came later than this database; the table is there with its colour column, and empty.
+      expect(await db.selectFrom("positions").select(["id", "color"]).execute()).toEqual([]);
       for (const table of ["staff_documents", "staff_files", "student_years"])
         expect(await db.selectFrom(table).selectAll().execute(), table).toEqual([]);
       // 0015 makes the table again, empty, on purpose: a lock in force at the upgrade is lifted.

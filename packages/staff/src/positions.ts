@@ -10,24 +10,43 @@ export interface PositionView {
   id: string;
   name: string;
   archived: boolean;
+  /**
+   * Its colour on the roster, a number from 1 to `POSITION_COLOURS`: the one chosen, or while nobody chose, the one its place
+   * among the business's positions (oldest first) gives it, so every position has a colour from the start.
+   */
+  color: number;
   /** People (not archived) who can do it. */
   people: number;
 }
 
+/** How many colours a position can have. The colours themselves are the screens' (they must read in every look). */
+export const POSITION_COLOURS = 10;
+
 /** Offered to a business that has no positions yet. */
 export const USUAL_POSITIONS = ["Cook", "Bartender", "Server", "Runner", "Busser"];
 
-const rows = (scope: CompanyScope) => scope.selectFrom("positions").select(["id", "name", "archived_at", "created_at"]).execute();
+const rows = (scope: CompanyScope) => scope.selectFrom("positions").select(["id", "name", "color", "archived_at", "created_at"]).execute();
 
 export async function listPositions(scope: CompanyScope, opts: { archived?: boolean } = {}): Promise<PositionView[]> {
   const active = new Set((await scope.selectFrom("staff").select("id").where("archived_at", "is", null).execute()).map((s) => s.id));
   const count = new Map<string, Set<string>>();
   for (const l of await scope.selectFrom("staff_positions").select(["staff_id", "position_id"]).execute())
     if (active.has(l.staff_id)) count.set(l.position_id, (count.get(l.position_id) ?? new Set()).add(l.staff_id));
-  return (await rows(scope))
+  const all = await rows(scope);
+  // The start colour: the position's place among all of them, oldest first, so it stays the same when others are archived.
+  const place = new Map(
+    [...all].sort((a, b) => Number(a.created_at) - Number(b.created_at) || a.id.localeCompare(b.id)).map((r, i) => [r.id, i]),
+  );
+  return all
     .filter((r) => opts.archived || r.archived_at == null)
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-    .map((r) => ({ id: r.id, name: r.name, archived: r.archived_at != null, people: count.get(r.id)?.size ?? 0 }));
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      archived: r.archived_at != null,
+      color: r.color ?? ((place.get(r.id) ?? 0) % POSITION_COLOURS) + 1,
+      people: count.get(r.id)?.size ?? 0,
+    }));
 }
 
 const one = async (scope: CompanyScope, id: string) => (await listPositions(scope, { archived: true })).find((p) => p.id === id)!;
@@ -48,7 +67,7 @@ export async function addPosition(
     return one(scope, back.id);
   }
   const id = crypto.randomUUID();
-  await createRow(scope, ctx, "positions", { id, name, archived_at: null, created_at: now }, `Position ${name}`);
+  await createRow(scope, ctx, "positions", { id, name, color: null, archived_at: null, created_at: now }, `Position ${name}`);
   return one(scope, id);
 }
 
@@ -58,7 +77,13 @@ export async function addUsualPositions(scope: CompanyScope, ctx: ChangeContext,
   for (const [i, name] of USUAL_POSITIONS.entries()) {
     if (have.some((r) => sameName(r.name, name))) continue;
     // One millisecond apart, so they are listed in this order wherever the order of adding counts.
-    await createRow(scope, ctx, "positions", { id: crypto.randomUUID(), name, archived_at: null, created_at: now + i }, `Position ${name}`);
+    await createRow(
+      scope,
+      ctx,
+      "positions",
+      { id: crypto.randomUUID(), name, color: null, archived_at: null, created_at: now + i },
+      `Position ${name}`,
+    );
   }
   return listPositions(scope);
 }
@@ -67,14 +92,19 @@ export async function updatePosition(
   scope: CompanyScope,
   ctx: ChangeContext,
   id: string,
-  input: { name?: unknown; archived?: unknown },
+  input: { name?: unknown; archived?: unknown; color?: unknown },
   now = Date.now(),
 ): Promise<PositionView> {
   const all = await rows(scope);
   const position = all.find((r) => r.id === id);
   if (!position) throw new InputError("That position doesn't exist any more.", "id");
-  const patch: { name?: string; archived_at?: number | null } = {};
+  const patch: { name?: string; archived_at?: number | null; color?: number } = {};
   if (input.name != null) patch.name = cleanName(input.name);
+  if (input.color != null) {
+    if (typeof input.color !== "number" || !Number.isInteger(input.color) || input.color < 1 || input.color > POSITION_COLOURS)
+      throw new InputError("Choose one of the colours.", "color");
+    if (input.color !== position.color) patch.color = input.color;
+  }
   if (input.archived != null) {
     if (typeof input.archived !== "boolean") throw new InputError("Choose archived or not.", "archived");
     if (input.archived !== (position.archived_at != null)) patch.archived_at = input.archived ? now : null;

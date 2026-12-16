@@ -6,9 +6,9 @@ import { fakeServer } from "./server.ts";
 
 /* People and their contracts: what the screens send, and what a manager is not shown. */
 const positions: Position[] = [
-  { id: "bar", name: "Bartender", archived: false, people: 1 },
-  { id: "cook", name: "Cook", archived: false, people: 0 },
-  { id: "old", name: "Dishwasher", archived: true, people: 0 },
+  { id: "bar", name: "Bartender", archived: false, color: 1, people: 1 },
+  { id: "cook", name: "Cook", archived: false, color: 2, people: 0 },
+  { id: "old", name: "Dishwasher", archived: true, color: 3, people: 0 },
 ];
 const fixed: Contract = {
   id: "c1",

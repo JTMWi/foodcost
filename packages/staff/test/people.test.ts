@@ -93,8 +93,21 @@ for (const target of TARGETS) {
         expect(await addUsualPositions(s, ctx(), NOW)).toHaveLength(5);
         await expect(addPosition(s, ctx(), { name: " cook " })).rejects.toThrow("There is already a position called cook.");
         await expect(addPosition(s, ctx(), { name: "" })).rejects.toThrow("Give it a name.");
-        const host = await addPosition(s, ctx(), { name: "Host" }, NOW);
-        expect(host).toEqual({ id: host.id, name: "Host", archived: false, people: 0 });
+        // Every position has a colour from the start: its place in the order they were added, 1 to 10.
+        expect((await listPositions(s)).map((p) => `${p.name} ${p.color}`)).toEqual([
+          "Bartender 2",
+          "Busser 5",
+          "Cook 1",
+          "Runner 4",
+          "Server 3",
+        ]);
+        const host = await addPosition(s, ctx(), { name: "Host" }, NOW + 10);
+        expect(host).toEqual({ id: host.id, name: "Host", archived: false, color: 6, people: 0 });
+        // A colour that is chosen is kept; anything outside the set is refused.
+        expect((await updatePosition(s, ctx(), host.id, { color: 9 })).color).toBe(9);
+        for (const color of [0, 11, 2.5, "3"])
+          await expect(updatePosition(s, ctx(), host.id, { color })).rejects.toThrow("Choose one of the colours.");
+        expect((await updatePosition(s, ctx(), host.id, { name: "Host" })).color).toBe(9);
         expect((await updatePosition(s, ctx(), host.id, { name: "Hostess" })).name).toBe("Hostess");
         await expect(updatePosition(s, ctx(), host.id, { name: "Cook" })).rejects.toThrow(/already a position called Cook/);
         expect((await updatePosition(s, ctx(), host.id, { archived: true }, NOW)).archived).toBe(true);

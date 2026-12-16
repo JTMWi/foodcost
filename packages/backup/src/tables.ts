@@ -268,7 +268,7 @@ export const COLUMNS = {
     received_packs: true,
   }),
   invoice_matches: c<"invoice_matches">({ id: true, vendor_key: true, description_key: true, ingredient_id: true, updated_at: true }),
-  positions: c<"positions">({ id: true, name: true, archived_at: true, created_at: true }),
+  positions: c<"positions">({ id: true, name: true, color: true, archived_at: true, created_at: true }),
   staff: c<"staff">({
     id: true,
     user_id: true,
