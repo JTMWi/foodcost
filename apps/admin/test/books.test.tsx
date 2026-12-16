@@ -124,7 +124,7 @@ describe("the Books screen", () => {
     render(<BooksScreen role="owner" go={() => {}} />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Bills" }));
-    expect(await screen.findByText("Metro · F-1")).toBeTruthy();
+    expect((await screen.findAllByText("Metro · F-1")).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Mark F-1 as paid today" }));
     await waitFor(() => expect(server.sent("/kitchen/books/bills/b1/pay")).toHaveLength(1));
     fireEvent.change(await screen.findByLabelText("Supplier"), { target: { value: "Bakker" } });
@@ -137,5 +137,59 @@ describe("the Books screen", () => {
     const sent = server.sent("/kitchen/books/bills").find((c) => c.method === "POST")!.body as { lines: unknown[]; vendorName: string };
     expect(sent.vendorName).toBe("Bakker");
     expect(sent.lines).toEqual([{ accountId: "a3", netCents: 5000, vatCode: "C" }]);
+  });
+
+  it("saves a supplier's details and makes a payment file for the ticked bills", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const bill = {
+      id: "b1",
+      vendorName: "Metro",
+      number: "F-1",
+      date: "2031-01-05",
+      dueDate: "2031-02-04",
+      kind: "invoice",
+      totalCents: 12100,
+      openCents: 12100,
+    };
+    const server = fakeServer({
+      "GET /kitchen/books": {
+        body: { set: true, years: [year], journals, vatRates: [{ code: "A", percent: 21 }], may: { write: true, close: true } },
+      },
+      "GET /kitchen/books/entries": { body: { entries: [], more: false } },
+      "GET /kitchen/books/suppliers": { body: { suppliers: [{ id: "v1", name: "Metro", hasIban: false }] } },
+      "GET /kitchen/books/suppliers/v1": { body: { vatNumber: null, address: null, iban: null, canSeal: true } },
+      "PUT /kitchen/books/suppliers/v1": { body: { ok: true } },
+      "GET /kitchen/books/bills": { body: { bills: [bill] } },
+      "GET /kitchen/books/payables": { body: { rows: [], totals: { openCents: 0 } } },
+      "GET /kitchen/confirm-password": { body: { recent: true } },
+      "POST /kitchen/books/payments/sepa": { body: {} },
+    });
+    render(<BooksScreen role="owner" go={() => {}} />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Suppliers" }));
+    fireEvent.change(await screen.findByLabelText("Bank account (IBAN)"), { target: { value: "BE68 5390 0754 7034" } });
+    fireEvent.change(screen.getByLabelText("VAT number"), { target: { value: "BE0123456789" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the details" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/suppliers/v1").filter((c) => c.method === "PUT")).toHaveLength(1));
+    expect(server.sent("/kitchen/books/suppliers/v1").find((c) => c.method === "PUT")!.body).toEqual({
+      vatNumber: "BE0123456789",
+      address: "",
+      iban: "BE68 5390 0754 7034",
+    });
+
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }));
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Bills" }));
+    fireEvent.click(await screen.findByLabelText("Pay F-1 to Metro"));
+    fireEvent.change(screen.getByLabelText("Name on your bank account"), { target: { value: "Bistro" } });
+    fireEvent.change(screen.getByLabelText("Your bank account (IBAN)"), { target: { value: "BE68539007547034" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make the payment file" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/payments/sepa")).toHaveLength(1));
+    expect(server.sent("/kitchen/books/payments/sepa")[0]!.body).toMatchObject({
+      billIds: ["b1"],
+      debtorName: "Bistro",
+      debtorIban: "BE68539007547034",
+    });
+    expect(await screen.findByText(/The file is ready and was downloaded: 1 payments, 121.00 in all/)).toBeTruthy();
   });
 });

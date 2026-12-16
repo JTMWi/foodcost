@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/books.json";
+import { PaymentFile, SupplierDetails } from "./BookPayments.tsx";
 
 const t = textsOf("admin", en);
 
@@ -127,7 +128,7 @@ function SetUp({ onDone }: { onDone: () => void }) {
   );
 }
 
-type Tab = "entries" | "new" | "bills" | "accounts" | "trial";
+type Tab = "entries" | "new" | "bills" | "suppliers" | "accounts" | "trial";
 
 function OpenBooks({ overview }: { overview: Overview }) {
   const years = overview.years;
@@ -140,6 +141,7 @@ function OpenBooks({ overview }: { overview: Overview }) {
     ["entries", t("books.tabEntries")],
     ...(overview.may.write && !year?.closed ? ([["new", t("books.tabNew")]] as [Tab, string][]) : []),
     ["bills", t("books.tabBills")],
+    ["suppliers", t("books.tabSuppliers")],
     ["accounts", t("books.tabAccounts")],
     ["trial", t("books.tabTrial")],
   ];
@@ -178,6 +180,7 @@ function OpenBooks({ overview }: { overview: Overview }) {
       {tab === "bills" ? (
         <Bills key={version} canWrite={overview.may.write && !year?.closed} rates={overview.vatRates} onChanged={changed} />
       ) : null}
+      {tab === "suppliers" ? <SupplierDetails canWrite={overview.may.write} /> : null}
       {tab === "accounts" ? <Accounts key={version} canWrite={overview.may.write} onChanged={changed} /> : null}
       {tab === "trial" ? <Trial key={`${yearId}-${version}`} yearId={yearId} /> : null}
     </>
@@ -517,6 +520,7 @@ function Bills({ canWrite, rates, onChanged }: { canWrite: boolean; rates: { cod
           {error}
         </Notice>
       ) : null}
+      {canWrite ? <PaymentFile /> : null}
       <RecordGate record={owed}>
         {(o) => (
           <Line

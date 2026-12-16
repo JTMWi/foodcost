@@ -6,6 +6,7 @@ import {
   getSupplierDetails,
   ibanOk,
   invoicePrefill,
+  listSuppliers,
   listAccounts,
   listBills,
   listEntries,
@@ -152,6 +153,8 @@ for (const target of TARGETS) {
       const raw = await admin.kysely.selectFrom("ledger_supplier_details").selectAll().execute();
       expect(raw[0]!.iban_sealed).not.toContain("5390");
       expect(await a((s) => getSupplierDetails(s, null, "v1"))).toMatchObject({ iban: null, vatNumber: "BE0123456789" });
+      expect(await a(listSuppliers)).toEqual([{ id: "v1", name: "Metro", hasIban: true }]);
+      expect(await b(listSuppliers)).toEqual([]);
     });
 
     it("writes a SEPA file with the control sum and clean text", () => {
