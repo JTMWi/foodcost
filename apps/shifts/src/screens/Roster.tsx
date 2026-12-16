@@ -102,6 +102,8 @@ export function Roster({
   const [templates, setTemplates] = useState<Template[]>([]);
   const [filters, setFilters] = useState<Filters>(loadFilters);
   const [error, setError] = useState<string | null>(null);
+  // The shifts a check stops from being published, as the checks line found them: marked where they are on the roster.
+  const [blockedShifts, setBlockedShifts] = useState<string[]>([]);
   const [said, setSaid] = useState<string | null>(null);
   /** After a publish: how many Dimona lines are to file or change for the days just published. */
   const [dimonaTodo, setDimonaTodo] = useState<number | null>(null);
@@ -359,7 +361,38 @@ export function Roster({
 
   return (
     <>
-      <ScreenHeader kicker={company.name} title={t("roster.roster")} />
+      <ScreenHeader
+        kicker={company.name}
+        title={t("roster.roster")}
+        {...(base.sites.length > 0
+          ? {
+              // What a planner reaches for all the time stays at the top while the roster scrolls.
+              tools: (
+                <>
+                  <Button variant="secondary" onClick={() => go(`roster/${view}/${stepOf(view, day, -1)}`)}>
+                    {t("roster.earlier")}
+                  </Button>
+                  <Button variant="secondary" onClick={() => go(`roster/${view}/${now}`)}>
+                    {nowNames[view]}
+                  </Button>
+                  <Button variant="secondary" onClick={() => go(`roster/${view}/${stepOf(view, day, 1)}`)}>
+                    {t("roster.later")}
+                  </Button>
+                  {plans && pending.total > 0 ? (
+                    <TwoTap main again={t("roster.yesTellStaffNow")} onConfirm={() => void publish()}>
+                      {t("roster.publish")}
+                    </TwoTap>
+                  ) : null}
+                  {siteId ? (
+                    <Suspense fallback={null}>
+                      <ChecksLine from={from} to={to} siteId={siteId} version={version} go={go} onBlocked={setBlockedShifts} />
+                    </Suspense>
+                  ) : null}
+                </>
+              ),
+            }
+          : {})}
+      />
       <Body>
         {error ? (
           <Notice tone="error" toast>
@@ -401,17 +434,6 @@ export function Roster({
                 onChange={(v) => go(`roster/${v}/${anchorOf(view, day, now)}`)}
                 options={(["day", "week", "month", "quarter"] as const).map((v) => ({ value: v, label: views[v] }))}
               />
-              <div className="sh-steps">
-                <Button variant="secondary" onClick={() => go(`roster/${view}/${stepOf(view, day, -1)}`)}>
-                  {t("roster.earlier")}
-                </Button>
-                <Button variant="secondary" onClick={() => go(`roster/${view}/${now}`)}>
-                  {nowNames[view]}
-                </Button>
-                <Button variant="secondary" onClick={() => go(`roster/${view}/${stepOf(view, day, 1)}`)}>
-                  {t("roster.later")}
-                </Button>
-              </div>
               <details className="sh-filters">
                 <summary>{filtering(filters) ? t("roster.filtersOn") : t("roster.filters")}</summary>
                 <SelectField
@@ -466,13 +488,6 @@ export function Roster({
                     removed: pending.removed,
                   })}
                 </Notice>
-                {plans ? (
-                  <Actions>
-                    <TwoTap again={t("roster.yesTellStaffNow")} onConfirm={() => void publish()}>
-                      {t("roster.publish")}
-                    </TwoTap>
-                  </Actions>
-                ) : null}
               </div>
             ) : null}
 
@@ -530,8 +545,11 @@ export function Roster({
                           .filter(Boolean)
                           .join(" · ");
                         const clash = clashes(s);
-                        const status = s.state === "same" && !clash ? {} : { status: "attention" as const };
-                        const note = [states[s.state], clash ? t("roster.saidCantWork") : ""].filter(Boolean).join(" · ");
+                        const stopped = blockedShifts.includes(s.id);
+                        const status = s.state === "same" && !clash && !stopped ? {} : { status: "attention" as const };
+                        const note = [stopped ? t("roster.blockedByCheck") : "", states[s.state], clash ? t("roster.saidCantWork") : ""]
+                          .filter(Boolean)
+                          .join(" · ");
                         const link = (
                           <LinkLine
                             key={s.id}
@@ -645,11 +663,6 @@ export function Roster({
                   <Button variant="secondary" onClick={() => go("roster/asks")}>
                     {waitingCount > 0 ? t("roster.requestsWaiting", { count: waitingCount }) : t("roster.requests")}
                   </Button>
-                ) : null}
-                {siteId ? (
-                  <Suspense fallback={null}>
-                    <ChecksLine from={from} to={to} siteId={siteId} version={version} go={go} />
-                  </Suspense>
                 ) : null}
                 {plans ? (
                   <Button variant="secondary" onClick={() => go("roster/needs")}>

@@ -31,7 +31,7 @@ describe("the shift planning app", () => {
       ...lists,
     });
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Shifts" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Home" })).toBeTruthy();
     // 3 people, 2 positions, 1 site.
     const main = within(screen.getByRole("main"));
     await waitFor(() => expect(main.getByRole("link", { name: /^People/ }).textContent).toMatch(/3$/));
@@ -39,7 +39,7 @@ describe("the shift planning app", () => {
     expect(main.getByRole("link", { name: /^Sites/ }).textContent).toMatch(/1$/);
     expect(screen.getByRole("link", { name: /^Food costing/ }).getAttribute("href")).toBe("/");
     const nav = within(screen.getByRole("navigation"));
-    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Shifts", "My shifts", "Roster", "Tasks", "People", "Admin"]);
+    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "My shifts", "Roster", "Tasks", "People", "Admin"]);
     expect(main.getByRole("link", { name: /^My shifts/ }).getAttribute("href")).toBe("#my");
     expect(main.getByRole("link", { name: /^Roster/ }).getAttribute("href")).toBe("#roster");
     expect(nav.getByRole("link", { name: "Admin" }).getAttribute("href")).toBe("/#account");
@@ -72,7 +72,7 @@ describe("the shift planning app", () => {
         within(screen.getByRole("navigation"))
           .getAllByRole("link")
           .map((a) => a.textContent),
-      ).toEqual(["Shifts", "My shifts", "You"]);
+      ).toEqual(["Home", "My shifts", "You"]);
       expect(
         server.calls.map((c) => c.path),
         hash,

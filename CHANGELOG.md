@@ -3,6 +3,14 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: small fixes from the design review
+
+- Store screens (kitchen display, prep display, clock kiosk, pictures): text is now in the same font as the other apps. It was shown in the browser's serif by mistake.
+- Shift planning, roster: Earlier, This week, Later, Publish and the result of the checks are in a bar that stays at the top while the roster scrolls. A shift that a check stops from being published says "Stopped by a check" on the roster itself.
+- Shift planning: the first tab is called "Home" (an install that only plans shifts keeps its own name there).
+- Words: "two-step sign-in" everywhere, no longer "2FA" in some places. The stock list says "keep 3 kg" as the stock app does.
+- The links to an ingredient in "Ingredients with gaps" and to "Lookup settings" are as tall as the other things to tap.
+
 ## Next: serving instructions on a dish, a folded ingredient list and shorter prep buttons
 
 - Menu: a dish can say how it is served, in words and in up to 12 pictures (the dish form, "How it is served"). They are for the people who plate it and are shown on the dish's page to everyone who may read dishes; guests never see them, and menu screens are unchanged. They are in the business backup.

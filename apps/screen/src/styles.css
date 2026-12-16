@@ -1,6 +1,8 @@
 /* A screen on a wall: big type that scales with the screen, nothing to tap. Shared look lives in @foodcost/ui. */
 body {
   margin: 0;
+  /* Everything a screen shows is in the body font, as in the other apps; without this the browser falls back to its serif. */
+  font-family: var(--fc-font-body, system-ui, sans-serif);
 }
 .sc {
   min-height: 100vh;

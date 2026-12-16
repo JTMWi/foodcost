@@ -68,6 +68,8 @@ const ACCOUNT = "/#account";
 const readHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
 /** This app's name: the install's own where it only plans shifts, "Shifts" next to food costing. */
 export const appName = () => (install().startApp === "shifts" ? productName() : t("app.shifts"));
+/** The first tab and its screen: "Home" beside "My shifts" and "Roster"; an install that only plans shifts keeps the product's name. */
+export const homeName = () => (install().startApp === "shifts" ? productName() : t("app.home"));
 
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -236,7 +238,7 @@ export function App() {
     else screen = <Home company={company} apps={state.apps} go={go} />;
 
     const nav = [
-      { id: "home", label: appName(), href: "#home" },
+      { id: "home", label: homeName(), href: "#home" },
       { id: "my", label: t("app.myShifts"), href: "#my" },
       ...(seesPeople(role) ? [{ id: "roster", label: t("app.roster"), href: "#roster" }] : []),
       ...(tasksOn ? [{ id: "tasks", label: t("app.tasks"), href: "#tasks" }] : []),
