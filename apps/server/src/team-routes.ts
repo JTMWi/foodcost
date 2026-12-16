@@ -15,6 +15,7 @@ import {
 import { InputError, withCompany, type Db } from "@foodcost/db";
 import { removeDevicesOf } from "@foodcost/push";
 import type { SessionVars } from "./session.ts";
+import { sayOf } from "./say.ts";
 
 type Member = { userId: string; companyId: string; role: string; access: Access };
 type Env = { Variables: { member: Member } & SessionVars };
@@ -62,7 +63,7 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
   const headers = (c: Context<Env>) => c.req.raw.headers;
   const fail = (c: Context<Env>, e: unknown) => {
     if (e instanceof InputError)
-      return c.json({ error: e.message, field: e.field }, /^(Only an owner|You can't give)/.test(e.message) ? 403 : 400);
+      return c.json({ error: e.message, field: e.field, ...sayOf(e) }, /^(Only an owner|You can't give)/.test(e.message) ? 403 : 400);
     const err = teamErrorFrom(e);
     return c.json({ error: err.message, field: err.field }, err.status);
   };
