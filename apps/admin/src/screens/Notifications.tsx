@@ -29,6 +29,7 @@ const kindNames = (): Record<string, string> => ({
   tasklate: t("notifications.kind.tasklate"),
   notclocked: t("notifications.kind.notclocked"),
   reminder: t("notifications.kind.reminder"),
+  news: t("notifications.kind.news"),
 });
 
 /** Business > Notifications (ADR 0033): the business's switch for web push and a few figures. Owners and admins. */

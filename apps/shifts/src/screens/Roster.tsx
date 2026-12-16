@@ -686,6 +686,11 @@ export function Roster({
                   </Button>
                 ) : null}
                 {plans ? (
+                  <Button variant="secondary" onClick={() => go("roster/announcements")}>
+                    {t("roster.announcements")}
+                  </Button>
+                ) : null}
+                {plans ? (
                   <Button variant="secondary" onClick={() => go("roster/needs")}>
                     {t("roster.staffingNeeds")}
                   </Button>

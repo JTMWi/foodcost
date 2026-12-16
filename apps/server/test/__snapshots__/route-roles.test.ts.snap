@@ -2,6 +2,7 @@
 
 exports[`who reaches which route > matches the recorded table for every built-in role 1`] = `
 "DELETE /absences/:id: owner admin manager chef
+DELETE /announcements/:id: owner admin manager chef
 DELETE /api-tokens/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /availability/:id: owner admin manager chef
 DELETE /backups/encryption: owner admin
@@ -49,6 +50,7 @@ DELETE /time-off/:id: owner admin manager chef
 DELETE /vendor-papers/:id: owner admin manager
 GET /absences: owner admin manager chef viewer
 GET /absences/candidates/:shiftId: owner admin manager chef
+GET /announcements: owner admin manager chef
 GET /api-tokens: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /apps: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /attendance: owner admin manager
@@ -103,6 +105,7 @@ GET /menus/:id/layout-file: owner admin manager viewer
 GET /menus/:id/picture: owner admin manager viewer
 GET /menus/:id/preview: owner admin manager viewer
 GET /menus/fonts/:id/:file: owner admin manager viewer
+GET /my/announcements: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/attendance: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/availability: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/calendar: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -210,6 +213,7 @@ PATCH /stock/locations/:id: owner admin manager
 PATCH /team/members/:id: owner admin
 PATCH /vendors/:id: owner admin manager
 POST /absences: owner admin manager chef
+POST /announcements: owner admin manager chef
 POST /api-tokens: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /availability: owner admin manager chef
 POST /backups: owner admin

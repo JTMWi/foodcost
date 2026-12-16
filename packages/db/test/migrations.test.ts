@@ -128,6 +128,7 @@ describe("pendingMigrations", () => {
         "0061-order-deadline",
         "0062-serving-instructions",
         "0063-position-colour",
+        "0064-announcements",
       ],
       isNew: false,
       unknown: [],
@@ -423,6 +424,7 @@ for (const target of TARGETS) {
         "menu_font_files",
         "shift_swaps",
         "calendar_feeds",
+        "announcements",
         "company_roles",
         "device_pairings",
       ])

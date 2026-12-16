@@ -501,3 +501,23 @@ body {
   margin-right: 0.5em;
   background: var(--sh-pos);
 }
+
+/* Announcements: what the planners tell everyone. A block with a heavy edge at the top of My shifts; words only. */
+.sh-announce {
+  margin-bottom: 14px;
+}
+.sh-announce__one {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border-left: 6px solid var(--fc-ink);
+  background: var(--fc-field);
+}
+.sh-announce__one p {
+  margin: 0 0 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sh-announce__one .fc-button {
+  width: auto;
+  margin-top: 6px;
+}
