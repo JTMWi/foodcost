@@ -20,6 +20,7 @@ import { api, ApiError, type Barcode, type StockItem, type StockView, type Stock
 import type { Company } from "../App.tsx";
 import { packsAndLoose, plural, qty, time } from "../format.ts";
 import { addCount, cached, keep, useOffline, type PendingCount } from "../offline.ts";
+import { cachedStock, keepStock } from "../site.ts";
 import { SyncBar } from "./SyncBar.tsx";
 import en from "../locales/en/stocktake.json";
 
@@ -37,8 +38,12 @@ const core = (code: string) => code.trim().replace(/^0+/, "");
  * stocktake was opened here: counts stay on the phone until they are sent.
  */
 export function Stocktake({ id, company, go }: { id: string; company: Company; go: (path: string) => void }) {
-  const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
   const [take, setTake] = useState<StocktakeView | null>(() => cached(company.id, `take.${id}`));
+  // The places and items of the site this stocktake is for, which is not always the first one.
+  const [stock, setStock] = useState<StockView | null>(() =>
+    cachedStock(company.id, cached<StocktakeView>(company.id, `take.${id}`)?.siteId ?? ""),
+  );
+  const siteId = take?.siteId ?? "";
   const [group, setGroup] = useStockGroup("inventory");
   const [barcodes, setBarcodes] = useState<Barcode[]>(() => cached(company.id, "barcodes") ?? []);
   const [loc, setLoc] = useState<string | null>(null);
@@ -49,13 +54,6 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
   const [sent, setSent] = useState<PendingCount[]>([]);
 
   useEffect(() => {
-    api<StockView>("/kitchen/stock").then(
-      (v) => {
-        setStock(v);
-        keep(company.id, "stock", v);
-      },
-      () => {},
-    );
     api<StocktakeView>(`/kitchen/stocktakes/${id}`).then(
       (got) => {
         setTake(got);
@@ -74,6 +72,16 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
       () => {},
     );
   }, [company.id, id]);
+  useEffect(() => {
+    if (!siteId) return;
+    api<StockView>(`/kitchen/stock?site=${siteId}`).then(
+      (v) => {
+        setStock(v);
+        keepStock(company.id, siteId, v);
+      },
+      () => {},
+    );
+  }, [company.id, siteId]);
   // A sent count leaves the phone's queue, so fetch the stocktake again to keep showing it as counted.
   useEffect(() => {
     if (lastSent == null) return;

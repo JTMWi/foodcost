@@ -9,6 +9,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - **Restore:** the books come back only into the business they came from and only while its books are still empty (the starting chart is replaced). Posted entries come back posted, with their numbers. When the books already hold entries, the restore leaves them alone and says so; the nightly copy of the server keeps earlier states.
 - **Not in the file:** suppliers' VAT numbers, addresses and bank accounts (Books, Suppliers). They stay in the nightly copy of the server.
 
+## Next: the Stock app counts, moves and orders for the site you choose
+
+- A business with more than one site now sees a Site choice on the Stock app's Home, Items and Movement screens, next to the one Orders already had. The choice is kept on the phone and shared by all of them.
+- Home shows that site's stock and low items and starts a stocktake for it. Items and the Received, Moved and Thrown away screens work on its places. A stocktake of a second site opens with that site's places and items, also without signal.
+- A business with one site sees no change.
+
 ## Next: wages against sales, on the roster
 
 - **Shifty, roster:** an owner or admin can type what a site sold in the week. The line above the week then says what planned wages are as a share of sales, and, once the timesheets of the week are approved, the same for the hours really worked. Nothing is shown for worked wages until a timesheet is approved, and no amount appears where it would give away one person's wage.
