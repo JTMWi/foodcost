@@ -52,6 +52,10 @@ for (const name of readdirSync(DIR).filter((f) => f.endsWith(".json") && f !== "
     if (!(key in english))
       problems.push(`${name}: "${key}" is not a sentence the server sends (any more). Take it out or fix the spelling.`);
     else if (typeof translated !== "string" || !translated.trim()) problems.push(`${name}: "${key}" has no text.`);
+    else {
+      const holes = (x) => (String(x).match(/\{\{\w+\}\}/g) ?? []).sort().join(" ");
+      if (holes(key) !== holes(translated)) problems.push(`${name}: "${key}" must use the same {{values}} as the English text.`);
+    }
   }
   const left = Object.keys(english).filter((k) => !(k in language)).length;
   console.log(
