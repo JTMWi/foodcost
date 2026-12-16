@@ -325,7 +325,13 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
         ) : (
           <>
             {cost ? <CostTrend path={`/kitchen/menu/${id}/cost-trend`} currency={currency} per="portion" /> : null}
-            <Labels labels={m.labels} per="portion" go={go} role={role} />
+            <Labels
+              labels={m.labels}
+              per="portion"
+              go={go}
+              role={role}
+              count={new Set(m.components.map((c) => c.recipeId ?? c.ingredientId)).size}
+            />
           </>
         )}
         {m.hidden ? <p className="fc-line__sub">{t("menu.hiddenFromScreens")}</p> : null}

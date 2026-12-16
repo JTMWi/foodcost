@@ -31,7 +31,7 @@
   "recipes.noPrice": "No price",
   "recipes.method": "Method",
   "recipes.editRecipe": "Edit recipe",
-  "recipes.deleteThisRecipe": "Delete this recipe",
+  "recipes.deleteThisRecipe": "Delete recipe",
   "recipes.yesDelete": "Yes, delete {{name}}",
   "recipes.deleted": "Deleted {{name}}.",
   "recipes.any": "Any {{name}}",

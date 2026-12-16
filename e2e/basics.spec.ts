@@ -264,9 +264,9 @@ test.describe("delete with undo", () => {
       ).json()
     ).id;
     await owner.goto(`/#recipes/${focaccia}`);
-    await owner.getByRole("button", { name: "Delete this recipe" }).click();
+    await owner.getByRole("button", { name: "Delete recipe" }).click();
     await owner.getByRole("button", { name: "Keep it" }).click();
-    await owner.getByRole("button", { name: "Delete this recipe" }).click();
+    await owner.getByRole("button", { name: "Delete recipe" }).click();
     await owner.getByRole("button", { name: "Yes, delete Focaccia" }).click();
     await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
     await expect(owner.getByRole("link", { name: /Focaccia/ })).toHaveCount(0);

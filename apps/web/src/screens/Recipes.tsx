@@ -285,7 +285,13 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
         </IngredientFold>
         {scaled && roughPieces ? <Notice>{t("recipes.piecesRounded")}</Notice> : null}
         {totals ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per="serving" /> : null}
-        <Labels labels={r.labels} per="serving" go={go} role={role} />
+        <Labels
+          labels={r.labels}
+          per="serving"
+          go={go}
+          role={role}
+          count={new Set(r.lines.map((l) => l.ingredientId ?? l.groupId ?? l.subRecipeId)).size}
+        />
         {r.steps.length ? (
           <>
             <h2 className="fc-h2">{t("recipes.method")}</h2>

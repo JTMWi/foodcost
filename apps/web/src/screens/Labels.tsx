@@ -129,9 +129,12 @@ export function Labels({
   per,
   go,
   role,
+  count,
 }: {
   labels: LabelView;
   per: "serving" | "portion";
+  /** How many different ingredients and recipes it is made of: when none of them is checked, one line says so instead of a list. */
+  count?: number;
   go?: (path: string) => void;
   /** Given where a cook may say an unchecked ingredient contains none (only while the allergen display is on). */
   role?: string;
@@ -139,6 +142,7 @@ export function Labels({
   const { settings, choose } = usePersonSettings();
   const [proposed, setProposed] = useState<Set<string> | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [listed, setListed] = useState(false);
   const mayPropose = !!role && !!labels.allergens.detail && editsRecipes(role);
   const someUnchecked = labels.incomplete.some((m) => m.allergens && !m.recipe);
   useEffect(() => {
@@ -165,6 +169,8 @@ export function Labels({
     ? labels.incomplete
     : labels.incomplete.filter((m) => m.allergens).map((m) => ({ ...m, nutrition: null }));
   const d = a.detail;
+  // Nothing is checked yet: the same warning on every ingredient says one thing, so it is said once, and the list is a tap away.
+  const noneChecked = !!count && incomplete.length >= count && incomplete.every((m) => m.allergens);
   return (
     <>
       <h2 className="fc-h2">{t("labels.allergens")}</h2>
@@ -234,8 +240,17 @@ export function Labels({
           })}
         </>
       ) : null}
-      {incomplete.length ? (
-        <details className="fc-details">
+      {noneChecked && !listed ? (
+        <>
+          <p className="fc-lead">{t("labels.noneChecked", { count })}</p>
+          <Actions>
+            <Button variant="secondary" onClick={() => setListed(true)}>
+              {t("labels.checkNow")}
+            </Button>
+          </Actions>
+        </>
+      ) : incomplete.length ? (
+        <details className="fc-details" open={noneChecked || undefined}>
           <summary>{t("labels.missingTitle")}</summary>
           <p className="fc-lead">{t("labels.missingLead")}</p>
           {problem ? (

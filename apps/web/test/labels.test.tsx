@@ -52,6 +52,34 @@ describe("allergens and nutrition on a dish", () => {
   });
 });
 
+describe("when nothing is checked yet", () => {
+  const three = [row("i1", "Salt", true, "data"), row("i2", "Egg", true, null), row("i3", "Oil", true, "data")];
+
+  it("says so once, and lists the ingredients only after Check them now", () => {
+    const go = vi.fn();
+    render(<Labels labels={view({ notChecked: ["Salt", "Egg", "Oil"] }, three)} per="serving" go={go} count={3} />);
+    expect(screen.getByText("None of the 3 ingredients has been checked for allergens.")).toBeTruthy();
+    expect(screen.queryByRole("listitem")).toBeNull();
+    expect(screen.queryByText("Ingredients with gaps")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check them now" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.queryByText(/None of the 3 ingredients/)).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Fix Egg" }));
+    expect(go).toHaveBeenCalledWith("prices/i2");
+  });
+
+  it("keeps the list as it was once some ingredient is checked", () => {
+    // Four ingredients, three of them not checked: the list, folded, and no single line.
+    render(<Labels labels={view({ notChecked: ["Salt", "Egg", "Oil"] }, three)} per="serving" count={4} />);
+    expect(screen.queryByText(/has been checked for allergens/)).toBeNull();
+    expect(screen.getByText("Ingredients with gaps")).toBeTruthy();
+    // A gap in nutrition alone is not "not checked".
+    cleanup();
+    render(<Labels labels={view({}, [row("i1", "Salt", false, "data")])} per="serving" count={1} />);
+    expect(screen.queryByText(/has not been checked/)).toBeNull();
+  });
+});
+
 describe("saying an unchecked ingredient contains none (ADR 0028)", () => {
   const detail = { contains: [], mayContain: [], none: [], notChecked: ["Pepper", "Salt"] };
   const labels = view({ notChecked: ["Pepper", "Salt"], detail }, [row("i1", "Pepper", true, null), row("i2", "Salt", true, null)]);
