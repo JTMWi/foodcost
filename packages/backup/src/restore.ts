@@ -622,6 +622,10 @@ const SETTING_NAMES: Record<string, string> = {
   "apps.inventory": "Inventory app on or off",
   "apps.shifts": "Shift planning app on or off",
   "apps.tasks": "Tasks add-on on or off",
+  "apps.dimona": "Dimona list shown or hidden",
+  "apps.stock": "Stock on or off",
+  "apps.screens": "Store screens on or off",
+  "apps.till": "Till on or off",
   [LOGO_SETTING]: "Logo on menus",
 };
 

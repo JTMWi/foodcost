@@ -3,6 +3,15 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Stock, Store screens and the Till can be switched off
+
+- **Back office, Apps:** three new switches. "Stock" (an add-on of food costing), "Till" (an add-on of food costing) and "Store screens". All three start on, so nothing changes until an owner or admin switches one off.
+- **Off closes the part for everyone.** Its screens' routes answer "switched off" whoever asks. Nothing is deleted: stock, counts, paired screens and an enrolled till stay, and come back when the part is switched on again. A paired screen and a till stay paired while off.
+- With Stock off, recipes, prices, the menu and the kitchen's orders go on as before, and what is sold is still written down. The Stock app at /inventory/ is part of Stock and goes off with it.
+- Menus on screens need both food costing and Store screens.
+- Not yet: the phone app's tabs, Home and the back office menu still show a part that is off until the next update, which makes every screen follow the switches.
+- Database change: none.
+
 ## Next: kept supplier papers are in the business backup
 
 - Backups: the papers kept for a supplier (delivery notes, contracts, price lists, credit notes) are now in the business backup file, as part of Inventory, and come back with a restore when they are gone. A restore reads each file's type from its bytes again and keeps the limits of 12 MB per paper and 500 per supplier.

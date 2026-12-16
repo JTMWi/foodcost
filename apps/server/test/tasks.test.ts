@@ -36,7 +36,16 @@ describe("the tasks add-on", () => {
     for (const p of ["/tasks/day", "/tasks/library", "/tasks/assignments/1/complete", "/my/tasks"]) expect(appOfPath(p), p).toBe("tasks");
     expect(appOfPath("/my/roster")).toBe("shifts");
     expect(appOfPath("/api/v1/tasks/library")).toBe("tasks");
-    expect(await json(await call("/apps", cook))).toEqual({ kitchen: false, inventory: false, shifts: true, tasks: false, dimona: true });
+    expect(await json(await call("/apps", cook))).toEqual({
+      kitchen: false,
+      inventory: false,
+      shifts: true,
+      tasks: false,
+      dimona: true,
+      stock: false,
+      screens: true,
+      till: false,
+    });
     // Off: nothing of it answers, for anyone, and says which switch it is.
     for (const who of [owner, manager, cook]) {
       const r = await call("/tasks/day?" + week, who);
@@ -57,6 +66,9 @@ describe("the tasks add-on", () => {
       shifts: true,
       tasks: true,
       dimona: true,
+      stock: false,
+      screens: true,
+      till: false,
     });
     expect((await call("/tasks/day?" + week, cook)).status).toBe(200);
   });

@@ -101,7 +101,7 @@ export {
   type Planner,
 } from "./members.ts";
 export { BACK_OFFICE_TWO_STEP, entrantsWithoutTwoStep, getBackOfficeTwoStep, hasTwoStep, setBackOfficeTwoStep } from "./backoffice.ts";
-export { APP_NAMES, appDefaults, getCompanyApps, setCompanyApps, type CompanyApps, type StartApp } from "./apps.ts";
+export { APP_NAMES, APP_NEEDS, appDefaults, withNeeds, getCompanyApps, setCompanyApps, type CompanyApps, type StartApp } from "./apps.ts";
 export {
   accountExists,
   invitationInfo,

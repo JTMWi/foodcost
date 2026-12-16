@@ -68,6 +68,12 @@ export interface Apps {
   tasks: boolean;
   /** The Dimona list in shift planning; a business that does not use it hides it. */
   dimona?: boolean;
+  /** Stock, an add-on of food costing. Like the two below, a part the business can switch off; not said = on. */
+  stock?: boolean;
+  /** Store screens: paired screens, menus on screens, the clock kiosk. */
+  screens?: boolean;
+  /** Our own till, an add-on of food costing. */
+  till?: boolean;
 }
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;

@@ -1,0 +1,41 @@
+# 0034 Optional parts: a business uses only what it needs
+
+Date: 2026-12-16 · Status: accepted (phase 1 built; phase 2, the screens that follow the switches, comes next)
+
+## Context
+Foodcost grew from food costing into shift planning, tasks, store screens and the connection to our own till. John
+wants a business to use only the parts it needs and to hide the rest, and whatever is on to work together with no
+set-up between the parts. The assessment doc "Splitting Foodcost into optional components" and his answers of
+16 December 2026 are the source.
+
+## Decision
+- **One program, one image, one database; switches per business.** No separate packages or images, no licence keys
+  and no list per install: the owner of the business decides (back office, Apps). Every install runs every migration
+  and holds every table whatever is on, so switching a part on later, a restore and an update all stay the same.
+- **The parts** (`packages/auth/src/apps.ts`): food costing (`kitchen`), stock (`stock`, new), the inventory app
+  (`inventory`), shift planning (`shifts`), tasks (`tasks`), the Dimona list (`dimona`), store screens (`screens`, new)
+  and the till (`till`, new). `APP_NEEDS` says what each stands on: stock and the till need food costing, the inventory
+  app needs stock, tasks need shift planning, store screens need nothing. A part whose need is off is off whatever was
+  chosen for it (`withNeeds`), and its own choice is kept for when the need comes back.
+- **Stock is an add-on of food costing, never the other way.** Stock counts the ingredient list, which food costing
+  holds. Stock without recipes was weighed and turned down (John, C2).
+- **Off closes the routes, for everyone.** `appsOfPath` (`apps/server/src/app-routes.ts`) names the parts a path needs;
+  one that is off answers 403 with `appOff`, naming the switch to look at (food costing when stock is off because of
+  it). The menus a screen shows need food costing and store screens both. A paired screen and an enrolled till hub get
+  the same 403, never a 401: they stay paired and go on when the part is on again.
+- **Off deletes nothing and stops no record.** With stock off, what is sold and what the kitchen finishes is still
+  written down as it was, so the figures are there when stock is switched on again; only the stock routes and screens
+  are closed.
+- **The new switches start on.** A business that never chose keeps everything it had before they existed.
+- **Parts work together by themselves.** A link between two parts shows when both are on and leaves no gap when one
+  is off (a recipe task is a plain task without food costing; a till sale moves stock only where there is stock).
+  Phase 2 gives each link a test with both on and with one off.
+- **Later parts are born optional.** Payrolling and accounting each arrive with a switch, a need and a backup part of
+  their own.
+
+## Consequences
+- A new route belongs to food costing unless `appsOfPath` names it otherwise; a new part is a name in `APP_NAMES`, a
+  line in `APP_NEEDS`, its paths, its words in `OFF`, the body shape of `PUT /apps`, its setting in the backup's
+  `SETTING_PART` and a switch on the Apps screen.
+- Four combinations are tested on every release: shift planning alone, food costing alone, food costing with stock,
+  and everything on. Others work by the same rules but get less checking.
