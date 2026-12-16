@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: roster mail in your own language
+
+- **Mail:** roster mails (new, changed or removed shifts, days off, swaps) are written in the language the person chose under You, Language, as the push notifications already are. A person who chose nothing gets English.
+
 ## Next: the books in the business backup
 
 - **Backups:** the books are now a part of the business backup (Books, beside Inventory, Stock, Recipes, Menu, Production, Shifts and Tasks). A backup of everything holds them, and one can be made of the books alone.
