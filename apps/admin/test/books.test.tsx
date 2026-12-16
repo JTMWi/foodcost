@@ -348,4 +348,33 @@ describe("the Books screen", () => {
     expect(sent.countedCents).toBe(7750);
     expect(await screen.findByText("Counted 77.50; the books expected 80.00. The difference is -2.50.")).toBeTruthy();
   });
+  it("shows the VAT grids and records a filing with the day typed", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const server = fakeServer({
+      ...open,
+      "GET /kitchen/books/vat": {
+        body: {
+          period: { kind: "quarter", number: 1, from: "2031-01-01", to: "2031-03-31" },
+          grids: { "03": 30000, "54": 6300, "59": 2100, "71": 4200, "72": 0 },
+          outsideCents: 0,
+          withoutCode: 0,
+          check: { expected54Cents: 6300, differenceCents: 0 },
+          filed: null,
+          doubts: [],
+        },
+      },
+      "GET /kitchen/books/vat/returns": { body: { returns: [] } },
+      "POST /kitchen/books/vat/filed": { status: 201, body: {} },
+    });
+    render(<BooksScreen role="owner" go={() => {}} />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "VAT" }));
+    expect(await screen.findByText("Return from 2031-01-01 to 2031-03-31")).toBeTruthy();
+    expect(screen.getByText("Amount to pay")).toBeTruthy();
+    expect(screen.getByText("42.00")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Day you filed"), { target: { value: "2031-04-10" } });
+    fireEvent.click(screen.getByRole("button", { name: "I filed it" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/vat/filed")).toHaveLength(1));
+    expect(server.sent("/kitchen/books/vat/filed")[0]!.body).toMatchObject({ quarter: 1, filedOn: "2031-04-10" });
+  });
 });

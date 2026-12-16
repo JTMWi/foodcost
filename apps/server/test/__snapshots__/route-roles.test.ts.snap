@@ -88,6 +88,8 @@ GET /books/suppliers: owner admin
 GET /books/suppliers/:vendorId: owner admin
 GET /books/takings: owner admin
 GET /books/takings/from-till: owner admin
+GET /books/vat: owner admin
+GET /books/vat/returns: owner admin
 GET /clock/board: owner admin manager
 GET /clock/my-address: owner admin manager
 GET /clock/pins: owner admin manager
@@ -272,6 +274,8 @@ POST /books/sales: owner admin
 POST /books/sales/:id/receive: owner admin
 POST /books/setup: owner admin
 POST /books/takings: owner admin
+POST /books/vat/file: owner admin
+POST /books/vat/filed: owner admin
 POST /books/years: owner admin
 POST /books/years/:id/close: owner admin
 POST /clock/corrections: owner admin manager

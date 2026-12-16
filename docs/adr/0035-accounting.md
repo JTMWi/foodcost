@@ -88,3 +88,9 @@ everything below that touches them is unconfirmed and says so.
 ## Phases (John, A4 and A12)
 Phases 1 (books) and 2 (purchases and payables) are built in a row; then John is asked again. Phases 3 to 4 (sales and
 customers, bank and cash) follow on his go per step; phases 5 to 8 are decided after phase 4.
+
+## Phase 5: VAT return
+
+`vat-return.ts` works a month or quarter out from posted lines: net sales by VAT code to grids 03/02/01/00 (A/B/C/D), VAT on 451 to grid 54 and on 411 to 59, credit notes (found through `ledger_sales` and `ledger_bills` of kind credit) to 49/64 and 85/63, purchases to 81 (goods), 82 (other) and 83 (investments) by account, results 71 and 72. Settlement entries (source `vat-return`) are left out so a filed period still reads the same. `fileVatReturn` posts one entry in the miscellaneous journal on the last day of the period (451 and 411 to 450 or 412) and writes `ledger_vat_returns` (migration 0069); a period is filed once, and only when it is over. `intervatFile` writes the Intervat XML in ISO-8859-1 from declarant details typed each time and never kept. Decision A8 stands: the file is uploaded by hand.
+
+Doubts, listed on the screen and in the changelog: the XML structure comes from vendor documentation and is unverified; grids 44-48, 55-57, 61, 62, 86-88 and 91 are not computed; sales under code X are in no grid.

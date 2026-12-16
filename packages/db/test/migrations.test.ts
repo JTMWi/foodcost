@@ -133,6 +133,7 @@ describe("pendingMigrations", () => {
         "0066-bills",
         "0067-sales",
         "0068-bank",
+        "0069-vat-returns",
       ],
       isNew: false,
       unknown: [],
@@ -442,6 +443,7 @@ for (const target of TARGETS) {
         "ledger_sale_receipts",
         "ledger_bank_lines",
         "ledger_cash_counts",
+        "ledger_vat_returns",
         "company_roles",
         "device_pairings",
       ])

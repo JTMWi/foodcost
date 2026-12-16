@@ -512,6 +512,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   ledger_sale_receipts: BOOKS_NOT_YET,
   ledger_bank_lines: BOOKS_NOT_YET,
   ledger_cash_counts: BOOKS_NOT_YET,
+  ledger_vat_returns: BOOKS_NOT_YET,
   announcements: "an announcement is news of the day for the staff of that moment; it is not worth bringing back weeks later",
   calendar_feeds: "a calendar address is a secret that was handed out; after a restore people make a new one",
   push_subscriptions:

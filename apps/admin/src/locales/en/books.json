@@ -64,6 +64,7 @@
   "books.tabSuppliers": "Suppliers",
   "books.tabBank": "Bank",
   "books.tabCash": "Cash",
+  "books.tabVat": "VAT",
   "books.owedTotal": "Owed to suppliers",
   "books.noBills": "No bills booked yet.",
   "books.creditNote": "Credit note",

@@ -570,6 +570,22 @@ export interface LedgerCashCountsTable {
   created_at: number;
 }
 
+/** A VAT return that was filed by hand: the grids as they were, what was due (negative = to recover), and the settlement entry. */
+export interface LedgerVatReturnsTable {
+  id: string;
+  company_id: string;
+  period_from: string;
+  period_to: string;
+  /** JSON: grid number to cents. */
+  grids: string;
+  due_cents: number;
+  entry_id: string | null;
+  filed_on: string;
+  note: string | null;
+  created_by: string;
+  created_at: number;
+}
+
 /** Something a planner tells all staff, one way; shown until `until` (an ISO date) or until it is taken away. */
 export interface AnnouncementsTable {
   id: string;
@@ -1552,6 +1568,7 @@ export interface Database {
   ledger_sale_receipts: LedgerSaleReceiptsTable;
   ledger_bank_lines: LedgerBankLinesTable;
   ledger_cash_counts: LedgerCashCountsTable;
+  ledger_vat_returns: LedgerVatReturnsTable;
   company_roles: CompanyRolesTable;
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;
