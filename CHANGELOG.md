@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the till gets the establishment unit number from the site
+
+- The Sites screen's "Establishment unit number" now also goes to the own till as ten digits (till contract 0.4.0), however it was typed. A number that is not ten digits is left out and the till asks for it to be filled in.
+
 ## Next: what a week costs in wages, on the roster
 
 - Owners and admins see, above the week on the roster, the hours planned and about what they cost in wages: the gross hourly wage of each contract times the paid hours, plus a mark-up per kind of contract that the business types itself (empty to start; the app suggests none). It is an estimate, never called payroll.
