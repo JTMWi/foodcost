@@ -9,5 +9,6 @@
   "app.somethingWentWrong": "Something went wrong.",
   "app.recipes2": "recipes",
   "app.shifts": "Shifts",
-  "app.home": "Home"
+  "app.home": "Home",
+  "app.orders": "Orders"
 }

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { productName, textsOf } from "@foodcost/ui";
-import { ask, Offline, Unpaired, type Config } from "./api.ts";
+import { ask, Offline, SwitchedOff, Unpaired, type Config } from "./api.ts";
 import { Display } from "./modes/Display.tsx";
 import { Kitchen } from "./modes/Kitchen.tsx";
 import { Menu } from "./modes/Menu.tsx";
@@ -39,6 +39,8 @@ export function App() {
   const [lastGood, setLastGood] = useState(0);
   const [offline, setOffline] = useState(false);
   const [checked, setChecked] = useState(false);
+  /** Store screens are switched off for the business: still paired, so no code is shown and nothing is forgotten. */
+  const [switchedOff, setSwitchedOff] = useState(false);
   const heard = useRef(0);
 
   const load = useCallback(async () => {
@@ -47,11 +49,15 @@ export function App() {
       setConfig(c);
       setPairing(null);
       setOffline(false);
+      setSwitchedOff(false);
       heard.current = Date.now();
       setLastGood(heard.current);
     } catch (e) {
-      if (e instanceof Unpaired) setConfig(null);
-      else if (e instanceof Offline) setOffline(true);
+      if (e instanceof SwitchedOff) setSwitchedOff(true);
+      else if (e instanceof Unpaired) {
+        setSwitchedOff(false);
+        setConfig(null);
+      } else if (e instanceof Offline) setOffline(true);
     } finally {
       setChecked(true);
     }
@@ -62,14 +68,14 @@ export function App() {
   }, [load]);
   // A paired screen asks again now and then: a change of mode or options in the back office reaches it by itself.
   useEffect(() => {
-    if (!config) return;
+    if (!config && !switchedOff) return;
     const id = setInterval(() => void load(), CONFIG_EVERY_MS);
     return () => clearInterval(id);
-  }, [config, load]);
+  }, [config, switchedOff, load]);
 
   // An unpaired screen shows a code and asks every few seconds whether someone typed it.
   useEffect(() => {
-    if (!checked || config) return;
+    if (!checked || config || switchedOff) return;
     let stop = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const fresh = async () => {
@@ -115,9 +121,16 @@ export function App() {
       stop = true;
       if (timer) clearTimeout(timer);
     };
-  }, [checked, config, load]);
+  }, [checked, config, switchedOff, load]);
 
   if (!checked) return <main className="sc sc--center">{t("app.loading")}</main>;
+  if (switchedOff)
+    return (
+      <main className="sc sc--center">
+        <p className="sc-small">{t("app.switchedOff")}</p>
+        <p className="sc-small">{t("app.switchedOffHow")}</p>
+      </main>
+    );
   if (!config) {
     return (
       <main className="sc sc--center">

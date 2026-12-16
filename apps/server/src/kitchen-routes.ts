@@ -2,7 +2,7 @@ import type { Mailer } from "@foodcost/mail";
 import type { Pusher } from "@foodcost/push";
 import { Hono, type Context } from "hono";
 import { routePath } from "hono/route";
-import { ApiTokenError, loadAccess, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
+import { ApiTokenError, getCompanyApps, loadAccess, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
 import {
   ConflictError,
   InputError,
@@ -226,7 +226,7 @@ export function kitchenRoutes(
   // Before the history routes: "/orders/menu" and "/orders/open" are fixed paths, not an order's id.
   kitchenOrderRoutes(app, kit);
   orderHistoryRoutes(app, kit);
-  homeRoutes(app, kit);
+  homeRoutes(app, kit, opts.startApp ?? "kitchen");
   homeLayoutRoutes(app, kit);
 
   orderRoutes(app, kit);
@@ -241,7 +241,14 @@ export function kitchenRoutes(
   });
   nutritionRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body });
   barcodeRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext });
-  invoiceRoutes(app, db, opts.sealer ?? null, { allowed, refuse, body, changeContext, company });
+  invoiceRoutes(app, db, opts.sealer ?? null, {
+    allowed,
+    refuse,
+    body,
+    changeContext,
+    company,
+    stockOn: async (c) => (await run(c, (s) => getCompanyApps(s, opts.startApp ?? "kitchen"))).stock,
+  });
   if (opts.backups)
     backupRoutes(app, db, opts.sealer ?? null, opts.backups, { allowed, refuse, body, changeContext, company, passwordAgain, log });
 

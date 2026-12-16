@@ -3,6 +3,8 @@ export class Unpaired extends Error {}
 export class Offline extends Error {}
 /** The server understood and said no, in words for the person (a rule, a limit). */
 export class Refused extends Error {}
+/** The business switched store screens off (back office, Apps). The screen is still paired and goes on when they are on again. */
+export class SwitchedOff extends Refused {}
 
 export async function ask<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   let res: Response;
@@ -18,7 +20,8 @@ export async function ask<T>(path: string, init: { method?: string; body?: unkno
   }
   if (res.status === 401) throw new Unpaired();
   if (res.status === 400 || res.status === 429 || res.status === 403) {
-    const said = (await res.json().catch(() => ({}))) as { error?: unknown };
+    const said = (await res.json().catch(() => ({}))) as { error?: unknown; appOff?: unknown };
+    if (res.status === 403 && said.appOff === "screens") throw new SwitchedOff(typeof said.error === "string" ? said.error : "");
     throw new Refused(typeof said.error === "string" ? said.error : "");
   }
   if (!res.ok) throw new Offline();

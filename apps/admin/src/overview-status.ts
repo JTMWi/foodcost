@@ -21,9 +21,12 @@ const backupWords = () => ({
 });
 const appWords = () => ({
   kitchen: t("overview.app_kitchen"),
+  stock: t("overview.app_stock"),
   inventory: t("overview.app_inventory"),
   shifts: t("overview.app_shifts"),
   tasks: t("overview.app_tasks"),
+  screens: t("overview.app_screens"),
+  till: t("overview.app_till"),
 });
 const join = (parts: string[]) => parts.filter(Boolean).join(" · ");
 
@@ -89,7 +92,10 @@ export async function loadStatus(entries: string[], apps: Apps, now = Date.now()
     }),
   ]);
   if (has("apps")) {
-    const on = (["kitchen", "inventory", "shifts", "tasks"] as const).filter((a) => apps[a]).map((a) => appWords()[a]);
+    // A part the answer does not name is on (ADR 0034).
+    const on = (["kitchen", "stock", "inventory", "till", "shifts", "tasks", "screens"] as const)
+      .filter((a) => apps[a] !== false)
+      .map((a) => appWords()[a]);
     out.apps = { text: t("overview.apps", { list: on.join(", ") }), attention: false };
   }
   return out;
