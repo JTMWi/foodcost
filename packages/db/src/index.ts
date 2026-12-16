@@ -44,6 +44,7 @@ export {
   type ChangeView,
   type HistoryTable,
   pruneChanges,
+  scrubHistory,
   HISTORY_KEPT_FOREVER,
 } from "./history.ts";
 export { businessDate, isTimeZone } from "./business-day.ts";

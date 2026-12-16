@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the hourly wage is kept out of backups and the change history
+
+- Backup files no longer hold the hourly wage of a contract, and a restore never writes one: a contract that comes back after a restore has no wage until someone types it again, and the wage of a contract that is still here is left as it is.
+- The change history keeps no wage either. Changing only the wage leaves no line, and Undo of a contract change or removal never brings a wage back.
+- Change lines about contracts that were written before this and still held a wage are removed on the next hourly clean-up. Older backup files that hold wages are still read; the wages in them are ignored.
+
 ## Next: Stock, Store screens and the Till can be switched off
 
 - **Back office, Apps:** three new switches. "Stock" (an add-on of food costing), "Till" (an add-on of food costing) and "Store screens". All three start on, so nothing changes until an owner or admin switches one off.

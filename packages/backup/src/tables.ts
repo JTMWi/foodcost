@@ -8,8 +8,12 @@ import type { Part } from "./parts.ts";
  * silently drop data. The test checks that every company table is either
  * here or in NOT_BACKED_UP with a reason.
  */
-type Columns<T extends CompanyTable> = Record<Exclude<keyof Database[T], "company_id" | "seq">, true>;
-const c = <T extends CompanyTable>(cols: Columns<T>) => Object.keys(cols);
+type Columns<T extends CompanyTable> = Record<Exclude<keyof Database[T], "company_id" | "seq">, boolean>;
+/** `true` goes in the file; `false` is a column that is known and left out on purpose (never in a backup, never restored). */
+const c = <T extends CompanyTable>(cols: Columns<T>) =>
+  Object.entries(cols)
+    .filter(([, inFile]) => inFile)
+    .map(([k]) => k);
 
 export const COLUMNS = {
   sites: c<"sites">({
@@ -293,7 +297,8 @@ export const COLUMNS = {
     starts_on: true,
     ends_on: true,
     weekly_minutes: true,
-    hourly_wage_cents: true,
+    // The hourly wage stays out of backups: after a restore it is typed again (John, 16 Dec).
+    hourly_wage_cents: false,
     function_class: true,
     written: true,
     flexi_agreement_signed_on: true,
