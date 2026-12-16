@@ -126,6 +126,7 @@ describe("pendingMigrations", () => {
         "0059-push",
         "0060-menu-fonts",
         "0061-order-deadline",
+        "0062-serving-instructions",
       ],
       isNew: false,
       unknown: [],
@@ -443,12 +444,33 @@ for (const target of TARGETS) {
       expect(
         await db
           .selectFrom("menu_items")
-          .select(["id", "customer_description", "hidden_from_display", "sold_out", "course", "plate_minutes", "addons"])
+          .select([
+            "id",
+            "customer_description",
+            "hidden_from_display",
+            "sold_out",
+            "course",
+            "plate_minutes",
+            "addons",
+            "serving_instructions",
+            "serving_photos",
+          ])
           .where("company_id", "=", "up")
           .execute(),
         // 0055: a dish that was there has no course and no minutes to plate. 0057: and no add-ons.
+        // 0062: and nothing about how it is served.
       ).toEqual([
-        { id: "mi1", customer_description: null, hidden_from_display: 0, sold_out: 0, course: null, plate_minutes: null, addons: null },
+        {
+          id: "mi1",
+          customer_description: null,
+          hidden_from_display: 0,
+          sold_out: 0,
+          course: null,
+          plate_minutes: null,
+          addons: null,
+          serving_instructions: null,
+          serving_photos: null,
+        },
       ]);
       // 0021: a declaration that was there keeps its fields and answers no line; the new tables start empty.
       expect(

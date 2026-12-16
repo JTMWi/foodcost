@@ -413,24 +413,32 @@ export function ChecksLine({
   siteId,
   version,
   go,
+  onBlocked,
 }: {
   from: string;
   to: string;
   siteId: string;
   version: number;
   go: (path: string) => void;
+  /** Told which shifts a check stops (not let through), so the roster can mark them. */
+  onBlocked?: (shiftIds: string[]) => void;
 }) {
   const [data, setData] = useState<Checked | null>(null);
   useEffect(() => {
     let live = true;
     api<Checked>(`/kitchen/roster/checks?from=${from}&to=${to}&siteId=${encodeURIComponent(siteId)}`).then(
-      (d) => (live ? setData(d) : undefined),
+      (d) => {
+        if (!live) return;
+        setData(d);
+        onBlocked?.([...new Set(d.findings.filter((f) => f.level === "block" && !f.overridden).map((f) => f.shiftId))]);
+      },
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [from, to, siteId, version]);
+    // The roster hands in a state setter, which never changes.
+  }, [from, to, siteId, version, onBlocked]);
   if (!data?.checked) return null;
   const warnings = data.findings.filter((f) => f.level === "warn").length;
   return (

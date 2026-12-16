@@ -35,7 +35,22 @@ export interface TicketLine {
   outAt: number | null;
   /** True when the asking display makes it: one of its stations, or a dish without a station. */
   own: boolean;
+  /** True when the dish says how it is served (words or pictures): the display can open them with a tap, they are never on the card. */
+  served: boolean;
 }
+/** How a dish of an order is served, as the display shows it after a tap: words and picture ids, never a price. */
+export interface LineServing {
+  name: string;
+  instructions: string | null;
+  photos: string[];
+}
+const photoIds = (json: string | null): string[] => {
+  try {
+    return (JSON.parse(json ?? "[]") as unknown[]).filter((id): id is string => typeof id === "string");
+  } catch {
+    return [];
+  }
+};
 export interface Ticket {
   id: string;
   label: string;
@@ -177,10 +192,13 @@ async function tickets(
   const dishIds = [...new Set(lines.map((l) => l.menu_item_id).filter((x): x is string => !!x))];
   const offered = new Map(
     dishIds.length
-      ? (await scope.selectFrom("menu_items").select(["id", "addons"]).where("id", "in", dishIds).execute()).map((d) => [
-          d.id,
-          readAddons(d.addons),
-        ])
+      ? (
+          await scope
+            .selectFrom("menu_items")
+            .select(["id", "addons", "serving_instructions", "serving_photos"])
+            .where("id", "in", dishIds)
+            .execute()
+        ).map((d) => [d.id, { addons: readAddons(d.addons), served: !!d.serving_instructions || photoIds(d.serving_photos).length > 0 }])
       : [],
   );
   return orders.map((o) => ({
@@ -192,7 +210,8 @@ async function tickets(
       .filter((l) => l.order_id === o.id)
       .map((l) => {
         const has = readAddons(l.addons);
-        const dish = offered.get(l.menu_item_id ?? "") ?? [];
+        const known = offered.get(l.menu_item_id ?? "");
+        const dish = known?.addons ?? [];
         return {
           id: l.id,
           name: l.name,
@@ -208,6 +227,7 @@ async function tickets(
           extraMinutes: l.extra_minutes ?? 0,
           outAt: l.out_at == null ? null : Number(l.out_at),
           own: owns(stations, l.station_id),
+          served: known?.served ?? false,
         };
       }),
   }));
@@ -238,6 +258,39 @@ async function one(scope: CompanyScope, siteId: string, stations: readonly strin
   const found = (await tickets(scope, siteId, stations, { id: orderId }))[0];
   if (!found) throw new InputError("That order isn't there any more.", "id");
   return found;
+}
+
+/**
+ * How one dish of an open order at the site is served: the dish's own words and pictures as they are now. Null when the line is not
+ * there (another site, a closed order, a line taken off) or its dish is gone. A display asks for it only after a tap on the dish.
+ */
+export async function servingOfLine(
+  scope: CompanyScope,
+  input: { orderId: string; lineId: string; siteId: string },
+): Promise<LineServing | null> {
+  const order = await scope
+    .selectFrom("kitchen_orders")
+    .select("id")
+    .where("id", "=", input.orderId)
+    .where("site_id", "=", input.siteId)
+    .where("closed_at", "is", null)
+    .executeTakeFirst();
+  if (!order) return null;
+  const line = await scope
+    .selectFrom("kitchen_order_lines")
+    .select(["menu_item_id", "name"])
+    .where("id", "=", input.lineId)
+    .where("order_id", "=", order.id)
+    .where("removed_at", "is", null)
+    .executeTakeFirst();
+  if (!line?.menu_item_id) return null;
+  const dish = await scope
+    .selectFrom("menu_items")
+    .select(["serving_instructions", "serving_photos"])
+    .where("id", "=", line.menu_item_id)
+    .executeTakeFirst();
+  if (!dish) return null;
+  return { name: line.name, instructions: dish.serving_instructions, photos: photoIds(dish.serving_photos) };
 }
 
 /** A display accepts an order: its own lines that nobody accepted yet start counting from now. Asked twice, nothing changes. */

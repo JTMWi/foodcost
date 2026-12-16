@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   useLeaveWarning,
   Actions,
@@ -21,7 +21,8 @@ import {
   unitShort,
 } from "@foodcost/ui";
 import { api, ApiError, costReportHref, editsMenu, seesCosts } from "../api.ts";
-import { Labels, type LabelView } from "./Labels.tsx";
+import { PhotoEditor, PhotoGallery } from "./Photos.tsx";
+import { GapIcons, IngredientFold, Labels, type LabelView, type LineGaps } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import { isUnit, UNITS as UNIT_SIZES } from "@foodcost/costing";
@@ -66,6 +67,8 @@ interface MenuItemView {
   category: string | null;
   ownTargetPercent: number | null;
   customerDescription: string | null;
+  servingInstructions?: string | null;
+  servingPhotos?: string[];
   hidden: boolean;
   soldOut: boolean;
   targetPercent: number;
@@ -82,6 +85,8 @@ interface MenuItemView {
     costCents?: number | null;
     problem?: string;
     incomplete?: boolean;
+    /** What the part lacks: unchecked allergens, nutrition left out of the numbers. */
+    gaps?: LineGaps;
   }[];
   prices?: { channel: Channel; priceCents: number; vatPercent: number }[];
   labels: LabelView;
@@ -291,22 +296,42 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
             ) : null}
           </>
         ) : null}
-        <h2 className="fc-h2">{t("menu.onThePlate")}</h2>
-        {m.components.map((c) => (
-          <Line
-            key={c.id}
-            {...(cost ? { status: c.costCents == null || c.incomplete ? ("attention" as const) : ("good" as const) } : {})}
-            label={`${qty(c.qty)} ${c.unit === SERVING ? t("menu.servings", { count: c.qty }) : unitShort(c.unit)} ${c.name}`}
-            {...partSub(c, !!cost)}
-            value={cost ? c.costCents == null ? <Missing>{t("menu.noPrice")}</Missing> : money(c.costCents, currency) : ""}
-          />
-        ))}
+        {m.servingInstructions || m.servingPhotos?.length ? (
+          <>
+            <h2 className="fc-h2">{t("menu.howServed")}</h2>
+            <PhotoGallery ids={m.servingPhotos ?? []} />
+            {m.servingInstructions ? <p className="fc-served">{m.servingInstructions}</p> : null}
+          </>
+        ) : null}
+        {m.components.length ? (
+          <IngredientFold title={t("menu.parts", { count: m.components.length })} gaps={m.components.map((c) => c.gaps)}>
+            {(showNutrition) =>
+              m.components.map((c) => (
+                <Line
+                  key={c.id}
+                  {...(cost ? { status: c.costCents == null || c.incomplete ? ("attention" as const) : ("good" as const) } : {})}
+                  label={`${qty(c.qty)} ${c.unit === SERVING ? t("menu.servings", { count: c.qty }) : unitShort(c.unit)} ${c.name}`}
+                  {...partSub(c, !!cost, showNutrition)}
+                  value={cost ? c.costCents == null ? <Missing>{t("menu.noPrice")}</Missing> : money(c.costCents, currency) : ""}
+                />
+              ))
+            }
+          </IngredientFold>
+        ) : (
+          <h2 className="fc-h2">{t("menu.onThePlate")}</h2>
+        )}
         {m.components.length === 0 ? (
           <p>{t("menu.nothingOnThePlateYet")}</p>
         ) : (
           <>
             {cost ? <CostTrend path={`/kitchen/menu/${id}/cost-trend`} currency={currency} per="portion" /> : null}
-            <Labels labels={m.labels} per="portion" go={go} role={role} />
+            <Labels
+              labels={m.labels}
+              per="portion"
+              go={go}
+              role={role}
+              count={new Set(m.components.map((c) => c.recipeId ?? c.ingredientId)).size}
+            />
           </>
         )}
         {m.hidden ? <p className="fc-line__sub">{t("menu.hiddenFromScreens")}</p> : null}
@@ -358,7 +383,7 @@ type Part = { key: string; target: string; qty: string; unit: string };
 const SERVING = "serving";
 const sameKind = (unit: string) => (isUnit(unit) ? UNITS.filter((u) => UNIT_SIZES[u].kind === UNIT_SIZES[unit].kind) : []);
 /** Under a part on the dish's page: an amount of a recipe says how many servings it is, or why that can't be said. */
-function partSub(c: MenuItemView["components"][number], cost: boolean): { sub?: string } {
+function partSub(c: MenuItemView["components"][number], cost: boolean, showNutrition: boolean): { sub?: ReactNode } {
   const words = [
     c.recipeId && c.unit !== SERVING
       ? c.servings == null
@@ -367,7 +392,16 @@ function partSub(c: MenuItemView["components"][number], cost: boolean): { sub?: 
       : null,
     cost && c.incomplete ? t("menu.someOfThisRecipeSLines") : null,
   ].filter((x): x is string => !!x);
-  return words.length ? { sub: words.join(". ") } : {};
+  const marked = c.gaps?.allergens || (showNutrition && c.gaps?.nutrition);
+  if (!words.length && !marked) return {};
+  return {
+    sub: (
+      <>
+        {words.join(". ")}
+        <GapIcons gaps={c.gaps} nutrition={showNutrition} />
+      </>
+    ),
+  };
 }
 type RecipeChoice = { id: string; name: string; yield: { qty: number; unit: string } | null };
 type PriceDraft = Record<Channel, { price: string; vat: string }>;
@@ -397,6 +431,8 @@ function MenuEditorForm({
   const [category, setCategory] = useState(m?.category ?? "");
   const [target, setTarget] = useState(m?.ownTargetPercent == null ? "" : String(m.ownTargetPercent));
   const [description, setDescription] = useState(m?.customerDescription ?? "");
+  const [served, setServed] = useState(m?.servingInstructions ?? "");
+  const [servedPhotos, setServedPhotos] = useState<string[]>(m?.servingPhotos ?? []);
   const [hidden, setHidden] = useState(m?.hidden ?? false);
   const [prices, setPrices] = useState<PriceDraft>(() => {
     const draft = Object.fromEntries(CHANNELS.map((c) => [c, { price: "", vat: String(settings.vat[c]) }])) as PriceDraft;
@@ -477,6 +513,8 @@ function MenuEditorForm({
       category: category || null,
       targetPercent: wanted,
       customerDescription: description.trim() || null,
+      servingInstructions: served.trim() || null,
+      servingPhotos: servedPhotos,
       hidden,
       prices: priceList,
       components,
@@ -545,6 +583,13 @@ function MenuEditorForm({
               { value: "no", label: t("menu.no") },
             ]}
           />
+          <div className="fc-field">
+            <label htmlFor="dish-served">{t("menu.howServedField")}</label>
+            <textarea id="dish-served" rows={4} maxLength={2000} value={served} onChange={(e) => setServed(e.target.value)} />
+            <span className="fc-field__hint">{t("menu.howServedHint")}</span>
+          </div>
+          <p className="fc-line__sub">{t("menu.howServedPhotos")}</p>
+          <PhotoEditor photos={servedPhotos} onChange={setServedPhotos} of="dish" />
           <h2 className="fc-h2">{t("menu.prices")}</h2>
           <p className="fc-line__sub">
             {tax ? t("menu.pricesAsOnTheMenuVat") : t("menu.pricesBeforeTax")} {t("menu.leaveAChannelEmptyIfYou")}

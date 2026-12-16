@@ -84,6 +84,30 @@ body {
 .fc-details[open] > summary {
   margin-bottom: 8px;
 }
+/* The folded ingredient list: highlighted, with words, while a line lacks allergen or nutrition information. */
+.fc-fold > summary {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fc-fold--gaps > summary {
+  padding: 4px 10px;
+  background: var(--fc-attention);
+  color: var(--fc-on-attention);
+  border-radius: var(--fc-radius-control);
+}
+.fc-fold__flag {
+  font-weight: 600;
+  font-size: 14px;
+}
+.fc-gapicons {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 6px;
+}
+.fc-gapicon {
+  font-size: 15px;
+  line-height: 1;
+}
 /* An item's name that opens its editor: a big enough target, underlined so it reads as a link. */
 .fc-namelink {
   display: inline-flex;
@@ -811,4 +835,9 @@ body {
   left: 66.67%;
   width: 2px;
   background: var(--fc-bad);
+}
+
+/* How a dish is served: the words as they were typed, line breaks kept. */
+.fc-served {
+  white-space: pre-line;
 }

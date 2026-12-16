@@ -27,10 +27,21 @@ export function Check({
 }
 
 /** Asks once more before doing something people rarely mean by accident: the second tap does it. */
-export function TwoTap({ children, again, onConfirm }: { children: ReactNode; again: string; onConfirm: () => void }) {
+export function TwoTap({
+  children,
+  again,
+  onConfirm,
+  main,
+}: {
+  children: ReactNode;
+  again: string;
+  onConfirm: () => void;
+  /** The screen's main button: drawn filled. */
+  main?: boolean;
+}) {
   const [armed, setArmed] = useState(false);
   return (
-    <Button variant="secondary" onClick={() => (armed ? onConfirm() : setArmed(true))}>
+    <Button variant={main ? "primary" : "secondary"} onClick={() => (armed ? onConfirm() : setArmed(true))}>
       {armed ? again : children}
     </Button>
   );

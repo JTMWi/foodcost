@@ -4,7 +4,6 @@ import { runsBusiness, booksOrders, api, ApiError, type Apps, type Me } from "./
 import { Account } from "./screens/Account.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
-import { NewCompany } from "./screens/NewCompany.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import type { SetupNeeds } from "./screens/ServerSetup.tsx";
@@ -23,6 +22,7 @@ const t = textsOf("web", en);
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
 const StockUse = later(() => import("./screens/StockUse.tsx").then((m) => m.StockUse));
 const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
+const NewCompany = later(() => import("./screens/NewCompany.tsx").then((m) => m.NewCompany));
 const NoBusiness = later(() => import("./screens/NoBusiness.tsx").then((m) => m.NoBusiness));
 const Join = later(() => import("./screens/Join.tsx").then((m) => m.Join));
 const ServerSetup = later(() => import("./screens/ServerSetup.tsx").then((m) => m.ServerSetup));
@@ -230,13 +230,13 @@ export function App() {
       return (
         <Screen>
           {/* Only the person who starts a new install makes a business here; anyone else in no business is told whom to ask. */}
-          {state.me.mayCreateCompany ? (
-            <NewCompany onDone={() => void load()} />
-          ) : (
-            <Suspense fallback={<Loading />}>
+          <Suspense fallback={<Loading />}>
+            {state.me.mayCreateCompany ? (
+              <NewCompany onDone={() => void load()} />
+            ) : (
               <NoBusiness me={state.me} onDone={() => void load()} />
-            </Suspense>
-          )}
+            )}
+          </Suspense>
         </Screen>
       );
 
