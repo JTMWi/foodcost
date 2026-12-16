@@ -57,7 +57,7 @@ afterAll(async () => alone.db.close());
 
 describe("pictures on a screen", () => {
   it("belong to the screens, outside the API", () => {
-    expect(appOfPath(`/screens/${screenId}/slides`)).toBeNull(); // shared: open for either app
+    expect(appOfPath(`/screens/${screenId}/slides`)).toBe("screens"); // shared: open for either app
     expect(APP_ONLY.test(`/screens/${screenId}/slides`)).toBe(true);
   });
 

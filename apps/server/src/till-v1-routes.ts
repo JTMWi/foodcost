@@ -74,9 +74,11 @@ export function tillV1Routes(
     const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
     const hub = token ? await verifyDeviceToken(db, token, now()) : null;
     if (!hub || hub.kind !== "pos") return c.json({ error: "This till is not enrolled, or was removed.", unpaired: true }, 401);
-    // A till sells what food costing holds: with that app off there is no menu to sell.
-    if (!(await withCompany(db, hub.companyId, (s) => getCompanyApps(s, opts.startApp))).kitchen)
-      return c.json({ error: "Food costing is switched off for this business.", appOff: "kitchen" }, 403);
+    // A till sells what food costing holds: with that app off there is no menu to sell. The till has a switch of its own
+    // too; while it is off the hub keeps what it could not send and sends it again later.
+    const apps = await withCompany(db, hub.companyId, (s) => getCompanyApps(s, opts.startApp));
+    if (!apps.kitchen) return c.json({ error: "Food costing is switched off for this business.", appOff: "kitchen" }, 403);
+    if (!apps.till) return c.json({ error: "The till is switched off for this business.", appOff: "till" }, 403);
     c.set("hub", hub);
     await next();
   });

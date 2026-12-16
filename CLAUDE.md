@@ -19,7 +19,7 @@ its code is in git history. Tests that compared against it now compare against r
   `errors.ts`: `InputError` (message shown to the person, `field` for the input) and `ConflictError`, for every package.
 - `packages/auth`: Better Auth wrapper (companies = organizations, roles, invitations, 2FA) and device tokens.
   Apps import `@foodcost/auth`, never `better-auth`. `apps.ts`: which apps a business uses (`apps.kitchen`,
-  `apps.inventory`, `apps.shifts`, `apps.tasks` (an add-on, true only while shifts is on) and `apps.dimona` (on until hidden: hides the Dimona list, its reminders and the `dimona_unfiled` check, `dimonaHidden` in `packages/shifts/src/findings.ts`; closes no route) in `company_settings`; what it gets before it chooses follows `START_APP`). `team.ts`: invitation details for the join page
+  `apps.inventory`, `apps.shifts`, `apps.tasks` (an add-on, true only while shifts is on) and `apps.dimona` (on until hidden: hides the Dimona list, its reminders and the `dimona_unfiled` check, `dimonaHidden` in `packages/shifts/src/findings.ts`; closes no route) in `company_settings`; what it gets before it chooses follows `START_APP`). Optional parts (ADR 0034): `apps.stock`, `apps.screens` and `apps.till` are switches too, on until switched off; `APP_NEEDS` says what a part stands on (stock and till need `kitchen`, `inventory` needs `stock`, `tasks` needs `shifts`) and `withNeeds` switches a part off while its need is off. The owner decides: no licence key, no list per install, no separate image. Screens follow the switches: the phone app's helpers (`setParts`, `stockOn`, `countsStock`... in `apps/web/src/api.ts`), the back office's `groupsFor` and `areaShown` (`apps/admin/src/hub.ts`), the screen app's `SwitchedOff`; a front end treats a part an answer does not name as on (`apps.stock !== false`). A new link between two parts gets a case in `apps/server/test/optional-parts.test.ts` with both on and one off. `team.ts`: invitation details for the join page
   (`#join/<id>`, public `GET /api/invitations/:id`), temporary passwords set by an owner/admin (refused for someone
   who also works in another company). Team routes are `apps/server/src/team-routes.ts`.
   `access.ts` (ADR 0027): a person holds one or more roles (`memberships.role`, commas between); what they allow is a list of
@@ -264,8 +264,8 @@ its code is in git history. Tests that compared against it now compare against r
   `history-`, `account-routes.ts`); each takes the shared helpers (`Kit` in `route-kit.ts`) that `kitchen-routes.ts`
   builds once. A new group of routes is a new file registered there, not more lines in an existing one.
   `app-routes.ts` closes the routes of an app the business has switched off (403 with `appOff`): a path counts as
-  food costing unless `appOfPath` names it as shared (`SHARED`) or as shift planning (`SHIFTS`), so a new shift
-  route is added there. `people-routes.ts` (people, contracts, positions), `site-routes.ts`,
+  food costing unless `appsOfPath` names it as shared (`SHARED`), shift planning (`SHIFTS`), tasks, stock (`STOCK`), the till (`TILL`) or store screens (`SCREENS`; `SCREEN_MENUS` need food costing and screens both), so a new shift
+  route is added there. A paired screen (`screen-routes.ts`) and a till hub (`till-v1-routes.ts`) get the same 403 with `appOff` while their part is off, never a 401, so they stay paired. `people-routes.ts` (people, contracts, positions), `site-routes.ts`,
   `roster-routes.ts` (the planners' roster), `leave-routes.ts` (availability, time off, requests and "seen" for planners;
   notes only with `roster write`), `check-routes.ts` (checks, counters, reminders, Dimona list; letting a shift
   through needs `roster override`), `document-routes.ts` (papers, uploads, student year, national number, bank account (`PUT /people/:id/bank-account`), home address, `GET /people/:id/private-details`: `hr`

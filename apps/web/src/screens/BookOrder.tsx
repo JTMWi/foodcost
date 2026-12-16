@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
-import { api, errorText, seesOrders } from "../api.ts";
+import { api, errorText, seesOrders, stockOn } from "../api.ts";
 import en from "../locales/en/bookOrder.json";
 
 const t = textsOf("web", en);
@@ -82,9 +82,11 @@ export function BookOrder({ role, go }: { role: string; go: (path: string) => vo
               {t("bookOrder.history")}
             </Button>
           ) : null}
-          <Button variant="secondary" onClick={() => go("stock")}>
-            {t("bookOrder.back")}
-          </Button>
+          {stockOn() ? (
+            <Button variant="secondary" onClick={() => go("stock")}>
+              {t("bookOrder.back")}
+            </Button>
+          ) : null}
         </Actions>
       </Body>
     </>

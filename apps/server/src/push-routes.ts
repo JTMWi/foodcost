@@ -62,7 +62,7 @@ export function pushRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
             : kind === "backup"
               ? allowed(c, "settings", "write") && allowed(c, "hr", "write")
               : kind === "orderdue"
-                ? apps.kitchen && allowed(c, "stock", "setup")
+                ? apps.stock && allowed(c, "stock", "setup")
                 : kind === "allergen"
                   ? allergensOn
                   : kind === "news"

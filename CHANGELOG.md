@@ -9,6 +9,16 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - The change history keeps no wage either. Changing only the wage leaves no line, and Undo of a contract change or removal never brings a wage back.
 - Change lines about contracts that were written before this and still held a wage are removed on the next hourly clean-up. Older backup files that hold wages are still read; the wages in them are ignored.
 
+## Next: Stock, Store screens and the Till can be switched off
+
+- **Back office, Apps:** three new switches. "Stock" (an add-on of food costing), "Till" (an add-on of food costing) and "Store screens". All three start on, so nothing changes until an owner or admin switches one off.
+- **Off closes the part for everyone.** Its screens' routes answer "switched off" whoever asks. Nothing is deleted: stock, counts, paired screens and an enrolled till stay, and come back when the part is switched on again. A paired screen and a till stay paired while off.
+- With Stock off, recipes, prices, the menu and the kitchen's orders go on as before, and what is sold is still written down. The Stock app at /inventory/ is part of Stock and goes off with it.
+- Menus on screens need both food costing and Store screens.
+- **Every screen follows the switches.** With Stock off the Stock tab is gone and "Orders" takes its place for whoever books or reads the kitchen's orders; recipes no longer offer "made" or a planned batch, an invoice no longer offers "into stock", Home shows nothing about stock, and nobody gets "an order is due". With Store screens off the back office leaves out Screens, Kitchen stations and Menus on screens, and each paired screen says it is switched off and starts again by itself. With the Till off the Till page is gone.
+- Back office, Roles: the switches of a part that is off are not shown. A role keeps them, and they show again when the part is on.
+- Database change: none.
+
 ## Next: announcements to staff
 
 - Shift planning: someone who plans for everyone can tell all staff something (Roster, Announcements): a new house rule, a staff meal, a closed day. It shows at the top of My shifts until its last day (7 days when none is chosen) or until it is taken away. People with notifications on get one on their phone that says there is an announcement, never its words, and can switch that kind off. It is one way: nobody can answer, and nobody is counted as having read it. The words can't be changed afterwards; take it away and write a new one.

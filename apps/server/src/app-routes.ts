@@ -1,5 +1,5 @@
 import type { Context, Hono, Next } from "hono";
-import { getCompanyApps, setCompanyApps, type CompanyApps, type StartApp } from "@foodcost/auth";
+import { APP_NEEDS, getCompanyApps, setCompanyApps, type CompanyApps, type StartApp } from "@foodcost/auth";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -8,20 +8,41 @@ import { type Env, type Kit } from "./route-kit.ts";
  * whatever the screens show. What every app shares (account, team, sites, backups, history, options) is always open.
  */
 const SHARED =
-  /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|screens|server-settings|backoffice|home-layout|push)(\/|$)/;
+  /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|server-settings|backoffice|home-layout|push)(\/|$)/;
 const SHIFTS =
   /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona|clock|mail|swaps|announcements|absences|timesheets|attendance|hours-export)(\/|$)/;
 /** The tasks add-on (ADR 0022): needs shift planning too, which a path of its own already asks for. */
 const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
+/** Stock, an add-on of food costing: places, counts, moves, supplier orders, planned batches, stock reports. */
+const STOCK = /^\/(stock|stocktakes)(\/|$)/;
+/** Our own till's side of the back office: enrolled hubs, the till fields of dishes, published menu versions. */
+const TILL = /^\/(tills|menu-versions)(\/|$)/;
+/** Store screens in the back office: pairing and settings, and their pictures. */
+const SCREENS = /^\/screens(\/|$)/;
+/** The menus and schedules a screen shows are made of dishes: they need the store screens and food costing both. */
+const SCREEN_MENUS = /^\/(menus|menu-schedules|menu-logo)(\/|$)/;
 
-/** The app a path belongs to; null for what every app shares. Anything not named is food costing. */
-export function appOfPath(path: string): keyof CompanyApps | null {
+/**
+ * The apps a path belongs to; none for what every app shares. Anything not named is food costing. Stock and the till
+ * need food costing (`APP_NEEDS`), so they are off whenever it is; store screens stand on nothing.
+ */
+export function appsOfPath(path: string): (keyof CompanyApps)[] {
   const p = path.replace(/^\/api\/(kitchen|v1)(?=\/|$)/, "");
-  return SHARED.test(p) ? null : TASKS.test(p) ? "tasks" : SHIFTS.test(p) ? "shifts" : "kitchen";
+  if (SHARED.test(p)) return [];
+  if (SCREENS.test(p)) return ["screens"];
+  if (SCREEN_MENUS.test(p)) return ["kitchen", "screens"];
+  if (TASKS.test(p)) return ["tasks"];
+  if (SHIFTS.test(p)) return ["shifts"];
+  return [STOCK.test(p) ? "stock" : TILL.test(p) ? "till" : "kitchen"];
 }
+/** The first app a path asks for (the one a refusal names while it is off); null for what every app shares. */
+export const appOfPath = (path: string): keyof CompanyApps | null => appsOfPath(path)[0] ?? null;
 
 const OFF: Record<keyof CompanyApps, string> = {
   kitchen: "Food costing is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  stock: "Stock is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  screens: "Store screens are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
+  till: "The till is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   inventory: "The Stock app is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   shifts: "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   tasks: "Tasks are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
@@ -33,8 +54,16 @@ export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   const { allowed, refuse, run, body, log } = k;
 
   app.use(async (c: Context<Env>, next: Next) => {
-    const needs = appOfPath(c.req.path);
-    if (needs && !(await run(c, (s) => getCompanyApps(s, startApp)))[needs]) return c.json({ error: OFF[needs], appOff: needs }, 403);
+    const needs = appsOfPath(c.req.path);
+    if (needs.length) {
+      const apps = await run(c, (s) => getCompanyApps(s, startApp));
+      const off = needs.find((n) => !apps[n]);
+      // A part that is off because what it stands on is off says so: that is the switch to look at.
+      if (off) {
+        const cause = APP_NEEDS[off].find((n) => !apps[n]) ?? off;
+        return c.json({ error: OFF[cause], appOff: cause }, 403);
+      }
+    }
     await next();
   });
 
