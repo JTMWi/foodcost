@@ -1,0 +1,19 @@
+{
+  "labour.week": "Planned this week: {{hours}}, about {{amount}} in wages.",
+  "labour.weekHoursOnly": "Planned this week: {{hours}}.",
+  "labour.tooFew": "The amount is left out: it covers fewer than three people, so it would give away a wage.",
+  "labour.noWage_one": "{{count}} person has no wage written, so the amount is too low.",
+  "labour.noWage_other": "{{count}} people have no wage written, so the amount is too low.",
+  "labour.openShifts": "Open shifts are counted in hours only.",
+  "labour.estimate": "An estimate from gross hourly wages and the mark-ups below, not payroll.",
+  "labour.day": "{{day}}: {{amount}}",
+  "labour.markups": "Mark-ups per kind of contract",
+  "labour.markupsHelp": "A percentage added to the gross wage, for what an employer pays on top. Leave a box empty for none. Ask the social secretariat for the real figures.",
+  "labour.kind_OTH": "Fixed staff (%)",
+  "labour.kind_STU": "Student (%)",
+  "labour.kind_FLX": "Flexi-job (%)",
+  "labour.kind_EXT": "Extra (%)",
+  "labour.save": "Save mark-ups",
+  "labour.saved": "Mark-ups saved.",
+  "labour.cantLoad": "The wage estimate could not be loaded."
+}

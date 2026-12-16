@@ -48,6 +48,7 @@ export const statements = {
   allergen: ["confirm"],
   backoffice: ["enter"],
   order: ["read", "sendback", "book"],
+  labour: ["read"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -70,6 +71,7 @@ const adminRights = {
   allergen: ["confirm"],
   backoffice: ["enter"],
   order: ["read", "sendback", "book"],
+  labour: ["read"],
 } as const;
 
 const kitchenStaff = {

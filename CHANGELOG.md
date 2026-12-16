@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: what a week costs in wages, on the roster
+
+- Owners and admins see, above the week on the roster, the hours planned and about what they cost in wages: the gross hourly wage of each contract times the paid hours, plus a mark-up per kind of contract that the business types itself (empty to start; the app suggests none). It is an estimate, never called payroll.
+- A new switch, "See what a week of shifts costs in wages", lets an owner give this to a manager or another role. Open shifts count in hours only, people with no wage written are counted and named as a reason the amount is low, and someone without access to contracts gets no amount for a total over fewer than three paid people.
+- The mark-ups are saved with the business's settings and are in backups of the shifts part. No wage is ever sent to a browser, only totals.
+
 ## Next: the hourly wage is kept out of backups and the change history
 
 - Backup files no longer hold the hourly wage of a contract, and a restore never writes one: a contract that comes back after a restore has no wage until someone types it again, and the wage of a contract that is still here is left as it is.

@@ -43,6 +43,7 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "order.read": t("roles.switch_orderRead"),
   "order.sendback": t("roles.switch_orderSendback"),
   "order.book": t("roles.switch_orderBook"),
+  "labour.read": t("roles.switch_labourRead"),
 });
 const PRESET_WORDS = (): Record<string, string> => ({
   admin: t("roles.preset_admin"),
@@ -63,6 +64,7 @@ const PRESET_WORDS = (): Record<string, string> => ({
   correct_clock: t("roles.preset_correctClock"),
   give_tasks: t("roles.preset_giveTasks"),
   see_compliance: t("roles.preset_seeCompliance"),
+  see_labour_cost: t("roles.preset_seeLabourCost"),
   confirm_allergens: t("roles.preset_confirmAllergens"),
   enter_back_office: t("roles.preset_enterBackOffice"),
   handle_orders: t("roles.preset_handleOrders"),
