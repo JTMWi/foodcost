@@ -1,9 +1,9 @@
 import type { CompanyScope } from "@foodcost/db";
-import { queuePush, remindersSet } from "@foodcost/push";
+import { queuePush, remindersSet, S } from "@foodcost/push";
 import { lateMinutes } from "./board.ts";
 import { clockEvents, sessionsOf } from "./clock.ts";
 import { momentOf } from "./local.ts";
-import { firstName, pushDay, tellStaff } from "./pushbox.ts";
+import { firstName, said, tellStaff } from "./pushbox.ts";
 import type { Reach } from "./scope.ts";
 import { readTold, type Told } from "./shifts.ts";
 import { addDays } from "./time.ts";
@@ -136,8 +136,7 @@ export async function queueNotClockedIn(scope: CompanyScope, watchers: readonly 
         {
           userId: w.userId,
           kind: "notclocked",
-          title: "Not clocked in",
-          body: `${firstName(person.display_name)} has not clocked in. ${pushDay(s.day)}.`,
+          ...said(S("Not clocked in"), S("{{name}} has not clocked in. {{date}}.", { name: firstName(person.display_name), date: s.day })),
           url: "/shifts/#clock",
           key: `notclocked:${s.id}:${s.startAt}:${w.userId}`,
           tag: `notclocked:${s.id}`.slice(0, 60),
@@ -171,8 +170,7 @@ export async function queueRequestRefusedPush(
     row.staff_id,
     "published",
     {
-      title: "Open shift",
-      body: `You did not get the open shift of ${pushDay(day)}.`,
+      ...said(S("Open shift"), S("You did not get the open shift of {{date}}.", { date: day })),
       key: `request:${requestId}:no`,
       tag: `request:${requestId}`.slice(0, 60),
     },

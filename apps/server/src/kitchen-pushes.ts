@@ -2,8 +2,8 @@ import { noticePeople } from "@foodcost/auth";
 import { RETRY_MS, readLastRun } from "@foodcost/backup";
 import type { CompanyScope, Db } from "@foodcost/db";
 import { withCompany } from "@foodcost/db";
-import { queuePush } from "@foodcost/push";
-import { pushDay } from "@foodcost/roster";
+import { queuePush, S } from "@foodcost/push";
+import { said } from "@foodcost/roster";
 import { orderReminders } from "@foodcost/stock";
 
 /*
@@ -42,10 +42,14 @@ export async function queueBackupPushes(scope: CompanyScope, keepers: string[], 
       {
         userId,
         kind: "backup",
-        title: failed ? "Backup failed" : "Backup copy failed",
-        body: failed
-          ? "The nightly backup could not be made. Open the back office, Backups, to see why."
-          : "The nightly backup was made, but not every copy reached its place. Open the back office, Backups.",
+        ...said(
+          S(failed ? "Backup failed" : "Backup copy failed"),
+          S(
+            failed
+              ? "The nightly backup could not be made. Open the back office, Backups, to see why."
+              : "The nightly backup was made, but not every copy reached its place. Open the back office, Backups.",
+          ),
+        ),
         url: "/admin/#backups",
         tag: "backup",
         key: `backup:${run.at}:${userId}`,
@@ -75,8 +79,7 @@ export async function queueOrderDuePushes(scope: CompanyScope, orderers: string[
         {
           userId,
           kind: "orderdue",
-          title: "An order is due",
-          body: `An order for the delivery of ${pushDay(r.deliveryDay)} has to go out today.`,
+          ...said(S("An order is due"), S("An order for the delivery of {{date}} has to go out today.", { date: r.deliveryDay })),
           url: "/inventory/#orders",
           tag: `orderdue-${r.vendorId}`,
           key: `orderdue:${r.vendorId}:${r.at}:${userId}`,
@@ -99,11 +102,12 @@ export async function queueAllergenPushes(scope: CompanyScope, checkers: string[
       {
         userId,
         kind: "allergen",
-        title: "Allergens to check",
-        body:
+        ...said(
+          S("Allergens to check"),
           count === 1
-            ? "1 ingredient needs a second look at its allergens."
-            : `${count} ingredients need a second look at their allergens.`,
+            ? S("1 ingredient needs a second look at its allergens.")
+            : S("{{count}} ingredients need a second look at their allergens.", { count }),
+        ),
         url: "/#recipes/allergens",
         tag: "allergen",
         key: `allergen:${at}:${userId}`,

@@ -3,6 +3,7 @@ import type { CompanyScope } from "@foodcost/db";
 import { InputError } from "@foodcost/db";
 import { wantsNotice } from "./choices.ts";
 import { cleanEndpoint } from "./hosts.ts";
+import { pushLanguage, sayText, type Said } from "./say.ts";
 import type { PushMessage, PushTarget } from "./send.ts";
 
 /*
@@ -176,6 +177,8 @@ export interface QueuedPush extends PushMessage {
   kind: string;
   /** Queuing the same key again is a no-op. */
   key: string;
+  /** The same words as messages: written in the language of the person it goes to (`say.ts`), `title` and `body` being the English. */
+  say?: { title?: Said; body?: Said };
 }
 /**
  * Queues a push for every phone of one person, inside the transaction of what it is about. Nothing is queued while
@@ -189,13 +192,16 @@ export async function queuePush(scope: CompanyScope, push: QueuedPush, now = Dat
   if (!(await wantsNotice(scope, push.userId, "push", push.kind))) return false;
   const there = await scope.selectFrom("push_outbox").select("id").where("key", "=", push.key).executeTakeFirst();
   if (there) return false;
+  const language = push.say ? await pushLanguage(scope, push.userId) : "en";
+  const title = push.say?.title ? sayText(language, push.say.title) : push.title;
+  const body = push.say?.body ? sayText(language, push.say.body) : push.body;
   await scope
     .insertInto("push_outbox", {
       id: randomUUID(),
       user_id: push.userId,
       kind: push.kind.slice(0, 60),
-      title: push.title.slice(0, 80),
-      body: push.body.slice(0, 300),
+      title: title.slice(0, 80),
+      body: body.slice(0, 300),
       url: push.url.slice(0, 300),
       tag: push.tag?.slice(0, 60) ?? null,
       key: push.key,

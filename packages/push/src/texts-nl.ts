@@ -1,0 +1,58 @@
+/*
+ * The notifications in Dutch (ADR 0015): the English text with its {{values}} is the name, informal "je", the words of the
+ * glossary. A text left out is sent in English. A day written `{{date}}` is written in the language by `dayIn`.
+ */
+export const NL: Record<string, string> = {
+  "Your roster changed": "Je rooster is gewijzigd",
+  "1 new shift": "1 nieuwe shift",
+  "{{count}} new shifts": "{{count}} nieuwe shifts",
+  "1 changed shift": "1 gewijzigde shift",
+  "{{count}} changed shifts": "{{count}} gewijzigde shifts",
+  "1 shift taken off": "1 shift geschrapt",
+  "{{count}} shifts taken off": "{{count}} shifts geschrapt",
+  "{{parts}}. {{when}}.": "{{parts}}. {{when}}.",
+  "{{date1}}": "{{date1}}",
+  "{{date1}} to {{date2}}": "{{date1}} tot {{date2}}",
+  "{{days}}.": "{{days}}.",
+  "Days off approved": "Verlof goedgekeurd",
+  "Days off not approved": "Verlof niet goedgekeurd",
+  "Shift swap": "Shiftruil",
+  "{{name}} offers you a shift on {{date}}.": "{{name}} biedt je een shift aan op {{date}}.",
+  "{{name}} said yes to your shift of {{date}}. Your manager still has to answer.":
+    "{{name}} zei ja op je shift van {{date}}. Je manager moet nog antwoorden.",
+  "{{name}} said no to your shift of {{date}}.": "{{name}} zei nee op je shift van {{date}}.",
+  "Your manager did not approve the swap of {{date}}. Nothing changed on the roster.":
+    "Je manager keurde de ruil van {{date}} niet goed. Er is niets veranderd op het rooster.",
+  "Days off asked": "Verlof gevraagd",
+  "{{name}} asks for days off. {{days}}.": "{{name}} vraagt verlof. {{days}}.",
+  "Open shift asked": "Open shift gevraagd",
+  "{{name}} asks for the open shift of {{date}}.": "{{name}} vraagt de open shift van {{date}}.",
+  "Shift swap to answer": "Shiftruil om te beantwoorden",
+  "{{taker}} takes the shift of {{from}} on {{date}}. It waits for your answer.":
+    "{{taker}} neemt de shift van {{from}} over op {{date}}. Het wacht op jouw antwoord.",
+  "Not clocked in": "Niet ingeklokt",
+  "{{name}} has not clocked in. {{date}}.": "{{name}} heeft niet ingeklokt. {{date}}.",
+  "Open shift": "Open shift",
+  "You did not get the open shift of {{date}}.": "Je kreeg de open shift van {{date}} niet.",
+  "New task": "Nieuwe taak",
+  "You have a task for {{date}}.": "Je hebt een taak voor {{date}}.",
+  "Task not started": "Taak niet gestart",
+  "Start your task now": "Start je taak nu",
+  "A task of {{date}} has not been started.": "Een taak van {{date}} is niet gestart.",
+  "A task of {{date}} has to be started now to be finished before your shift ends.":
+    "Een taak van {{date}} moet nu starten om klaar te zijn voor je shift eindigt.",
+  "{{name}} has a task of {{date}} that has not been started.": "{{name}} heeft een taak van {{date}} die niet gestart is.",
+  "{{name}} has a task of {{date}} that has to be started now to be finished before the shift ends.":
+    "{{name}} heeft een taak van {{date}} die nu moet starten om klaar te zijn voor de shift eindigt.",
+  "Backup failed": "Backup mislukt",
+  "Backup copy failed": "Backupkopie mislukt",
+  "The nightly backup could not be made. Open the back office, Backups, to see why.":
+    "De nachtelijke backup kon niet gemaakt worden. Open de back office, Backups, om te zien waarom.",
+  "The nightly backup was made, but not every copy reached its place. Open the back office, Backups.":
+    "De nachtelijke backup is gemaakt, maar niet elke kopie is op zijn plaats geraakt. Open de back office, Backups.",
+  "An order is due": "Een bestelling is aan de beurt",
+  "An order for the delivery of {{date}} has to go out today.": "Een bestelling voor de levering van {{date}} moet vandaag de deur uit.",
+  "Allergens to check": "Allergenen om na te kijken",
+  "1 ingredient needs a second look at its allergens.": "1 ingrediënt heeft een tweede blik nodig op zijn allergenen.",
+  "{{count}} ingredients need a second look at their allergens.": "{{count}} ingrediënten hebben een tweede blik nodig op hun allergenen.",
+};
