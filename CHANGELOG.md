@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the books in the business backup
+
+- **Backups:** the books are now a part of the business backup (Books, beside Inventory, Stock, Recipes, Menu, Production, Shifts and Tasks). A backup of everything holds them, and one can be made of the books alone.
+- **Restore:** the books come back only into the business they came from and only while its books are still empty (the starting chart is replaced). Posted entries come back posted, with their numbers. When the books already hold entries, the restore leaves them alone and says so; the nightly copy of the server keeps earlier states.
+- **Not in the file:** suppliers' VAT numbers, addresses and bank accounts (Books, Suppliers). They stay in the nightly copy of the server.
+
 ## Next: wages against sales, on the roster
 
 - **Shifty, roster:** an owner or admin can type what a site sold in the week. The line above the week then says what planned wages are as a share of sales, and, once the timesheets of the week are approved, the same for the hours really worked. Nothing is shown for worked wages until a timesheet is approved, and no amount appears where it would give away one person's wage.
