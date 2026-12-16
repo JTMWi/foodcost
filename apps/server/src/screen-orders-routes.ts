@@ -2,8 +2,18 @@ import type { Hono } from "hono";
 import { InputError, withCompany, type CompanyScope, type Db } from "@foodcost/db";
 import type { DeviceIdentity } from "@foodcost/auth";
 import { stationsShown } from "@foodcost/auth";
-import { getCourses, listStations, setSoldOut, stationOfDishes } from "@foodcost/kitchen";
-import { acceptOrder, addWait, correctOrder, finishLines, markOut, openOrders, orderHistory, sendBack } from "@foodcost/stock";
+import { getCourses, getImage, listStations, setSoldOut, stationOfDishes } from "@foodcost/kitchen";
+import {
+  acceptOrder,
+  addWait,
+  correctOrder,
+  finishLines,
+  markOut,
+  openOrders,
+  orderHistory,
+  sendBack,
+  servingOfLine,
+} from "@foodcost/stock";
 
 import type { ScreenKit, Vars } from "./screen-routes.ts";
 import { KITCHEN_SCREENS, showsOf } from "./screen-task-routes.ts";
@@ -44,6 +54,39 @@ export function screenOrdersRoutes(db: Db) {
         };
       });
       return c.json({ ...answer, now: kit.now() });
+    });
+    // How one dish of an open order is served: asked for after a tap on the dish, never part of the list of orders. Words and the
+    // ids of its pictures; never a price.
+    app.get("/tickets/:id/lines/:lineId/served", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const no = await closed(d);
+      if (no) return c.json({ error: no }, 403);
+      const served = await withCompany(db, d.companyId, (s) =>
+        servingOfLine(s, { orderId: c.req.param("id") ?? "", lineId: c.req.param("lineId") ?? "", siteId: d.siteId }),
+      );
+      if (!served) return c.json({ error: "That dish isn't on an open order any more." }, 404);
+      return c.json(served);
+    });
+    /** A picture of how that dish is served; any other picture is "not there". */
+    app.get("/tickets/:id/lines/:lineId/served-picture/:imageId", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const imageId = c.req.param("imageId") ?? "";
+      const image = (await closed(d))
+        ? null
+        : await withCompany(db, d.companyId, async (s) => {
+            const served = await servingOfLine(s, {
+              orderId: c.req.param("id") ?? "",
+              lineId: c.req.param("lineId") ?? "",
+              siteId: d.siteId,
+            });
+            return served?.photos.includes(imageId) ? getImage(s, imageId) : null;
+          });
+      if (!image || !["image/jpeg", "image/png", "image/webp"].includes(image.mime))
+        return c.json({ error: "That picture isn't there." }, 404);
+      c.header("Content-Type", image.mime);
+      c.header("X-Content-Type-Options", "nosniff");
+      c.header("Cache-Control", "private, max-age=3600");
+      return c.body(image.data as Uint8Array<ArrayBuffer>);
     });
     app.post("/tickets/:id/accept", kit.need(KITCHEN_SCREENS), async (c) => {
       const d = c.get("screen");

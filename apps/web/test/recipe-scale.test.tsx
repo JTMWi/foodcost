@@ -118,7 +118,7 @@ describe("recording a recipe as prepped", () => {
       },
     });
     render(<RecipeDetail id="soup" currency="EUR" role="cook" go={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Record as prepped" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Prepped" }));
     expect((screen.getByLabelText("Servings made") as HTMLInputElement).value).toBe("4");
     fireEvent.change(screen.getByLabelText("Servings made"), { target: { value: "8" } });
     fireEvent.click(screen.getByRole("button", { name: "Record prepped" }));
@@ -149,7 +149,7 @@ describe("recording a recipe as prepped", () => {
       },
     });
     render(<RecipeDetail id="soup" currency="EUR" role="cook" go={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Record as prepped" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Prepped" }));
     const place = (await screen.findByLabelText("Put it in")) as HTMLSelectElement;
     expect(place.value).toBe("cooler");
     fireEvent.change(place, { target: { value: "freezer" } });
@@ -162,6 +162,6 @@ describe("recording a recipe as prepped", () => {
     fakeServer({ "GET /kitchen/recipes/soup": { body: soup } });
     render(<RecipeDetail id="soup" currency="EUR" role="viewer" go={() => {}} />);
     await screen.findByText("Soup");
-    expect(screen.queryByRole("button", { name: "Record as prepped" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Prepped" })).toBeNull();
   });
 });

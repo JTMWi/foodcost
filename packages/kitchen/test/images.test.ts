@@ -1,7 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { undoBatch, withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { getImage, getRecipe, listRecipes, saveImage, saveRecipe, sniffImage, sweepImages } from "../src/index.ts";
+import {
+  getImage,
+  getMenuItem,
+  getMenuSettings,
+  getRecipe,
+  listRecipes,
+  saveImage,
+  saveMenuItem,
+  saveRecipe,
+  sniffImage,
+  sweepImages,
+} from "../src/index.ts";
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(20).fill(7)]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(20).fill(1)]);
@@ -83,6 +94,52 @@ for (const target of TARGETS) {
       expect(await withCompany(db, "a", (s) => getImage(s, stray!))).toBeNull();
       await withCompany(db, "a", (s) => undoBatch(s, ctx(), removal.batchId));
       expect((await withCompany(db, "a", (s) => getRecipe(s, id, { withCosts: false })))!.photos).toEqual([p2, p1]);
+    });
+
+    it("keeps how a dish is served: words and pictures, left alone by a save that does not name them, swept only when unused", async () => {
+      const [plate, side, other] = await withCompany(db, "a", async (s) =>
+        Promise.all([JPEG, PNG, WEBP].map((b) => saveImage(s, b, { userId: "u1", now: T0 }))),
+      );
+      const dish = { name: "Cheeseburger", prices: [], components: [] };
+      const id = await withCompany(db, "a", (s) =>
+        saveMenuItem(s, ctx(), {
+          ...dish,
+          servingInstructions: "  Bun, patty, cheese.\nFries on the side.  ",
+          servingPhotos: [plate!, side!],
+        }),
+      );
+      // Read as a cook reads it, without any money: these are for the people who plate the dish.
+      const read = () =>
+        withCompany(db, "a", async (s) =>
+          getMenuItem(s, id, { withCosts: false, withPrices: false, pricesIncludeTax: true, settings: await getMenuSettings(s, "BE") }),
+        );
+      expect((await read())!.servingInstructions).toBe("Bun, patty, cheese.\nFries on the side.");
+      expect((await read())!.servingPhotos).toEqual([plate, side]);
+      await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), { ...dish, name: "Cheeseburger deluxe" }, id));
+      expect((await read())!.servingPhotos).toEqual([plate, side]);
+      expect((await read())!.servingInstructions).toMatch(/^Bun/);
+
+      // Another business's picture, a picture that is not there, and too many are refused.
+      await expect(withCompany(db, "b", (s) => saveMenuItem(s, ctx(), { ...dish, servingPhotos: [plate!] }))).rejects.toThrow(
+        /picture is missing/,
+      );
+      await expect(
+        withCompany(db, "a", (s) => saveMenuItem(s, ctx(), { ...dish, servingPhotos: new Array(13).fill(plate!) }, id)),
+      ).rejects.toThrow(/up to 12 pictures/);
+
+      // Taking one picture off: the recorded change still names it, so undo brings it back; an unused one goes.
+      const removal = ctx();
+      await withCompany(db, "a", (s) => saveMenuItem(s, removal, { ...dish, name: "Cheeseburger deluxe", servingPhotos: [plate!] }, id));
+      await withCompany(db, "a", (s) => sweepImages(s, { now: T0 + 2 * DAY }));
+      for (const kept of [plate, side]) expect(await withCompany(db, "a", (s) => getImage(s, kept!))).not.toBeNull();
+      expect(await withCompany(db, "a", (s) => getImage(s, other!))).toBeNull();
+      await withCompany(db, "a", (s) => undoBatch(s, ctx(), removal.batchId));
+      expect((await read())!.servingPhotos).toEqual([plate, side]);
+
+      // Emptied: no words and no pictures.
+      await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), { ...dish, servingInstructions: " ", servingPhotos: [] }, id));
+      expect((await read())!.servingInstructions).toBeNull();
+      expect((await read())!.servingPhotos).toEqual([]);
     });
 
     it("leaves new uploads alone during the grace period", async () => {

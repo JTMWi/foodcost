@@ -264,9 +264,9 @@ test.describe("delete with undo", () => {
       ).json()
     ).id;
     await owner.goto(`/#recipes/${focaccia}`);
-    await owner.getByRole("button", { name: "Delete this recipe" }).click();
+    await owner.getByRole("button", { name: "Delete recipe" }).click();
     await owner.getByRole("button", { name: "Keep it" }).click();
-    await owner.getByRole("button", { name: "Delete this recipe" }).click();
+    await owner.getByRole("button", { name: "Delete recipe" }).click();
     await owner.getByRole("button", { name: "Yes, delete Focaccia" }).click();
     await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
     await expect(owner.getByRole("link", { name: /Focaccia/ })).toHaveCount(0);
@@ -305,6 +305,9 @@ test.describe("a recipe used by amount", () => {
     await owner.getByRole("button", { name: "Save recipe" }).click();
     await expect(owner.getByRole("heading", { name: "Soup" })).toBeVisible();
     // 1 kg of flour at 12.00 for 25 kg is 0.48; 250 ml of the 2.5 l is a tenth of it.
+    // The ingredients are folded until they are tapped.
+    await expect(owner.getByText("250 ml Stock")).toBeHidden();
+    await owner.locator("summary", { hasText: /ingredient/ }).click();
     await expect(owner.getByText("250 ml Stock")).toBeVisible();
     await expect(owner.getByText("0.05").first()).toBeVisible();
   });
@@ -851,21 +854,21 @@ test.describe("signing in", () => {
 
   test("two-step sign-in is turned on with an app code, a backup code signs in, and it turns off", async ({ browser }) => {
     await owner.goto("/#account");
-    await owner.getByRole("link", { name: "Turn on 2FA" }).click();
+    await owner.getByRole("link", { name: "Turn on two-step sign-in" }).click();
     await owner.getByLabel("Your password", { exact: true }).fill(OWNER.password);
-    await owner.getByRole("button", { name: "Set up 2FA" }).click();
+    await owner.getByRole("button", { name: "Set up two-step sign-in" }).click();
     await expect(owner.getByRole("img", { name: /QR code/ })).toBeVisible();
     const key = await owner.locator(".fc-code--wrap").innerText();
     await owner.getByLabel("Code from the app").fill("000000" === totp(key) ? "111111" : "000000");
-    await owner.getByRole("button", { name: "Turn on 2FA" }).click();
+    await owner.getByRole("button", { name: "Turn on two-step sign-in" }).click();
     await expect(owner.getByText(/That code didn't match/)).toBeVisible();
     await owner.getByLabel("Code from the app").fill(totp(key));
-    await owner.getByRole("button", { name: "Turn on 2FA" }).click();
-    await expect(owner.getByText("2FA is on.", { exact: false })).toBeVisible();
+    await owner.getByRole("button", { name: "Turn on two-step sign-in" }).click();
+    await expect(owner.getByText("Two-step sign-in is on.", { exact: false })).toBeVisible();
     const codes = await owner.locator(".fc-backup-codes li").allInnerTexts();
     expect(codes.length).toBeGreaterThanOrEqual(8);
     await owner.getByRole("button", { name: "I've saved them" }).click();
-    await expect(owner.getByText("2FA is off.")).toHaveCount(0);
+    await expect(owner.getByText("Two-step sign-in is off.")).toHaveCount(0);
 
     const phone = await signIn(browser, OWNER.email, OWNER.password);
     await expect(phone.getByRole("heading", { name: "Enter your code" })).toBeVisible();
@@ -875,9 +878,9 @@ test.describe("signing in", () => {
     await expect(phone.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await phone.context().close();
 
-    await owner.getByRole("link", { name: "2FA", exact: true }).click();
+    await owner.getByRole("link", { name: "Two-step sign-in", exact: true }).click();
     await owner.getByLabel("Your password", { exact: true }).fill(OWNER.password);
-    await owner.getByRole("button", { name: "Turn off 2FA" }).click();
-    await expect(owner.getByText("2FA is off. Signing in now needs only your password.").first()).toBeVisible();
+    await owner.getByRole("button", { name: "Turn off two-step sign-in" }).click();
+    await expect(owner.getByText("Two-step sign-in is off. Signing in now needs only your password.").first()).toBeVisible();
   });
 });

@@ -120,6 +120,42 @@ describe("the roster of a week", () => {
     await waitFor(() => expect(server.sent("/kitchen/roster")).toHaveLength(2));
   });
 
+  it("keeps the week buttons, Publish and the check result in the bar at the top, and marks a shift a check stops", async () => {
+    fakeServer({
+      ...routes(),
+      "GET /kitchen/roster/checks": {
+        body: {
+          checked: true,
+          blocked: 1,
+          overrides: [],
+          findings: [
+            {
+              check: "rest",
+              level: "block",
+              overridden: false,
+              shiftId: "a",
+              staffId: "p1",
+              day: "2027-01-04",
+              message: "Too little rest.",
+            },
+            { check: "rest", level: "block", overridden: true, shiftId: "c", staffId: "p2", day: "2027-01-06", message: "Let through." },
+            { check: "hours", level: "warn", overridden: false, shiftId: "b", staffId: "", day: "2027-01-05", message: "A warning." },
+          ],
+        },
+      },
+    });
+    const { container } = render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
+    const bar = within((await screen.findByRole("button", { name: "Publish" })).closest(".fc-header__tools") as HTMLElement);
+    expect(bar.getByRole("button", { name: "Earlier" })).toBeTruthy();
+    expect(bar.getByRole("button", { name: "Later" })).toBeTruthy();
+    // Publish is the one filled button of the bar.
+    expect(bar.getByRole("button", { name: "Publish" }).className).toBe("fc-button");
+    await waitFor(() => expect(container.querySelector(".fc-header__tools")!.textContent).toMatch(/1 shift/));
+    // Only the shift a check stops is marked: not one that was let through, not one with a warning.
+    expect(dayOf("2027-01-04").getByText(/Stopped by a check/)).toBeTruthy();
+    expect(screen.getAllByText(/Stopped by a check/)).toHaveLength(1);
+  });
+
   it("tells what to declare to the RSZ right after a publish, with the way to the list", async () => {
     const go = vi.fn();
     const server = fakeServer({

@@ -23,6 +23,13 @@ export interface TicketLine {
   extraMinutes?: number;
   outAt?: number | null;
   own: boolean;
+  /** The dish says how it is served: a tap on it opens that. */
+  served?: boolean;
+}
+interface Serving {
+  name: string;
+  instructions: string | null;
+  photos: string[];
 }
 interface Addon {
   id: string;
@@ -106,7 +113,16 @@ function Tickets({ look }: { look: OrderLook }) {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string; draft: Draft } | null>(null);
   const [telling, setTelling] = useState<string | null>(null);
+  // How a dish is served is fetched and shown only after a tap on that dish, and for one dish at a time.
+  const [serving, setServing] = useState<{ orderId: string; lineId: string; answer: Serving | "loading" | "failed" } | null>(null);
   const now = useServerNow(data?.now);
+
+  async function showServing(orderId: string, lineId: string) {
+    if (serving?.lineId === lineId) return setServing(null);
+    setServing({ orderId, lineId, answer: "loading" });
+    const answer = await ask<Serving>(`/tickets/${orderId}/lines/${lineId}/served`).catch(() => "failed" as const);
+    setServing((now) => (now?.lineId === lineId ? { orderId, lineId, answer } : now));
+  }
 
   async function send(path: string, body?: object) {
     if (busy) return;
@@ -164,7 +180,19 @@ function Tickets({ look }: { look: OrderLook }) {
                   return (
                     <li key={l.id} className={l.doneAt || l.outAt || off ? "sc-ticket__done" : undefined}>
                       <span>
-                        <strong>{t("tickets.line", { qty, name: l.name })}</strong>
+                        {l.served ? (
+                          <button
+                            type="button"
+                            className="sc-ticket__dish"
+                            aria-expanded={serving?.lineId === l.id}
+                            aria-label={t("tickets.servedNamed", { name: l.name })}
+                            onClick={() => void showServing(o.id, l.id)}
+                          >
+                            <strong>{t("tickets.line", { qty, name: l.name })}</strong>
+                          </button>
+                        ) : (
+                          <strong>{t("tickets.line", { qty, name: l.name })}</strong>
+                        )}
                         {l.addons?.length ? <span> · {t("tickets.with", { addons: l.addons.map((a) => a.name).join(", ") })}</span> : null}
                         {l.note ? <span> · {l.note}</span> : null}
                         {l.extraMinutes && !l.doneAt && !l.outAt ? (
@@ -284,6 +312,9 @@ function Tickets({ look }: { look: OrderLook }) {
                   );
                 })}
               </ul>
+              {serving?.orderId === o.id ? (
+                <ServingPanel orderId={o.id} lineId={serving.lineId} answer={serving.answer} onClose={() => setServing(null)} />
+              ) : null}
               {look.othersLine && others.lines.length ? (
                 <div className="sc-others">
                   <p className="sc-small">
@@ -444,5 +475,46 @@ function Tickets({ look }: { look: OrderLook }) {
         })}
       </div>
     </section>
+  );
+}
+
+/** How one dish is served, under the order it belongs to: shown after a tap on the dish, closed with a tap. */
+function ServingPanel({
+  orderId,
+  lineId,
+  answer,
+  onClose,
+}: {
+  orderId: string;
+  lineId: string;
+  answer: Serving | "loading" | "failed";
+  onClose: () => void;
+}) {
+  return (
+    <div className="sc-serving" role="region" aria-label={t("tickets.servedTitle")}>
+      {answer === "loading" ? (
+        <p className="sc-small">{t("tickets.servedLoading")}</p>
+      ) : answer === "failed" ? (
+        <p className="sc-small" role="alert">
+          {t("tickets.servedFailed")}
+        </p>
+      ) : (
+        <>
+          <h4 className="sc-ticket__part">{t("tickets.servedFor", { name: answer.name })}</h4>
+          {answer.instructions ? <p className="sc-serving__words">{answer.instructions}</p> : null}
+          {answer.photos.map((id, i) => (
+            <img
+              key={id}
+              src={`/api/screen/tickets/${encodeURIComponent(orderId)}/lines/${encodeURIComponent(lineId)}/served-picture/${encodeURIComponent(id)}`}
+              alt={t("tickets.servedPicture", { n: i + 1, name: answer.name })}
+            />
+          ))}
+          {!answer.instructions && !answer.photos.length ? <p className="sc-small">{t("tickets.servedNone")}</p> : null}
+        </>
+      )}
+      <button type="button" className="sc-button sc-button--quiet" onClick={onClose}>
+        {t("tickets.servedClose")}
+      </button>
+    </div>
   );
 }

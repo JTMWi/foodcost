@@ -83,7 +83,16 @@ function PickFiles({
 }
 
 /** Photos of a recipe: the first is the main photo. */
-export function PhotoEditor({ photos, onChange }: { photos: string[]; onChange: (ids: string[]) => void }) {
+export function PhotoEditor({
+  photos,
+  onChange,
+  of = "recipe",
+}: {
+  photos: string[];
+  onChange: (ids: string[]) => void;
+  /** What the pictures belong to: only the words differ. */
+  of?: "recipe" | "dish";
+}) {
   const [status, setStatus] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const latest = useRef(photos);
@@ -91,7 +100,14 @@ export function PhotoEditor({ photos, onChange }: { photos: string[]; onChange: 
 
   async function add(files: File[]) {
     const room = MAX_PHOTOS - latest.current.length;
-    if (room <= 0) return setStatus({ text: t("photos.aRecipeCanHaveUpTo", { MAXPHOTOS: MAX_PHOTOS }), bad: true });
+    if (room <= 0)
+      return setStatus({
+        text:
+          of === "dish"
+            ? t("photos.aDishCanHaveUpTo", { MAXPHOTOS: MAX_PHOTOS })
+            : t("photos.aRecipeCanHaveUpTo", { MAXPHOTOS: MAX_PHOTOS }),
+        bad: true,
+      });
     const todo = files.slice(0, room);
     setBusy(true);
     let done = 0;
@@ -105,8 +121,19 @@ export function PhotoEditor({ photos, onChange }: { photos: string[]; onChange: 
       }
       setStatus(
         files.length > room
-          ? { text: t("photos.addedOnlyPhotosFitOnA", { done, MAXPHOTOS: MAX_PHOTOS }), bad: true }
-          : { text: t("photos.addedPhotoSaveTheRecipeTo", { count: done }) },
+          ? {
+              text:
+                of === "dish"
+                  ? t("photos.addedOnlyPhotosFitOnADish", { done, MAXPHOTOS: MAX_PHOTOS })
+                  : t("photos.addedOnlyPhotosFitOnA", { done, MAXPHOTOS: MAX_PHOTOS }),
+              bad: true,
+            }
+          : {
+              text:
+                of === "dish"
+                  ? t("photos.addedPhotoSaveTheDishTo", { count: done })
+                  : t("photos.addedPhotoSaveTheRecipeTo", { count: done }),
+            },
       );
     } catch (e) {
       setStatus({ text: done ? t("photos.addedThen", { done, error: (e as Error).message }) : (e as Error).message, bad: true });

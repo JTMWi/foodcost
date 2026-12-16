@@ -746,6 +746,13 @@ label.fc-button {
   color: var(--fc-ink);
   margin-right: 4px;
 }
+/* A link in a row or on a line of its own is as tall as every other thing to tap (44 px), whatever the size of its words. */
+.fc-gaps__row > a,
+.fc-taplink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .fc-gap {
   font-size: 13px;
   padding: 2px 8px;

@@ -152,6 +152,7 @@ export function NutritionLookup({
       ) : null}
       <p className="fc-muted">
         <a
+          className="fc-taplink"
           href="#prices/nutrition"
           onClick={(e) => {
             e.preventDefault();

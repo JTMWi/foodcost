@@ -149,6 +149,8 @@ export const COLUMNS = {
     course: true,
     plate_minutes: true,
     addons: true,
+    serving_instructions: true,
+    serving_photos: true,
     archived_at: true,
     created_at: true,
     updated_at: true,

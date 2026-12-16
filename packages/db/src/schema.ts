@@ -1070,6 +1070,10 @@ export interface MenuItemsTable {
   plate_minutes: number | null;
   /** JSON list of the add-ons an order of this dish can get: `{ id, name, ingredientId, qty, unit }`; null: none. */
   addons: string | null;
+  /** How the dish is served, for the people who plate it; never shown to guests. */
+  serving_instructions: string | null;
+  /** JSON list of image ids that show how it is served, the main one first; null: none. */
+  serving_photos: string | null;
   archived_at: number | null;
   created_at: number;
   updated_at: number;

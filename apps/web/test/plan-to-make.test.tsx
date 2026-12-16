@@ -21,7 +21,7 @@ describe("plan to make, on a recipe", () => {
       },
     });
     render(<PlanToMake id="r1" servings={4} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Plan to make this" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Plan prep" }));
     // The servings start at what the recipe page shows.
     expect((screen.getByLabelText("Servings to make") as HTMLInputElement).value).toBe("4");
     fireEvent.change(screen.getByLabelText("Servings to make"), { target: { value: "20" } });
@@ -43,7 +43,7 @@ describe("plan to make, on a recipe", () => {
   it("checks the servings and the day before sending anything", async () => {
     const server = fakeServer({ "GET /kitchen/stock/production": { body: [] } });
     render(<PlanToMake id="r1" servings={4} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Plan to make this" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Plan prep" }));
     fireEvent.change(screen.getByLabelText("Servings to make"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the plan" }));
     expect(await screen.findByText("Enter how many servings, like 20.")).toBeTruthy();
@@ -75,7 +75,7 @@ describe("plan to make, on a recipe", () => {
       "POST /kitchen/stock/production": { status: 201, body: { id: "x" } },
     });
     render(<PlanToMake id="r1" servings={4} canGive />);
-    fireEvent.click(await screen.findByRole("button", { name: "Plan to make this" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Plan prep" }));
     fireEvent.change(await screen.findByLabelText("Where it is made"), { target: { value: "s2" } });
     fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2026-12-16" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the plan" }));
@@ -111,7 +111,7 @@ describe("plan to make, on a recipe", () => {
       "POST /kitchen/stock/production": { status: 201, body: { id: "x" } },
     });
     render(<PlanToMake id="r1" servings={8} canGive />);
-    fireEvent.click(await screen.findByRole("button", { name: "Plan to make this" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Plan prep" }));
     // Nothing about tasks until the box is ticked.
     expect(screen.queryByLabelText("First part starts at")).toBeNull();
     fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2026-12-16" } });
@@ -149,7 +149,7 @@ describe("plan to make, on a recipe", () => {
       "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
     });
     render(<PlanToMake id="r1" servings={4} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Plan to make this" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Plan prep" }));
     expect(screen.queryByLabelText("Where it is made")).toBeNull();
     expect(screen.queryByLabelText("Give it to")).toBeNull();
   });
@@ -336,7 +336,7 @@ describe("finishing a plan", () => {
     expect(place.value).toBe("cooler");
     expect(server.sent("/kitchen/stock/production/p1/finish")).toHaveLength(0);
     fireEvent.change(place, { target: { value: "freezer" } });
-    fireEvent.click(screen.getByRole("button", { name: "Record as prepped" }));
+    fireEvent.click(screen.getByRole("button", { name: "Prepped" }));
     expect(await screen.findByText(/Put in stock: 4 kg Dough \(Freezer\)/)).toBeTruthy();
     expect(server.sent("/kitchen/stock/production/p1/finish")[0]!.body).toEqual({ record: true, locationId: "freezer" });
     expect(screen.queryByLabelText("Put it in")).toBeNull();
@@ -361,7 +361,7 @@ describe("finishing a plan", () => {
     fakeServer({ "GET /kitchen/stock/production": { body: [plan] } });
     render(<PlanToMake id="r1" servings={4} canPlan={false} />);
     await screen.findByRole("button", { name: /^Record the plan for/ });
-    expect(screen.queryByRole("button", { name: "Plan to make this" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Plan prep" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Cancel the plan for/ })).toBeNull();
   });
 });
@@ -378,7 +378,7 @@ describe("a central kitchen: shares for other sites", () => {
       "POST /kitchen/stock/production": { status: 201, body: { id: "x" } },
     });
     render(<PlanToMake id="r1" servings={4} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Plan to make this" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Plan prep" }));
     // The making site (Main, the first) has no share of its own; the other one has.
     expect(screen.queryByLabelText(/^Servings for Main/)).toBeNull();
     fireEvent.change(await screen.findByLabelText("Servings for Branch (optional)"), { target: { value: "x" } });

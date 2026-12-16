@@ -26,7 +26,7 @@ import { api, ApiError, costReportHref, countsStock, editsPrices, editsRecipes, 
 import { isUnit, scaleAmount, scaleFactor, UNITS as UNIT_SIZES } from "@foodcost/costing";
 import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
-import { LineMark, Labels, type LabelView, type LineAllergens } from "./Labels.tsx";
+import { GapIcons, IngredientFold, LineMark, Labels, type LabelView, type LineAllergens, type LineGaps } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import { PutAwayField, readPlaces, type Places } from "../put-away.tsx";
@@ -58,6 +58,8 @@ interface RecipeLineView {
   problem?: string;
   /** Only while the business has the allergen display on. */
   allergens?: LineAllergens;
+  /** What the line lacks: unchecked allergens, nutrition left out of the numbers. */
+  gaps?: LineGaps;
 }
 interface RecipeView {
   id: string;
@@ -198,12 +200,9 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
   const f = factor ?? 1;
   const scaled = factor != null && factor !== 1;
   const servingsNow = r.servings * f;
-  let roughPieces = false;
-  const shownAmount = (n: number, unit: string) => {
-    const a = scaleAmount(n, unit, f);
-    if (a.roughPieces) roughPieces = true;
-    return a.qty;
-  };
+  // Worked out before the lines are drawn: they are drawn inside the fold, after the note below them is decided.
+  const roughPieces = r.lines.some((l) => scaleAmount(l.qty, l.unit, f).roughPieces);
+  const shownAmount = (n: number, unit: string) => scaleAmount(n, unit, f).qty;
   return (
     <>
       <ScreenHeader
@@ -251,37 +250,48 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           />
         ) : null}
         {totals?.incompleteLines ? <Notice>{t("recipes.someLinesHaveNoUsablePrice")}</Notice> : null}
-        {r.lines.map((l) => (
-          <Line
-            key={l.id}
-            {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
-            label={`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}
-            {...(l.yieldPercent || l.allergens
-              ? {
-                  sub: (
-                    <>
-                      {l.yieldPercent ? t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) }) : null}
-                      {l.allergens ? <LineMark a={l.allergens} /> : null}
-                    </>
-                  ),
+        <IngredientFold title={t("recipes.ingredients", { count: r.lines.length })} gaps={r.lines.map((l) => l.gaps)}>
+          {(showNutrition) =>
+            r.lines.map((l) => (
+              <Line
+                key={l.id}
+                {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
+                label={`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}
+                {...(l.yieldPercent || l.allergens || l.gaps?.allergens || (showNutrition && l.gaps?.nutrition)
+                  ? {
+                      sub: (
+                        <>
+                          {l.yieldPercent ? t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) }) : null}
+                          {l.allergens ? <LineMark a={l.allergens} /> : null}
+                          <GapIcons gaps={l.gaps} nutrition={showNutrition} />
+                        </>
+                      ),
+                    }
+                  : {})}
+                value={
+                  totals ? (
+                    l.costCents == null ? (
+                      <Missing>{PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice")}</Missing>
+                    ) : (
+                      money(l.costCents * f, currency)
+                    )
+                  ) : (
+                    ""
+                  )
                 }
-              : {})}
-            value={
-              totals ? (
-                l.costCents == null ? (
-                  <Missing>{PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice")}</Missing>
-                ) : (
-                  money(l.costCents * f, currency)
-                )
-              ) : (
-                ""
-              )
-            }
-          />
-        ))}
+              />
+            ))
+          }
+        </IngredientFold>
         {scaled && roughPieces ? <Notice>{t("recipes.piecesRounded")}</Notice> : null}
         {totals ? <CostTrend path={`/kitchen/recipes/${id}/cost-trend`} currency={currency} per="serving" /> : null}
-        <Labels labels={r.labels} per="serving" go={go} role={role} />
+        <Labels
+          labels={r.labels}
+          per="serving"
+          go={go}
+          role={role}
+          count={new Set(r.lines.map((l) => l.ingredientId ?? l.groupId ?? l.subRecipeId)).size}
+        />
         {r.steps.length ? (
           <>
             <h2 className="fc-h2">{t("recipes.method")}</h2>

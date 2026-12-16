@@ -11,7 +11,7 @@ import {
   type Position,
   type Site,
 } from "../api.ts";
-import { appName, type Company } from "../App.tsx";
+import { homeName, type Company } from "../App.tsx";
 import { today } from "../days.ts";
 import en from "../locales/en/home.json";
 
@@ -57,7 +57,7 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
   };
   return (
     <>
-      <ScreenHeader kicker={company.name} title={appName()} />
+      <ScreenHeader kicker={company.name} title={homeName()} />
       <Body>
         {error ? (
           <Notice tone="error" toast>

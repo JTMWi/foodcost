@@ -37,5 +37,9 @@
   "photos.next": "Next",
   "photos.seeTheMainPhotoFullScreen": "See the main photo full screen",
   "photos.seePhotoFullScreen": "See photo {{value}} full screen",
-  "photos.seeThePhotoForStepFull": "See the photo for step {{step}} full screen"
+  "photos.seeThePhotoForStepFull": "See the photo for step {{step}} full screen",
+  "photos.aDishCanHaveUpTo": "A dish can have up to {{MAXPHOTOS}} photos. Remove one first.",
+  "photos.addedOnlyPhotosFitOnADish": "Added {{done}}. Only {{MAXPHOTOS}} photos fit on a dish, so the rest were left out.",
+  "photos.addedPhotoSaveTheDishTo_one": "Added {{count}} photo. Save the dish to keep it.",
+  "photos.addedPhotoSaveTheDishTo_other": "Added {{count}} photos. Save the dish to keep them."
 }
