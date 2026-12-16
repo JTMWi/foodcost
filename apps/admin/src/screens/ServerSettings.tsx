@@ -44,11 +44,21 @@ export interface MailStatus {
     | null;
   lastMail: { at: number; ok: boolean; reason: string | null } | null;
 }
+/** The stored Open Food Facts extract, as the server tells it. */
+export interface OffExtractStatus {
+  on: boolean;
+  running: boolean;
+  builtAt: number | null;
+  count: number | null;
+  failedAt: number | null;
+  error: string | null;
+}
 export interface ServerSettingsAnswer {
   file: string;
   settings: ServerSetting[];
   restartNeeded: boolean;
   mail?: MailStatus;
+  offExtract?: OffExtractStatus;
 }
 
 /** What a setting does, where its name alone leaves that open. */
@@ -97,6 +107,7 @@ const labels = (): Record<string, string> => ({
   SESSION_IDLE_HOURS: t("serverSettings.hoursUntilSomeoneIdleIsSigned"),
   SESSION_MAX_DAYS: t("serverSettings.daysUntilEveryoneSignsInAgain"),
   BREACHED_PASSWORD_CHECK: t("serverSettings.refusePasswordsFoundInKnownBreaches"),
+  OFF_EXTRACT: t("serverSettings.offExtract"),
   TRUSTED_PROXIES: t("serverSettings.reverseProxiesInFront"),
   PORT: t("serverSettings.portInsideTheContainer"),
   FOODCOST_PORT: t("serverSettings.portOnTheServer"),
@@ -258,6 +269,21 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
           error={at(s.name)}
         />
       );
+    if (s.name === "OFF_EXTRACT")
+      return (
+        <SelectField
+          key={s.name}
+          label={label}
+          value={value}
+          onChange={set(s.name)}
+          options={[
+            { value: "", label: t("serverSettings.offExtractOffChoice") },
+            { value: "on", label: t("serverSettings.offExtractOnChoice") },
+          ]}
+          hint={t("serverSettings.offExtractHint")}
+          error={at(s.name)}
+        />
+      );
     if (s.name === "BREACHED_PASSWORD_CHECK")
       return (
         <SelectField
@@ -358,6 +384,27 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
                 </Button>
               </Actions>
             </form>
+            {answer?.offExtract?.on ? (
+              <>
+                <h2 className="fc-h2">{t("serverSettings.offExtractStatus")}</h2>
+                <Line
+                  label={t("serverSettings.offExtractProducts")}
+                  sub={
+                    answer.offExtract.builtAt
+                      ? t("serverSettings.offExtractBuilt", { when: when(answer.offExtract.builtAt) })
+                      : answer.offExtract.running
+                        ? t("serverSettings.offExtractBuilding")
+                        : t("serverSettings.offExtractNotBuilt")
+                  }
+                  value={answer.offExtract.count == null ? t("serverSettings.notSet") : String(answer.offExtract.count)}
+                  status={answer.offExtract.count ? "good" : "attention"}
+                />
+                {answer.offExtract.error ? (
+                  <Notice tone="error">{t("serverSettings.offExtractFailed", { reason: answer.offExtract.error })}</Notice>
+                ) : null}
+                <p className="fc-line__sub">{t("serverSettings.offExtractCredit")}</p>
+              </>
+            ) : null}
             {mail ? (
               <>
                 <h2 className="fc-h2">{t("serverSettings.mailStatus")}</h2>

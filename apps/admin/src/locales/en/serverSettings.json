@@ -105,5 +105,16 @@
   "serverSettings.removeMailPassword": "Remove the saved mail password",
   "serverSettings.mailPasswordInEnv": "The mail password is set in the .env file on the server (SMTP_PASSWORD). Change it there.",
   "serverSettings.portOnTheServer": "Port",
-  "serverSettings.proxiesHint": "IP addresses or ranges of the proxy in front of this server, with commas between, such as 172.18.0.0/16. Empty means there is none. A wrong value does not stop the server, but sign-in limits may then count everyone as one address."
+  "serverSettings.proxiesHint": "IP addresses or ranges of the proxy in front of this server, with commas between, such as 172.18.0.0/16. Empty means there is none. A wrong value does not stop the server, but sign-in limits may then count everyone as one address.",
+  "serverSettings.offExtract": "Open Food Facts on this server",
+  "serverSettings.offExtractOffChoice": "Off: ask the live service for each barcode",
+  "serverSettings.offExtractOnChoice": "On: keep a Belgian and French copy",
+  "serverSettings.offExtractHint": "Keeps a copy of the Belgian and French products of Open Food Facts on this server, so barcodes and allergen suggestions work without internet. The first copy is downloaded about two minutes after a restart (about 8 GB, and the file kept is some hundreds of MB), then once a month. A code that is not in the copy is still asked from the live service. Used from the next restart.",
+  "serverSettings.offExtractStatus": "Open Food Facts copy",
+  "serverSettings.offExtractProducts": "Products in the copy",
+  "serverSettings.offExtractBuilt": "Built on {when}.",
+  "serverSettings.offExtractBuilding": "Being built now. This takes a while.",
+  "serverSettings.offExtractNotBuilt": "Not built yet. It starts a couple of minutes after the server starts.",
+  "serverSettings.offExtractFailed": "The last try failed: {reason} The copy in use stays, and it is tried again within hours.",
+  "serverSettings.offExtractCredit": "Product data from Open Food Facts contributors, under the Open Database Licence (ODbL). Allergen lists from it are only suggestions."
 }

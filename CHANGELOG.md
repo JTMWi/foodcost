@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a stored Open Food Facts copy, off until an owner switches it on
+
+- New server setting on Server settings in the back office: "Open Food Facts on this server". When it is on, the server downloads the Open Food Facts product file about two minutes after a restart and keeps a copy of the Belgian and French products (some hundreds of MB on disk; the download itself is about 8 GB). It is built again once a month; a failed try leaves the old copy in use and shows why on the same screen.
+- Barcode lookups, nutrition guesses by barcode and allergen suggestions read the copy first, so they work without internet. A code that is not in the copy is still asked from the live service. Allergen lists from it stay suggestions: nothing is saved as "contains none".
+- Off by default, used from the next restart. The copy is shared by all businesses on the server and is not part of any backup. Product data: Open Food Facts contributors, Open Database Licence.
+
 ## Next: the till gets the establishment unit number from the site
 
 - The Sites screen's "Establishment unit number" now also goes to the own till as ten digits (till contract 0.4.0), however it was typed. A number that is not ten digits is left out and the till asks for it to be filled in.
