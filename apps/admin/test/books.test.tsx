@@ -86,4 +86,56 @@ describe("the Books screen", () => {
     expect(screen.queryByRole("button", { name: /Post MISC draft/ })).toBeNull();
     expect(screen.getByText("You can read the books but not change them.")).toBeTruthy();
   });
+
+  it("books a bill in whole cents and marks one paid", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const bill = {
+      id: "b1",
+      vendorName: "Metro",
+      number: "F-1",
+      date: "2031-01-05",
+      dueDate: "2031-02-04",
+      kind: "invoice",
+      totalCents: 12100,
+      openCents: 12100,
+    };
+    const server = fakeServer({
+      "GET /kitchen/books": {
+        body: {
+          set: true,
+          years: [year],
+          journals,
+          vatRates: [
+            { code: "A", percent: 21 },
+            { code: "C", percent: 6 },
+          ],
+          may: { write: true, close: true },
+        },
+      },
+      "GET /kitchen/books/entries": { body: { entries: [], more: false } },
+      "GET /kitchen/books/bills": { body: { bills: [bill] } },
+      "GET /kitchen/books/payables": { body: { rows: [{ vendorName: "Metro", openCents: 12100 }], totals: { openCents: 12100 } } },
+      "GET /kitchen/books/accounts": {
+        body: { accounts: [...accounts, { id: "a3", code: "601", name: "Purchases", kind: "expense", archived: false }] },
+      },
+      "POST /kitchen/books/bills": { status: 201, body: { number: "F-2" } },
+      "POST /kitchen/books/bills/b1/pay": { body: {} },
+    });
+    render(<BooksScreen role="owner" go={() => {}} />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Bills" }));
+    expect(await screen.findByText("Metro · F-1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mark F-1 as paid today" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/bills/b1/pay")).toHaveLength(1));
+    fireEvent.change(await screen.findByLabelText("Supplier"), { target: { value: "Bakker" } });
+    fireEvent.change(screen.getByLabelText("Invoice number"), { target: { value: "F-2" } });
+    fireEvent.change(screen.getByLabelText("Cost account"), { target: { value: "a3" } });
+    fireEvent.change(screen.getByLabelText("Amount before VAT"), { target: { value: "50,00" } });
+    fireEvent.change(screen.getByLabelText("VAT"), { target: { value: "C" } });
+    fireEvent.click(screen.getByRole("button", { name: "Book the bill" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/bills").filter((c) => c.method === "POST")).toHaveLength(1));
+    const sent = server.sent("/kitchen/books/bills").find((c) => c.method === "POST")!.body as { lines: unknown[]; vendorName: string };
+    expect(sent.vendorName).toBe("Bakker");
+    expect(sent.lines).toEqual([{ accountId: "a3", netCents: 5000, vatCode: "C" }]);
+  });
 });

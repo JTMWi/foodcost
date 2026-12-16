@@ -1,6 +1,6 @@
 # 0035 Accounting: the books
 
-Date: 2026-12-16 · Status: accepted (phase 1 built; later phases wait for John's go)
+Date: 2026-12-16 · Status: accepted (phases 1 and 2 built; later phases wait for John's go)
 
 ## Context
 John wants Accounting as an optional component: double-entry books with personnel, VAT, invoices, reconciliation,
@@ -30,6 +30,25 @@ everything below that touches them is unconfirmed and says so.
 - **Foodcost prepares; the accountant's package stays the official books** (A2b), with the option that Foodcost
   becomes the official books after 2 to 4 quarters side by side, at the start of a financial year (A11).
 - **Package** `@foodcost/accounting`, depending on `@foodcost/db` only.
+
+## Phase 2: purchases and payables
+- **A bill** (`ledger_bills`, migration 0066) is a supplier's invoice or credit note, booked and posted at once in the purchase journal:
+  costs on the accounts chosen, VAT to recover on 411, what is owed on 440. A credit note goes the other way round. The same
+  supplier and number is refused unless asked again. VAT is worked out per line from the dated rates (the printed VAT may differ
+  by a cent a line). The due date is the vendor's payment days, else 30 days.
+- **Paying** writes a bank entry (440 against 550) and adds to `paid_cents`; payments are parts or whole. `payables` gives what is
+  owed per supplier by lateness, credit notes taken off.
+- **Supplier details** (`ledger_supplier_details`): VAT number, address and the bank account, sealed with context
+  `ledger_supplier_details.iban:<vendor id>`, checked by the IBAN check digits. A reader without `books.write` sees the last four
+  characters only. A server with no seal key refuses to keep one.
+- **SEPA file** (`POST /books/payments/sepa`, password again, logged): pain.001.001.03 for chosen open invoices, which pays nothing
+  by itself; the person records payments afterwards. Own bank account typed each time, not stored.
+- **Link with food costing** appears only while both parts are on: `GET /books/from-invoice/:id` (`appsOfPath` names accounting and
+  food costing) gives the supplier, number, date and the net amount of an imported invoice, and a bill made from it remembers the
+  invoice and cannot be made twice. Without food costing the same bill is typed. The accounting package reads the invoice table
+  only and does not import the importer.
+- **Not yet built in phase 2**: screens for a supplier's details and the SEPA file (the routes exist), reading a Peppol or PDF
+  invoice into a bill by itself, matching a bill to a bank line (phase 4).
 
 ## Phases (John, A4 and A12)
 Phases 1 (books) and 2 (purchases and payables) are built in a row; then John is asked again. Phases 3 to 4 (sales and

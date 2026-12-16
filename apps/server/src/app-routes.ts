@@ -19,6 +19,8 @@ const STOCK = /^\/(stock|stocktakes)(\/|$)/;
 const TILL = /^\/(tills|menu-versions)(\/|$)/;
 /** Accounting (ADR 0035): the books. Stands on nothing, so it is closed or open whatever else is on. */
 const ACCOUNTING = /^\/books(\/|$)/;
+/** Starting a bill from an imported invoice joins accounting and food costing: it is there only while both are on. */
+const ACCOUNTING_FROM_INVOICE = /^\/books\/from-invoice(\/|$)/;
 /** Store screens in the back office: pairing and settings, and their pictures. */
 const SCREENS = /^\/screens(\/|$)/;
 /** The menus and schedules a screen shows are made of dishes: they need the store screens and food costing both. */
@@ -31,6 +33,7 @@ const SCREEN_MENUS = /^\/(menus|menu-schedules|menu-logo)(\/|$)/;
 export function appsOfPath(path: string): (keyof CompanyApps)[] {
   const p = path.replace(/^\/api\/(kitchen|v1)(?=\/|$)/, "");
   if (SHARED.test(p)) return [];
+  if (ACCOUNTING_FROM_INVOICE.test(p)) return ["accounting", "kitchen"];
   if (ACCOUNTING.test(p)) return ["accounting"];
   if (SCREENS.test(p)) return ["screens"];
   if (SCREEN_MENUS.test(p)) return ["kitchen", "screens"];

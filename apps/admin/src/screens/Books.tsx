@@ -35,6 +35,7 @@ interface Entry {
 }
 interface Overview {
   set: boolean;
+  vatRates: { code: string; percent: number }[];
   years: Year[];
   journals: Journal[];
   may: { write: boolean; close: boolean };
@@ -126,7 +127,7 @@ function SetUp({ onDone }: { onDone: () => void }) {
   );
 }
 
-type Tab = "entries" | "new" | "accounts" | "trial";
+type Tab = "entries" | "new" | "bills" | "accounts" | "trial";
 
 function OpenBooks({ overview }: { overview: Overview }) {
   const years = overview.years;
@@ -138,6 +139,7 @@ function OpenBooks({ overview }: { overview: Overview }) {
   const tabs: [Tab, string][] = [
     ["entries", t("books.tabEntries")],
     ...(overview.may.write && !year?.closed ? ([["new", t("books.tabNew")]] as [Tab, string][]) : []),
+    ["bills", t("books.tabBills")],
     ["accounts", t("books.tabAccounts")],
     ["trial", t("books.tabTrial")],
   ];
@@ -172,6 +174,9 @@ function OpenBooks({ overview }: { overview: Overview }) {
             setTab("entries");
           }}
         />
+      ) : null}
+      {tab === "bills" ? (
+        <Bills key={version} canWrite={overview.may.write && !year?.closed} rates={overview.vatRates} onChanged={changed} />
       ) : null}
       {tab === "accounts" ? <Accounts key={version} canWrite={overview.may.write} onChanged={changed} /> : null}
       {tab === "trial" ? <Trial key={`${yearId}-${version}`} yearId={yearId} /> : null}
@@ -442,5 +447,160 @@ function Trial({ yearId }: { yearId: string }) {
         )
       }
     </RecordGate>
+  );
+}
+
+interface Bill {
+  id: string;
+  vendorName: string;
+  number: string;
+  date: string;
+  dueDate: string;
+  kind: "invoice" | "credit";
+  totalCents: number;
+  openCents: number;
+}
+interface Owed {
+  rows: { vendorName: string; openCents: number }[];
+  totals: { openCents: number };
+}
+const VAT_ORDER = ["A", "B", "C", "D", "X"];
+
+/** Supplier invoices and credit notes: booked at once, paid in full from here, with what is owed per supplier above them. */
+function Bills({ canWrite, rates, onChanged }: { canWrite: boolean; rates: { code: string; percent: number }[]; onChanged: () => void }) {
+  const bills = useRecord<{ bills: Bill[] }>(() => api("/kitchen/books/bills"), "books-bills");
+  const owed = useRecord<Owed>(() => api("/kitchen/books/payables"), "books-owed");
+  const accounts = useRecord<{ accounts: Account[] }>(() => api("/kitchen/books/accounts"), "books-bill-accounts");
+  const [supplier, setSupplier] = useState("");
+  const [number, setNumber] = useState("");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [kind, setKind] = useState("invoice");
+  const [accountId, setAccountId] = useState("");
+  const [net, setNet] = useState("");
+  const [vat, setVat] = useState("A");
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const codes = VAT_ORDER.filter((c) => rates.some((r) => r.code === c));
+  async function book(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setMessage(null);
+    try {
+      const made = await api<{ number: string }>("/kitchen/books/bills", {
+        method: "POST",
+        body: { vendorName: supplier, number, date, kind, lines: [{ accountId, netCents: cents(net) ?? -1, vatCode: vat }] },
+      });
+      setMessage(t("books.billBooked", { number: made.number }));
+      setNumber("");
+      setNet("");
+      onChanged();
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  async function pay(b: Bill) {
+    setError(null);
+    setMessage(null);
+    try {
+      await api(`/kitchen/books/bills/${b.id}/pay`, { method: "POST", body: { date: new Date().toISOString().slice(0, 10) } });
+      setMessage(t("books.billPaid", { number: b.number }));
+      onChanged();
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  return (
+    <>
+      {message ? <Notice tone="info">{message}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
+      <RecordGate record={owed}>
+        {(o) => (
+          <Line
+            label={t("books.owedTotal")}
+            sub={o!.rows.map((r) => `${r.vendorName} ${euros(r.openCents)}`).join(" · ")}
+            value={euros(o!.totals.openCents)}
+          />
+        )}
+      </RecordGate>
+      <RecordGate record={bills}>
+        {(r) => (
+          <>
+            {r!.bills.length === 0 ? <p>{t("books.noBills")}</p> : null}
+            {r!.bills.map((b) => (
+              <div key={b.id} className="bo-screen">
+                <Line
+                  label={`${b.vendorName} · ${b.number}`}
+                  sub={[
+                    b.kind === "credit" ? t("books.creditNote") : "",
+                    t("books.dueOn", { date: b.dueDate }),
+                    b.openCents === 0
+                      ? t("books.paid")
+                      : b.openCents < b.totalCents
+                        ? t("books.stillOpen", { amount: euros(b.openCents) })
+                        : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  value={euros(b.totalCents)}
+                />
+                {canWrite && b.openCents > 0 ? (
+                  <Actions>
+                    <Button variant="secondary" onClick={() => void pay(b)}>
+                      {t(b.kind === "credit" ? "books.markRefunded" : "books.markPaid", { number: b.number })}
+                    </Button>
+                  </Actions>
+                ) : null}
+              </div>
+            ))}
+          </>
+        )}
+      </RecordGate>
+      {canWrite ? (
+        <RecordGate record={accounts}>
+          {(a) => (
+            <form onSubmit={(e) => void book(e)}>
+              <h2>{t("books.bookBill")}</h2>
+              <SelectField
+                label={t("books.billKind")}
+                value={kind}
+                onChange={setKind}
+                options={[
+                  { value: "invoice", label: t("books.invoice") },
+                  { value: "credit", label: t("books.creditNote") },
+                ]}
+              />
+              <TextField label={t("books.supplier")} value={supplier} onChange={setSupplier} required />
+              <TextField label={t("books.invoiceNumber")} value={number} onChange={setNumber} required />
+              <TextField label={t("books.invoiceDate")} type="date" value={date} onChange={setDate} required />
+              <SelectField
+                label={t("books.costAccount")}
+                value={accountId}
+                onChange={setAccountId}
+                options={[
+                  { value: "", label: t("books.noAccount") },
+                  ...a!.accounts
+                    .filter((x) => !x.archived && x.kind === "expense")
+                    .map((x) => ({ value: x.id, label: `${x.code} ${x.name}` })),
+                ]}
+              />
+              <TextField label={t("books.netAmount")} value={net} onChange={setNet} required />
+              <SelectField
+                label={t("books.vatCode")}
+                value={vat}
+                onChange={setVat}
+                options={codes.map((c) => ({ value: c, label: `${c} (${rates.find((r) => r.code === c)?.percent}%)` }))}
+              />
+              <Actions>
+                <Button type="submit">{t("books.bookBill")}</Button>
+              </Actions>
+            </form>
+          )}
+        </RecordGate>
+      ) : null}
+    </>
   );
 }

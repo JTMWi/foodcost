@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Accounting, purchases and payables (phase 2)
+
+- **Back office, Books, Bills:** type in a supplier's invoice or credit note and it is booked at once (costs, VAT to recover, what is owed to the supplier), see what is owed per supplier, and mark a bill paid, which writes the bank entry. The same supplier and number is refused a second time. A bill is due after the supplier's payment days (30 days when none is set).
+- **Supplier details and a payment file:** a supplier's VAT number, address and bank account can be saved (the bank account is kept sealed and checked), and a SEPA payment file can be made for open bills (asks for your password again). The file pays nothing by itself: you upload it to your bank. These are in the server for now; their screens come later.
+- **With food costing on**, a bill can start from an imported invoice (supplier, number, date and amount are filled in); with it off, you type the bill.
+- Database change: migration 0066 (three new tables). Not in the backup file yet.
+
 ## Next: Accounting, the books (phase 1)
 
 - **Back office, Apps:** a new switch "Accounting (the books)", off until an owner or admin switches it on. Off hides the Books section and closes its routes; what was written stays.
