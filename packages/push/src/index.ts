@@ -58,3 +58,4 @@ export {
   type QueuedPush,
   type Target,
 } from "./store.ts";
+export { S, dayIn, pushLanguage, pushTexts, sayText, type Said, type SayValue } from "./say.ts";

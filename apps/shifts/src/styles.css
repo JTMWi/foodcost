@@ -521,3 +521,34 @@ body {
   width: auto;
   margin-top: 6px;
 }
+
+/* What the planned week costs in wages, above the days (an estimate). */
+.sh-labour {
+  margin: 8px 0 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--fc-line, currentColor);
+  border-bottom: 1px solid var(--fc-line, currentColor);
+}
+.sh-labour p {
+  margin: 4px 0;
+}
+.sh-labour__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.sh-labour__markups {
+  margin-top: 8px;
+}
+
+.sh-labour__limits {
+  margin: 0.25rem 0;
+  padding-left: 1.1rem;
+}
+.sh-labour__over {
+  font-weight: 600;
+}

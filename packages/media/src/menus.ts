@@ -154,7 +154,10 @@ export async function saveMenu(scope: CompanyScope, id: string | null, input: Me
   const before = id ? await getMenu(scope, id) : null;
   if (id && !before) throw new InputError("That menu isn't here any more.", "menu");
   if (!before && (await scope.selectFrom("menus").select("id").execute()).length >= MAX_MENUS)
-    throw new InputError(`A business has at most ${MAX_MENUS} menus. Remove one you no longer use first.`, "name");
+    throw new InputError(`A business has at most ${MAX_MENUS} menus. Remove one you no longer use first.`, "name", {
+      key: "A business has at most {{MAX_MENUS}} menus. Remove one you no longer use first.",
+      values: { MAX_MENUS },
+    });
   // Boxes name dishes by id; one that names a dish of nobody, or of another business, is refused. An archived dish is still the business's own.
   const itemIds =
     input.layout != null ? new Set((await scope.selectFrom("menu_items").select("id").execute()).map((m) => m.id)) : undefined;
@@ -243,6 +246,10 @@ export async function setMenuPicture(
     throw new InputError(
       `Pictures on screens may take ${totalMax / 1024 / 1024} MB together. Remove some you no longer show first.`,
       "file",
+      {
+        key: "Pictures on screens may take {{v1}} MB together. Remove some you no longer show first.",
+        values: { v1: totalMax / 1024 / 1024 },
+      },
     );
   const now = opts.now ?? Date.now();
   const imageId = crypto.randomUUID();
@@ -290,7 +297,11 @@ export async function menuUsedBy(scope: CompanyScope, id: string): Promise<strin
 
 export async function removeMenu(scope: CompanyScope, id: string): Promise<boolean> {
   const used = await menuUsedBy(scope, id);
-  if (used.length) throw new InputError(`That menu is still used by ${used.join(" and ")}. Change those first.`, "menu");
+  if (used.length)
+    throw new InputError(`That menu is still used by ${used.join(" and ")}. Change those first.`, "menu", {
+      key: "That menu is still used by {{v1}}. Change those first.",
+      values: { v1: used.join(" and ") },
+    });
   const menu = await getMenu(scope, id);
   const done = await scope.deleteFrom("menus").where("id", "=", id).executeTakeFirst();
   if (menu?.picture) await scope.deleteFrom("images").where("id", "=", menu.picture.imageId).execute();
@@ -347,7 +358,10 @@ export async function saveSchedule(
 export async function removeSchedule(scope: CompanyScope, id: string): Promise<boolean> {
   for (const d of await scope.selectFrom("devices").select(["name", "config"]).where("revoked_at", "is", null).execute())
     if ((JSON.parse(d.config || "{}") as { scheduleId?: unknown }).scheduleId === id)
-      throw new InputError(`That schedule is still used by the screen "${d.name}". Change the screen first.`, "schedule");
+      throw new InputError(`That schedule is still used by the screen "${d.name}". Change the screen first.`, "schedule", {
+        key: 'That schedule is still used by the screen "{{name}}". Change the screen first.',
+        values: { name: d.name },
+      });
   const picture = (await getSchedule(scope, id))?.outside.picture;
   const done = await scope.deleteFrom("menu_schedules").where("id", "=", id).executeTakeFirst();
   if (picture) await scope.deleteFrom("images").where("id", "=", picture.imageId).execute();
@@ -377,6 +391,10 @@ export async function setSchedulePicture(
     throw new InputError(
       `Pictures on screens may take ${totalMax / 1024 / 1024} MB together. Remove some you no longer show first.`,
       "file",
+      {
+        key: "Pictures on screens may take {{v1}} MB together. Remove some you no longer show first.",
+        values: { v1: totalMax / 1024 / 1024 },
+      },
     );
   const now = opts.now ?? Date.now();
   const imageId = crypto.randomUUID();
@@ -420,7 +438,10 @@ export async function setLogo(scope: CompanyScope, bytes: Uint8Array, userId: st
   const kind = sniffPicture(bytes);
   if (kind !== "image/png" && kind !== "image/jpeg") throw new InputError("The logo has to be a PNG or JPG picture.", "file");
   if (bytes.length > LOGO_MAX_BYTES)
-    throw new InputError(`That logo is too large. The limit is ${LOGO_MAX_BYTES / 1024 / 1024} MB.`, "file");
+    throw new InputError(`That logo is too large. The limit is ${LOGO_MAX_BYTES / 1024 / 1024} MB.`, "file", {
+      key: "That logo is too large. The limit is {{v1}} MB.",
+      values: { v1: LOGO_MAX_BYTES / 1024 / 1024 },
+    });
   const id = crypto.randomUUID();
   await scope.insertInto("images", { id, mime: kind, size: bytes.length, data: bytes, created_by: userId, created_at: now }).execute();
   await scope

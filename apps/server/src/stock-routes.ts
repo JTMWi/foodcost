@@ -204,6 +204,10 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
         throw new InputError(
           `${lost.name} is kept in a unit that ${unit ?? "that unit"} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Prices.`,
           "unit",
+          {
+            key: "{{name}} is kept in a unit that {{v1}} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Prices.",
+            values: { name: lost.name, v1: unit ?? "that unit" },
+          },
         );
       return r;
     });

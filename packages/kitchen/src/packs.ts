@@ -47,7 +47,10 @@ function clean(input: ExtraPackInput, first: { pack_qty: number | null; pack_uni
   if (!isUnit(unit)) throw new InputError("Choose a unit from the list.", "unit");
   // The packs of one ingredient are weighed, measured or counted the same way, so ordering can compare them.
   if (first.pack_qty && first.pack_unit && convertQty(1, unit, first.pack_unit) == null)
-    throw new InputError(`Use a unit that measures the same as the first pack (${first.pack_unit}).`, "unit");
+    throw new InputError(`Use a unit that measures the same as the first pack (${first.pack_unit}).`, "unit", {
+      key: "Use a unit that measures the same as the first pack ({{pack_unit}}).",
+      values: { pack_unit: first.pack_unit },
+    });
   const price = input.priceCents == null || input.priceCents === "" ? null : Number(input.priceCents);
   if (price != null && (!Number.isInteger(price) || price < 0 || price > 100_000_000))
     throw new InputError("Enter a price of 0 or more.", "priceCents");
@@ -74,7 +77,11 @@ export async function addPack(scope: CompanyScope, ctx: ChangeContext, input: Ex
     return { id: same.id, ingredientId: ing.id, qty: same.qty, unit: same.unit, priceCents: c.price_cents };
   }
   if (ing.pack_qty === c.qty && ing.pack_unit === c.unit) throw new InputError("That is the first pack already.", "qty");
-  if (mine.length >= MAX_PACKS) throw new InputError(`An ingredient has at most ${MAX_PACKS} other pack sizes.`, "qty");
+  if (mine.length >= MAX_PACKS)
+    throw new InputError(`An ingredient has at most ${MAX_PACKS} other pack sizes.`, "qty", {
+      key: "An ingredient has at most {{MAX_PACKS}} other pack sizes.",
+      values: { MAX_PACKS },
+    });
   const id = crypto.randomUUID();
   await createRow(
     scope,

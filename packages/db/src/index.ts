@@ -48,6 +48,6 @@ export {
   HISTORY_KEPT_FOREVER,
 } from "./history.ts";
 export { businessDate, isTimeZone } from "./business-day.ts";
-export { ConflictError, InputError } from "./errors.ts";
+export { ConflictError, InputError, type Say } from "./errors.ts";
 export { copyDatabaseTo } from "./copy.ts";
 export { UNIT_COLUMNS, UNIT_NAMES, unitsAllowed } from "./units.ts";

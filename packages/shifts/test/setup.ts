@@ -89,6 +89,7 @@ export async function contract(
     from: string;
     to?: string | null;
     weekly?: number | null;
+    wage?: number | null;
     written?: boolean;
     agency?: boolean;
     variable?: boolean;
@@ -106,7 +107,7 @@ export async function contract(
       starts_on: c.from,
       ends_on: c.to ?? null,
       weekly_minutes: c.weekly ?? null,
-      hourly_wage_cents: null,
+      hourly_wage_cents: c.wage ?? null,
       function_class: null,
       written: c.written === false ? 0 : 1,
       flexi_agreement_signed_on: null,

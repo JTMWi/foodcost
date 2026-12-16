@@ -110,6 +110,40 @@ const good = (): Record<string, unknown> => ({
   "PUT /tasks/assignments/:id": { start: "09:00" },
   "PUT /tasks/departments": { departments: [{ name: "Bar" }] },
   "PATCH /positions/:id": { name: "Chef" },
+  "POST /books/setup": { start: "2031-01-01", end: "2031-12-31" },
+  "POST /books/accounts": { code: "799999", name: "Test account", kind: "expense" },
+  "PUT /books/accounts/:id": { name: "Renamed" },
+  "POST /books/accounts/:id/archive": { archived: true },
+  "POST /books/years": { end: "2032-12-31" },
+  "POST /books/bills": { vendorName: "Metro", number: "F-1", date: "2031-02-01", lines: [] },
+  "POST /books/customers": { name: "Catering Co", vatNumber: "BE0123456789", address: "Street 1", email: "a@b.be", paymentDays: 14 },
+  "PUT /books/customers/:id": { name: "Catering Co", vatNumber: "", address: "", email: "", paymentDays: 30 },
+  "POST /books/customers/:id/archive": { archived: true },
+  "POST /books/sales": { customerId: "none", date: "2031-02-01", lines: [] },
+  "POST /books/sales/:id/receive": { date: "2031-02-02", amountCents: 100 },
+  "POST /books/takings": { date: "2031-02-01", sales: [], payments: [] },
+  "POST /books/bank/lines/:id/book": { kind: "account", code: "656" },
+  "POST /books/bank/lines/:id/ignore": { ignored: true },
+  "POST /books/vat/file": {
+    year: 2031,
+    month: 1,
+    vatNumber: "x",
+    name: "x",
+    street: "x",
+    postCode: "x",
+    city: "x",
+    email: "x",
+    phone: "x",
+  },
+  "POST /books/vat/filed": { year: 2031, month: 1, filedOn: "2031-02-01", note: "x" },
+  "POST /books/cash/moves": { date: "2031-02-01", amountCents: 100, direction: "in", counter: "bank", description: "x" },
+  "POST /books/cash/counts": { date: "2031-02-01", countedCents: 100 },
+  "POST /books/bills/:id/pay": { date: "2031-02-02", amountCents: 100 },
+  "PUT /books/suppliers/:vendorId": { vatNumber: "BE0123456789", address: "Street 1", iban: "" },
+  "POST /books/payments/sepa": { billIds: [], date: "2031-02-02", debtorName: "Bistro", debtorIban: "BE68539007547034" },
+  "POST /books/entries": { journalId: "none", date: "2031-02-01", description: "Test", lines: [] },
+  "PUT /books/entries/:id": { journalId: "none", date: "2031-02-01", description: "Test", lines: [] },
+  "POST /books/entries/:id/reverse": { date: "2031-02-02", description: "Back" },
 });
 /** The row a route with an id in its path works on. */
 const fill = (route: string) =>
@@ -173,7 +207,7 @@ beforeAll(async () => {
   ids.order = await made("/stock/orders", { lines: [{ ingredientId: ids.ingredient, packs: 1, packQty: 25, packUnit: "kg" }] });
   ids.plan = await made("/stock/production", { recipeId: ids.recipe, day: "2031-01-04", servings: 2 });
   // Shift planning is off in an install for food costing until the business switches it on.
-  expect((await call("PUT", "/apps", { shifts: true, tasks: true })).status).toBe(200);
+  expect((await call("PUT", "/apps", { shifts: true, tasks: true, accounting: true })).status).toBe(200);
   ids.site = await made("/sites", { name: "Second" });
   ids.position = await made("/positions", { name: "Cook" });
   ids.person = await made("/people", { name: "Bo" });

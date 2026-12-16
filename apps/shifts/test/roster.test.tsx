@@ -55,6 +55,8 @@ const routes = (shifts: Shift[] = week) => ({
   "GET /kitchen/roster": { body: { shifts } },
   "GET /kitchen/roster/hours": { body: { people: shifts.length ? hours : [] } },
   "GET /kitchen/roster/templates": { body: { templates: [] } },
+  "GET /kitchen/roster/labour": { body: { minutes: 0, openMinutes: 0, cents: null, hidden: false, noWage: 0, days: [] } },
+  "GET /kitchen/roster/labour/markups": { body: { markups: {}, mayChange: false } },
 });
 const dayOf = (iso: string) => within(screen.getByRole("region", { name: dayName(iso) }));
 

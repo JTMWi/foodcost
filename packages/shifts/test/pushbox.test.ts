@@ -165,6 +165,19 @@ for (const target of TARGETS) {
       expect(JSON.stringify(got)).not.toMatch(/short|wedding/);
     });
 
+    it("writes the notice in the language the person chose", async () => {
+      await a((s) => s.insertInto("person_settings", { user_id: "u-ann", key: "app.language", value: "nl", updated_at: NOW }).execute());
+      await a(async (s) => {
+        const one = await askTimeOff(s, ctx(), "ann-a", { from: "2027-01-11", to: "2027-01-13" }, { now: NOW });
+        await decideTimeOff(s, ctx(), one.id, { approve: true }, NOW);
+      });
+      const got = (await fresh()).filter((r) => r.user_id === "u-ann");
+      expect(got.map((r) => [r.title, r.body])).toEqual([
+        ["Verlof goedgekeurd", expect.stringMatching(/^\S+ 11 jan\.? tot \S+ 13 jan\.?\.$/)],
+      ]);
+      await a((s) => s.deleteFrom("person_settings").where("user_id", "=", "u-ann").execute());
+    });
+
     it("tells the people in a swap, with a colleague's first name only", async () => {
       expect(firstName(" Ann  De Smet ")).toBe("Ann");
       expect(firstName("")).toBe("A colleague");

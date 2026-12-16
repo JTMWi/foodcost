@@ -12,6 +12,12 @@ export interface TillSettings {
   companyName: string;
   /** The business's VAT number as printed on a receipt; null: not filled in yet. */
   vatNumber: string | null;
+  /**
+   * The establishment unit number of the site (vestigingseenheidsnummer, ten digits, written without dots) that every message
+   * to the fiscal data module carries; null: not filled in, or not ten digits. Added in 0.4.0, so a till that reads an older
+   * server finds it missing and treats that as null.
+   */
+  establishmentNumber?: string | null;
   siteId: string;
   /** The trading name printed on receipts. */
   siteName: string;
@@ -58,6 +64,7 @@ export const tillSettingsSchema: Schema = {
     companyId: text(64),
     companyName: text(200),
     vatNumber: { type: ["string", "null"], maxLength: 40 },
+    establishmentNumber: { type: ["string", "null"], pattern: "^\\d{10}$" },
     siteId: text(64),
     siteName: text(200),
     receiptAddress: { type: "array", maxItems: 6, items: text(200) },

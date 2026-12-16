@@ -19,6 +19,7 @@ import { clockKiosk } from "./screen-clock-routes.ts";
 import { prepOrders } from "./screen-prep-routes.ts";
 import { screenTasks } from "./screen-task-routes.ts";
 import { servePicture } from "./slide-routes.ts";
+import { sayOf } from "./say.ts";
 
 /**
  * What a paired screen reads (ADR 0029). A screen has no sign-in: it shows a code, an owner types it in the back office, and the
@@ -79,7 +80,7 @@ export function screenRoutes(
   };
 
   app.onError((err, c) => {
-    if (err instanceof InputError) return c.json({ error: err.message, field: err.field ?? null }, 400);
+    if (err instanceof InputError) return c.json({ error: err.message, field: err.field ?? null, ...sayOf(err) }, 400);
     throw err;
   });
 

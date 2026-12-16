@@ -132,6 +132,15 @@ export function cleanLook(input: unknown, before: MenuLook = DEFAULT_LOOK): Menu
       throw new InputError(
         `That colour is hard to read on the ${look.theme === "light" ? "white" : look.theme === "dark" ? "dark" : "black"} background (contrast ${ratio.toFixed(1)} to 1; it needs ${MIN_CONTRAST} to 1). Choose ${look.theme === "light" ? "a darker" : "a lighter"} colour.`,
         "brand",
+        {
+          key:
+            look.theme === "light"
+              ? "That colour is hard to read on the white background (contrast {{ratio}} to 1; it needs {{MIN_CONTRAST}} to 1). Choose a darker colour."
+              : look.theme === "dark"
+                ? "That colour is hard to read on the dark background (contrast {{ratio}} to 1; it needs {{MIN_CONTRAST}} to 1). Choose a lighter colour."
+                : "That colour is hard to read on the black background (contrast {{ratio}} to 1; it needs {{MIN_CONTRAST}} to 1). Choose a lighter colour.",
+          values: { ratio: ratio.toFixed(1), MIN_CONTRAST },
+        },
       );
   }
   return look;

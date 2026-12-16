@@ -125,10 +125,18 @@ async function assertNameFree(scope: CompanyScope, name: string, except?: string
     throw new InputError(
       `An ingredient called "${name}" was removed from the price list earlier. Undo that under Changes, on the last tab of the app, or choose another name.`,
       "name",
+      {
+        key: 'An ingredient called "{{name}}" was removed from the price list earlier. Undo that under Changes, on the last tab of the app, or choose another name.',
+        values: { name },
+      },
     );
   }
   const taken = [a?.id, b?.id].filter((id) => id && id !== except);
-  if (taken.length) throw new InputError(`There is already an ingredient or group called "${name}".`, "name");
+  if (taken.length)
+    throw new InputError(`There is already an ingredient or group called "${name}".`, "name", {
+      key: 'There is already an ingredient or group called "{{name}}".',
+      values: { name },
+    });
 }
 
 async function assertBelongs(scope: CompanyScope, table: "vendors" | "ingredient_groups", id: string | null | undefined, field: string) {
@@ -142,7 +150,10 @@ export const LEAD_TIME_MAX = 60;
 function cleanLeadTime(v: number | null | undefined): number | null {
   if (v == null) return null;
   if (!Number.isInteger(v) || v < 0 || v > LEAD_TIME_MAX) {
-    throw new InputError(`Days to deliver is a whole number from 0 to ${LEAD_TIME_MAX}, or empty.`, "leadTimeDays");
+    throw new InputError(`Days to deliver is a whole number from 0 to ${LEAD_TIME_MAX}, or empty.`, "leadTimeDays", {
+      key: "Days to deliver is a whole number from 0 to {{LEAD_TIME_MAX}}, or empty.",
+      values: { LEAD_TIME_MAX },
+    });
   }
   return v;
 }
@@ -173,7 +184,10 @@ const AMOUNT_MAX = 100_000_000; // a million euro, in cents
 function cleanAmount(v: unknown, field: keyof VendorConditions, what: string): number | null {
   if (v == null || v === "") return null;
   if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > AMOUNT_MAX) {
-    throw new InputError(`${what} is an amount of 0 or more, or empty.`, field);
+    throw new InputError(`${what} is an amount of 0 or more, or empty.`, field, {
+      key: "{{what}} is an amount of 0 or more, or empty.",
+      values: { what },
+    });
   }
   return v;
 }
@@ -423,8 +437,16 @@ export async function groupTogether(scope: CompanyScope, ctx: ChangeContext, inp
   for (const id of ids) {
     const row = rows.find((r) => r.id === id);
     if (!row) throw new InputError("One of these ingredients no longer exists.", "ingredientIds");
-    if (row.kind === "prep") throw new InputError(`${row.name} is made here, so it has no supplier to compare.`, "ingredientIds");
-    if (row.group_id) throw new InputError(`${row.name} is already in a group. Change that on the ingredient itself.`, "ingredientIds");
+    if (row.kind === "prep")
+      throw new InputError(`${row.name} is made here, so it has no supplier to compare.`, "ingredientIds", {
+        key: "{{name}} is made here, so it has no supplier to compare.",
+        values: { name: row.name },
+      });
+    if (row.group_id)
+      throw new InputError(`${row.name} is already in a group. Change that on the ingredient itself.`, "ingredientIds", {
+        key: "{{name}} is already in a group. Change that on the ingredient itself.",
+        values: { name: row.name },
+      });
   }
   const groupId = await createGroup(scope, ctx, { name: input.name });
   for (const id of ids) await updateIngredient(scope, ctx, id, { groupId });
@@ -561,14 +583,22 @@ export async function deleteIngredient(scope: CompanyScope, ctx: ChangeContext, 
     .select("recipes.name")
     .where("recipe_lines.ingredient_id", "=", id)
     .executeTakeFirst();
-  if (used) throw new InputError(`The recipe "${used.name}" still uses this ingredient. Take it out of that recipe first.`);
+  if (used)
+    throw new InputError(`The recipe "${used.name}" still uses this ingredient. Take it out of that recipe first.`, undefined, {
+      key: 'The recipe "{{name}}" still uses this ingredient. Take it out of that recipe first.',
+      values: { name: used.name },
+    });
   const onMenu = await scope
     .selectFrom("menu_item_components")
     .innerJoin("menu_items", "menu_items.id", "menu_item_components.menu_item_id")
     .select("menu_items.name")
     .where("menu_item_components.ingredient_id", "=", id)
     .executeTakeFirst();
-  if (onMenu) throw new InputError(`The dish "${onMenu.name}" still uses this ingredient. Take it off that dish first.`);
+  if (onMenu)
+    throw new InputError(`The dish "${onMenu.name}" still uses this ingredient. Take it off that dish first.`, undefined, {
+      key: 'The dish "{{name}}" still uses this ingredient. Take it off that dish first.',
+      values: { name: onMenu.name },
+    });
   const ing = await scope.selectFrom("ingredients").select(["name", "archived_at"]).where("id", "=", id).executeTakeFirst();
   if (!ing || ing.archived_at != null) return null;
   const label = `Ingredient ${ing.name}`;

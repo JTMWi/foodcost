@@ -9,6 +9,7 @@
     "test": "vitest run --testTimeout=20000"
   },
   "dependencies": {
+    "@foodcost/accounting": "workspace:*",
     "@foodcost/auth": "workspace:*",
     "@foodcost/backup": "workspace:*",
     "@foodcost/db": "workspace:*",

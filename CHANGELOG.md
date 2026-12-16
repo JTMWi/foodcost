@@ -3,6 +3,79 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Accounting, figures across the parts (phase 8)
+
+- **Back office, Books, Figures:** per month from the books: income, food and drink bought (with the change in stock) and staff costs, each as a share of income, and the result. With the till on, a second list sets what the till closed against the takings you booked, per month, and names the days with till sales and no takings entry yet.
+- Reads only; nothing is booked. Food cost here is what the books say was bought, not the recipe cost (that stays under food costing). Staff cost is what is booked on 62x, so it follows the wage journal you import, not the roster estimate. No database change.
+
+## Next: Accounting, year end (phase 7)
+
+- **Back office, Books, Year end:** a check before you close a financial year: drafts still standing and earlier years still open stop it; bank lines not booked, bills and invoices not fully paid and VAT booked in months with no recorded filing are shown for a look. The income, the costs and the result of the year are listed.
+- **Close this year** (owners; the password is asked again): posts one opening entry in the next year (made if it is not there) with the balances of the balance sheet accounts and the result on 140 (profit) or 141 (loss), then closes the year. Nothing is deleted or zeroed in the closed year, and a closed year cannot be reopened.
+- Limits: how the result is shared out, the annual accounts for the National Bank and the corporate tax stay with your accountant. No depreciation or accrual entries are made for you. No database change.
+
+## Next: Accounting, wages (phase 6)
+
+- **Back office, Books, Wages:** read the accounting file (wage journal) of your social secretariat. Foodcost works out no wages: it saves the file as one draft entry in Miscellaneous (wages, employer's social security, withholding tax, social security and net wages payable, as the file says), which you look at under Entries and post. The same file is refused a second time; a file that does not balance or names an account the books lack is refused with the reason.
+- Limits: no real secretariat file was available, so the column names (Account, Debit, Credit or one signed Amount, optional Date) are a guess and a file in another layout is refused. Six-digit account numbers such as 620000 are matched to the three-digit account only when the rest is zeros. Payment of the net wages is booked from the bank lines as usual.
+- No database change.
+
+## Next: Accounting, VAT return (phase 5)
+
+- **Back office, Books, VAT:** pick a quarter or a month and see the VAT return worked out from the posted entries: sales by rate (grids 00 to 03), VAT due (54), VAT you may deduct (59), credit notes (49, 63, 64, 85), purchases (81 to 83) and the result (71 to pay, 72 to get back). A check compares the VAT on sales with what the rates give.
+- Download a file for Intervat and upload it yourself; Foodcost never talks to Intervat. Then record that you filed it: one entry on the last day of the period settles the VAT accounts, and the period is closed to a second filing.
+- Limits: the file layout was built from vendor descriptions, not the official schema, and has not been tried at Intervat; grids 44 to 48, 55 to 57, 61, 62, 86 to 88 and 91 are not worked out, so type those by hand in Intervat. Sales under code X are in no grid.
+- Database change: migration 0069 (one new table). Not in the backup file yet.
+
+## Next: weekly limits on the roster
+
+- **Shifty, roster:** an owner or admin can set limits for a site's week: hours for the site, an amount, hours per position and hours per kind of contract (fixed, student, flexi-job, extra), all together. The line above the week shows what is planned against each limit and marks the ones that are over. Limits only warn: nothing is blocked and no publish is held back. Each position and contract limit counts the shifts at the site shown.
+- No database change; the limits are a business setting and travel in the backup with shift planning.
+
+## Next: Accounting, bank and cash (phase 4)
+
+- **Back office, Books, Bank:** read the statement file from your bank (CODA, CAMT.053 or a CSV export). Each line waits until you book it. Foodcost suggests the bill or invoice a line belongs to, or an account for bank charges and card payouts, and never books by itself. A line you read twice is not added twice.
+- **Back office, Books, Cash:** the cash with a running balance, moves to and from the bank and small expenses, and a count that books a shortage or surplus.
+- Database change: migration 0068 (two new tables). Not in the backup file yet. Bank files were checked against hand-made samples only.
+
+## Next: a stored Open Food Facts copy, off until an owner switches it on
+
+- New server setting on Server settings in the back office: "Open Food Facts on this server". When it is on, the server downloads the Open Food Facts product file about two minutes after a restart and keeps a copy of the Belgian and French products (some hundreds of MB on disk; the download itself is about 8 GB). It is built again once a month; a failed try leaves the old copy in use and shows why on the same screen.
+- Barcode lookups, nutrition guesses by barcode and allergen suggestions read the copy first, so they work without internet. A code that is not in the copy is still asked from the live service. Allergen lists from it stay suggestions: nothing is saved as "contains none".
+- Off by default, used from the next restart. The copy is shared by all businesses on the server and is not part of any backup. Product data: Open Food Facts contributors, Open Database Licence.
+
+## Next: the till gets the establishment unit number from the site
+
+- The Sites screen's "Establishment unit number" now also goes to the own till as ten digits (till contract 0.4.0), however it was typed. A number that is not ten digits is left out and the till asks for it to be filled in.
+
+## Next: Accounting, sales and customers (phase 3), and two screens of phase 2
+
+- **Back office, Books, Takings:** type a day's takings by VAT rate and by how they were paid (cash, card, vouchers); both must add up to the same amount. With the till on, one button fills the figures in from what the till closed that day, for you to check and book. A day is booked once; take its entry back to book it again.
+- **Back office, Books, Sales:** keep customers, issue numbered invoices and credit notes to them (numbers run without gaps per year, as `2027/0001`), mark them received, and see what customers owe by how late it is. Nothing is sent to the customer yet: send the invoice yourself.
+- **Back office, Books, Suppliers and Bills:** the screens for a supplier's VAT number, address and bank account, and for the payment file (tick open invoices, type your own account, download the file for your bank; asks your password again).
+- Database change: migration 0067 (three new tables). Not in the backup file yet.
+
+## Next: what a week costs in wages, on the roster
+
+- Owners and admins see, above the week on the roster, the hours planned and about what they cost in wages: the gross hourly wage of each contract times the paid hours, plus a mark-up per kind of contract that the business types itself (empty to start; the app suggests none). It is an estimate, never called payroll.
+- A new switch, "See what a week of shifts costs in wages", lets an owner give this to a manager or another role. Open shifts count in hours only, people with no wage written are counted and named as a reason the amount is low, and someone without access to contracts gets no amount for a total over fewer than three paid people.
+- The mark-ups are saved with the business's settings and are in backups of the shifts part. No wage is ever sent to a browser, only totals.
+
+## Next: Accounting, purchases and payables (phase 2)
+
+- **Back office, Books, Bills:** type in a supplier's invoice or credit note and it is booked at once (costs, VAT to recover, what is owed to the supplier), see what is owed per supplier, and mark a bill paid, which writes the bank entry. The same supplier and number is refused a second time. A bill is due after the supplier's payment days (30 days when none is set).
+- **Supplier details and a payment file:** a supplier's VAT number, address and bank account can be saved (the bank account is kept sealed and checked), and a SEPA payment file can be made for open bills (asks for your password again). The file pays nothing by itself: you upload it to your bank. These are in the server for now; their screens come later.
+- **With food costing on**, a bill can start from an imported invoice (supplier, number, date and amount are filled in); with it off, you type the bill.
+- Database change: migration 0066 (three new tables). Not in the backup file yet.
+
+## Next: Accounting, the books (phase 1)
+
+- **Back office, Apps:** a new switch "Accounting (the books)", off until an owner or admin switches it on. Off hides the Books section and closes its routes; what was written stays.
+- **Back office, Books:** set up the books (a starting chart of accounts for a restaurant, five journals and the first financial year), write entries as drafts, post them, take a posted entry back with a reversal, add accounts, read the trial balance and download the year as CSV for the accountant. A posted entry is never changed, and numbers have no gaps. The account numbers are a starting point: have the accountant confirm them.
+- **Rights:** `books.read`, `books.write` and `books.close` (owners and admins; the small preset `keep_books` gives read and write). Closing a year asks for the password again.
+- **Not yet:** the books are not in the business backup file (the nightly copy of the whole database holds them), and nothing links purchases, sales or the bank to them yet.
+- Database change: migration 0065 (five new tables).
+
 ## Next: the hourly wage is kept out of backups and the change history
 
 - Backup files no longer hold the hourly wage of a contract, and a restore never writes one: a contract that comes back after a restore has no wage until someone types it again, and the wage of a contract that is still here is left as it is.

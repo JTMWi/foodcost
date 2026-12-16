@@ -1,5 +1,5 @@
 import type { CompanyScope } from "@foodcost/db";
-import { queuePush, type NotifyKind } from "@foodcost/push";
+import { queuePush, S, sayText, type NotifyKind, type Said } from "@foodcost/push";
 import type { PublishedPayload } from "./publish.ts";
 import { mayPlan, personInReach, type Reach } from "./scope.ts";
 import { readTold } from "./shifts.ts";
@@ -17,7 +17,13 @@ const ASKS = "/shifts/#roster/asks";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const pushDay = (day: string) => `${WEEKDAYS[weekdayOf(day)]} ${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
-const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+/** One or many of something, as two messages (a language may say them differently). */
+export const many = (n: number, one: string, more: string): Said => (n === 1 ? S(one) : S(more, { count: n }));
+/** A title and a body as messages, with the English written once from them. */
+export const said = (title: Said, body: Said) => ({ title: sayText("en", title), body: sayText("en", body), say: { title, body } });
+/** A day or a run of days. */
+export const range = (from: string, to: string): Said =>
+  from === to ? S("{{date1}}", { date1: from }) : S("{{date1}} to {{date2}}", { date1: from, date2: to });
 /** The first word of a name: enough to know which colleague, and no more on a locked screen. */
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || "A colleague";
 
@@ -39,7 +45,7 @@ export async function tellStaff(
   scope: CompanyScope,
   staffId: string,
   kind: NotifyKind,
-  message: { title: string; body: string; key: string; tag: string; url?: string },
+  message: { title: string; body: string; key: string; tag: string; url?: string; say?: { title?: Said; body?: Said } },
   now: number,
   notUserId: string | null = null,
 ): Promise<boolean> {
@@ -76,19 +82,23 @@ export async function queueRosterPushes(
     }
     if (got + changed + lost === 0) continue;
     const parts = [
-      ...(got ? [many(got, "new shift", "new shifts")] : []),
-      ...(changed ? [many(changed, "changed shift", "changed shifts")] : []),
-      ...(lost ? [many(lost, "shift taken off", "shifts taken off")] : []),
+      ...(got ? [many(got, "1 new shift", "{{count}} new shifts")] : []),
+      ...(changed ? [many(changed, "1 changed shift", "{{count}} changed shifts")] : []),
+      ...(lost ? [many(lost, "1 shift taken off", "{{count}} shifts taken off")] : []),
     ];
     const sorted = [...days].sort();
     const first = sorted[0]!;
     const last = sorted[sorted.length - 1]!;
-    const when = first === last ? pushDay(first) : `${pushDay(first)} to ${pushDay(last)}`;
+    const when = range(first, last);
     const ok = await tell(
       scope,
       staffId,
       "published",
-      { title: "Your roster changed", body: `${parts.join(", ")}. ${when}.`, key: `published:${eventId}:${staffId}`, tag: "roster" },
+      {
+        ...said(S("Your roster changed"), S("{{parts}}. {{when}}.", { parts, when })),
+        key: `published:${eventId}:${staffId}`,
+        tag: "roster",
+      },
       now,
     );
     if (ok) queued++;
@@ -102,14 +112,12 @@ export async function queueTimeOffPush(
   input: { id: string; staffId: string; from: string; to: string; approved: boolean },
   now = Date.now(),
 ): Promise<boolean> {
-  const days = input.from === input.to ? pushDay(input.from) : `${pushDay(input.from)} to ${pushDay(input.to)}`;
   return tell(
     scope,
     input.staffId,
     "timeoff",
     {
-      title: input.approved ? "Days off approved" : "Days off not approved",
-      body: `${days}.`,
+      ...said(S(input.approved ? "Days off approved" : "Days off not approved"), S("{{days}}.", { days: range(input.from, input.to) })),
       key: `timeoff:${input.id}:${input.approved ? "yes" : "no"}`,
       tag: `timeoff:${input.id}`.slice(0, 60),
     },
@@ -132,21 +140,21 @@ export async function queueSwapPush(
   input: { id: string; staffId: string; day: string; news: SwapNews },
   now = Date.now(),
 ): Promise<boolean> {
-  const day = pushDay(input.day);
   const n = input.news;
+  const day = input.day;
   const body =
     n.what === "offered"
-      ? `${firstName(n.from)} offers you a shift on ${day}.`
+      ? S("{{name}} offers you a shift on {{date}}.", { name: firstName(n.from), date: day })
       : n.what === "taken"
-        ? `${firstName(n.by)} said yes to your shift of ${day}. Your manager still has to answer.`
+        ? S("{{name}} said yes to your shift of {{date}}. Your manager still has to answer.", { name: firstName(n.by), date: day })
         : n.what === "declined"
-          ? `${firstName(n.by)} said no to your shift of ${day}.`
-          : `Your manager did not approve the swap of ${day}. Nothing changed on the roster.`;
+          ? S("{{name}} said no to your shift of {{date}}.", { name: firstName(n.by), date: day })
+          : S("Your manager did not approve the swap of {{date}}. Nothing changed on the roster.", { date: day });
   return tell(
     scope,
     input.staffId,
     "swap",
-    { title: "Shift swap", body, key: `swap:${input.id}:${n.what}:${input.staffId}`, tag: `swap:${input.id}`.slice(0, 60) },
+    { ...said(S("Shift swap"), body), key: `swap:${input.id}:${n.what}:${input.staffId}`, tag: `swap:${input.id}`.slice(0, 60) },
     now,
   );
 }
@@ -191,7 +199,7 @@ export async function queuePlannerPushes(
       ? { siteId: row.site_id, positionId: row.position_id, staffId: row.staff_id, day: readTold(row.told)?.day ?? row.day }
       : null;
   };
-  let message: { title: string; body: string };
+  let message: { title: string; body: string; say: { title: Said; body: Said } };
   let inReach: (reach: Reach) => Promise<boolean>;
   const not = new Set<string>();
   if (news.what === "timeoff") {
@@ -203,8 +211,10 @@ export async function queuePlannerPushes(
     if (!row || row.status !== "asked") return 0;
     const who = await nameOf(row.staff_id);
     if (who.userId) not.add(who.userId);
-    const days = row.from_day === row.to_day ? pushDay(row.from_day) : `${pushDay(row.from_day)} to ${pushDay(row.to_day)}`;
-    message = { title: "Days off asked", body: `${who.name} asks for days off. ${days}.` };
+    message = said(
+      S("Days off asked"),
+      S("{{name}} asks for days off. {{days}}.", { name: who.name, days: range(row.from_day, row.to_day) }),
+    );
     inReach = (reach) => personInReach(scope, reach, row.staff_id);
   } else if (news.what === "shift") {
     const row = await scope
@@ -216,7 +226,7 @@ export async function queuePlannerPushes(
     if (!row || !shift || row.status !== "asked") return 0;
     const who = await nameOf(row.staff_id);
     if (who.userId) not.add(who.userId);
-    message = { title: "Open shift asked", body: `${who.name} asks for the open shift of ${pushDay(shift.day)}.` };
+    message = said(S("Open shift asked"), S("{{name}} asks for the open shift of {{date}}.", { name: who.name, date: shift.day }));
     inReach = async (reach) => (await mayPlan(scope, reach, shift)) && (await personInReach(scope, reach, row.staff_id));
   } else {
     const row = await scope
@@ -230,10 +240,14 @@ export async function queuePlannerPushes(
     const from = await nameOf(row.from_staff_id);
     const taker = await nameOf(row.taker_staff_id);
     for (const p of [from, taker]) if (p.userId) not.add(p.userId);
-    message = {
-      title: "Shift swap to answer",
-      body: `${taker.name} takes the shift of ${from.name} on ${pushDay(shift.day)}. It waits for your answer.`,
-    };
+    message = said(
+      S("Shift swap to answer"),
+      S("{{taker}} takes the shift of {{from}} on {{date}}. It waits for your answer.", {
+        taker: taker.name,
+        from: from.name,
+        date: shift.day,
+      }),
+    );
     const takerId = row.taker_staff_id;
     inReach = async (reach) =>
       (await mayPlan(scope, reach, shift)) &&

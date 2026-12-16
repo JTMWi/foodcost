@@ -1,4 +1,4 @@
-import { mayDo, productName, textsOf } from "@foodcost/ui";
+import { mayDo, productName, textsOf, serverText, type Say } from "@foodcost/ui";
 import en from "./locales/en/api.json";
 
 const t = textsOf("admin", en);
@@ -84,7 +84,10 @@ export async function api<T>(
     throw new ApiError(403, t("api.notDoneThisNeedsYourPassword"));
   }
   if (!res.ok) {
-    const message = String(data.error ?? data.message ?? t("api.somethingWentWrongTryAgain"));
+    const message =
+      data.error !== undefined
+        ? serverText(String(data.error), data.say as Say | undefined)
+        : String(data.message ?? t("api.somethingWentWrongTryAgain"));
     throw new ApiError(
       res.status,
       message,
@@ -138,4 +141,6 @@ export interface Apps {
   screens?: boolean;
   /** Our own till, an add-on of food costing. */
   till?: boolean;
+  /** Accounting: the books. Off until a business chooses it, so only `true` means on. */
+  accounting?: boolean;
 }

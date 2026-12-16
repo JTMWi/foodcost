@@ -218,3 +218,47 @@ describe("parts that work together", () => {
     expect(await json<unknown[]>(await call(`/orders/history?siteId=${siteId}`, owner))).toHaveLength(1);
   });
 });
+
+describe("accounting and food costing together (ADR 0035, phase 2)", () => {
+  it("offers a bill from an imported invoice only while both are on, and the rest of the books without food costing", async () => {
+    const { call, owner } = both;
+    await call("/apps", owner, "PUT", { accounting: true, kitchen: true });
+    // Both on: the route is open (this invoice does not exist, so it answers 400, not 403).
+    expect((await call("/books/from-invoice/none", owner)).status).toBe(400);
+    await call("/apps", owner, "PUT", { kitchen: false, shifts: true });
+    expect(await off(await call("/books/from-invoice/none", owner))).toEqual({ status: 403, appOff: "kitchen" });
+    expect((await call("/books", owner)).status).toBe(200);
+    await call("/apps", owner, "PUT", { kitchen: true });
+    await call("/apps", owner, "PUT", { accounting: false });
+    expect(await off(await call("/books/from-invoice/none", owner))).toEqual({ status: 403, appOff: "accounting" });
+    expect(await off(await call("/books", owner))).toEqual({ status: 403, appOff: "accounting" });
+  });
+});
+
+describe("accounting and the till together (ADR 0035, phase 3)", () => {
+  it("offers the till's day figures for the takings only while both are on, and typed takings without the till", async () => {
+    const { call, owner } = both;
+    await call("/apps", owner, "PUT", { accounting: true, kitchen: true, till: true });
+    expect((await call("/books/takings/from-till?date=2026-12-01", owner)).status).toBe(200);
+    await call("/apps", owner, "PUT", { till: false });
+    expect(await off(await call("/books/takings/from-till?date=2026-12-01", owner))).toEqual({ status: 403, appOff: "till" });
+    await call("/apps", owner, "PUT", { till: true, kitchen: false, shifts: true });
+    expect(await off(await call("/books/takings/from-till?date=2026-12-01", owner))).toEqual({ status: 403, appOff: "kitchen" });
+    await call("/apps", owner, "PUT", { kitchen: true, accounting: false });
+    expect(await off(await call("/books/takings/from-till?date=2026-12-01", owner))).toEqual({ status: 403, appOff: "accounting" });
+  });
+
+  it("sets the till against the takings (figures) only while both are on, and gives the books' own figures without the till", async () => {
+    const { call, owner } = both;
+    await call("/apps", owner, "PUT", { accounting: true, kitchen: true, till: true });
+    await call("/books/setup", owner, "POST", { start: "2026-01-01" });
+    const years = ((await (await call("/books", owner)).json()) as { years: { id: string }[] }).years;
+    const id = years[0]!.id;
+    expect((await call(`/books/figures/till?yearId=${id}`, owner)).status).toBe(200);
+    await call("/apps", owner, "PUT", { till: false });
+    expect(await off(await call(`/books/figures/till?yearId=${id}`, owner))).toEqual({ status: 403, appOff: "till" });
+    expect((await call(`/books/figures?yearId=${id}`, owner)).status).toBe(200);
+    await call("/apps", owner, "PUT", { accounting: false });
+    expect(await off(await call(`/books/figures?yearId=${id}`, owner))).toEqual({ status: 403, appOff: "accounting" });
+  });
+});

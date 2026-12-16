@@ -374,6 +374,218 @@ export interface ShiftSwapsTable {
   decided_at: number | null;
   created_at: number;
 }
+/** An account of the books (ADR 0035). `code` is the number in the Belgian standard chart, with the business's own digits after it. */
+export interface LedgerAccountsTable {
+  id: string;
+  company_id: string;
+  code: string;
+  name: string;
+  /** asset, liability, equity, income or expense. */
+  kind: string;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** A journal: purchase, sale, bank, cash or misc. Entries are numbered per journal and financial year. */
+export interface LedgerJournalsTable {
+  id: string;
+  company_id: string;
+  code: string;
+  name: string;
+  kind: string;
+  archived_at: number | null;
+  created_at: number;
+}
+
+/** A financial year, first and last day as ISO dates. Years follow each other without a gap. */
+export interface LedgerYearsTable {
+  id: string;
+  company_id: string;
+  start_date: string;
+  end_date: string;
+  closed_at: number | null;
+  created_at: number;
+}
+
+/** An entry: a draft, or posted with a number. The database refuses every change to a posted one. */
+export interface LedgerEntriesTable {
+  id: string;
+  company_id: string;
+  journal_id: string;
+  year_id: string;
+  /** ISO date. */
+  date: string;
+  /** Null while a draft. */
+  number: number | null;
+  /** draft or posted. */
+  status: string;
+  description: string;
+  /** The posted entry this one takes back, when it is a reversal. */
+  reverses_id: string | null;
+  /** Where it came from: manual, reversal, and later invoice, takings, bank. */
+  source: string;
+  source_id: string | null;
+  created_by: string;
+  created_at: number;
+  posted_by: string | null;
+  posted_at: number | null;
+}
+
+/** One line of an entry: a debit or a credit on an account, in cents. */
+export interface LedgerLinesTable {
+  id: string;
+  company_id: string;
+  entry_id: string;
+  position: number;
+  account_id: string;
+  debit_cents: number;
+  credit_cents: number;
+  description: string | null;
+  /** A code from `VAT_CODES` (@foodcost/accounting), or null. */
+  vat_code: string | null;
+  /** The site the line belongs to, as a cost centre; null = the whole business. */
+  site_id: string | null;
+}
+
+/** A supplier's invoice or credit note that was booked (ADR 0035, phase 2). Its entry in the books is locked; this row adds the due date and what was paid. */
+export interface LedgerBillsTable {
+  id: string;
+  company_id: string;
+  vendor_id: string | null;
+  vendor_name: string;
+  number: string;
+  bill_date: string;
+  due_date: string;
+  /** "invoice" or "credit". Amounts are always positive; the kind says which way they go. */
+  kind: string;
+  net_cents: number;
+  vat_cents: number;
+  total_cents: number;
+  paid_cents: number;
+  entry_id: string;
+  /** "manual" or "invoice" (read by the invoice import; `source_id` is that invoice). */
+  source: string;
+  source_id: string | null;
+  created_by: string;
+  created_at: number;
+}
+/** What was paid on a bill, and the bank entry that says so. */
+export interface LedgerBillPaymentsTable {
+  id: string;
+  company_id: string;
+  bill_id: string;
+  entry_id: string;
+  date: string;
+  amount_cents: number;
+  created_by: string;
+  created_at: number;
+}
+/** A supplier's VAT number, address and (sealed) bank account, for bills and payment files. */
+export interface LedgerSupplierDetailsTable {
+  vendor_id: string;
+  company_id: string;
+  vat_number: string | null;
+  address: string | null;
+  /** Sealed, context "ledger_supplier_details.iban:<vendor id>". */
+  iban_sealed: string | null;
+  updated_at: number;
+}
+
+/** Someone the business sends invoices to (ADR 0035, phase 3). */
+export interface LedgerCustomersTable {
+  id: string;
+  company_id: string;
+  name: string;
+  vat_number: string | null;
+  address: string | null;
+  email: string | null;
+  /** Days from the invoice to the due date; null = 30. */
+  payment_days: number | null;
+  archived_at: number | null;
+  created_at: number;
+}
+/** An invoice or credit note to a customer. Its entry in the books is locked; this row adds the number, due date and what came in. */
+export interface LedgerSalesTable {
+  id: string;
+  company_id: string;
+  customer_id: string;
+  customer_name: string;
+  year_id: string;
+  /** Gapless per financial year. */
+  number: number;
+  sale_date: string;
+  due_date: string;
+  /** "invoice" or "credit"; amounts are positive. */
+  kind: string;
+  net_cents: number;
+  vat_cents: number;
+  total_cents: number;
+  received_cents: number;
+  note: string | null;
+  entry_id: string;
+  created_by: string;
+  created_at: number;
+}
+/** What was received on a sale, and the bank entry that says so. */
+export interface LedgerSaleReceiptsTable {
+  id: string;
+  company_id: string;
+  sale_id: string;
+  entry_id: string;
+  date: string;
+  amount_cents: number;
+  created_by: string;
+  created_at: number;
+}
+
+/** One line of a bank statement as the file said it. `status`: open, booked or ignored; a booked line names its entry. */
+export interface LedgerBankLinesTable {
+  id: string;
+  company_id: string;
+  fingerprint: string;
+  iban: string | null;
+  line_date: string;
+  amount_cents: number;
+  counterparty: string | null;
+  counterparty_iban: string | null;
+  message: string | null;
+  status: string;
+  entry_id: string | null;
+  booked_as: string | null;
+  file_name: string | null;
+  imported_by: string;
+  imported_at: number;
+}
+/** What was counted in the cash on a day, beside what the books expected; the difference has its own entry. */
+export interface LedgerCashCountsTable {
+  id: string;
+  company_id: string;
+  count_date: string;
+  counted_cents: number;
+  expected_cents: number;
+  difference_cents: number;
+  entry_id: string | null;
+  note: string | null;
+  created_by: string;
+  created_at: number;
+}
+
+/** A VAT return that was filed by hand: the grids as they were, what was due (negative = to recover), and the settlement entry. */
+export interface LedgerVatReturnsTable {
+  id: string;
+  company_id: string;
+  period_from: string;
+  period_to: string;
+  /** JSON: grid number to cents. */
+  grids: string;
+  due_cents: number;
+  entry_id: string | null;
+  filed_on: string;
+  note: string | null;
+  created_by: string;
+  created_at: number;
+}
+
 /** Something a planner tells all staff, one way; shown until `until` (an ISO date) or until it is taken away. */
 export interface AnnouncementsTable {
   id: string;
@@ -1343,6 +1555,20 @@ export interface Database {
   shift_swaps: ShiftSwapsTable;
   calendar_feeds: CalendarFeedsTable;
   announcements: AnnouncementsTable;
+  ledger_accounts: LedgerAccountsTable;
+  ledger_journals: LedgerJournalsTable;
+  ledger_years: LedgerYearsTable;
+  ledger_entries: LedgerEntriesTable;
+  ledger_lines: LedgerLinesTable;
+  ledger_bills: LedgerBillsTable;
+  ledger_bill_payments: LedgerBillPaymentsTable;
+  ledger_supplier_details: LedgerSupplierDetailsTable;
+  ledger_customers: LedgerCustomersTable;
+  ledger_sales: LedgerSalesTable;
+  ledger_sale_receipts: LedgerSaleReceiptsTable;
+  ledger_bank_lines: LedgerBankLinesTable;
+  ledger_cash_counts: LedgerCashCountsTable;
+  ledger_vat_returns: LedgerVatReturnsTable;
   company_roles: CompanyRolesTable;
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;

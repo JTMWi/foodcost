@@ -35,7 +35,10 @@ export async function prepIngredientFor(
     .executeTakeFirst();
   if (!r) throw new InputError("That recipe no longer exists.", "recipeId");
   if (r.yield_qty == null || !r.yield_unit)
-    throw new InputError(`${r.name} doesn't say how much it makes. Add that to the recipe first, then keep track of it.`, "recipeId");
+    throw new InputError(`${r.name} doesn't say how much it makes. Add that to the recipe first, then keep track of it.`, "recipeId", {
+      key: "{{name}} doesn't say how much it makes. Add that to the recipe first, then keep track of it.",
+      values: { name: r.name },
+    });
   const now = ctx.now ?? Date.now();
   const label = `Stock ${r.name}`;
   const old = r.prep_ingredient_id

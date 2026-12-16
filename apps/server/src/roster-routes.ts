@@ -23,11 +23,16 @@ import {
   scopeOf,
   updateShift,
   weekHours,
+  weekLabour,
+  getMarkups,
+  setMarkups,
+  getSiteBudget,
+  setSiteBudget,
   dayOf,
   mayPlan,
   type ShiftInput,
 } from "@foodcost/roster";
-import { ConflictError } from "@foodcost/db";
+import { ConflictError, InputError } from "@foodcost/db";
 import { todayOf } from "@foodcost/staff";
 import { planGuard } from "./plan-guard.ts";
 import { type Env, type Kit } from "./route-kit.ts";
@@ -70,6 +75,43 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
         };
       })),
     });
+  });
+  /**
+   * What the week a day is in costs in wages at one site, an estimate worked out here: totals only, never a wage (labour plan, phase 1).
+   * Someone without `hr read` gets money only for totals over three or more paid people.
+   */
+  app.get("/roster/labour", async (c) => {
+    if (!allowed(c, "labour", "read")) return refuse(c);
+    const day = dayOf(c.req.query("day"), "day");
+    const siteId = c.req.query("siteId");
+    if (!siteId) throw new InputError("Choose a site.", "siteId");
+    const showSmall = allowed(c, "hr", "read");
+    return c.json(await run(c, (s) => weekLabour(s, day, { siteId, showSmall })));
+  });
+  /** The mark-ups per kind of contract, in percent. Reading needs `labour read`; typing them also `settings write`. */
+  app.get("/roster/labour/markups", async (c) => {
+    if (!allowed(c, "labour", "read")) return refuse(c);
+    return c.json({ markups: await run(c, (s) => getMarkups(s)), mayChange: allowed(c, "settings", "write") });
+  });
+  app.put("/roster/labour/markups", async (c) => {
+    if (!allowed(c, "labour", "read") || !allowed(c, "settings", "write")) return refuse(c);
+    const input = await body<{ markups?: unknown }>(c);
+    return c.json({ markups: await run(c, (s) => setMarkups(s, input.markups)) });
+  });
+  /**
+   * The weekly limits of one site (plan phase 2): hours for the site, an amount, hours per position and per kind of contract. They only
+   * warn; reading needs `labour read`, setting them also `settings write`.
+   */
+  app.get("/roster/labour/budget", async (c) => {
+    if (!allowed(c, "labour", "read")) return refuse(c);
+    const siteId = c.req.query("siteId");
+    if (!siteId) throw new InputError("Choose a site.", "siteId");
+    return c.json({ budget: await run(c, (s) => getSiteBudget(s, siteId)), mayChange: allowed(c, "settings", "write") });
+  });
+  app.put("/roster/labour/budget", async (c) => {
+    if (!allowed(c, "labour", "read") || !allowed(c, "settings", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown } & Record<string, unknown>>(c);
+    return c.json({ budget: await run(c, (s) => setSiteBudget(s, input.siteId, input)) });
   });
   /** Planned hours of the week a day is in, per person, against their contract hours. */
   app.get("/roster/hours", async (c) => {

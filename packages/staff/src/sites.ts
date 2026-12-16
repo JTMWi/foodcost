@@ -81,7 +81,10 @@ function timeZone(raw: unknown): string {
 
 function nameFree(all: Row[], name: string, except?: string) {
   if (all.some((r) => r.id !== except && r.archived_at == null && sameName(r.name, name)))
-    throw new ConflictError(`There is already a site called ${name}.`, "name");
+    throw new ConflictError(`There is already a site called ${name}.`, "name", {
+      key: "There is already a site called {{name}}.",
+      values: { name },
+    });
 }
 
 export async function addSite(scope: CompanyScope, ctx: ChangeContext, input: SiteInput, now = Date.now()): Promise<SiteView> {
@@ -162,8 +165,19 @@ export async function updateSite(
         .execute();
       if (places.length)
         throw new ConflictError(
-          `${site.name} still has ${places.length} stock ${places.length === 1 ? "place" : "places"}. Remove them under Stock first, so no stock is hidden with the site.`,
+          places.length === 1
+            ? `${site.name} still has 1 stock place. Remove them under Stock first, so no stock is hidden with the site.`
+            : `${site.name} still has ${places.length} stock places. Remove them under Stock first, so no stock is hidden with the site.`,
           "archived",
+          places.length === 1
+            ? {
+                key: "{{name}} still has 1 stock place. Remove them under Stock first, so no stock is hidden with the site.",
+                values: { name: site.name },
+              }
+            : {
+                key: "{{name}} still has {{count}} stock places. Remove them under Stock first, so no stock is hidden with the site.",
+                values: { name: site.name, count: places.length },
+              },
         );
       patch.archived_at = now;
     } else if (!input.archived && site.archived_at != null) {

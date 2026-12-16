@@ -5,8 +5,12 @@ export function cleanName(raw: unknown, field = "name", what = "name"): string {
   const name = String(raw ?? "")
     .trim()
     .replace(/\s+/g, " ");
-  if (!name) throw new InputError(`Give it a ${what}.`, field);
-  if (name.length > 120) throw new InputError(`Keep the ${what} under 120 characters.`, field);
+  if (!name) throw new InputError(`Give it a ${what}.`, field, { key: "Give it a {{what}}.", values: { what } });
+  if (name.length > 120)
+    throw new InputError(`Keep the ${what} under 120 characters.`, field, {
+      key: "Keep the {{what}} under 120 characters.",
+      values: { what },
+    });
   return name;
 }
 
@@ -14,7 +18,11 @@ export function cleanName(raw: unknown, field = "name", what = "name"): string {
 export function optionalText(raw: unknown, field: string, max: number, what: string): string | null {
   const text = String(raw ?? "").trim();
   if (!text) return null;
-  if (text.length > max) throw new InputError(`Keep the ${what} under ${max} characters.`, field);
+  if (text.length > max)
+    throw new InputError(`Keep the ${what} under ${max} characters.`, field, {
+      key: "Keep the {{what}} under {{max}} characters.",
+      values: { what, max },
+    });
   return text;
 }
 

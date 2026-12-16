@@ -41,7 +41,11 @@ export async function prepareUpload(bytes: Uint8Array): Promise<Prepared[]> {
   const kind = sniffPicture(bytes);
   if (!kind) throw new InputError("That file isn't a PNG, JPG or PDF. Save the design as one of those and try again.", "file");
   if (kind === "application/pdf") {
-    if (bytes.length > PDF_MAX_BYTES) throw new InputError(`That PDF is too large. The limit is ${PDF_MAX_BYTES / MB} MB.`, "file");
+    if (bytes.length > PDF_MAX_BYTES)
+      throw new InputError(`That PDF is too large. The limit is ${PDF_MAX_BYTES / MB} MB.`, "file", {
+        key: "That PDF is too large. The limit is {{v1}} MB.",
+        values: { v1: PDF_MAX_BYTES / MB },
+      });
     let pages: Buffer[];
     try {
       pages = await drawPdf(bytes);
@@ -62,7 +66,10 @@ export async function prepareUpload(bytes: Uint8Array): Promise<Prepared[]> {
     return pages.map((p) => ({ bytes: new Uint8Array(p), mime: "image/jpeg" as const }));
   }
   if (bytes.length > PICTURE_MAX_BYTES)
-    throw new InputError(`That picture is too large. The limit is ${PICTURE_MAX_BYTES / MB} MB.`, "file");
+    throw new InputError(`That picture is too large. The limit is ${PICTURE_MAX_BYTES / MB} MB.`, "file", {
+      key: "That picture is too large. The limit is {{v1}} MB.",
+      values: { v1: PICTURE_MAX_BYTES / MB },
+    });
   return [{ bytes, mime: kind }];
 }
 
@@ -158,11 +165,17 @@ export async function addSlides(
   if (pictures.length === 0) throw new InputError("There is nothing to add.", "file");
   const have = await listSlides(scope, deviceId);
   if (have.length + pictures.length > SLIDES_MAX_PER_SCREEN)
-    throw new InputError(`A screen shows at most ${SLIDES_MAX_PER_SCREEN} pictures. Remove some first.`, "file");
+    throw new InputError(`A screen shows at most ${SLIDES_MAX_PER_SCREEN} pictures. Remove some first.`, "file", {
+      key: "A screen shows at most {{SLIDES_MAX_PER_SCREEN}} pictures. Remove some first.",
+      values: { SLIDES_MAX_PER_SCREEN },
+    });
   const add = pictures.reduce((n, p) => n + p.bytes.length, 0);
   const totalMax = opts.totalMax ?? SLIDES_TOTAL_MAX_BYTES;
   if ((await slideBytes(scope)) + (await menuPictureBytes(scope)) + add > totalMax)
-    throw new InputError(`Pictures on screens may take ${totalMax / MB} MB together. Remove some you no longer show first.`, "file");
+    throw new InputError(`Pictures on screens may take ${totalMax / MB} MB together. Remove some you no longer show first.`, "file", {
+      key: "Pictures on screens may take {{v1}} MB together. Remove some you no longer show first.",
+      values: { v1: totalMax / MB },
+    });
   const now = opts.now ?? Date.now();
   let sort = have.reduce((m, s) => Math.max(m, s.sort), -1) + 1;
   const made: Slide[] = [];
@@ -222,7 +235,10 @@ export async function updateSlide(scope: CompanyScope, slideId: string, input: S
       input.seconds < SLIDE_SECONDS_MIN ||
       input.seconds > SLIDE_SECONDS_MAX
     )
-      throw new InputError(`Show each picture for ${SLIDE_SECONDS_MIN} to ${SLIDE_SECONDS_MAX} seconds.`, "seconds");
+      throw new InputError(`Show each picture for ${SLIDE_SECONDS_MIN} to ${SLIDE_SECONDS_MAX} seconds.`, "seconds", {
+        key: "Show each picture for {{SLIDE_SECONDS_MIN}} to {{SLIDE_SECONDS_MAX}} seconds.",
+        values: { SLIDE_SECONDS_MIN, SLIDE_SECONDS_MAX },
+      });
     seconds = input.seconds;
   }
   let fit = cur.fit;

@@ -1,4 +1,4 @@
-import { mayDo, textsOf } from "@foodcost/ui";
+import { mayDo, textsOf, serverText, type Say } from "@foodcost/ui";
 import en from "./locales/en/api.json";
 
 const t = textsOf("shifts", en);
@@ -36,7 +36,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (!res.ok)
     throw new ApiError(
       res.status,
-      String(data.error ?? t("api.somethingWentWrongTryAgain")),
+      data.error !== undefined ? serverText(String(data.error), data.say as Say | undefined) : t("api.somethingWentWrongTryAgain"),
       typeof data.field === "string" ? data.field : null,
     );
   return data as T;
@@ -148,3 +148,5 @@ export const correctsClock = (role: string) =>
 export const worksAtDesk = (role: string) =>
   mayDo(role, "backoffice", "enter", () => role === "owner" || role === "admin" || role === "manager");
 export const changesPeople = (role: string) => mayDo(role, "staff", "write", () => role === "owner" || role === "admin");
+/** The wage estimate of a week on the roster: owners and admins, and whoever an owner gave `labour read`. */
+export const seesLabour = (role: string) => mayDo(role, "labour", "read", () => role === "owner" || role === "admin");

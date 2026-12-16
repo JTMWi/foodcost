@@ -40,9 +40,13 @@ export const MAX_STEPS = 50;
 
 const clean = (raw: unknown, field: string, max: number, what: string): string | null => {
   if (raw == null) return null;
-  if (typeof raw !== "string") throw new InputError(`${what} must be text.`, field);
+  if (typeof raw !== "string") throw new InputError(`${what} must be text.`, field, { key: "{{what}} must be text.", values: { what } });
   const v = raw.trim();
-  if (v.length > max) throw new InputError(`${what} can be at most ${max} characters.`, field);
+  if (v.length > max)
+    throw new InputError(`${what} can be at most ${max} characters.`, field, {
+      key: "{{what}} can be at most {{max}} characters.",
+      values: { what, max },
+    });
   return v || null;
 };
 
@@ -63,7 +67,11 @@ function recipeIdOf(raw: unknown): string | null {
 function stepsOf(raw: unknown): { id: string | null; text: string }[] | null {
   if (raw == null) return null;
   if (!Array.isArray(raw)) throw new InputError("The steps must be a list.", "steps");
-  if (raw.length > MAX_STEPS) throw new InputError(`A task can have ${MAX_STEPS} steps.`, "steps");
+  if (raw.length > MAX_STEPS)
+    throw new InputError(`A task can have ${MAX_STEPS} steps.`, "steps", {
+      key: "A task can have {{MAX_STEPS}} steps.",
+      values: { MAX_STEPS },
+    });
   const out: { id: string | null; text: string }[] = [];
   for (const s of raw) {
     const text = clean(typeof s === "string" ? s : (s as { text?: unknown } | null)?.text, "steps", 300, "A step");

@@ -480,6 +480,12 @@ export const COLUMNS = {
 export type BackupTable = keyof typeof COLUMNS;
 export const BACKUP_TABLES = Object.keys(COLUMNS) as BackupTable[];
 
+/**
+ * The books (ADR 0035) come into the business backup in a later phase: a posted entry can never be written again, so a restore of
+ * them needs its own rules (a new business only, or only what is missing, in order). Until then the nightly copy of the whole
+ * database (`server-copy.ts`) holds them.
+ */
+const BOOKS_NOT_YET = "the books are not in the business backup yet (ADR 0035); the nightly server copy holds them";
 export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> = {
   changes:
     "the change history stays with the server, except what it says about ingredients (their prices over time), which has its own list in the file; a restore is recorded as one change of its own",
@@ -493,6 +499,20 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   production_requests: "an ask from one site to another is answered within days, and the plan and share it became are in the backup",
   staff_pins:
     "a PIN is a secret kept only as a salted check value; after a restore people choose their PIN again and nobody can read the old one",
+  ledger_accounts: BOOKS_NOT_YET,
+  ledger_journals: BOOKS_NOT_YET,
+  ledger_years: BOOKS_NOT_YET,
+  ledger_entries: BOOKS_NOT_YET,
+  ledger_lines: BOOKS_NOT_YET,
+  ledger_bills: BOOKS_NOT_YET,
+  ledger_bill_payments: BOOKS_NOT_YET,
+  ledger_supplier_details: BOOKS_NOT_YET,
+  ledger_customers: BOOKS_NOT_YET,
+  ledger_sales: BOOKS_NOT_YET,
+  ledger_sale_receipts: BOOKS_NOT_YET,
+  ledger_bank_lines: BOOKS_NOT_YET,
+  ledger_cash_counts: BOOKS_NOT_YET,
+  ledger_vat_returns: BOOKS_NOT_YET,
   announcements: "an announcement is news of the day for the staff of that moment; it is not worth bringing back weeks later",
   calendar_feeds: "a calendar address is a secret that was handed out; after a restore people make a new one",
   push_subscriptions:
@@ -525,8 +545,11 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "apps.stock": "base",
   "apps.screens": "base",
   "apps.till": "base",
+  "apps.accounting": "base",
   "stock.wasteReasons": "stock",
   "roster.checksOff": "shifts",
+  "labour.markups": "shifts",
+  "labour.budget": "shifts",
   "production.lookAheadDays": "production",
   "tasks.departments": "tasks",
   "menus.logo": "menu",

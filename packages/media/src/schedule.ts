@@ -52,7 +52,10 @@ export function parseWindows(text: unknown, field = "windows"): Window[] {
     const from = sides.length === 2 ? minutes(sides[0]!) : null;
     const to = sides.length === 2 ? minutes(sides[1]!) : null;
     if (from === null || to === null)
-      throw new InputError(`"${part}" isn't a time. Write it like 11:30-14:30, 18:00-23:00, or leave it empty for the whole day.`, field);
+      throw new InputError(`"${part}" isn't a time. Write it like 11:30-14:30, 18:00-23:00, or leave it empty for the whole day.`, field, {
+        key: '"{{part}}" isn\'t a time. Write it like 11:30-14:30, 18:00-23:00, or leave it empty for the whole day.',
+        values: { part },
+      });
     return { from, to: to === 0 && from > 0 ? 1440 : to };
   });
 }
@@ -63,9 +66,17 @@ export function cleanEntries(input: unknown, menuIds: ReadonlySet<string>): Sche
   return input.map((raw, i) => {
     const e = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
     const menuId = String(e.menuId ?? "");
-    if (!menuIds.has(menuId)) throw new InputError(`Line ${i + 1}: choose one of your menus.`, "entries");
+    if (!menuIds.has(menuId))
+      throw new InputError(`Line ${i + 1}: choose one of your menus.`, "entries", {
+        key: "Line {{v1}}: choose one of your menus.",
+        values: { v1: i + 1 },
+      });
     const days = Array.isArray(e.days) ? DAYS.filter((d) => (e.days as unknown[]).includes(d)) : [];
-    if (days.length === 0) throw new InputError(`Line ${i + 1}: choose at least one day.`, "entries");
+    if (days.length === 0)
+      throw new InputError(`Line ${i + 1}: choose at least one day.`, "entries", {
+        key: "Line {{v1}}: choose at least one day.",
+        values: { v1: i + 1 },
+      });
     const windows = String(e.windows ?? "").trim();
     parseWindows(windows, "entries");
     return { menuId, days, windows };

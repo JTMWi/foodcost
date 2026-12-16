@@ -10,6 +10,7 @@ DELETE /backups/files/:name: owner admin
 DELETE /backups/locations/:id: owner admin
 DELETE /backups/locations/:id/files/:name: owner admin
 DELETE /barcodes/:id: owner admin manager
+DELETE /books/entries/:id: owner admin
 DELETE /clock/pins/:staffId: owner admin manager
 DELETE /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /import/learned: owner admin manager
@@ -65,6 +66,33 @@ GET /backups/locations/:id/files/:name: owner admin
 GET /barcodes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /barcodes/lookup: owner admin manager cook kitchen_help chef
 GET /barcodes/services: owner admin manager cook kitchen_help chef
+GET /books: owner admin
+GET /books/accounts: owner admin
+GET /books/bank/lines: owner admin
+GET /books/bank/status: owner admin
+GET /books/bills: owner admin
+GET /books/bills/:id: owner admin
+GET /books/cash: owner admin
+GET /books/cash/counts: owner admin
+GET /books/customers: owner admin
+GET /books/entries: owner admin
+GET /books/entries/:id: owner admin
+GET /books/export: owner admin
+GET /books/figures: owner admin
+GET /books/figures/till: owner admin
+GET /books/from-invoice/:invoiceId: owner admin
+GET /books/payables: owner admin
+GET /books/receivables: owner admin
+GET /books/reports/ledger: owner admin
+GET /books/reports/trial: owner admin
+GET /books/sales: owner admin
+GET /books/suppliers: owner admin
+GET /books/suppliers/:vendorId: owner admin
+GET /books/takings: owner admin
+GET /books/takings/from-till: owner admin
+GET /books/vat: owner admin
+GET /books/vat/returns: owner admin
+GET /books/years/:id/end: owner admin
 GET /clock/board: owner admin manager
 GET /clock/my-address: owner admin manager
 GET /clock/pins: owner admin manager
@@ -156,6 +184,9 @@ GET /roster: owner admin manager chef viewer
 GET /roster/checks: owner admin manager chef viewer
 GET /roster/counters: owner admin manager
 GET /roster/hours: owner admin manager chef viewer
+GET /roster/labour: owner admin
+GET /roster/labour/budget: owner admin
+GET /roster/labour/markups: owner admin
 GET /roster/late: owner admin manager
 GET /roster/needs: owner admin manager chef viewer
 GET /roster/pending: owner admin manager chef viewer
@@ -228,6 +259,31 @@ POST /backups/restore: owner admin
 POST /backups/restore/parts: owner admin
 POST /barcodes: owner admin manager
 POST /barcodes/services/:id/test: owner admin
+POST /books/accounts: owner admin
+POST /books/accounts/:id/archive: owner admin
+POST /books/bank/import: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /books/bank/lines/:id/book: owner admin
+POST /books/bank/lines/:id/ignore: owner admin
+POST /books/bills: owner admin
+POST /books/bills/:id/pay: owner admin
+POST /books/cash/counts: owner admin
+POST /books/cash/moves: owner admin
+POST /books/customers: owner admin
+POST /books/customers/:id/archive: owner admin
+POST /books/entries: owner admin
+POST /books/entries/:id/post: owner admin
+POST /books/entries/:id/reverse: owner admin
+POST /books/payments/sepa: owner admin
+POST /books/sales: owner admin
+POST /books/sales/:id/receive: owner admin
+POST /books/setup: owner admin
+POST /books/takings: owner admin
+POST /books/vat/file: owner admin
+POST /books/vat/filed: owner admin
+POST /books/wages/import: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /books/years: owner admin
+POST /books/years/:id/close: owner admin
+POST /books/years/:id/close-and-carry: owner admin
 POST /clock/corrections: owner admin manager
 POST /clock/pins/:staffId/one-time: owner admin manager
 POST /clock/rules/:siteId/new-tag: owner admin manager
@@ -340,6 +396,10 @@ PUT /backups/encryption: owner admin
 PUT /backups/keep: owner admin
 PUT /backups/upload: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /barcodes/services: owner admin
+PUT /books/accounts/:id: owner admin
+PUT /books/customers/:id: owner admin
+PUT /books/entries/:id: owner admin
+PUT /books/suppliers/:vendorId: owner admin
 PUT /clock/rules/:siteId: owner admin manager
 PUT /clock/settings: owner admin
 PUT /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -376,6 +436,8 @@ PUT /push/settings: owner admin
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
 PUT /roles/:key: owner
 PUT /roster/checks: owner admin
+PUT /roster/labour/budget: owner admin
+PUT /roster/labour/markups: owner admin
 PUT /roster/needs: owner admin manager chef
 PUT /shifts/:id: owner admin manager chef
 PUT /stations/category: owner admin manager

@@ -66,7 +66,10 @@ export async function addPaper(
   if (!vendor) throw new InputError("That vendor no longer exists.", "vendorId");
   const have = await scope.selectFrom("supplier_papers").select("id").where("vendor_id", "=", vendorId).execute();
   if (have.length >= PAPERS_PER_SUPPLIER) {
-    throw new InputError(`A supplier keeps ${PAPERS_PER_SUPPLIER} papers at most. Remove one you no longer need first.`, "file");
+    throw new InputError(`A supplier keeps ${PAPERS_PER_SUPPLIER} papers at most. Remove one you no longer need first.`, "file", {
+      key: "A supplier keeps {{PAPERS_PER_SUPPLIER}} papers at most. Remove one you no longer need first.",
+      values: { PAPERS_PER_SUPPLIER },
+    });
   }
   const id = crypto.randomUUID();
   await scope

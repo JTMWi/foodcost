@@ -82,7 +82,11 @@ async function cleanSteps(scope: CompanyScope, steps: RecipeInput["steps"]): Pro
 async function cleanPhotos(scope: CompanyScope, photos: RecipeInput["photos"]): Promise<string | null | undefined> {
   if (photos === undefined) return undefined;
   if (!Array.isArray(photos)) throw new InputError("Photos must be a list.", "photos");
-  if (photos.length > MAX_PHOTOS) throw new InputError(`A recipe can have up to ${MAX_PHOTOS} photos.`, "photos");
+  if (photos.length > MAX_PHOTOS)
+    throw new InputError(`A recipe can have up to ${MAX_PHOTOS} photos.`, "photos", {
+      key: "A recipe can have up to {{MAX_PHOTOS}} photos.",
+      values: { MAX_PHOTOS },
+    });
   const ids = await checkImages(scope, photos, "photos");
   return ids.length ? JSON.stringify(ids) : null;
 }
@@ -108,9 +112,16 @@ async function cleanLines(scope: CompanyScope, recipeId: string, lines: LineInpu
           throw new InputError(
             `${book.name(l.subRecipeId)} doesn't say how much it makes. Add that to it first, or use it by servings.`,
             `${field}.unit`,
+            {
+              key: "{{v1}} doesn't say how much it makes. Add that to it first, or use it by servings.",
+              values: { v1: book.name(l.subRecipeId) },
+            },
           );
         if (convertQty(1, l.unit, made.unit) == null)
-          throw new InputError(`${book.name(l.subRecipeId)} makes ${made.qty} ${made.unit}: choose a unit of that kind.`, `${field}.unit`);
+          throw new InputError(`${book.name(l.subRecipeId)} makes ${made.qty} ${made.unit}: choose a unit of that kind.`, `${field}.unit`, {
+            key: "{{v1}} makes {{qty}} {{unit}}: choose a unit of that kind.",
+            values: { v1: book.name(l.subRecipeId), qty: made.qty, unit: made.unit },
+          });
         unit = l.unit;
       }
       out.push({ ...base, ingredient_id: null, group_id: null, sub_recipe_id: l.subRecipeId, unit, yield_percent: null });
@@ -122,8 +133,16 @@ async function cleanLines(scope: CompanyScope, recipeId: string, lines: LineInpu
     if ("ingredientId" in l) {
       const ok = await scope.selectFrom("ingredients").select(["id", "name", "kind"]).where("id", "=", l.ingredientId).executeTakeFirst();
       if (!ok) throw new InputError("That ingredient no longer exists.", field);
-      if (ok.kind === "supply") throw new InputError(`${ok.name} is a supply, not food, so it can't go into a recipe.`, field);
-      if (ok.kind === "prep") throw new InputError(`${ok.name} is made here: add its recipe to this one instead.`, field);
+      if (ok.kind === "supply")
+        throw new InputError(`${ok.name} is a supply, not food, so it can't go into a recipe.`, field, {
+          key: "{{name}} is a supply, not food, so it can't go into a recipe.",
+          values: { name: ok.name },
+        });
+      if (ok.kind === "prep")
+        throw new InputError(`${ok.name} is made here: add its recipe to this one instead.`, field, {
+          key: "{{name}} is made here: add its recipe to this one instead.",
+          values: { name: ok.name },
+        });
       out.push({ ...base, ingredient_id: l.ingredientId, group_id: null, sub_recipe_id: null, unit: l.unit, yield_percent: y });
     } else {
       const ok = await scope.selectFrom("ingredient_groups").select("id").where("id", "=", l.groupId).executeTakeFirst();
@@ -186,6 +205,10 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
           throw new InputError(
             `This recipe is kept in stock in ${unit}. Keep how much it makes in that kind of unit, or stop keeping track of it first.`,
             "yield.unit",
+            {
+              key: "This recipe is kept in stock in {{unit}}. Keep how much it makes in that kind of unit, or stop keeping track of it first.",
+              values: { unit },
+            },
           );
       }
       if (exists.name !== name) await renamePrep(scope, ctx, exists.prep_ingredient_id, name, label);
@@ -204,6 +227,10 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
         throw new InputError(
           `${user?.name ?? "Another recipe"} uses this recipe by amount (${stuck.unit}). Keep how much it makes in that kind of unit, or change it there first.`,
           "yield.unit",
+          {
+            key: "{{v1}} uses this recipe by amount ({{unit}}). Keep how much it makes in that kind of unit, or change it there first.",
+            values: { v1: user?.name ?? "Another recipe", unit: stuck.unit },
+          },
         );
       }
     }
