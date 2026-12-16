@@ -55,4 +55,25 @@ export const NL: Record<string, string> = {
   "Allergens to check": "Allergenen om na te kijken",
   "1 ingredient needs a second look at its allergens.": "1 ingrediënt heeft een tweede blik nodig op zijn allergenen.",
   "{{count}} ingredients need a second look at their allergens.": "{{count}} ingrediënten hebben een tweede blik nodig op hun allergenen.",
+  // Mail (packages/shifts/src/mailbox.ts)
+  "from {{start}}": "vanaf {{start}}",
+  "{{date}}, {{span}}": "{{date}}, {{span}}",
+  "{{line}} at {{site}}": "{{line}} in {{site}}",
+  "the site": "de vestiging",
+  "{{now}} (was {{was}})": "{{now}} (was {{was}})",
+  "Hello {{name}},": "Hallo {{name}},",
+  "New shifts:": "Nieuwe shifts:",
+  "Changed shifts:": "Gewijzigde shifts:",
+  "Taken off your roster:": "Van je rooster gehaald:",
+  "{{product}}: your roster changed": "{{product}}: je rooster is gewijzigd",
+  "Your days off were approved: {{days}}.": "Je verlof is goedgekeurd: {{days}}.",
+  "Your request for days off was not approved: {{days}}.": "Je aanvraag voor verlof is niet goedgekeurd: {{days}}.",
+  "Your manager wrote: {{answer}}": "Je manager schreef: {{answer}}",
+  "{{product}}: days off approved": "{{product}}: verlof goedgekeurd",
+  "{{product}}: days off not approved": "{{product}}: verlof niet goedgekeurd",
+  "Your manager did not approve the shift swap. Nothing changed on the roster.":
+    "Je manager keurde de shiftruil niet goed. Er is niets veranderd op het rooster.",
+  "{{product}}: shift swap not approved": "{{product}}: shiftruil niet goedgekeurd",
+  "You get this mail because your manager planned you in Shifty. Open the app to see your shifts and to stop these mails.":
+    "Je krijgt deze mail omdat je manager je ingepland heeft in Shifty. Open de app om je shifts te zien en om deze mails te stoppen.",
 };
