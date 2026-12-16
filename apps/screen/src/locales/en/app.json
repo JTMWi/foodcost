@@ -5,5 +5,7 @@
   "app.pairHow": "In the back office, choose Screens, then Add a screen, and type the code. It works for 15 minutes.",
   "app.offline": "No connection to the server. Trying again.",
   "app.nothingToShow": "{{name}} has nothing to show yet. Choose what it shows in the back office.",
-  "app.mayBeOutOfDate": "This screen may be out of date."
+  "app.mayBeOutOfDate": "This screen may be out of date.",
+  "app.switchedOff": "Store screens are switched off for this business.",
+  "app.switchedOffHow": "An owner or admin can switch them on in the back office, Apps. This screen stays paired and starts again by itself."
 }

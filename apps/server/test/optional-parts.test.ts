@@ -149,3 +149,72 @@ describe("the till switched off", () => {
     expect((await hub("/site", token)).status).toBe(200);
   });
 });
+
+/*
+ * Parts work together by themselves (John's rule): a link between two parts shows when both are on, and leaves no gap and
+ * no error when one is off.
+ */
+describe("parts that work together", () => {
+  it("stock and Home: what runs low and what is on order show only while stock is on", async () => {
+    const { call, owner } = both;
+    type Home = { kitchen: { low: unknown; orders: unknown; orderBy: unknown } | null };
+    const withStock = await json<Home>(await call("/home", owner));
+    expect(withStock.kitchen?.low).toEqual({ count: 0, names: [] });
+    expect(withStock.kitchen?.orders).toEqual({ waiting: 0, drafts: 0 });
+    await call("/apps", owner, "PUT", { stock: false });
+    const without = await json<Home>(await call("/home", owner));
+    // Still an answer (what was sold, the suppliers' prices), with nothing about stock in it.
+    expect(without.kitchen).toMatchObject({ low: null, orders: null, orderBy: null });
+    await call("/apps", owner, "PUT", { stock: true });
+  });
+
+  it("stock and invoices: an invoice still sets prices with stock off, and puts nothing into stock", async () => {
+    const { call, owner } = both;
+    const apply = (toStock: boolean) => call("/invoices/apply", owner, "POST", { id: "none", lines: [], toStock });
+    await call("/apps", owner, "PUT", { stock: false });
+    expect(await off(await apply(true))).toEqual({ status: 403, appOff: "stock" });
+    // Without "into stock" the route is open: this invoice does not exist, which is another answer than "switched off".
+    const plain = await apply(false);
+    expect(plain.status).not.toBe(403);
+    await call("/apps", owner, "PUT", { stock: true });
+  });
+
+  it("stock and notifications: 'an order is due' is offered only while stock is on", async () => {
+    const { call, owner } = both;
+    const kinds = async () => (await json<{ offered: { push: string[] } }>(await call("/push/choices", owner))).offered.push;
+    expect(await kinds()).toContain("orderdue");
+    await call("/apps", owner, "PUT", { stock: false });
+    expect(await kinds()).not.toContain("orderdue");
+    await call("/apps", owner, "PUT", { stock: true });
+  });
+
+  it("orders and a kitchen display without stock: an order is booked, finished on the display and listed as sold", async () => {
+    const { call, owner, cook } = both;
+    const made = await call("/menu", owner, "POST", {
+      name: "Soup",
+      prices: [{ channel: "dine_in", priceCents: 700, vatPercent: 12 }],
+      components: [],
+    });
+    expect(made.status, await made.clone().text()).toBe(201);
+    const soup = (await json<{ id: string }>(made)).id;
+    const p = await json<{ code: string; secret: string }>(await screenCall("/pair", "", "POST"));
+    await call("/screens", owner, "POST", { code: p.code, siteId, name: "Pass", mode: "kitchen", config: {} });
+    const tv = cookies((await screenCall("/pair/poll", "", "POST", { secret: p.secret })).headers);
+
+    await call("/apps", owner, "PUT", { stock: false });
+    const booked = await call("/orders", cook, "POST", { siteId, label: "Table 1", lines: [{ menuItemId: soup, qty: 2 }] });
+    expect(booked.status, await booked.clone().text()).toBe(201);
+    const order = (await json<{ id: string }>(booked)).id;
+    const open = await json<{ orders: { id: string }[] }>(await screenCall("/tickets", tv));
+    expect(open.orders.map((o) => o.id)).toEqual([order]);
+    expect((await screenCall(`/tickets/${order}/accept`, tv, "POST")).status).toBe(200);
+    expect((await screenCall(`/tickets/${order}/done`, tv, "POST", {})).status).toBe(200);
+    const sold = await json<{ name: string; qty: number }[]>(await call(`/orders/history?siteId=${siteId}`, owner));
+    expect(sold.map((e) => `${e.qty} ${e.name}`)).toEqual(["2 Soup"]);
+    // The stock screens stay closed all the while, and the sale is there when stock is switched on again.
+    expect(await off(await call("/stock", owner))).toEqual({ status: 403, appOff: "stock" });
+    await call("/apps", owner, "PUT", { stock: true });
+    expect((await call("/stock", owner)).status).toBe(200);
+    expect(await json<unknown[]>(await call(`/orders/history?siteId=${siteId}`, owner))).toHaveLength(1);
+  });
+});

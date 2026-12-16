@@ -129,13 +129,22 @@ export const confirmsAllergens = (role: string) =>
   mayDo(role, "allergen", "confirm", () => role === "owner" || role === "admin" || role === "manager");
 export const editsRecipes = (role: string) => mayDo(role, "recipe", "write", () => role !== "viewer");
 export const editsMenu = (role: string) => mayDo(role, "menu", "write", () => editsPricesGuess(role));
-export const setsUpStock = (role: string) => mayDo(role, "stock", "setup", () => editsPricesGuess(role));
+/**
+ * The parts this business uses (ADR 0034), kept when the app loads them so that every helper below follows the switches:
+ * with stock off nobody "counts stock" here, whatever their role allows. Not said means on.
+ */
+let parts: Apps | null = null;
+export const setParts = (apps: Apps | null) => {
+  parts = apps;
+};
+export const stockOn = () => parts?.stock !== false;
+export const setsUpStock = (role: string) => stockOn() && mayDo(role, "stock", "setup", () => editsPricesGuess(role));
 /** Who may plan production: the people who order, or who give tasks. */
 export const plansProduction = (role: string) =>
-  mayDo(role, "stock", "setup", () => editsPricesGuess(role)) || mayDo(role, "task", "write", () => editsPricesGuess(role));
+  stockOn() && (mayDo(role, "stock", "setup", () => editsPricesGuess(role)) || mayDo(role, "task", "write", () => editsPricesGuess(role)));
 /** Who may give tasks to people. */
 export const givesTasks = (role: string) => mayDo(role, "task", "write", () => editsPricesGuess(role));
-export const countsStock = (role: string) => mayDo(role, "stock", "count", () => role !== "viewer");
+export const countsStock = (role: string) => stockOn() && mayDo(role, "stock", "count", () => role !== "viewer");
 export const seesOrders = (role: string) => mayDo(role, "order", "read", () => role !== "viewer");
 /** May book an order for the kitchen (a table or a name and its dishes, no prices). */
 export const booksOrders = (role: string) => mayDo(role, "order", "book", () => role !== "viewer");

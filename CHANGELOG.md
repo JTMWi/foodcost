@@ -9,7 +9,8 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - **Off closes the part for everyone.** Its screens' routes answer "switched off" whoever asks. Nothing is deleted: stock, counts, paired screens and an enrolled till stay, and come back when the part is switched on again. A paired screen and a till stay paired while off.
 - With Stock off, recipes, prices, the menu and the kitchen's orders go on as before, and what is sold is still written down. The Stock app at /inventory/ is part of Stock and goes off with it.
 - Menus on screens need both food costing and Store screens.
-- Not yet: the phone app's tabs, Home and the back office menu still show a part that is off until the next update, which makes every screen follow the switches.
+- **Every screen follows the switches.** With Stock off the Stock tab is gone and "Orders" takes its place for whoever books or reads the kitchen's orders; recipes no longer offer "made" or a planned batch, an invoice no longer offers "into stock", Home shows nothing about stock, and nobody gets "an order is due". With Store screens off the back office leaves out Screens, Kitchen stations and Menus on screens, and each paired screen says it is switched off and starts again by itself. With the Till off the Till page is gone.
+- Back office, Roles: the switches of a part that is off are not shown. A role keeps them, and they show again when the part is on.
 - Database change: none.
 
 ## Next: kept supplier papers are in the business backup

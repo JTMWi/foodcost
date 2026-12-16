@@ -25,11 +25,36 @@ export interface Who {
   keeper: boolean;
 }
 
+/** The part each permission area belongs to (ADR 0034); an area not named here belongs to every part. */
+const AREA_PART: Record<string, (apps: Apps) => boolean> = {
+  recipe: (a) => a.kitchen,
+  cost: (a) => a.kitchen,
+  price: (a) => a.kitchen,
+  menu: (a) => a.kitchen,
+  report: (a) => a.kitchen,
+  allergen: (a) => a.kitchen,
+  order: (a) => a.kitchen,
+  stock: (a) => a.kitchen && a.stock !== false,
+  roster: (a) => a.shifts,
+  clock: (a) => a.shifts,
+  hr: (a) => a.shifts,
+  task: (a) => a.shifts && a.tasks,
+  // Screens and till hubs are both devices.
+  device: (a) => a.screens !== false || (a.kitchen && a.till !== false),
+};
+/**
+ * Whether the switches of a permission area are worth showing: those of a part the business switched off are not. It
+ * only shortens the Roles screen; a role keeps every switch it has. Nothing known about the parts shows everything.
+ */
+export const areaShown = (area: string, apps: Apps | null) => !apps || (AREA_PART[area]?.(apps) ?? true);
+
 /** The groups a person sees, from what their roles allow. Empty groups are left out. */
 export function groupsFor({ role, apps, keeper }: Who): Group[] {
   const may = (area: string, action: string) => mayDo(role, area, action, () => role === "owner" || role === "admin");
   const manages = may("settings", "write");
   const staff = may("staff", "read") && apps.shifts;
+  // Parts a business can switch off (ADR 0034); an answer that does not name one means it is on.
+  const screensOn = apps.screens !== false;
   const groups: Group[] = [
     { id: "access", entries: [...(manages ? [here("team")] : []), ...(may("roles", "read") ? [here("roles")] : [])] },
     {
@@ -39,10 +64,10 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
     {
       id: "screens",
       entries: [
-        ...(may("device", "read") ? [here("screens")] : []),
-        ...(may("device", "read") && apps.kitchen ? [here("stations"), here("menus")] : []),
+        ...(may("device", "read") && screensOn ? [here("screens")] : []),
+        ...(may("device", "read") && apps.kitchen && screensOn ? [here("stations"), here("menus")] : []),
         // Our own till (ADR 0011): connecting one is a device matter, its menu a menu matter; the screen shows each part to who may.
-        ...((may("device", "read") || may("menu", "write")) && apps.kitchen ? [here("till")] : []),
+        ...((may("device", "read") || may("menu", "write")) && apps.kitchen && apps.till !== false ? [here("till")] : []),
         ...(may("clock", "correct") && apps.shifts ? [here("clockRules")] : []),
       ],
     },

@@ -1,6 +1,6 @@
 # 0034 Optional parts: a business uses only what it needs
 
-Date: 2026-12-16 · Status: accepted (phase 1 built; phase 2, the screens that follow the switches, comes next)
+Date: 2026-12-16 · Status: accepted (phases 1 and 2 built)
 
 ## Context
 Foodcost grew from food costing into shift planning, tasks, store screens and the connection to our own till. John
@@ -29,7 +29,16 @@ set-up between the parts. The assessment doc "Splitting Foodcost into optional c
 - **The new switches start on.** A business that never chose keeps everything it had before they existed.
 - **Parts work together by themselves.** A link between two parts shows when both are on and leaves no gap when one
   is off (a recipe task is a plain task without food costing; a till sale moves stock only where there is stock).
-  Phase 2 gives each link a test with both on and with one off.
+  Each link has a test with both on and with one off (`apps/server/test/optional-parts.test.ts`, "parts that work together").
+- **Every screen follows the switches (phase 2).** The phone app keeps the parts it loaded (`setParts` in
+  `apps/web/src/api.ts`) and its helpers ask them: with stock off `countsStock`, `setsUpStock` and `plansProduction`
+  say no whatever the role allows, so "made", planned batches and "into stock" on an invoice are not offered. The Stock
+  tab goes; the orders for the kitchen, which sit under it, get the tab as "Orders". Home asks the server, which answers
+  nothing about stock. The back office menu leaves out Screens, Kitchen stations and Menus on screens without store
+  screens and Till without the till (`groupsFor`); the Roles screen leaves out the switches of a part that is off
+  (`areaShown`; a role keeps them). A paired screen says it is switched off and starts again by itself. "An order is
+  due" is neither offered nor sent without stock, and an invoice puts nothing into stock (403 with `appOff`).
+- **A front end treats a part it was not told about as on** (`apps.stock !== false`), so an older answer hides nothing.
 - **Later parts are born optional.** Payrolling and accounting each arrive with a switch, a need and a backup part of
   their own.
 

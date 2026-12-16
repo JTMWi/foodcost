@@ -178,6 +178,27 @@ describe("a paired screen", () => {
     expect(plain.container.querySelector(".sc-turn")).toBeNull();
   });
 
+  it("says store screens are switched off, stays paired and starts again by itself", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let on = false;
+    const server = fakeServer({
+      "GET /config": () =>
+        on ? config("display") : { status: 403, body: { error: "Store screens are switched off for this business.", appOff: "screens" } },
+      "GET /display": { body: { siteName: "Main", hours: [], timeZone: "Europe/Brussels" } },
+    });
+    render(<App />);
+    expect(await screen.findByText("Store screens are switched off for this business.")).toBeTruthy();
+    // Still paired: it asks for no new code.
+    expect(server.sent("/pair")).toHaveLength(0);
+    expect(screen.queryByLabelText("Pairing code")).toBeNull();
+    on = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(46_000);
+    });
+    await waitFor(() => expect(screen.queryByText("Store screens are switched off for this business.")).toBeNull());
+    expect(server.sent("/pair")).toHaveLength(0);
+  });
+
   it("goes back to a code when the server no longer knows it", async () => {
     fakeServer({
       "GET /config": { status: 401, body: { unpaired: true } },

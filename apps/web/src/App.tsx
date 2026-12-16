@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
-import { runsBusiness, booksOrders, api, ApiError, type Apps, type Me } from "./api.ts";
+import { runsBusiness, booksOrders, seesOrders, setParts, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
@@ -65,7 +65,12 @@ const NAV = (apps: Apps, role: string) => [
         { id: "recipes", label: t("app.recipes"), href: "#recipes" },
         { id: "prices", label: t("app.prices"), href: "#prices" },
         { id: "menu", label: t("app.menu"), href: "#menu" },
-        { id: "stock", label: t("app.stock"), href: "#stock" },
+        // Stock is a part of its own (ADR 0034). Without it the orders for the kitchen, which sit under Stock, get the tab.
+        ...(apps.stock !== false
+          ? [{ id: "stock", label: t("app.stock"), href: "#stock" }]
+          : seesOrders(role) || booksOrders(role)
+            ? [{ id: "stock", label: t("app.orders"), href: "#stock/orders" }]
+            : []),
       ]
     : apps.shifts
       ? [{ id: "shifts", label: t("app.shifts"), href: SHIFTS }]
@@ -123,6 +128,7 @@ export function App() {
           setPath(readHash());
         }
       }
+      setParts(apps);
       setState({ kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps });
     } catch (e) {
       // A server that is not set up yet answers 503 to everything but its wizard.
@@ -290,6 +296,9 @@ export function App() {
         ) : (
           <MenuList currency={currency} role={role} go={go} />
         );
+    } else if (section === "stock" && apps.stock === false && id !== "orders" && id !== "barcode-services") {
+      // Stock is switched off: of what sits under this tab only the kitchen's orders and the barcode services are left.
+      screen = seesOrders(role) ? <OrderHistoryScreen role={role} go={go} /> : <Home key={me.activeCompany.id} me={me} apps={apps} />;
     } else if (section === "stock") {
       screen =
         id === "scan" ? (

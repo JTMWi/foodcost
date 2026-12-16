@@ -14,5 +14,6 @@
   "orderHistory.cancel": "No",
   "orderHistory.allBack": "All sent back",
   "orderHistory.done": "Marked as sent back by a guest.",
-  "orderHistory.back": "Back to stock"
+  "orderHistory.back": "Back to stock",
+  "orderHistory.bookAnOrder": "Book an order"
 }

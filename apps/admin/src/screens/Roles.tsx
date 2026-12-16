@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf } from "@foodcost/ui";
-import { api, ApiError } from "../api.ts";
+import { api, ApiError, type Apps } from "../api.ts";
+import { areaShown } from "../hub.ts";
 import en from "../locales/en/roles.json";
 
 const t = textsOf("admin", en);
@@ -165,6 +166,8 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
   const [plan, setPlan] = useState<Plan>({ all: false, positions: [], sites: [] });
   const [lists, setLists] = useState<{ positions: Named[]; sites: Named[] }>({ positions: [], sites: [] });
   const [sure, setSure] = useState<"delete" | "reset" | null>(null);
+  /** The parts the business uses: the switches of a part that is off are left out of the form (the role keeps them). */
+  const [apps, setApps] = useState<Apps | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -175,6 +178,7 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
         api<Named[]>("/kitchen/sites").catch(() => []),
       ]);
       setLists({ positions, sites });
+      setApps(await api<Apps>("/kitchen/apps").catch(() => null));
     } catch (e) {
       setError(e instanceof Error ? e.message : "");
     }
@@ -269,8 +273,13 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
     });
 
   const groups: [string, string[]][] = [];
+  let partsOff = false;
   for (const s of data.switches) {
     const area = s.split(".")[0]!;
+    if (!areaShown(area, apps)) {
+      partsOff = true;
+      continue;
+    }
     const groupName = ["cost", "price"].includes(area) ? "cost" : area;
     const found = groups.find((g) => g[0] === groupName);
     if (found) found[1].push(s);
@@ -343,7 +352,8 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
               onChange={(v) => setSwitches([...switches.filter((s) => !list2.includes(s)), ...v])}
             />
           ))}
-          {switches.includes("roster.write") ? (
+          {partsOff ? <p className="fc-line__sub">{t("roles.partsOff")}</p> : null}
+          {switches.includes("roster.write") && areaShown("roster", apps) ? (
             <>
               <h3 className="fc-h3">{t("roles.plansHeading")}</h3>
               <ToggleChips
