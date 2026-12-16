@@ -77,6 +77,24 @@ export async function sweepImages(scope: CompanyScope, opts: { now?: number; gra
   const used = new Set<string>();
   for (const r of await scope.selectFrom("recipes").select(["photos", "steps"]).execute())
     for (const id of imagesOfRecipeRow(r)) used.add(id);
+  // The pictures of how a dish is served, and the ones a recorded change of a dish could bring back.
+  const servingPhotos = (json: string | null | undefined) => {
+    try {
+      for (const id of JSON.parse(json ?? "[]") as unknown[]) if (typeof id === "string") used.add(id);
+    } catch {
+      /* not a list: names no picture */
+    }
+  };
+  for (const r of await scope.selectFrom("menu_items").select("serving_photos").execute()) servingPhotos(r.serving_photos);
+  for (const ch of await scope.selectFrom("changes").select(["before", "after"]).where("entity", "=", "menu_items").execute())
+    for (const json of [ch.before, ch.after]) {
+      if (!json) continue;
+      try {
+        servingPhotos((JSON.parse(json) as { serving_photos?: string | null }).serving_photos);
+      } catch {
+        /* skip */
+      }
+    }
   // A picture on a paired screen is in use too (ADR 0029, phase 5).
   for (const r of await scope.selectFrom("display_slides").select("image_id").execute()) used.add(r.image_id);
   // And the artwork of a picture menu.

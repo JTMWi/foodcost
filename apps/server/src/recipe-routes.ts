@@ -38,13 +38,14 @@ export function recipeRoutes(app: Hono<Env>, k: Kit) {
 
   // Pictures: the body is the image itself (the phone shrinks it first).
   app.post("/images", async (c) => {
-    if (!allowed(c, "recipe", "write")) return refuse(c);
+    // A dish has pictures too (how it is served), so whoever writes dishes may add one.
+    if (!allowed(c, "recipe", "write") && !allowed(c, "menu", "write")) return refuse(c);
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     const id = await run(c, (s) => saveImage(s, bytes, { userId: c.get("member").userId }));
     return c.json({ id }, 201);
   });
   app.get("/images/:id", async (c) => {
-    if (!allowed(c, "recipe", "read")) return refuse(c);
+    if (!allowed(c, "recipe", "read") && !allowed(c, "menu", "read")) return refuse(c);
     const img = await run(c, (s) => getImage(s, c.req.param("id")));
     if (!img) return c.json({ error: "That picture doesn't exist." }, 404);
     // Only picture types are served as such; anything else (an old or damaged row) is a plain download.

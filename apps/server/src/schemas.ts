@@ -66,6 +66,8 @@ const menuItem = obj({
   stationId: str,
   targetPercent: num,
   customerDescription: str,
+  servingInstructions: str,
+  servingPhotos: strings,
   hidden: flag,
   soldOut: flag,
   prices: list(obj({ channel: str, priceCents: num, vatPercent: num })),

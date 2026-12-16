@@ -519,6 +519,15 @@ function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null)
           row.photos = "[]";
         }
       }
+      // The same for the pictures of how a dish is served.
+      if (t === "menu_items" && row.serving_photos != null) {
+        try {
+          const list = JSON.parse(String(row.serving_photos)) as unknown[];
+          if (list.some((id) => imageRef(id) !== id)) row.serving_photos = JSON.stringify(list.map(imageRef).filter(Boolean));
+        } catch {
+          row.serving_photos = null;
+        }
+      }
       if (t === "recipes" && row.steps != null) {
         try {
           const steps = JSON.parse(String(row.steps)) as Row[];

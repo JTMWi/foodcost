@@ -836,3 +836,8 @@ body {
   width: 2px;
   background: var(--fc-bad);
 }
+
+/* How a dish is served: the words as they were typed, line breaks kept. */
+.fc-served {
+  white-space: pre-line;
+}

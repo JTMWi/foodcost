@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: serving instructions on a dish, a folded ingredient list and shorter prep buttons
+
+- Menu: a dish can say how it is served, in words and in up to 12 pictures (the dish form, "How it is served"). They are for the people who plate it and are shown on the dish's page to everyone who may read dishes; guests never see them, and menu screens are unchanged. They are in the business backup.
+- Recipes and dishes: the list of ingredients (or of a dish's parts) is now folded until it is tapped. Folded, it is highlighted and says "Information is missing" while an ingredient has unchecked allergens or lacks nutrition information; opened, each such line carries one mark for allergens and one for nutrition. Someone who chose not to see nutrition gets no nutrition mark. The worded list "Ingredients with gaps" is folded too.
+- Recipes: the button "Record as prepped" is now "Prepped", and "Plan to make this" is "Plan prep".
+
 ## Next: kept supplier papers are in the business backup
 
 - Backups: the papers kept for a supplier (delivery notes, contracts, price lists, credit notes) are now in the business backup file, as part of Inventory, and come back with a restore when they are gone. A restore reads each file's type from its bytes again and keeps the limits of 12 MB per paper and 500 per supplier.

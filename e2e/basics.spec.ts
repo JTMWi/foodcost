@@ -305,6 +305,9 @@ test.describe("a recipe used by amount", () => {
     await owner.getByRole("button", { name: "Save recipe" }).click();
     await expect(owner.getByRole("heading", { name: "Soup" })).toBeVisible();
     // 1 kg of flour at 12.00 for 25 kg is 0.48; 250 ml of the 2.5 l is a tenth of it.
+    // The ingredients are folded until they are tapped.
+    await expect(owner.getByText("250 ml Stock")).toBeHidden();
+    await owner.locator("summary", { hasText: /ingredient/ }).click();
     await expect(owner.getByText("250 ml Stock")).toBeVisible();
     await expect(owner.getByText("0.05").first()).toBeVisible();
   });
