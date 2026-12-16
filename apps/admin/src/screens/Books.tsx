@@ -5,6 +5,7 @@ import en from "../locales/en/books.json";
 import { Bank, Cash } from "./BookBank.tsx";
 import { Vat } from "./BookVat.tsx";
 import { Wages } from "./BookWages.tsx";
+import { YearEndTab } from "./BookYearEnd.tsx";
 import { PaymentFile, SupplierDetails } from "./BookPayments.tsx";
 import { Sales, Takings } from "./BookSales.tsx";
 
@@ -85,7 +86,7 @@ export function BooksScreen({ role, go, tillOn = false }: { role: string; go: (p
         <RecordGate record={overview}>
           {(o) =>
             o!.set ? (
-              <OpenBooks overview={o!} tillOn={tillOn} />
+              <OpenBooks overview={o!} tillOn={tillOn} onReload={() => setReload((n) => n + 1)} />
             ) : may(role, "books", "close") ? (
               <SetUp onDone={() => setReload((n) => n + 1)} />
             ) : (
@@ -132,9 +133,10 @@ function SetUp({ onDone }: { onDone: () => void }) {
   );
 }
 
-type Tab = "entries" | "new" | "takings" | "sales" | "bills" | "suppliers" | "bank" | "cash" | "vat" | "wages" | "accounts" | "trial";
+type Tab =
+  "entries" | "new" | "takings" | "sales" | "bills" | "suppliers" | "bank" | "cash" | "vat" | "wages" | "yearEnd" | "accounts" | "trial";
 
-function OpenBooks({ overview, tillOn }: { overview: Overview; tillOn: boolean }) {
+function OpenBooks({ overview, tillOn, onReload }: { overview: Overview; tillOn: boolean; onReload: () => void }) {
   const years = overview.years;
   const [yearId, setYearId] = useState(years[years.length - 1]?.id ?? "");
   const [tab, setTab] = useState<Tab>("entries");
@@ -152,6 +154,7 @@ function OpenBooks({ overview, tillOn }: { overview: Overview; tillOn: boolean }
     ["cash", t("books.tabCash")],
     ["vat", t("books.tabVat")],
     ...(overview.may.write ? ([["wages", t("books.tabWages")]] as [Tab, string][]) : []),
+    ["yearEnd", t("books.tabYearEnd")],
     ["accounts", t("books.tabAccounts")],
     ["trial", t("books.tabTrial")],
   ];
@@ -195,6 +198,7 @@ function OpenBooks({ overview, tillOn }: { overview: Overview; tillOn: boolean }
       {tab === "suppliers" ? <SupplierDetails canWrite={overview.may.write} /> : null}
       {tab === "bank" ? <Bank canWrite={overview.may.write} /> : null}
       {tab === "cash" ? <Cash canWrite={overview.may.write} /> : null}
+      {tab === "yearEnd" && yearId ? <YearEndTab key={yearId} yearId={yearId} canClose={overview.may.close} onClosed={onReload} /> : null}
       {tab === "wages" ? <Wages /> : null}
       {tab === "vat" ? <Vat canWrite={overview.may.write} /> : null}
       {tab === "accounts" ? <Accounts key={version} canWrite={overview.may.write} onChanged={changed} /> : null}

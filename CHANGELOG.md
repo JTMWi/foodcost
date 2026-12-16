@@ -11,6 +11,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - **CSV:** twelve weeks, site by site, from the roster's labour block.
 - No database change; the sales figure is a business setting and travels in the backup with shift planning. Sales from our own till will replace the typed figure later.
 
+## Next: Accounting, year end (phase 7)
+
+- **Back office, Books, Year end:** a check before you close a financial year: drafts still standing and earlier years still open stop it; bank lines not booked, bills and invoices not fully paid and VAT booked in months with no recorded filing are shown for a look. The income, the costs and the result of the year are listed.
+- **Close this year** (owners; the password is asked again): posts one opening entry in the next year (made if it is not there) with the balances of the balance sheet accounts and the result on 140 (profit) or 141 (loss), then closes the year. Nothing is deleted or zeroed in the closed year, and a closed year cannot be reopened.
+- Limits: how the result is shared out, the annual accounts for the National Bank and the corporate tax stay with your accountant. No depreciation or accrual entries are made for you. No database change.
+
 ## Next: Accounting, wages (phase 6)
 
 - **Back office, Books, Wages:** read the accounting file (wage journal) of your social secretariat. Foodcost works out no wages: it saves the file as one draft entry in Miscellaneous (wages, employer's social security, withholding tax, social security and net wages payable, as the file says), which you look at under Entries and post. The same file is refused a second time; a file that does not balance or names an account the books lack is refused with the reason.

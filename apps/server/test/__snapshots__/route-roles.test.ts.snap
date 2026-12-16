@@ -90,6 +90,7 @@ GET /books/takings: owner admin
 GET /books/takings/from-till: owner admin
 GET /books/vat: owner admin
 GET /books/vat/returns: owner admin
+GET /books/years/:id/end: owner admin
 GET /clock/board: owner admin manager
 GET /clock/my-address: owner admin manager
 GET /clock/pins: owner admin manager
@@ -282,6 +283,7 @@ POST /books/vat/filed: owner admin
 POST /books/wages/import: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /books/years: owner admin
 POST /books/years/:id/close: owner admin
+POST /books/years/:id/close-and-carry: owner admin
 POST /clock/corrections: owner admin manager
 POST /clock/pins/:staffId/one-time: owner admin manager
 POST /clock/rules/:siteId/new-tag: owner admin manager
