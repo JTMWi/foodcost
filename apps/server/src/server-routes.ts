@@ -1,5 +1,6 @@
 import type { Context, Hono } from "hono";
 import { InputError } from "@foodcost/db";
+import { extractStatus } from "@foodcost/importer";
 import { checkMail, createMailer, explainMailError, isAddress, mailConfigOf, type MailConfig, type MailExtras } from "@foodcost/mail";
 import type { Env, Kit } from "./route-kit.ts";
 import {
@@ -144,6 +145,8 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
        * Mail: what the running server sends through (null: it sends nothing), what the saved settings give at the
        * next start (`problem`: why that start would send no mail), the last test and the last mail really sent.
        */
+      // The stored Open Food Facts extract: whether this start reads it, how many products, when it was built, the last failure.
+      offExtract: extractStatus(),
       mail: {
         now: mailNow ? shown(mailNow) : null,
         saved: mailNext.config ? shown(mailNext.config) : null,

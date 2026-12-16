@@ -178,6 +178,15 @@ export const CHANGEABLE: SettingRule[] = [
     },
   },
   {
+    // The stored Belgian and French Open Food Facts extract (John, 16 Dec): off until an owner switches it on.
+    name: "OFF_EXTRACT",
+    clean(raw) {
+      const value = raw.toLowerCase();
+      if (value !== "" && value !== "on" && value !== "off") throw new Error('Choose "on" or "off".');
+      return value;
+    },
+  },
+  {
     name: "SMTP_HOST",
     clean(raw) {
       if (raw !== "" && (/\s/.test(raw) || raw.length > 253)) throw new Error("Give the mail host as a name or address, without spaces.");

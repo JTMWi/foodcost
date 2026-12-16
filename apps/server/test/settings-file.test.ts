@@ -124,6 +124,8 @@ describe("what may be typed for a setting", () => {
     expect(() => rule("START_APP").clean("till")).toThrow();
     expect(() => rule("PRODUCT_NAME").clean("x".repeat(41))).toThrow(/40/);
     expect(() => rule("BREACHED_PASSWORD_CHECK").clean("yes")).toThrow();
+    expect(rule("OFF_EXTRACT").clean("ON")).toBe("on");
+    expect(() => rule("OFF_EXTRACT").clean("yes")).toThrow(/on/);
     // Empty clears a setting, back to its default.
     for (const name of ["PRODUCT_NAME", "START_APP", "BACKUP_TIME", "SESSION_IDLE_HOURS", "BREACHED_PASSWORD_CHECK"])
       expect(rule(name).clean("")).toBe("");
