@@ -277,6 +277,7 @@ POST /books/setup: owner admin
 POST /books/takings: owner admin
 POST /books/vat/file: owner admin
 POST /books/vat/filed: owner admin
+POST /books/wages/import: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /books/years: owner admin
 POST /books/years/:id/close: owner admin
 POST /clock/corrections: owner admin manager
