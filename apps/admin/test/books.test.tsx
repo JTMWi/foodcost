@@ -405,4 +405,31 @@ describe("the Books screen", () => {
     expect(screen.getByText("620 Wages")).toBeTruthy();
     expect(server.sent("/kitchen/books/wages/import")).toHaveLength(1);
   });
+  it("shows the year end check and closes the year after the password is confirmed", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const server = fakeServer({
+      ...open,
+      "GET /kitchen/books/years/y1/end": {
+        body: {
+          year,
+          items: [{ level: "warn", key: "bankOpen", count: 2, cents: 1250, detail: null }],
+          revenueCents: 5000,
+          costsCents: 2000,
+          resultCents: 3000,
+          hasNext: false,
+          canClose: true,
+        },
+      },
+      "GET /kitchen/confirm-password": { body: { recent: true } },
+      "POST /kitchen/books/years/y1/close-and-carry": { body: { nextYearId: "y2", entryId: "e1" } },
+    });
+    render(<BooksScreen role="owner" go={() => {}} />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Year end" }));
+    expect(await screen.findByText("2 bank lines of this year are not booked yet, together 12.50.")).toBeTruthy();
+    expect(screen.getByText("30.00")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close this year" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, close the year and open the next" }));
+    await waitFor(() => expect(server.sent("/kitchen/books/years/y1/close-and-carry")).toHaveLength(1));
+  });
 });

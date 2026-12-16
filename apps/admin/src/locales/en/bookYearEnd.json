@@ -1,0 +1,23 @@
+{
+  "bookYearEnd.failed": "That did not work. Try again.",
+  "bookYearEnd.cancelled": "The password was not confirmed, so nothing was closed.",
+  "bookYearEnd.hint": "Before you close a financial year, look at what is still open. Closing posts one opening entry in the next year with the balances and the result, and nothing more can be booked in the closed year.",
+  "bookYearEnd.alreadyClosed": "This financial year is closed.",
+  "bookYearEnd.drafts": "{{count}} draft entries are still in this year. Post or delete them first.",
+  "bookYearEnd.earlierOpen": "An earlier year, ending {{detail}}, is not closed yet. Close that one first.",
+  "bookYearEnd.bankOpen": "{{count}} bank lines of this year are not booked yet, together {{amount}}.",
+  "bookYearEnd.billsOpen": "{{count}} bills of this year are not fully paid: {{amount}} still owed to suppliers.",
+  "bookYearEnd.salesOpen": "{{count}} invoices of this year are not fully paid: {{amount}} still owed by customers.",
+  "bookYearEnd.vatUnfiled": "VAT was booked in months without a recorded filing: {{detail}}.",
+  "bookYearEnd.result": "The result of the year is worked out below.",
+  "bookYearEnd.revenue": "Income (class 7)",
+  "bookYearEnd.costs": "Costs (class 6)",
+  "bookYearEnd.resultLine": "Result of the year",
+  "bookYearEnd.profit": "Profit",
+  "bookYearEnd.loss": "Loss",
+  "bookYearEnd.closeHint": "The result goes to account 140 (profit carried forward) or 141 (loss carried forward). How it is shared out is for your accountant and the general meeting; the annual accounts stay with them too.",
+  "bookYearEnd.close": "Close this year",
+  "bookYearEnd.confirm": "Yes, close the year and open the next",
+  "bookYearEnd.keepOpen": "Keep it open",
+  "bookYearEnd.closed": "The year is closed and the opening entry is in the next year."
+}
