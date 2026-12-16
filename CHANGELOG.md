@@ -3,6 +3,15 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the back office overview says how things stand
+
+- Back office, Overview: each card now says how its part stands: how many people and open invitations, how many screens and whether one is not paired or has not been seen for an hour, whether the backups need looking at, whether two-step sign-in is asked at the door, whether notifications are on, and which apps the business uses. What needs a look (a failed or overdue backup, a screen that is not paired or silent) is listed first. Each line comes from that screen's own route, so nobody sees more than the screen would show them.
+
+## Next: the whole window on a monitor
+
+- Owners, admins and managers (whoever may open the back office): on a screen of 1100 px or wider the food costing app and shift planning take the whole window. The tabs stand at the left, lists use the width, forms stay a column that reads well, and buttons are as wide as their words. The week roster uses every pixel. Phones, tablets and staff see no change.
+- Back office: the page is no longer capped at 1120 px; lists and cards use the window, forms keep a readable width.
+
 ## Next: one main button per screen
 
 - Every app: a screen has one filled button, its main action. On the lists of recipes, dishes, suppliers, people, sites and tasks that button (Add a recipe, Add a dish, Give a task and so on) is now in the bar under the title, which stays at the top while the list scrolls; it was under the list before.

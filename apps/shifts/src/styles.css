@@ -96,6 +96,11 @@ body {
     .fc-screen:has(.sh-week:not(.sh-week--day)) {
       max-width: 1280px;
     }
+    /* At a desk the week takes the whole window. */
+    .fc-screen--desk:has(.sh-week:not(.sh-week--day)),
+    .fc-screen--desk:has(.sh-week:not(.sh-week--day)) .fc-body {
+      max-width: none;
+    }
     .sh-week:not(.sh-week--day) {
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));

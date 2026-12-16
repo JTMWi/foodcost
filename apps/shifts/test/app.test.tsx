@@ -43,6 +43,8 @@ describe("the shift planning app", () => {
     expect(main.getByRole("link", { name: /^My shifts/ }).getAttribute("href")).toBe("#my");
     expect(main.getByRole("link", { name: /^Roster/ }).getAttribute("href")).toBe("#roster");
     expect(nav.getByRole("link", { name: "Admin" }).getAttribute("href")).toBe("/#account");
+    // Someone who may open the back office gets the whole window on a monitor (the class the wide layout hangs on).
+    expect(document.querySelector(".fc-screen")?.className).toBe("fc-screen fc-screen--desk");
   });
 
   it("carries the install's own name where only shifts are planned, and offers no food costing", async () => {
@@ -73,6 +75,7 @@ describe("the shift planning app", () => {
           .getAllByRole("link")
           .map((a) => a.textContent),
       ).toEqual(["Home", "My shifts", "You"]);
+      expect(document.querySelector(".fc-screen")?.className, hash).toBe("fc-screen");
       expect(
         server.calls.map((c) => c.path),
         hash,
