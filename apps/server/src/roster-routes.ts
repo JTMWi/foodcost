@@ -27,6 +27,7 @@ import {
   getMarkups,
   setMarkups,
   getSiteBudget,
+  setWeekSales,
   setSiteBudget,
   dayOf,
   mayPlan,
@@ -97,6 +98,12 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "labour", "read") || !allowed(c, "settings", "write")) return refuse(c);
     const input = await body<{ markups?: unknown }>(c);
     return c.json({ markups: await run(c, (s) => setMarkups(s, input.markups)) });
+  });
+  /** The sales of a week at one site, typed by hand (labour plan, phase 3); an empty `cents` takes the figure away. */
+  app.put("/roster/labour/sales", async (c) => {
+    if (!allowed(c, "labour", "read") || !allowed(c, "settings", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown; week?: unknown; cents?: unknown }>(c);
+    return c.json({ cents: await run(c, (s) => setWeekSales(s, input.siteId, input.week, input.cents)) });
   });
   /**
    * The weekly limits of one site (plan phase 2): hours for the site, an amount, hours per position and per kind of contract. They only

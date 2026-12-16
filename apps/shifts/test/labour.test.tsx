@@ -29,6 +29,7 @@ const routes = (labour: object = week, mayChange = true) => ({
   "PUT /kitchen/roster/labour/markups": { body: { markups: {} } },
   "GET /kitchen/roster/labour/budget": { body: { budget: { hours: 20, cents: null, positions: { p1: 8 }, kinds: { STU: 4 } }, mayChange } },
   "PUT /kitchen/roster/labour/budget": { body: { budget: {} } },
+  "PUT /kitchen/roster/labour/sales": { body: { cents: 90000 } },
 });
 
 beforeEach(() => window.localStorage.clear());
@@ -113,6 +114,38 @@ describe("the wage estimate of a week", () => {
       cents: 150050,
       positions: { p1: 8 },
       kinds: { STU: null },
+    });
+  });
+
+  it("shows the share of sales, planned and worked, and says when no timesheet is approved", async () => {
+    fakeServer(
+      routes({ ...week, sales: { cents: 90000, plannedPercent: 24, worked: { cents: 20250, minutes: 450, approved: 1, percent: 22.5 } } }),
+    );
+    render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
+    expect(await screen.findByText("Sales this week: €900.")).toBeTruthy();
+    expect(screen.getByText("Planned wages are 24 % of sales.")).toBeTruthy();
+    expect(screen.getByText("Worked wages are 22,5 % of sales, from approved timesheets.")).toBeTruthy();
+    cleanup();
+    fakeServer(
+      routes({ ...week, sales: { cents: 90000, plannedPercent: 24, worked: { cents: null, minutes: 0, approved: 0, percent: null } } }),
+    );
+    render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
+    expect(await screen.findByText(/No timesheet of this week is approved/)).toBeTruthy();
+  });
+
+  it("sends the sales typed in cents for the week shown", async () => {
+    const server = fakeServer(
+      routes({ ...week, sales: { cents: null, plannedPercent: null, worked: { cents: null, minutes: 0, approved: 0, percent: null } } }),
+    );
+    render(<Roster company={owner} view="week" day="2027-01-06" go={vi.fn()} />);
+    const box = await screen.findByLabelText("Sales this week (amount)");
+    fireEvent.change(box, { target: { value: "900,50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save sales" }));
+    await waitFor(() => expect(server.sent("/kitchen/roster/labour/sales").filter((c) => c.method === "PUT")).toHaveLength(1));
+    expect(server.sent("/kitchen/roster/labour/sales").find((c) => c.method === "PUT")?.body).toEqual({
+      siteId: "s1",
+      week: "2027-01-04",
+      cents: 90050,
     });
   });
 });

@@ -32,5 +32,14 @@
   "labour.name_OTH": "Fixed staff",
   "labour.name_STU": "Student",
   "labour.name_FLX": "Flexi-job",
-  "labour.name_EXT": "Extra"
+  "labour.name_EXT": "Extra",
+  "labour.sales": "Sales this week: {{amount}}.",
+  "labour.salesPlanned": "Planned wages are {{percent}} of sales.",
+  "labour.salesWorked": "Worked wages are {{percent}} of sales, from approved timesheets.",
+  "labour.salesNoneApproved": "No timesheet of this week is approved yet, so worked wages are not shown.",
+  "labour.salesTitle": "Sales of this week",
+  "labour.salesHelp": "Type what the site sold this week, until the till supplies it. It is used only for the share above. Leave it empty to take it away.",
+  "labour.salesField": "Sales this week (amount)",
+  "labour.salesSave": "Save sales",
+  "labour.salesSaved": "Sales saved."
 }

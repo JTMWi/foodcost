@@ -433,6 +433,7 @@ PUT /roles/:key: owner
 PUT /roster/checks: owner admin
 PUT /roster/labour/budget: owner admin
 PUT /roster/labour/markups: owner admin
+PUT /roster/labour/sales: owner admin
 PUT /roster/needs: owner admin manager chef
 PUT /shifts/:id: owner admin manager chef
 PUT /stations/category: owner admin manager
