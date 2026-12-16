@@ -1,4 +1,4 @@
-import { mayDo, textsOf } from "@foodcost/ui";
+import { mayDo, textsOf, serverText, type Say } from "@foodcost/ui";
 import en from "./locales/en/api.json";
 
 const t = textsOf("inventory", en);
@@ -36,7 +36,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (!res.ok)
     throw new ApiError(
       res.status,
-      String(data.error ?? t("api.somethingWentWrongTryAgain")),
+      data.error !== undefined ? serverText(String(data.error), data.say as Say | undefined) : t("api.somethingWentWrongTryAgain"),
       typeof data.field === "string" ? data.field : null,
     );
   return data as T;

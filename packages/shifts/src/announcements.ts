@@ -53,7 +53,11 @@ export async function postAnnouncement(
 ): Promise<{ announcement: Announcement; told: number }> {
   const text = typeof input.text === "string" ? input.text.trim() : "";
   if (!text) throw new InputError("Write what you want to tell everyone.", "text");
-  if (text.length > ANNOUNCEMENT_MAX) throw new InputError(`Keep it under ${ANNOUNCEMENT_MAX} characters.`, "text");
+  if (text.length > ANNOUNCEMENT_MAX)
+    throw new InputError(`Keep it under ${ANNOUNCEMENT_MAX} characters.`, "text", {
+      key: "Keep it under {{ANNOUNCEMENT_MAX}} characters.",
+      values: { ANNOUNCEMENT_MAX },
+    });
   const today = dayOf(now);
   let until: string | null;
   if (input.until === undefined || input.until === "") until = dayOf(now + ANNOUNCEMENT_DAYS * 86_400_000);

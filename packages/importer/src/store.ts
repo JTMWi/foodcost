@@ -216,7 +216,10 @@ export async function commitImport(scope: CompanyScope, ctx: ChangeContext, draf
       referenceNutrition: "nutrition" in n ? n.nutrition : null,
     }).catch((e: unknown) => {
       if (e instanceof InputError)
-        throw new InputError(`${clean(d.name, 120) || "A recipe"}: ${e.message}`, e.field ? `${field}.${e.field}` : field);
+        throw new InputError(`${clean(d.name, 120) || "A recipe"}: ${e.message}`, e.field ? `${field}.${e.field}` : field, {
+          key: "{{v1}}: {{message}}",
+          values: { v1: clean(d.name, 120) || "A recipe", message: e.message },
+        });
       throw e;
     });
     created.push({ id, name: clean(d.name, 120) });

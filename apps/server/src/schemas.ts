@@ -152,7 +152,17 @@ export const BODY = {
   "PUT /roles/:key": obj({ name: any, switches: any, preset: any, taskLevel: any, plan: any }),
   "PUT /server-settings": obj({ values: z.record(z.string(), any).nullish(), mailPassword: str }),
   "POST /server-settings/mail-test": obj({ send: any }),
-  "PUT /apps": obj({ kitchen: any, stock: any, inventory: any, shifts: any, tasks: any, dimona: any, screens: any, till: any }),
+  "PUT /apps": obj({
+    kitchen: any,
+    stock: any,
+    inventory: any,
+    shifts: any,
+    tasks: any,
+    dimona: any,
+    screens: any,
+    till: any,
+    accounting: any,
+  }),
   "PUT /backoffice/two-step": obj({ twoStep: any }),
 
   "POST /screens": obj({ code: any, siteId: any, name: any, mode: any, config: any }),
@@ -237,6 +247,29 @@ export const BODY = {
   "POST /clock/rules/:siteId/new-tag": obj({}),
   "POST /my/swaps": obj({ shiftId: any, toStaffId: any, swapShiftId: any, note: any }),
   "POST /announcements": obj({ text: any, until: any }),
+  "POST /books/setup": obj({ start: any, end: any }),
+  "POST /books/accounts": obj({ code: any, name: any, kind: any }),
+  "PUT /books/accounts/:id": obj({ name: any }),
+  "POST /books/accounts/:id/archive": obj({ archived: any }),
+  "POST /books/years": obj({ end: any }),
+  "POST /books/bills": obj({
+    vendorId: any,
+    vendorName: any,
+    number: any,
+    date: any,
+    dueDate: any,
+    kind: any,
+    lines: any,
+    vatCents: any,
+    again: any,
+    invoiceId: any,
+  }),
+  "POST /books/bills/:id/pay": obj({ date: any, amountCents: any }),
+  "PUT /books/suppliers/:vendorId": obj({ vatNumber: any, address: any, iban: any }),
+  "POST /books/payments/sepa": obj({ billIds: any, date: any, debtorName: any, debtorIban: any }),
+  "POST /books/entries": obj({ journalId: any, date: any, description: any, lines: any }),
+  "PUT /books/entries/:id": obj({ journalId: any, date: any, description: any, lines: any }),
+  "POST /books/entries/:id/reverse": obj({ date: any, description: any }),
   "POST /swaps/:id/answer": obj({ approve: any, answer: any }),
   "PUT /mail/settings": obj({ enabled: any, published: any, timeoff: any }),
   "POST /mail/test": obj({}),
@@ -461,7 +494,8 @@ export function checkShape<T>(shape: z.ZodType, value: unknown): T {
   const field = issue.path.length ? String(issue.path[0]) : null;
   if (!field) throw new InputError("The request must be a JSON object with named fields.");
   const where = issue.path.map((p) => (typeof p === "number" ? `item ${p + 1}` : String(p))).join(", ");
-  if (issue.code === "too_big") throw new InputError(`"${where}" has too many items.`, field);
+  if (issue.code === "too_big")
+    throw new InputError(`"${where}" has too many items.`, field, { key: '"{{where}}" has too many items.', values: { where } });
   const expected = issue.code === "invalid_type" ? WHAT[String((issue as { expected?: unknown }).expected)] : undefined;
   throw new InputError(expected ? `"${where}" must be ${expected}.` : `"${where}" is not valid.`, field);
 }

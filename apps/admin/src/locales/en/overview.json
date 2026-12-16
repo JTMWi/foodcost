@@ -28,6 +28,7 @@
   "overview.app_inventory": "the Stock app",
   "overview.app_screens": "store screens",
   "overview.app_till": "the till",
+  "overview.app_accounting": "accounting",
   "overview.app_shifts": "shift planning",
   "overview.app_tasks": "tasks"
 }

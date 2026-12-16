@@ -27,6 +27,7 @@ import { menuRoutes } from "./menu-routes.ts";
 import { menuVersionRoutes } from "./menu-version-routes.ts";
 import { stationRoutes } from "./station-routes.ts";
 import { tillRoutes } from "./till-routes.ts";
+import { sayOf } from "./say.ts";
 import { homeLayoutRoutes } from "./home-layout-routes.ts";
 import { languageRoutes } from "./language-routes.ts";
 import { homeRoutes } from "./home-routes.ts";
@@ -55,6 +56,8 @@ import { mailRoutes } from "./mail-routes.ts";
 import { pushRoutes } from "./push-routes.ts";
 import { swapRoutes } from "./swap-routes.ts";
 import { announcementRoutes } from "./announcement-routes.ts";
+import { billRoutes } from "./bill-routes.ts";
+import { booksRoutes } from "./books-routes.ts";
 import { myRoutes } from "./my-routes.ts";
 import { taskRecipeRoutes } from "./task-recipe-routes.ts";
 import { taskRoutes } from "./task-routes.ts";
@@ -200,6 +203,8 @@ export function kitchenRoutes(
   pushRoutes(app, kit, opts.startApp ?? "kitchen");
   swapRoutes(app, kit);
   announcementRoutes(app, kit);
+  booksRoutes(app, kit);
+  billRoutes(app, kit, opts.sealer ?? null);
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);
@@ -271,9 +276,9 @@ export function kitchenRoutes(
     if (err instanceof BackupOpenError)
       return c.json({ error: err.message, field: err.field ?? null, needsPassphrase: err.needsPassphrase }, 422);
     if (err instanceof RemoteError) return c.json({ error: err.message }, 502);
-    if (err instanceof ConflictError) return c.json({ error: err.message, field: err.field ?? null }, 409);
+    if (err instanceof ConflictError) return c.json({ error: err.message, field: err.field ?? null, ...sayOf(err) }, 409);
     if (err instanceof ApiTokenError) return c.json({ error: err.message, field: err.field }, 400);
-    if (err instanceof InputError) return c.json({ error: err.message, field: err.field ?? null }, 400);
+    if (err instanceof InputError) return c.json({ error: err.message, field: err.field ?? null, ...sayOf(err) }, 400);
     if (err instanceof UndoRefusedError) return c.json({ error: err.message }, 409);
     throw err;
   });

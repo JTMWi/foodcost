@@ -36,11 +36,16 @@ export interface CompanyApps {
   screens: boolean;
   /** Our own till (ADR 0011): the hub's routes, the Till page and menu versions. Off closes them; an add-on of food costing. */
   till: boolean;
+  /**
+   * Accounting (ADR 0035): the books of the business. Stands on nothing, so it runs alone; links to the other parts
+   * appear when both are on. Off until an owner chooses it, and off closes its routes. Data stays.
+   */
+  accounting: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
 export type StartApp = "kitchen" | "shifts";
 
-export const APP_NAMES = ["kitchen", "stock", "inventory", "shifts", "tasks", "dimona", "screens", "till"] as const;
+export const APP_NAMES = ["kitchen", "stock", "inventory", "shifts", "tasks", "dimona", "screens", "till", "accounting"] as const;
 /**
  * What each part stands on. A part is on only while everything it needs is on: stock counts what food costing keeps, the
  * inventory app is a way to count stock, tasks hang on the roster, and a till sells the menu food costing holds.
@@ -55,12 +60,36 @@ export const APP_NEEDS: Record<keyof CompanyApps, readonly (keyof CompanyApps)[]
   dimona: [],
   screens: [],
   till: ["kitchen"],
+  accounting: [],
 };
-/** The new switches start on, so a business that never chose keeps everything it had before they existed. */
+/**
+ * The switches that existed before optional parts start on, so a business that never chose keeps everything it had.
+ * Accounting is new and starts off until an owner chooses it.
+ */
 export const appDefaults = (start: StartApp): CompanyApps =>
   start === "shifts"
-    ? { kitchen: false, stock: false, inventory: false, shifts: true, tasks: false, dimona: true, screens: true, till: false }
-    : { kitchen: true, stock: true, inventory: true, shifts: false, tasks: false, dimona: true, screens: true, till: true };
+    ? {
+        kitchen: false,
+        stock: false,
+        inventory: false,
+        shifts: true,
+        tasks: false,
+        dimona: true,
+        screens: true,
+        till: false,
+        accounting: false,
+      }
+    : {
+        kitchen: true,
+        stock: true,
+        inventory: true,
+        shifts: false,
+        tasks: false,
+        dimona: true,
+        screens: true,
+        till: true,
+        accounting: false,
+      };
 
 /** What was chosen, with every part whose need is off switched off (needs of needs too). */
 export function withNeeds(chosen: CompanyApps): CompanyApps {

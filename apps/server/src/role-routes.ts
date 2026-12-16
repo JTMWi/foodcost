@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import { holdersOf, listRoles, PRESETS, removeRole, saveRole, SWITCHES, TASK_LEVELS, type RoleInput } from "@foodcost/auth";
 import { ConflictError, InputError } from "@foodcost/db";
 import type { Env, Kit } from "./route-kit.ts";
+import { sayOf } from "./say.ts";
 
 /**
  * Roles a business can make and change (ADR 0027), under /api/kitchen/roles. Reading needs `roles read` (owners, admins),
@@ -15,7 +16,7 @@ export function roleRoutes(app: Hono<Env>, k: Kit) {
 
   const fail = (c: Context<Env>, e: unknown) => {
     if (!(e instanceof InputError)) throw e;
-    return c.json({ error: e.message, field: e.field }, e instanceof ConflictError ? 409 : 400);
+    return c.json({ error: e.message, field: e.field, ...sayOf(e) }, e instanceof ConflictError ? 409 : 400);
   };
   /** Rights over people or roles, or the Owner role itself: worth the password again. */
   const big = (switches: unknown) =>

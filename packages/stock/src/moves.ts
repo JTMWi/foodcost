@@ -66,7 +66,11 @@ export async function moveStock(
   const n = Number(input.qty);
   if (!Number.isFinite(n) || n <= 0 || n > 1_000_000) throw new InputError("The amount is a number above 0.", "qty");
   const c = convertQty(n, unit, item.unit);
-  if (c == null) throw new InputError(`${item.name} is counted in ${item.unit}; choose a unit like that.`, "unit");
+  if (c == null)
+    throw new InputError(`${item.name} is counted in ${item.unit}; choose a unit like that.`, "unit", {
+      key: "{{name}} is counted in {{unit}}; choose a unit like that.",
+      values: { name: item.name, unit: item.unit },
+    });
   const qty = round(c);
 
   await scope.lock(`stock-item:${item.id}`);
@@ -83,6 +87,10 @@ export async function moveStock(
     throw new InputError(
       `Only ${round(src?.qty ?? 0)} ${item.unit} of ${item.name} is in ${from.name}. Count it there first if that's wrong.`,
       "qty",
+      {
+        key: "Only {{v1}} {{unit}} of {{name}} is in {{name2}}. Count it there first if that's wrong.",
+        values: { v1: round(src?.qty ?? 0), unit: item.unit, name: item.name, name2: from.name },
+      },
     );
   await scope
     .updateTable("stock_levels")

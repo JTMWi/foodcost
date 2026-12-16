@@ -33,7 +33,7 @@ function clean(raw: unknown): Course[] | null {
     if (!name || name.length > 40) throw new InputError("Give every course a name of 1 to 40 characters.", "courses");
     const id = typeof o.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(o.id) ? o.id : crypto.randomUUID();
     if (out.some((x) => x.id === id || x.name.toLowerCase() === name.toLowerCase()))
-      throw new InputError(`"${name}" is in the list twice.`, "courses");
+      throw new InputError(`"${name}" is in the list twice.`, "courses", { key: '"{{name}}" is in the list twice.', values: { name } });
     out.push({ id, name });
   }
   if (out.length > 12) throw new InputError("A list of at most 12 courses.", "courses");
@@ -75,7 +75,10 @@ async function courseId(scope: CompanyScope, raw: unknown): Promise<string | nul
 function minutes(raw: unknown): number | null {
   if (raw == null || raw === "") return null;
   if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1 || raw > PLATE_MINUTES_MAX)
-    throw new InputError(`Minutes to plate is a whole number from 1 to ${PLATE_MINUTES_MAX}.`, "plateMinutes");
+    throw new InputError(`Minutes to plate is a whole number from 1 to ${PLATE_MINUTES_MAX}.`, "plateMinutes", {
+      key: "Minutes to plate is a whole number from 1 to {{PLATE_MINUTES_MAX}}.",
+      values: { PLATE_MINUTES_MAX },
+    });
   return raw;
 }
 

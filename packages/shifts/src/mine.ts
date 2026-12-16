@@ -135,6 +135,10 @@ export async function askForShift(
       throw new InputError(
         `This shift is for the position ${position?.name ?? "it names"}, which isn't one of yours. Ask your manager.`,
         "shiftId",
+        {
+          key: "This shift is for the position {{v1}}, which isn't one of yours. Ask your manager.",
+          values: { v1: position?.name ?? "it names" },
+        },
       );
     }
   }

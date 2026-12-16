@@ -9,7 +9,11 @@ export function cleanName(raw: unknown, field = "name", what = "name"): string {
   const name = String(raw ?? "")
     .trim()
     .replace(/\s+/g, " ");
-  if (!name) throw new InputError(`Give it a ${what}.`, field);
-  if (name.length > 120) throw new InputError(`Keep the ${what} under 120 characters.`, field);
+  if (!name) throw new InputError(`Give it a ${what}.`, field, { key: "Give it a {{what}}.", values: { what } });
+  if (name.length > 120)
+    throw new InputError(`Keep the ${what} under 120 characters.`, field, {
+      key: "Keep the {{what}} under 120 characters.",
+      values: { what },
+    });
   return name;
 }

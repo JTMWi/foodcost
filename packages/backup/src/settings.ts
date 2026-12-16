@@ -58,7 +58,10 @@ export async function getBackupKeep(scope: CompanyScope, fallback: number): Prom
 export async function setBackupKeep(scope: CompanyScope, keep: unknown): Promise<number> {
   const n = Number(keep);
   if (keep == null || !Number.isInteger(n) || n < 1 || n > BACKUP_KEEP_MAX)
-    throw new InputError(`Enter how many nightly backups to keep: a whole number from 1 to ${BACKUP_KEEP_MAX}.`, "keep");
+    throw new InputError(`Enter how many nightly backups to keep: a whole number from 1 to ${BACKUP_KEEP_MAX}.`, "keep", {
+      key: "Enter how many nightly backups to keep: a whole number from 1 to {{BACKUP_KEEP_MAX}}.",
+      values: { BACKUP_KEEP_MAX },
+    });
   await write(scope, KEEP, String(n));
   return n;
 }

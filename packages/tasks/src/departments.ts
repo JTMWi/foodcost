@@ -30,14 +30,15 @@ export async function getDepartments(scope: CompanyScope): Promise<Department[]>
 /** Saves the whole list. An entry without an id is new; one that is left out is removed, and tasks given to it then have no department. */
 export async function setDepartments(scope: CompanyScope, input: unknown, now = Date.now()): Promise<Department[]> {
   if (!Array.isArray(input)) throw new InputError("Send the departments as a list.", "departments");
-  if (input.length > MAX) throw new InputError(`Keep it to ${MAX} departments.`, "departments");
+  if (input.length > MAX)
+    throw new InputError(`Keep it to ${MAX} departments.`, "departments", { key: "Keep it to {{MAX}} departments.", values: { MAX } });
   const out: Department[] = [];
   for (const x of input as { id?: unknown; name?: unknown }[]) {
     const name = typeof x?.name === "string" ? x.name.trim().replace(/\s+/g, " ") : "";
     if (!name) throw new InputError("Give each department a name.", "departments");
     if (name.length > 40) throw new InputError("Keep a department's name under 40 characters.", "departments");
     if (out.some((d) => d.name.toLowerCase() === name.toLowerCase()))
-      throw new InputError(`"${name}" is on the list twice.`, "departments");
+      throw new InputError(`"${name}" is on the list twice.`, "departments", { key: '"{{name}}" is on the list twice.', values: { name } });
     const id =
       typeof x.id === "string" && /^[A-Za-z0-9-]{1,40}$/.test(x.id) && !out.some((d) => d.id === x.id) ? x.id : crypto.randomUUID();
     out.push({ id, name });
