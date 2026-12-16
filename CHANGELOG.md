@@ -11,6 +11,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - **CSV:** twelve weeks, site by site, from the roster's labour block.
 - No database change; the sales figure is a business setting and travels in the backup with shift planning. Sales from our own till will replace the typed figure later.
 
+## Next: Accounting, figures across the parts (phase 8)
+
+- **Back office, Books, Figures:** per month from the books: income, food and drink bought (with the change in stock) and staff costs, each as a share of income, and the result. With the till on, a second list sets what the till closed against the takings you booked, per month, and names the days with till sales and no takings entry yet.
+- Reads only; nothing is booked. Food cost here is what the books say was bought, not the recipe cost (that stays under food costing). Staff cost is what is booked on 62x, so it follows the wage journal you import, not the roster estimate. No database change.
+
 ## Next: Accounting, year end (phase 7)
 
 - **Back office, Books, Year end:** a check before you close a financial year: drafts still standing and earlier years still open stop it; bank lines not booked, bills and invoices not fully paid and VAT booked in months with no recorded filing are shown for a look. The income, the costs and the result of the year are listed.

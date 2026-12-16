@@ -247,4 +247,18 @@ describe("accounting and the till together (ADR 0035, phase 3)", () => {
     await call("/apps", owner, "PUT", { kitchen: true, accounting: false });
     expect(await off(await call("/books/takings/from-till?date=2026-12-01", owner))).toEqual({ status: 403, appOff: "accounting" });
   });
+
+  it("sets the till against the takings (figures) only while both are on, and gives the books' own figures without the till", async () => {
+    const { call, owner } = both;
+    await call("/apps", owner, "PUT", { accounting: true, kitchen: true, till: true });
+    await call("/books/setup", owner, "POST", { start: "2026-01-01" });
+    const years = ((await (await call("/books", owner)).json()) as { years: { id: string }[] }).years;
+    const id = years[0]!.id;
+    expect((await call(`/books/figures/till?yearId=${id}`, owner)).status).toBe(200);
+    await call("/apps", owner, "PUT", { till: false });
+    expect(await off(await call(`/books/figures/till?yearId=${id}`, owner))).toEqual({ status: 403, appOff: "till" });
+    expect((await call(`/books/figures?yearId=${id}`, owner)).status).toBe(200);
+    await call("/apps", owner, "PUT", { accounting: false });
+    expect(await off(await call(`/books/figures?yearId=${id}`, owner))).toEqual({ status: 403, appOff: "accounting" });
+  });
 });
