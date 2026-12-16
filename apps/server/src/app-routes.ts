@@ -20,6 +20,8 @@ const TILL = /^\/(tills|menu-versions)(\/|$)/;
 /** Accounting (ADR 0035): the books. Stands on nothing, so it is closed or open whatever else is on. */
 const ACCOUNTING = /^\/books(\/|$)/;
 /** Starting a bill from an imported invoice joins accounting and food costing: it is there only while both are on. */
+/** Takings from the till joins accounting and the till (which stands on food costing). */
+const ACCOUNTING_FROM_TILL = /^\/books\/takings\/from-till(\/|$)/;
 const ACCOUNTING_FROM_INVOICE = /^\/books\/from-invoice(\/|$)/;
 /** Store screens in the back office: pairing and settings, and their pictures. */
 const SCREENS = /^\/screens(\/|$)/;
@@ -33,6 +35,7 @@ const SCREEN_MENUS = /^\/(menus|menu-schedules|menu-logo)(\/|$)/;
 export function appsOfPath(path: string): (keyof CompanyApps)[] {
   const p = path.replace(/^\/api\/(kitchen|v1)(?=\/|$)/, "");
   if (SHARED.test(p)) return [];
+  if (ACCOUNTING_FROM_TILL.test(p)) return ["accounting", "till"];
   if (ACCOUNTING_FROM_INVOICE.test(p)) return ["accounting", "kitchen"];
   if (ACCOUNTING.test(p)) return ["accounting"];
   if (SCREENS.test(p)) return ["screens"];

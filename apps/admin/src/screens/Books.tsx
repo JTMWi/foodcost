@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/books.json";
+import { PaymentFile, SupplierDetails } from "./BookPayments.tsx";
+import { Sales, Takings } from "./BookSales.tsx";
 
 const t = textsOf("admin", en);
 
@@ -69,7 +71,7 @@ const cents = (text: string): number | null => {
 };
 
 /** The books (ADR 0035): entries, accounts and the trial balance of a financial year. Shown only while accounting is switched on. */
-export function BooksScreen({ role, go }: { role: string; go: (path: string) => void }) {
+export function BooksScreen({ role, go, tillOn = false }: { role: string; go: (path: string) => void; tillOn?: boolean }) {
   const [reload, setReload] = useState(0);
   const overview = useRecord<Overview>(() => api<Overview>("/kitchen/books"), `books-${reload}`);
   return (
@@ -80,7 +82,7 @@ export function BooksScreen({ role, go }: { role: string; go: (path: string) => 
         <RecordGate record={overview}>
           {(o) =>
             o!.set ? (
-              <OpenBooks overview={o!} />
+              <OpenBooks overview={o!} tillOn={tillOn} />
             ) : may(role, "books", "close") ? (
               <SetUp onDone={() => setReload((n) => n + 1)} />
             ) : (
@@ -127,9 +129,9 @@ function SetUp({ onDone }: { onDone: () => void }) {
   );
 }
 
-type Tab = "entries" | "new" | "bills" | "accounts" | "trial";
+type Tab = "entries" | "new" | "takings" | "sales" | "bills" | "suppliers" | "accounts" | "trial";
 
-function OpenBooks({ overview }: { overview: Overview }) {
+function OpenBooks({ overview, tillOn }: { overview: Overview; tillOn: boolean }) {
   const years = overview.years;
   const [yearId, setYearId] = useState(years[years.length - 1]?.id ?? "");
   const [tab, setTab] = useState<Tab>("entries");
@@ -139,7 +141,10 @@ function OpenBooks({ overview }: { overview: Overview }) {
   const tabs: [Tab, string][] = [
     ["entries", t("books.tabEntries")],
     ...(overview.may.write && !year?.closed ? ([["new", t("books.tabNew")]] as [Tab, string][]) : []),
+    ["takings", t("books.tabTakings")],
+    ["sales", t("books.tabSales")],
     ["bills", t("books.tabBills")],
+    ["suppliers", t("books.tabSuppliers")],
     ["accounts", t("books.tabAccounts")],
     ["trial", t("books.tabTrial")],
   ];
@@ -175,9 +180,12 @@ function OpenBooks({ overview }: { overview: Overview }) {
           }}
         />
       ) : null}
+      {tab === "takings" ? <Takings rates={overview.vatRates} tillOn={tillOn} canWrite={overview.may.write} /> : null}
+      {tab === "sales" ? <Sales rates={overview.vatRates} canWrite={overview.may.write && !year?.closed} /> : null}
       {tab === "bills" ? (
         <Bills key={version} canWrite={overview.may.write && !year?.closed} rates={overview.vatRates} onChanged={changed} />
       ) : null}
+      {tab === "suppliers" ? <SupplierDetails canWrite={overview.may.write} /> : null}
       {tab === "accounts" ? <Accounts key={version} canWrite={overview.may.write} onChanged={changed} /> : null}
       {tab === "trial" ? <Trial key={`${yearId}-${version}`} yearId={yearId} /> : null}
     </>
@@ -517,6 +525,7 @@ function Bills({ canWrite, rates, onChanged }: { canWrite: boolean; rates: { cod
           {error}
         </Notice>
       ) : null}
+      {canWrite ? <PaymentFile /> : null}
       <RecordGate record={owed}>
         {(o) => (
           <Line

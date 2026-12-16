@@ -491,6 +491,53 @@ export interface LedgerSupplierDetailsTable {
   updated_at: number;
 }
 
+/** Someone the business sends invoices to (ADR 0035, phase 3). */
+export interface LedgerCustomersTable {
+  id: string;
+  company_id: string;
+  name: string;
+  vat_number: string | null;
+  address: string | null;
+  email: string | null;
+  /** Days from the invoice to the due date; null = 30. */
+  payment_days: number | null;
+  archived_at: number | null;
+  created_at: number;
+}
+/** An invoice or credit note to a customer. Its entry in the books is locked; this row adds the number, due date and what came in. */
+export interface LedgerSalesTable {
+  id: string;
+  company_id: string;
+  customer_id: string;
+  customer_name: string;
+  year_id: string;
+  /** Gapless per financial year. */
+  number: number;
+  sale_date: string;
+  due_date: string;
+  /** "invoice" or "credit"; amounts are positive. */
+  kind: string;
+  net_cents: number;
+  vat_cents: number;
+  total_cents: number;
+  received_cents: number;
+  note: string | null;
+  entry_id: string;
+  created_by: string;
+  created_at: number;
+}
+/** What was received on a sale, and the bank entry that says so. */
+export interface LedgerSaleReceiptsTable {
+  id: string;
+  company_id: string;
+  sale_id: string;
+  entry_id: string;
+  date: string;
+  amount_cents: number;
+  created_by: string;
+  created_at: number;
+}
+
 /** Something a planner tells all staff, one way; shown until `until` (an ISO date) or until it is taken away. */
 export interface AnnouncementsTable {
   id: string;
@@ -1468,6 +1515,9 @@ export interface Database {
   ledger_bills: LedgerBillsTable;
   ledger_bill_payments: LedgerBillPaymentsTable;
   ledger_supplier_details: LedgerSupplierDetailsTable;
+  ledger_customers: LedgerCustomersTable;
+  ledger_sales: LedgerSalesTable;
+  ledger_sale_receipts: LedgerSaleReceiptsTable;
   company_roles: CompanyRolesTable;
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;

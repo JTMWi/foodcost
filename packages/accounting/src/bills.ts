@@ -459,6 +459,17 @@ export async function setSupplierDetails(
   else await scope.insertInto("ledger_supplier_details", { vendor_id: vendorId, ...values }).execute();
 }
 
+/** The business's suppliers for the books: every vendor not archived, and whether a bank account is on file for it. */
+export async function listSuppliers(scope: CompanyScope): Promise<{ id: string; name: string; hasIban: boolean }[]> {
+  const vendors = await scope.selectFrom("vendors").select(["id", "name"]).where("archived_at", "is", null).orderBy("name").execute();
+  const have = new Set(
+    (await scope.selectFrom("ledger_supplier_details").select(["vendor_id", "iban_sealed"]).execute())
+      .filter((d) => d.iban_sealed)
+      .map((d) => d.vendor_id),
+  );
+  return vendors.map((v) => ({ id: v.id, name: v.name, hasIban: have.has(v.id) }));
+}
+
 export async function getSupplierDetails(scope: CompanyScope, sealer: Sealer | null, vendorId: string): Promise<SupplierDetails> {
   const r = (await scope.selectFrom("ledger_supplier_details").selectAll().where("vendor_id", "=", vendorId).execute())[0];
   return {

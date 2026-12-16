@@ -8,6 +8,7 @@ import {
   ibanOk,
   invoicePrefill,
   listBills,
+  listSuppliers,
   payables,
   payBill,
   sepaFile,
@@ -72,6 +73,10 @@ export function billRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     return c.json(await run(c, (s) => invoicePrefill(s, c.req.param("invoiceId"))));
   });
 
+  app.get("/books/suppliers", async (c) => {
+    if (!can(c, "read")) return refuse(c);
+    return c.json({ suppliers: await run(c, listSuppliers) });
+  });
   app.get("/books/suppliers/:vendorId", async (c) => {
     if (!can(c, "read")) return refuse(c);
     const d = await run(c, (s) => getSupplierDetails(s, sealer, c.req.param("vendorId")));
