@@ -68,8 +68,12 @@ GET /barcodes/lookup: owner admin manager cook kitchen_help chef
 GET /barcodes/services: owner admin manager cook kitchen_help chef
 GET /books: owner admin
 GET /books/accounts: owner admin
+GET /books/bank/lines: owner admin
+GET /books/bank/status: owner admin
 GET /books/bills: owner admin
 GET /books/bills/:id: owner admin
+GET /books/cash: owner admin
+GET /books/cash/counts: owner admin
 GET /books/customers: owner admin
 GET /books/entries: owner admin
 GET /books/entries/:id: owner admin
@@ -251,8 +255,13 @@ POST /barcodes: owner admin manager
 POST /barcodes/services/:id/test: owner admin
 POST /books/accounts: owner admin
 POST /books/accounts/:id/archive: owner admin
+POST /books/bank/import: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /books/bank/lines/:id/book: owner admin
+POST /books/bank/lines/:id/ignore: owner admin
 POST /books/bills: owner admin
 POST /books/bills/:id/pay: owner admin
+POST /books/cash/counts: owner admin
+POST /books/cash/moves: owner admin
 POST /books/customers: owner admin
 POST /books/customers/:id/archive: owner admin
 POST /books/entries: owner admin

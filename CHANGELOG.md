@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Accounting, bank and cash (phase 4)
+
+- **Back office, Books, Bank:** read the statement file from your bank (CODA, CAMT.053 or a CSV export). Each line waits until you book it. Foodcost suggests the bill or invoice a line belongs to, or an account for bank charges and card payouts, and never books by itself. A line you read twice is not added twice.
+- **Back office, Books, Cash:** the cash with a running balance, moves to and from the bank and small expenses, and a count that books a shortage or surplus.
+- Database change: migration 0068 (two new tables). Not in the backup file yet. Bank files were checked against hand-made samples only.
+
 ## Next: a stored Open Food Facts copy, off until an owner switches it on
 
 - New server setting on Server settings in the back office: "Open Food Facts on this server". When it is on, the server downloads the Open Food Facts product file about two minutes after a restart and keeps a copy of the Belgian and French products (some hundreds of MB on disk; the download itself is about 8 GB). It is built again once a month; a failed try leaves the old copy in use and shows why on the same screen.

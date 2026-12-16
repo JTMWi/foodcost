@@ -306,6 +306,16 @@ export async function receiveSale(
   by: { userId: string },
   now = Date.now(),
 ): Promise<Sale> {
+  return (await receiveSaleEntry(scope, saleId, input, by, now)).sale;
+}
+/** The same, and says which entry holds the money (a bank line booked against an invoice keeps it). */
+export async function receiveSaleEntry(
+  scope: CompanyScope,
+  saleId: string,
+  input: { date?: unknown; amountCents?: unknown },
+  by: { userId: string },
+  now = Date.now(),
+): Promise<{ sale: Sale; entryId: string }> {
   const sale = await getSale(scope, saleId);
   if (sale.openCents <= 0) throw new InputError("That invoice is settled already.");
   if (!isIsoDate(input.date)) throw new InputError("Choose the day the money came in.", "date");
@@ -348,7 +358,7 @@ export async function receiveSale(
     .set({ received_cents: sale.receivedCents + amount })
     .where("id", "=", saleId)
     .execute();
-  return getSale(scope, saleId);
+  return { sale: await getSale(scope, saleId), entryId: posted.id };
 }
 
 export interface ReceivableRow {

@@ -257,6 +257,16 @@ export async function payBill(
   by: { userId: string },
   now = Date.now(),
 ): Promise<Bill> {
+  return (await payBillEntry(scope, billId, input, by, now)).bill;
+}
+/** The same, and says which entry holds the payment (a bank line that is booked against a bill keeps it). */
+export async function payBillEntry(
+  scope: CompanyScope,
+  billId: string,
+  input: PaymentInput,
+  by: { userId: string },
+  now = Date.now(),
+): Promise<{ bill: Bill; entryId: string }> {
   const bill = await getBill(scope, billId);
   if (bill.openCents <= 0) throw new InputError("That bill is paid already.");
   if (!isIsoDate(input.date)) throw new InputError("Choose the day of the payment.", "date");
@@ -299,7 +309,7 @@ export async function payBill(
     .set({ paid_cents: bill.paidCents + amount })
     .where("id", "=", billId)
     .execute();
-  return getBill(scope, billId);
+  return { bill: await getBill(scope, billId), entryId: posted.id };
 }
 
 export interface PayableRow {
