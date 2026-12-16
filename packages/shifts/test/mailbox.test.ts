@@ -82,6 +82,25 @@ for (const target of TARGETS) {
       );
     });
 
+    it("writes the mail in the language the person chose", async () => {
+      await admin.kysely.updateTable("staff").set({ user_id: "u-ann" }).where("id", "=", "ann-a").execute();
+      await a((s) => s.insertInto("person_settings", { user_id: "u-ann", key: "app.language", value: "nl", updated_at: NOW }).execute());
+      await a(async (s) => {
+        const id = (await s.selectFrom("shifts").select("id").where("staff_id", "=", "ann-a").executeTakeFirstOrThrow()).id;
+        await updateShift(s, ctx(), id, { start: "11:00", end: "19:00" }, "one");
+        await publish(s, { siteId: "main-a", from: MON, to: MON }, { userId: "u1" }, NOW + 1_000);
+      });
+      const all = await a((s) =>
+        s.selectFrom("mail_outbox").select(["to_email", "subject", "body"]).orderBy("created_at", "desc").execute(),
+      );
+      const mine = all.find((r) => r.to_email === "Ann@Example.com")!;
+      expect(mine.subject).toContain("rooster");
+      expect(mine.body.startsWith("Hallo Ann,")).toBe(true);
+      expect(mine.body).toContain("Gewijzigde shifts:");
+      await a((s) => s.deleteFrom("person_settings").where("user_id", "=", "u-ann").execute());
+      await admin.kysely.updateTable("staff").set({ user_id: null }).where("id", "=", "ann-a").execute();
+    });
+
     it("keeps one mail per key, and opting out and back in is remembered", async () => {
       const mail = { staffId: "ann-a", to: "ann@example.com", subject: "x", body: "y", kind: "test" as const, key: "same" };
       expect(await a((s) => queueMail(s, mail, NOW))).toBe(true);

@@ -1,14 +1,15 @@
 import type { CompanyScope } from "@foodcost/db";
 import { InputError } from "@foodcost/db";
-import { wantsNotice, type NotifyKind } from "@foodcost/push";
+import { dayIn, pushLanguage, S, sayText, wantsNotice, type NotifyKind, type SayValue } from "@foodcost/push";
 import type { PublishedPayload } from "./publish.ts";
 import { forStaff, type Told } from "./shifts.ts";
-import { formatTime, weekdayOf } from "./time.ts";
+import { formatTime } from "./time.ts";
 
 /*
  * Mail about the roster (ADR 0025). What goes out is decided here, inside the transaction of what it is about, and
  * written to `mail_outbox`; the server sends from there later, outside any transaction. Nothing is queued unless an
- * owner switched mail on, and a person who opted out gets nothing. Mail is English, like the checks.
+ * owner switched mail on, and a person who opted out gets nothing. Mail is written in the language its person chose (`app.language`;
+ * English for someone without a login or who has not chosen), by the same messages as the notifications (`say.ts` in `@foodcost/push`).
  */
 export const MAIL_ON = "mail.enabled";
 export const MAIL_PUBLISHED = "mail.published";
@@ -109,13 +110,17 @@ export async function queueMail(scope: CompanyScope, mail: QueuedMail, now = Dat
   return true;
 }
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const dayText = (day: string) => `${WEEKDAYS[weekdayOf(day)]} ${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
-const shiftText = (t: Told, sites: Map<string, string>) => {
+/** A message in a language: its English text with `{{values}}` is its name. */
+const say = (language: string, key: string, values?: Record<string, SayValue>) => sayText(language, S(key, values));
+const rangeText = (language: string, from: string, to: string) =>
+  from === to ? dayIn(language, from) : say(language, "{{date1}} to {{date2}}", { date1: from, date2: to });
+const shiftText = (language: string, t: Told, sites: Map<string, string>) => {
   const s = forStaff(t);
-  const span = s.hideEnd ? `from ${formatTime(s.startMin)}` : `${formatTime(s.startMin)}–${formatTime(s.endMin % 1440)}`;
-  return `${dayText(s.day)}, ${span}${sites.size > 1 ? ` at ${sites.get(s.siteId) ?? "the site"}` : ""}`;
+  const span = s.hideEnd
+    ? say(language, "from {{start}}", { start: formatTime(s.startMin) })
+    : `${formatTime(s.startMin)}–${formatTime(s.endMin % 1440)}`;
+  const line = say(language, "{{date}}, {{span}}", { date: dayIn(language, s.day), span });
+  return sites.size > 1 ? say(language, "{{line}} at {{site}}", { line, site: sites.get(s.siteId) ?? say(language, "the site") }) : line;
 };
 /** Who gets a mail of this kind: not someone who asked for no mail, nor someone with a login who switched this kind off. */
 async function recipient(scope: CompanyScope, staffId: string, optOut: Set<string>, kind: NotifyKind) {
@@ -127,9 +132,11 @@ async function recipient(scope: CompanyScope, staffId: string, optOut: Set<strin
     .executeTakeFirst();
   if (!row || row.archived_at != null || !row.email?.trim()) return null;
   if (row.user_id && !(await wantsNotice(scope, row.user_id, "mail", kind))) return null;
-  return { id: row.id, name: row.display_name, email: row.email.trim() };
+  const language = row.user_id ? await pushLanguage(scope, row.user_id) : "en";
+  return { id: row.id, name: row.display_name, email: row.email.trim(), language };
 }
-const FOOT = "\n\nYou get this mail because your manager planned you in Shifty. Open the app to see your shifts and to stop these mails.";
+const foot = (language: string) =>
+  `\n\n${say(language, "You get this mail because your manager planned you in Shifty. Open the app to see your shifts and to stop these mails.")}`;
 
 /** One mail per person for a publish: what they got, what changed and what was taken off. Returns how many were queued. */
 export async function queueRosterMails(
@@ -155,22 +162,29 @@ export async function queueRosterMails(
     for (const c of payload.changes) {
       const mine = c.after?.staffId === staffId;
       const had = c.before?.staffId === staffId;
-      if (mine && had) changed.push(`${shiftText(c.after!, sites)} (was ${shiftText(c.before!, sites)})`);
-      else if (mine) got.push(shiftText(c.after!, sites));
-      else if (had) lost.push(shiftText(c.before!, sites));
+      if (mine && had)
+        changed.push(
+          say(who.language, "{{now}} (was {{was}})", {
+            now: shiftText(who.language, c.after!, sites),
+            was: shiftText(who.language, c.before!, sites),
+          }),
+        );
+      else if (mine) got.push(shiftText(who.language, c.after!, sites));
+      else if (had) lost.push(shiftText(who.language, c.before!, sites));
     }
     if (got.length + changed.length + lost.length === 0) continue;
-    const parts = [`Hello ${who.name},`, ""];
-    if (got.length) parts.push("New shifts:", ...got.map((l) => `- ${l}`), "");
-    if (changed.length) parts.push("Changed shifts:", ...changed.map((l) => `- ${l}`), "");
-    if (lost.length) parts.push("Taken off your roster:", ...lost.map((l) => `- ${l}`), "");
-    const body = parts.join("\n").trimEnd() + FOOT;
+    const lang = who.language;
+    const parts = [say(lang, "Hello {{name}},", { name: who.name }), ""];
+    if (got.length) parts.push(say(lang, "New shifts:"), ...got.map((l) => `- ${l}`), "");
+    if (changed.length) parts.push(say(lang, "Changed shifts:"), ...changed.map((l) => `- ${l}`), "");
+    if (lost.length) parts.push(say(lang, "Taken off your roster:"), ...lost.map((l) => `- ${l}`), "");
+    const body = parts.join("\n").trimEnd() + foot(lang);
     const ok = await queueMail(
       scope,
       {
         staffId,
         to: who.email,
-        subject: `${productName}: your roster changed`,
+        subject: say(who.language, "{{product}}: your roster changed", { product: productName }),
         body,
         kind: "published",
         key: `published:${eventId}:${staffId}`,
@@ -193,20 +207,25 @@ export async function queueTimeOffMail(
   if (!settings.enabled || !settings.timeoff) return false;
   const who = await recipient(scope, input.staffId, new Set(settings.optOut), "timeoff");
   if (!who) return false;
-  const days = input.from === input.to ? dayText(input.from) : `${dayText(input.from)} to ${dayText(input.to)}`;
+  const lang = who.language;
+  const days = rangeText(lang, input.from, input.to);
   const body = [
-    `Hello ${who.name},`,
+    say(lang, "Hello {{name}},", { name: who.name }),
     "",
-    input.approved ? `Your days off were approved: ${days}.` : `Your request for days off was not approved: ${days}.`,
-    ...(input.answer ? ["", `Your manager wrote: ${input.answer}`] : []),
+    say(lang, input.approved ? "Your days off were approved: {{days}}." : "Your request for days off was not approved: {{days}}.", {
+      days,
+    }),
+    ...(input.answer ? ["", say(lang, "Your manager wrote: {{answer}}", { answer: input.answer })] : []),
   ].join("\n");
   return queueMail(
     scope,
     {
       staffId: input.staffId,
       to: who.email,
-      subject: `${productName}: ${input.approved ? "days off approved" : "days off not approved"}`,
-      body: body + FOOT,
+      subject: say(lang, input.approved ? "{{product}}: days off approved" : "{{product}}: days off not approved", {
+        product: productName,
+      }),
+      body: body + foot(lang),
       kind: "timeoff",
       key: `timeoff:${input.id}:${input.approved ? "yes" : "no"}`,
     },
@@ -308,11 +327,12 @@ export async function queueSwapRefusedMail(
   for (const staffId of input.staffIds) {
     const who = await recipient(scope, staffId, new Set(settings.optOut), "swap");
     if (!who) continue;
+    const lang = who.language;
     const body = [
-      `Hello ${who.name},`,
+      say(lang, "Hello {{name}},", { name: who.name }),
       "",
-      "Your manager did not approve the shift swap. Nothing changed on the roster.",
-      ...(input.answer ? ["", `Your manager wrote: ${input.answer}`] : []),
+      say(lang, "Your manager did not approve the shift swap. Nothing changed on the roster."),
+      ...(input.answer ? ["", say(lang, "Your manager wrote: {{answer}}", { answer: input.answer })] : []),
     ].join("\n");
     if (
       await queueMail(
@@ -320,8 +340,8 @@ export async function queueSwapRefusedMail(
         {
           staffId,
           to: who.email,
-          subject: `${productName}: shift swap not approved`,
-          body: body + FOOT,
+          subject: say(lang, "{{product}}: shift swap not approved", { product: productName }),
+          body: body + foot(lang),
           kind: "swap",
           key: `swap:${input.id}:${staffId}`,
         },
