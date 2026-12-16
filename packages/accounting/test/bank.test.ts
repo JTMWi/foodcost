@@ -327,9 +327,9 @@ for (const target of TARGETS) {
       const after = await a((s) => cashBook(s, { from: "2027-02-01", to: "2027-02-28" }));
       expect(after.closingCents).toBe(7750);
       // A count that matches books nothing; one above books a surplus to 740.
-      const right = await a((s) => countCash(s, { date: "2027-02-03", countedCents: 7750 }, BY, LATER));
+      const right = await a((s) => countCash(s, { date: "2027-02-03", countedCents: 7750 }, BY, LATER + 1));
       expect(right).toMatchObject({ differenceCents: 0, entryId: null });
-      const over = await a((s) => countCash(s, { date: "2027-02-04", countedCents: 8000 }, BY, LATER));
+      const over = await a((s) => countCash(s, { date: "2027-02-04", countedCents: 8000 }, BY, LATER + 2));
       expect(over).toMatchObject({ expectedCents: 7750, differenceCents: 250 });
       expect((await a(listCashCounts)).map((c) => c.differenceCents)).toEqual([250, 0, -250]);
       const trial = await a((s) => trialBalance(s, year.id));
