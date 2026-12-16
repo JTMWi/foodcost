@@ -10,6 +10,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Limits: the file layout was built from vendor descriptions, not the official schema, and has not been tried at Intervat; grids 44 to 48, 55 to 57, 61, 62, 86 to 88 and 91 are not worked out, so type those by hand in Intervat. Sales under code X are in no grid.
 - Database change: migration 0069 (one new table). Not in the backup file yet.
 
+## Next: weekly limits on the roster
+
+- **Shifty, roster:** an owner or admin can set limits for a site's week: hours for the site, an amount, hours per position and hours per kind of contract (fixed, student, flexi-job, extra), all together. The line above the week shows what is planned against each limit and marks the ones that are over. Limits only warn: nothing is blocked and no publish is held back. Each position and contract limit counts the shifts at the site shown.
+- No database change; the limits are a business setting and travel in the backup with shift planning.
+
 ## Next: Accounting, bank and cash (phase 4)
 
 - **Back office, Books, Bank:** read the statement file from your bank (CODA, CAMT.053 or a CSV export). Each line waits until you book it. Foodcost suggests the bill or invoice a line belongs to, or an account for bank charges and card payouts, and never books by itself. A line you read twice is not added twice.

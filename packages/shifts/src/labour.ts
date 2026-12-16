@@ -43,6 +43,9 @@ export interface WeekLabour {
   openMinutes: number;
   /** Estimated cents with mark-up; null when hidden or when nobody has a wage. */
   cents: number | null;
+  /** Paid minutes per position (shifts with a position only) and per kind of contract (shifts of someone with a contract). */
+  positionMinutes: Record<string, number>;
+  kindMinutes: Partial<Record<WorkerType, number>>;
   /** True when a total was left out because it covers too few people. */
   hidden: boolean;
   /** People with planned shifts and no wage written on the contract that runs: they are in the hours, not in the money. */
@@ -64,7 +67,9 @@ function runningOn(contracts: readonly PricedContract[], staffId: string, day: s
  */
 export function labourCost(
   from: string,
-  shifts: readonly Pick<ShiftRow, "day" | "staff_id" | "start_min" | "end_min" | "break_min" | "removed">[],
+  shifts: readonly (Pick<ShiftRow, "day" | "staff_id" | "start_min" | "end_min" | "break_min" | "removed"> & {
+    position_id?: string | null;
+  })[],
   contracts: readonly PricedContract[],
   markups: Markups,
   showSmall: boolean,
@@ -75,18 +80,22 @@ export function labourCost(
   const week = { minutes: 0, openMinutes: 0, cents: 0, paid: new Set<string>() };
   const planned = new Set<string>();
   const unpaid = new Set<string>();
+  const positionMinutes: Record<string, number> = {};
+  const kindMinutes: Partial<Record<WorkerType, number>> = {};
   for (const r of shifts) {
     const d = perDay.get(r.day);
     if (r.removed || !d) continue;
     const minutes = Math.max(0, r.end_min - r.start_min - r.break_min);
     d.minutes += minutes;
     week.minutes += minutes;
+    if (r.position_id) positionMinutes[r.position_id] = (positionMinutes[r.position_id] ?? 0) + minutes;
     if (!r.staff_id) {
       week.openMinutes += minutes;
       continue;
     }
     planned.add(r.staff_id);
     const c = runningOn(contracts, r.staff_id, r.day);
+    if (c) kindMinutes[c.workerType] = (kindMinutes[c.workerType] ?? 0) + minutes;
     if (!c || c.wageCents == null) {
       unpaid.add(r.staff_id);
       continue;
@@ -106,6 +115,8 @@ export function labourCost(
     minutes: week.minutes,
     openMinutes: week.openMinutes,
     cents: total,
+    positionMinutes,
+    kindMinutes,
     hidden: week.paid.size > 0 && total === null,
     // Someone who is in the hours but whose wage is nowhere: the figure is too low by them.
     noWage: [...unpaid].filter((id) => planned.has(id)).length,
@@ -155,8 +166,133 @@ export async function setMarkups(scope: CompanyScope, raw: unknown, now = Date.n
   return out;
 }
 
+/*
+ * The weekly budget of a site (plan phase 2, John 16 Dec): limits for the week at that site, all optional and all settable together:
+ * hours for the site, an amount in cents, hours per position and hours per kind of contract. A limit only warns on screen: it never
+ * blocks a shift or a publish. Kept in the company setting `labour.budget` as `{ [siteId]: SiteBudget }`.
+ */
+export interface SiteBudget {
+  hours: number | null;
+  cents: number | null;
+  positions: Record<string, number>;
+  kinds: Partial<Record<WorkerType, number>>;
+}
+export const NO_BUDGET: SiteBudget = { hours: null, cents: null, positions: {}, kinds: {} };
+const BUDGET_KEY = "labour.budget";
+const MAX_HOURS = 10000;
+const MAX_CENTS = 100_000_000;
+
+async function readBudgets(scope: CompanyScope): Promise<Record<string, SiteBudget>> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", BUDGET_KEY).executeTakeFirst();
+  try {
+    const raw = JSON.parse(row?.value ?? "{}") as Record<string, Partial<SiteBudget>>;
+    const out: Record<string, SiteBudget> = {};
+    for (const [site, b] of Object.entries(raw)) out[site] = { ...NO_BUDGET, ...b, positions: b.positions ?? {}, kinds: b.kinds ?? {} };
+    return out;
+  } catch {
+    return {};
+  }
+}
+export async function getSiteBudget(scope: CompanyScope, siteId: string): Promise<SiteBudget> {
+  return (await readBudgets(scope))[siteId] ?? NO_BUDGET;
+}
+
+const hoursOrNone = (v: unknown, field: string): number | null => {
+  if (v === null || v === undefined || v === "" || v === 0) return null;
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > MAX_HOURS)
+    throw new InputError(`Hours a week are a number from 0 to ${MAX_HOURS}.`, field);
+  return Math.round(v * 10) / 10;
+};
+
+/** Saves the whole budget of one site; empty boxes are no limit. */
+export async function setSiteBudget(
+  scope: CompanyScope,
+  siteId: unknown,
+  raw: Record<string, unknown>,
+  now = Date.now(),
+): Promise<SiteBudget> {
+  if (typeof siteId !== "string" || !(await scope.selectFrom("sites").select("id").where("id", "=", siteId).executeTakeFirst()))
+    throw new InputError("Choose a site.", "siteId");
+  const hours = hoursOrNone(raw.hours, "hours");
+  let cents: number | null = null;
+  if (raw.cents !== null && raw.cents !== undefined && raw.cents !== "" && raw.cents !== 0) {
+    if (typeof raw.cents !== "number" || !Number.isInteger(raw.cents) || raw.cents < 0 || raw.cents > MAX_CENTS)
+      throw new InputError("The amount is a sum of money, in whole cents.", "cents");
+    cents = raw.cents;
+  }
+  const positions: Record<string, number> = {};
+  const given = raw.positions ?? {};
+  if (typeof given !== "object" || given === null || Array.isArray(given))
+    throw new InputError("Send hours for each position.", "positions");
+  const known = new Set((await scope.selectFrom("positions").select("id").execute()).map((p) => p.id));
+  for (const [id, v] of Object.entries(given)) {
+    const h = hoursOrNone(v, "positions");
+    if (h === null) continue;
+    if (!known.has(id)) throw new InputError("Choose the positions from the list.", "positions");
+    positions[id] = h;
+  }
+  const kinds: Partial<Record<WorkerType, number>> = {};
+  const givenKinds = raw.kinds ?? {};
+  if (typeof givenKinds !== "object" || givenKinds === null || Array.isArray(givenKinds))
+    throw new InputError("Send hours for each kind of contract.", "kinds");
+  for (const [k, v] of Object.entries(givenKinds)) {
+    if (!(MARKUP_KINDS as readonly string[]).includes(k)) throw new InputError("Choose the kinds of contract from the list.", "kinds");
+    const h = hoursOrNone(v, "kinds");
+    if (h !== null) kinds[k as WorkerType] = h;
+  }
+  const all = await readBudgets(scope);
+  const next: SiteBudget = { hours, cents, positions, kinds };
+  if (hours === null && cents === null && !Object.keys(positions).length && !Object.keys(kinds).length) delete all[siteId];
+  else all[siteId] = next;
+  const value = JSON.stringify(all);
+  await scope
+    .insertInto("company_settings", { key: BUDGET_KEY, value, updated_at: now })
+    .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value, updated_at: now }))
+    .execute();
+  return all[siteId] ?? NO_BUDGET;
+}
+
+export interface Limit {
+  limitMinutes: number;
+  usedMinutes: number;
+  over: boolean;
+}
+export interface BudgetStatus {
+  hours: Limit | null;
+  /** The amount limit; `usedCents` and `over` are null when the week's amount is left out for too few people. */
+  money: { limitCents: number; usedCents: number | null; over: boolean | null } | null;
+  positions: (Limit & { id: string })[];
+  kinds: (Limit & { kind: WorkerType })[];
+}
+const limitOf = (hours: number, used: number): Limit => ({
+  limitMinutes: Math.round(hours * 60),
+  usedMinutes: used,
+  over: used > Math.round(hours * 60),
+});
+
+/** How the planned week stands against the site's limits. Null when the site has none. */
+export function budgetStatus(week: WeekLabour, b: SiteBudget): BudgetStatus | null {
+  const positions = Object.entries(b.positions).map(([id, h]) => ({ id, ...limitOf(h, week.positionMinutes[id] ?? 0) }));
+  const kinds = (Object.entries(b.kinds) as [WorkerType, number][]).map(([kind, h]) => ({
+    kind,
+    ...limitOf(h, week.kindMinutes[kind] ?? 0),
+  }));
+  if (b.hours === null && b.cents === null && !positions.length && !kinds.length) return null;
+  return {
+    hours: b.hours === null ? null : limitOf(b.hours, week.minutes),
+    money:
+      b.cents === null ? null : { limitCents: b.cents, usedCents: week.cents, over: week.cents === null ? null : week.cents > b.cents },
+    positions,
+    kinds,
+  };
+}
+
 /** The week a day is in at one site, costed from the working roster. */
-export async function weekLabour(scope: CompanyScope, day: string, opts: { siteId: string; showSmall: boolean }): Promise<WeekLabour> {
+export async function weekLabour(
+  scope: CompanyScope,
+  day: string,
+  opts: { siteId: string; showSmall: boolean },
+): Promise<WeekLabour & { budget: BudgetStatus | null }> {
   const from = mondayOf(day);
   const to = addDays(from, 6);
   const shifts = await shiftRows(scope, { from, to, siteId: opts.siteId });
@@ -176,5 +312,6 @@ export async function weekLabour(scope: CompanyScope, day: string, opts: { siteI
         wageCents: c.hourly_wage_cents,
       }))
     : [];
-  return labourCost(from, shifts, contracts, await getMarkups(scope), opts.showSmall);
+  const week = labourCost(from, shifts, contracts, await getMarkups(scope), opts.showSmall);
+  return { ...week, budget: budgetStatus(week, await getSiteBudget(scope, opts.siteId)) };
 }
