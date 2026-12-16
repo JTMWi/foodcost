@@ -228,7 +228,11 @@ async function setPositions(
 async function loginFree(scope: CompanyScope, userId: string, except?: string) {
   const other = await scope.selectFrom("staff").select(["id", "display_name"]).where("user_id", "=", userId).execute();
   const taken = other.find((s) => s.id !== except);
-  if (taken) throw new ConflictError(`That login already belongs to ${taken.display_name}. A login goes with one person.`, "userId");
+  if (taken)
+    throw new ConflictError(`That login already belongs to ${taken.display_name}. A login goes with one person.`, "userId", {
+      key: "That login already belongs to {{display_name}}. A login goes with one person.",
+      values: { display_name: taken.display_name },
+    });
 }
 /** The caller has checked that the login is a member of this business (it is not company data). */
 function loginId(raw: unknown): string | null {
@@ -405,6 +409,10 @@ export async function addContract(
     throw new ConflictError(
       `${name} already has a contract from ${later.starts_on}. Start this one earlier and give it a last day before then, or correct that contract instead.`,
       "startsOn",
+      {
+        key: "{{name}} already has a contract from {{starts_on}}. Start this one earlier and give it a last day before then, or correct that contract instead.",
+        values: { name, starts_on: later.starts_on },
+      },
     );
   for (const r of others)
     if (r.starts_on < t.starts_on && (r.ends_on == null || r.ends_on >= t.starts_on))
@@ -445,6 +453,15 @@ export async function correctContract(
     throw new ConflictError(
       `That runs into the contract from ${clash.starts_on}${clash.ends_on ? ` to ${clash.ends_on}` : ""}. Change the dates so the two don't overlap.`,
       t.starts_on <= clash.starts_on ? "endsOn" : "startsOn",
+      clash.ends_on
+        ? {
+            key: "That runs into the contract from {{starts_on}} to {{ends_on}}. Change the dates so the two don't overlap.",
+            values: { starts_on: clash.starts_on, ends_on: clash.ends_on },
+          }
+        : {
+            key: "That runs into the contract from {{starts_on}}. Change the dates so the two don't overlap.",
+            values: { starts_on: clash.starts_on },
+          },
     );
   await updateRow(scope, ctx, "employment_contracts", id, t, `Contract of ${name}`);
 }

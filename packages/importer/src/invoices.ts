@@ -192,7 +192,10 @@ export async function aiTestConfig(
   let key = typed;
   if (!key) {
     if (!s.ai.key || provider !== s.ai.provider)
-      throw new InputError(`Type the API key from ${AI_PROVIDERS[provider as AiProvider].name} first.`, "ai.key");
+      throw new InputError(`Type the API key from ${AI_PROVIDERS[provider as AiProvider].name} first.`, "ai.key", {
+        key: "Type the API key from {{name}} first.",
+        values: { name: AI_PROVIDERS[provider as AiProvider].name },
+      });
     key = sealer ? sealer.open(s.ai.key, sealContext(scope.companyId)) : "";
     if (!key) throw new InputError("The saved AI key can't be opened on this server. Type it again and save.", "ai.key");
   }
@@ -539,10 +542,14 @@ interface Checked {
 
 function checkLines(lines: unknown, toStock: boolean): Checked[] {
   if (!Array.isArray(lines) || !lines.length || lines.length > MAX_LINES)
-    throw new InputError(`Send from 1 to ${MAX_LINES} lines.`, "lines");
+    throw new InputError(`Send from 1 to ${MAX_LINES} lines.`, "lines", {
+      key: "Send from 1 to {{MAX_LINES}} lines.",
+      values: { MAX_LINES },
+    });
   const out: Checked[] = [];
   lines.forEach((raw: unknown, i) => {
-    if (!raw || typeof raw !== "object") throw new InputError(`Line ${i + 1} is missing.`, `lines.${i}`);
+    if (!raw || typeof raw !== "object")
+      throw new InputError(`Line ${i + 1} is missing.`, `lines.${i}`, { key: "Line {{v1}} is missing.", values: { v1: i + 1 } });
     const l = raw as ApplyLine;
     if (l.skip === true) return;
     const keepPrice = l.keepPrice === true;
@@ -552,25 +559,51 @@ function checkLines(lines: unknown, toStock: boolean): Checked[] {
       throw new InputError(
         `Line ${i + 1}: a new ingredient needs its price. Update the price too, or pick an ingredient from the list.`,
         `lines.${i}.ingredientId`,
+        {
+          key: "Line {{v1}}: a new ingredient needs its price. Update the price too, or pick an ingredient from the list.",
+          values: { v1: i + 1 },
+        },
       );
     let pack: Pack | null = null;
     if (!keepPrice) {
       const price = Number(l.priceCents);
       const qty = Number(l.packQty);
       if (!Number.isInteger(price) || price <= 0 || price > 100_000_000)
-        throw new InputError(`Line ${i + 1}: enter a price above 0.`, `lines.${i}.priceCents`);
+        throw new InputError(`Line ${i + 1}: enter a price above 0.`, `lines.${i}.priceCents`, {
+          key: "Line {{v1}}: enter a price above 0.",
+          values: { v1: i + 1 },
+        });
       if (!(qty > 0 && qty < 1_000_000))
-        throw new InputError(`Line ${i + 1}: enter how much is in the pack, more than 0.`, `lines.${i}.packQty`);
-      if (!isUnit(l.packUnit)) throw new InputError(`Line ${i + 1}: choose a unit from the list.`, `lines.${i}.packUnit`);
+        throw new InputError(`Line ${i + 1}: enter how much is in the pack, more than 0.`, `lines.${i}.packQty`, {
+          key: "Line {{v1}}: enter how much is in the pack, more than 0.",
+          values: { v1: i + 1 },
+        });
+      if (!isUnit(l.packUnit))
+        throw new InputError(`Line ${i + 1}: choose a unit from the list.`, `lines.${i}.packUnit`, {
+          key: "Line {{v1}}: choose a unit from the list.",
+          values: { v1: i + 1 },
+        });
       pack = { priceCents: price, packQty: qty, packUnit: l.packUnit };
     }
     const name = clean(l.name, 120);
-    if (!l.ingredientId && !name) throw new InputError(`Line ${i + 1}: choose an ingredient, or name the new one.`, `lines.${i}.name`);
+    if (!l.ingredientId && !name)
+      throw new InputError(`Line ${i + 1}: choose an ingredient, or name the new one.`, `lines.${i}.name`, {
+        key: "Line {{v1}}: choose an ingredient, or name the new one.",
+        values: { v1: i + 1 },
+      });
     let received: Checked["received"] = null;
     if (l.received != null) {
       const rq = Number(l.received.qty);
-      if (!(rq > 0 && rq < 1_000_000)) throw new InputError(`Line ${i + 1}: enter how much came in, more than 0.`, `lines.${i}.received`);
-      if (!isUnit(l.received.unit)) throw new InputError(`Line ${i + 1}: choose a unit for what came in.`, `lines.${i}.received`);
+      if (!(rq > 0 && rq < 1_000_000))
+        throw new InputError(`Line ${i + 1}: enter how much came in, more than 0.`, `lines.${i}.received`, {
+          key: "Line {{v1}}: enter how much came in, more than 0.",
+          values: { v1: i + 1 },
+        });
+      if (!isUnit(l.received.unit))
+        throw new InputError(`Line ${i + 1}: choose a unit for what came in.`, `lines.${i}.received`, {
+          key: "Line {{v1}}: choose a unit for what came in.",
+          values: { v1: i + 1 },
+        });
       received = { qty: rq, unit: l.received.unit };
     }
     out.push({
@@ -630,6 +663,11 @@ export async function applyInvoice(
     if (twin)
       throw new ConflictError(
         `An invoice like this one was already applied on ${new Date(twin.appliedAt).toISOString().slice(0, 10)}. If it is a different delivery, confirm that and apply again.`,
+        undefined,
+        {
+          key: "An invoice like this one was already applied on {{v1}}. If it is a different delivery, confirm that and apply again.",
+          values: { v1: new Date(twin.appliedAt).toISOString().slice(0, 10) },
+        },
       );
   }
   const lines = checkLines(input.lines, input.toStock === true && !input.dryRun);
@@ -661,17 +699,25 @@ export async function applyInvoice(
   lines.forEach((l, i) => {
     const ing = l.ingredientId ? byId.get(l.ingredientId) : byKey.get(nameKey(l.name));
     if (l.ingredientId && !ing)
-      throw new InputError(`Line ${i + 1}: that ingredient no longer exists. Reload and try again.`, `lines.${i}.ingredientId`);
+      throw new InputError(`Line ${i + 1}: that ingredient no longer exists. Reload and try again.`, `lines.${i}.ingredientId`, {
+        key: "Line {{v1}}: that ingredient no longer exists. Reload and try again.",
+        values: { v1: i + 1 },
+      });
     if (!ing) {
       if (groups.has(nameKey(l.name)))
         throw new InputError(
           `"${l.name}" is an ingredient group, so it can't take a price. Pick one of its ingredients.`,
           `lines.${i}.name`,
+          { key: '"{{name}}" is an ingredient group, so it can\'t take a price. Pick one of its ingredients.', values: { name: l.name } },
         );
       if (!l.create)
         throw new InputError(
           `"${l.name}" isn't in the price list. Mark the line as a new ingredient or pick an existing one.`,
           `lines.${i}.name`,
+          {
+            key: '"{{name}}" isn\'t in the price list. Mark the line as a new ingredient or pick an existing one.',
+            values: { name: l.name },
+          },
         );
       // Two lines naming the same new ingredient: the last price wins, as for an existing one.
       resolved.push({ ...l, ingredientId: null });

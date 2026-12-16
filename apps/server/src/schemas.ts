@@ -460,7 +460,8 @@ export function checkShape<T>(shape: z.ZodType, value: unknown): T {
   const field = issue.path.length ? String(issue.path[0]) : null;
   if (!field) throw new InputError("The request must be a JSON object with named fields.");
   const where = issue.path.map((p) => (typeof p === "number" ? `item ${p + 1}` : String(p))).join(", ");
-  if (issue.code === "too_big") throw new InputError(`"${where}" has too many items.`, field);
+  if (issue.code === "too_big")
+    throw new InputError(`"${where}" has too many items.`, field, { key: '"{{where}}" has too many items.', values: { where } });
   const expected = issue.code === "invalid_type" ? WHAT[String((issue as { expected?: unknown }).expected)] : undefined;
   throw new InputError(expected ? `"${where}" must be ${expected}.` : `"${where}" is not valid.`, field);
 }

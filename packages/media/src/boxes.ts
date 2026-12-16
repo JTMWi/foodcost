@@ -75,12 +75,21 @@ function colour(v: unknown, field: string, what: string): string {
   const raw = String(v ?? "")
     .trim()
     .toLowerCase();
-  if (!COLOUR.test(raw)) throw new InputError(`${what}: give the colour as six digits, like #b4472a.`, field);
+  if (!COLOUR.test(raw))
+    throw new InputError(`${what}: give the colour as six digits, like #b4472a.`, field, {
+      key: "{{what}}: give the colour as six digits, like #b4472a.",
+      values: { what },
+    });
   return raw;
 }
 function fraction(v: unknown, min: number, max: number, field: string, what: string): number {
-  if (typeof v !== "number" || !Number.isFinite(v)) throw new InputError(`${what} has to be a number.`, field);
-  if (v < min || v > max) throw new InputError(`${what} has to be between ${min * 100} and ${max * 100} percent.`, field);
+  if (typeof v !== "number" || !Number.isFinite(v))
+    throw new InputError(`${what} has to be a number.`, field, { key: "{{what}} has to be a number.", values: { what } });
+  if (v < min || v > max)
+    throw new InputError(`${what} has to be between ${min * 100} and ${max * 100} percent.`, field, {
+      key: "{{what}} has to be between {{v1}} and {{v2}} percent.",
+      values: { what, v1: min * 100, v2: max * 100 },
+    });
   return round(v);
 }
 
@@ -89,23 +98,44 @@ export function cleanBox(input: unknown, n: number): Box {
   const o = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   const where = `Box ${n}`;
   const id = typeof o.id === "string" ? o.id.trim() : "";
-  if (!id || id.length > 64) throw new InputError(`${where} has no id. Remove it and add it again.`, "boxes");
+  if (!id || id.length > 64)
+    throw new InputError(`${where} has no id. Remove it and add it again.`, "boxes", {
+      key: "{{where}} has no id. Remove it and add it again.",
+      values: { where },
+    });
   const kind = BOX_KINDS.find((k) => k === o.kind);
-  if (!kind) throw new InputError(`${where}: choose price, name, sold-out mark, description, allergens, note or header.`, "boxes");
+  if (!kind)
+    throw new InputError(`${where}: choose price, name, sold-out mark, description, allergens, note or header.`, "boxes", {
+      key: "{{where}}: choose price, name, sold-out mark, description, allergens, note or header.",
+      values: { where },
+    });
   let itemId = typeof o.itemId === "string" ? o.itemId.trim() : "";
   let text = "";
   if (kind === "note") {
     itemId = "";
     // One line of plain words: line breaks and tabs become spaces. It reaches a page only as text.
     text = (typeof o.text === "string" ? o.text : "").replace(/\s+/g, " ").trim();
-    if (!text) throw new InputError(`${where}: type the words of the note, or remove the box.`, "boxes");
-    if (text.length > NOTE_MAX) throw new InputError(`${where}: a note has at most ${NOTE_MAX} characters.`, "boxes");
+    if (!text)
+      throw new InputError(`${where}: type the words of the note, or remove the box.`, "boxes", {
+        key: "{{where}}: type the words of the note, or remove the box.",
+        values: { where },
+      });
+    if (text.length > NOTE_MAX)
+      throw new InputError(`${where}: a note has at most ${NOTE_MAX} characters.`, "boxes", {
+        key: "{{where}}: a note has at most {{NOTE_MAX}} characters.",
+        values: { where, NOTE_MAX },
+      });
   } else if (kind === "channel") itemId = "";
-  else if (!itemId || itemId.length > 64) throw new InputError(`${where}: choose a dish.`, "boxes");
+  else if (!itemId || itemId.length > 64)
+    throw new InputError(`${where}: choose a dish.`, "boxes", { key: "{{where}}: choose a dish.", values: { where } });
   let channel: BoxChannel | null = null;
   if ((kind === "price" || kind === "channel") && o.channel != null && o.channel !== "") {
     const named = BOX_CHANNELS.find((c) => c === o.channel);
-    if (!named) throw new InputError(`${where}: choose dine in, takeaway or delivery.`, "boxes");
+    if (!named)
+      throw new InputError(`${where}: choose dine in, takeaway or delivery.`, "boxes", {
+        key: "{{where}}: choose dine in, takeaway or delivery.",
+        values: { where },
+      });
     channel = named;
   }
   const w = fraction(o.w, BOX_MIN, 1, "boxes", `${where}: the width`);
@@ -113,14 +143,25 @@ export function cleanBox(input: unknown, n: number): Box {
   const x = fraction(o.x, 0, 1, "boxes", `${where}: the place from the left`);
   const y = fraction(o.y, 0, 1, "boxes", `${where}: the place from the top`);
   if (x + w > 1.0001 || y + h > 1.0001)
-    throw new InputError(`${where} reaches over the edge of the picture. Move it or make it smaller.`, "boxes");
+    throw new InputError(`${where} reaches over the edge of the picture. Move it or make it smaller.`, "boxes", {
+      key: "{{where}} reaches over the edge of the picture. Move it or make it smaller.",
+      values: { where },
+    });
   let font: string | null = null;
   if (o.font != null && o.font !== "") {
-    if (!fontShaped(o.font)) throw new InputError(`${where}: choose a font from the list. Other fonts can't be used.`, "boxes");
+    if (!fontShaped(o.font))
+      throw new InputError(`${where}: choose a font from the list. Other fonts can't be used.`, "boxes", {
+        key: "{{where}}: choose a font from the list. Other fonts can't be used.",
+        values: { where },
+      });
     font = String(o.font);
   }
   const align = o.align == null ? "left" : BOX_ALIGN.find((a) => a === o.align);
-  if (!align) throw new InputError(`${where}: choose left, centre or right.`, "boxes");
+  if (!align)
+    throw new InputError(`${where}: choose left, centre or right.`, "boxes", {
+      key: "{{where}}: choose left, centre or right.",
+      values: { where },
+    });
   return {
     id,
     kind,
@@ -153,16 +194,28 @@ export function cleanLayout(input: unknown, before: Layout = EMPTY_LAYOUT, itemI
   let boxes = before.boxes;
   if ("boxes" in o) {
     if (!Array.isArray(o.boxes)) throw new InputError("The boxes have to be a list.", "boxes");
-    if (o.boxes.length > BOXES_MAX) throw new InputError(`A picture menu has at most ${BOXES_MAX} boxes. Remove some first.`, "boxes");
+    if (o.boxes.length > BOXES_MAX)
+      throw new InputError(`A picture menu has at most ${BOXES_MAX} boxes. Remove some first.`, "boxes", {
+        key: "A picture menu has at most {{BOXES_MAX}} boxes. Remove some first.",
+        values: { BOXES_MAX },
+      });
     boxes = o.boxes.map((b, i) => cleanBox(b, i + 1));
     const seen = new Set<string>();
     for (const [i, b] of boxes.entries()) {
-      if (seen.has(b.id)) throw new InputError(`Box ${i + 1} is there twice. Remove one of the two.`, "boxes");
+      if (seen.has(b.id))
+        throw new InputError(`Box ${i + 1} is there twice. Remove one of the two.`, "boxes", {
+          key: "Box {{v1}} is there twice. Remove one of the two.",
+          values: { v1: i + 1 },
+        });
       seen.add(b.id);
       if (itemIds && !noDish(b.kind) && !itemIds.has(b.itemId))
         throw new InputError(
           `Box ${i + 1} names a dish that isn't yours any more. Choose another dish for it, or remove the box.`,
           "boxes",
+          {
+            key: "Box {{v1}} names a dish that isn't yours any more. Choose another dish for it, or remove the box.",
+            values: { v1: i + 1 },
+          },
         );
     }
   }

@@ -139,7 +139,10 @@ export async function setOptions(
   if (input.historyKeepMonths != null) {
     const n = Number(input.historyKeepMonths);
     if (!Number.isInteger(n) || n < 0 || n > HISTORY_KEEP_MAX)
-      throw new InputError(`Choose a whole number of months, at most ${HISTORY_KEEP_MAX}, or 0 to keep everything.`, "historyKeepMonths");
+      throw new InputError(`Choose a whole number of months, at most ${HISTORY_KEEP_MAX}, or 0 to keep everything.`, "historyKeepMonths", {
+        key: "Choose a whole number of months, at most {{HISTORY_KEEP_MAX}}, or 0 to keep everything.",
+        values: { HISTORY_KEEP_MAX },
+      });
     await scope
       .insertInto("company_settings", { key: HISTORY_KEY, value: String(n), updated_at: now })
       .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: String(n), updated_at: now }))
@@ -148,7 +151,10 @@ export async function setOptions(
   if (input.lookAheadDays != null) {
     const n = Number(input.lookAheadDays);
     if (!Number.isInteger(n) || n < 1 || n > LOOK_AHEAD_MAX)
-      throw new InputError(`Choose a whole number of days from 1 to ${LOOK_AHEAD_MAX}.`, "lookAheadDays");
+      throw new InputError(`Choose a whole number of days from 1 to ${LOOK_AHEAD_MAX}.`, "lookAheadDays", {
+        key: "Choose a whole number of days from 1 to {{LOOK_AHEAD_MAX}}.",
+        values: { LOOK_AHEAD_MAX },
+      });
     await scope
       .insertInto("company_settings", { key: LOOK_AHEAD_KEY, value: String(n), updated_at: now })
       .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: String(n), updated_at: now }))

@@ -703,6 +703,11 @@ function refuseUnknownUnits(b: Bundle) {
       const name = typeof row.name === "string" && row.name ? ` (${row.name})` : "";
       throw new InputError(
         `This backup has a unit the app does not know: "${String(unit).slice(0, 40)}" in ${col.table.replaceAll("_", " ")}${name}. Nothing was changed.`,
+        undefined,
+        {
+          key: 'This backup has a unit the app does not know: "{{v1}}" in {{v2}}{{name}}. Nothing was changed.',
+          values: { v1: String(unit).slice(0, 40), v2: col.table.replaceAll("_", " "), name },
+        },
       );
     }
   }

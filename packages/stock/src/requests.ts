@@ -152,6 +152,10 @@ export async function askForBatch(scope: CompanyScope, ctx: ChangeContext, input
       throw new InputError(
         `${recipe.name} is not kept in stock at ${sites.find((x) => x.id === id)!.name}. Keep it there first.`,
         id === siteId ? "siteId" : "fromSiteId",
+        {
+          key: "{{name}} is not kept in stock at {{name2}}. Keep it there first.",
+          values: { name: recipe.name, name2: sites.find((x) => x.id === id)!.name },
+        },
       );
   const id = crypto.randomUUID();
   await createRow(
@@ -229,6 +233,10 @@ export async function acceptRequest(
       throw new InputError(
         `The plan for ${day} already sent its share to ${ask.siteName}. Choose another day, or make a new plan for it.`,
         "day",
+        {
+          key: "The plan for {{day}} already sent its share to {{siteName}}. Choose another day, or make a new plan for it.",
+          values: { day, siteName: ask.siteName },
+        },
       );
     const shares = [
       ...before.shares.filter((s) => s.siteId !== ask.siteId).map((s) => ({ siteId: s.siteId, servings: s.servings })),

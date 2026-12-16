@@ -93,6 +93,10 @@ for (const target of TARGETS) {
         expect(await addUsualPositions(s, ctx(), NOW)).toHaveLength(5);
         await expect(addPosition(s, ctx(), { name: " cook " })).rejects.toThrow("There is already a position called cook.");
         await expect(addPosition(s, ctx(), { name: "" })).rejects.toThrow("Give it a name.");
+        // A message with a value in it names its text and carries the value, so a screen can say it in its own language (ADR 0015).
+        await expect(addPosition(s, ctx(), { name: "cook" })).rejects.toMatchObject({
+          say: { key: "There is already a position called {{name}}.", values: { name: "cook" } },
+        });
         // Every position has a colour from the start: its place in the order they were added, 1 to 10.
         expect((await listPositions(s)).map((p) => `${p.name} ${p.color}`)).toEqual([
           "Bartender 2",
