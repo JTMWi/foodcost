@@ -175,6 +175,8 @@ GET /roster: owner admin manager chef viewer
 GET /roster/checks: owner admin manager chef viewer
 GET /roster/counters: owner admin manager
 GET /roster/hours: owner admin manager chef viewer
+GET /roster/labour: owner admin
+GET /roster/labour/markups: owner admin
 GET /roster/late: owner admin manager
 GET /roster/needs: owner admin manager chef viewer
 GET /roster/pending: owner admin manager chef viewer
@@ -415,6 +417,7 @@ PUT /push/settings: owner admin
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
 PUT /roles/:key: owner
 PUT /roster/checks: owner admin
+PUT /roster/labour/markups: owner admin
 PUT /roster/needs: owner admin manager chef
 PUT /shifts/:id: owner admin manager chef
 PUT /stations/category: owner admin manager

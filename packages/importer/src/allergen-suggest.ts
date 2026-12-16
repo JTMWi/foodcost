@@ -2,6 +2,7 @@ import { withCompany, type CompanyScope, type Db } from "@foodcost/db";
 import { ALLERGENS, DIETS, type Allergen, type Diet } from "@foodcost/costing";
 import { getAllergenDisplay, listBarcodes } from "@foodcost/kitchen";
 import { safeGet } from "./fetch.ts";
+import { lookupExtract } from "./off-extract.ts";
 
 /**
  * Allergen suggestions from Open Food Facts by barcode (ADR 0028, phase 3). A suggestion is never a fact about the
@@ -79,6 +80,9 @@ export function suggestionFrom(code: string, product: Record<string, unknown> | 
 
 /** Asks Open Food Facts about one code. Throws when the service cannot be reached or answers with something unexpected. */
 export async function fetchOffAllergens(code: string, now = Date.now(), timeoutMs = 6000): Promise<AllergenSuggestion> {
+  // The stored Belgian and French extract first, when the server keeps one; a code it lacks goes to the live service.
+  const stored = lookupExtract(code);
+  if (stored) return suggestionFrom(code, stored, now);
   const r = await safeGet(
     `${OFF_BASE()}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,allergens_tags,traces_tags,ingredients_analysis_tags`,
     { headers: { Accept: "application/json" }, timeoutMs, maxBytes: 1024 * 1024 },

@@ -6,6 +6,7 @@ import { createAuth, migrateAuth, pruneSecurityEvents, type AuthConfig } from "@
 import { parseBackupTime, startNightlyBackups } from "@foodcost/backup";
 import { configFromEnv, connect, isolationWarning, scrubHistory, sealerFromKey, withCompany } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
+import { startOffExtract } from "./off-extract-service.ts";
 import { pruneOldChanges, sweepImages } from "@foodcost/kitchen";
 import type { Mailer } from "@foodcost/mail";
 import { createPusher, type Pusher } from "@foodcost/push";
@@ -294,6 +295,8 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   if (mailer) startMailSender(db, mailer, log);
   if (pusher) startPushSender(db, pusher, log, startApp);
   startAllergenRefresh(db, log);
+  // The stored Open Food Facts extract sits in the data folder, beside the database (or in data/ with PostgreSQL).
+  startOffExtract(env, resolve(env.DATABASE_URL ? "data" : dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "off-extract.db"), log);
   startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
   // Pictures no recipe uses (a removed photo, an abandoned upload) and unapplied invoice readings go after a day; checked every hour.
   async function sweepAllImages() {

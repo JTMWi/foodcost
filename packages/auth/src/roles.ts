@@ -50,6 +50,7 @@ export const statements = {
   allergen: ["confirm"],
   backoffice: ["enter"],
   order: ["read", "sendback", "book"],
+  labour: ["read"],
   books: ["read", "write", "close"],
 } as const;
 
@@ -73,6 +74,7 @@ const adminRights = {
   allergen: ["confirm"],
   backoffice: ["enter"],
   order: ["read", "sendback", "book"],
+  labour: ["read"],
   books: ["read", "write", "close"],
 } as const;
 

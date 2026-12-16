@@ -1,6 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, SelectField, textsOf } from "@foodcost/ui";
-import { api, plansRoster, problemOf, type ContractKind, type PeopleList, type Person, type Position, type Site } from "../api.ts";
+import {
+  api,
+  plansRoster,
+  problemOf,
+  seesLabour,
+  type ContractKind,
+  type PeopleList,
+  type Person,
+  type Position,
+  type Site,
+} from "../api.ts";
 import type { Company } from "../App.tsx";
 import { addDays, dateName, dayName, hoursOf, monthName, today } from "../days.ts";
 import { TwoTap } from "../form.tsx";
@@ -39,6 +49,7 @@ const ChecksLine = lazy(() => import("./Checks.tsx").then((m) => ({ default: m.C
 // The month and the quarter are looked at now and then; they are fetched when first opened.
 /** Moving a shift by hand is fetched once the roster is there: the grips appear a moment after the shifts. */
 type Mover = typeof Move;
+const LabourLine = lazy(() => import("./Labour.tsx").then((m) => ({ default: m.LabourLine })));
 const RosterOverview = lazy(async () => ({ default: (await import("./RosterOverview.tsx")).RosterOverview }));
 
 /** 930 minutes as "15 h 30". */
@@ -490,6 +501,12 @@ export function Roster({
                   })}
                 </Notice>
               </div>
+            ) : null}
+
+            {byDay && seesLabour(company.role) && siteId ? (
+              <Suspense fallback={null}>
+                <LabourLine siteId={siteId} day={from} currency={company.currency} refresh={version} perDay={view === "week"} />
+              </Suspense>
             ) : null}
 
             {!loaded || !shifts ? (

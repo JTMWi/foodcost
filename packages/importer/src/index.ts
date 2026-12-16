@@ -19,3 +19,4 @@ export * from "./supplier-papers.ts";
 export { recognizeText, stopOcr } from "./ocr.ts";
 export * from "./times.ts";
 export * from "./allergen-suggest.ts";
+export * from "./off-extract.ts";

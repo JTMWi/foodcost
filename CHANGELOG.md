@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a stored Open Food Facts copy, off until an owner switches it on
+
+- New server setting on Server settings in the back office: "Open Food Facts on this server". When it is on, the server downloads the Open Food Facts product file about two minutes after a restart and keeps a copy of the Belgian and French products (some hundreds of MB on disk; the download itself is about 8 GB). It is built again once a month; a failed try leaves the old copy in use and shows why on the same screen.
+- Barcode lookups, nutrition guesses by barcode and allergen suggestions read the copy first, so they work without internet. A code that is not in the copy is still asked from the live service. Allergen lists from it stay suggestions: nothing is saved as "contains none".
+- Off by default, used from the next restart. The copy is shared by all businesses on the server and is not part of any backup. Product data: Open Food Facts contributors, Open Database Licence.
+
 ## Next: the till gets the establishment unit number from the site
 
 - The Sites screen's "Establishment unit number" now also goes to the own till as ten digits (till contract 0.4.0), however it was typed. A number that is not ten digits is left out and the till asks for it to be filled in.
@@ -13,6 +19,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - **Back office, Books, Sales:** keep customers, issue numbered invoices and credit notes to them (numbers run without gaps per year, as `2027/0001`), mark them received, and see what customers owe by how late it is. Nothing is sent to the customer yet: send the invoice yourself.
 - **Back office, Books, Suppliers and Bills:** the screens for a supplier's VAT number, address and bank account, and for the payment file (tick open invoices, type your own account, download the file for your bank; asks your password again).
 - Database change: migration 0067 (three new tables). Not in the backup file yet.
+
+## Next: what a week costs in wages, on the roster
+
+- Owners and admins see, above the week on the roster, the hours planned and about what they cost in wages: the gross hourly wage of each contract times the paid hours, plus a mark-up per kind of contract that the business types itself (empty to start; the app suggests none). It is an estimate, never called payroll.
+- A new switch, "See what a week of shifts costs in wages", lets an owner give this to a manager or another role. Open shifts count in hours only, people with no wage written are counted and named as a reason the amount is low, and someone without access to contracts gets no amount for a total over fewer than three paid people.
+- The mark-ups are saved with the business's settings and are in backups of the shifts part. No wage is ever sent to a browser, only totals.
 
 ## Next: Accounting, purchases and payables (phase 2)
 

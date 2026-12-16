@@ -2,6 +2,7 @@ import type { CompanyScope, Sealer } from "@foodcost/db";
 import type { Unit } from "@foodcost/costing";
 import { InputError } from "@foodcost/kitchen";
 import { safeGet } from "./fetch.ts";
+import { lookupExtract } from "./off-extract.ts";
 import { clean } from "./text.ts";
 
 /**
@@ -181,8 +182,26 @@ type Json = Record<string, unknown>;
 const get = (url: string, timeoutMs: number, headers: Record<string, string> = {}) =>
   safeGet(url, { headers: { Accept: "application/json", ...headers }, timeoutMs, maxBytes: 1024 * 1024 });
 
+/** A product from an Open Food Facts record, live or stored. */
+function offProduct(p: Json): Product | null {
+  let size = p.quantity;
+  if (!parseSize(size) && p.product_quantity && p.product_quantity_unit)
+    size = `${String(p.product_quantity)} ${String(p.product_quantity_unit)}`;
+  const name = p.product_name || p.generic_name;
+  if (!name) return null;
+  return product({
+    name,
+    brand: String(p.brands ?? "").split(",")[0],
+    size,
+    category: String(p.categories ?? "").split(",")[0],
+    image: p.image_front_small_url,
+  });
+}
+
 const RUN: Record<ServiceId, (code: string, s: Service, timeoutMs: number) => Promise<Product | null>> = {
   async off(code, _s, t) {
+    const stored = lookupExtract(code);
+    if (stored) return offProduct(stored);
     const r = await get(
       `${BASES().off}/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,generic_name,brands,quantity,product_quantity,product_quantity_unit,categories,image_front_small_url`,
       t,
@@ -190,19 +209,7 @@ const RUN: Record<ServiceId, (code: string, s: Service, timeoutMs: number) => Pr
     const j = r.json as Json | null;
     if (r.status === 404 || (j && j.status === 0)) return null;
     if (r.status !== 200 || !j?.product) throw new Error(`Unexpected answer (HTTP ${r.status})`);
-    const p = j.product as Json;
-    let size = p.quantity;
-    if (!parseSize(size) && p.product_quantity && p.product_quantity_unit)
-      size = `${String(p.product_quantity)} ${String(p.product_quantity_unit)}`;
-    const name = p.product_name || p.generic_name;
-    if (!name) return null;
-    return product({
-      name,
-      brand: String(p.brands ?? "").split(",")[0],
-      size,
-      category: String(p.categories ?? "").split(",")[0],
-      image: p.image_front_small_url,
-    });
+    return offProduct(j.product as Json);
   },
   async upcitemdb(code, s, t) {
     const r = await get(
