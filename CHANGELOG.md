@@ -8,6 +8,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - **Shifty, roster:** an owner or admin can type what a site sold in the week. The line above the week then says what planned wages are as a share of sales, and, once the timesheets of the week are approved, the same for the hours really worked. Nothing is shown for worked wages until a timesheet is approved, and no amount appears where it would give away one person's wage.
 - No database change; the sales figure is a business setting and travels in the backup with shift planning. Sales from our own till will replace the typed figure later.
 
+## Next: Accounting, wages (phase 6)
+
+- **Back office, Books, Wages:** read the accounting file (wage journal) of your social secretariat. Foodcost works out no wages: it saves the file as one draft entry in Miscellaneous (wages, employer's social security, withholding tax, social security and net wages payable, as the file says), which you look at under Entries and post. The same file is refused a second time; a file that does not balance or names an account the books lack is refused with the reason.
+- Limits: no real secretariat file was available, so the column names (Account, Debit, Credit or one signed Amount, optional Date) are a guess and a file in another layout is refused. Six-digit account numbers such as 620000 are matched to the three-digit account only when the rest is zeros. Payment of the net wages is booked from the bank lines as usual.
+- No database change.
+
 ## Next: Accounting, VAT return (phase 5)
 
 - **Back office, Books, VAT:** pick a quarter or a month and see the VAT return worked out from the posted entries: sales by rate (grids 00 to 03), VAT due (54), VAT you may deduct (59), credit notes (49, 63, 64, 85), purchases (81 to 83) and the result (71 to pay, 72 to get back). A check compares the VAT on sales with what the rates give.
