@@ -2,8 +2,9 @@
 body {
   margin: 0;
 }
+/* The back office takes the whole window: only owners, admins and managers come here, mostly at a desk. */
 .fc-screen {
-  max-width: 1120px;
+  max-width: none;
 }
 .fc-lead {
   margin-top: 0;
@@ -80,6 +81,14 @@ body {
 .bo-card:hover {
   text-decoration: underline;
 }
+.bo-card__status {
+  font-size: 14px;
+  font-weight: 600;
+}
+/* What needs a look: the same card with a heavy edge in the warning colour, and the words say what it is. */
+.bo-card--look {
+  border-left: 6px solid var(--fc-bad);
+}
 @media (min-width: 860px) {
   .bo {
     flex-direction: row;
@@ -94,8 +103,37 @@ body {
     position: sticky;
     top: 0;
   }
+  .fc-header,
+  .fc-header__tools {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  /* Lists and cards use the width; a form stays a column that reads well. */
   .fc-body {
-    max-width: 760px;
+    width: 100%;
+    max-width: 1280px;
+    box-sizing: border-box;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .fc-body form,
+  .fc-body .fc-field,
+  .fc-body > .fc-notice,
+  .fc-body > p {
+    max-width: 720px;
+  }
+  .fc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .fc-actions .fc-button,
+  .fc-actions .fc-button + .fc-button {
+    width: auto;
+    min-width: 200px;
+    margin-top: 0;
   }
 }
 

@@ -10,6 +10,7 @@
   "app.twoStepTurnOn": "Turn on two-step sign-in",
   "app.menu": "Back office menu",
   "app.home": "Overview",
+  "app.needsALook": "Needs a look",
   "app.homeIntro": "Everything that runs {{company}}, in one place. What you see depends on what your role may do.",
   "app.backToApp": "Back to {{product}}",
   "app.group_access": "People and access",

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
-import { runsBusiness, booksOrders, seesOrders, setParts, api, ApiError, type Apps, type Me } from "./api.ts";
+import { runsBusiness, booksOrders, entersBackOffice, seesOrders, setParts, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
@@ -369,7 +369,7 @@ export function App() {
     }
 
     return (
-      <Screen>
+      <Screen desk={entersBackOffice(role)}>
         {/* What the kitchen says about an order reaches whoever books orders, on every screen. */}
         {apps.kitchen && booksOrders(role) ? (
           <Suspense fallback={null}>

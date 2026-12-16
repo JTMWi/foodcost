@@ -55,6 +55,43 @@ describe("the back office", () => {
     expect(server.sent("/kitchen/backoffice")).toHaveLength(1);
   });
 
+  it("says how each part stands on its card, and lists first what needs a look", async () => {
+    const hour = 3600_000;
+    fakeServer({
+      "GET /me": { body: me("owner", ["backoffice.enter", "settings.write", "device.read"]) },
+      "GET /kitchen/backoffice": { body: { ok: true } },
+      "GET /kitchen/apps": { body: apps },
+      "GET /kitchen/server-settings/mine": { body: { keeper: false } },
+      "GET /kitchen/team": { body: { members: [{}, {}, {}], invitations: [{}], roles: [] } },
+      // Three screens: one seen just now, one silent for three hours, one that came back with a backup and is not paired.
+      "GET /kitchen/screens": {
+        body: {
+          screens: [
+            { paired: true, lastSeenAt: Date.now() },
+            { paired: true, lastSeenAt: Date.now() - 3 * hour },
+            { paired: false, lastSeenAt: null },
+          ],
+        },
+      },
+      "GET /kitchen/backups/health": { body: { notice: "failed" } },
+      "GET /kitchen/backoffice/two-step": { body: { twoStep: false, mine: true, without: ["Ann", "Bo"] } },
+      "GET /kitchen/push/settings": { body: { available: true, enabled: true } },
+    });
+    show();
+    const main = within((await screen.findByRole("heading", { name: "Back office" })).closest(".bo-main") as HTMLElement);
+    const look = within(await main.findByRole("region", { name: "Needs a look" }));
+    expect(look.getAllByRole("link").map((a) => a.textContent)).toEqual([
+      "Screens3 screens · 1 is not paired · 1 has not been seen for an hour",
+      "BackupsThe last nightly backup failed",
+    ]);
+    expect(look.getByRole("link", { name: /Backups/ }).getAttribute("href")).toBe("#backups");
+    const cards = within(main.getByRole("region", { name: "People and access" }));
+    expect(cards.getByRole("link", { name: /Team/ }).textContent).toContain("3 people · 1 invitation waits for an answer");
+    expect(main.getByText("Not asked · 2 people who can enter have no two-step sign-in")).toBeTruthy();
+    expect(main.getByText("On: food costing, stock, the Stock app, the till, shift planning, store screens")).toBeTruthy();
+    expect(main.getByText("On")).toBeTruthy();
+  });
+
   it("says a cook can't open it, and asks the server nothing more", async () => {
     const server = fakeServer({ "GET /me": { body: me("cook", ["recipe.read"]) } });
     show();
