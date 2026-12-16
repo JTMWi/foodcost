@@ -86,6 +86,8 @@ GET /books/receivables: owner admin
 GET /books/reports/ledger: owner admin
 GET /books/reports/trial: owner admin
 GET /books/sales: owner admin
+GET /books/sales/:id/invoice: owner admin
+GET /books/seller: owner admin
 GET /books/suppliers: owner admin
 GET /books/suppliers/:vendorId: owner admin
 GET /books/takings: owner admin
@@ -401,6 +403,7 @@ PUT /barcodes/services: owner admin
 PUT /books/accounts/:id: owner admin
 PUT /books/customers/:id: owner admin
 PUT /books/entries/:id: owner admin
+PUT /books/seller: owner admin
 PUT /books/suppliers/:vendorId: owner admin
 PUT /clock/rules/:siteId: owner admin manager
 PUT /clock/settings: owner admin

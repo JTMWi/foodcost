@@ -64,6 +64,31 @@ describe("the sales routes", () => {
     expect((await i.call("/books/sales", i.cook)).status).toBe(403);
   });
 
+  it("gives the invoice as a document, with the seller's details typed once", async () => {
+    const sale = (await json(await i.call("/books/sales", i.owner))).sales[0] as { id: string };
+    const before = await json(await i.call(`/books/sales/${sale.id}/invoice`, i.owner));
+    expect(before).toMatchObject({
+      number: "2026/0001",
+      sellerComplete: false,
+      totalCents: 12100,
+      lines: [{ vatCode: "A", vatPercent: 21 }],
+    });
+    expect((await i.call("/books/seller", i.owner, "PUT", { name: "" })).status).toBe(400);
+    const saved = await i.call("/books/seller", i.owner, "PUT", {
+      name: "Bistro BV",
+      address: "Main St 1, Ghent",
+      vatNumber: "BE0987654321",
+    });
+    expect(saved.status).toBe(200);
+    expect((await json(await i.call("/books/seller", i.owner))).vatNumber).toBe("BE0987654321");
+    expect((await json(await i.call(`/books/sales/${sale.id}/invoice`, i.owner))).sellerComplete).toBe(true);
+    for (const who of [i.manager, i.cook, i.viewer]) {
+      expect((await i.call(`/books/sales/${sale.id}/invoice`, who)).status).toBe(403);
+      expect((await i.call("/books/seller", who, "PUT", { name: "X" })).status).toBe(403);
+    }
+    expect((await i.call("/books/sales/nope/invoice", i.owner)).status).toBe(400);
+  });
+
   it("reads the till's day only while the till is on", async () => {
     const on = await i.call("/books/takings/from-till?date=2026-12-01", i.owner);
     expect(on.status).toBe(200);

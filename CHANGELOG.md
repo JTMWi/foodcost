@@ -6,6 +6,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: roster mail in your own language
 
 - **Mail:** roster mails (new, changed or removed shifts, days off, swaps) are written in the language the person chose under You, Language, as the push notifications already are. A person who chose nothing gets English.
+## Next: the invoice as a document
+
+- **Sales:** each sales invoice or credit note can be shown as a page (Books, Sales, Show invoice): your business details, the customer, the lines, VAT per rate, the total, what is received and what is still open, and where to pay. Print it or save it as a PDF from the print window.
+- **Your details:** name, address, VAT number, bank account, email, phone and a bottom line are typed once on that page and kept for every invoice. They are in the books part of the business backup.
+- **Not yet:** quantity and unit price per line, a structured payment message, and sending the invoice by mail.
 
 ## Next: the books in the business backup
 
