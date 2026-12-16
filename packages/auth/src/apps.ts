@@ -6,12 +6,23 @@ import { InputError, type CompanyScope } from "@foodcost/db";
  * has not chosen gets what the install is for (`START_APP`): food costing and inventory, or shift planning alone.
  *
  * Tasks is an add-on to shift planning that an owner or admin switches on; it starts off everywhere, and closes its
- * routes when off (like food costing). Inventory hides only; food costing off also closes its routes (`apps/server/src/app-routes.ts`), so an
- * install that only plans shifts gives out no recipes, prices or stock. Data stays either way. Later this is
- * where a licence would switch an app on.
+ * routes when off (like food costing). Food costing off also closes its routes (`apps/server/src/app-routes.ts`), so an
+ * install that only plans shifts gives out no recipes, prices or stock. Data stays either way.
+ *
+ * Optional components (John, 2026-12-16): a business uses only the parts it needs and hides the rest. Stock, the store
+ * screens and the till each have a switch of their own that closes their routes; `APP_NEEDS` says what a part stands on,
+ * and a part whose need is off counts as off whatever was chosen for it. The owner of the business decides: there is no
+ * licence key and no list per install.
  */
 export interface CompanyApps {
   kitchen: boolean;
+  /**
+   * Stock (an add-on of food costing): places, counts, moves, waste, supplier orders, planned batches and the stock
+   * reports. Off closes the stock routes; sales and what the kitchen finished are still written down, so the figures are
+   * there when it is switched on again.
+   */
+  stock: boolean;
+  /** The inventory app at /inventory/ (counting without signal). Hides only; part of stock. */
   inventory: boolean;
   shifts: boolean;
   /** An add-on of shift planning (ADR 0022): standard tasks, assigned to people and shifts. Off until chosen. */
@@ -21,15 +32,43 @@ export interface CompanyApps {
    * does not use it hides it; hiding closes nothing and deletes nothing.
    */
   dimona: boolean;
+  /** Store screens (ADR 0029): paired screens and what they show, menus on screens, the clock kiosk. Off closes them. */
+  screens: boolean;
+  /** Our own till (ADR 0011): the hub's routes, the Till page and menu versions. Off closes them; an add-on of food costing. */
+  till: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
 export type StartApp = "kitchen" | "shifts";
 
-export const APP_NAMES = ["kitchen", "inventory", "shifts", "tasks", "dimona"] as const;
+export const APP_NAMES = ["kitchen", "stock", "inventory", "shifts", "tasks", "dimona", "screens", "till"] as const;
+/**
+ * What each part stands on. A part is on only while everything it needs is on: stock counts what food costing keeps, the
+ * inventory app is a way to count stock, tasks hang on the roster, and a till sells the menu food costing holds.
+ * `dimona` only says whether the list is hidden, so it is given as chosen.
+ */
+export const APP_NEEDS: Record<keyof CompanyApps, readonly (keyof CompanyApps)[]> = {
+  kitchen: [],
+  stock: ["kitchen"],
+  inventory: ["stock"],
+  shifts: [],
+  tasks: ["shifts"],
+  dimona: [],
+  screens: [],
+  till: ["kitchen"],
+};
+/** The new switches start on, so a business that never chose keeps everything it had before they existed. */
 export const appDefaults = (start: StartApp): CompanyApps =>
   start === "shifts"
-    ? { kitchen: false, inventory: false, shifts: true, tasks: false, dimona: true }
-    : { kitchen: true, inventory: true, shifts: false, tasks: false, dimona: true };
+    ? { kitchen: false, stock: false, inventory: false, shifts: true, tasks: false, dimona: true, screens: true, till: false }
+    : { kitchen: true, stock: true, inventory: true, shifts: false, tasks: false, dimona: true, screens: true, till: true };
+
+/** What was chosen, with every part whose need is off switched off (needs of needs too). */
+export function withNeeds(chosen: CompanyApps): CompanyApps {
+  const out = { ...chosen };
+  const on = (name: keyof CompanyApps): boolean => chosen[name] && APP_NEEDS[name].every(on);
+  for (const name of APP_NAMES) out[name] = on(name);
+  return out;
+}
 
 async function chosen(scope: CompanyScope, start: StartApp): Promise<CompanyApps> {
   const rows = await scope
@@ -47,11 +86,7 @@ async function chosen(scope: CompanyScope, start: StartApp): Promise<CompanyApps
 }
 
 export async function getCompanyApps(scope: CompanyScope, start: StartApp = "kitchen"): Promise<CompanyApps> {
-  const apps = await chosen(scope, start);
-  // The inventory app counts what food costing keeps: without food costing there is nothing to count.
-  // Tasks hang on the roster: without shift planning there is nothing to hang them on.
-  // `dimona` only says whether the list is hidden, so it is given as chosen.
-  return { ...apps, inventory: apps.inventory && apps.kitchen, tasks: apps.tasks && apps.shifts };
+  return withNeeds(await chosen(scope, start));
 }
 
 export async function setCompanyApps(

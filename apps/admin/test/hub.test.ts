@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rememberAccess } from "@foodcost/ui";
-import { groupsFor } from "../src/hub.ts";
+import { areaShown, groupsFor } from "../src/hub.ts";
 
 const apps = { kitchen: true, inventory: true, shifts: true, tasks: false };
 const ids = (role: string, a = apps, keeper = false) =>
@@ -56,5 +56,27 @@ describe("what the back office offers", () => {
       "security: password, twoStep, security",
       "data: backups",
     ]);
+  });
+
+  it("leaves out the screens' pages while store screens are off, and the Till page while the till is off", () => {
+    const screens = (a: object) => ids("owner", { ...apps, ...a }).find((g) => g.startsWith("screens:"));
+    expect(screens({ screens: false })).toBe("screens: till, clockRules");
+    expect(screens({ till: false })).toBe("screens: screens, stations, menus, clockRules");
+    expect(screens({ screens: false, till: false })).toBe("screens: clockRules");
+  });
+
+  it("shows on the Roles screen only the switches of parts that are on", () => {
+    const all = { ...apps, tasks: true, stock: true, screens: true, till: true };
+    for (const area of ["recipe", "stock", "roster", "task", "device", "settings", "roles"]) expect(areaShown(area, all), area).toBe(true);
+    expect(areaShown("stock", { ...all, stock: false })).toBe(false);
+    expect(areaShown("recipe", { ...all, stock: false })).toBe(true);
+    expect(areaShown("device", { ...all, screens: false })).toBe(true); // a till hub is a device too
+    expect(areaShown("device", { ...all, screens: false, till: false })).toBe(false);
+    expect(areaShown("task", { ...all, tasks: false })).toBe(false);
+    expect(areaShown("roster", { ...all, shifts: false })).toBe(false);
+    for (const area of ["recipe", "price", "stock", "order"]) expect(areaShown(area, { ...all, kitchen: false }), area).toBe(false);
+    // What every part shares is always shown, and nothing known about the parts hides nothing.
+    expect(areaShown("settings", { ...all, kitchen: false, shifts: false })).toBe(true);
+    expect(areaShown("stock", null)).toBe(true);
   });
 });

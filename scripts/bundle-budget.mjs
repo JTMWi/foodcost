@@ -14,7 +14,9 @@ const BUDGETS = [
   // 139 kB on 2026-12-13: the cook's "contains none" note on a recipe's gaps list (ADR 0028).
   // 140 kB on 2026-12-15: it stood at the limit and Home asking for and saving a person's own order of the blocks (about 0.1 kB) tipped it over;
   // the arranging screen and its words are fetched on first use.
-  { app: "apps/web", kB: 140 },
+  // 141 kB on 2026-12-16: it stood at 139.8 and the tabs that follow the optional parts (ADR 0034: the Orders tab without stock, the
+  // helpers that ask the switches, about 0.2 kB) tipped it over, together with the serving instructions of the same day.
+  { app: "apps/web", kB: 141 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   { app: "apps/inventory", kB: 110 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.

@@ -52,7 +52,8 @@ export async function queueKitchenPushes(db: Db, startApp: StartApp, now = Date.
   let queued = 0;
   for (const { id } of await db.kysely.selectFrom("companies").select("id").execute()) {
     const state = await withCompany(db, id, async (s) => ({ on: await pushOn(s), apps: await getCompanyApps(s, startApp) }));
-    if (!state.on || !state.apps.kitchen) continue;
+    // An order is due only where stock is kept (ADR 0034): stock is off whenever food costing is.
+    if (!state.on || !state.apps.stock) continue;
     const people = await noticePeople(db, id);
     queued += await withCompany(db, id, (s) => queueOrderDuePushes(s, people.orderers, now));
   }

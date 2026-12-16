@@ -24,7 +24,10 @@
   "overview.pushNotHere": "Needs https before it can be switched on",
   "overview.apps": "On: {{list}}",
   "overview.app_kitchen": "food costing",
-  "overview.app_inventory": "Stock",
+  "overview.app_stock": "stock",
+  "overview.app_inventory": "the Stock app",
+  "overview.app_screens": "store screens",
+  "overview.app_till": "the till",
   "overview.app_shifts": "shift planning",
   "overview.app_tasks": "tasks"
 }

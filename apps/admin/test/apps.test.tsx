@@ -33,7 +33,27 @@ describe("the Apps screen", () => {
     show({ kitchen: false, inventory: true, shifts: false, tasks: false });
     await screen.findByRole("group", { name: "Food costing" });
     expect(screen.queryByText("Tasks (add-on for shift planning)")).toBeNull();
-    expect(screen.queryByText("Stock app")).toBeNull();
+    expect(screen.queryByText("Stock app (part of stock)")).toBeNull();
+    expect(screen.queryByText("Stock (add-on for food costing)")).toBeNull();
+    expect(screen.queryByText("Till (add-on for food costing)")).toBeNull();
+    // Store screens stand on nothing: offered whatever else is on.
+    expect(screen.getByRole("group", { name: "Store screens" })).toBeTruthy();
+  });
+
+  it("switches stock, the till and the store screens, and offers the Stock app only while stock is on", async () => {
+    const { server } = show({ kitchen: true, stock: true, inventory: true, shifts: false, tasks: false, screens: true, till: true });
+    fireEvent.click(
+      within(await screen.findByRole("group", { name: "Stock (add-on for food costing)" })).getByRole("button", { name: "Off" }),
+    );
+    await waitFor(() => expect(server.sent("/kitchen/apps").at(-1)?.body).toEqual({ stock: false }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Till (add-on for food costing)" })).getByRole("button", { name: "Off" }));
+    await waitFor(() => expect(server.sent("/kitchen/apps").at(-1)?.body).toEqual({ till: false }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Store screens" })).getByRole("button", { name: "Off" }));
+    await waitFor(() => expect(server.sent("/kitchen/apps").at(-1)?.body).toEqual({ screens: false }));
+    cleanup();
+    show({ kitchen: true, stock: false, inventory: false, shifts: false, tasks: false, screens: true, till: true });
+    await screen.findByRole("group", { name: "Stock (add-on for food costing)" });
+    expect(screen.queryByText("Stock app (part of stock)")).toBeNull();
   });
 
   it("hides the Dimona list for the business, only offered while shift planning is on", async () => {

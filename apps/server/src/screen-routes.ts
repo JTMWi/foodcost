@@ -104,6 +104,15 @@ export function screenRoutes(
     const token = getCookie(c, COOKIE) ?? "";
     const screen = token ? await verifyDeviceToken(db, token, now()) : null;
     if (!screen) return c.json({ error: "This screen is not paired.", unpaired: true }, 401);
+    // Store screens are a part a business can switch off: the screen stays paired and shows these words until it is on again.
+    if (!(await withCompany(db, screen.companyId, (s) => getCompanyApps(s, opts.startApp))).screens)
+      return c.json(
+        {
+          error: "Store screens are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
+          appOff: "screens",
+        },
+        403,
+      );
     c.set("screen", screen);
     await next();
   });
