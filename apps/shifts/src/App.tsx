@@ -33,6 +33,7 @@ const PositionForm = later(() => import("./screens/Positions.tsx").then((m) => m
 const MyShifts = later(() => import("./screens/Mine.tsx").then((m) => m.MyShifts));
 const TimesForm = later(() => import("./screens/Times.tsx").then((m) => m.TimesForm));
 const Asks = later(() => import("./screens/Asks.tsx").then((m) => m.Asks));
+const Announcements = later(() => import("./screens/Announcements.tsx").then((m) => m.Announcements));
 const NeedsForm = later(() => import("./screens/Needs.tsx").then((m) => m.NeedsForm));
 const Checks = later(() => import("./screens/Checks.tsx").then((m) => m.Checks));
 const Rules = later(() => import("./screens/Checks.tsx").then((m) => m.Rules));
@@ -202,6 +203,7 @@ export function App() {
     else if (section === "tasks")
       screen = <TasksDay key={isDay(id) ? id : "today"} company={company} day={isDay(id) ? id : today()} go={go} />;
     else if (section === "roster" && id === "asks" && plansRoster(role)) screen = <Asks go={go} />;
+    else if (section === "roster" && id === "announcements" && plansRoster(role)) screen = <Announcements go={go} />;
     else if (section === "roster" && id === "times" && sub && plansRoster(role)) screen = <TimesForm key={sub} staffId={sub} go={go} />;
     else if (section === "people" && id && sub === "papers" && changesPeople(role)) screen = <Papers key={id} personId={id} go={go} />;
     else if (section === "people" && id && sub === "contract" && subId)

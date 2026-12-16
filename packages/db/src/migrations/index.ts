@@ -64,6 +64,7 @@ import { menuFonts } from "./0060-menu-fonts.ts";
 import { orderDeadline } from "./0061-order-deadline.ts";
 import { servingInstructions } from "./0062-serving-instructions.ts";
 import { positionColour } from "./0063-position-colour.ts";
+import { announcements } from "./0064-announcements.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -149,6 +150,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0061-order-deadline": orderDeadline(kind),
     "0062-serving-instructions": servingInstructions(kind),
     "0063-position-colour": positionColour(kind),
+    "0064-announcements": announcements(kind),
   });
 }
 

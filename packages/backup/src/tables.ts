@@ -488,6 +488,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   production_requests: "an ask from one site to another is answered within days, and the plan and share it became are in the backup",
   staff_pins:
     "a PIN is a secret kept only as a salted check value; after a restore people choose their PIN again and nobody can read the old one",
+  announcements: "an announcement is news of the day for the staff of that moment; it is not worth bringing back weeks later",
   calendar_feeds: "a calendar address is a secret that was handed out; after a restore people make a new one",
   push_subscriptions:
     "the address of a phone is a secret its browser handed out for this server's key; after a restore people switch notifications on again",

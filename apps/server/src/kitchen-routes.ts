@@ -53,6 +53,7 @@ import type { BlockList } from "node:net";
 import { mailRoutes } from "./mail-routes.ts";
 import { pushRoutes } from "./push-routes.ts";
 import { swapRoutes } from "./swap-routes.ts";
+import { announcementRoutes } from "./announcement-routes.ts";
 import { myRoutes } from "./my-routes.ts";
 import { taskRecipeRoutes } from "./task-recipe-routes.ts";
 import { taskRoutes } from "./task-routes.ts";
@@ -197,6 +198,7 @@ export function kitchenRoutes(
   mailRoutes(app, kit);
   pushRoutes(app, kit, opts.startApp ?? "kitchen");
   swapRoutes(app, kit);
+  announcementRoutes(app, kit);
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);

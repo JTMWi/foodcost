@@ -7,6 +7,7 @@
   "roster.asking_one": "{{count}} person asks for it",
   "roster.asking_other": "{{count}} people ask for it",
   "roster.requests": "Requests and days off",
+  "roster.announcements": "Announcements",
   "roster.requestsWaiting": "Requests and days off ({{count}} waiting)",
   "roster.roster": "Roster",
   "roster.loading": "Loading…",

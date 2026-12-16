@@ -22,6 +22,7 @@
   "notifications.queued_other": "{{count}} are waiting to be sent.",
   "notifications.perKind": "Per kind",
   "notifications.kind.published": "Roster published",
+  "notifications.kind.news": "Announcements",
   "notifications.kind.timeoff": "Days off answered",
   "notifications.kind.swap": "Shift swaps",
   "notifications.kind.asks": "Requests for planners",
