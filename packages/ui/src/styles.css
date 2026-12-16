@@ -1013,3 +1013,76 @@ label.fc-button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ---------- Desk: the whole window on a monitor ----------
+   For the people who run the business (an app says so with Screen's `desk`). From 1100 px the page is no longer a
+   phone-wide column: the tabs stand at the left, lists use the width, and forms stay a readable column. Phones and
+   staff see no difference. */
+@media (min-width: 1100px) {
+  .fc-screen--desk {
+    max-width: none;
+    margin: 0;
+    padding-left: 208px;
+    box-sizing: border-box;
+  }
+  .fc-screen--desk > .fc-nav {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 208px;
+    box-sizing: border-box;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 12px;
+    border-top: 0;
+    border-right: var(--fc-border) solid var(--fc-ink);
+    overflow-y: auto;
+  }
+  .fc-screen--desk > .fc-nav a {
+    flex: 0 0 auto;
+    text-align: left;
+    min-height: 0;
+    padding: 11px 12px;
+    font-size: 15px;
+    border-radius: var(--fc-radius-control);
+  }
+  .fc-screen--desk > .fc-nav a[aria-current="page"] {
+    box-shadow: none;
+    background: var(--fc-header);
+    color: var(--fc-on-header);
+  }
+  .fc-screen--desk .fc-header,
+  .fc-screen--desk .fc-header__tools {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .fc-screen--desk .fc-body {
+    width: 100%;
+    max-width: 1280px;
+    box-sizing: border-box;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .fc-screen--desk .fc-body form,
+  .fc-screen--desk .fc-body .fc-field,
+  .fc-screen--desk .fc-body > .fc-notice,
+  .fc-screen--desk .fc-body > p {
+    max-width: 720px;
+  }
+  .fc-screen--desk .fc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .fc-screen--desk .fc-actions .fc-button {
+    width: auto;
+    min-width: 200px;
+    margin-top: 0;
+  }
+  .fc-screen--desk .fc-toasts {
+    left: 208px;
+  }
+}

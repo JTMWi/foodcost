@@ -5,7 +5,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /* Small, theme-agnostic building blocks. They only use fc-* classes; the look comes from tokens. */
 
-export function Screen({ children }: { children: ReactNode }) {
+/** `desk`: on a monitor the page takes the whole window and the tabs stand at the side (for people who run the business). */
+export function Screen({ children, desk }: { children: ReactNode; desk?: boolean }) {
   // First stop for the keyboard: jumps past the header to the content. A button, not a link: the apps use the
   // address's # part for their screens, so a link to "#content" would change the screen.
   const skip = (e: { currentTarget: HTMLElement }) => {
@@ -15,7 +16,7 @@ export function Screen({ children }: { children: ReactNode }) {
     main.focus();
   };
   return (
-    <div className="fc-screen">
+    <div className={desk ? "fc-screen fc-screen--desk" : "fc-screen"}>
       <button type="button" className="fc-skip" onClick={skip}>
         {t("components.skipToContent")}
       </button>

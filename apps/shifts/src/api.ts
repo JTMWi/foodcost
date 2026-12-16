@@ -138,4 +138,7 @@ export const plansRoster = (role: string) =>
 /** Today's clock, timesheets and attendance: owners, admins and managers (`clock correct`). */
 export const correctsClock = (role: string) =>
   mayDo(role, "clock", "correct", () => role === "owner" || role === "admin" || role === "manager");
+/** Who gets the whole window on a monitor: the people who may open the back office (owners, admins, managers). */
+export const worksAtDesk = (role: string) =>
+  mayDo(role, "backoffice", "enter", () => role === "owner" || role === "admin" || role === "manager");
 export const changesPeople = (role: string) => mayDo(role, "staff", "write", () => role === "owner" || role === "admin");

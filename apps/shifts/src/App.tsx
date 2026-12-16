@@ -12,7 +12,7 @@ import {
   ScreenHeader,
   textsOf,
 } from "@foodcost/ui";
-import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
+import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, worksAtDesk, type Apps, type Me } from "./api.ts";
 import { isDay, mondayOf, today } from "./days.ts";
 import { VIEWS } from "./roster.ts";
 import { Home } from "./screens/Home.tsx";
@@ -247,7 +247,7 @@ export function App() {
       { id: "account", label: changesPeople(role) ? t("app.admin") : t("app.you"), href: ACCOUNT },
     ];
     return (
-      <Screen>
+      <Screen desk={worksAtDesk(role)}>
         <div className="app-main">
           <Suspense
             fallback={

@@ -441,6 +441,7 @@ test's list in the same change.
 - Database tests also run on PostgreSQL when `FOODCOST_TEST_PG_URL` is set to a superuser URL (they create a
   throwaway database and a normal role, so row-level security is really applied).
 - UI copy: plain, specific, no jargon; say what happened and what to do next.
+- At a desk (D5): `Screen` takes `desk` (the phone app: `entersBackOffice`, Shifty: `worksAtDesk`, both the permission `backoffice enter`); from 1100 px `.fc-screen--desk` in `packages/ui/src/styles.css` drops the phone-wide column, stands `BottomNav` at the left and keeps forms and fields at 720 px. It is CSS only: a screen that needs more of the width adds its own rule under `.fc-screen--desk`. The back office has the same widths in `apps/admin/src/styles.css`.
 - One filled button per screen (or per form: its submit): the screen's main action, in `ScreenHeader`'s `tools` on a list screen; everything else is `variant="secondary"`, small choices are `.fc-chip`, and Delete or Archive comes last. A confirm step of a two-tap may be filled while it shows.
 - The last tab (`#account`) is called "Admin" for owners and admins and "You" for everyone else (`runsBusiness` in
   `apps/web/src/api.ts`). The business is run in the back office at `/admin/`: a text only owners, admins and managers read says "in the back

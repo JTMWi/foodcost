@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the whole window on a monitor
+
+- Owners, admins and managers (whoever may open the back office): on a screen of 1100 px or wider the food costing app and shift planning take the whole window. The tabs stand at the left, lists use the width, forms stay a column that reads well, and buttons are as wide as their words. The week roster uses every pixel. Phones, tablets and staff see no change.
+- Back office: the page is no longer capped at 1120 px; lists and cards use the window, forms keep a readable width.
+
 ## Next: one main button per screen
 
 - Every app: a screen has one filled button, its main action. On the lists of recipes, dishes, suppliers, people, sites and tasks that button (Add a recipe, Add a dish, Give a task and so on) is now in the bar under the title, which stays at the top while the list scrolls; it was under the list before.
