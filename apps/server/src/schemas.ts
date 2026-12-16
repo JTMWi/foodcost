@@ -235,6 +235,7 @@ export const BODY = {
   "PUT /clock/rules/:siteId": obj({ own: any, methods: any, outside: any, ips: any, circle: any }),
   "POST /clock/rules/:siteId/new-tag": obj({}),
   "POST /my/swaps": obj({ shiftId: any, toStaffId: any, swapShiftId: any, note: any }),
+  "POST /announcements": obj({ text: any, until: any }),
   "POST /swaps/:id/answer": obj({ approve: any, answer: any }),
   "PUT /mail/settings": obj({ enabled: any, published: any, timeoff: any }),
   "POST /mail/test": obj({}),

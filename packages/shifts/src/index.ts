@@ -27,6 +27,7 @@ export * from "./reminders.ts";
 export * from "./mailbox.ts";
 export * from "./pushbox.ts";
 export * from "./swaps.ts";
+export * from "./announcements.ts";
 export * from "./scope.ts";
 export * from "./timed.ts";
 export * from "./calendar.ts";

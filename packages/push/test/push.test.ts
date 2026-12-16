@@ -301,7 +301,17 @@ for (const target of TARGETS) {
 
     it("keeps what a person switched off per kind, for the phone and for mail, and queues nothing of a kind that is off", async () => {
       const mailAll = { published: true, timeoff: true, swap: true };
-      const all = { ...mailAll, asks: true, task: true, tasklate: true, notclocked: true, backup: true, orderdue: true, allergen: true };
+      const all = {
+        ...mailAll,
+        asks: true,
+        task: true,
+        tasklate: true,
+        notclocked: true,
+        backup: true,
+        orderdue: true,
+        allergen: true,
+        news: true,
+      };
       expect(await a((s) => notifyChoices(s, "u-ann"))).toEqual({ push: all, mail: mailAll });
       expect(await a((s) => setNotifyChoices(s, "u-ann", { push: { swap: false }, mail: { timeoff: false } }, NOW))).toEqual({
         push: { ...all, swap: false },

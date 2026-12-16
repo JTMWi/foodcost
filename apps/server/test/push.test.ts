@@ -144,16 +144,26 @@ describe("the push routes", () => {
   it("keep what each person wants to hear about, per kind, for the phone and for mail, to that person", async () => {
     const { call, cook, manager } = alone;
     const mail = { published: true, timeoff: true, swap: true };
-    const all = { ...mail, asks: true, task: true, tasklate: true, notclocked: true, backup: true, orderdue: true, allergen: true };
+    const all = {
+      ...mail,
+      asks: true,
+      task: true,
+      tasklate: true,
+      notclocked: true,
+      backup: true,
+      orderdue: true,
+      allergen: true,
+      news: true,
+    };
     // A cook is asked nothing as a planner, so that box is not offered; a manager plans the roster and gets it.
     // A task given is offered only once the business uses tasks.
     const before = await json(await call("/push/choices", cook));
-    expect(before.offered).toEqual({ push: ["published", "timeoff", "swap"], mail: ["published", "timeoff", "swap"] });
+    expect(before.offered).toEqual({ push: ["published", "timeoff", "swap", "news"], mail: ["published", "timeoff", "swap"] });
     expect((await call("/apps", alone.owner, "PUT", { tasks: true })).status).toBe(200);
-    const forCook = { push: ["published", "timeoff", "swap", "task", "tasklate"], mail: ["published", "timeoff", "swap"] };
+    const forCook = { push: ["published", "timeoff", "swap", "task", "tasklate", "news"], mail: ["published", "timeoff", "swap"] };
     // A manager plans the roster and corrects the clock.
     const forManager = {
-      push: ["published", "timeoff", "swap", "asks", "task", "tasklate", "notclocked"],
+      push: ["published", "timeoff", "swap", "asks", "task", "tasklate", "notclocked", "news"],
       mail: ["published", "timeoff", "swap"],
     };
     expect(await json(await call("/push/choices", cook))).toEqual({ choices: { push: all, mail }, offered: forCook, reminder: 0 });

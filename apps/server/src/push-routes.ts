@@ -65,7 +65,9 @@ export function pushRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
                 ? apps.stock && allowed(c, "stock", "setup")
                 : kind === "allergen"
                   ? allergensOn
-                  : true;
+                  : kind === "news"
+                    ? apps.shifts
+                    : true;
     return { push: kindsOf("push").filter(fits), mail: kindsOf("mail").filter(fits) };
   };
   app.get("/push/choices", async (c) =>

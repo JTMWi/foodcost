@@ -374,6 +374,19 @@ export interface ShiftSwapsTable {
   decided_at: number | null;
   created_at: number;
 }
+/** Something a planner tells all staff, one way; shown until `until` (an ISO date) or until it is taken away. */
+export interface AnnouncementsTable {
+  id: string;
+  company_id: string;
+  text: string;
+  /** The last day it is shown; null = until someone takes it away. */
+  until: string | null;
+  /** The login of who wrote it, and their name then. */
+  created_by: string;
+  created_by_name: string;
+  created_at: number;
+  removed_at: number | null;
+}
 /** A person's private calendar address; only a hash of its secret is kept. */
 export interface CalendarFeedsTable {
   id: string;
@@ -1329,6 +1342,7 @@ export interface Database {
   push_outbox: PushOutboxTable;
   shift_swaps: ShiftSwapsTable;
   calendar_feeds: CalendarFeedsTable;
+  announcements: AnnouncementsTable;
   company_roles: CompanyRolesTable;
   staff_documents: StaffDocumentsTable;
   staff_files: StaffFilesTable;

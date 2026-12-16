@@ -3,6 +3,7 @@ import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, textsOf } 
 import { api, problemOf } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dateName, dayName, today } from "../days.ts";
+import { AnnouncementList } from "./Announcements.tsx";
 import { ClockCard } from "./ClockCard.tsx";
 import { MailChoice } from "./MailChoice.tsx";
 import { PushChoice } from "./PushChoice.tsx";
@@ -93,6 +94,7 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
       <>
         {header}
         <Body>
+          <AnnouncementList />
           <p>{t("mine.notLinked")}</p>
         </Body>
       </>
@@ -117,6 +119,7 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
           </Notice>
         ) : null}
         {said ? <Notice toast>{said}</Notice> : null}
+        <AnnouncementList />
         {news.map((n) => (
           <section key={n.eventId} className="sh-news" aria-label={t("mine.newRoster", { from: dateName(n.from), to: dateName(n.to) })}>
             <h2 className="fc-h2">{t("mine.newRoster", { from: dateName(n.from), to: dateName(n.to) })}</h2>

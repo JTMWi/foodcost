@@ -10,7 +10,7 @@ import { type Env, type Kit } from "./route-kit.ts";
 const SHARED =
   /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|server-settings|backoffice|home-layout|push)(\/|$)/;
 const SHIFTS =
-  /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona|clock|mail|swaps|absences|timesheets|attendance|hours-export)(\/|$)/;
+  /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona|clock|mail|swaps|announcements|absences|timesheets|attendance|hours-export)(\/|$)/;
 /** The tasks add-on (ADR 0022): needs shift planning too, which a path of its own already asks for. */
 const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
 /** Stock, an add-on of food costing: places, counts, moves, supplier orders, planned batches, stock reports. */

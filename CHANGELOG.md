@@ -13,6 +13,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Back office, Roles: the switches of a part that is off are not shown. A role keeps them, and they show again when the part is on.
 - Database change: none.
 
+## Next: announcements to staff
+
+- Shift planning: someone who plans for everyone can tell all staff something (Roster, Announcements): a new house rule, a staff meal, a closed day. It shows at the top of My shifts until its last day (7 days when none is chosen) or until it is taken away. People with notifications on get one on their phone that says there is an announcement, never its words, and can switch that kind off. It is one way: nobody can answer, and nobody is counted as having read it. The words can't be changed afterwards; take it away and write a new one.
+- Announcements are not in the backup file: they are news of the day.
+
 ## Next: the back office overview says how things stand
 
 - Back office, Overview: each card now says how its part stands: how many people and open invitations, how many screens and whether one is not paired or has not been seen for an hour, whether the backups need looking at, whether two-step sign-in is asked at the door, whether notifications are on, and which apps the business uses. What needs a look (a failed or overdue backup, a screen that is not paired or silent) is listed first. Each line comes from that screen's own route, so nobody sees more than the screen would show them.

@@ -17,6 +17,7 @@ export const NOTIFY_KINDS = [
   "backup",
   "orderdue",
   "allergen",
+  "news",
 ] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 export const NOTIFY_CHANNELS = ["push", "mail"] as const;
