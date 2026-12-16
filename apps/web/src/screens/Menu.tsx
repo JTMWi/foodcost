@@ -161,6 +161,16 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
             : t("menu.loading")
         }
         title={t("menu.menu")}
+        tools={
+          editsMenu(role) ? (
+            <>
+              <Button onClick={() => go("menu/new")}>{t("menu.addADish")}</Button>
+              <Button variant="secondary" onClick={() => go("menu/settings")}>
+                {t("menu.targetAndVat")}
+              </Button>
+            </>
+          ) : undefined
+        }
       />
       <Body>
         {error ? (
@@ -212,14 +222,6 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
           />
         ))}
         {items && shown.length === 0 ? <p>{items.length === 0 ? t("menu.noDishesYet") : t("menu.nothingMatches", { q })}</p> : null}
-        {editsMenu(role) ? (
-          <Actions>
-            <Button onClick={() => go("menu/new")}>{t("menu.addADish")}</Button>
-            <Button variant="secondary" onClick={() => go("menu/settings")}>
-              {t("menu.targetAndVat")}
-            </Button>
-          </Actions>
-        ) : null}
         {costs && items?.length ? (
           <Actions>
             <ButtonLink href={costReportHref("menu")} download>

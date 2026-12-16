@@ -280,6 +280,7 @@ export function ClockPerson({ day, staffId, go }: { day: string; staffId: string
               />
               <div className="fc-row">
                 <Button
+                  variant="secondary"
                   disabled={busy}
                   onClick={() => void correct({ eventId: key, time: times[key] ?? time, reason: reasons[key] ?? "" })}
                 >
@@ -366,6 +367,7 @@ export function ClockPerson({ day, staffId, go }: { day: string; staffId: string
                   <TextField label={t("clock.awayNote")} value={note} onChange={setNote} error={field === "note" ? error : null} />
                 ) : null}
                 <Button
+                  variant="secondary"
                   disabled={busy}
                   onClick={() =>
                     void act(async () => {
