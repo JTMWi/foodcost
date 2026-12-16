@@ -78,6 +78,8 @@ GET /books/customers: owner admin
 GET /books/entries: owner admin
 GET /books/entries/:id: owner admin
 GET /books/export: owner admin
+GET /books/figures: owner admin
+GET /books/figures/till: owner admin
 GET /books/from-invoice/:invoiceId: owner admin
 GET /books/payables: owner admin
 GET /books/receivables: owner admin

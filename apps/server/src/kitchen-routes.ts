@@ -61,6 +61,7 @@ import { bankRoutes } from "./bank-routes.ts";
 import { vatRoutes } from "./vat-routes.ts";
 import { wageRoutes } from "./wage-routes.ts";
 import { yearRoutes } from "./year-routes.ts";
+import { figuresRoutes } from "./figures-routes.ts";
 import { salesRoutes } from "./sales-routes.ts";
 import { booksRoutes } from "./books-routes.ts";
 import { myRoutes } from "./my-routes.ts";
@@ -215,6 +216,7 @@ export function kitchenRoutes(
   vatRoutes(app, kit);
   wageRoutes(app, kit);
   yearRoutes(app, kit);
+  figuresRoutes(app, kit);
   taskRoutes(app, kit);
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);

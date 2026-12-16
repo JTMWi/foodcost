@@ -1,0 +1,12 @@
+{
+  "bookFigures.hint": "Worked out from the posted entries, month by month. Food is purchases of food and drink with the change in stock; staff is wages, employer's social security and other staff costs. The figure on the right is the result of the month.",
+  "bookFigures.none": "Nothing is booked in this year yet.",
+  "bookFigures.month": "{{month}} · income {{income}}",
+  "bookFigures.shares": "Food {{foodAmount}} ({{food}}% of income) · staff {{staffAmount}} ({{staff}}% of income)",
+  "bookFigures.tillTitle": "Till against the books",
+  "bookFigures.tillHint": "What the till closed in the month, with VAT, against what you booked as takings. The figure on the right is the difference: sales not booked yet, or booked by hand to another amount.",
+  "bookFigures.tillNone": "The till has closed no sales in this year.",
+  "bookFigures.tillMonth": "{{month}}",
+  "bookFigures.tillSub": "Till {{till}} · booked {{booked}}",
+  "bookFigures.unbooked": "Days with till sales and no takings entry yet: {{days}}."
+}
