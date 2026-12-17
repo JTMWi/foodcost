@@ -7,6 +7,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - **Mail:** roster mails (new, changed or removed shifts, days off, swaps) are written in the language the person chose under You, Language, as the push notifications already are. A person who chose nothing gets English.
 
+## Next: two safety gaps closed
+
+- **Updates:** when the sign-in library has its own tables to change (new table or column) and accounts exist, a copy of the SQLite database is kept first, as the app's own update steps already did (`foodcost-before-upgrade-*.db`); a copy that can't be written stops the start unless `UPGRADE_WITHOUT_COPY=1`.
+- **Restore:** "Replace everything" no longer removes a recipe that has a production plan here (the plan would have gone with it, outside the change history). The recipe stays and the result says so.
+
 ## Next: plans to make in the Stock app
 
 - **Stock app:** a new screen, Plans to make (from Stock home), lists the open batches planned for the chosen site. Plan a batch (recipe, servings, day), change its servings or day, book it as made or only close it, or drop it. Giving a plan to a person, sharing it with other sites and sending it on stay in the phone app.

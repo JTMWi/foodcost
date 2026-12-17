@@ -6,6 +6,7 @@ export {
   mayCreateCompany,
   migrateAuth,
   type Auth,
+  type AuthChanges,
   type AuthConfig,
   type Invitation,
 } from "./auth.ts";
