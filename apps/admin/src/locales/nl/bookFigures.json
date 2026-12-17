@@ -1,5 +1,5 @@
 {
-  "bookFigures.hint": "Berekend uit de geboekte boekingen, maand per maand. Eten is de aankoop van eten en drinken met de verandering in voorraad; personeel is lonen, werkgeversbijdragen en andere personeelskosten. Het cijfer rechts is het resultaat van de maand.",
+  "bookFigures.hint": "Berekend uit de geboekte boekingen, maand per maand. Eten is de aankoop van eten en drinken met de verandering in stock; personeel is lonen, werkgeversbijdragen en andere personeelskosten. Het cijfer rechts is het resultaat van de maand.",
   "bookFigures.none": "In dit jaar is nog niets geboekt.",
   "bookFigures.month": "{{month}} · inkomsten {{income}}",
   "bookFigures.shares": "Eten {{foodAmount}} ({{food}}% van de inkomsten) · personeel {{staffAmount}} ({{staff}}% van de inkomsten)",

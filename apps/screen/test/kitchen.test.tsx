@@ -412,7 +412,7 @@ describe("a kitchen display", () => {
     const { container } = render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Open Cut the onions" }));
     expect(await screen.findByText("Pizza, for 20 servings")).toBeTruthy();
-    expect(screen.getByText(/The amounts are for the planned batch\. This task is step 1 of the recipe\./)).toBeTruthy();
+    expect(screen.getByText(/The quantities are for the planned batch\. This task is step 1 of the recipe\./)).toBeTruthy();
     expect(screen.getByText("2.5 kg")).toBeTruthy();
     expect(screen.getByText("1,250 ml")).toBeTruthy();
     expect(screen.getByText("Contains: gluten")).toBeTruthy();

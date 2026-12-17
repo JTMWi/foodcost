@@ -14,7 +14,7 @@
   "businessOptions.saved": "Bewaard.",
   "businessOptions.couldnTSaveTryAgain": "Bewaren lukte niet. Probeer het opnieuw.",
   "businessOptions.vatNumber": "Btw-nummer",
-  "businessOptions.vatNumberHint": "Van de zaak, zoals BE 0123.456.749. Het vestigingsnummer van een plaats stel je in bij de vestiging, in de shiftplanning-app.",
+  "businessOptions.vatNumberHint": "Van de zaak, zoals BE 0123.456.749. Het sitenummer van een plaats stel je in bij de site, in de shiftplanning-app.",
   "businessOptions.numberFormat": "Getalnotatie",
   "businessOptions.likeTheAppSLanguage": "Zoals de taal van de app",
   "businessOptions.formatExample": "{{language}}: {{example}}",

@@ -99,7 +99,7 @@ async function cleanComponents(scope: CompanyScope, list: ComponentInput[]) {
   const out = [];
   for (const [i, c] of list.entries()) {
     const field = `components.${i}`;
-    if (!(Number(c.qty) > 0 && Number(c.qty) < 1_000_000)) throw new InputError("Enter an amount more than 0.", `${field}.qty`);
+    if (!(Number(c.qty) > 0 && Number(c.qty) < 1_000_000)) throw new InputError("Enter a quantity more than 0.", `${field}.qty`);
     if ("recipeId" in c) {
       const ok = await scope
         .selectFrom("recipes")
@@ -121,8 +121,8 @@ async function cleanComponents(scope: CompanyScope, list: ComponentInput[]) {
             },
           );
         if (convertQty(1, unit, ok.yield_unit) == null)
-          throw new InputError(`${ok.name} makes an amount in ${ok.yield_unit}; choose a unit like that, or servings.`, `${field}.unit`, {
-            key: "{{name}} makes an amount in {{yield_unit}}; choose a unit like that, or servings.",
+          throw new InputError(`${ok.name} makes a quantity in ${ok.yield_unit}; choose a unit like that, or servings.`, `${field}.unit`, {
+            key: "{{name}} makes a quantity in {{yield_unit}}; choose a unit like that, or servings.",
             values: { name: ok.name, yield_unit: ok.yield_unit },
           });
       }

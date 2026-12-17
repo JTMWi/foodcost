@@ -1,5 +1,5 @@
 {
-  "orderHistory.kicker": "Voorraad",
+  "orderHistory.kicker": "Stock",
   "orderHistory.title": "Bestelgeschiedenis",
   "orderHistory.intro": "Wat de voorbije 12 uur verkocht werd, nieuwste eerst. Als een gast een gerecht terugstuurt, markeer het dan: het wordt geboekt als weggegooid met de reden \"Teruggestuurd door een gast\", en het keukenscherm toont het ook.",
   "orderHistory.none": "De voorbije 12 uur werd niets verkocht.",
@@ -14,6 +14,6 @@
   "orderHistory.cancel": "Nee",
   "orderHistory.allBack": "Alles teruggestuurd",
   "orderHistory.done": "Gemarkeerd als teruggestuurd door een gast.",
-  "orderHistory.back": "Terug naar voorraad",
+  "orderHistory.back": "Terug naar stock",
   "orderHistory.bookAnOrder": "Een bestelling boeken"
 }

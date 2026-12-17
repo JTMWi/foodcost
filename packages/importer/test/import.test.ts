@@ -215,7 +215,7 @@ for (const target of TARGETS) {
         ["Eggs", 2, "each"],
         ["Flour", 1, "tsp"],
       ]);
-      expect(r!.steps.at(-1)!.text).toBe("Without an amount in the original: Salt to taste");
+      expect(r!.steps.at(-1)!.text).toBe("Without a quantity in the original: Salt to taste");
 
       const c2 = await withCompany(db, "a", (s) => importContext(s));
       expect(c2.imported.get("https://x.test/p")).toBe("Pancakes");

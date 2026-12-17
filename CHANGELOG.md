@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Dutch review, and words for quantity, stock and site
+
+- **Quantity and amount (all languages):** a text about a quantity says "quantity" ("hoeveelheid", "quantité"); "amount" is only for money. 20 screen texts and 7 server sentences changed, and the CSV of the stock waste and stock numbers reports has a "Quantity" column where it said "Amount".
+- **Dutch:** "stock" instead of "voorraad" and "site" instead of "vestiging" everywhere (screens, server messages, mail and push, built-in names, compounds such as "stocktelling" and "sitenummer").
+- **Dutch review:** the corrections from the first review round (barcodes, API tokens, asks, account and others) are in, with the English texts that were reworded in the same round.
+
 ## Next: less extra wait
 
 - **Kitchen display:** when telling front of house about a dish with extra wait, the cook can now take 1, 2 or 5 minutes off (as far as is left), besides clearing it all. Dutch and French texts included.

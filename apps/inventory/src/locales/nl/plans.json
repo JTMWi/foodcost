@@ -1,5 +1,5 @@
 {
-  "plans.inventory": "Voorraad",
+  "plans.inventory": "Stock",
   "plans.plans": "Te maken plannen",
   "plans.loading": "Laden…",
   "plans.nothingPlanned": "Er is niets gepland. Voeg een plan toe om te zorgen dat wat het recept nodig heeft bij de voorgestelde bestellingen komt.",
@@ -28,7 +28,7 @@
   "plans.saved": "Plan bewaard: {{servings}} porties {{recipe}}, {{day}}.",
   "plans.changed": "Plan gewijzigd.",
   "plans.booked": "Als gemaakt geboekt: {{servings}} porties {{recipe}}.",
-  "plans.closed": "Plan gesloten. Er is geen voorraad verplaatst.",
+  "plans.closed": "Plan gesloten. Er is geen stock verplaatst.",
   "plans.dropped": "Plan geschrapt.",
-  "plans.tasksStayInTheFoodcostApp": "Een plan aan een persoon geven, het delen met andere vestigingen en doorsturen doe je in {{product}}, bij het recept."
+  "plans.tasksStayInTheFoodcostApp": "Een plan aan een persoon geven, het delen met andere sites en doorsturen doe je in {{product}}, bij het recept."
 }

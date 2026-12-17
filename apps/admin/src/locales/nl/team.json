@@ -6,8 +6,8 @@
   "team.viewerReadOnly": "Kijker (alleen lezen)",
   "team.everythingIncludingOtherOwnersAndClosing": "Alles, ook andere eigenaars en de zaak sluiten.",
   "team.everythingExceptOwnersTeamBackupsSettings": "Alles behalve eigenaars: team, backups, instellingen.",
-  "team.pricesRecipesMenuStockAndOrders": "Prijzen, recepten, kaart, voorraad en bestellingen. Geen team of backups.",
-  "team.recipesAndStockCountsNeverSees": "Recepten en voorraadtellingen. Ziet nooit prijzen of kosten.",
+  "team.pricesRecipesMenuStockAndOrders": "Prijzen, recepten, kaart, stock en bestellingen. Geen team of backups.",
+  "team.recipesAndStockCountsNeverSees": "Recepten en stocktellingen. Ziet nooit prijzen of kosten.",
   "team.canLookAtEverythingExceptStaff": "Kan alles bekijken behalve personeelsgegevens, wijzigt niets.",
   "team.joinOnFoodcost": "Word lid van {{company}} op {{product}}",
   "team.youReInvitedToOnFoodcost": "Je bent uitgenodigd voor {{company}} op {{product}}. Open deze link om je account te maken:",
@@ -51,7 +51,7 @@
   "team.kitchenHelpNoPrices": "Keukenhulp (geen prijzen)",
   "team.chefNoPrices": "Chef (geen prijzen)",
   "team.chefLikeACook": "Hetzelfde als een kok, en ziet de taken van koks en keukenhulp. Ziet nooit prijzen of kosten.",
-  "team.theSameAsACook": "Hetzelfde als een kok: recepten en voorraadtellingen. Ziet nooit prijzen of kosten.",
+  "team.theSameAsACook": "Hetzelfde als een kok: recepten en stocktellingen. Ziet nooit prijzen of kosten.",
   "team.couldnTCopyItHereCopy": "Kopiëren lukte hier niet. De link is geselecteerd: druk op Ctrl+C (Cmd+C op een Mac) om ze te kopiëren.",
   "team.resetLinkFor": "Resetlink voor {{name}}",
   "team.resetLinkWorksOnce": "Ze werkt één keer, tot {{expiresAt}}. Stuur ze zelf naar hen, niet in een groepschat. Ze openen haar en kiezen hun eigen wachtwoord, en zijn overal afgemeld.",
@@ -59,5 +59,5 @@
   "team.makeAResetLink": "Of maak een link om een nieuw wachtwoord te kiezen",
   "team.rolesFor": "Rollen voor {{name}}",
   "team.frontOfHouse": "Zaal (geen prijzen)",
-  "team.frontOfHouseHint": "Bedient gasten: ziet de kaart, recepten en de bestellingen van vandaag, markeert een gerecht als door een gast teruggestuurd, clockt in. Ziet nooit prijzen of kosten, en telt geen voorraad."
+  "team.frontOfHouseHint": "Bedient gasten: ziet de kaart, recepten en de bestellingen van vandaag, markeert een gerecht als door een gast teruggestuurd, clockt in. Ziet nooit prijzen of kosten, en telt geen stock."
 }

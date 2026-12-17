@@ -32,8 +32,8 @@ export const inGroup = (kind: string, group: StockGroup | null | undefined) => !
 /** The most one count or move may say: a slip of a zero or two is caught, a whole warehouse in grams is not. */
 export const QUANTITY_MAX = 10_000_000;
 
-export const quantity = (v: unknown, field: string, what = "The amount") => {
-  // Number(null), Number("") and Number(false) are all 0: an amount that is missing is not a count of nothing.
+export const quantity = (v: unknown, field: string, what = "The quantity") => {
+  // Number(null), Number("") and Number(false) are all 0: a quantity that is missing is not a count of nothing.
   const missing = v == null || typeof v === "boolean" || (typeof v === "string" && !v.trim());
   const n = missing ? Number.NaN : Number(v);
   if (!Number.isFinite(n) || n < 0 || n > QUANTITY_MAX)

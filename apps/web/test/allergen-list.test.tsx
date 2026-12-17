@@ -62,7 +62,7 @@ describe("the allergen list", () => {
     expect(screen.getByText("✓ No allergens")).toBeTruthy();
     expect(screen.getByText("? Not checked", { selector: ".fc-line__value" })).toBeTruthy();
     expect(screen.getByText(/One ingredient has not been checked yet/)).toBeTruthy();
-    expect(screen.getByText(/Based on what your business entered/)).toBeTruthy();
+    expect(screen.getByText(/Based on the information that was entered/)).toBeTruthy();
     // Source of an accepted Open Food Facts list is credited.
     expect(screen.getByText(/openfoodfacts\.org/)).toBeTruthy();
   });

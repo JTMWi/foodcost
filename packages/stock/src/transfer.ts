@@ -88,8 +88,8 @@ export async function transferRecipe(scope: CompanyScope, input: TransferInput):
   const outQty = batch(input.servings, source.unit);
   const inQty = batch(input.servings, target.unit);
   if (outQty == null || inQty == null || !(outQty > 0))
-    throw new InputError(`The amount of ${name} can't be worked out in the unit it is kept in.`, "servings", {
-      key: "The amount of {{name}} can't be worked out in the unit it is kept in.",
+    throw new InputError(`The quantity of ${name} can't be worked out in the unit it is kept in.`, "servings", {
+      key: "The quantity of {{name}} can't be worked out in the unit it is kept in.",
       values: { name },
     });
   const taken = round(outQty);

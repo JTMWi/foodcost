@@ -114,8 +114,8 @@ for (const target of TARGETS) {
       const stock = { name: "Stock", servings: 10, lines: [{ ingredientId: ids.bones!, qty: 2, unit: "kg" }] };
       const update = (y: { qty: number; unit: string } | null | undefined) =>
         withCompany(db, "y", (s) => saveRecipe(s, ctx(), { ...stock, ...(y === undefined ? {} : { yield: y }) }, ids.stock));
-      await expect(update(null)).rejects.toThrow(/Soup uses this recipe by amount \(ml\)/);
-      await expect(update({ qty: 3, unit: "kg" })).rejects.toThrow(/Soup uses this recipe by amount/);
+      await expect(update(null)).rejects.toThrow(/Soup uses this recipe by quantity \(ml\)/);
+      await expect(update({ qty: 3, unit: "kg" })).rejects.toThrow(/Soup uses this recipe by quantity/);
       // Another amount in the same kind of unit is fine: 200 ml of 5 l is 0.04 of 600 = 24 cents.
       await update({ qty: 5, unit: "l" });
       expect((await costs(ids.soup!)).lines[0]).toBe(24);

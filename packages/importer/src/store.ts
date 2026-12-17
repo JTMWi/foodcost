@@ -204,7 +204,7 @@ export async function commitImport(scope: CompanyScope, ctx: ChangeContext, draf
         return { text: clean(t, 4000), ...(handsOnMin ? { handsOnMin } : {}), ...(restMin ? { restMin } : {}) };
       })
       .filter((s) => s.text);
-    if (withoutAmount.length) steps.push({ text: `Without an amount in the original: ${withoutAmount.join("; ")}` });
+    if (withoutAmount.length) steps.push({ text: `Without a quantity in the original: ${withoutAmount.join("; ")}` });
     const n = d.nutrition == null ? { nutrition: null } : cleanNutrition(d.nutrition);
     const id = await saveRecipe(scope, ctx, {
       name: d.name,

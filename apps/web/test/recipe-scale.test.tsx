@@ -97,7 +97,7 @@ describe("scaling a recipe", () => {
     expect(screen.getByText("Type a number above 0, such as 40.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "× 2" }));
     expect(screen.getByText(/1,?200 g Carrot/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Back to the saved amounts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to the saved quantities" }));
     expect(screen.getByText(/600 g Carrot/)).toBeTruthy();
   });
 

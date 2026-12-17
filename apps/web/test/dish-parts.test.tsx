@@ -36,7 +36,7 @@ describe("a dish's part: servings or an amount of a recipe", () => {
     expect(screen.getByLabelText("Servings")).toBeTruthy();
     expect(unitsOffered()).toEqual(["servings", "g", "kg", "oz", "lb"]);
     fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "g" } });
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "150" } });
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "150" } });
     fireEvent.click(screen.getByRole("button", { name: "Save dish" }));
     await waitFor(() => expect(server.sent("/kitchen/menu")).toHaveLength(1));
     expect(server.sent("/kitchen/menu")[0]!.body).toMatchObject({ components: [{ recipeId: "stew", qty: 150, unit: "g" }] });
@@ -98,7 +98,7 @@ describe("a dish's part: servings or an amount of a recipe", () => {
     cleanup();
 
     render(<MenuEditor id="m1" go={() => {}} />);
-    const amount = (await screen.findByLabelText("Amount")) as HTMLInputElement;
+    const amount = (await screen.findByLabelText("Quantity")) as HTMLInputElement;
     expect(amount.value).toBe("150");
     expect((screen.getAllByLabelText("Unit")[0] as HTMLSelectElement).value).toBe("g");
     expect((screen.getAllByLabelText("Unit")[1] as HTMLSelectElement).value).toBe("serving");
