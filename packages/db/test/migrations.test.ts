@@ -134,6 +134,7 @@ describe("pendingMigrations", () => {
         "0067-sales",
         "0068-bank",
         "0069-vat-returns",
+        "0070-parked-orders",
       ],
       isNew: false,
       unknown: [],

@@ -8,5 +8,6 @@
   "kitchenNotices.gotIt": "Got it",
   "kitchenNotices.gotItNamed": "Got it: {{dish}} for {{label}}",
   "kitchenNotices.changed": "Kitchen: {{dish}} for {{label}} was changed. Check the order with your guests.",
-  "kitchenNotices.removed": "Kitchen: {{dish}} for {{label}} was taken off the order."
+  "kitchenNotices.removed": "Kitchen: {{dish}} for {{label}} was taken off the order.",
+  "kitchenNotices.released": "Kitchen: the order for {{label}} ({{dish}}) was started early."
 }

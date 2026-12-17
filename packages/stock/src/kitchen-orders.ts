@@ -56,8 +56,19 @@ export interface Ticket {
   label: string;
   note: string | null;
   at: number;
+  /** When it is wanted, if it was booked ahead; null = for now. */
+  readyAt: number | null;
+  /** When someone let it go before its time; null = not released. */
+  releasedAt: number | null;
+  /** True while it waits for its time: displays list it as upcoming, and it can't be accepted or done. */
+  parked: boolean;
+  /** When a parked order turns into a normal one by itself: the wanted time minus the longest minutes to plate of its dishes. */
+  showsAt: number | null;
   lines: TicketLine[];
 }
+
+/** How far ahead an order can be parked: the business day that is running, never longer than a day. */
+export const PARK_AHEAD_MS = 24 * 3_600_000;
 
 const LINES_MAX = 60;
 const text = (raw: unknown, max: number): string | null => {
@@ -76,6 +87,15 @@ const brief = (list: readonly Addon[]) => list.map((a) => ({ id: a.id, name: a.n
 const toMake = (l: { doneAt: number | null; outAt: number | null }) => l.doneAt == null && l.outAt == null;
 const owns = (stations: readonly string[], stationId: string | null) => !stations.length || !stationId || stations.includes(stationId);
 
+/** The wanted time of a parked order, checked: null when none was given; a minute of slack for a clock a little behind. */
+function cleanReadyAt(raw: unknown, now: number): number | null {
+  if (raw == null) return null;
+  if (typeof raw !== "number" || !Number.isFinite(raw)) throw new InputError("Say when the order is wanted.", "readyAt");
+  if (raw < now - 60_000) throw new InputError("That time has already passed.", "readyAt");
+  if (raw > now + PARK_AHEAD_MS) throw new InputError("An order can be parked for at most a day ahead.", "readyAt");
+  return Math.round(raw);
+}
+
 /** Books an order: a table or a name, and its dishes. Returns the order's id. */
 export async function bookOrder(
   scope: CompanyScope,
@@ -86,6 +106,8 @@ export async function bookOrder(
     lines: unknown;
     userId: string | null;
     now?: number;
+    /** When the order is wanted (epoch ms), to park it until a little before: not in the past, at most a day ahead. Left out = for now. */
+    readyAt?: unknown;
     /** A till's own id for the order (and `id` on each line): sending it again books nothing twice. */
     id?: string;
   },
@@ -132,6 +154,7 @@ export async function bookOrder(
   if (dishes.size !== ids.length) throw new InputError("One of the dishes is no longer on the menu.", "lines");
   const stations = await stationOfDishes(scope, site.id);
   const now = input.now ?? Date.now();
+  const readyAt = cleanReadyAt(input.readyAt, now);
   await sweepNotices(scope, now);
   const id = input.id ?? crypto.randomUUID();
   await scope
@@ -143,6 +166,9 @@ export async function bookOrder(
       created_by: input.userId,
       created_at: now,
       closed_at: null,
+      ready_at: readyAt,
+      released_at: null,
+      released_by: null,
     })
     .execute();
   let position = 0;
@@ -177,8 +203,12 @@ async function tickets(
   siteId: string,
   stations: readonly string[],
   which: "open" | { id: string },
+  now = Date.now(),
 ): Promise<Ticket[]> {
-  let q = scope.selectFrom("kitchen_orders").select(["id", "label", "note", "created_at"]).where("site_id", "=", siteId);
+  let q = scope
+    .selectFrom("kitchen_orders")
+    .select(["id", "label", "note", "created_at", "ready_at", "released_at"])
+    .where("site_id", "=", siteId);
   q = which === "open" ? q.where("closed_at", "is", null) : q.where("id", "=", which.id);
   const orders = await q.orderBy("created_at").limit(200).execute();
   if (!orders.length) return [];
@@ -205,14 +235,22 @@ async function tickets(
         ).map((d) => [d.id, { addons: readAddons(d.addons), served: !!d.serving_instructions || photoIds(d.serving_photos).length > 0 }])
       : [],
   );
-  return orders.map((o) => ({
-    id: o.id,
-    label: o.label,
-    note: o.note,
-    at: Number(o.created_at),
-    lines: lines
-      .filter((l) => l.order_id === o.id)
-      .map((l) => {
+  return orders.map((o) => {
+    const mine = lines.filter((l) => l.order_id === o.id);
+    const readyAt = o.ready_at == null ? null : Number(o.ready_at);
+    const releasedAt = o.released_at == null ? null : Number(o.released_at);
+    const lead = Math.max(0, ...mine.map((l) => (l.plate_minutes ?? 0) + (l.extra_minutes ?? 0))) * 60_000;
+    const showsAt = readyAt == null ? null : readyAt - lead;
+    return {
+      id: o.id,
+      label: o.label,
+      note: o.note,
+      at: Number(o.created_at),
+      readyAt,
+      releasedAt,
+      parked: showsAt != null && releasedAt == null && now < showsAt,
+      showsAt,
+      lines: mine.map((l) => {
         const has = readAddons(l.addons);
         const known = offered.get(l.menu_item_id ?? "");
         const dish = known?.addons ?? [];
@@ -234,15 +272,129 @@ async function tickets(
           served: known?.served ?? false,
         };
       }),
-  }));
+    };
+  });
 }
 
 /**
  * The orders a display still has work on, oldest first: those with a line of its own that is not done. `stations` are the stations the
  * display shows (already checked to exist); none means every line is its own. Every line of such an order is returned, own or not.
  */
-export async function openOrders(scope: CompanyScope, opts: { siteId: string; stations?: readonly string[] }): Promise<Ticket[]> {
-  return (await tickets(scope, opts.siteId, opts.stations ?? [], "open")).filter((t) => t.lines.some((l) => l.own && toMake(l)));
+export async function openOrders(
+  scope: CompanyScope,
+  opts: { siteId: string; stations?: readonly string[]; now?: number },
+): Promise<Ticket[]> {
+  return (await tickets(scope, opts.siteId, opts.stations ?? [], "open", opts.now)).filter(
+    (t) => !t.parked && t.lines.some((l) => l.own && toMake(l)),
+  );
+}
+
+/** The parked orders a display has dishes in, soonest wanted first. Nothing to accept or finish yet; "start now" is `releaseOrder`. */
+export async function upcomingOrders(
+  scope: CompanyScope,
+  opts: { siteId: string; stations?: readonly string[]; now?: number },
+): Promise<Ticket[]> {
+  return (await tickets(scope, opts.siteId, opts.stations ?? [], "open", opts.now))
+    .filter((t) => t.parked && t.lines.some((l) => l.own && toMake(l)))
+    .sort((a, b) => a.readyAt! - b.readyAt! || a.at - b.at);
+}
+
+/** Every parked order of the site, for whoever books orders (they see all dishes, whatever the station). */
+export async function parkedOrders(scope: CompanyScope, opts: { siteId: string; now?: number }): Promise<Ticket[]> {
+  return (await tickets(scope, opts.siteId, [], "open", opts.now))
+    .filter((t) => t.parked)
+    .sort((a, b) => a.readyAt! - b.readyAt! || a.at - b.at);
+}
+
+const refuseParked = (t: Ticket) => {
+  if (t.parked) throw new InputError("That order is parked for later. Start it first.", "id");
+};
+
+/**
+ * A server or a cook lets a parked order go before its time (C1: anyone who may use the order). It is then a normal order. The person
+ * who booked it is told once, unless they released it themselves. Asked twice, or for an order that is not parked, nothing changes.
+ */
+export async function releaseOrder(
+  scope: CompanyScope,
+  input: { orderId: string; siteId: string; by: string; byUser?: boolean; now?: number },
+): Promise<Ticket> {
+  const now = input.now ?? Date.now();
+  const ticket = await one(scope, input.siteId, [], input.orderId, now);
+  if (ticket.parked) {
+    await scope
+      .updateTable("kitchen_orders")
+      .set({ released_at: now, released_by: input.by })
+      .where("id", "=", ticket.id)
+      .where("released_at", "is", null)
+      .execute();
+    const order = await scope.selectFrom("kitchen_orders").select("created_by").where("id", "=", ticket.id).executeTakeFirst();
+    if (order?.created_by && !(input.byUser && order.created_by === input.by))
+      await scope
+        .insertInto("kitchen_order_notices", {
+          id: crypto.randomUUID(),
+          site_id: input.siteId,
+          order_id: ticket.id,
+          line_id: null,
+          kind: "released",
+          label: ticket.label,
+          dish: ticket.lines
+            .map((l) => l.name)
+            .join(", ")
+            .slice(0, 120),
+          minutes: null,
+          for_user: order.created_by,
+          created_at: now,
+          seen_at: null,
+          seen_by: null,
+        })
+        .execute();
+  }
+  return one(scope, input.siteId, [], input.orderId, now);
+}
+
+/** Puts a released order back to waiting for its time, as long as no dish was accepted or done. */
+export async function parkAgain(scope: CompanyScope, input: { orderId: string; siteId: string; now?: number }): Promise<Ticket> {
+  const now = input.now ?? Date.now();
+  const ticket = await one(scope, input.siteId, [], input.orderId, now);
+  if (ticket.releasedAt == null || ticket.readyAt == null) return ticket;
+  if (ticket.lines.some((l) => l.acceptedAt != null || l.doneAt != null)) throw new InputError("The kitchen already started on it.", "id");
+  if (ticket.readyAt <= now) throw new InputError("Its time has come, so it can't wait any more.", "id");
+  await scope.updateTable("kitchen_orders").set({ released_at: null, released_by: null }).where("id", "=", ticket.id).execute();
+  return one(scope, input.siteId, [], input.orderId, now);
+}
+
+/** Changes the wanted time of an order that has not started (parked or released, nothing accepted). */
+export async function moveParked(
+  scope: CompanyScope,
+  input: { orderId: string; siteId: string; readyAt: unknown; now?: number },
+): Promise<Ticket> {
+  const now = input.now ?? Date.now();
+  const ticket = await one(scope, input.siteId, [], input.orderId, now);
+  if (ticket.readyAt == null) throw new InputError("That order was not parked.", "id");
+  if (ticket.lines.some((l) => l.acceptedAt != null || l.doneAt != null)) throw new InputError("The kitchen already started on it.", "id");
+  const readyAt = cleanReadyAt(input.readyAt, now);
+  if (readyAt == null) throw new InputError("Say when the order is wanted.", "readyAt");
+  await scope
+    .updateTable("kitchen_orders")
+    .set({ ready_at: readyAt, released_at: null, released_by: null })
+    .where("id", "=", ticket.id)
+    .execute();
+  return one(scope, input.siteId, [], input.orderId, now);
+}
+
+/** Takes a parked order off before the kitchen started on it: its dishes are removed and the order closes. */
+export async function cancelParked(scope: CompanyScope, input: { orderId: string; siteId: string; now?: number }): Promise<void> {
+  const now = input.now ?? Date.now();
+  const ticket = await one(scope, input.siteId, [], input.orderId, now);
+  if (ticket.readyAt == null) throw new InputError("Only an order booked for later can be taken off here.", "id");
+  if (ticket.lines.some((l) => l.acceptedAt != null || l.doneAt != null)) throw new InputError("The kitchen already started on it.", "id");
+  await scope
+    .updateTable("kitchen_order_lines")
+    .set({ removed_at: now })
+    .where("order_id", "=", ticket.id)
+    .where("removed_at", "is", null)
+    .execute();
+  await scope.updateTable("kitchen_orders").set({ closed_at: now }).where("id", "=", ticket.id).execute();
 }
 
 /** Closes the order when nothing is left to make (done, taken off or out of stock). True when it closed. */
@@ -258,8 +410,8 @@ async function closeIfFinished(scope: CompanyScope, orderId: string, now: number
   return true;
 }
 
-async function one(scope: CompanyScope, siteId: string, stations: readonly string[], orderId: string): Promise<Ticket> {
-  const found = (await tickets(scope, siteId, stations, { id: orderId }))[0];
+async function one(scope: CompanyScope, siteId: string, stations: readonly string[], orderId: string, now?: number): Promise<Ticket> {
+  const found = (await tickets(scope, siteId, stations, { id: orderId }, now))[0];
   if (!found) throw new InputError("That order isn't there any more.", "id");
   return found;
 }
@@ -304,7 +456,8 @@ export async function acceptOrder(
 ): Promise<Ticket> {
   const stations = input.stations ?? [];
   const now = input.now ?? Date.now();
-  const ticket = await one(scope, input.siteId, stations, input.orderId);
+  const ticket = await one(scope, input.siteId, stations, input.orderId, now);
+  refuseParked(ticket);
   const ids = ticket.lines.filter((l) => l.own && l.acceptedAt == null && toMake(l)).map((l) => l.id);
   if (ids.length) await scope.updateTable("kitchen_order_lines").set({ accepted_at: now }).where("id", "in", ids).execute();
   return one(scope, input.siteId, stations, input.orderId);
@@ -328,7 +481,8 @@ export async function finishLines(
 ): Promise<Ticket> {
   const stations = input.stations ?? [];
   const now = input.now ?? Date.now();
-  const ticket = await one(scope, input.siteId, stations, input.orderId);
+  const ticket = await one(scope, input.siteId, stations, input.orderId, now);
+  refuseParked(ticket);
   const mine = ticket.lines.filter((l) => l.own && toMake(l) && (!input.lineId || l.id === input.lineId));
   if (input.lineId && !mine.length) throw new InputError("That dish isn't open on this display.", "lineId");
   const rows = mine.length
@@ -517,7 +671,7 @@ export async function markOut(
  * who books orders gets it. What touches other guests too (a dish out of stock, or back) goes to everyone who books orders at once.
  * One tap by anyone who got it confirms it for all.
  */
-export type NoticeKind = "wait" | "out" | "back" | "changed" | "removed";
+export type NoticeKind = "wait" | "out" | "back" | "changed" | "removed" | "released";
 export interface OrderNotice {
   id: string;
   kind: NoticeKind;
