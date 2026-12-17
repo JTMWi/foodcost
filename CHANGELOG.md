@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - **Dutch:** the phone app, the Stock app, the store screens (TVs and kiosks) and the shared words now have Dutch texts, drafted for review by native speakers. Pick Dutch under You, Language. Shifty and the back office follow.
 
+## Next: a greeting on the Stock app's Home
+
+- **Stock app:** Home opens with a small greeting by first name and the time of day, as the phone app's Home does.
+
 ## Next: roster checks in Dutch
 
 - **Shifty:** the sentences of the roster checks (rest, breaks, students, extras, minors, Dimona) now come with their values, so a screen in Dutch shows them in Dutch. English wording is unchanged.
