@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: less extra wait
+
+- **Kitchen display:** when telling front of house about a dish with extra wait, the cook can now take 1, 2 or 5 minutes off (as far as is left), besides clearing it all. Dutch and French texts included.
+
 ## Next: Dutch wording fix
 
 - **Dutch:** three texts said "bedrag" (money) where a quantity is meant (the amount of a made, wasted or received item, an add-on, and a part of a dish); they say "hoeveelheid" now.
