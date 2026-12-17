@@ -100,6 +100,8 @@ export interface Finding {
   day: string;
   /** A sentence for the planner: what is wrong and what to do. */
   message: string;
+  /** The same sentence as a text with values, for a screen in another language (`serverText`): hours are numbers. */
+  say: { key: string; values: Record<string, string | number> };
 }
 
 const covers = (from: string, to: string | null, day: string) => from <= day && (to === null || to >= day);
@@ -147,10 +149,25 @@ export function runChecks(w: CheckWorld): Finding[] {
     byPerson.set(s.staffId, [...(byPerson.get(s.staffId) ?? []), s]);
   }
   const people = new Map(w.people.map((p) => [p.id, p]));
-  const say = (check: CheckId, s: CheckShift, message: string) => {
+  /** `key` is the sentence with `{{name}}` places; a value named `xH` is minutes, shown in English as "2 hours" and sent as hours. */
+  const say = (check: CheckId, s: CheckShift, key: string, values: Record<string, string | number> = {}) => {
     if (!inFocus(s) || w.off?.includes(check)) return;
     const overridden = CHECKS[check] === "block" && s.overridden.includes(check);
-    out.push({ check, level: CHECKS[check], overridden, shiftId: s.id, staffId: s.staffId!, day: s.day, message });
+    const message = key.replace(/\{\{(\w+?)(H?)\}\}( hours)?/g, (all, name: string, h: string) =>
+      h ? hours(Number(values[name + h])) : String(values[name]),
+    );
+    const sent: Record<string, string | number> = {};
+    for (const [name, v] of Object.entries(values)) sent[name] = name.endsWith("H") ? Math.round((Number(v) / 60) * 10) / 10 : v;
+    out.push({
+      check,
+      level: CHECKS[check],
+      overridden,
+      shiftId: s.id,
+      staffId: s.staffId!,
+      day: s.day,
+      message,
+      say: { key, values: sent },
+    });
   };
 
   // Extras' days of the whole business, per year: agency extras count too.
@@ -172,7 +189,8 @@ export function runChecks(w: CheckWorld): Finding[] {
       say(
         "extra_days_business",
         s,
-        `This is day ${days.size} of the ${limit} days a year the business may use extras. Past ${limit}, extras are declared as ordinary staff.`,
+        "This is day {{days}} of the {{limit}} days a year the business may use extras. Past {{limit}}, extras are declared as ordinary staff.",
+        { days: days.size, limit },
       );
   }
 
@@ -203,13 +221,18 @@ export function runChecks(w: CheckWorld): Finding[] {
         say(
           "no_contract",
           s,
-          `${p.name} has no contract that covers ${s.day}. Add one under People, or the checks can't tell what applies.`,
+          "{{name}} has no contract that covers {{day}}. Add one under People, or the checks can't tell what applies.",
+          { name: p.name, day: s.day },
         );
 
       if (kind === "student") {
         if (!has("student_contract"))
-          say("student_contract", s, `${p.name} has no signed student contract on record for ${s.day}. Add it under People, Documents.`);
-        if (!has("enrolment")) say("student_enrolment", s, `${p.name} has no enrolment certificate on record for ${s.day}.`);
+          say("student_contract", s, "{{name}} has no signed student contract on record for {{day}}. Add it under People, Documents.", {
+            name: p.name,
+            day: s.day,
+          });
+        if (!has("enrolment"))
+          say("student_enrolment", s, "{{name}} has no enrolment certificate on record for {{day}}.", { name: p.name, day: s.day });
         const mine = p.studentYears.find((y) => y.year === year);
         const used = (studentSoFar.get(year) ?? mine?.hoursElsewhere ?? 0) + studentHours(s);
         studentSoFar.set(year, used);
@@ -218,10 +241,16 @@ export function runChecks(w: CheckWorld): Finding[] {
           say(
             "student_hours",
             s,
-            `With this shift ${p.name} is at ${used} of ${limit} student hours in ${year}. Hours past ${limit} cost ordinary contributions: plan someone else, or accept that for this student under People.`,
+            "With this shift {{name}} is at {{used}} of {{limit}} student hours in {{year}}. Hours past {{limit}} cost ordinary contributions: plan someone else, or accept that for this student under People.",
+            { name: p.name, used, limit, year },
           );
         else if (used >= (limit * w.rules("student.warnPercent", s.day)) / 100 && used <= limit)
-          say("student_hours_near", s, `With this shift ${p.name} is at ${used} of ${limit} student hours in ${year}.`);
+          say("student_hours_near", s, "With this shift {{name}} is at {{used}} of {{limit}} student hours in {{year}}.", {
+            name: p.name,
+            used,
+            limit,
+            year,
+          });
       }
 
       if (kind === "flexi") {
@@ -229,13 +258,15 @@ export function runChecks(w: CheckWorld): Finding[] {
           say(
             "flexi_framework",
             s,
-            `${p.name} has no signed flexi-job framework agreement on record for ${s.day}. Add it under People, Documents.`,
+            "{{name}} has no signed flexi-job framework agreement on record for {{day}}. Add it under People, Documents.",
+            { name: p.name, day: s.day },
           );
         if (!has("flexi_ok"))
           say(
             "flexi_ok",
             s,
-            `No OK from the RSZ is on record for ${p.name}'s flexi-job in ${quarterOf(s.day)}. Declare the quarter and note the answer under People, Documents.`,
+            "No OK from the RSZ is on record for {{name}}'s flexi-job in {{quarter}}. Declare the quarter and note the answer under People, Documents.",
+            { name: p.name, quarter: quarterOf(s.day) },
           );
       }
 
@@ -250,33 +281,42 @@ export function runChecks(w: CheckWorld): Finding[] {
           say(
             "extra_third_day",
             s,
-            `${p.name} would work as an extra on ${run} days in a row. More than ${row} makes the whole run ordinary employment: plan someone else or break the run.`,
+            "{{name}} would work as an extra on {{run}} days in a row. More than {{row}} makes the whole run ordinary employment: plan someone else or break the run.",
+            { name: p.name, run, row },
           );
         const limit = w.rules("extra.daysPerPerson", s.day);
         if (days.size >= (limit * w.rules("extra.warnPercent", s.day)) / 100)
-          say("extra_days_person", s, `This is day ${days.size} of the ${limit} days a year ${p.name} may work as an extra.`);
+          say("extra_days_person", s, "This is day {{days}} of the {{limit}} days a year {{name}} may work as an extra.", {
+            days: days.size,
+            limit,
+            name: p.name,
+          });
         const least = w.rules("extra.minMinutes", s.day);
         if (s.endMin - s.startMin < least)
           say(
             "extra_short",
             s,
-            `An extra's shift under ${hours(least)} can't be declared with a start and an end time; it is declared with the start only and counts as 6 hours.`,
+            "An extra's shift under {{leastH}} hours can't be declared with a start and an end time; it is declared with the start only and counts as 6 hours.",
+            { leastH: least },
           );
       }
 
       if (age !== null && minor) {
         const end = w.rules(age < 16 ? "minor.under16EndMinute" : "minor.under18EndMinute", s.day);
         if (s.endMin > end)
-          say(
-            "minor_late",
-            s,
-            `${p.name} is ${age} on ${s.day} and may not work after ${formatTime(end)}. This shift ends at ${formatTime(s.endMin)}.`,
-          );
+          say("minor_late", s, "{{name}} is {{age}} on {{day}} and may not work after {{latest}}. This shift ends at {{shiftEnd}}.", {
+            name: p.name,
+            age,
+            day: s.day,
+            latest: formatTime(end),
+            shiftEnd: formatTime(s.endMin),
+          });
         if (weekdayOf(s.day) === 6 && shifts.some((o) => o.day === addDays(s.day, -7)))
           say(
             "minor_sundays",
             s,
-            `${p.name} is under 18 and would work a second Sunday in a row. Someone under 18 works at most one Sunday in two.`,
+            "{{name}} is under 18 and would work a second Sunday in a row. Someone under 18 works at most one Sunday in two.",
+            { name: p.name },
           );
       }
 
@@ -288,25 +328,36 @@ export function runChecks(w: CheckWorld): Finding[] {
           say(
             "rest_daily",
             s,
-            `${p.name} has ${hours(Math.max(0, gap))} of rest before this shift, after the one that ends ${prev.endMin >= 1440 ? addDays(prev.day, 1) : prev.day} ${formatTime(prev.endMin % 1440)}. The least is ${hours(need)}.`,
+            "{{name}} has {{gapH}} hours of rest before this shift, after the one that ends {{prevDay}} {{prevEnd}}. The least is {{needH}} hours.",
+            {
+              name: p.name,
+              gapH: Math.max(0, gap),
+              prevDay: prev.endMin >= 1440 ? addDays(prev.day, 1) : prev.day,
+              prevEnd: formatTime(prev.endMin % 1440),
+              needH: need,
+            },
           );
       }
 
       const longest = w.rules(minor ? "break.afterMinutesMinor" : "break.afterMinutes", s.day);
       if (s.breakMin === 0 && s.endMin - s.startMin > longest)
-        say("break_missing", s, `This shift is longer than ${hours(longest)} and has no break.`);
+        say("break_missing", s, "This shift is longer than {{longestH}} hours and has no break.", { longestH: longest });
 
       if (kind === "fixed" && contract!.weeklyMinutes !== null) {
         const partTime = contract!.weeklyMinutes < w.rules("partTime.fullWeekMinutes", s.day);
         const least = w.rules("partTime.minShiftMinutes", s.day);
         if (partTime && s.endMin - s.startMin < least)
-          say("short_shift", s, `A part-time worker's shift is at least ${hours(least)}. This one is ${hours(s.endMin - s.startMin)}.`);
+          say("short_shift", s, "A part-time worker's shift is at least {{leastH}} hours. This one is {{lengthH}} hours.", {
+            leastH: least,
+            lengthH: s.endMin - s.startMin,
+          });
         const notice = w.rules("notice.workingDays", s.day);
         if (partTime && contract!.variableRoster && !s.toldAsIs && s.day >= w.today && workingDaysUntil(w.country, w.today, s.day) < notice)
           say(
             "late_notice",
             s,
-            `${p.name} has a changing part-time roster and must know a shift ${notice} working days ahead. This one is told later than that: agree it with ${p.name} first.`,
+            "{{name}} has a changing part-time roster and must know a shift {{notice}} working days ahead. This one is told later than that: agree it with {{name}} first.",
+            { name: p.name, notice },
           );
       }
 
@@ -314,7 +365,8 @@ export function runChecks(w: CheckWorld): Finding[] {
         say(
           "dimona_unfiled",
           s,
-          `No Dimona declaration is on record for this shift of ${p.name}. File it before the shift starts and mark it under Dimona.`,
+          "No Dimona declaration is on record for this shift of {{name}}. File it before the shift starts and mark it under Dimona.",
+          { name: p.name },
         );
 
       // Once a week, on the person's last shift of that week.
@@ -338,7 +390,8 @@ export function runChecks(w: CheckWorld): Finding[] {
           say(
             "rest_weekly",
             s,
-            `${p.name} has no unbroken rest of ${hours(need)} around the week of ${week}; the longest is ${hours(best)}.`,
+            "{{name}} has no unbroken rest of {{needH}} hours around the week of {{week}}; the longest is {{bestH}} hours.",
+            { name: p.name, needH: need, week, bestH: best },
           );
 
         if (kind === "fixed" && contract!.weeklyMinutes !== null) {
@@ -350,7 +403,8 @@ export function runChecks(w: CheckWorld): Finding[] {
             say(
               "overtime",
               s,
-              `${p.name} is planned ${hours(total)} above contract hours in ${year}; the ceiling for voluntary overtime is ${hours(limit)}.`,
+              "{{name}} is planned {{totalH}} hours above contract hours in {{year}}; the ceiling for voluntary overtime is {{limitH}} hours.",
+              { name: p.name, totalH: total, year, limitH: limit },
             );
         }
       }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, LinkLine, Notice, ScreenHeader, TextField, serverText, textsOf, type Say } from "@foodcost/ui";
 import { api, changesPeople, plansRoster, problemOf } from "../api.ts";
 import { addDays, dateName, dayName, mondayOf } from "../days.ts";
 import { Check, day as plainDay } from "../form.tsx";
@@ -16,6 +16,7 @@ export interface Finding {
   staffId: string;
   day: string;
   message: string;
+  say?: Say;
 }
 interface Override {
   shiftId: string;
@@ -156,7 +157,7 @@ export function Checks({
                         <strong>
                           {f.level === "warn" ? t("checks.warning") : f.overridden ? t("checks.letThrough") : t("checks.blocks")}
                         </strong>{" "}
-                        {f.message}
+                        {serverText(f.message, f.say)}
                       </li>
                     ))}
                   </ul>
