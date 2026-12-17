@@ -23,6 +23,7 @@ import { OrderDetail, Orders } from "./screens/Orders.tsx";
 import en from "./locales/en/app.json";
 
 // The reports are opened rarely and need the server anyway: fetched on first use, so the first script stays small.
+const Plans = lazy(async () => ({ default: (await import("./screens/Plans.tsx")).Plans }));
 const Numbers = lazy(async () => ({ default: (await import("./screens/Numbers.tsx")).Numbers }));
 
 const t = textsOf("inventory", en);
@@ -169,6 +170,12 @@ export function App() {
     if (section === "take" && id) return <Stocktake key={id} id={id} company={company} go={go} />;
     if (section === "move" && (id === "received" || id === "moved" || id === "wasted"))
       return <Movement key={path} kind={id as MoveKind} itemId={action} company={company} go={go} />;
+    if (section === "plans")
+      return (
+        <Suspense fallback={null}>
+          <Plans company={company} go={go} />
+        </Suspense>
+      );
     if (section === "orders") return <Orders company={company} go={go} />;
     if (section === "order" && id) return <OrderDetail key={id} id={id} company={company} go={go} />;
     if (section === "numbers")

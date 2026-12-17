@@ -16,7 +16,7 @@ import {
   useStockGroup,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
-import { api, ApiError, countsStock, seesNumbers, type StockView, type StocktakeHead } from "../api.ts";
+import { api, ApiError, countsStock, seesNumbers, setsUpStock, type StockView, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, packsAndLoose, qty } from "../format.ts";
 import { cached, keep } from "../offline.ts";
@@ -147,6 +147,15 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
               sub={t("home.whatToOrderPerSupplierAnd")}
               value=""
             />
+            {countsStock(company.role) || setsUpStock(company.role) ? (
+              <LinkLine
+                href="#plans"
+                onOpen={() => go("plans")}
+                label={<strong>{t("home.plans")}</strong>}
+                sub={t("home.plansSub")}
+                value=""
+              />
+            ) : null}
             {seesNumbers(company.role) ? (
               <LinkLine
                 href="#numbers"
