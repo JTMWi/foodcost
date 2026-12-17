@@ -1,0 +1,12 @@
+{
+  "kitchenNotices.title": "Uit de keuken",
+  "kitchenNotices.wait_one": "Keuken: {{dish}} voor {{label}} duurt {{count}} minuut langer.",
+  "kitchenNotices.wait_other": "Keuken: {{dish}} voor {{label}} duurt {{count}} minuten langer.",
+  "kitchenNotices.out": "Keuken: {{dish}} voor {{label}} is niet meer op voorraad en wordt niet gemaakt.",
+  "kitchenNotices.back": "Keuken: {{dish}} voor {{label}} is weer op voorraad en wordt gemaakt.",
+  "kitchenNotices.notYours": "Wie deze bestelling boekte, heeft ze nog niet bevestigd.",
+  "kitchenNotices.gotIt": "Begrepen",
+  "kitchenNotices.gotItNamed": "Begrepen: {{dish}} voor {{label}}",
+  "kitchenNotices.changed": "Keuken: {{dish}} voor {{label}} werd gewijzigd. Controleer de bestelling met je gasten.",
+  "kitchenNotices.removed": "Keuken: {{dish}} voor {{label}} werd van de bestelling gehaald."
+}

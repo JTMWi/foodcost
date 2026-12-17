@@ -1,0 +1,11 @@
+{
+  "app.loading": "Laden…",
+  "app.pairIntro": "Dit scherm is nog niet ingesteld. Open de back office van {{product}} en voeg een scherm toe met deze code.",
+  "app.codeLabel": "Koppelcode",
+  "app.pairHow": "Kies in de back office Schermen, dan Een scherm toevoegen, en typ de code in. Ze werkt 15 minuten.",
+  "app.offline": "Geen verbinding met de server. We proberen opnieuw.",
+  "app.nothingToShow": "{{name}} heeft nog niets om te tonen. Kies in de back office wat het toont.",
+  "app.mayBeOutOfDate": "Dit scherm is misschien niet meer actueel.",
+  "app.switchedOff": "Winkelschermen staan uit voor deze zaak.",
+  "app.switchedOffHow": "Een eigenaar of admin kan ze aanzetten in de back office, bij Apps. Dit scherm blijft gekoppeld en start vanzelf weer."
+}

@@ -123,7 +123,7 @@ describe("unit names", () => {
     expect(unitName("pinch", 2)).toBe("pinch");
   });
 
-  it("lets a language give only the units that differ, the rest stay as in English", async () => {
+  it("takes unit names from the language file", async () => {
     browserSpeaks("nl-BE");
     const { unitShort, unitName, startLanguage } = await open();
     await import("../src/texts");
@@ -133,7 +133,7 @@ describe("unit names", () => {
     expect(unitName("each", 4)).toBe("stuks");
     expect(unitShort("tbsp")).toBe("el");
     expect(unitShort("kg")).toBe("kg");
-    expect(unitName("kg", 2)).toBe("kilograms");
+    expect(unitName("kg", 2)).toBe("kilogram");
   });
 });
 

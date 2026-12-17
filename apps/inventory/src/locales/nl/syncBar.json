@@ -1,0 +1,11 @@
+{
+  "syncBar.countsKeptOnThisPhone_one": "1 telling bewaard op deze telefoon.",
+  "syncBar.countsKeptOnThisPhone_other": "{{count}} tellingen bewaard op deze telefoon.",
+  "syncBar.sending": "Versturen…",
+  "syncBar.theyLlBeSentInA": "Ze worden zo meteen verstuurd.",
+  "syncBar.noSignalTheyLlBeSent": "Geen verbinding: ze worden verstuurd zodra die terug is.",
+  "syncBar.sendNow": "Nu versturen",
+  "syncBar.noSignalYouCanKeepCounting": "Geen verbinding. Je kunt blijven tellen: tellingen blijven op deze telefoon tot ze terug is.",
+  "syncBar.notSaved": "{{label}}: niet bewaard. {{error}}",
+  "syncBar.ok": "OK"
+}

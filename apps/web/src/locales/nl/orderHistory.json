@@ -1,0 +1,19 @@
+{
+  "orderHistory.kicker": "Voorraad",
+  "orderHistory.title": "Bestelgeschiedenis",
+  "orderHistory.intro": "Wat de voorbije 12 uur verkocht werd, nieuwste eerst. Als een gast een gerecht terugstuurt, markeer het dan: het wordt geboekt als weggegooid met de reden \"Teruggestuurd door een gast\", en het keukenscherm toont het ook.",
+  "orderHistory.none": "De voorbije 12 uur werd niets verkocht.",
+  "orderHistory.line": "{{qty}} × {{name}}",
+  "orderHistory.when": "{{time}}, {{who}}",
+  "orderHistory.someone": "iemand",
+  "orderHistory.sentBack_one": "{{count}} teruggestuurd door een gast",
+  "orderHistory.sentBack_other": "{{count}} teruggestuurd door een gast",
+  "orderHistory.markSentBack": "Teruggestuurd door gast",
+  "orderHistory.markNamed": "Markeer één {{name}} als teruggestuurd door een gast",
+  "orderHistory.confirm": "Ja, er werd er één teruggestuurd",
+  "orderHistory.cancel": "Nee",
+  "orderHistory.allBack": "Alles teruggestuurd",
+  "orderHistory.done": "Gemarkeerd als teruggestuurd door een gast.",
+  "orderHistory.back": "Terug naar voorraad",
+  "orderHistory.bookAnOrder": "Een bestelling boeken"
+}

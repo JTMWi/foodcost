@@ -1,0 +1,19 @@
+{
+  "personal.couldnTSaveTryAgain": "Opslaan lukte niet. Probeer opnieuw.",
+  "personal.hideNutrition": "Voeding verbergen",
+  "personal.showNutrition": "Voeding tonen",
+  "personal.onRecipes": "Op recepten",
+  "personal.nutrition": "Voeding",
+  "personal.usual": "Zoals gebruikelijk voor mijn rol",
+  "personal.show": "Altijd tonen",
+  "personal.hide": "Nooit tonen",
+  "personal.hint": "Alleen voor jou, op elke telefoon die je gebruikt. Allergenen worden altijd getoond.",
+  "personal.openOn": "Wanneer de app opent",
+  "personal.openOnLabel": "Openen op",
+  "personal.openOnHome": "Home (gebruikelijk)",
+  "personal.openOnRecipes": "Recepten",
+  "personal.openOnPrices": "Prijzen",
+  "personal.openOnMenu": "Menu",
+  "personal.openOnStock": "Voorraad",
+  "personal.openOnHint": "Alleen voor jou, op elke telefoon die je gebruikt. Een link naar een scherm opent nog altijd dat scherm."
+}

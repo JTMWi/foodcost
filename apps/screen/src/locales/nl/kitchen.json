@@ -1,0 +1,10 @@
+{
+  "kitchen.switch": "Wat dit scherm toont",
+  "kitchen.orders": "Bestellingen",
+  "kitchen.tasks": "Taken",
+  "kitchen.newOrders_one": "Er is een nieuwe bestelling binnengekomen.",
+  "kitchen.newOrders_other": "Er zijn {{count}} nieuwe bestellingen binnengekomen.",
+  "kitchen.showOrders": "Bestellingen tonen",
+  "kitchen.tapForSound": "Tik één keer op het scherm zodat het alarm kan klinken als er een bestelling binnenkomt.",
+  "kitchen.loading": "Laden…"
+}
