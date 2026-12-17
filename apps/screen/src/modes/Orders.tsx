@@ -236,6 +236,18 @@ function Tickets({ look }: { look: OrderLook }) {
                               {t("tickets.wait", { count: m })}
                             </button>
                           ))}
+                          {WAIT_STEPS.filter((m) => m < (l.extraMinutes ?? 0)).map((m) => (
+                            <button
+                              key={`less${m}`}
+                              type="button"
+                              className="sc-button"
+                              disabled={busy}
+                              aria-label={t("tickets.lessNamed", { count: m, name: l.name })}
+                              onClick={() => void send(`/tickets/${o.id}/wait`, { lineId: l.id, minutes: -m })}
+                            >
+                              {t("tickets.less", { count: m })}
+                            </button>
+                          ))}
                           {l.extraMinutes ? (
                             <button
                               type="button"
