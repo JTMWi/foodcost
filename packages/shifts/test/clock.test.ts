@@ -61,6 +61,34 @@ for (const target of TARGETS) {
       });
     });
 
+    it("is one clock: in by one way and out by another is one session", async () => {
+      await a(async (s) => {
+        const day = "2027-01-12";
+        const as = (source: "kiosk" | "till" | "nfc" | "phone") => ({ staffId: "ann-a", source, userId: null, siteId: "main-a" });
+        // In on the kiosk, a break started on the till and ended on the tag, out on the phone.
+        await clockAction(s, { ...as("kiosk"), action: "in" }, at(day, "09:00"));
+        expect((await clockAction(s, { ...as("till"), action: "break_start" }, at(day, "12:00"))).status).toBe("break");
+        expect((await clockAction(s, { ...as("nfc"), action: "break_end" }, at(day, "12:30"))).status).toBe("in");
+        await clockAction(s, { ...as("phone"), action: "out" }, at(day, "17:00"));
+        // In on the phone and out on the till, the next day.
+        const next = "2027-01-13";
+        await clockAction(s, { ...as("phone"), action: "in" }, at(next, "10:00"));
+        expect((await clockAction(s, { ...as("till"), action: "out" }, at(next, "14:00"))).status).toBe("out");
+        const events = await clockEvents(s, { from: day, to: next, staffId: "ann-a" });
+        expect(events.map((e) => [e.type, e.source])).toEqual([
+          ["clock.in", "kiosk"],
+          ["break.start", "till"],
+          ["break.end", "nfc"],
+          ["clock.out", "phone"],
+          ["clock.in", "phone"],
+          ["clock.out", "till"],
+        ]);
+        const sessions = sessionsOf(events);
+        // 09:00 to 17:00 less a half hour break, then 10:00 to 14:00.
+        expect(sessions.map((x) => sessionMinutes(x, NOW))).toEqual([450, 240]);
+      });
+    });
+
     it("records a repeated send once and refuses a reused id for something else", async () => {
       await a(async (s) => {
         const first = await clockAction(
