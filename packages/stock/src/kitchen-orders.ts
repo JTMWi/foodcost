@@ -67,6 +67,21 @@ export interface Ticket {
   lines: TicketLine[];
 }
 
+/**
+ * When a parked order turns into a normal one by itself, or null when it is not parked at `now`: the wanted time minus the longest
+ * minutes to plate (with extra wait) of its dishes, unless someone released it.
+ */
+export function parkedUntil(
+  order: { readyAt: number | null; releasedAt: number | null },
+  lines: readonly { plateMinutes: number | null; extraMinutes: number | null }[],
+  now: number,
+): number | null {
+  if (order.readyAt == null || order.releasedAt != null) return null;
+  const lead = Math.max(0, ...lines.map((l) => (l.plateMinutes ?? 0) + (l.extraMinutes ?? 0))) * 60_000;
+  const showsAt = order.readyAt - lead;
+  return now < showsAt ? showsAt : null;
+}
+
 /** How far ahead an order can be parked: the business day that is running, never longer than a day. */
 export const PARK_AHEAD_MS = 24 * 3_600_000;
 
@@ -241,6 +256,12 @@ async function tickets(
     const releasedAt = o.released_at == null ? null : Number(o.released_at);
     const lead = Math.max(0, ...mine.map((l) => (l.plate_minutes ?? 0) + (l.extra_minutes ?? 0))) * 60_000;
     const showsAt = readyAt == null ? null : readyAt - lead;
+    const parked =
+      parkedUntil(
+        { readyAt, releasedAt },
+        mine.map((l) => ({ plateMinutes: l.plate_minutes, extraMinutes: l.extra_minutes })),
+        now,
+      ) != null;
     return {
       id: o.id,
       label: o.label,
@@ -248,7 +269,7 @@ async function tickets(
       at: Number(o.created_at),
       readyAt,
       releasedAt,
-      parked: showsAt != null && releasedAt == null && now < showsAt,
+      parked,
       showsAt,
       lines: mine.map((l) => {
         const has = readAddons(l.addons);

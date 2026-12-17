@@ -20,6 +20,7 @@ nothing from the rest of the repository, and a test keeps it that way.
 | `KitchenState` | Foodcost to till | 0.3.0 |
 | `clock.in`, `clock.out` in an `EventBatch` | Till to Foodcost | 0.3.0 |
 | `establishmentNumber` in `TillSettings` (optional) | Foodcost to till | 0.4.0 |
+| `readyAt` in `order.sent` (optional), the event `order.released`, `parkedUntil` in `KitchenState` orders (optional) | Till to Foodcost, and back | 0.5.0 |
 
 Still to come: breaks on the clock, money in and out, and the day's totals for checking against Foodcost's figures.
 

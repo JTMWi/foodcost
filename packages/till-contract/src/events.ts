@@ -22,6 +22,12 @@ export interface OrderSent extends EventBase {
   /** The table or the name it is for. */
   label: string;
   note: string | null;
+  /**
+   * Optional (0.5.0). When the guests want this round, epoch milliseconds. The kitchen then keeps it as upcoming and shows it as a
+   * normal order a little before this time (the longest minutes to plate of its dishes); a cook or `order.released` can start it
+   * earlier. Left out, or in the past: for now. At most a day ahead.
+   */
+  readyAt?: number;
   lines: OrderLine[];
 }
 export interface OrderLine {
@@ -32,6 +38,12 @@ export interface OrderLine {
   /** 1 to 99. */
   quantity: number;
   note: string | null;
+}
+
+/** A server starts a round that was sent with `readyAt` now: the kitchen shows it as a normal order. Asked again, or for an order that is not parked, nothing changes. */
+export interface OrderReleased extends EventBase {
+  type: "order.released";
+  orderId: string;
 }
 
 /** Lines of a sent order change before the kitchen made them: another quantity, or 0 to take the dish off. */
@@ -92,7 +104,7 @@ export interface ClockPunch extends EventBase {
   staffId: string;
 }
 
-export type TillEvent = OrderSent | OrderChanged | SaleClosed | ClockPunch;
+export type TillEvent = OrderSent | OrderChanged | OrderReleased | SaleClosed | ClockPunch;
 export type TillEventType = TillEvent["type"];
 
 /** What a till posts: at most `EVENTS_MAX` events, oldest first. */
@@ -126,6 +138,7 @@ export const orderSentSchema: Schema = {
     orderId: id,
     label: text(40),
     note: textOrNull(200),
+    readyAt: { type: "integer", minimum: 0 },
     lines: {
       type: "array",
       minItems: 1,
@@ -138,6 +151,14 @@ export const orderSentSchema: Schema = {
       },
     },
   },
+};
+
+export const orderReleasedSchema: Schema = {
+  title: "OrderReleased",
+  type: "object",
+  additionalProperties: false,
+  required: ["eventId", "type", "at", "training", "orderId"],
+  properties: { ...base, type: { type: "string", const: "order.released" }, orderId: id },
 };
 
 export const orderChangedSchema: Schema = {
@@ -243,6 +264,7 @@ function clockPunchSchema(type: ClockPunch["type"]): Schema {
 export const eventSchemas: Record<TillEventType, Schema> = {
   "order.sent": orderSentSchema,
   "order.changed": orderChangedSchema,
+  "order.released": orderReleasedSchema,
   "sale.closed": saleClosedSchema,
   "clock.in": clockPunchSchema("clock.in"),
   "clock.out": clockPunchSchema("clock.out"),

@@ -19,6 +19,8 @@ export interface KitchenOrderState {
   orderId: string;
   /** True once every dish is done, taken off or out of stock. */
   closed: boolean;
+  /** Optional (0.5.0). The round was sent with `readyAt` and waits: when the kitchen starts it by itself, epoch ms. Absent when it is not parked. */
+  parkedUntil?: number;
   lines: {
     lineId: string;
     state: LineState;
@@ -45,6 +47,7 @@ export const kitchenStateSchema: Schema = {
         properties: {
           orderId: { type: "string", minLength: 1, maxLength: 64 },
           closed: { type: "boolean" },
+          parkedUntil: { type: "integer", minimum: 0 },
           lines: {
             type: "array",
             items: {

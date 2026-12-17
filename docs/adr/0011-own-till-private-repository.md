@@ -103,3 +103,12 @@ because the hub sits behind the site's router and Foodcost can't reach it.
 Amendment (16 Dec, contract 0.4.0): the establishment unit number a fiscal message needs comes from Foodcost's site
 setting, not from a number typed at the hub. `GET /site` answers `establishmentNumber` as ten digits, or null when the
 site has none or what is typed is not ten digits. One place to type it, so the hub and the Sites screen cannot disagree.
+
+Amendment (17 Dec, contract 0.5.0): rounds for later. `order.sent` may carry `readyAt`, the time the guests want the round
+(epoch ms, at most a day ahead). The kitchen parks it: kitchen displays list it as "Coming up" and show it as a normal order
+the longest minutes to plate of its dishes before that time; a cook can start it earlier. The new event `order.released` is a
+server starting a parked round on the till; the kitchen's own release by a cook is seen by the till in `GET /kitchen`, where an
+order that still waits carries `parkedUntil` (optional). A `readyAt` that has already passed (the till was offline) is made now,
+not refused. All three additions are optional, so a till built on 0.4.0 keeps working. The fiscal side is unchanged: a parked
+round is not a registration, the sale is closed and signed at payment as before. The till repository takes the contract at the
+new commit and adds "For later" to sending a round and "Send now" to a parked one; nothing is copied between the repositories.
