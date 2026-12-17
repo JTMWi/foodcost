@@ -1,0 +1,6 @@
+{
+  "api.canTReachTheServerCheck": "Geen verbinding met de server. Controleer je verbinding en probeer opnieuw.",
+  "api.theServerGaveAnAnswerFoodcost": "De server gaf een antwoord dat {{product}} niet kan lezen. Probeer zo meteen opnieuw.",
+  "api.notDoneThisNeedsYourPassword": "Niet gedaan: hiervoor is je wachtwoord nodig.",
+  "api.somethingWentWrongTryAgain": "Er ging iets mis. Probeer opnieuw."
+}

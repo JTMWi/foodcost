@@ -1,0 +1,17 @@
+{
+  "reset.typeANewPassword": "Typ een nieuw wachtwoord.",
+  "reset.atLeast12Characters": "Gebruik minstens 12 tekens. Je hebt er tot nu toe {{value}}.",
+  "reset.thePasswordsDifferType": "De twee wachtwoorden verschillen. Typ twee keer hetzelfde.",
+  "reset.tooManyTriesWaitAMinute": "Te veel pogingen. Wacht een minuut en probeer opnieuw.",
+  "reset.thisLinkHasBeenUsedOr": "Deze link is al gebruikt of verlopen. Vraag een nieuwe aan.",
+  "reset.somethingWentWrongTryAgain": "Er ging iets mis. Probeer opnieuw.",
+  "reset.passwordChanged": "Wachtwoord gewijzigd",
+  "reset.chooseANewPassword": "Kies een nieuw wachtwoord",
+  "reset.signInWithTheNewPassword": "Meld je aan met je nieuwe wachtwoord. Overal waar je eerder aangemeld was, ben je afgemeld.",
+  "reset.goToSignIn": "Naar aanmelden",
+  "reset.newPassword": "Nieuw wachtwoord",
+  "reset.atLeast12CharactersAFew": "Minstens 12 tekens. Een paar willekeurige woorden werken goed.",
+  "reset.newPasswordAgain": "Nieuw wachtwoord opnieuw",
+  "reset.oneMoment": "Even geduld…",
+  "reset.saveNewPassword": "Nieuw wachtwoord bewaren"
+}

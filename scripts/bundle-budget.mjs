@@ -16,7 +16,8 @@ const BUDGETS = [
   // the arranging screen and its words are fetched on first use.
   // 141 kB on 2026-12-16: it stood at 139.8 and the tabs that follow the optional parts (ADR 0034: the Orders tab without stock, the
   // helpers that ask the switches, about 0.2 kB) tipped it over, together with the serving instructions of the same day.
-  { app: "apps/web", kB: 141 },
+  // 142 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
+  { app: "apps/web", kB: 142 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   { app: "apps/inventory", kB: 111 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
@@ -30,7 +31,8 @@ const BUDGETS = [
   { app: "apps/admin", kB: 97 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
-  { app: "apps/screen", kB: 93 },
+  // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).
+  { app: "apps/screen", kB: 94 },
 ];
 
 let failed = false;

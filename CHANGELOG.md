@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Dutch screens for the phone app, Stock and the store screens
+
+- **Dutch:** the phone app, the Stock app, the store screens (TVs and kiosks) and the shared words now have Dutch texts, drafted for review by native speakers. Pick Dutch under You, Language. Shifty and the back office follow.
+
 ## Next: roster checks in Dutch
 
 - **Shifty:** the sentences of the roster checks (rest, breaks, students, extras, minors, Dimona) now come with their values, so a screen in Dutch shows them in Dutch. English wording is unchanged.

@@ -1,0 +1,9 @@
+{
+  "undo.undoneItSBackAsIt": "Ongedaan gemaakt. Het is terug zoals het was.",
+  "undo.couldnTUndo": "Ongedaan maken lukte niet: {{err}}",
+  "undo.undoing": "Ongedaan maken…",
+  "undo.undo": "Ongedaan maken",
+  "undo.close": "Sluiten",
+  "undo.deleting": "Verwijderen…",
+  "undo.keepIt": "Hou het"
+}

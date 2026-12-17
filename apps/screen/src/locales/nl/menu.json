@@ -1,0 +1,23 @@
+{
+  "menu.soldOut": "Uitverkocht",
+  "menu.askStaff": "Vraag ons personeel naar allergenen",
+  "menu.contains": "Bevat: {{list}}",
+  "menu.mayContain": "Kan bevatten: {{list}}",
+  "menu.otherCategory": "Ook op de kaart",
+  "menu.nothingYet": "De kaart is leeg. Voeg gerechten toe in de app en ze verschijnen hier.",
+  "menu.offline": "Geen verbinding. De laatste kaart wordt getoond.",
+  "menu.allergen.gluten": "gluten",
+  "menu.allergen.crustaceans": "schaaldieren",
+  "menu.allergen.eggs": "eieren",
+  "menu.allergen.fish": "vis",
+  "menu.allergen.peanuts": "pinda's",
+  "menu.allergen.soy": "soja",
+  "menu.allergen.milk": "melk",
+  "menu.allergen.nuts": "noten",
+  "menu.allergen.celery": "selderij",
+  "menu.allergen.mustard": "mosterd",
+  "menu.allergen.sesame": "sesam",
+  "menu.allergen.sulphites": "sulfieten",
+  "menu.allergen.lupin": "lupine",
+  "menu.allergen.molluscs": "weekdieren"
+}
