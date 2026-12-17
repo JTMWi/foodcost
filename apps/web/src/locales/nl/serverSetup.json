@@ -12,7 +12,7 @@
   "serverSetup.whatIsThisServerFor": "Waarvoor dient deze server?",
   "serverSetup.foodCosting": "Foodcosting",
   "serverSetup.shiftPlanning": "Shiftplanning",
-  "serverSetup.recipesPricesMenuAndStockShift": "Recepten, prijzen, menu en voorraad. Shiftplanning kan later per zaak aangezet worden.",
+  "serverSetup.recipesPricesMenuAndStockShift": "Recepten, prijzen, menu en stock. Shiftplanning kan later per zaak aangezet worden.",
   "serverSetup.rostersOnlyNobodySeesRecipesOr": "Enkel shiftplanning: niemand ziet recepten of prijzen. Foodcosting kan later per zaak aangezet worden.",
   "serverSetup.nameOnTheScreensOptional": "Naam op de schermen (optioneel)",
   "serverSetup.leaveEmptyFor": "Laat leeg voor {{name}}.",

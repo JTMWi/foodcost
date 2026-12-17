@@ -59,7 +59,7 @@ export const NL: Record<string, string> = {
   "from {{start}}": "vanaf {{start}}",
   "{{date}}, {{span}}": "{{date}}, {{span}}",
   "{{line}} at {{site}}": "{{line}} in {{site}}",
-  "the site": "de vestiging",
+  "the site": "de site",
   "{{now}} (was {{was}})": "{{now}} (was {{was}})",
   "Hello {{name}},": "Hallo {{name}},",
   "New shifts:": "Nieuwe shifts:",

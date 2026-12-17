@@ -9,7 +9,7 @@
   "stockUse.thrownAway": "Thrown away",
   "stockUse.servings": "Servings",
   "stockUse.portions": "Portions",
-  "stockUse.amount": "Amount",
+  "stockUse.amount": "Quantity",
   "stockUse.enterANumberAbove0": "Enter a number above 0.",
   "stockUse.chooseWhyItWasThrownAway": "Choose why it was thrown away.",
   "stockUse.threwAway": "Threw away {{amount}} {{name}}",

@@ -82,7 +82,7 @@ describe("recipe form", () => {
     await openEditor(null);
     fill(screen.getByLabelText("Servings"), "0");
     fill(screen.getByLabelText("Makes in all (optional)"), "2.5");
-    fill(line(1).getByLabelText("Amount"), "500");
+    fill(line(1).getByLabelText("Quantity"), "500");
     save();
     expect(screen.getByText("Give the recipe a name.")).toBeTruthy();
     expect(screen.getByText("Enter how many servings it makes.")).toBeTruthy();
@@ -92,9 +92,9 @@ describe("recipe form", () => {
 
     // An ingredient without an amount.
     choose(line(1).getByLabelText("Ingredient or recipe"), "Flour");
-    fill(line(1).getByLabelText("Amount"), "");
+    fill(line(1).getByLabelText("Quantity"), "");
     save();
-    expect(line(1).getByText("Enter an amount.")).toBeTruthy();
+    expect(line(1).getByText("Enter a quantity.")).toBeTruthy();
   });
 
   it("sends ingredients, a recipe by servings and a recipe by amount, and opens the saved recipe", async () => {
@@ -106,7 +106,7 @@ describe("recipe form", () => {
     choose(screen.getByLabelText("Unit of what it makes"), "l");
 
     choose(line(1).getByLabelText("Ingredient or recipe"), "Onion");
-    fill(line(1).getByLabelText("Amount"), "3");
+    fill(line(1).getByLabelText("Quantity"), "3");
     choose(line(1).getByLabelText("Unit"), "pc.");
     fill(line(1).getByLabelText("Yield, % (optional)"), "90");
 
@@ -116,7 +116,7 @@ describe("recipe form", () => {
     expect(options(line(2).getByLabelText("Unit"))).toEqual(["servings", "ml", "l", "tsp", "tbsp", "cup", "fl oz", "pt", "qt", "gal"]);
     expect(line(2).queryByLabelText("Yield, % (optional)")).toBeNull();
     choose(line(2).getByLabelText("Unit"), "ml");
-    fill(line(2).getByLabelText("Amount"), "200");
+    fill(line(2).getByLabelText("Quantity"), "200");
 
     fireEvent.click(screen.getByRole("button", { name: "Add a line" }));
     choose(line(3).getByLabelText("Ingredient or recipe"), "Recipe: Roux");
@@ -149,7 +149,7 @@ describe("recipe form", () => {
     expect((screen.getByLabelText("Makes in all (optional)") as HTMLInputElement).value).toBe("1.2");
     expect((screen.getByLabelText("Unit of what it makes") as HTMLSelectElement).value).toBe("l");
     expect((line(1).getByLabelText("Unit") as HTMLSelectElement).value).toBe("ml");
-    expect((line(1).getByLabelText("Amount") as HTMLInputElement).value).toBe("200");
+    expect((line(1).getByLabelText("Quantity") as HTMLInputElement).value).toBe("200");
     expect((line(2).getByLabelText("Yield, % (optional)") as HTMLInputElement).value).toBe("90");
     // A recipe can't be put inside itself.
     expect(options(line(1).getByLabelText("Ingredient or recipe"))).not.toContain("Recipe: Soup");
@@ -176,7 +176,7 @@ describe("recipe form", () => {
     const go = await openEditor(null);
     fill(screen.getByLabelText("Name"), "Bread");
     choose(line(1).getByLabelText("Ingredient or recipe"), "Flour");
-    fill(line(1).getByLabelText("Amount"), "500");
+    fill(line(1).getByLabelText("Quantity"), "500");
     fireEvent.click(screen.getByRole("button", { name: "Add a step" }));
     fill(screen.getByLabelText("Step 1"), "Knead.");
     fill(screen.getByLabelText("Hands-on minutes, step 1"), "12");
@@ -197,7 +197,7 @@ describe("recipe form", () => {
     const go = await openEditor(null);
     fill(screen.getByLabelText("Name"), "Soup two");
     choose(line(1).getByLabelText("Ingredient or recipe"), "Flour");
-    fill(line(1).getByLabelText("Amount"), "10");
+    fill(line(1).getByLabelText("Quantity"), "10");
     // Line 2 stays blank; the second line that is sent is line 3 on screen.
     fireEvent.click(screen.getByRole("button", { name: "Add a line" }));
     fireEvent.click(screen.getByRole("button", { name: "Add a line" }));
@@ -210,11 +210,11 @@ describe("recipe form", () => {
     expect(screen.getByRole("button", { name: "Save recipe" })).toBeTruthy();
 
     refusal = {
-      error: "Soup uses this recipe by amount (ml). Keep how much it makes in that kind of unit, or change it there first.",
+      error: "Soup uses this recipe by quantity (ml). Keep how much it makes in that kind of unit, or change it there first.",
       field: "yield.unit",
     };
     save();
-    await screen.findByText(/Soup uses this recipe by amount/);
+    await screen.findByText(/Soup uses this recipe by quantity/);
     expect(screen.getByLabelText("Makes in all (optional)").getAttribute("aria-invalid")).toBe("true");
 
     refusal = { error: "You can't change recipes.", field: null as unknown as string };
@@ -235,7 +235,7 @@ describe("recipe form", () => {
     fireEvent.click(line(1).getByRole("button", { name: "Add ingredient" }));
     await waitFor(() => expect((line(1).getByLabelText("Ingredient or recipe") as HTMLSelectElement).value).toBe("i:saffron"));
     expect(server.sent("/kitchen/ingredients").find((c) => c.method === "POST")!.body).toEqual({ name: "Saffron", kind: "food" });
-    fill(line(1).getByLabelText("Amount"), "1");
+    fill(line(1).getByLabelText("Quantity"), "1");
     save();
     await waitFor(() => expect(server.sent("/kitchen/recipes").filter((c) => c.method === "POST")).toHaveLength(1));
     const lines = (server.sent("/kitchen/recipes").find((c) => c.method === "POST")!.body as { lines: { ingredientId: string }[] }).lines;

@@ -191,16 +191,16 @@ describe("add-ons and messages from the kitchen", () => {
     expect(await screen.findByText("Add-ons: Extra cheese")).toBeTruthy();
     expect(screen.getAllByText("No add-ons.")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Change the add-ons of Penne" }));
-    expect((screen.getByLabelText("Amount of add-on 1") as HTMLInputElement).value).toBe("30");
+    expect((screen.getByLabelText("Quantity of add-on 1") as HTMLInputElement).value).toBe("30");
     // A second one without an amount is not sent.
     fireEvent.click(screen.getByRole("button", { name: "Add an add-on" }));
     fireEvent.change(screen.getByLabelText("Name of add-on 2"), { target: { value: " Bacon " } });
     fireEvent.change(screen.getByLabelText("Ingredient of add-on 2"), { target: { value: "i2" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the add-ons of Penne" }));
-    expect(await screen.findByText("Give every add-on a name, an ingredient, an amount above 0 and a unit.")).toBeTruthy();
+    expect(await screen.findByText("Give every add-on a name, an ingredient, a quantity above 0 and a unit.")).toBeTruthy();
     expect(server.sent("/kitchen/stations/dish")).toHaveLength(0);
     // A decimal comma is read as it is meant.
-    fireEvent.change(screen.getByLabelText("Amount of add-on 2"), { target: { value: "1,5" } });
+    fireEvent.change(screen.getByLabelText("Quantity of add-on 2"), { target: { value: "1,5" } });
     fireEvent.change(screen.getByLabelText("Unit of add-on 2"), { target: { value: "each" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the add-ons of Penne" }));
     expect(await screen.findByText("The add-ons of Penne are saved.")).toBeTruthy();

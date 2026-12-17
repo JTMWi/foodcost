@@ -92,11 +92,11 @@ describe("taking stock off", () => {
     fireEvent.click(screen.getByRole("button", { name: "An ingredient" }));
     fireEvent.change(screen.getByLabelText("Ingredient"), { target: { value: "i1" } });
     fireEvent.click(screen.getByRole("button", { name: "Spoiled" }));
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "0" } });
     fireEvent.click(screen.getByRole("button", { name: "Take it off stock" }));
     expect(await screen.findByText("Enter a number above 0.")).toBeTruthy();
     expect(server.sent("/kitchen/stock/used")).toHaveLength(0);
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Take it off stock" }));
     expect(await screen.findByText(/nothing was taken off/)).toBeTruthy();
     await waitFor(() => expect(server.sent("/kitchen/stock/used")).toHaveLength(1));

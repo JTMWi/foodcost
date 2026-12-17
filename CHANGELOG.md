@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Dutch review, and words for quantity, stock and site
+
+- **Quantity and amount (all languages):** a text about a quantity says "quantity" ("hoeveelheid", "quantité"); "amount" is only for money. 20 screen texts and 7 server sentences changed, and the CSV of the stock waste and stock numbers reports has a "Quantity" column where it said "Amount".
+- **Dutch:** "stock" instead of "voorraad" and "site" instead of "vestiging" everywhere (screens, server messages, mail and push, built-in names, compounds such as "stocktelling" and "sitenummer").
+- **Dutch review:** the corrections from the first review round (barcodes, API tokens, asks, account and others) are in, with the English texts that were reworded in the same round.
+
 ## Next: Dutch wording fix
 
 - **Dutch:** three texts said "bedrag" (money) where a quantity is meant (the amount of a made, wasted or received item, an add-on, and a part of a dish); they say "hoeveelheid" now.

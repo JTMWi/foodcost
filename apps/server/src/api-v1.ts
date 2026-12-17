@@ -212,7 +212,7 @@ const OPS: Op[] = [
   [
     "post",
     "/stock/production/{id}/take-back",
-    "Take a sent share back (shareId): the same amount returns from the other site, and the share waits to be sent again",
+    "Take a sent share back (shareId): the same quantity returns from the other site, and the share waits to be sent again",
     "Stock",
   ],
   ["get", "/stock/production-asks", "What sites asked other sites to make for them (site, recipeId, waiting=1)", "Stock"],

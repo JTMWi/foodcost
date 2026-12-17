@@ -186,7 +186,7 @@ for (const target of TARGETS) {
         ["Spoiled", 1, 200, [["Flour", 1, "kg"]]],
       ]);
       expect(w.valueCents).toBe(500);
-      expect(toCsv(wasteTable(w)).split("\r\n")[0]).toBe("﻿Reason,Item,Amount,Unit,Value");
+      expect(toCsv(wasteTable(w)).split("\r\n")[0]).toBe("﻿Reason,Item,Quantity,Unit,Value");
       await expect(a((s) => wasteReport(s, { from: "2026-02-01", to: "2026-01-01" }))).rejects.toThrow(/before the last/);
       expect((await a((s) => wasteReport(s, { from: "2001-01-01", to: "2001-01-31" }))).reasons).toEqual([]);
 

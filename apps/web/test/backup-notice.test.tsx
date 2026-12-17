@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe("the line on the account screen", () => {
   const texts = {
-    broken: "No backups are being made: this server can't open the backup passphrase any more.",
+    broken: "No backups are being made: this server can't use the backup passphrase any more.",
     failed: "The last nightly backup failed.",
     overdue: "There has been no nightly backup for more than 36 hours.",
     copyFailed: "The last nightly backup did not reach every place it is copied to.",

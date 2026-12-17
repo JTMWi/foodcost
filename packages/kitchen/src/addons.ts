@@ -75,8 +75,8 @@ export async function setDishAddons(
         values: { name },
       });
     if (typeof o.qty !== "number" || !Number.isFinite(o.qty) || o.qty <= 0 || o.qty > AMOUNT_MAX)
-      throw new InputError(`The amount of "${name}" is a number above 0.`, "addons", {
-        key: 'The amount of "{{name}}" is a number above 0.',
+      throw new InputError(`The quantity of "${name}" is a number above 0.`, "addons", {
+        key: 'The quantity of "{{name}}" is a number above 0.',
         values: { name },
       });
     if (!isUnit(o.unit))

@@ -15,6 +15,6 @@ describe("quantity", () => {
     for (const bad of [null, undefined, "", "  ", false, true, -1, "abc", Number.NaN, Infinity, QUANTITY_MAX + 1, 1_000_000_000]) {
       expect(() => quantity(bad, "qty"), String(bad)).toThrow(InputError);
     }
-    expect(() => quantity(20_000_000, "qty")).toThrow("The amount is a number from 0 to 10,000,000.");
+    expect(() => quantity(20_000_000, "qty")).toThrow("The quantity is a number from 0 to 10,000,000.");
   });
 });

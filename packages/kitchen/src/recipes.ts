@@ -97,7 +97,7 @@ async function cleanLines(scope: CompanyScope, recipeId: string, lines: LineInpu
   const out = [];
   for (const [i, l] of lines.entries()) {
     const field = `lines.${i}`;
-    if (!(Number(l.qty) > 0 && Number(l.qty) < 1_000_000)) throw new InputError("Enter an amount more than 0.", `${field}.qty`);
+    if (!(Number(l.qty) > 0 && Number(l.qty) < 1_000_000)) throw new InputError("Enter a quantity more than 0.", `${field}.qty`);
     const base = { position: i, qty: Number(l.qty), note: l.note ? String(l.note).slice(0, 500) : null };
     if ("subRecipeId" in l) {
       if (!book.recipe(l.subRecipeId)) throw new InputError("That recipe no longer exists.", field);
@@ -225,10 +225,10 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
       if (stuck) {
         const user = await scope.selectFrom("recipes").select("name").where("id", "=", stuck.recipe_id).executeTakeFirst();
         throw new InputError(
-          `${user?.name ?? "Another recipe"} uses this recipe by amount (${stuck.unit}). Keep how much it makes in that kind of unit, or change it there first.`,
+          `${user?.name ?? "Another recipe"} uses this recipe by quantity (${stuck.unit}). Keep how much it makes in that kind of unit, or change it there first.`,
           "yield.unit",
           {
-            key: "{{v1}} uses this recipe by amount ({{unit}}). Keep how much it makes in that kind of unit, or change it there first.",
+            key: "{{v1}} uses this recipe by quantity ({{unit}}). Keep how much it makes in that kind of unit, or change it there first.",
             values: { v1: user?.name ?? "Another recipe", unit: stuck.unit },
           },
         );

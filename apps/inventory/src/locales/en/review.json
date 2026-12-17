@@ -8,7 +8,7 @@
   "review.finished": "Finished",
   "review.cancelled": "Cancelled",
   "review.ofPlacesCounted": "{{counted}} of {{places}} places counted.",
-  "review.placesYouDonTCountKeep": "Places you don't count keep the amount they had.",
+  "review.placesYouDonTCountKeep": "Places you don't count keep the quantity they had.",
   "review.lessThanExpected": "less than expected, at today's prices",
   "review.moreThanExpected": "more than expected, at today's prices",
   "review.difference": "difference, at today's prices",

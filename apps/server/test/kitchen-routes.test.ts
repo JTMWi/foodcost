@@ -1415,6 +1415,6 @@ describe("inventory app API", () => {
       expect((await call(`/stock/${path}${path.includes("?") ? "&" : "?"}group=nope`, manager)).status).toBe(400);
     const csv = await call("/stock/reports/value?format=csv&sep=semicolon", manager);
     expect(csv.headers.get("content-disposition")).toMatch(/stock-value-\d{4}-\d{2}-\d{2}\.csv/);
-    expect((await csv.text()).replace(/^\uFEFF/, "").split("\r\n")[0]).toBe("Site;Location;Item;Amount;Unit;Value");
+    expect((await csv.text()).replace(/^\uFEFF/, "").split("\r\n")[0]).toBe("Site;Location;Item;Quantity;Unit;Value");
   });
 });

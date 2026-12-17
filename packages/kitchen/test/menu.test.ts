@@ -178,7 +178,7 @@ for (const target of TARGETS) {
       // An amount needs to know what the recipe makes, in a unit of the same kind.
       const save = (components: unknown) => a((s) => saveMenuItem(s, ctx(), { name: "No", prices, components: components as never }));
       await expect(save([{ recipeId: ids.stew!, qty: 2, unit: "dl" }])).rejects.toThrow(/servings or a unit from the list/);
-      await expect(save([{ recipeId: ids.stew!, qty: 200, unit: "ml" }])).rejects.toThrow(/makes an amount in kg/);
+      await expect(save([{ recipeId: ids.stew!, qty: 200, unit: "ml" }])).rejects.toThrow(/makes a quantity in kg/);
       await expect(save([{ recipeId: ids.base!, qty: 100, unit: "g" }])).rejects.toThrow(/doesn't say how much it makes/);
     });
 

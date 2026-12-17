@@ -133,7 +133,7 @@ export function valueTable(v: ValueReport): Report {
       ["site", "Site"],
       ["location", "Location"],
       ["item", "Item"],
-      ["qty", "Amount"],
+      ["qty", "Quantity"],
       ["unit", "Unit"],
       ["value", "Value"],
     ],
@@ -496,7 +496,7 @@ export function wasteTable(w: WasteReport): Report {
     columns: [
       ["reason", "Reason"],
       ["item", "Item"],
-      ["qty", "Amount"],
+      ["qty", "Quantity"],
       ["unit", "Unit"],
       ["value", "Value"],
     ],

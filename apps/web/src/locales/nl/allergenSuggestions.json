@@ -1,7 +1,7 @@
 {
   "allergenSuggestions.couldNotAsk": "Kon niets opvragen over {{code}}: {{error}}",
-  "allergenSuggestions.fromOpenFoodFacts": "Van Open Food Facts (openfoodfacts.org). Enkel een suggestie: ze wordt bewaard als je dit ingrediënt bewaart.",
-  "allergenSuggestions.listsThere": "Lijst daar: {{contains}}.",
+  "allergenSuggestions.fromOpenFoodFacts": "Van Open Food Facts (openfoodfacts.org). Enkel een suggestie: het wordt opgeslagen als je dit ingrediënt opslaat.",
+  "allergenSuggestions.listsThere": "Lijst: {{contains}}.",
   "allergenSuggestions.lookAgain": "Opnieuw zoeken",
   "allergenSuggestions.lookUpAllergens": "Allergenen opzoeken via streepjescode",
   "allergenSuggestions.lookingUp": "Zoeken…",
