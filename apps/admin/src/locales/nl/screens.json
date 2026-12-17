@@ -142,5 +142,8 @@
   "screens.taskLevelCook": "Tot en met kokstaken",
   "screens.taskLevelChef": "Tot en met chefstaken",
   "screens.taskLevelManager": "Tot en met managerstaken",
-  "screens.taskLevelHint": "Een taak wordt gemaakt voor een niveau, en het scherm toont taken van dat niveau en lager. Taken gemaakt van een recept zijn kokstaken, dus \"Tot en met kokstaken\" (het begin) toont ze."
+  "screens.taskLevelHint": "Een taak wordt gemaakt voor een niveau, en het scherm toont taken van dat niveau en lager. Taken gemaakt van een recept zijn kokstaken, dus \"Tot en met kokstaken\" (het begin) toont ze.",
+  "screens.language": "Taal op dit scherm",
+  "screens.languageHint": "Het scherm toont zijn teksten in deze taal. Het scherm opent zelf één keer opnieuw als je dit wijzigt.",
+  "screens.languageOwn": "De taal van de browser van het scherm zelf"
 }

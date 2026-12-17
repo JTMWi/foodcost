@@ -14,6 +14,8 @@ import {
   textsOf,
   useRecord,
   dateLocale,
+  availableLanguages,
+  languageName,
 } from "@foodcost/ui";
 import { api, errorText, may, ApiError } from "../api.ts";
 import { Slides } from "./Slides.tsx";
@@ -275,6 +277,7 @@ function ScreenForm({
   const [code, setCode] = useState("");
   const [name, setName] = useState(screen?.name ?? "");
   const [siteId, setSiteId] = useState(screen?.siteId ?? sites[0]?.id ?? "");
+  const [language, setLanguage] = useState(typeof screen?.config?.language === "string" ? screen.config.language : "");
   const [mode, setMode] = useState<Mode>((screen?.mode as Mode | null) ?? "display");
   const cfg = screen?.config ?? {};
   const [notice, setNotice] = useState(String(cfg.notice ?? ""));
@@ -338,7 +341,8 @@ function ScreenForm({
 
   // The stations of the site the screen is at; a kitchen display that shows orders may be given some of them.
   const atSite = stations.filter((x) => x.siteId === (screen?.siteId ?? siteId));
-  const config = () =>
+  const config = () => ({ ...modeConfig(), language: language || null });
+  const modeConfig = () =>
     mode === "menu"
       ? {
           channel,
@@ -421,6 +425,18 @@ function ScreenForm({
         />
       )}
       <TextField label={t("screens.name")} value={name} onChange={setName} hint={t("screens.nameHint")} error={bad("name")} />
+      {availableLanguages().length > 1 ? (
+        <SelectField
+          label={t("screens.language")}
+          hint={t("screens.languageHint")}
+          value={language}
+          onChange={setLanguage}
+          options={[
+            { value: "", label: t("screens.languageOwn") },
+            ...availableLanguages().map((code) => ({ value: code, label: languageName(code) })),
+          ]}
+        />
+      ) : null}
       {screen ? null : (
         <SelectField
           label={t("screens.site")}

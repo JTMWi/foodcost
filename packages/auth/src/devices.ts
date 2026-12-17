@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { InputError, withCompany, type Db } from "@foodcost/db";
+import { LANGUAGES } from "./person-settings.ts";
 
 /**
  * Kitchen screens, till tablets and terminals sign in with a long random
@@ -168,6 +169,13 @@ const whole = (v: unknown, min: number, max: number, fallback: number) =>
 
 /** Keeps only the options a mode knows, in range. A screen's page never takes an address to open (the page policy allows only this server). */
 export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, unknown> {
+  const o = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  // The language this screen is shown in (D4): one the app has, or null for the one its own browser picks. Every mode has it.
+  const language = LANGUAGES.includes(o.language as (typeof LANGUAGES)[number]) ? (o.language as string) : null;
+  return { ...cleanModeConfig(mode, input), language };
+}
+
+function cleanModeConfig(mode: ScreenMode, input: unknown): Record<string, unknown> {
   const o = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   if (mode === "menu") {
     // Several menus shown in turn (a schedule wins over them, and they win over one menu); fewer than two is not a turn.

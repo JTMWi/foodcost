@@ -142,5 +142,8 @@
   "screens.taskLevelCook": "Jusqu'aux tâches de cuisinier",
   "screens.taskLevelChef": "Jusqu'aux tâches de chef",
   "screens.taskLevelManager": "Jusqu'aux tâches de manager",
-  "screens.taskLevelHint": "Une tâche est faite pour un niveau, et l'écran liste les tâches de ce niveau et en dessous. Les tâches faites à partir d'une recette sont des tâches de cuisinier, donc « Jusqu'aux tâches de cuisinier » (le départ) les affiche."
+  "screens.taskLevelHint": "Une tâche est faite pour un niveau, et l'écran liste les tâches de ce niveau et en dessous. Les tâches faites à partir d'une recette sont des tâches de cuisinier, donc « Jusqu'aux tâches de cuisinier » (le départ) les affiche.",
+  "screens.language": "Langue de cet écran",
+  "screens.languageHint": "L'écran affiche ses textes dans cette langue. L'écran se rouvre lui-même une fois quand tu la changes.",
+  "screens.languageOwn": "La langue du navigateur de l'écran lui-même"
 }

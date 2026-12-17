@@ -6,6 +6,7 @@ import {
   holdsOwner,
   Notice,
   productName,
+  LanguageChoice,
   rememberAccess,
   Screen,
   ScreenHeader,
@@ -321,6 +322,7 @@ function Home({ company, groups, apps }: { company: string; groups: Group[]; app
             </ul>
           </section>
         ))}
+        <LanguageChoice />
       </Body>
     </>
   );
