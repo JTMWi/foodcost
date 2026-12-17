@@ -161,24 +161,22 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
   app.get("/server-settings/mine", async (c) => c.json({ keeper: await keeper(c) }));
   app.get("/server-settings", async (c) => ((await keeper(c)) ? c.json(view()) : refuse(c)));
 
-  app.put("/server-settings", async (c) => {
-    if (!(await keeper(c))) return refuse(c);
-    const again = passwordAgain(c);
-    if (again) return again;
-    const input = await body<{ values?: Record<string, unknown> | null; mailPassword?: string | null }>(c);
-    const values = input.values ?? {};
+  /**
+   * Puts typed values (and a typed mail password) into a copy of the settings file, the way saving does; returns the
+   * names that changed. Saving writes the result, the mail test only reads it.
+   */
+  function applyTyped(inFile: Record<string, string>, values: Record<string, unknown>, typedPassword: string | null | undefined): string[] {
     // A new mail password ("" takes the saved one away). Only where the server's own .env sets none.
     let mailPassword: string | null = null;
-    if (typeof input.mailPassword === "string") {
+    if (typeof typedPassword === "string") {
       if (fromEnv[MAIL_PASSWORD]?.trim())
         throw new InputError("The mail password is set in the server's own .env (SMTP_PASSWORD). Change it there.", MAIL_PASSWORD);
       try {
-        mailPassword = cleanMailPassword(input.mailPassword);
+        mailPassword = cleanMailPassword(typedPassword);
       } catch (e) {
         throw new InputError((e as Error).message, MAIL_PASSWORD);
       }
     }
-    const inFile = readSettingsFile(server.file);
     const chosen = new Set(setOnScreen(inFile));
     const changed: string[] = [];
     for (const [name, raw] of Object.entries(values)) {
@@ -212,6 +210,16 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
       else delete inFile[MAIL_PASSWORD];
       changed.push(MAIL_PASSWORD);
     }
+    return changed;
+  }
+
+  app.put("/server-settings", async (c) => {
+    if (!(await keeper(c))) return refuse(c);
+    const again = passwordAgain(c);
+    if (again) return again;
+    const input = await body<{ values?: Record<string, unknown> | null; mailPassword?: string | null }>(c);
+    const inFile = readSettingsFile(server.file);
+    const changed = applyTyped(inFile, input.values ?? {}, input.mailPassword);
     // Mail settings that don't fit together would leave mail off at the next start, so they are refused here instead.
     if (changed.some((name) => name.startsWith("SMTP_"))) {
       const after = mergeSettings(fromEnv, inFile).values;
@@ -235,17 +243,24 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
   });
 
   /*
-   * Tries the saved mail settings, the ones the next start will use, so a change can be tried before the restart:
-   * connects, protects the connection the chosen way and signs in. With `send`, a test mail to the person asking
+   * Tries the mail settings the next start will use, plus whatever was typed on the screen and not saved yet, so a
+   * change can be tried before it is saved: connects, protects the connection the chosen way and signs in. With `send`, a test mail to the person asking
    * follows. A failure is an answer, not an error: it comes back as the reason and stays on the screen.
    */
   app.post("/server-settings/mail-test", async (c) => {
     if (!(await keeper(c))) return refuse(c);
     const again = passwordAgain(c);
     if (again) return again;
-    const input = await body<{ send?: unknown }>(c);
-    const { config, problem } = mailOf(mergeSettings(fromEnv, readSettingsFile(server.file)).values);
-    if (problem) throw new InputError(problem);
+    const input = await body<{ send?: unknown; values?: Record<string, unknown> | null; mailPassword?: string | null }>(c);
+    // What was typed on the screen and not saved yet is tried as if it were saved; nothing is written.
+    const typed = input.values ?? {};
+    for (const name of Object.keys(typed))
+      if (!name.startsWith("SMTP_"))
+        throw new InputError(`${name} can't be changed here.`, name, { key: "{{name}} can't be changed here.", values: { name } });
+    const tried = readSettingsFile(server.file);
+    applyTyped(tried, typed, input.mailPassword);
+    const { config, problem } = mailOf(mergeSettings(fromEnv, tried).values);
+    if (problem) throw new InputError(problem, /SMTP_[A-Z_]+/.exec(problem)?.[0] ?? "SMTP_HOST");
     if (!config)
       throw new InputError("No mail host is saved yet. Fill in the mail host and the sender address, save, then test.", "SMTP_HOST");
     const to = c.get("session")?.email;
