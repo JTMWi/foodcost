@@ -21,6 +21,8 @@ export interface SimulateOptions {
   ticketNumber?: string;
   terminalId?: string;
   minutesToPay?: number;
+  /** Send the round for later: minutes from `at` when the guests want it (parks it in the kitchen; contract 0.5.0). */
+  wantedInMinutes?: number;
   /** How many different dishes at most (1 to 5, default 3). */
   dishes?: number;
 }
@@ -72,7 +74,17 @@ export function simulateService(menu: MenuVersion, o: SimulateOptions): Service 
   const label = o.label ?? `Table ${1 + pick(20)}`;
   return {
     order: orderLines.length
-      ? { eventId: o.newId(), type: "order.sent", at: o.at, training, orderId, label, note: null, lines: orderLines }
+      ? {
+          eventId: o.newId(),
+          type: "order.sent",
+          at: o.at,
+          training,
+          orderId,
+          label,
+          note: null,
+          ...(o.wantedInMinutes ? { readyAt: o.at + o.wantedInMinutes * 60_000 } : {}),
+          lines: orderLines,
+        }
       : null,
     sale: {
       eventId: o.newId(),

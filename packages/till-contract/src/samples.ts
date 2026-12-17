@@ -1,4 +1,4 @@
-import type { ClockPunch, EventBatch, OrderChanged, OrderSent, SaleClosed } from "./events.ts";
+import type { ClockPunch, EventBatch, OrderChanged, OrderReleased, OrderSent, SaleClosed } from "./events.ts";
 import type { KitchenState } from "./kitchen-state.ts";
 import type { MenuVersion } from "./menu-version.ts";
 import type { TillSettings } from "./settings.ts";
@@ -6,7 +6,7 @@ import type { TillStaff } from "./staff.ts";
 
 /** One sample per message. Both sides test against these; the product codes are those of the official GKS test restaurant's style. */
 export const sampleMenuVersion: MenuVersion = {
-  contract: "0.4.0",
+  contract: "0.5.0",
   siteId: "site-1",
   number: 3,
   publishedAt: 1_765_780_000_000,
@@ -76,7 +76,7 @@ export const sampleMenuVersion: MenuVersion = {
 };
 
 export const sampleTillSettings: TillSettings = {
-  contract: "0.4.0",
+  contract: "0.5.0",
   companyId: "company-1",
   companyName: "Bistro BV",
   vatNumber: "BE0123456749",
@@ -110,6 +110,15 @@ export const sampleOrderChanged: OrderChanged = {
   training: false,
   orderId: "0b0e6a52-0002-4000-8000-000000000001",
   lines: [{ lineId: "0b0e6a52-0003-4000-8000-000000000001", quantity: 1 }],
+};
+
+/** A round for table 9, sent earlier with `readyAt`, is started now. */
+export const sampleOrderReleased: OrderReleased = {
+  eventId: "0b0e6a52-0001-4000-8000-000000000006",
+  type: "order.released",
+  at: 1_765_781_100_000,
+  training: false,
+  orderId: "0b0e6a52-0002-4000-8000-000000000002",
 };
 
 /** Table 4 pays: one steak that went through the kitchen and a water that did not. */
@@ -167,7 +176,7 @@ export const sampleClockOut: ClockPunch = {
 };
 
 export const sampleEventBatch: EventBatch = {
-  events: [sampleClockIn, sampleOrderSent, sampleOrderChanged, sampleSaleClosed, sampleClockOut],
+  events: [sampleClockIn, sampleOrderSent, sampleOrderChanged, sampleOrderReleased, sampleSaleClosed, sampleClockOut],
 };
 
 /** The second person's number is not sent: not filled in, or this till may not receive it. The first is a made-up number that passes the check. */

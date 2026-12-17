@@ -6,6 +6,7 @@ import {
   kitchenStateSchema,
   menuVersionSchema,
   problems,
+  sampleOrderReleased,
   sampleOrderSent,
   sampleSaleClosed,
   simulateService,
@@ -17,6 +18,7 @@ import {
   type KitchenState,
   type TillStaff,
   type OrderChanged,
+  type OrderReleased,
   type OrderSent,
   type SaleClosed,
 } from "@foodcost/till-contract";
@@ -255,6 +257,50 @@ describe("what a hub sends", () => {
       payments: [{ method: "card", amountCents: 3500 }],
     });
     expect(JSON.parse(events[1]!.payload)).toMatchObject({ menuItemId: ids.water, qty: 2 });
+  });
+
+  it("a round sent with readyAt is parked until released, and the till is told when the kitchen starts it by itself", async () => {
+    const later = Date.now() + 3 * 3_600_000;
+    const parked: OrderSent = {
+      ...sampleOrderSent,
+      eventId: uuid(40),
+      orderId: uuid(41),
+      label: "Table 9",
+      at: Date.now() - 1000,
+      readyAt: later,
+      lines: [{ lineId: uuid(42), productId: ids.steak!, quantity: 1, note: null }],
+    };
+    expect(await send(parked)).toEqual([{ eventId: uuid(40), status: "recorded", reason: null }]);
+    const open = JSON.stringify(await json(await both.call(`/orders/open?siteId=${ids.site}`, both.owner)));
+    expect(open).not.toContain("Table 9");
+    const waiting = JSON.stringify(await json(await both.call(`/orders/parked?siteId=${ids.site}`, both.owner)));
+    expect(waiting).toContain("Table 9");
+    const state = await json<KitchenState>(await hub("/kitchen"));
+    const mine = state.orders.find((o) => o.orderId === uuid(41))!;
+    expect(mine.parkedUntil).toBeGreaterThan(Date.now());
+    expect(mine.parkedUntil).toBeLessThanOrEqual(later);
+    expect(mine.lines.map((l) => l.state)).toEqual(["waiting"]);
+    // A server starts it on the till: it is a normal order, and the state no longer says it waits. Asking twice changes nothing.
+    const release: OrderReleased = { ...sampleOrderReleased, eventId: uuid(43), orderId: uuid(41), at: Date.now() };
+    expect(await send(release)).toEqual([{ eventId: uuid(43), status: "recorded", reason: null }]);
+    expect(await send(release)).toEqual([{ eventId: uuid(43), status: "duplicate", reason: null }]);
+    expect(JSON.stringify(await json(await both.call(`/orders/open?siteId=${ids.site}`, both.owner)))).toContain("Table 9");
+    const after = await json<KitchenState>(await hub("/kitchen"));
+    expect(after.orders.find((o) => o.orderId === uuid(41))!.parkedUntil).toBeUndefined();
+    expect(await send({ ...release, eventId: uuid(44), orderId: uuid(999) })).toEqual([
+      { eventId: uuid(44), status: "refused", reason: "That order was never sent to this site's kitchen." },
+    ]);
+    // A round whose time had already passed (the till was offline) is made now, not refused.
+    const late: OrderSent = {
+      ...parked,
+      eventId: uuid(45),
+      orderId: uuid(46),
+      label: "Table 10",
+      readyAt: Date.now() - 600_000,
+      lines: [{ lineId: uuid(47), productId: ids.steak!, quantity: 1, note: null }],
+    };
+    expect(await send(late)).toEqual([{ eventId: uuid(45), status: "recorded", reason: null }]);
+    expect(JSON.stringify(await json(await both.call(`/orders/open?siteId=${ids.site}`, both.owner)))).toContain("Table 10");
   });
 
   it("a refund is kept as a figure too and books nothing as sold", async () => {

@@ -5,7 +5,7 @@ import { menuVersionSchema, problems, simulateService, tillClient, TillRefused, 
 /*
  * The till simulator: a pretend till that talks to a Foodcost server over the till contract, to try the routes without a till.
  *
- *   node packages/till-contract/bin/simulate.ts <server address> [--tables 3] [--training] [--state till-simulator.json]
+ *   node packages/till-contract/bin/simulate.ts <server address> [--tables 3] [--later 90] [--training] [--state till-simulator.json]
  *
  * The first run shows a code: type it in the back office under Till. The token it then gets is kept in the state file (keep that file
  * to yourself: it is the till's key), so later runs start at once. Each run reads the site and the newest menu version and sends a few
@@ -24,6 +24,8 @@ if (!server) {
 const stateFile = flag("state") || "till-simulator.json";
 const tables = Math.max(1, Math.min(20, Number(flag("tables")) || 3));
 const training = args.includes("--training");
+/** Send each order for later: the guests want it this many minutes from now (it is parked in the kitchen). */
+const later = Math.max(0, Math.min(1440, Number(flag("later")) || 0));
 /** What the simulator tells whoever runs it: a command's own output, not a log. */
 const say = (line: string) => process.stdout.write(`${line}\n`);
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -69,6 +71,7 @@ try {
       random: Math.random,
       newId: randomUUID,
       training,
+      ...(later ? { wantedInMinutes: later + tables } : {}),
       minutesToPay: 0,
       ticketNumber: String(now % 100_000) + String(i),
     });
