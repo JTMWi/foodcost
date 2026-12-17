@@ -54,7 +54,7 @@ for (const target of TARGETS) {
       await withCompany(db, "a", (s) =>
         saveRecipe(s, ctx(), { name: "Brine", servings: 1, lines: [{ ingredientId: salt, qty: 10, unit: "g" }] }),
       );
-      const b = await decodeBackup(await encodeBackup(await withCompany(db, "a", (s) => gatherBackup(s, company, sealer)), ""), []);
+      const b = await decodeBackup(await encodeBackup(await withCompany(db, "a", (s) => gatherBackup(s, company)), ""), []);
       // Since the backup: a recipe, a plan for it, and a recipe without one.
       const gravy = await withCompany(db, "a", (s) =>
         saveRecipe(s, ctx(), { name: "Gravy", servings: 1, lines: [{ ingredientId: salt, qty: 5, unit: "g" }] }),
