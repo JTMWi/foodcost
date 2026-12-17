@@ -1,0 +1,23 @@
+{
+  "bookYearEnd.failed": "Dat lukte niet. Probeer het opnieuw.",
+  "bookYearEnd.cancelled": "Het wachtwoord werd niet bevestigd, dus er werd niets afgesloten.",
+  "bookYearEnd.hint": "Bekijk voor je een boekjaar afsluit wat nog openstaat. Afsluiten boekt één openingsboeking in het volgende jaar met de saldi en het resultaat, en in het afgesloten jaar kan niets meer geboekt worden.",
+  "bookYearEnd.alreadyClosed": "Dit boekjaar is afgesloten.",
+  "bookYearEnd.drafts": "Er staan nog {{count}} conceptboekingen in dit jaar. Boek of verwijder ze eerst.",
+  "bookYearEnd.earlierOpen": "Een eerder jaar, eindigend {{detail}}, is nog niet afgesloten. Sluit dat eerst af.",
+  "bookYearEnd.bankOpen": "{{count}} banklijnen van dit jaar zijn nog niet geboekt, samen {{amount}}.",
+  "bookYearEnd.billsOpen": "{{count}} inkoopfacturen van dit jaar zijn niet volledig betaald: nog {{amount}} verschuldigd aan leveranciers.",
+  "bookYearEnd.salesOpen": "{{count}} facturen van dit jaar zijn niet volledig betaald: nog {{amount}} verschuldigd door klanten.",
+  "bookYearEnd.vatUnfiled": "Btw werd geboekt in maanden zonder genoteerde indiening: {{detail}}.",
+  "bookYearEnd.result": "Het resultaat van het jaar wordt hieronder berekend.",
+  "bookYearEnd.revenue": "Opbrengsten (klasse 7)",
+  "bookYearEnd.costs": "Kosten (klasse 6)",
+  "bookYearEnd.resultLine": "Resultaat van het jaar",
+  "bookYearEnd.profit": "Winst",
+  "bookYearEnd.loss": "Verlies",
+  "bookYearEnd.closeHint": "Het resultaat gaat naar rekening 140 (overgedragen winst) of 141 (overgedragen verlies). Hoe het verdeeld wordt is aan je boekhouder en de algemene vergadering; de jaarrekening blijft ook bij hen.",
+  "bookYearEnd.close": "Dit jaar afsluiten",
+  "bookYearEnd.confirm": "Ja, sluit het jaar af en open het volgende",
+  "bookYearEnd.keepOpen": "Open laten",
+  "bookYearEnd.closed": "Het jaar is afgesloten en de openingsboeking staat in het volgende jaar."
+}

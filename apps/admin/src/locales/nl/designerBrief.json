@@ -1,0 +1,17 @@
+{
+  "designerBrief.title": "Advies voor het ontwerp van kaarten",
+  "designerBrief.intro": "Het ontwerp wordt schermvullend op een tv getoond. De prijzen, en indien gewenst de namen van de gerechten, maken geen deel uit van de afbeelding: het kaartsysteem schrijft ze erbovenop, zodat ze altijd overeenkomen met de kassa. Maak het ontwerp graag zo.",
+  "designerBrief.shape": "Ondersteunde schermverhoudingen: alle, zoals 16:9, 9:16 (een tv die rechtop staat), 16:10, 4:3 en 21:9. Maak het ontwerp in de vorm van het scherm: een ontwerp van een andere vorm wordt in zijn geheel getoond, met een balk van één kleur ernaast.",
+  "designerBrief.size": "Grootte: 1920 bij 1080 pixels, of 3840 bij 2160 voor een 4K-tv (omgekeerd voor een tv die rechtop staat).",
+  "designerBrief.file": "Bestand: PNG of JPG tot 5 MB, of een pdf van één pagina tot 20 MB. Geen Photoshop- of Illustrator-bestanden.",
+  "designerBrief.empty": "Laat de ruimte open waar je tekst of prijzen wilt plaatsen.",
+  "designerBrief.room": "Geef elke prijs ruimte voor ongeveer acht tekens, zoals € 123,50, en elke naam van een gerecht ruimte voor de langste naam op de kaart.",
+  "designerBrief.calm": "Houd de achtergrond rustig en egaal waar tekst komt: één kleur of een zachte textuur, duidelijk lichter of donkerder dan de tekst.",
+  "designerBrief.soldOut": "Een uitverkocht gerecht toont de woorden “Uitverkocht” in plaats van zijn prijs, dus een prijsplek moet ook die woorden kunnen bevatten.",
+  "designerBrief.edges": "Houd tekst en prijzen minstens 5 % van elke rand vandaan: sommige tv's snijden een stukje af.",
+  "designerBrief.season": "Een nieuw ontwerp met dezelfde indeling kan later de oude afbeelding vervangen, en elke prijs blijft op zijn plaats.",
+  "designerBrief.copy": "De brief kopiëren",
+  "designerBrief.copied": "Gekopieerd. Plak het in een mail aan je ontwerper.",
+  "designerBrief.notCopied": "Kopiëren werkte niet in deze browser. Selecteer de tekst hierboven en kopieer ze met de hand.",
+  "designerBrief.back": "Terug naar de kaarten"
+}
