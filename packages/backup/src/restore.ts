@@ -759,6 +759,12 @@ async function plan(scope: CompanyScope, b: Bundle, sealer: Sealer | null) {
     if (!usedOutside.has("vendors")) usedOutside.set("vendors", new Set());
     usedOutside.get("vendors")!.add(String(r.vendor_id));
   }
+  // Removing a recipe takes its production plans (and their shares) with it, outside the change history: "replace everything"
+  // never removes planned production, so a recipe that has a plan here stays.
+  for (const r of cur.production_plans) {
+    if (!usedOutside.has("recipes")) usedOutside.set("recipes", new Set());
+    usedOutside.get("recipes")!.add(String(r.recipe_id));
+  }
   return { same, cur, bak, sealedLost, pictureOf, ids, lost, curUnits, bakUnits: unitsOf(bak), usedOutside };
 }
 
