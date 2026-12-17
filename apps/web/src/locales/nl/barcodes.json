@@ -15,7 +15,7 @@
   "barcodes.barcodeServices": "Streepjescodediensten",
   "barcodes.backToStock": "Terug naar voorraad",
   "barcodes.enterHowMuchThereIs0": "Vul in hoeveel er is, 0 of meer.",
-  "barcodes.enterAnAmountAbove0": "Vul een bedrag boven 0 in.",
+  "barcodes.enterAnAmountAbove0": "Vul een hoeveelheid boven 0 in.",
   "barcodes.countedOfIn": "{{n}} {{unit}} {{ingredient}} geteld in {{location}}.",
   "barcodes.addedOfTo": "{{moved}} {{unit}} {{ingredient}} toegevoegd aan {{location}}.",
   "barcodes.tookOfOffStockAsThrown": "{{moved}} {{unit}} {{ingredient}} als weggegooid uit de voorraad gehaald.",

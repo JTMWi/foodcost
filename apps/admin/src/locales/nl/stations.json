@@ -72,7 +72,7 @@
   "stations.addonsNone": "Geen extra's.",
   "stations.addonsChange": "Extra's wijzigen",
   "stations.addonsChangeNamed": "De extra's van {{name}} wijzigen",
-  "stations.addonsHint": "Een extra is iets dat een bestelling van dit gerecht er bovenop kan krijgen, zoals extra kaas. Zeg welk ingrediënt het is en hoeveel één portie krijgt: als de keuken het gerecht klaar meldt, wordt dat bedrag ook van de voorraad afgehaald.",
+  "stations.addonsHint": "Een extra is iets dat een bestelling van dit gerecht er bovenop kan krijgen, zoals extra kaas. Zeg welk ingrediënt het is en hoeveel één portie krijgt: als de keuken het gerecht klaar meldt, wordt die hoeveelheid ook van de voorraad afgehaald.",
   "stations.addonName": "Naam van extra {{number}}",
   "stations.addonIngredient": "Ingrediënt van extra {{number}}",
   "stations.addonQty": "Hoeveelheid van extra {{number}}",
