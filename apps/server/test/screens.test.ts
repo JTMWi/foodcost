@@ -188,7 +188,7 @@ describe("changing and removing a screen", () => {
     expect(changed.status).toBe(200);
     const now = (await (await call("/screen/config", cookie)).json()) as { mode: string; config: Record<string, unknown> };
     expect(now.mode).toBe("other");
-    expect(now.config).toEqual({ page: "notice", notice: "Back at 3" });
+    expect(now.config).toEqual({ page: "notice", notice: "Back at 3", language: null });
     expect((await call(`/kitchen/screens/${id}`, owner, "DELETE")).status).toBe(200);
     const gone = await call("/screen/config", cookie);
     expect(gone.status).toBe(401);

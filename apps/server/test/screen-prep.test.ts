@@ -58,7 +58,7 @@ afterAll(async () => {
 describe("a prep display", () => {
   it("shows tasks and no orders, and nothing typed in the back office switches orders on", async () => {
     const { cookie, id } = await paired(both, ids.site!, "prep", { ordersUntil: Date.now() + 3_600_000, shows: "orders" });
-    expect((await listed(both, id)).config).toEqual({ ordersUntil: null, ordersStation: null, taskLevel: "cook" });
+    expect((await listed(both, id)).config).toEqual({ ordersUntil: null, ordersStation: null, taskLevel: "cook", language: null });
     const config = await json(await screen(both, "/config", cookie));
     expect(config).toMatchObject({ mode: "prep", canOrders: true, config: { ordersUntil: null } });
     expect((await json(await screen(both, "/tasks", cookie))).tasks.map((t: { id: string }) => t.id)).toEqual([ids.given]);
@@ -66,7 +66,7 @@ describe("a prep display", () => {
     expect((await screen(both, "/orders/x/sent-back", cookie, "POST", {})).status).toBe(403);
     // Saving the form with an end written into it changes nothing either.
     expect((await both.call(`/screens/${id}`, both.owner, "PATCH", { config: { ordersUntil: Date.now() + 3_600_000 } })).status).toBe(200);
-    expect((await listed(both, id)).config).toEqual({ ordersUntil: null, ordersStation: null, taskLevel: "cook" });
+    expect((await listed(both, id)).config).toEqual({ ordersUntil: null, ordersStation: null, taskLevel: "cook", language: null });
   });
 
   it("receives orders from a tap on the screen until Stop orders, and never past the end of the day", async () => {

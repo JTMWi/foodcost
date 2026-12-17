@@ -166,6 +166,20 @@ export function chooseLanguage(code: string): void {
 }
 
 /**
+ * A screen with no sign-in follows the language its back office form gives it (`config.language`; null leaves the choice of its own
+ * browser). The choice is kept on this device only and the page opens again once, in that language.
+ */
+export function followDeviceLanguage(code: string | null | undefined): void {
+  if (!code || code === texts.language || !available.includes(code)) return;
+  try {
+    localStorage.setItem(CHOICE, code);
+  } catch {
+    return;
+  }
+  window.location.reload();
+}
+
+/**
  * Follows what the signed-in person saved on another device: when the server holds a language we have files for and it is not the
  * one this device uses, it is kept here and the app opens again. Quiet when signed out, offline, or nothing was saved. Run once
  * after the first screen is drawn.

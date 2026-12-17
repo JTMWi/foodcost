@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: language of a screen, and language choice in Shifty and the back office
+
+- **Screens:** each TV, kitchen display or kiosk can be given its language in the back office (Screens); it opens again once in that language. Left on "the language of the screen's own browser", nothing changes.
+- **Language choice:** Shifty (My shifts) and the back office (overview) now offer the language choice that the phone app has under You.
+
 ## Next: French messages from the server, and French mail and notifications
 
 - **French:** the sentences the server sends to a screen (919) and the roster mail and notifications now have French texts, sent in the language each person chose. Drafted for review by native speakers.
