@@ -820,7 +820,7 @@ test.describe("allergen display", () => {
 
     await owner.goto("/#recipes");
     await owner.getByRole("button", { name: "Allergens of ingredients" }).click();
-    await expect(owner.getByText("Based on what your business entered.")).toBeVisible();
+    await expect(owner.getByText("Based on the information that was entered.")).toBeVisible();
     await owner.getByLabel("Find an ingredient").fill("Rye");
     await expect(owner.getByText(/Rye/)).toBeVisible();
     await expect(owner.getByText(/Sugar/)).toHaveCount(0);
@@ -854,7 +854,7 @@ test.describe("signing in", () => {
 
   test("two-step sign-in is turned on with an app code, a backup code signs in, and it turns off", async ({ browser }) => {
     await owner.goto("/#account");
-    await owner.getByRole("link", { name: "Turn on two-step sign-in" }).click();
+    await owner.getByRole("link", { name: "Turn on 2FA" }).click();
     await owner.getByLabel("Your password", { exact: true }).fill(OWNER.password);
     await owner.getByRole("button", { name: "Set up two-step sign-in" }).click();
     await expect(owner.getByRole("img", { name: /QR code/ })).toBeVisible();
@@ -868,7 +868,7 @@ test.describe("signing in", () => {
     const codes = await owner.locator(".fc-backup-codes li").allInnerTexts();
     expect(codes.length).toBeGreaterThanOrEqual(8);
     await owner.getByRole("button", { name: "I've saved them" }).click();
-    await expect(owner.getByText("Two-step sign-in is off.")).toHaveCount(0);
+    await expect(owner.getByText("2FA is off.")).toHaveCount(0);
 
     const phone = await signIn(browser, OWNER.email, OWNER.password);
     await expect(phone.getByRole("heading", { name: "Enter your code" })).toBeVisible();
@@ -878,7 +878,7 @@ test.describe("signing in", () => {
     await expect(phone.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await phone.context().close();
 
-    await owner.getByRole("link", { name: "Two-step sign-in", exact: true }).click();
+    await owner.getByRole("link", { name: "2FA sign-in", exact: true }).click();
     await owner.getByLabel("Your password", { exact: true }).fill(OWNER.password);
     await owner.getByRole("button", { name: "Turn off two-step sign-in" }).click();
     await expect(owner.getByText("Two-step sign-in is off. Signing in now needs only your password.").first()).toBeVisible();
